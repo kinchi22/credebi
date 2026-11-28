@@ -14,3 +14,15 @@ export async function readOfRequest<T>(
 ): Promise<T> {
   return orSignIn(read(await callerOfRequest()), returnPath);
 }
+
+export const settingsOfRequest = cache((returnPath: string) =>
+  readOfRequest(returnPath, (caller) => caller.settings.read()),
+);
+
+export const chartOfRequest = cache((returnPath: string) =>
+  readOfRequest(returnPath, (caller) => caller.accounts.chart()),
+);
+
+export const titlesOfRequest = cache((returnPath: string) =>
+  readOfRequest(returnPath, (caller) => caller.entries.titles()),
+);
