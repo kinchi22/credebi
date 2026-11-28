@@ -4,17 +4,19 @@ import { PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
-import { EntryRowSkeleton } from './entries-skeletons';
+import { EntryRowsSkeleton } from './entries-skeletons';
 import { EntryList, type EntryControls } from './entry-list';
-import { SkeletonLine, SkeletonRows, SkeletonSection } from './skeleton';
+import { SkeletonLine, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
+
+export const RESULTS_FRAME = 'flex flex-col gap-2';
 
 function ResultsRegion({ children }: { readonly children: ReactNode }): ReactNode {
   const t = useTranslations();
   const titleId = useId();
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2">
+    <section aria-labelledby={titleId} className={RESULTS_FRAME}>
       <h2
         id={titleId}
         className={`${typeClasses.label} text-text-muted`}
@@ -49,11 +51,11 @@ export function EntrySearchSkeleton(): ReactNode {
   return (
     <SkeletonSection
       message={t('sectionState.loading', { section: t('entrySearch.results') })}
-      className="flex flex-col gap-2"
+      className={RESULTS_FRAME}
     >
       <SkeletonLine className="w-16" />
       <div className={PANEL}>
-        <SkeletonRows row={EntryRowSkeleton} />
+        <EntryRowsSkeleton />
       </div>
     </SkeletonSection>
   );

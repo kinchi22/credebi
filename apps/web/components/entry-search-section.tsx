@@ -1,27 +1,27 @@
-import { type SearchQuery } from '@repo/contracts';
-import { cache, type ReactNode } from 'react';
+import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
+import { type ReactNode } from 'react';
 import { answerEntrySearch } from '../server/entry-search';
+import { parsedOrEmpty } from '../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
 import { readOfRequest } from '../server/signed-in-read-request';
+import { chartOfRequest, settingsOfRequest, titlesOfRequest } from '../server/signed-in-reads';
 import { type EntryControls } from './entry-list';
+import { EntrySearchColdVisit, type SearchDefaultRange } from './entry-search-cold-visit';
+import { EntrySearchForm } from './entry-search-form';
 import { EntrySearchOutcome } from './entry-search-results';
 
-export const settingsOfRequest = cache((path: string) =>
-  readOfRequest(path, (caller) => caller.settings.read()),
-);
+type SearchActions = Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
 
-export const chartOfRequest = cache((path: string) =>
-  readOfRequest(path, (caller) => caller.accounts.chart()),
-);
-
-export const titlesOfRequest = cache((path: string) =>
-  readOfRequest(path, (caller) => caller.entries.titles()),
-);
+export async function EntrySearchFormSection({ query }: { readonly query: SearchQuery }): Promise<ReactNode> {
+  const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
+  const [chart, titles] = await Promise.all([chartOfRequest(path), titlesOfRequest(path)]);
+  return <EntrySearchForm criteria={parsedOrEmpty(parseSearchQuery(query))} chart={chart} titles={titles} />;
+}
 
 export type EntrySearchSectionProps = {
   readonly query: SearchQuery;
-  readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
+  readonly controls: SearchActions;
 };
 
 export async function EntrySearchSection({ query, controls }: EntrySearchSectionProps): Promise<ReactNode> {
@@ -37,6 +37,28 @@ export async function EntrySearchSection({ query, controls }: EntrySearchSection
   return (
     <EntrySearchOutcome
       answer={answer}
+      controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
+    />
+  );
+}
+
+export type EntrySearchColdVisitSectionProps = {
+  readonly search: SearchDefaultRange;
+  readonly controls: SearchActions;
+};
+
+export async function EntrySearchColdVisitSection({
+  search,
+  controls,
+}: EntrySearchColdVisitSectionProps): Promise<ReactNode> {
+  const [settings, chart, titles] = await Promise.all([
+    settingsOfRequest(ENTRY_SEARCH_PATH),
+    chartOfRequest(ENTRY_SEARCH_PATH),
+    titlesOfRequest(ENTRY_SEARCH_PATH),
+  ]);
+  return (
+    <EntrySearchColdVisit
+      search={search}
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
     />
   );

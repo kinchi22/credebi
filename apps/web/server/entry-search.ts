@@ -5,8 +5,8 @@ import {
   type SearchCriteriaInput,
   type SearchQuery,
 } from '@repo/contracts';
-import { NO_CRITERIA } from '@repo/core';
 import { fromTrpcError } from './domain-error';
+import { parsedOrEmpty } from './report-outcome';
 
 export type SearchForEntries = (
   criteria: SearchCriteriaInput,
@@ -20,17 +20,12 @@ export type EntrySearchAnswer =
     }
   | { readonly outcome: 'refused'; readonly criteria: SearchCriteriaInput };
 
-export function criteriaOfQuery(query: SearchQuery): SearchCriteriaInput {
-  const parsed = parseSearchQuery(query);
-  return parsed.ok ? parsed.value : NO_CRITERIA;
-}
-
 export async function answerEntrySearch(
   search: SearchForEntries,
   query: SearchQuery,
 ): Promise<EntrySearchAnswer> {
   const parsed = parseSearchQuery(query);
-  const criteria = criteriaOfQuery(query);
+  const criteria = parsedOrEmpty(parsed);
 
   let entries: readonly PostedEntry[];
   try {

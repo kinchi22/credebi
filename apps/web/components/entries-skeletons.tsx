@@ -33,7 +33,7 @@ export function EntriesFormSkeleton(): ReactNode {
   );
 }
 
-export function EntryRowSkeleton(): ReactNode {
+function EntryRowSkeleton(): ReactNode {
   return (
     <div className={`${PANEL_BLEED} flex flex-col gap-2 ${ENTRY_LIST_ROW}`}>
       <div className="flex items-center justify-between gap-3 pb-2">
@@ -46,6 +46,10 @@ export function EntryRowSkeleton(): ReactNode {
   );
 }
 
+export function EntryRowsSkeleton(): ReactNode {
+  return <SkeletonRows row={EntryRowSkeleton} />;
+}
+
 export function EntriesListSkeleton(): ReactNode {
   const t = useTranslations();
   return (
@@ -53,7 +57,7 @@ export function EntriesListSkeleton(): ReactNode {
       message={t('sectionState.loading', { section: t('entryList.title') })}
       className={PANEL}
     >
-      <SkeletonRows row={EntryRowSkeleton} />
+      <EntryRowsSkeleton />
     </SkeletonSection>
   );
 }
