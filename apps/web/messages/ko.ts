@@ -161,6 +161,11 @@ export const ko = {
     notSaved: '저장에 실패했습니다. 다시 시도해 주세요.',
     languageNotSaved: '저장에 실패했습니다. 다시 시도해 주세요.',
   },
+  sectionState: {
+    loading: '{section}을(를) 불러오는 중...',
+    unavailable: '지금은 이 섹션을 불러올 수 없습니다.',
+    tryAgain: '다시 시도',
+  },
   connectionsSection: {
     title: '연결',
     emptyTitle: 'AI 애플리케이션 연결하기',
@@ -309,8 +314,6 @@ export const ko = {
     memo: '메모',
     submit: '검색',
     results: '결과',
-    searching: '지난 한 달을 검색하는 중...',
-    unavailable: '지금은 검색할 수 없습니다. 잠시 후 다시 시도해 주세요.',
     nothingMatched: '조건에 맞는 거래가 없습니다.',
     refused:
       '날짜 범위의 시작일은 종료일보다 늦을 수 없습니다. 계정이 목록에 있는 것인지, 제목과 메모가 허용된 길이를 넘지 않는지 확인하세요.',
@@ -330,8 +333,6 @@ export const ko = {
     totalLiabilities: '부채 합계',
     netWorth: '순자산',
     refused: '자산·부채를 표시하지 않았습니다. 날짜를 확인하세요. 달력상의 하루여야 합니다.',
-    unavailable: '지금은 자산·부채를 불러올 수 없습니다. 조회를 눌러 다시 시도해 주세요.',
-    loading: '오늘의 잔액을 불러오는 중...',
   },
   assetsAndLiabilitiesTrendPage: {
     title: '자산·부채 추이',
@@ -341,11 +342,9 @@ export const ko = {
     show: '조회',
     lines: '선',
     month: '월',
-    loading: '최근 12개월을 불러오는 중...',
     nothingRecorded: '이 기간의 마지막 달까지 기록된 내용이 아직 없습니다.',
     refused:
       '자산·부채 추이를 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
-    unavailable: '지금은 자산·부채 추이를 불러올 수 없습니다. 조회를 눌러 다시 시도해 주세요.',
   },
   incomeStatement: {
     period: '조회 기간',
@@ -356,8 +355,6 @@ export const ko = {
     netIncome: '순이익',
     refused:
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',
-    unavailable: '지금은 손익계산서를 불러올 수 없습니다. 조회를 눌러 다시 시도해 주세요.',
-    loading: '이번 달을 불러오는 중...',
   },
   datePresets: {
     title: '기간 프리셋',

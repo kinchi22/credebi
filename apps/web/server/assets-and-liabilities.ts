@@ -5,7 +5,7 @@ import {
   type AssetsAndLiabilitiesQuery,
   type SearchQuery,
 } from '@repo/contracts';
-import { unanswered, type Unanswered } from './report-outcome';
+import { parsedOrEmpty, unanswered, type Unanswered } from './report-outcome';
 
 export type ShowAssetsAndLiabilities = (
   day: AssetsAndLiabilitiesQuery,
@@ -20,6 +20,10 @@ export type AssetsAndLiabilitiesAnswer =
       readonly report: AssetsAndLiabilitiesOutput;
     }
   | { readonly outcome: Unanswered; readonly day: ReportDay };
+
+export function dayOfQuery(query: SearchQuery): ReportDay {
+  return parsedOrEmpty(parseAssetsAndLiabilitiesQuery(query));
+}
 
 export async function answerAssetsAndLiabilities(
   show: ShowAssetsAndLiabilities,

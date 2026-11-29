@@ -1,14 +1,15 @@
 'use client';
 
 import { type AssetsAndLiabilitiesQuery } from '@repo/contracts';
+import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { type AssetsAndLiabilitiesAnswer } from '../server/assets-and-liabilities';
 import { AssetsAndLiabilitiesForm } from './assets-and-liabilities-form';
-import {
-  AssetsAndLiabilitiesOutcome,
-  AssetsAndLiabilitiesPending,
-} from './assets-and-liabilities-tables';
+import { AssetsAndLiabilitiesOutcome } from './assets-and-liabilities-tables';
+import { RetryingColdVisit } from './retrying-cold-visit';
+import { SectionFailure } from './section-error-boundary';
 import { type KeepCollapsed } from './statement-group';
+import { StatementSkeleton } from './statement-tables';
 import { UNAVAILABLE, useDefaultAnswer } from './use-default-answer';
 
 export type ShowDefaultDay = (day: AssetsAndLiabilitiesQuery) => Promise<AssetsAndLiabilitiesAnswer>;
@@ -20,20 +21,33 @@ export type AssetsAndLiabilitiesColdVisitProps = {
 
 const onDay = (date: string): AssetsAndLiabilitiesQuery => ({ date });
 
-export function AssetsAndLiabilitiesColdVisit({ show, keep }: AssetsAndLiabilitiesColdVisitProps): ReactNode {
+type AttemptProps = AssetsAndLiabilitiesColdVisitProps & { readonly retry: () => void };
+
+function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
+  const t = useTranslations();
   const { asked: day = {}, todayKey, answer } = useDefaultAnswer(onDay, show);
+
+  let report: ReactNode;
+  if (answer === undefined) {
+    report = <StatementSkeleton title={t('assetsAndLiabilitiesPage.title')} />;
+  } else if (answer === UNAVAILABLE || answer.outcome === 'unavailable') {
+    report = <SectionFailure name={t('assetsAndLiabilitiesPage.title')} retry={retry} />;
+  } else {
+    report = <AssetsAndLiabilitiesOutcome answer={answer} keep={keep} />;
+  }
 
   return (
     <>
       <AssetsAndLiabilitiesForm key={todayKey} day={day} />
-      {answer === undefined ? (
-        <AssetsAndLiabilitiesPending />
-      ) : (
-        <AssetsAndLiabilitiesOutcome
-          answer={answer === UNAVAILABLE ? { outcome: UNAVAILABLE, day } : answer}
-          keep={keep}
-        />
-      )}
+      {report}
     </>
+  );
+}
+
+export function AssetsAndLiabilitiesColdVisit({ show, keep }: AssetsAndLiabilitiesColdVisitProps): ReactNode {
+  return (
+    <RetryingColdVisit>
+      {(retry) => <ColdVisitAttempt show={show} keep={keep} retry={retry} />}
+    </RetryingColdVisit>
   );
 }

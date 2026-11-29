@@ -6,19 +6,21 @@ import {
 } from '@repo/contracts';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
+import { useTranslations } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
 import { type StatementColumn, totalsUnder } from './statement-columns';
+import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { type KeepCollapsed, StatementGroup } from './statement-group';
 import { Band } from './type-band';
 
 const TABLE = `w-full border-collapse ${typeClasses['body-sm']}`;
 const CAPTION = `mb-2 text-left ${PANEL_TITLE}`;
-const COLUMNS = 'flex flex-col gap-4 split:grid split:grid-cols-2 split:grid-rows-[auto_1fr] split:items-start';
+export const STATEMENT_COLUMNS = 'flex flex-col gap-4 split:grid split:grid-cols-2 split:grid-rows-[auto_1fr] split:items-start';
 
 type Placement = { readonly left: string; readonly right: string; readonly totals: string };
 
-const PLACEMENT: Readonly<Record<StatementColumn, Placement>> = {
+export const PLACEMENT: Readonly<Record<StatementColumn, Placement>> = {
   left: {
     left: 'split:col-start-1 split:row-start-1',
     right: 'split:col-start-2 split:row-span-2 split:row-start-1',
@@ -100,7 +102,7 @@ export function StatementTables({ left, right, stackRightFirst = false, totals, 
   ];
 
   return (
-    <div className={COLUMNS}>
+    <div className={STATEMENT_COLUMNS}>
       {stackRightFirst ? tables.toReversed() : tables}
       <div className={`${PANEL} ${placement.totals}`}>
         <table className={TABLE}>
@@ -114,5 +116,24 @@ export function StatementTables({ left, right, stackRightFirst = false, totals, 
         </table>
       </div>
     </div>
+  );
+}
+
+const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
+
+type StatementSkeletonProps = { readonly title: string; readonly stackRightFirst?: boolean };
+
+export function StatementSkeleton({ title, stackRightFirst = false }: StatementSkeletonProps): ReactNode {
+  const t = useTranslations();
+  const { left, right, totals } = PLACEMENT.left;
+  const panels = [
+    <SkeletonRowsPanel key="left" heading={SKELETON_HEADING} className={left} />,
+    <SkeletonRowsPanel key="right" heading={SKELETON_HEADING} className={right} />,
+  ];
+  return (
+    <SkeletonSection message={t('sectionState.loading', { section: title })} className={STATEMENT_COLUMNS}>
+      {stackRightFirst ? panels.toReversed() : panels}
+      <SkeletonRowsPanel heading={SKELETON_HEADING} className={totals} />
+    </SkeletonSection>
   );
 }

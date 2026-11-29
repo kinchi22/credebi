@@ -144,6 +144,11 @@ export const en = {
     notSaved: 'Your choice was not saved, so your Entry form mode is unchanged. Try again.',
     languageNotSaved: 'Your choice was not saved, so your Language is unchanged. Try again.',
   },
+  sectionState: {
+    loading: 'Loading {section}...',
+    unavailable: 'This section could not be loaded just now.',
+    tryAgain: 'Try again',
+  },
   connectionsSection: {
     title: 'Connections',
     emptyTitle: 'Connect an AI application',
@@ -292,8 +297,6 @@ export const en = {
     memo: 'Memo',
     submit: 'Search',
     results: 'Results',
-    searching: 'Searching the last month...',
-    unavailable: 'The search could not be run just now. Press Search to try again.',
     nothingMatched: 'Nothing matched what you asked for.',
     refused:
       'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Title and the memo are no longer than a Title and a memo can be.',
@@ -313,8 +316,6 @@ export const en = {
     totalLiabilities: 'Total liabilities',
     netWorth: 'Net worth',
     refused: 'That report was not shown. Check the date: it must be a single calendar day.',
-    unavailable: 'The report could not be loaded just now. Press Show to try again.',
-    loading: "Loading today's balances...",
   },
   assetsAndLiabilitiesTrendPage: {
     title: 'Assets and liabilities trend',
@@ -324,11 +325,9 @@ export const en = {
     show: 'Show',
     lines: 'Lines',
     month: 'Month',
-    loading: 'Loading the last twelve months...',
     nothingRecorded: 'Nothing recorded yet on or before the last month of this range.',
     refused:
       'That trend was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the range covers at most {most} months.',
-    unavailable: 'The trend could not be loaded just now. Press Show to try again.',
   },
   incomeStatement: {
     period: 'Statement period',
@@ -339,8 +338,6 @@ export const en = {
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',
-    unavailable: 'The statement could not be loaded just now. Press Show to try again.',
-    loading: 'Loading this month...',
   },
   datePresets: {
     title: 'Date presets',

@@ -162,6 +162,11 @@ export const ja = {
     notSaved: '保存に失敗しました。もう一度お試しください。',
     languageNotSaved: '保存に失敗しました。もう一度お試しください。',
   },
+  sectionState: {
+    loading: '{section}を読み込み中...',
+    unavailable: 'このセクションを今は読み込めません。',
+    tryAgain: 'もう一度試す',
+  },
   connectionsSection: {
     title: '接続',
     emptyTitle: 'AIアプリケーションを接続する',
@@ -311,8 +316,6 @@ export const ja = {
     memo: 'メモ',
     submit: '検索',
     results: '結果',
-    searching: '過去1か月を検索中...',
-    unavailable: '今は検索できません。しばらくしてからもう一度お試しください。',
     nothingMatched: '条件に合う仕訳はありません。',
     refused:
       '日付の範囲の開始日を終了日より後にはできません。勘定科目が一覧にあるものか、タイトルとメモが上限の長さを超えていないかを確認してください。',
@@ -332,8 +335,6 @@ export const ja = {
     totalLiabilities: '負債合計',
     netWorth: '純資産',
     refused: '資産・負債を表示しませんでした。日付を確認してください。暦の上の一日である必要があります。',
-    unavailable: '今は資産・負債を読み込めません。「表示」を押してもう一度お試しください。',
-    loading: '今日の残高を読み込み中...',
   },
   assetsAndLiabilitiesTrendPage: {
     title: '資産・負債推移',
@@ -343,11 +344,9 @@ export const ja = {
     show: '表示',
     lines: '線',
     month: '月',
-    loading: '直近12か月を読み込み中...',
     nothingRecorded: 'この期間の最終月までに記録された内容はまだありません。',
     refused:
       '資産・負債推移を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
-    unavailable: '今は資産・負債推移を読み込めません。「表示」を押してもう一度お試しください。',
   },
   incomeStatement: {
     period: '表示期間',
@@ -358,8 +357,6 @@ export const ja = {
     netIncome: '純利益',
     refused:
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',
-    unavailable: '今は損益計算書を読み込めません。「表示」を押してもう一度お試しください。',
-    loading: '今月を読み込み中...',
   },
   datePresets: {
     title: '期間のプリセット',

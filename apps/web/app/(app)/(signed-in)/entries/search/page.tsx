@@ -3,15 +3,18 @@ import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { type ReactNode } from 'react';
-import { EntrySearchColdVisit } from '../../../../../components/entry-search-cold-visit';
-import { EntrySearchForm } from '../../../../../components/entry-search-form';
-import { EntrySearchOutcome } from '../../../../../components/entry-search-results';
+import { EntrySearchFormSkeleton } from '../../../../../components/entry-search-form-skeleton';
+import { EntrySearchSkeleton } from '../../../../../components/entry-search-results';
+import {
+  EntrySearchColdVisitSection,
+  EntrySearchFormSection,
+  EntrySearchSection,
+} from '../../../../../components/entry-search-section';
+import { LoadingSection } from '../../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
-import { answerEntrySearch } from '../../../../../server/entry-search';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
-import { orSignIn } from '../../../../../server/sign-in-redirect';
 import { deleteEntry, editEntry } from '../actions';
 import { searchDefaultRange } from './actions';
 
@@ -32,43 +35,47 @@ export default async function EntrySearchPage({
   const query = await searchParams;
   const t = await getTranslations();
   const heading = <h1 className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
-  const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
-  const caller = createCaller(await createContext());
-  if (path === ENTRY_SEARCH_PATH) {
-    if (!(await caller.auth.signedIn())) {
+  const controls = { editEntry, deleteEntry };
+
+  if (pathWithQuery(ENTRY_SEARCH_PATH, query) === ENTRY_SEARCH_PATH) {
+    if (!(await createCaller(await createContext()).auth.signedIn())) {
       redirect(signInPath(ENTRY_SEARCH_PATH));
     }
-    const [{ entryFormMode }, chart, titles] = await Promise.all([
-      orSignIn(caller.settings.read(), path),
-      orSignIn(caller.accounts.chart(), path),
-      orSignIn(caller.entries.titles(), path),
-    ]);
     return (
       <>
         {heading}
-        <EntrySearchColdVisit
-          search={searchDefaultRange}
-          controls={{ chart, titles, entryFormMode, editEntry, deleteEntry }}
-        />
+        <LoadingSection
+          name={t('entrySearch.title')}
+          skeleton={
+            <>
+              <EntrySearchFormSkeleton />
+              <EntrySearchSkeleton />
+            </>
+          }
+        >
+          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} />
+        </LoadingSection>
       </>
     );
   }
 
-  const [settings, chart, titles, answer] = await Promise.all([
-    orSignIn(caller.settings.read(), path),
-    orSignIn(caller.accounts.chart(), path),
-    orSignIn(caller.entries.titles(), path),
-    answerEntrySearch((criteria) => orSignIn(caller.entries.search(criteria), path), query),
-  ]);
-
   return (
     <>
       {heading}
-      <EntrySearchForm criteria={answer.criteria} chart={chart} titles={titles} />
-      <EntrySearchOutcome
-        answer={answer}
-        controls={{ chart, titles, entryFormMode: settings.entryFormMode, editEntry, deleteEntry }}
-      />
+      <LoadingSection
+        key={`form-${JSON.stringify(query)}`}
+        name={t('entrySearch.title')}
+        skeleton={<EntrySearchFormSkeleton />}
+      >
+        <EntrySearchFormSection query={query} />
+      </LoadingSection>
+      <LoadingSection
+        key={JSON.stringify(query)}
+        name={t('entrySearch.results')}
+        skeleton={<EntrySearchSkeleton />}
+      >
+        <EntrySearchSection query={query} controls={controls} />
+      </LoadingSection>
     </>
   );
 }
