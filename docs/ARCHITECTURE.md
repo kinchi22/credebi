@@ -283,6 +283,59 @@ its own day with the preset functions of `@repo/core/entries`, and choosing one
 fills From and To and submits the form, so the range lands in the query exactly
 as if the User had typed it and pressed Search.
 
+## How a page loads
+
+A signed-in page appears at once and its sections fill in as their data
+arrives. A page that reads data follows these rules, and a new one is built the
+same way.
+
+- **Sign-in first.** The signed-in layout checks the session and redirects a
+  signed-out request to sign-in before anything renders. A page whose return
+  path carries a query, which only the page knows, checks it again itself, so
+  the redirect brings the User back to the same query. A signed-out request
+  never reaches a Suspense boundary, so it never sees data or an error.
+- **Shell immediately.** The page heading and every section that needs no data
+  render without waiting. A form whose fields come from the URL's query alone
+  renders from it, normalised by a pure function such as `periodOfQuery`, and
+  does not wait for the read it asks for. A form that also needs data, as the
+  entry form needs the chart of accounts and titles and the Entry search form
+  needs them for its account choices, sits in a boundary of its own with its
+  own Skeleton.
+- **One boundary per data dependency.** Each section that waits for data is
+  wrapped in `LoadingSection`, which pairs a Suspense boundary, whose fallback is
+  that section's Skeleton, with an error boundary. Boundaries follow data
+  dependencies, not components: the Entries page has one for the entry form and
+  one for the Entries list, Settings one per section, a report one for the
+  report. The figures of one report come from one read and sit in one boundary,
+  so a total never disagrees with its rows.
+- **Skeleton and failure.** The Skeleton is drawn in the section's own frame
+  (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
+  `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
+  section that throws shows one shared message and `Try again`, which refreshes
+  the route, in its own place; the rest of the page keeps working.
+- **Keyed by query.** A result boundary on a page that takes a query carries
+  `key={JSON.stringify(query)}`, so a changed filter shows the result's
+  Skeleton instead of the previous result, and a report's form, which sits
+  outside it, keeps what was typed. The Entry search form waits on data and is
+  keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
+  why an older response never overwrites a newer one.
+- **Shared reads are memoised per request.** A read that more than one section of
+  a page makes goes through React's `cache`, as `settingsOfRequest`,
+  `chartOfRequest` and `titlesOfRequest` do in
+  `apps/web/server/signed-in-read-request.ts`, so splitting a page into
+  boundaries adds no database reads.
+- **Nothing else.** No route-level `loading` file, which would replace the whole
+  page on every navigation. No client fetching, polling or artificial delay:
+  streaming happens inside the one request the navigation already makes. The
+  exception is the visit with no query to a report or to Entry search, which
+  "How the browser writes" describes: the browser's day decides what to ask, so
+  the heading and form render at once and the answer is fetched through a Server
+  Action behind the same Skeleton.
+
+The E2E build can hold a named section until a spec releases it, or fail it,
+per request, so a spec asserts the Skeleton and the failure state without
+sleeping (ADR-0035).
+
 ## Dates on the wire
 
 `checkedAt` is a `Date` in `core` and an ISO 8601 string in `packages/contracts`,
