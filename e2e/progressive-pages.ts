@@ -10,6 +10,7 @@ import {
   trendChart,
   trendRangePath,
 } from './assets-and-liabilities-trend';
+import { shownDay } from './day-input';
 import { entries, entryForm, entryOn, entrySearchForm, listedEntry, postEntries } from './entries';
 import { fromField, resultFor, results, search, toField } from './entry-search';
 import { expectPeriod, periodForm, showStatement, statementTable } from './income-statement';
@@ -98,7 +99,7 @@ const statementFilter = (from: string, to: string, figure: string): Filter => ({
 const reportFilter = (day: string, figure: string): Filter => ({
   path: `${ASSETS_AND_LIABILITIES_PATH}?date=${day}`,
   apply: (page) => showReport(page, day),
-  expectTyped: (page) => expect(reportDate(page)).toHaveValue(day),
+  expectTyped: (page) => expect(reportDate(page)).toHaveValue(shownDay(day)),
   figure: () => figure,
 });
 
@@ -113,8 +114,8 @@ const searchFilter = (from: string, to: string, memo: (seeded: Seeded) => string
   path: `${ENTRY_SEARCH_PATH}?from=${from}&to=${to}`,
   apply: (page) => search(page, { from, to }),
   expectTyped: async (page) => {
-    await expect(fromField(page)).toHaveValue(from);
-    await expect(toField(page)).toHaveValue(to);
+    await expect(fromField(page)).toHaveValue(shownDay(from));
+    await expect(toField(page)).toHaveValue(shownDay(to));
   },
   figure: memo,
 });
