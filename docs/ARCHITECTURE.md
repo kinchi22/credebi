@@ -295,9 +295,12 @@ same way.
   the redirect brings the User back to the same query. A signed-out request
   never reaches a Suspense boundary, so it never sees data or an error.
 - **Shell immediately.** The page heading and every section that needs no data
-  render without waiting. A form whose fields come from the URL's query renders
-  from it, normalised by a pure function such as `periodOfQuery`, and does not
-  wait for the read it asks for.
+  render without waiting. A form whose fields come from the URL's query alone
+  renders from it, normalised by a pure function such as `periodOfQuery`, and
+  does not wait for the read it asks for. A form that also needs data, as the
+  entry form needs the chart of accounts and titles and the Entry search form
+  needs them for its account choices, sits in a boundary of its own with its
+  own Skeleton.
 - **One boundary per data dependency.** Each section that waits for data is
   wrapped in `LoadingSection`, which pairs a Suspense boundary, whose fallback is
   that section's Skeleton, with an error boundary. Boundaries follow data
@@ -312,8 +315,9 @@ same way.
   the route, in its own place; the rest of the page keeps working.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
-  Skeleton instead of the previous result, and the form, which sits outside it,
-  keeps what was typed. The router commits only the latest navigation, which is
+  Skeleton instead of the previous result, and a report's form, which sits
+  outside it, keeps what was typed. The Entry search form waits on data and is
+  keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
   a page makes goes through React's `cache`, as `settingsOfRequest`,
