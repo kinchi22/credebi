@@ -411,12 +411,11 @@ A new text colour or ground is added to these pairs in the same change.
 Text is set in **IBM Plex Sans**: SemiBold for headings, panel titles and
 labels, Regular for reading, and Medium, weight 500 (`font-medium`), for the
 active Sidebar link, the entry form's Date, Title and Memo labels, an Account
-group's caption and a chosen chip in the Account picker, and the subtotal of an
-Account group on the reports, alone. Only figures and
+group's caption and a chosen chip in the Account picker alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
-monospaced. A figure that must stand out, such as an Entry's total or a
-Difference that is not zero, is IBM Plex Mono Medium, weight 500
+monospaced. A figure that must stand out, such as an Entry's total, a
+Difference that is not zero or an Account group's subtotal on the reports, is IBM Plex Mono Medium, weight 500
 (`font-medium`), never bold. Nothing is set below 11.5px.
 
 | Step         | Face                   | Size / line height | Letter spacing | Also             |
