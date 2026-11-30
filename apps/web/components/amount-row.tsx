@@ -10,6 +10,7 @@ const ROW = 'border-b border-border last:border-b-0';
 const LABEL = 'pr-3 text-left wrap-anywhere';
 const LABEL_PADDING = 'py-2';
 const AMOUNT = `py-2 text-right whitespace-nowrap ${typeClasses.figure}`;
+const GROUP_AMOUNT = `${AMOUNT} font-medium`;
 const SHARE = `w-px py-2 pl-2 text-right whitespace-nowrap text-text-muted ${typeClasses['figure-sm']}`;
 const ACCOUNT_LINK = 'text-inherit no-underline cursor-pointer';
 const TOTAL_ROW = 'border-t-2 border-border font-semibold';
@@ -18,7 +19,7 @@ export type AmountRowVariant = 'account' | 'group' | 'grouped' | 'total';
 
 const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: string; readonly label: string }>> = {
   account: { row: ROW, label: `${LABEL} ${LABEL_PADDING} font-normal` },
-  group: { row: ROW, label: `${LABEL} font-medium` },
+  group: { row: ROW, label: `${LABEL} font-semibold` },
   grouped: { row: ROW, label: `${LABEL} ${LABEL_PADDING} pl-4 font-normal` },
   total: { row: TOTAL_ROW, label: `${LABEL} ${LABEL_PADDING} font-semibold` },
 };
@@ -46,7 +47,7 @@ export function AmountRow({ label, amount, shareOf, variant = 'account', href, i
           </Link>
         )}
       </th>
-      <td className={AMOUNT}>{formatAmount(amount)}</td>
+      <td className={variant === 'group' ? GROUP_AMOUNT : AMOUNT}>{formatAmount(amount)}</td>
       {shareOf === undefined ? null : <td className={SHARE}>{formatShare(shareOfTotal(amount, shareOf))}</td>}
     </tr>
   );
