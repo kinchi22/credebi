@@ -151,11 +151,16 @@ const mutedColour = (cell: DomNode): string => {
   return colour;
 };
 
+const fontsSettled = async (table: Locator): Promise<void> => {
+  await table.page().evaluate('document.fonts.ready');
+};
+
 const textStyle = (locator: Locator): Promise<TextStyle> => locator.evaluate(measureOf).then(({ style }) => style);
 
 const textBox = (locator: Locator): Promise<TextBox> => locator.evaluate(measureOf).then(({ box }) => box);
 
 export async function expectQuietShare(table: Locator, label: string, totalLabel: string): Promise<void> {
+  await fontsSettled(table);
   const amount = await textStyle(amountCell(table, label));
   const share = await textStyle(shareCell(table, label));
   expect(share.fontSize, `the Share of ${label} is smaller than its amount`).toBeLessThan(amount.fontSize);
@@ -171,6 +176,7 @@ export async function expectQuietShare(table: Locator, label: string, totalLabel
 }
 
 export async function expectNarrowAlignedShareColumn(table: Locator, labels: readonly string[]): Promise<void> {
+  await fontsSettled(table);
   let edge: number | undefined;
   for (const label of labels) {
     const cell = await boxOf(shareCell(table, label), `the Share of ${label}`);
@@ -182,6 +188,7 @@ export async function expectNarrowAlignedShareColumn(table: Locator, labels: rea
 }
 
 export async function expectNothingClipped(page: Page, table: Locator, labels: readonly string[]): Promise<void> {
+  await fontsSettled(table);
   const viewportWidth = Number(await page.evaluate('document.documentElement.clientWidth'));
   expect(Number(await page.evaluate('document.documentElement.scrollWidth'))).toBeLessThanOrEqual(viewportWidth);
   for (const label of labels) {
@@ -196,6 +203,7 @@ export async function expectNothingClipped(page: Page, table: Locator, labels: r
 }
 
 export async function expectGroupHeavierThanAccount(table: Locator, group: string, account: string): Promise<void> {
+  await fontsSettled(table);
   const groupName = await textStyle(groupControl(table, group));
   const accountName = await textStyle(reportRow(table, account).getByRole('link', { name: account, exact: true }));
   expect(groupName.fontWeight, `${group} is semibold`).toBeGreaterThanOrEqual(SEMIBOLD);
@@ -208,6 +216,7 @@ export async function expectGroupHeavierThanAccount(table: Locator, group: strin
 }
 
 export async function expectSharesStyledAlike(table: Locator, labels: readonly string[]): Promise<void> {
+  await fontsSettled(table);
   const [first, ...others] = await Promise.all(labels.map((label) => textStyle(shareCell(table, label))));
   for (const [index, other] of others.entries()) {
     expect(other, `the Share of ${labels[index + 1] ?? ''} is styled as the Share of ${labels[0] ?? ''}`).toEqual(first);

@@ -49,7 +49,7 @@ async function signInWithMixedReport(page: Page): Promise<void> {
   ]);
 }
 
-test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than its amount', async ({ page }) => {
+test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than a row without a Share', async ({ page }) => {
   test.slow();
   await signInWithMixedReport(page);
 
