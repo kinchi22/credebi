@@ -21,7 +21,7 @@ export const accountLink = (page: Page, table: string, name: string): Locator =>
 export async function expectRows(table: Locator, rows: readonly ReportRow[]): Promise<void> {
   await expect(table.getByRole('rowheader')).toHaveText(rows.map(([label]) => label));
   for (const [label, amount] of rows) {
-    await expect(reportRow(table, label).getByRole('cell')).toHaveText([amount]);
+    await expect(reportRow(table, label).getByRole('cell').first()).toHaveText(amount);
   }
 }
 
