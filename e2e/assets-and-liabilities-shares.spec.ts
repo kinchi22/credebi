@@ -3,11 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { reportTable } from './assets-and-liabilities';
 import { added, entryOn, intoCash, postEntries, type TwoLineEntry } from './entries';
-import { accountLink, groupControl } from './report-tables';
+import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
 import { ASSETS_AND_LIABILITIES_PATH as REPORT, ENTRY_SEARCH_WITH_QUERY, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import {
-  expectHiddenShareHeader,
+  expectColumnHeaders,
   expectNoShares,
   expectShareColumn,
   expectShares,
@@ -81,10 +81,8 @@ test('keeps the Share of a Collapsed group and every other Share unchanged when 
   await page.goto(JUNE_LAST);
   await expectShares(reportTable(page, 'Assets'), ASSET_SHARES);
 
-  await groupControl(reportTable(page, 'Assets'), 'Cash and deposits').click();
-  await expect(groupControl(reportTable(page, 'Assets'), 'Cash and deposits')).toHaveAttribute('aria-expanded', 'false');
-  await groupControl(reportTable(page, 'Liabilities'), 'Loans').click();
-  await expect(groupControl(reportTable(page, 'Liabilities'), 'Loans')).toHaveAttribute('aria-expanded', 'false');
+  await collapseGroup(reportTable(page, 'Assets'), 'Cash and deposits');
+  await collapseGroup(reportTable(page, 'Liabilities'), 'Loans');
 
   await expectShares(reportTable(page, 'Assets'), { 'Cash and deposits': '50.0%', Gold: '50.0%' });
   await expectShares(reportTable(page, 'Liabilities'), { Loans: '75.0%', 'Credit card payable': '25.0%' });
@@ -93,6 +91,18 @@ test('keeps the Share of a Collapsed group and every other Share unchanged when 
   await groupControl(reportTable(page, 'Liabilities'), 'Loans').click();
 
   await expectShares(reportTable(page, 'Assets'), ASSET_SHARES);
+  await expectShares(reportTable(page, 'Liabilities'), LIABILITY_SHARES);
+});
+
+test('shows the Share of a group the server renders as a Collapsed group after a reload', async ({ page }) => {
+  test.slow();
+  await signInWithMixedReport(page);
+  await page.goto(JUNE_LAST);
+  await collapseGroup(reportTable(page, 'Assets'), 'Cash and deposits');
+
+  await reloadUntilExpanded(page, groupControl(reportTable(page, 'Assets'), 'Cash and deposits'), false);
+
+  await expectShares(reportTable(page, 'Assets'), { 'Cash and deposits': '50.0%', Gold: '50.0%' });
   await expectShares(reportTable(page, 'Liabilities'), LIABILITY_SHARES);
 });
 
@@ -165,8 +175,8 @@ test('names the Share column of each table for assistive technology without show
   await signInWithMixedReport(page);
   await page.goto(JUNE_LAST);
 
-  await expectHiddenShareHeader(reportTable(page, 'Assets'), 'Share of total assets');
-  await expectHiddenShareHeader(reportTable(page, 'Liabilities'), 'Share of total liabilities');
+  await expectColumnHeaders(reportTable(page, 'Assets'), 'Share of total assets');
+  await expectColumnHeaders(reportTable(page, 'Liabilities'), 'Share of total liabilities');
 });
 
 test('sets each Share in a column of its own after its amount, right-aligned and aligned with the others, on a wide window and at 390px', async ({ page }) => {

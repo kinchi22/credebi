@@ -15,13 +15,16 @@ export const zeroRows = (first: string, names: readonly string[]): ReportRow[] =
 export const reportRow = (table: Locator, label: string): Locator =>
   table.getByRole('row').filter({ has: table.page().getByRole('rowheader', { name: label, exact: true }) });
 
+export const amountCell = (table: Locator, label: string): Locator =>
+  reportRow(table, label).getByRole('cell').first();
+
 export const accountLink = (page: Page, table: string, name: string): Locator =>
   namedTable(page, table).getByRole('link', { name, exact: true });
 
 export async function expectRows(table: Locator, rows: readonly ReportRow[]): Promise<void> {
   await expect(table.getByRole('rowheader')).toHaveText(rows.map(([label]) => label));
   for (const [label, amount] of rows) {
-    await expect(reportRow(table, label).getByRole('cell').first()).toHaveText(amount);
+    await expect(amountCell(table, label)).toHaveText(amount);
   }
 }
 
@@ -87,4 +90,9 @@ export async function reloadUntilExpanded(page: Page, control: Locator, expanded
     await page.reload();
     await expect(control).toHaveAttribute('aria-expanded', String(expanded), { timeout: 2000 });
   }).toPass({ timeout: 20_000 });
+}
+
+export async function collapseGroup(table: Locator, group: string): Promise<void> {
+  await groupControl(table, group).click();
+  await expect(groupControl(table, group)).toHaveAttribute('aria-expanded', 'false');
 }

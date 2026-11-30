@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { added, entryOn, postEntries, type TwoLineEntry } from './entries';
-import { statementTable } from './income-statement';
-import { accountLink, groupControl } from './report-tables';
+import { earned, spent, statementTable } from './income-statement';
+import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
 import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import {
-  expectHiddenShareHeader,
+  expectColumnHeaders,
   expectNoShares,
   expectShareColumn,
   expectShares,
@@ -23,12 +23,6 @@ const JUNE = `${STATEMENT}?from=2026-06-01&to=2026-06-30`;
 
 const JULY = `${STATEMENT}?from=2026-07-01&to=2026-07-31`;
 
-const spent = (day: string, memo: string, amount: string, account: string): TwoLineEntry =>
-  entryOn(day, memo, account === 'Food' || account === 'Transportation' ? account : added(account), 'Cash', amount);
-
-const earned = (day: string, memo: string, amount: string, account: string): TwoLineEntry =>
-  entryOn(day, memo, 'Cash', account === 'Salary' ? account : added(account), amount);
-
 async function signInWithAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await page.goto(SETTINGS_PATH);
@@ -42,11 +36,11 @@ async function signInWithMixedStatement(page: Page, ...more: readonly TwoLineEnt
   const run = randomUUID();
   await signInWithAccounts(page);
   await postEntries(page, [
-    earned(IN_JUNE, `Salary ${run}`, '6000', 'Salary'),
-    earned(IN_JUNE, `Base ${run}`, '4000', 'Base pay'),
-    spent(IN_JUNE, `Food ${run}`, '50000', 'Food'),
+    earned(IN_JUNE, `Salary ${run}`, '6000'),
+    earned(IN_JUNE, `Base ${run}`, '4000', added('Base pay')),
+    spent(IN_JUNE, `Food ${run}`, '50000'),
     spent(IN_JUNE, `Bus ${run}`, '50000', 'Transportation'),
-    spent(IN_JUNE, `Rent ${run}`, '150000', 'Rent'),
+    spent(IN_JUNE, `Rent ${run}`, '150000', added('Rent')),
     ...more,
   ]);
 }
@@ -79,10 +73,8 @@ test('keeps the Share of a Collapsed group and every other Share unchanged when 
   await page.goto(JUNE);
   await expectShares(statementTable(page, 'Expenses'), EXPENSE_SHARES);
 
-  await groupControl(statementTable(page, 'Expenses'), 'Living expenses').click();
-  await expect(groupControl(statementTable(page, 'Expenses'), 'Living expenses')).toHaveAttribute('aria-expanded', 'false');
-  await groupControl(statementTable(page, 'Revenue'), 'Pay').click();
-  await expect(groupControl(statementTable(page, 'Revenue'), 'Pay')).toHaveAttribute('aria-expanded', 'false');
+  await collapseGroup(statementTable(page, 'Expenses'), 'Living expenses');
+  await collapseGroup(statementTable(page, 'Revenue'), 'Pay');
 
   await expectShares(statementTable(page, 'Expenses'), { Rent: '60.0%', 'Living expenses': '40.0%' });
   await expectShares(statementTable(page, 'Revenue'), { Salary: '60.0%', Pay: '40.0%' });
@@ -94,10 +86,22 @@ test('keeps the Share of a Collapsed group and every other Share unchanged when 
   await expectShares(statementTable(page, 'Revenue'), REVENUE_SHARES);
 });
 
+test('shows the Share of a group the server renders as a Collapsed group after a reload', async ({ page }) => {
+  test.slow();
+  await signInWithMixedStatement(page);
+  await page.goto(JUNE);
+  await collapseGroup(statementTable(page, 'Expenses'), 'Living expenses');
+
+  await reloadUntilExpanded(page, groupControl(statementTable(page, 'Expenses'), 'Living expenses'), false);
+
+  await expectShares(statementTable(page, 'Expenses'), { Rent: '60.0%', 'Living expenses': '40.0%' });
+  await expectShares(statementTable(page, 'Revenue'), REVENUE_SHARES);
+});
+
 test('follows the selected range with its Shares and shows a dash on every row of an Account type whose total is 0', async ({ page }) => {
   test.slow();
   const run = randomUUID();
-  await signInWithMixedStatement(page, spent(IN_JULY, `July food ${run}`, '50000', 'Food'));
+  await signInWithMixedStatement(page, spent(IN_JULY, `July food ${run}`, '50000'));
 
   await page.goto(JULY);
 
@@ -126,10 +130,10 @@ test('shows a Share to one decimal place, rounded and grouped, unclamped above 1
   const run = randomUUID();
   await signInWithAccounts(page);
   await postEntries(page, [
-    earned(IN_JUNE, `Salary ${run}`, '1000', 'Salary'),
-    earned(IN_JUNE, `Base ${run}`, '2000', 'Base pay'),
+    earned(IN_JUNE, `Salary ${run}`, '1000'),
+    earned(IN_JUNE, `Base ${run}`, '2000', added('Base pay')),
     entryOn(IN_JUNE, `Tips back ${run}`, added('Tips'), 'Cash', '1'),
-    spent(IN_JUNE, `Food ${run}`, '3125', 'Food'),
+    spent(IN_JUNE, `Food ${run}`, '3125'),
     entryOn(IN_JUNE, `Refund ${run}`, 'Cash', 'Transportation', '2875'),
   ]);
 
@@ -156,8 +160,8 @@ test('names the Share column of each table for assistive technology without show
   await signInWithMixedStatement(page);
   await page.goto(JUNE);
 
-  await expectHiddenShareHeader(statementTable(page, 'Expenses'), 'Share of total expense');
-  await expectHiddenShareHeader(statementTable(page, 'Revenue'), 'Share of total revenue');
+  await expectColumnHeaders(statementTable(page, 'Expenses'), 'Share of total expense');
+  await expectColumnHeaders(statementTable(page, 'Revenue'), 'Share of total revenue');
 });
 
 test('sets each Share in a column of its own after its amount, right-aligned and aligned with the others, on a wide window and at 390px', async ({ page }) => {

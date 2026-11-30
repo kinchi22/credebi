@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectRows, namedTable, type ReportPanels, type ReportRow } from './report-tables';
 import { shownDay } from './day-input';
+import { entryOn, type LineAccount, type TwoLineEntry } from './entries';
 
 export const periodForm = (page: Page): Locator =>
   page.getByRole('form', { name: 'Statement period', exact: true });
@@ -59,3 +60,9 @@ export async function expectStatement(page: Page, statement: Statement): Promise
     ['Net income', statement.netIncome],
   ]);
 }
+
+export const spent = (day: string, memo: string, amount: string, account: LineAccount = 'Food'): TwoLineEntry =>
+  entryOn(day, memo, account, 'Cash', amount);
+
+export const earned = (day: string, memo: string, amount: string, account: LineAccount = 'Salary'): TwoLineEntry =>
+  entryOn(day, memo, 'Cash', account, amount);
