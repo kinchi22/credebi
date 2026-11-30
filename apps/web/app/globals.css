@@ -78,6 +78,9 @@
   --text-figure: 14px;
   --text-figure--line-height: 20px;
   --text-figure--font-weight: 400;
+  --text-figure-sm: 12px;
+  --text-figure-sm--line-height: 20px;
+  --text-figure-sm--font-weight: 400;
   --text-date: 13px;
   --text-date--line-height: 20px;
   --text-date--font-weight: 400;

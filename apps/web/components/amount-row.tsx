@@ -10,7 +10,7 @@ const ROW = 'border-b border-border last:border-b-0';
 const LABEL = 'pr-3 text-left wrap-anywhere';
 const LABEL_PADDING = 'py-2';
 const AMOUNT = `py-2 text-right whitespace-nowrap ${typeClasses.figure}`;
-const SHARE = `w-24 py-2 pl-3 text-right whitespace-nowrap text-text-muted ${typeClasses.figure}`;
+const SHARE = `w-px py-2 pl-2 text-right whitespace-nowrap text-text-muted ${typeClasses['figure-sm']}`;
 const ACCOUNT_LINK = 'text-inherit no-underline cursor-pointer';
 const TOTAL_ROW = 'border-t-2 border-border font-semibold';
 
