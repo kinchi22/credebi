@@ -4,7 +4,6 @@ import {
   type Money,
   type StatementSectionOutput,
 } from '@repo/contracts';
-import { shareOfTotal } from '@repo/core/entries';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
@@ -73,7 +72,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
                 key={row.account}
                 label={row.name}
                 amount={row.total}
-                share={{ share: shareOfTotal(row.total, section.total) }}
+                shareOf={section.total}
                 href={hrefOf?.(row.account)}
               />
             ) : (

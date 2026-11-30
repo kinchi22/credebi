@@ -3,6 +3,7 @@ import { type Money } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
 import { type ReactNode } from 'react';
 import { formatAmount } from './amount';
+import { shareOfTotal } from '@repo/core/entries';
 import { formatShare } from './share';
 
 const ROW = 'border-b border-border last:border-b-0';
@@ -22,19 +23,17 @@ const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: string; rea
   total: { row: TOTAL_ROW, label: `${LABEL} ${LABEL_PADDING} font-semibold` },
 };
 
-export type ShareOf = { readonly share: number | undefined };
-
 export type AmountRowProps = {
   readonly label: ReactNode;
   readonly amount: Money;
-  readonly share?: ShareOf;
+  readonly shareOf?: Money;
   readonly variant?: AmountRowVariant;
   readonly href?: string | undefined;
   readonly id?: string;
   readonly hidden?: boolean;
 };
 
-export function AmountRow({ label, amount, share, variant = 'account', href, id, hidden }: AmountRowProps): ReactNode {
+export function AmountRow({ label, amount, shareOf, variant = 'account', href, id, hidden }: AmountRowProps): ReactNode {
   const classes = ROW_CLASSES[variant];
   return (
     <tr id={id} hidden={hidden} className={classes.row}>
@@ -48,7 +47,7 @@ export function AmountRow({ label, amount, share, variant = 'account', href, id,
         )}
       </th>
       <td className={AMOUNT}>{formatAmount(amount)}</td>
-      {share === undefined ? null : <td className={SHARE}>{formatShare(share.share)}</td>}
+      {shareOf === undefined ? null : <td className={SHARE}>{formatShare(shareOfTotal(amount, shareOf))}</td>}
     </tr>
   );
 }

@@ -3,7 +3,6 @@
 import { type AccountGroupId, type AccountId, type Money } from '@repo/contracts';
 import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
-import { shareOfTotal } from '@repo/core/entries';
 import { AmountRow } from './amount-row';
 
 const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-medium';
@@ -55,7 +54,7 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
           </button>
         }
         amount={total}
-        share={{ share: shareOfTotal(total, typeTotal) }}
+        shareOf={typeTotal}
         variant="group"
       />
       {rows.map((row) => (
@@ -65,7 +64,7 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
           hidden={!expanded}
           label={row.name}
           amount={row.total}
-          share={{ share: shareOfTotal(row.total, typeTotal) }}
+          shareOf={typeTotal}
           variant="grouped"
           href={row.href}
         />
