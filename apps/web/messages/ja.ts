@@ -162,6 +162,10 @@ export const ja = {
     notSaved: '保存に失敗しました。もう一度お試しください。',
     languageNotSaved: '保存に失敗しました。もう一度お試しください。',
   },
+  statementTable: {
+    account: '勘定科目',
+    amount: '金額',
+  },
   sectionState: {
     loading: '{section}を読み込み中...',
     unavailable: 'このセクションを今は読み込めません。',
@@ -332,7 +336,9 @@ export const ja = {
     show: '表示',
     totals: '合計',
     totalAssets: '資産合計',
+    shareOfTotalAssets: '資産合計に対する割合',
     totalLiabilities: '負債合計',
+    shareOfTotalLiabilities: '負債合計に対する割合',
     netWorth: '純資産',
     refused: '資産・負債を表示しませんでした。日付を確認してください。暦の上の一日である必要があります。',
   },
@@ -353,7 +359,9 @@ export const ja = {
     show: '表示',
     totals: '合計',
     totalRevenue: '収益合計',
+    shareOfTotalRevenue: '収益合計に対する割合',
     totalExpense: '費用合計',
+    shareOfTotalExpense: '費用合計に対する割合',
     netIncome: '純利益',
     refused:
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',

@@ -3,6 +3,7 @@
 import { type AccountGroupId, type AccountId, type Money } from '@repo/contracts';
 import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
+import { shareOfTotal } from '@repo/core/entries';
 import { AmountRow } from './amount-row';
 
 const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-medium';
@@ -21,12 +22,13 @@ export type StatementGroupProps = {
   readonly group: AccountGroupId;
   readonly name: string;
   readonly total: Money;
+  readonly typeTotal: Money;
   readonly accounts: readonly StatementGroupAccount[];
   readonly collapsed: boolean;
   readonly keep: KeepCollapsed;
 };
 
-export function StatementGroup({ group, name, total, accounts, collapsed, keep }: StatementGroupProps): ReactNode {
+export function StatementGroup({ group, name, total, typeTotal, accounts, collapsed, keep }: StatementGroupProps): ReactNode {
   const id = useId();
   const [expanded, setExpanded] = useState(!collapsed);
   const rows = accounts.map((account) => ({ ...account, id: `${id}${account.account}` }));
@@ -53,6 +55,7 @@ export function StatementGroup({ group, name, total, accounts, collapsed, keep }
           </button>
         }
         amount={total}
+        share={{ share: shareOfTotal(total, typeTotal) }}
         variant="group"
       />
       {rows.map((row) => (
@@ -62,6 +65,7 @@ export function StatementGroup({ group, name, total, accounts, collapsed, keep }
           hidden={!expanded}
           label={row.name}
           amount={row.total}
+          share={{ share: shareOfTotal(row.total, typeTotal) }}
           variant="grouped"
           href={row.href}
         />

@@ -20,8 +20,8 @@ function AssetsAndLiabilitiesTables({ report, day, keep }: AssetsAndLiabilitiesT
 
   return (
     <StatementTables
-      left={{ accountType: 'asset', totalLabel: t('totalAssets'), section: report.assets, hrefOf }}
-      right={{ accountType: 'liability', totalLabel: t('totalLiabilities'), section: report.liabilities, hrefOf }}
+      left={{ accountType: 'asset', totalLabel: t('totalAssets'), shareLabel: t('shareOfTotalAssets'), section: report.assets, hrefOf }}
+      right={{ accountType: 'liability', totalLabel: t('totalLiabilities'), shareLabel: t('shareOfTotalLiabilities'), section: report.liabilities, hrefOf }}
       totals={{
         caption: t('totals'),
         rows: [

@@ -30,6 +30,7 @@ export type {
 } from './domain/statement';
 export { incomeStatement } from './domain/income-statement';
 export type { IncomeStatement } from './domain/income-statement';
+export { shareOfTotal } from './domain/share';
 export { assetsAndLiabilities } from './domain/assets-and-liabilities';
 export type { AssetsAndLiabilities } from './domain/assets-and-liabilities';
 export { MOST_TREND_MONTHS, defaultTrendRange, monthAfter, monthRangeOf } from './domain/assets-and-liabilities-trend';

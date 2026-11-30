@@ -161,6 +161,10 @@ export const ko = {
     notSaved: '저장에 실패했습니다. 다시 시도해 주세요.',
     languageNotSaved: '저장에 실패했습니다. 다시 시도해 주세요.',
   },
+  statementTable: {
+    account: '계정',
+    amount: '금액',
+  },
   sectionState: {
     loading: '{section}을(를) 불러오는 중...',
     unavailable: '지금은 이 섹션을 불러올 수 없습니다.',
@@ -330,7 +334,9 @@ export const ko = {
     show: '조회',
     totals: '합계',
     totalAssets: '자산 합계',
+    shareOfTotalAssets: '자산 합계 대비 비중',
     totalLiabilities: '부채 합계',
+    shareOfTotalLiabilities: '부채 합계 대비 비중',
     netWorth: '순자산',
     refused: '자산·부채를 표시하지 않았습니다. 날짜를 확인하세요. 달력상의 하루여야 합니다.',
   },
@@ -351,7 +357,9 @@ export const ko = {
     show: '조회',
     totals: '합계',
     totalRevenue: '수익 합계',
+    shareOfTotalRevenue: '수익 합계 대비 비중',
     totalExpense: '비용 합계',
+    shareOfTotalExpense: '비용 합계 대비 비중',
     netIncome: '순이익',
     refused:
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',
