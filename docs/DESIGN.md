@@ -1094,6 +1094,14 @@ numerals.
   total row -- `Total revenue`, `Total expense`, and `Net income` in `Totals` --
   is semibold above a 2px `border` rule. A negative amount keeps its minus sign
   and its colour.
+  Each Account row, Account group row and grouped Account row of `Revenue`,
+  `Expenses`, `Assets` and `Liabilities` carries a second figure after the
+  amount, its Share: right-aligned in a cell of fixed width, 96px, wide enough
+  for `1,250.0%`, in `figure` and `text-muted`, never wrapped, at every width.
+  It reads with one decimal and a percent sign, and an em dash while its type's
+  total is 0. A total row and the `Totals` panel carry none. Each section table
+  also has a visually hidden header row naming the name, the amount and the
+  Share of that type's total, for assistive technology alone.
   An Account's name is a link to its Entry search, set as the name is, Regular
   in `text`, with no underline or accent at rest or under the pointer, only the
   pointing-hand cursor under it, and the `focus` ring on keyboard focus.
@@ -1278,7 +1286,8 @@ numerals.
   are `skeleton` (`fog`) with the `control` radius, laid out in the section's
   own frame: the panel, the table header, the row height and the field layout
   it will have, so the content takes its place without the page moving. Where
-  the count is unknown it draws three rows. It does not move, so it adds
+  the count is unknown it draws three rows. A statement table's row draws a
+  name line, an amount line and a 96px Share line after them. It does not move, so it adds
   nothing to the motion list and has no reduced-motion variant. The section
   carries `aria-busy` and holds one visually hidden `role="status"` message
   naming what is loading; every block is hidden from assistive technology.

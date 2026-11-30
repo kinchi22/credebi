@@ -20,8 +20,8 @@ export function IncomeStatementTables({ statement, period, keep }: IncomeStateme
 
   return (
     <StatementTables
-      left={{ accountType: 'expense', totalLabel: t('totalExpense'), section: statement.expense, hrefOf }}
-      right={{ accountType: 'revenue', totalLabel: t('totalRevenue'), section: statement.revenue, hrefOf }}
+      left={{ accountType: 'expense', totalLabel: t('totalExpense'), shareLabel: t('shareOfTotalExpense'), section: statement.expense, hrefOf }}
+      right={{ accountType: 'revenue', totalLabel: t('totalRevenue'), shareLabel: t('shareOfTotalRevenue'), section: statement.revenue, hrefOf }}
       stackRightFirst
       totals={{
         caption: t('totals'),

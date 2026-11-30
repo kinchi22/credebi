@@ -36,30 +36,52 @@ export const PLACEMENT: Readonly<Record<StatementColumn, Placement>> = {
 export type StatementSectionTable = {
   readonly accountType: AccountType;
   readonly totalLabel: string;
+  readonly shareLabel: string;
   readonly section: StatementSectionOutput;
   readonly hrefOf?: (account: AccountId) => string;
 };
 
 type SectionTableProps = StatementSectionTable & { readonly placement: string; readonly keep: KeepCollapsed };
 
-function SectionTable({ accountType, totalLabel, section, hrefOf, placement, keep }: SectionTableProps): ReactNode {
+function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep }: SectionTableProps): ReactNode {
   const id = useId();
+  const t = useTranslations('statementTable');
   return (
     <div className={`${PANEL} ${placement}`}>
       <table className={TABLE}>
         <caption className="mb-2">
           <Band accountType={accountType} id={id} className="px-3 py-2" />
         </caption>
+        <thead>
+          <tr>
+            <th scope="col" className="sr-only">
+              {t('account')}
+            </th>
+            <th scope="col" className="sr-only">
+              {t('amount')}
+            </th>
+            <th scope="col" className="sr-only">
+              {shareLabel}
+            </th>
+          </tr>
+        </thead>
         <tbody>
           {section.rows.map((row) =>
             row.kind === 'account' ? (
-              <AmountRow key={row.account} label={row.name} amount={row.total} href={hrefOf?.(row.account)} />
+              <AmountRow
+                key={row.account}
+                label={row.name}
+                amount={row.total}
+                shareOf={section.total}
+                href={hrefOf?.(row.account)}
+              />
             ) : (
               <StatementGroup
                 key={row.group}
                 group={row.group}
                 name={row.name}
                 total={row.total}
+                typeTotal={section.total}
                 collapsed={row.collapsed}
                 keep={keep}
                 accounts={row.accounts.map(({ account, name, total }) => ({
@@ -119,6 +141,16 @@ export function StatementTables({ left, right, stackRightFirst = false, totals, 
   );
 }
 
+function StatementSkeletonRow(): ReactNode {
+  return (
+    <div className="flex min-h-control items-center gap-3">
+      <SkeletonLine className="w-2/5" />
+      <SkeletonLine className="ml-auto w-1/5" />
+      <SkeletonLine className="w-24" />
+    </div>
+  );
+}
+
 const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
 
 type StatementSkeletonProps = { readonly title: string; readonly stackRightFirst?: boolean };
@@ -127,8 +159,8 @@ export function StatementSkeleton({ title, stackRightFirst = false }: StatementS
   const t = useTranslations();
   const { left, right, totals } = PLACEMENT.left;
   const panels = [
-    <SkeletonRowsPanel key="left" heading={SKELETON_HEADING} className={left} />,
-    <SkeletonRowsPanel key="right" heading={SKELETON_HEADING} className={right} />,
+    <SkeletonRowsPanel key="left" heading={SKELETON_HEADING} className={left} row={StatementSkeletonRow} />,
+    <SkeletonRowsPanel key="right" heading={SKELETON_HEADING} className={right} row={StatementSkeletonRow} />,
   ];
   return (
     <SkeletonSection message={t('sectionState.loading', { section: title })} className={STATEMENT_COLUMNS}>

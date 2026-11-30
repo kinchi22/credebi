@@ -7,20 +7,20 @@ import {
   added,
   deleteListed,
   entryOn,
-  type LineAccount,
   listedEntry,
   openEditEntry,
   postEntries,
   saveEdit,
-  type TwoLineEntry,
 } from './entries';
 import { accountField, EARLIEST, fromField, LATEST, resultFor, toField } from './entry-search';
 import {
+  earned,
   expectPeriod,
   expectStatement,
   periodForm,
   type Statement,
   showStatement,
+  spent,
   statementPanels,
   statementTable,
 } from './income-statement';
@@ -61,12 +61,6 @@ const IN_JUNE = '2026-06-15';
 const REVERSED_JUNE = `${STATEMENT}?from=${JUNE_LAST}&to=${JUNE_FIRST}`;
 
 const LONG_NAME = 'Memberships paid for every single month';
-
-const spent = (day: string, memo: string, amount: string, account: LineAccount = 'Food'): TwoLineEntry =>
-  entryOn(day, memo, account, 'Cash', amount);
-
-const earned = (day: string, memo: string, amount: string, account: LineAccount = 'Salary'): TwoLineEntry =>
-  entryOn(day, memo, 'Cash', account, amount);
 
 const statementLinkIn = (navigation: Locator): Locator => linkTo(navigation, STATEMENT);
 
