@@ -411,7 +411,8 @@ A new text colour or ground is added to these pairs in the same change.
 Text is set in **IBM Plex Sans**: SemiBold for headings, panel titles and
 labels, Regular for reading, and Medium, weight 500 (`font-medium`), for the
 active Sidebar link, the entry form's Date, Title and Memo labels, an Account
-group's caption and a chosen chip in the Account picker alone. Only figures and
+group's caption and a chosen chip in the Account picker, and the subtotal of an
+Account group on the reports, alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
 monospaced. A figure that must stand out, such as an Entry's total or a
@@ -1113,7 +1114,8 @@ numerals.
   An Account's name is a link to its Entry search, set as the name is, Regular
   in `text`, with no underline or accent at rest or under the pointer, only the
   pointing-hand cursor under it, and the `focus` ring on keyboard focus.
-  An Account group's row holds its name in medium and its subtotal, and its
+  An Account group's row holds its name in semibold and its subtotal in
+  medium, weight 500 (`font-medium`), whether expanded or collapsed, and its
   Accounts follow it, their names indented 16px; their hairlines and amounts
   are an Account row's. The group's name is one button as wide as its cell,
   named by the name alone, followed by a 16px chevron in `text-muted`, hidden
