@@ -21,12 +21,13 @@ export type StatementGroupProps = {
   readonly group: AccountGroupId;
   readonly name: string;
   readonly total: Money;
+  readonly typeTotal: Money;
   readonly accounts: readonly StatementGroupAccount[];
   readonly collapsed: boolean;
   readonly keep: KeepCollapsed;
 };
 
-export function StatementGroup({ group, name, total, accounts, collapsed, keep }: StatementGroupProps): ReactNode {
+export function StatementGroup({ group, name, total, typeTotal, accounts, collapsed, keep }: StatementGroupProps): ReactNode {
   const id = useId();
   const [expanded, setExpanded] = useState(!collapsed);
   const rows = accounts.map((account) => ({ ...account, id: `${id}${account.account}` }));
@@ -53,6 +54,7 @@ export function StatementGroup({ group, name, total, accounts, collapsed, keep }
           </button>
         }
         amount={total}
+        shareOf={typeTotal}
         variant="group"
       />
       {rows.map((row) => (
@@ -62,6 +64,7 @@ export function StatementGroup({ group, name, total, accounts, collapsed, keep }
           hidden={!expanded}
           label={row.name}
           amount={row.total}
+          shareOf={typeTotal}
           variant="grouped"
           href={row.href}
         />

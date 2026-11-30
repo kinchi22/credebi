@@ -144,6 +144,10 @@ export const en = {
     notSaved: 'Your choice was not saved, so your Entry form mode is unchanged. Try again.',
     languageNotSaved: 'Your choice was not saved, so your Language is unchanged. Try again.',
   },
+  statementTable: {
+    account: 'Account',
+    amount: 'Amount',
+  },
   sectionState: {
     loading: 'Loading {section}...',
     unavailable: 'This section could not be loaded just now.',
@@ -313,7 +317,9 @@ export const en = {
     show: 'Show',
     totals: 'Totals',
     totalAssets: 'Total assets',
+    shareOfTotalAssets: 'Share of total assets',
     totalLiabilities: 'Total liabilities',
+    shareOfTotalLiabilities: 'Share of total liabilities',
     netWorth: 'Net worth',
     refused: 'That report was not shown. Check the date: it must be a single calendar day.',
   },
@@ -334,7 +340,9 @@ export const en = {
     show: 'Show',
     totals: 'Totals',
     totalRevenue: 'Total revenue',
+    shareOfTotalRevenue: 'Share of total revenue',
     totalExpense: 'Total expense',
+    shareOfTotalExpense: 'Share of total expense',
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',

@@ -41,13 +41,14 @@ export function SkeletonRows({
 export type SkeletonRowsPanelProps = {
   readonly className?: string;
   readonly heading?: ReactNode;
+  readonly row?: () => ReactNode;
 };
 
-export function SkeletonRowsPanel({ className = '', heading }: SkeletonRowsPanelProps): ReactNode {
+export function SkeletonRowsPanel({ className = '', heading, row }: SkeletonRowsPanelProps): ReactNode {
   return (
     <div className={`${PANEL} flex flex-col gap-2 ${className}`}>
       {heading}
-      <SkeletonRows />
+      {row === undefined ? <SkeletonRows /> : <SkeletonRows row={row} />}
     </div>
   );
 }
