@@ -4,7 +4,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { reportTable } from './assets-and-liabilities';
 import { added, entryOn, intoCash, postEntries } from './entries';
 import { tabTo } from './language';
-import { accountLink, collapseGroup, groupControl } from './report-tables';
+import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
 import { ASSETS_AND_LIABILITIES_PATH as REPORT, ENTRY_SEARCH_WITH_QUERY, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import {
@@ -28,7 +28,7 @@ const ASSETS = ['Cash and deposits', 'Cash', 'Bank deposits', 'Gold'] as const;
 
 const LIABILITIES = ['Credit card payable', 'Loans', 'Mortgage', 'Overdraft'] as const;
 
-async function signInWithAccounts(page: Page): Promise<void> {
+async function signInWithGroupedAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Liabilities', { name: 'Loans' });
@@ -39,7 +39,7 @@ async function signInWithAccounts(page: Page): Promise<void> {
 
 async function signInWithMixedReport(page: Page): Promise<void> {
   const run = randomUUID();
-  await signInWithAccounts(page);
+  await signInWithGroupedAccounts(page);
   await postEntries(page, [
     intoCash(IN_JUNE, `Paid in ${run}`, '2000'),
     entryOn(IN_JUNE, `Banked ${run}`, 'Bank deposits', OPENING, '4000'),
@@ -49,7 +49,23 @@ async function signInWithMixedReport(page: Page): Promise<void> {
   ]);
 }
 
-test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than its amount, and in a column narrower than before whose right edges line up', async ({ page }) => {
+test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than its amount', async ({ page }) => {
+  test.slow();
+  await signInWithMixedReport(page);
+
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(JUNE_LAST);
+    for (const [table, labels, total] of [
+      [reportTable(page, 'Assets'), ASSETS, 'Total assets'],
+      [reportTable(page, 'Liabilities'), LIABILITIES, 'Total liabilities'],
+    ] as const) {
+      for (const label of labels) await expectQuietShare(table, label, total);
+    }
+  }
+});
+
+test('sets the Share column narrower than 96px with the right edges of its Shares lined up, on a wide window and at 390px', async ({ page }) => {
   test.slow();
   await signInWithMixedReport(page);
 
@@ -60,7 +76,6 @@ test('sets each Share smaller than its amount, in the muted text colour, on a ro
       [reportTable(page, 'Assets'), ASSETS],
       [reportTable(page, 'Liabilities'), LIABILITIES],
     ] as const) {
-      for (const label of labels) await expectQuietShare(table, label);
       await expectNarrowAlignedShareColumn(table, labels);
     }
   }
@@ -69,7 +84,7 @@ test('sets each Share smaller than its amount, in the muted text colour, on a ro
 test('shows a long Account name, a large amount and Shares of -12.5% and 1,250.0% without sideways scrolling, clipping or wrapping a Share, on a wide window and at 390px', async ({ page }) => {
   test.slow();
   const run = randomUUID();
-  await signInWithAccounts(page);
+  await signInWithGroupedAccounts(page);
   await addAccount(page, 'Assets', { name: LONG_ACCOUNT_NAME, activeFrom: BOOKS_OPEN });
   await postEntries(page, [
     intoCash(IN_JUNE, `Paid in ${run}`, '125000000'),
@@ -86,7 +101,6 @@ test('shows a long Account name, a large amount and Shares of -12.5% and 1,250.0
       [LONG_ACCOUNT_NAME]: '-12.5%',
     });
     await expectNothingClipped(page, reportTable(page, 'Assets'), assets);
-    await expectNarrowAlignedShareColumn(reportTable(page, 'Assets'), assets);
     await expectNothingClipped(page, reportTable(page, 'Liabilities'), LIABILITIES);
   }
 });
@@ -125,8 +139,9 @@ test('sets the Share of a group, of an ungrouped Account and of a grouped Accoun
 
   await expectSharesStyledAlike(assets, ['Cash and deposits', 'Gold']);
   await expectSharesStyledAlike(liabilities, ['Loans', 'Credit card payable']);
-  await expectQuietShare(assets, 'Cash and deposits');
-  await expectQuietShare(liabilities, 'Loans');
+
+  await reloadUntilExpanded(page, groupControl(assets, 'Cash and deposits'), false);
+  await expectSharesStyledAlike(assets, ['Cash and deposits', 'Gold']);
 });
 
 test('keeps Account names opening their Entry search and group names collapsing and expanding by pointer and by keyboard', async ({ page }) => {

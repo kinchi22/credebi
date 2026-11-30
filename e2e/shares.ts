@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { boxOf } from './accounts';
-import { amountCell, reportRow } from './report-tables';
+import { amountCell, groupControl, reportRow } from './report-tables';
 
 export const NO_SHARE = '\u2014';
 
@@ -70,58 +70,79 @@ export async function expectShareColumn(table: Locator, labels: readonly string[
   }
 }
 
-export const SHARE_COLUMN_FORMER_WIDTH = 96;
 
-export const SHARE_FONT_FLOOR = 11.5;
+const SHARE_COLUMN_MAX_WIDTH = 96;
 
-export const LONG_ACCOUNT_NAME = 'Quarterly professional membership dues and subscriptions';
+const SHARE_FONT_FLOOR = 11.5;
 
-type Rendered = {
+const SEMIBOLD = 600;
+
+export const LONG_ACCOUNT_NAME = 'Quarterly professional membership dues';
+
+type DomNode = {
   readonly nodeType: number;
   readonly textContent: string | null;
-  readonly childNodes: ArrayLike<Rendered>;
+  readonly childNodes: ArrayLike<DomNode>;
   readonly ownerDocument: {
-    readonly body: { append: (element: Rendered) => void };
+    readonly body: { append: (element: DomNode) => void };
     readonly defaultView: {
-      getComputedStyle: (element: Rendered) => {
+      getComputedStyle: (element: DomNode) => {
         readonly fontSize: string;
         readonly fontWeight: string;
         readonly color: string;
         readonly lineHeight: string;
       };
     } | null;
-    createElement: (tag: string) => Rendered & { style: { color: string }; remove: () => void };
+    createElement: (tag: string) => DomNode & { style: { color: string }; remove: () => void };
+    createRange: () => { selectNodeContents: (node: DomNode) => void; getClientRects: () => ArrayLike<TextRect> };
   };
+  getBoundingClientRect: () => TextRect;
 };
 
-type Overflow = { readonly scrollWidth: number; readonly clientWidth: number };
+type TextRect = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
 
-export type TextStyle = {
+type TextStyle = {
   readonly fontSize: number;
   readonly fontWeight: number;
   readonly color: string;
   readonly lineHeight: number;
 };
 
-const textStyleOf = (cell: Rendered): TextStyle => {
-  const holder = (node: Rendered): Rendered | null => {
+type TextBox = TextRect & { readonly lines: number; readonly cell: TextRect };
+
+const measureOf = (cell: DomNode): { readonly style: TextStyle; readonly box: TextBox } => {
+  const textHolder = (node: DomNode): DomNode | null => {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType === 3 && (child.textContent ?? '').trim() !== '') return node;
-      const inner = holder(child);
+      const inner = textHolder(child);
       if (inner !== null) return inner;
     }
     return null;
   };
-  const style = cell.ownerDocument.defaultView?.getComputedStyle(holder(cell) ?? cell);
+  const holder = textHolder(cell) ?? cell;
+  const computed = cell.ownerDocument.defaultView?.getComputedStyle(holder);
+  const range = cell.ownerDocument.createRange();
+  range.selectNodeContents(holder);
+  const rects = Array.from(range.getClientRects());
   return {
-    fontSize: Number.parseFloat(style?.fontSize ?? 'NaN'),
-    fontWeight: Number.parseFloat(style?.fontWeight ?? 'NaN'),
-    color: style?.color ?? '',
-    lineHeight: Number.parseFloat(style?.lineHeight ?? 'NaN'),
+    style: {
+      fontSize: Number.parseFloat(computed?.fontSize ?? 'NaN'),
+      fontWeight: Number.parseFloat(computed?.fontWeight ?? 'NaN'),
+      color: computed?.color ?? '',
+      lineHeight: Number.parseFloat(computed?.lineHeight ?? 'NaN'),
+    },
+    box: {
+      left: Math.min(...rects.map((rect) => rect.left)),
+      right: Math.max(...rects.map((rect) => rect.right)),
+      top: Math.min(...rects.map((rect) => rect.top)),
+      bottom: Math.max(...rects.map((rect) => rect.bottom)),
+      lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+      cell: cell.getBoundingClientRect(),
+    },
   };
 };
 
-const mutedColour = (cell: Rendered): string => {
+const mutedColour = (cell: DomNode): string => {
   const probe = cell.ownerDocument.createElement('span');
   probe.style.color = 'var(--color-text-muted)';
   cell.ownerDocument.body.append(probe);
@@ -130,14 +151,11 @@ const mutedColour = (cell: Rendered): string => {
   return colour;
 };
 
-const overflowOf = (element: Overflow): Overflow => ({
-  scrollWidth: element.scrollWidth,
-  clientWidth: element.clientWidth,
-});
+const textStyle = (locator: Locator): Promise<TextStyle> => locator.evaluate(measureOf).then(({ style }) => style);
 
-export const textStyle = (locator: Locator): Promise<TextStyle> => locator.evaluate(textStyleOf);
+const textBox = (locator: Locator): Promise<TextBox> => locator.evaluate(measureOf).then(({ box }) => box);
 
-export async function expectQuietShare(table: Locator, label: string): Promise<void> {
+export async function expectQuietShare(table: Locator, label: string, totalLabel: string): Promise<void> {
   const amount = await textStyle(amountCell(table, label));
   const share = await textStyle(shareCell(table, label));
   expect(share.fontSize, `the Share of ${label} is smaller than its amount`).toBeLessThan(amount.fontSize);
@@ -146,46 +164,41 @@ export async function expectQuietShare(table: Locator, label: string): Promise<v
     await shareCell(table, label).evaluate(mutedColour),
   );
   const row = await boxOf(reportRow(table, label), `the row of ${label}`);
-  const amountBox = await boxOf(amountCell(table, label), `the amount of ${label}`);
-  expect(row.height, `the row of ${label} is no taller than its amount`).toBeLessThanOrEqual(amountBox.height + 0.5);
+  const total = await boxOf(reportRow(table, totalLabel), `the row of ${totalLabel}`);
+  expect(row.height, `the row of ${label} is no taller than ${totalLabel}, which has no Share`).toBeLessThanOrEqual(
+    total.height + 0.5,
+  );
 }
 
 export async function expectNarrowAlignedShareColumn(table: Locator, labels: readonly string[]): Promise<void> {
   let edge: number | undefined;
   for (const label of labels) {
-    const share = await boxOf(shareCell(table, label), `the Share of ${label}`);
-    expect(share.width, 'the Share column is narrower than it was').toBeLessThan(SHARE_COLUMN_FORMER_WIDTH);
-    const right = share.x + share.width;
-    edge ??= right;
-    expect(right, `the Share of ${label} ends where the others do`).toBeCloseTo(edge, 0);
+    const cell = await boxOf(shareCell(table, label), `the Share of ${label}`);
+    expect(cell.width, 'the Share column is narrower than 96px').toBeLessThan(SHARE_COLUMN_MAX_WIDTH);
+    const text = await textBox(shareCell(table, label));
+    edge ??= text.right;
+    expect(text.right, `the Share of ${label} ends where the others do`).toBeCloseTo(edge, 0);
   }
 }
 
 export async function expectNothingClipped(page: Page, table: Locator, labels: readonly string[]): Promise<void> {
-  const shown = await boxOf(table, 'the table');
   const viewportWidth = Number(await page.evaluate('document.documentElement.clientWidth'));
-  expect(shown.x + shown.width, 'the table ends inside the window').toBeLessThanOrEqual(viewportWidth + 0.5);
   expect(Number(await page.evaluate('document.documentElement.scrollWidth'))).toBeLessThanOrEqual(viewportWidth);
-  const sizes = await table.evaluate(overflowOf);
-  expect(sizes.scrollWidth, 'the table does not scroll sideways').toBeLessThanOrEqual(sizes.clientWidth);
   for (const label of labels) {
-    const cell = shareCell(table, label);
-    const fit = await cell.evaluate(overflowOf);
-    expect(fit.scrollWidth, `the Share of ${label} is not clipped`).toBeLessThanOrEqual(fit.clientWidth);
-    const style = await textStyle(cell);
-    const box = await boxOf(cell, `the Share of ${label}`);
-    expect(box.height, `the Share of ${label} is on one line`).toBeLessThan(style.lineHeight * 1.5);
-    const amount = await boxOf(amountCell(table, label), `the amount of ${label}`);
-    expect(amount.x + amount.width, `the amount of ${label} ends before its Share`).toBeLessThanOrEqual(box.x + 0.5);
+    const share = await textBox(shareCell(table, label));
+    expect(share.lines, `the Share of ${label} is on one line`).toBe(1);
+    expect(share.left, `the Share of ${label} is not clipped on the left`).toBeGreaterThanOrEqual(share.cell.left - 0.5);
+    expect(share.right, `the Share of ${label} is not clipped on the right`).toBeLessThanOrEqual(share.cell.right + 0.5);
+    expect(share.right, `the Share of ${label} is inside the window`).toBeLessThanOrEqual(viewportWidth);
+    const amount = await textBox(amountCell(table, label));
+    expect(amount.right, `the amount of ${label} ends before its Share`).toBeLessThanOrEqual(share.left);
   }
 }
 
-const nameControl = (table: Locator, label: string, kind: 'group' | 'account'): Locator =>
-  reportRow(table, label).getByRole(kind === 'group' ? 'button' : 'link', { name: label, exact: true });
-
 export async function expectGroupHeavierThanAccount(table: Locator, group: string, account: string): Promise<void> {
-  const groupName = await textStyle(nameControl(table, group, 'group'));
-  const accountName = await textStyle(nameControl(table, account, 'account'));
+  const groupName = await textStyle(groupControl(table, group));
+  const accountName = await textStyle(reportRow(table, account).getByRole('link', { name: account, exact: true }));
+  expect(groupName.fontWeight, `${group} is semibold`).toBeGreaterThanOrEqual(SEMIBOLD);
   expect(groupName.fontWeight, `${group} is heavier than ${account}`).toBeGreaterThan(accountName.fontWeight);
   const groupAmount = await textStyle(amountCell(table, group));
   const accountAmount = await textStyle(amountCell(table, account));

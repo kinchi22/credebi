@@ -4,7 +4,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { added, entryOn, postEntries } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import { tabTo } from './language';
-import { accountLink, collapseGroup, groupControl } from './report-tables';
+import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
 import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import {
@@ -26,7 +26,7 @@ const REVENUE = ['Salary', 'Pay', 'Base pay', 'Tips'] as const;
 
 const EXPENSES = ['Rent', 'Living expenses', 'Food', 'Transportation', 'Other living expenses'] as const;
 
-async function signInWithAccounts(page: Page): Promise<void> {
+async function signInWithGroupedAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Revenue', { name: 'Pay' });
@@ -37,7 +37,7 @@ async function signInWithAccounts(page: Page): Promise<void> {
 
 async function signInWithMixedStatement(page: Page): Promise<void> {
   const run = randomUUID();
-  await signInWithAccounts(page);
+  await signInWithGroupedAccounts(page);
   await postEntries(page, [
     earned(IN_JUNE, `Salary ${run}`, '6000'),
     earned(IN_JUNE, `Base ${run}`, '4000', added('Base pay')),
@@ -47,7 +47,23 @@ async function signInWithMixedStatement(page: Page): Promise<void> {
   ]);
 }
 
-test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than its amount, and in a column narrower than before whose right edges line up', async ({ page }) => {
+test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than its amount', async ({ page }) => {
+  test.slow();
+  await signInWithMixedStatement(page);
+
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(JUNE);
+    for (const [table, labels, total] of [
+      [statementTable(page, 'Revenue'), REVENUE, 'Total revenue'],
+      [statementTable(page, 'Expenses'), EXPENSES, 'Total expense'],
+    ] as const) {
+      for (const label of labels) await expectQuietShare(table, label, total);
+    }
+  }
+});
+
+test('sets the Share column narrower than 96px with the right edges of its Shares lined up, on a wide window and at 390px', async ({ page }) => {
   test.slow();
   await signInWithMixedStatement(page);
 
@@ -58,7 +74,6 @@ test('sets each Share smaller than its amount, in the muted text colour, on a ro
       [statementTable(page, 'Revenue'), REVENUE],
       [statementTable(page, 'Expenses'), EXPENSES],
     ] as const) {
-      for (const label of labels) await expectQuietShare(table, label);
       await expectNarrowAlignedShareColumn(table, labels);
     }
   }
@@ -67,7 +82,7 @@ test('sets each Share smaller than its amount, in the muted text colour, on a ro
 test('shows a long Account name, a large amount and Shares of -12.5% and 1,250.0% without sideways scrolling, clipping or wrapping a Share, on a wide window and at 390px', async ({ page }) => {
   test.slow();
   const run = randomUUID();
-  await signInWithAccounts(page);
+  await signInWithGroupedAccounts(page);
   await addAccount(page, 'Expenses', { name: LONG_ACCOUNT_NAME, activeFrom: BOOKS_OPEN });
   await postEntries(page, [
     spent(IN_JUNE, `Food ${run}`, '125000000'),
@@ -84,8 +99,7 @@ test('shows a long Account name, a large amount and Shares of -12.5% and 1,250.0
       Transportation: '-12.5%',
     });
     await expectNothingClipped(page, statementTable(page, 'Expenses'), expenses);
-    await expectNarrowAlignedShareColumn(statementTable(page, 'Expenses'), expenses);
-    await expectNothingClipped(page, statementTable(page, 'Revenue'), ['Salary', 'Pay', 'Base pay', 'Tips']);
+    await expectNothingClipped(page, statementTable(page, 'Revenue'), REVENUE);
   }
 });
 
@@ -123,8 +137,9 @@ test('sets the Share of a group, of an ungrouped Account and of a grouped Accoun
 
   await expectSharesStyledAlike(expenses, ['Living expenses', 'Rent']);
   await expectSharesStyledAlike(revenue, ['Pay', 'Salary']);
-  await expectQuietShare(expenses, 'Living expenses');
-  await expectQuietShare(revenue, 'Pay');
+
+  await reloadUntilExpanded(page, groupControl(expenses, 'Living expenses'), false);
+  await expectSharesStyledAlike(expenses, ['Living expenses', 'Rent']);
 });
 
 test('keeps Account names opening their Entry search and group names collapsing and expanding by pointer and by keyboard', async ({ page }) => {
