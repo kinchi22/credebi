@@ -10,5 +10,6 @@ export const typeClasses: Readonly<Record<TypeStepName, string>> = {
   'body-dense': 'text-body-dense font-sans',
   label: 'text-label font-sans uppercase',
   figure: 'text-figure font-mono tabular-nums',
+  'figure-sm': 'text-figure-sm font-mono tabular-nums',
   date: 'text-date font-mono tabular-nums',
 };

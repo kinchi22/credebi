@@ -146,7 +146,7 @@ function StatementSkeletonRow(): ReactNode {
     <div className="flex min-h-control items-center gap-3">
       <SkeletonLine className="w-2/5" />
       <SkeletonLine className="ml-auto w-1/5" />
-      <SkeletonLine className="w-24" />
+      <SkeletonLine className="w-10" />
     </div>
   );
 }

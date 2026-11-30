@@ -131,6 +131,12 @@ typography:
     fontWeight: 400
     lineHeight: 20px
     fontFeature: '"tnum" 1'
+  figure-sm:
+    fontFamily: IBM Plex Mono
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 20px
+    fontFeature: '"tnum" 1'
   date:
     fontFamily: IBM Plex Mono
     fontSize: 13px
@@ -423,6 +429,7 @@ Difference that is not zero, is IBM Plex Mono Medium, weight 500
 | `body-dense` | IBM Plex Sans Regular  | 13 / 20            |                |                  |
 | `label`      | IBM Plex Sans SemiBold | 11.5 / 16          | 0.04em         | capitals         |
 | `figure`     | IBM Plex Mono Regular  | 14 / 20            |                | tabular numerals |
+| `figure-sm`  | IBM Plex Mono Regular  | 12 / 20            |                | tabular numerals |
 | `date`       | IBM Plex Mono Regular  | 13 / 20            |                | tabular numerals |
 
 Each step is a Tailwind `text-<step>` utility, which sets its size, line height,
@@ -1096,8 +1103,9 @@ numerals.
   and its colour.
   Each Account row, Account group row and grouped Account row of `Revenue`,
   `Expenses`, `Assets` and `Liabilities` carries a second figure after the
-  amount, its Share: right-aligned in a cell of fixed width, 96px, wide enough
-  for `1,250.0%`, in `figure` and `text-muted`, never wrapped, at every width.
+  amount, its Share: right-aligned in a cell only as wide as its table's widest
+  Share, 8px after the amount, in `figure-sm` and `text-muted`, never wrapped,
+  at every width; tables side by side may differ in Share width.
   It reads with one decimal and a percent sign, and an em dash while its type's
   total is 0. A total row and the `Totals` panel carry none. Each section table
   also has a visually hidden header row naming the name, the amount and the
@@ -1287,7 +1295,7 @@ numerals.
   own frame: the panel, the table header, the row height and the field layout
   it will have, so the content takes its place without the page moving. Where
   the count is unknown it draws three rows. A statement table's row draws a
-  name line, an amount line and a 96px Share line after them. It does not move, so it adds
+  name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
   nothing to the motion list and has no reduced-motion variant. The section
   carries `aria-busy` and holds one visually hidden `role="status"` message
   naming what is loading; every block is hidden from assistive technology.
