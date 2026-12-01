@@ -32,7 +32,7 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
   maxFailures: isStrictCI ? 10 : 0,
-  globalTimeout: isStrictCI ? 28 * 60_000 : 0,
+  globalTimeout: isStrictCI ? 2 * 60_000 : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
     ...(isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),
