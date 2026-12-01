@@ -5,7 +5,7 @@ import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
 import { AmountRow } from './amount-row';
 
-const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-medium';
+const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-semibold';
 const CHEVRON = 'inline-flex shrink-0 text-text-muted';
 
 export type StatementGroupAccount = {

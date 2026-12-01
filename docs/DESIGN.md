@@ -131,6 +131,12 @@ typography:
     fontWeight: 400
     lineHeight: 20px
     fontFeature: '"tnum" 1'
+  figure-sm:
+    fontFamily: IBM Plex Mono
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 20px
+    fontFeature: '"tnum" 1'
   date:
     fontFamily: IBM Plex Mono
     fontSize: 13px
@@ -408,8 +414,8 @@ active Sidebar link, the entry form's Date, Title and Memo labels, an Account
 group's caption and a chosen chip in the Account picker alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
-monospaced. A figure that must stand out, such as an Entry's total or a
-Difference that is not zero, is IBM Plex Mono Medium, weight 500
+monospaced. A figure that must stand out, such as an Entry's total, a
+Difference that is not zero or an Account group's subtotal on the reports, is IBM Plex Mono Medium, weight 500
 (`font-medium`), never bold. Nothing is set below 11.5px.
 
 | Step         | Face                   | Size / line height | Letter spacing | Also             |
@@ -423,6 +429,7 @@ Difference that is not zero, is IBM Plex Mono Medium, weight 500
 | `body-dense` | IBM Plex Sans Regular  | 13 / 20            |                |                  |
 | `label`      | IBM Plex Sans SemiBold | 11.5 / 16          | 0.04em         | capitals         |
 | `figure`     | IBM Plex Mono Regular  | 14 / 20            |                | tabular numerals |
+| `figure-sm`  | IBM Plex Mono Regular  | 12 / 20            |                | tabular numerals |
 | `date`       | IBM Plex Mono Regular  | 13 / 20            |                | tabular numerals |
 
 Each step is a Tailwind `text-<step>` utility, which sets its size, line height,
@@ -1096,8 +1103,9 @@ numerals.
   and its colour.
   Each Account row, Account group row and grouped Account row of `Revenue`,
   `Expenses`, `Assets` and `Liabilities` carries a second figure after the
-  amount, its Share: right-aligned in a cell of fixed width, 96px, wide enough
-  for `1,250.0%`, in `figure` and `text-muted`, never wrapped, at every width.
+  amount, its Share: right-aligned in a cell only as wide as its table's widest
+  Share, 8px after the amount, in `figure-sm` and `text-muted`, never wrapped,
+  at every width; tables side by side may differ in Share width.
   It reads with one decimal and a percent sign, and an em dash while its type's
   total is 0. A total row and the `Totals` panel carry none. Each section table
   also has a visually hidden header row naming the name, the amount and the
@@ -1105,7 +1113,8 @@ numerals.
   An Account's name is a link to its Entry search, set as the name is, Regular
   in `text`, with no underline or accent at rest or under the pointer, only the
   pointing-hand cursor under it, and the `focus` ring on keyboard focus.
-  An Account group's row holds its name in medium and its subtotal, and its
+  An Account group's row holds its name in semibold and its subtotal in
+  medium, weight 500 (`font-medium`), whether expanded or collapsed, and its
   Accounts follow it, their names indented 16px; their hairlines and amounts
   are an Account row's. The group's name is one button as wide as its cell,
   named by the name alone, followed by a 16px chevron in `text-muted`, hidden
@@ -1287,7 +1296,7 @@ numerals.
   own frame: the panel, the table header, the row height and the field layout
   it will have, so the content takes its place without the page moving. Where
   the count is unknown it draws three rows. A statement table's row draws a
-  name line, an amount line and a 96px Share line after them. It does not move, so it adds
+  name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
   nothing to the motion list and has no reduced-motion variant. The section
   carries `aria-busy` and holds one visually hidden `role="status"` message
   naming what is loading; every block is hidden from assistive technology.

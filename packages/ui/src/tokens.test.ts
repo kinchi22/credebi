@@ -456,6 +456,7 @@ describe('the type scale', () => {
         caps: true,
       },
       figure: { ...mono, fontSize: 14, lineHeight: 20 },
+      'figure-sm': { ...mono, fontSize: 12, lineHeight: 20 },
       date: { ...mono, fontSize: 13, lineHeight: 20 },
     });
   });

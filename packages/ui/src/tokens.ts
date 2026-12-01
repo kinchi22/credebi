@@ -208,6 +208,7 @@ export type TypeStepName =
   | 'body-dense'
   | 'label'
   | 'figure'
+  | 'figure-sm'
   | 'date';
 
 export const typeScale: Readonly<Record<TypeStepName, TypeStep>> = {
@@ -282,6 +283,14 @@ export const typeScale: Readonly<Record<TypeStepName, TypeStep>> = {
   figure: {
     fontFamily: fontFaces.mono,
     fontSize: 14,
+    lineHeight: 20,
+    fontWeight: 400,
+    caps: false,
+    tabularNumerals: true,
+  },
+  'figure-sm': {
+    fontFamily: fontFaces.mono,
+    fontSize: 12,
     lineHeight: 20,
     fontWeight: 400,
     caps: false,
