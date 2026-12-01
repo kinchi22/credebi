@@ -28,6 +28,7 @@ export type ModalDialog = {
 
 export type ModalDialogOptions = {
   readonly closesWhenWide: boolean;
+  readonly modal?: boolean;
 };
 
 const SHEET: ModalDialogOptions = { closesWhenWide: true };
@@ -48,7 +49,7 @@ function useCloseWhenWide(close: () => void, closesWhenWide: boolean): void {
   }, [close, closesWhenWide]);
 }
 
-export function useModalDialog({ closesWhenWide }: ModalDialogOptions = SHEET): ModalDialog {
+export function useModalDialog({ closesWhenWide, modal = true }: ModalDialogOptions = SHEET): ModalDialog {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -78,7 +79,11 @@ export function useModalDialog({ closesWhenWide }: ModalDialogOptions = SHEET): 
       const element = dialog.current;
       if (element === null || element.open) return false;
       opener.current = from;
-      element.showModal();
+      if (modal) {
+        element.showModal();
+      } else {
+        element.show();
+      }
       setOpen(true);
       return true;
     },
