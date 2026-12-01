@@ -365,8 +365,10 @@ export const ko = {
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',
   },
   datePresets: {
-    title: '기간 프리셋',
     choosePeriod: '기간 선택',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: '이전',
+    nextYears: '다음',
     close: '닫기',
     categories: {
       year: '연도',

@@ -367,8 +367,10 @@ export const ja = {
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',
   },
   datePresets: {
-    title: '期間のプリセット',
     choosePeriod: '期間を選択',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: '前へ',
+    nextYears: '次へ',
     close: '閉じる',
     categories: {
       year: '年',

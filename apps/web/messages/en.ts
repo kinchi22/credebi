@@ -348,8 +348,10 @@ export const en = {
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',
   },
   datePresets: {
-    title: 'Date presets',
     choosePeriod: 'Choose a period',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: 'Previous',
+    nextYears: 'Next',
     close: 'Close',
     categories: {
       year: 'Year',

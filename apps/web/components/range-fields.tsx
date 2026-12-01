@@ -5,7 +5,7 @@ import { monthRangeOf, type DayRange, type PresetGranularity } from '@repo/core/
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
-import { DatePresets, DatePresetsSheet } from './date-presets';
+import { DatePresets } from './date-presets';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
 
@@ -97,7 +97,7 @@ export function RangeFields({
     <>
       <div
         ref={fields}
-        className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 wide:contents"
+        className="grid w-full grid-cols-2 items-end gap-3 wide:contents"
       >
         <div className={FIELD}>
           <label htmlFor={`${id}-from`}>{t('from')}</label>
@@ -121,12 +121,10 @@ export function RangeFields({
             today={today}
           />
         </div>
-        <DatePresetsSheet granularity={granularity} today={today} onChoose={submitPreset} />
+        <DatePresets granularity={granularity} today={today} onChoose={submitPreset} />
       </div>
 
       {children}
-
-      <DatePresets granularity={granularity} today={today} onChoose={submitPreset} />
     </>
   );
 }

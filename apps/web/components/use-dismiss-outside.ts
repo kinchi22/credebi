@@ -1,8 +1,12 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect } from 'react';
+
+export type Containing = {
+  readonly contains: (node: Node) => boolean;
+};
 
 export function useDismissOutside(
   open: boolean,
-  root: RefObject<HTMLElement | null>,
+  root: { readonly current: Containing | null },
   dismiss: () => void,
 ): void {
   useEffect(() => {

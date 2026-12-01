@@ -767,30 +767,36 @@ numerals.
   spare width. Title is the search form's field size, `body-sm` with a plain
   label, as its neighbours are, and offers the same Title suggestions as the
   entry form.
-- **Date presets.** A row of secondary buttons, `Year`, `Quarter`, `Month`
-  and `Relative`, below a `border` hairline at the foot of the Entry search
-  form, from `wide` up. Each opens its choices on hover in a `surface` panel
-  with a `border` edge and no shadow, one row per year, scrolled to the year of
-  today. The year, quarter and month that hold today are set in `accent-text`,
-  semibold and underlined in `accent`; a Relative choice never is. No choice is
-  marked as chosen: From and To state the range. Below `wide` the row is not
-  shown: a secondary button holding a bolt icon, not a calendar, so that the only calendar on a range form is each field's own, named `Choose a period`,
-  sits beside From and To and opens the presets as a full-screen modal dialog on
-  the `ground`. The button is an Icon button: square, 36px, as tall as From
-  and To, with an Input's edge. A `surface` bar holds its title and a
-  close icon, and below it the four categories are tabs running the sheet's
-  full width with no side padding, the shown one underlined in `accent` and set
-  in `accent-text`, semibold. A touch swipe across the choices moves one tab,
-  as a swipe does in the Account sheet, the incoming panel sliding in as the
-  Account picker's does, and never wraps from `Relative` to `Year` or back.
-  Each tab lists its choices as the panel does, with each year above its row;
-  choosing one closes the sheet. Escape or the close icon closes it without
-  choosing, and focus returns to the button. The Income statement's `Statement
-  period` form and the Assets and liabilities trend's `Trend range` form carry
-  the same presets, laid out the same. On the trend they are month by month: a
-  choice fills From month and To month with the calendar months it covers, and
-  Relative offers the last, the next and either side of 3, 6, 12, 24 and 36
-  months, each counting the current month.
+- **Date presets.** One secondary button, holding a bolt icon, not a calendar,
+  so that the only calendar on a range form is each field's own, and for now
+  the text `Choose a period`, sits beside From and To on every width, on Entry
+  search, the Income statement's `Statement period` form and the Assets and
+  liabilities trend's `Trend range` form. A long name is truncated on the
+  button. Below `wide` it runs the form's full width under From and To. It
+  opens the picker by click, tap, Enter or Space, never by hover. From `wide`
+  up the picker is a popover 6px under the button, a `surface` panel with a
+  `border` edge and no shadow; below `wide` it is a compact sheet rising from
+  the foot of the page on the `ground`, a `surface` bar holding `Choose a
+  period` and a close icon, so the page above it stays in view. Four tabs run
+  the picker's full width, `Year`, `Quarter`, `Month` and `Relative`, the shown
+  one underlined in `accent` and set in `accent-text`, semibold; the picker
+  opens on `Month`. A touch swipe across the choices moves one tab, as a swipe
+  does in the Account sheet, the incoming panel sliding in as the Account
+  picker's does, and never wraps from `Relative` to `Year` or back. Nothing
+  scrolls. `Year` shows twelve years in rows of four, between a `Previous` and
+  a `Next` chevron, paging by twelve years from 0001 to 9999. `Quarter` and
+  `Month` follow the Month input's grid: one year between a `Previous year` and
+  a `Next year` chevron, then the four quarters or the twelve months in rows of
+  four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
+  `Jun`. `Relative` lists its choices as before. The year, quarter and month
+  that hold today are set in `accent-text`, semibold and underlined in
+  `accent`; a Relative choice never is. Arrows move across the tabs and across
+  the choices. Choosing a choice fills From and To, submits the form and closes
+  the picker; moving between tabs, years and pages changes nothing. Escape, a
+  click or tap outside, or the close icon closes it without choosing, and focus
+  returns to the button. On the trend a choice fills From month and To month
+  with the calendar months it covers, and Relative offers the last, the next and
+  either side of 3, 6, 12, 24 and 36 months, each counting the current month.
 - **Account picker.** From `wide` up the Accounts to choose from sit right of
   the entry form in a `ground` panel with a `border` edge, the `panel` radius
   and the `lift` shadow. At its top a
@@ -866,7 +872,7 @@ numerals.
   the row's end once it has one. From `wide` up the row is not a button and
   shows the chosen Account the same way. A `surface` bar holds the sheet's title and, in
   Multi-line mode, `Done`, a primary button, or in Two-line mode the close
-  icon, as the Date presets sheet's; below it Debit and Credit are tabs drawn as
+  icon, as the Date presets sheet's bar is; below it Debit and Credit are tabs drawn as
   the Date presets sheet's, then a `Find an account` search field, then the
   shown Side's Accounts grouped by Account type in that Side's order, as the
   Account picker's, narrowed to those whose name
@@ -1182,7 +1188,7 @@ numerals.
   its redirect host in `text-muted`; its danger button is `Revoke`.
 - **Edit entry dialog.** `Edit entry`, opened by an Entry's `Edit`, holds the
   entry form filled with the Entry. Below `wide` it is a full-screen modal
-  dialog on the `ground`, as the Date presets sheet is: a `surface` bar holds
+  dialog on the `ground`: a `surface` bar holds
   its title and a close icon named `Close`, and the form scrolls below it. From
   `wide` up it is centred over a `ground-dark` scrim at 60%, a `surface` panel
   with a `border` edge, as wide as the page content -- its edges on the page's
