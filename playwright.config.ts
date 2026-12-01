@@ -30,6 +30,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
+  maxFailures: isCI && !isAdvisory && !isLiveness ? 10 : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
     ...(isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),

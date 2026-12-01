@@ -519,7 +519,14 @@ green gate on one commit. Into `main` and on `main` the workflow runs one strict
 leg, the whole suite with two retries, under `E2E build`, with a 35-minute
 budget: a green run takes up to about 19 minutes, and one that fails widely and
 retries each failure still has to reach Playwright's final tally rather than be
-cancelled before it. The legs come from the
+cancelled before it. Its test step has 30 of those minutes: a step that runs
+out fails, where a job that runs out is cancelled, which shows no red, sends no
+failure notification and need not upload the report, so the step ends first and
+the upload still runs. The strict run also stops once 10 tests have failed every
+attempt: a defect that breaks the suite widely then shows red in about three
+minutes, with its tally and report, instead of after the budget. A flaky test
+passes on a retry and does not count. Neither limit applies to an advisory leg,
+which must run every spec to compare it. The legs come from the
 matrix rather than from jobs behind `if:`, because a skipped job still reports
 a success under its name.
 
