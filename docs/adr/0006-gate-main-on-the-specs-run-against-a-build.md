@@ -48,10 +48,14 @@ enforces validating the environment at first use rather than at import.
 
 ## Decision
 
-**`E2E build` is the merge gate.** It is the one job in
+**`E2E build` is the merge gate.** It is the run of
 `.github/workflows/e2e-build.yml`, a workflow triggered by `pull_request` with
 `branches: [main]` and by push to `main` and to `milestone/**`: install, install
-Chromium and WebKit (ADR-0029), `pnpm build`, then `pnpm test:e2e`.
+Chromium and WebKit (ADR-0029), `pnpm build`, then `pnpm test:e2e`, split by
+`--shard` across four legs. A second job waits for them, merges their reports
+and carries the name `E2E build`, passing only when every shard passed: a
+required check's name must resolve to one run, and the suite on one runner had
+reached its time budget (#1019).
 `playwright.config.ts` already starts `next start` when `E2E_BASE_URL` is unset,
 so no server step is added.
 The job depends on no deployment.

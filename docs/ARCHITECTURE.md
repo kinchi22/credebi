@@ -515,17 +515,27 @@ Every check name is distinct from `E2E build`, which is what the `main` ruleset
 requires, because a required check's name must resolve to one run: a
 milestone's last commit is both the tip of the branch and the head of the
 integration pull request, so a shared name would put red advisory runs and the
-green gate on one commit. Into `main` and on `main` the workflow runs one strict
-leg, the whole suite with two retries, under `E2E build`, with a 35-minute
-budget: a green run takes up to about 19 minutes, and one that fails widely and
-retries each failure still has to reach Playwright's final tally rather than be
-cancelled before it. Playwright stops the strict run itself after 28 minutes,
+green gate on one commit. Into `main` and on `main` the workflow runs the whole
+suite with two retries, split by Playwright's `--shard` across four strict legs,
+`E2E build (shard 1/4)` to `E2E build (shard 4/4)`: unsharded, a green run took
+up to about 19 minutes, most of it the suite on two workers, and each shard
+repeats only the few minutes of preparation. Each shard writes a blob report.
+The second job, `e2e-build-result`, carries the required name `E2E build`: it
+waits for every leg, merges the blob reports into the one HTML report
+`playwright-report-build`, and fails unless every leg succeeded. It never skips,
+since a skipped job reports a success under a name it never resolved, so on a
+milestone event, which runs no strict leg, it is named
+`E2E build (advisory, nothing to merge)` and runs nothing. That second job is
+the one exception to the legs coming from one matrix. Each shard has a 35-minute
+budget: one that fails widely and retries each failure still has to reach
+Playwright's final tally rather than be cancelled before it. Playwright stops a
+shard's run itself after 28 minutes,
 failing it and writing its tally and report, and its step has 30: a step that
 runs out fails, where a job that runs out is cancelled, which shows no red and
 sends no failure notification. A step killed at its limit writes no report, so
-Playwright's own limit ends first. The strict run also stops once 10 tests have failed every
-attempt: a defect that breaks the suite widely then shows red in about three
-minutes, with its tally and report, instead of after the budget. A flaky test
+Playwright's own limit ends first. A shard also stops once 10 of its tests have
+failed every attempt: a defect that breaks the suite widely then shows red in a
+few minutes, with its tally and report, instead of after the budget. A flaky test
 passes on a retry and does not count. Neither limit applies to an advisory leg,
 which must run every spec to compare it. The legs come from the
 matrix rather than from jobs behind `if:`, because a skipped job still reports

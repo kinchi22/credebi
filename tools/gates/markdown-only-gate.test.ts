@@ -169,8 +169,21 @@ describe('what a Markdown-only pull request skips in e2e-build.yml', () => {
   it('runs the job, so it resolves its own name, and skips every step', () => {
     expect(job).toContain('needs: classify\n');
     expect(job).toContain('if: ${{ !cancelled() }}\n');
-    expect(job).toContain("|| 'E2E build' }}");
+    expect(job).toContain("|| format('E2E build (shard {0}/4)', matrix.shard) }}");
     expect(steps.length).toBeGreaterThan(0);
     for (const step of steps) expect(step).toContain(MARKDOWN_ONLY);
+  });
+
+  it('runs the required result, so it resolves its own name, and skips all but its verdict on the skipped shards', () => {
+    const result = jobBlock(workflow('e2e-build.yml'), 'e2e-build-result');
+    const resultSteps = result.slice(result.indexOf('\n    steps:\n')).split(/\n {6}- /).slice(1);
+    const [verdict, ...rest] = [...resultSteps].reverse();
+
+    expect(result).toContain('if: ${{ !cancelled() }}\n');
+    expect(result).toContain("&& 'E2E build'\n");
+    expect(verdict).toContain('name: Require every shard to pass\n');
+    expect(verdict).not.toContain(MARKDOWN_ONLY);
+    expect(rest.length).toBeGreaterThan(0);
+    for (const step of rest) expect(step).toContain(MARKDOWN_ONLY);
   });
 });

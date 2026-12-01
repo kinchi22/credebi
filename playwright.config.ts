@@ -35,7 +35,7 @@ export default defineConfig({
   globalTimeout: isStrictCI ? 28 * 60_000 : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
-    ...(isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),
+    ...(isStrictCI ? [['blob']] as const : isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),
     ...(isAdvisory ? [['json']] as const : []),
   ],
   use: {

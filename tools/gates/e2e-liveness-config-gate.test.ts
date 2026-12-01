@@ -24,14 +24,14 @@ describe('the E2E liveness configuration', () => {
 });
 
 describe('the strict and advisory E2E configuration', () => {
-  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, and records a trace on the first retry', () => {
+  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, records a trace on the first retry and writes a blob report for merging', () => {
     const config = playwrightConfigFor({ CI: 'true' });
 
     expect(config.retries).toBe(2);
     expect(config.use?.trace).toBe('on-first-retry');
     expect(config.maxFailures).toBe(10);
     expect(config.globalTimeout).toBe(28 * 60_000);
-    expect(config.reporter).toEqual([['github'], ['html', { open: 'never' }]]);
+    expect(config.reporter).toEqual([['github'], ['blob']]);
   });
 
   it('runs each test once outside CI and lists the results', () => {
