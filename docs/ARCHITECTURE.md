@@ -516,7 +516,10 @@ requires, because a required check's name must resolve to one run: a
 milestone's last commit is both the tip of the branch and the head of the
 integration pull request, so a shared name would put red advisory runs and the
 green gate on one commit. Into `main` and on `main` the workflow runs one strict
-leg, the whole suite with two retries, under `E2E build`. The legs come from the
+leg, the whole suite with two retries, under `E2E build`, with a 35-minute
+budget: a green run takes up to about 19 minutes, and one that fails widely and
+retries each failure still has to reach Playwright's final tally rather than be
+cancelled before it. The legs come from the
 matrix rather than from jobs behind `if:`, because a skipped job still reports
 a success under its name.
 

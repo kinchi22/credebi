@@ -225,8 +225,9 @@ describe('the E2E build workflow', () => {
     expect(job).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n/);
   });
 
-  it('gives each leg its own 20-minute budget, preparation included, and lets neither cancel the other', () => {
-    expect(job).toMatch(/\n {4}timeout-minutes: 20\n/);
+  it('gives the strict leg a 35-minute budget and each advisory leg its own 20, preparation included, and lets neither cancel the other', () => {
+    const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
+    expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);
     expect(job).toMatch(/\n {4}strategy:\n {6}fail-fast: false\n/);
     expect(job).not.toMatch(/\n {4}continue-on-error:/);
     expect(workflow.match(/\n {2}[\w-]+:\n {4}(name|runs-on|needs):/g)).toHaveLength(1);
