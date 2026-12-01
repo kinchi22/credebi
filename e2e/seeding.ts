@@ -24,7 +24,7 @@ export async function withSession<Result>(
   use: (api: APIRequestContext) => Promise<Result>,
 ): Promise<Result> {
   const { origin } = new URL(page.url());
-  const cookies = await page.context().cookies(origin);
+  const cookies = await page.context().cookies();
   const bypassSecret = process.env['VERCEL_AUTOMATION_BYPASS_SECRET'] ?? '';
   const session = cookies.find(({ name }) => name === SESSION_COOKIE);
   expect(session, 'seeding needs a signed-in User').toBeDefined();
