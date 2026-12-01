@@ -699,7 +699,8 @@ for (const screen of SCREENS) {
       test(`reads every string of the picker in ${language}`, async ({ page }) => {
         await useLanguage(page, language);
         await page.setViewportSize(WIDE);
-        await startAt(page, screen, TODAY);
+        await fixToday(page, TODAY);
+        await page.goto(screen.rangePath(screen.custom[0], screen.custom[1]));
         const name = TRIGGER_IN[language];
         const button = page.getByRole('main').getByRole('button', { name: wholeName(name) });
         await expect(button).toBeVisible();
