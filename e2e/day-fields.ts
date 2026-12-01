@@ -22,6 +22,7 @@ export const DAY_FIELDS: readonly DayField[] = [
     open: async (page: Page): Promise<Locator> => {
       const memo = `Dated ${randomUUID()}`;
       await postEntries(page, [twoLine({ day: DAY, memo })]);
+      await page.goto('/entries');
       const dialog = await openEditEntry(listedEntry(page, memo));
       return dialog.getByLabel('Date', { exact: true });
     },
