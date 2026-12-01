@@ -146,7 +146,7 @@ export function DigitField({
           className={`${className} w-full min-w-0`}
           style={withPicker ? { paddingRight: BUTTON_ROOM } : undefined}
         />
-        <input type="hidden" name={name} value={kept} />
+        <input type="hidden" name={name} value="" />
         {unit.rules.map((digits) => (
           <span
             key={digits}
