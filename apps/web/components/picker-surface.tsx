@@ -96,13 +96,16 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const closeSheet = sheet.close;
   const dismissOutside = useCallback((): void => {
     closePopover();
+    if (!floating) {
+      return;
+    }
     closeSheet();
     setTimeout(() => {
       if (document.activeElement === null || document.activeElement === document.body) {
         trigger.current?.focus();
       }
     }, 0);
-  }, [closePopover, closeSheet]);
+  }, [closePopover, closeSheet, floating]);
 
   const [together] = useState<{ readonly current: Containing }>(() => ({
     current: {
@@ -110,7 +113,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
     },
   }));
 
-  useDismissOutside(floating && (popoverOpen || sheet.open), together, dismissOutside);
+  useDismissOutside(popoverOpen || (floating && sheet.open), together, dismissOutside);
   useClosedWhenNarrow(closePopover);
 
   const open = (opener: HTMLButtonElement, start: string | undefined): void => {
@@ -185,7 +188,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
 
 const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"])';
 
-function keepTabInside(event: KeyboardEvent<HTMLDivElement>): void {
+function keepTabInside(event: KeyboardEvent<HTMLElement>): void {
   if (event.key !== 'Tab') {
     return;
   }
@@ -262,6 +265,7 @@ export function PickerPanel({
         id={popoverStart === undefined ? controls : undefined}
         aria-labelledby={titleId}
         data-scroll-lock={floating ? '' : undefined}
+        onKeyDown={floating ? keepTabInside : undefined}
         onClick={sheet.closeOnScrim}
         className={`mx-0 mt-auto mb-0 max-h-none w-full max-w-none overflow-hidden rounded-t-panel border-0 bg-ground p-0 text-text backdrop:bg-ground-dark/60 ${floating ? FLOATING_SHEET : ''}`}
       >
