@@ -42,15 +42,21 @@ export type {
 export {
   RELATIVE_DIRECTIONS,
   currentPeriod,
+  appliedPreset,
+  monthPreset,
   monthPresets,
+  quarterPreset,
   quarterPresets,
   relativeMonthPresets,
   relativePresets,
+  yearPreset,
   yearPresets,
 } from './domain/date-presets';
 export type {
   CurrentPeriod,
   MonthPreset,
+  PresetChoice,
+  PresetGranularity,
   PresetRow,
   Quarter,
   QuarterPreset,
