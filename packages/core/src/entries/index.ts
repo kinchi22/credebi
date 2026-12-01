@@ -41,14 +41,15 @@ export type {
 } from './domain/assets-and-liabilities-trend';
 export {
   RELATIVE_DIRECTIONS,
-  currentPeriod,
   appliedPreset,
+  currentPeriod,
   monthPreset,
   monthPresets,
   quarterPreset,
   quarterPresets,
   relativeMonthPresets,
   relativePresets,
+  relativePresetsFor,
   yearPreset,
   yearPresets,
 } from './domain/date-presets';
