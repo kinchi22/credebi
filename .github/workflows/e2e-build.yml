@@ -195,6 +195,7 @@ jobs:
       # placeholders, not secrets.
       - name: 7. test:e2e
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'strict' }}
+        timeout-minutes: 30
         run: pnpm test:e2e
         env:
           DATABASE_URL: postgres://e2e:e2e@127.0.0.1:5432/e2e

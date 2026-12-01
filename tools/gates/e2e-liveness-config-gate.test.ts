@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { playwrightConfigFor } from './playwright-config';
 
 describe('the E2E liveness configuration', () => {
-  it('limits action waits when liveness is requested', () => {
+  it('limits action waits and never stops early when liveness is requested', () => {
     const config = playwrightConfigFor({ E2E_LIVENESS: '1', E2E_BASE_URL: 'http://127.0.0.1:4321' });
 
     expect(config.use?.actionTimeout).toBe(1000);
+    expect(config.maxFailures).toBe(0);
+    expect(config.globalTimeout).toBe(0);
     expect(config.timeout).toBeUndefined();
     expect(config.expect?.timeout).toBeUndefined();
   });
@@ -22,11 +24,13 @@ describe('the E2E liveness configuration', () => {
 });
 
 describe('the strict and advisory E2E configuration', () => {
-  it('retries a failing test twice in CI and records a trace on the first retry', () => {
+  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, and records a trace on the first retry', () => {
     const config = playwrightConfigFor({ CI: 'true' });
 
     expect(config.retries).toBe(2);
     expect(config.use?.trace).toBe('on-first-retry');
+    expect(config.maxFailures).toBe(10);
+    expect(config.globalTimeout).toBe(28 * 60_000);
     expect(config.reporter).toEqual([['github'], ['html', { open: 'never' }]]);
   });
 
@@ -34,6 +38,8 @@ describe('the strict and advisory E2E configuration', () => {
     const config = playwrightConfigFor({});
 
     expect(config.retries).toBe(0);
+    expect(config.maxFailures).toBe(0);
+    expect(config.globalTimeout).toBe(0);
     expect(config.use?.trace).toBe('on-first-retry');
     expect(config.reporter).toEqual([['list']]);
   });
@@ -42,12 +48,15 @@ describe('the strict and advisory E2E configuration', () => {
     { mode: 'CI', env: { CI: 'true' }, reporter: [['github'], ['html', { open: 'never' }], ['json']] },
     { mode: 'local', env: {}, reporter: [['list'], ['html', { open: 'never' }], ['json']] },
   ])(
-    'runs each advisory test once in $mode, keeps its first failed trace and writes HTML and JSON reports',
+    'runs every advisory test once in $mode, never stopping early, keeps its first failed trace and writes HTML and JSON reports',
     ({ env, reporter }) => {
       const config = playwrightConfigFor({ ...env, E2E_ADVISORY: '1' });
 
       expect(config.retries).toBe(0);
       expect(config.use?.trace).toBe('retain-on-first-failure');
+      expect(config.maxFailures).toBe(0);
+      expect(config.globalTimeout).toBe(0);
+    expect(config.globalTimeout).toBe(0);
       expect(config.reporter).toEqual(reporter);
     },
   );

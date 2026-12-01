@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './run-gate';
+import { playwrightConfigFor } from './playwright-config';
 
 const workflow = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'e2e-build.yml'), 'utf8');
 
@@ -228,6 +229,16 @@ describe('the E2E build workflow', () => {
   it('gives the strict leg a 35-minute budget and each advisory leg its own 20, preparation included, and lets neither cancel the other', () => {
     const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
     expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);
+  });
+
+  it('lets Playwright stop a strict run and write its report before its 30-minute step fails, inside the job budget', () => {
+    const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
+    const strict = required(field(stepNamed('7. test:e2e'), 'timeout-minutes'), 'the strict step budget');
+
+    expect(Number(strict)).toBe(30);
+    expect(playwrightConfigFor({ CI: 'true' }).globalTimeout).toBeLessThan(Number(strict) * 60_000);
+    expect(Number(strict)).toBeLessThan(Number(interpolate(budget, { matrix: { suite: 'strict' } })));
+    expect(field(stepNamed('7. test:e2e:advisory'), 'timeout-minutes')).toBeUndefined();
     expect(job).toMatch(/\n {4}strategy:\n {6}fail-fast: false\n/);
     expect(job).not.toMatch(/\n {4}continue-on-error:/);
     expect(workflow.match(/\n {2}[\w-]+:\n {4}(name|runs-on|needs):/g)).toHaveLength(1);
@@ -260,7 +271,7 @@ describe('the E2E build workflow', () => {
     for (const key of ['DATABASE_URL', 'AUTH_TEST_LOGIN', 'E2E_SECTION_FAULTS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']) {
       expect(field(advisory, key)).toBe(field(strict, key));
     }
-    expect(advisory).not.toMatch(/E2E_LIVENESS|E2E_ADVISORY|--retries|--timeout|--workers/);
+    expect(advisory).not.toMatch(/E2E_LIVENESS|E2E_ADVISORY|--retries|--timeout|--workers|--max-failures/);
   });
 
   it('uploads each leg under an artifact name of its own', () => {
