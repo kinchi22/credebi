@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { accountIdsByName, callProcedure } from './seeding';
+import { accountIdsByName, callProcedure, withSession } from './seeding';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
@@ -417,24 +417,26 @@ export async function submitMultiLineEntryOnPhone(
 }
 
 export async function postEntries(page: Page, entries: readonly TwoLineEntry[]): Promise<void> {
-  const ids = await accountIdsByName(page);
-  const idOf = (account: LineAccount): string => {
-    const id = ids.get(nameOf(account));
-    expect(id, `the chart of accounts has an account named ${nameOf(account)}`).toBeDefined();
-    return id ?? '';
-  };
-  for (const entry of entries) {
-    const amount = Number(entry.amount);
-    await callProcedure(page, 'entries.post', {
-      entryDate: entry.day,
-      title: entry.title ?? '',
-      memo: entry.memo,
-      lines: [
-        { account: idOf(entry.debitAccount), side: 'debit', amount },
-        { account: idOf(entry.creditAccount), side: 'credit', amount },
-      ],
-    });
-  }
+  await withSession(page, async (api) => {
+    const ids = await accountIdsByName(api);
+    const idOf = (account: LineAccount): string => {
+      const id = ids.get(nameOf(account));
+      expect(id, `the chart of accounts has an account named ${nameOf(account)}`).toBeDefined();
+      return id ?? '';
+    };
+    for (const entry of entries) {
+      const amount = Number(entry.amount);
+      await callProcedure(api, 'entries.post', {
+        entryDate: entry.day,
+        title: entry.title ?? '',
+        memo: entry.memo,
+        lines: [
+          { account: idOf(entry.debitAccount), side: 'debit', amount },
+          { account: idOf(entry.creditAccount), side: 'credit', amount },
+        ],
+      });
+    }
+  });
 }
 
 export async function expectDebitAndCreditColumns(list: Locator): Promise<void> {
