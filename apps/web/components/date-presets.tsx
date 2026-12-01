@@ -6,10 +6,10 @@ import {
   currentPeriod,
   monthPresets,
   quarterPresets,
-  relativeMonthPresets,
-  relativePresets,
+  relativePresetsFor,
   yearPresets,
   type DayRange,
+  type PresetGranularity,
   type RelativePreset,
 } from '@repo/core/entries';
 import { BoltIcon } from '@repo/ui';
@@ -33,15 +33,8 @@ const CATEGORIES = ['year', 'quarter', 'month', 'relative'] as const;
 
 type Category = (typeof CATEGORIES)[number];
 
-export type Granularity = 'day' | 'month';
-
-const RELATIVE_PRESETS: Readonly<Record<Granularity, (today: string) => readonly RelativePreset[]>> = {
-  day: relativePresets,
-  month: relativeMonthPresets,
-};
-
 export type DatePresetsProps = {
-  readonly granularity: Granularity;
+  readonly granularity: PresetGranularity;
   readonly today: string | undefined;
   readonly onChoose: (range: DayRange) => void;
 };
@@ -106,7 +99,7 @@ function YearRow({ current, layout, children }: YearRowProps): ReactNode {
 }
 
 type ChoicesProps = {
-  readonly granularity: Granularity;
+  readonly granularity: PresetGranularity;
   readonly today: string;
   readonly layout: Layout;
   readonly onChoose: Choose;
@@ -176,7 +169,7 @@ function MonthChoices({ today, layout, onChoose }: ChoicesProps): ReactNode {
 
 function RelativeChoices({ granularity, today, onChoose }: ChoicesProps): ReactNode {
   const t = useTranslations('datePresets');
-  const presets = RELATIVE_PRESETS[granularity](today);
+  const presets = relativePresetsFor(granularity, today);
   const relativeName = (preset: RelativePreset): string =>
     t(`relative.${preset.direction}`, { months: preset.months });
   return (

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appliedPreset,
   currentPeriod,
+  monthPreset,
   monthPresets,
+  quarterPreset,
   quarterPresets,
   relativeMonthPresets,
   relativePresets,
+  yearPreset,
   yearPresets,
+  type PresetChoice,
   type RelativePreset,
 } from './date-presets';
 
@@ -112,7 +117,7 @@ const rangeOf = (today: string, direction: RelativePreset['direction'], months: 
   relativePresets(today).find((preset) => preset.direction === direction && preset.months === months)?.range;
 
 describe('relativePresets', () => {
-  it('offers the last 1 to 36 months, the next 1 to 12 and 1 to 12 either side, in that order', () => {
+  it('offers the last, the next and either side of 1, 3, 6, 12, 24 and 36 months, in that order', () => {
     expect(named(relativePresets(TODAY))).toEqual([
       'last 1',
       'last 3',
@@ -124,10 +129,14 @@ describe('relativePresets', () => {
       'next 3',
       'next 6',
       'next 12',
+      'next 24',
+      'next 36',
       'around 1',
       'around 3',
       'around 6',
       'around 12',
+      'around 24',
+      'around 36',
     ]);
   });
 
@@ -145,6 +154,8 @@ describe('relativePresets', () => {
     expect(rangeOf(TODAY, 'next', 3)).toEqual({ from: '2026-09-15', to: '2026-12-14' });
     expect(rangeOf(TODAY, 'next', 6)).toEqual({ from: '2026-09-15', to: '2027-03-14' });
     expect(rangeOf(TODAY, 'next', 12)).toEqual({ from: '2026-09-15', to: '2027-09-14' });
+    expect(rangeOf(TODAY, 'next', 24)).toEqual({ from: '2026-09-15', to: '2028-09-14' });
+    expect(rangeOf(TODAY, 'next', 36)).toEqual({ from: '2026-09-15', to: '2029-09-14' });
   });
 
   it('runs either side from the start of the last months through the end of the next', () => {
@@ -152,6 +163,8 @@ describe('relativePresets', () => {
     expect(rangeOf(TODAY, 'around', 3)).toEqual({ from: '2026-06-16', to: '2026-12-14' });
     expect(rangeOf(TODAY, 'around', 6)).toEqual({ from: '2026-03-16', to: '2027-03-14' });
     expect(rangeOf(TODAY, 'around', 12)).toEqual({ from: '2025-09-16', to: '2027-09-14' });
+    expect(rangeOf(TODAY, 'around', 24)).toEqual({ from: '2024-09-16', to: '2028-09-14' });
+    expect(rangeOf(TODAY, 'around', 36)).toEqual({ from: '2023-09-16', to: '2029-09-14' });
   });
 
   it('takes the last day of a month back that has no such day before adding one', () => {
@@ -270,5 +283,160 @@ describe('currentPeriod', () => {
       { from: '2026-07-01', to: '2026-09-30' },
       { from: '2026-09-01', to: '2026-09-30' },
     ]);
+  });
+});
+
+describe('yearPreset, quarterPreset and monthPreset', () => {
+  it('cover the first year', () => {
+    expect(yearPreset(1).range).toEqual({ from: '0001-01-01', to: '0001-12-31' });
+    expect(quarterPreset(1, 1).range).toEqual({ from: '0001-01-01', to: '0001-03-31' });
+    expect(monthPreset(1, 1).range).toEqual({ from: '0001-01-01', to: '0001-01-31' });
+  });
+
+  it('cover the last quarter and month of the first year', () => {
+    expect(quarterPreset(1, 4).range).toEqual({ from: '0001-10-01', to: '0001-12-31' });
+    expect(monthPreset(1, 12).range).toEqual({ from: '0001-12-01', to: '0001-12-31' });
+  });
+
+  it('write a two-digit year with four digits', () => {
+    expect(yearPreset(99).range).toEqual({ from: '0099-01-01', to: '0099-12-31' });
+    expect(quarterPreset(99, 2).range).toEqual({ from: '0099-04-01', to: '0099-06-30' });
+    expect(monthPreset(99, 2).range).toEqual({ from: '0099-02-01', to: '0099-02-28' });
+  });
+
+  it('cover the last year', () => {
+    expect(yearPreset(9999).range).toEqual({ from: '9999-01-01', to: '9999-12-31' });
+    expect(quarterPreset(9999, 4)).toEqual({
+      year: 9999,
+      quarter: 4,
+      range: { from: '9999-10-01', to: '9999-12-31' },
+    });
+    expect(monthPreset(9999, 12)).toEqual({
+      year: 9999,
+      month: 12,
+      range: { from: '9999-12-01', to: '9999-12-31' },
+    });
+  });
+
+  it('cover the year of today, a leap February included', () => {
+    expect(yearPreset(2024).range).toEqual({ from: '2024-01-01', to: '2024-12-31' });
+    expect(quarterPreset(2024, 1).range).toEqual({ from: '2024-01-01', to: '2024-03-31' });
+    expect(quarterPreset(2026, 3).range).toEqual({ from: '2026-07-01', to: '2026-09-30' });
+    expect(monthPreset(2024, 2).range).toEqual({ from: '2024-02-01', to: '2024-02-29' });
+    expect(monthPreset(2026, 2).range).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+  });
+});
+
+describe('appliedPreset', () => {
+  const lastTwelve: PresetChoice = { kind: 'relative', direction: 'last', months: 12 };
+
+  it('names the chosen preset while its range for today equals the shown range', () => {
+    expect(appliedPreset({ from: '2025-09-16', to: '2026-09-15' }, TODAY, 'day', lastTwelve)).toEqual(lastTwelve);
+    const month: PresetChoice = { kind: 'month', year: 2026, month: 9 };
+    expect(appliedPreset({ from: '2026-09-01', to: '2026-09-30' }, TODAY, 'day', month)).toEqual(month);
+  });
+
+  it('prefers the chosen relative preset over a calendar one with the same range', () => {
+    const range = { from: '2025-01-01', to: '2025-12-31' };
+    const chosen: PresetChoice = { kind: 'relative', direction: 'last', months: 12 };
+    expect(appliedPreset(range, '2025-12-31', 'day', chosen)).toEqual(chosen);
+    expect(appliedPreset(range, '2025-12-31', 'day')).toEqual({ kind: 'year', year: 2025 });
+  });
+
+  it('prefers the calendar preset on a tie with a relative one and no chosen preset', () => {
+    expect(appliedPreset({ from: '2025-01-01', to: '2025-12-31' }, '2025-12-15', 'month', undefined)).toEqual({
+      kind: 'year',
+      year: 2025,
+    });
+    expect(appliedPreset({ from: '2026-07-01', to: '2026-09-30' }, TODAY, 'month')).toEqual({
+      kind: 'quarter',
+      year: 2026,
+      quarter: 3,
+    });
+    expect(appliedPreset({ from: '2026-09-01', to: '2026-09-30' }, TODAY, 'day')).toEqual({
+      kind: 'month',
+      year: 2026,
+      month: 9,
+    });
+  });
+
+  it('names a relative preset when no calendar one matches and none is chosen', () => {
+    expect(appliedPreset({ from: '2025-09-16', to: '2026-09-15' }, TODAY, 'day')).toEqual(lastTwelve);
+    expect(appliedPreset({ from: '2025-10-01', to: '2026-09-30' }, TODAY, 'month')).toEqual(lastTwelve);
+  });
+
+  it('names nothing for a stale chosen preset with no other match', () => {
+    expect(appliedPreset({ from: '2025-09-16', to: '2026-09-14' }, TODAY, 'day', lastTwelve)).toBeUndefined();
+  });
+
+  it('falls back to another match when the chosen preset is stale', () => {
+    expect(
+      appliedPreset({ from: '2026-09-01', to: '2026-09-30' }, TODAY, 'day', lastTwelve),
+    ).toEqual({ kind: 'month', year: 2026, month: 9 });
+  });
+
+  it('names the matching preset, not the chosen one, when the chosen direction differs', () => {
+    const nextTwelve: PresetChoice = { kind: 'relative', direction: 'next', months: 12 };
+    expect(appliedPreset({ from: '2025-09-16', to: '2026-09-15' }, TODAY, 'day', nextTwelve)).toEqual(lastTwelve);
+  });
+
+  it('ignores a chosen preset that names no Date preset', () => {
+    const shown = { from: '2026-09-01', to: '2026-09-30' };
+    const month = { kind: 'month', year: 2026, month: 9 } as const;
+    const calendar = { kind: 'month', year: 2026, month: 9 };
+    expect(appliedPreset(shown, TODAY, 'day', { ...month, month: 13 })).toEqual(calendar);
+    expect(appliedPreset({ from: '2027-01-01', to: '2027-01-31' }, TODAY, 'day', { kind: 'month', year: 2026, month: 13 })).toEqual({
+      kind: 'month',
+      year: 2027,
+      month: 1,
+    });
+    expect(
+      appliedPreset({ from: '2026-10-01', to: '2026-12-31' }, TODAY, 'day', {
+        kind: 'quarter',
+        year: 2026,
+        quarter: 5 as 4,
+      }),
+    ).toEqual({ kind: 'quarter', year: 2026, quarter: 4 });
+    expect(appliedPreset({ from: '0000-01-01', to: '0000-01-31' }, TODAY, 'day', { kind: 'month', year: 0, month: 1 })).toBeUndefined();
+    expect(appliedPreset({ from: '0000-01-01', to: '0000-03-31' }, TODAY, 'day', { kind: 'quarter', year: 0, quarter: 1 })).toBeUndefined();
+    expect(appliedPreset({ from: '0000-01-01', to: '0000-12-31' }, TODAY, 'day', { kind: 'year', year: 0 })).toBeUndefined();
+    expect(appliedPreset({ from: '2026-01-01', to: '2026-01-31' }, TODAY, 'day', { kind: 'month', year: 2026, month: 0 })).toEqual({
+      kind: 'month',
+      year: 2026,
+      month: 1,
+    });
+  });
+
+  it('keeps a chosen preset at the first and the last valid year, quarter and month', () => {
+    const chosen: [PresetChoice, { from: string; to: string }][] = [
+      [{ kind: 'year', year: 1 }, yearPreset(1).range],
+      [{ kind: 'year', year: 9999 }, yearPreset(9999).range],
+      [{ kind: 'quarter', year: 1, quarter: 1 }, quarterPreset(1, 1).range],
+      [{ kind: 'quarter', year: 9999, quarter: 4 }, quarterPreset(9999, 4).range],
+      [{ kind: 'month', year: 1, month: 1 }, monthPreset(1, 1).range],
+      [{ kind: 'month', year: 9999, month: 12 }, monthPreset(9999, 12).range],
+    ];
+    for (const [choice, shown] of chosen) {
+      expect(appliedPreset(shown, TODAY, 'day', choice)).toEqual(choice);
+    }
+  });
+
+  it('names nothing for a custom range', () => {
+    expect(appliedPreset({ from: '2026-09-02', to: '2026-09-20' }, TODAY, 'day')).toBeUndefined();
+    expect(appliedPreset({ from: '2026-09-01', to: '2026-12-31' }, TODAY, 'month')).toBeUndefined();
+  });
+
+  it('names nothing for a chosen relative preset the granularity does not offer', () => {
+    const oneMonth: PresetChoice = { kind: 'relative', direction: 'last', months: 1 };
+    expect(appliedPreset({ from: '2026-09-01', to: '2026-09-15' }, TODAY, 'month', oneMonth)).toBeUndefined();
+  });
+
+  it('matches calendar presets in the first and the last year', () => {
+    expect(appliedPreset({ from: '0001-01-01', to: '0001-12-31' }, TODAY, 'day')).toEqual({ kind: 'year', year: 1 });
+    expect(appliedPreset({ from: '9999-10-01', to: '9999-12-31' }, TODAY, 'day')).toEqual({
+      kind: 'quarter',
+      year: 9999,
+      quarter: 4,
+    });
   });
 });

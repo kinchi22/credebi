@@ -56,8 +56,8 @@ const MONTHS_IN_A_YEAR = 12;
 
 const RELATIVE_MONTHS: Readonly<Record<RelativeDirection, readonly number[]>> = {
   last: [1, 3, 6, 12, 24, 36],
-  next: [1, 3, 6, 12],
-  around: [1, 3, 6, 12],
+  next: [1, 3, 6, 12, 24, 36],
+  around: [1, 3, 6, 12, 24, 36],
 };
 
 const RELATIVE_MONTH_COUNTS: readonly number[] = [3, 6, 12, 24, 36];
@@ -69,32 +69,37 @@ function yearsAround(today: string, span: Span): number[] {
   return Array.from({ length: span.back + span.ahead + 1 }, (_, offset) => first + offset);
 }
 
-export function yearPresets(today: string): readonly YearPreset[] {
-  return yearsAround(today, YEAR_SPAN).map((year) => ({
+export function yearPreset(year: number): YearPreset {
+  return { year, range: monthsRange(year, 0, MONTHS_IN_A_YEAR) };
+}
+
+export function quarterPreset(year: number, quarter: Quarter): QuarterPreset {
+  return {
     year,
-    range: monthsRange(year, 0, MONTHS_IN_A_YEAR),
-  }));
+    quarter,
+    range: monthsRange(year, (quarter - 1) * MONTHS_IN_A_QUARTER, MONTHS_IN_A_QUARTER),
+  };
+}
+
+export function monthPreset(year: number, month: number): MonthPreset {
+  return { year, month, range: monthsRange(year, month - 1, 1) };
+}
+
+export function yearPresets(today: string): readonly YearPreset[] {
+  return yearsAround(today, YEAR_SPAN).map(yearPreset);
 }
 
 export function quarterPresets(today: string): readonly PresetRow<QuarterPreset>[] {
   return yearsAround(today, QUARTER_SPAN).map((year) => ({
     year,
-    presets: QUARTERS.map((quarter) => ({
-      year,
-      quarter,
-      range: monthsRange(year, (quarter - 1) * MONTHS_IN_A_QUARTER, MONTHS_IN_A_QUARTER),
-    })),
+    presets: QUARTERS.map((quarter) => quarterPreset(year, quarter)),
   }));
 }
 
 export function monthPresets(today: string): readonly PresetRow<MonthPreset>[] {
   return yearsAround(today, MONTH_SPAN).map((year) => ({
     year,
-    presets: Array.from({ length: MONTHS_IN_A_YEAR }, (_, monthIndex) => ({
-      year,
-      month: monthIndex + 1,
-      range: monthsRange(year, monthIndex, 1),
-    })),
+    presets: Array.from({ length: MONTHS_IN_A_YEAR }, (_, monthIndex) => monthPreset(year, monthIndex + 1)),
   }));
 }
 
@@ -136,11 +141,98 @@ export function relativeMonthPresets(today: string): readonly RelativePreset[] {
   );
 }
 
+function quarterOf(month: number): Quarter {
+  return Math.ceil(month / MONTHS_IN_A_QUARTER) as Quarter;
+}
+
 export function currentPeriod(today: string): CurrentPeriod {
   const month = monthOf(today);
   return {
     year: yearOf(today),
-    quarter: Math.ceil(month / MONTHS_IN_A_QUARTER) as Quarter,
+    quarter: quarterOf(month),
     month,
   };
+}
+
+export type PresetGranularity = 'day' | 'month';
+
+export type PresetChoice =
+  | { readonly kind: 'year'; readonly year: number }
+  | { readonly kind: 'quarter'; readonly year: number; readonly quarter: Quarter }
+  | { readonly kind: 'month'; readonly year: number; readonly month: number }
+  | { readonly kind: 'relative'; readonly direction: RelativeDirection; readonly months: number };
+
+const FIRST_YEAR = 1;
+
+const RELATIVE_PRESETS: Readonly<
+  Record<PresetGranularity, (today: string) => readonly RelativePreset[]>
+> = {
+  day: relativePresets,
+  month: relativeMonthPresets,
+};
+
+export function relativePresetsFor(
+  granularity: PresetGranularity,
+  today: string,
+): readonly RelativePreset[] {
+  return RELATIVE_PRESETS[granularity](today);
+}
+
+function sameRange(first: DayRange, second: DayRange): boolean {
+  return first.from === second.from && first.to === second.to;
+}
+
+function isYear(year: number): boolean {
+  return year >= FIRST_YEAR;
+}
+
+function chosenRelativeRange(
+  chosen: PresetChoice | undefined,
+  today: string,
+  granularity: PresetGranularity,
+): DayRange | undefined {
+  if (chosen?.kind !== 'relative') {
+    return undefined;
+  }
+  return relativePresetsFor(granularity, today).find(
+    (preset) => preset.direction === chosen.direction && preset.months === chosen.months,
+  )?.range;
+}
+
+function calendarChoiceOf(range: DayRange): PresetChoice | undefined {
+  const year = yearOf(range.from);
+  const month = monthOf(range.from);
+  const quarter = quarterOf(month);
+  if (!isYear(year)) {
+    return undefined;
+  }
+  if (sameRange(yearPreset(year).range, range)) {
+    return { kind: 'year', year };
+  }
+  if (sameRange(quarterPreset(year, quarter).range, range)) {
+    return { kind: 'quarter', year, quarter };
+  }
+  return sameRange(monthPreset(year, month).range, range) ? { kind: 'month', year, month } : undefined;
+}
+
+export function appliedPreset(
+  range: DayRange,
+  today: string,
+  granularity: PresetGranularity,
+  chosen?: PresetChoice,
+): PresetChoice | undefined {
+  const chosenRange = chosenRelativeRange(chosen, today, granularity);
+  if (chosen && chosenRange && sameRange(chosenRange, range)) {
+    return chosen;
+  }
+  const calendar = calendarChoiceOf(range);
+  if (calendar) {
+    return calendar;
+  }
+  const relative = relativePresetsFor(granularity, today).find((preset) =>
+    sameRange(preset.range, range),
+  );
+  return relative
+    ? { kind: 'relative', direction: relative.direction, months: relative.months }
+    : undefined;
 }

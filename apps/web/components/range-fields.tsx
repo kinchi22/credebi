@@ -1,11 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { monthRangeOf, type DayRange } from '@repo/core/entries';
+import { monthRangeOf, type DayRange, type PresetGranularity } from '@repo/core/entries';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
-import { DatePresets, DatePresetsSheet, type Granularity } from './date-presets';
+import { DatePresets, DatePresetsSheet } from './date-presets';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
 
@@ -15,7 +15,7 @@ export type RangeFieldNames = {
 };
 
 export type RangeFieldsProps = {
-  readonly granularity: Granularity;
+  readonly granularity: PresetGranularity;
   readonly names: RangeFieldNames;
   readonly from: string | undefined;
   readonly to: string | undefined;
@@ -58,7 +58,7 @@ type Unit = {
   readonly shownRange: (range: DayRange) => DayRange;
 };
 
-const UNITS: Readonly<Record<Granularity, Unit>> = {
+const UNITS: Readonly<Record<PresetGranularity, Unit>> = {
   day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range },
   month: {
     labels: 'monthRange',
