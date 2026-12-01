@@ -103,7 +103,7 @@ jobs:
       && 'E2E build (advisory, existing specs)'
       || matrix.suite == 'feature'
       && 'E2E build (advisory, Feature specs)'
-      || 'E2E build' }}
+      || format('E2E build (shard {0}/4)', matrix.shard) }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.suite == 'strict' && 35 || 20 }}
     permissions:
@@ -112,13 +112,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(github.event_name == 'push'
+        include: ${{ fromJSON(github.event_name == 'push'
           && startsWith(github.ref, 'refs/heads/milestone/')
-          && '["existing", "feature"]'
+          && '[{"suite":"existing"}, {"suite":"feature"}]'
           || github.event_name == 'pull_request'
           && startsWith(github.base_ref, 'milestone/')
-          && '["feature"]'
-          || '["strict"]') }}
+          && '[{"suite":"feature"}]'
+          || '[{"suite":"strict","shard":1}, {"suite":"strict","shard":2}, {"suite":"strict","shard":3}, {"suite":"strict","shard":4}]') }}
 
     # ADR-0012. The first criterion of Phase 1 writes an entry and reads it
     # back, so the gate that decides whether a milestone may reach `main` needs
@@ -196,8 +196,9 @@ jobs:
       - name: 7. test:e2e
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'strict' }}
         timeout-minutes: 30
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard="$SHARD/4"
         env:
+          SHARD: ${{ matrix.shard }}
           DATABASE_URL: postgres://e2e:e2e@127.0.0.1:5432/e2e
           AUTH_TEST_LOGIN: '1'
           E2E_SECTION_FAULTS: '1'
@@ -236,11 +237,13 @@ jobs:
           GOOGLE_CLIENT_ID: e2e-build-placeholder
           GOOGLE_CLIENT_SECRET: e2e-build-placeholder
 
+      # Each shard keeps its blob report, whatever its run did, for
+      # `e2e-build-result` to merge into the one HTML report of the run.
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite == 'strict' }}
         with:
-          name: playwright-report-build
-          path: playwright-report
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
           if-no-files-found: warn
 
       # Only after the group finished, passing or failing: a cancelled or
@@ -258,3 +261,64 @@ jobs:
             playwright-report/advisory-${{ matrix.suite }}
             test-results/advisory-${{ matrix.suite }}
           if-no-files-found: ignore
+
+  # The required `E2E build`: the strict shards run as legs of `e2e-build`, and
+  # a required check's name must resolve to one run, so this job alone carries
+  # it. It never skips, because a skipped job reports a success under a name it
+  # never resolved; on a milestone event, which runs no strict leg, it takes a
+  # name of its own and does nothing. It merges the shards' blob reports, then
+  # fails unless every leg succeeded.
+  e2e-build-result:
+    needs: [classify, e2e-build]
+    if: ${{ !cancelled() }}
+    name: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/milestone/'))
+      && !(github.event_name == 'pull_request' && startsWith(github.base_ref, 'milestone/'))
+      && 'E2E build'
+      || 'E2E build (advisory, nothing to merge)' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      STRICT: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/milestone/'))
+        && !(github.event_name == 'pull_request' && startsWith(github.base_ref, 'milestone/')) }}
+
+    steps:
+      - uses: actions/checkout@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.STRICT == 'true' }}
+        with:
+          fetch-depth: 1
+      - uses: pnpm/action-setup@v6.1.1
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.STRICT == 'true' }}
+      - uses: actions/setup-node@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.STRICT == 'true' }}
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.STRICT == 'true' }}
+
+      - uses: actions/download-artifact@v8.0.2
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.STRICT == 'true' }}
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Merge the shard reports
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.STRICT == 'true' }}
+        run: pnpm exec playwright merge-reports --reporter html ./all-blob-reports
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && env.STRICT == 'true' }}
+        with:
+          name: playwright-report-build
+          path: playwright-report
+          if-no-files-found: warn
+
+      - name: Require every shard to pass
+        if: ${{ always() && env.STRICT == 'true' }}
+        run: test "$LEGS" = success
+        env:
+          LEGS: ${{ needs.e2e-build.result }}
