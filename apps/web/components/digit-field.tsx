@@ -6,7 +6,6 @@ import { useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } f
 import { BARE_ICON_BUTTON } from './control-classes';
 import { editedDigits } from './day-digits';
 import { PickerPanel, usePickerSurface } from './picker-surface';
-import { useHydrated } from './use-hydrated';
 
 export type DigitUnit = {
   readonly limit: number;
@@ -74,7 +73,6 @@ export function DigitField({
   picker,
 }: DigitFieldProps): ReactNode {
   const field = useRef<HTMLInputElement>(null);
-  const hydrated = useHydrated();
   const surface = usePickerSurface();
   const { bindRoot, bindTrigger, rootProps } = surface;
   const [typed, setTyped] = useState<Typed>({ digits: unit.digitsOf(value), caret: undefined });
@@ -137,7 +135,6 @@ export function DigitField({
           inputMode="numeric"
           value={typed.digits}
           onChange={change}
-          readOnly={!hydrated}
           required={required}
           autoComplete={autoComplete ?? 'off'}
           spellCheck={false}
