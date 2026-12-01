@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { closeDialog } from './dialog';
 import {
   type AccountType,
@@ -9,6 +9,7 @@ import {
   type Side,
 } from './entries';
 import { CATALOGUE, type Language } from './language';
+import { accountGroupIdsByName, callProcedure, withSession } from './seeding';
 import { BOOKS_OPEN } from './session';
 import { viewportOf } from './viewport';
 
@@ -113,7 +114,15 @@ export async function expectRefused(dialog: Locator): Promise<void> {
   await expect(dialog).toBeVisible();
 }
 
-export async function addAccount(
+const API_TYPES: Readonly<Record<AccountType, string>> = {
+  Assets: 'asset',
+  Liabilities: 'liability',
+  Equity: 'equity',
+  Revenue: 'revenue',
+  Expenses: 'expense',
+};
+
+export async function addAccountThroughForm(
   page: Page,
   type: AccountType,
   fields: AccountFields & { readonly name: string },
@@ -121,6 +130,42 @@ export async function addAccount(
   const dialog = await openAdd(page, type, 'account');
   await fill(dialog, fields);
   await save(dialog);
+}
+
+export async function addGroupThroughForm(
+  page: Page,
+  type: AccountType,
+  fields: GroupFields & { readonly name: string },
+): Promise<void> {
+  const dialog = await openAdd(page, type, 'group');
+  await fill(dialog, fields);
+  await save(dialog);
+}
+
+export async function addAccount(
+  page: Page,
+  type: AccountType,
+  fields: AccountFields & { readonly name: string },
+): Promise<void> {
+  const activeFrom = fields.activeFrom ?? (await dayInBrowser(page));
+  await withSession(page, async (api) => {
+    const groupId =
+      fields.group === undefined ? null : await groupIdNamed(api, type, fields.group);
+    await callProcedure(api, 'accounts.add', {
+      accountType: API_TYPES[type],
+      name: fields.name,
+      description: fields.description ?? '',
+      groupId,
+      activeFrom,
+      activeUntil: fields.activeUntil ?? null,
+    });
+  });
+}
+
+async function groupIdNamed(api: APIRequestContext, type: AccountType, name: string): Promise<string> {
+  const id = (await accountGroupIdsByName(api, API_TYPES[type])).get(name);
+  expect(id, `the chart of accounts has a ${type} group named ${name}`).toBeDefined();
+  return id ?? '';
 }
 
 export async function addAccounts(page: Page, type: AccountType, names: readonly string[]): Promise<void> {
@@ -134,9 +179,13 @@ export async function addGroup(
   type: AccountType,
   fields: GroupFields & { readonly name: string },
 ): Promise<void> {
-  const dialog = await openAdd(page, type, 'group');
-  await fill(dialog, fields);
-  await save(dialog);
+  await withSession(page, async (api) => {
+    await callProcedure(api, 'accounts.addGroup', {
+      accountType: API_TYPES[type],
+      name: fields.name,
+      description: fields.description ?? '',
+    });
+  });
 }
 
 export async function openEdit(
@@ -325,7 +374,6 @@ export const WALLET_ACTIVE_UNTIL = '2026-09-30';
 export const WALLET_ENDED = '2026-10-05';
 
 export async function addOldWallet(page: Page): Promise<void> {
-  await page.goto('/settings');
   await addAccount(page, 'Assets', {
     name: nameOf(OLD_WALLET),
     activeFrom: WALLET_ACTIVE_FROM,

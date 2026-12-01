@@ -216,7 +216,6 @@ test('shows an Account name, Title and memo the User typed the same in every Lan
   const title = `Lunch ${suffix}`;
   const memo = `Noodles with Settings ${suffix}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Assets', { name: account, activeFrom: BOOKS_OPEN });
   await postEntries(page, [
     { day: DAY, title, memo, debitAccount: 'Food', creditAccount: { added: account }, amount: AMOUNT },

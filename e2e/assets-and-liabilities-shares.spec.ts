@@ -4,7 +4,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { reportTable } from './assets-and-liabilities';
 import { added, entryOn, intoCash, postEntries, type TwoLineEntry } from './entries';
 import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
-import { ASSETS_AND_LIABILITIES_PATH as REPORT, ENTRY_SEARCH_WITH_QUERY, SETTINGS_PATH } from './routes';
+import { ASSETS_AND_LIABILITIES_PATH as REPORT, ENTRY_SEARCH_WITH_QUERY } from './routes';
 import { signIn } from './session';
 import {
   expectColumnHeaders,
@@ -29,7 +29,6 @@ const OPENING = 'Opening balance equity';
 
 async function signInWithAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Liabilities', { name: 'Loans' });
   await addAccount(page, 'Liabilities', { name: 'Mortgage', group: 'Loans', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: 'Overdraft', activeFrom: BOOKS_OPEN });

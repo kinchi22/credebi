@@ -17,7 +17,6 @@ import {
   ASSETS_AND_LIABILITIES_PATH,
   failedServerAction,
   INCOME_STATEMENT_PATH as STATEMENT,
-  SETTINGS_PATH,
 } from './routes';
 import { freshIdentifier, signIn } from './session';
 import { linkTo, sidebar } from './sidebar';
@@ -66,7 +65,6 @@ type Expanded = { readonly pay: boolean; readonly livingExpenses: boolean };
 async function signInWithPay(page: Page, identifier: string = freshIdentifier()): Promise<void> {
   const run = randomUUID();
   await signIn(page, { identifier, accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Revenue', { name: 'Pay' });
   await addAccount(page, 'Revenue', { name: 'Base pay', group: 'Pay', activeFrom: BOOKS_OPEN });
   await postEntries(page, [

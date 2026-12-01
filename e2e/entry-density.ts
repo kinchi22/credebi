@@ -22,7 +22,6 @@ import {
   submitMultiLineEntry,
   type TwoLineEntry,
 } from './entries';
-import { SETTINGS_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 
 export type Titled = MultiLineEntry & { readonly title: string };
@@ -85,7 +84,6 @@ export async function postLongKoreanNames(page: Page): Promise<LongKoreanNames> 
     },
   };
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   for (const name of [RAKUTEN_BANK, NOMURA_SECURITIES, PAYPAY_POINTS]) {
     await addAccount(page, 'Assets', { name, activeFrom: BOOKS_OPEN });
   }

@@ -10,9 +10,11 @@ import { SESSION_COOKIE } from './session';
 
 type ChartAccount = { readonly id: string; readonly name: string };
 
+type ChartGroup = { readonly id: string; readonly name: string; readonly accountType: string };
+
 type ChartNode =
   | { readonly kind: 'account'; readonly account: ChartAccount }
-  | { readonly kind: 'group'; readonly accounts: readonly ChartAccount[] };
+  | { readonly kind: 'group'; readonly group: ChartGroup; readonly accounts: readonly ChartAccount[] };
 
 type Envelope<Data> = {
   readonly result?: { readonly data: Data };
@@ -44,12 +46,24 @@ export async function withSession<Result>(
   }
 }
 
-export async function accountIdsByName(api: APIRequestContext): Promise<ReadonlyMap<string, string>> {
+async function chartOf(api: APIRequestContext): Promise<readonly ChartNode[]> {
   const procedure = 'accounts.chart';
-  const chart = await dataOfAcceptedCall<readonly ChartNode[]>(
-    procedure,
-    await api.get(`/api/trpc/${procedure}`),
-  );
+  return dataOfAcceptedCall<readonly ChartNode[]>(procedure, await api.get(`/api/trpc/${procedure}`));
+}
+
+export async function accountGroupIdsByName(
+  api: APIRequestContext,
+  accountType: string,
+): Promise<ReadonlyMap<string, string>> {
+  const ids = new Map<string, string>();
+  for (const node of await chartOf(api)) {
+    if (node.kind === 'group' && node.group.accountType === accountType) ids.set(node.group.name, node.group.id);
+  }
+  return ids;
+}
+
+export async function accountIdsByName(api: APIRequestContext): Promise<ReadonlyMap<string, string>> {
+  const chart = await chartOf(api);
   const ids = new Map<string, string>();
   for (const node of chart) {
     const accounts = node.kind === 'account' ? [node.account] : node.accounts;

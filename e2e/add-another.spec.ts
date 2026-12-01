@@ -41,10 +41,14 @@ const confirmation = (dialog: Locator): Locator => dialog.getByRole('status');
 
 const added = (name: string): string => `${name} was added.`;
 
-async function openSettings(page: Page): Promise<void> {
-  await signIn(page);
+async function showSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await expect(accountsSection(page)).toBeVisible();
+}
+
+async function openSettings(page: Page): Promise<void> {
+  await signIn(page);
+  await showSettings(page);
 }
 
 async function saveKeepingOpen(dialog: Locator, name: string): Promise<void> {
@@ -112,8 +116,9 @@ test('shows Add another unchecked at the start of the last row of Add account an
 });
 
 test('keeps Add account open on Save while Add another is checked, emptying Name and Description, keeping Group and the Active period, and lists the Account in its Group', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
+  await showSettings(page);
   const from = await dayInBrowser(page, -10);
   const until = await dayInBrowser(page, 30);
 
@@ -141,8 +146,9 @@ test('keeps Add account open on Save while Add another is checked, emptying Name
 });
 
 test('lists both Accounts after two kept-open saves in Add account, and shows only the second confirmation', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Liabilities', { name: 'Cards' });
+  await showSettings(page);
 
   const dialog = await openKeepingOpen(page, 'Liabilities', 'account');
   await dialog.getByLabel('Group', { exact: true }).selectOption({ label: 'Cards' });
@@ -292,8 +298,9 @@ test('reopens Add account and Add group with Add another unchecked and no confir
 });
 
 test('shows no Add another in Edit account or Edit group', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
+  await showSettings(page);
 
   const account = await openEdit(page, 'Assets', 'Cash');
   await expect(saveButton(account)).toBeVisible();

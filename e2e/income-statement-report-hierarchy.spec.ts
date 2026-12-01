@@ -5,7 +5,7 @@ import { added, entryOn, postEntries } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import { tabTo } from './language';
 import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
-import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
+import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH as STATEMENT } from './routes';
 import { signIn } from './session';
 import {
   expectGroupHeavierThanAccount,
@@ -28,7 +28,6 @@ const EXPENSES = ['Rent', 'Living expenses', 'Food', 'Transportation', 'Other li
 
 async function signInWithGroupedAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Revenue', { name: 'Pay' });
   await addAccount(page, 'Revenue', { name: 'Base pay', group: 'Pay', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Revenue', { name: 'Tips', activeFrom: BOOKS_OPEN });

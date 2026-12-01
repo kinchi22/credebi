@@ -280,7 +280,6 @@ test('totals a revenue Account as its credits less its debits and an expense Acc
   const run = randomUUID();
   const travel = added('Travel');
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Expenses', { name: 'Travel', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
     earned(IN_JUNE, `Sale ${run}`, '12500'),
@@ -346,7 +345,6 @@ test('leaves out a deleted Entry and the Entry a Correction replaced, and counts
 
 test('lists each revenue and expense Account whose Active period overlaps the range, at zero when no Entry names it, and leaves out one active only outside it', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Revenue', { name: 'Old sales', activeFrom: '2026-01-01', activeUntil: '2026-05-31' });
   await addAccount(page, 'Revenue', { name: 'New sales', activeFrom: '2026-06-30' });
   await addAccount(page, 'Expenses', { name: 'Ended before', activeFrom: '2026-01-01', activeUntil: '2026-05-31' });
@@ -370,7 +368,6 @@ test('puts each Account under its Account group with the group\'s subtotal, in C
   test.slow();
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addGroup(page, 'Revenue', { name: 'Pay' });
   await addAccount(page, 'Revenue', { name: 'Base pay', group: 'Pay', activeFrom: BOOKS_OPEN });
   await addGroup(page, 'Expenses', { name: 'Eating' });
@@ -427,7 +424,6 @@ test('links an Account to Entry search with that Account and the same range', as
   const july = `July market ${run}`;
   const groceries = added('Groceries');
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Expenses', { name: 'Groceries', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
     spent(IN_JUNE, market, '2000', groceries),
@@ -484,7 +480,6 @@ test('sends a signed-out visitor to sign in, and back to the Income statement on
 
 test('shows each Account with one amount within the screen at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Expenses', { name: LONG_NAME, activeFrom: BOOKS_OPEN });
   await postEntries(page, [spent(IN_JUNE, `Subscription ${randomUUID()}`, '1234567', added(LONG_NAME))]);
 
@@ -506,7 +501,6 @@ test('shows each Account with one amount within the screen at 390px', async ({ p
 test('puts Expenses left of Revenue at 1280px, their tops level, and Totals directly below Expenses when Expenses has fewer rows', async ({ page }) => {
   const revenue = [...THREE_REVENUES, 'Refunds', 'Prizes', 'Dividends'] as const;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccounts(page, 'Revenue', revenue);
 
   await showJuneAt1280(page);
@@ -517,7 +511,6 @@ test('puts Expenses left of Revenue at 1280px, their tops level, and Totals dire
 
 test('puts Expenses left of Revenue at 1280px, their tops level, and Totals directly below Revenue when Revenue has fewer rows', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccounts(page, 'Expenses', THREE_EXPENSES);
 
   await showJuneAt1280(page);
@@ -536,7 +529,6 @@ test("counts each Account group's row as a row at 1280px, so Totals goes directl
   ] as const;
   const expenses = THREE_EXPENSES.slice(0, 2);
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   for (const [group, name] of groups) {
     await addGroup(page, 'Revenue', { name: group });
     await addAccount(page, 'Revenue', { name, group, activeFrom: BOOKS_OPEN });
@@ -555,7 +547,6 @@ test("counts each Account group's row as a row at 1280px, so Totals goes directl
 
 test('puts Expenses left of Revenue at 1280px, their tops level, and Totals below Revenue when the two have the same number of rows', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccounts(page, 'Revenue', THREE_REVENUES);
 
   await showJuneAt1280(page);
@@ -566,7 +557,6 @@ test('puts Expenses left of Revenue at 1280px, their tops level, and Totals belo
 
 test('stacks Revenue, Expenses and Totals in one column below 1280px and at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Revenue', { name: 'Interest', activeFrom: BOOKS_OPEN });
 
   for (const viewport of [WIDE_BELOW_SPLIT, PHONE]) {

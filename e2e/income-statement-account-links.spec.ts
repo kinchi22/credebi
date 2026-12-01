@@ -3,7 +3,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { statementTable, type StatementTable } from './income-statement';
 import { tabTo } from './language';
 import { accountLink, reportRow } from './report-tables';
-import { INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
+import { INCOME_STATEMENT_PATH as STATEMENT } from './routes';
 import { signIn } from './session';
 
 type Coloured = {
@@ -22,7 +22,6 @@ const CASES: readonly Case[] = [DIRECT, GROUPED];
 
 async function signInWithDirectAndGroupedAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Expenses', { name: 'Groceries', activeFrom: BOOKS_OPEN });
   await addGroup(page, 'Revenue', { name: 'Pay' });
   await addAccount(page, 'Revenue', { name: 'Base pay', group: 'Pay', activeFrom: BOOKS_OPEN });

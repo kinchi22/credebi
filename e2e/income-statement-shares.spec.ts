@@ -4,7 +4,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { added, entryOn, postEntries, type TwoLineEntry } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
-import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
+import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH as STATEMENT } from './routes';
 import { signIn } from './session';
 import {
   expectColumnHeaders,
@@ -25,7 +25,6 @@ const JULY = `${STATEMENT}?from=2026-07-01&to=2026-07-31`;
 
 async function signInWithAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Revenue', { name: 'Pay' });
   await addAccount(page, 'Revenue', { name: 'Base pay', group: 'Pay', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Revenue', { name: 'Tips', activeFrom: BOOKS_OPEN });

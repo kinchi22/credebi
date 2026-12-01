@@ -5,6 +5,7 @@ import {
   addAccount,
   addAccounts,
   addGroup,
+  addGroupThroughForm,
   BOOKS_OPEN,
   dayInBrowser,
   drag,
@@ -274,7 +275,6 @@ test('balances an asset Account as its debits less its credits and a liability A
   const bank = added('Overdrawn bank');
   const card = added('Card');
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Overdrawn bank', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: 'Card', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
@@ -299,7 +299,6 @@ test('balances an asset Account as its debits less its credits and a liability A
 
 test('lists an Account on the first and last days of its Active period, at zero with no Entry, and leaves it out the day before it starts and the day after it ends', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Wallet', activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
   await addAccount(page, 'Liabilities', { name: 'Tab', activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
   const listed: Report = {
@@ -324,7 +323,6 @@ test('leaves an ended Account with a balance out of its row, its group subtotal,
   test.slow();
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Assets', { name: 'Savings' });
   await addAccount(page, 'Assets', { name: 'Deposit', group: 'Savings', activeFrom: BOOKS_OPEN, activeUntil: JUNE_LAST });
   await addAccount(page, 'Assets', { name: 'Fund', group: 'Savings', activeFrom: BOOKS_OPEN });
@@ -374,7 +372,6 @@ test("puts each Account under its Account group with the group's subtotal, in Ch
   test.slow();
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Assets', { name: 'Banks' });
   await addAccount(page, 'Assets', { name: 'Checking', group: 'Banks', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Assets', { name: 'Savings account', group: 'Banks', activeFrom: BOOKS_OPEN });
@@ -416,7 +413,6 @@ test("puts each Account under its Account group with the group's subtotal, in Ch
 test("shows a past day's balances under each Account's current name and Account group, in the current Chart of accounts order", async ({ page }) => {
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Assets', ['Wallet', 'Bank']);
   await postEntries(page, [
     entryOn(IN_JUNE, `Pocketed ${run}`, added('Wallet'), 'Opening balance equity', '2000'),
@@ -433,7 +429,7 @@ test("shows a past day's balances under each Account's current name and Account 
   await page.goto(SETTINGS_PATH);
   const assets = accountType(page, 'Assets');
   await editAccount(page, 'Assets', 'Wallet', { name: 'Pocket money' });
-  await addGroup(page, 'Assets', { name: 'Banks' });
+  await addGroupThroughForm(page, 'Assets', { name: 'Banks' });
   await editAccount(page, 'Assets', 'Bank', { group: 'Banks' });
   await drag(page, grip(assets, 'Pocket money'), grip(assets, 'Cash'));
   await expectOrder(assets, ['Cash and deposits', 'Pocket money', 'Cash', 'Bank deposits', 'Banks', 'Bank']);
@@ -486,7 +482,6 @@ test("counts no other User's Accounts or Entries in a User's balances, subtotals
   const owner = await browser.newContext();
   const ownerPage = await owner.newPage();
   await signIn(ownerPage, { accountsStartOn: BOOKS_OPEN });
-  await ownerPage.goto(SETTINGS_PATH);
   await addAccount(ownerPage, 'Assets', { name: safe, activeFrom: BOOKS_OPEN });
   await postEntries(ownerPage, [
     intoCash(IN_JUNE, `Private cash ${run}`, '1000'),
@@ -643,7 +638,6 @@ for (const language of ['ko', 'ja'] as const) {
 
 test('shows each Account with one whole, grouped amount within the screen at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: LONG_NAME, activeFrom: BOOKS_OPEN });
   await postEntries(page, [entryOn(IN_JUNE, `Saved up ${randomUUID()}`, added(LONG_NAME), 'Opening balance equity', '1234567')]);
 
@@ -662,7 +656,6 @@ test('shows each Account with one whole, grouped amount within the screen at 390
 
 test('puts Assets left of Liabilities at 1280px, their tops level, and Totals directly below Assets when Assets has fewer rows', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Liabilities', FIVE_ACCOUNTS);
 
   await showJuneLastAt(page, WIDE);
@@ -673,7 +666,6 @@ test('puts Assets left of Liabilities at 1280px, their tops level, and Totals di
 
 test('puts Assets left of Liabilities at 1280px, their tops level, and Totals directly below Liabilities when Liabilities has fewer rows', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Assets', THREE_ACCOUNTS);
 
   await showJuneLastAt(page, WIDE);
@@ -691,7 +683,6 @@ test("counts each Account group's row as a row at 1280px, so Totals goes directl
     ['Tax', 'Tax owed'],
   ] as const;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   for (const [group, name] of groups) {
     await addGroup(page, 'Liabilities', { name: group });
     await addAccount(page, 'Liabilities', { name, group, activeFrom: BOOKS_OPEN });
@@ -711,7 +702,6 @@ test("counts each Account group's row as a row at 1280px, so Totals goes directl
 test('puts Assets left of Liabilities at 1280px, their tops level, and Totals below Liabilities when the two have the same number of rows', async ({ page }) => {
   const twoMore = THREE_ACCOUNTS.slice(0, 2);
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Liabilities', twoMore);
 
   await showJuneLastAt(page, WIDE);
@@ -722,7 +712,6 @@ test('puts Assets left of Liabilities at 1280px, their tops level, and Totals be
 
 test('stacks Assets, Liabilities and Totals in one column below 1280px and at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Wallet', activeFrom: BOOKS_OPEN });
 
   for (const viewport of [WIDE_BELOW_SPLIT, PHONE]) {
