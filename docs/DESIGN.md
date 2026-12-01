@@ -794,8 +794,9 @@ numerals.
   four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
   `Jun`. `Relative` is a matrix: three columns, `Last`, `Around` and `Next` in that
   order, under column headers set in `text-muted`, and a row for each length,
-  each row headed by its length for assistive technology, with no empty cell. Each cell is
-  a whole preset named in full, such as `Last 6 months` or `±6 months`. The year, quarter and month
+  each row headed by its length for assistive technology, with no empty cell.
+  Each cell is a whole preset named in full, such as `Last 6 months` or
+  `±6 months`. The year, quarter and month
   that hold today are set in `accent-text`, semibold and underlined in
   `accent`; a Relative choice never is. Arrows move across the tabs and across
   the choices of `Year`, `Quarter`, `Month` and `Relative`, the matrix moving a

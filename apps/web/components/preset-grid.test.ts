@@ -66,21 +66,21 @@ describe('gridMove', () => {
 
 describe('matrixMove', () => {
   it('moves one across and a row of three down or up', () => {
-    expect(matrixMove('ArrowRight', 4, 15)).toBe(5);
-    expect(matrixMove('ArrowLeft', 4, 15)).toBe(3);
-    expect(matrixMove('ArrowDown', 4, 15)).toBe(7);
-    expect(matrixMove('ArrowUp', 4, 15)).toBe(1);
+    expect(matrixMove('ArrowRight', 4, 15, 3)).toBe(5);
+    expect(matrixMove('ArrowLeft', 4, 15, 3)).toBe(3);
+    expect(matrixMove('ArrowDown', 4, 15, 3)).toBe(7);
+    expect(matrixMove('ArrowUp', 4, 15, 3)).toBe(1);
   });
 
   it('goes nowhere past an edge', () => {
-    expect(matrixMove('ArrowLeft', 0, 15)).toBeUndefined();
-    expect(matrixMove('ArrowRight', 14, 15)).toBeUndefined();
-    expect(matrixMove('ArrowUp', 2, 15)).toBeUndefined();
-    expect(matrixMove('ArrowDown', 12, 15)).toBeUndefined();
+    expect(matrixMove('ArrowLeft', 0, 15, 3)).toBeUndefined();
+    expect(matrixMove('ArrowRight', 14, 15, 3)).toBeUndefined();
+    expect(matrixMove('ArrowUp', 2, 15, 3)).toBeUndefined();
+    expect(matrixMove('ArrowDown', 12, 15, 3)).toBeUndefined();
   });
 
   it('ignores the paging keys', () => {
-    expect(matrixMove('PageUp', 5, 15)).toBeUndefined();
-    expect(matrixMove('PageDown', 5, 15)).toBeUndefined();
+    expect(matrixMove('PageUp', 5, 15, 3)).toBeUndefined();
+    expect(matrixMove('PageDown', 5, 15, 3)).toBeUndefined();
   });
 });

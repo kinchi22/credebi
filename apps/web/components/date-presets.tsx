@@ -20,7 +20,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { BUTTON, TODAY_MARK } from './control-classes';
 import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-text';
 import { PickerPanel, usePickerSurface } from './picker-surface';
-import { MATRIX_COLUMNS, firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
+import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
 import { SheetPanels, SheetTabs } from './sheet';
 import { YearStepper } from './year-stepper';
 
@@ -61,12 +61,14 @@ type ChoiceGridProps = {
   readonly onChoose: Choose;
 };
 
-function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
-  const [active, setActive] = useState(Math.max(0, choices.findIndex((choice) => choice.current)));
+type Step = (key: string, index: number, count: number) => number | undefined;
+
+function useRovingFocus(count: number, initial: number, step: Step) {
+  const [active, setActive] = useState(initial);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const move = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const next = gridMove(event.key, active, choices.length);
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    const next = step(event.key, active, count);
     if (next === undefined) {
       return;
     }
@@ -75,21 +77,35 @@ function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
     buttons.current[next]?.focus();
   };
 
+  const itemProps = (index: number) => ({
+    ref: (element: HTMLButtonElement | null): void => {
+      buttons.current[index] = element;
+    },
+    tabIndex: index === active ? 0 : -1,
+    onFocus: (): void => {
+      setActive(index);
+    },
+  });
+
+  return { onKeyDown, itemProps };
+}
+
+function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
+  const roving = useRovingFocus(
+    choices.length,
+    Math.max(0, choices.findIndex((choice) => choice.current)),
+    gridMove,
+  );
+
   return (
-    <div className="grid grid-cols-4 gap-1" onKeyDown={move}>
+    <div className="grid grid-cols-4 gap-1" onKeyDown={roving.onKeyDown}>
       {choices.map((choice, index) => (
         <button
           key={choice.key}
-          ref={(element) => {
-            buttons.current[index] = element;
-          }}
+          {...roving.itemProps(index)}
           type="button"
           aria-label={choice.name}
           aria-current={choice.current ? 'date' : undefined}
-          tabIndex={index === active ? 0 : -1}
-          onFocus={() => {
-            setActive(index);
-          }}
           onClick={() => {
             onChoose(choice.range);
           }}
@@ -240,24 +256,19 @@ type RelativePanelProps = PanelProps & {
 function RelativePanel({ granularity, today, onChoose }: RelativePanelProps): ReactNode {
   const t = useTranslations('datePresets');
   const presets = relativePresetsFor(granularity, today);
-  const [active, setActive] = useState(0);
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const lengths = presets.filter((preset) => preset.direction === RELATIVE_DIRECTIONS[0]);
-
-  const move = (event: KeyboardEvent<HTMLTableElement>): void => {
-    const next = matrixMove(event.key, active, presets.length);
-    if (next === undefined) {
-      return;
-    }
-    event.preventDefault();
-    setActive(next);
-    buttons.current[next]?.focus();
-  };
+  const columns = RELATIVE_DIRECTIONS.length;
+  const roving = useRovingFocus(presets.length, 0, (key, index, count) =>
+    matrixMove(key, index, count, columns),
+  );
+  const rows = presets
+    .filter((preset) => preset.direction === RELATIVE_DIRECTIONS[0])
+    .map(({ months }) => ({ months, cells: presets.filter((preset) => preset.months === months) }));
 
   return (
-    <table className="w-full table-fixed border-separate border-spacing-0" onKeyDown={move}>
+    <table className="w-full table-fixed border-separate border-spacing-0" onKeyDown={roving.onKeyDown}>
       <thead>
         <tr>
+          <td className="w-0 p-0" />
           {RELATIVE_DIRECTIONS.map((direction) => (
             <th
               key={direction}
@@ -270,30 +281,19 @@ function RelativePanel({ granularity, today, onChoose }: RelativePanelProps): Re
         </tr>
       </thead>
       <tbody>
-        {lengths.map((length, row) => (
-          <tr key={length.months}>
-            <th scope="row" className="sr-only">
-              {t('matrix.length', { months: length.months })}
+        {rows.map((row) => (
+          <tr key={row.months}>
+            <th scope="row" className="w-0 overflow-hidden p-0">
+              <span className="sr-only">{t('matrix.length', { months: row.months })}</span>
             </th>
-            {RELATIVE_DIRECTIONS.map((direction, column) => {
-              const index = row * MATRIX_COLUMNS + column;
-              const preset = presets[index];
-              if (preset?.direction !== direction) {
-                return null;
-              }
+            {row.cells.map((preset) => {
               const name = t(`relative.${preset.direction}`, { months: preset.months });
               return (
-                <td key={direction} className="p-0">
+                <td key={preset.direction} className="p-0">
                   <button
-                    ref={(element) => {
-                      buttons.current[index] = element;
-                    }}
+                    {...roving.itemProps(presets.indexOf(preset))}
                     type="button"
                     aria-label={name}
-                    tabIndex={index === active ? 0 : -1}
-                    onFocus={() => {
-                      setActive(index);
-                    }}
                     onClick={() => {
                       onChoose(preset.range);
                     }}
