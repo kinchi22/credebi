@@ -333,16 +333,20 @@ for (const screen of SCREENS) {
       }
     });
 
-    test('fills the range of every Last preset from the last day of a month, a month back having no such day', async ({ page }) => {
-      test.slow();
-      await page.setViewportSize(WIDE);
-      await startAt(page, screen, MONTH_END);
+    if (screen.unit === 'day') {
+      test('fills the range of every Relative preset from the last day of a month, a month on either side having no such day', async ({ page }) => {
+        test.slow();
+        await page.setViewportSize(WIDE);
+        await startAt(page, screen, MONTH_END);
 
-      for (const months of screen.lengths) {
-        await choosePreset(page, 'Relative', relativeName('Last', months));
-        await expectRange(page, screen, ...relativeRange(screen, MONTH_END, 'Last', months));
-      }
-    });
+        for (const direction of DIRECTIONS) {
+          for (const months of screen.lengths) {
+            await choosePreset(page, 'Relative', relativeName(direction, months));
+            await expectRange(page, screen, ...relativeRange(screen, MONTH_END, direction, months));
+          }
+        }
+      });
+    }
 
     test('fills the range of a Year, Quarter or Month preset far from today, with the range in the URL', async ({ page }) => {
       await page.setViewportSize(WIDE);

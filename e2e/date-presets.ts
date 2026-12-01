@@ -2,8 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { escaped } from './entries';
 import { expectSearchRange, search } from './entry-search';
 import { expectPeriod, showStatement } from './income-statement';
-import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, TREND_PATH } from './routes';
-import { expectRange as expectTrendRange, monthsFrom, showTrend, trendRangePath } from './assets-and-liabilities-trend';
+import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath, TREND_PATH } from './routes';
+import { expectRange as expectTrendRange, showTrend, trendRangePath } from './assets-and-liabilities-trend';
 import { tabOf } from './tabs';
 
 export const CATEGORIES = ['Year', 'Quarter', 'Month', 'Relative'] as const;
@@ -78,15 +78,13 @@ export type Screen = {
   readonly expectRange: (page: Page, from: string, to: string) => Promise<void>;
 };
 
-const queryPath = (path: string) => (from: string, to: string) => `${path}?from=${from}&to=${to}`;
-
 export const ENTRY_SEARCH_SCREEN: Screen = {
   name: 'Entry search',
   path: ENTRY_SEARCH_PATH,
   unit: 'day',
   custom: ['2026-02-03', '2026-02-20'],
   lengths: [1, 3, 6, 12, 24, 36],
-  rangePath: queryPath(ENTRY_SEARCH_PATH),
+  rangePath: (from, to) => rangePath(ENTRY_SEARCH_PATH, from, to),
   show: (page, from, to) => search(page, { from, to }),
   expectRange: expectSearchRange,
 };
@@ -97,7 +95,7 @@ export const INCOME_STATEMENT_SCREEN: Screen = {
   unit: 'day',
   custom: ['2026-02-03', '2026-02-20'],
   lengths: [1, 3, 6, 12, 24, 36],
-  rangePath: queryPath(INCOME_STATEMENT_PATH),
+  rangePath: (from, to) => rangePath(INCOME_STATEMENT_PATH, from, to),
   show: showStatement,
   expectRange: expectPeriod,
 };
@@ -146,7 +144,7 @@ function plusMonths(day: string, months: number): string {
 }
 
 const shiftMonth = (month: string, by: number): string =>
-  monthsFrom('0000-01', Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) + by).at(-1) ?? '';
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7);
 
 function plusDays(day: string, days: number): string {
   const moved = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) + days));
