@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './run-gate';
+import { playwrightConfigFor } from './playwright-config';
 
 const workflow = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'e2e-build.yml'), 'utf8');
 
@@ -230,11 +231,12 @@ describe('the E2E build workflow', () => {
     expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);
   });
 
-  it('ends a strict run that outlasts its 30 minutes as a failure, inside the job budget, so its report still uploads', () => {
+  it('lets Playwright stop a strict run and write its report before its 30-minute step fails, inside the job budget', () => {
     const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
     const strict = required(field(stepNamed('7. test:e2e'), 'timeout-minutes'), 'the strict step budget');
 
     expect(Number(strict)).toBe(30);
+    expect(playwrightConfigFor({ CI: 'true' }).globalTimeout).toBeLessThan(Number(strict) * 60_000);
     expect(Number(strict)).toBeLessThan(Number(interpolate(budget, { matrix: { suite: 'strict' } })));
     expect(field(stepNamed('7. test:e2e:advisory'), 'timeout-minutes')).toBeUndefined();
     expect(job).toMatch(/\n {4}strategy:\n {6}fail-fast: false\n/);

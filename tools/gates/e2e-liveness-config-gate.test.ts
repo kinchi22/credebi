@@ -7,6 +7,7 @@ describe('the E2E liveness configuration', () => {
 
     expect(config.use?.actionTimeout).toBe(1000);
     expect(config.maxFailures).toBe(0);
+    expect(config.globalTimeout).toBe(0);
     expect(config.timeout).toBeUndefined();
     expect(config.expect?.timeout).toBeUndefined();
   });
@@ -23,12 +24,13 @@ describe('the E2E liveness configuration', () => {
 });
 
 describe('the strict and advisory E2E configuration', () => {
-  it('retries a failing test twice in CI, stops after ten tests fail every attempt and records a trace on the first retry', () => {
+  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, and records a trace on the first retry', () => {
     const config = playwrightConfigFor({ CI: 'true' });
 
     expect(config.retries).toBe(2);
     expect(config.use?.trace).toBe('on-first-retry');
     expect(config.maxFailures).toBe(10);
+    expect(config.globalTimeout).toBe(28 * 60_000);
     expect(config.reporter).toEqual([['github'], ['html', { open: 'never' }]]);
   });
 
@@ -37,6 +39,7 @@ describe('the strict and advisory E2E configuration', () => {
 
     expect(config.retries).toBe(0);
     expect(config.maxFailures).toBe(0);
+    expect(config.globalTimeout).toBe(0);
     expect(config.use?.trace).toBe('on-first-retry');
     expect(config.reporter).toEqual([['list']]);
   });
@@ -52,6 +55,8 @@ describe('the strict and advisory E2E configuration', () => {
       expect(config.retries).toBe(0);
       expect(config.use?.trace).toBe('retain-on-first-failure');
       expect(config.maxFailures).toBe(0);
+      expect(config.globalTimeout).toBe(0);
+    expect(config.globalTimeout).toBe(0);
       expect(config.reporter).toEqual(reporter);
     },
   );
