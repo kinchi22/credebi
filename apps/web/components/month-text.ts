@@ -7,6 +7,10 @@ const GRID_COLUMNS = 4;
 
 const isCalendarMonth = (month: string): boolean => calendarMonthSchema.safeParse(month).success;
 
+export const yearText = (year: number): string => String(year).padStart(4, '0');
+
+export const isCalendarYear = (year: number): boolean => isCalendarMonth(`${yearText(year)}-01`);
+
 export const monthText = (month: string): string => month.replace('-', '/');
 
 export function steppedMonth(month: string, count: number): string | undefined {

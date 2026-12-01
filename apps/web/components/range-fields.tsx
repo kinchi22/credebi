@@ -97,7 +97,7 @@ export function RangeFields({
     <>
       <div
         ref={fields}
-        className="grid w-full grid-cols-2 items-end gap-3 wide:contents"
+        className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 wide:contents"
       >
         <div className={FIELD}>
           <label htmlFor={`${id}-from`}>{t('from')}</label>

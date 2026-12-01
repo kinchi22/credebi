@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID_STEPS, monthsOfYear, monthText, steppedMonth } from './month-text';
+import { GRID_STEPS, isCalendarYear, monthsOfYear, monthText, steppedMonth, yearText } from './month-text';
 
 describe('monthText', () => {
   it('writes a calendar month as year, slash, month', () => {
@@ -25,6 +25,22 @@ describe('steppedMonth', () => {
     expect(steppedMonth('0001-06', -12)).toBeUndefined();
     expect(steppedMonth('9999-12', 1)).toBeUndefined();
     expect(steppedMonth('9999-06', 12)).toBeUndefined();
+  });
+});
+
+describe('yearText', () => {
+  it('writes a year in four digits', () => {
+    expect(yearText(2026)).toBe('2026');
+    expect(yearText(1)).toBe('0001');
+  });
+});
+
+describe('isCalendarYear', () => {
+  it('holds from the first year to the last calendar year', () => {
+    expect(isCalendarYear(0)).toBe(false);
+    expect(isCalendarYear(1)).toBe(true);
+    expect(isCalendarYear(9999)).toBe(true);
+    expect(isCalendarYear(10000)).toBe(false);
   });
 });
 

@@ -26,11 +26,14 @@ export type PopoverPlace = {
 
 const POPOVER_GAP = 6;
 
+const FLOATING_SHEET = 'fixed inset-x-0 bottom-0 z-20';
+
 export type PickerSurface = {
   readonly bindTrigger: (element: HTMLButtonElement | null) => void;
   readonly bindPopover: (element: HTMLElement | null) => void;
   readonly popoverAt: PopoverPlace | undefined;
   readonly sheet: ModalDialog;
+  readonly floating: boolean;
   readonly popoverStart: string | undefined;
   readonly sheetStart: string | undefined;
   readonly controls: string;
@@ -59,16 +62,14 @@ function useClosedWhenNarrow(close: () => void): void {
 }
 
 export type PickerSurfaceOptions = {
-  readonly outside: 'ignored' | 'dismisses';
-  readonly portalled: boolean;
+  readonly floating: boolean;
 };
 
-const DEFAULTS: PickerSurfaceOptions = { outside: 'ignored', portalled: false };
+const ANCHORED: PickerSurfaceOptions = { floating: false };
 
-export function usePickerSurface({ outside, portalled }: PickerSurfaceOptions = DEFAULTS): PickerSurface {
+export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED): PickerSurface {
   const wide = useWide();
-  const dismisses = outside === 'dismisses';
-  const sheet = useModalDialog({ closesWhenWide: true, modal: !dismisses });
+  const sheet = useModalDialog({ closesWhenWide: true, modal: !floating });
   const trigger = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   const bindTrigger = useCallback((element: HTMLButtonElement | null): void => {
@@ -109,7 +110,7 @@ export function usePickerSurface({ outside, portalled }: PickerSurfaceOptions = 
     },
   }));
 
-  useDismissOutside(dismisses && (popoverOpen || sheet.open), together, dismissOutside);
+  useDismissOutside(floating && (popoverOpen || sheet.open), together, dismissOutside);
   useClosedWhenNarrow(closePopover);
 
   const open = (opener: HTMLButtonElement, start: string | undefined): void => {
@@ -117,14 +118,14 @@ export function usePickerSurface({ outside, portalled }: PickerSurfaceOptions = 
       closePopover();
       return;
     }
-    if (dismisses && sheet.open) {
+    if (floating && sheet.open) {
       sheet.close();
       return;
     }
     if (wide) {
       const rect = opener.getBoundingClientRect();
       setPopoverAt(
-        portalled
+        floating
           ? { top: rect.bottom + window.scrollY + POPOVER_GAP, left: rect.left + window.scrollX }
           : undefined,
       );
@@ -151,7 +152,7 @@ export function usePickerSurface({ outside, portalled }: PickerSurfaceOptions = 
       event.preventDefault();
       closePopover();
       trigger.current?.focus();
-    } else if (dismisses && sheet.open) {
+    } else if (floating && sheet.open) {
       event.preventDefault();
       sheet.close();
     }
@@ -169,6 +170,7 @@ export function usePickerSurface({ outside, portalled }: PickerSurfaceOptions = 
     bindPopover,
     popoverAt,
     sheet,
+    floating,
     popoverStart,
     sheetStart,
     controls,
@@ -179,6 +181,22 @@ export function usePickerSurface({ outside, portalled }: PickerSurfaceOptions = 
     bindRoot,
     rootProps: { onBlur: closeWhenFocusLeaves, onKeyDown: closeOnEscape },
   };
+}
+
+const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"])';
+
+function keepTabInside(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'Tab') {
+    return;
+  }
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE));
+  const first = items[0];
+  const last = items.at(-1);
+  const leaving = event.shiftKey ? document.activeElement === first : document.activeElement === last;
+  if (leaving) {
+    event.preventDefault();
+    (event.shiftKey ? last : first)?.focus();
+  }
 }
 
 type PopoverProps = {
@@ -192,7 +210,13 @@ type PopoverProps = {
 
 function Popover({ id, label, className, at, bind, children }: PopoverProps): ReactNode {
   const panel = (
-    <div id={id} role="dialog" aria-label={label} className={`${className} ${POPOVER_FRAME}`}>
+    <div
+      id={id}
+      role="dialog"
+      aria-label={label}
+      onKeyDown={at === undefined ? undefined : keepTabInside}
+      className={`${className} ${POPOVER_FRAME}`}
+    >
       {children}
     </div>
   );
@@ -214,8 +238,6 @@ export type PickerPanelProps = {
   readonly popoverLabel?: string;
   readonly closeLabel: string;
   readonly className: string;
-  readonly sheetBodyClassName?: string;
-  readonly sheetClassName?: string;
   readonly children: (start: string) => ReactNode;
 };
 
@@ -225,11 +247,9 @@ export function PickerPanel({
   popoverLabel,
   closeLabel,
   className,
-  sheetBodyClassName = 'px-4 pt-3 pb-5',
-  sheetClassName = '',
   children,
 }: PickerPanelProps): ReactNode {
-  const { popoverStart, popoverAt, bindPopover, sheetStart, sheet, controls, titleId } = surface;
+  const { popoverStart, popoverAt, bindPopover, sheetStart, sheet, floating, controls, titleId } = surface;
   return (
     <>
       {popoverStart === undefined ? null : (
@@ -241,15 +261,16 @@ export function PickerPanel({
         {...sheet.dialogProps}
         id={popoverStart === undefined ? controls : undefined}
         aria-labelledby={titleId}
+        data-scroll-lock={floating ? '' : undefined}
         onClick={sheet.closeOnScrim}
-        className={`mx-0 mt-auto mb-0 max-h-none w-full max-w-none overflow-hidden rounded-t-panel border-0 bg-ground p-0 text-text backdrop:bg-ground-dark/60 ${sheetClassName}`}
+        className={`mx-0 mt-auto mb-0 max-h-none w-full max-w-none overflow-hidden rounded-t-panel border-0 bg-ground p-0 text-text backdrop:bg-ground-dark/60 ${floating ? FLOATING_SHEET : ''}`}
       >
         {sheet.open && sheetStart !== undefined ? (
           <>
             <SheetBar titleId={titleId} title={label}>
               <CloseButton label={closeLabel} onClose={sheet.close} />
             </SheetBar>
-            <div className={sheetBodyClassName}>{children(sheetStart)}</div>
+            <div className={floating ? '' : 'px-4 pt-3 pb-5'}>{children(sheetStart)}</div>
           </>
         ) : null}
       </dialog>

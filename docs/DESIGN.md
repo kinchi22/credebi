@@ -768,16 +768,19 @@ numerals.
   label, as its neighbours are, and offers the same Title suggestions as the
   entry form.
 - **Date presets.** One secondary button, holding a bolt icon, not a calendar,
-  so that the only calendar on a range form is each field's own, and for now
-  the text `Choose a period`, sits beside From and To on every width, on Entry
+  so that the only calendar on a range form is each field's own, and the text
+  `Choose a period`, sits beside From and To on every width, on Entry
   search, the Income statement's `Statement period` form and the Assets and
   liabilities trend's `Trend range` form. A long name is truncated on the
-  button. Below `wide` it runs the form's full width under From and To. It
+  button, and its whole name is the button's accessible name. Below `wide` the
+  button is narrow, 40px wide, so its label is truncated to the room beside the
+  bolt icon and From and To keep their width. It
   opens the picker by click, tap, Enter or Space, never by hover. From `wide`
   up the picker is a popover 6px under the button, a `surface` panel with a
   `border` edge and no shadow; below `wide` it is a compact sheet rising from
   the foot of the page on the `ground`, a `surface` bar holding `Choose a
-  period` and a close icon, so the page above it stays in view. Four tabs run
+  period` and a close icon, so the page above it stays in view and does not scroll while the sheet is
+  open. Four tabs run
   the picker's full width, `Year`, `Quarter`, `Month` and `Relative`, the shown
   one underlined in `accent` and set in `accent-text`, semibold; the picker
   opens on `Month`. A touch swipe across the choices moves one tab, as a swipe
@@ -788,10 +791,12 @@ numerals.
   `Month` follow the Month input's grid: one year between a `Previous year` and
   a `Next year` chevron, then the four quarters or the twelve months in rows of
   four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
-  `Jun`. `Relative` lists its choices as before. The year, quarter and month
+  `Jun`. `Relative` lists the last, the next and either side of each length in
+  three columns. The year, quarter and month
   that hold today are set in `accent-text`, semibold and underlined in
   `accent`; a Relative choice never is. Arrows move across the tabs and across
-  the choices. Choosing a choice fills From and To, submits the form and closes
+  the choices of `Year`, `Quarter` and `Month`. In the popover Tab and
+  Shift+Tab stay within it. Choosing a choice fills From and To, submits the form and closes
   the picker; moving between tabs, years and pages changes nothing. Escape, a
   click or tap outside, or the close icon closes it without choosing, and focus
   returns to the button. On the trend a choice fills From month and To month

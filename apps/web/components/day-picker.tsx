@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { flushSync } from 'react-dom';
 import { TODAY_MARK } from './control-classes';
 import { DAY_STEPS, monthCells, sameDayIn, steppedDayByMonths, WEEKDAYS } from './day-grid';
-import { MonthGrid, STEP_BUTTON } from './month-grid';
+import { MonthGrid } from './month-grid';
+import { STEP_BUTTON } from './year-stepper';
 import { monthText } from './month-text';
 
 export type DayPickerProps = {

@@ -2,17 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 import { monthOf, yearOf } from '@repo/core/entries';
-import { ChevronIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { BARE_ICON_BUTTON, TODAY_MARK } from './control-classes';
-import { GRID_STEPS, MONTHS_A_YEAR, monthsOfYear, steppedMonth } from './month-text';
+import { TODAY_MARK } from './control-classes';
+import { GRID_STEPS, MONTHS_A_YEAR, monthsOfYear, steppedMonth, yearText } from './month-text';
 import { useMonthLabel } from './use-month-label';
+import { YearStepper } from './year-stepper';
 
 const MONTH = `rounded-control px-2 py-2 ${typeClasses['body-dense']} hover:bg-ground`;
 const CHOSEN_MONTH = 'bg-surface-chosen hover:bg-surface-chosen';
-export const STEP_BUTTON = `size-8 ${BARE_ICON_BUTTON} disabled:opacity-50`;
 
 const monthClass = (today: boolean, chosen: boolean): string =>
   [MONTH, today ? TODAY_MARK : 'text-text', chosen ? CHOSEN_MONTH : ''].join(' ');
@@ -55,33 +54,25 @@ export function MonthGrid({ start, chosen, today, onPick }: MonthGridProps): Rea
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label={t('previousYear')}
-          disabled={previousYear === undefined}
-          onClick={() => {
-            if (previousYear !== undefined) setActive(previousYear);
-          }}
-          className={STEP_BUTTON}
-        >
-          <span className="inline-flex rotate-180">
-            <ChevronIcon />
-          </span>
-        </button>
-        <span className={`${typeClasses.date} font-semibold text-text`}>{String(yearOf(active)).padStart(4, '0')}</span>
-        <button
-          type="button"
-          aria-label={t('nextYear')}
-          disabled={nextYear === undefined}
-          onClick={() => {
-            if (nextYear !== undefined) setActive(nextYear);
-          }}
-          className={STEP_BUTTON}
-        >
-          <ChevronIcon />
-        </button>
-      </div>
+      <YearStepper
+        title={yearText(yearOf(active))}
+        previousLabel={t('previousYear')}
+        nextLabel={t('nextYear')}
+        onPrevious={
+          previousYear === undefined
+            ? undefined
+            : () => {
+                setActive(previousYear);
+              }
+        }
+        onNext={
+          nextYear === undefined
+            ? undefined
+            : () => {
+                setActive(nextYear);
+              }
+        }
+      />
       <div className="grid grid-cols-4 gap-1" onKeyDown={move}>
         {monthsOfYear(active).map((month) => {
           const number = monthOf(month);

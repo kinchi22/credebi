@@ -1,37 +1,38 @@
-export const YEARS_A_PAGE = 12;
+import { GRID_STEPS, MONTHS_A_YEAR } from './month-text';
 
-export const FIRST_YEAR = 1;
+export type YearIsValid = (year: number) => boolean;
 
-export const LAST_YEAR = 9999;
+function lowestPage(valid: YearIsValid, first: number): number {
+  return valid(first) ? first : lowestPage(valid, first + 1);
+}
 
-const LAST_PAGE_START = LAST_YEAR - YEARS_A_PAGE + 1;
+function highestPage(valid: YearIsValid, first: number): number {
+  return valid(first + MONTHS_A_YEAR - 1) ? first : highestPage(valid, first - 1);
+}
 
-const clampedPage = (first: number): number => Math.min(Math.max(first, FIRST_YEAR), LAST_PAGE_START);
+function fittedPage(valid: YearIsValid, first: number): number {
+  return highestPage(valid, lowestPage(valid, first));
+}
 
-export function firstYearOfPage(year: number): number {
-  return clampedPage(year - ((year - FIRST_YEAR) % YEARS_A_PAGE));
+export function firstYearOfPage(valid: YearIsValid, year: number): number {
+  const origin = lowestPage(valid, 0);
+  return fittedPage(valid, year - ((year - origin) % MONTHS_A_YEAR));
 }
 
 export function yearsOfPage(first: number): readonly number[] {
-  return Array.from({ length: YEARS_A_PAGE }, (_, offset) => first + offset);
+  return Array.from({ length: MONTHS_A_YEAR }, (_, offset) => first + offset);
 }
 
-export function pageBefore(first: number): number | undefined {
-  return first <= FIRST_YEAR ? undefined : clampedPage(first - YEARS_A_PAGE);
+export function pageBefore(valid: YearIsValid, first: number): number | undefined {
+  return valid(first - 1) ? fittedPage(valid, first - MONTHS_A_YEAR) : undefined;
 }
 
-export function pageAfter(first: number): number | undefined {
-  return first >= LAST_PAGE_START ? undefined : clampedPage(first + YEARS_A_PAGE);
+export function pageAfter(valid: YearIsValid, first: number): number | undefined {
+  return valid(first + MONTHS_A_YEAR) ? fittedPage(valid, first + MONTHS_A_YEAR) : undefined;
 }
 
-export function gridMove(key: string, index: number, count: number, columns: number): number | undefined {
-  const steps: Readonly<Record<string, number>> = {
-    ArrowLeft: -1,
-    ArrowRight: 1,
-    ArrowUp: -columns,
-    ArrowDown: columns,
-  };
-  const step = steps[key];
+export function gridMove(key: string, index: number, count: number): number | undefined {
+  const step = GRID_STEPS[key];
   if (step === undefined) {
     return undefined;
   }

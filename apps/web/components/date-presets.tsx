@@ -4,6 +4,8 @@ import { useTranslations } from 'next-intl';
 import {
   RELATIVE_DIRECTIONS,
   currentPeriod,
+  monthAfter,
+  yearOf,
   monthPreset,
   quarterPreset,
   relativePresetsFor,
@@ -13,23 +15,15 @@ import {
   type Quarter,
   type RelativePreset,
 } from '@repo/core/entries';
-import { BoltIcon, ChevronIcon } from '@repo/ui';
+import { BoltIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { BUTTON, TODAY_MARK } from './control-classes';
-import { STEP_BUTTON } from './month-grid';
+import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-text';
 import { PickerPanel, usePickerSurface } from './picker-surface';
-import {
-  FIRST_YEAR,
-  LAST_YEAR,
-  YEARS_A_PAGE,
-  firstYearOfPage,
-  gridMove,
-  pageAfter,
-  pageBefore,
-  yearsOfPage,
-} from './preset-grid';
+import { firstYearOfPage, gridMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
 import { SheetPanels, SheetTabs } from './sheet';
+import { YearStepper } from './year-stepper';
 
 const CATEGORIES = ['year', 'quarter', 'month', 'relative'] as const;
 
@@ -39,13 +33,7 @@ const FIRST_CATEGORY: Category = 'month';
 
 const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
 
-const MONTHS_A_YEAR = 12;
-
-const GRID_COLUMNS = 4;
-
 const POPOVER_WIDTH = 'w-88';
-
-const SHEET_FRAME = 'fixed inset-x-0 bottom-0 z-20';
 
 const PANEL = 'flex min-h-48 flex-col gap-2 px-2 pt-3 pb-2 max-wide:px-4 max-wide:pb-5';
 
@@ -79,7 +67,7 @@ function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   const move = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const next = gridMove(event.key, active, choices.length, GRID_COLUMNS);
+    const next = gridMove(event.key, active, choices.length);
     if (next === undefined) {
       return;
     }
@@ -115,44 +103,6 @@ function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
   );
 }
 
-const yearText = (year: number): string => String(year).padStart(4, '0');
-
-type StepperProps = {
-  readonly title: string;
-  readonly previousLabel: string;
-  readonly nextLabel: string;
-  readonly onPrevious: (() => void) | undefined;
-  readonly onNext: (() => void) | undefined;
-};
-
-function Stepper({ title, previousLabel, nextLabel, onPrevious, onNext }: StepperProps): ReactNode {
-  return (
-    <div className="flex items-center justify-between">
-      <button
-        type="button"
-        aria-label={previousLabel}
-        disabled={onPrevious === undefined}
-        onClick={onPrevious}
-        className={STEP_BUTTON}
-      >
-        <span className="inline-flex rotate-180">
-          <ChevronIcon />
-        </span>
-      </button>
-      <span className={`${typeClasses.date} font-semibold text-text`}>{title}</span>
-      <button
-        type="button"
-        aria-label={nextLabel}
-        disabled={onNext === undefined}
-        onClick={onNext}
-        className={STEP_BUTTON}
-      >
-        <ChevronIcon />
-      </button>
-    </div>
-  );
-}
-
 type PanelProps = {
   readonly today: string;
   readonly onChoose: Choose;
@@ -161,14 +111,14 @@ type PanelProps = {
 function YearPanel({ today, onChoose }: PanelProps): ReactNode {
   const t = useTranslations('datePresets');
   const current = currentPeriod(today);
-  const [first, setFirst] = useState(firstYearOfPage(current.year));
-  const before = pageBefore(first);
-  const after = pageAfter(first);
+  const [first, setFirst] = useState(firstYearOfPage(isCalendarYear, current.year));
+  const before = pageBefore(isCalendarYear, first);
+  const after = pageAfter(isCalendarYear, first);
 
   return (
     <>
-      <Stepper
-        title={t('yearsRange', { first: yearText(first), last: yearText(first + YEARS_A_PAGE - 1) })}
+      <YearStepper
+        title={t('yearsRange', { first: yearText(first), last: yearText(first + MONTHS_A_YEAR - 1) })}
         previousLabel={t('previousYears')}
         nextLabel={t('nextYears')}
         onPrevious={
@@ -208,27 +158,30 @@ type CalendarPanelProps = PanelProps & {
 function CalendarPanel({ today, onChoose, choicesOf }: CalendarPanelProps): ReactNode {
   const monthInput = useTranslations('monthInput');
   const current = currentPeriod(today);
-  const [year, setYear] = useState(current.year);
+  const [active, setActive] = useState(monthAfter(today, 0));
+  const previousYear = steppedMonth(active, -MONTHS_A_YEAR);
+  const nextYear = steppedMonth(active, MONTHS_A_YEAR);
+  const year = yearOf(active);
 
   return (
     <>
-      <Stepper
+      <YearStepper
         title={yearText(year)}
         previousLabel={monthInput('previousYear')}
         nextLabel={monthInput('nextYear')}
         onPrevious={
-          year > FIRST_YEAR
-            ? () => {
-                setYear(year - 1);
+          previousYear === undefined
+            ? undefined
+            : () => {
+                setActive(previousYear);
               }
-            : undefined
         }
         onNext={
-          year < LAST_YEAR
-            ? () => {
-                setYear(year + 1);
+          nextYear === undefined
+            ? undefined
+            : () => {
+                setActive(nextYear);
               }
-            : undefined
         }
       />
       <ChoiceGrid key={year} choices={choicesOf(year, current)} onChoose={onChoose} />
@@ -360,7 +313,7 @@ function PickerTabs({ granularity, today, onChoose }: PickerTabsProps): ReactNod
 
 export function DatePresets({ granularity, today, onChoose }: DatePresetsProps): ReactNode {
   const t = useTranslations('datePresets');
-  const surface = usePickerSurface({ outside: 'dismisses', portalled: true });
+  const surface = usePickerSurface({ floating: true });
   const { bindRoot, bindTrigger, rootProps } = surface;
 
   const choose = (range: DayRange): void => {
@@ -369,19 +322,20 @@ export function DatePresets({ granularity, today, onChoose }: DatePresetsProps):
   };
 
   return (
-    <div ref={bindRoot} {...rootProps} className="relative flex min-w-0 max-wide:col-span-2">
+    <div ref={bindRoot} {...rootProps} className="relative flex min-w-0">
       <button
         ref={bindTrigger}
         type="button"
+        aria-label={t('choosePeriod')}
         aria-expanded={surface.expanded}
         aria-controls={surface.controls}
         disabled={today === undefined}
         onClick={(event) => {
           surface.open(event.currentTarget, today);
         }}
-        className={`${BUTTON} inline-flex min-w-0 max-w-full items-center gap-2 max-wide:w-full`}
+        className={`${BUTTON} inline-flex min-w-0 max-w-full items-center gap-2 max-wide:max-w-10 max-wide:gap-1 max-wide:px-2`}
       >
-        <BoltIcon />
+        <span className="inline-flex shrink-0"><BoltIcon /></span>
         <span className="truncate">{t('choosePeriod')}</span>
       </button>
       <PickerPanel
@@ -389,8 +343,6 @@ export function DatePresets({ granularity, today, onChoose }: DatePresetsProps):
         label={t('choosePeriod')}
         closeLabel={t('close')}
         className={POPOVER_WIDTH}
-        sheetBodyClassName=""
-        sheetClassName={SHEET_FRAME}
       >
         {(start) => <PickerTabs granularity={granularity} today={start} onChoose={choose} />}
       </PickerPanel>
