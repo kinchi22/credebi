@@ -3,7 +3,7 @@ import { TYPE_COLOUR } from './account-type-cues';
 import { escaped } from './entries';
 import { shownDay } from './day-input';
 import { reportRow, reportTables } from './report-tables';
-import { TREND_PATH } from './routes';
+import { rangePath, TREND_PATH } from './routes';
 
 export const TREND_LINES = ['Net worth', 'Total assets', 'Total liabilities'] as const;
 
@@ -31,7 +31,7 @@ export const monthsFrom = (first: string, count: number): readonly string[] => {
   });
 };
 
-export const trendRangePath = (from: string, to: string): string => `${TREND_PATH}?from=${from}&to=${to}`;
+export const trendRangePath = (from: string, to: string): string => rangePath(TREND_PATH, from, to);
 
 export const rangeForm = (page: Page): Locator => page.getByRole('form', { name: 'Trend range', exact: true });
 

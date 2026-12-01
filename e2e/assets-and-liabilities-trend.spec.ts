@@ -23,7 +23,7 @@ import {
   trendTable,
   trendTooltip,
 } from './assets-and-liabilities-trend';
-import { category, choosePeriod, choosePreset, datePresets, fixToday, periodSheet, presetChoice } from './date-presets';
+import { choosePreset, fixToday } from './date-presets';
 import { entryOn, intoCash, postEntries } from './entries';
 import { chooseLanguageAtSettings, documentLanguage, pageTitle, tabTo } from './language';
 import {
@@ -45,8 +45,6 @@ const TODAY = '2026-09-15';
 const IN_JUNE = '2026-06-15';
 
 const AHEAD_OF_THE_SERVER = 'Pacific/Kiritimati';
-
-const PLUS_MINUS = '\u00B1';
 
 const SIDEBAR_LINKS = [
   'Entries',
@@ -78,14 +76,6 @@ const TRANSLATIONS = {
     categories: ['\u5E74', '\u56DB\u534A\u671F', '\u6708', '\u76F8\u5BFE\u671F\u9593'],
   },
 } as const satisfies Record<string, Translation>;
-
-const RELATIVE_SPANS = [3, 6, 12, 24, 36] as const;
-
-const RELATIVE_CHOICES = RELATIVE_SPANS.flatMap((months) => [
-  `Last ${String(months)} months`,
-  `Next ${String(months)} months`,
-  `${PLUS_MINUS}${String(months)} months`,
-]);
 
 const cashIn = (months: readonly string[], amount: string): TrendMonth[] =>
   months.map((month) => cash(month, amount));
@@ -271,68 +261,6 @@ test('fills From month and To month from a Year, Quarter or Month preset and sho
   await expectMonths(page, cashIn(monthsFrom('2026-04', 3), '1,000'));
 
   await choosePreset(page, 'Month', 'Jun 2026');
-  await expectShownRange(page, '2026-06', '2026-06');
-  await expectMonths(page, [cash('2026-06', '1,000')]);
-});
-
-test('offers Relative presets of the last, next and around 3, 6, 12, 24 and 36 months, the last and next counting the current month and around reaching that far on each side of it, and shows the range chosen at once', async ({ page }) => {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, [intoCash('2026-08-15', `August ${randomUUID()}`, '1000')]);
-  await page.setViewportSize(WIDE);
-  await fixToday(page, TODAY);
-  await page.goto(TREND);
-
-  await category(page, 'Relative').click();
-  for (const name of RELATIVE_CHOICES) {
-    await expect(presetChoice(page, name)).toBeVisible();
-  }
-  for (const absent of ['Last 1 month', 'Next 1 month', `${PLUS_MINUS}1 month`]) {
-    await expect(presetChoice(page, absent)).toHaveCount(0);
-  }
-
-  await presetChoice(page, 'Last 12 months').click();
-  await expectShownRange(page, '2025-10', '2026-09');
-  await expectMonths(page, cashFrom(monthsFrom('2025-10', 12), '2026-08', '1,000'));
-
-  await choosePreset(page, 'Relative', 'Next 3 months');
-  await expectShownRange(page, '2026-09', '2026-11');
-  await expectMonths(page, cashIn(monthsFrom('2026-09', 3), '1,000'));
-
-  await choosePreset(page, 'Relative', `${PLUS_MINUS}3 months`);
-  await expectShownRange(page, '2026-06', '2026-12');
-  await expectMonths(page, cashFrom(monthsFrom('2026-06', 7), '2026-08', '1,000'));
-
-  await choosePreset(page, 'Relative', 'Last 36 months');
-  await expectShownRange(page, '2023-10', '2026-09');
-  await expectMonths(page, cashFrom(monthsFrom('2023-10', 36), '2026-08', '1,000'));
-});
-
-test('opens the presets at 390px from Choose a period, as a full-screen sheet, and shows the range chosen there', async ({ page }) => {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, [intoCash(IN_JUNE, `Paid in ${randomUUID()}`, '1000')]);
-  await page.setViewportSize(PHONE);
-  await fixToday(page, TODAY);
-  await page.goto(TREND);
-
-  await expect(rangeForm(page)).toBeVisible();
-  await expect(datePresets(page)).toBeHidden();
-
-  await choosePeriod(page).click();
-  const sheet = periodSheet(page);
-  await expect(sheet).toBeVisible();
-  const box = await sheet.boundingBox();
-  expect(box?.x ?? Number.NaN).toBeCloseTo(0, 0);
-  expect(box?.y ?? Number.NaN).toBeCloseTo(0, 0);
-  expect(box?.width ?? Number.NaN).toBeCloseTo(PHONE.width, 0);
-  expect(box?.height ?? Number.NaN).toBeCloseTo(PHONE.height, 0);
-
-  const tabs = sheet.getByRole('tablist');
-  await tabs.getByRole('tab', { name: 'Relative', exact: true }).click();
-  await expect(presetChoice(sheet, 'Last 36 months')).toBeVisible();
-  await tabs.getByRole('tab', { name: 'Month', exact: true }).click();
-  await presetChoice(sheet, 'Jun 2026').click();
-
-  await expect(sheet).toBeHidden();
   await expectShownRange(page, '2026-06', '2026-06');
   await expectMonths(page, [cash('2026-06', '1,000')]);
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseMonth, trendRangePath } from './assets-and-liabilities-trend';
-import { choosePeriod } from './date-presets';
+import { trigger } from './date-presets';
 import { chooseDate } from './day-input';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH } from './routes';
 import { signIn } from './session';
@@ -13,13 +13,13 @@ const PAGES: readonly {
 }[] = [
   {
     name: 'the Assets and liabilities trend',
-    path: trendRangePath('2026-06', '2026-11'),
+    path: trendRangePath('2026-02', '2026-05'),
     calendar: (page) => chooseMonth(page, 'From'),
   },
-  { name: 'Entry search', path: ENTRY_SEARCH_PATH, calendar: (page) => chooseDate(page.getByRole('main')) },
+  { name: 'Entry search', path: `${ENTRY_SEARCH_PATH}?from=2026-02-03&to=2026-02-20`, calendar: (page) => chooseDate(page.getByRole('main')) },
   {
     name: 'the Income statement',
-    path: INCOME_STATEMENT_PATH,
+    path: `${INCOME_STATEMENT_PATH}?from=2026-02-03&to=2026-02-20`,
     calendar: (page) => chooseDate(page.getByRole('main')),
   },
 ];
@@ -30,7 +30,7 @@ for (const { name, path, calendar } of PAGES) {
     await page.setViewportSize(PHONE);
     await page.goto(path);
 
-    const period = choosePeriod(page);
+    const period = trigger(page);
     await expect(period).toBeVisible();
     await expect(period).toHaveAccessibleName('Choose a period');
     await expect(period.locator('svg')).toHaveCount(1);
