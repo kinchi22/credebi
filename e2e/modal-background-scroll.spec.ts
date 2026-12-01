@@ -9,7 +9,7 @@ import {
   openAdd,
   type Point,
 } from './accounts';
-import { choosePeriod, periodSheet } from './date-presets';
+import { trigger, picker } from './date-presets';
 import { closeDialog, discardChanges, discardDialog, keepEditing } from './dialog';
 import { accountChoices, listedEntry, openEditEntry, postEntries, twoLine } from './entries';
 import { ENTRY_SEARCH_PATH, SETTINGS_PATH } from './routes';
@@ -165,8 +165,8 @@ test.describe('on a short touch phone', () => {
   test('keeps the page still under a swipe or a wheel over the tabs of the date picker at 390px', async ({ page }) => {
     await signIn(page);
     await page.goto(ENTRY_SEARCH_PATH);
-    await choosePeriod(page).click();
-    const sheet = periodSheet(page);
+    await trigger(page).click();
+    const sheet = picker(page);
     await expect(sheet).toBeVisible();
     await scrollPageBehindModal(page);
 

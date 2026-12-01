@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   type Account,
   AMOUNT,
@@ -9,8 +9,8 @@ import {
   TWELVE_THOUSAND_FIVE_HUNDRED,
   type TwoLineEntry,
 } from './entries';
-import { INVALID_DAY, shownDay } from './day-input';
-import { accountField, fromField, resultFor, results, search, toField } from './entry-search';
+import { INVALID_DAY } from './day-input';
+import { accountField, expectSearchRange, fromField, resultFor, results, search, toField } from './entry-search';
 import { fixToday } from './date-presets';
 import { ENTRY_SEARCH_PATH as SEARCH, ENTRY_SEARCH_WITH_QUERY, ENTRY_SEARCH_WITHOUT_QUERY } from './routes';
 import { BOOKS_OPEN } from './accounts';
@@ -26,11 +26,6 @@ const posting = (
   creditAccount,
   amount: AMOUNT,
 });
-
-async function expectRange(page: Page, first: string, last: string): Promise<void> {
-  await expect(fromField(page)).toHaveValue(shownDay(first));
-  await expect(toField(page)).toHaveValue(shownDay(last));
-}
 
 test('opens with no query on the month up to today, filled into From and To, and lists only Entries in it', async ({ page }) => {
   test.slow();
@@ -52,7 +47,7 @@ test('opens with no query on the month up to today, filled into From and To, and
   await page.goto(SEARCH);
 
   await expect(entrySearchForm(page)).toBeVisible();
-  await expectRange(page, '2026-08-16', '2026-09-15');
+  await expectSearchRange(page, '2026-08-16', '2026-09-15');
   await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
 
   const openingResult = resultFor(page, opening);
@@ -82,7 +77,7 @@ test('opens on 31 March with a range from 1 March, as a month back has no 31st',
   await fixToday(page, '2026-03-31');
   await page.goto(SEARCH);
 
-  await expectRange(page, '2026-03-01', '2026-03-31');
+  await expectSearchRange(page, '2026-03-01', '2026-03-31');
   await expect(resultFor(page, march)).toHaveCount(1);
   await expect(resultFor(page, february)).toHaveCount(0);
 });
@@ -109,7 +104,7 @@ test('puts the criteria into the query when the User searches, and a reload keep
 
   await page.reload();
   await expect(page).toHaveURL(ENTRY_SEARCH_WITH_QUERY);
-  await expectRange(page, '2026-06-01', '2026-06-30');
+  await expectSearchRange(page, '2026-06-01', '2026-06-30');
   await expect(resultFor(page, june)).toHaveCount(1);
   await expect(resultFor(page, july)).toHaveCount(0);
 });
@@ -249,7 +244,7 @@ test('keeps the criteria it searched with filled into the form', async ({ page }
   await expect(resultFor(page, memo)).toHaveCount(1);
 
   const form = entrySearchForm(page);
-  await expectRange(page, '2026-06-01', '2026-06-30');
+  await expectSearchRange(page, '2026-06-01', '2026-06-30');
   await expect(accountField(page)).toHaveValue('Cash');
   await expect(form.getByLabel('Memo', { exact: true })).toHaveValue('stationery');
 });

@@ -1,10 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { shownDay } from './day-input';
 import { escaped } from './entries';
-import { fromField, search, toField } from './entry-search';
-import { periodFrom, periodTo, showStatement } from './income-statement';
+import { expectSearchRange, search } from './entry-search';
+import { expectPeriod, showStatement } from './income-statement';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, TREND_PATH } from './routes';
-import { fromMonth, showTrend, toMonth } from './assets-and-liabilities-trend';
+import { expectRange as expectTrendRange, monthsFrom, showTrend, trendRangePath } from './assets-and-liabilities-trend';
 import { tabOf } from './tabs';
 
 export const CATEGORIES = ['Year', 'Quarter', 'Month', 'Relative'] as const;
@@ -26,12 +25,8 @@ const PRESET_NAME = new RegExp(
 export const trigger = (page: Page): Locator =>
   page.getByRole('main').getByRole('button', { name: PRESET_NAME });
 
-export const choosePeriod = trigger;
-
 export const picker = (page: Page): Locator =>
   page.getByRole('dialog', { name: NO_PRESET, exact: true });
-
-export const periodSheet = picker;
 
 export const presetChoice = (scope: Page | Locator, name: string): Locator =>
   scope.getByRole('button', { name: new RegExp(`^${escaped(name)}(?![\\p{L}\\p{N}])`, 'u') });
@@ -46,7 +41,7 @@ export async function openPicker(page: Page): Promise<Locator> {
   return picker(page);
 }
 
-const yearsShown = async (dialog: Locator): Promise<number[]> =>
+export const yearsShown = async (dialog: Locator): Promise<number[]> =>
   (await yearChoices(dialog).allTextContents()).map((text) => Number(/\d{4}/.exec(text)?.[0]));
 
 export async function reveal(dialog: Locator, within: Category, name: string): Promise<void> {
@@ -80,55 +75,57 @@ export type Screen = {
   readonly lengths: readonly number[];
   readonly rangePath: (from: string, to: string) => string;
   readonly show: (page: Page, from: string, to: string) => Promise<void>;
-  readonly fromField: (page: Page) => Locator;
-  readonly toField: (page: Page) => Locator;
+  readonly expectRange: (page: Page, from: string, to: string) => Promise<void>;
 };
 
 const queryPath = (path: string) => (from: string, to: string) => `${path}?from=${from}&to=${to}`;
 
-export const SCREENS: readonly Screen[] = [
-  {
-    name: 'Entry search',
-    path: ENTRY_SEARCH_PATH,
-    unit: 'day',
-    custom: ['2026-02-03', '2026-02-20'],
-    lengths: [1, 3, 6, 12, 24, 36],
-    rangePath: queryPath(ENTRY_SEARCH_PATH),
-    show: (page, from, to) => search(page, { from, to }),
-    fromField,
-    toField,
-  },
-  {
-    name: 'the Income statement',
-    path: INCOME_STATEMENT_PATH,
-    unit: 'day',
-    custom: ['2026-02-03', '2026-02-20'],
-    lengths: [1, 3, 6, 12, 24, 36],
-    rangePath: queryPath(INCOME_STATEMENT_PATH),
-    show: showStatement,
-    fromField: periodFrom,
-    toField: periodTo,
-  },
-  {
-    name: 'the Assets and liabilities trend',
-    path: TREND_PATH,
-    unit: 'month',
-    custom: ['2026-02', '2026-05'],
-    lengths: [3, 6, 12, 24, 36],
-    rangePath: queryPath(TREND_PATH),
-    show: showTrend,
-    fromField: fromMonth,
-    toField: toMonth,
-  },
-];
+export const ENTRY_SEARCH_SCREEN: Screen = {
+  name: 'Entry search',
+  path: ENTRY_SEARCH_PATH,
+  unit: 'day',
+  custom: ['2026-02-03', '2026-02-20'],
+  lengths: [1, 3, 6, 12, 24, 36],
+  rangePath: queryPath(ENTRY_SEARCH_PATH),
+  show: (page, from, to) => search(page, { from, to }),
+  expectRange: expectSearchRange,
+};
+
+export const INCOME_STATEMENT_SCREEN: Screen = {
+  name: 'the Income statement',
+  path: INCOME_STATEMENT_PATH,
+  unit: 'day',
+  custom: ['2026-02-03', '2026-02-20'],
+  lengths: [1, 3, 6, 12, 24, 36],
+  rangePath: queryPath(INCOME_STATEMENT_PATH),
+  show: showStatement,
+  expectRange: expectPeriod,
+};
+
+export const TREND_SCREEN: Screen = {
+  name: 'the Assets and liabilities trend',
+  path: TREND_PATH,
+  unit: 'month',
+  custom: ['2026-02', '2026-05'],
+  lengths: [3, 6, 12, 24, 36],
+  rangePath: trendRangePath,
+  show: showTrend,
+  expectRange: expectTrendRange,
+};
+
+export const SCREENS: readonly Screen[] = [ENTRY_SEARCH_SCREEN, INCOME_STATEMENT_SCREEN, TREND_SCREEN];
+
+export function screenAfter(screen: Screen): Screen {
+  const next = SCREENS[(SCREENS.indexOf(screen) + 1) % SCREENS.length];
+  if (next === undefined) throw new Error(`${screen.name} is not one of the screens`);
+  return next;
+}
 
 export const inUnit = (screen: Screen, from: string, to: string): readonly [string, string] =>
   screen.unit === 'month' ? [from.slice(0, 7), to.slice(0, 7)] : [from, to];
 
-export async function expectRange(page: Page, screen: Screen, from: string, to: string): Promise<void> {
-  await expect(screen.fromField(page)).toHaveValue(shownDay(from));
-  await expect(screen.toField(page)).toHaveValue(shownDay(to));
-}
+export const expectRange = (page: Page, screen: Screen, from: string, to: string): Promise<void> =>
+  screen.expectRange(page, from, to);
 
 export async function startAt(
   page: Page,
@@ -141,17 +138,15 @@ export async function startAt(
   await expectRange(page, screen, range[0], range[1]);
 }
 
-const pad = (value: number, width: number): string => String(value).padStart(width, '0');
-
-const daysInMonth = (year: number, month: number): number => new Date(Date.UTC(year, month, 0)).getUTCDate();
-
 function plusMonths(day: string, months: number): string {
-  const index = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + months;
-  const year = Math.floor(index / 12);
-  const month = (index % 12) + 1;
-  const date = Math.min(Number(day.slice(8, 10)), daysInMonth(year, month));
-  return `${pad(year, 4)}-${pad(month, 2)}-${pad(date, 2)}`;
+  const year = Number(day.slice(0, 4));
+  const month = Number(day.slice(5, 7)) - 1 + months;
+  const lastDate = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(Number(day.slice(8, 10)), lastDate))).toISOString().slice(0, 10);
 }
+
+const shiftMonth = (month: string, by: number): string =>
+  monthsFrom('0000-01', Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) + by).at(-1) ?? '';
 
 function plusDays(day: string, days: number): string {
   const moved = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) + days));
@@ -171,7 +166,7 @@ export function relativeName(direction: Direction, months: number): string {
 export function relativeRange(screen: Screen, today: string, direction: Direction, months: number): readonly [string, string] {
   if (screen.unit === 'month') {
     const month = today.slice(0, 7);
-    const shift = (by: number): string => plusMonths(`${month}-01`, by).slice(0, 7);
+    const shift = (by: number): string => shiftMonth(month, by);
     if (direction === 'Last') return [shift(1 - months), month];
     if (direction === 'Next') return [month, shift(months - 1)];
     return [shift(-months), shift(months)];

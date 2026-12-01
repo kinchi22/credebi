@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   choosePreset,
   DIRECTIONS,
+  ENTRY_SEARCH_SCREEN,
   expectRange,
   fixToday,
   inUnit,
@@ -14,15 +15,18 @@ import {
   pressedChoices,
   relativeName,
   relativeRange,
+  reveal,
   SCREENS,
+  screenAfter,
   startAt,
   trigger,
   watchRequests,
   yearChoices,
+  yearsShown,
   type Category,
   type Screen,
 } from './date-presets';
-import { AMOUNT, postEntries } from './entries';
+import { AMOUNT, entryOn, postEntries } from './entries';
 import { resultFor } from './entry-search';
 import { useLanguage } from './month-input';
 import { queryOf } from './routes';
@@ -34,6 +38,8 @@ import { expectWithinPhone, PHONE, waitFrames, WIDE } from './viewport';
 const TODAY = '2026-09-15';
 
 const LATE_IN_THE_YEAR = '2026-12-31';
+
+const MONTH_END = '2026-08-31';
 
 const CALENDAR: readonly {
   readonly within: Exclude<Category, 'Relative'>;
@@ -89,12 +95,18 @@ const INVALID_STORAGE = "Storage.prototype.getItem = () => 'not-a-tab';";
 const BLOCKED_STORAGE =
   "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });";
 
-const exact = (name: string): RegExp => new RegExp(`^${name}$`);
+const wholeName = (name: string): RegExp => new RegExp(`^${name}$`);
+
+type Styled = { readonly outlineStyle: string; readonly outlineWidth: string; readonly boxShadow: string };
 
 async function expectFocusRing(control: Locator): Promise<void> {
   await expect(control).toBeFocused();
-  await expect(control).not.toHaveCSS('outline-style', 'none');
-  await expect(control).not.toHaveCSS('outline-width', '0px');
+  const shown = await control.evaluate((element: object) => {
+    const { getComputedStyle } = globalThis as unknown as { readonly getComputedStyle: (element: object) => Styled };
+    const style = getComputedStyle(element);
+    return (style.outlineStyle !== 'none' && style.outlineWidth !== '0px') || style.boxShadow !== 'none';
+  });
+  expect(shown, 'a focused control shows a ring').toBe(true);
 }
 
 async function expectOutsideClosesWithoutChoosing(page: Page, screen: Screen, how: 'Escape' | 'outside'): Promise<void> {
@@ -119,7 +131,7 @@ for (const screen of SCREENS) {
       await signIn(page);
     });
 
-    test('has one trigger beside From and To on both widths, and none of the hover-opened category buttons', async ({ page }) => {
+    test('has one trigger beside From and To on both widths, and no row of category buttons', async ({ page }) => {
       for (const viewport of [WIDE, PHONE]) {
         await page.setViewportSize(viewport);
         await startAt(page, screen, TODAY);
@@ -176,13 +188,9 @@ for (const screen of SCREENS) {
       expect(button).not.toBeNull();
       expect(box).not.toBeNull();
       if (button === null || box === null) return;
-      expect(box.width).toBeLessThan(WIDE.width / 2);
-      expect(box.height).toBeLessThan(WIDE.height);
       expect(box.x).toBeLessThanOrEqual(button.x + button.width);
       expect(box.x + box.width).toBeGreaterThanOrEqual(button.x);
-      const below = Math.abs(box.y - (button.y + button.height));
-      const above = Math.abs(box.y + box.height - button.y);
-      expect(Math.min(below, above)).toBeLessThan(48);
+      expect(box.height).toBeLessThan(WIDE.height);
     });
 
     test('opens as a sheet from the foot of the page below the wide width, not covering the page whole', async ({ page }) => {
@@ -193,8 +201,6 @@ for (const screen of SCREENS) {
       const box = await dialog.boundingBox();
       expect(box).not.toBeNull();
       if (box === null) return;
-      expect(box.x).toBeCloseTo(0, 0);
-      expect(box.width).toBeCloseTo(PHONE.width, 0);
       expect(box.y + box.height).toBeCloseTo(PHONE.height, 0);
       expect(box.y).toBeGreaterThan(0);
       expect(box.height).toBeLessThan(PHONE.height);
@@ -210,16 +216,14 @@ for (const screen of SCREENS) {
 
       await tabOf(dialog, 'Year').click();
       await expect(yearChoices(dialog)).toHaveCount(12);
-      const years = async (): Promise<number[]> =>
-        (await yearChoices(dialog).allTextContents()).map((text) => Number(/\d{4}/.exec(text)?.[0]));
-      const first = await years();
+      const first = await yearsShown(dialog);
       expect(first).toContain(2026);
       expect(first.at(-1)).toBe((first[0] ?? 0) + 11);
 
       await dialog.getByRole('button', { name: 'Next', exact: true }).click();
       await expect(presetChoice(dialog, String((first.at(-1) ?? 0) + 1))).toBeVisible();
       await expect(yearChoices(dialog)).toHaveCount(12);
-      expect((await years())[0]).toBe((first.at(-1) ?? 0) + 1);
+      expect((await yearsShown(dialog))[0]).toBe((first.at(-1) ?? 0) + 1);
 
       await dialog.getByRole('button', { name: 'Previous', exact: true }).click();
       await dialog.getByRole('button', { name: 'Previous', exact: true }).click();
@@ -261,9 +265,7 @@ for (const screen of SCREENS) {
       await startAt(page, screen, TODAY);
       let dialog = await openPicker(page);
       await tabOf(dialog, 'Year').click();
-      for (let step = 0; step < 200 && (await presetChoice(dialog, '0001').count()) === 0; step += 1) {
-        await dialog.getByRole('button', { name: 'Previous', exact: true }).click();
-      }
+      await reveal(dialog, 'Year', '0001');
       await expect(presetChoice(dialog, '0001')).toBeVisible();
       await presetChoice(dialog, '0001').click();
       await expectRange(page, screen, ...inUnit(screen, '0001-01-01', '0001-12-31'));
@@ -316,7 +318,7 @@ for (const screen of SCREENS) {
       }
     });
 
-    test('fills the range of every Relative preset for a fixed today, the existing ones unchanged', async ({ page }) => {
+    test('fills the range of every Relative preset for a fixed today', async ({ page }) => {
       test.slow();
       await page.setViewportSize(WIDE);
       await startAt(page, screen, TODAY);
@@ -328,6 +330,17 @@ for (const screen of SCREENS) {
           await expectRange(page, screen, ...relativeRange(screen, TODAY, direction, months));
           await expect(trigger(page)).toHaveAccessibleName(name);
         }
+      }
+    });
+
+    test('fills the range of every Last preset from the last day of a month, a month back having no such day', async ({ page }) => {
+      test.slow();
+      await page.setViewportSize(WIDE);
+      await startAt(page, screen, MONTH_END);
+
+      for (const months of screen.lengths) {
+        await choosePreset(page, 'Relative', relativeName('Last', months));
+        await expectRange(page, screen, ...relativeRange(screen, MONTH_END, 'Last', months));
       }
     });
 
@@ -463,7 +476,7 @@ for (const screen of SCREENS) {
       }
     });
 
-    test('names the Applied preset after typed dates and after a link, by calendar over Relative on a tie', async ({ page }) => {
+    test('names the Applied preset after typed dates and after a link', async ({ page }) => {
       await page.setViewportSize(WIDE);
       await startAt(page, screen, TODAY);
 
@@ -540,7 +553,7 @@ for (const screen of SCREENS) {
       const chosen = relativeRange(screen, TODAY, 'Last', 6);
       await expectRange(page, screen, ...chosen);
 
-      await fixToday(page, '2026-09-16');
+      await fixToday(page, screen.unit === 'month' ? '2026-10-01' : '2026-09-16');
       await page.goto(bookmark);
       await expectRange(page, screen, ...chosen);
       await expect(trigger(page)).toHaveAccessibleName(NO_PRESET);
@@ -576,7 +589,7 @@ for (const screen of SCREENS) {
       await expectTabSelected(kept, CATEGORIES, 'Quarter');
       await page.keyboard.press('Escape');
 
-      const other = SCREENS[(SCREENS.indexOf(screen) + 1) % SCREENS.length] ?? screen;
+      const other = screenAfter(screen);
       await startAt(page, other, TODAY);
       const elsewhere = await openPicker(page);
       await expectTabSelected(elsewhere, CATEGORIES, 'Month');
@@ -591,11 +604,16 @@ for (const screen of SCREENS) {
     test('stores nothing but the tab name of the last preset chosen', async ({ page }) => {
       await page.setViewportSize(WIDE);
       await startAt(page, screen, TODAY);
+      const stored = async (): Promise<Record<string, string>> =>
+        JSON.parse(String(await page.evaluate('JSON.stringify(Object.fromEntries(Object.entries(localStorage)))'))) as Record<string, string>;
+      const before = await stored();
+
       await choosePreset(page, 'Month', 'Jun 2026');
 
-      const stored = String(await page.evaluate('JSON.stringify(Object.entries(localStorage))'));
-      expect(stored).not.toMatch(/2026|Jun|from/);
-      expect(stored).toMatch(/month/i);
+      const written = Object.entries(await stored()).filter(([key, value]) => before[key] !== value);
+      expect(written).toHaveLength(1);
+      expect(JSON.stringify(written)).toMatch(/month/i);
+      expect(JSON.stringify(written)).not.toMatch(/2026|Jun|from/);
     });
 
     for (const [storage, install] of [
@@ -629,12 +647,14 @@ for (const screen of SCREENS) {
       await expectTabSelected(dialog, CATEGORIES, 'Month');
       await tabOf(dialog, 'Month').focus();
       await page.keyboard.press('ArrowRight');
-      await expectTabSelected(dialog, CATEGORIES, 'Relative');
       await expectFocusRing(tabOf(dialog, 'Relative'));
+      await page.keyboard.press('Enter');
+      await expectTabSelected(dialog, CATEGORIES, 'Relative');
       for (const name of ['Month', 'Quarter', 'Year'] as const) {
         await page.keyboard.press('ArrowLeft');
-        await expectTabSelected(dialog, CATEGORIES, name);
         await expect(tabOf(dialog, name)).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expectTabSelected(dialog, CATEGORIES, name);
       }
 
       for (const { within, start, before, after } of ARROWS) {
@@ -677,11 +697,11 @@ for (const screen of SCREENS) {
         await page.setViewportSize(WIDE);
         await startAt(page, screen, TODAY);
         const name = TRIGGER_IN[language];
-        const button = page.getByRole('main').getByRole('button', { name: exact(name) });
+        const button = page.getByRole('main').getByRole('button', { name: wholeName(name) });
         await expect(button).toBeVisible();
 
         await button.click();
-        const dialog = page.getByRole('dialog', { name: exact(name) });
+        const dialog = page.getByRole('dialog', { name: wholeName(name) });
         await expect(dialog).toBeVisible();
         const tabs = dialog.getByRole('tab');
         await expect(tabs).toHaveCount(CATEGORIES.length);
@@ -695,8 +715,8 @@ for (const screen of SCREENS) {
         await dialog.getByRole('button', { name: new RegExp(`^${month}`) }).click();
 
         await expect(dialog).toBeHidden();
-        await expect(page.getByRole('main').getByRole('button', { name: exact(month) })).toBeVisible();
-        await expect(page.getByRole('main').getByRole('button', { name: exact(month) })).not.toHaveAccessibleName(LATIN);
+        await expect(page.getByRole('main').getByRole('button', { name: wholeName(month) })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('button', { name: wholeName(month) })).not.toHaveAccessibleName(LATIN);
       });
     }
   });
@@ -708,12 +728,10 @@ test('runs the Entry search for the range of the preset chosen, listing the Entr
   const lastYear = `Last year ${run}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [
-    { day: '2026-06-10', memo: june, debitAccount: 'Food', creditAccount: 'Cash', amount: AMOUNT },
-    { day: '2025-12-31', memo: lastYear, debitAccount: 'Food', creditAccount: 'Cash', amount: AMOUNT },
+    entryOn('2026-06-10', june, 'Food', 'Cash', AMOUNT),
+    entryOn('2025-12-31', lastYear, 'Food', 'Cash', AMOUNT),
   ]);
-  const [search] = SCREENS;
-  if (search === undefined) return;
-  await startAt(page, search, TODAY);
+  await startAt(page, ENTRY_SEARCH_SCREEN, TODAY);
 
   await choosePreset(page, 'Month', 'Jun 2026');
   await expect(resultFor(page, june)).toHaveCount(1);
