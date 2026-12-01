@@ -257,12 +257,18 @@ function RelativePanel({ granularity, today, onChoose }: RelativePanelProps): Re
   const t = useTranslations('datePresets');
   const presets = relativePresetsFor(granularity, today);
   const columns = RELATIVE_DIRECTIONS.length;
-  const roving = useRovingFocus(presets.length, 0, (key, index, count) =>
+  const lengths = [...new Set(presets.map((preset) => preset.months))];
+  const rows = lengths.map((months) => ({
+    months,
+    cells: RELATIVE_DIRECTIONS.map((direction) => {
+      const preset = presets.find((found) => found.direction === direction && found.months === months);
+      if (!preset) throw new Error(`the Relative matrix has no ${direction} ${String(months)} preset`);
+      return preset;
+    }),
+  }));
+  const roving = useRovingFocus(rows.length * columns, 0, (key, index, count) =>
     matrixMove(key, index, count, columns),
   );
-  const rows = presets
-    .filter((preset) => preset.direction === RELATIVE_DIRECTIONS[0])
-    .map(({ months }) => ({ months, cells: presets.filter((preset) => preset.months === months) }));
 
   return (
     <table className="w-full table-fixed border-separate border-spacing-0" onKeyDown={roving.onKeyDown}>
@@ -281,17 +287,17 @@ function RelativePanel({ granularity, today, onChoose }: RelativePanelProps): Re
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
+        {rows.map((row, rowIndex) => (
           <tr key={row.months}>
             <th scope="row" className="w-0 overflow-hidden p-0">
               <span className="sr-only">{t('matrix.length', { months: row.months })}</span>
             </th>
-            {row.cells.map((preset) => {
+            {row.cells.map((preset, column) => {
               const name = t(`relative.${preset.direction}`, { months: preset.months });
               return (
                 <td key={preset.direction} className="p-0">
                   <button
-                    {...roving.itemProps(presets.indexOf(preset))}
+                    {...roving.itemProps(rowIndex * columns + column)}
                     type="button"
                     aria-label={name}
                     onClick={() => {
