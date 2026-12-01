@@ -162,7 +162,7 @@ test.describe('on a touch phone', () => {
 test.describe('on a short touch phone', () => {
   test.use({ viewport: SHORT_PHONE, hasTouch: true });
 
-  test('keeps the page still under a swipe or a wheel over the header of Choose a period at 390px', async ({ page }) => {
+  test('keeps the page still under a swipe or a wheel over the tabs of the date picker at 390px', async ({ page }) => {
     await signIn(page);
     await page.goto(ENTRY_SEARCH_PATH);
     await choosePeriod(page).click();
@@ -170,8 +170,8 @@ test.describe('on a short touch phone', () => {
     await expect(sheet).toBeVisible();
     await scrollPageBehindModal(page);
 
-    const header = sheet.getByRole('heading', { name: 'Choose a period', exact: true });
-    await expectPageStill(page, centre(await boxOf(header, 'the header of Choose a period')), SWIPE_AND_WHEEL);
+    const header = sheet.getByRole('tablist');
+    await expectPageStill(page, centre(await boxOf(header, 'the tabs of the date picker')), SWIPE_AND_WHEEL);
     await expect(sheet).toBeVisible();
   });
 });

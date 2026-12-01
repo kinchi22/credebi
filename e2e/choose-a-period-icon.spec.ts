@@ -13,13 +13,13 @@ const PAGES: readonly {
 }[] = [
   {
     name: 'the Assets and liabilities trend',
-    path: trendRangePath('2026-06', '2026-11'),
+    path: trendRangePath('2026-02', '2026-05'),
     calendar: (page) => chooseMonth(page, 'From'),
   },
-  { name: 'Entry search', path: ENTRY_SEARCH_PATH, calendar: (page) => chooseDate(page.getByRole('main')) },
+  { name: 'Entry search', path: `${ENTRY_SEARCH_PATH}?from=2026-02-03&to=2026-02-20`, calendar: (page) => chooseDate(page.getByRole('main')) },
   {
     name: 'the Income statement',
-    path: INCOME_STATEMENT_PATH,
+    path: `${INCOME_STATEMENT_PATH}?from=2026-02-03&to=2026-02-20`,
     calendar: (page) => chooseDate(page.getByRole('main')),
   },
 ];

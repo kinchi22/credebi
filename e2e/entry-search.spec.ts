@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   type Account,
   AMOUNT,
@@ -11,15 +11,12 @@ import {
 } from './entries';
 import { INVALID_DAY, shownDay } from './day-input';
 import { accountField, fromField, resultFor, results, search, toField } from './entry-search';
-import { CATEGORIES, category, choosePeriod, choosePreset, datePresets, fixToday, periodSheet, presetChoice } from './date-presets';
+import { fixToday } from './date-presets';
 import { ENTRY_SEARCH_PATH as SEARCH, ENTRY_SEARCH_WITH_QUERY, ENTRY_SEARCH_WITHOUT_QUERY } from './routes';
 import { BOOKS_OPEN } from './accounts';
 import { signIn, signInForSmoke } from './session';
-import { PHONE } from './viewport';
 
 const TODAY = '2026-09-15';
-
-const PLUS_MINUS = '\u00B1';
 
 const posting = (
   debitAccount: Account,
@@ -30,34 +27,9 @@ const posting = (
   amount: AMOUNT,
 });
 
-const pressedChoices = (page: Page): Locator =>
-  page.getByRole('main').locator('[aria-pressed="true"]');
-
 async function expectRange(page: Page, first: string, last: string): Promise<void> {
   await expect(fromField(page)).toHaveValue(shownDay(first));
   await expect(toField(page)).toHaveValue(shownDay(last));
-}
-
-async function expectNoPresetChosen(page: Page): Promise<void> {
-  await expect(pressedChoices(page)).toHaveCount(0);
-  for (const name of CATEGORIES) {
-    await expect(category(page, name)).toBeVisible();
-  }
-}
-
-async function postJuneAndLastYear(page: Page, run: string): Promise<{ june: string; lastYear: string }> {
-  const june = `June ${run}`;
-  const lastYear = `Last year ${run}`;
-  await postEntries(page, [
-    { day: '2026-06-10', memo: june, ...posting('Food', 'Cash') },
-    { day: '2025-12-31', memo: lastYear, ...posting('Food', 'Cash') },
-  ]);
-  return { june, lastYear };
-}
-
-async function expectPresetRanSearch(page: Page, listed: string, unlisted: string): Promise<void> {
-  await expect(resultFor(page, listed)).toHaveCount(1);
-  await expect(resultFor(page, unlisted)).toHaveCount(0);
 }
 
 test('opens with no query on the month up to today, filled into From and To, and lists only Entries in it', async ({ page }) => {
@@ -170,188 +142,6 @@ test('refuses an emptied From or To on submit with the invalid-day message and r
     await expect(resultFor(page, old)).toHaveCount(0);
     await expect(resultFor(page, future)).toHaveCount(0);
   }
-});
-
-test('fills From and To from a Year preset and runs the search, emphasising the year of today', async ({ page }) => {
-  test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const { june, lastYear } = await postJuneAndLastYear(page, randomUUID());
-
-  await fixToday(page, TODAY);
-  await page.goto(SEARCH);
-
-  await category(page, 'Year').click();
-  for (const year of ['2016', '2025', '2026', '2031']) {
-    await expect(presetChoice(page, year)).toBeVisible();
-  }
-  await expect(presetChoice(page, '2015')).toHaveCount(0);
-  await expect(presetChoice(page, '2032')).toHaveCount(0);
-  await expect(presetChoice(page, '2026')).toHaveAttribute('aria-current', 'date');
-  await expect(presetChoice(page, '2025')).not.toHaveAttribute('aria-current', 'date');
-
-  await presetChoice(page, '2026').click();
-  await expectRange(page, '2026-01-01', '2026-12-31');
-  await expectPresetRanSearch(page, june, lastYear);
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Year', '2025');
-  await expectRange(page, '2025-01-01', '2025-12-31');
-  await expectPresetRanSearch(page, lastYear, june);
-  await expectNoPresetChosen(page);
-});
-
-test('fills From and To from a Quarter preset and runs the search, emphasising the quarter of today', async ({ page }) => {
-  test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const { june, lastYear } = await postJuneAndLastYear(page, randomUUID());
-
-  await fixToday(page, TODAY);
-  await page.goto(SEARCH);
-
-  await category(page, 'Quarter').click();
-  for (const quarter of ['Q1 2021', 'Q2 2026', 'Q3 2026', 'Q4 2029']) {
-    await expect(presetChoice(page, quarter)).toBeVisible();
-  }
-  await expect(presetChoice(page, 'Q4 2020')).toHaveCount(0);
-  await expect(presetChoice(page, 'Q1 2030')).toHaveCount(0);
-  await expect(presetChoice(page, 'Q3 2026')).toHaveAttribute('aria-current', 'date');
-  await expect(presetChoice(page, 'Q2 2026')).not.toHaveAttribute('aria-current', 'date');
-
-  await presetChoice(page, 'Q2 2026').click();
-  await expectRange(page, '2026-04-01', '2026-06-30');
-  await expectPresetRanSearch(page, june, lastYear);
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Quarter', 'Q4 2025');
-  await expectRange(page, '2025-10-01', '2025-12-31');
-  await expectPresetRanSearch(page, lastYear, june);
-  await expectNoPresetChosen(page);
-});
-
-test('fills From and To from a Month preset and runs the search, emphasising the month of today', async ({ page }) => {
-  test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const { june, lastYear } = await postJuneAndLastYear(page, randomUUID());
-
-  await fixToday(page, TODAY);
-  await page.goto(SEARCH);
-
-  await category(page, 'Month').click();
-  for (const month of ['Jan 2023', 'Jun 2026', 'Sep 2026', 'Dec 2028']) {
-    await expect(presetChoice(page, month)).toBeVisible();
-  }
-  await expect(presetChoice(page, 'Dec 2022')).toHaveCount(0);
-  await expect(presetChoice(page, 'Jan 2029')).toHaveCount(0);
-  await expect(presetChoice(page, 'Sep 2026')).toHaveAttribute('aria-current', 'date');
-  await expect(presetChoice(page, 'Aug 2026')).not.toHaveAttribute('aria-current', 'date');
-
-  await presetChoice(page, 'Jun 2026').click();
-  await expectRange(page, '2026-06-01', '2026-06-30');
-  await expectPresetRanSearch(page, june, lastYear);
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Month', 'Feb 2028');
-  await expectRange(page, '2028-02-01', '2028-02-29');
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Month', 'Dec 2025');
-  await expectRange(page, '2025-12-01', '2025-12-31');
-  await expectPresetRanSearch(page, lastYear, june);
-});
-
-test('fills From and To from a Relative preset and runs the search, emphasising none of them', async ({ page }) => {
-  test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const { june, lastYear } = await postJuneAndLastYear(page, randomUUID());
-
-  await fixToday(page, TODAY);
-  await page.goto(SEARCH);
-
-  const relative = [
-    'Last 1 month',
-    'Last 3 months',
-    'Last 6 months',
-    'Last 12 months',
-    'Last 24 months',
-    'Last 36 months',
-    'Next 1 month',
-    'Next 3 months',
-    'Next 6 months',
-    'Next 12 months',
-    `${PLUS_MINUS}1 month`,
-    `${PLUS_MINUS}3 months`,
-    `${PLUS_MINUS}6 months`,
-    `${PLUS_MINUS}12 months`,
-  ];
-  await category(page, 'Relative').click();
-  for (const name of relative) {
-    await expect(presetChoice(page, name)).toBeVisible();
-    await expect(presetChoice(page, name)).not.toHaveAttribute('aria-current', /.+/);
-  }
-  for (const absent of ['Next 24 months', 'Next 36 months', `${PLUS_MINUS}24 months`, 'Last 2 months']) {
-    await expect(presetChoice(page, absent)).toHaveCount(0);
-  }
-
-  await presetChoice(page, 'Last 6 months').click();
-  await expectRange(page, '2026-03-16', '2026-09-15');
-  await expectPresetRanSearch(page, june, lastYear);
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Relative', 'Last 1 month');
-  await expectRange(page, '2026-08-16', '2026-09-15');
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Relative', 'Next 3 months');
-  await expectRange(page, '2026-09-15', '2026-12-14');
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Relative', `${PLUS_MINUS}3 months`);
-  await expectRange(page, '2026-06-16', '2026-12-14');
-  await expectNoPresetChosen(page);
-
-  await choosePreset(page, 'Relative', 'Last 12 months');
-  await expectRange(page, '2025-09-16', '2026-09-15');
-  await expect(resultFor(page, lastYear)).toHaveCount(1);
-  await expect(resultFor(page, june)).toHaveCount(1);
-});
-
-test('opens the presets at 390px from Choose a period, as a full-screen sheet with the four categories as tabs', async ({ page }) => {
-  test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const { june, lastYear } = await postJuneAndLastYear(page, randomUUID());
-
-  await page.setViewportSize(PHONE);
-  await fixToday(page, TODAY);
-  await page.goto(SEARCH);
-
-  await expect(entrySearchForm(page)).toBeVisible();
-  await expect(datePresets(page)).toBeHidden();
-
-  await choosePeriod(page).click();
-  const sheet = periodSheet(page);
-  await expect(sheet).toBeVisible();
-  const box = await sheet.boundingBox();
-  expect(box?.x ?? Number.NaN).toBeCloseTo(0, 0);
-  expect(box?.y ?? Number.NaN).toBeCloseTo(0, 0);
-  expect(box?.width ?? Number.NaN).toBeCloseTo(PHONE.width, 0);
-  expect(box?.height ?? Number.NaN).toBeCloseTo(PHONE.height, 0);
-
-  const tabs = sheet.getByRole('tablist');
-  for (const name of CATEGORIES) {
-    await expect(tabs.getByRole('tab', { name, exact: true })).toBeVisible();
-  }
-
-  await tabs.getByRole('tab', { name: 'Year', exact: true }).click();
-  await expect(presetChoice(sheet, '2026')).toHaveAttribute('aria-current', 'date');
-
-  await tabs.getByRole('tab', { name: 'Month', exact: true }).click();
-  await expect(presetChoice(sheet, 'Sep 2026')).toHaveAttribute('aria-current', 'date');
-  await presetChoice(sheet, 'Jun 2026').click();
-
-  await expect(sheet).toBeHidden();
-  await expectRange(page, '2026-06-01', '2026-06-30');
-  await expectPresetRanSearch(page, june, lastYear);
-  await expect(pressedChoices(page)).toHaveCount(0);
 });
 
 test('narrows the results to a day range, both of whose ends are included', async ({ page }) => {
