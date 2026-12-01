@@ -13,7 +13,6 @@ import {
   type DayRange,
   type PresetGranularity,
   type Quarter,
-  type RelativePreset,
 } from '@repo/core/entries';
 import { BoltIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -21,7 +20,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { BUTTON, TODAY_MARK } from './control-classes';
 import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-text';
 import { PickerPanel, usePickerSurface } from './picker-surface';
-import { firstYearOfPage, gridMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
+import { MATRIX_COLUMNS, firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
 import { SheetPanels, SheetTabs } from './sheet';
 import { YearStepper } from './year-stepper';
 
@@ -241,34 +240,74 @@ type RelativePanelProps = PanelProps & {
 function RelativePanel({ granularity, today, onChoose }: RelativePanelProps): ReactNode {
   const t = useTranslations('datePresets');
   const presets = relativePresetsFor(granularity, today);
-  const relativeName = (preset: RelativePreset): string =>
-    t(`relative.${preset.direction}`, { months: preset.months });
+  const [active, setActive] = useState(0);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const lengths = presets.filter((preset) => preset.direction === RELATIVE_DIRECTIONS[0]);
+
+  const move = (event: KeyboardEvent<HTMLTableElement>): void => {
+    const next = matrixMove(event.key, active, presets.length);
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    setActive(next);
+    buttons.current[next]?.focus();
+  };
 
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {RELATIVE_DIRECTIONS.map((direction) => (
-        <div key={direction} className="flex flex-col">
-          {presets
-            .filter((preset) => preset.direction === direction)
-            .map((preset) => {
-              const name = relativeName(preset);
+    <table className="w-full table-fixed border-separate border-spacing-0" onKeyDown={move}>
+      <thead>
+        <tr>
+          {RELATIVE_DIRECTIONS.map((direction) => (
+            <th
+              key={direction}
+              scope="col"
+              className={`px-1.5 pb-1 text-left font-normal text-text-muted ${typeClasses['body-sm']}`}
+            >
+              {t(`matrix.${direction}`)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {lengths.map((length, row) => (
+          <tr key={length.months}>
+            <th scope="row" className="sr-only">
+              {t('matrix.length', { months: length.months })}
+            </th>
+            {RELATIVE_DIRECTIONS.map((direction, column) => {
+              const index = row * MATRIX_COLUMNS + column;
+              const preset = presets[index];
+              if (preset?.direction !== direction) {
+                return null;
+              }
+              const name = t(`relative.${preset.direction}`, { months: preset.months });
               return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={name}
-                  onClick={() => {
-                    onChoose(preset.range);
-                  }}
-                  className={`${IDLE_CHOICE} text-left`}
-                >
-                  {name}
-                </button>
+                <td key={direction} className="p-0">
+                  <button
+                    ref={(element) => {
+                      buttons.current[index] = element;
+                    }}
+                    type="button"
+                    aria-label={name}
+                    tabIndex={index === active ? 0 : -1}
+                    onFocus={() => {
+                      setActive(index);
+                    }}
+                    onClick={() => {
+                      onChoose(preset.range);
+                    }}
+                    className={`${IDLE_CHOICE} w-full text-left`}
+                  >
+                    {name}
+                  </button>
+                </td>
               );
             })}
-        </div>
-      ))}
-    </div>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

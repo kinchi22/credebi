@@ -1,5 +1,14 @@
 import { GRID_STEPS, MONTHS_A_YEAR } from './month-text';
 
+export const MATRIX_COLUMNS = 3;
+
+const MATRIX_STEPS: Readonly<Record<string, number>> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -MATRIX_COLUMNS,
+  ArrowDown: MATRIX_COLUMNS,
+};
+
 export type YearIsValid = (year: number) => boolean;
 
 function lowestPage(valid: YearIsValid, first: number): number {
@@ -31,11 +40,18 @@ export function pageAfter(valid: YearIsValid, first: number): number | undefined
   return valid(first + MONTHS_A_YEAR) ? fittedPage(valid, first + MONTHS_A_YEAR) : undefined;
 }
 
-export function gridMove(key: string, index: number, count: number): number | undefined {
-  const step = GRID_STEPS[key];
+function steppedWithin(step: number | undefined, index: number, count: number): number | undefined {
   if (step === undefined) {
     return undefined;
   }
   const next = index + step;
   return next < 0 || next >= count ? undefined : next;
+}
+
+export function gridMove(key: string, index: number, count: number): number | undefined {
+  return steppedWithin(GRID_STEPS[key], index, count);
+}
+
+export function matrixMove(key: string, index: number, count: number): number | undefined {
+  return steppedWithin(MATRIX_STEPS[key], index, count);
 }

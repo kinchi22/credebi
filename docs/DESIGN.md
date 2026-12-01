@@ -792,18 +792,22 @@ numerals.
   `Month` follow the Month input's grid: one year between a `Previous year` and
   a `Next year` chevron, then the four quarters or the twelve months in rows of
   four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
-  `Jun`. `Relative` lists the last, the next and either side of each length in
-  three columns. The year, quarter and month
+  `Jun`. `Relative` is a matrix: three columns, `Last`, `Around` and `Next` in that
+  order, under column headers set in `text-muted`, and a row for each length,
+  each row headed by its length for assistive technology, with no empty cell. Each cell is
+  a whole preset named in full, such as `Last 6 months` or `±6 months`. The year, quarter and month
   that hold today are set in `accent-text`, semibold and underlined in
   `accent`; a Relative choice never is. Arrows move across the tabs and across
-  the choices of `Year`, `Quarter` and `Month`. In the popover and in the sheet Tab
+  the choices of `Year`, `Quarter`, `Month` and `Relative`, the matrix moving a
+  row with Up and Down. In the popover and in the sheet Tab
   and Shift+Tab stay within it, while the page behind the sheet stays tappable
   to dismiss it. Choosing a choice fills From and To, submits the form and closes
   the picker; moving between tabs, years and pages changes nothing. Escape, a
   click or tap outside, or the close icon closes it without choosing, and focus
   returns to the button. On the trend a choice fills From month and To month
-  with the calendar months it covers, and Relative offers the last, the next and
-  either side of 3, 6, 12, 24 and 36 months, each counting the current month.
+  with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36 months, each
+  counting the current month. Entry search and the Income statement have rows of
+  1, 3, 6, 12, 24 and 36 months.
 - **Account picker.** From `wide` up the Accounts to choose from sit right of
   the entry form in a `ground` panel with a `border` edge, the `panel` radius
   and the `lift` shadow. At its top a
