@@ -785,8 +785,13 @@ numerals.
   period` and a close icon, so the page above it stays in view and does not scroll while the sheet is
   open. Four tabs run
   the picker's full width, `Year`, `Quarter`, `Month` and `Relative`, the shown
-  one underlined in `accent` and set in `accent-text`, semibold; the picker
-  opens on `Month`. A touch swipe across the choices moves one tab, as a swipe
+  one underlined in `accent` and set in `accent-text`, semibold. The picker
+  opens on the Applied preset's tab, on the year page or year that holds it;
+  with no Applied preset it opens on the tab of the last preset chosen on that
+  screen, which the browser's local storage keeps under one key per screen
+  holding only the category, written when a preset is chosen and never on
+  browsing or dismissal; with nothing remembered, an unknown value or storage
+  unavailable it opens on `Month` without an error. A touch swipe across the choices moves one tab, as a swipe
   does in the Account sheet, the incoming panel sliding in as the Account
   picker's does, and never wraps from `Relative` to `Year` or back. Nothing
   scrolls. `Year` shows twelve years in rows of four, between a `Previous` and

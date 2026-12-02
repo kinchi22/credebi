@@ -1,11 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 import {
   RELATIVE_DIRECTIONS,
   appliedPreset,
   currentPeriod,
   monthAfter,
+  monthRangeOf,
   yearOf,
   monthPreset,
   presetParam,
@@ -22,16 +24,11 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-text';
+import { CATEGORIES, rememberTab, rememberedTab, type Category } from './remembered-tab';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
 import { SheetPanels, SheetTabs } from './sheet';
 import { YearStepper } from './year-stepper';
-
-const CATEGORIES = ['year', 'quarter', 'month', 'relative'] as const;
-
-type Category = (typeof CATEGORIES)[number];
-
-const FIRST_CATEGORY: Category = 'month';
 
 const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
 
@@ -64,6 +61,20 @@ type GridChoice = {
 };
 
 type Applied = PresetChoice | undefined;
+
+function opensOn(applied: Applied, today: string): string {
+  switch (applied?.kind) {
+    case 'quarter':
+      return monthRangeOf(quarterPreset(applied.year, applied.quarter).range).from;
+    case 'month':
+      return monthRangeOf(monthPreset(applied.year, applied.month).range).from;
+    default:
+      return monthAfter(today, 0);
+  }
+}
+
+const tabOpenedOn = (applied: Applied, screen: string): Category =>
+  applied === undefined ? rememberedTab(screen) : applied.kind;
 
 const isApplied = (applied: Applied, choice: PresetChoice): boolean =>
   applied !== undefined && presetParam(applied) === presetParam(choice);
@@ -169,7 +180,9 @@ type PanelProps = {
 function YearPanel({ today, applied, onChoose }: PanelProps): ReactNode {
   const t = useTranslations('datePresets');
   const current = currentPeriod(today);
-  const [first, setFirst] = useState(firstYearOfPage(isCalendarYear, current.year));
+  const [first, setFirst] = useState(
+    firstYearOfPage(isCalendarYear, applied?.kind === 'year' ? applied.year : current.year),
+  );
   const before = pageBefore(isCalendarYear, first);
   const after = pageAfter(isCalendarYear, first);
 
@@ -217,7 +230,7 @@ type CalendarPanelProps = PanelProps & {
 function CalendarPanel({ today, applied, onChoose, choicesOf }: CalendarPanelProps): ReactNode {
   const monthInput = useTranslations('monthInput');
   const current = currentPeriod(today);
-  const [active, setActive] = useState(monthAfter(today, 0));
+  const [active, setActive] = useState(opensOn(applied, today));
   const previousYear = steppedMonth(active, -MONTHS_A_YEAR);
   const nextYear = steppedMonth(active, MONTHS_A_YEAR);
   const year = yearOf(active);
@@ -365,21 +378,23 @@ function RelativePanel({ granularity, today, applied, onChoose }: RelativePanelP
 
 type PickerTabsProps = {
   readonly granularity: PresetGranularity;
+  readonly screen: string;
   readonly today: string;
   readonly applied: Applied;
   readonly onChoose: Choose;
 };
 
-function PickerTabs({ granularity, today, applied, onChoose }: PickerTabsProps): ReactNode {
+function PickerTabs({ granularity, screen, today, applied, onChoose }: PickerTabsProps): ReactNode {
   const t = useTranslations('datePresets');
   const id = useId();
-  const [shown, setShown] = useState<Category>(FIRST_CATEGORY);
+  const [opened] = useState(() => tabOpenedOn(applied, screen));
+  const [shown, setShown] = useState<Category>(opened);
   const tabId = (category: Category): string => `${id}-${category}-tab`;
   const panelId = `${id}-panel`;
 
   useEffect(() => {
-    document.getElementById(`${id}-${FIRST_CATEGORY}-tab`)?.focus();
-  }, [id]);
+    document.getElementById(`${id}-${opened}-tab`)?.focus();
+  }, [id, opened]);
 
   return (
     <>
@@ -407,6 +422,7 @@ function PickerTabs({ granularity, today, applied, onChoose }: PickerTabsProps):
 
 export function DatePresets({ granularity, today, pageRange, chosen, onChoose }: DatePresetsProps): ReactNode {
   const t = useTranslations('datePresets');
+  const screen = usePathname();
   const nameOf = usePresetName();
   const surface = usePickerSurface({ floating: true });
   const { bindRoot, bindTrigger, rootProps } = surface;
@@ -415,6 +431,7 @@ export function DatePresets({ granularity, today, pageRange, chosen, onChoose }:
   const triggerName = applied === undefined ? t('choosePeriod') : nameOf(applied);
 
   const choose: Choose = (range, choice) => {
+    rememberTab(screen, choice.kind);
     surface.finish();
     onChoose(range, choice);
   };
@@ -442,7 +459,7 @@ export function DatePresets({ granularity, today, pageRange, chosen, onChoose }:
         closeLabel={t('close')}
         className={POPOVER_WIDTH}
       >
-        {(start) => <PickerTabs granularity={granularity} today={start} applied={applied} onChoose={choose} />}
+        {(start) => <PickerTabs granularity={granularity} screen={screen} today={start} applied={applied} onChoose={choose} />}
       </PickerPanel>
     </div>
   );
