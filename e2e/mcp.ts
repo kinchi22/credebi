@@ -11,7 +11,7 @@ import {
   type Scope,
 } from './oauth';
 import { BOOKS_OPEN, signIn } from './session';
-import { accountsOf, type McpChartNode } from './seeding';
+import { accountIdsOf, idNamed, type McpChartNode } from './seeding';
 
 export const PROTOCOL_VERSION = '2026-07-28';
 
@@ -213,16 +213,8 @@ export async function listAccounts(request: APIRequestContext, token: string): P
 export async function accountIds(
   request: APIRequestContext,
   token: string,
-): Promise<Readonly<Record<string, string>>> {
-  return Object.fromEntries(
-    accountsOf(await listAccounts(request, token)).map(({ name, id }) => [name, id]),
-  );
-}
-
-export function idOf(ids: Readonly<Record<string, string>>, name: string): string {
-  const id = ids[name];
-  expect(id, `the chart holds ${name}`).toBeDefined();
-  return id ?? '';
+): Promise<ReadonlyMap<string, string>> {
+  return accountIdsOf(await listAccounts(request, token));
 }
 
 export async function searchEntries(
@@ -282,7 +274,7 @@ export function uuidV7Like(): string {
 
 export type ConnectedBooks = Connected & {
   readonly token: string;
-  readonly ids: Readonly<Record<string, string>>;
+  readonly ids: ReadonlyMap<string, string>;
   readonly food: string;
   readonly cash: string;
   readonly lines: readonly McpLineInput[];
@@ -298,7 +290,7 @@ export async function connectBooks(
   const connected = await connect(page, request, client, options);
   const token = connected.tokens.accessToken;
   const ids = await accountIds(request, token);
-  const food = idOf(ids, 'Food');
-  const cash = idOf(ids, 'Cash');
+  const food = idNamed(ids, 'Food', 'account');
+  const cash = idNamed(ids, 'Cash', 'account');
   return { ...connected, token, ids, food, cash, lines: twoLines(food, cash, 12500) };
 }

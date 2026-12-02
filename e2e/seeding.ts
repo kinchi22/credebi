@@ -90,8 +90,11 @@ export async function accountGroupIdsByName(
   return ids;
 }
 
+export const accountIdsOf = (chart: readonly McpChartNode[]): ReadonlyMap<string, string> =>
+  new Map(accountsOf(chart).map(({ name, id }) => [name, id]));
+
 export async function accountIdsByName(api: APIRequestContext): Promise<ReadonlyMap<string, string>> {
-  return new Map(accountsOf(await chartOf(api)).map(({ name, id }) => [name, id]));
+  return accountIdsOf(await chartOf(api));
 }
 
 export function idNamed(ids: ReadonlyMap<string, string>, name: string, noun: string): string {
