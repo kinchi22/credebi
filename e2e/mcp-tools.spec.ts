@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ACCOUNT_TYPES, type AccountType } from './entries';
+import { ACCOUNT_TYPES } from './entries';
 import { INITIAL_CHART, namesOf } from './initial-chart';
 import {
   accountsOf,
@@ -25,17 +25,10 @@ import {
   type McpChartNode,
   type McpEntry,
 } from './mcp';
+import { ACCOUNT_TYPE_OF } from './seeding';
 import { connect, expect, originOf, recordOf, test } from './oauth';
 import { ENTRIES_URL, SIGN_IN_URL, UUID_V7 } from './routes';
 import { BOOKS_OPEN, SESSION_COOKIE, signIn } from './session';
-
-const ACCOUNT_TYPE_OF: Readonly<Record<AccountType, string>> = {
-  Assets: 'asset',
-  Liabilities: 'liability',
-  Equity: 'equity',
-  Revenue: 'revenue',
-  Expenses: 'expense',
-};
 
 const namesInOrder = (chart: readonly McpChartNode[]): readonly string[] =>
   chart.flatMap((node) =>

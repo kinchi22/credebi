@@ -8,13 +8,40 @@ import {
 } from '@playwright/test';
 import { SESSION_COOKIE } from './session';
 
-type ChartAccount = { readonly id: string; readonly name: string };
+export const ACCOUNT_TYPE_OF = {
+  Assets: 'asset',
+  Liabilities: 'liability',
+  Equity: 'equity',
+  Revenue: 'revenue',
+  Expenses: 'expense',
+} as const;
 
-type ChartGroup = { readonly id: string; readonly name: string; readonly accountType: string };
+export type AccountType = keyof typeof ACCOUNT_TYPE_OF;
 
-type ChartNode =
-  | { readonly kind: 'account'; readonly account: ChartAccount }
-  | { readonly kind: 'group'; readonly group: ChartGroup; readonly accounts: readonly ChartAccount[] };
+export type McpAccount = {
+  readonly id: string;
+  readonly accountType: string;
+  readonly groupId: string | null;
+  readonly name: string;
+  readonly description: string | null;
+  readonly activeFrom: string;
+  readonly activeUntil: string | null;
+};
+
+export type McpGroup = {
+  readonly id: string;
+  readonly accountType: string;
+  readonly name: string;
+  readonly description: string | null;
+};
+
+export type McpChartNode =
+  | { readonly kind: 'account'; readonly account: McpAccount }
+  | { readonly kind: 'group'; readonly group: McpGroup; readonly accounts: readonly McpAccount[] };
+
+export const accountsOf = (chart: readonly McpChartNode[]): readonly McpAccount[] =>
+  chart.flatMap((node) => (node.kind === 'account' ? [node.account] : node.accounts));
+
 
 type Envelope<Data> = {
   readonly result?: { readonly data: Data };
@@ -46,30 +73,32 @@ export async function withSession<Result>(
   }
 }
 
-async function chartOf(api: APIRequestContext): Promise<readonly ChartNode[]> {
+async function chartOf(api: APIRequestContext): Promise<readonly McpChartNode[]> {
   const procedure = 'accounts.chart';
-  return dataOfAcceptedCall<readonly ChartNode[]>(procedure, await api.get(`/api/trpc/${procedure}`));
+  return dataOfAcceptedCall<readonly McpChartNode[]>(procedure, await api.get(`/api/trpc/${procedure}`));
 }
 
 export async function accountGroupIdsByName(
   api: APIRequestContext,
-  accountType: string,
+  type: AccountType,
 ): Promise<ReadonlyMap<string, string>> {
   const ids = new Map<string, string>();
   for (const node of await chartOf(api)) {
-    if (node.kind === 'group' && node.group.accountType === accountType) ids.set(node.group.name, node.group.id);
+    if (node.kind === 'group' && node.group.accountType === ACCOUNT_TYPE_OF[type]) {
+      ids.set(node.group.name, node.group.id);
+    }
   }
   return ids;
 }
 
 export async function accountIdsByName(api: APIRequestContext): Promise<ReadonlyMap<string, string>> {
-  const chart = await chartOf(api);
-  const ids = new Map<string, string>();
-  for (const node of chart) {
-    const accounts = node.kind === 'account' ? [node.account] : node.accounts;
-    for (const { id, name } of accounts) ids.set(name, id);
-  }
-  return ids;
+  return new Map(accountsOf(await chartOf(api)).map(({ name, id }) => [name, id]));
+}
+
+export function idNamed(ids: ReadonlyMap<string, string>, name: string, what: string): string {
+  const id = ids.get(name);
+  expect(id, `the chart of accounts has ${what} named ${name}`).toBeDefined();
+  return id ?? '';
 }
 
 export async function callProcedure(

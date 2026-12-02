@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { closeDialog } from './dialog';
 import {
   type AccountType,
@@ -9,8 +9,8 @@ import {
   type Side,
 } from './entries';
 import { CATALOGUE, type Language } from './language';
-import { accountGroupIdsByName, callProcedure, withSession } from './seeding';
-import { BOOKS_OPEN } from './session';
+import { ACCOUNT_TYPE_OF, accountGroupIdsByName, callProcedure, idNamed, withSession } from './seeding';
+import { BOOKS_OPEN, signIn } from './session';
 import { viewportOf } from './viewport';
 
 export { BOOKS_OPEN };
@@ -93,6 +93,16 @@ async function fill(dialog: Locator, fields: AccountFields): Promise<void> {
   if (fields.activeUntil !== undefined) await activeUntil(dialog).fill(fields.activeUntil);
 }
 
+export async function showSettings(page: Page): Promise<void> {
+  await page.goto('/settings');
+  await expect(accountsSection(page)).toBeVisible();
+}
+
+export async function openSettings(page: Page): Promise<void> {
+  await signIn(page);
+  await showSettings(page);
+}
+
 export async function openAdd(page: Page, type: AccountType, kind: Kind): Promise<Locator> {
   await button(accountType(page, type), `Add ${kind}`).click();
   const dialog = addDialog(page, kind);
@@ -113,14 +123,6 @@ export async function expectRefused(dialog: Locator): Promise<void> {
   await expect(dialog.getByRole('alert')).toBeVisible();
   await expect(dialog).toBeVisible();
 }
-
-const API_TYPES: Readonly<Record<AccountType, string>> = {
-  Assets: 'asset',
-  Liabilities: 'liability',
-  Equity: 'equity',
-  Revenue: 'revenue',
-  Expenses: 'expense',
-};
 
 export async function addAccountThroughForm(
   page: Page,
@@ -150,9 +152,11 @@ export async function addAccount(
   const activeFrom = fields.activeFrom ?? (await dayInBrowser(page));
   await withSession(page, async (api) => {
     const groupId =
-      fields.group === undefined ? null : await groupIdNamed(api, type, fields.group);
+      fields.group === undefined
+        ? null
+        : idNamed(await accountGroupIdsByName(api, type), fields.group, `a ${type} group`);
     await callProcedure(api, 'accounts.add', {
-      accountType: API_TYPES[type],
+      accountType: ACCOUNT_TYPE_OF[type],
       name: fields.name,
       description: fields.description ?? '',
       groupId,
@@ -160,12 +164,6 @@ export async function addAccount(
       activeUntil: fields.activeUntil ?? null,
     });
   });
-}
-
-async function groupIdNamed(api: APIRequestContext, type: AccountType, name: string): Promise<string> {
-  const id = (await accountGroupIdsByName(api, API_TYPES[type])).get(name);
-  expect(id, `the chart of accounts has a ${type} group named ${name}`).toBeDefined();
-  return id ?? '';
 }
 
 export async function addAccounts(page: Page, type: AccountType, names: readonly string[]): Promise<void> {
@@ -181,7 +179,7 @@ export async function addGroup(
 ): Promise<void> {
   await withSession(page, async (api) => {
     await callProcedure(api, 'accounts.addGroup', {
-      accountType: API_TYPES[type],
+      accountType: ACCOUNT_TYPE_OF[type],
       name: fields.name,
       description: fields.description ?? '',
     });

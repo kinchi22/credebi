@@ -27,6 +27,8 @@ import {
   offeredType,
   openAdd,
   openDelete,
+  openSettings,
+  showSettings,
   openEdit,
   pressSave,
   row,
@@ -57,16 +59,6 @@ import { expectWithinPhone, PHONE } from './viewport';
 const ASSETS = initialNames('Assets');
 
 const CARD = 'Credit card payable';
-
-async function showSettings(page: Page): Promise<void> {
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
-}
-
-async function openSettings(page: Page): Promise<void> {
-  await signIn(page);
-  await showSettings(page);
-}
 
 async function expectAfterReload(page: Page, check: () => Promise<void>): Promise<void> {
   await expect(async () => {

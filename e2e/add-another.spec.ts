@@ -16,6 +16,8 @@ import {
   nameField,
   openAdd,
   openEdit,
+  openSettings,
+  showSettings,
   pressSave,
   save,
 } from './accounts';
@@ -40,16 +42,6 @@ const saveButton = (dialog: Locator): Locator =>
 const confirmation = (dialog: Locator): Locator => dialog.getByRole('status');
 
 const added = (name: string): string => `${name} was added.`;
-
-async function showSettings(page: Page): Promise<void> {
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
-}
-
-async function openSettings(page: Page): Promise<void> {
-  await signIn(page);
-  await showSettings(page);
-}
 
 async function saveKeepingOpen(dialog: Locator, name: string): Promise<void> {
   await nameField(dialog).fill(name);

@@ -59,7 +59,6 @@ async function deleteEntry(page: Page, memo: string): Promise<void> {
 async function signInWithPettyCash(page: Page, fields: Omit<AccountFields, 'name'> = {}): Promise<void> {
   await signIn(page);
   await addAccount(page, 'Assets', { ...fields, name: nameOf(PETTY_CASH) });
-  await page.goto('/settings');
 }
 
 async function postNamingPettyCashAndDelete(page: Page): Promise<void> {

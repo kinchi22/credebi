@@ -11,6 +11,9 @@ import {
   type Scope,
 } from './oauth';
 import { BOOKS_OPEN, signIn } from './session';
+import { accountsOf, type McpChartNode } from './seeding';
+
+export { accountsOf, type McpAccount, type McpChartNode, type McpGroup } from './seeding';
 
 export const PROTOCOL_VERSION = '2026-07-28';
 
@@ -58,27 +61,6 @@ export type McpEntry = {
   readonly total: number;
   readonly createdAt: string;
 };
-
-export type McpAccount = {
-  readonly id: string;
-  readonly accountType: string;
-  readonly groupId: string | null;
-  readonly name: string;
-  readonly description: string | null;
-  readonly activeFrom: string;
-  readonly activeUntil: string | null;
-};
-
-export type McpGroup = {
-  readonly id: string;
-  readonly accountType: string;
-  readonly name: string;
-  readonly description: string | null;
-};
-
-export type McpChartNode =
-  | { readonly kind: 'account'; readonly account: McpAccount }
-  | { readonly kind: 'group'; readonly group: McpGroup; readonly accounts: readonly McpAccount[] };
 
 export type McpSearch = { readonly entries: readonly McpEntry[]; readonly truncated: boolean };
 
@@ -229,9 +211,6 @@ export async function listAccounts(request: APIRequestContext, token: string): P
   expect(Array.isArray(chart), 'list_accounts answers the chart as a list').toBe(true);
   return Array.isArray(chart) ? (chart as readonly McpChartNode[]) : [];
 }
-
-export const accountsOf = (chart: readonly McpChartNode[]): readonly McpAccount[] =>
-  chart.flatMap((node) => (node.kind === 'account' ? [node.account] : node.accounts));
 
 export async function accountIds(
   request: APIRequestContext,
