@@ -7,6 +7,7 @@ import {
   appliedPreset,
   currentPeriod,
   monthAfter,
+  monthRangeOf,
   yearOf,
   monthPreset,
   presetParam,
@@ -64,9 +65,9 @@ type Applied = PresetChoice | undefined;
 function opensOn(applied: Applied, today: string): string {
   switch (applied?.kind) {
     case 'quarter':
-      return `${yearText(applied.year)}-${String((applied.quarter - 1) * 3 + 1).padStart(2, '0')}`;
+      return monthRangeOf(quarterPreset(applied.year, applied.quarter).range).from;
     case 'month':
-      return `${yearText(applied.year)}-${String(applied.month).padStart(2, '0')}`;
+      return monthRangeOf(monthPreset(applied.year, applied.month).range).from;
     default:
       return monthAfter(today, 0);
   }
@@ -377,15 +378,15 @@ function RelativePanel({ granularity, today, applied, onChoose }: RelativePanelP
 
 type PickerTabsProps = {
   readonly granularity: PresetGranularity;
+  readonly screen: string;
   readonly today: string;
   readonly applied: Applied;
   readonly onChoose: Choose;
 };
 
-function PickerTabs({ granularity, today, applied, onChoose }: PickerTabsProps): ReactNode {
+function PickerTabs({ granularity, screen, today, applied, onChoose }: PickerTabsProps): ReactNode {
   const t = useTranslations('datePresets');
   const id = useId();
-  const screen = usePathname();
   const [opened] = useState(() => tabOpenedOn(applied, screen));
   const [shown, setShown] = useState<Category>(opened);
   const tabId = (category: Category): string => `${id}-${category}-tab`;
@@ -458,7 +459,7 @@ export function DatePresets({ granularity, today, pageRange, chosen, onChoose }:
         closeLabel={t('close')}
         className={POPOVER_WIDTH}
       >
-        {(start) => <PickerTabs granularity={granularity} today={start} applied={applied} onChoose={choose} />}
+        {(start) => <PickerTabs granularity={granularity} screen={screen} today={start} applied={applied} onChoose={choose} />}
       </PickerPanel>
     </div>
   );

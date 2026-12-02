@@ -2,7 +2,7 @@ export const CATEGORIES = ['year', 'quarter', 'month', 'relative'] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 
-export const FIRST_CATEGORY: Category = 'month';
+const FIRST_CATEGORY: Category = 'month';
 
 export type TabStore = {
   readonly getItem: (key: string) => string | null;
