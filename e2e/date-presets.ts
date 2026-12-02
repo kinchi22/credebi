@@ -41,8 +41,12 @@ export async function openPicker(page: Page): Promise<Locator> {
   return picker(page);
 }
 
-export const yearsShown = async (dialog: Locator): Promise<number[]> =>
-  (await yearChoices(dialog).allTextContents()).map((text) => Number(/\d{4}/.exec(text)?.[0]));
+export const yearsShown = async (dialog: Locator): Promise<number[]> => {
+  const names = await Promise.all(
+    (await yearChoices(dialog).all()).map(async (choice) => (await choice.getAttribute('aria-label')) ?? (await choice.textContent()) ?? ''),
+  );
+  return names.map((name) => Number(/\d{4}/.exec(name)?.[0]));
+};
 
 export async function reveal(dialog: Locator, within: Category, name: string): Promise<void> {
   if (within === 'Relative') return;
