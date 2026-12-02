@@ -154,7 +154,7 @@ export async function addAccount(
     const groupId =
       fields.group === undefined
         ? null
-        : idNamed(await accountGroupIdsByName(api, type), fields.group, `a ${type} group`);
+        : idNamed(await accountGroupIdsByName(api, type), fields.group, `${type} group`);
     await callProcedure(api, 'accounts.add', {
       accountType: ACCOUNT_TYPE_OF[type],
       name: fields.name,

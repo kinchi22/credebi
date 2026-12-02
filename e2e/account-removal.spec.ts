@@ -13,6 +13,7 @@ import {
   expectRefused,
   openDelete,
   remove,
+  showSettings,
   showEndedAccounts,
 } from './accounts';
 import {
@@ -92,7 +93,7 @@ test('removes an Account no Entry names and one named only by a deleted Entry, a
   await deleteEntry(page, deleted);
 
   await addAccount(page, 'Assets', { name: nameOf(PETTY_CASH) });
-  await page.goto('/settings');
+  await showSettings(page);
 
   const cancelled = await openDelete(page, 'Assets', nameOf(PETTY_CASH));
   await cancelled.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -213,7 +214,7 @@ test('takes a removed Account out of its Account group, so the group can then be
   await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
   await addAccount(page, 'Assets', { name: nameOf(PETTY_CASH), group: 'Bank' });
-  await page.goto('/settings');
+  await showSettings(page);
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Bank', nameOf(PETTY_CASH)]);
   await postNamingPettyCashAndDelete(page);
 

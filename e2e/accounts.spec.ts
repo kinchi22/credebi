@@ -360,8 +360,7 @@ test('lists an ended Account, last, in the Account filter of Entry search', asyn
 test('adds, edits and deletes an Account and an Account group in the Accounts section at 390px', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize(PHONE);
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
+  await showSettings(page);
 
   const added = await openAdd(page, 'Assets', 'account');
   await expectWithinPhone(page, added);

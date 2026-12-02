@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { ACCOUNT_TYPES } from './entries';
 import { INITIAL_CHART, namesOf } from './initial-chart';
 import {
-  accountsOf,
   callTool,
   callToolResponse,
   connectBooks,
@@ -22,10 +21,9 @@ import {
   twoLines,
   uuidV7Like,
   WRITE_TOOLS,
-  type McpChartNode,
   type McpEntry,
 } from './mcp';
-import { ACCOUNT_TYPE_OF } from './seeding';
+import { ACCOUNT_TYPE_OF, accountsOf, type McpChartNode } from './seeding';
 import { connect, expect, originOf, recordOf, test } from './oauth';
 import { ENTRIES_URL, SIGN_IN_URL, UUID_V7 } from './routes';
 import { BOOKS_OPEN, SESSION_COOKIE, signIn } from './session';

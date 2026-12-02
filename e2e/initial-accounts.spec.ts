@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  accountsSection,
+  showSettings,
   accountType,
   activeFrom,
   activeUntil,
@@ -57,8 +57,7 @@ const INITIAL_ACCOUNTS = ACCOUNT_TYPES.flatMap((type) =>
 );
 
 async function openChart(page: Page): Promise<void> {
-  await page.goto(SETTINGS_PATH);
-  await expect(accountsSection(page)).toBeVisible();
+  await showSettings(page);
 }
 
 async function expectInitialChart(page: Page): Promise<void> {

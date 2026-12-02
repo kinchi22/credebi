@@ -13,8 +13,6 @@ import {
 import { BOOKS_OPEN, signIn } from './session';
 import { accountsOf, type McpChartNode } from './seeding';
 
-export { accountsOf, type McpAccount, type McpChartNode, type McpGroup } from './seeding';
-
 export const PROTOCOL_VERSION = '2026-07-28';
 
 export const READ_TOOLS = [

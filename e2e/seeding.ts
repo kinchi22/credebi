@@ -42,7 +42,6 @@ export type McpChartNode =
 export const accountsOf = (chart: readonly McpChartNode[]): readonly McpAccount[] =>
   chart.flatMap((node) => (node.kind === 'account' ? [node.account] : node.accounts));
 
-
 type Envelope<Data> = {
   readonly result?: { readonly data: Data };
   readonly error?: { readonly message: string };

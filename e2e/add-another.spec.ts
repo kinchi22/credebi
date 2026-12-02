@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  accountsSection,
   accountType,
   type AccountType,
   activeFrom,
@@ -310,8 +309,7 @@ test('shows no Add another in Edit account or Edit group', async ({ page }) => {
 test('fits the last row of Add account and Add group, Add another and Save, within 390px, also after a kept-open save', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize(PHONE);
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
+  await showSettings(page);
 
   for (const kind of KINDS) {
     const dialog = await openAdd(page, 'Assets', kind);
