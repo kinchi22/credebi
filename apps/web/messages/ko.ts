@@ -365,8 +365,10 @@ export const ko = {
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',
   },
   datePresets: {
-    title: '기간 프리셋',
     choosePeriod: '기간 선택',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: '이전',
+    nextYears: '다음',
     close: '닫기',
     categories: {
       year: '연도',
@@ -377,6 +379,17 @@ export const ko = {
     quarter: '{quarter}분기',
     month: '{month}월',
     periodOfYear: '{year}년 {period}',
+    current: {
+      year: '{name}, 올해',
+      quarter: '{name}, 이번 분기',
+      month: '{name}, 이번 달',
+    },
+    matrix: {
+      last: '지난 기간',
+      around: '전후',
+      next: '다음 기간',
+      length: '{months}개월',
+    },
     relative: {
       last: '지난 {months}개월',
       next: '다음 {months}개월',

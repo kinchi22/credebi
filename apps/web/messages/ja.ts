@@ -367,8 +367,10 @@ export const ja = {
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',
   },
   datePresets: {
-    title: '期間のプリセット',
     choosePeriod: '期間を選択',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: '前へ',
+    nextYears: '次へ',
     close: '閉じる',
     categories: {
       year: '年',
@@ -379,6 +381,17 @@ export const ja = {
     quarter: '第{quarter}四半期',
     month: '{month}月',
     periodOfYear: '{year}年{period}',
+    current: {
+      year: '{name}、今年',
+      quarter: '{name}、今四半期',
+      month: '{name}、今月',
+    },
+    matrix: {
+      last: '過去',
+      around: '前後',
+      next: '今後',
+      length: '{months}か月',
+    },
     relative: {
       last: '過去{months}か月',
       next: '今後{months}か月',

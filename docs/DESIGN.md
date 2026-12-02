@@ -763,34 +763,63 @@ numerals.
 - **Entry search form.** After From and To come Account, Title and Memo, in
   that order, then the submit. Account is as wide as a closed select of its
   choices would be, sized by the widest of `Any account` and the Account
-  names, and never wider than the row. Title and Memo grow to share the row's
-  spare width. Title is the search form's field size, `body-sm` with a plain
-  label, as its neighbours are, and offers the same Title suggestions as the
-  entry form.
-- **Date presets.** A row of secondary buttons, `Year`, `Quarter`, `Month`
-  and `Relative`, below a `border` hairline at the foot of the Entry search
-  form, from `wide` up. Each opens its choices on hover in a `surface` panel
-  with a `border` edge and no shadow, one row per year, scrolled to the year of
-  today. The year, quarter and month that hold today are set in `accent-text`,
-  semibold and underlined in `accent`; a Relative choice never is. No choice is
-  marked as chosen: From and To state the range. Below `wide` the row is not
-  shown: a secondary button holding a bolt icon, not a calendar, so that the only calendar on a range form is each field's own, named `Choose a period`,
-  sits beside From and To and opens the presets as a full-screen modal dialog on
-  the `ground`. The button is an Icon button: square, 36px, as tall as From
-  and To, with an Input's edge. A `surface` bar holds its title and a
-  close icon, and below it the four categories are tabs running the sheet's
-  full width with no side padding, the shown one underlined in `accent` and set
-  in `accent-text`, semibold. A touch swipe across the choices moves one tab,
-  as a swipe does in the Account sheet, the incoming panel sliding in as the
-  Account picker's does, and never wraps from `Relative` to `Year` or back.
-  Each tab lists its choices as the panel does, with each year above its row;
-  choosing one closes the sheet. Escape or the close icon closes it without
-  choosing, and focus returns to the button. The Income statement's `Statement
-  period` form and the Assets and liabilities trend's `Trend range` form carry
-  the same presets, laid out the same. On the trend they are month by month: a
-  choice fills From month and To month with the calendar months it covers, and
-  Relative offers the last, the next and either side of 3, 6, 12, 24 and 36
-  months, each counting the current month.
+  names, and never wider than the row. From `wide` up Title, Memo and the
+  submit are one group, at least 320px wide, that wraps below the other
+  fields as a whole, so the submit stays on Title's row and an open Title
+  list does not cover it. Title and Memo share the group's spare width. Title
+  is the search form's field size, `body-sm` with a plain label, as its
+  neighbours are, and offers the same Title suggestions as the entry form.
+- **Date presets.** One secondary button, holding a bolt icon, not a calendar,
+  so that the only calendar on a range form is each field's own, and the name
+  of the Applied preset, or the text `Choose a period` when none applies, sits beside From and To on every width, on Entry
+  search, the Income statement's `Statement period` form and the Assets and
+  liabilities trend's `Trend range` form. A long name is truncated on the
+  button, and its whole name is the button's accessible name. Below `wide` the
+  button is narrow, 40px wide, and shows the bolt icon alone, its visible label
+  truncated away, so From and To keep their width; the whole name stays its
+  accessible name. It
+  opens the picker by click, tap, Enter or Space, never by hover. From `wide`
+  up the picker is a popover 6px under the button, a `surface` panel with a
+  `border` edge and no shadow; below `wide` it is a compact sheet rising from
+  the foot of the page on the `ground`, a `surface` bar holding `Choose a
+  period` and a close icon, so the page above it stays in view and does not scroll while the sheet is
+  open. Four tabs run
+  the picker's full width, `Year`, `Quarter`, `Month` and `Relative`, the shown
+  one underlined in `accent` and set in `accent-text`, semibold. The picker
+  opens on the Applied preset's tab, on the year page or year that holds it;
+  with no Applied preset it opens on the tab of the last preset chosen on that
+  screen, which the browser's local storage keeps under one key per screen
+  holding only the category, written when a preset is chosen and never on
+  browsing or dismissal; with nothing remembered, an unknown value or storage
+  unavailable it opens on `Month` without an error. A touch swipe across the choices moves one tab, as a swipe
+  does in the Account sheet, the incoming panel sliding in as the Account
+  picker's does, and never wraps from `Relative` to `Year` or back. Nothing
+  scrolls. `Year` shows twelve years in rows of four, between a `Previous` and
+  a `Next` chevron, paging by twelve years from 0001 to 9999. `Quarter` and
+  `Month` follow the Month input's grid: one year between a `Previous year` and
+  a `Next year` chevron, then the four quarters or the twelve months in rows of
+  four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
+  `Jun`. `Relative` is a matrix: three columns, `Last`, `Around` and `Next` in that
+  order, under column headers set in `text-muted`, and a row for each length,
+  each row headed by its length for assistive technology, with no empty cell.
+  Each cell is a whole preset named in full, such as `Last 6 months` or
+  `±6 months`. The picker marks the Applied preset, and only it, on
+  `surface-chosen` and as pressed to assistive technology. The year, quarter and month that hold today, the
+  Current period, each carry a small dot in `accent` at the top right of the
+  choice, in place of any underline, and a hidden label that names them as the
+  current year, quarter or month; a Relative choice never does. A Current
+  period that is also the Applied preset shows both the dot and
+  `surface-chosen`. Arrows move across the tabs and across
+  the choices of `Year`, `Quarter`, `Month` and `Relative`, the matrix moving a
+  row with Up and Down. In the popover and in the sheet Tab
+  and Shift+Tab stay within it, while the page behind the sheet stays tappable
+  to dismiss it. Choosing a choice fills From and To, submits the form and closes
+  the picker; moving between tabs, years and pages changes nothing. Escape, a
+  click or tap outside, or the close icon closes it without choosing, and focus
+  returns to the button. On the trend a choice fills From month and To month
+  with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36 months, each
+  counting the current month. Entry search and the Income statement have rows of
+  1, 3, 6, 12, 24 and 36 months.
 - **Account picker.** From `wide` up the Accounts to choose from sit right of
   the entry form in a `ground` panel with a `border` edge, the `panel` radius
   and the `lift` shadow. At its top a
@@ -866,7 +895,7 @@ numerals.
   the row's end once it has one. From `wide` up the row is not a button and
   shows the chosen Account the same way. A `surface` bar holds the sheet's title and, in
   Multi-line mode, `Done`, a primary button, or in Two-line mode the close
-  icon, as the Date presets sheet's; below it Debit and Credit are tabs drawn as
+  icon, as the Date presets sheet's bar is; below it Debit and Credit are tabs drawn as
   the Date presets sheet's, then a `Find an account` search field, then the
   shown Side's Accounts grouped by Account type in that Side's order, as the
   Account picker's, narrowed to those whose name
@@ -1182,7 +1211,7 @@ numerals.
   its redirect host in `text-muted`; its danger button is `Revoke`.
 - **Edit entry dialog.** `Edit entry`, opened by an Entry's `Edit`, holds the
   entry form filled with the Entry. Below `wide` it is a full-screen modal
-  dialog on the `ground`, as the Date presets sheet is: a `surface` bar holds
+  dialog on the `ground`: a `surface` bar holds
   its title and a close icon named `Close`, and the form scrolls below it. From
   `wide` up it is centred over a `ground-dark` scrim at 60%, a `surface` panel
   with a `border` edge, as wide as the page content -- its edges on the page's
@@ -1437,4 +1466,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
 | Top bar        | The `ground-dark` bar across the top of the page below `wide`, holding `Menu` at its left and the logo after it. It is the only way to the Sidebar there, so it stays within reach as the page scrolls. |
 | Day input      | Every field that takes a day: the entry form's Date, an Account's start and end day, the Assets and liabilities day, Entry search's and the Income statement's From and To, and the test sign-in form. A text Input with a numeric keypad, 36px tall, in the `date` face, where the User types the day as eight digits, `YYYYMMDD`, and no separator. Every digit takes the same small gap, and a faint rule in `border`, hidden from assistive technology, is drawn inside the field between the 4th and 5th digits and between the 6th and 7th, always shown, and the placeholder is `YYYYMMDD` in every Language. Only digits are kept and at most eight; a pasted or set value keeps its first eight digits, and nothing is padded. The browser's own validation refuses a day that is incomplete or does not exist, from 0001-01-01 to 9999-12-31, saying `Enter a date as YYYYMMDD`, and a required day left entirely empty is refused with the same message; an optional day is accepted only when it is entirely empty. A calendar icon button, `Choose date`, sits inside the field's frame at its right edge and is the only thing that opens the day picker: focusing the field or arriving on the page opens nothing. The picker opens on the field's month, or today's when the field holds no complete day, focused on the chosen day or today. It shows the month as seven columns, Sunday first in every Language, under localised weekday names, the neighbouring months' cells blank. Today is set as the month grid sets today's month, with `aria-current="date"`, and the chosen day is on `surface-chosen`. The header is a `Previous month` chevron, a `YYYY/MM` heading button and a `Next month` chevron; the heading, named by the month it shows followed by `Choose month and year`, swaps in the month grid of the Month input, and picking a month there returns to the day grid on it. Arrows move a day and a week, crossing into the neighbouring month past the shown one's end or start, Home and End go to the week's start and end, PageUp and PageDown to the next and previous month, Shift with them to the next and previous year, and Enter or Space picks. Navigation stops at 0001/01 and 9999/12, and there is no Today or Clear button. Picking fills the field, closes the picker and returns focus to the button without submitting; Escape, a click outside and focus leaving close it with the field unchanged. From `wide` up it is a popover 6px under the field, as the month grid is, named `Calendar` for assistive technology; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose date` and the close icon, and it closes when the viewport crosses `wide`. The test sign-in form's day has no calendar button, so the form holds only its submit button. |
-| Month input    | The Assets and liabilities trend's From month and To month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set as Date presets set today's, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
+| Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |
+| Applied preset | The Date preset the shown range is worked out to be, from the range the page shows, today and the optional `preset` search parameter that names the choice the User made. That choice wins while its range for today equals the shown range; otherwise a year, quarter or month wins over a Relative choice with the same range; otherwise there is none. A malformed `preset`, or one whose range no longer matches, is ignored, and the shown range never moves. |
+| Current period | The year, quarter and month that hold today, each marked in the picker by a small dot and a hidden label rather than by the Applied preset's `surface-chosen`. |
+| Month input    | The Assets and liabilities trend's From month and To month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |

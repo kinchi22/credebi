@@ -108,7 +108,7 @@
   }
 
   @media (pointer: coarse) {
-    :root:has(dialog:modal) {
+    :root:has(dialog:modal, dialog[data-scroll-lock][open]) {
       overflow: hidden;
     }
   }

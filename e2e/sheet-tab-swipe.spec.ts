@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { shownDay } from './day-input';
 import { animationsSeen, incomingFrom, recordSlides, resetAnimations } from './animations';
-import { CATEGORIES, choosePeriod, fixToday, periodSheet } from './date-presets';
+import { CATEGORIES, trigger, fixToday, picker } from './date-presets';
 import {
   AMOUNT,
   accountChoice,
@@ -240,8 +240,8 @@ async function datePresetsOnPhone(page: Page): Promise<Locator> {
   await page.setViewportSize(PHONE);
   await fixToday(page, DAY);
   await page.goto(ENTRY_SEARCH_PATH);
-  await choosePeriod(page).click();
-  const sheet = periodSheet(page);
+  await trigger(page).click();
+  const sheet = picker(page);
   await expect(sheet).toBeVisible();
   return sheet;
 }

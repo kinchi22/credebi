@@ -1,11 +1,21 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { monthRangeOf, type DayRange } from '@repo/core/entries';
+import { useSearchParams } from 'next/navigation';
+import {
+  PRESET_FIELD,
+  daysOfRange,
+  monthRangeOf,
+  presetChoiceOf,
+  presetParam,
+  type DayRange,
+  type PresetChoice,
+  type PresetGranularity,
+} from '@repo/core/entries';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
-import { DatePresets, DatePresetsSheet, type Granularity } from './date-presets';
+import { DatePresets } from './date-presets';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
 
@@ -15,7 +25,7 @@ export type RangeFieldNames = {
 };
 
 export type RangeFieldsProps = {
-  readonly granularity: Granularity;
+  readonly granularity: PresetGranularity;
   readonly names: RangeFieldNames;
   readonly from: string | undefined;
   readonly to: string | undefined;
@@ -56,14 +66,16 @@ type Unit = {
   readonly labels: 'dayRange' | 'monthRange';
   readonly Field: (props: RangeFieldProps) => ReactNode;
   readonly shownRange: (range: DayRange) => DayRange;
+  readonly shownDays: (range: DayRange) => DayRange;
 };
 
-const UNITS: Readonly<Record<Granularity, Unit>> = {
-  day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range },
+const UNITS: Readonly<Record<PresetGranularity, Unit>> = {
+  day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range, shownDays: (range) => range },
   month: {
     labels: 'monthRange',
     Field: MonthField,
     shownRange: monthRangeOf,
+    shownDays: daysOfRange,
   },
 };
 
@@ -81,16 +93,24 @@ export function RangeFields({
   const [from, setFrom] = useState(initialFrom ?? '');
   const [to, setTo] = useState(initialTo ?? '');
   const [pushes, setPushes] = useState(0);
+  const urlChoice = presetChoiceOf(useSearchParams().get(PRESET_FIELD));
+  const [chosen, setChosen] = useState<PresetChoice | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
+  const pageRange =
+    initialFrom !== undefined && initialTo !== undefined
+      ? unit.shownDays({ from: initialFrom, to: initialTo })
+      : undefined;
 
-  const submitPreset = (range: DayRange): void => {
-    const shown = unit.shownRange(range);
+  const submitPreset = (range: DayRange, choice: PresetChoice): void => {
+    const days = unit.shownRange(range);
     flushSync(() => {
-      setFrom(shown.from);
-      setTo(shown.to);
+      setFrom(days.from);
+      setTo(days.to);
+      setChosen(choice);
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
+    setChosen(undefined);
   };
 
   return (
@@ -121,12 +141,17 @@ export function RangeFields({
             today={today}
           />
         </div>
-        <DatePresetsSheet granularity={granularity} today={today} onChoose={submitPreset} />
+        <DatePresets
+          granularity={granularity}
+          today={today}
+          pageRange={pageRange}
+          chosen={urlChoice}
+          onChoose={submitPreset}
+        />
+        {chosen ? <input type="hidden" name={PRESET_FIELD} value={presetParam(chosen)} /> : null}
       </div>
 
       {children}
-
-      <DatePresets granularity={granularity} today={today} onChoose={submitPreset} />
     </>
   );
 }

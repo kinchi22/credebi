@@ -1,413 +1,466 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 import {
   RELATIVE_DIRECTIONS,
+  appliedPreset,
   currentPeriod,
-  monthPresets,
-  quarterPresets,
-  relativeMonthPresets,
-  relativePresets,
-  yearPresets,
+  monthAfter,
+  monthRangeOf,
+  yearOf,
+  monthPreset,
+  presetParam,
+  quarterPreset,
+  relativePresetsFor,
+  yearPreset,
   type DayRange,
-  type RelativePreset,
+  type PresetChoice,
+  type PresetGranularity,
+  type Quarter,
 } from '@repo/core/entries';
 import { BoltIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
-import { BUTTON, ICON_CONTROL, POPOVER_FRAME, TODAY_MARK } from './control-classes';
-import { useModalDialog } from './use-modal-dialog';
-import { CloseButton } from './close-button';
-import { SheetBar, SheetPanels, SheetTabs } from './sheet';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { BUTTON } from './control-classes';
+import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-text';
+import { CATEGORIES, rememberTab, rememberedTab, type Category } from './remembered-tab';
+import { PickerPanel, usePickerSurface } from './picker-surface';
+import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
+import { SheetPanels, SheetTabs } from './sheet';
+import { YearStepper } from './year-stepper';
 
-const CATEGORIES = ['year', 'quarter', 'month', 'relative'] as const;
+const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
 
-type Category = (typeof CATEGORIES)[number];
+const POPOVER_WIDTH = 'w-88';
 
-export type Granularity = 'day' | 'month';
+const PANEL = 'flex min-h-48 flex-col gap-2 px-2 pt-3 pb-2 max-wide:px-4 max-wide:pb-5';
 
-const RELATIVE_PRESETS: Readonly<Record<Granularity, (today: string) => readonly RelativePreset[]>> = {
-  day: relativePresets,
-  month: relativeMonthPresets,
-};
+const CHOICE = `whitespace-nowrap rounded-control px-1.5 py-2 ${typeClasses['body-dense']} hover:bg-ground focus:outline-2 focus:outline-offset-2 focus:outline-focus`;
+const IDLE_CHOICE = `${CHOICE} text-text`;
+const APPLIED_CHOICE = `${CHOICE} bg-surface-chosen text-text hover:bg-surface-chosen`;
 
 export type DatePresetsProps = {
-  readonly granularity: Granularity;
+  readonly granularity: PresetGranularity;
   readonly today: string | undefined;
-  readonly onChoose: (range: DayRange) => void;
+  readonly pageRange: DayRange | undefined;
+  readonly chosen: PresetChoice | undefined;
+  readonly onChoose: (range: DayRange, choice: PresetChoice) => void;
 };
 
-type Choose = (range: DayRange) => void;
+type Choose = (range: DayRange, choice: PresetChoice) => void;
 
-const CHOICE = `whitespace-nowrap rounded-control px-1.5 py-1 text-left ${typeClasses['body-dense']} hover:bg-ground`;
-const IDLE_CHOICE = `${CHOICE} text-text`;
-const CURRENT_CHOICE = `${CHOICE} ${TODAY_MARK}`;
+type CurrentKind = Exclude<PresetChoice['kind'], 'relative'>;
 
-type Layout = {
-  readonly row: string;
-  readonly rowYear: string;
-};
-
-const MENU_LAYOUT: Layout = {
-  row: 'flex items-center gap-1',
-  rowYear: `w-11 shrink-0 ${typeClasses.date} text-text-muted`,
-};
-
-const SHEET_LAYOUT: Layout = {
-  row: 'flex flex-wrap items-center gap-1',
-  rowYear: `basis-full pt-2 ${typeClasses.date} text-text-muted`,
-};
-
-type ChoiceProps = {
-  readonly name: string;
+type GridChoice = {
+  readonly key: string | number;
+  readonly label: string;
+  readonly choice: PresetChoice;
   readonly range: DayRange;
-  readonly current: boolean;
-  readonly onChoose: Choose;
-  readonly children: ReactNode;
+  readonly current: CurrentKind | undefined;
 };
 
-function Choice({ name, range, current, onChoose, children }: ChoiceProps): ReactNode {
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-current={current ? 'date' : undefined}
-      onClick={() => {
-        onChoose(range);
-      }}
-      className={current ? CURRENT_CHOICE : IDLE_CHOICE}
-    >
-      {children}
-    </button>
-  );
+type Applied = PresetChoice | undefined;
+
+function opensOn(applied: Applied, today: string): string {
+  switch (applied?.kind) {
+    case 'quarter':
+      return monthRangeOf(quarterPreset(applied.year, applied.quarter).range).from;
+    case 'month':
+      return monthRangeOf(monthPreset(applied.year, applied.month).range).from;
+    default:
+      return monthAfter(today, 0);
+  }
 }
 
-type YearRowProps = {
-  readonly current: boolean;
-  readonly layout: Layout;
-  readonly children: ReactNode;
-};
+const tabOpenedOn = (applied: Applied, screen: string): Category =>
+  applied === undefined ? rememberedTab(screen) : applied.kind;
 
-function YearRow({ current, layout, children }: YearRowProps): ReactNode {
-  return (
-    <div data-current-year={current ? '' : undefined} className={layout.row}>
-      {children}
-    </div>
-  );
+const isApplied = (applied: Applied, choice: PresetChoice): boolean =>
+  applied !== undefined && presetParam(applied) === presetParam(choice);
+
+function usePresetName(): (choice: PresetChoice) => string {
+  const t = useTranslations('datePresets');
+  return (choice) => {
+    switch (choice.kind) {
+      case 'year':
+        return yearText(choice.year);
+      case 'quarter':
+        return t('periodOfYear', {
+          period: t('quarter', { quarter: String(choice.quarter) }),
+          year: yearText(choice.year),
+        });
+      case 'month':
+        return t('periodOfYear', { period: t('month', { month: choice.month }), year: yearText(choice.year) });
+      case 'relative':
+        return t(`relative.${choice.direction}`, { months: choice.months });
+    }
+  };
 }
 
-type ChoicesProps = {
-  readonly granularity: Granularity;
-  readonly today: string;
-  readonly layout: Layout;
+type ChoiceGridProps = {
+  readonly choices: readonly GridChoice[];
+  readonly applied: Applied;
   readonly onChoose: Choose;
 };
 
-function YearChoices({ today, layout, onChoose }: ChoicesProps): ReactNode {
-  const current = currentPeriod(today);
-  return yearPresets(today).map((preset) => {
-    const isCurrent = preset.year === current.year;
-    return (
-      <YearRow key={preset.year} current={isCurrent} layout={layout}>
-        <Choice name={String(preset.year)} range={preset.range} current={isCurrent} onChoose={onChoose}>
-          {preset.year}
-        </Choice>
-      </YearRow>
-    );
+type Step = (key: string, index: number, count: number) => number | undefined;
+
+function useRovingFocus(count: number, initial: number, step: Step) {
+  const [active, setActive] = useState(initial);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    const next = step(event.key, active, count);
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    setActive(next);
+    buttons.current[next]?.focus();
+  };
+
+  const itemProps = (index: number) => ({
+    ref: (element: HTMLButtonElement | null): void => {
+      buttons.current[index] = element;
+    },
+    tabIndex: index === active ? 0 : -1,
+    onFocus: (): void => {
+      setActive(index);
+    },
   });
+
+  return { onKeyDown, itemProps };
 }
 
-function QuarterChoices({ today, layout, onChoose }: ChoicesProps): ReactNode {
+function ChoiceGrid({ choices, applied, onChoose }: ChoiceGridProps): ReactNode {
+  const t = useTranslations('datePresets');
+  const nameOf = usePresetName();
+  const appliedAt = choices.findIndex((choice) => isApplied(applied, choice.choice));
+  const currentAt = choices.findIndex((choice) => choice.current !== undefined);
+  const roving = useRovingFocus(choices.length, appliedAt >= 0 ? appliedAt : Math.max(0, currentAt), gridMove);
+
+  return (
+    <div className="grid grid-cols-4 gap-1" onKeyDown={roving.onKeyDown}>
+      {choices.map((choice, index) => {
+        const name = nameOf(choice.choice);
+        const pressed = isApplied(applied, choice.choice);
+        return (
+          <button
+            key={choice.key}
+            {...roving.itemProps(index)}
+            type="button"
+            aria-label={choice.current ? t(`current.${choice.current}`, { name }) : name}
+            aria-pressed={pressed}
+            onClick={() => {
+              onChoose(choice.range, choice.choice);
+            }}
+            className={`${pressed ? APPLIED_CHOICE : IDLE_CHOICE} relative`}
+          >
+            {choice.label}
+            {choice.current ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-1 size-1.5 rounded-control bg-accent"
+              />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+type PanelProps = {
+  readonly today: string;
+  readonly applied: Applied;
+  readonly onChoose: Choose;
+};
+
+function YearPanel({ today, applied, onChoose }: PanelProps): ReactNode {
   const t = useTranslations('datePresets');
   const current = currentPeriod(today);
-  return quarterPresets(today).map((row) => (
-    <YearRow key={row.year} current={row.year === current.year} layout={layout}>
-      <span className={layout.rowYear}>{row.year}</span>
-      {row.presets.map((preset) => {
-        const quarter = t('quarter', { quarter: String(preset.quarter) });
-        return (
-          <Choice
-            key={preset.quarter}
-            name={t('periodOfYear', { period: quarter, year: String(preset.year) })}
-            range={preset.range}
-            current={preset.year === current.year && preset.quarter === current.quarter}
-            onChoose={onChoose}
-          >
-            {quarter}
-          </Choice>
-        );
-      })}
-    </YearRow>
-  ));
-}
-
-function MonthChoices({ today, layout, onChoose }: ChoicesProps): ReactNode {
-  const t = useTranslations('datePresets');
-  const current = currentPeriod(today);
-  return monthPresets(today).map((row) => (
-    <YearRow key={row.year} current={row.year === current.year} layout={layout}>
-      <span className={layout.rowYear}>{row.year}</span>
-      {row.presets.map((preset) => {
-        const month = t('month', { month: preset.month });
-        return (
-          <Choice
-            key={preset.month}
-            name={t('periodOfYear', { period: month, year: String(preset.year) })}
-            range={preset.range}
-            current={preset.year === current.year && preset.month === current.month}
-            onChoose={onChoose}
-          >
-            {month}
-          </Choice>
-        );
-      })}
-    </YearRow>
-  ));
-}
-
-function RelativeChoices({ granularity, today, onChoose }: ChoicesProps): ReactNode {
-  const t = useTranslations('datePresets');
-  const presets = RELATIVE_PRESETS[granularity](today);
-  const relativeName = (preset: RelativePreset): string =>
-    t(`relative.${preset.direction}`, { months: preset.months });
-  return (
-    <div className="flex gap-3">
-      {RELATIVE_DIRECTIONS.map((direction) => (
-        <div key={direction} className="flex flex-col">
-          {presets
-            .filter((preset) => preset.direction === direction)
-            .map((preset) => {
-              const name = relativeName(preset);
-              return (
-                <Choice key={name} name={name} range={preset.range} current={false} onChoose={onChoose}>
-                  {name}
-                </Choice>
-              );
-            })}
-        </div>
-      ))}
-    </div>
+  const [first, setFirst] = useState(
+    firstYearOfPage(isCalendarYear, applied?.kind === 'year' ? applied.year : current.year),
   );
-}
-
-const CHOICES: Readonly<Record<Category, (props: ChoicesProps) => ReactNode>> = {
-  year: YearChoices,
-  quarter: QuarterChoices,
-  month: MonthChoices,
-  relative: RelativeChoices,
-};
-
-function useScrolledToCurrentYear(): RefObject<HTMLDivElement | null> {
-  const panel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const element = panel.current;
-    const row = element?.querySelector<HTMLElement>('[data-current-year]');
-    if (element && row) {
-      element.scrollTop = row.offsetTop - (element.clientHeight - row.offsetHeight) / 2;
-    }
-  }, []);
-
-  return panel;
-}
-
-function ChoicesPanel({ id, children }: { readonly id: string; readonly children: ReactNode }): ReactNode {
-  const panel = useScrolledToCurrentYear();
-
-  return (
-    <div className="absolute top-full left-0 z-10 pt-1.5">
-      <div
-        ref={panel}
-        id={id}
-        className={`relative flex max-h-72 flex-col gap-0.5 overflow-y-auto ${POPOVER_FRAME}`}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-type CategoryMenuProps = {
-  readonly category: Category;
-  readonly open: boolean;
-  readonly onOpen: () => void;
-  readonly onClose: () => void;
-  readonly children: ReactNode;
-};
-
-function CategoryMenu({ category, open, onOpen, onClose, children }: CategoryMenuProps): ReactNode {
-  const t = useTranslations('datePresets');
-  const panelId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  const closeOnEscape = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === 'Escape' && open) {
-      onClose();
-      trigger.current?.focus();
-    }
-  };
-
-  const closeWhenFocusLeaves = (event: FocusEvent<HTMLDivElement>): void => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      onClose();
-    }
-  };
-
-  return (
-    <div
-      className="relative"
-      onMouseEnter={onOpen}
-      onMouseLeave={onClose}
-      onKeyDown={closeOnEscape}
-      onBlur={closeWhenFocusLeaves}
-    >
-      <button
-        ref={trigger}
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={onOpen}
-        className={`${BUTTON} inline-flex items-center gap-2 ${open ? 'bg-ground' : ''}`}
-      >
-        {t(`categories.${category}`)}
-        <span aria-hidden="true" className="mb-0.5 size-1.5 rotate-45 border-r-2 border-b-2 border-current" />
-      </button>
-      {open ? <ChoicesPanel id={panelId}>{children}</ChoicesPanel> : null}
-    </div>
-  );
-}
-
-export function DatePresets({ granularity, today, onChoose }: DatePresetsProps): ReactNode {
-  const t = useTranslations('datePresets');
-  const [open, setOpen] = useState<Category>();
-
-  const choose = (range: DayRange): void => {
-    setOpen(undefined);
-    onChoose(range);
-  };
-
-  return (
-    <div
-      role="group"
-      aria-label={t('title')}
-      className="hidden w-full items-center gap-2 border-t border-border pt-3 wide:flex"
-    >
-      {CATEGORIES.map((category) => {
-        const Choices = CHOICES[category];
-        return (
-          <CategoryMenu
-            key={category}
-            category={category}
-            open={open === category && today !== undefined}
-            onOpen={() => {
-              setOpen(category);
-            }}
-            onClose={() => {
-              setOpen((shown) => (shown === category ? undefined : shown));
-            }}
-          >
-            {today === undefined ? null : <Choices granularity={granularity} today={today} layout={MENU_LAYOUT} onChoose={choose} />}
-          </CategoryMenu>
-        );
-      })}
-    </div>
-  );
-}
-
-type SheetPanelProps = {
-  readonly id: string;
-  readonly labelledBy: string;
-  readonly children: ReactNode;
-};
-
-function SheetPanel({ id, labelledBy, children }: SheetPanelProps): ReactNode {
-  const panel = useScrolledToCurrentYear();
-
-  return (
-    <div
-      ref={panel}
-      id={id}
-      role="tabpanel"
-      aria-labelledby={labelledBy}
-      className="relative flex min-h-0 grow flex-col gap-0.5 overflow-y-auto px-4 pt-3 pb-5"
-    >
-      {children}
-    </div>
-  );
-}
-
-export function DatePresetsSheet({ granularity, today, onChoose }: DatePresetsProps): ReactNode {
-  const t = useTranslations('datePresets');
-  const id = useId();
-  const [shown, setShown] = useState<Category>('relative');
-  const sheet = useModalDialog();
-
-  const choose = (range: DayRange): void => {
-    sheet.close();
-    onChoose(range);
-  };
-
-  const tabId = (category: Category): string => `${id}-${category}-tab`;
-  const titleId = `${id}-title`;
-  const Choices = CHOICES[shown];
+  const before = pageBefore(isCalendarYear, first);
+  const after = pageAfter(isCalendarYear, first);
 
   return (
     <>
+      <YearStepper
+        title={t('yearsRange', { first: yearText(first), last: yearText(first + MONTHS_A_YEAR - 1) })}
+        previousLabel={t('previousYears')}
+        nextLabel={t('nextYears')}
+        onPrevious={
+          before === undefined
+            ? undefined
+            : () => {
+                setFirst(before);
+              }
+        }
+        onNext={
+          after === undefined
+            ? undefined
+            : () => {
+                setFirst(after);
+              }
+        }
+      />
+      <ChoiceGrid
+        key={first}
+        choices={yearsOfPage(first).map((year) => ({
+          key: year,
+          label: yearText(year),
+          choice: { kind: 'year', year },
+          range: yearPreset(year).range,
+          current: year === current.year ? 'year' : undefined,
+        }))}
+        applied={applied}
+        onChoose={onChoose}
+      />
+    </>
+  );
+}
+
+type CalendarPanelProps = PanelProps & {
+  readonly choicesOf: (year: number, current: ReturnType<typeof currentPeriod>) => readonly GridChoice[];
+};
+
+function CalendarPanel({ today, applied, onChoose, choicesOf }: CalendarPanelProps): ReactNode {
+  const monthInput = useTranslations('monthInput');
+  const current = currentPeriod(today);
+  const [active, setActive] = useState(opensOn(applied, today));
+  const previousYear = steppedMonth(active, -MONTHS_A_YEAR);
+  const nextYear = steppedMonth(active, MONTHS_A_YEAR);
+  const year = yearOf(active);
+
+  return (
+    <>
+      <YearStepper
+        title={yearText(year)}
+        previousLabel={monthInput('previousYear')}
+        nextLabel={monthInput('nextYear')}
+        onPrevious={
+          previousYear === undefined
+            ? undefined
+            : () => {
+                setActive(previousYear);
+              }
+        }
+        onNext={
+          nextYear === undefined
+            ? undefined
+            : () => {
+                setActive(nextYear);
+              }
+        }
+      />
+      <ChoiceGrid key={year} choices={choicesOf(year, current)} applied={applied} onChoose={onChoose} />
+    </>
+  );
+}
+
+function QuarterPanel({ today, applied, onChoose }: PanelProps): ReactNode {
+  const t = useTranslations('datePresets');
+  return (
+    <CalendarPanel
+      today={today}
+      applied={applied}
+      onChoose={onChoose}
+      choicesOf={(year, current) =>
+        QUARTERS.map((quarter) => ({
+          key: quarter,
+          label: t('quarter', { quarter: String(quarter) }),
+          choice: { kind: 'quarter', year, quarter },
+          range: quarterPreset(year, quarter).range,
+          current: year === current.year && quarter === current.quarter ? 'quarter' : undefined,
+        }))
+      }
+    />
+  );
+}
+
+function MonthPanel({ today, applied, onChoose }: PanelProps): ReactNode {
+  const t = useTranslations('datePresets');
+  return (
+    <CalendarPanel
+      today={today}
+      applied={applied}
+      onChoose={onChoose}
+      choicesOf={(year, current) =>
+        Array.from({ length: MONTHS_A_YEAR }, (_, offset) => {
+          const month = offset + 1;
+          return {
+            key: month,
+            label: t('month', { month }),
+            choice: { kind: 'month', year, month },
+            range: monthPreset(year, month).range,
+            current: year === current.year && month === current.month ? 'month' : undefined,
+          };
+        })
+      }
+    />
+  );
+}
+
+type RelativePanelProps = PanelProps & {
+  readonly granularity: PresetGranularity;
+};
+
+function RelativePanel({ granularity, today, applied, onChoose }: RelativePanelProps): ReactNode {
+  const t = useTranslations('datePresets');
+  const nameOf = usePresetName();
+  const presets = relativePresetsFor(granularity, today);
+  const columns = RELATIVE_DIRECTIONS.length;
+  const lengths = [...new Set(presets.map((preset) => preset.months))];
+  const rows = lengths.map((months) => ({
+    months,
+    cells: RELATIVE_DIRECTIONS.map((direction) => {
+      const preset = presets.find((found) => found.direction === direction && found.months === months);
+      if (!preset) throw new Error(`the Relative matrix has no ${direction} ${String(months)} preset`);
+      return preset;
+    }),
+  }));
+  const roving = useRovingFocus(rows.length * columns, 0, (key, index, count) =>
+    matrixMove(key, index, count, columns),
+  );
+
+  return (
+    <table className="w-full table-fixed border-separate border-spacing-0" onKeyDown={roving.onKeyDown}>
+      <thead>
+        <tr>
+          <td className="w-0 p-0" />
+          {RELATIVE_DIRECTIONS.map((direction) => (
+            <th
+              key={direction}
+              scope="col"
+              className={`px-1.5 pb-1 text-left font-normal text-text-muted ${typeClasses['body-sm']}`}
+            >
+              {t(`matrix.${direction}`)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, rowIndex) => (
+          <tr key={row.months}>
+            <th scope="row" className="w-0 overflow-hidden p-0">
+              <span className="sr-only">{t('matrix.length', { months: row.months })}</span>
+            </th>
+            {row.cells.map((preset, column) => {
+              const choice: PresetChoice = { kind: 'relative', direction: preset.direction, months: preset.months };
+              const name = nameOf(choice);
+              const pressed = isApplied(applied, choice);
+              return (
+                <td key={preset.direction} className="p-0">
+                  <button
+                    {...roving.itemProps(rowIndex * columns + column)}
+                    type="button"
+                    aria-label={name}
+                    aria-pressed={pressed}
+                    onClick={() => {
+                      onChoose(preset.range, choice);
+                    }}
+                    className={`${pressed ? APPLIED_CHOICE : IDLE_CHOICE} w-full text-left`}
+                  >
+                    {name}
+                  </button>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+type PickerTabsProps = {
+  readonly granularity: PresetGranularity;
+  readonly screen: string;
+  readonly today: string;
+  readonly applied: Applied;
+  readonly onChoose: Choose;
+};
+
+function PickerTabs({ granularity, screen, today, applied, onChoose }: PickerTabsProps): ReactNode {
+  const t = useTranslations('datePresets');
+  const id = useId();
+  const [opened] = useState(() => tabOpenedOn(applied, screen));
+  const [shown, setShown] = useState<Category>(opened);
+  const tabId = (category: Category): string => `${id}-${category}-tab`;
+  const panelId = `${id}-panel`;
+
+  useEffect(() => {
+    document.getElementById(`${id}-${opened}-tab`)?.focus();
+  }, [id, opened]);
+
+  return (
+    <>
+      <SheetTabs
+        tabs={CATEGORIES}
+        shown={shown}
+        onShow={setShown}
+        tabId={tabId}
+        panelId={() => panelId}
+        label={(category) => t(`categories.${category}`)}
+      />
+      <SheetPanels tabs={CATEGORIES} shown={shown} onShow={setShown} tabId={tabId}>
+        <div key={shown} id={panelId} role="tabpanel" aria-labelledby={tabId(shown)} className={PANEL}>
+          {shown === 'year' ? <YearPanel today={today} applied={applied} onChoose={onChoose} /> : null}
+          {shown === 'quarter' ? <QuarterPanel today={today} applied={applied} onChoose={onChoose} /> : null}
+          {shown === 'month' ? <MonthPanel today={today} applied={applied} onChoose={onChoose} /> : null}
+          {shown === 'relative' ? (
+            <RelativePanel granularity={granularity} today={today} applied={applied} onChoose={onChoose} />
+          ) : null}
+        </div>
+      </SheetPanels>
+    </>
+  );
+}
+
+export function DatePresets({ granularity, today, pageRange, chosen, onChoose }: DatePresetsProps): ReactNode {
+  const t = useTranslations('datePresets');
+  const screen = usePathname();
+  const nameOf = usePresetName();
+  const surface = usePickerSurface({ floating: true });
+  const { bindRoot, bindTrigger, rootProps } = surface;
+  const applied =
+    today === undefined || pageRange === undefined ? undefined : appliedPreset(pageRange, today, granularity, chosen);
+  const triggerName = applied === undefined ? t('choosePeriod') : nameOf(applied);
+
+  const choose: Choose = (range, choice) => {
+    rememberTab(screen, choice.kind);
+    surface.finish();
+    onChoose(range, choice);
+  };
+
+  return (
+    <div ref={bindRoot} {...rootProps} className="relative flex min-w-0">
       <button
+        ref={bindTrigger}
         type="button"
-        aria-label={t('choosePeriod')}
-        aria-expanded={sheet.open}
-        aria-controls={id}
+        aria-label={triggerName}
+        aria-expanded={surface.expanded}
+        aria-controls={surface.controls}
         disabled={today === undefined}
         onClick={(event) => {
-          sheet.show(event.currentTarget);
+          surface.open(event.currentTarget, today);
         }}
-        className={`${ICON_CONTROL} wide:hidden`}
+        className={`${BUTTON} inline-flex min-w-0 max-w-full items-center gap-2 max-wide:max-w-10 max-wide:gap-1 max-wide:px-2`}
       >
-        <BoltIcon />
+        <span className="inline-flex shrink-0"><BoltIcon /></span>
+        <span className="truncate">{triggerName}</span>
       </button>
-      <dialog
-        {...sheet.dialogProps}
-        id={id}
-        aria-labelledby={titleId}
-        className="m-0 h-full max-h-none w-full max-w-none border-0 bg-ground p-0 text-text"
+      <PickerPanel
+        surface={surface}
+        label={t('choosePeriod')}
+        closeLabel={t('close')}
+        className={POPOVER_WIDTH}
       >
-        {sheet.open && today !== undefined ? (
-          <div className="flex h-full flex-col">
-            <SheetBar titleId={titleId} title={t('choosePeriod')}>
-              <CloseButton label={t('close')} onClose={sheet.close} />
-            </SheetBar>
-            <SheetTabs
-              tabs={CATEGORIES}
-              shown={shown}
-              onShow={setShown}
-              tabId={tabId}
-              panelId={() => `${id}-panel`}
-              label={(category) => t(`categories.${category}`)}
-            />
-            <SheetPanels
-              tabs={CATEGORIES}
-              shown={shown}
-              onShow={setShown}
-              tabId={tabId}
-              className="flex min-h-0 grow flex-col"
-            >
-              <SheetPanel key={shown} id={`${id}-panel`} labelledBy={tabId(shown)}>
-                <Choices granularity={granularity} today={today} layout={SHEET_LAYOUT} onChoose={choose} />
-              </SheetPanel>
-            </SheetPanels>
-          </div>
-        ) : null}
-      </dialog>
-    </>
+        {(start) => <PickerTabs granularity={granularity} screen={screen} today={start} applied={applied} onChoose={choose} />}
+      </PickerPanel>
+    </div>
   );
 }

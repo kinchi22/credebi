@@ -348,8 +348,10 @@ export const en = {
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',
   },
   datePresets: {
-    title: 'Date presets',
     choosePeriod: 'Choose a period',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: 'Previous',
+    nextYears: 'Next',
     close: 'Close',
     categories: {
       year: 'Year',
@@ -361,6 +363,17 @@ export const en = {
     month:
       '{month, plural, =1 {Jan} =2 {Feb} =3 {Mar} =4 {Apr} =5 {May} =6 {Jun} =7 {Jul} =8 {Aug} =9 {Sep} =10 {Oct} =11 {Nov} =12 {Dec} other {#}}',
     periodOfYear: '{period} {year}',
+    current: {
+      year: '{name}, current year',
+      quarter: '{name}, current quarter',
+      month: '{name}, current month',
+    },
+    matrix: {
+      last: 'Last',
+      around: 'Around',
+      next: 'Next',
+      length: '{months, plural, one {# month} other {# months}}',
+    },
     relative: {
       last: 'Last {months, plural, one {# month} other {# months}}',
       next: 'Next {months, plural, one {# month} other {# months}}',

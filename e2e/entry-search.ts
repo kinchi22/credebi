@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType } from './accounts';
+import { shownDay } from './day-input';
 import { entrySearchForm, escaped, titleField } from './entries';
 
 export const EARLIEST = '2000-01-01';
@@ -81,4 +82,9 @@ export async function search(page: Page, criteria: Criteria): Promise<void> {
   }
 
   await searchButton(page).click();
+}
+
+export async function expectSearchRange(page: Page, first: string, last: string): Promise<void> {
+  await expect(fromField(page)).toHaveValue(shownDay(first));
+  await expect(toField(page)).toHaveValue(shownDay(last));
 }
