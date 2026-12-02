@@ -5,7 +5,7 @@ import { reportTable } from './assets-and-liabilities';
 import { added, entryOn, intoCash, postEntries } from './entries';
 import { tabTo } from './language';
 import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
-import { ASSETS_AND_LIABILITIES_PATH as REPORT, ENTRY_SEARCH_WITH_QUERY, SETTINGS_PATH } from './routes';
+import { ASSETS_AND_LIABILITIES_PATH as REPORT, ENTRY_SEARCH_WITH_QUERY } from './routes';
 import { signIn } from './session';
 import {
   expectGroupHeavierThanAccount,
@@ -30,7 +30,6 @@ const LIABILITIES = ['Credit card payable', 'Loans', 'Mortgage', 'Overdraft'] as
 
 async function signInWithGroupedAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Liabilities', { name: 'Loans' });
   await addAccount(page, 'Liabilities', { name: 'Mortgage', group: 'Loans', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: 'Overdraft', activeFrom: BOOKS_OPEN });

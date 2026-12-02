@@ -18,7 +18,7 @@ import { fixToday } from './date-presets';
 import { accountChoice, entrySearchForm, intoCash, openEntryForm, postEntries } from './entries';
 import { fromField, toField } from './entry-search';
 import { periodForm, periodFrom, periodTo } from './income-statement';
-import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, withQuery } from './routes';
+import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH, withQuery } from './routes';
 import { signIn } from './session';
 
 const WALLET = 'Old wallet';
@@ -142,6 +142,7 @@ test('fills the defaults of each form in eight digits: the entry form day, an Ac
 
 test('shows the days of an Account in eight digits when it is edited', async ({ page }) => {
   await addOldWallet(page);
+  await page.goto(SETTINGS_PATH);
 
   await showEndedAccounts(page).check();
   const dialog = await openEdit(page, 'Assets', WALLET);

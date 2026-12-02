@@ -115,7 +115,6 @@ const MODES: readonly Mode[] = [
 
 async function keepExpensesInUsersOrder(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Expenses', { name: 'Rent' });
   await addGroup(page, 'Expenses', { name: 'Travel' });
   await addAccount(page, 'Expenses', { name: 'Meals' });

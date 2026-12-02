@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { accountIdsByName, callProcedure, withSession } from './seeding';
+import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
@@ -39,9 +39,9 @@ export const added = (name: string): AddedAccount => ({ added: name });
 
 export const SIDES = ['Debit', 'Credit'] as const;
 
-export const ACCOUNT_TYPES = ['Assets', 'Liabilities', 'Equity', 'Revenue', 'Expenses'] as const;
+export const ACCOUNT_TYPES = ['Assets', 'Liabilities', 'Equity', 'Revenue', 'Expenses'] as const satisfies readonly AccountType[];
 
-export type AccountType = (typeof ACCOUNT_TYPES)[number];
+export type { AccountType };
 
 export const BALANCE_DIRECTIONS = ['Increase', 'Decrease'] as const;
 
@@ -419,11 +419,7 @@ export async function submitMultiLineEntryOnPhone(
 export async function postEntries(page: Page, entries: readonly TwoLineEntry[]): Promise<void> {
   await withSession(page, async (api) => {
     const ids = await accountIdsByName(api);
-    const idOf = (account: LineAccount): string => {
-      const id = ids.get(nameOf(account));
-      expect(id, `the chart of accounts has an account named ${nameOf(account)}`).toBeDefined();
-      return id ?? '';
-    };
+    const idOf = (account: LineAccount): string => idNamed(ids, nameOf(account), 'account');
     for (const entry of entries) {
       const amount = Number(entry.amount);
       await callProcedure(api, 'entries.post', {

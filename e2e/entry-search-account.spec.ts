@@ -122,7 +122,6 @@ async function expectAccountRefused(page: Page, field: Locator, typed: string): 
 
 async function signInWithPettyCash(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Assets', { name: PETTY_CASH, activeFrom: BOOKS_OPEN });
 }
 
@@ -161,7 +160,6 @@ test('narrows the Accounts to those containing the typed text, ignoring case, an
 
 test('narrows the Accounts by Korean initials, by a syllable still being composed, and across hiragana and katakana', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Expenses', { name: STARBUCKS, activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: SHINHAN_CARD, activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Expenses', { name: SUTABA, activeFrom: BOOKS_OPEN });
@@ -188,7 +186,6 @@ test('lists an ended Account after the rest, and searches by it once it is chose
   const fromTheWallet = `From the wallet ${run}`;
   const fromCash = `From cash ${run}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   const inUse = await dayInBrowser(page, -10);
   await addAccount(page, 'Assets', {
     name: nameOf(OLD_WALLET),
@@ -437,7 +434,6 @@ test('opens the list at 390px just below the Account field and as wide as it, wr
   const saved = `Saved ${run}`;
   const paid = `Paid ${run}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Assets', { name: LONG_NAME, activeFrom: BOOKS_OPEN });
   await postEntries(page, [paidFrom(saved, { added: LONG_NAME }), paidFrom(paid, 'Cash')]);
 

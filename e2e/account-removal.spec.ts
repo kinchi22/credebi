@@ -5,6 +5,7 @@ import {
   accountsSection,
   accountType,
   addAccount,
+  addAccountThroughForm,
   addGroup,
   confirmDelete,
   dayInBrowser,
@@ -13,6 +14,7 @@ import {
   openDelete,
   remove,
   showEndedAccounts,
+  showSettings,
 } from './accounts';
 import {
   accountChoice,
@@ -57,7 +59,6 @@ async function deleteEntry(page: Page, memo: string): Promise<void> {
 
 async function signInWithPettyCash(page: Page, fields: Omit<AccountFields, 'name'> = {}): Promise<void> {
   await signIn(page);
-  await page.goto('/settings');
   await addAccount(page, 'Assets', { ...fields, name: nameOf(PETTY_CASH) });
 }
 
@@ -65,7 +66,7 @@ async function postNamingPettyCashAndDelete(page: Page): Promise<void> {
   const memo = `Mistaken ${randomUUID()}`;
   await postToday(page, [{ memo, debitAccount: 'Food', creditAccount: PETTY_CASH }]);
   await deleteEntry(page, memo);
-  await page.goto('/settings');
+  await showSettings(page);
 }
 
 async function addPostAndDelete(page: Page): Promise<void> {
@@ -91,8 +92,8 @@ test('removes an Account no Entry names and one named only by a deleted Entry, a
   ]);
   await deleteEntry(page, deleted);
 
-  await page.goto('/settings');
   await addAccount(page, 'Assets', { name: nameOf(PETTY_CASH) });
+  await showSettings(page);
 
   const cancelled = await openDelete(page, 'Assets', nameOf(PETTY_CASH));
   await cancelled.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -159,7 +160,7 @@ test('removes an Account named only by a deleted Entry from the Suggested accoun
   ]);
   await deleteEntry(page, deleted);
 
-  await page.goto('/settings');
+  await showSettings(page);
   await remove(page, 'Assets', nameOf(PETTY_CASH));
   await expectOrder(accountType(page, 'Assets'), ASSETS);
 
@@ -197,7 +198,7 @@ test('removes an Account after a Correction moves the only Entry naming it to an
   await saveEdit(dialog);
   await expect(listedEntry(page, memo).getByTestId('entry-line').nth(1)).toContainText('Cash');
 
-  await page.goto('/settings');
+  await showSettings(page);
   await remove(page, 'Assets', nameOf(PETTY_CASH));
   await page.reload();
   await expectOrder(accountType(page, 'Assets'), ASSETS);
@@ -211,9 +212,9 @@ test('removes an Account after a Correction moves the only Entry naming it to an
 
 test('takes a removed Account out of its Account group, so the group can then be removed', async ({ page }) => {
   await signIn(page);
-  await page.goto('/settings');
   await addGroup(page, 'Assets', { name: 'Bank' });
   await addAccount(page, 'Assets', { name: nameOf(PETTY_CASH), group: 'Bank' });
+  await showSettings(page);
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Bank', nameOf(PETTY_CASH)]);
   await postNamingPettyCashAndDelete(page);
 
@@ -232,7 +233,7 @@ test('gives a new Account the name of a removed Account, ignoring case', async (
   await addPostAndDelete(page);
   await remove(page, 'Assets', nameOf(PETTY_CASH));
 
-  await addAccount(page, 'Assets', { name: reused });
+  await addAccountThroughForm(page, 'Assets', { name: reused });
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, reused]);
 
   await page.reload();

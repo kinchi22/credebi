@@ -7,12 +7,13 @@ import {
   centre,
   nameField,
   openAdd,
+  openSettings,
   type Point,
 } from './accounts';
 import { choosePeriod, periodSheet } from './date-presets';
 import { closeDialog, discardChanges, discardDialog, keepEditing } from './dialog';
 import { accountChoices, listedEntry, openEditEntry, postEntries, twoLine } from './entries';
-import { ENTRY_SEARCH_PATH, SETTINGS_PATH } from './routes';
+import { ENTRY_SEARCH_PATH } from './routes';
 import { signIn } from './session';
 import { menu, sidebar } from './sidebar';
 import { PHONE, scrollEnd, scrollY, viewportOf, waitFrames, WIDE } from './viewport';
@@ -90,12 +91,6 @@ async function expectPageStill(page: Page, at: Point, inputs: readonly ScrollBy[
       expect(await scrollY(page)).toBe(PAGE_SCROLLED_TO);
     }
   }
-}
-
-async function openSettings(page: Page): Promise<void> {
-  await signIn(page);
-  await page.goto(SETTINGS_PATH);
-  await expect(accountsSection(page)).toBeVisible();
 }
 
 test.describe('on a touch phone', () => {

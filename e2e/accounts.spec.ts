@@ -6,7 +6,9 @@ import {
   activeFrom,
   activeUntil,
   addAccount,
+  addAccountThroughForm,
   addGroup,
+  addGroupThroughForm,
   confirmDelete,
   dayInBrowser,
   drag,
@@ -25,11 +27,13 @@ import {
   offeredType,
   openAdd,
   openDelete,
+  openSettings,
   openEdit,
   pressSave,
   row,
   save,
   showEndedAccounts,
+  showSettings,
 } from './accounts';
 import { shownDay } from './day-input';
 import {
@@ -56,12 +60,6 @@ const ASSETS = initialNames('Assets');
 
 const CARD = 'Credit card payable';
 
-async function openSettings(page: Page): Promise<void> {
-  await signIn(page);
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
-}
-
 async function expectAfterReload(page: Page, check: () => Promise<void>): Promise<void> {
   await expect(async () => {
     await page.reload();
@@ -82,9 +80,9 @@ async function postToday(
 test('adds an Account and an Account group at the end of their Account type, and keeps them after a reload', async ({ page }) => {
   await openSettings(page);
 
-  await addAccount(page, 'Assets', { name: 'Wallet', description: 'Cash I carry' });
-  await addGroup(page, 'Assets', { name: 'Bank', description: 'Accounts at a bank' });
-  await addAccount(page, 'Assets', { name: 'ABC Bank', group: 'Bank' });
+  await addAccountThroughForm(page, 'Assets', { name: 'Wallet', description: 'Cash I carry' });
+  await addGroupThroughForm(page, 'Assets', { name: 'Bank', description: 'Accounts at a bank' });
+  await addAccountThroughForm(page, 'Assets', { name: 'ABC Bank', group: 'Bank' });
 
   const assets = accountType(page, 'Assets');
   await expectOrder(assets, [...ASSETS, 'Wallet', 'Bank', 'ABC Bank']);
@@ -102,7 +100,7 @@ test('shows the start day of an Account that starts in the future, and the entry
   await openSettings(page);
   const start = await dayInBrowser(page, 30);
 
-  await addAccount(page, 'Assets', { name: 'Savings', activeFrom: start });
+  await addAccountThroughForm(page, 'Assets', { name: 'Savings', activeFrom: start });
 
   await expect(row(accountType(page, 'Assets'), 'Savings')).toContainText(start);
   await page.reload();
@@ -121,7 +119,7 @@ test('shows the new name of a renamed Account on an Entry that names it', async 
   await signIn(page);
   await postToday(page, memo, 'Food', 'Cash');
 
-  await page.goto('/settings');
+  await showSettings(page);
   await editAccount(page, 'Assets', 'Cash', { name: 'Wallet' });
   await expectOrder(accountType(page, 'Assets'), ['Cash and deposits', 'Wallet', 'Bank deposits']);
 
@@ -134,10 +132,11 @@ test('shows the new name of a renamed Account on an Entry that names it', async 
 });
 
 test('deletes an empty Account group, and refuses to delete one that holds an Account', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Liabilities', { name: 'Loans' });
   await addGroup(page, 'Liabilities', { name: 'Cards' });
   await addAccount(page, 'Liabilities', { name: 'Visa', group: 'Cards' });
+  await showSettings(page);
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, ['Credit card payable', 'Loans', 'Cards', 'Visa']);
 
@@ -166,7 +165,7 @@ test('deletes an empty Account group, and refuses to delete one that holds an Ac
 
 test('refuses a duplicate Account name, and a duplicate Account group name within one Account type, ignoring case', async ({ page }) => {
   await openSettings(page);
-  await addGroup(page, 'Assets', { name: 'Bank' });
+  await addGroupThroughForm(page, 'Assets', { name: 'Bank' });
 
   const account = await openAdd(page, 'Expenses', 'account');
   await account.getByLabel('Name', { exact: true }).fill('CASH');
@@ -181,7 +180,7 @@ test('refuses a duplicate Account name, and a duplicate Account group name withi
   await expectRefused(group);
   await closeDiscarding(group);
 
-  await addGroup(page, 'Liabilities', { name: 'bank' });
+  await addGroupThroughForm(page, 'Liabilities', { name: 'bank' });
 
   const renamed = await openEdit(page, 'Revenue', 'Salary');
   await renamed.getByLabel('Name', { exact: true }).fill('food');
@@ -197,10 +196,11 @@ test('refuses a duplicate Account name, and a duplicate Account group name withi
 
 test('reorders by dragging a grip, moves an Account into and out of an Account group, and keeps each change after a reload', async ({ page }) => {
   test.slow();
-  await openSettings(page);
+  await signIn(page);
   await addAccount(page, 'Liabilities', { name: 'Wallet' });
   await addGroup(page, 'Liabilities', { name: 'Bank' });
   await addAccount(page, 'Liabilities', { name: 'ABC Bank', group: 'Bank' });
+  await showSettings(page);
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, [CARD, 'Wallet', 'Bank', 'ABC Bank']);
 
@@ -220,10 +220,11 @@ test('reorders by dragging a grip, moves an Account into and out of an Account g
 });
 
 test('moves an Account into an Account group, last in it, through the Group field of Edit account', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Liabilities', { name: 'Loans' });
   await addAccount(page, 'Liabilities', { name: 'Mortgage', group: 'Loans' });
   await addAccount(page, 'Liabilities', { name: 'Tab' });
+  await showSettings(page);
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, [CARD, 'Loans', 'Mortgage', 'Tab']);
 
@@ -236,7 +237,7 @@ test('moves an Account into an Account group, last in it, through the Group fiel
 });
 
 test('hides an ended Account until Show ended accounts is checked, and never hides one that has not started', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addAccount(page, 'Assets', {
     name: 'Old wallet',
     activeFrom: await dayInBrowser(page, -30),
@@ -244,6 +245,7 @@ test('hides an ended Account until Show ended accounts is checked, and never hid
   });
   await addAccount(page, 'Assets', { name: 'Savings', activeFrom: await dayInBrowser(page, 30) });
   await addAccount(page, 'Assets', { name: 'Purse', activeUntil: await dayInBrowser(page) });
+  await showSettings(page);
   const assets = accountType(page, 'Assets');
 
   await expect(showEndedAccounts(page)).not.toBeChecked();
@@ -260,7 +262,7 @@ test('hides an ended Account until Show ended accounts is checked, and never hid
 });
 
 test('offers in the entry form only the Accounts active on the Entry\'s day, following a change of day', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   const past = await dayInBrowser(page, -20);
   const future = await dayInBrowser(page, 40);
   await addAccount(page, 'Assets', {
@@ -289,7 +291,7 @@ test('offers in the entry form only the Accounts active on the Entry\'s day, fol
 });
 
 test('offers in the entry form each Account group as a heading over its Accounts, in the User\'s order', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addAccount(page, 'Expenses', { name: 'Rent' });
   await addGroup(page, 'Expenses', { name: 'Travel' });
   await addAccount(page, 'Expenses', { name: 'Meals' });
@@ -320,7 +322,7 @@ test('refuses an Active period change that would leave a shown Entry outside it'
   const today = await dayInBrowser(page);
   const tomorrow = await dayInBrowser(page, 1);
 
-  await page.goto('/settings');
+  await showSettings(page);
   const dialog = await openEdit(page, 'Assets', 'Cash');
   const start = await activeFrom(dialog).inputValue();
   await activeFrom(dialog).fill(tomorrow);
@@ -341,7 +343,7 @@ test('refuses an Active period change that would leave a shown Entry outside it'
 });
 
 test('lists an ended Account, last, in the Account filter of Entry search', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addAccount(page, 'Assets', {
     name: 'Old wallet',
     activeFrom: await dayInBrowser(page, -30),
@@ -358,8 +360,7 @@ test('lists an ended Account, last, in the Account filter of Entry search', asyn
 test('adds, edits and deletes an Account and an Account group in the Accounts section at 390px', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize(PHONE);
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
+  await showSettings(page);
 
   const added = await openAdd(page, 'Assets', 'account');
   await expectWithinPhone(page, added);
@@ -414,8 +415,9 @@ const ACCOUNT_DIALOGS: readonly AccountDialog[] = [
 ];
 
 test('closes Add account, Edit account, Add group and Edit group at once by Close, Escape or a click on the scrim when nothing was changed, and gives them no Cancel', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
+  await showSettings(page);
 
   for (const { title, open } of ACCOUNT_DIALOGS) {
     const byClose = await open(page);
@@ -438,8 +440,9 @@ test('closes Add account, Edit account, Add group and Edit group at once by Clos
 
 test('asks Discard changes when Add account, Edit account, Add group or Edit group is closed with a change, keeps the input on Keep editing, and saves nothing on Discard', async ({ page }) => {
   test.slow();
-  await openSettings(page);
+  await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
+  await showSettings(page);
 
   for (const { title, open } of ACCOUNT_DIALOGS) {
     const draft = `Draft ${title}`;
@@ -486,7 +489,7 @@ test('keeps Edit account open with its input when a press inside it is released 
 });
 
 async function addBankAndCards(page: Page, before: readonly string[] = []): Promise<Locator> {
-  await openSettings(page);
+  await signIn(page);
   for (const name of before) {
     await addAccount(page, 'Liabilities', { name });
   }
@@ -494,6 +497,7 @@ async function addBankAndCards(page: Page, before: readonly string[] = []): Prom
   await addAccount(page, 'Liabilities', { name: 'ABC Bank', group: 'Bank' });
   await addGroup(page, 'Liabilities', { name: 'Cards' });
   await addAccount(page, 'Liabilities', { name: 'Visa', group: 'Cards' });
+  await showSettings(page);
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, [CARD, ...before, 'Bank', 'ABC Bank', 'Cards', 'Visa']);
   return liabilities;
@@ -575,8 +579,9 @@ async function expectControls(section: Locator, enabled: boolean): Promise<void>
 }
 
 test('marks the Accounts section busy and disables its controls while a move is being saved, and enables them with the new order once it is saved', async ({ page }) => {
-  await openSettings(page);
+  await signIn(page);
   await addAccount(page, 'Liabilities', { name: 'Wallet' });
+  await showSettings(page);
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, [CARD, 'Wallet']);
   const section = accountsSection(page);

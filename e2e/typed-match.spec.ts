@@ -56,7 +56,6 @@ async function expectNarrowedToStarbucks(picker: Locator): Promise<void> {
 
 async function signInWithKoreanAccounts(page: Page): Promise<void> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto('/settings');
   await addAccount(page, 'Expenses', { name: STARBUCKS, activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: SHINHAN_CARD, activeFrom: BOOKS_OPEN });
 }

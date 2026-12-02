@@ -17,7 +17,6 @@ import {
   ASSETS_AND_LIABILITIES_PATH as REPORT,
   failedServerAction,
   INCOME_STATEMENT_PATH,
-  SETTINGS_PATH,
   withQuery,
 } from './routes';
 import { freshIdentifier, signIn } from './session';
@@ -67,7 +66,6 @@ type Expanded = { readonly cashAndDeposits: boolean; readonly loans: boolean };
 async function signInWithLoans(page: Page, identifier: string = freshIdentifier()): Promise<void> {
   const run = randomUUID();
   await signIn(page, { identifier, accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Liabilities', { name: 'Loans' });
   await addAccount(page, 'Liabilities', { name: 'Mortgage', group: 'Loans', activeFrom: BOOKS_OPEN });
   await postEntries(page, [

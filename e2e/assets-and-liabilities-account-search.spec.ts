@@ -11,7 +11,6 @@ import {
   ASSETS_AND_LIABILITIES_PATH as REPORT,
   ENTRY_SEARCH_PATH,
   queryOf,
-  SETTINGS_PATH,
   UUID_V7,
 } from './routes';
 import { signIn } from './session';
@@ -49,7 +48,6 @@ async function signInWithSavingsAndMortgage(page: Page): Promise<Memos> {
     elsewhere: `Elsewhere ${run}`,
   };
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Savings', activeFrom: BOOKS_OPEN });
   await addGroup(page, 'Liabilities', { name: 'Loans' });
   await addAccount(page, 'Liabilities', { name: 'Mortgage', group: 'Loans', activeFrom: BOOKS_OPEN });
