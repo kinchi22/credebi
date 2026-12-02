@@ -379,6 +379,12 @@ export const ko = {
     quarter: '{quarter}분기',
     month: '{month}월',
     periodOfYear: '{year}년 {period}',
+    matrix: {
+      last: '지난 기간',
+      around: '전후',
+      next: '다음 기간',
+      length: '{months}개월',
+    },
     relative: {
       last: '지난 {months}개월',
       next: '다음 {months}개월',

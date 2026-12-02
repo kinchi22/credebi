@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isCalendarYear } from './month-text';
-import { firstYearOfPage, gridMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
+import { firstYearOfPage, gridMove, pageAfter, matrixMove, pageBefore, yearsOfPage } from './preset-grid';
 
 describe('firstYearOfPage', () => {
   it('starts the page that holds a year at a multiple of twelve from the first year', () => {
@@ -61,5 +61,26 @@ describe('gridMove', () => {
 
   it('ignores any other key', () => {
     expect(gridMove('Enter', 5, 12)).toBeUndefined();
+  });
+});
+
+describe('matrixMove', () => {
+  it('moves one across and a row of three down or up', () => {
+    expect(matrixMove('ArrowRight', 4, 15, 3)).toBe(5);
+    expect(matrixMove('ArrowLeft', 4, 15, 3)).toBe(3);
+    expect(matrixMove('ArrowDown', 4, 15, 3)).toBe(7);
+    expect(matrixMove('ArrowUp', 4, 15, 3)).toBe(1);
+  });
+
+  it('goes nowhere past an edge', () => {
+    expect(matrixMove('ArrowLeft', 0, 15, 3)).toBeUndefined();
+    expect(matrixMove('ArrowRight', 14, 15, 3)).toBeUndefined();
+    expect(matrixMove('ArrowUp', 2, 15, 3)).toBeUndefined();
+    expect(matrixMove('ArrowDown', 12, 15, 3)).toBeUndefined();
+  });
+
+  it('ignores the paging keys', () => {
+    expect(matrixMove('PageUp', 5, 15, 3)).toBeUndefined();
+    expect(matrixMove('PageDown', 5, 15, 3)).toBeUndefined();
   });
 });

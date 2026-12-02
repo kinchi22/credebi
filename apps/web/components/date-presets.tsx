@@ -13,7 +13,6 @@ import {
   type DayRange,
   type PresetGranularity,
   type Quarter,
-  type RelativePreset,
 } from '@repo/core/entries';
 import { BoltIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -21,7 +20,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { BUTTON, TODAY_MARK } from './control-classes';
 import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-text';
 import { PickerPanel, usePickerSurface } from './picker-surface';
-import { firstYearOfPage, gridMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
+import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
 import { SheetPanels, SheetTabs } from './sheet';
 import { YearStepper } from './year-stepper';
 
@@ -62,12 +61,14 @@ type ChoiceGridProps = {
   readonly onChoose: Choose;
 };
 
-function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
-  const [active, setActive] = useState(Math.max(0, choices.findIndex((choice) => choice.current)));
+type Step = (key: string, index: number, count: number) => number | undefined;
+
+function useRovingFocus(count: number, initial: number, step: Step) {
+  const [active, setActive] = useState(initial);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const move = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const next = gridMove(event.key, active, choices.length);
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    const next = step(event.key, active, count);
     if (next === undefined) {
       return;
     }
@@ -76,21 +77,35 @@ function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
     buttons.current[next]?.focus();
   };
 
+  const itemProps = (index: number) => ({
+    ref: (element: HTMLButtonElement | null): void => {
+      buttons.current[index] = element;
+    },
+    tabIndex: index === active ? 0 : -1,
+    onFocus: (): void => {
+      setActive(index);
+    },
+  });
+
+  return { onKeyDown, itemProps };
+}
+
+function ChoiceGrid({ choices, onChoose }: ChoiceGridProps): ReactNode {
+  const roving = useRovingFocus(
+    choices.length,
+    Math.max(0, choices.findIndex((choice) => choice.current)),
+    gridMove,
+  );
+
   return (
-    <div className="grid grid-cols-4 gap-1" onKeyDown={move}>
+    <div className="grid grid-cols-4 gap-1" onKeyDown={roving.onKeyDown}>
       {choices.map((choice, index) => (
         <button
           key={choice.key}
-          ref={(element) => {
-            buttons.current[index] = element;
-          }}
+          {...roving.itemProps(index)}
           type="button"
           aria-label={choice.name}
           aria-current={choice.current ? 'date' : undefined}
-          tabIndex={index === active ? 0 : -1}
-          onFocus={() => {
-            setActive(index);
-          }}
           onClick={() => {
             onChoose(choice.range);
           }}
@@ -241,34 +256,64 @@ type RelativePanelProps = PanelProps & {
 function RelativePanel({ granularity, today, onChoose }: RelativePanelProps): ReactNode {
   const t = useTranslations('datePresets');
   const presets = relativePresetsFor(granularity, today);
-  const relativeName = (preset: RelativePreset): string =>
-    t(`relative.${preset.direction}`, { months: preset.months });
+  const columns = RELATIVE_DIRECTIONS.length;
+  const lengths = [...new Set(presets.map((preset) => preset.months))];
+  const rows = lengths.map((months) => ({
+    months,
+    cells: RELATIVE_DIRECTIONS.map((direction) => {
+      const preset = presets.find((found) => found.direction === direction && found.months === months);
+      if (!preset) throw new Error(`the Relative matrix has no ${direction} ${String(months)} preset`);
+      return preset;
+    }),
+  }));
+  const roving = useRovingFocus(rows.length * columns, 0, (key, index, count) =>
+    matrixMove(key, index, count, columns),
+  );
 
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {RELATIVE_DIRECTIONS.map((direction) => (
-        <div key={direction} className="flex flex-col">
-          {presets
-            .filter((preset) => preset.direction === direction)
-            .map((preset) => {
-              const name = relativeName(preset);
+    <table className="w-full table-fixed border-separate border-spacing-0" onKeyDown={roving.onKeyDown}>
+      <thead>
+        <tr>
+          <td className="w-0 p-0" />
+          {RELATIVE_DIRECTIONS.map((direction) => (
+            <th
+              key={direction}
+              scope="col"
+              className={`px-1.5 pb-1 text-left font-normal text-text-muted ${typeClasses['body-sm']}`}
+            >
+              {t(`matrix.${direction}`)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, rowIndex) => (
+          <tr key={row.months}>
+            <th scope="row" className="w-0 overflow-hidden p-0">
+              <span className="sr-only">{t('matrix.length', { months: row.months })}</span>
+            </th>
+            {row.cells.map((preset, column) => {
+              const name = t(`relative.${preset.direction}`, { months: preset.months });
               return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={name}
-                  onClick={() => {
-                    onChoose(preset.range);
-                  }}
-                  className={`${IDLE_CHOICE} text-left`}
-                >
-                  {name}
-                </button>
+                <td key={preset.direction} className="p-0">
+                  <button
+                    {...roving.itemProps(rowIndex * columns + column)}
+                    type="button"
+                    aria-label={name}
+                    onClick={() => {
+                      onChoose(preset.range);
+                    }}
+                    className={`${IDLE_CHOICE} w-full text-left`}
+                  >
+                    {name}
+                  </button>
+                </td>
               );
             })}
-        </div>
-      ))}
-    </div>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

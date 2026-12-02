@@ -54,15 +54,11 @@ const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
 const MONTHS_IN_A_QUARTER = 3;
 const MONTHS_IN_A_YEAR = 12;
 
-const RELATIVE_MONTHS: Readonly<Record<RelativeDirection, readonly number[]>> = {
-  last: [1, 3, 6, 12, 24, 36],
-  next: [1, 3, 6, 12, 24, 36],
-  around: [1, 3, 6, 12, 24, 36],
-};
+const RELATIVE_LENGTHS: readonly number[] = [1, 3, 6, 12, 24, 36];
 
 const RELATIVE_MONTH_COUNTS: readonly number[] = [3, 6, 12, 24, 36];
 
-export const RELATIVE_DIRECTIONS: readonly RelativeDirection[] = ['last', 'next', 'around'];
+export const RELATIVE_DIRECTIONS: readonly RelativeDirection[] = ['last', 'around', 'next'];
 
 function yearsAround(today: string, span: Span): number[] {
   const first = yearOf(today) - span.back;
@@ -111,8 +107,8 @@ function relativeRange(today: string, direction: RelativeDirection, months: numb
 }
 
 export function relativePresets(today: string): readonly RelativePreset[] {
-  return RELATIVE_DIRECTIONS.flatMap((direction) =>
-    RELATIVE_MONTHS[direction].map((months) => ({
+  return RELATIVE_LENGTHS.flatMap((months) =>
+    RELATIVE_DIRECTIONS.map((direction) => ({
       direction,
       months,
       range: relativeRange(today, direction, months),
@@ -132,8 +128,8 @@ function relativeMonths(today: string, direction: RelativeDirection, months: num
 }
 
 export function relativeMonthPresets(today: string): readonly RelativePreset[] {
-  return RELATIVE_DIRECTIONS.flatMap((direction) =>
-    RELATIVE_MONTH_COUNTS.map((months) => ({
+  return RELATIVE_MONTH_COUNTS.flatMap((months) =>
+    RELATIVE_DIRECTIONS.map((direction) => ({
       direction,
       months,
       range: relativeMonths(today, direction, months),

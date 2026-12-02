@@ -31,11 +31,28 @@ export function pageAfter(valid: YearIsValid, first: number): number | undefined
   return valid(first + MONTHS_A_YEAR) ? fittedPage(valid, first + MONTHS_A_YEAR) : undefined;
 }
 
-export function gridMove(key: string, index: number, count: number): number | undefined {
-  const step = GRID_STEPS[key];
+function steppedWithin(step: number | undefined, index: number, count: number): number | undefined {
   if (step === undefined) {
     return undefined;
   }
   const next = index + step;
   return next < 0 || next >= count ? undefined : next;
+}
+
+export function gridMove(key: string, index: number, count: number): number | undefined {
+  return steppedWithin(GRID_STEPS[key], index, count);
+}
+
+const MATRIX_ACROSS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+
+const MATRIX_DOWN: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 };
+
+export function matrixMove(
+  key: string,
+  index: number,
+  count: number,
+  columns: number,
+): number | undefined {
+  const down = MATRIX_DOWN[key];
+  return steppedWithin(down === undefined ? MATRIX_ACROSS[key] : down * columns, index, count);
 }

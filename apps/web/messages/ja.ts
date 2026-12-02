@@ -381,6 +381,12 @@ export const ja = {
     quarter: '第{quarter}四半期',
     month: '{month}月',
     periodOfYear: '{year}年{period}',
+    matrix: {
+      last: '過去',
+      around: '前後',
+      next: '今後',
+      length: '{months}か月',
+    },
     relative: {
       last: '過去{months}か月',
       next: '今後{months}か月',

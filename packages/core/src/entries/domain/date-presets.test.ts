@@ -117,26 +117,26 @@ const rangeOf = (today: string, direction: RelativePreset['direction'], months: 
   relativePresets(today).find((preset) => preset.direction === direction && preset.months === months)?.range;
 
 describe('relativePresets', () => {
-  it('offers the last, the next and either side of 1, 3, 6, 12, 24 and 36 months, in that order', () => {
+  it('offers the last, the next and either side of 1, 3, 6, 12, 24 and 36 months, a row of last, around and next for each length', () => {
     expect(named(relativePresets(TODAY))).toEqual([
       'last 1',
-      'last 3',
-      'last 6',
-      'last 12',
-      'last 24',
-      'last 36',
-      'next 1',
-      'next 3',
-      'next 6',
-      'next 12',
-      'next 24',
-      'next 36',
       'around 1',
+      'next 1',
+      'last 3',
       'around 3',
+      'next 3',
+      'last 6',
       'around 6',
+      'next 6',
+      'last 12',
       'around 12',
+      'next 12',
+      'last 24',
       'around 24',
+      'next 24',
+      'last 36',
       'around 36',
+      'next 36',
     ]);
   });
 
@@ -204,23 +204,23 @@ const wholeMonthsOf = (today: string, direction: RelativePreset['direction'], mo
   relativeMonthPresets(today).find((preset) => preset.direction === direction && preset.months === months)?.range;
 
 describe('relativeMonthPresets', () => {
-  it('offers the last, the next and either side of 3, 6, 12, 24 and 36 months, in that order', () => {
+  it('offers the last, the next and either side of 3, 6, 12, 24 and 36 months, a row of last, around and next for each length', () => {
     expect(named(relativeMonthPresets(TODAY))).toEqual([
       'last 3',
-      'last 6',
-      'last 12',
-      'last 24',
-      'last 36',
-      'next 3',
-      'next 6',
-      'next 12',
-      'next 24',
-      'next 36',
       'around 3',
+      'next 3',
+      'last 6',
       'around 6',
+      'next 6',
+      'last 12',
       'around 12',
+      'next 12',
+      'last 24',
       'around 24',
+      'next 24',
+      'last 36',
       'around 36',
+      'next 36',
     ]);
   });
 
