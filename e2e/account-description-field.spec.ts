@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  showSettings,
   accountType,
   boxOf,
   descriptionField,
@@ -9,6 +8,7 @@ import {
   openAdd,
   openEdit,
   row,
+  showSettings,
 } from './accounts';
 import { closeDialog, discardChanges } from './dialog';
 import { signIn } from './session';

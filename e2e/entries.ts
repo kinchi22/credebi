@@ -419,7 +419,7 @@ export async function submitMultiLineEntryOnPhone(
 export async function postEntries(page: Page, entries: readonly TwoLineEntry[]): Promise<void> {
   await withSession(page, async (api) => {
     const ids = await accountIdsByName(api);
-    const idOf = (account: LineAccount): string => idNamed(ids, nameOf(account), 'an account');
+    const idOf = (account: LineAccount): string => idNamed(ids, nameOf(account), 'account');
     for (const entry of entries) {
       const amount = Number(entry.amount);
       await callProcedure(api, 'entries.post', {

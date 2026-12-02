@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  showSettings,
   accountType,
   activeFrom,
   activeUntil,
@@ -17,6 +16,7 @@ import {
   remove,
   save,
   showEndedAccounts,
+  showSettings,
   type AccountType,
 } from './accounts';
 import { shownDay } from './day-input';
@@ -56,12 +56,8 @@ const INITIAL_ACCOUNTS = ACCOUNT_TYPES.flatMap((type) =>
     .map(({ name }) => ({ type, name })),
 );
 
-async function openChart(page: Page): Promise<void> {
-  await showSettings(page);
-}
-
 async function expectInitialChart(page: Page): Promise<void> {
-  await openChart(page);
+  await showSettings(page);
   await expectChartInSettings(page, 'en', INITIAL_CHART.en);
 }
 
@@ -151,7 +147,7 @@ test('starts each initial Account on the UTC calendar day the User is created, w
   const before = utcDay();
   await signIn(page);
   const after = utcDay();
-  await openChart(page);
+  await showSettings(page);
 
   for (const { type, name } of INITIAL_ACCOUNTS) {
     const dialog = await openEdit(page, type, name);
@@ -171,7 +167,7 @@ test('offers an initial Account for an earlier day once its start day is moved b
     await expect(accountChoice(form, 'Debit', name), name).toHaveCount(0);
   }
 
-  await openChart(page);
+  await showSettings(page);
   await editAccount(page, 'Assets', 'Bank deposits', { activeFrom: STARTS_EARLIER });
   await editAccount(page, 'Revenue', 'Salary', { activeFrom: STARTS_EARLIER });
 
@@ -297,7 +293,7 @@ test('keeps an initial chart the User renamed, described, moved, reordered and r
   test.slow();
   const identifier = freshIdentifier();
   await signIn(page, { identifier });
-  await openChart(page);
+  await showSettings(page);
 
   const group = await openEdit(page, 'Assets', 'Cash and deposits', 'group');
   await nameField(group).fill('Money');
@@ -320,7 +316,7 @@ test('keeps an initial chart the User renamed, described, moved, reordered and r
 
   await signOutIn(page, 'en');
   await signIn(page, { identifier });
-  await openChart(page);
+  await showSettings(page);
   await expectEditedChart(page);
 });
 
@@ -343,7 +339,7 @@ test("gives each User an initial chart of their own, which another User's edits 
   const otherPage = await other.newPage();
   await signIn(otherPage);
 
-  await openChart(editorPage);
+  await showSettings(editorPage);
   await editAccount(editorPage, 'Assets', 'Cash', { name: 'Wallet', description: 'Notes and coins' });
   await remove(editorPage, 'Expenses', 'Transportation');
   await expectOrder(accountType(editorPage, 'Assets'), ['Cash and deposits', 'Wallet', 'Bank deposits']);

@@ -13,8 +13,8 @@ import {
   expectRefused,
   openDelete,
   remove,
-  showSettings,
   showEndedAccounts,
+  showSettings,
 } from './accounts';
 import {
   accountChoice,
@@ -66,7 +66,7 @@ async function postNamingPettyCashAndDelete(page: Page): Promise<void> {
   const memo = `Mistaken ${randomUUID()}`;
   await postToday(page, [{ memo, debitAccount: 'Food', creditAccount: PETTY_CASH }]);
   await deleteEntry(page, memo);
-  await page.goto('/settings');
+  await showSettings(page);
 }
 
 async function addPostAndDelete(page: Page): Promise<void> {
@@ -160,7 +160,7 @@ test('removes an Account named only by a deleted Entry from the Suggested accoun
   ]);
   await deleteEntry(page, deleted);
 
-  await page.goto('/settings');
+  await showSettings(page);
   await remove(page, 'Assets', nameOf(PETTY_CASH));
   await expectOrder(accountType(page, 'Assets'), ASSETS);
 
@@ -198,7 +198,7 @@ test('removes an Account after a Correction moves the only Entry naming it to an
   await saveEdit(dialog);
   await expect(listedEntry(page, memo).getByTestId('entry-line').nth(1)).toContainText('Cash');
 
-  await page.goto('/settings');
+  await showSettings(page);
   await remove(page, 'Assets', nameOf(PETTY_CASH));
   await page.reload();
   await expectOrder(accountType(page, 'Assets'), ASSETS);

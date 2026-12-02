@@ -28,12 +28,12 @@ import {
   openAdd,
   openDelete,
   openSettings,
-  showSettings,
   openEdit,
   pressSave,
   row,
   save,
   showEndedAccounts,
+  showSettings,
 } from './accounts';
 import { shownDay } from './day-input';
 import {
@@ -119,7 +119,7 @@ test('shows the new name of a renamed Account on an Entry that names it', async 
   await signIn(page);
   await postToday(page, memo, 'Food', 'Cash');
 
-  await page.goto('/settings');
+  await showSettings(page);
   await editAccount(page, 'Assets', 'Cash', { name: 'Wallet' });
   await expectOrder(accountType(page, 'Assets'), ['Cash and deposits', 'Wallet', 'Bank deposits']);
 
@@ -322,7 +322,7 @@ test('refuses an Active period change that would leave a shown Entry outside it'
   const today = await dayInBrowser(page);
   const tomorrow = await dayInBrowser(page, 1);
 
-  await page.goto('/settings');
+  await showSettings(page);
   const dialog = await openEdit(page, 'Assets', 'Cash');
   const start = await activeFrom(dialog).inputValue();
   await activeFrom(dialog).fill(tomorrow);

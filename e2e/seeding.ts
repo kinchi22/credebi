@@ -94,9 +94,10 @@ export async function accountIdsByName(api: APIRequestContext): Promise<Readonly
   return new Map(accountsOf(await chartOf(api)).map(({ name, id }) => [name, id]));
 }
 
-export function idNamed(ids: ReadonlyMap<string, string>, name: string, what: string): string {
+export function idNamed(ids: ReadonlyMap<string, string>, name: string, noun: string): string {
   const id = ids.get(name);
-  expect(id, `the chart of accounts has ${what} named ${name}`).toBeDefined();
+  const article = /^[aeiou]/i.test(noun) ? 'an' : 'a';
+  expect(id, `the chart of accounts has ${article} ${noun} named ${name}`).toBeDefined();
   return id ?? '';
 }
 

@@ -16,9 +16,9 @@ import {
   openAdd,
   openEdit,
   openSettings,
-  showSettings,
   pressSave,
   save,
+  showSettings,
 } from './accounts';
 import { shownDay } from './day-input';
 import { clickScrim, closeDialog, discardChanges, discardDialog, keepEditing } from './dialog';
