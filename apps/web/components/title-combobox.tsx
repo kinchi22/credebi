@@ -13,6 +13,7 @@ export type TitleComboboxProps = {
   readonly titles: readonly string[];
   readonly dense?: boolean;
   readonly className?: string;
+  readonly inputClassName?: string;
   readonly onChoose?: (title: string) => void;
   readonly onType?: ((title: string) => void) | undefined;
 };
@@ -27,6 +28,7 @@ export function TitleCombobox({
   titles,
   dense = true,
   className = '',
+  inputClassName = '',
   onChoose,
   onType,
 }: TitleComboboxProps): ReactNode {
@@ -44,6 +46,7 @@ export function TitleCombobox({
         name={name}
         value={value}
         offered={titles.filter((title) => matchesTyped(title, value))}
+        className={inputClassName}
         keyOf={itself}
         renderOption={itself}
         onType={(text) => {

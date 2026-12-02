@@ -763,11 +763,12 @@ numerals.
 - **Entry search form.** After From and To come Account, Title and Memo, in
   that order, then the submit. Account is as wide as a closed select of its
   choices would be, sized by the widest of `Any account` and the Account
-  names, and never wider than the row. Title and Memo grow to share the row's
-  spare width, from `wide` up counted from nothing, so the Date presets button
-  beside From and To never moves the submit under an open Title list. Title is the search form's field size, `body-sm` with a plain
-  label, as its neighbours are, and offers the same Title suggestions as the
-  entry form.
+  names, and never wider than the row. From `wide` up Title, Memo and the
+  submit are one group, at least 320px wide, that wraps below the other
+  fields as a whole, so the submit stays on Title's row and an open Title
+  list does not cover it. Title and Memo share the group's spare width. Title
+  is the search form's field size, `body-sm` with a plain label, as its
+  neighbours are, and offers the same Title suggestions as the entry form.
 - **Date presets.** One secondary button, holding a bolt icon, not a calendar,
   so that the only calendar on a range form is each field's own, and the name
   of the Applied preset, or the text `Choose a period` when none applies, sits beside From and To on every width, on Entry
