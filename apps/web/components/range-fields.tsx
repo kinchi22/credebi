@@ -1,7 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { monthRangeOf, type DayRange, type PresetGranularity } from '@repo/core/entries';
+import { useSearchParams } from 'next/navigation';
+import {
+  PRESET_FIELD,
+  daysOfRange,
+  monthRangeOf,
+  presetChoiceOf,
+  presetParam,
+  type DayRange,
+  type PresetChoice,
+  type PresetGranularity,
+} from '@repo/core/entries';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
@@ -56,14 +66,22 @@ type Unit = {
   readonly labels: 'dayRange' | 'monthRange';
   readonly Field: (props: RangeFieldProps) => ReactNode;
   readonly shownRange: (range: DayRange) => DayRange;
+  readonly shownDays: (range: DayRange) => DayRange;
+  readonly shape: RegExp;
 };
 
+const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+
+const MONTH_SHAPE = /^\d{4}-\d{2}$/;
+
 const UNITS: Readonly<Record<PresetGranularity, Unit>> = {
-  day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range },
+  day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range, shownDays: (range) => range, shape: DAY_SHAPE },
   month: {
     labels: 'monthRange',
     Field: MonthField,
     shownRange: monthRangeOf,
+    shownDays: daysOfRange,
+    shape: MONTH_SHAPE,
   },
 };
 
@@ -81,13 +99,33 @@ export function RangeFields({
   const [from, setFrom] = useState(initialFrom ?? '');
   const [to, setTo] = useState(initialTo ?? '');
   const [pushes, setPushes] = useState(0);
+  const urlChoice = presetChoiceOf(useSearchParams().get(PRESET_FIELD));
+  const [chosen, setChosen] = useState<PresetChoice | undefined>(urlChoice);
   const fields = useRef<HTMLDivElement>(null);
+  const shown =
+    initialFrom !== undefined &&
+    initialTo !== undefined &&
+    unit.shape.test(initialFrom) &&
+    unit.shape.test(initialTo)
+      ? unit.shownDays({ from: initialFrom, to: initialTo })
+      : undefined;
 
-  const submitPreset = (range: DayRange): void => {
-    const shown = unit.shownRange(range);
+  const typeFrom = (value: string): void => {
+    setFrom(value);
+    setChosen(undefined);
+  };
+
+  const typeTo = (value: string): void => {
+    setTo(value);
+    setChosen(undefined);
+  };
+
+  const submitPreset = (range: DayRange, choice: PresetChoice): void => {
+    const days = unit.shownRange(range);
     flushSync(() => {
-      setFrom(shown.from);
-      setTo(shown.to);
+      setFrom(days.from);
+      setTo(days.to);
+      setChosen(choice);
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
@@ -106,7 +144,7 @@ export function RangeFields({
             id={`${id}-from`}
             name={names.from}
             value={from}
-            onValue={setFrom}
+            onValue={typeFrom}
             today={today}
           />
         </div>
@@ -117,11 +155,18 @@ export function RangeFields({
             id={`${id}-to`}
             name={names.to}
             value={to}
-            onValue={setTo}
+            onValue={typeTo}
             today={today}
           />
         </div>
-        <DatePresets granularity={granularity} today={today} onChoose={submitPreset} />
+        <DatePresets
+          granularity={granularity}
+          today={today}
+          shown={shown}
+          chosen={urlChoice}
+          onChoose={submitPreset}
+        />
+        {chosen ? <input type="hidden" name={PRESET_FIELD} value={presetParam(chosen)} /> : null}
       </div>
 
       {children}

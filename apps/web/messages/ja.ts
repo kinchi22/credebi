@@ -381,6 +381,11 @@ export const ja = {
     quarter: '第{quarter}四半期',
     month: '{month}月',
     periodOfYear: '{year}年{period}',
+    current: {
+      year: '{name}、今年',
+      quarter: '{name}、今四半期',
+      month: '{name}、今月',
+    },
     matrix: {
       last: '過去',
       around: '前後',

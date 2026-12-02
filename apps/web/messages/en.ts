@@ -363,6 +363,11 @@ export const en = {
     month:
       '{month, plural, =1 {Jan} =2 {Feb} =3 {Mar} =4 {Apr} =5 {May} =6 {Jun} =7 {Jul} =8 {Aug} =9 {Sep} =10 {Oct} =11 {Nov} =12 {Dec} other {#}}',
     periodOfYear: '{period} {year}',
+    current: {
+      year: '{name}, current year',
+      quarter: '{name}, current quarter',
+      month: '{name}, current month',
+    },
     matrix: {
       last: 'Last',
       around: 'Around',
