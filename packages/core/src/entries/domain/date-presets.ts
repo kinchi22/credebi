@@ -176,8 +176,6 @@ export function relativePresetsFor(
 
 export const PRESET_FIELD = 'preset';
 
-const LAST_YEAR = 9999;
-
 export function presetParam(choice: PresetChoice): string {
   switch (choice.kind) {
     case 'year':
@@ -192,6 +190,8 @@ export function presetParam(choice: PresetChoice): string {
 }
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
+
+const YEAR_DIGITS = /^[1-9]\d{0,3}$/;
 
 function numberUpTo(text: string | undefined, most: number): number | undefined {
   const value = POSITIVE_INTEGER.test(text ?? '') ? Number(text) : undefined;
@@ -212,7 +212,7 @@ export function presetChoiceOf(param: string | null | undefined): PresetChoice |
   if (kind === 'relative') {
     return relativeChoiceOf(first, second);
   }
-  const year = numberUpTo(first, LAST_YEAR);
+  const year = YEAR_DIGITS.test(first ?? '') ? Number(first) : undefined;
   if (year === undefined) {
     return undefined;
   }

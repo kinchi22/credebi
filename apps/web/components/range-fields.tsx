@@ -67,21 +67,15 @@ type Unit = {
   readonly Field: (props: RangeFieldProps) => ReactNode;
   readonly shownRange: (range: DayRange) => DayRange;
   readonly shownDays: (range: DayRange) => DayRange;
-  readonly shape: RegExp;
 };
 
-const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
-
-const MONTH_SHAPE = /^\d{4}-\d{2}$/;
-
 const UNITS: Readonly<Record<PresetGranularity, Unit>> = {
-  day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range, shownDays: (range) => range, shape: DAY_SHAPE },
+  day: { labels: 'dayRange', Field: DayField, shownRange: (range) => range, shownDays: (range) => range },
   month: {
     labels: 'monthRange',
     Field: MonthField,
     shownRange: monthRangeOf,
     shownDays: daysOfRange,
-    shape: MONTH_SHAPE,
   },
 };
 
@@ -102,11 +96,8 @@ export function RangeFields({
   const urlChoice = presetChoiceOf(useSearchParams().get(PRESET_FIELD));
   const [chosen, setChosen] = useState<PresetChoice | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
-  const shown =
-    initialFrom !== undefined &&
-    initialTo !== undefined &&
-    unit.shape.test(initialFrom) &&
-    unit.shape.test(initialTo)
+  const pageRange =
+    initialFrom !== undefined && initialTo !== undefined
       ? unit.shownDays({ from: initialFrom, to: initialTo })
       : undefined;
 
@@ -153,7 +144,7 @@ export function RangeFields({
         <DatePresets
           granularity={granularity}
           today={today}
-          shown={shown}
+          pageRange={pageRange}
           chosen={urlChoice}
           onChoose={submitPreset}
         />

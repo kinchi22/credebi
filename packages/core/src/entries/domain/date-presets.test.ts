@@ -503,6 +503,11 @@ describe('presetParam and presetChoiceOf', () => {
       'relative:last:6:1',
       'Year:2026',
       'week:2026:6',
+      'relative:last:6x',
+      'relative:last:x6',
+      'relative:last:06',
+      'relative:last:12.5',
+      'year:20260',
       'day:2026',
     ]) {
       expect(presetChoiceOf(value)).toBeUndefined();

@@ -46,14 +46,14 @@ const APPLIED_CHOICE = `${CHOICE} bg-surface-chosen text-text hover:bg-surface-c
 export type DatePresetsProps = {
   readonly granularity: PresetGranularity;
   readonly today: string | undefined;
-  readonly shown: DayRange | undefined;
+  readonly pageRange: DayRange | undefined;
   readonly chosen: PresetChoice | undefined;
   readonly onChoose: (range: DayRange, choice: PresetChoice) => void;
 };
 
 type Choose = (range: DayRange, choice: PresetChoice) => void;
 
-type CurrentKind = 'year' | 'quarter' | 'month';
+type CurrentKind = Exclude<PresetChoice['kind'], 'relative'>;
 
 type GridChoice = {
   readonly key: string | number;
@@ -125,14 +125,9 @@ function useRovingFocus(count: number, initial: number, step: Step) {
 function ChoiceGrid({ choices, applied, onChoose }: ChoiceGridProps): ReactNode {
   const t = useTranslations('datePresets');
   const nameOf = usePresetName();
-  const roving = useRovingFocus(
-    choices.length,
-    Math.max(
-      0,
-      choices.findIndex((choice) => isApplied(applied, choice.choice) || choice.current !== undefined),
-    ),
-    gridMove,
-  );
+  const appliedAt = choices.findIndex((choice) => isApplied(applied, choice.choice));
+  const currentAt = choices.findIndex((choice) => choice.current !== undefined);
+  const roving = useRovingFocus(choices.length, appliedAt >= 0 ? appliedAt : Math.max(0, currentAt), gridMove);
 
   return (
     <div className="grid grid-cols-4 gap-1" onKeyDown={roving.onKeyDown}>
@@ -410,13 +405,13 @@ function PickerTabs({ granularity, today, applied, onChoose }: PickerTabsProps):
   );
 }
 
-export function DatePresets({ granularity, today, shown, chosen, onChoose }: DatePresetsProps): ReactNode {
+export function DatePresets({ granularity, today, pageRange, chosen, onChoose }: DatePresetsProps): ReactNode {
   const t = useTranslations('datePresets');
   const nameOf = usePresetName();
   const surface = usePickerSurface({ floating: true });
   const { bindRoot, bindTrigger, rootProps } = surface;
   const applied =
-    today === undefined || shown === undefined ? undefined : appliedPreset(shown, today, granularity, chosen);
+    today === undefined || pageRange === undefined ? undefined : appliedPreset(pageRange, today, granularity, chosen);
   const triggerName = applied === undefined ? t('choosePeriod') : nameOf(applied);
 
   const choose: Choose = (range, choice) => {
