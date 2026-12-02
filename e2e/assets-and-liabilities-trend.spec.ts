@@ -59,6 +59,7 @@ type Translation = {
   readonly script: RegExp;
   readonly pageName: string;
   readonly lines: readonly [netWorth: string, totalAssets: string, totalLiabilities: string];
+  readonly choosePeriod: string;
   readonly categories: readonly string[];
 };
 
@@ -67,12 +68,14 @@ const TRANSLATIONS = {
     script: HANGUL,
     pageName: '\uC790\uC0B0\u00B7\uBD80\uCC44 \uCD94\uC774',
     lines: ['\uC21C\uC790\uC0B0', '\uC790\uC0B0 \uD569\uACC4', '\uBD80\uCC44 \uD569\uACC4'],
+    choosePeriod: '\uAE30\uAC04 \uC120\uD0DD',
     categories: ['\uC5F0\uB3C4', '\uBD84\uAE30', '\uC6D4', '\uC0C1\uB300 \uAE30\uAC04'],
   },
   ja: {
     script: JAPANESE,
     pageName: '\u8CC7\u7523\u30FB\u8CA0\u50B5\u63A8\u79FB',
     lines: ['\u7D14\u8CC7\u7523', '\u8CC7\u7523\u5408\u8A08', '\u8CA0\u50B5\u5408\u8A08'],
+    choosePeriod: '\u671F\u9593\u3092\u9078\u629E',
     categories: ['\u5E74', '\u56DB\u534A\u671F', '\u6708', '\u76F8\u5BFE\u671F\u9593'],
   },
 } as const satisfies Record<string, Translation>;
@@ -373,7 +376,7 @@ test('names the Assets and liabilities trend by exactly one level-1 heading on a
 
 for (const language of ['ko', 'ja'] as const) {
   test(`shows the Assets and liabilities trend in ${language} when that is the User's Language: its heading, title, Sidebar link, inputs, presets, legend, table, tooltip and refusal`, async ({ page }) => {
-    const { script, pageName, lines, categories } = TRANSLATIONS[language];
+    const { script, pageName, lines, choosePeriod, categories } = TRANSLATIONS[language];
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await postEntries(page, [intoCash(IN_JUNE, `Paid in ${randomUUID()}`, '1000')]);
     await chooseLanguageAtSettings(page, language);
@@ -394,9 +397,14 @@ for (const language of ['ko', 'ja'] as const) {
       await expect(field).toHaveAccessibleName(script);
       await expect(field).not.toHaveAccessibleName(/month/i);
     }
-    for (const name of categories) {
-      await expect(page.getByRole('main').getByRole('button', { name, exact: true })).toBeVisible();
-    }
+    const trigger = page.getByRole('main').getByRole('button', { name: choosePeriod, exact: true });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const picker = page.getByRole('dialog', { name: choosePeriod, exact: true });
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('tab')).toHaveText(categories);
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
 
     for (const name of lines) {
       await expect(page.getByRole('main').getByRole('button', { name, exact: true })).toHaveAttribute(
