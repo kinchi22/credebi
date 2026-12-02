@@ -100,7 +100,7 @@ export function RangeFields({
   const [to, setTo] = useState(initialTo ?? '');
   const [pushes, setPushes] = useState(0);
   const urlChoice = presetChoiceOf(useSearchParams().get(PRESET_FIELD));
-  const [chosen, setChosen] = useState<PresetChoice | undefined>(urlChoice);
+  const [chosen, setChosen] = useState<PresetChoice | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
   const shown =
     initialFrom !== undefined &&
@@ -109,16 +109,6 @@ export function RangeFields({
     unit.shape.test(initialTo)
       ? unit.shownDays({ from: initialFrom, to: initialTo })
       : undefined;
-
-  const typeFrom = (value: string): void => {
-    setFrom(value);
-    setChosen(undefined);
-  };
-
-  const typeTo = (value: string): void => {
-    setTo(value);
-    setChosen(undefined);
-  };
 
   const submitPreset = (range: DayRange, choice: PresetChoice): void => {
     const days = unit.shownRange(range);
@@ -129,6 +119,7 @@ export function RangeFields({
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
+    setChosen(undefined);
   };
 
   return (
@@ -144,7 +135,7 @@ export function RangeFields({
             id={`${id}-from`}
             name={names.from}
             value={from}
-            onValue={typeFrom}
+            onValue={setFrom}
             today={today}
           />
         </div>
@@ -155,7 +146,7 @@ export function RangeFields({
             id={`${id}-to`}
             name={names.to}
             value={to}
-            onValue={typeTo}
+            onValue={setTo}
             today={today}
           />
         </div>
