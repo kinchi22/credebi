@@ -18,6 +18,8 @@ import { RangeFields } from './range-fields';
 import { AccountCombobox } from './account-combobox';
 import { TitleCombobox } from './title-combobox';
 
+const SPARE_WIDTH = 'grow wide:min-w-20 wide:basis-0';
+
 export type EntrySearchFormProps = {
   readonly criteria: SearchCriteriaInput;
   readonly chart: ChartOutput;
@@ -60,10 +62,10 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
           defaultValue={criteria.title}
           titles={titles.map(({ title }) => title)}
           dense={false}
-          className="grow"
+          className={SPARE_WIDTH}
         />
 
-        <div className={`${FIELD} grow`}>
+        <div className={`${FIELD} ${SPARE_WIDTH}`}>
           <label htmlFor={`${id}-memo`}>{t('entrySearch.memo')}</label>
           <input
             id={`${id}-memo`}

@@ -764,7 +764,8 @@ numerals.
   that order, then the submit. Account is as wide as a closed select of its
   choices would be, sized by the widest of `Any account` and the Account
   names, and never wider than the row. Title and Memo grow to share the row's
-  spare width. Title is the search form's field size, `body-sm` with a plain
+  spare width, from `wide` up counted from nothing, so the Date presets button
+  beside From and To never moves the submit under an open Title list. Title is the search form's field size, `body-sm` with a plain
   label, as its neighbours are, and offers the same Title suggestions as the
   entry form.
 - **Date presets.** One secondary button, holding a bolt icon, not a calendar,
