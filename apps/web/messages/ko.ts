@@ -379,6 +379,11 @@ export const ko = {
     quarter: '{quarter}분기',
     month: '{month}월',
     periodOfYear: '{year}년 {period}',
+    current: {
+      year: '{name}, 올해',
+      quarter: '{name}, 이번 분기',
+      month: '{name}, 이번 달',
+    },
     matrix: {
       last: '지난 기간',
       around: '전후',

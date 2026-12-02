@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PRESET_FIELD,
   appliedPreset,
   currentPeriod,
   monthPreset,
   monthPresets,
+  presetChoiceOf,
+  presetParam,
   quarterPreset,
   quarterPresets,
   relativeMonthPresets,
@@ -438,5 +441,76 @@ describe('appliedPreset', () => {
       year: 9999,
       quarter: 4,
     });
+  });
+});
+
+describe('presetParam and presetChoiceOf', () => {
+  it('is carried in the search parameter named preset', () => {
+    expect(PRESET_FIELD).toBe('preset');
+  });
+
+  const choices: readonly PresetChoice[] = [
+    { kind: 'year', year: 2026 },
+    { kind: 'year', year: 1 },
+    { kind: 'quarter', year: 2026, quarter: 2 },
+    { kind: 'month', year: 9999, month: 12 },
+    { kind: 'relative', direction: 'last', months: 6 },
+    { kind: 'relative', direction: 'around', months: 36 },
+    { kind: 'relative', direction: 'next', months: 1 },
+  ];
+
+  it('reads back every choice it wrote', () => {
+    for (const choice of choices) {
+      expect(presetChoiceOf(presetParam(choice))).toEqual(choice);
+    }
+  });
+
+  it('writes each choice as a distinct value naming its category and choice', () => {
+    expect(choices.map(presetParam)).toEqual([
+      'year:2026',
+      'year:1',
+      'quarter:2026:2',
+      'month:9999:12',
+      'relative:last:6',
+      'relative:around:36',
+      'relative:next:1',
+    ]);
+  });
+
+  it('reads nothing from a missing or malformed value', () => {
+    for (const value of [
+      undefined,
+      null,
+      '',
+      'not-a-preset',
+      'year',
+      'year:',
+      'year:0',
+      'year:10000',
+      'year:2026.5',
+      'year:2026:1',
+      'year: 2026',
+      'quarter:2026:5',
+      'quarter:2026:0',
+      'quarter:2026',
+      'month:2026:13',
+      'month:2026:0',
+      'relative:sideways:6',
+      'relative:last:0',
+      'relative:last:-3',
+      'relative:last:six',
+      'relative:last',
+      'relative:last:6:1',
+      'Year:2026',
+      'week:2026:6',
+      'relative:last:6x',
+      'relative:last:x6',
+      'relative:last:06',
+      'relative:last:12.5',
+      'year:20260',
+      'day:2026',
+    ]) {
+      expect(presetChoiceOf(value)).toBeUndefined();
+    }
   });
 });

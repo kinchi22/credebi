@@ -33,18 +33,21 @@ export type { IncomeStatement } from './domain/income-statement';
 export { shareOfTotal } from './domain/share';
 export { assetsAndLiabilities } from './domain/assets-and-liabilities';
 export type { AssetsAndLiabilities } from './domain/assets-and-liabilities';
-export { MOST_TREND_MONTHS, defaultTrendRange, monthAfter, monthRangeOf } from './domain/assets-and-liabilities-trend';
+export { MOST_TREND_MONTHS, daysOfRange, defaultTrendRange, monthAfter, monthRangeOf } from './domain/assets-and-liabilities-trend';
 export type {
   AssetsAndLiabilitiesTrend,
   MonthRange,
   TrendMonth,
 } from './domain/assets-and-liabilities-trend';
 export {
+  PRESET_FIELD,
   RELATIVE_DIRECTIONS,
   appliedPreset,
   currentPeriod,
   monthPreset,
   monthPresets,
+  presetChoiceOf,
+  presetParam,
   quarterPreset,
   quarterPresets,
   relativeMonthPresets,

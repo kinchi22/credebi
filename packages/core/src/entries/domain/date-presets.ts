@@ -174,6 +174,59 @@ export function relativePresetsFor(
   return RELATIVE_PRESETS[granularity](today);
 }
 
+export const PRESET_FIELD = 'preset';
+
+export function presetParam(choice: PresetChoice): string {
+  switch (choice.kind) {
+    case 'year':
+      return `year:${String(choice.year)}`;
+    case 'quarter':
+      return `quarter:${String(choice.year)}:${String(choice.quarter)}`;
+    case 'month':
+      return `month:${String(choice.year)}:${String(choice.month)}`;
+    case 'relative':
+      return `relative:${choice.direction}:${String(choice.months)}`;
+  }
+}
+
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
+
+const YEAR_DIGITS = /^[1-9]\d{0,3}$/;
+
+function numberUpTo(text: string | undefined, most: number): number | undefined {
+  const value = POSITIVE_INTEGER.test(text ?? '') ? Number(text) : undefined;
+  return value !== undefined && value <= most ? value : undefined;
+}
+
+function relativeChoiceOf(direction: string | undefined, months: string | undefined): PresetChoice | undefined {
+  const found = RELATIVE_DIRECTIONS.find((candidate) => candidate === direction);
+  const count = numberUpTo(months, Number.MAX_SAFE_INTEGER);
+  return found && count !== undefined ? { kind: 'relative', direction: found, months: count } : undefined;
+}
+
+export function presetChoiceOf(param: string | null | undefined): PresetChoice | undefined {
+  const [kind, first, second, ...extra] = (param ?? '').split(':');
+  if (extra.length > 0) {
+    return undefined;
+  }
+  if (kind === 'relative') {
+    return relativeChoiceOf(first, second);
+  }
+  const year = YEAR_DIGITS.test(first ?? '') ? Number(first) : undefined;
+  if (year === undefined) {
+    return undefined;
+  }
+  if (kind === 'year') {
+    return second === undefined ? { kind, year } : undefined;
+  }
+  if (kind === 'quarter') {
+    const quarter = numberUpTo(second, QUARTERS.length);
+    return quarter === undefined ? undefined : { kind, year, quarter: quarter as Quarter };
+  }
+  const month = numberUpTo(second, MONTHS_IN_A_YEAR);
+  return kind === 'month' && month !== undefined ? { kind, year, month } : undefined;
+}
+
 function sameRange(first: DayRange, second: DayRange): boolean {
   return first.from === second.from && first.to === second.to;
 }
