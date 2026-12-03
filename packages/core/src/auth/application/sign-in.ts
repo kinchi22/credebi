@@ -139,7 +139,8 @@ async function findOrAddUser(
   }
   if (found.value !== undefined) {
     const userId = found.value.id;
-    const updated = await users.updateProfile(userId, profile);
+    const updated =
+      identity.provider === 'test' ? ok(undefined) : await users.updateProfile(userId, profile);
     return updated.ok ? withStoredLanguage(dependencies, userId) : updated;
   }
 

@@ -5,6 +5,7 @@ const LINKED = {
   'packages/core': '@repo/core',
   'packages/db': '@repo/db',
   'packages/ui': '@repo/ui',
+  'packages/seeder': '@repo/seeder',
 };
 
 function withLinkedPaths(pattern) {
@@ -28,6 +29,7 @@ export const ELEMENTS = [
 
   { type: 'db', pattern: withLinkedPaths('packages/db/src') },
   { type: 'ui', pattern: withLinkedPaths('packages/ui/src') },
+  { type: 'seeder', pattern: withLinkedPaths('packages/seeder/src') },
 
   { type: 'web-server', pattern: 'apps/web/server' },
   { type: 'web-app', pattern: 'apps/web/app/[.]well-known' },
@@ -71,6 +73,11 @@ export const DEPENDENCY_POLICIES = [
   { from: from('db'), allow: allow('db') },
   { from: from('ui'), allow: allow('ui') },
 
+  {
+    from: from('seeder'),
+    allow: allow('contracts', 'core-surface', 'db', 'web-messages', 'seeder'),
+  },
+
   { from: from(...WEB), allow: allow('contracts', 'core-surface', 'ui', ...WEB) },
 
   { from: from('web-server'), allow: allow('web-messages') },
@@ -95,6 +102,7 @@ export const boundariesConfig = {
       'packages/core/src/**/*',
       'packages/db/src/**/*',
       'packages/ui/src/**/*',
+      'packages/seeder/src/**/*',
       'apps/web/app/**/*',
       'apps/web/app/.well-known/**/*',
       'apps/web/server/**/*',

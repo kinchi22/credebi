@@ -28,6 +28,7 @@ export const LINT_FIXTURES: readonly LintFixture[] = [
   ['apps/web/server/routers/branchy-handler.ts', 'complexity'],
   ['apps/web/messages/imports-server.ts', 'boundaries/dependencies'],
   ['apps/web/components/imports-catalogue.ts', 'boundaries/dependencies'],
+  ['apps/web/server/imports-seeder.ts', 'boundaries/dependencies'],
   ['apps/web/components/inline-text.tsx', 'repo/no-inline-copy'],
   ['apps/web/components/inline-attribute.tsx', 'repo/no-inline-copy'],
   ['apps/web/app/inline-expression.tsx', 'repo/no-inline-copy'],
@@ -65,6 +66,7 @@ export const DEP_CRUISE_FIXTURES: readonly DepCruiseFixture[] = [
   ['contracts-is-a-leaf', 'packages/contracts/src/imports-core.ts'],
   ['ui-is-domain-agnostic', 'packages/ui/src/imports-core.ts'],
   ['web-not-to-db', 'apps/web/server/uses-db.ts'],
+  ['nothing-imports-the-seeder', 'apps/web/server/imports-seeder.ts'],
   ['not-to-unresolvable', 'packages/core/src/ledger/domain/imports-unknown.ts'],
 ];
 
