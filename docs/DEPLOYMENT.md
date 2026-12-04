@@ -288,7 +288,8 @@ After adopting the configuration on `main`, verify the real Git integration:
 GitHub environment `Preview` is the single application Preview environment: it
 gates the token-bearing job, holds `VERCEL_TOKEN`, and keeps the `Preview`
 deployment history that Vercel's Git integration filled before #371.
-`preview-database` is a separate environment for the database migration only.
+`preview-database` is a separate environment for the database: the migration and
+the seeding workflow.
 
 1. Configure `Preview`: required reviewer `kinchi22`, deployment branch `main`
    only, administrator bypass disabled, self-review allowed.
@@ -489,7 +490,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `PRODUCTION_URL` | GitHub repository variable, read by the compatibility and post-Promotion smoke runs | The production domain, which routes to Current Production |
 | `VERCEL_DEPLOYMENT_ID`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_URL` | Set by Vercel on every deployment, with system environment variables exposed | The Deployment identity `health.get` reports: the deployment id, its commit and its fixed URL, served as `https://` plus `VERCEL_URL`. Unset, each is `null` and health is unaffected |
 | `PRODUCTION_DATABASE_URL` | Secret of the GitHub environment `production-database` | Direct connection string the `Apply migrations` job applies migrations through |
-| `PREVIEW_DATABASE_URL` | Secret of the GitHub environment `preview-database` | Direct connection string the `Migrate preview` job applies migrations through |
+| `PREVIEW_DATABASE_URL` | Secret of the GitHub environment `preview-database` | Direct connection string the `Migrate preview` job applies migrations through, and the `Seed Preview database` workflow seeds through |
 | `VERCEL_TOKEN` | Secret of the GitHub environment `Preview`, read only by the approved manual Preview deployment step | Team-scoped Vercel token; never used by Production release |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | GitHub repository secret, read by the three smoke runs | Sent as `x-vercel-protection-bypass`, so Playwright gets past Deployment Protection |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel Preview + Production (the secret marked Sensitive), and local `.env`; placeholders in the `test:e2e` step of `E2E build` | The Google OAuth client. Required everywhere, like `DATABASE_URL`; only Production and a local server can finish a Google sign-in. ADR-0021 |
@@ -649,6 +650,36 @@ a Seed User of its own is `seed-edge-<case-id>-<language>`, for example
 `AUTH_TEST_LOGIN=1`, as the local `.env` does, and type the identifier into the
 Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
 and leaves the run record alone.
+
+### Seeding Preview
+
+The shared Preview database is seeded by a workflow, so nobody needs
+`PREVIEW_DATABASE_URL` locally. Run **Actions -> Seed Preview database**
+(`.github/workflows/seed-preview.yml`) from `main`:
+
+```bash
+gh workflow run seed-preview.yml --ref main -f scenario=typical -f locale=ko
+gh workflow run seed-preview.yml --ref main -f scenario=typical -f locale=ko \
+  -f seed=7 -f date=2026-02-28 -f reset=true
+```
+
+- **Inputs.** `scenario` (`empty`, `typical`, `edge`, `complex` or `all`), `seed`, `date`,
+  `locale` and `reset`, with the meaning and defaults of the options above. An
+  empty `seed` or `date` takes the seeder's default. `all` ignores `locale`.
+- **Boundary.** The job runs in the environment `preview-database`, which accepts
+  `main` only, and reads `PREVIEW_DATABASE_URL` from it. It runs on a manual
+  dispatch and on nothing else: a deployment, a push and a schedule never seed.
+  Runs queue one at a time, never cancelling one in progress.
+  The target guard still decides: Large is refused on the Preview host.
+- **Signing in.** Open a Preview, pass Deployment Protection, and type the Seed
+  User's identifier into the Test sign-in, as in "Signing in". Preview sets
+  `AUTH_TEST_LOGIN`.
+- **Etiquette.** Preview is one database shared by everyone. Seed and reset only
+  the Scenario and Language you need: a reset deletes that Seed User and what it
+  owns, so someone else checking the same Seed User loses their edits. Do not
+  run `all` with `reset` to tidy up. Other Users on Preview, Seed or not, are
+  never touched by a run for a different Seed User. Put the Scenario, seed,
+  date and Language in the issue or pull request you are checking.
 
 ### Safety boundary
 
