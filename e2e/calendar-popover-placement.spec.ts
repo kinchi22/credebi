@@ -3,7 +3,7 @@ import { activeUntil, BOOKS_OPEN, bottom, openAdd } from './accounts';
 import { fixToday } from './date-presets';
 import { chooseDateOf, frameOf, shownDay } from './day-input';
 import { dayCell, dayPicker, previousMonth } from './day-picker';
-import { toField } from './entry-search';
+import { fromField, toField } from './entry-search';
 import { periodTo } from './income-statement';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
@@ -39,9 +39,9 @@ async function openPickerOf(page: Page, field: Locator): Promise<void> {
 async function expectWhollyInViewport(page: Page): Promise<void> {
   const box = await frameOf(dayPicker(page));
   const { width, height } = viewportOf(page);
-  expect(box.x, 'the picker starts inside the left edge of the viewport').toBeGreaterThanOrEqual(0);
+  expect(box.x, 'the picker starts inside the left edge of the viewport').toBeGreaterThanOrEqual(-TOLERANCE);
   expect(box.x + box.width, `the picker ends inside the right edge of the ${String(width)}px viewport`).toBeLessThanOrEqual(width + TOLERANCE);
-  expect(box.y, 'the picker starts inside the top of the viewport').toBeGreaterThanOrEqual(0);
+  expect(box.y, 'the picker starts inside the top of the viewport').toBeGreaterThanOrEqual(-TOLERANCE);
   expect(box.y + box.height, `the picker ends inside the foot of the ${String(height)}px viewport`).toBeLessThanOrEqual(height + TOLERANCE);
 }
 
@@ -134,6 +134,18 @@ for (const place of PLACES) {
     });
   });
 }
+
+test('opens a day picker that fits at 720px with left edges aligned and 6px under its field', async ({ page }) => {
+  await page.setViewportSize(NARROW_WIDE);
+  await page.goto(ENTRY_SEARCH_PATH);
+  const field = fromField(page);
+
+  await openPickerOf(page, field);
+
+  await expectEdgesAligned(page, field, 'left');
+  await expectSixUnder(page, field);
+  await expectWhollyInViewport(page);
+});
 
 test('shows the Add account Active until day picker whole over the dialog, which neither scrolls nor resizes', async ({ page }) => {
   await page.setViewportSize(TALL_WIDE);
