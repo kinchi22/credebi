@@ -52,7 +52,6 @@ export function createDenseActions({
   const { account, fillers } = chart;
   const phrase = createPhraser(random);
   const owedOnCard = new Map<number, Money>();
-  const minor = moneyToMinorUnits;
 
   const title = (key: DenseEventKey): Wording => vocabulary.dense.events[key];
   const move = (date: string, wording: Wording, debit: Account, credit: Account, value: Money): void => {
@@ -64,12 +63,12 @@ export function createDenseActions({
 
   const repay = (date: string, wording: Wording, loan: Loan, liability: Account, interestExpense: Account): void => {
     const owed = negateMoney(ledger.balance(liability));
-    if (minor(owed) <= 0) {
+    if (moneyToMinorUnits(owed) <= 0) {
       return;
     }
     const interest = scaled(owed, loan.basisPoints, BASIS_POINTS_PER_MONTH);
     const wanted = atLeastOneStep(ledger.subtract(amount(loan.payment), interest));
-    const principal = minor(wanted) < minor(owed) ? wanted : owed;
+    const principal = moneyToMinorUnits(wanted) < moneyToMinorUnits(owed) ? wanted : owed;
     ledger.post({
       date,
       ...wording,
@@ -88,7 +87,7 @@ export function createDenseActions({
     if (isZeroMoney(change)) {
       return;
     }
-    if (minor(change) > 0) {
+    if (moneyToMinorUnits(change) > 0) {
       move(date, wording, asset, account.unrealized, change);
     } else {
       move(date, wording, account.unrealized, asset, negateMoney(change));
@@ -192,7 +191,7 @@ export function createDenseActions({
     },
     cardPayment: (date, month) => {
       const statement = owedOnCard.get(month - 1) ?? MONEY_ZERO;
-      if (minor(statement) > 0) {
+      if (moneyToMinorUnits(statement) > 0) {
         move(date, phrase(vocabulary.fixed.cardPayment), account.creditCardPayable, account.bankDeposits, statement);
       }
     },

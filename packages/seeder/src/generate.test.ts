@@ -11,6 +11,7 @@ import { digestOf, digestOfScenario, generateBooks } from './generate';
 import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
 import { type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
+import { isWholeStep } from './whole-step';
 import { SPEND_KINDS, type FixedKind } from './vocabulary-types';
 
 const typical = (overrides: Partial<RunParameters> = {}): RunParameters => ({
@@ -304,8 +305,8 @@ describe('the Typical books', () => {
     const korean = booksOf(typical({ language: 'ko' }));
     const japanese = booksOf(typical({ language: 'ja' }));
 
-    expect(korean.entries.every((entry) => entry.lines.every((line) => line.amount % 100 === 0))).toBe(true);
-    expect(japanese.entries.every((entry) => entry.lines.every((line) => line.amount % 10 === 0))).toBe(true);
+    expect(korean.entries.every((entry) => entry.lines.every((line) => isWholeStep(line.amount, 100)))).toBe(true);
+    expect(japanese.entries.every((entry) => entry.lines.every((line) => isWholeStep(line.amount, 10)))).toBe(true);
   });
 });
 

@@ -17,6 +17,7 @@ import { digestOf, generateBooks } from './generate';
 import { createLogicalIds } from './logical-ids';
 import { SCENARIOS, type RunParameters } from './scenario';
 import { VOCABULARY } from './vocabulary';
+import { isWholeStep } from './whole-step';
 import {
   checkVolume,
   COMPLEX_VOLUME,
@@ -74,8 +75,6 @@ function chartOf(books: LogicalBooks, language: Language, { months, accounts }: 
   return unwrap(buildDenseChart(books.startsOn, language, createLogicalIds(), { months, accounts }));
 }
 
-const isWholeOf = (amount: Money, step: number): boolean =>
-  unwrap(scaleMoney(unwrap(scaleMoney(amount, 1, step)), step, 1)) === amount;
 
 const sideTotal = (entry: Entry, side: 'debit' | 'credit', account?: Account): number =>
   total(
@@ -315,8 +314,8 @@ describe('the Complex books', () => {
     const korean = booksOf(complex({ language: 'ko' }));
     const japanese = booksOf(complex({ language: 'ja' }));
 
-    expect(korean.entries.every((entry) => entry.lines.every((line) => isWholeOf(line.amount, 100)))).toBe(true);
-    expect(japanese.entries.every((entry) => entry.lines.every((line) => isWholeOf(line.amount, 10)))).toBe(true);
+    expect(korean.entries.every((entry) => entry.lines.every((line) => isWholeStep(line.amount, 100)))).toBe(true);
+    expect(japanese.entries.every((entry) => entry.lines.every((line) => isWholeStep(line.amount, 10)))).toBe(true);
   });
 });
 
