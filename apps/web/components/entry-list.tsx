@@ -190,15 +190,18 @@ function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
   const chevron = useRef<HTMLButtonElement>(null);
   const rowgroup = useRef<HTMLDivElement>(null);
+  const expandedNow = useRef(false);
   const toggleAtOnce = (): void => {
     setExpanded((current) => !current);
   };
   const toggle = (): void => {
+    const wasExpanded = expandedNow.current;
+    expandedNow.current = !wasExpanded;
     if (window.matchMedia(REDUCED_MOTION_QUERY).matches || !('startViewTransition' in document)) {
       toggleAtOnce();
       return;
     }
-    const clear = rowgroup.current === null ? undefined : nameForExpansion(rowgroup.current, window.innerHeight, expanded);
+    const clear = rowgroup.current === null ? undefined : nameForExpansion(rowgroup.current, window.innerHeight, wasExpanded);
     const transition = document.startViewTransition(() => {
       flushSync(toggleAtOnce);
     });
