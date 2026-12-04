@@ -11,6 +11,7 @@ on:
           - empty
           - typical
           - edge
+          - complex
           - all
       seed:
         description: Seed, an integer (the seeder's default when empty)
@@ -37,6 +38,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: seed-preview
+  cancel-in-progress: false
 
 jobs:
   seed:
