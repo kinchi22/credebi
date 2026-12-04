@@ -11,7 +11,6 @@ export default defineConfig({
   test: {
     globalSetup: ['tools/integration/postgres-container.ts'],
     passWithNoTests: false,
-    fileParallelism: false,
     projects: [
       {
         test: {

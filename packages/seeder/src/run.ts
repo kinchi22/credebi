@@ -1,4 +1,5 @@
 import { ok, type DomainError, type Language, type Result } from '@repo/contracts';
+import { dayOf } from '@repo/core/accounts';
 import { createFindOrAddUser, testSignIn } from '@repo/core/auth';
 import { type Logger } from '@repo/core/logging';
 import { createPostgresSettingsRepository, createPostgresUserRepository } from '@repo/core/server';
@@ -46,7 +47,7 @@ export async function runSeed(
     scenario: request.scenario,
     version: SCENARIOS[request.scenario].version,
     seed: request.seed,
-    referenceDate: request.referenceDate ?? dependencies.now().toISOString().slice(0, 10),
+    referenceDate: request.referenceDate ?? dayOf(dependencies.now()),
     language: request.language,
   };
   const identifier = seedSubject(request.scenario, request.language);

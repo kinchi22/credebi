@@ -35,7 +35,7 @@ real one.
   Settings atomically.
 - **The target guard is a host allowlist that fails closed.** Before any write,
   the database host must be loopback, as the local Docker database is, or the
-  committed Preview Neon endpoint host. Anything else is refused, the Production
+  committed Preview Neon endpoint hosts. Anything else is refused, the Production
   endpoint included, and so is a connection string that names its host in its
   query, which would override the one the guard read. Neither `NODE_ENV` nor any
   flag takes part in the decision, so a misconfigured environment cannot unlock
