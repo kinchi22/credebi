@@ -182,14 +182,14 @@ type SelfToggle = {
   readonly expanded: boolean;
   readonly toggle: () => void;
   readonly chevron: RefObject<HTMLButtonElement | null>;
-  readonly entry: RefObject<HTMLDivElement | null>;
+  readonly rowgroup: RefObject<HTMLDivElement | null>;
   readonly toggleOnBodyClick: (event: MouseEvent<HTMLElement>) => void;
 };
 
 function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
   const chevron = useRef<HTMLButtonElement>(null);
-  const entry = useRef<HTMLDivElement>(null);
+  const rowgroup = useRef<HTMLDivElement>(null);
   const toggleAtOnce = (): void => {
     setExpanded((current) => !current);
   };
@@ -198,7 +198,7 @@ function useSelfToggle(): SelfToggle {
       toggleAtOnce();
       return;
     }
-    const clear = entry.current === null ? undefined : nameForExpansion(entry.current, window.innerHeight);
+    const clear = rowgroup.current === null ? undefined : nameForExpansion(rowgroup.current, window.innerHeight, expanded);
     const transition = document.startViewTransition(() => {
       flushSync(toggleAtOnce);
     });
@@ -208,7 +208,7 @@ function useSelfToggle(): SelfToggle {
     expanded,
     toggle,
     chevron,
-    entry,
+    rowgroup,
     toggleOnBodyClick: (event) => {
       if (togglesOnClick(event, chevron.current)) toggle();
     },
@@ -232,7 +232,7 @@ function ListedEntry({
 }): ReactNode {
   const t = useTranslations();
   const selfToggle = useSelfToggle();
-  const { toggle, chevron, entry: rowgroup, toggleOnBodyClick } = selfToggle;
+  const { toggle, chevron, rowgroup, toggleOnBodyClick } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
   return (
