@@ -241,6 +241,7 @@ export const japanese: Vocabulary = {
     belowSpendingEntry: '戻った支出',
     coffee: 'コーヒー',
     coffeeLower: 'コーヒー',
+    coffeeNearMiss: 'コーヒー豆',
     orderedSpending: '順序確認の支出',
     orderFirst: '遅い日、先に入力',
     orderMiddle: '中間の日',

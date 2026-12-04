@@ -145,6 +145,7 @@ export const EDGE_TEXT_KEYS = [
   'belowSpendingEntry',
   'coffee',
   'coffeeLower',
+  'coffeeNearMiss',
   'orderedSpending',
   'orderFirst',
   'orderMiddle',

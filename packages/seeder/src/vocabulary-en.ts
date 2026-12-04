@@ -241,6 +241,7 @@ export const english: Vocabulary = {
     belowSpendingEntry: 'Spending returned',
     coffee: 'Coffee',
     coffeeLower: 'coffee',
+    coffeeNearMiss: 'Coffee beans',
     orderedSpending: 'Ordered spending',
     orderFirst: 'Late day, entered first',
     orderMiddle: 'Middle day',

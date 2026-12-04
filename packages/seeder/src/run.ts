@@ -15,6 +15,7 @@ import {
   type PostgresExecutor,
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
+import { type EdgePart } from './edge-catalog';
 import { generateBooks } from './generate';
 import { recordIdentifiers, type Identifiers } from './identifiers';
 import {
@@ -149,7 +150,7 @@ async function createSeedUser(
   transaction: PostgresExecutor,
   parameters: RunParameters,
   identifier: string,
-  part: string | undefined,
+  part: EdgePart | undefined,
   { identifiers, now, logger }: SeedDependencies,
 ): Promise<Result<void, DomainError>> {
   const claims = testSignIn(identifier);

@@ -1,29 +1,45 @@
+import { type AccountGroupId, type AccountId } from '@repo/contracts';
+
 export const EDGE_PARTS = ['future-and-backdated', 'large-amounts', 'sparse-time-series'] as const;
 
 export type EdgePart = (typeof EDGE_PARTS)[number];
 
-export const isEdgePart = (text: string): text is EdgePart =>
-  (EDGE_PARTS as readonly string[]).includes(text);
+export type Ref = {
+  readonly id: AccountId | AccountGroupId;
+  readonly name: string;
+};
+
+export type Total = {
+  readonly of: Ref;
+  readonly total: number;
+};
+
+export const total = (of: Ref, amount: number): Total => ({ of, total: amount });
+
+export type Share = {
+  readonly of: Ref;
+  readonly share: number | 'undefined';
+};
 
 export type IncomeExpectation = {
   readonly kind: 'income';
   readonly from: string;
   readonly to: string;
-  readonly accounts?: Readonly<Record<string, number>>;
-  readonly groups?: Readonly<Record<string, number>>;
+  readonly accounts?: readonly Total[];
+  readonly groups?: readonly Total[];
   readonly revenue?: number;
   readonly expense?: number;
   readonly netIncome?: number;
-  readonly shares?: Readonly<Record<string, number | null>>;
-  readonly absent?: readonly string[];
-  readonly ungrouped?: readonly string[];
+  readonly shares?: readonly Share[];
+  readonly absent?: readonly Ref[];
+  readonly ungrouped?: readonly Ref[];
 };
 
 export type BalancesExpectation = {
   readonly kind: 'balances';
   readonly on: string;
-  readonly accounts?: Readonly<Record<string, number>>;
-  readonly absent?: readonly string[];
+  readonly accounts?: readonly Total[];
+  readonly absent?: readonly Ref[];
 };
 
 export type TrendMonthExpectation = {
@@ -50,7 +66,7 @@ export type SearchExpectation = {
   readonly kind: 'search';
   readonly from?: string;
   readonly to?: string;
-  readonly account?: string;
+  readonly account?: Ref;
   readonly title?: string;
   readonly memo?: string;
   readonly entries: readonly FoundEntry[];
@@ -72,12 +88,13 @@ export type Case = {
   readonly expected: readonly Expectation[];
 };
 
-const amounts = (named: Readonly<Record<string, number>>): string =>
-  Object.entries(named)
-    .map(([name, total]) => `${name} ${String(total)}`)
-    .join(', ');
+const amounts = (named: readonly Total[]): string =>
+  named.map(({ of, total: amount }) => `${of.name} ${String(amount)}`).join(', ');
 
-const share = (value: number | null): string => (value === null ? 'undefined' : `${String(value)}%`);
+const share = (value: number | 'undefined'): string =>
+  value === 'undefined' ? 'undefined' : `${String(value)}%`;
+
+const names = (refs: readonly Ref[]): string => refs.map(({ name }) => name).join(', ');
 
 function incomeLines(expectation: IncomeExpectation): readonly string[] {
   const { accounts, groups, revenue, expense, netIncome, shares, absent, ungrouped } = expectation;
@@ -93,12 +110,10 @@ function incomeLines(expectation: IncomeExpectation): readonly string[] {
     ...(shares === undefined
       ? []
       : [
-          `Shares: ${Object.entries(shares)
-            .map(([name, value]) => `${name} ${share(value)}`)
-            .join(', ')}`,
+          `Shares: ${shares.map((each) => `${each.of.name} ${share(each.share)}`).join(', ')}`,
         ]),
-    ...(absent === undefined ? [] : [`Not shown: ${absent.join(', ')}`]),
-    ...(ungrouped === undefined ? [] : [`Shown outside any group: ${ungrouped.join(', ')}`]),
+    ...(absent === undefined ? [] : [`Not shown: ${names(absent)}`]),
+    ...(ungrouped === undefined ? [] : [`Shown outside any group: ${names(ungrouped)}`]),
   ];
 }
 
@@ -113,7 +128,7 @@ export function describeExpectation(expectation: Expectation): readonly string[]
       return [
         `Assets and liabilities on ${expectation.on}`,
         ...(expectation.accounts === undefined ? [] : [`  Balances: ${amounts(expectation.accounts)}`]),
-        ...(expectation.absent === undefined ? [] : [`  Not shown: ${expectation.absent.join(', ')}`]),
+        ...(expectation.absent === undefined ? [] : [`  Not shown: ${names(expectation.absent)}`]),
       ];
     case 'trend':
       return [
@@ -124,10 +139,12 @@ export function describeExpectation(expectation: Expectation): readonly string[]
         ),
       ];
     case 'search': {
-      const criteria = (['from', 'to', 'account', 'title', 'memo'] as const)
-        .filter((key) => expectation[key] !== undefined)
-        .map((key) => `${key} ${JSON.stringify(expectation[key])}`)
-        .join(', ');
+      const criteria = [
+        ...(['from', 'to', 'title', 'memo'] as const)
+          .filter((key) => expectation[key] !== undefined)
+          .map((key) => `${key} ${JSON.stringify(expectation[key])}`),
+        ...(expectation.account === undefined ? [] : [`account ${JSON.stringify(expectation.account.name)}`]),
+      ].join(', ');
       return [
         `Entry search ${criteria === '' ? 'with no criteria' : criteria}, latest day first`,
         ...(expectation.entries.length === 0

@@ -241,6 +241,7 @@ export const korean: Vocabulary = {
     belowSpendingEntry: '돌려받은 지출',
     coffee: '커피',
     coffeeLower: '커피',
+    coffeeNearMiss: '커피콩',
     orderedSpending: '순서 확인용 지출',
     orderFirst: '늦은 날, 먼저 입력',
     orderMiddle: '중간 날',

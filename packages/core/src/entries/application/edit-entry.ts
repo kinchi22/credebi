@@ -1,9 +1,9 @@
 import { ok, type DomainError, type EntryId, type Result } from '@repo/contracts';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
-import { changesEntry } from '../domain/correction';
-import { makePostedEntry, type Entry, type EntryDraft } from '../domain/entry';
-import { makeReversal, reversedAlready } from '../domain/reversal';
+import { changesEntry, makeCorrection } from '../domain/correction';
+import { type Entry, type EntryDraft } from '../domain/entry';
+import { reversedAlready } from '../domain/reversal';
 import { type EntryRepository } from '../ports/entry-repository';
 import { type UnitOfWork } from '../ports/unit-of-work';
 
@@ -51,24 +51,24 @@ export function createEditEntry({
       return chart;
     }
 
-    const createdAt = now();
-    const replacement = makePostedEntry(
+    const correction = makeCorrection(
+      entry,
       draft,
-      { id: newEntryId(), createdAt, enteredAt: entry.enteredAt },
+      { replacement: newEntryId(), reversal: newEntryId() },
+      now(),
       chart.value.accounts,
     );
-    if (!replacement.ok) {
-      return replacement;
+    if (!correction.ok) {
+      return correction;
     }
-
-    const reversal = makeReversal(entry, { id: newEntryId(), createdAt, enteredAt: createdAt });
+    const { reversal, replacement } = correction.value;
     return unitOfWork.run(async (transactional) => {
       const reversing = await transactional.saveReversal(userId.value, reversal);
       if (!reversing.ok) {
         return reversing;
       }
-      const saved = await transactional.save(userId.value, replacement.value);
-      return saved.ok ? replacement : saved;
+      const saved = await transactional.save(userId.value, replacement);
+      return saved.ok ? ok(replacement) : saved;
     });
   };
 }

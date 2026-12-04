@@ -1,6 +1,14 @@
-import { err, ok, type DomainError, type Money, type Result, type Side } from '@repo/contracts';
+import { domainError, err, ok, type DomainError, type Money, type Result, type Side } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
-import { daysAfter, makePostedEntry, makeReversal, type Entry, type Reversal } from '@repo/core/entries';
+import {
+  daysAfter,
+  makeCorrection,
+  makePostedEntry,
+  makeReversal,
+  reversedAlready,
+  type Entry,
+  type Reversal,
+} from '@repo/core/entries';
 import { MONEY_ZERO, addMoney, money, negateMoney, sumMoney } from '@repo/core/money';
 import { type LogicalIds } from './logical-ids';
 import { type Random } from './random';
@@ -107,11 +115,26 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     return entry.value;
   };
 
+  const reversedIds = new Set<string>();
+
+  const refused = (entry: Entry): DomainError | undefined => {
+    if ('reverses' in entry) {
+      return domainError('CONFLICT', `Entry ${entry.id} is a Reversal, and a Reversal is never reversed.`);
+    }
+    return reversedIds.has(entry.id) ? reversedAlready(entry.id).error : undefined;
+  };
+
   const reverse = (entry: Entry, at: Date): Reversal | undefined => {
     if (failure !== undefined) {
       return undefined;
     }
+    const refusal = refused(entry);
+    if (refusal !== undefined) {
+      failure = refusal;
+      return undefined;
+    }
     const reversal = makeReversal(entry, { id: ids.newEntryId(), createdAt: at, enteredAt: at });
+    reversedIds.add(entry.id);
     record(reversal);
     return reversal;
   };
@@ -120,18 +143,26 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     if (failure !== undefined) {
       return undefined;
     }
-    const replacement = makePostedEntry(
-      drafted(posting),
-      { id: ids.newEntryId(), createdAt: at, enteredAt: entry.enteredAt },
-      accounts,
-    );
-    if (!replacement.ok) {
-      failure = replacement.error;
+    const refusal = refused(entry);
+    if (refusal !== undefined) {
+      failure = refusal;
       return undefined;
     }
-    reverse(entry, at);
-    record(replacement.value);
-    return replacement.value;
+    const correction = makeCorrection(
+      entry,
+      drafted(posting),
+      { replacement: ids.newEntryId(), reversal: ids.newEntryId() },
+      at,
+      accounts,
+    );
+    if (!correction.ok) {
+      failure = correction.error;
+      return undefined;
+    }
+    reversedIds.add(entry.id);
+    record(correction.value.reversal);
+    record(correction.value.replacement);
+    return correction.value.replacement;
   };
 
   return {

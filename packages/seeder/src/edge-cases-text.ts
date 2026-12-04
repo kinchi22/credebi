@@ -1,5 +1,6 @@
 import { DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from '@repo/core/accounts';
 import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '@repo/core/entries';
+import { total } from './edge-catalog';
 import { type SharedCase } from './edge-spec';
 import { VOCABULARY } from './vocabulary';
 
@@ -25,7 +26,7 @@ export const LONG_TEXT: SharedCase = {
     const account = book.account('expense', name, { description });
     book.move('2025-07-05', title, account, wallet, 12, { memo });
     return [
-      { kind: 'income', from: '2025-07-01', to: '2025-07-31', accounts: { [name]: 12 }, expense: 12 },
+      { kind: 'income', from: '2025-07-01', to: '2025-07-31', accounts: [total(account, 12)], expense: 12 },
       { kind: 'search', title, entries: [{ date: '2025-07-05', title, total: 12 }] },
       {
         kind: 'search',
@@ -52,7 +53,7 @@ export const MULTILINGUAL_TEXT: SharedCase = {
     const account = book.account('expense', name);
     book.move('2025-08-08', title, account, wallet, 7, { memo });
     return [
-      { kind: 'income', from: '2025-08-01', to: '2025-08-31', accounts: { [name]: 7 }, expense: 7 },
+      { kind: 'income', from: '2025-08-01', to: '2025-08-31', accounts: [total(account, 7)], expense: 7 },
       { kind: 'search', title, entries: [{ date: '2025-08-08', title, total: 7 }] },
       { kind: 'search', memo: ARABIC_GREETING, entries: [{ date: '2025-08-08', title, total: 7 }] },
       { kind: 'search', memo: FAMILY_EMOJI, entries: [{ date: '2025-08-08', title, total: 7 }] },

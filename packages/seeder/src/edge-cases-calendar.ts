@@ -1,5 +1,6 @@
 import { daysAfter } from '@repo/core/entries';
 import { instant } from './edge-book';
+import { total } from './edge-catalog';
 import { type OwnCase, type SharedCase } from './edge-spec';
 
 export const LEAP_DAY: SharedCase = {
@@ -18,7 +19,7 @@ export const LEAP_DAY: SharedCase = {
         kind: 'income',
         from: '2024-02-29',
         to: '2024-02-29',
-        accounts: { [spending.name]: 20, [income.name]: 500 },
+        accounts: [total(spending, 20), total(income, 500)],
         revenue: 500,
         expense: 20,
         netIncome: 480,
@@ -27,7 +28,7 @@ export const LEAP_DAY: SharedCase = {
         kind: 'income',
         from: '2024-02-01',
         to: '2024-02-29',
-        accounts: { [spending.name]: 30, [income.name]: 600 },
+        accounts: [total(spending, 30), total(income, 600)],
         revenue: 600,
         expense: 30,
         netIncome: 570,
@@ -36,7 +37,7 @@ export const LEAP_DAY: SharedCase = {
         kind: 'income',
         from: '2024-03-01',
         to: '2024-03-31',
-        accounts: { [spending.name]: 40, [income.name]: 0 },
+        accounts: [total(spending, 40), total(income, 0)],
         revenue: 0,
         expense: 40,
         netIncome: -40,
@@ -45,7 +46,7 @@ export const LEAP_DAY: SharedCase = {
         kind: 'search',
         from: '2024-02-29',
         to: '2024-02-29',
-        account: spending.name,
+        account: spending,
         entries: [{ date: '2024-02-29', title: lunch, total: 20 }],
       },
     ];
@@ -61,14 +62,14 @@ export const NON_LEAP_FEBRUARY: SharedCase = {
     book.move('2025-02-28', before, spending, wallet, 15);
     book.move('2025-03-01', after, spending, wallet, 25);
     return [
-      { kind: 'income', from: '2025-02-01', to: '2025-02-28', accounts: { [spending.name]: 15 }, expense: 15 },
-      { kind: 'income', from: '2025-03-01', to: '2025-03-31', accounts: { [spending.name]: 25 }, expense: 25 },
-      { kind: 'income', from: '2025-02-28', to: '2025-03-01', accounts: { [spending.name]: 40 }, expense: 40 },
+      { kind: 'income', from: '2025-02-01', to: '2025-02-28', accounts: [total(spending, 15)], expense: 15 },
+      { kind: 'income', from: '2025-03-01', to: '2025-03-31', accounts: [total(spending, 25)], expense: 25 },
+      { kind: 'income', from: '2025-02-28', to: '2025-03-01', accounts: [total(spending, 40)], expense: 40 },
       {
         kind: 'search',
         from: '2025-02-28',
         to: '2025-03-01',
-        account: spending.name,
+        account: spending,
         entries: [
           { date: '2025-03-01', title: after, total: 25 },
           { date: '2025-02-28', title: before, total: 15 },
@@ -85,9 +86,9 @@ export const MONTH_BOUNDARY: SharedCase = {
     book.move('2024-04-30', text('monthEnd'), spending, wallet, 30);
     book.move('2024-05-01', text('monthStart'), spending, wallet, 50);
     return [
-      { kind: 'income', from: '2024-04-01', to: '2024-04-30', accounts: { [spending.name]: 30 }, expense: 30 },
-      { kind: 'income', from: '2024-05-01', to: '2024-05-31', accounts: { [spending.name]: 50 }, expense: 50 },
-      { kind: 'income', from: '2024-04-30', to: '2024-05-01', accounts: { [spending.name]: 80 }, expense: 80 },
+      { kind: 'income', from: '2024-04-01', to: '2024-04-30', accounts: [total(spending, 30)], expense: 30 },
+      { kind: 'income', from: '2024-05-01', to: '2024-05-31', accounts: [total(spending, 50)], expense: 50 },
+      { kind: 'income', from: '2024-04-30', to: '2024-05-01', accounts: [total(spending, 80)], expense: 80 },
     ];
   },
 };
@@ -99,9 +100,9 @@ export const YEAR_BOUNDARY: SharedCase = {
     book.move('2024-12-31', text('yearEnd'), spending, wallet, 60);
     book.move('2025-01-01', text('yearStart'), spending, wallet, 70);
     return [
-      { kind: 'income', from: '2024-12-01', to: '2024-12-31', accounts: { [spending.name]: 60 }, expense: 60 },
-      { kind: 'income', from: '2025-01-01', to: '2025-01-31', accounts: { [spending.name]: 70 }, expense: 70 },
-      { kind: 'income', from: '2024-12-31', to: '2025-01-01', accounts: { [spending.name]: 130 }, expense: 130 },
+      { kind: 'income', from: '2024-12-01', to: '2024-12-31', accounts: [total(spending, 60)], expense: 60 },
+      { kind: 'income', from: '2025-01-01', to: '2025-01-31', accounts: [total(spending, 70)], expense: 70 },
+      { kind: 'income', from: '2024-12-31', to: '2025-01-01', accounts: [total(spending, 130)], expense: 130 },
     ];
   },
 };
@@ -129,17 +130,17 @@ export const FUTURE_AND_BACKDATED: OwnCase = {
     book.move(at(1), next, spending, wallet, 15, { memo: text('scheduledMemo') });
     book.move(at(120), later, spending, wallet, 25);
     return [
-      { kind: 'balances', on: opened, accounts: { [wallet.name]: 100 } },
-      { kind: 'balances', on: billed, accounts: { [wallet.name]: 65 } },
-      { kind: 'balances', on: referenceDate, accounts: { [wallet.name]: 65 } },
-      { kind: 'balances', on: at(1), accounts: { [wallet.name]: 50 } },
-      { kind: 'balances', on: at(120), accounts: { [wallet.name]: 25 } },
-      { kind: 'income', from: billed, to: billed, accounts: { [spending.name]: 35 } },
-      { kind: 'income', from: at(1), to: at(120), accounts: { [spending.name]: 40 } },
+      { kind: 'balances', on: opened, accounts: [total(wallet, 100)] },
+      { kind: 'balances', on: billed, accounts: [total(wallet, 65)] },
+      { kind: 'balances', on: referenceDate, accounts: [total(wallet, 65)] },
+      { kind: 'balances', on: at(1), accounts: [total(wallet, 50)] },
+      { kind: 'balances', on: at(120), accounts: [total(wallet, 25)] },
+      { kind: 'income', from: billed, to: billed, accounts: [total(spending, 35)] },
+      { kind: 'income', from: at(1), to: at(120), accounts: [total(spending, 40)] },
       {
         kind: 'search',
         from: at(1),
-        account: spending.name,
+        account: spending,
         entries: [
           { date: at(120), title: later, total: 25 },
           { date: at(1), title: next, total: 15 },
@@ -148,7 +149,7 @@ export const FUTURE_AND_BACKDATED: OwnCase = {
       {
         kind: 'search',
         to: referenceDate,
-        account: spending.name,
+        account: spending,
         entries: [{ date: billed, title: backdated, total: 35 }],
       },
     ];

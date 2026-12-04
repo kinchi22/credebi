@@ -15,7 +15,7 @@ import {
   type AccountGroup,
   type Chart,
 } from '@repo/core/accounts';
-import { type Entry } from '@repo/core/entries';
+import { type Entry, type Reversal } from '@repo/core/entries';
 import { type LogicalBooks } from './books';
 import { createLedger, type Ledger, type Posting } from './ledger';
 import { createLogicalIds } from './logical-ids';
@@ -48,7 +48,7 @@ export type Extras = {
 
 export type Change = {
   readonly date?: string;
-  readonly amount: number;
+  readonly lines: readonly Line[];
 };
 
 export type Taken = {
@@ -71,7 +71,7 @@ export type Book = {
     amount: number,
     extras?: Extras,
   ) => Entry;
-  readonly reverse: (entry: Entry, at: Date) => void;
+  readonly reverse: (entry: Entry, at: Date) => Reversal;
   readonly correct: (entry: Entry, change: Change, at: Date) => Entry;
   readonly take: () => Taken;
   readonly finish: () => LogicalBooks;
@@ -82,10 +82,6 @@ export const debit = (account: Account, amount: number): Line => ({ account, sid
 export const credit = (account: Account, amount: number): Line => ({ account, side: 'credit', amount });
 
 export const instant = (day: string, time = '09:00'): Date => new Date(`${day}T${time}:00.000Z`);
-
-const absent = (account: string): never => {
-  throw new BuildFailure(domainError('INVALID_INPUT', `The book holds no Account ${account}.`));
-};
 
 const unwrapped = <Value>(result: Result<Value, DomainError>): Value => {
   if (!result.ok) {
@@ -128,7 +124,7 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
     ...(extras.enteredAt === undefined ? {} : { enteredAt: extras.enteredAt }),
   });
 
-  const posted = (entry: Entry | undefined): Entry => {
+  const posted = <Made extends Entry>(entry: Made | undefined): Made => {
     if (entry === undefined) {
       unwrapped(ledger.finish());
       throw new BuildFailure(domainError('INVALID_INPUT', 'The Entry was not posted.'));
@@ -170,23 +166,12 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
     entry,
     move: (date, title, from, to, amount, extras = {}) =>
       entry(date, title, [debit(from, amount), credit(to, amount)], extras),
-    reverse: (reversed, at) => {
-      posted(ledger.reverse(reversed, at));
-    },
-    correct: (corrected, { date, amount }, at) =>
+    reverse: (reversed, at) => posted(ledger.reverse(reversed, at)),
+    correct: (corrected, { date, lines }, at) =>
       posted(
         ledger.correct(
           corrected,
-          posting(
-            date ?? corrected.entryDate,
-            corrected.title,
-            corrected.lines.map((line) => ({
-              account: accounts.find(({ id }) => id === line.account) ?? absent(line.account),
-              side: line.side,
-              amount,
-            })),
-            { memo: corrected.memo },
-          ),
+          posting(date ?? corrected.entryDate, corrected.title, lines, { memo: corrected.memo }),
           at,
         ),
       ),

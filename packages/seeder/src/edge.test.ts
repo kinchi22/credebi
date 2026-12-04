@@ -4,18 +4,24 @@ import { isActiveOn, type Account } from '@repo/core/accounts';
 import {
   MEMO_MAX_LENGTH,
   TITLE_MAX_LENGTH,
-  daysAfter,
-  makeReversal,
   type Entry,
 } from '@repo/core/entries';
+import { sumMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { generateEdge, OWN_CASES, SHARED_CASES, type EdgeBooks } from './edge';
-import { EDGE_PARTS, formatCatalog, type Case } from './edge-catalog';
+import { EDGE_PARTS, formatCatalog, type Case, type EdgePart } from './edge-catalog';
 import { fitted } from './edge-cases-text';
 import { digestOfScenario, generateBooks, seedUserParts } from './generate';
 import { type RunParameters } from './scenario';
 import { VOCABULARY } from './vocabulary';
 import { EDGE_TEXT_KEYS } from './vocabulary-types';
+
+function must<Value>(value: Value | undefined, what: string): Value {
+  if (value === undefined) {
+    throw new Error(`Expected ${what}`);
+  }
+  return value;
+}
 
 const LANGUAGES = ['en', 'ko', 'ja'] as const satisfies readonly Language[];
 
@@ -101,8 +107,8 @@ describe('the Edge Cases books', () => {
   });
 
   it('refuse a Seed User the Scenario does not hold', () => {
-    expect(generateBooks(parameters(), 'no-such-case').ok).toBe(false);
     expect(generateBooks({ ...parameters(), scenario: 'typical' }, 'large-amounts').ok).toBe(false);
+    expect(generateBooks({ ...parameters(), scenario: 'empty' }, 'sparse-time-series').ok).toBe(false);
   });
 
   describe.each(LANGUAGES)('in %s', (language) => {
@@ -112,13 +118,11 @@ describe('the Edge Cases books', () => {
       for (const { books } of parts) {
         const accounts = new Map(accountsOf(books).map((account) => [account.id, account]));
         for (const entry of books.entries) {
-          const sum = (side: 'debit' | 'credit'): number =>
-            entry.lines
-              .filter((line) => line.side === side)
-              .reduce((total, line) => total + line.amount, 0);
+          const sum = (side: 'debit' | 'credit') =>
+            sumMoney(entry.lines.filter((line) => line.side === side).map((line) => line.amount));
           expect(entry.lines.length).toBeGreaterThanOrEqual(2);
-          expect(sum('debit')).toBe(sum('credit'));
-          expect(entry.total).toBe(sum('debit'));
+          expect(sum('debit')).toEqual({ ok: true, value: entry.total });
+          expect(sum('credit')).toEqual({ ok: true, value: entry.total });
           for (const line of entry.lines) {
             const account = accounts.get(line.account);
             expect(account !== undefined && isActiveOn(account, entry.entryDate)).toBe(true);
@@ -157,61 +161,68 @@ describe('the Edge Cases books', () => {
       }
       return found;
     };
-    const entriesOf = (part: string | undefined): readonly Entry[] =>
-      parts.find((each) => each.part === part)?.books.entries ?? [];
-    const titled = (entries: readonly Entry[], title: string): readonly Entry[] =>
-      entries.filter((entry) => entry.title === title);
+    const entriesOf = (part: EdgePart | undefined): readonly Entry[] =>
+      must(
+        parts.find((each) => each.part === part),
+        'the books of the Seed User',
+      ).books.entries;
 
-    it('link a Reversal to the Entry it reverses for each deletion and each step of a Correction', () => {
+    it('link each Reversal to the Entry it reverses, with the sides swapped, on the same day', () => {
       const entries = entriesOf(undefined);
       const reversals = entries.filter((entry) => 'reverses' in entry);
 
+      expect(reversals).toHaveLength(7);
       for (const reversal of reversals) {
-        const reversed = entries.find(
-          (entry) => 'reverses' in reversal && entry.id === reversal.reverses,
+        const reversed = must(
+          entries.find((entry) => 'reverses' in reversal && entry.id === reversal.reverses),
+          'the reversed Entry',
         );
-        expect(reversed).toBeDefined();
-        expect(reversal).toMatchObject(
-          makeReversal(reversed as Entry, {
-            id: reversal.id,
-            createdAt: reversal.createdAt,
-            enteredAt: reversal.enteredAt,
-          }),
+        expect(reversal.entryDate).toBe(reversed.entryDate);
+        expect(reversal.total).toBe(reversed.total);
+        expect(
+          reversal.lines.map((line) => [line.account, line.amount, line.side]),
+        ).toEqual(
+          reversed.lines.map((line) => [line.account, line.amount, line.side === 'debit' ? 'credit' : 'debit']),
         );
+        expect(reversal.enteredAt.getTime()).toBeGreaterThan(reversed.enteredAt.getTime());
       }
-      expect(reversals).toHaveLength(2 + 4);
+      expect(new Set(reversals.map((reversal) => 'reverses' in reversal && reversal.reverses)).size).toBe(7);
     });
 
-    it('keep the Entered at of the first Entry on the replacement of a Correction', () => {
+    it('keep the Entered at of the first Entry on the replacement of every Correction', () => {
       const entries = entriesOf(undefined);
-      const replacements = titled(entries, VOCABULARY.en.edge.chainBill).filter(
-        (entry) => !('reverses' in entry),
-      );
+      const reversals = entries.filter((entry) => 'reverses' in entry);
+      let corrections = 0;
 
-      expect(replacements).toHaveLength(3);
-      for (const replacement of replacements) {
-        expect(replacement.enteredAt).toEqual(replacements[0]?.enteredAt);
+      for (const reversal of reversals) {
+        const replacement = entries.find(
+          (entry) => !('reverses' in entry) && entry.createdAt.getTime() === reversal.createdAt.getTime(),
+        );
+        if (replacement !== undefined) {
+          corrections += 1;
+          const reversed = must(
+            entries.find((entry) => 'reverses' in reversal && entry.id === reversal.reverses),
+            'the reversed Entry',
+          );
+          expect(replacement.enteredAt).toEqual(reversed.enteredAt);
+          expect(replacement.createdAt.getTime()).toBeGreaterThan(reversed.createdAt.getTime());
+        }
       }
-      const stamped = titled(entries, VOCABULARY.en.edge.chainBill).filter((entry) => 'reverses' in entry);
-      for (const reversal of stamped) {
-        expect(reversal.enteredAt.getTime()).toBeGreaterThan(replacements[0]?.enteredAt.getTime() ?? 0);
-      }
+      expect(corrections).toBe(5);
     });
 
     it('enter a backdated Entry long after its day and a future Entry before the reference date', () => {
-      const entries = entriesOf('future-and-backdated');
-      const backdated = titled(entries, VOCABULARY.en.edge.backdatedBill);
-      const scheduled = [VOCABULARY.en.edge.futureBill, VOCABULARY.en.edge.laterBill].flatMap((title) =>
-        titled(entries, title),
+      const entries = entriesOf('future-and-backdated').toSorted((first, second) =>
+        first.entryDate.localeCompare(second.entryDate),
       );
 
-      expect(backdated).toHaveLength(1);
-      for (const entry of backdated) {
-        expect(daysAfter(entry.entryDate, 300) < entry.enteredAt.toISOString().slice(0, 10)).toBe(true);
-      }
-      expect(scheduled).toHaveLength(2);
-      for (const entry of scheduled) {
-        expect(entry.entryDate > '2026-12-04').toBe(true);
+      expect(entries.map((entry) => [entry.entryDate, entry.enteredAt.toISOString().slice(0, 10)])).toEqual([
+        ['2025-10-30', '2026-12-03'],
+        ['2025-11-09', '2026-12-03'],
+        ['2026-12-05', entries[2]?.enteredAt.toISOString().slice(0, 10)],
+        ['2027-04-03', entries[3]?.enteredAt.toISOString().slice(0, 10)],
+      ]);
+      for (const entry of entries.slice(2)) {
         expect(entry.enteredAt.toISOString().slice(0, 10) < '2026-12-04').toBe(true);
       }
     });
@@ -219,9 +230,7 @@ describe('the Edge Cases books', () => {
     it('count from the reference date for the days that depend on it', () => {
       const days = caseOf('future-and-backdated').days;
 
-      expect(days).toContain(daysAfter('2026-12-04', 1));
-      expect(days).toContain(daysAfter('2026-12-04', 120));
-      expect(days).toContain(daysAfter('2026-12-04', -390));
+      expect(days).toEqual(['2025-10-30', '2025-11-09', '2026-12-05', '2027-04-03']);
     });
 
     it('reach the largest and smallest amount, four lines in an Entry, and the longest Title and memo', () => {

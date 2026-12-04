@@ -6,7 +6,7 @@ import { createLogicalIds } from './logical-ids';
 import { type RunParameters, type ScenarioName } from './scenario';
 import { startingChartCopy } from './starting-copy';
 import { generateEdge } from './edge';
-import { EDGE_PARTS } from './edge-catalog';
+import { EDGE_PARTS, type EdgePart } from './edge-catalog';
 import { generateTypical } from './typical';
 
 const GENERATORS: Readonly<
@@ -25,12 +25,12 @@ const GENERATORS: Readonly<
   typical: generateTypical,
 };
 
-export const seedUserParts = (scenario: ScenarioName): readonly (string | undefined)[] =>
+export const seedUserParts = (scenario: ScenarioName): readonly (EdgePart | undefined)[] =>
   scenario === 'edge' ? [undefined, ...EDGE_PARTS] : [undefined];
 
 export function generateBooks(
   parameters: RunParameters,
-  part?: string,
+  part?: EdgePart,
 ): Result<LogicalBooks, DomainError> {
   if (parameters.scenario === 'edge') {
     const generated = generateEdge(parameters);
@@ -39,7 +39,7 @@ export function generateBooks(
     }
     const found = generated.value.parts.find((each) => each.part === part);
     return found === undefined
-      ? err(domainError('INVALID_INPUT', `The Edge Cases Scenario holds no Seed User named ${String(part)}.`))
+      ? err(domainError('INVALID_INPUT', `The Edge Cases books hold no Seed User named ${String(part)}.`))
       : ok(found.books);
   }
   if (part !== undefined) {
@@ -60,5 +60,5 @@ export function digestOfScenario(parameters: RunParameters): Result<string, Doma
     }
     digests.push(digestOf(books.value));
   }
-  return ok(digests.length === 1 ? (digests[0] ?? '') : createHash('sha256').update(digests.join('\n')).digest('hex'));
+  return ok(digests.length === 1 ? digests.join('') : createHash('sha256').update(digests.join('\n')).digest('hex'));
 }

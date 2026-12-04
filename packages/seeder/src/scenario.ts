@@ -1,10 +1,11 @@
 import { languageSchema, type Language } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
+import { type EdgePart } from './edge-catalog';
 
 export const SCENARIOS = {
   empty: { version: 1 },
   typical: { version: 3 },
-  edge: { version: 1 },
+  edge: { version: 2 },
 } as const;
 
 export type ScenarioName = keyof typeof SCENARIOS;
@@ -22,7 +23,7 @@ export type RunParameters = {
 
 export const SEED_SUBJECT_PREFIX = 'seed-';
 
-export const seedSubject = (scenario: ScenarioName, language: Language, part?: string): string =>
+export const seedSubject = (scenario: ScenarioName, language: Language, part?: EdgePart): string =>
   `${SEED_SUBJECT_PREFIX}${scenario}-${part === undefined ? '' : `${part}-`}${language}`;
 
 export const runRecord = (parameters: RunParameters): string => JSON.stringify(parameters);
@@ -61,7 +62,7 @@ export function differences(stored: RunParameters, wanted: RunParameters): reado
 
 export type SeedRequest = {
   readonly reset: boolean;
-  readonly part?: string;
+  readonly part?: EdgePart;
   readonly scenario: ScenarioName;
   readonly seed: number;
   readonly referenceDate: string | undefined;

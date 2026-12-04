@@ -1,13 +1,20 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type UserId } from '@repo/contracts';
+import {
+  userIdSchema,
+  type AccountGroupId,
+  type AccountId,
+  type Language,
+  type UserId,
+} from '@repo/contracts';
 import {
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
   createSearchEntries,
   shareOfTotal,
-  type StatementRow,
+  type StatementAccount,
+  type StatementGroup,
   type StatementSection,
 } from '@repo/core/entries';
 import { type LogFields, type Logger } from '@repo/core/logging';
@@ -18,8 +25,8 @@ import {
 import { createDatabase, schema } from '@repo/db';
 import { parseRequest } from './cli';
 import { generateEdge } from './edge';
-import { type Expectation } from './edge-catalog';
-import { uuidIdentifiers } from './identifiers';
+import { type Expectation, type Ref } from './edge-catalog';
+import { uuidIdentifiers, type Identifiers } from './identifiers';
 import { runSeed, type SeedDependencies } from './run';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
@@ -32,6 +39,7 @@ if (databaseUrl === undefined) {
 
 const NOW = new Date('2026-12-04T10:00:00.000Z');
 const REFERENCE_DATE = '2026-12-04';
+const LANGUAGES = ['en', 'ko', 'ja'] as const satisfies readonly Language[];
 const logged: LogFields[] = [];
 const logger: Logger = {
   error: (fields) => {
@@ -47,6 +55,87 @@ const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries, account
 const getTrend = createGetAssetsAndLiabilitiesTrend({ entries, accounts });
 const searchEntries = createSearchEntries({ entries, accounts });
 
+function must<Value>(value: Value | undefined, what: string): Value {
+  if (value === undefined) {
+    throw new Error(`Expected ${what}`);
+  }
+  return value;
+}
+
+function edgeOf(language: Language) {
+  const generated = generateEdge({ seed: 1, referenceDate: REFERENCE_DATE, language });
+  if (!generated.ok) {
+    throw new Error(generated.error.message);
+  }
+  return generated.value;
+}
+
+const EDGES = LANGUAGES.map((language) => ({ language, ...edgeOf(language) }));
+
+type Issued = {
+  readonly identifiers: Identifiers;
+  readonly accounts: AccountId[];
+  readonly groups: AccountGroupId[];
+};
+
+function issuing(): Issued {
+  const issued: Issued = {
+    accounts: [],
+    groups: [],
+    identifiers: {
+      ...uuidIdentifiers,
+      newAccountId: () => {
+        const id = uuidIdentifiers.newAccountId();
+        issued.accounts.push(id);
+        return id;
+      },
+      newAccountGroupId: () => {
+        const id = uuidIdentifiers.newAccountGroupId();
+        issued.groups.push(id);
+        return id;
+      },
+    },
+  };
+  return issued;
+}
+
+const stored = new Map<string, ReadonlyMap<string, string>>();
+
+function requestsOf(argv: readonly string[]) {
+  const requests = parseRequest(argv);
+  if (!requests.ok) {
+    throw new Error(requests.error.message);
+  }
+  return requests.value;
+}
+
+async function seedEdge(argv: readonly string[], language: Language): Promise<void> {
+  const requests = requestsOf(['edge', '--date', REFERENCE_DATE, '--locale', language, ...argv]);
+  const { parts } = must(
+    EDGES.find((each) => each.language === language),
+    'the books of the Language',
+  );
+  for (const request of requests) {
+    const issued = issuing();
+    const report = await runSeed(request, { ...dependencies, identifiers: issued.identifiers });
+    if (!report.ok) {
+      throw new Error(report.error.message);
+    }
+    const { books } = must(
+      parts.find((each) => each.part === request.part),
+      'the books of the Seed User',
+    );
+    const ids = new Map<string, string>();
+    for (const [index, account] of books.added.accounts.entries()) {
+      ids.set(account.id, must(issued.accounts[books.starting.accounts.length + index], 'an Account id'));
+    }
+    for (const [index, group] of books.added.groups.entries()) {
+      ids.set(group.id, must(issued.groups[books.starting.groups.length + index], 'a group id'));
+    }
+    stored.set(report.value.identifier, ids);
+  }
+}
+
 const dependencies: SeedDependencies = {
   databaseUrl,
   logger,
@@ -54,70 +143,51 @@ const dependencies: SeedDependencies = {
   now: () => NOW,
 };
 
-const generated = generateEdge({ seed: 1, referenceDate: REFERENCE_DATE, language: 'en' });
-if (!generated.ok) {
-  throw new Error(generated.error.message);
-}
-const { cases } = generated.value;
-
-async function seedEdge(argv: readonly string[]) {
-  const requests = parseRequest(['edge', '--date', REFERENCE_DATE, ...argv]);
-  if (!requests.ok) {
-    throw new Error(requests.error.message);
-  }
-  const reports = [];
-  for (const each of requests.value) {
-    reports.push(await runSeed(each, dependencies));
-  }
-  return reports;
-}
-
 async function seededUser(identifier: string): Promise<UserId> {
   const [row] = await database
     .select({ userId: schema.identities.userId })
     .from(schema.identities)
     .where(eq(schema.identities.providerSubject, identifier));
-  if (row === undefined) {
-    throw new Error(`${identifier} was not seeded`);
-  }
-  return row.userId as UserId;
+  return userIdSchema.parse(must(row, `${identifier} to be seeded`).userId);
 }
 
 beforeAll(async () => {
   await database.execute(sql`truncate table users cascade`);
-  const reports = await seedEdge([]);
-  expect(reports.every((report) => report.ok)).toBe(true);
+  for (const language of LANGUAGES) {
+    await seedEdge([], language);
+  }
 });
 
 afterAll(async () => {
   await Promise.all([close(), entries.close(), accounts.close()]);
 });
 
-const accountsOf = (rows: readonly StatementRow[]) =>
-  rows.flatMap((row) => (row.kind === 'group' ? row.accounts : [row]));
+type Row = StatementAccount | StatementGroup;
 
-const namesOf = (rows: readonly StatementRow[]): readonly string[] => [
-  ...rows.map((row) => row.name),
-  ...accountsOf(rows).map((row) => row.name),
-];
+const idOf = (row: Row): string => (row.kind === 'group' ? row.group : row.account);
 
-const totalsOf = (section: StatementSection, names: Readonly<Record<string, number>>) =>
-  Object.fromEntries(
-    Object.keys(names).map((name) => [name, accountsOf(section.rows).find((row) => row.name === name)?.total]),
-  );
-
-function shareOf(sections: readonly StatementSection[], name: string): number | null {
+function located(
+  sections: readonly StatementSection[],
+  id: string,
+): { readonly row: Row; readonly section: StatementSection } | undefined {
   for (const section of sections) {
-    const row = [...section.rows, ...accountsOf(section.rows)].find((each) => each.name === name);
+    const row = section.rows
+      .flatMap((each): Row[] => (each.kind === 'group' ? [each, ...each.accounts] : [each]))
+      .find((each) => idOf(each) === id);
     if (row !== undefined) {
-      return shareOfTotal(row.total, section.total) ?? null;
+      return { row, section };
     }
   }
-  throw new Error(`No row named ${name}`);
+  return undefined;
 }
 
-async function check(userId: UserId, expectation: Expectation): Promise<void> {
+async function check(
+  userId: UserId,
+  ids: ReadonlyMap<string, string>,
+  expectation: Expectation,
+): Promise<void> {
   const auth = { userId };
+  const real = ({ id }: Ref): string => must(ids.get(id), `an id for ${id}`);
   switch (expectation.kind) {
     case 'income': {
       const result = await getIncomeStatement(auth, { from: expectation.from, to: expectation.to });
@@ -127,25 +197,10 @@ async function check(userId: UserId, expectation: Expectation): Promise<void> {
       }
       const { revenue, expense, netIncome } = result.value;
       const sections = [revenue, expense];
-      const named = expectation.accounts ?? {};
-      expect(
-        Object.fromEntries(
-          Object.keys(named).map((name) => [
-            name,
-            sections.map((section) => totalsOf(section, { [name]: 0 })[name]).find((total) => total !== undefined),
-          ]),
-        ),
-      ).toEqual(named);
-      const groups = expectation.groups ?? {};
-      expect(
-        Object.fromEntries(
-          Object.keys(groups).map((name) => [
-            name,
-            sections.flatMap((section) => section.rows).find((row) => row.kind === 'group' && row.name === name)
-              ?.total,
-          ]),
-        ),
-      ).toEqual(groups);
+      const { accounts: named = [], groups = [], shares = [], absent = [], ungrouped = [] } = expectation;
+      for (const { of, total } of [...named, ...groups]) {
+        expect(located(sections, real(of))?.row.total, of.name).toBe(total);
+      }
       if (expectation.revenue !== undefined) {
         expect(revenue.total).toBe(expectation.revenue);
       }
@@ -155,23 +210,21 @@ async function check(userId: UserId, expectation: Expectation): Promise<void> {
       if (expectation.netIncome !== undefined) {
         expect(netIncome).toBe(expectation.netIncome);
       }
-      for (const [name, share] of Object.entries(expectation.shares ?? {})) {
-        const actual = shareOf(sections, name);
-        if (share === null) {
-          expect(actual, name).toBeNull();
+      for (const { of, share } of shares) {
+        const found = must(located(sections, real(of)), of.name);
+        const actual = shareOfTotal(found.row.total, found.section.total);
+        if (share === 'undefined') {
+          expect(actual, of.name).toBeUndefined();
         } else {
-          expect(actual, name).toBeCloseTo(share, 9);
+          expect(actual, of.name).toBeCloseTo(share, 9);
         }
       }
-      const shown = sections.flatMap((section) => namesOf(section.rows));
-      for (const name of expectation.absent ?? []) {
-        expect(shown, name).not.toContain(name);
+      for (const of of absent) {
+        expect(located(sections, real(of)), of.name).toBeUndefined();
       }
-      const topLevel = sections.flatMap((section) =>
-        section.rows.filter((row) => row.kind === 'account').map((row) => row.name),
-      );
-      for (const name of expectation.ungrouped ?? []) {
-        expect(topLevel, name).toContain(name);
+      for (const of of ungrouped) {
+        const topLevel = sections.flatMap((section) => section.rows).map(idOf);
+        expect(topLevel, of.name).toContain(real(of));
       }
       return;
     }
@@ -182,18 +235,12 @@ async function check(userId: UserId, expectation: Expectation): Promise<void> {
         return;
       }
       const sections = [result.value.assets, result.value.liabilities];
-      const named = expectation.accounts ?? {};
-      expect(
-        Object.fromEntries(
-          Object.keys(named).map((name) => [
-            name,
-            sections.map((section) => totalsOf(section, { [name]: 0 })[name]).find((total) => total !== undefined),
-          ]),
-        ),
-      ).toEqual(named);
-      const shown = sections.flatMap((section) => namesOf(section.rows));
-      for (const name of expectation.absent ?? []) {
-        expect(shown, name).not.toContain(name);
+      const { accounts: named = [], absent = [] } = expectation;
+      for (const { of, total } of named) {
+        expect(located(sections, real(of))?.row.total, of.name).toBe(total);
+      }
+      for (const of of absent) {
+        expect(located(sections, real(of)), of.name).toBeUndefined();
       }
       return;
     }
@@ -206,97 +253,118 @@ async function check(userId: UserId, expectation: Expectation): Promise<void> {
       expect(result.value.months).toHaveLength(expectation.count);
       expect(result.value.recorded).toBe(true);
       for (const [month, expected] of Object.entries(expectation.months)) {
-        const found = result.value.months.find((each) => each.month === month);
-        expect({ month, found: found && { assets: found.totalAssets, liabilities: found.totalLiabilities, netWorth: found.netWorth } }).toEqual({
-          month,
-          found: expected,
-        });
+        const found = must(
+          result.value.months.find((each) => each.month === month),
+          `the month ${month}`,
+        );
+        expect({
+          assets: found.totalAssets,
+          liabilities: found.totalLiabilities,
+          netWorth: found.netWorth,
+        }).toEqual(expected);
       }
       return;
     }
     case 'search': {
       const { kind: _kind, entries: expected, account, ...criteria } = expectation;
-      const chart = await accounts.readChart(userId);
-      expect(chart.ok).toBe(true);
-      const id =
-        account === undefined || !chart.ok
-          ? undefined
-          : chart.value.accounts.find((each) => each.name === account)?.id;
-      expect(id !== undefined || account === undefined, `Account ${String(account)}`).toBe(true);
-      const result = await searchEntries(auth, { ...criteria, ...(id === undefined ? {} : { account: id }) });
+      const result = await searchEntries(auth, {
+        ...criteria,
+        ...(account === undefined ? {} : { account: real(account) }),
+      });
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.map((entry) => ({ date: entry.entryDate, title: entry.title, total: entry.total }))).toEqual(
-          expected,
-        );
+        expect(
+          result.value.map((entry) => ({ date: entry.entryDate, title: entry.title, total: entry.total })),
+        ).toEqual(expected);
       }
     }
   }
 }
 
-describe('the expected results of the Edge Cases catalog, read through the use cases', () => {
+describe.each(EDGES)('the expected results of the Edge Cases catalog in $language', ({ cases }) => {
   it.each(cases.map((each) => [each.id, each] as const))('%s', async (_id, each) => {
     const userId = await seededUser(each.seedUser);
+    const ids = must(stored.get(each.seedUser), `ids of ${each.seedUser}`);
 
     for (const expectation of each.expected) {
-      await check(userId, expectation);
+      await check(userId, ids, expectation);
     }
-  });
-
-  it('is complete: every Case in the catalog has a Seed User that was seeded', async () => {
-    const stored = await database.select({ subject: schema.identities.providerSubject }).from(schema.identities);
-
-    expect(new Set(cases.map((each) => each.seedUser))).toEqual(new Set(stored.map(({ subject }) => subject)));
   });
 });
 
 describe('seeding the Edge Cases Scenario', () => {
-  it('stores the Reversal of every deleted Entry and Correction against the Entry it reverses', async () => {
-    const [stored] = await database.execute<{ reversals: number; linked: number }>(sql`
-      select count(*)::int as reversals,
-             count(*) filter (where r.date_matches)::int as linked
-      from (
-        select e.id, (e.entry_date = o.entry_date) as date_matches
-        from entries e join entries o on o.id = e.reverses_entry_id
-      ) r
-    `).then((result) => result.rows);
+  it('seeds exactly the Seed Users the catalogs name', async () => {
+    const subjects = await database.select({ subject: schema.identities.providerSubject }).from(schema.identities);
 
-    expect(stored).toEqual({ reversals: 6, linked: 6 });
+    expect(new Set(subjects.map(({ subject }) => subject))).toEqual(
+      new Set(EDGES.flatMap(({ cases }) => cases.map((each) => each.seedUser))),
+    );
   });
 
-  it('stores the Entered at the catalog gives, a Correction keeping that of its first Entry', async () => {
-    const userId = await seededUser('seed-edge-en');
-    const stored = await database
-      .select({ title: schema.entries.title, enteredAt: schema.entries.enteredAt, entryDate: schema.entries.entryDate })
-      .from(schema.entries)
-      .where(eq(schema.entries.userId, userId));
-    const chain = stored.filter((row) => row.title === 'Bill corrected twice');
+  it('stores the Reversal of every deleted Entry and Correction against the Entry it reverses, on its day', async () => {
+    const result = await database.execute<{ reversals: number; sameDay: number }>(sql`
+      select count(*)::int as reversals,
+             count(*) filter (where e.entry_date = o.entry_date)::int as "sameDay"
+      from entries e join entries o on o.id = e.reverses_entry_id
+    `);
 
-    expect(chain).toHaveLength(5);
-    expect(new Set(chain.map((row) => row.enteredAt.getTime())).size).toBe(3);
-    const first = Math.min(...chain.map((row) => row.enteredAt.getTime()));
-    expect(chain.filter((row) => row.enteredAt.getTime() === first)).toHaveLength(3);
+    expect(result.rows).toEqual([{ reversals: 21, sameDay: 21 }]);
+  });
+
+  it('stores the Entered at and created at the books give, so a Correction keeps that of its first Entry', async () => {
+    for (const { language, parts } of EDGES) {
+      const { books } = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      );
+      const userId = await seededUser(`seed-edge-${language}`);
+      const rows = await database
+        .select({
+          date: schema.entries.entryDate,
+          title: schema.entries.title,
+          enteredAt: schema.entries.enteredAt,
+          createdAt: schema.entries.createdAt,
+        })
+        .from(schema.entries)
+        .where(eq(schema.entries.userId, userId));
+      const key = (date: string, title: string, enteredAt: Date, createdAt: Date): string =>
+        `${date}|${title}|${enteredAt.toISOString()}|${createdAt.toISOString()}`;
+
+      expect(rows.map((row) => key(row.date, row.title, row.enteredAt, row.createdAt)).toSorted()).toEqual(
+        books.entries
+          .map((entry) => key(entry.entryDate, entry.title, entry.enteredAt, entry.createdAt))
+          .toSorted(),
+      );
+    }
   });
 
   it('writes nothing when rerun with the same parameters', async () => {
     const before = await database.execute(sql`select count(*)::int as entries from entries`);
 
-    const reports = await seedEdge([]);
+    const outcomes = [];
+    for (const request of requestsOf(['edge', '--date', REFERENCE_DATE])) {
+      const report = await runSeed(request, dependencies);
+      outcomes.push(report.ok && report.value.outcome);
+    }
 
-    expect(reports.map((report) => report.ok && report.value.outcome)).toEqual(['exists', 'exists', 'exists', 'exists']);
-    expect(await database.execute(sql`select count(*)::int as entries from entries`)).toMatchObject({
-      rows: before.rows,
-    });
+    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists']);
+    expect((await database.execute(sql`select count(*)::int as entries from entries`)).rows).toEqual(before.rows);
   });
 
   it('stops on different parameters and resets every Seed User of the Scenario when asked', async () => {
-    const mismatched = await seedEdge(['--seed', '2']);
-    expect(mismatched.every((report) => !report.ok && report.error.code === 'CONFLICT')).toBe(true);
+    for (const request of requestsOf(['edge', '--date', REFERENCE_DATE, '--seed', '2'])) {
+      const report = await runSeed(request, dependencies);
+      expect(!report.ok && report.error.code).toBe('CONFLICT');
+    }
 
-    const reset = await seedEdge(['--seed', '2', '--reset']);
+    const outcomes = [];
+    for (const request of requestsOf(['edge', '--date', REFERENCE_DATE, '--seed', '2', '--reset'])) {
+      const report = await runSeed(request, dependencies);
+      outcomes.push(report.ok && report.value.outcome);
+    }
 
-    expect(reset.map((report) => report.ok && report.value.outcome)).toEqual(['reset', 'reset', 'reset', 'reset']);
-    const [users] = await database.execute<{ count: number }>(sql`select count(*)::int as count from users`).then((result) => result.rows);
-    expect(users?.count).toBe(4);
+    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset']);
+    const users = await database.execute<{ count: number }>(sql`select count(*)::int as count from users`);
+    expect(users.rows).toEqual([{ count: 12 }]);
   });
 });

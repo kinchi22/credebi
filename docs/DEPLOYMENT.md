@@ -569,7 +569,10 @@ pnpm db:seed all                                     # every Scenario but Large,
   is given. The seed does not change a Case's Accounts or days, only the time of
   day of an Entry whose Entered at the Case leaves open. Each expected result is
   a read through the Income statement, Assets and liabilities, its trend or
-  Entry search, and the integration tests assert every one of them. A feature
+  Entry search, and the integration tests assert every one of them, in `en`, `ko`
+  and `ja`. No use case returns a Share, because the app derives it from a
+  section's totals with `shareOfTotal`; the tests read the totals through the use
+  case and apply that function. A feature
   that brings a new corner case adds a Case there and raises the Scenario's
   version.
 - **Options.** `--seed` is an integer, default 1. `--date` is the reference date,

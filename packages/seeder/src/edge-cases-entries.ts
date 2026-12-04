@@ -1,9 +1,11 @@
 import { credit, debit, instant } from './edge-book';
+import { total } from './edge-catalog';
 import { type SharedCase } from './edge-spec';
 
 export const MULTI_LINE_ENTRIES: SharedCase = {
   id: 'multi-line-entries',
-  purpose: 'Entries of three and four lines: several debit lines against several credit lines, and against one.',
+  purpose:
+    'Entries of four lines: several debit lines against several credit lines, and against one, and the second corrected so that two of its four lines change.',
   build: ({ book, text, common: { wallet, income, spending } }) => {
     const tips = book.account('expense', text('tips'));
     const card = book.account('liability', text('splitCard'));
@@ -15,24 +17,31 @@ export const MULTI_LINE_ENTRIES: SharedCase = {
       [debit(spending, 70), debit(tips, 10), credit(wallet, 50), credit(card, 30)],
       { memo: text('splitMemo') },
     );
-    book.entry('2024-07-20', text('splitPay'), [
+    const pay = book.entry('2024-07-20', text('splitPay'), [
       debit(wallet, 770),
       debit(deductions, 200),
       debit(card, 30),
       credit(income, 1000),
     ]);
+    book.correct(
+      pay,
+      {
+        lines: [debit(wallet, 700), debit(deductions, 270), debit(card, 30), credit(income, 1000)],
+      },
+      instant('2024-07-21'),
+    );
     return [
       {
         kind: 'income',
         from: '2024-07-01',
         to: '2024-07-31',
-        accounts: { [spending.name]: 70, [tips.name]: 10, [deductions.name]: 200, [income.name]: 1000 },
+        accounts: [total(spending, 70), total(tips, 10), total(deductions, 270), total(income, 1000)],
         revenue: 1000,
-        expense: 280,
-        netIncome: 720,
+        expense: 350,
+        netIncome: 650,
       },
-      { kind: 'balances', on: '2024-07-19', accounts: { [card.name]: 30 } },
-      { kind: 'balances', on: '2024-07-31', accounts: { [card.name]: 0 } },
+      { kind: 'balances', on: '2024-07-19', accounts: [total(card, 30)] },
+      { kind: 'balances', on: '2024-07-31', accounts: [total(card, 0)] },
       {
         kind: 'search',
         title: dinner,
@@ -51,21 +60,29 @@ export const CORRECTIONS: SharedCase = {
     const moved = text('movedBill');
     const chain = text('chainBill');
     const first = book.move('2024-08-05', corrected, spending, wallet, 100, { memo: text('correctedMemo') });
-    book.correct(first, { amount: 80 }, instant('2024-08-06'));
+    book.correct(first, { lines: [debit(spending, 80), credit(wallet, 80)] }, instant('2024-08-06'));
     const second = book.move('2024-08-10', moved, spending, wallet, 50);
-    book.correct(second, { date: '2024-08-12', amount: 55 }, instant('2024-08-11'));
+    book.correct(
+      second,
+      { date: '2024-08-12', lines: [debit(spending, 55), credit(wallet, 55)] },
+      instant('2024-08-11'),
+    );
     const third = book.move('2024-08-15', chain, spending, wallet, 20);
-    const again = book.correct(third, { amount: 25 }, instant('2024-08-16'));
-    book.correct(again, { amount: 30 }, instant('2024-08-17'));
+    const again = book.correct(
+      third,
+      { lines: [debit(spending, 25), credit(wallet, 25)] },
+      instant('2024-08-16'),
+    );
+    book.correct(again, { lines: [debit(spending, 30), credit(wallet, 30)] }, instant('2024-08-17'));
     return [
-      { kind: 'income', from: '2024-08-01', to: '2024-08-31', accounts: { [spending.name]: 165 }, expense: 165 },
-      { kind: 'income', from: '2024-08-10', to: '2024-08-10', accounts: { [spending.name]: 0 } },
-      { kind: 'income', from: '2024-08-12', to: '2024-08-12', accounts: { [spending.name]: 55 } },
+      { kind: 'income', from: '2024-08-01', to: '2024-08-31', accounts: [total(spending, 165)], expense: 165 },
+      { kind: 'income', from: '2024-08-10', to: '2024-08-10', accounts: [total(spending, 0)] },
+      { kind: 'income', from: '2024-08-12', to: '2024-08-12', accounts: [total(spending, 55)] },
       {
         kind: 'search',
         from: '2024-08-01',
         to: '2024-08-31',
-        account: spending.name,
+        account: spending,
         entries: [
           { date: '2024-08-15', title: chain, total: 30 },
           { date: '2024-08-12', title: moved, total: 55 },
@@ -91,7 +108,7 @@ export const DELETIONS_BY_REVERSAL: SharedCase = {
         kind: 'income',
         from: '2024-09-01',
         to: '2024-09-30',
-        accounts: { [spending.name]: 25, [income.name]: 0 },
+        accounts: [total(spending, 25), total(income, 0)],
         revenue: 0,
         expense: 25,
         netIncome: -25,
@@ -110,15 +127,17 @@ export const DELETIONS_BY_REVERSAL: SharedCase = {
 export const DUPLICATE_TITLES_AND_DAYS: SharedCase = {
   id: 'duplicate-titles-and-days',
   purpose:
-    'Four Entries titled alike on one day, two of them identical and one differing only in letter case, and a fifth on the day before. A Title is matched whole and ignoring case.',
+    'Entries titled alike on one day, two of them identical, and where the script has letter case one that differs only in it; a fifth on the day before; and one with a Title that only starts like the others. A Title is matched whole and ignoring case, so the search finds them all but the last.',
   build: ({ book, text, common: { wallet, spending } }) => {
     const coffee = text('coffee');
     const lower = text('coffeeLower');
+    const nearMiss = text('coffeeNearMiss');
     const day = '2025-05-10';
     book.move(day, coffee, spending, wallet, 3, { enteredAt: instant(day, '08:00') });
     book.move(day, coffee, spending, wallet, 4, { enteredAt: instant(day, '09:00') });
     book.move(day, coffee, spending, wallet, 4, { enteredAt: instant(day, '09:00') });
     book.move(day, lower, spending, wallet, 5, { enteredAt: instant(day, '10:00') });
+    book.move(day, nearMiss, spending, wallet, 9, { enteredAt: instant(day, '11:00') });
     book.move('2025-05-09', coffee, spending, wallet, 6, { enteredAt: instant('2025-05-09', '12:00') });
     return [
       {
@@ -134,7 +153,8 @@ export const DUPLICATE_TITLES_AND_DAYS: SharedCase = {
           { date: '2025-05-09', title: coffee, total: 6 },
         ],
       },
-      { kind: 'income', from: '2025-05-01', to: '2025-05-31', accounts: { [spending.name]: 22 } },
+      { kind: 'search', title: nearMiss, entries: [{ date: day, title: nearMiss, total: 9 }] },
+      { kind: 'income', from: '2025-05-01', to: '2025-05-31', accounts: [total(spending, 31)] },
     ];
   },
 };
@@ -155,7 +175,7 @@ export const ORDERING: SharedCase = {
         kind: 'search',
         from: '2025-05-01',
         to: '2025-05-31',
-        account: spending.name,
+        account: spending,
         entries: [
           { date: '2025-05-20', title: first, total: 1 },
           { date: '2025-05-12', title: middle, total: 3 },

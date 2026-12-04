@@ -1,6 +1,6 @@
+import { total } from './edge-catalog';
 import { type OwnCase, type SharedCase } from './edge-spec';
 
-const BIGGEST = 4_000_000_000_000_000;
 
 export const ACTIVE_PERIOD_BOUNDARIES: SharedCase = {
   id: 'active-period-boundaries',
@@ -15,15 +15,15 @@ export const ACTIVE_PERIOD_BOUNDARIES: SharedCase = {
     book.move('2024-06-20', text('trialLastBill'), trial, wallet, 25);
     book.move('2024-06-20', text('depositClosed'), wallet, deposit, 500);
     return [
-      { kind: 'balances', on: '2024-06-09', absent: [deposit.name] },
-      { kind: 'balances', on: '2024-06-10', accounts: { [deposit.name]: 500 } },
-      { kind: 'balances', on: '2024-06-19', accounts: { [deposit.name]: 500 } },
-      { kind: 'balances', on: '2024-06-20', accounts: { [deposit.name]: 0 } },
-      { kind: 'balances', on: '2024-06-21', absent: [deposit.name] },
-      { kind: 'income', from: '2024-06-01', to: '2024-06-09', absent: [trial.name] },
-      { kind: 'income', from: '2024-06-10', to: '2024-06-20', accounts: { [trial.name]: 65 } },
-      { kind: 'income', from: '2024-06-20', to: '2024-06-20', accounts: { [trial.name]: 25 } },
-      { kind: 'income', from: '2024-06-21', to: '2024-06-30', absent: [trial.name] },
+      { kind: 'balances', on: '2024-06-09', absent: [deposit] },
+      { kind: 'balances', on: '2024-06-10', accounts: [total(deposit, 500)] },
+      { kind: 'balances', on: '2024-06-19', accounts: [total(deposit, 500)] },
+      { kind: 'balances', on: '2024-06-20', accounts: [total(deposit, 0)] },
+      { kind: 'balances', on: '2024-06-21', absent: [deposit] },
+      { kind: 'income', from: '2024-06-01', to: '2024-06-09', absent: [trial] },
+      { kind: 'income', from: '2024-06-10', to: '2024-06-20', accounts: [total(trial, 65)] },
+      { kind: 'income', from: '2024-06-20', to: '2024-06-20', accounts: [total(trial, 25)] },
+      { kind: 'income', from: '2024-06-21', to: '2024-06-30', absent: [trial] },
     ];
   },
 };
@@ -47,12 +47,12 @@ export const EMPTY_GROUPS_AND_UNGROUPED: SharedCase = {
         kind: 'income',
         from: '2025-06-01',
         to: '2025-06-30',
-        accounts: { [grouped.name]: 20, [loose.name]: 10 },
-        groups: { [filled.name]: 20 },
-        absent: [emptyExpenses.name],
-        ungrouped: [loose.name],
+        accounts: [total(grouped, 20), total(loose, 10)],
+        groups: [total(filled, 20)],
+        absent: [emptyExpenses],
+        ungrouped: [loose],
       },
-      { kind: 'balances', on: '2025-06-30', accounts: { [asset.name]: 70 }, absent: [emptyAssets.name] },
+      { kind: 'balances', on: '2025-06-30', accounts: [total(asset, 70)], absent: [emptyAssets] },
     ];
   },
 };
@@ -69,13 +69,13 @@ export const ZERO_AND_NEGATIVE_BALANCES: SharedCase = {
     book.move('2024-10-07', text('overdraft'), spending, overdrawn, 80);
     book.move('2024-10-08', text('overpay'), overpaid, overdrawn, 30);
     return [
-      { kind: 'balances', on: '2024-10-05', accounts: { [zero.name]: 100, [overdrawn.name]: 0 } },
+      { kind: 'balances', on: '2024-10-05', accounts: [total(zero, 100), total(overdrawn, 0)] },
       {
         kind: 'balances',
         on: '2024-10-31',
-        accounts: { [zero.name]: 0, [overdrawn.name]: -110, [overpaid.name]: -30 },
+        accounts: [total(zero, 0), total(overdrawn, -110), total(overpaid, -30)],
       },
-      { kind: 'income', from: '2024-10-01', to: '2024-10-31', accounts: { [spending.name]: 180 }, expense: 180 },
+      { kind: 'income', from: '2024-10-01', to: '2024-10-31', accounts: [total(spending, 180)], expense: 180 },
     ];
   },
 };
@@ -90,11 +90,11 @@ export const ZERO_DENOMINATOR: SharedCase = {
         kind: 'income',
         from: '2024-11-01',
         to: '2024-11-30',
-        accounts: { [spending.name]: 40, [income.name]: 0 },
+        accounts: [total(spending, 40), total(income, 0)],
         revenue: 0,
         expense: 40,
         netIncome: -40,
-        shares: { [income.name]: null, [spending.name]: 100 },
+        shares: [{ of: income, share: 'undefined' }, { of: spending, share: 100 }],
       },
     ];
   },
@@ -119,11 +119,11 @@ export const SHARES_BEYOND_RANGE: SharedCase = {
         kind: 'income',
         from: '2025-04-01',
         to: '2025-04-30',
-        accounts: { [over.name]: 150, [below.name]: -50, [overSpending.name]: 30, [belowSpending.name]: -10 },
+        accounts: [total(over, 150), total(below, -50), total(overSpending, 30), total(belowSpending, -10)],
         revenue: 100,
         expense: 20,
         netIncome: 80,
-        shares: { [over.name]: 150, [below.name]: -50, [overSpending.name]: 150, [belowSpending.name]: -50 },
+        shares: [{ of: over, share: 150 }, { of: below, share: -50 }, { of: overSpending, share: 150 }, { of: belowSpending, share: -50 }],
       },
     ];
   },
@@ -138,28 +138,29 @@ export const LARGE_AMOUNTS: OwnCase = {
     const vault = book.account('asset', text('vault'));
     const windfall = book.account('revenue', text('windfall'));
     const spending = book.account('expense', text('smallSpending'));
-    book.move('2024-03-01', text('windfallFirst'), vault, windfall, BIGGEST);
-    book.move('2024-03-02', text('windfallSecond'), vault, windfall, BIGGEST);
-    book.move('2024-03-03', text('smallest'), spending, vault, 1);
-    const left = 2 * BIGGEST - 1;
+    book.move('2025-09-01', text('windfallFirst'), vault, windfall, 4_000_000_000_000_000);
+    book.move('2025-09-02', text('windfallSecond'), vault, windfall, 4_000_000_000_000_000);
+    book.move('2025-09-03', text('smallest'), spending, vault, 1);
     return [
-      { kind: 'balances', on: '2024-03-31', accounts: { [vault.name]: left } },
+      { kind: 'balances', on: '2025-09-30', accounts: [total(vault, 7_999_999_999_999_999)] },
       {
         kind: 'income',
-        from: '2024-03-01',
-        to: '2024-03-31',
-        accounts: { [windfall.name]: 2 * BIGGEST, [spending.name]: 1 },
-        revenue: 2 * BIGGEST,
+        from: '2025-09-01',
+        to: '2025-09-30',
+        accounts: [total(windfall, 8_000_000_000_000_000), total(spending, 1)],
+        revenue: 8_000_000_000_000_000,
         expense: 1,
-        netIncome: left,
-        shares: { [windfall.name]: 100 },
+        netIncome: 7_999_999_999_999_999,
+        shares: [{ of: windfall, share: 100 }],
       },
       {
         kind: 'trend',
-        from: '2024-03',
-        to: '2024-03',
+        from: '2025-09',
+        to: '2025-09',
         count: 1,
-        months: { '2024-03': { assets: left, liabilities: 0, netWorth: left } },
+        months: {
+          '2025-09': { assets: 7_999_999_999_999_999, liabilities: 0, netWorth: 7_999_999_999_999_999 },
+        },
       },
     ];
   },
@@ -178,11 +179,6 @@ export const SPARSE_TIME_SERIES: OwnCase = {
     book.move('2021-03-31', text('loanTaken'), reserve, loan, 200);
     book.move('2023-12-31', text('loanRepaid'), loan, reserve, 200);
     book.move('2024-02-29', text('reserveSpent'), spending, reserve, 300);
-    const month = (assets: number, liabilities: number) => ({
-      assets,
-      liabilities,
-      netWorth: assets - liabilities,
-    });
     return [
       {
         kind: 'trend',
@@ -190,19 +186,19 @@ export const SPARSE_TIME_SERIES: OwnCase = {
         to: '2024-04',
         count: 53,
         months: {
-          '2019-12': month(0, 0),
-          '2020-01': month(1000, 0),
-          '2021-02': month(1000, 0),
-          '2021-03': month(1200, 200),
-          '2023-11': month(1200, 200),
-          '2023-12': month(1000, 0),
-          '2024-01': month(1000, 0),
-          '2024-02': month(700, 0),
-          '2024-04': month(700, 0),
+          '2019-12': { assets: 0, liabilities: 0, netWorth: 0 },
+          '2020-01': { assets: 1000, liabilities: 0, netWorth: 1000 },
+          '2021-02': { assets: 1000, liabilities: 0, netWorth: 1000 },
+          '2021-03': { assets: 1200, liabilities: 200, netWorth: 1000 },
+          '2023-11': { assets: 1200, liabilities: 200, netWorth: 1000 },
+          '2023-12': { assets: 1000, liabilities: 0, netWorth: 1000 },
+          '2024-01': { assets: 1000, liabilities: 0, netWorth: 1000 },
+          '2024-02': { assets: 700, liabilities: 0, netWorth: 700 },
+          '2024-04': { assets: 700, liabilities: 0, netWorth: 700 },
         },
       },
-      { kind: 'balances', on: '2024-02-28', accounts: { [reserve.name]: 1000 } },
-      { kind: 'balances', on: '2024-02-29', accounts: { [reserve.name]: 700 } },
+      { kind: 'balances', on: '2024-02-28', accounts: [total(reserve, 1000)] },
+      { kind: 'balances', on: '2024-02-29', accounts: [total(reserve, 700)] },
     ];
   },
 };
