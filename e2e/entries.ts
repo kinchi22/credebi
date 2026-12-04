@@ -416,21 +416,39 @@ export async function submitMultiLineEntryOnPhone(
   await submitLines(form, entry, addLineOnPhone);
 }
 
-export async function postEntries(page: Page, entries: readonly TwoLineEntry[]): Promise<void> {
+const isMultiLine = (entry: TwoLineEntry | MultiLineEntry): entry is MultiLineEntry => 'lines' in entry;
+
+const linesOf = (entry: TwoLineEntry | MultiLineEntry): readonly Line[] =>
+  isMultiLine(entry)
+    ? entry.lines
+    : [
+        { side: 'Debit', account: entry.debitAccount, amount: entry.amount },
+        { side: 'Credit', account: entry.creditAccount, amount: entry.amount },
+      ];
+
+export async function postEntries(
+  page: Page,
+  entries: readonly (TwoLineEntry | MultiLineEntry)[],
+  batch = 1,
+): Promise<void> {
   await withSession(page, async (api) => {
     const ids = await accountIdsByName(api);
     const idOf = (account: LineAccount): string => idNamed(ids, nameOf(account), 'account');
-    for (const entry of entries) {
-      const amount = Number(entry.amount);
-      await callProcedure(api, 'entries.post', {
-        entryDate: entry.day,
-        title: entry.title ?? '',
-        memo: entry.memo,
-        lines: [
-          { account: idOf(entry.debitAccount), side: 'debit', amount },
-          { account: idOf(entry.creditAccount), side: 'credit', amount },
-        ],
-      });
+    for (let first = 0; first < entries.length; first += batch) {
+      await Promise.all(
+        entries.slice(first, first + batch).map((entry) =>
+          callProcedure(api, 'entries.post', {
+            entryDate: entry.day,
+            title: entry.title ?? '',
+            memo: entry.memo,
+            lines: linesOf(entry).map(({ side, account, amount }) => ({
+              account: idOf(account),
+              side: side.toLowerCase(),
+              amount: Number(amount),
+            })),
+          }),
+        ),
+      );
     }
   });
 }

@@ -3,17 +3,14 @@ import { entries, listedHeading } from './entries';
 import { chevron, expectDetailed, expectExpanded, shownLines } from './entry-density';
 import { resultFor, results, search } from './entry-search';
 import {
-  groupsSeen,
-  LONG_LOG_SIZE,
-  FAR_DOWN_MULTI_LINE,
-  onScreen,
-  onScreenBelow,
-  postLongLog,
+  belowThatSlid,
+  namedForTransition,
   recordTransitionGroups,
-  namedEntriesSeen,
+  transitionAnimations,
   transitionFinished,
-  transitionSeen,
-} from './long-log';
+  transitionStarted,
+} from './animations';
+import { FAR_DOWN_MULTI_LINE, LONG_LOG_SIZE, onScreenCount, postLongLog } from './long-log';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { PHONE } from './viewport';
@@ -44,10 +41,11 @@ const SURFACES: readonly Surface[] = [
   },
 ];
 
-const ENTRIES_AND_LINES = '[data-testid="entry"], [data-testid="entry-line"]';
+const ENTRIES = '[data-testid="entry"]';
+
+const ENTRIES_AND_LINES = `${ENTRIES}, [data-testid="entry-line"]`;
 
 async function openLongLog(page: Page, surface: Surface): Promise<Locator> {
-  test.slow();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postLongLog(page);
   await page.setViewportSize(PHONE);
@@ -61,12 +59,13 @@ async function openLongLog(page: Page, surface: Surface): Promise<Locator> {
 async function expandAndWait(page: Page, entry: Locator): Promise<void> {
   await recordTransitionGroups(page);
   await chevron(entry, FAR_DOWN_MULTI_LINE).click();
-  await expect.poll(() => transitionSeen(page), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => transitionStarted(page), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => transitionFinished(page), { timeout: 60_000 }).toBe(true);
 }
 
 for (const surface of SURFACES) {
   test(`shows every line of a Multi-line Entry far down ${surface.name} when it expands at 390px, without reloading the page`, async ({ page }) => {
+    test.slow();
     const entry = await openLongLog(page, surface);
     await page.evaluate('window.stayedOnThePage = true');
 
@@ -78,30 +77,37 @@ for (const surface of SURFACES) {
   });
 
   test(`runs a View Transition when a Multi-line Entry far down ${surface.name} expands at 390px`, async ({ page }) => {
+    test.slow();
     const entry = await openLongLog(page, surface);
 
     await expandAndWait(page, entry);
 
+    expect(await transitionAnimations(page), 'animations ran on ::view-transition pseudo-elements').toBeGreaterThan(0);
     await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
   });
 
-  test(`names no more elements for the View Transition than the Entries and lines on screen when a Multi-line Entry expands in ${surface.name} at 390px`, async ({ page }) => {
+  test(`names no more elements for the View Transition than the Entries and lines on screen, and :root, when a Multi-line Entry expands in ${surface.name} at 390px`, async ({ page }) => {
+    test.slow();
     const entry = await openLongLog(page, surface);
-    const onScreenBefore = await onScreen(page, ENTRIES_AND_LINES);
+    const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
 
     await expandAndWait(page, entry);
 
     const linesOfToggled = shownLines(FAR_DOWN_MULTI_LINE).length;
-    expect(await groupsSeen(page)).toBeLessThanOrEqual(onScreenBefore + linesOfToggled);
+    const root = 1;
+    expect(await namedForTransition(page)).toBeLessThanOrEqual(onScreenBefore + linesOfToggled + root);
   });
 
-  test(`slides the Entries below a Multi-line Entry rather than jumping them when it expands in ${surface.name} at 390px`, async ({ page }) => {
+  test(`slides every Entry on screen below a Multi-line Entry rather than jumping it when it expands in ${surface.name} at 390px`, async ({ page }) => {
+    test.slow();
     const entry = await openLongLog(page, surface);
-    const below = await onScreenBelow(page, '[data-testid="entry"]', entry);
-    expect(below, 'Entries are on screen below the Entry that expands').toBeGreaterThan(0);
+    const onScreenBelow = await onScreenCount(page, ENTRIES, entry);
+    expect(onScreenBelow, 'Entries are on screen below the Entry that expands').toBeGreaterThan(0);
 
     await expandAndWait(page, entry);
 
-    expect(await namedEntriesSeen(page)).toBeGreaterThanOrEqual(below);
+    const { below, slid } = await belowThatSlid(page);
+    expect(below, 'the Entries on screen below the Entry that expands are in the transition').toBe(onScreenBelow);
+    expect(slid, 'each of them has a group animation that moves it').toBe(below);
   });
 }
