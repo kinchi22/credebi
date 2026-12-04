@@ -7,6 +7,7 @@ import {
   type Entry,
 } from '@repo/core/entries';
 import { type LogicalBooks } from './books';
+import { ILLUSTRATIVE_VOLUME } from './dense';
 import { digestOf, digestOfScenario, generateBooks } from './generate';
 import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
 import { VOCABULARY } from './vocabulary';
@@ -387,6 +388,20 @@ describe('the digest of a Scenario', () => {
         ja: '8c1ef86c618ef8705fb80e3a3167bf96bc3d388d9de2c0b4e8daf60766a381d1',
       },
     },
+    complex: {
+      1: {
+        en: '3c8ea39e710d29b823f6db460e44b6add8c66f394de17a5026daa46808c50e37',
+        ko: '07f34c68639c76922a467a779f348550220cdc4051dee5bc23969c9b2e73207f',
+        ja: 'f3e7ba590e540d0b58a1eb7e9644f58f0fcf2057e29839be239b116ece652ee4',
+      },
+    },
+    large: {
+      1: {
+        en: '027e43bfb2b2c38778bc99ba26197fb0cf7ec4500dae114f7e1749aec4297e42',
+        ko: '473cc180c2d8d6364e460afe45fc819bc41ea526cf3754fbe9dd03a9cd393c09',
+        ja: '97cdc0654a856ba17dc028449c51f691ee6885098ebc29dc83e8ed41388ebc3b',
+      },
+    },
     edge: {
       1: {
         en: '1b1feb4f462b6b44fd22d4b2b116430d5c0c151348eca91dd68a4c23cbe504e7',
@@ -405,7 +420,7 @@ describe('the digest of a Scenario', () => {
       expect(pinned, `pin the digests of ${scenario} version ${String(version)}`).toBeDefined();
       for (const language of LANGUAGES) {
         const parameters = { ...typical({ language }), scenario, version };
-        const digest = digestOfScenario(parameters);
+        const digest = digestOfScenario(scenario === 'large' ? { ...parameters, volume: ILLUSTRATIVE_VOLUME } : parameters);
         expect(digest.ok && digest.value, `${scenario} ${language}`).toBe(pinned?.[language]);
       }
     },

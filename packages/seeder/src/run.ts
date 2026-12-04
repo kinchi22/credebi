@@ -5,6 +5,7 @@ import {
   ok,
   type DomainError,
   type Result,
+  type UserId,
 } from '@repo/contracts';
 import { dayOf, parseDay } from '@repo/core/accounts';
 import { createFindOrAddUser, testSignIn, type User } from '@repo/core/auth';
@@ -16,8 +17,9 @@ import {
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
 import { type EdgePart } from './edge-catalog';
+import { type LogicalBooks } from './books';
 import { generateBooks } from './generate';
-import { recordIdentifiers, type Identifiers } from './identifiers';
+import { recordIdentifiers, type IssuedIds, type Identifiers } from './identifiers';
 import {
   differences,
   parseRunRecord,
@@ -28,11 +30,10 @@ import {
   type RunParameters,
   type SeedReport,
   type SeedRequest,
-  type StoredIds,
 } from './scenario';
 import { startingChartCopy } from './starting-copy';
-import { checkTarget } from './target-guard';
-import { writeBooks } from './writer';
+import { checkScenarioTarget, checkTarget } from './target-guard';
+import { writeBooks, type Scope } from './writer';
 
 export type SeedDependencies = {
   readonly databaseUrl: string;
@@ -74,6 +75,10 @@ export async function runSeed(
   if (!target.ok) {
     return target;
   }
+  const allowed = checkScenarioTarget(request.scenario, target.value);
+  if (!allowed.ok) {
+    return allowed;
+  }
 
   if (request.referenceDate !== undefined) {
     const day = parseDay(request.referenceDate);
@@ -85,9 +90,11 @@ export async function runSeed(
   const identifier = seedSubject(request.scenario, request.language, request.part);
   const { database, close } = createDatabase(dependencies.databaseUrl);
   try {
-    return await database.transaction((transaction) =>
-      seedInTransaction(transaction, request, identifier, dependencies),
-    );
+    return request.scenario === 'large'
+      ? await seedUser((work) => database.transaction(work), request, identifier, dependencies)
+      : await database.transaction((transaction) =>
+          seedUser((work) => work(transaction), request, identifier, dependencies),
+        );
   } catch (error) {
     if (error instanceof Refused) {
       return err(error.refusal);
@@ -99,12 +106,54 @@ export async function runSeed(
   }
 }
 
-async function seedInTransaction(
-  transaction: PostgresExecutor,
+type Opened =
+  | { readonly kind: 'exists'; readonly report: SeedReport }
+  | {
+      readonly kind: 'opened';
+      readonly outcome: 'created' | 'reset';
+      readonly parameters: RunParameters;
+      readonly userId: UserId;
+      readonly email: string;
+      readonly books: LogicalBooks;
+      readonly issued: IssuedIds;
+    };
+
+async function seedUser(
+  scope: Scope,
   request: SeedRequest,
   identifier: string,
   dependencies: SeedDependencies,
 ): Promise<Result<SeedReport, DomainError>> {
+  const opened = await scope((executor) => openSeedUser(executor, request, identifier, dependencies));
+  if (!opened.ok) {
+    return opened;
+  }
+  if (opened.value.kind === 'exists') {
+    return ok(opened.value.report);
+  }
+  const { outcome, parameters, userId, email, books, issued } = opened.value;
+  const written = await writeBooks(scope, userId, books, dependencies.identifiers, issued);
+  if (!written.ok) {
+    throw new Refused(written.error);
+  }
+  const recorded = await scope((executor) =>
+    postgresUsersOn(executor, dependencies.logger).updateProfile(userId, {
+      email,
+      name: runRecord(parameters),
+    }),
+  );
+  if (!recorded.ok) {
+    throw new Refused(recorded.error);
+  }
+  return ok<SeedReport>({ parameters, identifier, outcome, ids: written.value });
+}
+
+async function openSeedUser(
+  transaction: PostgresExecutor,
+  request: SeedRequest,
+  identifier: string,
+  dependencies: SeedDependencies,
+): Promise<Result<Opened, DomainError>> {
   const existing = await findSeedUser(transaction, identifier, dependencies.logger);
   const stored = parseRunRecord(existing?.name ?? null);
   const parameters: RunParameters = {
@@ -113,8 +162,8 @@ async function seedInTransaction(
     seed: request.seed,
     referenceDate: request.referenceDate ?? stored?.referenceDate ?? dayOf(dependencies.now()),
     language: request.language,
+    ...(request.volume === undefined ? {} : { volume: request.volume }),
   };
-  const report = (outcome: 'exists') => ok<SeedReport>({ parameters, identifier, outcome });
 
   if (existing !== undefined && !request.reset) {
     if (stored === undefined) {
@@ -134,7 +183,7 @@ async function seedInTransaction(
         ),
       );
     }
-    return report('exists');
+    return ok({ kind: 'exists', report: { parameters, identifier, outcome: 'exists' } });
   }
 
   if (existing !== undefined) {
@@ -144,11 +193,11 @@ async function seedInTransaction(
   if (!created.ok) {
     throw new Refused(created.error);
   }
-  return ok<SeedReport>({
-    parameters,
-    identifier,
+  return ok({
+    kind: 'opened',
     outcome: existing === undefined ? 'created' : 'reset',
-    ids: created.value,
+    parameters,
+    ...created.value,
   });
 }
 
@@ -158,7 +207,12 @@ async function createSeedUser(
   identifier: string,
   part: EdgePart | undefined,
   { identifiers, now, logger }: SeedDependencies,
-): Promise<Result<StoredIds, DomainError>> {
+): Promise<
+  Result<
+    { readonly userId: UserId; readonly email: string; readonly books: LogicalBooks; readonly issued: IssuedIds },
+    DomainError
+  >
+> {
   const claims = testSignIn(identifier);
   if (!claims.ok) {
     return claims;
@@ -168,9 +222,8 @@ async function createSeedUser(
     return books;
   }
   const recording = recordIdentifiers(identifiers);
-  const users = postgresUsersOn(transaction, logger);
   const found = await createFindOrAddUser({
-    users,
+    users: postgresUsersOn(transaction, logger),
     settings: postgresSettingsOn(transaction, logger),
     startingChartCopy,
     ...recording.identifiers,
@@ -182,13 +235,10 @@ async function createSeedUser(
   if (!found.ok) {
     return found;
   }
-  const written = await writeBooks(transaction, found.value.userId, books.value, identifiers, recording.issued);
-  if (!written.ok) {
-    return written;
-  }
-  const recorded = await users.updateProfile(found.value.userId, {
+  return ok({
+    userId: found.value.userId,
     email: claims.value.profile.email,
-    name: runRecord(parameters),
+    books: books.value,
+    issued: recording.issued,
   });
-  return recorded.ok ? ok(written.value) : recorded;
 }

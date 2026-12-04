@@ -15,6 +15,7 @@ import { buildTypicalChart, type AccountKey } from './chart';
 import { createLedger } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
+import { SCALES } from './scales';
 import { chooseInstrument, spendingOf, type Instrument } from './spending';
 import { VOCABULARY } from './vocabulary';
 import { type FixedKind, type Phrases } from './vocabulary-types';
@@ -31,12 +32,6 @@ const LAST_MONTH = HISTORY_MONTHS + FUTURE_MONTHS;
 const EVERYDAY_PER_MONTH = { min: 66, max: 84 } as const;
 const UTILITIES_FORECAST = 140;
 const INTEREST_FORECAST = 30;
-
-const SCALES: Readonly<Record<Language, { readonly factor: number; readonly step: number }>> = {
-  en: { factor: 1, step: 1 },
-  ko: { factor: 1300, step: 100 },
-  ja: { factor: 150, step: 10 },
-};
 
 const CARDS = ['creditCardPayable', 'rewardsCard', 'storeCard'] as const;
 

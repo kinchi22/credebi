@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTarget, PREVIEW_DATABASE_HOSTS } from './target-guard';
+import { checkScenarioTarget, checkTarget, PREVIEW_DATABASE_HOSTS } from './target-guard';
 
 const PREVIEW = 'ep-preview-123.ap-southeast-1.aws.neon.tech';
 
@@ -67,5 +67,23 @@ describe('checkTarget', () => {
 
     expect(asDevelopment.ok).toBe(false);
     expect(asTest.ok).toBe(false);
+  });
+});
+
+describe('checkScenarioTarget', () => {
+  it.each(['empty', 'typical', 'edge', 'complex'] as const)('lets %s run on local and Preview', (scenario) => {
+    expect(checkScenarioTarget(scenario, 'local')).toEqual({ ok: true, value: 'local' });
+    expect(checkScenarioTarget(scenario, 'preview')).toEqual({ ok: true, value: 'preview' });
+  });
+
+  it('lets Large run on a local database', () => {
+    expect(checkScenarioTarget('large', 'local')).toEqual({ ok: true, value: 'local' });
+  });
+
+  it('refuses Large on the Preview database', () => {
+    const result = checkScenarioTarget('large', 'preview');
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.message).toContain('Large is never seeded on the Preview database');
   });
 });

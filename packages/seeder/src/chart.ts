@@ -98,7 +98,7 @@ const isComplete = <Key extends string, Value>(
   keys: readonly Key[],
 ): found is Record<Key, Value> => keys.every((key) => key in found);
 
-function completeRecord<Key extends string, Value>(
+export function completeRecord<Key extends string, Value>(
   keys: readonly Key[],
   found: ReadonlyMap<Key, Value>,
 ): Result<Record<Key, Value>, DomainError> {

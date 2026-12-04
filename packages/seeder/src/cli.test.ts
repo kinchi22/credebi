@@ -25,6 +25,45 @@ describe('parseRequest', () => {
     });
   });
 
+  it('names the Complex Scenario', () => {
+    expect(parseRequest(['complex', '--locale', 'ko'])).toEqual({
+      ok: true,
+      value: [{ scenario: 'complex', seed: 1, referenceDate: undefined, language: 'ko', reset: false }],
+    });
+  });
+
+  it('names the Large Scenario with the illustrative volume when none is given', () => {
+    expect(parseRequest(['large'])).toEqual({
+      ok: true,
+      value: [
+        {
+          scenario: 'large',
+          seed: 1,
+          referenceDate: undefined,
+          language: 'en',
+          reset: false,
+          volume: { months: 120, accounts: 200, entries: 50000 },
+        },
+      ],
+    });
+  });
+
+  it('takes the months, Accounts and Entries of a Large run, and fills what is left out', () => {
+    expect(parseRequest(['large', '--months', '36', '--entries', '9000', '--seed', '2'])).toEqual({
+      ok: true,
+      value: [
+        {
+          scenario: 'large',
+          seed: 2,
+          referenceDate: undefined,
+          language: 'en',
+          reset: false,
+          volume: { months: 36, accounts: 200, entries: 9000 },
+        },
+      ],
+    });
+  });
+
   it('asks for a reset only when told to', () => {
     expect(parseRequest(['empty', '--reset'])).toEqual({
       ok: true,
@@ -35,7 +74,7 @@ describe('parseRequest', () => {
   it('seeds every Scenario in every Language for all, with the seed and date given', () => {
     expect(parseRequest(['all', '--seed', '3', '--date', '2026-01-31'])).toEqual({
       ok: true,
-      value: (['empty', 'typical', 'edge'] as const).flatMap((scenario) =>
+      value: (['empty', 'typical', 'edge', 'complex'] as const).flatMap((scenario) =>
         (['en', 'ko', 'ja'] as const).flatMap((language) =>
           [undefined, ...EDGE_PARTS]
             .filter((part) => scenario === 'edge' || part === undefined)
@@ -76,12 +115,18 @@ describe('parseRequest', () => {
     ['a Language the app lacks', ['empty', '--locale', 'fr']],
     ['an option it does not have', ['empty', '--force']],
     ['a Language with all', ['all', '--locale', 'ko']],
+    ['a volume with another Scenario', ['typical', '--months', '24']],
+    ['a volume with all', ['all', '--entries', '9000']],
+    ['months that are not a number', ['large', '--months', 'many']],
+    ['an empty number of Accounts', ['large', '--accounts', '']],
+    ['too few Entries for the months', ['large', '--months', '120', '--entries', '2000']],
+    ['too few Accounts', ['large', '--accounts', '10']],
   ])('refuses %s, and shows the usage', (_name, argv) => {
     const result = parseRequest(argv);
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
-    expect(!result.ok && result.error.message).toContain('Usage: pnpm db:seed <empty|typical|edge>');
+    expect(!result.ok && result.error.message).toContain('Usage: pnpm db:seed <empty|typical|edge|complex|large>');
   });
 });
 
@@ -105,6 +150,23 @@ describe('formatReport', () => {
     expect(text).toContain('identifier seed-empty-ja');
   });
 
+  it('prints the volume of a Large run', () => {
+    const text = formatReport({
+      parameters: { ...parameters, scenario: 'large', volume: { months: 120, accounts: 200, entries: 50000 } },
+      identifier: 'seed-large-ja',
+      outcome: 'created',
+      ids: new Map(),
+    });
+
+    expect(text).toContain('Volume: 120 months, 200 Accounts, 50000 Entries');
+  });
+
+  it('prints no volume for a Scenario that has none', () => {
+    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'created', ids: new Map() });
+
+    expect(text).not.toContain('Volume');
+  });
+
   it('says nothing was written for a Seed User that already exists', () => {
     const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'exists' });
 
@@ -124,7 +186,9 @@ describe('printCatalog', () => {
 
     expect(result.ok).toBe(true);
     const text = result.ok ? result.value : '';
-    expect(text).toContain('Scenarios\n  empty (version 1)\n  typical (version 3)\n  edge (version 1)');
+    expect(text).toContain(
+      'Scenarios\n  empty (version 1)\n  typical (version 3)\n  edge (version 1)\n  complex (version 1)\n  large (version 1)',
+    );
     expect(text).toContain('reference date 2026-12-04, Language en, seed 1');
     expect(text).toContain('\nleap-day\n');
     expect(text).toContain('Seed User: seed-edge-large-amounts-en');
@@ -146,6 +210,7 @@ describe('printCatalog', () => {
   });
 
   it.each([
+    ['a volume', ['--months', '24']],
     ['a Scenario', ['edge']],
     ['a reset', ['--reset']],
     ['a date that is not a day', ['--date', '2026-02-30']],
