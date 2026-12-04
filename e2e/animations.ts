@@ -71,7 +71,7 @@ const NAMED_SUBJECTS = '[data-testid="entry"], [data-testid="entry-line"]';
 
 export async function recordTransitionGroups(page: Page): Promise<void> {
   await page.evaluate(`(() => {
-    const record = {
+    const fresh = () => ({
       started: false,
       finished: false,
       names: new Set(),
@@ -79,18 +79,25 @@ export async function recordTransitionGroups(page: Page): Promise<void> {
       animated: 0,
       read: false,
       sliding: new Set(),
-    };
+      unmarked: false,
+    });
+    if (window.transitionRecord) {
+      Object.assign(window.transitionRecord, fresh());
+      return;
+    }
+    const record = fresh();
     window.transitionRecord = record;
     const named = () => [...document.querySelectorAll(${JSON.stringify(NAMED_SUBJECTS)}), document.documentElement]
       .map((element) => [element, getComputedStyle(element).viewTransitionName])
       .filter(([, name]) => name !== 'none');
     const onScreenBelow = ${ON_SCREEN_BELOW};
-    const sample = (first) => {
+    const sample = () => {
       const toggled = document.querySelector('[${TOGGLED}]');
+      if (!toggled) record.unmarked = true;
       const limit = toggled ? toggled.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
       for (const [element, name] of named()) {
         record.names.add(name);
-        if (!first || element.getAttribute('data-testid') !== 'entry') continue;
+        if (element.getAttribute('data-testid') !== 'entry') continue;
         if (onScreenBelow(element, limit)) record.below.add('::view-transition-group(' + name + ')');
       }
     };
@@ -107,9 +114,9 @@ export async function recordTransitionGroups(page: Page): Promise<void> {
       }
     };
     const around = (update) => async () => {
-      sample(true);
+      sample();
       if (update !== undefined) await update();
-      sample(false);
+      sample();
     };
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = (argument) => {
@@ -142,6 +149,9 @@ export const animationsRead = async (page: Page): Promise<boolean> =>
 export const transitionAnimations = (page: Page): Promise<number> => recorded(page, 'record.animated');
 
 export async function belowThatSlid(page: Page): Promise<{ readonly below: number; readonly slid: number }> {
+  if ((await recorded(page, 'record.unmarked ? 1 : 0')) === 1) {
+    throw new Error(`No Entry carries ${TOGGLED}, so the Entries below it cannot be told from the rest`);
+  }
   return {
     below: await recorded(page, 'record.below.size'),
     slid: await recorded(page, '[...record.below].filter((name) => record.sliding.has(name)).length'),

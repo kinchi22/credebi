@@ -55,4 +55,6 @@ export async function onScreenCount(page: Page, selector: string, below?: Locato
 }
 
 export const markToggled = (entry: Locator): Promise<void> =>
-  entry.evaluate(`(element) => element.setAttribute(${JSON.stringify(TOGGLED)}, '')`);
+  entry.evaluate((element: { setAttribute: (name: string, value: string) => void }, attribute: string) => {
+    element.setAttribute(attribute, '');
+  }, TOGGLED);

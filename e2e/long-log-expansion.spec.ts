@@ -54,12 +54,12 @@ async function openLongLog(page: Page, surface: Surface): Promise<Locator> {
   await expect(list.getByTestId('entry')).toHaveCount(LONG_LOG_SIZE);
   const entry = surface.entry(page);
   await entry.scrollIntoViewIfNeeded();
+  await markToggled(entry);
   return entry;
 }
 
-async function expandAndWait(page: Page, entry: Locator): Promise<void> {
+async function toggleAndWait(page: Page, entry: Locator): Promise<void> {
   await recordTransitionGroups(page);
-  await markToggled(entry);
   await chevron(entry, FAR_DOWN_MULTI_LINE).click();
   await expect.poll(() => transitionStarted(page), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => transitionFinished(page), { timeout: 60_000 }).toBe(true);
@@ -94,7 +94,7 @@ for (const surface of SURFACES) {
     const entry = await openLongLog(page, surface);
     const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
 
-    await expandAndWait(page, entry);
+    await toggleAndWait(page, entry);
 
     await expectOnlyOnScreenNamed(page, onScreenBefore);
     expect(await transitionAnimations(page), 'animations ran on ::view-transition pseudo-elements').toBeGreaterThan(0);
@@ -106,7 +106,7 @@ for (const surface of SURFACES) {
     const entry = await openLongLog(page, surface);
     const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
 
-    await expandAndWait(page, entry);
+    await toggleAndWait(page, entry);
 
     await expectOnlyOnScreenNamed(page, onScreenBefore);
   });
@@ -118,11 +118,32 @@ for (const surface of SURFACES) {
     const onScreenBelow = await onScreenCount(page, ENTRIES, entry);
     expect(onScreenBelow, 'Entries are on screen below the Entry that expands').toBeGreaterThan(0);
 
-    await expandAndWait(page, entry);
+    await toggleAndWait(page, entry);
 
     await expectOnlyOnScreenNamed(page, onScreenBefore);
     const { below, slid } = await belowThatSlid(page);
     expect(below, 'the Entries on screen below the Entry that expands are in the transition').toBe(onScreenBelow);
+    expect(slid, 'each of them has a group animation that moves it').toBe(below);
+  });
+
+  test(`slides every Entry on screen below a Multi-line Entry, those coming onto the screen included, rather than jumping it when it collapses in ${surface.name} at 390px`, async ({ page }) => {
+    test.slow();
+    const entry = await openLongLog(page, surface);
+    await toggleAndWait(page, entry);
+    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+    const onScreenBeforeCollapse = await onScreenCount(page, ENTRIES, entry);
+
+    await toggleAndWait(page, entry);
+    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, false);
+
+    const onScreenAfterCollapse = await onScreenCount(page, ENTRIES, entry);
+    expect(onScreenAfterCollapse, 'more Entries are on screen below the Entry once it collapses').toBeGreaterThan(
+      onScreenBeforeCollapse,
+    );
+    const { below, slid } = await belowThatSlid(page);
+    expect(below, 'the Entries on screen below the Entry before and after it collapses are in the transition').toBe(
+      onScreenAfterCollapse,
+    );
     expect(slid, 'each of them has a group animation that moves it').toBe(below);
   });
 }
