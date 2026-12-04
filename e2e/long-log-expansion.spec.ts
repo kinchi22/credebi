@@ -67,6 +67,15 @@ async function expandAndWait(page: Page, entry: Locator): Promise<void> {
 
 const ROOT_GROUP = 1;
 
+async function collapseAndWait(page: Page, entry: Locator): Promise<void> {
+  await recordTransitionGroups(page);
+  await markToggled(entry);
+  await chevron(entry, FAR_DOWN_MULTI_LINE).click();
+  await expect.poll(() => transitionStarted(page), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => transitionFinished(page), { timeout: 60_000 }).toBe(true);
+  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, false);
+}
+
 async function expectOnlyOnScreenNamed(page: Page, onScreenBefore: number): Promise<void> {
   const linesOfToggled = shownLines(FAR_DOWN_MULTI_LINE).length;
   expect(
@@ -123,6 +132,26 @@ for (const surface of SURFACES) {
     await expectOnlyOnScreenNamed(page, onScreenBefore);
     const { below, slid } = await belowThatSlid(page);
     expect(below, 'the Entries on screen below the Entry that expands are in the transition').toBe(onScreenBelow);
+    expect(slid, 'each of them has a group animation that moves it').toBe(below);
+  });
+
+  test(`slides every Entry on screen below a Multi-line Entry, those coming onto the screen included, rather than jumping it when it collapses in ${surface.name} at 390px`, async ({ page }) => {
+    test.slow();
+    const entry = await openLongLog(page, surface);
+    await expandAndWait(page, entry);
+    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+    const onScreenBeforeCollapse = await onScreenCount(page, ENTRIES, entry);
+
+    await collapseAndWait(page, entry);
+
+    const onScreenAfterCollapse = await onScreenCount(page, ENTRIES, entry);
+    expect(onScreenAfterCollapse, 'more Entries are on screen below the Entry once it collapses').toBeGreaterThan(
+      onScreenBeforeCollapse,
+    );
+    const { below, slid } = await belowThatSlid(page);
+    expect(below, 'the Entries on screen below the Entry before and after it collapses are in the transition').toBeGreaterThanOrEqual(
+      onScreenAfterCollapse,
+    );
     expect(slid, 'each of them has a group animation that moves it').toBe(below);
   });
 }
