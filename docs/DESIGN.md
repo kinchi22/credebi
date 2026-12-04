@@ -1097,8 +1097,12 @@ numerals.
   transition over the Entry expansion's timing, both ways: each line glides
   to its new place, the Side names and the line amounts fade in or out, and
   the Entries below slide rather than jump, every snapshot anchored at its top
-  left and never stretched. Under `prefers-reduced-motion: reduce`, or where
-  the browser has no view transitions, the change is instant. Lines are set in
+  left and never stretched. Elements are named for the transition only
+  while it runs, and only those on screen: the Entry, its lines and the
+  Entries on screen below it, so the cost of the change depends on the
+  screen and not on the length of the list, and nothing in the list is named
+  at rest. Under `prefers-reduced-motion: reduce`, or where the browser has
+  no view transitions, the change is instant. Lines are set in
   `body-dense`. A detailed line is one row, the Account name on the left and its amount on the right in `figure` and the
   Side's colour, never wrapped or shrunk. The name is led by its
   Account type's Tile and followed by the line's Balance direction, the 14px
