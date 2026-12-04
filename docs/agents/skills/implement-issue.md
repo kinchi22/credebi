@@ -97,10 +97,23 @@ commits go with it, without asking, as an Agent worktree is defined in
    behaviour has no Feature spec turned to passing, or has any turned to
    failing. A report that says "No baseline" proves nothing either way: it is
    neither a pass nor a finding by itself.
-5. **Fix.** When either axis reports a hard violation, or a requirement missing
-   or wrong, send the findings back to the same Subagent and review again.
-   Judgement calls are the Subagent's to take or leave, with a reason in the
-   pull request. After a second review that still fails, stop.
+5. **Fix.** A review fails when either axis reports a hard violation, or a
+   requirement missing or wrong. Judgement calls are the Subagent's to take or
+   leave, with a reason in the pull request. A question only the owner can
+   answer goes to them as in step 3, whenever it arises, and is no review.
+   Reviews are counted per Task, across every pull request it has:
+   - **Reviews 1 to 3.** Send the findings back to the same Subagent and review
+     again.
+   - **From review 4 on.** A failing review whose hard finding repeats a kind
+     raised by an earlier one -- the same rule broken, however it is worded,
+     such as a second reimplementation of something that already exists --
+     means the approach is wrong, not its details. Rebuild: close the pull
+     request unmerged, write into the issue body, as scope, the approach the
+     rebuild takes instead and every hard finding so far, and dispatch a fresh
+     Implementer into a new Agent worktree as in step 2. A Task is rebuilt at
+     most once. A failing review whose findings are all of new kinds, or one
+     after the rebuild, goes back to the Subagent then building.
+   - **Review 6** that still fails is a stop.
 6. **Fold in, then ticket the leftovers.** A real problem is behaviour that is
    wrong, a document that contradicts the code or itself, a second source of
    truth that can drift, or a criterion nothing checks. A naming or shape smell
@@ -156,6 +169,8 @@ worktree in place and naming its path in the report:
   needs it regenerated (`docs/agents/issue-tracker.md`).
 - **Checks are red** and the Subagent cannot make them green without changing
   a gate, a spec, or a decision outside the Task.
+- **A sixth review still fails** (step 5). Name the findings that remain, the
+  kinds that kept returning, and the approach of the rebuild if there was one.
 - **The frontier is empty but Tasks are open**: they are blocked, assigned or
   not Ready. Say which, and by what.
 - **Every Task is closed.** Open the integration pull request,
