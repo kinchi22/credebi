@@ -65,6 +65,8 @@ describe('parseRunRecord', () => {
     ['a fractional seed', JSON.stringify({ ...PARAMETERS, seed: 1.5 })],
     ['a seed that is text', JSON.stringify({ ...PARAMETERS, seed: '3' })],
     ['a missing date', JSON.stringify({ ...PARAMETERS, referenceDate: undefined })],
+    ['a date that is not a calendar day', JSON.stringify({ ...PARAMETERS, referenceDate: '2026-02-30' })],
+    ['a date that is not a date', JSON.stringify({ ...PARAMETERS, referenceDate: 'soon' })],
     ['a date that is a number', JSON.stringify({ ...PARAMETERS, referenceDate: 20261204 })],
     ['a Language the app lacks', JSON.stringify({ ...PARAMETERS, language: 'fr' })],
   ])('reads %s as no run record', (_name, text) => {

@@ -1,4 +1,4 @@
-import { and, eq, like } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -6,10 +6,9 @@ import {
   type DomainError,
   type Language,
   type Result,
-  type UserId,
 } from '@repo/contracts';
 import { dayOf, parseDay } from '@repo/core/accounts';
-import { createFindOrAddUser, testSignIn } from '@repo/core/auth';
+import { createFindOrAddUser, testSignIn, type User } from '@repo/core/auth';
 import { describeError, type Logger } from '@repo/core/logging';
 import {
   postgresSettingsOn,
@@ -51,24 +50,22 @@ export type SeedDependencies = {
   readonly now: () => Date;
 };
 
-type Stored = { readonly id: UserId; readonly name: string | null };
-
 async function findSeedUser(
   transaction: PostgresExecutor,
   subject: string,
-): Promise<Stored | undefined> {
-  const [row] = await transaction
-    .select({ id: schema.users.id, name: schema.users.name })
-    .from(schema.identities)
-    .innerJoin(schema.users, eq(schema.users.id, schema.identities.userId))
-    .where(
-      and(
-        eq(schema.identities.provider, 'test'),
-        eq(schema.identities.providerSubject, subject),
-        like(schema.identities.providerSubject, `${SEED_SUBJECT_PREFIX}%`),
-      ),
-    );
-  return row === undefined ? undefined : { id: row.id as UserId, name: row.name };
+  logger: Logger,
+): Promise<User | undefined> {
+  if (!subject.startsWith(SEED_SUBJECT_PREFIX)) {
+    return undefined;
+  }
+  const found = await postgresUsersOn(transaction, logger).findByIdentity({
+    provider: 'test',
+    subject,
+  });
+  if (!found.ok) {
+    throw new Refused(found.error);
+  }
+  return found.value;
 }
 
 class Refused extends Error {
@@ -116,7 +113,7 @@ async function seedInTransaction(
   identifier: string,
   dependencies: SeedDependencies,
 ): Promise<Result<SeedReport, DomainError>> {
-  const existing = await findSeedUser(transaction, identifier);
+  const existing = await findSeedUser(transaction, identifier, dependencies.logger);
   const stored = parseRunRecord(existing?.name ?? null);
   const parameters: RunParameters = {
     scenario: request.scenario,

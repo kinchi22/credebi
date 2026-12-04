@@ -10,11 +10,11 @@
     "@repo/contracts": "workspace:*",
     "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",
+    "drizzle-orm": "^0.45.0",
     "uuid": "^14.0.2"
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
-    "drizzle-orm": "^0.45.0",
     "typescript": "~6.0.3",
     "vitest": "^4.1.12"
   }

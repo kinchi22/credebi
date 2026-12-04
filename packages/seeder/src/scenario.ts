@@ -1,4 +1,5 @@
 import { languageSchema, type Language } from '@repo/contracts';
+import { parseDay } from '@repo/core/accounts';
 
 export const SCENARIOS = { empty: { version: 1 } } as const;
 
@@ -42,6 +43,7 @@ export function parseRunRecord(text: string | null): RunParameters | undefined {
     Number.isSafeInteger(version) &&
     Number.isSafeInteger(seed) &&
     typeof referenceDate === 'string' &&
+    parseDay(referenceDate).ok &&
     stored.success
     ? { scenario, version: version as number, seed: seed as number, referenceDate, language: stored.data }
     : undefined;
