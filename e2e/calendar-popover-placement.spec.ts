@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page, type ViewportSize } from '@playwright/test';
-import { activeUntil, BOOKS_OPEN, openAdd } from './accounts';
+import { activeUntil, BOOKS_OPEN, bottom, openAdd } from './accounts';
 import { fixToday } from './date-presets';
-import { chooseDateOf, frameOf } from './day-input';
-import { dayPicker, previousMonth } from './day-picker';
+import { chooseDateOf, frameOf, shownDay } from './day-input';
+import { dayCell, dayPicker, previousMonth } from './day-picker';
 import { toField } from './entry-search';
 import { periodTo } from './income-statement';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
@@ -45,29 +45,24 @@ async function expectWhollyInViewport(page: Page): Promise<void> {
   expect(box.y + box.height, `the picker ends inside the foot of the ${String(height)}px viewport`).toBeLessThanOrEqual(height + TOLERANCE);
 }
 
-async function expectTopSixUnder(page: Page, field: Locator): Promise<void> {
+async function expectSixUnder(page: Page, field: Locator): Promise<void> {
   const frame = await frameOf(field);
   const box = await frameOf(dayPicker(page));
   expect(
-    Math.abs(box.y - (frame.y + frame.height + GAP)),
-    `the picker's top ${String(box.y)} is ${String(GAP)}px under the field's bottom ${String(frame.y + frame.height)}`,
+    Math.abs(box.y - (bottom(frame) + GAP)),
+    `the picker's top ${String(box.y)} is ${String(GAP)}px under the field's bottom ${String(bottom(frame))}`,
   ).toBeLessThanOrEqual(TOLERANCE);
 }
 
-async function expectLeftEdgesAligned(page: Page, field: Locator): Promise<void> {
+async function expectEdgesAligned(page: Page, field: Locator, edge: 'left' | 'right'): Promise<void> {
   const frame = await frameOf(field);
   const box = await frameOf(dayPicker(page));
-  expect(Math.abs(box.x - frame.x), `the picker's left edge ${String(box.x)} is the field's ${String(frame.x)}`).toBeLessThanOrEqual(TOLERANCE);
+  const picker = edge === 'left' ? box.x : box.x + box.width;
+  const fields = edge === 'left' ? frame.x : frame.x + frame.width;
+  expect(Math.abs(picker - fields), `the picker's ${edge} edge ${String(picker)} is the field's ${String(fields)}`).toBeLessThanOrEqual(TOLERANCE);
 }
 
-async function expectRightEdgesAligned(page: Page, field: Locator): Promise<void> {
-  const frame = await frameOf(field);
-  const box = await frameOf(dayPicker(page));
-  expect(
-    Math.abs(box.x + box.width - (frame.x + frame.width)),
-    `the picker's right edge ${String(box.x + box.width)} is the field's ${String(frame.x + frame.width)}`,
-  ).toBeLessThanOrEqual(TOLERANCE);
-}
+const widthOfPicker = async (page: Page): Promise<number> => (await frameOf(dayPicker(page))).width;
 
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const { width } = viewportOf(page);
@@ -104,8 +99,8 @@ for (const place of PLACES) {
       await openPickerOf(page, field);
 
       await expectWhollyInViewport(page);
-      await expectRightEdgesAligned(page, field);
-      await expectTopSixUnder(page, field);
+      await expectEdgesAligned(page, field, 'right');
+      await expectSixUnder(page, field);
       await expectNoSidewaysScroll(page);
     });
 
@@ -116,8 +111,8 @@ for (const place of PLACES) {
 
       await openPickerOf(page, field);
 
-      await expectLeftEdgesAligned(page, field);
-      await expectTopSixUnder(page, field);
+      await expectEdgesAligned(page, field, 'left');
+      await expectSixUnder(page, field);
       await expectWhollyInViewport(page);
     });
 
@@ -126,14 +121,16 @@ for (const place of PLACES) {
       await page.goto(place.path);
       const field = place.field(page);
       await openPickerOf(page, field);
+      const widthAtWide = await widthOfPicker(page);
 
       await page.setViewportSize(NARROW_WIDE);
       await waitFrames(page, 10);
 
       await expect(previousMonth(page)).toBeVisible();
       await expectWhollyInViewport(page);
-      await expectRightEdgesAligned(page, field);
+      await expectEdgesAligned(page, field, 'right');
       await expectNoSidewaysScroll(page);
+      expect(await widthOfPicker(page), 'the picker keeps its width when the window narrows').toBeCloseTo(widthAtWide, 0);
     });
   });
 }
@@ -148,6 +145,8 @@ test('shows the Add account Active until day picker whole over the dialog, which
   await openPickerOf(page, field);
 
   await expectWhollyInViewport(page);
-  await expectTopSixUnder(page, field);
+  await expectSixUnder(page, field);
   expect(await scrollState(dialog), 'the dialog keeps its size and scroll position while the picker is open').toEqual(before);
+  await dayCell(page, 30).click();
+  await expect(field).toHaveValue(shownDay('2026-09-30'));
 });
