@@ -25,6 +25,7 @@ export default defineConfig({
         test: {
           ...shared,
           name: 'integration-seeder',
+          sequence: { groupOrder: 1 },
           include: ['packages/seeder/src/**/*.integration.test.ts'],
           server: { deps: { inline: ['server-only'] } },
         },
