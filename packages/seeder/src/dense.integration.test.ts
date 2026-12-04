@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { type EntryId, type UserId } from '@repo/contracts';
+import { type DomainError, type EntryId, type Result, type UserId } from '@repo/contracts';
 import {
   createGetAssetsAndLiabilities,
   createGetIncomeStatement,
@@ -12,11 +12,14 @@ import {
   createPostgresEntryRepository,
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
+import { buildDenseChart } from './dense-chart';
 import { generateBooks } from './generate';
 import { uuidIdentifiers } from './identifiers';
+import { createLogicalIds } from './logical-ids';
 import { main } from './main';
 import { runSeed, type SeedDependencies } from './run';
-import { type SeedRequest, type Volume } from './scenario';
+import { type SeedRequest, type StoredId } from './scenario';
+import { COMPLEX_VOLUME, type Volume } from './volume';
 import { ENTRIES_PER_CHUNK } from './writer';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
@@ -92,8 +95,8 @@ async function seededUser(identifier: string): Promise<UserId> {
 const rowsOf = (rows: readonly StatementRow[]) =>
   rows.flatMap((row) => (row.kind === 'group' ? row.accounts : [row]));
 
-const totalOf = (rows: readonly StatementRow[], name: string): number | undefined =>
-  rowsOf(rows).find((row) => row.name === name)?.total;
+const totalOf = (rows: readonly StatementRow[], account: StoredId | undefined): number | undefined =>
+  rowsOf(rows).find((row) => row.account === account)?.total;
 
 async function countsOf() {
   const [users, accountRows, entryRows, lines] = await Promise.all(
@@ -115,6 +118,13 @@ const recordOf = async (identifier: string): Promise<string | null | undefined> 
     .from(schema.users)
     .where(eq(schema.users.id, await seededUser(identifier)));
   return row?.name;
+};
+
+const unwrap = <Value>(result: Result<Value, DomainError>): Value => {
+  if (!result.ok) {
+    throw new Error(result.error.message);
+  }
+  return result.value;
 };
 
 function booksFor(request: SeedRequest) {
@@ -152,9 +162,17 @@ describe('runSeed of the Complex Scenario', () => {
   });
 
   it('reads as net worth the opening balances plus the net income of the books, loans partly repaid', async () => {
-    await runSeed(complex(), dependencies);
+    const seeded = await runSeed(complex(), dependencies);
     const auth = { userId: await seededUser('seed-complex-en') };
-    const startsOn = booksFor(complex()).startsOn;
+    const { startsOn } = booksFor(complex());
+    const { account } = unwrap(
+      buildDenseChart(startsOn, 'en', createLogicalIds(), {
+        months: COMPLEX_VOLUME.months,
+        accounts: COMPLEX_VOLUME.accounts,
+      }),
+    );
+    const stored = (logical: StoredId): StoredId | undefined =>
+      seeded.ok && seeded.value.outcome === 'created' ? seeded.value.ids.get(logical) : undefined;
 
     const earned = await getIncomeStatement(auth, { from: startsOn, to: '2026-12-04' });
     const position = await getAssetsAndLiabilities(auth, '2026-12-04');
@@ -165,12 +183,12 @@ describe('runSeed of the Complex Scenario', () => {
     }
     const opening = 15000 + 20000 + 12000 + 40000 + 25000 + 55000 + 320000 - 240000 - 18000;
     expect(position.value.netWorth).toBe(opening + earned.value.netIncome);
-    expect(totalOf(position.value.liabilities.rows, 'Mortgage')).toBeGreaterThan(0);
-    expect(totalOf(position.value.liabilities.rows, 'Mortgage')).toBeLessThan(240000);
-    expect(totalOf(position.value.assets.rows, 'Home')).toBeGreaterThan(200000);
-    expect(totalOf(position.value.assets.rows, 'Car')).toBeLessThan(28000);
-    expect(rowsOf(earned.value.revenue.rows).map((row) => row.name)).toContain('Unrealized gain or loss');
-    expect(rowsOf(earned.value.expense.rows).map((row) => row.name)).toContain('Mortgage interest');
+    expect(totalOf(position.value.liabilities.rows, stored(account.mortgage.id))).toBeGreaterThan(0);
+    expect(totalOf(position.value.liabilities.rows, stored(account.mortgage.id))).toBeLessThan(240000);
+    expect(totalOf(position.value.assets.rows, stored(account.home.id))).toBeGreaterThan(200000);
+    expect(totalOf(position.value.assets.rows, stored(account.car.id))).toBeLessThan(28000);
+    expect(totalOf(earned.value.revenue.rows, stored(account.unrealized.id))).toBeDefined();
+    expect(totalOf(earned.value.expense.rows, stored(account.mortgageInterest.id))).toBeGreaterThan(0);
   });
 
   it('seeds the same books in Korean for the Seed User of that Language', async () => {
@@ -278,7 +296,7 @@ describe('runSeed of the Large Scenario', () => {
       previewHosts: ['ep-preview-9.aws.neon.tech'],
     });
 
-    expect(!result.ok && result.error.message).toContain('Large is never seeded on the Preview database');
+    expect(!result.ok && result.error.message).toContain('large is never seeded on the Preview database');
     expect(await countsOf()).toEqual({ users: 0, accounts: 0, entries: 0, lines: 0 });
   });
 });

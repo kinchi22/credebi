@@ -9,7 +9,7 @@ import {
   type Entry,
   type Reversal,
 } from '@repo/core/entries';
-import { MONEY_ZERO, addMoney, money, negateMoney, sumMoney } from '@repo/core/money';
+import { MONEY_ZERO, addMoney, money, negateMoney, scaleMoney, sumMoney } from '@repo/core/money';
 import { type EntryCorrection } from './books';
 import { type LogicalIds } from './logical-ids';
 import { type Random } from './random';
@@ -28,14 +28,27 @@ export type Posting = {
   readonly enteredAt?: Date;
 };
 
+export type Wording = {
+  readonly title: string;
+  readonly memo: string;
+};
+
 export type Ledger = {
   readonly post: (posting: Posting) => Entry | undefined;
+  readonly move: (
+    date: string,
+    wording: Wording,
+    debit: Account,
+    credit: Account,
+    amount: Money,
+  ) => Entry | undefined;
   readonly reverse: (entry: Entry, at: Date) => Reversal | undefined;
   readonly correct: (entry: Entry, posting: Posting, at: Date) => Entry | undefined;
   readonly posted: () => readonly Entry[];
   readonly corrections: () => readonly EntryCorrection[];
   readonly balance: (account: Account) => Money;
   readonly of: (minorUnits: number) => Money;
+  readonly scale: (amount: Money, numerator: number, denominator: number) => Money;
   readonly add: (left: Money, right: Money) => Money;
   readonly subtract: (left: Money, right: Money) => Money;
   readonly sum: (amounts: readonly Money[]) => Money;
@@ -118,6 +131,22 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     return entry.value;
   };
 
+  const move = (
+    date: string,
+    wording: Wording,
+    debit: Account,
+    credit: Account,
+    value: Money,
+  ): Entry | undefined =>
+    post({
+      date,
+      ...wording,
+      lines: [
+        { account: debit, side: 'debit', amount: value },
+        { account: credit, side: 'credit', amount: value },
+      ],
+    });
+
   const reversedIds = new Set<string>();
 
   const reverse = (entry: Entry, at: Date): Reversal | undefined => {
@@ -164,12 +193,14 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
 
   return {
     post,
+    move,
     reverse,
     correct,
     posted: () => entries,
     corrections: () => corrected,
     balance: (account) => balances.get(account.id) ?? MONEY_ZERO,
     of: (minorUnits) => tracked(money(minorUnits)),
+    scale: (amount, numerator, denominator) => tracked(scaleMoney(amount, numerator, denominator)),
     add,
     subtract,
     sum: (amounts) => tracked(sumMoney(amounts)),

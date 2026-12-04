@@ -55,3 +55,31 @@ export function sumMoney(amounts: readonly Money[]): Result<Money, DomainError> 
   }
   return ok(total);
 }
+
+export function scaleMoney(
+  amount: Money,
+  numerator: number,
+  denominator: number,
+): Result<Money, DomainError> {
+  if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator) || denominator <= 0) {
+    return err(
+      domainError(
+        'INVALID_INPUT',
+        'A scale is a whole numerator over a positive whole denominator.',
+      ),
+    );
+  }
+  const product = BigInt(amount) * BigInt(numerator);
+  const divisor = BigInt(denominator);
+  const quotient = product / divisor;
+  const remainder = product % divisor;
+  const twiceRemainder = (remainder < 0n ? -remainder : remainder) * 2n;
+  const away = twiceRemainder >= divisor ? (product < 0n ? -1n : 1n) : 0n;
+  const scaled = Number(quotient + away);
+  if (!Number.isSafeInteger(scaled)) {
+    return err(
+      domainError('INVALID_INPUT', 'The scaled amount is outside the safe integer range.'),
+    );
+  }
+  return ok((scaled === 0 ? 0 : scaled) as Money);
+}

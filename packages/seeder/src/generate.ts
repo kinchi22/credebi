@@ -7,8 +7,9 @@ import { type RunParameters, type ScenarioName } from './scenario';
 import { startingChartCopy } from './starting-copy';
 import { generateEdge } from './edge';
 import { EDGE_PARTS, type EdgePart } from './edge-catalog';
-import { COMPLEX_VOLUME, generateDense } from './dense';
+import { generateDense } from './dense';
 import { generateTypical } from './typical';
+import { COMPLEX_VOLUME } from './volume';
 
 const GENERATORS: Readonly<
   Record<

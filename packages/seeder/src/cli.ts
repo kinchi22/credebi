@@ -9,11 +9,10 @@ import {
   type Result,
 } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
-import { checkVolume, ILLUSTRATIVE_VOLUME } from './dense';
+import { checkVolume, ILLUSTRATIVE_VOLUME } from './volume';
 import { EDGE_PARTS, formatCatalog } from './edge-catalog';
 import { generateEdge } from './edge';
 import {
-  isRoutine,
   isScenarioName,
   SCENARIOS,
   type ScenarioName,
@@ -90,7 +89,7 @@ function readOptions(argv: readonly string[]): Result<Options, DomainError> {
 const isSized = (volume: Options['volume']): boolean =>
   Object.values(volume).some((value) => value !== undefined);
 
-function readVolume(given: Options['volume']): Result<Volume, DomainError> {
+function chooseVolume(given: Options['volume']): Result<Volume, DomainError> {
   const read = (key: keyof Volume): number => {
     const text = given[key];
     return text === undefined ? ILLUSTRATIVE_VOLUME[key] : text === '' ? Number.NaN : Number(text);
@@ -127,17 +126,18 @@ export function parseRequest(argv: readonly string[]): Result<readonly SeedReque
     return invalid('all seeds every Language, so it takes no --locale.');
   }
 
-  if (isSized(volume) && scenario !== 'large') {
-    return invalid('--months, --accounts and --entries belong to the large Scenario alone.');
+  const sized = isScenarioName(scenario) && SCENARIOS[scenario].sized;
+  if (isSized(volume) && !sized) {
+    return invalid('--months, --accounts and --entries belong to a Scenario that takes a volume.');
   }
   const common = { seed, referenceDate: date, reset };
-  if (scenario === 'large') {
-    const chosen = readVolume(volume);
+  if (isScenarioName(scenario) && sized) {
+    const chosen = chooseVolume(volume);
     return chosen.ok ? ok(requestsFor(scenario, common, language, chosen.value)) : chosen;
   }
   if (!isScenarioName(scenario)) {
     return ok(
-      (Object.keys(SCENARIOS) as ScenarioName[]).filter(isRoutine).flatMap((name) =>
+      (Object.keys(SCENARIOS) as ScenarioName[]).filter((name) => SCENARIOS[name].routine).flatMap((name) =>
         ALL_LANGUAGES.flatMap((each) => requestsFor(name, common, each)),
       ),
     );

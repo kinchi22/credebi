@@ -1,5 +1,5 @@
 import { domainError, err, ok, type DomainError, type Result } from '@repo/contracts';
-import { type ScenarioName } from './scenario';
+import { SCENARIOS, type ScenarioName } from './scenario';
 
 export const PREVIEW_DATABASE_HOSTS: readonly string[] = [
   'ep-small-night-az9ory2q.c-3.ap-southeast-1.aws.neon.tech',
@@ -39,7 +39,7 @@ export function checkTarget(
 }
 
 export function checkScenarioTarget(scenario: ScenarioName, target: Target): Result<Target, DomainError> {
-  return scenario === 'large' && target === 'preview'
-    ? refused('Large is never seeded on the Preview database')
+  return !SCENARIOS[scenario].routine && target === 'preview'
+    ? refused(`${scenario} is never seeded on the Preview database`)
     : ok(target);
 }

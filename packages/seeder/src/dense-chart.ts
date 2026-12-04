@@ -19,6 +19,7 @@ import {
 } from '@repo/core/accounts';
 import { daysAfter, monthsAfter } from '@repo/core/entries';
 import { completeRecord } from './chart';
+import { CAR_MONTH } from './dense-schedule';
 import { type LogicalIds } from './logical-ids';
 import { startingChartCopy } from './starting-copy';
 import { VOCABULARY } from './vocabulary';
@@ -33,7 +34,6 @@ import {
 
 export const STARTING_ACCOUNT_COUNT = 8;
 export const MIN_ACCOUNTS = STARTING_ACCOUNT_COUNT + DENSE_ACCOUNTS.length + SPEND_KINDS.length;
-export const CAR_MONTH = 6;
 
 const GROUP_TYPES: Readonly<Record<DenseGroupKey, AccountType>> = {
   savings: 'asset',
@@ -89,8 +89,10 @@ export type DenseChart = {
   readonly added: Chart;
   readonly accounts: readonly Account[];
   readonly account: Readonly<Record<StartingAccountNode | DenseAccountKey, Account>>;
-  readonly fillers: Readonly<Record<SpendKind, readonly Account[]>>;
+  readonly fillers: Readonly<Record<SpendKind, Fillers>>;
 };
+
+export type Fillers = readonly [Account, ...Account[]];
 
 export type DenseShape = {
   readonly months: number;
@@ -108,7 +110,7 @@ export function buildDenseChart(
   const starting = nodes.chart;
   let chart: Chart = starting;
 
-  const groups = new Map<DenseGroupKey, AccountGroup>();
+  const added = new Map<DenseGroupKey, AccountGroup>();
   for (const key of DENSE_GROUPS) {
     const group = addedGroup(
       chart,
@@ -119,8 +121,12 @@ export function buildDenseChart(
     if (!group.ok) {
       return group;
     }
-    groups.set(key, group.value);
+    added.set(key, group.value);
     chart = { ...chart, groups: [...chart.groups, group.value] };
+  }
+  const groups = completeRecord(DENSE_GROUPS, added);
+  if (!groups.ok) {
+    return groups;
   }
 
   const place = (
@@ -153,7 +159,7 @@ export function buildDenseChart(
     const account = place(
       placement.accountType,
       vocabulary.accounts[placement.key],
-      placement.group === null ? null : (groups.get(placement.group)?.id ?? null),
+      placement.group === null ? null : groups.value[placement.group].id,
       placement.fromMonth ?? 0,
       undefined,
     );
@@ -163,7 +169,7 @@ export function buildDenseChart(
     placed.set(placement.key, account.value);
   }
 
-  const lifestyle = groups.get('lifestyle')?.id ?? null;
+  const lifestyle = groups.value.lifestyle.id;
   const filled = new Map<SpendKind, Account[]>(SPEND_KINDS.map((kind) => [kind, []]));
   const fillerCount = accounts - STARTING_ACCOUNT_COUNT - DENSE_ACCOUNTS.length;
   for (let index = 0; index < fillerCount; index += 1) {
@@ -190,7 +196,15 @@ export function buildDenseChart(
   if (!named.ok) {
     return named;
   }
-  const fillers = completeRecord(SPEND_KINDS, filled);
+  const nonEmpty = new Map<SpendKind, Fillers>();
+  for (const [kind, bucket] of filled) {
+    const [head, ...tail] = bucket;
+    if (head === undefined) {
+      return err(domainError('INVALID_INPUT', `The chart has no Account to spend ${kind} on.`));
+    }
+    nonEmpty.set(kind, [head, ...tail]);
+  }
+  const fillers = completeRecord(SPEND_KINDS, nonEmpty);
   if (!fillers.ok) {
     return fillers;
   }

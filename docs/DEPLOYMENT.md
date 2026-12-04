@@ -571,12 +571,21 @@ pnpm db:seed all                                     # every Scenario but Large,
   a loan repayment is one Entry of several lines that debits the loan for the
   principal, debits an interest Account and credits the bank for both. The
   amounts follow the Language, as Typical's do. Large is the only Scenario that
-  commits in chunks: it writes the Seed User with its Accounts, then 400 Entries
-  at a time, and the run record last, so a run that stops part-way leaves a Seed
-  User that the next run reports as incomplete and refuses until `--reset`. The
+  commits in chunks, in four steps of a transaction each: the Seed User with its
+  starting Chart of accounts (a reset deletes the old Seed User in this step), then
+  the Account groups and Accounts the Scenario adds, then the Entries 400 at a
+  time, then the run record. A run that stops part-way leaves a Seed User with no
+  run record, which the next run reports as incomplete and refuses until
+  `--reset`. The
   months, Accounts and Entries are part of the run record, so another volume is
   reported as a difference and needs `--reset`. A volume outside the limits is
-  refused with the limits, before any write.
+  refused with the limits, before any write. The limits come from the schedule
+  and the cost: at least twice the month the car is bought in, so a loan has run;
+  at least the Accounts the chart fixes plus one for each kind of spending;
+  at least as many Entries as the most the fixed schedule posts in a month times
+  the months (23 a month), so everyday spending can fill the rest; and at most
+  600 months, 2,000 Accounts and 1,000,000 Entries, about 400 MiB at the cost
+  measured below, which is as much as a local database should take in one run.
 
   `pnpm db:seed all` never runs Large, and the guard below refuses Large on the
   Preview database. Run it for performance checks only.
@@ -625,10 +634,11 @@ pnpm db:seed all                                     # every Scenario but Large,
   failure leaves the old Seed User as it was. Only Seed Users can be reset, so a
   `test` User without the `seed-` prefix, a Google User and a User with no
   Identity keep all their data.
-- **All.** `pnpm db:seed all` seeds every Scenario that exists, except Large, in
-  `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes `--seed`,
-  `--date` and `--reset`, and no `--locale` and no volume. A Seed User it refuses is reported
-  and the rest are still seeded; the command then exits 1.
+- **All.** `pnpm db:seed all` seeds every Scenario that exists, except Large, so
+  Complex too, about 8,000 Entries for each of three Languages and 24,000 in
+  all, in `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes
+  `--seed`, `--date` and `--reset`, and no `--locale` and no volume. A Seed User
+  it refuses is reported and the rest are still seeded; the command then exits 1.
 
 ### Signing in
 
@@ -656,7 +666,8 @@ Preview database stays small.
 A local Large run at the illustrative volume (`pnpm db:seed large`, 120 months,
 200 Accounts, 50,000 Entries, English, seed 1) on an empty Postgres 18 in
 Docker, migrated and otherwise unused, took 4.3 seconds from the command to its
-exit. The database grew from 8.1 MiB to 28.0 MiB, 19.9 MiB for the books: the
+exit, as `time` reports it. The size is `pg_database_size` before and after the
+run, and the tables' `pg_total_relation_size`, which counts their indexes. The database grew from 8.1 MiB to 28.0 MiB, 19.9 MiB for the books: the
 `entries` table with its indexes holds 7.4 MiB and `entry_lines`, 100,309 lines,
 12 MiB. Entries and size grow in proportion to the Entries asked for, so 1,000,000
 Entries would be about 400 MiB. Measured on one laptop in 2026-12; the

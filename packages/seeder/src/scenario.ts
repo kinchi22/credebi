@@ -1,24 +1,25 @@
 import { languageSchema, type AccountGroupId, type AccountId, type EntryId, type Language } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
 import { type EdgePart } from './edge-catalog';
+import { readVolume, type Volume } from './volume';
+
+type ScenarioTraits = {
+  readonly version: number;
+  readonly routine: boolean;
+  readonly sized: boolean;
+};
 
 export const SCENARIOS = {
-  empty: { version: 1 },
-  typical: { version: 3 },
-  edge: { version: 1 },
-  complex: { version: 1 },
-  large: { version: 1 },
-} as const;
+  empty: { version: 1, routine: true, sized: false },
+  typical: { version: 3, routine: true, sized: false },
+  edge: { version: 1, routine: true, sized: false },
+  complex: { version: 1, routine: true, sized: false },
+  large: { version: 1, routine: false, sized: true },
+} as const satisfies Readonly<Record<string, ScenarioTraits>>;
 
 export type ScenarioName = keyof typeof SCENARIOS;
 
-export const isRoutine = (scenario: ScenarioName): boolean => scenario !== 'large';
-
-export type Volume = {
-  readonly months: number;
-  readonly accounts: number;
-  readonly entries: number;
-};
+export type { Volume };
 
 export const isScenarioName = (text: string): text is ScenarioName =>
   Object.hasOwn(SCENARIOS, text);
@@ -39,6 +40,8 @@ export const seedSubject = (scenario: ScenarioName, language: Language, part?: E
 
 export const runRecord = (parameters: RunParameters): string => JSON.stringify(parameters);
 
+const isWhole = (value: unknown): value is number => Number.isSafeInteger(value);
+
 export function parseRunRecord(text: string | null): RunParameters | undefined {
   if (text === null) {
     return undefined;
@@ -52,36 +55,32 @@ export function parseRunRecord(text: string | null): RunParameters | undefined {
   if (typeof parsed !== 'object' || parsed === null) {
     return undefined;
   }
-  const { scenario, version, seed, referenceDate, language, volume } = parsed as Record<string, unknown>;
-  const stored = languageSchema.safeParse(language);
-  const sized = readVolume(volume);
-  return typeof scenario === 'string' &&
-    isScenarioName(scenario) &&
-    Number.isSafeInteger(version) &&
-    Number.isSafeInteger(seed) &&
-    typeof referenceDate === 'string' &&
-    parseDay(referenceDate).ok &&
-    stored.success &&
-    (scenario === 'large') === (sized !== undefined)
-    ? {
-        scenario,
-        version: version as number,
-        seed: seed as number,
-        referenceDate,
-        language: stored.data,
-        ...(sized === undefined ? {} : { volume: sized }),
-      }
-    : undefined;
-}
-
-function readVolume(value: unknown): Volume | undefined {
-  if (typeof value !== 'object' || value === null) {
+  const scenario: unknown = Reflect.get(parsed, 'scenario');
+  const version: unknown = Reflect.get(parsed, 'version');
+  const seed: unknown = Reflect.get(parsed, 'seed');
+  const referenceDate: unknown = Reflect.get(parsed, 'referenceDate');
+  const language = languageSchema.safeParse(Reflect.get(parsed, 'language'));
+  const volume = readVolume(Reflect.get(parsed, 'volume'));
+  if (
+    typeof scenario !== 'string' ||
+    !isScenarioName(scenario) ||
+    !isWhole(version) ||
+    !isWhole(seed) ||
+    typeof referenceDate !== 'string' ||
+    !parseDay(referenceDate).ok ||
+    !language.success ||
+    SCENARIOS[scenario].sized !== (volume !== undefined)
+  ) {
     return undefined;
   }
-  const { months, accounts, entries } = value as Record<string, unknown>;
-  return Number.isSafeInteger(months) && Number.isSafeInteger(accounts) && Number.isSafeInteger(entries)
-    ? { months: months as number, accounts: accounts as number, entries: entries as number }
-    : undefined;
+  return {
+    scenario,
+    version,
+    seed,
+    referenceDate,
+    language: language.data,
+    ...(volume === undefined ? {} : { volume }),
+  };
 }
 
 export function differences(stored: RunParameters, wanted: RunParameters): readonly string[] {

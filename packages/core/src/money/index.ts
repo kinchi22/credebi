@@ -5,5 +5,6 @@ export {
   money,
   moneyToMinorUnits,
   negateMoney,
+  scaleMoney,
   sumMoney,
 } from './domain/money';

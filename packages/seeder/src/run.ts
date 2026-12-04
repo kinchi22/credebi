@@ -90,7 +90,7 @@ export async function runSeed(
   const identifier = seedSubject(request.scenario, request.language, request.part);
   const { database, close } = createDatabase(dependencies.databaseUrl);
   try {
-    return request.scenario === 'large'
+    return SCENARIOS[request.scenario].sized
       ? await seedUser((work) => database.transaction(work), request, identifier, dependencies)
       : await database.transaction((transaction) =>
           seedUser((work) => work(transaction), request, identifier, dependencies),

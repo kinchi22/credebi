@@ -47,12 +47,14 @@ real one.
   commit or roll back together. The user and settings repositories take an
   executor for this (`postgresUsersOn`, `postgresSettingsOn`), as the entries and
   Request key repositories do for the unit of work (ADR-0011). Large is the
-  exception: its books are too many for one transaction, so it commits the Seed
-  User with its Accounts first, then each chunk of Entries in a transaction of its
-  own, and writes the run record last. An interrupted run therefore leaves a Seed
-  User with no run record, which the next run reports as incomplete and refuses
-  until it is reset. A reset deletes the Seed User and seeds it again as one
-  transaction opened by that run, and Large's chunks follow it.
+  exception: its books are too many for one transaction, so it commits in four
+  steps, each in a transaction of its own. First the Seed User with its starting
+  Chart of accounts, and the delete of a Seed User that is reset. Second the
+  Account groups and Accounts the Scenario adds. Third the Entries, 400 at a
+  time. Last the run record. An interrupted run therefore leaves a Seed User
+  with no run record, which the next run reports as incomplete and refuses until
+  it is reset. A reset deletes the Seed User and creates it again in the first
+  step, so that step is atomic as every other Scenario's run is.
 - **The target guard is a host allowlist that fails closed.** Before any write,
   the database host must be loopback, as the local Docker database is, or the
   committed Preview Neon endpoint hosts. Anything else is refused, the Production

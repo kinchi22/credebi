@@ -67,6 +67,7 @@ describe('parseRunRecord', () => {
     ['a Large run with a volume that is text', JSON.stringify({ ...LARGE, volume: 'big' })],
     ['a Large run with a fractional volume', JSON.stringify({ ...LARGE, volume: { ...LARGE_VOLUME, months: 1.5 } })],
     ['a Large run with a missing figure', JSON.stringify({ ...LARGE, volume: { months: 120, accounts: 200 } })],
+    ['a Large run with a volume outside the limits', JSON.stringify({ ...LARGE, volume: { ...LARGE_VOLUME, months: 5 } })],
     ['a volume on a Scenario that has none', JSON.stringify({ ...PARAMETERS, volume: LARGE_VOLUME })],
   ])('reads %s as no run record', (_name, text) => {
     expect(parseRunRecord(text)).toBeUndefined();

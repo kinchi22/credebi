@@ -84,6 +84,6 @@ describe('checkScenarioTarget', () => {
     const result = checkScenarioTarget('large', 'preview');
 
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.error.message).toContain('Large is never seeded on the Preview database');
+    expect(!result.ok && result.error.message).toContain('large is never seeded on the Preview database');
   });
 });
