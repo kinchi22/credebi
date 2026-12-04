@@ -76,20 +76,6 @@ export type StartingChartIds = {
   readonly newAccountGroupId: () => AccountGroupId;
 };
 
-type StartingPlacement =
-  | { readonly kind: 'account'; readonly node: StartingNode }
-  | { readonly kind: 'group'; readonly node: StartingNode; readonly accounts: readonly StartingNode[] };
-
-const STARTING_LAYOUT: Readonly<Record<AccountType, readonly StartingPlacement[]>> = {
-  asset: [{ kind: 'group', node: 'cashAndDeposits', accounts: ['cash', 'bankDeposits'] }],
-  liability: [{ kind: 'account', node: 'creditCardPayable' }],
-  equity: [{ kind: 'account', node: 'openingBalanceEquity' }],
-  revenue: [{ kind: 'account', node: 'salary' }],
-  expense: [
-    { kind: 'group', node: 'livingExpenses', accounts: ['food', 'transportation', 'otherLivingExpenses'] },
-  ],
-};
-
 export function dayOf(instant: Date): string {
   return instant.toISOString().slice(0, 10);
 }
@@ -101,15 +87,32 @@ export function parseDay(text: string): Result<string, DomainError> {
     : err(domainError('INVALID_INPUT', `"${text}" is not a day.`));
 }
 
-export function startingChart(
+export type StartingGroupNode = Extract<StartingNode, 'cashAndDeposits' | 'livingExpenses'>;
+
+export type StartingAccountNode = Exclude<StartingNode, StartingGroupNode>;
+
+export type StartingNodes = {
+  readonly groups: Readonly<Record<StartingGroupNode, AccountGroup>>;
+  readonly accounts: Readonly<Record<StartingAccountNode, Account>>;
+};
+
+export function startingNodes(
   startsOn: string,
   copy: StartingChartCopy,
   { newAccountId, newAccountGroupId }: StartingChartIds,
-): Chart {
-  const startingAccount = (
+): StartingNodes {
+  const group = (accountType: AccountType, node: StartingGroupNode): AccountGroup => ({
+    id: newAccountGroupId(),
+    accountType,
+    name: copy[node].name,
+    description: copy[node].description,
+    position: 0,
+    collapsed: false,
+  });
+  const account = (
     accountType: AccountType,
     groupId: AccountGroupId | null,
-    node: StartingNode,
+    node: StartingAccountNode,
     position: number,
   ): Account => ({
     id: newAccountId(),
@@ -122,29 +125,34 @@ export function startingChart(
     activeUntil: null,
   });
 
-  const placed = ACCOUNT_TYPES.flatMap((accountType) =>
-    STARTING_LAYOUT[accountType].map((placement, position): Chart => {
-      if (placement.kind === 'account') {
-        return { groups: [], accounts: [startingAccount(accountType, null, placement.node, position)] };
-      }
-      const group: AccountGroup = {
-        id: newAccountGroupId(),
-        accountType,
-        name: copy[placement.node].name,
-        description: copy[placement.node].description,
-        position,
-        collapsed: false,
-      };
-      return {
-        groups: [group],
-        accounts: placement.accounts.map((node, index) => startingAccount(accountType, group.id, node, index)),
-      };
-    }),
-  );
+  const cashAndDeposits = group('asset', 'cashAndDeposits');
+  const cash = account('asset', cashAndDeposits.id, 'cash', 0);
+  const bankDeposits = account('asset', cashAndDeposits.id, 'bankDeposits', 1);
+  const creditCardPayable = account('liability', null, 'creditCardPayable', 0);
+  const openingBalanceEquity = account('equity', null, 'openingBalanceEquity', 0);
+  const salary = account('revenue', null, 'salary', 0);
+  const livingExpenses = group('expense', 'livingExpenses');
+  const food = account('expense', livingExpenses.id, 'food', 0);
+  const transportation = account('expense', livingExpenses.id, 'transportation', 1);
+  const otherLivingExpenses = account('expense', livingExpenses.id, 'otherLivingExpenses', 2);
   return {
-    accounts: placed.flatMap(({ accounts }) => accounts),
-    groups: placed.flatMap(({ groups }) => groups),
+    groups: { cashAndDeposits, livingExpenses },
+    accounts: {
+      cash,
+      bankDeposits,
+      creditCardPayable,
+      openingBalanceEquity,
+      salary,
+      food,
+      transportation,
+      otherLivingExpenses,
+    },
   };
+}
+
+export function startingChart(startsOn: string, copy: StartingChartCopy, ids: StartingChartIds): Chart {
+  const { groups, accounts } = startingNodes(startsOn, copy, ids);
+  return { accounts: Object.values(accounts), groups: Object.values(groups) };
 }
 
 const byPosition = <Placed extends { readonly position: number }>(

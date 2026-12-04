@@ -9,7 +9,7 @@ import {
   monthsAfter,
   yearOf,
 } from '@repo/core/entries';
-import { MONEY_ZERO, moneyToMinorUnits } from '@repo/core/money';
+import { MONEY_ZERO, moneyToMinorUnits, negateMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { buildTypicalChart, type AccountKey } from './chart';
 import { createLedger } from './ledger';
@@ -353,7 +353,7 @@ export function generateTypical({
             { account: account[spending.expense], side: 'credit', amount: returned },
           ],
         });
-        owe(instrument, month, ledger.subtract(MONEY_ZERO, returned));
+        owe(instrument, month, negateMoney(returned));
       });
     }
   };

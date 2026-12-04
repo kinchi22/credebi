@@ -54,12 +54,22 @@ export async function writeBooks(
     );
   }
 
-  const groupIds = new Map<AccountGroupId, AccountGroupId>(
-    starting.groups.map((group, index) => [group.id, issued.groups[index] ?? group.id]),
-  );
-  const accountIds = new Map<AccountId, AccountId>(
-    starting.accounts.map((account, index) => [account.id, issued.accounts[index] ?? account.id]),
-  );
+  const groupIds = new Map<AccountGroupId, AccountGroupId>();
+  for (const [index, group] of starting.groups.entries()) {
+    const issuedId = issued.groups[index];
+    if (issuedId === undefined) {
+      return refused(`No id was issued for the Account group "${group.name}".`);
+    }
+    groupIds.set(group.id, issuedId);
+  }
+  const accountIds = new Map<AccountId, AccountId>();
+  for (const [index, account] of starting.accounts.entries()) {
+    const issuedId = issued.accounts[index];
+    if (issuedId === undefined) {
+      return refused(`No id was issued for the Account "${account.name}".`);
+    }
+    accountIds.set(account.id, issuedId);
+  }
   const groups: AccountGroup[] = books.added.groups.map((group) => {
     const id = identifiers.newAccountGroupId();
     groupIds.set(group.id, id);
