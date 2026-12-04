@@ -72,6 +72,7 @@ status in the ADR itself.
 | [ADR-0034: Record tolerated mutants in a reviewed register](adr/0034-record-tolerated-mutants-in-a-reviewed-register.md) | Accepted |
 | [ADR-0035: Inject section faults in the E2E build](adr/0035-inject-section-faults-in-the-e2e-build.md) | Accepted |
 | [ADR-0036: Seed development books from a package outside the runtime](adr/0036-seed-development-books-from-a-package-outside-the-runtime.md) | Accepted |
+| [ADR-0037: Use what is Baseline newly available](adr/0037-use-what-is-baseline-newly-available.md) | Accepted |
 
 ## Package layout
 
