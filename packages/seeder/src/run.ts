@@ -80,7 +80,7 @@ export async function runSeed(
     }
   }
 
-  const identifier = seedSubject(request.scenario, request.language);
+  const identifier = seedSubject(request.scenario, request.language, request.part);
   const { database, close } = createDatabase(dependencies.databaseUrl);
   try {
     return await database.transaction((transaction) =>
@@ -138,7 +138,7 @@ async function seedInTransaction(
   if (existing !== undefined) {
     await transaction.delete(schema.users).where(eq(schema.users.id, existing.id));
   }
-  const created = await createSeedUser(transaction, parameters, identifier, dependencies);
+  const created = await createSeedUser(transaction, parameters, identifier, request.part, dependencies);
   if (!created.ok) {
     throw new Refused(created.error);
   }
@@ -149,13 +149,14 @@ async function createSeedUser(
   transaction: PostgresExecutor,
   parameters: RunParameters,
   identifier: string,
+  part: string | undefined,
   { identifiers, now, logger }: SeedDependencies,
 ): Promise<Result<void, DomainError>> {
   const claims = testSignIn(identifier);
   if (!claims.ok) {
     return claims;
   }
-  const books = generateBooks(parameters);
+  const books = generateBooks(parameters, part);
   if (!books.ok) {
     return books;
   }

@@ -69,6 +69,9 @@ export type {
   YearPreset,
 } from './domain/date-presets';
 
+export { makeReversal } from './domain/reversal';
+export type { Reversal } from './domain/reversal';
+
 export { createPostEntry } from './application/post-entry';
 export type { PostEntry, PostEntryDependencies } from './application/post-entry';
 

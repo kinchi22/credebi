@@ -1,5 +1,6 @@
 import { type Logger } from '@repo/core/logging';
-import { formatReport, parseRequest } from './cli';
+import { dayOf } from '@repo/core/accounts';
+import { formatReport, parseRequest, printCatalog } from './cli';
 import { uuidIdentifiers } from './identifiers';
 import { runSeed } from './run';
 
@@ -13,6 +14,16 @@ export async function main(
   environment: Readonly<Record<string, string | undefined>>,
   streams: Streams,
 ): Promise<number> {
+  if (argv[0] === 'list') {
+    const catalog = printCatalog(argv.slice(1), dayOf(new Date()));
+    if (!catalog.ok) {
+      streams.error(catalog.error.message);
+      return 2;
+    }
+    streams.out(catalog.value);
+    return 0;
+  }
+
   const request = parseRequest(argv);
   if (!request.ok) {
     streams.error(request.error.message);

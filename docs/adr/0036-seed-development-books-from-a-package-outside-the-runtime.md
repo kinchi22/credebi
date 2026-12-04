@@ -4,6 +4,7 @@
 **Date:** 2026-12-04
 **Amended:** 2026-12-04, PR #1060
 **Amended:** 2026-12-04, PR #1068
+**Amended:** 2026-12-04, issue #1056
 
 ## Problem
 
@@ -63,6 +64,18 @@ real one.
   `packages/seeder/src/vocabulary-ko.ts` and `vocabulary-ja.ts` are copy of the
   same kind, so their exact paths are added to the ignores of the
   `repo/english-only` rule.
+- **The Edge Cases Scenario is one Scenario with several Seed Users.** Most
+  Cases share `seed-edge-<language>` and are separated by date range. A Case
+  whose result would be disturbed by the others, or whose days depend on the
+  reference date, has `seed-edge-<case-id>-<language>`. The command expands
+  `edge` into those Seed Users and runs each as its own run, so each has its own
+  transaction, run record and reset. The Case catalog is built by the same code
+  that builds the books, so a Case's Accounts, Entries and days cannot differ
+  from what is written, and its expected results are typed data that the
+  integration tests read through the core use cases.
+- **Reversals are written with the batch writer.** A deletion and a Correction
+  are a Reversal row linked to the Entry it reverses, built with core's
+  `makeReversal`, which the entries public surface now exports.
 - **The CLI runs TypeScript source directly.** `pnpm db:seed` is Node's own type
   stripping and transform, a small resolve hook that finds `.ts` files behind
   the extensionless imports the workspace uses, and the `react-server` condition

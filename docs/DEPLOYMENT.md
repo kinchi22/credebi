@@ -515,6 +515,8 @@ pnpm db:up
 pnpm db:seed empty                                   # seed 1, today, English
 pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
 pnpm db:seed typical --locale ja                     # about 24 months of history, 6 ahead
+pnpm db:seed edge --locale ko                        # the Edge Cases, one Seed User per group of Cases
+pnpm db:seed list                                    # every Scenario's version and the Case catalog
 pnpm db:seed empty --reset                           # seed the Seed User again
 pnpm db:seed all                                     # every Scenario but Large, in en, ko and ja
 ```
@@ -525,6 +527,7 @@ pnpm db:seed all                                     # every Scenario but Large,
   | --------- | -------------------------- | ----- |
   | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else. |
   | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
+  | `edge`    | `seed-edge-<language>`, and `seed-edge-<case-id>-<language>` for each Case that cannot share it | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
 
   Typical holds opening balances, a monthly salary and bonuses, recurring bills,
   everyday spending on cash, a bank account, a mobile wallet, a transit card and
@@ -546,6 +549,29 @@ pnpm db:seed all                                     # every Scenario but Large,
   reference date, as if scheduled ahead; a past Entry is entered on its own day,
   at a time that is the same day in UTC, Seoul and Tokyo. The books are the same
   for the same five values on any machine, whatever ids the database assigns.
+- **Edge Cases.** `pnpm db:seed edge` writes every Case of the catalog. Most
+  Cases share `seed-edge-<language>` and are told apart by their date range and
+  their own Accounts: leap days, month and year boundaries, Entries of several
+  lines, Corrections, deletions by Reversal, Active period boundaries, empty
+  Account groups and ungrouped Accounts, zero and negative balances, a zero
+  denominator and Shares below 0% and above 100%, long and multilingual text,
+  duplicate Titles and days, and ordering. Three Cases cannot share it, and each
+  has a Seed User of its own, `seed-edge-<case-id>-<language>`:
+  `future-and-backdated`, whose days are counted from the reference date and so
+  move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
+  in every total after its day; and `sparse-time-series`, whose trend sums every
+  Account. The command seeds the shared Seed User and those three, so one `edge`
+  run touches four Seed Users, and `--reset` resets all four. The Case catalog is
+  the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
+  cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
+  version: each Case's id, purpose, Seed User, Accounts, Entries, days and
+  expected results, worded in the `--locale` and counted from the `--date` it
+  is given. The seed does not change a Case's Accounts or days, only the time of
+  day of an Entry whose Entered at the Case leaves open. Each expected result is
+  a read through the Income statement, Assets and liabilities, its trend or
+  Entry search, and the integration tests assert every one of them. A feature
+  that brings a new corner case adds a Case there and raises the Scenario's
+  version.
 - **Options.** `--seed` is an integer, default 1. `--date` is the reference date,
   `YYYY-MM-DD`, default today. `--locale` is `en`, `ko` or `ja`, default `en`, and
   sets the Seed User's Language Setting and the wording of its starting Accounts.
@@ -573,7 +599,9 @@ pnpm db:seed all                                     # every Scenario but Large,
 ### Signing in
 
 The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
-example `seed-empty-ko` or `seed-typical-en`. Start the app with
+example `seed-empty-ko` or `seed-typical-en`; a Case of the Edge Cases that has
+a Seed User of its own is `seed-edge-<case-id>-<language>`, for example
+`seed-edge-large-amounts-en`. Start the app with
 `AUTH_TEST_LOGIN=1`, as the local `.env` does, and type the identifier into the
 Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
 and leaves the run record alone.
