@@ -33,6 +33,10 @@ real one.
   `add`, reached through the same use case the Test sign-in uses to find or add a
   User, which stores the User, its Identity, its starting Chart of accounts and its
   Settings atomically.
+- **A run is one transaction, so a reset is atomic.** The seeder reaches the
+  same `findOrAddUser` use case through a user repository bound to the
+  transaction it opened, rather than through the pooled repository, so deleting a
+  Seed User and seeding it again commit or roll back together.
 - **The target guard is a host allowlist that fails closed.** Before any write,
   the database host must be loopback, as the local Docker database is, or the
   committed Preview Neon endpoint hosts. Anything else is refused, the Production

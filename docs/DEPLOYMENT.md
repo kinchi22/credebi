@@ -514,6 +514,8 @@ no deployment, and nothing imports it. ADR-0036.
 pnpm db:up
 pnpm db:seed empty                                   # seed 1, today, English
 pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
+pnpm db:seed empty --reset                           # seed the Seed User again
+pnpm db:seed all                                     # every Scenario but Large, in en, ko and ja
 ```
 
 - **Scenario.** `empty` is the only one so far: a Seed User with its starting
@@ -525,7 +527,22 @@ pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
   reference date and the Language it resolved, then its outcome. Put all five
   values in a bug report so someone else can reproduce the run.
 - **Database.** `DATABASE_URL`, read from `.env` or the shell.
-- **Rerunning.** A Seed User that already exists is reported and left as it is.
+- **Rerunning.** The same parameters change nothing, say so, and keep every
+  Entry added by hand. Different parameters are reported value by value, for
+  example `seed: stored 1, requested 2`, and nothing is written. A Seed User
+  with no readable run record is reported as incomplete and refused. Without
+  `--date` a rerun takes the stored reference date, so rerunning tomorrow is not
+  a mismatch; the first run takes today.
+- **Reset.** `--reset` returns one Seed User to its seeded state, with the
+  parameters given. It checks that the User is a Seed User, deletes it, lets the
+  cascades remove what it owns, and seeds it again, all in one transaction: a
+  failure leaves the old Seed User as it was. Only Seed Users can be reset, so a
+  `test` User without the `seed-` prefix, a Google User and a User with no
+  Identity keep all their data.
+- **All.** `pnpm db:seed all` seeds every Scenario that exists, except Large, in
+  `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes `--seed`,
+  `--date` and `--reset`, and no `--locale`. A Seed User it refuses is reported
+  and the rest are still seeded; the command then exits 1.
 
 ### Signing in
 

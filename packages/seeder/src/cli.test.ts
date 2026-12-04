@@ -5,14 +5,34 @@ describe('parseRequest', () => {
   it('names the Scenario with the fixed seed and English when nothing else is given', () => {
     expect(parseRequest(['empty'])).toEqual({
       ok: true,
-      value: { scenario: 'empty', seed: 1, referenceDate: undefined, language: 'en' },
+      value: [{ scenario: 'empty', seed: 1, referenceDate: undefined, language: 'en', reset: false }],
     });
   });
 
   it('takes a seed, a reference date and a Language', () => {
     expect(parseRequest(['empty', '--seed', '42', '--date', '2026-02-28', '--locale', 'ko'])).toEqual({
       ok: true,
-      value: { scenario: 'empty', seed: 42, referenceDate: '2026-02-28', language: 'ko' },
+      value: [{ scenario: 'empty', seed: 42, referenceDate: '2026-02-28', language: 'ko', reset: false }],
+    });
+  });
+
+  it('asks for a reset only when told to', () => {
+    expect(parseRequest(['empty', '--reset'])).toEqual({
+      ok: true,
+      value: [{ scenario: 'empty', seed: 1, referenceDate: undefined, language: 'en', reset: true }],
+    });
+  });
+
+  it('seeds every Scenario in every Language for all, with the seed and date given', () => {
+    expect(parseRequest(['all', '--seed', '3', '--date', '2026-01-31'])).toEqual({
+      ok: true,
+      value: (['en', 'ko', 'ja'] as const).map((language) => ({
+        scenario: 'empty',
+        seed: 3,
+        referenceDate: '2026-01-31',
+        language,
+        reset: false,
+      })),
     });
   });
 
@@ -24,7 +44,8 @@ describe('parseRequest', () => {
     ['an empty seed', ['empty', '--seed', '']],
     ['a seed that is words', ['empty', '--seed', 'abc']],
     ['a Language the app lacks', ['empty', '--locale', 'fr']],
-    ['an option it does not have', ['empty', '--reset']],
+    ['an option it does not have', ['empty', '--force']],
+    ['a Language with all', ['all', '--locale', 'ko']],
   ])('refuses %s, and shows the usage', (_name, argv) => {
     const result = parseRequest(argv);
 
@@ -57,6 +78,12 @@ describe('formatReport', () => {
   it('says nothing was written for a Seed User that already exists', () => {
     const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'exists' });
 
-    expect(text).toContain('already exists. Nothing was written.');
+    expect(text).toContain('already exists with these parameters. Nothing was written.');
+  });
+
+  it('says a Seed User was reset and seeded again', () => {
+    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'reset' });
+
+    expect(text).toContain('Reset Seed User seed-empty-ja and seeded it again.');
   });
 });

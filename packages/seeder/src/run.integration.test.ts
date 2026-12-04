@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Language, type UserId } from '@repo/contracts';
 import { createTestSignIn, createResolveSession } from '@repo/core/auth';
@@ -61,6 +61,7 @@ const request = (overrides: Partial<SeedRequest> = {}): SeedRequest => ({
   seed: 1,
   referenceDate: undefined,
   language: 'en',
+  reset: false,
   ...overrides,
 });
 
@@ -85,7 +86,7 @@ async function seedUserOf(identifier: string) {
     .select({ user: schema.users })
     .from(schema.identities)
     .innerJoin(schema.users, eq(schema.users.id, schema.identities.userId))
-    .where(eq(schema.identities.providerSubject, identifier));
+    .where(and(eq(schema.identities.provider, 'test'), eq(schema.identities.providerSubject, identifier)));
   return row?.user;
 }
 
@@ -157,18 +158,6 @@ describe('runSeed of the Empty Scenario', () => {
     expect((await rowCounts())[0]).toBe(2);
   });
 
-  it('writes nothing for a Seed User that already exists, and says it exists', async () => {
-    await runSeed(request({ seed: 1 }), dependencies);
-    const before = await seedUserOf('seed-empty-en');
-    const counts = await rowCounts();
-
-    const again = await runSeed(request({ seed: 2 }), dependencies);
-
-    expect(again.ok && again.value.outcome).toBe('exists');
-    expect(await seedUserOf('seed-empty-en')).toEqual(before);
-    expect(await rowCounts()).toEqual(counts);
-  });
-
   it('refuses a reference date that is not a day, before any write', async () => {
     const result = await runSeed(request({ referenceDate: '2026-02-30' }), dependencies);
 
@@ -184,6 +173,275 @@ describe('runSeed of the Empty Scenario', () => {
 
     expect(!result.ok && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged.length).toBeGreaterThan(0);
+  });
+});
+
+async function accountOf(userId: string): Promise<string> {
+  const [account] = await database
+    .select()
+    .from(schema.accounts)
+    .where(eq(schema.accounts.userId, userId));
+  return account?.id ?? '';
+}
+
+async function addEntryPair(userId: string, tag = '00'): Promise<void> {
+  const accountId = await accountOf(userId);
+  const original = `019b0000-0000-7000-8000-0000000001${tag}`;
+  const reversal = `019b0000-0000-7000-8000-0000000002${tag}`;
+  await database.insert(schema.entries).values({
+    id: original,
+    entryDate: '2026-12-04',
+    memo: 'manual',
+    createdAt: NOW,
+    enteredAt: NOW,
+    userId,
+  });
+  await database.insert(schema.entries).values({
+    id: reversal,
+    entryDate: '2026-12-04',
+    memo: 'manual',
+    createdAt: NOW,
+    enteredAt: NOW,
+    userId,
+    reversesEntryId: original,
+  });
+  await database.insert(schema.entryLines).values(
+    [original, reversal].flatMap((entryId) => [
+      { entryId, lineNumber: 1, accountId, side: 'debit', amount: 100 },
+      { entryId, lineNumber: 2, accountId, side: 'credit', amount: 100 },
+    ]),
+  );
+}
+
+async function addManualEntry(userId: string): Promise<void> {
+  const accountId = await accountOf(userId);
+  const id = '019b0000-0000-7000-8000-0000000000aa';
+  await database.insert(schema.entries).values({
+    id,
+    entryDate: '2026-12-04',
+    memo: 'typed by hand',
+    createdAt: NOW,
+    enteredAt: NOW,
+    userId,
+  });
+  await database.insert(schema.entryLines).values([
+    { entryId: id, lineNumber: 1, accountId, side: 'debit', amount: 5 },
+    { entryId: id, lineNumber: 2, accountId, side: 'credit', amount: 5 },
+  ]);
+}
+
+async function everyRowCount(): Promise<Record<string, number>> {
+  const tables = {
+    users: schema.users,
+    identities: schema.identities,
+    settings: schema.userSettings,
+    groups: schema.accountGroups,
+    accounts: schema.accounts,
+    entries: schema.entries,
+    lines: schema.entryLines,
+  };
+  const counted = await Promise.all(
+    Object.entries(tables).map(async ([name, table]) => {
+      const [row] = await database.select({ count: sql<number>`count(*)::int` }).from(table);
+      return [name, row?.count ?? -1] as const;
+    }),
+  );
+  return Object.fromEntries(counted);
+}
+
+describe('rerunning a Seed User', () => {
+  it('writes nothing for identical parameters, says so, and keeps an Entry added by hand', async () => {
+    await runSeed(request({ seed: 3, referenceDate: '2026-02-28' }), dependencies);
+    const seeded = await seedUserOf('seed-empty-en');
+    await addManualEntry(seeded?.id ?? '');
+    const counts = await everyRowCount();
+
+    const again = await runSeed(request({ seed: 3, referenceDate: '2026-02-28' }), dependencies);
+
+    expect(again.ok && again.value.outcome).toBe('exists');
+    expect(await seedUserOf('seed-empty-en')).toEqual(seeded);
+    expect(await everyRowCount()).toEqual(counts);
+    expect(counts['entries']).toBe(1);
+  });
+
+  it('reports each differing value and writes nothing', async () => {
+    await runSeed(request({ seed: 1, referenceDate: '2026-02-28' }), dependencies);
+    const seeded = await seedUserOf('seed-empty-en');
+    const counts = await everyRowCount();
+
+    const again = await runSeed(request({ seed: 2, referenceDate: '2026-03-01' }), dependencies);
+
+    expect(!again.ok && again.error.code).toBe('CONFLICT');
+    const message = !again.ok ? again.error.message : '';
+    expect(message).toContain('seed: stored 1, requested 2');
+    expect(message).toContain('referenceDate: stored 2026-02-28, requested 2026-03-01');
+    expect(message).not.toContain('language:');
+    expect(message).not.toContain('version:');
+    expect(await seedUserOf('seed-empty-en')).toEqual(seeded);
+    expect(await everyRowCount()).toEqual(counts);
+  });
+
+  it('reports a Seed User without a run record as incomplete and refuses it', async () => {
+    await runSeed(request(), dependencies);
+    await database.update(schema.users).set({ name: null });
+    const counts = await everyRowCount();
+
+    const again = await runSeed(request(), dependencies);
+
+    expect(!again.ok && again.error.code).toBe('CONFLICT');
+    expect(!again.ok && again.error.message).toContain('incomplete');
+    expect(await everyRowCount()).toEqual(counts);
+    expect((await seedUserOf('seed-empty-en'))?.name).toBeNull();
+  });
+
+  it.each([
+    ['not JSON', 'nope'],
+    ['not an object', '7'],
+    ['another Scenario', '{"scenario":"typical","version":1,"seed":1,"referenceDate":"2026-01-01","language":"en"}'],
+    ['a missing version', '{"scenario":"empty","seed":1,"referenceDate":"2026-01-01","language":"en"}'],
+    ['a fractional seed', '{"scenario":"empty","version":1,"seed":1.5,"referenceDate":"2026-01-01","language":"en"}'],
+    ['a missing date', '{"scenario":"empty","version":1,"seed":1,"language":"en"}'],
+    ['an unknown Language', '{"scenario":"empty","version":1,"seed":1,"referenceDate":"2026-01-01","language":"fr"}'],
+  ])('refuses a run record that is %s as incomplete', async (_name, name) => {
+    await runSeed(request(), dependencies);
+    await database.update(schema.users).set({ name });
+
+    const again = await runSeed(request(), dependencies);
+
+    expect(!again.ok && again.error.message).toContain('incomplete');
+  });
+
+  it('uses the stored reference date when none is given, and today on the first run', async () => {
+    const first = await runSeed(request({ referenceDate: '2026-02-28' }), dependencies);
+    const later = await runSeed(request(), {
+      ...dependencies,
+      now: () => new Date('2027-01-01T00:00:00Z'),
+    });
+    await database.execute(sql`truncate table users cascade`);
+    const today = await runSeed(request(), dependencies);
+
+    expect(first.ok && first.value.parameters.referenceDate).toBe('2026-02-28');
+    expect(later.ok && later.value.outcome).toBe('exists');
+    expect(later.ok && later.value.parameters.referenceDate).toBe('2026-02-28');
+    expect(today.ok && today.value.parameters.referenceDate).toBe('2026-12-04');
+  });
+});
+
+describe('resetting a Seed User', () => {
+  it('seeds it again in its seeded state, dropping what was added, with the new parameters', async () => {
+    await runSeed(request({ seed: 1, referenceDate: '2026-02-28' }), dependencies);
+    const before = await seedUserOf('seed-empty-en');
+    await addEntryPair(before?.id ?? '');
+
+    const result = await runSeed(request({ seed: 2, reset: true }), dependencies);
+
+    expect(result.ok && result.value.outcome).toBe('reset');
+    expect(result.ok && result.value.parameters).toMatchObject({
+      seed: 2,
+      referenceDate: '2026-02-28',
+    });
+    const after = await seedUserOf('seed-empty-en');
+    expect(after?.id).not.toBe(before?.id);
+    expect(JSON.parse(after?.name ?? 'null')).toMatchObject({ seed: 2 });
+    expect(await everyRowCount()).toMatchObject({
+      users: 1,
+      identities: 1,
+      settings: 1,
+      entries: 0,
+      lines: 0,
+      accounts: 8,
+    });
+  });
+
+  it('seeds an incomplete Seed User again once it is reset', async () => {
+    await runSeed(request(), dependencies);
+    await database.update(schema.users).set({ name: null });
+
+    const reset = await runSeed(request({ reset: true }), dependencies);
+
+    expect(reset.ok && reset.value.outcome).toBe('reset');
+    expect(JSON.parse((await seedUserOf('seed-empty-en'))?.name ?? 'null')).toMatchObject({
+      scenario: 'empty',
+    });
+  });
+
+  it('seeds a Seed User that does not exist yet, as created', async () => {
+    const result = await runSeed(request({ reset: true }), dependencies);
+
+    expect(result.ok && result.value.outcome).toBe('created');
+  });
+
+  it('leaves a test User without the seed prefix, a Google User and an Identity-less User with all their data', async () => {
+    const others: readonly {
+      id: string;
+      provider: string | undefined;
+      subject: string | undefined;
+    }[] = [
+      { id: '019b0000-0000-7000-8000-0000000000b1', provider: 'test', subject: 'seed' },
+      { id: '019b0000-0000-7000-8000-0000000000b2', provider: 'google', subject: 'seed-empty-en' },
+      { id: '019b0000-0000-7000-8000-0000000000b3', provider: 'test', subject: 'e2e-seed-empty-en' },
+      { id: '019b0000-0000-7000-8000-0000000000b4', provider: undefined, subject: undefined },
+    ];
+    for (const [index, other] of others.entries()) {
+      await database.insert(schema.users).values({
+        id: other.id,
+        email: `other-${String(index)}@example.com`,
+        name: null,
+        createdAt: NOW,
+      });
+      if (other.provider !== undefined) {
+        await database.insert(schema.identities).values({
+          provider: other.provider,
+          providerSubject: other.subject ?? '',
+          userId: other.id,
+        });
+      }
+      await database.insert(schema.accounts).values({
+        id: `019b0000-0000-7000-8000-0000000001a${String(index)}`,
+        userId: other.id,
+        accountType: 'asset',
+        name: 'Cash',
+        activeFrom: '2026-01-01',
+      });
+      await addEntryPair(other.id, String(index + 10));
+    }
+    await runSeed(request(), dependencies);
+    const seeded = await seedUserOf('seed-empty-en');
+    await addEntryPair(seeded?.id ?? '');
+    const before = await database.select().from(schema.users);
+    const entriesBefore = await database.select().from(schema.entries);
+
+    await runSeed(request({ reset: true }), dependencies);
+
+    const after = await database.select().from(schema.users);
+    for (const other of others) {
+      expect(after.find(({ id }) => id === other.id)).toEqual(
+        before.find(({ id }) => id === other.id),
+      );
+    }
+    const accounts = await database.select().from(schema.accounts);
+    expect(accounts.filter(({ userId }) => others.some(({ id }) => id === userId))).toHaveLength(4);
+    const entriesAfter = await database.select().from(schema.entries);
+    expect(entriesAfter.filter(({ userId }) => userId !== seeded?.id)).toEqual(
+      entriesBefore.filter(({ userId }) => userId !== seeded?.id),
+    );
+    expect(entriesAfter.some(({ userId }) => userId === seeded?.id)).toBe(false);
+    expect(after).toHaveLength(5);
+  });
+
+  it('leaves the Seed User as it was when the seeding fails after the delete', async () => {
+    await runSeed(request({ referenceDate: '2026-02-28' }), dependencies);
+    const before = await seedUserOf('seed-empty-en');
+    const counts = await everyRowCount();
+
+    const result = await runSeed(
+      request({ reset: true, referenceDate: '2026-02-30' }),
+      dependencies,
+    );
+
+    expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
+    expect(await seedUserOf('seed-empty-en')).toEqual(before);
+    expect(await everyRowCount()).toEqual(counts);
   });
 });
 
@@ -294,6 +552,32 @@ describe('main', () => {
     expect(text).toContain('Language: ja');
     expect(text).toContain('Created Seed User seed-empty-ja.');
     expect(await seedUserOf('seed-empty-ja')).toBeDefined();
+  });
+
+  it('seeds every Scenario in every Language for all and reports each outcome', async () => {
+    const { streams, out } = capture();
+
+    const code = await main(['all', '--date', '2026-03-01'], { DATABASE_URL: databaseUrl }, streams);
+
+    expect(code).toBe(0);
+    const text = out.join('\n');
+    for (const language of ['en', 'ko', 'ja']) {
+      expect(text).toContain(`Created Seed User seed-empty-${language}.`);
+      expect(await seedUserOf(`seed-empty-${language}`)).toBeDefined();
+    }
+  });
+
+  it('reports every Seed User of all, and exits 1 when one of them is refused', async () => {
+    await main(['empty', '--locale', 'ko', '--seed', '5'], { DATABASE_URL: databaseUrl }, capture().streams);
+    const { streams, out, error } = capture();
+
+    const code = await main(['all'], { DATABASE_URL: databaseUrl }, streams);
+
+    expect(code).toBe(1);
+    expect(error.join('\n')).toContain('seed-empty-ko');
+    expect(error.join('\n')).toContain('seed: stored 5, requested 1');
+    expect(out.join('\n')).toContain('Created Seed User seed-empty-en.');
+    expect(out.join('\n')).toContain('Created Seed User seed-empty-ja.');
   });
 
   it('exits 2 and writes nothing for arguments it cannot read', async () => {
