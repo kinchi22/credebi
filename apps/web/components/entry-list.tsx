@@ -18,6 +18,7 @@ import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
 import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
+import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { MUTED_TEXT } from './text-classes';
@@ -66,11 +67,6 @@ const SIDE_HEADING = `${typeClasses.label} leading-5`;
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-const entryTransitionName = (entry: PostedEntry): string => `entry-${entry.id}`;
-
-const lineTransitionName = (entry: PostedEntry, side: Side, index: number): string =>
-  `${entryTransitionName(entry)}-${side}-${String(index)}`;
-
 const markedAs = (marked: boolean, testId: string): string | undefined => (marked ? testId : undefined);
 
 const INTERACTIVE_DESCENDANTS = 'a, button, input, select, textarea, label, dialog, [role="dialog"]';
@@ -113,13 +109,11 @@ function SideLine({
   line,
   accountType,
   compact,
-  transitionName,
   marked,
 }: {
   readonly line: PostedLine;
   readonly accountType: AccountType | undefined;
   readonly compact: boolean;
-  readonly transitionName: string;
   readonly marked: boolean;
 }): ReactNode {
   const cuedName = useCuedAccountName();
@@ -129,7 +123,6 @@ function SideLine({
       aria-label={
         accountType === undefined ? undefined : cuedName(line.accountName, accountType, line.side)
       }
-      style={{ viewTransitionName: transitionName, viewTransitionClass: 'entry-expansion-line' }}
       className="flex items-baseline gap-x-3 py-1"
     >
       <LineAccount line={line} accountType={accountType} />{' '}
@@ -165,7 +158,6 @@ function SideLines({
             line={line}
             accountType={accountTypes.get(line.account)}
             compact={compact}
-            transitionName={lineTransitionName(entry, side, index)}
             marked={marked}
           />
         ))}
@@ -190,12 +182,14 @@ type SelfToggle = {
   readonly expanded: boolean;
   readonly toggle: () => void;
   readonly chevron: RefObject<HTMLButtonElement | null>;
+  readonly entry: RefObject<HTMLDivElement | null>;
   readonly toggleOnBodyClick: (event: MouseEvent<HTMLElement>) => void;
 };
 
 function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
   const chevron = useRef<HTMLButtonElement>(null);
+  const entry = useRef<HTMLDivElement>(null);
   const toggleAtOnce = (): void => {
     setExpanded((current) => !current);
   };
@@ -204,14 +198,17 @@ function useSelfToggle(): SelfToggle {
       toggleAtOnce();
       return;
     }
-    document.startViewTransition(() => {
+    const clear = entry.current === null ? undefined : nameForExpansion(entry.current, window.innerHeight);
+    const transition = document.startViewTransition(() => {
       flushSync(toggleAtOnce);
     });
+    transition.finished.catch(() => undefined).finally(() => clear?.());
   };
   return {
     expanded,
     toggle,
     chevron,
+    entry,
     toggleOnBodyClick: (event) => {
       if (togglesOnClick(event, chevron.current)) toggle();
     },
@@ -235,15 +232,15 @@ function ListedEntry({
 }): ReactNode {
   const t = useTranslations();
   const selfToggle = useSelfToggle();
-  const { toggle, chevron, toggleOnBodyClick } = selfToggle;
+  const { toggle, chevron, entry: rowgroup, toggleOnBodyClick } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
   return (
     <div
+      ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
       onClick={expandable ? toggleOnBodyClick : undefined}
-      style={{ viewTransitionName: entryTransitionName(entry), viewTransitionClass: 'entry-expansion' }}
       className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:cursor-pointer' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
     >
       <div role="row" className="contents">
