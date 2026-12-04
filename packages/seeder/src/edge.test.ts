@@ -7,7 +7,7 @@ import {
   isReversal,
   type Entry,
 } from '@repo/core/entries';
-import { sumMoney } from '@repo/core/money';
+import { moneyToMinorUnits, sumMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { generateEdge, OWN_CASES, SHARED_CASES, type EdgeBooks } from './edge';
 import { EDGE_PARTS, formatCatalog, type Case, type EdgePart } from './edge-catalog';
@@ -238,11 +238,13 @@ describe('the Edge Cases books', () => {
 
     it('reach the largest and smallest amount, four lines in an Entry, and the longest Title and memo', () => {
       const lines = entriesOf(undefined).map((entry) => entry.lines.length);
-      const largest = Math.max(...entriesOf('large-amounts').map((entry) => entry.total));
+      const totals = entriesOf('large-amounts').map((entry) => moneyToMinorUnits(entry.total));
+      const largest = totals.reduce((most, each) => (each > most ? each : most));
+      const smallest = totals.reduce((least, each) => (each < least ? each : least));
 
       expect(Math.max(...lines)).toBe(4);
       expect(largest).toBe(4_000_000_000_000_000);
-      expect(Math.min(...entriesOf('large-amounts').map((entry) => entry.total))).toBe(1);
+      expect(smallest).toBe(1);
       expect(
         entriesOf(undefined).some((entry) => Array.from(entry.title).length === TITLE_MAX_LENGTH),
       ).toBe(true);

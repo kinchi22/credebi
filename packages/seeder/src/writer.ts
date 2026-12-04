@@ -25,6 +25,8 @@ import { type StoredId, type StoredIds } from './scenario';
 
 export const ENTRIES_PER_CHUNK = 400;
 
+export type Scope = <Outcome>(work: (executor: PostgresExecutor) => Promise<Outcome>) => Promise<Outcome>;
+
 const chunksOf = <Item>(items: readonly Item[], size: number): Item[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
     items.slice(index * size, (index + 1) * size),
@@ -37,7 +39,7 @@ const byLogicalId = <Placed extends { readonly id: string }>(placed: readonly Pl
   placed.toSorted((first, second) => first.id.localeCompare(second.id));
 
 export async function writeBooks(
-  transaction: PostgresExecutor,
+  scope: Scope,
   userId: UserId,
   books: LogicalBooks,
   identifiers: Identifiers,
@@ -111,17 +113,21 @@ export async function writeBooks(
     entries.push({ entry: { ...logical, id, lines }, reverses });
   }
 
-  if (groups.length > 0) {
-    await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
-  }
-  if (accounts.length > 0) {
-    await transaction.insert(schema.accounts).values(accounts.map((account) => accountRow(userId, account)));
-  }
+  await scope(async (transaction) => {
+    if (groups.length > 0) {
+      await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
+    }
+    if (accounts.length > 0) {
+      await transaction.insert(schema.accounts).values(accounts.map((account) => accountRow(userId, account)));
+    }
+  });
   for (const chunk of chunksOf(entries, ENTRIES_PER_CHUNK)) {
-    await transaction
-      .insert(schema.entries)
-      .values(chunk.map(({ entry, reverses }) => entryRow(userId, entry, reverses)));
-    await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(entry)));
+    await scope(async (transaction) => {
+      await transaction
+        .insert(schema.entries)
+        .values(chunk.map(({ entry, reverses }) => entryRow(userId, entry, reverses)));
+      await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(entry)));
+    });
   }
   return ok(new Map<StoredId, StoredId>([...accountIds, ...groupIds, ...entryIds]));
 }

@@ -18,6 +18,8 @@ describe('isScenarioName', () => {
   it('knows Empty and Typical and nothing inherited from an object', () => {
     expect(isScenarioName('empty')).toBe(true);
     expect(isScenarioName('typical')).toBe(true);
+    expect(isScenarioName('complex')).toBe(true);
+    expect(isScenarioName('large')).toBe(true);
     expect(isScenarioName('toString')).toBe(false);
     expect(isScenarioName('atypical')).toBe(false);
   });
@@ -51,7 +53,26 @@ const PARAMETERS: RunParameters = {
   language: 'ko',
 };
 
+const LARGE_VOLUME = { months: 120, accounts: 200, entries: 50000 };
+
+const LARGE: RunParameters = { ...PARAMETERS, scenario: 'large', volume: LARGE_VOLUME };
+
 describe('parseRunRecord', () => {
+  it('reads back the volume of a Large run', () => {
+    expect(parseRunRecord(runRecord(LARGE))).toEqual(LARGE);
+  });
+
+  it.each([
+    ['a Large run with no volume', JSON.stringify({ ...LARGE, volume: undefined })],
+    ['a Large run with a volume that is text', JSON.stringify({ ...LARGE, volume: 'big' })],
+    ['a Large run with a fractional volume', JSON.stringify({ ...LARGE, volume: { ...LARGE_VOLUME, months: 1.5 } })],
+    ['a Large run with a missing figure', JSON.stringify({ ...LARGE, volume: { months: 120, accounts: 200 } })],
+    ['a Large run with a volume outside the limits', JSON.stringify({ ...LARGE, volume: { ...LARGE_VOLUME, months: 5 } })],
+    ['a volume on a Scenario that has none', JSON.stringify({ ...PARAMETERS, volume: LARGE_VOLUME })],
+  ])('reads %s as no run record', (_name, text) => {
+    expect(parseRunRecord(text)).toBeUndefined();
+  });
+
   it('reads back what runRecord wrote', () => {
     expect(parseRunRecord(runRecord(PARAMETERS))).toEqual(PARAMETERS);
   });
@@ -76,6 +97,20 @@ describe('parseRunRecord', () => {
 });
 
 describe('differences', () => {
+  it('names each part of a volume that differs, after the five values', () => {
+    expect(
+      differences(LARGE, { ...LARGE, seed: 4, volume: { months: 120, accounts: 300, entries: 60000 } }),
+    ).toEqual([
+      'seed: stored 3, requested 4',
+      'accounts: stored 200, requested 300',
+      'entries: stored 50000, requested 60000',
+    ]);
+  });
+
+  it('is empty for an equal volume', () => {
+    expect(differences(LARGE, { ...LARGE, volume: { ...LARGE_VOLUME } })).toEqual([]);
+  });
+
   it('is empty for equal parameters', () => {
     expect(differences(PARAMETERS, { ...PARAMETERS })).toEqual([]);
   });

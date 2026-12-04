@@ -516,6 +516,8 @@ pnpm db:seed empty                                   # seed 1, today, English
 pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
 pnpm db:seed typical --locale ja                     # about 24 months of history, 6 ahead
 pnpm db:seed edge --locale ko                        # the Edge Cases, one Seed User per group of Cases
+pnpm db:seed complex                                 # about 60 months, 70 Accounts, 8,000 Entries
+pnpm db:seed large --months 120 --accounts 200 --entries 50000   # local only, never on Preview
 pnpm db:seed list                                    # every Scenario's version and the Case catalog
 pnpm db:seed empty --reset                           # seed the Seed User again
 pnpm db:seed all                                     # every Scenario but Large, in en, ko and ja
@@ -528,6 +530,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else. |
   | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
   | `edge`    | `seed-edge-<language>`, and `seed-edge-<case-id>-<language>` for each Case that cannot share it | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
+  | `complex` | `seed-complex-<language>`  | 70 Accounts and 8,000 Entries over 60 months, from the first of the month 59 months before the reference month to the reference date. Investments, property and loans, below. |
+  | `large`   | `seed-large-<language>`    | The months, Accounts and Entries asked for, within the limits below, from the fewest the schedule allows to 600 months, 2,000 Accounts and 1,000,000 Entries. Local only. |
 
   Typical holds opening balances, a monthly salary and bonuses, recurring bills,
   everyday spending on cash, a bank account, a mobile wallet, a transit card and
@@ -549,6 +553,42 @@ pnpm db:seed all                                     # every Scenario but Large,
   reference date, as if scheduled ahead; a past Entry is entered on its own day,
   at a time that is the same day in UTC, Seoul and Tokyo. The books are the same
   for the same five values on any machine, whatever ids the database assigns.
+- **Complex and Large.** Both write the same kind of dense books. Complex is
+  fixed at 60 months, 70 Accounts and 8,000 Entries. Large takes `--months`,
+  `--accounts` and `--entries`, default 120, 200 and 50,000, the illustrative
+  volume, and holds exactly the numbers it is given: Accounts counts the
+  starting Chart of accounts too, and Entries counts every Entry. Months end
+  with the month of the reference date, and no Entry falls after it. There are
+  no scheduled Entries, Corrections or Reversals. The books hold a salary and
+  bonuses, a mortgage, a car loan bought in the seventh month and a student
+  loan, bills, a credit card paid each month, monthly deposits to a savings
+  account, a brokerage account, index funds and a retirement account, and
+  everyday spending across spend Accounts that fill the Accounts asked for, some
+  of which start late or close early. Investments, property and loans are
+  ordinary Accounts and Entries, with no concept of their own: a valuation
+  adjustment, monthly for the investments and the car and yearly for the home,
+  posts against the `Unrealized gain or loss` Account, as a gain or a loss, and
+  a loan repayment is one Entry of several lines that debits the loan for the
+  principal, debits an interest Account and credits the bank for both. The
+  amounts follow the Language, as Typical's do. Large is the only Scenario that
+  commits in chunks, in four steps of a transaction each: the Seed User with its
+  starting Chart of accounts (a reset deletes the old Seed User in this step), then
+  the Account groups and Accounts the Scenario adds, then the Entries 400 at a
+  time, then the run record. A run that stops part-way leaves a Seed User with no
+  run record, which the next run reports as incomplete and refuses until
+  `--reset`. The
+  months, Accounts and Entries are part of the run record, so another volume is
+  reported as a difference and needs `--reset`. A volume outside the limits is
+  refused with the limits, before any write. The limits come from the schedule
+  and the cost: at least twice the month the car is bought in, so a loan has run;
+  at least the Accounts the chart fixes plus one for each kind of spending;
+  at least as many Entries as the most the fixed schedule posts in a month times
+  the months, so everyday spending can fill the rest; and at most
+  600 months, 2,000 Accounts and 1,000,000 Entries, about 400 MiB at the cost
+  measured below, which is as much as a local database should take in one run.
+
+  `pnpm db:seed all` never runs Large, and the guard below refuses Large on the
+  Preview database. Run it for performance checks only.
 - **Edge Cases.** `pnpm db:seed edge` writes every Case of the catalog. Most
   Cases share `seed-edge-<language>` and are told apart by their date range and
   their own Accounts: leap days, month and year boundaries, Entries of several
@@ -594,10 +634,11 @@ pnpm db:seed all                                     # every Scenario but Large,
   failure leaves the old Seed User as it was. Only Seed Users can be reset, so a
   `test` User without the `seed-` prefix, a Google User and a User with no
   Identity keep all their data.
-- **All.** `pnpm db:seed all` seeds every Scenario that exists, except Large, in
-  `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes `--seed`,
-  `--date` and `--reset`, and no `--locale`. A Seed User it refuses is reported
-  and the rest are still seeded; the command then exits 1.
+- **All.** `pnpm db:seed all` seeds every Scenario that exists, except Large, so
+  Complex too, about 8,000 Entries for each of three Languages and 24,000 in
+  all, in `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes
+  `--seed`, `--date` and `--reset`, and no `--locale` and no volume. A Seed User
+  it refuses is reported and the rest are still seeded; the command then exits 1.
 
 ### Signing in
 
@@ -616,7 +657,21 @@ refuses unless it is `localhost`, `127.0.0.1` or `[::1]`, or the Preview Neon
 endpoint hosts committed in `packages/seeder/src/target-guard.ts`: the direct and
 the pooled endpoint of `credebi-preview`. The Production endpoint, every other
 host and a connection string that names its host in its query are refused,
-whatever `NODE_ENV` or any flag says. A refusal writes nothing.
+whatever `NODE_ENV` or any flag says. A refusal writes nothing. The Preview
+hosts are refused too for the Large Scenario, before any write: the shared
+Preview database stays small.
+
+### The cost of a Large run
+
+A local Large run at the illustrative volume (`pnpm db:seed large`, 120 months,
+200 Accounts, 50,000 Entries, English, seed 1) on an empty Postgres 18 in
+Docker, migrated and otherwise unused, took 4.3 seconds from the command to its
+exit, as `time` reports it. The size is `pg_database_size` before and after the
+run, and the tables' `pg_total_relation_size`, which counts their indexes. The database grew from 8.1 MiB to 28.0 MiB, 19.9 MiB for the books: the
+`entries` table with its indexes holds 7.4 MiB and `entry_lines`, 100,309 lines,
+12 MiB. Entries and size grow in proportion to the Entries asked for, so 1,000,000
+Entries would be about 400 MiB. Measured on one laptop in 2026-12; the
+time depends on the machine, the size does not.
 
 A Seed User is a User with an Identity of provider `test` whose subject starts
 `seed-`. The record of a run -- Scenario, version, seed, reference date and

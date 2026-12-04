@@ -1,14 +1,25 @@
 import { languageSchema, type AccountGroupId, type AccountId, type EntryId, type Language } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
 import { type EdgePart } from './edge-catalog';
+import { isWhole, readVolume, type Volume } from './volume';
+
+type ScenarioTraits = {
+  readonly version: number;
+  readonly routine: boolean;
+  readonly sized: boolean;
+};
 
 export const SCENARIOS = {
-  empty: { version: 1 },
-  typical: { version: 3 },
-  edge: { version: 1 },
-} as const;
+  empty: { version: 1, routine: true, sized: false },
+  typical: { version: 3, routine: true, sized: false },
+  edge: { version: 1, routine: true, sized: false },
+  complex: { version: 1, routine: true, sized: false },
+  large: { version: 1, routine: false, sized: true },
+} as const satisfies Readonly<Record<string, ScenarioTraits>>;
 
 export type ScenarioName = keyof typeof SCENARIOS;
+
+export type { Volume };
 
 export const isScenarioName = (text: string): text is ScenarioName =>
   Object.hasOwn(SCENARIOS, text);
@@ -19,6 +30,7 @@ export type RunParameters = {
   readonly seed: number;
   readonly referenceDate: string;
   readonly language: Language;
+  readonly volume?: Volume;
 };
 
 export const SEED_SUBJECT_PREFIX = 'seed-';
@@ -41,23 +53,48 @@ export function parseRunRecord(text: string | null): RunParameters | undefined {
   if (typeof parsed !== 'object' || parsed === null) {
     return undefined;
   }
-  const { scenario, version, seed, referenceDate, language } = parsed as Record<string, unknown>;
-  const stored = languageSchema.safeParse(language);
-  return typeof scenario === 'string' &&
-    isScenarioName(scenario) &&
-    Number.isSafeInteger(version) &&
-    Number.isSafeInteger(seed) &&
-    typeof referenceDate === 'string' &&
-    parseDay(referenceDate).ok &&
-    stored.success
-    ? { scenario, version: version as number, seed: seed as number, referenceDate, language: stored.data }
-    : undefined;
+  const scenario: unknown = Reflect.get(parsed, 'scenario');
+  const version: unknown = Reflect.get(parsed, 'version');
+  const seed: unknown = Reflect.get(parsed, 'seed');
+  const referenceDate: unknown = Reflect.get(parsed, 'referenceDate');
+  const language = languageSchema.safeParse(Reflect.get(parsed, 'language'));
+  const volume = readVolume(Reflect.get(parsed, 'volume'));
+  if (
+    typeof scenario !== 'string' ||
+    !isScenarioName(scenario) ||
+    !isWhole(version) ||
+    !isWhole(seed) ||
+    typeof referenceDate !== 'string' ||
+    !parseDay(referenceDate).ok ||
+    !language.success ||
+    SCENARIOS[scenario].sized !== (volume !== undefined)
+  ) {
+    return undefined;
+  }
+  return {
+    scenario,
+    version,
+    seed,
+    referenceDate,
+    language: language.data,
+    ...(volume === undefined ? {} : { volume }),
+  };
 }
 
 export function differences(stored: RunParameters, wanted: RunParameters): readonly string[] {
-  return (['scenario', 'version', 'seed', 'referenceDate', 'language'] as const)
-    .filter((key) => stored[key] !== wanted[key])
-    .map((key) => `${key}: stored ${String(stored[key])}, requested ${String(wanted[key])}`);
+  const values = (parameters: RunParameters): Readonly<Record<string, string | number | undefined>> => ({
+    scenario: parameters.scenario,
+    version: parameters.version,
+    seed: parameters.seed,
+    referenceDate: parameters.referenceDate,
+    language: parameters.language,
+    ...parameters.volume,
+  });
+  const before = values(stored);
+  const after = values(wanted);
+  return Object.keys({ ...before, ...after })
+    .filter((key) => before[key] !== after[key])
+    .map((key) => `${key}: stored ${String(before[key])}, requested ${String(after[key])}`);
 }
 
 export type SeedRequest = {
@@ -67,6 +104,7 @@ export type SeedRequest = {
   readonly seed: number;
   readonly referenceDate: string | undefined;
   readonly language: Language;
+  readonly volume?: Volume;
 };
 
 export type StoredId = AccountGroupId | AccountId | EntryId;

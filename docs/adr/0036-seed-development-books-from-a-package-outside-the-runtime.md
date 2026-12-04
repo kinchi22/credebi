@@ -5,6 +5,7 @@
 **Amended:** 2026-12-04, PR #1060
 **Amended:** 2026-12-04, PR #1068
 **Amended:** 2026-12-04, PR #1069
+**Amended:** 2026-12-04, PR #1070
 
 ## Problem
 
@@ -45,14 +46,22 @@ real one.
   the same find-or-add use case, so deleting a Seed User and seeding it again
   commit or roll back together. The user and settings repositories take an
   executor for this (`postgresUsersOn`, `postgresSettingsOn`), as the entries and
-  Request key repositories do for the unit of work (ADR-0011).
+  Request key repositories do for the unit of work (ADR-0011). Large is the
+  exception: its books are too many for one transaction, so it commits in four
+  steps, each in a transaction of its own. First the Seed User with its starting
+  Chart of accounts, and the delete of a Seed User that is reset. Second the
+  Account groups and Accounts the Scenario adds. Third the Entries, 400 at a
+  time. Last the run record. An interrupted run therefore leaves a Seed User
+  with no run record, which the next run reports as incomplete and refuses until
+  it is reset. A reset deletes the Seed User and creates it again in the first
+  step, so that step is atomic as every other Scenario's run is.
 - **The target guard is a host allowlist that fails closed.** Before any write,
   the database host must be loopback, as the local Docker database is, or the
   committed Preview Neon endpoint hosts. Anything else is refused, the Production
   endpoint included, and so is a connection string that names its host in its
-  query, which would override the one the guard read. Neither `NODE_ENV` nor any
-  flag takes part in the decision, so a misconfigured environment cannot unlock
-  Production.
+  query, which would override the one the guard read. Large is refused on the
+  Preview hosts, before any write. Neither `NODE_ENV` nor any flag takes part in
+  the decision, so a misconfigured environment cannot unlock Production.
 - **A Seed User is owned through its Identity.** A User is a Seed User when it
   has an Identity of provider `test` and a subject starting `seed-`. A Google
   User, an E2E User (`e2e-`) and the Smoke User (no Identity) can never match.

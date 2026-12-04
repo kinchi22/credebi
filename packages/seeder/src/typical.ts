@@ -1,23 +1,18 @@
 import { ok, type DomainError, type Language, type Money, type Result } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
-import {
-  calendarMonth,
-  dateOf,
-  daysAfter,
-  lastDateOfMonth,
-  monthOf,
-  monthsAfter,
-  yearOf,
-} from '@repo/core/entries';
+import { calendarMonth, monthsAfter } from '@repo/core/entries';
 import { MONEY_ZERO, moneyToMinorUnits, negateMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { buildTypicalChart, type AccountKey } from './chart';
+import { createDenomination } from './denomination';
 import { createLedger } from './ledger';
+import { createMonthFrame, runInDayOrder, type Event } from './month-frame';
+import { createPhraser } from './phrasing';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
 import { chooseInstrument, spendingOf, type Instrument } from './spending';
 import { VOCABULARY } from './vocabulary';
-import { type FixedKind, type Phrases } from './vocabulary-types';
+import { type FixedKind } from './vocabulary-types';
 
 export type TypicalInput = {
   readonly seed: number;
@@ -32,15 +27,7 @@ const EVERYDAY_PER_MONTH = { min: 66, max: 84 } as const;
 const UTILITIES_FORECAST = 140;
 const INTEREST_FORECAST = 30;
 
-const SCALES: Readonly<Record<Language, { readonly factor: number; readonly step: number }>> = {
-  en: { factor: 1, step: 1 },
-  ko: { factor: 1300, step: 100 },
-  ja: { factor: 150, step: 10 },
-};
-
 const CARDS = ['creditCardPayable', 'rewardsCard', 'storeCard'] as const;
-
-type Event = { readonly day: number; readonly sequence: number; readonly run: () => void };
 
 export function generateTypical({
   seed,
@@ -56,21 +43,15 @@ export function generateTypical({
   const random = createRandom(seed);
   const ledger = createLedger({ accounts: chart.value.accounts, referenceDate, random, ids });
   const vocabulary = VOCABULARY[language];
-  const { factor, step } = SCALES[language];
+  const { amount, scaled, atLeastOneStep } = createDenomination(language, ledger);
+  const phrase = createPhraser(random);
   const account = chart.value.account;
 
-  const amount = (base: number): Money =>
-    ledger.of(Math.max(step, Math.round((base * factor) / step) * step));
-  const rounded = (value: Money, share: number): Money =>
-    ledger.of(Math.max(step, Math.round((moneyToMinorUnits(value) * share) / step) * step));
+  const rounded = (value: Money, numerator: number, denominator: number): Money =>
+    atLeastOneStep(scaled(value, numerator, denominator));
   const unit = amount(100);
   const reserve = amount(300);
   const owed = new Map<string, Money>();
-
-  const phrase = (phrases: Phrases, memoChance = 0.6): { title: string; memo: string } => ({
-    title: random.pick(phrases.titles),
-    memo: random.chance(memoChance) ? random.pick(phrases.memos) : '',
-  });
 
   const move = (
     date: string,
@@ -79,16 +60,7 @@ export function generateTypical({
     credit: AccountKey,
     value: Money,
   ): void => {
-    const wording = phrase(vocabulary.fixed[kind]);
-    ledger.post({
-      date,
-      title: wording.title,
-      memo: wording.memo,
-      lines: [
-        { account: account[debit], side: 'debit', amount: value },
-        { account: account[credit], side: 'credit', amount: value },
-      ],
-    });
+    ledger.move(date, phrase(vocabulary.fixed[kind]), account[debit], account[credit], value);
   };
 
   const fundBank = (date: string, need: Money): void => {
@@ -96,8 +68,7 @@ export function generateTypical({
     if (moneyToMinorUnits(shortfall) <= 0) {
       return;
     }
-    const units = Math.ceil(moneyToMinorUnits(shortfall) / moneyToMinorUnits(unit));
-    const pull = ledger.of(units * moneyToMinorUnits(unit));
+    const pull = ledger.roundUp(shortfall, unit);
     const fromSavings =
       moneyToMinorUnits(ledger.subtract(ledger.balance(account.savings), pull)) >=
       moneyToMinorUnits(amount(1000));
@@ -117,9 +88,8 @@ export function generateTypical({
     }
     const kind = { cash: 'cashWithdrawal', mobileWallet: 'walletTopUp', transitCard: 'transitTopUp' } as const;
     const base = { cash: 100, mobileWallet: 40, transitCard: 30 } as const;
-    const value = ledger.of(
-      Math.max(moneyToMinorUnits(missing), moneyToMinorUnits(amount(base[target]))),
-    );
+    const usual = amount(base[target]);
+    const value = moneyToMinorUnits(missing) > moneyToMinorUnits(usual) ? missing : usual;
     fundBank(date, value);
     move(date, kind[target], target, 'bankDeposits', value);
   };
@@ -178,15 +148,10 @@ export function generateTypical({
   };
 
   const monthEvents = (month: number): Event[] => {
-    const first = monthsAfter(startsOn, month);
-    const last = lastDateOfMonth(yearOf(first), monthOf(first) - 1);
-    const calendarMonthNumber = monthOf(first);
-    const dateOn = (day: number): string => daysAfter(first, Math.min(day, last) - 1);
+    const frame = createMonthFrame(startsOn, month);
+    const { last, dateOn, schedule, events } = frame;
+    const calendarMonthNumber = frame.calendar;
     const forecast = (day: number): boolean => dateOn(day) > referenceDate;
-    const events: Event[] = [];
-    const schedule = (day: number, run: () => void): void => {
-      events.push({ day: Math.min(day, last), sequence: events.length, run });
-    };
 
     const raised = month >= 12;
     schedule(1, () => {
@@ -269,7 +234,7 @@ export function generateTypical({
     });
     schedule(25, () => {
       const gross = amount(raised ? 4700 : 4400);
-      const deduction = rounded(gross, 0.12);
+      const deduction = rounded(gross, 12, 100);
       const wording = phrase(vocabulary.fixed.salary);
       ledger.post({
         date: dateOn(25),
@@ -306,9 +271,9 @@ export function generateTypical({
     }
 
     if (month <= HISTORY_MONTHS) {
-      const lastSpendDay = month === HISTORY_MONTHS ? dateOf(referenceDate) : last;
+      const lastSpendDay = frame.lastDayUpTo(referenceDate);
       const planned = random.int(EVERYDAY_PER_MONTH.min, EVERYDAY_PER_MONTH.max);
-      const count = month === HISTORY_MONTHS ? Math.round((planned * lastSpendDay) / last) : planned;
+      const count = frame.prorate(planned, lastSpendDay);
       for (let each = 0; each < count; each += 1) {
         const day = random.int(1, lastSpendDay);
         schedule(day, () => {
@@ -354,7 +319,7 @@ export function generateTypical({
 
     const refundDay = day + random.int(1, 5);
     if (spending.refundable && refundDay <= lastDay && random.chance(0.06)) {
-      const returned = random.chance(0.5) ? value : rounded(value, 0.5);
+      const returned = random.chance(0.5) ? value : rounded(value, 1, 2);
       schedule(refundDay, () => {
         const refund = phrase(vocabulary.fixed.refund);
         ledger.post({
@@ -373,11 +338,7 @@ export function generateTypical({
 
   opening();
   for (let month = 0; month <= LAST_MONTH; month += 1) {
-    const queue = monthEvents(month);
-    while (queue.length > 0) {
-      queue.sort((first, second) => first.day - second.day || first.sequence - second.sequence);
-      queue.shift()?.run();
-    }
+    runInDayOrder(monthEvents(month));
   }
 
   const entries = ledger.finish();

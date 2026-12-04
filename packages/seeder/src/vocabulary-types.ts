@@ -179,6 +179,65 @@ export const EDGE_TEXT_KEYS = [
 
 export type EdgeTextKey = (typeof EDGE_TEXT_KEYS)[number];
 
+export const DENSE_GROUPS = ['savings', 'investments', 'property', 'loans', 'bills', 'lifestyle'] as const;
+
+export type DenseGroupKey = (typeof DENSE_GROUPS)[number];
+
+export const DENSE_ACCOUNTS = [
+  'savings',
+  'emergencyFund',
+  'brokerage',
+  'indexFunds',
+  'retirement',
+  'home',
+  'car',
+  'mortgage',
+  'carLoan',
+  'studentLoan',
+  'unrealized',
+  'dividendIncome',
+  'interestIncome',
+  'bonus',
+  'mortgageInterest',
+  'carLoanInterest',
+  'studentLoanInterest',
+  'propertyTax',
+  'utilities',
+  'internet',
+  'phone',
+  'insurance',
+  'maintenance',
+] as const;
+
+export type DenseAccountKey = (typeof DENSE_ACCOUNTS)[number];
+
+export const DENSE_EVENTS = [
+  'mortgage',
+  'carLoan',
+  'studentLoan',
+  'carPurchase',
+  'brokerageBuy',
+  'indexBuy',
+  'retirementContribution',
+  'brokerageValuation',
+  'indexValuation',
+  'retirementValuation',
+  'homeValuation',
+  'carValuation',
+  'dividends',
+  'propertyTax',
+  'maintenance',
+] as const;
+
+export type DenseEventKey = (typeof DENSE_EVENTS)[number];
+
+export type DenseText = {
+  readonly groups: Readonly<Record<DenseGroupKey, string>>;
+  readonly accounts: Readonly<Record<DenseAccountKey, string>>;
+  readonly labels: Readonly<Record<SpendKind, string>>;
+  readonly events: Readonly<Record<DenseEventKey, { readonly title: string; readonly memo: string }>>;
+};
+
 export type Subscriptions = {
   readonly titles: readonly [string, string, string];
   readonly memos: Pool;
@@ -191,4 +250,5 @@ export type Vocabulary = {
   readonly spending: Readonly<Record<SpendKind, Phrases>>;
   readonly fixed: Readonly<Record<FixedKind, Phrases>>;
   readonly edge: Readonly<Record<EdgeTextKey, string>>;
+  readonly dense: DenseText;
 };

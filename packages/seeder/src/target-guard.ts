@@ -1,4 +1,5 @@
 import { domainError, err, ok, type DomainError, type Result } from '@repo/contracts';
+import { SCENARIOS, type ScenarioName } from './scenario';
 
 export const PREVIEW_DATABASE_HOSTS: readonly string[] = [
   'ep-small-night-az9ory2q.c-3.ap-southeast-1.aws.neon.tech',
@@ -35,4 +36,10 @@ export function checkTarget(
   return refused(
     `${host === '' ? 'it names no host' : `"${host}"`} is neither loopback nor the Preview database`,
   );
+}
+
+export function checkScenarioTarget(scenario: ScenarioName, target: Target): Result<Target, DomainError> {
+  return !SCENARIOS[scenario].routine && target === 'preview'
+    ? refused(`${scenario} is never seeded on the Preview database`)
+    : ok(target);
 }

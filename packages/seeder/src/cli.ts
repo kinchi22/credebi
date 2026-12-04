@@ -9,6 +9,7 @@ import {
   type Result,
 } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
+import { checkVolume, ILLUSTRATIVE_VOLUME } from './volume';
 import { EDGE_PARTS, formatCatalog } from './edge-catalog';
 import { generateEdge } from './edge';
 import {
@@ -17,11 +18,12 @@ import {
   type ScenarioName,
   type SeedReport,
   type SeedRequest,
+  type Volume,
 } from './scenario';
 
 const DEFAULT_SEED = 1;
 
-const USAGE = `Usage: pnpm db:seed <${Object.keys(SCENARIOS).join('|')}> [--seed <integer>] [--date <YYYY-MM-DD>] [--locale <en|ko|ja>] [--reset]\n       pnpm db:seed all [--seed <integer>] [--date <YYYY-MM-DD>] [--reset]\n       pnpm db:seed list [--seed <integer>] [--date <YYYY-MM-DD>] [--locale <en|ko|ja>]`;
+const USAGE = `Usage: pnpm db:seed <${Object.keys(SCENARIOS).join('|')}> [--seed <integer>] [--date <YYYY-MM-DD>] [--locale <en|ko|ja>] [--reset]\n       pnpm db:seed large [--months <integer>] [--accounts <integer>] [--entries <integer>] [--seed <integer>] [--date <YYYY-MM-DD>] [--locale <en|ko|ja>] [--reset]\n       pnpm db:seed all [--seed <integer>] [--date <YYYY-MM-DD>] [--reset]\n       pnpm db:seed list [--seed <integer>] [--date <YYYY-MM-DD>] [--locale <en|ko|ja>]`;
 
 const ALL_LANGUAGES = languageSchema.options;
 
@@ -35,6 +37,7 @@ type Options = {
   readonly language: Language;
   readonly locale: string | undefined;
   readonly reset: boolean;
+  readonly volume: Readonly<Record<keyof Volume, string | undefined>>;
 };
 
 function readOptions(argv: readonly string[]): Result<Options, DomainError> {
@@ -48,6 +51,9 @@ function readOptions(argv: readonly string[]): Result<Options, DomainError> {
         date: { type: 'string' },
         locale: { type: 'string' },
         reset: { type: 'boolean' },
+        months: { type: 'string' },
+        accounts: { type: 'string' },
+        entries: { type: 'string' },
       },
     });
   } catch (error) {
@@ -72,15 +78,33 @@ function readOptions(argv: readonly string[]): Result<Options, DomainError> {
     language: language.data,
     locale: parsed.values.locale,
     reset: parsed.values.reset === true,
+    volume: {
+      months: parsed.values.months,
+      accounts: parsed.values.accounts,
+      entries: parsed.values.entries,
+    },
   });
+}
+
+const isSized = (volume: Options['volume']): boolean =>
+  Object.values(volume).some((value) => value !== undefined);
+
+function chooseVolume(given: Options['volume']): Result<Volume, DomainError> {
+  const read = (key: keyof Volume): number => {
+    const text = given[key];
+    return text === undefined ? ILLUSTRATIVE_VOLUME[key] : text === '' ? Number.NaN : Number(text);
+  };
+  const checked = checkVolume({ months: read('months'), accounts: read('accounts'), entries: read('entries') });
+  return checked.ok ? checked : invalid(checked.error.message);
 }
 
 const requestsFor = (
   scenario: ScenarioName,
   common: Pick<SeedRequest, 'seed' | 'referenceDate' | 'reset'>,
   language: Language,
+  volume?: Volume,
 ): SeedRequest[] => [
-  { ...common, scenario, language },
+  { ...common, scenario, language, ...(volume === undefined ? {} : { volume }) },
   ...(scenario === 'edge'
     ? EDGE_PARTS.map((part) => ({ ...common, scenario, language, part }))
     : []),
@@ -91,7 +115,7 @@ export function parseRequest(argv: readonly string[]): Result<readonly SeedReque
   if (!options.ok) {
     return options;
   }
-  const { positionals, seed, date, language, locale, reset } = options.value;
+  const { positionals, seed, date, language, locale, reset, volume } = options.value;
 
   const [scenario, ...rest] = positionals;
   const all = scenario === 'all';
@@ -102,10 +126,18 @@ export function parseRequest(argv: readonly string[]): Result<readonly SeedReque
     return invalid('all seeds every Language, so it takes no --locale.');
   }
 
+  const sized = isScenarioName(scenario) && SCENARIOS[scenario].sized;
+  if (isSized(volume) && !sized) {
+    return invalid('--months, --accounts and --entries belong to a Scenario that takes a volume.');
+  }
   const common = { seed, referenceDate: date, reset };
+  if (isScenarioName(scenario) && sized) {
+    const chosen = chooseVolume(volume);
+    return chosen.ok ? ok(requestsFor(scenario, common, language, chosen.value)) : chosen;
+  }
   if (!isScenarioName(scenario)) {
     return ok(
-      (Object.keys(SCENARIOS) as ScenarioName[]).flatMap((name) =>
+      (Object.keys(SCENARIOS) as ScenarioName[]).filter((name) => SCENARIOS[name].routine).flatMap((name) =>
         ALL_LANGUAGES.flatMap((each) => requestsFor(name, common, each)),
       ),
     );
@@ -121,9 +153,9 @@ export function printCatalog(
   if (!options.ok) {
     return options;
   }
-  const { positionals, seed, date, language, reset } = options.value;
-  if (positionals.length > 0 || reset) {
-    return invalid('list takes no Scenario and no --reset.');
+  const { positionals, seed, date, language, reset, volume } = options.value;
+  if (positionals.length > 0 || reset || isSized(volume)) {
+    return invalid('list takes no Scenario, no --reset and no volume.');
   }
   const referenceDate = date ?? today;
   const day = parseDay(referenceDate);
@@ -154,6 +186,11 @@ export function formatReport({ parameters, identifier, outcome }: SeedReport): s
     `Seed: ${String(parameters.seed)}`,
     `Reference date: ${parameters.referenceDate}`,
     `Language: ${parameters.language}`,
+    ...(parameters.volume === undefined
+      ? []
+      : [
+          `Volume: ${String(parameters.volume.months)} months, ${String(parameters.volume.accounts)} Accounts, ${String(parameters.volume.entries)} Entries`,
+        ]),
     done,
     `Sign in through the Test sign-in with the identifier ${identifier}.`,
   ].join('\n');

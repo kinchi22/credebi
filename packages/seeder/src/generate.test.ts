@@ -9,7 +9,9 @@ import {
 import { type LogicalBooks } from './books';
 import { digestOf, digestOfScenario, generateBooks } from './generate';
 import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
+import { type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
+import { isWholeStep } from './whole-step';
 import { SPEND_KINDS, type FixedKind } from './vocabulary-types';
 
 const typical = (overrides: Partial<RunParameters> = {}): RunParameters => ({
@@ -303,8 +305,8 @@ describe('the Typical books', () => {
     const korean = booksOf(typical({ language: 'ko' }));
     const japanese = booksOf(typical({ language: 'ja' }));
 
-    expect(korean.entries.every((entry) => entry.lines.every((line) => line.amount % 100 === 0))).toBe(true);
-    expect(japanese.entries.every((entry) => entry.lines.every((line) => line.amount % 10 === 0))).toBe(true);
+    expect(korean.entries.every((entry) => entry.lines.every((line) => isWholeStep(line.amount, 100)))).toBe(true);
+    expect(japanese.entries.every((entry) => entry.lines.every((line) => isWholeStep(line.amount, 10)))).toBe(true);
   });
 });
 
@@ -371,6 +373,8 @@ describe('the curated vocabulary', () => {
   });
 });
 
+const PINNED_LARGE_VOLUME: Volume = { months: 24, accounts: 60, entries: 2000 };
+
 describe('the digest of a Scenario', () => {
   const PINNED: Readonly<Record<ScenarioName, Readonly<Record<number, Readonly<Record<Language, string>>>>>> = {
     empty: {
@@ -387,6 +391,20 @@ describe('the digest of a Scenario', () => {
         ja: '8c1ef86c618ef8705fb80e3a3167bf96bc3d388d9de2c0b4e8daf60766a381d1',
       },
     },
+    complex: {
+      1: {
+        en: '82336449e1fcf7845c2bbfab3b307e174785c6943fc80aee35719032bd7da712',
+        ko: '95a93f3a2c836a218b41477906f8ba4af32505efdf20cd3d0ed41ac7227a1ad3',
+        ja: '290fee3ea30307367edef38ab9e01971153f9bba59bf9d4136c992c65413ec6d',
+      },
+    },
+    large: {
+      1: {
+        en: '51843b51ed098b315ef5bc11ec494a3d09addd0a8d685581aaf90d050243796a',
+        ko: 'af39ed72918c0f2349083bb2d1ab164191c633a11513b0f7b664ad94c8ef8a39',
+        ja: 'e6e302b66c79e194f65dff353cf087b1828d9e372f71700c4be2a508bba08d40',
+      },
+    },
     edge: {
       1: {
         en: '1b1feb4f462b6b44fd22d4b2b116430d5c0c151348eca91dd68a4c23cbe504e7',
@@ -396,18 +414,30 @@ describe('the digest of a Scenario', () => {
     },
   };
 
-  it.each(Object.keys(SCENARIOS) as ScenarioName[])(
+  const pinnedDigestsOf = (scenario: ScenarioName, volume?: Volume): void => {
+    const version = SCENARIOS[scenario].version;
+    const pinned = PINNED[scenario][version];
+
+    expect(pinned, `pin the digests of ${scenario} version ${String(version)}`).toBeDefined();
+    for (const language of LANGUAGES) {
+      const digest = digestOfScenario({
+        ...typical({ language }),
+        scenario,
+        version,
+        ...(volume === undefined ? {} : { volume }),
+      });
+      expect(digest.ok && digest.value, `${scenario} ${language}`).toBe(pinned?.[language]);
+    }
+  };
+
+  it.each((Object.keys(SCENARIOS) as ScenarioName[]).filter((scenario) => !SCENARIOS[scenario].sized))(
     'is pinned to the version of the %s Scenario, so changed output needs a new version',
     (scenario) => {
-      const version = SCENARIOS[scenario].version;
-      const pinned = PINNED[scenario][version];
-
-      expect(pinned, `pin the digests of ${scenario} version ${String(version)}`).toBeDefined();
-      for (const language of LANGUAGES) {
-        const parameters = { ...typical({ language }), scenario, version };
-        const digest = digestOfScenario(parameters);
-        expect(digest.ok && digest.value, `${scenario} ${language}`).toBe(pinned?.[language]);
-      }
+      pinnedDigestsOf(scenario);
     },
   );
+
+  it('is pinned to the version of the large Scenario at 24 months, 60 Accounts and 2,000 Entries, because three Languages at 50,000 Entries outrun the unit test timeout in CI', () => {
+    pinnedDigestsOf('large', PINNED_LARGE_VOLUME);
+  });
 });

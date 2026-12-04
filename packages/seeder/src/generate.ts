@@ -7,7 +7,9 @@ import { type RunParameters, type ScenarioName } from './scenario';
 import { startingChartCopy } from './starting-copy';
 import { generateEdge } from './edge';
 import { EDGE_PARTS, type EdgePart } from './edge-catalog';
+import { generateDense } from './dense';
 import { generateTypical } from './typical';
+import { COMPLEX_VOLUME } from './volume';
 
 const GENERATORS: Readonly<
   Record<
@@ -23,6 +25,11 @@ const GENERATORS: Readonly<
       entries: [],
     }),
   typical: generateTypical,
+  complex: (parameters) => generateDense({ ...parameters, volume: COMPLEX_VOLUME }),
+  large: (parameters) =>
+    parameters.volume === undefined
+      ? err(domainError('INVALID_INPUT', 'The Large Scenario needs its months, Accounts and Entries.'))
+      : generateDense({ ...parameters, volume: parameters.volume }),
 };
 
 export const seedUserParts = (scenario: ScenarioName): readonly (EdgePart | undefined)[] =>
