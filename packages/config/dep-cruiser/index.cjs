@@ -6,6 +6,7 @@ const CORE = '^packages/core/';
 const DB = '^packages/db/';
 const CONTRACTS = '^packages/contracts/';
 const UI = '^packages/ui/';
+const SEEDER = '^packages/seeder/';
 const WEB = '^apps/web/';
 
 module.exports = {
@@ -35,6 +36,7 @@ module.exports = {
           '[.]test[.]tsx?$',
           '[.]spec[.]tsx?$',
           '^packages/config/',
+          '^packages/seeder/register[.]mjs$',
         ],
       },
       to: {},
@@ -77,7 +79,7 @@ module.exports = {
       comment:
         'packages/contracts has zero internal dependencies. That is the property that makes it safe for everyone to depend on.',
       from: { path: CONTRACTS },
-      to: { path: [CORE, DB, UI, WEB] },
+      to: { path: [CORE, DB, UI, WEB, SEEDER] },
     },
     {
       name: 'ui-is-domain-agnostic',
@@ -85,7 +87,7 @@ module.exports = {
       comment:
         'The design system must not learn the domain, or it cannot be reused or extracted.',
       from: { path: UI },
-      to: { path: [CORE, DB, CONTRACTS, WEB] },
+      to: { path: [CORE, DB, CONTRACTS, WEB, SEEDER] },
     },
     {
       name: 'web-not-to-db',
@@ -94,6 +96,14 @@ module.exports = {
         'apps/web reaches the database only through core adapters, wired in the composition root.',
       from: { path: WEB },
       to: { path: DB },
+    },
+    {
+      name: 'nothing-imports-the-seeder',
+      severity: 'error',
+      comment:
+        'The seeder runs from a developer\'s shell or a workflow and ships to no deployment, so no package and nothing in apps/web may import it.',
+      from: { path: '^(packages/(?!seeder/)|apps/)' },
+      to: { path: SEEDER },
     },
     {
       name: 'not-to-unresolvable',

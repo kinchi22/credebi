@@ -226,6 +226,34 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  packages/seeder:
+    dependencies:
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      uuid:
+        specifier: ^14.0.2
+        version: 14.0.3
+    devDependencies:
+      '@repo/config':
+        specifier: workspace:*
+        version: link:../config
+      drizzle-orm:
+        specifier: ^0.45.0
+        version: 0.45.2(@types/pg@8.21.0)(pg@8.23.0)
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@26.2.0)(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.0))
+
   packages/ui:
     devDependencies:
       '@repo/config':

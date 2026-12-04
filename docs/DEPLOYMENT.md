@@ -503,6 +503,50 @@ Configuration enters through `apps/web/server/container.ts`, which validates it
 through `apps/web/server/env.ts` and passes it down as arguments. That is what
 keeps core testable and portable.
 
+## Seeding
+
+`pnpm db:seed` writes synthetic books for a Seed User into a development
+database, so a screen or a bug can be checked against known data without typing
+it in. It is a command in `packages/seeder`, outside the application: it ships to
+no deployment, and nothing imports it. ADR-0036.
+
+```bash
+pnpm db:up
+pnpm db:seed empty                                   # seed 1, today, English
+pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
+```
+
+- **Scenario.** `empty` is the only one so far: a Seed User with its starting
+  Chart of accounts and nothing else. Its version is printed with every run.
+- **Options.** `--seed` is an integer, default 1. `--date` is the reference date,
+  `YYYY-MM-DD`, default today. `--locale` is `en`, `ko` or `ja`, default `en`, and
+  sets the Seed User's Language Setting and the wording of its starting Accounts.
+- **Output.** The run prints the Scenario with its version, the seed, the
+  reference date and the Language it resolved, then its outcome. Put all five
+  values in a bug report so someone else can reproduce the run.
+- **Database.** `DATABASE_URL`, read from `.env` or the shell.
+- **Rerunning.** A Seed User that already exists is reported and left as it is.
+
+### Signing in
+
+The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
+example `seed-empty-ko`. Start the app with `AUTH_TEST_LOGIN=1`, as the local
+`.env` does, and type the identifier into the Test sign-in on `/sign-in`. It
+opens the Seed User rather than creating a User, and leaves the run record alone.
+
+### Safety boundary
+
+Before it writes anything, the seeder reads the host of `DATABASE_URL` and
+refuses unless it is `localhost`, `127.0.0.1` or `[::1]`, or the Preview Neon
+endpoint hosts committed in `packages/seeder/src/target-guard.ts`: the direct and
+the pooled endpoint of `credebi-preview`. The Production endpoint, every other
+host and a connection string that names its host in its query are refused,
+whatever `NODE_ENV` or any flag says. A refusal writes nothing.
+
+A Seed User is a User with an Identity of provider `test` whose subject starts
+`seed-`. The record of a run -- Scenario, version, seed, reference date and
+Language -- is kept in its `name`, written last.
+
 ## Authentication
 
 Google is the only way to sign in on Production. ADR-0021. Set up once:

@@ -71,6 +71,7 @@ status in the ADR itself.
 | [ADR-0033: Report the Change score beside the floor](adr/0033-report-the-change-score-beside-the-floor.md) | Accepted |
 | [ADR-0034: Record tolerated mutants in a reviewed register](adr/0034-record-tolerated-mutants-in-a-reviewed-register.md) | Accepted |
 | [ADR-0035: Inject section faults in the E2E build](adr/0035-inject-section-faults-in-the-e2e-build.md) | Accepted |
+| [ADR-0036: Seed development books from a package outside the runtime](adr/0036-seed-development-books-from-a-package-outside-the-runtime.md) | Accepted |
 
 ## Package layout
 
@@ -80,6 +81,7 @@ packages/contracts zod schemas and shared types. Zero internal dependencies.
 packages/core     domain + application + ports + adapters, per feature.
 packages/db       Drizzle schema and client.
 packages/ui       design system, domain-agnostic.
+packages/seeder   the development seeder: a command outside the runtime that nothing imports (ADR-0036).
 packages/config    eslint / ts / tailwind / dependency-cruiser presets.
 ```
 
@@ -189,6 +191,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `adapters/**`                | `*.integration.test.ts` against a real Postgres. Unmeasured: the mutation runner does not run that suite. |
 | `packages/contracts`         | Unit tests, pure. Measured since ADR-0004.             |
 | `packages/ui`                | Its pure `.ts` modules, such as the design tokens: unit tests, measured. Its `.tsx` components: Playwright, where the app renders them. |
+| `packages/seeder`            | Its pure modules: unit tests, unmeasured. Its run function and CLI: `*.integration.test.ts` against a real Postgres. |
 | `apps/web/components`        | Its `.ts` modules: unit tests, measured, except hook shells (`use-*.ts`) and class-string modules (`*-classes.ts`). Those and its `.tsx` components: Playwright. |
 | `apps/web/server`            | The half a unit test can import -- `assets-and-liabilities-trend.ts`, `assets-and-liabilities.ts`, `catalogues.ts`, `domain-error.ts`, `entry-search.ts`, `env.ts`, `income-statement.ts`, `logger.ts`, `report-outcome.ts`, `request-error.ts`, `return-path.ts`, `section-fault-release.ts`, `section-faults.ts`, `session-cookie.ts` and `sign-in-redirect.ts` today -- unit tested and measured. |
 | the composition root, `routers/**`, `app/**` | Playwright, against a production build in CI (`E2E build`), on a Postgres service container migrated before the suite. Nothing else reaches them. |

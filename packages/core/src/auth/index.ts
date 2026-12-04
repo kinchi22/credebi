@@ -108,6 +108,14 @@ export type {
   TestSignIn,
 } from './application/sign-in';
 
+export { createFindOrAddUser } from './application/find-or-add-user';
+export type {
+  FindOrAddUser,
+  FindOrAddUserDependencies,
+  FoundUser,
+  UserRequest,
+} from './application/find-or-add-user';
+
 export { createBeginGoogleSignIn } from './application/begin-google-sign-in';
 export type {
   BeginGoogleSignIn,
