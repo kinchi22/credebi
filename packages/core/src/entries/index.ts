@@ -71,7 +71,7 @@ export type {
 
 export { changesEntry, makeCorrection } from './domain/correction';
 export type { Correction, CorrectionIds } from './domain/correction';
-export { makeReversal, reversedAlready } from './domain/reversal';
+export { checkReversible, isReversal, makeReversal } from './domain/reversal';
 export type { Reversal } from './domain/reversal';
 
 export { createPostEntry } from './application/post-entry';

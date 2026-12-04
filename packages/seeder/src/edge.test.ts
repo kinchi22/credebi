@@ -191,24 +191,29 @@ describe('the Edge Cases books', () => {
 
     it('keep the Entered at of the first Entry on the replacement of every Correction', () => {
       const entries = entriesOf(undefined);
-      const reversals = entries.filter((entry) => 'reverses' in entry);
-      let corrections = 0;
-
-      for (const reversal of reversals) {
-        const replacement = entries.find(
-          (entry) => !('reverses' in entry) && entry.createdAt.getTime() === reversal.createdAt.getTime(),
-        );
-        if (replacement !== undefined) {
-          corrections += 1;
+      const replacements = entries
+        .filter((entry) => 'reverses' in entry)
+        .flatMap((reversal) => {
           const reversed = must(
             entries.find((entry) => 'reverses' in reversal && entry.id === reversal.reverses),
             'the reversed Entry',
           );
-          expect(replacement.enteredAt).toEqual(reversed.enteredAt);
-          expect(replacement.createdAt.getTime()).toBeGreaterThan(reversed.createdAt.getTime());
-        }
+          const [replacement] = entries
+            .filter(
+              (entry) =>
+                !('reverses' in entry) &&
+                entry.id !== reversed.id &&
+                entry.title === reversed.title &&
+                entry.createdAt.getTime() > reversed.createdAt.getTime(),
+            )
+            .toSorted((first, second) => first.createdAt.getTime() - second.createdAt.getTime());
+          return replacement === undefined ? [] : [{ replacement, reversed }];
+        });
+
+      expect(replacements).toHaveLength(5);
+      for (const { replacement, reversed } of replacements) {
+        expect(replacement.enteredAt).toEqual(reversed.enteredAt);
       }
-      expect(corrections).toBe(5);
     });
 
     it('enter a backdated Entry long after its day and a future Entry before the reference date', () => {
@@ -219,8 +224,8 @@ describe('the Edge Cases books', () => {
       expect(entries.map((entry) => [entry.entryDate, entry.enteredAt.toISOString().slice(0, 10)])).toEqual([
         ['2025-10-30', '2026-12-03'],
         ['2025-11-09', '2026-12-03'],
-        ['2026-12-05', entries[2]?.enteredAt.toISOString().slice(0, 10)],
-        ['2027-04-03', entries[3]?.enteredAt.toISOString().slice(0, 10)],
+        ['2026-12-05', '2026-11-29'],
+        ['2027-04-03', '2026-12-02'],
       ]);
       for (const entry of entries.slice(2)) {
         expect(entry.enteredAt.toISOString().slice(0, 10) < '2026-12-04').toBe(true);

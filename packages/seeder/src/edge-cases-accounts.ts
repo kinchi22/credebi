@@ -94,7 +94,7 @@ export const ZERO_DENOMINATOR: SharedCase = {
         revenue: 0,
         expense: 40,
         netIncome: -40,
-        shares: [{ of: income, share: 'undefined' }, { of: spending, share: 100 }],
+        shares: [{ of: income, share: undefined }, { of: spending, share: 100 }],
       },
     ];
   },

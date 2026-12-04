@@ -5,7 +5,7 @@ import { type EdgePart } from './edge-catalog';
 export const SCENARIOS = {
   empty: { version: 1 },
   typical: { version: 3 },
-  edge: { version: 2 },
+  edge: { version: 1 },
 } as const;
 
 export type ScenarioName = keyof typeof SCENARIOS;
@@ -69,8 +69,11 @@ export type SeedRequest = {
   readonly language: Language;
 };
 
+export type StoredIds = ReadonlyMap<string, string>;
+
 export type SeedReport = {
   readonly parameters: RunParameters;
   readonly identifier: string;
   readonly outcome: 'created' | 'exists' | 'reset';
+  readonly ids?: StoredIds;
 };

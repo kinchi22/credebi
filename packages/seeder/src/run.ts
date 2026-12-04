@@ -28,6 +28,7 @@ import {
   type RunParameters,
   type SeedReport,
   type SeedRequest,
+  type StoredIds,
 } from './scenario';
 import { startingChartCopy } from './starting-copy';
 import { checkTarget } from './target-guard';
@@ -113,7 +114,8 @@ async function seedInTransaction(
     referenceDate: request.referenceDate ?? stored?.referenceDate ?? dayOf(dependencies.now()),
     language: request.language,
   };
-  const report = (outcome: SeedReport['outcome']) => ok({ parameters, identifier, outcome });
+  const report = (outcome: SeedReport['outcome'], ids?: StoredIds) =>
+    ok({ parameters, identifier, outcome, ...(ids === undefined ? {} : { ids }) });
 
   if (existing !== undefined && !request.reset) {
     if (stored === undefined) {
@@ -143,7 +145,7 @@ async function seedInTransaction(
   if (!created.ok) {
     throw new Refused(created.error);
   }
-  return report(existing === undefined ? 'created' : 'reset');
+  return report(existing === undefined ? 'created' : 'reset', created.value);
 }
 
 async function createSeedUser(
@@ -152,7 +154,7 @@ async function createSeedUser(
   identifier: string,
   part: EdgePart | undefined,
   { identifiers, now, logger }: SeedDependencies,
-): Promise<Result<void, DomainError>> {
+): Promise<Result<StoredIds, DomainError>> {
   const claims = testSignIn(identifier);
   if (!claims.ok) {
     return claims;
@@ -180,8 +182,9 @@ async function createSeedUser(
   if (!written.ok) {
     return written;
   }
-  return users.updateProfile(found.value.userId, {
+  const recorded = await users.updateProfile(found.value.userId, {
     email: claims.value.profile.email,
     name: runRecord(parameters),
   });
+  return recorded.ok ? ok(written.value) : recorded;
 }

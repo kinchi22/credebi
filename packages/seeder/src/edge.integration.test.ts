@@ -2,8 +2,6 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   userIdSchema,
-  type AccountGroupId,
-  type AccountId,
   type Language,
   type UserId,
 } from '@repo/contracts';
@@ -26,7 +24,7 @@ import { createDatabase, schema } from '@repo/db';
 import { parseRequest } from './cli';
 import { generateEdge } from './edge';
 import { type Expectation, type Ref } from './edge-catalog';
-import { uuidIdentifiers, type Identifiers } from './identifiers';
+import { uuidIdentifiers } from './identifiers';
 import { runSeed, type SeedDependencies } from './run';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
@@ -72,33 +70,6 @@ function edgeOf(language: Language) {
 
 const EDGES = LANGUAGES.map((language) => ({ language, ...edgeOf(language) }));
 
-type Issued = {
-  readonly identifiers: Identifiers;
-  readonly accounts: AccountId[];
-  readonly groups: AccountGroupId[];
-};
-
-function issuing(): Issued {
-  const issued: Issued = {
-    accounts: [],
-    groups: [],
-    identifiers: {
-      ...uuidIdentifiers,
-      newAccountId: () => {
-        const id = uuidIdentifiers.newAccountId();
-        issued.accounts.push(id);
-        return id;
-      },
-      newAccountGroupId: () => {
-        const id = uuidIdentifiers.newAccountGroupId();
-        issued.groups.push(id);
-        return id;
-      },
-    },
-  };
-  return issued;
-}
-
 const stored = new Map<string, ReadonlyMap<string, string>>();
 
 function requestsOf(argv: readonly string[]) {
@@ -109,39 +80,22 @@ function requestsOf(argv: readonly string[]) {
   return requests.value;
 }
 
-async function seedEdge(argv: readonly string[], language: Language): Promise<void> {
-  const requests = requestsOf(['edge', '--date', REFERENCE_DATE, '--locale', language, ...argv]);
-  const { parts } = must(
-    EDGES.find((each) => each.language === language),
-    'the books of the Language',
-  );
-  for (const request of requests) {
-    const issued = issuing();
-    const report = await runSeed(request, { ...dependencies, identifiers: issued.identifiers });
-    if (!report.ok) {
-      throw new Error(report.error.message);
-    }
-    const { books } = must(
-      parts.find((each) => each.part === request.part),
-      'the books of the Seed User',
-    );
-    const ids = new Map<string, string>();
-    for (const [index, account] of books.added.accounts.entries()) {
-      ids.set(account.id, must(issued.accounts[books.starting.accounts.length + index], 'an Account id'));
-    }
-    for (const [index, group] of books.added.groups.entries()) {
-      ids.set(group.id, must(issued.groups[books.starting.groups.length + index], 'a group id'));
-    }
-    stored.set(report.value.identifier, ids);
-  }
-}
-
 const dependencies: SeedDependencies = {
   databaseUrl,
   logger,
   identifiers: uuidIdentifiers,
   now: () => NOW,
 };
+
+async function seedEdge(language: Language): Promise<void> {
+  for (const request of requestsOf(['edge', '--date', REFERENCE_DATE, '--locale', language])) {
+    const report = await runSeed(request, dependencies);
+    if (!report.ok) {
+      throw new Error(report.error.message);
+    }
+    stored.set(report.value.identifier, must(report.value.ids, 'the stored ids of a written Seed User'));
+  }
+}
 
 async function seededUser(identifier: string): Promise<UserId> {
   const [row] = await database
@@ -154,7 +108,7 @@ async function seededUser(identifier: string): Promise<UserId> {
 beforeAll(async () => {
   await database.execute(sql`truncate table users cascade`);
   for (const language of LANGUAGES) {
-    await seedEdge([], language);
+    await seedEdge(language);
   }
 });
 
@@ -213,7 +167,7 @@ async function check(
       for (const { of, share } of shares) {
         const found = must(located(sections, real(of)), of.name);
         const actual = shareOfTotal(found.row.total, found.section.total);
-        if (share === 'undefined') {
+        if (share === undefined) {
           expect(actual, of.name).toBeUndefined();
         } else {
           expect(actual, of.name).toBeCloseTo(share, 9);

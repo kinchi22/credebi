@@ -3,7 +3,7 @@ import { type AccountRepository } from '../../accounts/ports/account-repository'
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { changesEntry, makeCorrection } from '../domain/correction';
 import { type Entry, type EntryDraft } from '../domain/entry';
-import { reversedAlready } from '../domain/reversal';
+import { checkReversible } from '../domain/reversal';
 import { type EntryRepository } from '../ports/entry-repository';
 import { type UnitOfWork } from '../ports/unit-of-work';
 
@@ -39,8 +39,9 @@ export function createEditEntry({
       return found;
     }
     const { entry, reversed } = found.value;
-    if (reversed) {
-      return reversedAlready(id);
+    const reversible = checkReversible(entry, reversed);
+    if (!reversible.ok) {
+      return reversible;
     }
     if (!changesEntry(draft, entry)) {
       return ok(entry);

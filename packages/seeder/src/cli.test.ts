@@ -124,7 +124,7 @@ describe('printCatalog', () => {
 
     expect(result.ok).toBe(true);
     const text = result.ok ? result.value : '';
-    expect(text).toContain('Scenarios\n  empty (version 1)\n  typical (version 3)\n  edge (version 2)');
+    expect(text).toContain('Scenarios\n  empty (version 1)\n  typical (version 3)\n  edge (version 1)');
     expect(text).toContain('reference date 2026-12-04, Language en, seed 1');
     expect(text).toContain('\nleap-day\n');
     expect(text).toContain('Seed User: seed-edge-large-amounts-en');

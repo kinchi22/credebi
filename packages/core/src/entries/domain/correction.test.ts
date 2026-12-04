@@ -124,20 +124,22 @@ describe('changesEntry', () => {
   });
 });
 
-const ACCOUNTS: readonly Account[] = [
-  [CASH, 'asset', 'Cash'],
-  [PAYABLE, 'liability', 'Accounts payable'],
-  [EXPENSES, 'expense', 'Expenses'],
-].map(([id, accountType, name]) => ({
-  id: id as AccountId,
-  accountType: accountType as Account['accountType'],
+const account = (id: AccountId, accountType: Account['accountType'], name: string): Account => ({
+  id,
+  accountType,
   groupId: null,
-  name: name as string,
+  name,
   description: null,
   position: 0,
   activeFrom: '2026-01-01',
   activeUntil: null,
-}));
+});
+
+const ACCOUNTS: readonly Account[] = [
+  account(CASH, 'asset', 'Cash'),
+  account(PAYABLE, 'liability', 'Accounts payable'),
+  account(EXPENSES, 'expense', 'Expenses'),
+];
 
 const IDS = {
   replacement: '01920000-0000-7000-8000-000000000002' as EntryId,

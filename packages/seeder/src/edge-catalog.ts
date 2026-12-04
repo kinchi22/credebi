@@ -18,7 +18,7 @@ export const total = (of: Ref, amount: number): Total => ({ of, total: amount })
 
 export type Share = {
   readonly of: Ref;
-  readonly share: number | 'undefined';
+  readonly share: number | undefined;
 };
 
 export type IncomeExpectation = {
@@ -91,8 +91,8 @@ export type Case = {
 const amounts = (named: readonly Total[]): string =>
   named.map(({ of, total: amount }) => `${of.name} ${String(amount)}`).join(', ');
 
-const share = (value: number | 'undefined'): string =>
-  value === 'undefined' ? 'undefined' : `${String(value)}%`;
+const share = (value: number | undefined): string =>
+  value === undefined ? 'undefined' : `${String(value)}%`;
 
 const names = (refs: readonly Ref[]): string => refs.map(({ name }) => name).join(', ');
 

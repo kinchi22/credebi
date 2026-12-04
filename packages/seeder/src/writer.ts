@@ -21,6 +21,7 @@ import {
 import { schema } from '@repo/db';
 import { type LogicalBooks } from './books';
 import { type Identifiers, type IssuedIds } from './identifiers';
+import { type StoredIds } from './scenario';
 
 export const ENTRIES_PER_CHUNK = 400;
 
@@ -41,7 +42,7 @@ export async function writeBooks(
   books: LogicalBooks,
   identifiers: Identifiers,
   issued: IssuedIds,
-): Promise<Result<void, DomainError>> {
+): Promise<Result<StoredIds, DomainError>> {
   const starting = {
     groups: byLogicalId(books.starting.groups),
     accounts: byLogicalId(books.starting.accounts),
@@ -122,5 +123,5 @@ export async function writeBooks(
       .values(chunk.map(({ entry, reverses }) => entryRow(userId, entry, reverses)));
     await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(entry)));
   }
-  return ok(undefined);
+  return ok(new Map<string, string>([...accountIds, ...groupIds]));
 }

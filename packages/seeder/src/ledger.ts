@@ -1,11 +1,11 @@
-import { domainError, err, ok, type DomainError, type Money, type Result, type Side } from '@repo/contracts';
+import { err, ok, type DomainError, type Money, type Result, type Side } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
 import {
+  checkReversible,
   daysAfter,
   makeCorrection,
   makePostedEntry,
   makeReversal,
-  reversedAlready,
   type Entry,
   type Reversal,
 } from '@repo/core/entries';
@@ -117,20 +117,13 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
 
   const reversedIds = new Set<string>();
 
-  const refused = (entry: Entry): DomainError | undefined => {
-    if ('reverses' in entry) {
-      return domainError('CONFLICT', `Entry ${entry.id} is a Reversal, and a Reversal is never reversed.`);
-    }
-    return reversedIds.has(entry.id) ? reversedAlready(entry.id).error : undefined;
-  };
-
   const reverse = (entry: Entry, at: Date): Reversal | undefined => {
     if (failure !== undefined) {
       return undefined;
     }
-    const refusal = refused(entry);
-    if (refusal !== undefined) {
-      failure = refusal;
+    const reversible = checkReversible(entry, reversedIds.has(entry.id));
+    if (!reversible.ok) {
+      failure = reversible.error;
       return undefined;
     }
     const reversal = makeReversal(entry, { id: ids.newEntryId(), createdAt: at, enteredAt: at });
@@ -143,9 +136,9 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     if (failure !== undefined) {
       return undefined;
     }
-    const refusal = refused(entry);
-    if (refusal !== undefined) {
-      failure = refusal;
+    const reversible = checkReversible(entry, reversedIds.has(entry.id));
+    if (!reversible.ok) {
+      failure = reversible.error;
       return undefined;
     }
     const correction = makeCorrection(

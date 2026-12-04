@@ -94,7 +94,7 @@ describe('runSeed of the Empty Scenario', () => {
   it('creates the Seed User with a Test identity, a test.invalid email and the run record last in its name', async () => {
     const result = await runSeed(request({ seed: 7, referenceDate: '2026-02-28' }), dependencies);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: true,
       value: {
         parameters: {
@@ -108,6 +108,7 @@ describe('runSeed of the Empty Scenario', () => {
         outcome: 'created',
       },
     });
+    expect(result.ok && result.value.ids?.size).toBe(10);
     const user = await seedUserOf('seed-empty-en');
     expect(user?.email).toBe('seed-empty-en@test.invalid');
     expect(JSON.parse(user?.name ?? 'null')).toEqual({
