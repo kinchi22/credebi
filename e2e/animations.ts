@@ -58,6 +58,96 @@ export const resetAnimations = async (page: Page): Promise<void> => {
 export const animationsSeen = async (page: Page): Promise<number> =>
   Number(await page.evaluate('window.animationsSeen'));
 
+const ANIMATIONS_READ_UP_TO = 500;
+
+export const TOGGLED = 'data-toggled';
+
+export const ON_SCREEN_BELOW = `(element, lowest) => {
+  const box = element.getBoundingClientRect();
+  return box.height > 0 && box.bottom > 0 && box.top >= lowest && box.top < window.innerHeight;
+}`;
+
+const NAMED_SUBJECTS = '[data-testid="entry"], [data-testid="entry-line"]';
+
+export async function recordTransitionGroups(page: Page): Promise<void> {
+  await page.evaluate(`(() => {
+    const record = {
+      started: false,
+      finished: false,
+      names: new Set(),
+      below: new Set(),
+      animated: 0,
+      read: false,
+      sliding: new Set(),
+    };
+    window.transitionRecord = record;
+    const named = () => [...document.querySelectorAll(${JSON.stringify(NAMED_SUBJECTS)}), document.documentElement]
+      .map((element) => [element, getComputedStyle(element).viewTransitionName])
+      .filter(([, name]) => name !== 'none');
+    const onScreenBelow = ${ON_SCREEN_BELOW};
+    const sample = (first) => {
+      const toggled = document.querySelector('[${TOGGLED}]');
+      const limit = toggled ? toggled.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
+      for (const [element, name] of named()) {
+        record.names.add(name);
+        if (!first || element.getAttribute('data-testid') !== 'entry') continue;
+        if (onScreenBelow(element, limit)) record.below.add('::view-transition-group(' + name + ')');
+      }
+    };
+    const slides = (animation) =>
+      new Set(animation.effect.getKeyframes().map((keyframe) => String(keyframe.transform))).size > 1;
+    const read = () => {
+      if (record.names.size > ${String(ANIMATIONS_READ_UP_TO)}) return;
+      record.read = true;
+      for (const animation of document.getAnimations()) {
+        const pseudo = String(animation.effect && animation.effect.pseudoElement);
+        if (!pseudo.startsWith('::view-transition')) continue;
+        record.animated += 1;
+        if (pseudo.startsWith('::view-transition-group(') && slides(animation)) record.sliding.add(pseudo);
+      }
+    };
+    const around = (update) => async () => {
+      sample(true);
+      if (update !== undefined) await update();
+      sample(false);
+    };
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (argument) => {
+      const transition =
+        typeof argument === 'function'
+          ? start(around(argument))
+          : start({ ...argument, update: around(argument && argument.update) });
+      record.started = true;
+      transition.ready.then(read, () => {});
+      transition.finished.then(() => { record.finished = true; }, () => { record.finished = true; });
+      return transition;
+    };
+  })()`);
+}
+
+const recorded = async (page: Page, expression: string): Promise<number> =>
+  Number(await page.evaluate(`((record) => ${expression})(window.transitionRecord)`));
+
+export const transitionStarted = async (page: Page): Promise<boolean> =>
+  (await recorded(page, 'record.started ? 1 : 0')) === 1;
+
+export const transitionFinished = async (page: Page): Promise<boolean> =>
+  (await recorded(page, 'record.finished ? 1 : 0')) === 1;
+
+export const namedForTransition = (page: Page): Promise<number> => recorded(page, 'record.names.size');
+
+export const animationsRead = async (page: Page): Promise<boolean> =>
+  (await recorded(page, 'record.read ? 1 : 0')) === 1;
+
+export const transitionAnimations = (page: Page): Promise<number> => recorded(page, 'record.animated');
+
+export async function belowThatSlid(page: Page): Promise<{ readonly below: number; readonly slid: number }> {
+  return {
+    below: await recorded(page, 'record.below.size'),
+    slid: await recorded(page, '[...record.below].filter((name) => record.sliding.has(name)).length'),
+  };
+}
+
 export const incomingFrom = async (page: Page): Promise<SlideFrom> => {
   const largest = Number(
     await page.evaluate(`(() => {
