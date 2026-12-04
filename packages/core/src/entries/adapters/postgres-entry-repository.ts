@@ -71,6 +71,30 @@ const LINE_COLUMNS = {
   amount: schema.entryLines.amount,
 };
 
+export const entryRow = (
+  userId: UserId,
+  entry: Entry,
+  reverses: EntryId | null,
+): typeof schema.entries.$inferInsert => ({
+  id: entry.id,
+  userId,
+  entryDate: entry.entryDate,
+  title: entry.title,
+  memo: entry.memo,
+  createdAt: entry.createdAt,
+  enteredAt: entry.enteredAt,
+  reversesEntryId: reverses,
+});
+
+export const entryLineRows = (entry: Entry): (typeof schema.entryLines.$inferInsert)[] =>
+  entry.lines.map((line, index) => ({
+    entryId: entry.id,
+    lineNumber: index + 1,
+    accountId: line.account,
+    side: line.side,
+    amount: line.amount,
+  }));
+
 export function createPostgresEntryRepository(
   connectionString: string,
   logger: Logger,
@@ -86,25 +110,8 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     entry: Entry,
     reverses: EntryId | null,
   ): Promise<void> => {
-    await transaction.insert(schema.entries).values({
-      id: entry.id,
-      userId,
-      entryDate: entry.entryDate,
-      title: entry.title,
-      memo: entry.memo,
-      createdAt: entry.createdAt,
-      enteredAt: entry.enteredAt,
-      reversesEntryId: reverses,
-    });
-    await transaction.insert(schema.entryLines).values(
-      entry.lines.map((line, index) => ({
-        entryId: entry.id,
-        lineNumber: index + 1,
-        accountId: line.account,
-        side: line.side,
-        amount: line.amount,
-      })),
-    );
+    await transaction.insert(schema.entries).values(entryRow(userId, entry, reverses));
+    await transaction.insert(schema.entryLines).values(entryLineRows(entry));
   };
 
   const unheldAccount = async (

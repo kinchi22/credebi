@@ -1,0 +1,405 @@
+import { describe, expect, it } from 'vitest';
+import { type AccountType, type Language } from '@repo/contracts';
+import { isActiveOn, type Account } from '@repo/core/accounts';
+import {
+  MEMO_MAX_LENGTH,
+  TITLE_MAX_LENGTH,
+  type Entry,
+} from '@repo/core/entries';
+import { type LogicalBooks } from './books';
+import { digestOf, generateBooks } from './generate';
+import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
+import { VOCABULARY } from './vocabulary';
+import { SPEND_KINDS, type FixedKind } from './vocabulary-types';
+
+const typical = (overrides: Partial<RunParameters> = {}): RunParameters => ({
+  scenario: 'typical',
+  version: SCENARIOS.typical.version,
+  seed: 1,
+  referenceDate: '2026-12-04',
+  language: 'en',
+  ...overrides,
+});
+
+function booksOf(parameters: RunParameters): LogicalBooks {
+  const generated = generateBooks(parameters);
+  if (!generated.ok) {
+    throw new Error(generated.error.message);
+  }
+  return generated.value;
+}
+
+const accountsOf = (books: LogicalBooks): readonly Account[] => [
+  ...books.starting.accounts,
+  ...books.added.accounts,
+];
+
+const byId = (books: LogicalBooks): ReadonlyMap<string, Account> =>
+  new Map(accountsOf(books).map((account) => [account.id, account]));
+
+const SCHEDULED_KINDS: readonly FixedKind[] = [
+  'salary',
+  'bonus',
+  'rent',
+  'utilities',
+  'phone',
+  'internet',
+  'insurance',
+  'phoneInstallment',
+  'cardPayment',
+  'savingsTransfer',
+  'emergencyTransfer',
+  'travelTransfer',
+  'fundPull',
+  'emergencyPull',
+  'interest',
+  'bankFee',
+];
+
+const LANGUAGES = ['en', 'ko', 'ja'] as const satisfies readonly Language[];
+
+describe('generateBooks', () => {
+  it('gives equal books for equal parameters', () => {
+    expect(booksOf(typical({ seed: 5, language: 'ko' }))).toEqual(
+      booksOf(typical({ seed: 5, language: 'ko' })),
+    );
+  });
+
+  it('gives different books for a different seed, reference date or Language', () => {
+    const digests = [
+      typical(),
+      typical({ seed: 2 }),
+      typical({ referenceDate: '2026-12-05' }),
+      typical({ language: 'ko' }),
+    ].map((parameters) => digestOf(booksOf(parameters)));
+
+    expect(new Set(digests).size).toBe(digests.length);
+  });
+
+  it('gives the Empty Scenario no Entry and no Account beyond the starting chart', () => {
+    const books = booksOf({ ...typical(), scenario: 'empty' });
+
+    expect(books.entries).toEqual([]);
+    expect(books.added).toEqual({ accounts: [], groups: [] });
+    expect(books.starting.accounts).toHaveLength(8);
+    expect(books.startsOn).toBe('2026-12-04');
+  });
+});
+
+describe('the Typical books', () => {
+  const books = booksOf(typical());
+  const accounts = byId(books);
+
+  const typeOf = (entryAccount: string): AccountType | undefined => accounts.get(entryAccount)?.accountType;
+  const named = (name: string): Account => {
+    const found = accountsOf(books).find((account) => account.name === name);
+    if (found === undefined) {
+      throw new Error(`No Account named ${name}`);
+    }
+    return found;
+  };
+  const touching = (account: Account, side: 'debit' | 'credit'): readonly Entry[] =>
+    books.entries.filter((entry) =>
+      entry.lines.some((line) => line.account === account.id && line.side === side),
+    );
+
+  it('balances every Entry', () => {
+    for (const entry of books.entries) {
+      const sum = (side: 'debit' | 'credit'): number =>
+        entry.lines.filter((line) => line.side === side).reduce((total, line) => total + line.amount, 0);
+      expect(sum('debit')).toBeGreaterThan(0);
+      expect(sum('debit')).toBe(sum('credit'));
+      expect(entry.total).toBe(sum('debit'));
+    }
+  });
+
+  it('keeps every line within the Active period of its Account', () => {
+    for (const entry of books.entries) {
+      for (const line of entry.lines) {
+        const account = accounts.get(line.account);
+        expect(account !== undefined && isActiveOn(account, entry.entryDate)).toBe(true);
+      }
+    }
+  });
+
+  it('gives some Accounts an Active period that starts late or ends early, and uses them inside it', () => {
+    const late = accountsOf(books).filter(({ activeFrom }) => activeFrom > books.startsOn);
+    const closed = accountsOf(books).filter(({ activeUntil }) => activeUntil !== null);
+
+    expect(late.length).toBeGreaterThan(0);
+    expect(closed.length).toBeGreaterThan(0);
+    for (const account of [...late, ...closed]) {
+      const used = books.entries.filter((entry) => entry.lines.some((line) => line.account === account.id));
+      expect(used.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('stays within the target sizes', () => {
+    expect(accountsOf(books).length).toBeGreaterThanOrEqual(30);
+    expect(accountsOf(books).length).toBeLessThanOrEqual(40);
+    expect(books.entries.length).toBeGreaterThanOrEqual(2000);
+    expect(books.entries.length).toBeLessThanOrEqual(3000);
+  });
+
+  it.each([
+    ['1', '2026-12-04'],
+    ['7', '2026-02-28'],
+    ['99', '2025-12-31'],
+    ['3', '2026-01-01'],
+    ['4', '2028-02-29'],
+  ])('stays within the target sizes for seed %s and reference date %s', (seed, referenceDate) => {
+    const other = booksOf(typical({ seed: Number(seed), referenceDate }));
+
+    expect(other.entries.length).toBeGreaterThanOrEqual(2000);
+    expect(other.entries.length).toBeLessThanOrEqual(3000);
+  });
+
+  it('spans 24 months of history and 6 months of future Entries around the reference date', () => {
+    const dates = books.entries.map(({ entryDate }) => entryDate);
+
+    expect(books.startsOn).toBe('2024-12-01');
+    expect(dates[0]).toBe('2024-12-01');
+    expect(dates.filter((day) => day < '2024-12-31')).not.toHaveLength(0);
+    expect(dates.at(-1)).toBe('2027-06-30');
+    expect(dates.filter((day) => day > '2026-12-04').length).toBeGreaterThan(50);
+    expect(dates.filter((day) => day >= '2027-06-01').length).toBeGreaterThan(5);
+  });
+
+  it('starts a Seed User on the first of the month 24 months before the reference date, whatever day it is', () => {
+    const other = booksOf(typical({ referenceDate: '2028-02-29' }));
+
+    expect(other.startsOn).toBe('2026-02-01');
+    expect(other.entries.at(-1)?.entryDate.slice(0, 7)).toBe('2028-08');
+  });
+
+  it('enters a past Entry on its own day', () => {
+    const past = books.entries.filter(({ entryDate }) => entryDate <= '2026-12-04');
+
+    expect(past.length).toBeGreaterThan(2000);
+    for (const entry of past) {
+      expect(entry.enteredAt.toISOString().slice(0, 10)).toBe(entry.entryDate);
+      expect(entry.createdAt).toEqual(entry.enteredAt);
+    }
+  });
+
+  it('enters a past Entry on its own day in Seoul and Tokyo as well as in UTC', () => {
+    const NINE_HOURS = 9 * 60 * 60 * 1000;
+    const past = books.entries.filter(({ entryDate }) => entryDate <= '2026-12-04');
+
+    for (const entry of past) {
+      const local = new Date(entry.enteredAt.getTime() + NINE_HOURS).toISOString().slice(0, 10);
+      expect(local).toBe(entry.entryDate);
+    }
+  });
+
+  it('enters a future Entry before the reference date, within a fortnight of it', () => {
+    const future = books.entries.filter(({ entryDate }) => entryDate > '2026-12-04');
+
+    expect(future.length).toBeGreaterThan(50);
+    for (const entry of future) {
+      const entered = entry.enteredAt.toISOString().slice(0, 10);
+      expect(entered < '2026-12-04').toBe(true);
+      expect(entered >= '2026-11-20').toBe(true);
+    }
+  });
+
+  it('reads future Entries as scheduled activity, never as everyday spending', () => {
+    const scheduled = new Set(
+      LANGUAGES.flatMap((language) =>
+        SCHEDULED_KINDS.flatMap((kind) => VOCABULARY[language].fixed[kind].titles).concat(
+          VOCABULARY[language].subscriptions.titles,
+        ),
+      ),
+    );
+    const everyday = new Set(
+      LANGUAGES.flatMap((language) =>
+        SPEND_KINDS.flatMap((kind) => VOCABULARY[language].spending[kind].titles),
+      ),
+    );
+
+    for (const entry of books.entries.filter(({ entryDate }) => entryDate > '2026-12-04')) {
+      expect(scheduled.has(entry.title)).toBe(true);
+    }
+    expect(books.entries.filter(({ title }) => everyday.has(title)).length).toBeGreaterThan(1500);
+  });
+
+  it('opens the books with an opening balance Entry that credits Opening balance equity', () => {
+    const [first] = books.entries;
+
+    expect(first?.entryDate).toBe(books.startsOn);
+    expect(first?.title).toBe('Opening balances');
+    expect(first?.lines.some((line) => line.account === named('Opening balance equity').id)).toBe(true);
+    expect(touching(named('Opening balance equity'), 'credit')).toHaveLength(1);
+  });
+
+  it('pays a salary, the rent and the internet every month', () => {
+    for (const [name, side] of [
+      ['Salary', 'credit'],
+      ['Rent', 'debit'],
+      ['Internet', 'debit'],
+    ] as const) {
+      expect(touching(named(name), side)).toHaveLength(31);
+    }
+  });
+
+  it('pays credit card statements from the bank, repays an installment plan and moves money to savings', () => {
+    const bank = named('Bank deposits');
+    const payments = books.entries.filter(
+      (entry) =>
+        entry.lines.some((line) => line.account === bank.id && line.side === 'credit') &&
+        entry.lines.some(
+          (line) => line.side === 'debit' && typeOf(line.account) === 'liability',
+        ),
+    );
+
+    expect(payments.length).toBeGreaterThan(30);
+    expect(touching(named('Phone installment plan'), 'debit')).toHaveLength(12);
+    expect(touching(named('Savings account'), 'debit').length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('refunds some purchases to the Account that paid them', () => {
+    const refunds = books.entries.filter(
+      (entry) =>
+        entry.lines.length === 2 &&
+        entry.lines.some((line) => line.side === 'credit' && typeOf(line.account) === 'expense') &&
+        entry.lines.some(
+          (line) => line.side === 'debit' && ['asset', 'liability'].includes(typeOf(line.account) ?? ''),
+        ),
+    );
+
+    expect(refunds.length).toBeGreaterThan(10);
+  });
+
+  it('never lets an asset Account or a credit card go below zero at the end of a day', () => {
+    const sorted = books.entries.toSorted((first, second) =>
+      first.entryDate.localeCompare(second.entryDate),
+    );
+    const running = new Map<string, number>();
+    const check = (): void => {
+      for (const [id, balance] of running) {
+        const type = typeOf(id);
+        if (type === 'asset') {
+          expect(balance, accounts.get(id)?.name).toBeGreaterThanOrEqual(0);
+        }
+        if (type === 'liability') {
+          expect(balance, accounts.get(id)?.name).toBeLessThanOrEqual(0);
+        }
+      }
+    };
+    sorted.forEach((entry, index) => {
+      for (const line of entry.lines) {
+        running.set(
+          line.account,
+          (running.get(line.account) ?? 0) + (line.side === 'debit' ? line.amount : 0 - line.amount),
+        );
+      }
+      if (sorted[index + 1]?.entryDate !== entry.entryDate) {
+        check();
+      }
+    });
+  });
+
+  it('keeps money in whole units of the Language, so Korean amounts round to 100 and Japanese to 10', () => {
+    const korean = booksOf(typical({ language: 'ko' }));
+    const japanese = booksOf(typical({ language: 'ja' }));
+
+    expect(korean.entries.every((entry) => entry.lines.every((line) => line.amount % 100 === 0))).toBe(true);
+    expect(japanese.entries.every((entry) => entry.lines.every((line) => line.amount % 10 === 0))).toBe(true);
+  });
+});
+
+describe('the curated vocabulary', () => {
+  const HANGUL = /\p{Script=Hangul}/u;
+  const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+  const textsOf = (language: Language): readonly string[] => {
+    const vocabulary = VOCABULARY[language];
+    return [
+      ...Object.values(vocabulary.groups),
+      ...Object.values(vocabulary.accounts),
+      ...[
+        ...Object.values(vocabulary.spending),
+        ...Object.values(vocabulary.fixed),
+        vocabulary.subscriptions,
+      ].flatMap(
+        ({ titles, memos }) => [...titles, ...memos],
+      ),
+    ];
+  };
+
+  it('reads as English, Korean and Japanese respectively', () => {
+    expect(textsOf('en').every((text) => /^[\x20-\x7e]+$/.test(text))).toBe(true);
+    expect(textsOf('ko').every((text) => HANGUL.test(text) || /^[A-Za-z0-9 ]+$/.test(text))).toBe(true);
+    expect(textsOf('ko').filter((text) => HANGUL.test(text)).length).toBeGreaterThan(150);
+    expect(textsOf('ja').every((text) => JAPANESE.test(text))).toBe(true);
+  });
+
+  it.each(LANGUAGES)('fits every %s title, memo and name in the limits the domain enforces', (language) => {
+    const vocabulary = VOCABULARY[language];
+    const titles = [
+        ...Object.values(vocabulary.spending),
+        ...Object.values(vocabulary.fixed),
+        vocabulary.subscriptions,
+      ].flatMap(
+      (phrases) => phrases.titles,
+    );
+    const memos = [
+        ...Object.values(vocabulary.spending),
+        ...Object.values(vocabulary.fixed),
+        vocabulary.subscriptions,
+      ].flatMap(
+      (phrases) => phrases.memos,
+    );
+
+    expect(titles.every((text) => Array.from(text).length <= TITLE_MAX_LENGTH)).toBe(true);
+    expect(memos.every((text) => Array.from(text).length <= MEMO_MAX_LENGTH)).toBe(true);
+  });
+
+  it.each(LANGUAGES)('names every %s Account and Account group differently', (language) => {
+    const books = booksOf(typical({ language }));
+    const names = accountsOf(books).map(({ name }) => name.toLowerCase());
+    const groups = [...books.starting.groups, ...books.added.groups].map(({ name }) => name.toLowerCase());
+
+    expect(new Set(names).size).toBe(names.length);
+    expect(new Set(groups).size).toBe(groups.length);
+  });
+
+  it.each(LANGUAGES)('uses the %s starting Chart of accounts wording for its starting Accounts', (language) => {
+    const books = booksOf(typical({ language }));
+
+    expect(books.starting.accounts).toHaveLength(8);
+    expect(books.starting.groups).toHaveLength(2);
+  });
+});
+
+describe('the digest of a Scenario', () => {
+  const PINNED: Readonly<Record<ScenarioName, Readonly<Record<number, Readonly<Record<Language, string>>>>>> = {
+    empty: {
+      1: {
+        en: 'eddb332b3e3a87d8532b6e1585594f15c9608a10d50bfb8d21113e4a071120e5',
+        ko: 'a21889eab1efd35dccb416b83d3a3608121fc42075a4bcead288ab2eea54e771',
+        ja: 'fcc9de1edaa7dddf231fc63ac0a7ca52a2a66ab77c60b2faa7479c6276f72829',
+      },
+    },
+    typical: {
+      3: {
+        en: '1ec6f1eb1faaa2ef4ceaf435d470a14a56b60052e2308d4ecf8365dc26f3f0c4',
+        ko: 'e7ec41bf4d8b29eb9dd912dbeca7b29f8c9aab98178577b7b934d01f3732c605',
+        ja: '8c1ef86c618ef8705fb80e3a3167bf96bc3d388d9de2c0b4e8daf60766a381d1',
+      },
+    },
+  };
+
+  it.each(Object.keys(SCENARIOS) as ScenarioName[])(
+    'is pinned to the version of the %s Scenario, so changed output needs a new version',
+    (scenario) => {
+      const version = SCENARIOS[scenario].version;
+      const pinned = PINNED[scenario][version];
+
+      expect(pinned, `pin the digests of ${scenario} version ${String(version)}`).toBeDefined();
+      for (const language of LANGUAGES) {
+        const parameters = { ...typical({ language }), scenario, version };
+        expect(digestOf(booksOf(parameters)), `${scenario} ${language}`).toBe(pinned?.[language]);
+      }
+    },
+  );
+});

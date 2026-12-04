@@ -1,0 +1,113 @@
+import {
+  domainError,
+  err,
+  ok,
+  type AccountGroupId,
+  type AccountId,
+  type DomainError,
+  type Result,
+  type UserId,
+} from '@repo/contracts';
+import { type Account, type AccountGroup } from '@repo/core/accounts';
+import { type Entry } from '@repo/core/entries';
+import {
+  accountGroupRow,
+  accountRow,
+  entryLineRows,
+  entryRow,
+  type PostgresExecutor,
+} from '@repo/core/server';
+import { schema } from '@repo/db';
+import { type LogicalBooks } from './books';
+import { type Identifiers, type IssuedIds } from './identifiers';
+
+export const ENTRIES_PER_CHUNK = 400;
+
+const chunksOf = <Item>(items: readonly Item[], size: number): Item[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
+
+const refused = (message: string): Result<never, DomainError> =>
+  err(domainError('CONFLICT', message));
+
+const byLogicalId = <Placed extends { readonly id: string }>(placed: readonly Placed[]): Placed[] =>
+  placed.toSorted((first, second) => first.id.localeCompare(second.id));
+
+export async function writeBooks(
+  transaction: PostgresExecutor,
+  userId: UserId,
+  books: LogicalBooks,
+  identifiers: Identifiers,
+  issued: IssuedIds,
+): Promise<Result<void, DomainError>> {
+  const starting = {
+    groups: byLogicalId(books.starting.groups),
+    accounts: byLogicalId(books.starting.accounts),
+  };
+  if (
+    starting.groups.length !== issued.groups.length ||
+    starting.accounts.length !== issued.accounts.length
+  ) {
+    return refused(
+      'The Seed User was created with a starting Chart of accounts other than the one the books were made for, so they cannot be attached to it.',
+    );
+  }
+
+  const groupIds = new Map<AccountGroupId, AccountGroupId>();
+  for (const [index, group] of starting.groups.entries()) {
+    const issuedId = issued.groups[index];
+    if (issuedId === undefined) {
+      return refused(`No id was issued for the Account group "${group.name}".`);
+    }
+    groupIds.set(group.id, issuedId);
+  }
+  const accountIds = new Map<AccountId, AccountId>();
+  for (const [index, account] of starting.accounts.entries()) {
+    const issuedId = issued.accounts[index];
+    if (issuedId === undefined) {
+      return refused(`No id was issued for the Account "${account.name}".`);
+    }
+    accountIds.set(account.id, issuedId);
+  }
+  const groups: AccountGroup[] = books.added.groups.map((group) => {
+    const id = identifiers.newAccountGroupId();
+    groupIds.set(group.id, id);
+    return { ...group, id };
+  });
+  const accounts: Account[] = [];
+  for (const account of books.added.accounts) {
+    const groupId = account.groupId === null ? null : groupIds.get(account.groupId);
+    if (groupId === undefined) {
+      return refused(`The Account "${account.name}" sits in an Account group the books do not hold.`);
+    }
+    const id = identifiers.newAccountId();
+    accountIds.set(account.id, id);
+    accounts.push({ ...account, id, groupId });
+  }
+
+  const entries: Entry[] = [];
+  for (const entry of books.entries) {
+    const lines = [];
+    for (const line of entry.lines) {
+      const account = accountIds.get(line.account);
+      if (account === undefined) {
+        return refused(`An Entry names Account ${line.account}, which the books do not hold.`);
+      }
+      lines.push({ ...line, account });
+    }
+    entries.push({ ...entry, id: identifiers.newEntryId(), lines });
+  }
+
+  if (groups.length > 0) {
+    await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
+  }
+  if (accounts.length > 0) {
+    await transaction.insert(schema.accounts).values(accounts.map((account) => accountRow(userId, account)));
+  }
+  for (const chunk of chunksOf(entries, ENTRIES_PER_CHUNK)) {
+    await transaction.insert(schema.entries).values(chunk.map((entry) => entryRow(userId, entry, null)));
+    await transaction.insert(schema.entryLines).values(chunk.flatMap((entry) => entryLineRows(entry)));
+  }
+  return ok(undefined);
+}

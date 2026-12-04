@@ -305,7 +305,7 @@ describe('rerunning a Seed User', () => {
   it.each([
     ['not JSON', 'nope'],
     ['not an object', '7'],
-    ['another Scenario', '{"scenario":"typical","version":1,"seed":1,"referenceDate":"2026-01-01","language":"en"}'],
+    ['another Scenario', '{"scenario":"atypical","version":1,"seed":1,"referenceDate":"2026-01-01","language":"en"}'],
     ['a missing version', '{"scenario":"empty","seed":1,"referenceDate":"2026-01-01","language":"en"}'],
     ['a fractional seed', '{"scenario":"empty","version":1,"seed":1.5,"referenceDate":"2026-01-01","language":"en"}'],
     ['a missing date', '{"scenario":"empty","version":1,"seed":1,"language":"en"}'],

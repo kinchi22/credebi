@@ -15,10 +15,11 @@ describe('seedSubject', () => {
 });
 
 describe('isScenarioName', () => {
-  it('knows Empty and nothing inherited from an object', () => {
+  it('knows Empty and Typical and nothing inherited from an object', () => {
     expect(isScenarioName('empty')).toBe(true);
+    expect(isScenarioName('typical')).toBe(true);
     expect(isScenarioName('toString')).toBe(false);
-    expect(isScenarioName('typical')).toBe(false);
+    expect(isScenarioName('atypical')).toBe(false);
   });
 });
 
@@ -60,7 +61,7 @@ describe('parseRunRecord', () => {
     ['text that is not JSON', 'Alice'],
     ['JSON that is not an object', '7'],
     ['null', 'null'],
-    ['another Scenario', JSON.stringify({ ...PARAMETERS, scenario: 'typical' })],
+    ['another Scenario', JSON.stringify({ ...PARAMETERS, scenario: 'atypical' })],
     ['a missing version', JSON.stringify({ ...PARAMETERS, version: undefined })],
     ['a fractional seed', JSON.stringify({ ...PARAMETERS, seed: 1.5 })],
     ['a seed that is text', JSON.stringify({ ...PARAMETERS, seed: '3' })],

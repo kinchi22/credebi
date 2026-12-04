@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-04
 **Amended:** 2026-12-04, PR #1060
+**Amended:** 2026-12-04, PR #1068
 
 ## Problem
 
@@ -56,6 +57,12 @@ real one.
   User without one is incomplete. A test sign-in leaves `name` as it found it,
   because the Identity of provider `test` has no name to refresh it with. No
   schema change.
+- **The seeder's Korean and Japanese wording is the one source exemption beside
+  the message catalogue.** ADR-0007 keeps source English-only and exempts the
+  catalogue alone. The curated Account names, Titles and memos of
+  `packages/seeder/src/vocabulary-ko.ts` and `vocabulary-ja.ts` are copy of the
+  same kind, so their exact paths are added to the ignores of the
+  `repo/english-only` rule.
 - **The CLI runs TypeScript source directly.** `pnpm db:seed` is Node's own type
   stripping and transform, a small resolve hook that finds `.ts` files behind
   the extensionless imports the workspace uses, and the `react-server` condition

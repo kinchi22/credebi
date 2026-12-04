@@ -514,12 +514,38 @@ no deployment, and nothing imports it. ADR-0036.
 pnpm db:up
 pnpm db:seed empty                                   # seed 1, today, English
 pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
+pnpm db:seed typical --locale ja                     # about 24 months of history, 6 ahead
 pnpm db:seed empty --reset                           # seed the Seed User again
 pnpm db:seed all                                     # every Scenario but Large, in en, ko and ja
 ```
 
-- **Scenario.** `empty` is the only one so far: a Seed User with its starting
-  Chart of accounts and nothing else. Its version is printed with every run.
+- **Scenarios.** Each is a version; the run prints it.
+
+  | Scenario  | Seed User                  | Books |
+  | --------- | -------------------------- | ----- |
+  | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else. |
+  | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
+
+  Typical holds opening balances, a monthly salary and bonuses, recurring bills,
+  everyday spending on cash, a bank account, a mobile wallet, a transit card and
+  three credit cards, monthly card payments and repayments of a phone
+  installment plan, transfers to savings, interest, freelance income and
+  refunds. One card closes and one opens during the history, so Active periods
+  start late and end early. Its amounts follow the Language: whole dollars in
+  `en`, won in `ko` and yen in `ja`.
+
+  Entries dated after the reference date are scheduled activity only: salary,
+  bonuses, rent, utilities and interest (at a fixed forecast amount), phone,
+  internet, insurance and subscriptions, installment payments, card payments,
+  transfers to savings, the emergency fund and the travel fund, transfers back
+  from savings, or from the emergency fund when savings cannot cover it, when
+  the bank balance needs them ahead of rent, bills and card payments, and the
+  yearly bank fee. There
+  is no everyday spending, freelance income, refund or cash, wallet or transit
+  card top-up after it. Each is entered one to fourteen days before the
+  reference date, as if scheduled ahead; a past Entry is entered on its own day,
+  at a time that is the same day in UTC, Seoul and Tokyo. The books are the same
+  for the same five values on any machine, whatever ids the database assigns.
 - **Options.** `--seed` is an integer, default 1. `--date` is the reference date,
   `YYYY-MM-DD`, default today. `--locale` is `en`, `ko` or `ja`, default `en`, and
   sets the Seed User's Language Setting and the wording of its starting Accounts.
@@ -547,9 +573,10 @@ pnpm db:seed all                                     # every Scenario but Large,
 ### Signing in
 
 The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
-example `seed-empty-ko`. Start the app with `AUTH_TEST_LOGIN=1`, as the local
-`.env` does, and type the identifier into the Test sign-in on `/sign-in`. It
-opens the Seed User rather than creating a User, and leaves the run record alone.
+example `seed-empty-ko` or `seed-typical-en`. Start the app with
+`AUTH_TEST_LOGIN=1`, as the local `.env` does, and type the identifier into the
+Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
+and leaves the run record alone.
 
 ### Safety boundary
 
