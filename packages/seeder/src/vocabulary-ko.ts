@@ -37,6 +37,10 @@ export const korean: Vocabulary = {
     taxi: '택시비',
     bankFees: '은행 수수료',
   },
+  subscriptions: {
+    titles: ['동영상 구독', '음악 구독', '클라우드 저장공간'],
+    memos: ['월 구독료', '자동 갱신'],
+  },
   spending: {
     groceries: {
       titles: ['장보기', '마트 장보기', '동네 슈퍼', '시장 반찬', '빵집'],
@@ -115,10 +119,6 @@ export const korean: Vocabulary = {
     insurance: {
       titles: ['보험료'],
       memos: ['실손 및 화재보험', '월 납입 보험료'],
-    },
-    subscription: {
-      titles: ['동영상 구독', '음악 구독', '클라우드 저장공간'],
-      memos: ['월 구독료', '자동 갱신'],
     },
     phonePurchase: {
       titles: ['새 휴대폰'],

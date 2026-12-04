@@ -1,7 +1,7 @@
 import { languageSchema, type Language } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
 
-export const SCENARIOS = { empty: { version: 1 }, typical: { version: 2 } } as const;
+export const SCENARIOS = { empty: { version: 1 }, typical: { version: 3 } } as const;
 
 export type ScenarioName = keyof typeof SCENARIOS;
 

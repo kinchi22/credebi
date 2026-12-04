@@ -1,8 +1,12 @@
+export type Choice<Item> = readonly [Item, number];
+
+export type Choices<Item> = readonly [Choice<Item>, ...Choice<Item>[]];
+
 export type Random = {
   readonly int: (min: number, max: number) => number;
   readonly chance: (probability: number) => boolean;
   readonly pick: <Item>(items: readonly [Item, ...Item[]]) => Item;
-  readonly weighted: <Item>(choices: readonly (readonly [Item, number])[]) => Item | undefined;
+  readonly weighted: <Item>(choices: Choices<Item>) => Item;
 };
 
 const TWO_POW_32 = 2 ** 32;
@@ -28,17 +32,26 @@ export function createRandom(seed: number): Random {
   return {
     int,
     chance: (probability) => unit() < probability,
-    pick: (items) => items[int(0, items.length - 1)] ?? items[0],
+    pick: ([head, ...tail]) => {
+      const chosen = int(0, tail.length);
+      return tail.reduce(
+        (picked, item, position) => (position + 1 === chosen ? item : picked),
+        head,
+      );
+    },
     weighted: (choices) => {
       const total = choices.reduce((sum, [, weight]) => sum + weight, 0);
-      let remaining = unit() * total;
-      for (const [item, weight] of choices) {
-        remaining -= weight;
-        if (remaining < 0) {
-          return item;
-        }
-      }
-      return choices.at(-1)?.[0];
+      const target = unit() * total;
+      return choices.reduce(
+        (reached, [item, weight]) => {
+          const upTo = reached.upTo + weight;
+          return {
+            upTo,
+            picked: target >= reached.upTo && target < upTo ? item : reached.picked,
+          };
+        },
+        { upTo: 0, picked: choices[0][0] },
+      ).picked;
     },
   };
 }

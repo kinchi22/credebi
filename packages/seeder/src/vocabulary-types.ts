@@ -66,7 +66,6 @@ export const FIXED_KINDS = [
   'phone',
   'internet',
   'insurance',
-  'subscription',
   'phonePurchase',
   'phoneInstallment',
   'cardPayment',
@@ -86,9 +85,15 @@ export const FIXED_KINDS = [
 
 export type FixedKind = (typeof FIXED_KINDS)[number];
 
+export type Subscriptions = {
+  readonly titles: readonly [string, string, string];
+  readonly memos: Pool;
+};
+
 export type Vocabulary = {
   readonly groups: Readonly<Record<AddedGroupKey, string>>;
   readonly accounts: Readonly<Record<AddedAccountKey, string>>;
+  readonly subscriptions: Subscriptions;
   readonly spending: Readonly<Record<SpendKind, Phrases>>;
   readonly fixed: Readonly<Record<FixedKind, Phrases>>;
 };

@@ -45,7 +45,6 @@ const SCHEDULED_KINDS: readonly FixedKind[] = [
   'phone',
   'internet',
   'insurance',
-  'subscription',
   'phoneInstallment',
   'cardPayment',
   'savingsTransfer',
@@ -207,7 +206,9 @@ describe('the Typical books', () => {
   it('reads future Entries as scheduled activity, never as everyday spending', () => {
     const scheduled = new Set(
       LANGUAGES.flatMap((language) =>
-        SCHEDULED_KINDS.flatMap((kind) => VOCABULARY[language].fixed[kind].titles),
+        SCHEDULED_KINDS.flatMap((kind) => VOCABULARY[language].fixed[kind].titles).concat(
+          VOCABULARY[language].subscriptions.titles,
+        ),
       ),
     );
     const everyday = new Set(
@@ -315,7 +316,11 @@ describe('the curated vocabulary', () => {
     return [
       ...Object.values(vocabulary.groups),
       ...Object.values(vocabulary.accounts),
-      ...[...Object.values(vocabulary.spending), ...Object.values(vocabulary.fixed)].flatMap(
+      ...[
+        ...Object.values(vocabulary.spending),
+        ...Object.values(vocabulary.fixed),
+        vocabulary.subscriptions,
+      ].flatMap(
         ({ titles, memos }) => [...titles, ...memos],
       ),
     ];
@@ -330,10 +335,18 @@ describe('the curated vocabulary', () => {
 
   it.each(LANGUAGES)('fits every %s title, memo and name in the limits the domain enforces', (language) => {
     const vocabulary = VOCABULARY[language];
-    const titles = [...Object.values(vocabulary.spending), ...Object.values(vocabulary.fixed)].flatMap(
+    const titles = [
+        ...Object.values(vocabulary.spending),
+        ...Object.values(vocabulary.fixed),
+        vocabulary.subscriptions,
+      ].flatMap(
       (phrases) => phrases.titles,
     );
-    const memos = [...Object.values(vocabulary.spending), ...Object.values(vocabulary.fixed)].flatMap(
+    const memos = [
+        ...Object.values(vocabulary.spending),
+        ...Object.values(vocabulary.fixed),
+        vocabulary.subscriptions,
+      ].flatMap(
       (phrases) => phrases.memos,
     );
 
@@ -368,10 +381,10 @@ describe('the digest of a Scenario', () => {
       },
     },
     typical: {
-      2: {
-        en: 'f2b795070a495a9cf19c982aa4dd73ff74cfc3ce40d7789268d037d4f53fb9a5',
-        ko: '72948fe509434f2de6b0db6e0ff9c0459b1831918e1c35e99aa879ed2ca701f7',
-        ja: '4a25aa4b30845abbbe68f2469618a01f237110a4eaee52e807df0867998de26b',
+      3: {
+        en: '1ec6f1eb1faaa2ef4ceaf435d470a14a56b60052e2308d4ecf8365dc26f3f0c4',
+        ko: 'e7ec41bf4d8b29eb9dd912dbeca7b29f8c9aab98178577b7b934d01f3732c605',
+        ja: '8c1ef86c618ef8705fb80e3a3167bf96bc3d388d9de2c0b4e8daf60766a381d1',
       },
     },
   };

@@ -37,6 +37,10 @@ export const english: Vocabulary = {
     taxi: 'Taxis',
     bankFees: 'Bank fees',
   },
+  subscriptions: {
+    titles: ['Video streaming', 'Music streaming', 'Cloud storage'],
+    memos: ['Monthly subscription', 'Renews automatically'],
+  },
   spending: {
     groceries: {
       titles: ['Groceries', 'Weekly shop', 'Farmers market', 'Corner store', 'Bakery run'],
@@ -115,10 +119,6 @@ export const english: Vocabulary = {
     insurance: {
       titles: ['Insurance premium'],
       memos: ['Health and renters insurance', 'Monthly premium'],
-    },
-    subscription: {
-      titles: ['Video streaming', 'Music streaming', 'Cloud storage'],
-      memos: ['Monthly subscription', 'Renews automatically'],
     },
     phonePurchase: {
       titles: ['New phone'],

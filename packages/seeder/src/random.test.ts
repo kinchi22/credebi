@@ -21,6 +21,14 @@ describe('createRandom', () => {
     expect(draws(first)).not.toEqual(draws(second));
   });
 
+  it('picks the first, the middle and the last of a list, never the same one forever', () => {
+    const random = createRandom(8);
+    const picked = Array.from({ length: 300 }, () => random.pick(['a', 'b', 'c', 'd']));
+
+    expect(new Set(picked)).toEqual(new Set(['a', 'b', 'c', 'd']));
+    expect(random.pick(['only'])).toBe('only');
+  });
+
   it('draws integers within both bounds, and reaches both', () => {
     const random = createRandom(3);
     const seen = new Set(Array.from({ length: 400 }, () => random.int(5, 8)));
@@ -63,15 +71,11 @@ describe('createRandom', () => {
         ['heavy', 9],
         ['light', 1],
         ['never', 0],
-      ] as const),
+      ]),
     );
 
     expect(picked).not.toContain('never');
     expect(picked.filter((item) => item === 'heavy').length).toBeGreaterThan(2500);
     expect(picked).toContain('light');
-  });
-
-  it('picks nothing from no choices', () => {
-    expect(createRandom(1).weighted([])).toBeUndefined();
   });
 });

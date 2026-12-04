@@ -2,6 +2,7 @@ import {
   domainError,
   err,
   ok,
+  type AccountGroupId,
   type AccountType,
   type DomainError,
   type Language,
@@ -14,6 +15,7 @@ import {
   type Account,
   type AccountGroup,
   type Chart,
+  type StartingAccountNode,
   type StartingGroupNode,
 } from '@repo/core/accounts';
 import { daysAfter, monthsAfter } from '@repo/core/entries';
@@ -27,17 +29,7 @@ import {
   type AddedGroupKey,
 } from './vocabulary-types';
 
-type StartingKey =
-  | 'cash'
-  | 'bank'
-  | 'creditCard'
-  | 'openingEquity'
-  | 'salary'
-  | 'groceries'
-  | 'transit'
-  | 'household';
-
-export type AccountKey = StartingKey | AddedAccountKey;
+export type AccountKey = StartingAccountNode | AddedAccountKey;
 
 type Placement = {
   readonly key: AddedAccountKey;
@@ -101,14 +93,22 @@ export type TypicalChart = {
 const monthDay = (startsOn: string, month: number, day: number): string =>
   daysAfter(monthsAfter(startsOn, month), day - 1);
 
+const isComplete = <Key extends string, Value>(
+  found: Partial<Record<Key, Value>>,
+  keys: readonly Key[],
+): found is Record<Key, Value> => keys.every((key) => key in found);
+
 function completeRecord<Key extends string, Value>(
   keys: readonly Key[],
   found: ReadonlyMap<Key, Value>,
 ): Result<Record<Key, Value>, DomainError> {
-  const missing = keys.filter((key) => !found.has(key));
-  return missing.length > 0
-    ? err(domainError('INVALID_INPUT', `The chart lacks ${missing.join(', ')}.`))
-    : ok(Object.fromEntries(found) as Record<Key, Value>);
+  const gathered: Partial<Record<Key, Value>> = {};
+  for (const [key, value] of found) {
+    gathered[key] = value;
+  }
+  return isComplete(gathered, keys)
+    ? ok(gathered)
+    : err(domainError('INVALID_INPUT', 'The chart lacks an Account it was planned to hold.'));
 }
 
 export function buildTypicalChart(
@@ -118,20 +118,7 @@ export function buildTypicalChart(
 ): Result<TypicalChart, DomainError> {
   const vocabulary = VOCABULARY[language];
   const nodes = startingNodes(startsOn, startingChartCopy(language), ids);
-  const starting: Chart = {
-    accounts: Object.values(nodes.accounts),
-    groups: Object.values(nodes.groups),
-  };
-  const startingAccounts: Record<StartingKey, Account> = {
-    cash: nodes.accounts.cash,
-    bank: nodes.accounts.bankDeposits,
-    creditCard: nodes.accounts.creditCardPayable,
-    openingEquity: nodes.accounts.openingBalanceEquity,
-    salary: nodes.accounts.salary,
-    groceries: nodes.accounts.food,
-    transit: nodes.accounts.transportation,
-    household: nodes.accounts.otherLivingExpenses,
-  };
+  const starting = nodes.chart;
 
   let chart: Chart = starting;
   const groups = new Map<AddedGroupKey | StartingGroupNode, AccountGroup>([
@@ -154,9 +141,13 @@ export function buildTypicalChart(
 
   const placed = new Map<AddedAccountKey, Account>();
   for (const placement of PLACEMENTS) {
-    const group = placement.group === null ? undefined : groups.get(placement.group);
-    if (placement.group !== null && group === undefined) {
-      return err(domainError('INVALID_INPUT', `The chart lacks the Account group ${placement.group}.`));
+    let groupId: AccountGroupId | null = null;
+    if (placement.group !== null) {
+      const group = groups.get(placement.group);
+      if (group === undefined) {
+        return err(domainError('INVALID_INPUT', `The chart lacks the Account group ${placement.group}.`));
+      }
+      groupId = group.id;
     }
     const account = addedAccount(
       chart,
@@ -164,7 +155,7 @@ export function buildTypicalChart(
       {
         name: vocabulary.accounts[placement.key],
         description: '',
-        groupId: group?.id ?? null,
+        groupId,
         activeFrom: monthsAfter(startsOn, placement.fromMonth),
         activeUntil:
           placement.until === undefined
@@ -191,6 +182,6 @@ export function buildTypicalChart(
       accounts: chart.accounts.filter(({ id }) => !starting.accounts.some((each) => each.id === id)),
     },
     accounts: chart.accounts,
-    account: { ...startingAccounts, ...added.value },
+    account: { ...nodes.accounts, ...added.value },
   });
 }

@@ -38,7 +38,7 @@ const SCALES: Readonly<Record<Language, { readonly factor: number; readonly step
   ja: { factor: 150, step: 10 },
 };
 
-const CARDS = ['creditCard', 'rewardsCard', 'storeCard'] as const;
+const CARDS = ['creditCardPayable', 'rewardsCard', 'storeCard'] as const;
 
 type Event = { readonly day: number; readonly sequence: number; readonly run: () => void };
 
@@ -78,12 +78,11 @@ export function generateTypical({
     debit: AccountKey,
     credit: AccountKey,
     value: Money,
-    title?: string,
   ): void => {
     const wording = phrase(vocabulary.fixed[kind]);
     ledger.post({
       date,
-      title: title ?? wording.title,
+      title: wording.title,
       memo: wording.memo,
       lines: [
         { account: account[debit], side: 'debit', amount: value },
@@ -93,7 +92,7 @@ export function generateTypical({
   };
 
   const fundBank = (date: string, need: Money): void => {
-    const shortfall = ledger.subtract(ledger.add(need, reserve), ledger.balance(account.bank));
+    const shortfall = ledger.subtract(ledger.add(need, reserve), ledger.balance(account.bankDeposits));
     if (moneyToMinorUnits(shortfall) <= 0) {
       return;
     }
@@ -105,7 +104,7 @@ export function generateTypical({
     move(
       date,
       fromSavings ? 'fundPull' : 'emergencyPull',
-      'bank',
+      'bankDeposits',
       fromSavings ? 'savings' : 'emergencyFund',
       pull,
     );
@@ -122,7 +121,7 @@ export function generateTypical({
       Math.max(moneyToMinorUnits(missing), moneyToMinorUnits(amount(base[target]))),
     );
     fundBank(date, value);
-    move(date, kind[target], target, 'bank', value);
+    move(date, kind[target], target, 'bankDeposits', value);
   };
 
   const paidBy = (date: string, instrument: Instrument, value: Money): Account => {
@@ -133,7 +132,7 @@ export function generateTypical({
   };
 
   const owe = (card: Instrument, month: number, value: Money): void => {
-    if (card === 'creditCard' || card === 'rewardsCard' || card === 'storeCard') {
+    if (card === 'creditCardPayable' || card === 'rewardsCard' || card === 'storeCard') {
       const key = `${card}:${String(month)}`;
       owed.set(key, ledger.add(owed.get(key) ?? MONEY_ZERO, value));
     }
@@ -141,7 +140,7 @@ export function generateTypical({
 
   const payBill = (date: string, kind: FixedKind, expense: AccountKey, value: Money): void => {
     fundBank(date, value);
-    move(date, kind, expense, 'bank', value);
+    move(date, kind, expense, 'bankDeposits', value);
   };
 
   const chargeCard = (
@@ -150,15 +149,14 @@ export function generateTypical({
     kind: FixedKind,
     expense: AccountKey,
     value: Money,
-    title?: string,
   ): void => {
-    move(date, kind, expense, 'creditCard', value, title);
-    owe('creditCard', month, value);
+    move(date, kind, expense, 'creditCardPayable', value);
+    owe('creditCardPayable', month, value);
   };
 
   const opening = (): void => {
     const assets = [
-      ['bank', amount(8500)],
+      ['bankDeposits', amount(8500)],
       ['savings', amount(14000)],
       ['emergencyFund', amount(6000)],
       ['cash', amount(250)],
@@ -172,11 +170,11 @@ export function generateTypical({
       memo: wording.memo,
       lines: [
         ...assets.map(([key, value]) => ({ account: account[key], side: 'debit' as const, amount: value })),
-        { account: account.creditCard, side: 'credit', amount: card },
-        { account: account.openingEquity, side: 'credit', amount: equity },
+        { account: account.creditCardPayable, side: 'credit', amount: card },
+        { account: account.openingBalanceEquity, side: 'credit', amount: equity },
       ],
     });
-    owed.set('creditCard:-1', card);
+    owed.set('creditCardPayable:-1', card);
   };
 
   const monthEvents = (month: number): Event[] => {
@@ -202,7 +200,7 @@ export function generateTypical({
           title: wording.title,
           memo: wording.memo,
           lines: [
-            { account: account.household, side: 'debit', amount: amount(900) },
+            { account: account.otherLivingExpenses, side: 'debit', amount: amount(900) },
             { account: account.phoneInstallment, side: 'credit', amount: amount(900) },
           ],
         });
@@ -211,14 +209,14 @@ export function generateTypical({
     if (month >= 1) {
       schedule(3, () => {
         fundBank(dateOn(3), amount(500));
-        move(dateOn(3), 'savingsTransfer', 'savings', 'bank', amount(500));
+        move(dateOn(3), 'savingsTransfer', 'savings', 'bankDeposits', amount(500));
         if (month % 3 === 0) {
           fundBank(dateOn(3), amount(200));
-          move(dateOn(3), 'emergencyTransfer', 'emergencyFund', 'bank', amount(200));
+          move(dateOn(3), 'emergencyTransfer', 'emergencyFund', 'bankDeposits', amount(200));
         }
         if (month >= 4) {
           fundBank(dateOn(3), amount(150));
-          move(dateOn(3), 'travelTransfer', 'travelFund', 'bank', amount(150));
+          move(dateOn(3), 'travelTransfer', 'travelFund', 'bankDeposits', amount(150));
         }
       });
     }
@@ -226,7 +224,7 @@ export function generateTypical({
       payBill(dateOn(5), 'internet', 'internet', amount(42));
       if (month >= 11 && month <= 22) {
         fundBank(dateOn(5), amount(75));
-        move(dateOn(5), 'phoneInstallment', 'phoneInstallment', 'bank', amount(75));
+        move(dateOn(5), 'phoneInstallment', 'phoneInstallment', 'bankDeposits', amount(75));
       }
     });
     schedule(8, () => {
@@ -237,15 +235,30 @@ export function generateTypical({
         const statement = owed.get(`${card}:${String(month - 1)}`) ?? MONEY_ZERO;
         if (moneyToMinorUnits(statement) > 0) {
           fundBank(dateOn(10), statement);
-          move(dateOn(10), 'cardPayment', card, 'bank', statement);
+          move(dateOn(10), 'cardPayment', card, 'bankDeposits', statement);
         }
       }
     });
     schedule(12, () => {
-      [15, 10, 3].forEach((base, index) => {
-        const title = vocabulary.fixed.subscription.titles[index];
-        chargeCard(dateOn(12), month, 'subscription', 'subscriptions', amount(base), title);
-      });
+      const { titles, memos } = vocabulary.subscriptions;
+      const services = [
+        [titles[0], 15],
+        [titles[1], 10],
+        [titles[2], 3],
+      ] as const;
+      for (const [title, base] of services) {
+        const value = amount(base);
+        ledger.post({
+          date: dateOn(12),
+          title,
+          memo: random.chance(0.6) ? random.pick(memos) : '',
+          lines: [
+            { account: account.subscriptions, side: 'debit', amount: value },
+            { account: account.creditCardPayable, side: 'credit', amount: value },
+          ],
+        });
+        owe('creditCardPayable', month, value);
+      }
     });
     schedule(15, () => {
       const base = forecast(15) ? UTILITIES_FORECAST : random.int(95, 190);
@@ -263,7 +276,7 @@ export function generateTypical({
         title: wording.title,
         memo: wording.memo,
         lines: [
-          { account: account.bank, side: 'debit', amount: ledger.subtract(gross, deduction) },
+          { account: account.bankDeposits, side: 'debit', amount: ledger.subtract(gross, deduction) },
           { account: account.payrollDeductions, side: 'debit', amount: deduction },
           { account: account.salary, side: 'credit', amount: gross },
         ],
@@ -271,7 +284,7 @@ export function generateTypical({
     });
     if (calendarMonthNumber === 6 || calendarMonthNumber === 12) {
       schedule(28, () => {
-        move(dateOn(28), 'bonus', 'bank', 'bonus', amount(1800));
+        move(dateOn(28), 'bonus', 'bankDeposits', 'bonus', amount(1800));
       });
     }
     if (calendarMonthNumber % 3 === 0) {
@@ -288,7 +301,7 @@ export function generateTypical({
     const freelanceDay = random.int(5, 22);
     if (random.chance(0.35) && !forecast(freelanceDay)) {
       schedule(freelanceDay, () => {
-        move(dateOn(freelanceDay), 'freelance', 'bank', 'freelanceIncome', amount(random.int(150, 650)));
+        move(dateOn(freelanceDay), 'freelance', 'bankDeposits', 'freelanceIncome', amount(random.int(150, 650)));
       });
     }
 
@@ -321,8 +334,8 @@ export function generateTypical({
       kind: spending.kind,
       month,
       canPay: (key) =>
-        key === 'bank'
-          ? moneyToMinorUnits(ledger.balance(account.bank)) >=
+        key === 'bankDeposits'
+          ? moneyToMinorUnits(ledger.balance(account.bankDeposits)) >=
             moneyToMinorUnits(ledger.add(value, reserve))
           : moneyToMinorUnits(ledger.balance(account.travelFund)) >= moneyToMinorUnits(value),
     });

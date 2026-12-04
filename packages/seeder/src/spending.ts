@@ -1,151 +1,154 @@
 import { type AccountKey } from './chart';
-import { type Random } from './random';
-import { SPEND_KINDS, type SpendKind } from './vocabulary-types';
+import { type Choice, type Choices, type Random } from './random';
+import { type SpendKind } from './vocabulary-types';
 
 export type Instrument =
-  | 'creditCard'
+  | 'creditCardPayable'
   | 'rewardsCard'
   | 'storeCard'
-  | 'bank'
+  | 'bankDeposits'
   | 'cash'
   | 'mobileWallet'
   | 'transitCard'
   | 'travelFund';
 
-type Weights = readonly (readonly [Instrument, number])[];
-
 type Kind = {
-  readonly weight: number;
   readonly expense: AccountKey;
   readonly range: { readonly min: number; readonly max: number };
   readonly refundable: boolean;
-  readonly instruments: Weights;
+  readonly creditCard: number;
+  readonly instruments: readonly Choice<Instrument>[];
 };
 
-const GENERAL: Weights = [
-  ['creditCard', 38],
+const GENERAL: readonly Choice<Instrument>[] = [
   ['rewardsCard', 17],
   ['storeCard', 4],
-  ['bank', 14],
+  ['bankDeposits', 14],
   ['cash', 10],
   ['mobileWallet', 17],
 ];
 
 const KINDS: Readonly<Record<SpendKind, Kind>> = {
   groceries: {
-    weight: 22,
-    expense: 'groceries',
+    expense: 'food',
     range: { min: 12, max: 70 },
     refundable: true,
+    creditCard: 38,
     instruments: GENERAL,
   },
   dining: {
-    weight: 14,
     expense: 'diningOut',
     range: { min: 8, max: 55 },
     refundable: false,
+    creditCard: 38,
     instruments: GENERAL,
   },
   cafe: {
-    weight: 18,
     expense: 'cafe',
     range: { min: 3, max: 9 },
     refundable: false,
+    creditCard: 25,
     instruments: [
       ['mobileWallet', 40],
-      ['creditCard', 25],
       ['cash', 20],
-      ['bank', 15],
+      ['bankDeposits', 15],
     ],
   },
   transit: {
-    weight: 14,
-    expense: 'transit',
+    expense: 'transportation',
     range: { min: 2, max: 6 },
     refundable: false,
+    creditCard: 10,
     instruments: [
       ['transitCard', 78],
-      ['creditCard', 10],
       ['mobileWallet', 12],
     ],
   },
   taxi: {
-    weight: 3,
     expense: 'taxi',
     range: { min: 8, max: 35 },
     refundable: false,
+    creditCard: 45,
     instruments: [
-      ['creditCard', 45],
       ['mobileWallet', 35],
       ['cash', 20],
     ],
   },
   clothing: {
-    weight: 3,
     expense: 'clothing',
     range: { min: 20, max: 120 },
     refundable: true,
+    creditCard: 35,
     instruments: [
-      ['creditCard', 35],
       ['rewardsCard', 30],
       ['storeCard', 25],
-      ['bank', 10],
+      ['bankDeposits', 10],
     ],
   },
   entertainment: {
-    weight: 6,
     expense: 'entertainment',
     range: { min: 8, max: 45 },
     refundable: true,
+    creditCard: 38,
     instruments: GENERAL,
   },
   health: {
-    weight: 3,
     expense: 'medical',
     range: { min: 6, max: 70 },
     refundable: false,
+    creditCard: 40,
     instruments: [
-      ['bank', 35],
-      ['creditCard', 40],
+      ['bankDeposits', 35],
       ['cash', 25],
     ],
   },
   gifts: {
-    weight: 2,
     expense: 'gifts',
     range: { min: 15, max: 80 },
     refundable: false,
+    creditCard: 40,
     instruments: [
-      ['creditCard', 40],
-      ['bank', 30],
+      ['bankDeposits', 30],
       ['cash', 30],
     ],
   },
   household: {
-    weight: 7,
-    expense: 'household',
+    expense: 'otherLivingExpenses',
     range: { min: 5, max: 45 },
     refundable: true,
+    creditCard: 38,
     instruments: GENERAL,
   },
   travel: {
-    weight: 1,
     expense: 'travel',
     range: { min: 60, max: 400 },
     refundable: false,
+    creditCard: 20,
     instruments: [
       ['travelFund', 50],
       ['rewardsCard', 30],
-      ['creditCard', 20],
     ],
   },
 };
 
+const KIND_WEIGHTS: Choices<SpendKind> = [
+  ['groceries', 22],
+  ['dining', 14],
+  ['cafe', 18],
+  ['transit', 14],
+  ['taxi', 3],
+  ['clothing', 3],
+  ['entertainment', 6],
+  ['health', 3],
+  ['gifts', 2],
+  ['household', 7],
+  ['travel', 1],
+];
+
 export type Spending = Kind & { readonly kind: SpendKind };
 
 export function spendingOf(random: Random): Spending {
-  const kind =
-    random.weighted(SPEND_KINDS.map((each) => [each, KINDS[each].weight] as const)) ?? 'groceries';
+  const kind = random.weighted(KIND_WEIGHTS);
   return { kind, ...KINDS[kind] };
 }
 
@@ -159,16 +162,17 @@ export type InstrumentChoice = {
   readonly random: Random;
   readonly kind: SpendKind;
   readonly month: number;
-  readonly canPay: (instrument: 'bank' | 'travelFund') => boolean;
+  readonly canPay: (instrument: 'bankDeposits' | 'travelFund') => boolean;
 };
 
 export function chooseInstrument({ random, kind, month, canPay }: InstrumentChoice): Instrument {
-  const usable = KINDS[kind].instruments.filter(([instrument]) => {
+  const { creditCard, instruments } = KINDS[kind];
+  const usable = instruments.filter(([instrument]) => {
     const months = CARD_MONTHS[instrument];
     if (months !== undefined && (month < months.from || month > months.until)) {
       return false;
     }
-    return instrument !== 'bank' && instrument !== 'travelFund' ? true : canPay(instrument);
+    return instrument !== 'bankDeposits' && instrument !== 'travelFund' ? true : canPay(instrument);
   });
-  return random.weighted(usable) ?? 'creditCard';
+  return random.weighted([['creditCardPayable', creditCard], ...usable]);
 }

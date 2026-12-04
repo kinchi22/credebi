@@ -37,6 +37,10 @@ export const japanese: Vocabulary = {
     taxi: 'タクシー代',
     bankFees: '銀行手数料',
   },
+  subscriptions: {
+    titles: ['動画配信', '音楽配信', 'クラウドストレージ'],
+    memos: ['月額サブスク', '自動更新'],
+  },
   spending: {
     groceries: {
       titles: ['食料品の買い物', '週末のまとめ買い', '八百屋', 'コンビニ', 'パン屋'],
@@ -115,10 +119,6 @@ export const japanese: Vocabulary = {
     insurance: {
       titles: ['保険料'],
       memos: ['医療保険と火災保険', '月払いの保険料'],
-    },
-    subscription: {
-      titles: ['動画配信', '音楽配信', 'クラウドストレージ'],
-      memos: ['月額サブスク', '自動更新'],
     },
     phonePurchase: {
       titles: ['新しいスマホ'],

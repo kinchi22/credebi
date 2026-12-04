@@ -92,6 +92,7 @@ export type StartingGroupNode = Extract<StartingNode, 'cashAndDeposits' | 'livin
 export type StartingAccountNode = Exclude<StartingNode, StartingGroupNode>;
 
 export type StartingNodes = {
+  readonly chart: Chart;
   readonly groups: Readonly<Record<StartingGroupNode, AccountGroup>>;
   readonly accounts: Readonly<Record<StartingAccountNode, Account>>;
 };
@@ -135,24 +136,26 @@ export function startingNodes(
   const food = account('expense', livingExpenses.id, 'food', 0);
   const transportation = account('expense', livingExpenses.id, 'transportation', 1);
   const otherLivingExpenses = account('expense', livingExpenses.id, 'otherLivingExpenses', 2);
+  const groups = { cashAndDeposits, livingExpenses };
+  const accounts = {
+    cash,
+    bankDeposits,
+    creditCardPayable,
+    openingBalanceEquity,
+    salary,
+    food,
+    transportation,
+    otherLivingExpenses,
+  };
   return {
-    groups: { cashAndDeposits, livingExpenses },
-    accounts: {
-      cash,
-      bankDeposits,
-      creditCardPayable,
-      openingBalanceEquity,
-      salary,
-      food,
-      transportation,
-      otherLivingExpenses,
-    },
+    chart: { accounts: Object.values(accounts), groups: Object.values(groups) },
+    groups,
+    accounts,
   };
 }
 
 export function startingChart(startsOn: string, copy: StartingChartCopy, ids: StartingChartIds): Chart {
-  const { groups, accounts } = startingNodes(startsOn, copy, ids);
-  return { accounts: Object.values(accounts), groups: Object.values(groups) };
+  return startingNodes(startsOn, copy, ids).chart;
 }
 
 const byPosition = <Placed extends { readonly position: number }>(
