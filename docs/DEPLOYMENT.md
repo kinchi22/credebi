@@ -650,6 +650,35 @@ a Seed User of its own is `seed-edge-<case-id>-<language>`, for example
 Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
 and leaves the run record alone.
 
+### Seeding Preview
+
+The shared Preview database is seeded by a workflow, so nobody needs
+`PREVIEW_DATABASE_URL` locally. Run **Actions -> Seed Preview database**
+(`.github/workflows/seed-preview.yml`) from `main`:
+
+```bash
+gh workflow run seed-preview.yml --ref main -f scenario=typical -f locale=ko
+gh workflow run seed-preview.yml --ref main -f scenario=typical -f locale=ko \
+  -f seed=7 -f date=2026-02-28 -f reset=true
+```
+
+- **Inputs.** `scenario` (`empty`, `typical`, `edge` or `all`), `seed`, `date`,
+  `locale` and `reset`, with the meaning and defaults of the options above. An
+  empty `seed` or `date` takes the seeder's default. `all` ignores `locale`.
+- **Boundary.** The job runs in the environment `preview-database`, which accepts
+  `main` only, and reads `PREVIEW_DATABASE_URL` from it. It runs on a manual
+  dispatch and on nothing else: a deployment, a push and a schedule never seed.
+  The target guard still decides: Large is refused on the Preview host.
+- **Signing in.** Open a Preview, pass Deployment Protection, and type the Seed
+  User's identifier into the Test sign-in, as in "Signing in". Preview sets
+  `AUTH_TEST_LOGIN`.
+- **Etiquette.** Preview is one database shared by everyone. Seed and reset only
+  the Scenario and Language you need: a reset deletes that Seed User and what it
+  owns, so someone else checking the same Seed User loses their edits. Do not
+  run `all` with `reset` to tidy up. Other Users on Preview, Seed or not, are
+  never touched by a run for a different Seed User. Put the Scenario, seed,
+  date and Language in the issue or pull request you are checking.
+
 ### Safety boundary
 
 Before it writes anything, the seeder reads the host of `DATABASE_URL` and
