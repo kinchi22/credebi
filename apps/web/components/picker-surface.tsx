@@ -65,9 +65,17 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const sheet = useModalDialog({ closesWhenWide: true, modal: !floating });
   const trigger = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
-  const bindTrigger = useCallback((element: HTMLButtonElement | null): void => {
-    trigger.current = element;
-  }, []);
+  const controls = useId();
+  const anchorName = `--${controls.replaceAll(/[^a-zA-Z0-9_-]/g, '')}`;
+  const bindTrigger = useCallback(
+    (element: HTMLButtonElement | null): void => {
+      trigger.current = element;
+      if (floating && element !== null) {
+        element.style.setProperty('anchor-name', anchorName);
+      }
+    },
+    [floating, anchorName],
+  );
   const popover = useRef<HTMLElement | null>(null);
   const bindPopover = useCallback((element: HTMLElement | null): void => {
     popover.current = element;
@@ -78,8 +86,6 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   }, [rootElement]);
   const [popoverStart, setPopoverStart] = useState<string>();
   const [sheetStart, setSheetStart] = useState<string>();
-  const controls = useId();
-  const anchorName = `--${controls.replaceAll(/[^a-zA-Z0-9_-]/g, '')}`;
   const popoverOpen = popoverStart !== undefined;
 
   const closePopover = useCallback((): void => {
@@ -193,36 +199,37 @@ type PopoverProps = {
   readonly id: string;
   readonly label: string;
   readonly className: string;
-  readonly anchorName: string | undefined;
+  readonly floating: boolean;
+  readonly anchorName: string;
   readonly bind: (element: HTMLElement | null) => void;
   readonly children: ReactNode;
 };
 
-function Popover({ id, label, className, anchorName, bind, children }: PopoverProps): ReactNode {
+function Popover({ id, label, className, floating, anchorName, bind, children }: PopoverProps): ReactNode {
   const panel = (
     <div
       id={id}
       role="dialog"
       aria-label={label}
-      onKeyDown={anchorName === undefined ? undefined : keepTabInside}
+      onKeyDown={floating ? keepTabInside : undefined}
       className={`${className} ${POPOVER_FRAME}`}
     >
       {children}
     </div>
   );
 
-  if (anchorName === undefined) {
+  if (!floating) {
     return <div className="absolute top-full left-0 z-10 pt-1.5">{panel}</div>;
   }
   return createPortal(
     <div
       ref={bind}
-      className="absolute z-10 max-w-[calc(100vw-1rem)]"
+      className="absolute z-10 mt-1.5 max-w-[calc(100vw-1rem)]"
       style={{
         positionAnchor: anchorName,
         top: 'anchor(bottom)',
         left: 'anchor(left)',
-        marginTop: 6,
+        positionVisibility: 'always',
         positionTryFallbacks: 'flip-inline',
       }}
     >
@@ -253,7 +260,7 @@ export function PickerPanel({
   return (
     <>
       {popoverStart === undefined ? null : (
-        <Popover id={controls} label={popoverLabel ?? label} className={className} anchorName={floating ? anchorName : undefined} bind={bindPopover}>
+        <Popover id={controls} label={popoverLabel ?? label} className={className} floating={floating} anchorName={anchorName} bind={bindPopover}>
           {children(popoverStart)}
         </Popover>
       )}

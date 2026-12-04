@@ -440,7 +440,6 @@ export function DatePresets({ granularity, today, pageRange, chosen, onChoose }:
     <div ref={bindRoot} {...rootProps} className="relative flex min-w-0">
       <button
         ref={bindTrigger}
-        style={{ anchorName: surface.anchorName }}
         type="button"
         aria-label={triggerName}
         aria-expanded={surface.expanded}
