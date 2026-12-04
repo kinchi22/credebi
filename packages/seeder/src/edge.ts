@@ -1,6 +1,6 @@
 import { type DomainError, type Result } from '@repo/contracts';
-import { daysAfter, type Entry } from '@repo/core/entries';
-import { type LogicalBooks } from './books';
+import { daysAfter, isReversal, type Entry } from '@repo/core/entries';
+import { type EntryCorrection, type LogicalBooks } from './books';
 import {
   ACTIVE_PERIOD_BOUNDARIES,
   EMPTY_GROUPS_AND_UNGROUPED,
@@ -63,7 +63,7 @@ const startsOnOf = (part: EdgePart, referenceDate: string): string =>
   })[part];
 
 export type EdgeBooks = {
-  readonly parts: readonly { readonly part: EdgePart | undefined; readonly books: LogicalBooks }[];
+  readonly parts: readonly { readonly part: EdgePart | undefined; readonly books: LogicalBooks; readonly corrections: readonly EntryCorrection[] }[];
   readonly cases: readonly Case[];
 };
 
@@ -71,7 +71,7 @@ function describeEntry(entry: Entry): string {
   const lines = entry.lines
     .map((line) => `${line.side} ${line.accountName} ${String(line.amount)}`)
     .join(', ');
-  const reversal = 'reverses' in entry ? ' (Reversal)' : '';
+  const reversal = isReversal(entry) ? ' (Reversal)' : '';
   return `${entry.entryDate} ${JSON.stringify(entry.title)}${reversal}: ${lines}`;
 }
 
@@ -127,14 +127,14 @@ export function generateEdge({
       cases.push(recorded(each, sharedUser, shared.take(), expected));
     }
 
-    const parts: EdgeBooks['parts'][number][] = [{ part: undefined, books: shared.finish() }];
+    const parts: EdgeBooks['parts'][number][] = [{ part: undefined, books: shared.finish(), corrections: shared.corrections() }];
     for (const part of EDGE_PARTS) {
       const book = createBook({ seed, startsOn: startsOnOf(part, referenceDate), referenceDate, language });
       for (const each of OWN_CASES.filter((own) => own.part === part)) {
         const expected = each.build(scope(book));
         cases.push(recorded(each, seedSubject('edge', language, part), book.take(), expected));
       }
-      parts.push({ part, books: book.finish() });
+      parts.push({ part, books: book.finish(), corrections: book.corrections() });
     }
 
     return { parts, cases };

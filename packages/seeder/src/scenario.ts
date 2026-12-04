@@ -1,4 +1,4 @@
-import { languageSchema, type Language } from '@repo/contracts';
+import { languageSchema, type AccountGroupId, type AccountId, type EntryId, type Language } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
 import { type EdgePart } from './edge-catalog';
 
@@ -69,11 +69,15 @@ export type SeedRequest = {
   readonly language: Language;
 };
 
-export type StoredIds = ReadonlyMap<string, string>;
+export type StoredId = AccountGroupId | AccountId | EntryId;
 
-export type SeedReport = {
+export type StoredIds = ReadonlyMap<StoredId, StoredId>;
+
+type ReportOf = {
   readonly parameters: RunParameters;
   readonly identifier: string;
-  readonly outcome: 'created' | 'exists' | 'reset';
-  readonly ids?: StoredIds;
 };
+
+export type SeedReport =
+  | (ReportOf & { readonly outcome: 'exists' })
+  | (ReportOf & { readonly outcome: 'created' | 'reset'; readonly ids: StoredIds });

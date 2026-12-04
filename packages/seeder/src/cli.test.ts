@@ -95,7 +95,7 @@ describe('formatReport', () => {
   } as const;
 
   it('prints the five resolved values and the outcome', () => {
-    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'created' });
+    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'created', ids: new Map() });
 
     expect(text).toContain('Scenario: empty (version 1)');
     expect(text).toContain('Seed: 7');
@@ -112,7 +112,7 @@ describe('formatReport', () => {
   });
 
   it('says a Seed User was reset and seeded again', () => {
-    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'reset' });
+    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'reset', ids: new Map() });
 
     expect(text).toContain('Reset Seed User seed-empty-ja and seeded it again.');
   });

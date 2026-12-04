@@ -16,7 +16,7 @@ import {
   type Chart,
 } from '@repo/core/accounts';
 import { type Entry, type Reversal } from '@repo/core/entries';
-import { type LogicalBooks } from './books';
+import { type EntryCorrection, type LogicalBooks } from './books';
 import { createLedger, type Ledger, type Posting } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
@@ -73,6 +73,7 @@ export type Book = {
   ) => Entry;
   readonly reverse: (entry: Entry, at: Date) => Reversal;
   readonly correct: (entry: Entry, change: Change, at: Date) => Entry;
+  readonly corrections: () => readonly EntryCorrection[];
   readonly take: () => Taken;
   readonly finish: () => LogicalBooks;
 };
@@ -175,6 +176,7 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
           at,
         ),
       ),
+    corrections: ledger.corrections,
     take: () => {
       const taken = {
         accounts: accounts.slice(marks.accounts),

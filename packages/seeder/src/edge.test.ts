@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type Language } from '@repo/contracts';
+import { type EntryId, type Language } from '@repo/contracts';
 import { isActiveOn, type Account } from '@repo/core/accounts';
 import {
   MEMO_MAX_LENGTH,
   TITLE_MAX_LENGTH,
+  isReversal,
   type Entry,
 } from '@repo/core/entries';
 import { sumMoney } from '@repo/core/money';
@@ -169,12 +170,12 @@ describe('the Edge Cases books', () => {
 
     it('link each Reversal to the Entry it reverses, with the sides swapped, on the same day', () => {
       const entries = entriesOf(undefined);
-      const reversals = entries.filter((entry) => 'reverses' in entry);
+      const reversals = entries.filter(isReversal);
 
       expect(reversals).toHaveLength(7);
       for (const reversal of reversals) {
         const reversed = must(
-          entries.find((entry) => 'reverses' in reversal && entry.id === reversal.reverses),
+          entries.find((entry) => entry.id === reversal.reverses),
           'the reversed Entry',
         );
         expect(reversal.entryDate).toBe(reversed.entryDate);
@@ -186,33 +187,30 @@ describe('the Edge Cases books', () => {
         );
         expect(reversal.enteredAt.getTime()).toBeGreaterThan(reversed.enteredAt.getTime());
       }
-      expect(new Set(reversals.map((reversal) => 'reverses' in reversal && reversal.reverses)).size).toBe(7);
+      expect(new Set(reversals.map((reversal) => reversal.reverses)).size).toBe(7);
     });
 
-    it('keep the Entered at of the first Entry on the replacement of every Correction', () => {
-      const entries = entriesOf(undefined);
-      const replacements = entries
-        .filter((entry) => 'reverses' in entry)
-        .flatMap((reversal) => {
-          const reversed = must(
-            entries.find((entry) => 'reverses' in reversal && entry.id === reversal.reverses),
-            'the reversed Entry',
-          );
-          const [replacement] = entries
-            .filter(
-              (entry) =>
-                !('reverses' in entry) &&
-                entry.id !== reversed.id &&
-                entry.title === reversed.title &&
-                entry.createdAt.getTime() > reversed.createdAt.getTime(),
-            )
-            .toSorted((first, second) => first.createdAt.getTime() - second.createdAt.getTime());
-          return replacement === undefined ? [] : [{ replacement, reversed }];
-        });
+    it('record each Correction as the Reversal and the replacement that share its moment, the replacement keeping the Entered at of the first Entry', () => {
+      const shared = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      );
+      const { entries } = shared.books;
+      const byId = (id: EntryId): Entry => must(entries.find((entry) => entry.id === id), `the Entry ${id}`);
 
-      expect(replacements).toHaveLength(5);
-      for (const { replacement, reversed } of replacements) {
-        expect(replacement.enteredAt).toEqual(reversed.enteredAt);
+      expect(shared.corrections).toHaveLength(5);
+      for (const { reversal, replacement } of shared.corrections) {
+        const reversing = byId(reversal);
+        const replacing = byId(replacement);
+        if (!isReversal(reversing)) {
+          throw new Error(`Entry ${reversal} is no Reversal`);
+        }
+        const reversed = byId(reversing.reverses);
+
+        expect(isReversal(replacing)).toBe(false);
+        expect(replacing.createdAt.getTime()).toBe(reversing.createdAt.getTime());
+        expect(replacing.createdAt.getTime()).toBeGreaterThan(reversed.createdAt.getTime());
+        expect(replacing.enteredAt).toEqual(reversed.enteredAt);
       }
     });
 

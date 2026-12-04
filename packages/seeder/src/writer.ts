@@ -10,7 +10,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { type Account, type AccountGroup } from '@repo/core/accounts';
-import { type Entry } from '@repo/core/entries';
+import { isReversal, type Entry } from '@repo/core/entries';
 import {
   accountGroupRow,
   accountRow,
@@ -21,7 +21,7 @@ import {
 import { schema } from '@repo/db';
 import { type LogicalBooks } from './books';
 import { type Identifiers, type IssuedIds } from './identifiers';
-import { type StoredIds } from './scenario';
+import { type StoredId, type StoredIds } from './scenario';
 
 export const ENTRIES_PER_CHUNK = 400;
 
@@ -100,7 +100,7 @@ export async function writeBooks(
       lines.push({ ...line, account });
     }
     let reverses: EntryId | null = null;
-    if ('reverses' in logical) {
+    if (isReversal(logical)) {
       reverses = entryIds.get(logical.reverses) ?? null;
       if (reverses === null) {
         return refused(`A Reversal names Entry ${logical.reverses}, which does not come before it.`);
@@ -123,5 +123,5 @@ export async function writeBooks(
       .values(chunk.map(({ entry, reverses }) => entryRow(userId, entry, reverses)));
     await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(entry)));
   }
-  return ok(new Map<string, string>([...accountIds, ...groupIds]));
+  return ok(new Map<StoredId, StoredId>([...accountIds, ...groupIds, ...entryIds]));
 }

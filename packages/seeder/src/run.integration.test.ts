@@ -94,21 +94,23 @@ describe('runSeed of the Empty Scenario', () => {
   it('creates the Seed User with a Test identity, a test.invalid email and the run record last in its name', async () => {
     const result = await runSeed(request({ seed: 7, referenceDate: '2026-02-28' }), dependencies);
 
-    expect(result).toMatchObject({
-      ok: true,
-      value: {
-        parameters: {
-          scenario: 'empty',
-          version: 1,
-          seed: 7,
-          referenceDate: '2026-02-28',
-          language: 'en',
-        },
-        identifier: 'seed-empty-en',
-        outcome: 'created',
+    const accountRows = await database.select({ id: schema.accounts.id }).from(schema.accounts);
+    const groupRows = await database
+      .select({ id: schema.accountGroups.id })
+      .from(schema.accountGroups);
+
+    expect(result.ok && { ...result.value, ids: [...(result.value.outcome === 'exists' ? [] : result.value.ids.values())].toSorted() }).toEqual({
+      ids: [...accountRows, ...groupRows].map(({ id }) => id).toSorted(),
+      parameters: {
+        scenario: 'empty',
+        version: 1,
+        seed: 7,
+        referenceDate: '2026-02-28',
+        language: 'en',
       },
+      identifier: 'seed-empty-en',
+      outcome: 'created',
     });
-    expect(result.ok && result.value.ids?.size).toBe(10);
     const user = await seedUserOf('seed-empty-en');
     expect(user?.email).toBe('seed-empty-en@test.invalid');
     expect(JSON.parse(user?.name ?? 'null')).toEqual({

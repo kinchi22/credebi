@@ -114,8 +114,7 @@ async function seedInTransaction(
     referenceDate: request.referenceDate ?? stored?.referenceDate ?? dayOf(dependencies.now()),
     language: request.language,
   };
-  const report = (outcome: SeedReport['outcome'], ids?: StoredIds) =>
-    ok({ parameters, identifier, outcome, ...(ids === undefined ? {} : { ids }) });
+  const report = (outcome: 'exists') => ok<SeedReport>({ parameters, identifier, outcome });
 
   if (existing !== undefined && !request.reset) {
     if (stored === undefined) {
@@ -145,7 +144,12 @@ async function seedInTransaction(
   if (!created.ok) {
     throw new Refused(created.error);
   }
-  return report(existing === undefined ? 'created' : 'reset', created.value);
+  return ok<SeedReport>({
+    parameters,
+    identifier,
+    outcome: existing === undefined ? 'created' : 'reset',
+    ids: created.value,
+  });
 }
 
 async function createSeedUser(

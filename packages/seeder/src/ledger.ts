@@ -10,6 +10,7 @@ import {
   type Reversal,
 } from '@repo/core/entries';
 import { MONEY_ZERO, addMoney, money, negateMoney, sumMoney } from '@repo/core/money';
+import { type EntryCorrection } from './books';
 import { type LogicalIds } from './logical-ids';
 import { type Random } from './random';
 
@@ -32,6 +33,7 @@ export type Ledger = {
   readonly reverse: (entry: Entry, at: Date) => Reversal | undefined;
   readonly correct: (entry: Entry, posting: Posting, at: Date) => Entry | undefined;
   readonly posted: () => readonly Entry[];
+  readonly corrections: () => readonly EntryCorrection[];
   readonly balance: (account: Account) => Money;
   readonly of: (minorUnits: number) => Money;
   readonly add: (left: Money, right: Money) => Money;
@@ -53,6 +55,7 @@ const SCHEDULED_AHEAD_DAYS = 14;
 
 export function createLedger({ accounts, referenceDate, random, ids }: LedgerSetup): Ledger {
   const entries: Entry[] = [];
+  const corrected: EntryCorrection[] = [];
   const timeOn = (day: string): Date => {
     const hour = String(random.int(FIRST_HOUR_UTC, LAST_HOUR_UTC)).padStart(2, '0');
     const minute = String(random.int(0, 59)).padStart(2, '0');
@@ -155,6 +158,7 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     reversedIds.add(entry.id);
     record(correction.value.reversal);
     record(correction.value.replacement);
+    corrected.push({ reversal: correction.value.reversal.id, replacement: correction.value.replacement.id });
     return correction.value.replacement;
   };
 
@@ -163,6 +167,7 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     reverse,
     correct,
     posted: () => entries,
+    corrections: () => corrected,
     balance: (account) => balances.get(account.id) ?? MONEY_ZERO,
     of: (minorUnits) => tracked(money(minorUnits)),
     add,

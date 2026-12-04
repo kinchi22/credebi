@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   userIdSchema,
+  type EntryId,
   type Language,
   type UserId,
 } from '@repo/contracts';
@@ -26,6 +27,7 @@ import { generateEdge } from './edge';
 import { type Expectation, type Ref } from './edge-catalog';
 import { uuidIdentifiers } from './identifiers';
 import { runSeed, type SeedDependencies } from './run';
+import { type StoredIds } from './scenario';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 if (databaseUrl === undefined) {
@@ -70,7 +72,7 @@ function edgeOf(language: Language) {
 
 const EDGES = LANGUAGES.map((language) => ({ language, ...edgeOf(language) }));
 
-const stored = new Map<string, ReadonlyMap<string, string>>();
+const stored = new Map<string, StoredIds>();
 
 function requestsOf(argv: readonly string[]) {
   const requests = parseRequest(argv);
@@ -93,7 +95,10 @@ async function seedEdge(language: Language): Promise<void> {
     if (!report.ok) {
       throw new Error(report.error.message);
     }
-    stored.set(report.value.identifier, must(report.value.ids, 'the stored ids of a written Seed User'));
+    if (report.value.outcome === 'exists') {
+      throw new Error(`${report.value.identifier} was seeded already`);
+    }
+    stored.set(report.value.identifier, report.value.ids);
   }
 }
 
@@ -263,6 +268,42 @@ describe('seeding the Edge Cases Scenario', () => {
     `);
 
     expect(result.rows).toEqual([{ reversals: 21, sameDay: 21 }]);
+  });
+
+  it('stores each Correction with its replacement created with its Reversal and keeping the Entered at of the Entry reversed', async () => {
+    for (const { language, parts } of EDGES) {
+      const shared = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      );
+      const identifier = `seed-edge-${language}`;
+      const ids = must(stored.get(identifier), `ids of ${identifier}`);
+      const idOf = (id: EntryId): string => must(ids.get(id), `a stored id for ${id}`);
+      const rows = await database
+        .select({
+          id: schema.entries.id,
+          reverses: schema.entries.reversesEntryId,
+          createdAt: schema.entries.createdAt,
+          enteredAt: schema.entries.enteredAt,
+        })
+        .from(schema.entries)
+        .where(eq(schema.entries.userId, await seededUser(identifier)));
+      const row = (id: string) => must(rows.find((each) => each.id === id), `the stored Entry ${id}`);
+
+      expect(shared.corrections).toHaveLength(5);
+      for (const { reversal, replacement } of shared.corrections) {
+        const reversing = row(idOf(reversal));
+        const replacing = row(idOf(replacement));
+        if (reversing.reverses === null) {
+          throw new Error(`Entry ${reversal} reverses nothing`);
+        }
+        const reversed = row(reversing.reverses);
+
+        expect(replacing.createdAt).toEqual(reversing.createdAt);
+        expect(replacing.createdAt.getTime()).toBeGreaterThan(reversed.createdAt.getTime());
+        expect(replacing.enteredAt).toEqual(reversed.enteredAt);
+      }
+    }
   });
 
   it('stores the Entered at and created at the books give, so a Correction keeps that of its first Entry', async () => {
