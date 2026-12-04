@@ -1,4 +1,6 @@
-export type { Account, AccountGroup, ChartNode } from './domain/account';
+export type { Account, AccountGroup, Chart, ChartNode, StartingChartCopy } from './domain/account';
+export { startingChart } from './domain/account';
+export { addedAccount, addedGroup } from './domain/account-details';
 export { balanceDirection } from './domain/balance-direction';
 export type { BalanceDirection } from './domain/balance-direction';
 export { DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from './domain/account-details';

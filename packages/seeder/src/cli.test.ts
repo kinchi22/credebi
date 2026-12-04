@@ -16,6 +16,13 @@ describe('parseRequest', () => {
     });
   });
 
+  it('names the Typical Scenario', () => {
+    expect(parseRequest(['typical', '--seed', '4', '--locale', 'ja'])).toEqual({
+      ok: true,
+      value: [{ scenario: 'typical', seed: 4, referenceDate: undefined, language: 'ja', reset: false }],
+    });
+  });
+
   it('asks for a reset only when told to', () => {
     expect(parseRequest(['empty', '--reset'])).toEqual({
       ok: true,
@@ -26,19 +33,21 @@ describe('parseRequest', () => {
   it('seeds every Scenario in every Language for all, with the seed and date given', () => {
     expect(parseRequest(['all', '--seed', '3', '--date', '2026-01-31'])).toEqual({
       ok: true,
-      value: (['en', 'ko', 'ja'] as const).map((language) => ({
-        scenario: 'empty',
-        seed: 3,
-        referenceDate: '2026-01-31',
-        language,
-        reset: false,
-      })),
+      value: (['empty', 'typical'] as const).flatMap((scenario) =>
+        (['en', 'ko', 'ja'] as const).map((language) => ({
+          scenario,
+          seed: 3,
+          referenceDate: '2026-01-31',
+          language,
+          reset: false,
+        })),
+      ),
     });
   });
 
   it.each([
     ['no Scenario', []],
-    ['an unknown Scenario', ['typical']],
+    ['an unknown Scenario', ['atypical']],
     ['two Scenarios', ['empty', 'empty']],
     ['a seed that is not an integer', ['empty', '--seed', '1.5']],
     ['an empty seed', ['empty', '--seed', '']],
@@ -51,7 +60,7 @@ describe('parseRequest', () => {
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
-    expect(!result.ok && result.error.message).toContain('Usage: pnpm db:seed <empty>');
+    expect(!result.ok && result.error.message).toContain('Usage: pnpm db:seed <empty|typical>');
   });
 });
 

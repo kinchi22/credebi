@@ -4,7 +4,6 @@ import {
   err,
   ok,
   type DomainError,
-  type Language,
   type Result,
 } from '@repo/contracts';
 import { dayOf, parseDay } from '@repo/core/accounts';
@@ -16,9 +15,7 @@ import {
   type PostgresExecutor,
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
-import { en } from '../../../apps/web/messages/en';
-import { ja } from '../../../apps/web/messages/ja';
-import { ko } from '../../../apps/web/messages/ko';
+import { generateBooks } from './generate';
 import { type Identifiers } from './identifiers';
 import {
   differences,
@@ -31,16 +28,9 @@ import {
   type SeedReport,
   type SeedRequest,
 } from './scenario';
+import { startingChartCopy } from './starting-copy';
 import { checkTarget } from './target-guard';
-
-const STARTING_CHART_COPY = {
-  en: en.startingChart,
-  ko: ko.startingChart,
-  ja: ja.startingChart,
-} as const;
-
-const startingChartCopy = (language: Language): (typeof STARTING_CHART_COPY)[Language] =>
-  STARTING_CHART_COPY[language];
+import { writeBooks } from './writer';
 
 export type SeedDependencies = {
   readonly databaseUrl: string;
@@ -165,6 +155,10 @@ async function createSeedUser(
   if (!claims.ok) {
     return claims;
   }
+  const books = generateBooks(parameters);
+  if (!books.ok) {
+    return books;
+  }
   const users = postgresUsersOn(transaction, logger);
   const found = await createFindOrAddUser({
     users,
@@ -174,10 +168,14 @@ async function createSeedUser(
     now,
   })(claims.value, {
     language: parameters.language,
-    accountsStartOn: parameters.referenceDate,
+    accountsStartOn: books.value.startsOn,
   });
   if (!found.ok) {
     return found;
+  }
+  const written = await writeBooks(transaction, found.value.userId, books.value, identifiers);
+  if (!written.ok) {
+    return written;
   }
   return users.updateProfile(found.value.userId, {
     email: claims.value.profile.email,
