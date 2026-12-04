@@ -80,7 +80,16 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const bindPopover = useCallback((element: HTMLElement | null): void => {
     popover.current = element;
   }, []);
-  const [rootElement, bindRoot] = useState<HTMLDivElement | null>(null);
+  const [rootElement, setRootElement] = useState<HTMLDivElement | null>(null);
+  const bindRoot = useCallback(
+    (element: HTMLDivElement | null): void => {
+      setRootElement(element);
+      if (!floating && element !== null) {
+        element.style.setProperty('anchor-name', anchorName);
+      }
+    },
+    [floating, anchorName],
+  );
   useLayoutEffect(() => {
     root.current = rootElement;
   }, [rootElement]);
@@ -219,7 +228,21 @@ function Popover({ id, label, className, floating, anchorName, bind, children }:
   );
 
   if (!floating) {
-    return <div className="absolute top-full left-0 z-10 pt-1.5">{panel}</div>;
+    return (
+      <div
+        ref={bind}
+        className="fixed z-10 mt-1.5 max-w-[calc(100vw-1rem)]"
+        style={{
+          positionAnchor: anchorName,
+          top: 'anchor(bottom)',
+          left: 'anchor(left)',
+          positionVisibility: 'always',
+          positionTryFallbacks: 'flip-inline, flip-block, flip-block flip-inline',
+        }}
+      >
+        {panel}
+      </div>
+    );
   }
   return createPortal(
     <div
