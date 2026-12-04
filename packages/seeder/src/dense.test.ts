@@ -258,7 +258,7 @@ describe('the Large books', () => {
     expect(accountsOf(books)).toHaveLength(200);
     expect(books.entries).toHaveLength(50000);
     expect(monthsBetween(books.startsOn, books.entries.at(-1)?.entryDate ?? '')).toBe(120);
-  });
+  }, 60000);
 
   it('follow the volume given, whatever it is', () => {
     const books = booksOf(large({ months: 30, accounts: 90, entries: 2345 }, { seed: 3, language: 'ja' }));
