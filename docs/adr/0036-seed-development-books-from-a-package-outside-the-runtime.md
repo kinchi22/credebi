@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-04
 **Amended:** 2026-12-04, PR #1060
+**Amended:** 2026-12-04, PR #1068: the English-only source rule (ADR-0007) is lifted for `packages/seeder/src/vocabulary-ko.ts` and `vocabulary-ja.ts`, the seeder's curated Korean and Japanese wording of Account names, Titles and memos. ADR-0007 exempts only the message catalogue; these two files are the one other place copy lives, and their exact paths are added to the `repo/english-only` ignores. Owner review on #1068.
 
 ## Problem
 

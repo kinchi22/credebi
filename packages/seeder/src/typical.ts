@@ -1,14 +1,17 @@
-import { ok, type DomainError, type Language, type Result } from '@repo/contracts';
+import { ok, type DomainError, type Language, type Money, type Result } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
 import {
-  calendarDay,
+  calendarMonth,
   dateOf,
+  daysAfter,
   lastDateOfMonth,
   monthOf,
+  monthsAfter,
   yearOf,
 } from '@repo/core/entries';
+import { MONEY_ZERO, moneyToMinorUnits } from '@repo/core/money';
 import { type LogicalBooks } from './books';
-import { buildTypicalChart, monthStart, type AccountKey } from './chart';
+import { buildTypicalChart, type AccountKey } from './chart';
 import { createLedger } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
@@ -26,6 +29,8 @@ const HISTORY_MONTHS = 24;
 const FUTURE_MONTHS = 6;
 const LAST_MONTH = HISTORY_MONTHS + FUTURE_MONTHS;
 const EVERYDAY_PER_MONTH = { min: 66, max: 84 } as const;
+const UTILITIES_FORECAST = 140;
+const INTEREST_FORECAST = 30;
 
 const SCALES: Readonly<Record<Language, { readonly factor: number; readonly step: number }>> = {
   en: { factor: 1, step: 1 },
@@ -42,7 +47,7 @@ export function generateTypical({
   referenceDate,
   language,
 }: TypicalInput): Result<LogicalBooks, DomainError> {
-  const startsOn = calendarDay(yearOf(referenceDate), monthOf(referenceDate) - 1 - HISTORY_MONTHS, 1);
+  const startsOn = monthsAfter(calendarMonth(referenceDate).from, -HISTORY_MONTHS);
   const ids = createLogicalIds();
   const chart = buildTypicalChart(startsOn, language, ids);
   if (!chart.ok) {
@@ -54,10 +59,13 @@ export function generateTypical({
   const { factor, step } = SCALES[language];
   const account = chart.value.account;
 
-  const amount = (base: number): number => Math.max(step, Math.round((base * factor) / step) * step);
+  const amount = (base: number): Money =>
+    ledger.of(Math.max(step, Math.round((base * factor) / step) * step));
+  const rounded = (value: Money, share: number): Money =>
+    ledger.of(Math.max(step, Math.round((moneyToMinorUnits(value) * share) / step) * step));
   const unit = amount(100);
   const reserve = amount(300);
-  const owed = new Map<string, number>();
+  const owed = new Map<string, Money>();
 
   const phrase = (phrases: Phrases, memoChance = 0.6): { title: string; memo: string } => ({
     title: random.pick(phrases.titles),
@@ -69,7 +77,7 @@ export function generateTypical({
     kind: FixedKind,
     debit: AccountKey,
     credit: AccountKey,
-    value: number,
+    value: Money,
     title?: string,
   ): void => {
     const wording = phrase(vocabulary.fixed[kind]);
@@ -84,47 +92,54 @@ export function generateTypical({
     });
   };
 
-  const fundBank = (date: string, need: number): void => {
-    const shortfall = need + reserve - ledger.balance(account.bank);
-    if (shortfall <= 0) {
+  const fundBank = (date: string, need: Money): void => {
+    const shortfall = ledger.subtract(ledger.add(need, reserve), ledger.balance(account.bank));
+    if (moneyToMinorUnits(shortfall) <= 0) {
       return;
     }
-    const pull = Math.ceil(shortfall / unit) * unit;
-    const from = ledger.balance(account.savings) - pull >= amount(1000) ? 'savings' : 'emergencyFund';
-    move(date, 'fundPull', 'bank', from, pull);
+    const units = Math.ceil(moneyToMinorUnits(shortfall) / moneyToMinorUnits(unit));
+    const pull = ledger.of(units * moneyToMinorUnits(unit));
+    const fromSavings =
+      moneyToMinorUnits(ledger.subtract(ledger.balance(account.savings), pull)) >=
+      moneyToMinorUnits(amount(1000));
+    move(
+      date,
+      fromSavings ? 'fundPull' : 'emergencyPull',
+      'bank',
+      fromSavings ? 'savings' : 'emergencyFund',
+      pull,
+    );
   };
 
-  const topUp = (
-    date: string,
-    target: 'cash' | 'mobileWallet' | 'transitCard',
-    need: number,
-  ): void => {
-    const missing = need - ledger.balance(account[target]);
-    if (missing <= 0) {
+  const topUp = (date: string, target: 'cash' | 'mobileWallet' | 'transitCard', need: Money): void => {
+    const missing = ledger.subtract(need, ledger.balance(account[target]));
+    if (moneyToMinorUnits(missing) <= 0) {
       return;
     }
     const kind = { cash: 'cashWithdrawal', mobileWallet: 'walletTopUp', transitCard: 'transitTopUp' } as const;
     const base = { cash: 100, mobileWallet: 40, transitCard: 30 } as const;
-    const value = Math.max(missing, amount(base[target]));
+    const value = ledger.of(
+      Math.max(moneyToMinorUnits(missing), moneyToMinorUnits(amount(base[target]))),
+    );
     fundBank(date, value);
     move(date, kind[target], target, 'bank', value);
   };
 
-  const paidBy = (date: string, instrument: Instrument, value: number): Account => {
+  const paidBy = (date: string, instrument: Instrument, value: Money): Account => {
     if (instrument === 'cash' || instrument === 'mobileWallet' || instrument === 'transitCard') {
       topUp(date, instrument, value);
     }
     return account[instrument];
   };
 
-  const owe = (card: Instrument, month: number, value: number): void => {
+  const owe = (card: Instrument, month: number, value: Money): void => {
     if (card === 'creditCard' || card === 'rewardsCard' || card === 'storeCard') {
       const key = `${card}:${String(month)}`;
-      owed.set(key, (owed.get(key) ?? 0) + value);
+      owed.set(key, ledger.add(owed.get(key) ?? MONEY_ZERO, value));
     }
   };
 
-  const payBill = (date: string, kind: FixedKind, expense: AccountKey, value: number): void => {
+  const payBill = (date: string, kind: FixedKind, expense: AccountKey, value: Money): void => {
     fundBank(date, value);
     move(date, kind, expense, 'bank', value);
   };
@@ -134,7 +149,7 @@ export function generateTypical({
     month: number,
     kind: FixedKind,
     expense: AccountKey,
-    value: number,
+    value: Money,
     title?: string,
   ): void => {
     move(date, kind, expense, 'creditCard', value, title);
@@ -149,7 +164,7 @@ export function generateTypical({
       ['cash', amount(250)],
     ] as const;
     const card = amount(620);
-    const equity = assets.reduce((sum, [, value]) => sum + value, 0) - card;
+    const equity = ledger.subtract(ledger.sum(assets.map(([, value]) => value)), card);
     const wording = phrase(vocabulary.fixed.openingBalances, 1);
     ledger.post({
       date: startsOn,
@@ -165,10 +180,11 @@ export function generateTypical({
   };
 
   const monthEvents = (month: number): Event[] => {
-    const first = monthStart(startsOn, month);
+    const first = monthsAfter(startsOn, month);
     const last = lastDateOfMonth(yearOf(first), monthOf(first) - 1);
-    const calendarMonth = monthOf(first);
-    const dayOf = (day: number): string => calendarDay(yearOf(first), monthOf(first) - 1, Math.min(day, last));
+    const calendarMonthNumber = monthOf(first);
+    const dateOn = (day: number): string => daysAfter(first, Math.min(day, last) - 1);
+    const forecast = (day: number): boolean => dateOn(day) > referenceDate;
     const events: Event[] = [];
     const schedule = (day: number, run: () => void): void => {
       events.push({ day: Math.min(day, last), sequence: events.length, run });
@@ -176,13 +192,13 @@ export function generateTypical({
 
     const raised = month >= 12;
     schedule(1, () => {
-      payBill(dayOf(1), 'rent', 'rent', amount(raised ? 1200 : 1150));
+      payBill(dateOn(1), 'rent', 'rent', amount(raised ? 1200 : 1150));
     });
     if (month === 10) {
       schedule(2, () => {
         const wording = phrase(vocabulary.fixed.phonePurchase);
         ledger.post({
-          date: dayOf(2),
+          date: dateOn(2),
           title: wording.title,
           memo: wording.memo,
           lines: [
@@ -194,83 +210,85 @@ export function generateTypical({
     }
     if (month >= 1) {
       schedule(3, () => {
-        fundBank(dayOf(3), amount(500));
-        move(dayOf(3), 'savingsTransfer', 'savings', 'bank', amount(500));
+        fundBank(dateOn(3), amount(500));
+        move(dateOn(3), 'savingsTransfer', 'savings', 'bank', amount(500));
         if (month % 3 === 0) {
-          fundBank(dayOf(3), amount(200));
-          move(dayOf(3), 'emergencyTransfer', 'emergencyFund', 'bank', amount(200));
+          fundBank(dateOn(3), amount(200));
+          move(dateOn(3), 'emergencyTransfer', 'emergencyFund', 'bank', amount(200));
         }
         if (month >= 4) {
-          fundBank(dayOf(3), amount(150));
-          move(dayOf(3), 'travelTransfer', 'travelFund', 'bank', amount(150));
+          fundBank(dateOn(3), amount(150));
+          move(dateOn(3), 'travelTransfer', 'travelFund', 'bank', amount(150));
         }
       });
     }
     schedule(5, () => {
-      payBill(dayOf(5), 'internet', 'internet', amount(42));
+      payBill(dateOn(5), 'internet', 'internet', amount(42));
       if (month >= 11 && month <= 22) {
-        fundBank(dayOf(5), amount(75));
-        move(dayOf(5), 'phoneInstallment', 'phoneInstallment', 'bank', amount(75));
+        fundBank(dateOn(5), amount(75));
+        move(dateOn(5), 'phoneInstallment', 'phoneInstallment', 'bank', amount(75));
       }
     });
     schedule(8, () => {
-      chargeCard(dayOf(8), month, 'phone', 'phone', amount(48));
+      chargeCard(dateOn(8), month, 'phone', 'phone', amount(48));
     });
     schedule(10, () => {
       for (const card of CARDS) {
-        const statement = owed.get(`${card}:${String(month - 1)}`) ?? 0;
-        if (statement > 0) {
-          fundBank(dayOf(10), statement);
-          move(dayOf(10), 'cardPayment', card, 'bank', statement);
+        const statement = owed.get(`${card}:${String(month - 1)}`) ?? MONEY_ZERO;
+        if (moneyToMinorUnits(statement) > 0) {
+          fundBank(dateOn(10), statement);
+          move(dateOn(10), 'cardPayment', card, 'bank', statement);
         }
       }
     });
     schedule(12, () => {
       [15, 10, 3].forEach((base, index) => {
         const title = vocabulary.fixed.subscription.titles[index];
-        chargeCard(dayOf(12), month, 'subscription', 'subscriptions', amount(base), title);
+        chargeCard(dateOn(12), month, 'subscription', 'subscriptions', amount(base), title);
       });
     });
     schedule(15, () => {
-      payBill(dayOf(15), 'utilities', 'utilities', amount(random.int(95, 190)));
+      const base = forecast(15) ? UTILITIES_FORECAST : random.int(95, 190);
+      payBill(dateOn(15), 'utilities', 'utilities', amount(base));
     });
     schedule(20, () => {
-      payBill(dayOf(20), 'insurance', 'insurance', amount(88));
+      payBill(dateOn(20), 'insurance', 'insurance', amount(88));
     });
     schedule(25, () => {
       const gross = amount(raised ? 4700 : 4400);
-      const deduction = Math.round((gross * 0.12) / step) * step;
+      const deduction = rounded(gross, 0.12);
       const wording = phrase(vocabulary.fixed.salary);
       ledger.post({
-        date: dayOf(25),
+        date: dateOn(25),
         title: wording.title,
         memo: wording.memo,
         lines: [
-          { account: account.bank, side: 'debit', amount: gross - deduction },
+          { account: account.bank, side: 'debit', amount: ledger.subtract(gross, deduction) },
           { account: account.payrollDeductions, side: 'debit', amount: deduction },
           { account: account.salary, side: 'credit', amount: gross },
         ],
       });
     });
-    if (calendarMonth === 6 || calendarMonth === 12) {
+    if (calendarMonthNumber === 6 || calendarMonthNumber === 12) {
       schedule(28, () => {
-        move(dayOf(28), 'bonus', 'bank', 'bonus', amount(1800));
+        move(dateOn(28), 'bonus', 'bank', 'bonus', amount(1800));
       });
     }
-    if (calendarMonth % 3 === 0) {
+    if (calendarMonthNumber % 3 === 0) {
       schedule(last, () => {
-        move(dayOf(last), 'interest', 'savings', 'interestIncome', amount(random.int(18, 45)));
+        const base = forecast(last) ? INTEREST_FORECAST : random.int(18, 45);
+        move(dateOn(last), 'interest', 'savings', 'interestIncome', amount(base));
       });
     }
-    if (calendarMonth === 3) {
+    if (calendarMonthNumber === 3) {
       schedule(14, () => {
-        payBill(dayOf(14), 'bankFee', 'bankFees', amount(30));
+        payBill(dateOn(14), 'bankFee', 'bankFees', amount(30));
       });
     }
-    if (random.chance(0.35)) {
-      const day = random.int(5, 22);
-      schedule(day, () => {
-        move(dayOf(day), 'freelance', 'bank', 'freelanceIncome', amount(random.int(150, 650)));
+    const freelanceDay = random.int(5, 22);
+    if (random.chance(0.35) && !forecast(freelanceDay)) {
+      schedule(freelanceDay, () => {
+        move(dateOn(freelanceDay), 'freelance', 'bank', 'freelanceIncome', amount(random.int(150, 650)));
       });
     }
 
@@ -281,7 +299,7 @@ export function generateTypical({
       for (let each = 0; each < count; each += 1) {
         const day = random.int(1, lastSpendDay);
         schedule(day, () => {
-          spend(dayOf(day), day, month, lastSpendDay, schedule, dayOf);
+          spend(dateOn(day), day, month, lastSpendDay, schedule, dateOn);
         });
       }
     }
@@ -294,7 +312,7 @@ export function generateTypical({
     month: number,
     lastDay: number,
     schedule: (day: number, run: () => void) => void,
-    dayOf: (day: number) => string,
+    dateOn: (day: number) => string,
   ): void => {
     const spending = spendingOf(random);
     const value = amount(random.int(spending.range.min, spending.range.max));
@@ -302,9 +320,11 @@ export function generateTypical({
       random,
       kind: spending.kind,
       month,
-      value,
-      balance: (key) => ledger.balance(account[key]),
-      reserve,
+      canPay: (key) =>
+        key === 'bank'
+          ? moneyToMinorUnits(ledger.balance(account.bank)) >=
+            moneyToMinorUnits(ledger.add(value, reserve))
+          : moneyToMinorUnits(ledger.balance(account.travelFund)) >= moneyToMinorUnits(value),
     });
     const source = paidBy(date, instrument, value);
     const wording = phrase(vocabulary.spending[spending.kind], 0.4);
@@ -321,11 +341,11 @@ export function generateTypical({
 
     const refundDay = day + random.int(1, 5);
     if (spending.refundable && refundDay <= lastDay && random.chance(0.06)) {
-      const returned = random.chance(0.5) ? value : Math.max(step, Math.round(value / 2 / step) * step);
+      const returned = random.chance(0.5) ? value : rounded(value, 0.5);
       schedule(refundDay, () => {
         const refund = phrase(vocabulary.fixed.refund);
         ledger.post({
-          date: dayOf(refundDay),
+          date: dateOn(refundDay),
           title: refund.title,
           memo: refund.memo,
           lines: [
@@ -333,7 +353,7 @@ export function generateTypical({
             { account: account[spending.expense], side: 'credit', amount: returned },
           ],
         });
-        owe(instrument, month, -returned);
+        owe(instrument, month, ledger.subtract(MONEY_ZERO, returned));
       });
     }
   };

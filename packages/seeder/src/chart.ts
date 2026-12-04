@@ -15,7 +15,7 @@ import {
   type Chart,
   type StartingChartCopy,
 } from '@repo/core/accounts';
-import { calendarDay, monthOf, yearOf } from '@repo/core/entries';
+import { daysAfter, monthsAfter } from '@repo/core/entries';
 import { type LogicalIds } from './logical-ids';
 import { startingChartCopy } from './starting-copy';
 import { VOCABULARY } from './vocabulary';
@@ -97,11 +97,8 @@ export type TypicalChart = {
   readonly account: Readonly<Record<AccountKey, Account>>;
 };
 
-export const monthStart = (startsOn: string, month: number): string =>
-  calendarDay(yearOf(startsOn), monthOf(startsOn) - 1 + month, 1);
-
 const monthDay = (startsOn: string, month: number, day: number): string =>
-  calendarDay(yearOf(startsOn), monthOf(startsOn) - 1 + month, day);
+  daysAfter(monthsAfter(startsOn, month), day - 1);
 
 export function buildTypicalChart(
   startsOn: string,
@@ -148,7 +145,7 @@ export function buildTypicalChart(
         name: vocabulary.accounts[placement.key],
         description: '',
         groupId,
-        activeFrom: monthStart(startsOn, placement.fromMonth),
+        activeFrom: monthsAfter(startsOn, placement.fromMonth),
         activeUntil:
           placement.until === undefined
             ? null

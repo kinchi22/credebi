@@ -148,6 +148,10 @@ export const japanese: Vocabulary = {
       titles: ['積立預金から振替'],
       memos: ['今月は出費が多いので', '普通預金への補填'],
     },
+    emergencyPull: {
+      titles: ['予備費から振替'],
+      memos: ['今月は予想外の出費', '普通預金への補填'],
+    },
     cashWithdrawal: {
       titles: ['ATM出金', '現金引き出し'],
       memos: ['今週分の現金', '細かい出費用'],

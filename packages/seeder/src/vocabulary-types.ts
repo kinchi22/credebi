@@ -74,6 +74,7 @@ export const FIXED_KINDS = [
   'emergencyTransfer',
   'travelTransfer',
   'fundPull',
+  'emergencyPull',
   'cashWithdrawal',
   'walletTopUp',
   'transitTopUp',

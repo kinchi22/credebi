@@ -23,3 +23,31 @@ export const uuidIdentifiers: Identifiers = {
   newAccountGroupId: () => accountGroupIdSchema.parse(uuidv7()),
   newEntryId: () => entryIdSchema.parse(uuidv7()),
 };
+
+export type IssuedIds = {
+  readonly accounts: AccountId[];
+  readonly groups: AccountGroupId[];
+};
+
+export function recordIdentifiers(identifiers: Identifiers): {
+  readonly identifiers: Identifiers;
+  readonly issued: IssuedIds;
+} {
+  const issued: IssuedIds = { accounts: [], groups: [] };
+  return {
+    issued,
+    identifiers: {
+      ...identifiers,
+      newAccountId: () => {
+        const id = identifiers.newAccountId();
+        issued.accounts.push(id);
+        return id;
+      },
+      newAccountGroupId: () => {
+        const id = identifiers.newAccountGroupId();
+        issued.groups.push(id);
+        return id;
+      },
+    },
+  };
+}

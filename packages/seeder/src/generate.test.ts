@@ -10,7 +10,7 @@ import { type LogicalBooks } from './books';
 import { digestOf, generateBooks } from './generate';
 import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
 import { VOCABULARY } from './vocabulary';
-import { FIXED_KINDS, SPEND_KINDS } from './vocabulary-types';
+import { SPEND_KINDS, type FixedKind } from './vocabulary-types';
 
 const typical = (overrides: Partial<RunParameters> = {}): RunParameters => ({
   scenario: 'typical',
@@ -36,6 +36,26 @@ const accountsOf = (books: LogicalBooks): readonly Account[] => [
 
 const byId = (books: LogicalBooks): ReadonlyMap<string, Account> =>
   new Map(accountsOf(books).map((account) => [account.id, account]));
+
+const SCHEDULED_KINDS: readonly FixedKind[] = [
+  'salary',
+  'bonus',
+  'rent',
+  'utilities',
+  'phone',
+  'internet',
+  'insurance',
+  'subscription',
+  'phoneInstallment',
+  'cardPayment',
+  'savingsTransfer',
+  'emergencyTransfer',
+  'travelTransfer',
+  'fundPull',
+  'emergencyPull',
+  'interest',
+  'bankFee',
+];
 
 const LANGUAGES = ['en', 'ko', 'ja'] as const satisfies readonly Language[];
 
@@ -163,6 +183,16 @@ describe('the Typical books', () => {
     }
   });
 
+  it('enters a past Entry on its own day in Seoul and Tokyo as well as in UTC', () => {
+    const NINE_HOURS = 9 * 60 * 60 * 1000;
+    const past = books.entries.filter(({ entryDate }) => entryDate <= '2026-12-04');
+
+    for (const entry of past) {
+      const local = new Date(entry.enteredAt.getTime() + NINE_HOURS).toISOString().slice(0, 10);
+      expect(local).toBe(entry.entryDate);
+    }
+  });
+
   it('enters a future Entry before the reference date, within a fortnight of it', () => {
     const future = books.entries.filter(({ entryDate }) => entryDate > '2026-12-04');
 
@@ -177,7 +207,7 @@ describe('the Typical books', () => {
   it('reads future Entries as scheduled activity, never as everyday spending', () => {
     const scheduled = new Set(
       LANGUAGES.flatMap((language) =>
-        FIXED_KINDS.flatMap((kind) => VOCABULARY[language].fixed[kind].titles),
+        SCHEDULED_KINDS.flatMap((kind) => VOCABULARY[language].fixed[kind].titles),
       ),
     );
     const everyday = new Set(
@@ -338,10 +368,10 @@ describe('the digest of a Scenario', () => {
       },
     },
     typical: {
-      1: {
-        en: '5705793ccf72007197ffac9963a54253c69f4b1d9023d912f6721a91f808b137',
-        ko: 'a41f2a077b9a6607c05b91c0c60d4d152effd6fc57935d8e04c2bbed647d9069',
-        ja: 'c57bfbdce5b97876063c423e55971f27bf4ed1bc96e343164fed580c64e2be48',
+      2: {
+        en: 'f2b795070a495a9cf19c982aa4dd73ff74cfc3ce40d7789268d037d4f53fb9a5',
+        ko: '72948fe509434f2de6b0db6e0ff9c0459b1831918e1c35e99aa879ed2ca701f7',
+        ja: '4a25aa4b30845abbbe68f2469618a01f237110a4eaee52e807df0867998de26b',
       },
     },
   };

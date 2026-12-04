@@ -159,28 +159,16 @@ export type InstrumentChoice = {
   readonly random: Random;
   readonly kind: SpendKind;
   readonly month: number;
-  readonly value: number;
-  readonly balance: (key: 'bank' | 'travelFund') => number;
-  readonly reserve: number;
+  readonly canPay: (instrument: 'bank' | 'travelFund') => boolean;
 };
 
-export function chooseInstrument({
-  random,
-  kind,
-  month,
-  value,
-  balance,
-  reserve,
-}: InstrumentChoice): Instrument {
+export function chooseInstrument({ random, kind, month, canPay }: InstrumentChoice): Instrument {
   const usable = KINDS[kind].instruments.filter(([instrument]) => {
     const months = CARD_MONTHS[instrument];
     if (months !== undefined && (month < months.from || month > months.until)) {
       return false;
     }
-    if (instrument === 'bank') {
-      return balance('bank') >= value + reserve;
-    }
-    return instrument !== 'travelFund' || balance('travelFund') >= value;
+    return instrument !== 'bank' && instrument !== 'travelFund' ? true : canPay(instrument);
   });
   return random.weighted(usable) ?? 'creditCard';
 }

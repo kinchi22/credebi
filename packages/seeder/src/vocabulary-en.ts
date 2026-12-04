@@ -148,6 +148,10 @@ export const english: Vocabulary = {
       titles: ['Transfer from savings'],
       memos: ['Covering a tight month', 'Topping up the checking balance'],
     },
+    emergencyPull: {
+      titles: ['Transfer from emergency fund'],
+      memos: ['Unexpected expenses this month', 'Topping up the checking balance'],
+    },
     cashWithdrawal: {
       titles: ['ATM withdrawal', 'Cash withdrawal'],
       memos: ['Cash for the week', 'Small expenses'],

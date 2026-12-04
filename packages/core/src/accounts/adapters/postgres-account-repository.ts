@@ -32,6 +32,13 @@ type GroupRow = Omit<typeof schema.accountGroups.$inferSelect, 'userId'>;
 
 const FOREIGN_KEY_VIOLATION = '23503';
 
+export const accountRow = (userId: UserId, account: Account): typeof schema.accounts.$inferInsert => ({ ...account, userId });
+
+export const accountGroupRow = (
+  userId: UserId,
+  group: AccountGroup,
+): typeof schema.accountGroups.$inferInsert => ({ ...group, userId });
+
 export function createPostgresAccountRepository(
   connectionString: string,
   logger: Logger,
@@ -123,7 +130,7 @@ export function createPostgresAccountRepository(
 
     addAccount: async (userId: UserId, account: Account): Promise<Result<void, DomainError>> => {
       try {
-        await database.insert(schema.accounts).values({ ...account, userId });
+        await database.insert(schema.accounts).values(accountRow(userId, account));
         return ok(undefined);
       } catch (error) {
         return saveFailure(logger, 'accounts.add_failed', error, account);
@@ -155,7 +162,7 @@ export function createPostgresAccountRepository(
 
     addGroup: async (userId: UserId, group: AccountGroup): Promise<Result<void, DomainError>> => {
       try {
-        await database.insert(schema.accountGroups).values({ ...group, userId });
+        await database.insert(schema.accountGroups).values(accountGroupRow(userId, group));
         return ok(undefined);
       } catch (error) {
         return groupSaveFailure(logger, 'accounts.add_group_failed', error, group);

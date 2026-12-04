@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -9,10 +8,18 @@ import {
   type Result,
   type UserId,
 } from '@repo/contracts';
-import { type PostgresExecutor } from '@repo/core/server';
+import { type Account, type AccountGroup } from '@repo/core/accounts';
+import { type Entry } from '@repo/core/entries';
+import {
+  accountGroupRow,
+  accountRow,
+  entryLineRows,
+  entryRow,
+  type PostgresExecutor,
+} from '@repo/core/server';
 import { schema } from '@repo/db';
 import { type LogicalBooks } from './books';
-import { type Identifiers } from './identifiers';
+import { type Identifiers, type IssuedIds } from './identifiers';
 
 export const ENTRIES_PER_CHUNK = 400;
 
@@ -21,126 +28,76 @@ const chunksOf = <Item>(items: readonly Item[], size: number): Item[][] =>
     items.slice(index * size, (index + 1) * size),
   );
 
-const missing = (what: string): Result<never, DomainError> =>
-  err(
-    domainError(
-      'CONFLICT',
-      `The Seed User's starting Chart of accounts does not hold ${what}, so the books cannot be attached to it.`,
-    ),
-  );
+const refused = (message: string): Result<never, DomainError> =>
+  err(domainError('CONFLICT', message));
+
+const byLogicalId = <Placed extends { readonly id: string }>(placed: readonly Placed[]): Placed[] =>
+  placed.toSorted((first, second) => first.id.localeCompare(second.id));
 
 export async function writeBooks(
   transaction: PostgresExecutor,
   userId: UserId,
   books: LogicalBooks,
   identifiers: Identifiers,
+  issued: IssuedIds,
 ): Promise<Result<void, DomainError>> {
-  if (books.added.groups.length === 0 && books.added.accounts.length === 0 && books.entries.length === 0) {
-    return ok(undefined);
+  const starting = {
+    groups: byLogicalId(books.starting.groups),
+    accounts: byLogicalId(books.starting.accounts),
+  };
+  if (
+    starting.groups.length !== issued.groups.length ||
+    starting.accounts.length !== issued.accounts.length
+  ) {
+    return refused(
+      'The Seed User was created with a starting Chart of accounts other than the one the books were made for, so they cannot be attached to it.',
+    );
   }
 
-  const storedGroups = await transaction
-    .select()
-    .from(schema.accountGroups)
-    .where(eq(schema.accountGroups.userId, userId));
-  const storedAccounts = await transaction
-    .select()
-    .from(schema.accounts)
-    .where(eq(schema.accounts.userId, userId));
-
-  const groupIds = new Map<AccountGroupId, string>();
-  for (const group of books.starting.groups) {
-    const stored = storedGroups.find(
-      ({ accountType, name }) => accountType === group.accountType && name === group.name,
-    );
-    if (stored === undefined) {
-      return missing(`the Account group "${group.name}"`);
+  const groupIds = new Map<AccountGroupId, AccountGroupId>(
+    starting.groups.map((group, index) => [group.id, issued.groups[index] ?? group.id]),
+  );
+  const accountIds = new Map<AccountId, AccountId>(
+    starting.accounts.map((account, index) => [account.id, issued.accounts[index] ?? account.id]),
+  );
+  const groups: AccountGroup[] = books.added.groups.map((group) => {
+    const id = identifiers.newAccountGroupId();
+    groupIds.set(group.id, id);
+    return { ...group, id };
+  });
+  const accounts: Account[] = [];
+  for (const account of books.added.accounts) {
+    const groupId = account.groupId === null ? null : groupIds.get(account.groupId);
+    if (groupId === undefined) {
+      return refused(`The Account "${account.name}" sits in an Account group the books do not hold.`);
     }
-    groupIds.set(group.id, stored.id);
+    const id = identifiers.newAccountId();
+    accountIds.set(account.id, id);
+    accounts.push({ ...account, id, groupId });
   }
-  const accountIds = new Map<AccountId, string>();
-  for (const account of books.starting.accounts) {
-    const stored = storedAccounts.find(
-      ({ accountType, name }) => accountType === account.accountType && name === account.name,
-    );
-    if (stored === undefined) {
-      return missing(`the Account "${account.name}"`);
+
+  const entries: Entry[] = [];
+  for (const entry of books.entries) {
+    const lines = [];
+    for (const line of entry.lines) {
+      const account = accountIds.get(line.account);
+      if (account === undefined) {
+        return refused(`An Entry names Account ${line.account}, which the books do not hold.`);
+      }
+      lines.push({ ...line, account });
     }
-    accountIds.set(account.id, stored.id);
+    entries.push({ ...entry, id: identifiers.newEntryId(), lines });
   }
 
-  const known = new Set<string>([
-    ...books.starting.accounts.map(({ id }) => id),
-    ...books.added.accounts.map(({ id }) => id),
-  ]);
-  const unknown = books.entries.flatMap(({ lines }) => lines).find(({ account }) => !known.has(account));
-  if (unknown !== undefined) {
-    return err(domainError('INVALID_INPUT', `An Entry names Account ${unknown.account}, which the books do not hold.`));
+  if (groups.length > 0) {
+    await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
   }
-
-  if (books.added.groups.length > 0) {
-    await transaction.insert(schema.accountGroups).values(
-      books.added.groups.map((group) => {
-        const id = identifiers.newAccountGroupId();
-        groupIds.set(group.id, id);
-        return {
-          id,
-          userId,
-          accountType: group.accountType,
-          name: group.name,
-          description: group.description,
-          position: group.position,
-          collapsed: group.collapsed,
-        };
-      }),
-    );
+  if (accounts.length > 0) {
+    await transaction.insert(schema.accounts).values(accounts.map((account) => accountRow(userId, account)));
   }
-  if (books.added.accounts.length > 0) {
-    await transaction.insert(schema.accounts).values(
-      books.added.accounts.map((account) => {
-        const id = identifiers.newAccountId();
-        accountIds.set(account.id, id);
-        return {
-          id,
-          userId,
-          accountType: account.accountType,
-          groupId: account.groupId === null ? null : (groupIds.get(account.groupId) ?? null),
-          name: account.name,
-          description: account.description,
-          position: account.position,
-          activeFrom: account.activeFrom,
-          activeUntil: account.activeUntil,
-          removedAt: null,
-        };
-      }),
-    );
-  }
-
-  for (const chunk of chunksOf(books.entries, ENTRIES_PER_CHUNK)) {
-    const rows = chunk.map((entry) => ({ entry, id: identifiers.newEntryId() }));
-    await transaction.insert(schema.entries).values(
-      rows.map(({ entry, id }) => ({
-        id,
-        userId,
-        entryDate: entry.entryDate,
-        title: entry.title,
-        memo: entry.memo,
-        createdAt: entry.createdAt,
-        enteredAt: entry.enteredAt,
-        reversesEntryId: null,
-      })),
-    );
-    await transaction.insert(schema.entryLines).values(
-      rows.flatMap(({ entry, id }) =>
-        entry.lines.map((line, index) => ({
-          entryId: id,
-          lineNumber: index + 1,
-          accountId: accountIds.get(line.account) ?? '',
-          side: line.side,
-          amount: line.amount,
-        })),
-      ),
-    );
+  for (const chunk of chunksOf(entries, ENTRIES_PER_CHUNK)) {
+    await transaction.insert(schema.entries).values(chunk.map((entry) => entryRow(userId, entry, null)));
+    await transaction.insert(schema.entryLines).values(chunk.flatMap((entry) => entryLineRows(entry)));
   }
   return ok(undefined);
 }

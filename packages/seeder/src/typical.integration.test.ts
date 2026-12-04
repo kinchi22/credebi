@@ -17,6 +17,7 @@ import { uuidIdentifiers } from './identifiers';
 import { main } from './main';
 import { runSeed, type SeedDependencies } from './run';
 import { type RunParameters, type SeedRequest } from './scenario';
+import { ko } from '../../../apps/web/messages/ko';
 import { VOCABULARY } from './vocabulary';
 import { ENTRIES_PER_CHUNK } from './writer';
 
@@ -126,7 +127,7 @@ describe('runSeed of the Typical Scenario', () => {
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-typical-en',
       outcome: 'created',
-      parameters: { scenario: 'typical', version: 1, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'typical', version: 2, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(books.entries.length).toBeGreaterThan(ENTRIES_PER_CHUNK * 5);
     expect(await countsOf()).toEqual({
@@ -163,6 +164,22 @@ describe('runSeed of the Typical Scenario', () => {
     expect(unbalanced.rows).toEqual([]);
     expect(outside.rows).toEqual([]);
     expect(wrongEnteredAt.rows).toEqual([]);
+  });
+
+  it('attaches the books to the starting Accounts the Seed User was created with', async () => {
+    await runSeed(typical({ language: 'ko' }), dependencies);
+
+    const [opening] = await database
+      .select({ lines: sql<number>`count(${schema.entryLines.entryId})::int` })
+      .from(schema.accounts)
+      .innerJoin(schema.entryLines, eq(schema.entryLines.accountId, schema.accounts.id))
+      .where(eq(schema.accounts.name, ko.startingChart.bankDeposits.name));
+    const duplicates = await database.execute(sql`
+      select name from accounts group by name having count(*) > 1
+    `);
+
+    expect(opening?.lines).toBeGreaterThan(100);
+    expect(duplicates.rows).toEqual([]);
   });
 
   it('keeps the Entries and Accounts of one Seed User away from another', async () => {
@@ -312,7 +329,7 @@ describe('runSeed of the Typical Scenario', () => {
     );
 
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('Scenario: typical (version 1)');
+    expect(out.join('\n')).toContain('Scenario: typical (version 2)');
     expect(out.join('\n')).toContain('Created Seed User seed-typical-ko.');
     expect((await countsOf()).entries).toBe(booksFor({ seed: 3, language: 'ko' }).entries.length);
   });

@@ -3,7 +3,11 @@ import 'server-only';
 export { createPostgresHealthProbe } from './health/adapters/postgres-health-probe';
 export type { PostgresHealthProbe } from './health/adapters/postgres-health-probe';
 
-export { createPostgresEntryRepository } from './entries/adapters/postgres-entry-repository';
+export {
+  createPostgresEntryRepository,
+  entryLineRows,
+  entryRow,
+} from './entries/adapters/postgres-entry-repository';
 export type {
   PostgresEntryRepository,
   PostgresExecutor,
@@ -11,7 +15,11 @@ export type {
 export { createPostgresUnitOfWork } from './entries/adapters/postgres-unit-of-work';
 export type { PostgresUnitOfWork } from './entries/adapters/postgres-unit-of-work';
 
-export { createPostgresAccountRepository } from './accounts/adapters/postgres-account-repository';
+export {
+  accountGroupRow,
+  accountRow,
+  createPostgresAccountRepository,
+} from './accounts/adapters/postgres-account-repository';
 export type { PostgresAccountRepository } from './accounts/adapters/postgres-account-repository';
 
 export {

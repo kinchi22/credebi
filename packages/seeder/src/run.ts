@@ -16,7 +16,7 @@ import {
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
 import { generateBooks } from './generate';
-import { type Identifiers } from './identifiers';
+import { recordIdentifiers, type Identifiers } from './identifiers';
 import {
   differences,
   parseRunRecord,
@@ -159,12 +159,13 @@ async function createSeedUser(
   if (!books.ok) {
     return books;
   }
+  const recording = recordIdentifiers(identifiers);
   const users = postgresUsersOn(transaction, logger);
   const found = await createFindOrAddUser({
     users,
     settings: postgresSettingsOn(transaction, logger),
     startingChartCopy,
-    ...identifiers,
+    ...recording.identifiers,
     now,
   })(claims.value, {
     language: parameters.language,
@@ -173,7 +174,7 @@ async function createSeedUser(
   if (!found.ok) {
     return found;
   }
-  const written = await writeBooks(transaction, found.value.userId, books.value, identifiers);
+  const written = await writeBooks(transaction, found.value.userId, books.value, identifiers, recording.issued);
   if (!written.ok) {
     return written;
   }

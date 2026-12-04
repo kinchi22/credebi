@@ -148,6 +148,10 @@ export const korean: Vocabulary = {
       titles: ['적금 통장에서 이체'],
       memos: ['빠듯한 달 보충', '생활비 통장 보충'],
     },
+    emergencyPull: {
+      titles: ['비상금에서 이체'],
+      memos: ['이번 달 예상 밖 지출', '생활비 통장 보충'],
+    },
     cashWithdrawal: {
       titles: ['ATM 출금', '현금 인출'],
       memos: ['이번 주 현금', '잔돈 쓸 일'],

@@ -532,11 +532,18 @@ pnpm db:seed all                                     # every Scenario but Large,
   installment plan, transfers to savings, interest, freelance income and
   refunds. One card closes and one opens during the history, so Active periods
   start late and end early. Its amounts follow the Language: whole dollars in
-  `en`, won in `ko` and yen in `ja`. Entries dated after the reference date are
-  recurring ones only (salary, rent, bills, card payments, transfers), each entered
-  one to fourteen days before the reference date, as if scheduled ahead; a past
-  Entry is entered on its own day. The books are the same for the same five
-  values on any machine, whatever ids the database assigns.
+  `en`, won in `ko` and yen in `ja`.
+
+  Entries dated after the reference date are scheduled activity only: salary,
+  bonuses, rent, utilities and interest (at a fixed forecast amount), phone,
+  internet, insurance and subscriptions, installment payments, card payments,
+  transfers to savings, the emergency fund and the travel fund, transfers back
+  from savings when the bank balance needs them, and the yearly bank fee. There
+  is no everyday spending, freelance income, refund or cash, wallet or transit
+  card top-up after it. Each is entered one to fourteen days before the
+  reference date, as if scheduled ahead; a past Entry is entered on its own day,
+  at a time that is the same day in UTC, Seoul and Tokyo. The books are the same
+  for the same five values on any machine, whatever ids the database assigns.
 - **Options.** `--seed` is an integer, default 1. `--date` is the reference date,
   `YYYY-MM-DD`, default today. `--locale` is `en`, `ko` or `ja`, default `en`, and
   sets the Seed User's Language Setting and the wording of its starting Accounts.
