@@ -1,25 +1,32 @@
-import { domainError, err, ok, type DomainError, type Language, type Result } from '@repo/contracts';
-import { dayOf } from '@repo/core/accounts';
+import { and, eq, like } from 'drizzle-orm';
+import {
+  domainError,
+  err,
+  ok,
+  type DomainError,
+  type Language,
+  type Result,
+  type UserId,
+} from '@repo/contracts';
+import { dayOf, parseDay } from '@repo/core/accounts';
 import { createFindOrAddUser, testSignIn } from '@repo/core/auth';
-import { describeError } from '@repo/core/logging';
-import { type Logger } from '@repo/core/logging';
-import { createDatabase } from '@repo/db';
+import { describeError, type Logger } from '@repo/core/logging';
+import {
+  postgresSettingsOn,
+  postgresUsersOn,
+  type PostgresExecutor,
+} from '@repo/core/server';
+import { createDatabase, schema } from '@repo/db';
 import { en } from '../../../apps/web/messages/en';
 import { ja } from '../../../apps/web/messages/ja';
 import { ko } from '../../../apps/web/messages/ko';
 import { type Identifiers } from './identifiers';
 import {
-  deleteSeedUser,
-  defaultSettings,
-  findSeedUser,
-  transactionUsers,
-  type Transaction,
-} from './seed-user-store';
-import {
   differences,
   parseRunRecord,
   runRecord,
   SCENARIOS,
+  SEED_SUBJECT_PREFIX,
   seedSubject,
   type RunParameters,
   type SeedReport,
@@ -44,6 +51,26 @@ export type SeedDependencies = {
   readonly now: () => Date;
 };
 
+type Stored = { readonly id: UserId; readonly name: string | null };
+
+async function findSeedUser(
+  transaction: PostgresExecutor,
+  subject: string,
+): Promise<Stored | undefined> {
+  const [row] = await transaction
+    .select({ id: schema.users.id, name: schema.users.name })
+    .from(schema.identities)
+    .innerJoin(schema.users, eq(schema.users.id, schema.identities.userId))
+    .where(
+      and(
+        eq(schema.identities.provider, 'test'),
+        eq(schema.identities.providerSubject, subject),
+        like(schema.identities.providerSubject, `${SEED_SUBJECT_PREFIX}%`),
+      ),
+    );
+  return row === undefined ? undefined : { id: row.id as UserId, name: row.name };
+}
+
 class Refused extends Error {
   constructor(readonly refusal: DomainError) {
     super(refusal.message);
@@ -57,6 +84,13 @@ export async function runSeed(
   const target = checkTarget(dependencies.databaseUrl, dependencies.previewHosts);
   if (!target.ok) {
     return target;
+  }
+
+  if (request.referenceDate !== undefined) {
+    const day = parseDay(request.referenceDate);
+    if (!day.ok) {
+      return day;
+    }
   }
 
   const identifier = seedSubject(request.scenario, request.language);
@@ -77,7 +111,7 @@ export async function runSeed(
 }
 
 async function seedInTransaction(
-  transaction: Transaction,
+  transaction: PostgresExecutor,
   request: SeedRequest,
   identifier: string,
   dependencies: SeedDependencies,
@@ -115,7 +149,7 @@ async function seedInTransaction(
   }
 
   if (existing !== undefined) {
-    await deleteSeedUser(transaction, existing.id);
+    await transaction.delete(schema.users).where(eq(schema.users.id, existing.id));
   }
   const created = await createSeedUser(transaction, parameters, identifier, dependencies);
   if (!created.ok) {
@@ -125,19 +159,19 @@ async function seedInTransaction(
 }
 
 async function createSeedUser(
-  transaction: Transaction,
+  transaction: PostgresExecutor,
   parameters: RunParameters,
   identifier: string,
-  { identifiers, now }: SeedDependencies,
+  { identifiers, now, logger }: SeedDependencies,
 ): Promise<Result<void, DomainError>> {
   const claims = testSignIn(identifier);
   if (!claims.ok) {
     return claims;
   }
-  const users = transactionUsers(transaction);
+  const users = postgresUsersOn(transaction, logger);
   const found = await createFindOrAddUser({
     users,
-    settings: defaultSettings,
+    settings: postgresSettingsOn(transaction, logger),
     startingChartCopy,
     ...identifiers,
     now,

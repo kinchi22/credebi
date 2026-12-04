@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-04
+**Amended:** 2026-12-04, PR #1060
 
 ## Problem
 
@@ -33,10 +34,11 @@ real one.
   `add`, reached through the same use case the Test sign-in uses to find or add a
   User, which stores the User, its Identity, its starting Chart of accounts and its
   Settings atomically.
-- **A run is one transaction, so a reset is atomic.** The seeder reaches the
-  same `findOrAddUser` use case through a user repository bound to the
-  transaction it opened, rather than through the pooled repository, so deleting a
-  Seed User and seeding it again commit or roll back together.
+- **A run is one transaction, so a reset is atomic.** The Seed User is created
+  through core's user repository, bound to the transaction the run opened, with
+  the same find-or-add use case, so deleting a Seed User and seeding it again
+  commit or roll back together. Core's Postgres repositories take an executor
+  for this, as the entries' unit of work does (ADR-0011).
 - **The target guard is a host allowlist that fails closed.** Before any write,
   the database host must be loopback, as the local Docker database is, or the
   committed Preview Neon endpoint hosts. Anything else is refused, the Production

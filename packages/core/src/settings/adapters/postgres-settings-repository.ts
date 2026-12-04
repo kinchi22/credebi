@@ -13,6 +13,7 @@ import {
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
 import { databaseFailure } from '../../auth/adapters/database-failure';
+import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { type Logger } from '../../logging/ports/logger';
 import { DEFAULT_SETTINGS, type Settings } from '../domain/settings';
 import { type SettingsRepository } from '../ports/settings-repository';
@@ -26,7 +27,13 @@ export function createPostgresSettingsRepository(
   logger: Logger,
 ): PostgresSettingsRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresSettingsOn(database, logger), close };
+}
 
+export function postgresSettingsOn(
+  database: PostgresExecutor,
+  logger: Logger,
+): SettingsRepository {
   const save = async (
     userId: UserId,
     change: Partial<Settings>,
@@ -83,7 +90,5 @@ export function createPostgresSettingsRepository(
       save(userId, { entryFormMode }),
 
     saveLanguage: (userId: UserId, language: Language) => save(userId, { language }),
-
-    close,
   };
 }

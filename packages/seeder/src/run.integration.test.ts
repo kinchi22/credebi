@@ -158,6 +158,14 @@ describe('runSeed of the Empty Scenario', () => {
     expect((await rowCounts())[0]).toBe(2);
   });
 
+  it('refuses a reference date that is not a day as invalid, also for a Seed User that exists', async () => {
+    await runSeed(request({ referenceDate: '2026-02-28' }), dependencies);
+
+    const result = await runSeed(request({ referenceDate: '2026-02-30' }), dependencies);
+
+    expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
+  });
+
   it('refuses a reference date that is not a day, before any write', async () => {
     const result = await runSeed(request({ referenceDate: '2026-02-30' }), dependencies);
 
@@ -434,12 +442,17 @@ describe('resetting a Seed User', () => {
     const before = await seedUserOf('seed-empty-en');
     const counts = await everyRowCount();
 
-    const result = await runSeed(
-      request({ reset: true, referenceDate: '2026-02-30' }),
-      dependencies,
-    );
+    const result = await runSeed(request({ reset: true }), {
+      ...dependencies,
+      identifiers: {
+        ...uuidIdentifiers,
+        newAccountId: () => {
+          throw new Error('no more ids');
+        },
+      },
+    });
 
-    expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
+    expect(!result.ok && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(await seedUserOf('seed-empty-en')).toEqual(before);
     expect(await everyRowCount()).toEqual(counts);
   });
