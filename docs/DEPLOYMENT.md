@@ -538,7 +538,9 @@ pnpm db:seed all                                     # every Scenario but Large,
   bonuses, rent, utilities and interest (at a fixed forecast amount), phone,
   internet, insurance and subscriptions, installment payments, card payments,
   transfers to savings, the emergency fund and the travel fund, transfers back
-  from savings when the bank balance needs them, and the yearly bank fee. There
+  from savings, or from the emergency fund when savings cannot cover it, when
+  the bank balance needs them ahead of rent, bills and card payments, and the
+  yearly bank fee. There
   is no everyday spending, freelance income, refund or cash, wallet or transit
   card top-up after it. Each is entered one to fourteen days before the
   reference date, as if scheduled ahead; a past Entry is entered on its own day,
