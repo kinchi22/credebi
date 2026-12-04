@@ -19,19 +19,12 @@ import { useDismissOutside, type Containing } from './use-dismiss-outside';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 import { useWide, WIDE_QUERY } from './use-wide';
 
-export type PopoverPlace = {
-  readonly top: number;
-  readonly left: number;
-};
-
-const POPOVER_GAP = 6;
-
 const FLOATING_SHEET = 'fixed inset-x-0 bottom-0 z-20';
 
 export type PickerSurface = {
   readonly bindTrigger: (element: HTMLButtonElement | null) => void;
   readonly bindPopover: (element: HTMLElement | null) => void;
-  readonly popoverAt: PopoverPlace | undefined;
+  readonly anchorName: string;
   readonly sheet: ModalDialog;
   readonly floating: boolean;
   readonly popoverStart: string | undefined;
@@ -72,21 +65,27 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const sheet = useModalDialog({ closesWhenWide: true, modal: !floating });
   const trigger = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
-  const bindTrigger = useCallback((element: HTMLButtonElement | null): void => {
-    trigger.current = element;
-  }, []);
+  const controls = useId();
+  const anchorName = `--${controls.replaceAll(/[^a-zA-Z0-9_-]/g, '')}`;
+  const bindTrigger = useCallback(
+    (element: HTMLButtonElement | null): void => {
+      trigger.current = element;
+      if (floating && element !== null) {
+        element.style.setProperty('anchor-name', anchorName);
+      }
+    },
+    [floating, anchorName],
+  );
   const popover = useRef<HTMLElement | null>(null);
   const bindPopover = useCallback((element: HTMLElement | null): void => {
     popover.current = element;
   }, []);
-  const [popoverAt, setPopoverAt] = useState<PopoverPlace>();
   const [rootElement, bindRoot] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     root.current = rootElement;
   }, [rootElement]);
   const [popoverStart, setPopoverStart] = useState<string>();
   const [sheetStart, setSheetStart] = useState<string>();
-  const controls = useId();
   const popoverOpen = popoverStart !== undefined;
 
   const closePopover = useCallback((): void => {
@@ -126,12 +125,6 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
       return;
     }
     if (wide) {
-      const rect = opener.getBoundingClientRect();
-      setPopoverAt(
-        floating
-          ? { top: rect.bottom + window.scrollY + POPOVER_GAP, left: rect.left + window.scrollX }
-          : undefined,
-      );
       setPopoverStart(start);
     } else if (sheet.show(opener)) {
       setSheetStart(start);
@@ -171,7 +164,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   return {
     bindTrigger,
     bindPopover,
-    popoverAt,
+    anchorName,
     sheet,
     floating,
     popoverStart,
@@ -206,29 +199,40 @@ type PopoverProps = {
   readonly id: string;
   readonly label: string;
   readonly className: string;
-  readonly at: PopoverPlace | undefined;
+  readonly floating: boolean;
+  readonly anchorName: string;
   readonly bind: (element: HTMLElement | null) => void;
   readonly children: ReactNode;
 };
 
-function Popover({ id, label, className, at, bind, children }: PopoverProps): ReactNode {
+function Popover({ id, label, className, floating, anchorName, bind, children }: PopoverProps): ReactNode {
   const panel = (
     <div
       id={id}
       role="dialog"
       aria-label={label}
-      onKeyDown={at === undefined ? undefined : keepTabInside}
+      onKeyDown={floating ? keepTabInside : undefined}
       className={`${className} ${POPOVER_FRAME}`}
     >
       {children}
     </div>
   );
 
-  if (at === undefined) {
+  if (!floating) {
     return <div className="absolute top-full left-0 z-10 pt-1.5">{panel}</div>;
   }
   return createPortal(
-    <div ref={bind} className="absolute z-10 max-w-[calc(100vw-1rem)]" style={{ top: at.top, left: at.left }}>
+    <div
+      ref={bind}
+      className="absolute z-10 mt-1.5 max-w-[calc(100vw-1rem)]"
+      style={{
+        positionAnchor: anchorName,
+        top: 'anchor(bottom)',
+        left: 'anchor(left)',
+        positionVisibility: 'always',
+        positionTryFallbacks: 'flip-inline',
+      }}
+    >
       {panel}
     </div>,
     document.body,
@@ -252,11 +256,11 @@ export function PickerPanel({
   className,
   children,
 }: PickerPanelProps): ReactNode {
-  const { popoverStart, popoverAt, bindPopover, sheetStart, sheet, floating, controls, titleId } = surface;
+  const { popoverStart, anchorName, bindPopover, sheetStart, sheet, floating, controls, titleId } = surface;
   return (
     <>
       {popoverStart === undefined ? null : (
-        <Popover id={controls} label={popoverLabel ?? label} className={className} at={popoverAt} bind={bindPopover}>
+        <Popover id={controls} label={popoverLabel ?? label} className={className} floating={floating} anchorName={anchorName} bind={bindPopover}>
           {children(popoverStart)}
         </Popover>
       )}
