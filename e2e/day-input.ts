@@ -89,6 +89,8 @@ function frameBox(input: Frameable): Box {
   return { x, y, width, height };
 }
 
+export const frameOf = (field: Locator): Promise<Box> => field.evaluate(frameBox);
+
 export async function expectInsideFrame(field: Locator, button: Locator): Promise<void> {
   const frame = await field.evaluate(frameBox);
   const box = await button.boundingBox();
