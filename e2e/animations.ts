@@ -60,6 +60,13 @@ export const animationsSeen = async (page: Page): Promise<number> =>
 
 const ANIMATIONS_READ_UP_TO = 500;
 
+export const TOGGLED = 'data-toggled';
+
+export const ON_SCREEN_BELOW = `(element, lowest) => {
+  const box = element.getBoundingClientRect();
+  return box.height > 0 && box.bottom > 0 && box.top >= lowest && box.top < window.innerHeight;
+}`;
+
 const NAMED_SUBJECTS = '[data-testid="entry"], [data-testid="entry-line"]';
 
 export async function recordTransitionGroups(page: Page): Promise<void> {
@@ -70,26 +77,28 @@ export async function recordTransitionGroups(page: Page): Promise<void> {
       names: new Set(),
       below: new Set(),
       animated: 0,
+      read: false,
       sliding: new Set(),
     };
     window.transitionRecord = record;
     const named = () => [...document.querySelectorAll(${JSON.stringify(NAMED_SUBJECTS)}), document.documentElement]
       .map((element) => [element, getComputedStyle(element).viewTransitionName])
       .filter(([, name]) => name !== 'none');
+    const onScreenBelow = ${ON_SCREEN_BELOW};
     const sample = (first) => {
-      const toggled = document.activeElement && document.activeElement.closest('[data-testid="entry"]');
+      const toggled = document.querySelector('[${TOGGLED}]');
       const limit = toggled ? toggled.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
       for (const [element, name] of named()) {
         record.names.add(name);
         if (!first || element.getAttribute('data-testid') !== 'entry') continue;
-        const top = element.getBoundingClientRect().top;
-        if (top >= limit && top < window.innerHeight) record.below.add('::view-transition-group(' + name + ')');
+        if (onScreenBelow(element, limit)) record.below.add('::view-transition-group(' + name + ')');
       }
     };
     const slides = (animation) =>
       new Set(animation.effect.getKeyframes().map((keyframe) => String(keyframe.transform))).size > 1;
     const read = () => {
       if (record.names.size > ${String(ANIMATIONS_READ_UP_TO)}) return;
+      record.read = true;
       for (const animation of document.getAnimations()) {
         const pseudo = String(animation.effect && animation.effect.pseudoElement);
         if (!pseudo.startsWith('::view-transition')) continue;
@@ -126,6 +135,9 @@ export const transitionFinished = async (page: Page): Promise<boolean> =>
   (await recorded(page, 'record.finished ? 1 : 0')) === 1;
 
 export const namedForTransition = (page: Page): Promise<number> => recorded(page, 'record.names.size');
+
+export const animationsRead = async (page: Page): Promise<boolean> =>
+  (await recorded(page, 'record.read ? 1 : 0')) === 1;
 
 export const transitionAnimations = (page: Page): Promise<number> => recorded(page, 'record.animated');
 

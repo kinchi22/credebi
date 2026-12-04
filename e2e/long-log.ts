@@ -1,4 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
+import { ON_SCREEN_BELOW, TOGGLED } from './animations';
 import { postEntries } from './entries';
 import { line, type Titled } from './entry-density';
 
@@ -43,17 +44,15 @@ export const postLongLog = (page: Page): Promise<void> =>
     BATCH,
   );
 
-export async function onScreenCount(
-  page: Page,
-  selector: string,
-  below?: Locator,
-): Promise<number> {
+export async function onScreenCount(page: Page, selector: string, below?: Locator): Promise<number> {
   const box = await below?.boundingBox();
-  const lowest = !box ? 'true' : `box.top >= ${String(box.y + box.height)}`;
+  const lowest = box ? String(box.y + box.height) : 'Number.NEGATIVE_INFINITY';
   return Number(
-    await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((element) => {
-      const box = element.getBoundingClientRect();
-      return box.height > 0 && box.bottom > 0 && ${lowest} && box.top < window.innerHeight;
-    }).length`),
+    await page.evaluate(
+      `[...document.querySelectorAll(${JSON.stringify(selector)})].filter((element) => (${ON_SCREEN_BELOW})(element, ${lowest})).length`,
+    ),
   );
 }
+
+export const markToggled = (entry: Locator): Promise<void> =>
+  entry.evaluate(`(element) => element.setAttribute(${JSON.stringify(TOGGLED)}, '')`);
