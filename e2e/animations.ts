@@ -71,7 +71,7 @@ const NAMED_SUBJECTS = '[data-testid="entry"], [data-testid="entry-line"]';
 
 export async function recordTransitionGroups(page: Page): Promise<void> {
   await page.evaluate(`(() => {
-    const record = {
+    const fresh = () => ({
       started: false,
       finished: false,
       names: new Set(),
@@ -80,15 +80,20 @@ export async function recordTransitionGroups(page: Page): Promise<void> {
       read: false,
       sliding: new Set(),
       unmarked: false,
-    };
+    });
+    if (window.transitionRecord) {
+      Object.assign(window.transitionRecord, fresh());
+      return;
+    }
+    const record = fresh();
     window.transitionRecord = record;
     const named = () => [...document.querySelectorAll(${JSON.stringify(NAMED_SUBJECTS)}), document.documentElement]
       .map((element) => [element, getComputedStyle(element).viewTransitionName])
       .filter(([, name]) => name !== 'none');
     const onScreenBelow = ${ON_SCREEN_BELOW};
-    const sample = (first) => {
+    const sample = () => {
       const toggled = document.querySelector('[${TOGGLED}]');
-      if (first && !toggled) record.unmarked = true;
+      if (!toggled) record.unmarked = true;
       const limit = toggled ? toggled.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
       for (const [element, name] of named()) {
         record.names.add(name);
@@ -109,9 +114,9 @@ export async function recordTransitionGroups(page: Page): Promise<void> {
       }
     };
     const around = (update) => async () => {
-      sample(true);
+      sample();
       if (update !== undefined) await update();
-      sample(false);
+      sample();
     };
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = (argument) => {
