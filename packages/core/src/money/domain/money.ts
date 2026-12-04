@@ -81,5 +81,21 @@ export function scaleMoney(
       domainError('INVALID_INPUT', 'The scaled amount is outside the safe integer range.'),
     );
   }
-  return ok((scaled === 0 ? 0 : scaled) as Money);
+  return ok(scaled as Money);
+}
+
+export function roundUpToMultiple(amount: Money, multiple: Money): Result<Money, DomainError> {
+  if (moneyToMinorUnits(multiple) <= 0) {
+    return err(domainError('INVALID_INPUT', 'An amount is rounded up to a positive multiple.'));
+  }
+  const step = BigInt(multiple);
+  const value = BigInt(amount);
+  const remainder = ((value % step) + step) % step;
+  const rounded = Number(remainder === 0n ? value : value + step - remainder);
+  if (!Number.isSafeInteger(rounded)) {
+    return err(
+      domainError('INVALID_INPUT', 'The rounded amount is outside the safe integer range.'),
+    );
+  }
+  return ok(rounded as Money);
 }

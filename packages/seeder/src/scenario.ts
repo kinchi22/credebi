@@ -1,7 +1,7 @@
 import { languageSchema, type AccountGroupId, type AccountId, type EntryId, type Language } from '@repo/contracts';
 import { parseDay } from '@repo/core/accounts';
 import { type EdgePart } from './edge-catalog';
-import { readVolume, type Volume } from './volume';
+import { isWhole, readVolume, type Volume } from './volume';
 
 type ScenarioTraits = {
   readonly version: number;
@@ -39,8 +39,6 @@ export const seedSubject = (scenario: ScenarioName, language: Language, part?: E
   `${SEED_SUBJECT_PREFIX}${scenario}-${part === undefined ? '' : `${part}-`}${language}`;
 
 export const runRecord = (parameters: RunParameters): string => JSON.stringify(parameters);
-
-const isWhole = (value: unknown): value is number => Number.isSafeInteger(value);
 
 export function parseRunRecord(text: string | null): RunParameters | undefined {
   if (text === null) {

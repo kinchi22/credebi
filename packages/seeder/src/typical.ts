@@ -1,6 +1,6 @@
 import { ok, type DomainError, type Language, type Money, type Result } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
-import { calendarMonth, dateOf, monthsAfter } from '@repo/core/entries';
+import { calendarMonth, monthsAfter } from '@repo/core/entries';
 import { MONEY_ZERO, moneyToMinorUnits, negateMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { buildTypicalChart, type AccountKey } from './chart';
@@ -68,8 +68,7 @@ export function generateTypical({
     if (moneyToMinorUnits(shortfall) <= 0) {
       return;
     }
-    const units = Math.ceil(moneyToMinorUnits(shortfall) / moneyToMinorUnits(unit));
-    const pull = ledger.of(units * moneyToMinorUnits(unit));
+    const pull = ledger.roundUp(shortfall, unit);
     const fromSavings =
       moneyToMinorUnits(ledger.subtract(ledger.balance(account.savings), pull)) >=
       moneyToMinorUnits(amount(1000));
@@ -89,9 +88,8 @@ export function generateTypical({
     }
     const kind = { cash: 'cashWithdrawal', mobileWallet: 'walletTopUp', transitCard: 'transitTopUp' } as const;
     const base = { cash: 100, mobileWallet: 40, transitCard: 30 } as const;
-    const value = ledger.of(
-      Math.max(moneyToMinorUnits(missing), moneyToMinorUnits(amount(base[target]))),
-    );
+    const usual = amount(base[target]);
+    const value = moneyToMinorUnits(missing) > moneyToMinorUnits(usual) ? missing : usual;
     fundBank(date, value);
     move(date, kind[target], target, 'bankDeposits', value);
   };
@@ -273,9 +271,9 @@ export function generateTypical({
     }
 
     if (month <= HISTORY_MONTHS) {
-      const lastSpendDay = month === HISTORY_MONTHS ? dateOf(referenceDate) : last;
+      const lastSpendDay = frame.lastDayUpTo(referenceDate);
       const planned = random.int(EVERYDAY_PER_MONTH.min, EVERYDAY_PER_MONTH.max);
-      const count = month === HISTORY_MONTHS ? Math.round((planned * lastSpendDay) / last) : planned;
+      const count = frame.prorate(planned, lastSpendDay);
       for (let each = 0; each < count; each += 1) {
         const day = random.int(1, lastSpendDay);
         schedule(day, () => {

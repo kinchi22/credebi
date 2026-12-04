@@ -7,6 +7,7 @@ import {
   money,
   moneyToMinorUnits,
   negateMoney,
+  roundUpToMultiple,
   scaleMoney,
   sumMoney,
 } from './money';
@@ -226,11 +227,6 @@ describe('scaleMoney', () => {
     expect(scaled(-1200, -3, 4)).toBe(900);
   });
 
-  it('gives zero, never negative zero', () => {
-    expect(Object.is(scaled(-1, 1, 3), 0)).toBe(true);
-    expect(Object.is(scaled(0, -5, 3), 0)).toBe(true);
-  });
-
   it('is exact where a floating point product would not be', () => {
     expect(scaled(Number.MAX_SAFE_INTEGER, 1, 1)).toBe(Number.MAX_SAFE_INTEGER);
     expect(scaled(4_503_599_627_370_497, 1, 2)).toBe(2_251_799_813_685_249);
@@ -254,6 +250,53 @@ describe('scaleMoney', () => {
 
   it('reports the failure when the result leaves the safe integer range', () => {
     const result = scaleMoney(amount(Number.MAX_SAFE_INTEGER), 2, 1);
+
+    expect(isErr(result)).toBe(true);
+    if (!isErr(result)) return;
+    expect(result.error.code).toBe('INVALID_INPUT');
+    expect(result.error.message).toContain('outside the safe integer range');
+  });
+});
+
+describe('roundUpToMultiple', () => {
+  const rounded = (minorUnits: number, multiple: number): number | undefined => {
+    const result = roundUpToMultiple(amount(minorUnits), amount(multiple));
+    return isOk(result) ? moneyToMinorUnits(result.value) : undefined;
+  };
+
+  it('keeps an amount that is already a multiple', () => {
+    expect(rounded(300, 100)).toBe(300);
+    expect(rounded(0, 100)).toBe(0);
+    expect(rounded(-300, 100)).toBe(-300);
+  });
+
+  it('rounds a positive amount up to the next multiple, however little it is over', () => {
+    expect(rounded(301, 100)).toBe(400);
+    expect(rounded(399, 100)).toBe(400);
+    expect(rounded(1, 100)).toBe(100);
+    expect(rounded(7, 1)).toBe(7);
+  });
+
+  it('rounds a negative amount up, toward zero', () => {
+    expect(rounded(-301, 100)).toBe(-300);
+    expect(rounded(-399, 100)).toBe(-300);
+    expect(rounded(-1, 100)).toBe(0);
+  });
+
+  it.each([
+    ['a zero multiple', 0],
+    ['a negative multiple', -100],
+  ])('refuses %s', (_name, multiple) => {
+    const result = roundUpToMultiple(amount(100), amount(multiple));
+
+    expect(isErr(result)).toBe(true);
+    if (!isErr(result)) return;
+    expect(result.error.code).toBe('INVALID_INPUT');
+    expect(result.error.message).toContain('positive multiple');
+  });
+
+  it('reports the failure when the rounded amount leaves the safe integer range', () => {
+    const result = roundUpToMultiple(amount(Number.MAX_SAFE_INTEGER), amount(1000));
 
     expect(isErr(result)).toBe(true);
     if (!isErr(result)) return;

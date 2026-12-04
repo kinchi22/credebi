@@ -531,7 +531,7 @@ pnpm db:seed all                                     # every Scenario but Large,
   | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
   | `edge`    | `seed-edge-<language>`, and `seed-edge-<case-id>-<language>` for each Case that cannot share it | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
   | `complex` | `seed-complex-<language>`  | 70 Accounts and 8,000 Entries over 60 months, from the first of the month 59 months before the reference month to the reference date. Investments, property and loans, below. |
-  | `large`   | `seed-large-<language>`    | The months, Accounts and Entries asked for, from 12 months, 42 Accounts and 24 Entries a month, to 600 months, 2,000 Accounts and 1,000,000 Entries. Local only. |
+  | `large`   | `seed-large-<language>`    | The months, Accounts and Entries asked for, within the limits below, from the fewest the schedule allows to 600 months, 2,000 Accounts and 1,000,000 Entries. Local only. |
 
   Typical holds opening balances, a monthly salary and bonuses, recurring bills,
   everyday spending on cash, a bank account, a mobile wallet, a transit card and
@@ -583,7 +583,7 @@ pnpm db:seed all                                     # every Scenario but Large,
   and the cost: at least twice the month the car is bought in, so a loan has run;
   at least the Accounts the chart fixes plus one for each kind of spending;
   at least as many Entries as the most the fixed schedule posts in a month times
-  the months (23 a month), so everyday spending can fill the rest; and at most
+  the months, so everyday spending can fill the rest; and at most
   600 months, 2,000 Accounts and 1,000,000 Entries, about 400 MiB at the cost
   measured below, which is as much as a local database should take in one run.
 

@@ -11,6 +11,7 @@ import {
   createPostgresAccountRepository,
   createPostgresEntryRepository,
 } from '@repo/core/server';
+import { addMoney, money, sumMoney } from '@repo/core/money';
 import { createDatabase, schema } from '@repo/db';
 import { buildDenseChart } from './dense-chart';
 import { generateBooks } from './generate';
@@ -181,8 +182,10 @@ describe('runSeed of the Complex Scenario', () => {
     if (!earned.ok || !position.ok) {
       return;
     }
-    const opening = 15000 + 20000 + 12000 + 40000 + 25000 + 55000 + 320000 - 240000 - 18000;
-    expect(position.value.netWorth).toBe(opening + earned.value.netIncome);
+    const opening = unwrap(
+      sumMoney([15000, 20000, 12000, 40000, 25000, 55000, 320000, -240000, -18000].map((each) => unwrap(money(each)))),
+    );
+    expect(position.value.netWorth).toBe(unwrap(addMoney(opening, earned.value.netIncome)));
     expect(totalOf(position.value.liabilities.rows, stored(account.mortgage.id))).toBeGreaterThan(0);
     expect(totalOf(position.value.liabilities.rows, stored(account.mortgage.id))).toBeLessThan(240000);
     expect(totalOf(position.value.assets.rows, stored(account.home.id))).toBeGreaterThan(200000);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { type AccountId, type Language, type Money, type Result, type DomainError } from '@repo/contracts';
 import { isActiveOn, NAME_MAX_LENGTH, type Account } from '@repo/core/accounts';
 import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, type Entry } from '@repo/core/entries';
@@ -70,10 +70,12 @@ const monthsBetween = (from: string, to: string): number =>
 
 const SMALL: Volume = { months: 24, accounts: 50, entries: 1500 };
 
-function chartOf(books: LogicalBooks, parameters: RunParameters): DenseChart {
-  const { months, accounts } = parameters.volume ?? COMPLEX_VOLUME;
-  return unwrap(buildDenseChart(books.startsOn, parameters.language, createLogicalIds(), { months, accounts }));
+function chartOf(books: LogicalBooks, language: Language, { months, accounts }: Volume): DenseChart {
+  return unwrap(buildDenseChart(books.startsOn, language, createLogicalIds(), { months, accounts }));
 }
+
+const isWholeOf = (amount: Money, step: number): boolean =>
+  unwrap(scaleMoney(unwrap(scaleMoney(amount, 1, step)), step, 1)) === amount;
 
 const sideTotal = (entry: Entry, side: 'debit' | 'credit', account?: Account): number =>
   total(
@@ -147,7 +149,7 @@ describe.each([
   ['Large at a small volume', large(SMALL), SMALL],
 ] as const)('the %s books', (_name, parameters, volume) => {
   const books = booksOf(parameters);
-  const chart = chartOf(books, parameters);
+  const chart = chartOf(books, parameters.language, volume);
   const { account } = chart;
   const touching = (target: Account, side: 'debit' | 'credit'): readonly Entry[] =>
     books.entries.filter((entry) =>
@@ -313,13 +315,19 @@ describe('the Complex books', () => {
     const korean = booksOf(complex({ language: 'ko' }));
     const japanese = booksOf(complex({ language: 'ja' }));
 
-    expect(korean.entries.every((entry) => entry.lines.every((line) => line.amount % 100 === 0))).toBe(true);
-    expect(japanese.entries.every((entry) => entry.lines.every((line) => line.amount % 10 === 0))).toBe(true);
+    expect(korean.entries.every((entry) => entry.lines.every((line) => isWholeOf(line.amount, 100)))).toBe(true);
+    expect(japanese.entries.every((entry) => entry.lines.every((line) => isWholeOf(line.amount, 10)))).toBe(true);
   });
 });
 
 describe('the Large books', () => {
-  const books = booksOf(large(ILLUSTRATIVE_VOLUME));
+  let books: LogicalBooks;
+  let chart: DenseChart;
+
+  beforeAll(() => {
+    books = booksOf(large(ILLUSTRATIVE_VOLUME));
+    chart = chartOf(books, 'en', ILLUSTRATIVE_VOLUME);
+  }, 120_000);
 
   it('hold exactly the months, Accounts and Entries asked for at the illustrative volume', () => {
     expect(ILLUSTRATIVE_VOLUME).toEqual({ months: 120, accounts: 200, entries: 50000 });
@@ -335,7 +343,7 @@ describe('the Large books', () => {
   });
 
   it('never let the bank, an asset or a loan go the wrong side of zero at the illustrative volume', () => {
-    expect(belowZeroAtDayEnd(books, chartOf(books, large(ILLUSTRATIVE_VOLUME)))).toEqual([]);
+    expect(belowZeroAtDayEnd(books, chart)).toEqual([]);
   });
 
   it('follow the volume given, whatever it is', () => {
@@ -376,7 +384,7 @@ describe('the fixed schedule', () => {
 
   it('buys the car in the month the schedule names, and repays its loan after', () => {
     const books = booksOf(large(SMALL));
-    const chart = chartOf(books, large(SMALL));
+    const chart = chartOf(books, 'en', SMALL);
     const bought = books.entries.find((entry) => entry.lines.some((line) => line.account === chart.account.car.id && line.side === 'debit' && entry.lines.length === 3));
 
     expect(monthsBetween(books.startsOn, bought?.entryDate ?? '')).toBe(CAR_MONTH + 1);

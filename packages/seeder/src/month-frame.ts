@@ -20,6 +20,7 @@ export type MonthFrame = {
   readonly schedule: (day: number, run: () => void) => void;
   readonly events: Event[];
   readonly lastDayUpTo: (referenceDate: string) => number;
+  readonly prorate: (count: number, lastDay: number) => number;
 };
 
 export function createMonthFrame(startsOn: string, month: number, until?: string): MonthFrame {
@@ -38,6 +39,7 @@ export function createMonthFrame(startsOn: string, month: number, until?: string
       }
     },
     lastDayUpTo: (referenceDate) => (dateOn(last) <= referenceDate ? last : dateOf(referenceDate)),
+    prorate: (count, lastDay) => Math.round((count * lastDay) / last),
   };
 }
 

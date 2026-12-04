@@ -47,7 +47,7 @@ function eventsOfMonth(month: number, plan: MonthPlan): Event[] {
     });
   }
   const lastDay = frame.lastDayUpTo(plan.referenceDate);
-  const count = Math.round((plan.everydayPerMonth * lastDay) / frame.last);
+  const count = frame.prorate(plan.everydayPerMonth, lastDay);
   for (let each = 0; each < count; each += 1) {
     const day = plan.random.int(1, lastDay);
     frame.schedule(day, () => {

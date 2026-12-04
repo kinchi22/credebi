@@ -9,7 +9,7 @@ import {
   type Entry,
   type Reversal,
 } from '@repo/core/entries';
-import { MONEY_ZERO, addMoney, money, negateMoney, scaleMoney, sumMoney } from '@repo/core/money';
+import { MONEY_ZERO, addMoney, money, negateMoney, roundUpToMultiple, scaleMoney, sumMoney } from '@repo/core/money';
 import { type EntryCorrection } from './books';
 import { type LogicalIds } from './logical-ids';
 import { type Random } from './random';
@@ -49,6 +49,7 @@ export type Ledger = {
   readonly balance: (account: Account) => Money;
   readonly of: (minorUnits: number) => Money;
   readonly scale: (amount: Money, numerator: number, denominator: number) => Money;
+  readonly roundUp: (amount: Money, multiple: Money) => Money;
   readonly add: (left: Money, right: Money) => Money;
   readonly subtract: (left: Money, right: Money) => Money;
   readonly sum: (amounts: readonly Money[]) => Money;
@@ -201,6 +202,7 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
     balance: (account) => balances.get(account.id) ?? MONEY_ZERO,
     of: (minorUnits) => tracked(money(minorUnits)),
     scale: (amount, numerator, denominator) => tracked(scaleMoney(amount, numerator, denominator)),
+    roundUp: (amount, multiple) => tracked(roundUpToMultiple(amount, multiple)),
     add,
     subtract,
     sum: (amounts) => tracked(sumMoney(amounts)),

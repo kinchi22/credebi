@@ -16,7 +16,7 @@ export const MAX_MONTHS = 600;
 export const MAX_ACCOUNTS = 2000;
 export const MAX_ENTRIES = 1_000_000;
 
-const isWhole = (value: unknown): value is number => Number.isSafeInteger(value);
+export const isWhole = (value: unknown): value is number => Number.isSafeInteger(value);
 
 const refuse = (message: string): Result<Volume, DomainError> =>
   err(domainError('INVALID_INPUT', message));
