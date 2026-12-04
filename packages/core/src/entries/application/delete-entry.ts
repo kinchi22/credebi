@@ -1,6 +1,6 @@
 import { type DomainError, type EntryId, type Result } from '@repo/contracts';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
-import { makeReversal, reversedAlready } from '../domain/reversal';
+import { checkReversible, makeReversal } from '../domain/reversal';
 import { type EntryRepository } from '../ports/entry-repository';
 
 export type DeleteEntryDependencies = {
@@ -26,8 +26,9 @@ export function createDeleteEntry({
     if (!found.ok) {
       return found;
     }
-    if (found.value.reversed) {
-      return reversedAlready(id);
+    const reversible = checkReversible(found.value.entry, found.value.reversed);
+    if (!reversible.ok) {
+      return reversible;
     }
 
     const stamped = now();

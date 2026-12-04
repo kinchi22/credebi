@@ -69,6 +69,11 @@ export type {
   YearPreset,
 } from './domain/date-presets';
 
+export { changesEntry, makeCorrection } from './domain/correction';
+export type { Correction, CorrectionIds } from './domain/correction';
+export { checkReversible, isReversal, makeReversal } from './domain/reversal';
+export type { Reversal } from './domain/reversal';
+
 export { createPostEntry } from './application/post-entry';
 export type { PostEntry, PostEntryDependencies } from './application/post-entry';
 

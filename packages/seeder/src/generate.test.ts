@@ -7,7 +7,7 @@ import {
   type Entry,
 } from '@repo/core/entries';
 import { type LogicalBooks } from './books';
-import { digestOf, generateBooks } from './generate';
+import { digestOf, digestOfScenario, generateBooks } from './generate';
 import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
 import { VOCABULARY } from './vocabulary';
 import { SPEND_KINDS, type FixedKind } from './vocabulary-types';
@@ -387,6 +387,13 @@ describe('the digest of a Scenario', () => {
         ja: '8c1ef86c618ef8705fb80e3a3167bf96bc3d388d9de2c0b4e8daf60766a381d1',
       },
     },
+    edge: {
+      1: {
+        en: '1b1feb4f462b6b44fd22d4b2b116430d5c0c151348eca91dd68a4c23cbe504e7',
+        ko: '57ad78bb77b2cb45e0b9b1cb13e3d1aae356bc138008e29373f2cc1e01f9d223',
+        ja: '06acb0af51bb9bab5d9f3dcadc41ab82ca8253cca53fec1abfe318fad8c048d9',
+      },
+    },
   };
 
   it.each(Object.keys(SCENARIOS) as ScenarioName[])(
@@ -398,7 +405,8 @@ describe('the digest of a Scenario', () => {
       expect(pinned, `pin the digests of ${scenario} version ${String(version)}`).toBeDefined();
       for (const language of LANGUAGES) {
         const parameters = { ...typical({ language }), scenario, version };
-        expect(digestOf(booksOf(parameters)), `${scenario} ${language}`).toBe(pinned?.[language]);
+        const digest = digestOfScenario(parameters);
+        expect(digest.ok && digest.value, `${scenario} ${language}`).toBe(pinned?.[language]);
       }
     },
   );

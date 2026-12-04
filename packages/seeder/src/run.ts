@@ -15,6 +15,7 @@ import {
   type PostgresExecutor,
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
+import { type EdgePart } from './edge-catalog';
 import { generateBooks } from './generate';
 import { recordIdentifiers, type Identifiers } from './identifiers';
 import {
@@ -27,6 +28,7 @@ import {
   type RunParameters,
   type SeedReport,
   type SeedRequest,
+  type StoredIds,
 } from './scenario';
 import { startingChartCopy } from './starting-copy';
 import { checkTarget } from './target-guard';
@@ -80,7 +82,7 @@ export async function runSeed(
     }
   }
 
-  const identifier = seedSubject(request.scenario, request.language);
+  const identifier = seedSubject(request.scenario, request.language, request.part);
   const { database, close } = createDatabase(dependencies.databaseUrl);
   try {
     return await database.transaction((transaction) =>
@@ -112,7 +114,7 @@ async function seedInTransaction(
     referenceDate: request.referenceDate ?? stored?.referenceDate ?? dayOf(dependencies.now()),
     language: request.language,
   };
-  const report = (outcome: SeedReport['outcome']) => ok({ parameters, identifier, outcome });
+  const report = (outcome: 'exists') => ok<SeedReport>({ parameters, identifier, outcome });
 
   if (existing !== undefined && !request.reset) {
     if (stored === undefined) {
@@ -138,24 +140,30 @@ async function seedInTransaction(
   if (existing !== undefined) {
     await transaction.delete(schema.users).where(eq(schema.users.id, existing.id));
   }
-  const created = await createSeedUser(transaction, parameters, identifier, dependencies);
+  const created = await createSeedUser(transaction, parameters, identifier, request.part, dependencies);
   if (!created.ok) {
     throw new Refused(created.error);
   }
-  return report(existing === undefined ? 'created' : 'reset');
+  return ok<SeedReport>({
+    parameters,
+    identifier,
+    outcome: existing === undefined ? 'created' : 'reset',
+    ids: created.value,
+  });
 }
 
 async function createSeedUser(
   transaction: PostgresExecutor,
   parameters: RunParameters,
   identifier: string,
+  part: EdgePart | undefined,
   { identifiers, now, logger }: SeedDependencies,
-): Promise<Result<void, DomainError>> {
+): Promise<Result<StoredIds, DomainError>> {
   const claims = testSignIn(identifier);
   if (!claims.ok) {
     return claims;
   }
-  const books = generateBooks(parameters);
+  const books = generateBooks(parameters, part);
   if (!books.ok) {
     return books;
   }
@@ -178,8 +186,9 @@ async function createSeedUser(
   if (!written.ok) {
     return written;
   }
-  return users.updateProfile(found.value.userId, {
+  const recorded = await users.updateProfile(found.value.userId, {
     email: claims.value.profile.email,
     name: runRecord(parameters),
   });
+  return recorded.ok ? ok(written.value) : recorded;
 }

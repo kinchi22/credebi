@@ -66,6 +66,11 @@ Read `docs/ARCHITECTURE.md` before changing anything structural. Read
   ADR-0002.
 - **Review in a fresh session**, separate from the one that wrote the code,
   against the original acceptance criteria.
+- **Use a Scenario for exploratory and UI checks**, not books typed in by hand:
+  `pnpm db:seed`, described in `docs/DEPLOYMENT.md` under `## Seeding`. When
+  reporting what you saw, record its Scenario, version, seed, reference date and
+  Language. A feature that brings a new corner case adds a Case to the Edge Cases
+  Scenario, with the expected result a use case gives, and raises its version.
 
 ## Work tracking
 

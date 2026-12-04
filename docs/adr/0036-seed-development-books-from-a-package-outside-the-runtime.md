@@ -4,6 +4,7 @@
 **Date:** 2026-12-04
 **Amended:** 2026-12-04, PR #1060
 **Amended:** 2026-12-04, PR #1068
+**Amended:** 2026-12-04, PR #1069
 
 ## Problem
 
@@ -29,13 +30,17 @@ real one.
   User's starting Chart of accounts is worded as the app words it.
 - **Persistence is domain validation plus a seeder-owned batch writer.** The
   seeder builds books through the domain's own constructors, so Balanced, Active
-  period and Reversal rules come from one place, and writes them in chunked
-  inserts of its own. It calls no use case per Entry and changes no repository
+  period, Reversal and Correction rules come from one place, and writes them in
+  chunked inserts of its own, a Reversal row linked to the Entry it reverses. It calls no use case per Entry and changes no repository
   port. The Seed User itself is created through the existing user repository's
   `add`, reached through the same use case the Test sign-in uses to find or add a
   User, which stores the User, its Identity, its starting Chart of accounts and its
   Settings atomically.
-- **A run is one transaction, so a reset is atomic.** The Seed User is created
+- **A run is one transaction per Seed User, so a reset is atomic.** A Scenario
+  may have several Seed Users: most Cases of the Edge Cases share
+  `seed-edge-<language>`, and a Case whose result the others would disturb has
+  `seed-edge-<case-id>-<language>`. The command runs each as a run of its own,
+  with its own record. The Seed User is created
   through core's user repository, bound to the transaction the run opened, with
   the same find-or-add use case, so deleting a Seed User and seeding it again
   commit or roll back together. The user and settings repositories take an

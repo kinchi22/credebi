@@ -4,12 +4,13 @@ import {
   ok,
   type AccountGroupId,
   type AccountId,
+  type EntryId,
   type DomainError,
   type Result,
   type UserId,
 } from '@repo/contracts';
 import { type Account, type AccountGroup } from '@repo/core/accounts';
-import { type Entry } from '@repo/core/entries';
+import { isReversal, type Entry } from '@repo/core/entries';
 import {
   accountGroupRow,
   accountRow,
@@ -20,6 +21,7 @@ import {
 import { schema } from '@repo/db';
 import { type LogicalBooks } from './books';
 import { type Identifiers, type IssuedIds } from './identifiers';
+import { type StoredId, type StoredIds } from './scenario';
 
 export const ENTRIES_PER_CHUNK = 400;
 
@@ -40,7 +42,7 @@ export async function writeBooks(
   books: LogicalBooks,
   identifiers: Identifiers,
   issued: IssuedIds,
-): Promise<Result<void, DomainError>> {
+): Promise<Result<StoredIds, DomainError>> {
   const starting = {
     groups: byLogicalId(books.starting.groups),
     accounts: byLogicalId(books.starting.accounts),
@@ -86,17 +88,27 @@ export async function writeBooks(
     accounts.push({ ...account, id, groupId });
   }
 
-  const entries: Entry[] = [];
-  for (const entry of books.entries) {
+  const entryIds = new Map<EntryId, EntryId>();
+  const entries: { readonly entry: Entry; readonly reverses: EntryId | null }[] = [];
+  for (const logical of books.entries) {
     const lines = [];
-    for (const line of entry.lines) {
+    for (const line of logical.lines) {
       const account = accountIds.get(line.account);
       if (account === undefined) {
         return refused(`An Entry names Account ${line.account}, which the books do not hold.`);
       }
       lines.push({ ...line, account });
     }
-    entries.push({ ...entry, id: identifiers.newEntryId(), lines });
+    let reverses: EntryId | null = null;
+    if (isReversal(logical)) {
+      reverses = entryIds.get(logical.reverses) ?? null;
+      if (reverses === null) {
+        return refused(`A Reversal names Entry ${logical.reverses}, which does not come before it.`);
+      }
+    }
+    const id = identifiers.newEntryId();
+    entryIds.set(logical.id, id);
+    entries.push({ entry: { ...logical, id, lines }, reverses });
   }
 
   if (groups.length > 0) {
@@ -106,8 +118,10 @@ export async function writeBooks(
     await transaction.insert(schema.accounts).values(accounts.map((account) => accountRow(userId, account)));
   }
   for (const chunk of chunksOf(entries, ENTRIES_PER_CHUNK)) {
-    await transaction.insert(schema.entries).values(chunk.map((entry) => entryRow(userId, entry, null)));
-    await transaction.insert(schema.entryLines).values(chunk.flatMap((entry) => entryLineRows(entry)));
+    await transaction
+      .insert(schema.entries)
+      .values(chunk.map(({ entry, reverses }) => entryRow(userId, entry, reverses)));
+    await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(entry)));
   }
-  return ok(undefined);
+  return ok(new Map<StoredId, StoredId>([...accountIds, ...groupIds, ...entryIds]));
 }

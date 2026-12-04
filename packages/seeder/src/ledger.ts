@@ -1,7 +1,16 @@
 import { err, ok, type DomainError, type Money, type Result, type Side } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
-import { daysAfter, makePostedEntry, type Entry } from '@repo/core/entries';
+import {
+  checkReversible,
+  daysAfter,
+  makeCorrection,
+  makePostedEntry,
+  makeReversal,
+  type Entry,
+  type Reversal,
+} from '@repo/core/entries';
 import { MONEY_ZERO, addMoney, money, negateMoney, sumMoney } from '@repo/core/money';
+import { type EntryCorrection } from './books';
 import { type LogicalIds } from './logical-ids';
 import { type Random } from './random';
 
@@ -16,10 +25,15 @@ export type Posting = {
   readonly title: string;
   readonly memo: string;
   readonly lines: readonly PostedLine[];
+  readonly enteredAt?: Date;
 };
 
 export type Ledger = {
-  readonly post: (posting: Posting) => void;
+  readonly post: (posting: Posting) => Entry | undefined;
+  readonly reverse: (entry: Entry, at: Date) => Reversal | undefined;
+  readonly correct: (entry: Entry, posting: Posting, at: Date) => Entry | undefined;
+  readonly posted: () => readonly Entry[];
+  readonly corrections: () => readonly EntryCorrection[];
   readonly balance: (account: Account) => Money;
   readonly of: (minorUnits: number) => Money;
   readonly add: (left: Money, right: Money) => Money;
@@ -41,6 +55,12 @@ const SCHEDULED_AHEAD_DAYS = 14;
 
 export function createLedger({ accounts, referenceDate, random, ids }: LedgerSetup): Ledger {
   const entries: Entry[] = [];
+  const corrected: EntryCorrection[] = [];
+  const timeOn = (day: string): Date => {
+    const hour = String(random.int(FIRST_HOUR_UTC, LAST_HOUR_UTC)).padStart(2, '0');
+    const minute = String(random.int(0, 59)).padStart(2, '0');
+    return new Date(`${day}T${hour}:${minute}:00.000Z`);
+  };
   const balances = new Map<string, Money>();
   let failure: DomainError | undefined;
 
@@ -55,49 +75,99 @@ export function createLedger({ accounts, referenceDate, random, ids }: LedgerSet
   const add = (left: Money, right: Money): Money => tracked(addMoney(left, right));
   const subtract = (left: Money, right: Money): Money => add(left, negateMoney(right));
 
-  const enteredAt = (date: string): Date => {
-    const day =
-      date <= referenceDate ? date : daysAfter(referenceDate, -random.int(1, SCHEDULED_AHEAD_DAYS));
-    const hour = String(random.int(FIRST_HOUR_UTC, LAST_HOUR_UTC)).padStart(2, '0');
-    const minute = String(random.int(0, 59)).padStart(2, '0');
-    return new Date(`${day}T${hour}:${minute}:00.000Z`);
-  };
+  const enteredAt = (date: string): Date =>
+    timeOn(date <= referenceDate ? date : daysAfter(referenceDate, -random.int(1, SCHEDULED_AHEAD_DAYS)));
 
-  const post = (posting: Posting): void => {
-    if (failure !== undefined) {
-      return;
-    }
-    const stamped = enteredAt(posting.date);
-    const entry = makePostedEntry(
-      {
-        entryDate: posting.date,
-        title: posting.title,
-        memo: posting.memo,
-        lines: posting.lines.map((line) => ({
-          account: line.account.id,
-          side: line.side,
-          amount: line.amount,
-        })),
-      },
-      { id: ids.newEntryId(), createdAt: stamped, enteredAt: stamped },
-      accounts,
-    );
-    if (!entry.ok) {
-      failure = entry.error;
-      return;
-    }
-    entries.push(entry.value);
-    for (const line of posting.lines) {
-      const held = balances.get(line.account.id) ?? MONEY_ZERO;
+  const record = (entry: Entry): void => {
+    entries.push(entry);
+    for (const line of entry.lines) {
+      const held = balances.get(line.account) ?? MONEY_ZERO;
       balances.set(
-        line.account.id,
+        line.account,
         line.side === 'debit' ? add(held, line.amount) : subtract(held, line.amount),
       );
     }
   };
 
+  const drafted = (posting: Posting) => ({
+    entryDate: posting.date,
+    title: posting.title,
+    memo: posting.memo,
+    lines: posting.lines.map((line) => ({
+      account: line.account.id,
+      side: line.side,
+      amount: line.amount,
+    })),
+  });
+
+  const post = (posting: Posting): Entry | undefined => {
+    if (failure !== undefined) {
+      return undefined;
+    }
+    const stamped = posting.enteredAt ?? enteredAt(posting.date);
+    const entry = makePostedEntry(
+      drafted(posting),
+      { id: ids.newEntryId(), createdAt: stamped, enteredAt: stamped },
+      accounts,
+    );
+    if (!entry.ok) {
+      failure = entry.error;
+      return undefined;
+    }
+    record(entry.value);
+    return entry.value;
+  };
+
+  const reversedIds = new Set<string>();
+
+  const reverse = (entry: Entry, at: Date): Reversal | undefined => {
+    if (failure !== undefined) {
+      return undefined;
+    }
+    const reversible = checkReversible(entry, reversedIds.has(entry.id));
+    if (!reversible.ok) {
+      failure = reversible.error;
+      return undefined;
+    }
+    const reversal = makeReversal(entry, { id: ids.newEntryId(), createdAt: at, enteredAt: at });
+    reversedIds.add(entry.id);
+    record(reversal);
+    return reversal;
+  };
+
+  const correct = (entry: Entry, posting: Posting, at: Date): Entry | undefined => {
+    if (failure !== undefined) {
+      return undefined;
+    }
+    const reversible = checkReversible(entry, reversedIds.has(entry.id));
+    if (!reversible.ok) {
+      failure = reversible.error;
+      return undefined;
+    }
+    const correction = makeCorrection(
+      entry,
+      drafted(posting),
+      { replacement: ids.newEntryId(), reversal: ids.newEntryId() },
+      at,
+      accounts,
+    );
+    if (!correction.ok) {
+      failure = correction.error;
+      return undefined;
+    }
+    reversedIds.add(entry.id);
+    record(correction.value.reversal);
+    record(correction.value.replacement);
+    corrected.push({ reversal: correction.value.reversal.id, replacement: correction.value.replacement.id });
+    return correction.value.replacement;
+  };
+
   return {
     post,
+    reverse,
+    correct,
+    posted: () => entries,
+    corrections: () => corrected,
     balance: (account) => balances.get(account.id) ?? MONEY_ZERO,
     of: (minorUnits) => tracked(money(minorUnits)),
     add,

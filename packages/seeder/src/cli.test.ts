@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatReport, parseRequest } from './cli';
+import { EDGE_PARTS } from './edge-catalog';
+import { VOCABULARY } from './vocabulary';
+import { formatReport, parseRequest, printCatalog } from './cli';
 
 describe('parseRequest', () => {
   it('names the Scenario with the fixed seed and English when nothing else is given', () => {
@@ -33,15 +35,34 @@ describe('parseRequest', () => {
   it('seeds every Scenario in every Language for all, with the seed and date given', () => {
     expect(parseRequest(['all', '--seed', '3', '--date', '2026-01-31'])).toEqual({
       ok: true,
-      value: (['empty', 'typical'] as const).flatMap((scenario) =>
-        (['en', 'ko', 'ja'] as const).map((language) => ({
-          scenario,
-          seed: 3,
-          referenceDate: '2026-01-31',
-          language,
-          reset: false,
-        })),
+      value: (['empty', 'typical', 'edge'] as const).flatMap((scenario) =>
+        (['en', 'ko', 'ja'] as const).flatMap((language) =>
+          [undefined, ...EDGE_PARTS]
+            .filter((part) => scenario === 'edge' || part === undefined)
+            .map((part) => ({
+              scenario,
+              seed: 3,
+              referenceDate: '2026-01-31',
+              language,
+              reset: false,
+              ...(part === undefined ? {} : { part }),
+            })),
+        ),
       ),
+    });
+  });
+
+  it('seeds the shared Seed User of the Edge Cases Scenario and each Seed User of a Case of its own', () => {
+    expect(parseRequest(['edge', '--locale', 'ko'])).toEqual({
+      ok: true,
+      value: [undefined, ...EDGE_PARTS].map((part) => ({
+        scenario: 'edge',
+        seed: 1,
+        referenceDate: undefined,
+        language: 'ko',
+        reset: false,
+        ...(part === undefined ? {} : { part }),
+      })),
     });
   });
 
@@ -60,7 +81,7 @@ describe('parseRequest', () => {
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
-    expect(!result.ok && result.error.message).toContain('Usage: pnpm db:seed <empty|typical>');
+    expect(!result.ok && result.error.message).toContain('Usage: pnpm db:seed <empty|typical|edge>');
   });
 });
 
@@ -74,7 +95,7 @@ describe('formatReport', () => {
   } as const;
 
   it('prints the five resolved values and the outcome', () => {
-    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'created' });
+    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'created', ids: new Map() });
 
     expect(text).toContain('Scenario: empty (version 1)');
     expect(text).toContain('Seed: 7');
@@ -91,8 +112,47 @@ describe('formatReport', () => {
   });
 
   it('says a Seed User was reset and seeded again', () => {
-    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'reset' });
+    const text = formatReport({ parameters, identifier: 'seed-empty-ja', outcome: 'reset', ids: new Map() });
 
     expect(text).toContain('Reset Seed User seed-empty-ja and seeded it again.');
+  });
+});
+
+describe('printCatalog', () => {
+  it('prints every Scenario with its version, then every Case with its data and expected results', () => {
+    const result = printCatalog(['--date', '2026-12-04'], '2020-01-01');
+
+    expect(result.ok).toBe(true);
+    const text = result.ok ? result.value : '';
+    expect(text).toContain('Scenarios\n  empty (version 1)\n  typical (version 3)\n  edge (version 1)');
+    expect(text).toContain('reference date 2026-12-04, Language en, seed 1');
+    expect(text).toContain('\nleap-day\n');
+    expect(text).toContain('Seed User: seed-edge-large-amounts-en');
+    expect(text).toContain('Expected:');
+  });
+
+  it('counts its days from today when no reference date is given', () => {
+    const result = printCatalog([], '2030-06-15');
+
+    expect(result.ok && result.value).toContain('reference date 2030-06-15');
+    expect(result.ok && result.value).toContain('2030-06-16');
+  });
+
+  it('words the Cases in the Language asked for', () => {
+    const result = printCatalog(['--locale', 'ko'], '2026-12-04');
+
+    expect(result.ok && result.value).toContain('seed-edge-ko');
+    expect(result.ok && result.value).toContain(VOCABULARY.ko.edge.leapLunch);
+  });
+
+  it.each([
+    ['a Scenario', ['edge']],
+    ['a reset', ['--reset']],
+    ['a date that is not a day', ['--date', '2026-02-30']],
+    ['a Language the app lacks', ['--locale', 'fr']],
+  ])('refuses %s', (_name, argv) => {
+    const result = printCatalog(argv, '2026-12-04');
+
+    expect(result.ok).toBe(false);
   });
 });
