@@ -1,6 +1,9 @@
 import { domainError, err, ok, type DomainError, type Result } from '@repo/contracts';
 
-export const PREVIEW_DATABASE_HOSTS: readonly string[] = [];
+export const PREVIEW_DATABASE_HOSTS: readonly string[] = [
+  'ep-small-night-az9ory2q.c-3.ap-southeast-1.aws.neon.tech',
+  'ep-small-night-az9ory2q-pooler.c-3.ap-southeast-1.aws.neon.tech',
+];
 
 const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
 

@@ -30,8 +30,9 @@ real one.
   period and Reversal rules come from one place, and writes them in chunked
   inserts of its own. It calls no use case per Entry and changes no repository
   port. The Seed User itself is created through the existing user repository's
-  `add`, which stores the User, its Identity, its starting Chart of accounts and
-  its Settings atomically.
+  `add`, reached through the same use case the Test sign-in uses to find or add a
+  User, which stores the User, its Identity, its starting Chart of accounts and its
+  Settings atomically.
 - **The target guard is a host allowlist that fails closed.** Before any write,
   the database host must be loopback, as the local Docker database is, or the
   committed Preview Neon endpoint host. Anything else is refused, the Production
@@ -59,13 +60,13 @@ real one.
   real Postgres, and its pure parts by unit tests.
 - A Seed User's `name` is not a display name. Nothing in the app shows it for a
   `test` User, and the Test sign-in no longer refreshes a `test` User's profile.
-- The Preview host is a committed constant, so the Preview database moving to
-  another endpoint is a code change. Until it is committed, the seeder writes to
-  loopback alone.
+- The Preview hosts, direct and pooled, are a committed constant, so the Preview
+  database moving to another endpoint is a code change.
 - The seeder reads `apps/web/messages`, the one place the app's copy lives, so a
   catalogue renamed there is a compile error here rather than a silent drift.
-- The integration suite resolves the `react-server` condition, as the CLI does,
-  so `server-only` does not throw under it.
+- The seeder's integration tests run in a vitest project of their own that
+  resolves the `react-server` condition, as the CLI does, so `server-only` does
+  not throw there and every other suite keeps it.
 
 ## Rejected alternatives
 

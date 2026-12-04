@@ -522,8 +522,8 @@ pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
   `YYYY-MM-DD`, default today. `--locale` is `en`, `ko` or `ja`, default `en`, and
   sets the Seed User's Language Setting and the wording of its starting Accounts.
 - **Output.** The run prints the Scenario with its version, the seed, the
-  reference date and the Language it resolved, then its outcome. Put all four in a
-  bug report so someone else can reproduce the run.
+  reference date and the Language it resolved, then its outcome. Put all five
+  values in a bug report so someone else can reproduce the run.
 - **Database.** `DATABASE_URL`, read from `.env` or the shell.
 - **Rerunning.** A Seed User that already exists is reported and left as it is.
 
@@ -538,11 +538,10 @@ opens the Seed User rather than creating a User, and leaves the run record alone
 
 Before it writes anything, the seeder reads the host of `DATABASE_URL` and
 refuses unless it is `localhost`, `127.0.0.1` or `[::1]`, or the Preview Neon
-endpoint host committed in `packages/seeder/src/target-guard.ts`. The Production
-endpoint, every other host and a connection string that names its host in its
-query are refused, whatever `NODE_ENV` or any flag says. A refusal writes
-nothing. No Preview host is committed yet, so the seeder writes to loopback
-alone.
+endpoint hosts committed in `packages/seeder/src/target-guard.ts`: the direct and
+the pooled endpoint of `credebi-preview`. The Production endpoint, every other
+host and a connection string that names its host in its query are refused,
+whatever `NODE_ENV` or any flag says. A refusal writes nothing.
 
 A Seed User is a User with an Identity of provider `test` whose subject starts
 `seed-`. The record of a run -- Scenario, version, seed, reference date and

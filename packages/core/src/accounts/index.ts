@@ -45,6 +45,3 @@ export { createMoveChartNode } from './application/move-chart-node';
 export type { MoveChartNode, MoveChartNodeDependencies } from './application/move-chart-node';
 
 export type { AccountRepository } from './ports/account-repository';
-
-export { dayOf, parseDay, startingChart } from './domain/account';
-export type { StartingChartCopy } from './domain/account';

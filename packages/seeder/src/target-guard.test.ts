@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTarget } from './target-guard';
+import { checkTarget, PREVIEW_DATABASE_HOSTS } from './target-guard';
 
 const PREVIEW = 'ep-preview-123.ap-southeast-1.aws.neon.tech';
 
@@ -37,9 +37,20 @@ describe('checkTarget', () => {
     expect(!result.ok && result.error.message).toContain('The seeder refuses this database');
   });
 
-  it('refuses every non-loopback host while no Preview host is committed', () => {
+  it.each(PREVIEW_DATABASE_HOSTS)('accepts the committed Preview host %s as preview', (host) => {
+    expect(checkTarget(`postgresql://u:p@${host}/credebi?sslmode=verify-full`)).toEqual({
+      ok: true,
+      value: 'preview',
+    });
+  });
+
+  it('commits both the direct and the pooled Preview endpoint', () => {
+    expect(PREVIEW_DATABASE_HOSTS).toHaveLength(2);
+    expect(PREVIEW_DATABASE_HOSTS.some((host) => host.includes('-pooler.'))).toBe(true);
+  });
+
+  it('refuses a Neon host that is not a committed Preview host', () => {
     expect(checkTarget('postgresql://u:p@ep-any.aws.neon.tech/credebi').ok).toBe(false);
-    expect(checkTarget('postgresql://u:p@localhost/credebi').ok).toBe(true);
   });
 
   it('does not read NODE_ENV', () => {

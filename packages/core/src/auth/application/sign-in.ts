@@ -1,39 +1,18 @@
-import {
-  domainError,
-  err,
-  ok,
-  type AccountGroupId,
-  type AccountId,
-  type DomainError,
-  type Language,
-  type Result,
-  type UserId,
-} from '@repo/contracts';
-import {
-  dayOf,
-  parseDay,
-  startingChart,
-  type StartingChartCopy,
-} from '../../accounts/domain/account';
-import { DEFAULT_SETTINGS } from '../../settings/domain/settings';
-import { type SettingsRepository } from '../../settings/ports/settings-repository';
+import { domainError, err, ok, type DomainError, type Language, type Result } from '@repo/contracts';
 import { sessionExpiry, type SessionToken, type SessionTokenHash } from '../domain/session';
 import { googleSignIn, testSignIn, type SignInClaims } from '../domain/user';
 import { type GoogleSignIn, type PendingSignIn } from '../ports/google-sign-in';
 import { type SessionRepository } from '../ports/session-repository';
-import { type UserRepository } from '../ports/user-repository';
+import {
+  createFindOrAddUser,
+  type FindOrAddUserDependencies,
+  type UserRequest,
+} from './find-or-add-user';
 
-export type SignInDependencies = {
-  readonly users: UserRepository;
+export type SignInDependencies = FindOrAddUserDependencies & {
   readonly sessions: SessionRepository;
-  readonly settings: Pick<SettingsRepository, 'read'>;
-  readonly startingChartCopy: (language: Language) => StartingChartCopy;
-  readonly newUserId: () => UserId;
-  readonly newAccountId: () => AccountId;
-  readonly newAccountGroupId: () => AccountGroupId;
   readonly newSessionToken: () => SessionToken;
   readonly hashSessionToken: (token: string) => SessionTokenHash;
-  readonly now: () => Date;
 };
 
 export type IssuedSession = {
@@ -60,13 +39,7 @@ export function createTestSignIn(dependencies: SignInDependencies): TestSignIn {
     if (!claims.ok) {
       return claims;
     }
-    if (accountsStartOn === undefined) {
-      return signIn(dependencies, claims.value, { language });
-    }
-    const startsOn = parseDay(accountsStartOn);
-    return startsOn.ok
-      ? signIn(dependencies, claims.value, { language, accountsStartOn: startsOn.value })
-      : startsOn;
+    return signIn(dependencies, claims.value, { language, accountsStartOn });
   };
 }
 
@@ -88,22 +61,12 @@ export function createFinishGoogleSignIn(
   };
 }
 
-type SignInRequest = {
-  readonly language: Language;
-  readonly accountsStartOn?: string;
-};
-
-type SignedInUser = {
-  readonly userId: UserId;
-  readonly language: Language;
-};
-
 async function signIn(
   dependencies: SignInDependencies,
   claims: SignInClaims,
-  request: SignInRequest,
+  request: UserRequest,
 ): Promise<Result<IssuedSession, DomainError>> {
-  const user = await findOrAddUser(dependencies, claims, request);
+  const user = await createFindOrAddUser(dependencies)(claims, request);
   if (!user.ok) {
     return user;
   }
@@ -117,46 +80,4 @@ async function signIn(
     expiresAt,
   });
   return added.ok ? ok({ token, expiresAt, language: user.value.language }) : added;
-}
-
-async function withStoredLanguage(
-  { settings }: SignInDependencies,
-  userId: UserId,
-): Promise<Result<SignedInUser, DomainError>> {
-  const read = await settings.read(userId);
-  return read.ok ? ok({ userId, language: read.value.language }) : read;
-}
-
-async function findOrAddUser(
-  dependencies: SignInDependencies,
-  { identity, profile }: SignInClaims,
-  { language, accountsStartOn }: SignInRequest,
-): Promise<Result<SignedInUser, DomainError>> {
-  const { users, newUserId, newAccountId, newAccountGroupId, startingChartCopy, now } = dependencies;
-  const found = await users.findByIdentity(identity);
-  if (!found.ok) {
-    return found;
-  }
-  if (found.value !== undefined) {
-    const userId = found.value.id;
-    const updated =
-      identity.provider === 'test' ? ok(undefined) : await users.updateProfile(userId, profile);
-    return updated.ok ? withStoredLanguage(dependencies, userId) : updated;
-  }
-
-  const user = { id: newUserId(), ...profile, createdAt: now() };
-  const chart = startingChart(
-    accountsStartOn ?? dayOf(user.createdAt),
-    startingChartCopy(language),
-    { newAccountId, newAccountGroupId },
-  );
-  const added = await users.add(user, identity, chart, { ...DEFAULT_SETTINGS, language });
-  if (added.ok) {
-    return ok({ userId: user.id, language });
-  }
-  const raced = await users.findByIdentity(identity);
-  if (!raced.ok) {
-    return raced;
-  }
-  return raced.value === undefined ? added : withStoredLanguage(dependencies, raced.value.id);
 }

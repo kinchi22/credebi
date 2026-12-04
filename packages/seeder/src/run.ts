@@ -1,9 +1,7 @@
 import { ok, type DomainError, type Language, type Result } from '@repo/contracts';
-import { dayOf, parseDay, startingChart, type StartingChartCopy } from '@repo/core/accounts';
-import { testSignIn } from '@repo/core/auth';
+import { createFindOrAddUser, testSignIn } from '@repo/core/auth';
 import { type Logger } from '@repo/core/logging';
-import { createPostgresUserRepository } from '@repo/core/server';
-import { DEFAULT_SETTINGS } from '@repo/core/settings';
+import { createPostgresSettingsRepository, createPostgresUserRepository } from '@repo/core/server';
 import { en } from '../../../apps/web/messages/en';
 import { ja } from '../../../apps/web/messages/ja';
 import { ko } from '../../../apps/web/messages/ko';
@@ -18,11 +16,14 @@ import {
 } from './scenario';
 import { checkTarget } from './target-guard';
 
-const STARTING_CHART_COPY: Readonly<Record<Language, StartingChartCopy>> = {
+const STARTING_CHART_COPY = {
   en: en.startingChart,
   ko: ko.startingChart,
   ja: ja.startingChart,
-};
+} as const;
+
+const startingChartCopy = (language: Language): (typeof STARTING_CHART_COPY)[Language] =>
+  STARTING_CHART_COPY[language];
 
 export type SeedDependencies = {
   readonly databaseUrl: string;
@@ -36,36 +37,21 @@ export async function runSeed(
   request: SeedRequest,
   dependencies: SeedDependencies,
 ): Promise<Result<SeedReport, DomainError>> {
-  const target =
-    dependencies.previewHosts === undefined
-      ? checkTarget(dependencies.databaseUrl)
-      : checkTarget(dependencies.databaseUrl, dependencies.previewHosts);
+  const target = checkTarget(dependencies.databaseUrl, dependencies.previewHosts);
   if (!target.ok) {
     return target;
-  }
-
-  const referenceDate = resolveReferenceDate(request.referenceDate, dependencies.now);
-  if (!referenceDate.ok) {
-    return referenceDate;
   }
 
   const parameters: RunParameters = {
     scenario: request.scenario,
     version: SCENARIOS[request.scenario].version,
     seed: request.seed,
-    referenceDate: referenceDate.value,
+    referenceDate: request.referenceDate ?? dependencies.now().toISOString().slice(0, 10),
     language: request.language,
   };
   const identifier = seedSubject(request.scenario, request.language);
   const outcome = await seedUser(parameters, identifier, dependencies);
   return outcome.ok ? ok({ parameters, identifier, outcome: outcome.value }) : outcome;
-}
-
-function resolveReferenceDate(
-  requested: string | undefined,
-  now: () => Date,
-): Result<string, DomainError> {
-  return requested === undefined ? ok(dayOf(now())) : parseDay(requested);
 }
 
 async function seedUser(
@@ -74,41 +60,34 @@ async function seedUser(
   { databaseUrl, logger, identifiers, now }: SeedDependencies,
 ): Promise<Result<'created' | 'exists', DomainError>> {
   const users = createPostgresUserRepository(databaseUrl, logger);
+  const settings = createPostgresSettingsRepository(databaseUrl, logger);
   try {
     const claims = testSignIn(identifier);
     if (!claims.ok) {
       return claims;
     }
-    const { identity, profile } = claims.value;
-
-    const found = await users.findByIdentity(identity);
+    const found = await createFindOrAddUser({
+      users,
+      settings,
+      startingChartCopy,
+      ...identifiers,
+      now,
+    })(claims.value, {
+      language: parameters.language,
+      accountsStartOn: parameters.referenceDate,
+    });
     if (!found.ok) {
       return found;
     }
-    if (found.value !== undefined) {
+    if (!found.value.created) {
       return ok('exists');
     }
-
-    const user = { id: identifiers.newUserId(), ...profile, createdAt: now() };
-    const chart = startingChart(
-      parameters.referenceDate,
-      STARTING_CHART_COPY[parameters.language],
-      identifiers,
-    );
-    const added = await users.add(user, identity, chart, {
-      ...DEFAULT_SETTINGS,
-      language: parameters.language,
-    });
-    if (!added.ok) {
-      return added;
-    }
-
-    const recorded = await users.updateProfile(user.id, {
-      email: profile.email,
+    const recorded = await users.updateProfile(found.value.userId, {
+      email: claims.value.profile.email,
       name: runRecord(parameters),
     });
     return recorded.ok ? ok('created') : recorded;
   } finally {
-    await users.close();
+    await Promise.all([users.close(), settings.close()]);
   }
 }

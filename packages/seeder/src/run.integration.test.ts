@@ -16,7 +16,6 @@ import { ja } from '../../../apps/web/messages/ja';
 import { ko } from '../../../apps/web/messages/ko';
 import { uuidIdentifiers } from './identifiers';
 import { main } from './main';
-import { PREVIEW_DATABASE_HOSTS } from './target-guard';
 import { runSeed, type SeedDependencies } from './run';
 import { type SeedRequest } from './scenario';
 
@@ -174,7 +173,7 @@ describe('runSeed of the Empty Scenario', () => {
     const result = await runSeed(request({ referenceDate: '2026-02-30' }), dependencies);
 
     expect(!result.ok && result.error.code).toBe('INVALID_INPUT');
-    expect((await rowCounts())[0]).toBe(0);
+    expect(await rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it('reports a database failure instead of a Seed User it did not create', async () => {
@@ -189,36 +188,36 @@ describe('runSeed of the Empty Scenario', () => {
 });
 
 describe('the target guard', () => {
-  it.each([
-    ['a host named in the query', `${databaseUrl}${databaseUrl.includes('?') ? '&' : '?'}host=localhost`],
-    ['an address named in the query', `${databaseUrl}${databaseUrl.includes('?') ? '&' : '?'}hostaddr=127.0.0.1`],
-  ])('writes no row when it refuses a database through %s', async (_name, refusedUrl) => {
-    const before = await rowCounts();
+  const NOTHING = [0, 0, 0, 0, 0, 0];
+  const withQuery = (query: string): string =>
+    `${databaseUrl}${databaseUrl.includes('?') ? '&' : '?'}${query}`;
 
+  it.each([
+    ['a host named in the query', withQuery('host=localhost')],
+    ['an address named in the query', withQuery('hostaddr=127.0.0.1')],
+    ['a Neon host that is not the Preview database', 'postgresql://u:p@ep-any.ap-southeast-1.aws.neon.tech/credebi'],
+    ['a host that is only loopback by prefix', 'postgresql://u:p@localhost.example.com/credebi'],
+  ])('writes no row when it refuses %s', async (_name, refusedUrl) => {
     const result = await runSeed(request(), { ...dependencies, databaseUrl: refusedUrl });
 
     expect(!result.ok && result.error.message).toContain('The seeder refuses this database');
-    expect(await rowCounts()).toEqual(before);
-    expect(before).toEqual([0, 0, 0, 0, 0, 0]);
-  });
-
-  it('commits no Preview host, so a Neon host is refused until one is', async () => {
-    expect(PREVIEW_DATABASE_HOSTS).toEqual([]);
-    const result = await runSeed(request(), {
-      ...dependencies,
-      databaseUrl: 'postgresql://u:p@ep-any.ap-southeast-1.aws.neon.tech/credebi',
-    });
-
-    expect(result.ok).toBe(false);
+    expect(await rowCounts()).toEqual(NOTHING);
   });
 
   it('decides on the host alone, whatever NODE_ENV says', async () => {
     const before = process.env['NODE_ENV'];
-    process.env['NODE_ENV'] = 'development';
-    const refused = await runSeed(request(), {
-      ...dependencies,
-      databaseUrl: 'postgresql://u:p@ep-any.aws.neon.tech/credebi',
-    });
+    const refusals = [];
+    for (const environment of ['development', 'production', 'test']) {
+      process.env['NODE_ENV'] = environment;
+      refusals.push(
+        await runSeed(request(), {
+          ...dependencies,
+          databaseUrl: withQuery('host=localhost'),
+        }),
+      );
+    }
+    const rowsWhileRefused = await rowCounts();
+    process.env['NODE_ENV'] = 'production';
     const accepted = await runSeed(request(), dependencies);
     if (before === undefined) {
       delete process.env['NODE_ENV'];
@@ -226,7 +225,8 @@ describe('the target guard', () => {
       process.env['NODE_ENV'] = before;
     }
 
-    expect(refused.ok).toBe(false);
+    expect(refusals.map(({ ok }) => ok)).toEqual([false, false, false]);
+    expect(rowsWhileRefused).toEqual(NOTHING);
     expect(accepted.ok).toBe(true);
   });
 });
@@ -303,7 +303,7 @@ describe('main', () => {
 
     expect(code).toBe(2);
     expect(error.join('\n')).toContain('Usage');
-    expect((await rowCounts())[0]).toBe(0);
+    expect(await rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it.each([undefined, ''])('exits 2 when DATABASE_URL is %j', async (value) => {
@@ -313,6 +313,7 @@ describe('main', () => {
 
     expect(code).toBe(2);
     expect(error.join('\n')).toContain('DATABASE_URL is not set');
+    expect(await rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it('exits 1, prints the refusal and prints no outcome for a database it refuses', async () => {
@@ -327,5 +328,6 @@ describe('main', () => {
     expect(code).toBe(1);
     expect(error.join('\n')).toContain('The seeder refuses this database');
     expect(out).toEqual([]);
+    expect(await rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
