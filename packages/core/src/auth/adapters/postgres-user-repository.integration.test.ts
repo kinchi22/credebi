@@ -19,7 +19,7 @@ import {
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { DEFAULT_SETTINGS, type Settings } from '../../settings/domain/settings';
 import { type Identity, type User } from '../domain/user';
-import { createPostgresUserRepository } from './postgres-user-repository';
+import { createPostgresUserRepository, postgresUsersOn } from './postgres-user-repository';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 if (databaseUrl === undefined) {
@@ -412,5 +412,36 @@ describe('createPostgresUserRepository', () => {
       expect.objectContaining({ code: 'ECONNREFUSED' }),
     ]);
     expect(JSON.stringify(logged)).not.toContain('ada@example.com');
+  });
+});
+
+describe('a user repository bound to a transaction', () => {
+  it('stores a User with the transaction and loses it when the transaction rolls back', async () => {
+    await database
+      .transaction(async (transaction) => {
+        const users = postgresUsersOn(transaction, logger);
+        await users.add(ADA, GOOGLE_ADA, chartFor('a'), DEFAULT_SETTINGS);
+        const inside = await users.findByIdentity(GOOGLE_ADA);
+        expect(isOk(inside) && inside.value?.id).toBe(ADA.id);
+        transaction.rollback();
+      })
+      .catch(() => undefined);
+
+    const after = await repository.findByIdentity(GOOGLE_ADA);
+    expect(isOk(after) && after.value).toBeUndefined();
+  });
+
+  it('keeps a User stored with the transaction once it commits', async () => {
+    await database.transaction(async (transaction) => {
+      await postgresUsersOn(transaction, logger).add(
+        ADA,
+        GOOGLE_ADA,
+        chartFor('a'),
+        DEFAULT_SETTINGS,
+      );
+    });
+
+    const after = await repository.findByIdentity(GOOGLE_ADA);
+    expect(isOk(after) && after.value?.id).toBe(ADA.id);
   });
 });

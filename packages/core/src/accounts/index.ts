@@ -46,4 +46,4 @@ export type { MoveChartNode, MoveChartNodeDependencies } from './application/mov
 
 export type { AccountRepository } from './ports/account-repository';
 
-export { dayOf } from './domain/account';
+export { dayOf, parseDay } from './domain/account';

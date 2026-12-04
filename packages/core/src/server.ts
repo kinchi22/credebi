@@ -4,20 +4,26 @@ export { createPostgresHealthProbe } from './health/adapters/postgres-health-pro
 export type { PostgresHealthProbe } from './health/adapters/postgres-health-probe';
 
 export { createPostgresEntryRepository } from './entries/adapters/postgres-entry-repository';
-export type { PostgresEntryRepository } from './entries/adapters/postgres-entry-repository';
+export type {
+  PostgresEntryRepository,
+  PostgresExecutor,
+} from './entries/adapters/postgres-entry-repository';
 export { createPostgresUnitOfWork } from './entries/adapters/postgres-unit-of-work';
 export type { PostgresUnitOfWork } from './entries/adapters/postgres-unit-of-work';
 
 export { createPostgresAccountRepository } from './accounts/adapters/postgres-account-repository';
 export type { PostgresAccountRepository } from './accounts/adapters/postgres-account-repository';
 
-export { createPostgresSettingsRepository } from './settings/adapters/postgres-settings-repository';
+export {
+  createPostgresSettingsRepository,
+  postgresSettingsOn,
+} from './settings/adapters/postgres-settings-repository';
 export type { PostgresSettingsRepository } from './settings/adapters/postgres-settings-repository';
 
 export { createPostgresChartViewRepository } from './charts/adapters/postgres-chart-view-repository';
 export type { PostgresChartViewRepository } from './charts/adapters/postgres-chart-view-repository';
 
-export { createPostgresUserRepository } from './auth/adapters/postgres-user-repository';
+export { createPostgresUserRepository, postgresUsersOn } from './auth/adapters/postgres-user-repository';
 export type { PostgresUserRepository } from './auth/adapters/postgres-user-repository';
 export { createPostgresSessionRepository } from './auth/adapters/postgres-session-repository';
 export type { PostgresSessionRepository } from './auth/adapters/postgres-session-repository';

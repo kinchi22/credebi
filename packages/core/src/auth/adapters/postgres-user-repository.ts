@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { domainError, err, ok, type DomainError, type Result, type UserId } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
+import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { type Chart } from '../../accounts/domain/account';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
@@ -18,7 +19,10 @@ export function createPostgresUserRepository(
   logger: Logger,
 ): PostgresUserRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresUsersOn(database, logger), close };
+}
 
+export function postgresUsersOn(database: PostgresExecutor, logger: Logger): UserRepository {
   return {
     findByIdentity: async (identity: Identity): Promise<Result<User | undefined, DomainError>> => {
       try {
@@ -99,7 +103,5 @@ export function createPostgresUserRepository(
         );
       }
     },
-
-    close,
   };
 }

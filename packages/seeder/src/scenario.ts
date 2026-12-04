@@ -1,4 +1,5 @@
-import { type Language } from '@repo/contracts';
+import { languageSchema, type Language } from '@repo/contracts';
+import { parseDay } from '@repo/core/accounts';
 
 export const SCENARIOS = { empty: { version: 1 } } as const;
 
@@ -15,12 +16,47 @@ export type RunParameters = {
   readonly language: Language;
 };
 
+export const SEED_SUBJECT_PREFIX = 'seed-';
+
 export const seedSubject = (scenario: ScenarioName, language: Language): string =>
-  `seed-${scenario}-${language}`;
+  `${SEED_SUBJECT_PREFIX}${scenario}-${language}`;
 
 export const runRecord = (parameters: RunParameters): string => JSON.stringify(parameters);
 
+export function parseRunRecord(text: string | null): RunParameters | undefined {
+  if (text === null) {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    return undefined;
+  }
+  const { scenario, version, seed, referenceDate, language } = parsed as Record<string, unknown>;
+  const stored = languageSchema.safeParse(language);
+  return typeof scenario === 'string' &&
+    isScenarioName(scenario) &&
+    Number.isSafeInteger(version) &&
+    Number.isSafeInteger(seed) &&
+    typeof referenceDate === 'string' &&
+    parseDay(referenceDate).ok &&
+    stored.success
+    ? { scenario, version: version as number, seed: seed as number, referenceDate, language: stored.data }
+    : undefined;
+}
+
+export function differences(stored: RunParameters, wanted: RunParameters): readonly string[] {
+  return (['scenario', 'version', 'seed', 'referenceDate', 'language'] as const)
+    .filter((key) => stored[key] !== wanted[key])
+    .map((key) => `${key}: stored ${String(stored[key])}, requested ${String(wanted[key])}`);
+}
+
 export type SeedRequest = {
+  readonly reset: boolean;
   readonly scenario: ScenarioName;
   readonly seed: number;
   readonly referenceDate: string | undefined;
@@ -30,5 +66,5 @@ export type SeedRequest = {
 export type SeedReport = {
   readonly parameters: RunParameters;
   readonly identifier: string;
-  readonly outcome: 'created' | 'exists';
+  readonly outcome: 'created' | 'exists' | 'reset';
 };

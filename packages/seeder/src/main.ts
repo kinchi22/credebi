@@ -30,16 +30,20 @@ export async function main(
       streams.error(`${message} ${JSON.stringify(fields)}`);
     },
   };
-  const report = await runSeed(request.value, {
-    databaseUrl,
-    logger,
-    identifiers: uuidIdentifiers,
-    now: () => new Date(),
-  });
-  if (!report.ok) {
-    streams.error(report.error.message);
-    return 1;
+  let code = 0;
+  for (const each of request.value) {
+    const report = await runSeed(each, {
+      databaseUrl,
+      logger,
+      identifiers: uuidIdentifiers,
+      now: () => new Date(),
+    });
+    if (report.ok) {
+      streams.out(formatReport(report.value));
+    } else {
+      streams.error(report.error.message);
+      code = 1;
+    }
   }
-  streams.out(formatReport(report.value));
-  return 0;
+  return code;
 }
