@@ -212,7 +212,7 @@ worktree in place and naming its path in the report:
   its `## Needs owner` section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
-  needs it regenerated (`docs/agents/issue-tracker.md`).
+  needs it regenerated (`docs/agents/migration-regeneration.md`).
 - **Checks are red** and the Subagent cannot make them green without changing
   a gate, a spec, or a decision outside the Task.
 - **A sixth review still fails** (step 5). Name the findings that remain, the

@@ -450,7 +450,7 @@ Two milestones may each carry a migration at once. Drizzle's journal is linear,
 so when one reaches `main` the other's migration is regenerated on its milestone,
 in an owner-reviewed pull request of its own, before its integration pull
 request opens: the conflict is never resolved inside the integration.
-`docs/agents/issue-tracker.md`, "Regenerating a migration", has the procedure.
+`docs/agents/migration-regeneration.md` has the procedure.
 
 `tools/check-pr-isolation.ts` decides the isolation column from the pull
 request's file list and the two branch names, and the `Spec isolation` job fails
