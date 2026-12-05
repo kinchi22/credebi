@@ -497,6 +497,8 @@ export const en = {
     loadingAnnouncement: 'Loading more entries.',
     loaded: 'More entries loaded.',
     failed: 'More entries could not be loaded.',
+    limitReached: 'Showing the 500 most recent entries.',
+    limitMessage: 'These are the 500 most recent entries. To find older ones, use <search>Entry search</search>.',
   },
   editEntry: {
     open: 'Edit',

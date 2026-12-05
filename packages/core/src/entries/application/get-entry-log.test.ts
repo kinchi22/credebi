@@ -147,4 +147,81 @@ describe('createGetEntryLog', () => {
 
     expect(log).toEqual(ok({ entries: newestFirst.slice(50), end: 'end' }));
   });
+
+  const cursorOf = (logged: Entry | undefined): { enteredAt: Date; id: EntryId } => ({
+    enteredAt: logged?.enteredAt ?? new Date(0),
+    id: logged?.id ?? ('' as EntryId),
+  });
+
+  it('caps the page so that the shown total reaches the Log limit and says the limit is reached when more exist', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 520);
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: cursorOf(newestFirst[459]), shown: 460 },
+    );
+
+    expect(log).toEqual(ok({ entries: newestFirst.slice(460, 500), end: 'limit' }));
+  });
+
+  it('says the log ends, not the limit, when exactly the Log limit of entries exist', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 500);
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: cursorOf(newestFirst[449]), shown: 450 },
+    );
+
+    expect(log).toEqual(ok({ entries: newestFirst.slice(450), end: 'end' }));
+  });
+
+  it('says more exist when a full page ends short of the Log limit', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 520);
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: cursorOf(newestFirst[49]), shown: 50 },
+    );
+
+    expect(log).toEqual(ok({ entries: newestFirst.slice(50, 100), end: 'more' }));
+  });
+
+  it('reads no entry and says the limit is reached when the shown count is at the Log limit and more exist', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 510);
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: cursorOf(newestFirst[499]), shown: 500 },
+    );
+
+    expect(log).toEqual(ok({ entries: [], end: 'limit' }));
+  });
+
+  it('reads no entry and says the log ends when the shown count is at the Log limit and nothing more exists', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 500);
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: cursorOf(newestFirst[499]), shown: 500 },
+    );
+
+    expect(log).toEqual(ok({ entries: [], end: 'end' }));
+  });
+
+  it('reads no entry when the shown count is past the Log limit', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 510);
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: cursorOf(newestFirst[499]), shown: 900 },
+    );
+
+    expect(log).toEqual(ok({ entries: [], end: 'limit' }));
+  });
 });

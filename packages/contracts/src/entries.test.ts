@@ -1088,7 +1088,15 @@ describe('entryLogInputSchema', () => {
 
     expect(entryLogInputSchema.safeParse(undefined).success).toBe(true);
     expect(entryLogInputSchema.safeParse({}).success).toBe(true);
-    expect(entryLogInputSchema.parse({ after })).toEqual({ after });
+    expect(entryLogInputSchema.parse({ after })).toEqual({ after, shown: 0 });
+  });
+
+  it('carries the shown count and refuses one that is negative or not whole', () => {
+    const after = { enteredAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+
+    expect(entryLogInputSchema.parse({ after, shown: 450 })).toEqual({ after, shown: 450 });
+    expect(entryLogInputSchema.safeParse({ after, shown: -1 }).success).toBe(false);
+    expect(entryLogInputSchema.safeParse({ after, shown: 1.5 }).success).toBe(false);
   });
 
   it('refuses a cursor missing its instant or with an id that is not an Entry id', () => {
@@ -1100,12 +1108,12 @@ describe('entryLogInputSchema', () => {
 });
 
 describe('entryLogSchema', () => {
-  it.each(['more', 'end'])('accepts the end %s', (end) => {
+  it.each(['more', 'end', 'limit'])('accepts the end %s', (end) => {
     expect(entryLogSchema.safeParse({ entries: [], end }).success).toBe(true);
   });
 
-  it('refuses an end that is not more or end, and a log missing its entries or its end', () => {
-    expect(entryLogSchema.safeParse({ entries: [], end: 'limit' }).success).toBe(false);
+  it('refuses an end that is not more, end or limit, and a log missing its entries or its end', () => {
+    expect(entryLogSchema.safeParse({ entries: [], end: 'over' }).success).toBe(false);
     expect(entryLogSchema.safeParse({ entries: [] }).success).toBe(false);
     expect(entryLogSchema.safeParse({ end: 'end' }).success).toBe(false);
   });

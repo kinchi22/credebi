@@ -6,6 +6,7 @@ import {
   deleteEntryInputSchema,
   editEntryInputSchema,
   entryLogInputSchema,
+  type EntryLogInput,
   entryLogSchema,
   incomeStatementQuerySchema,
   incomeStatementSchema,
@@ -23,6 +24,14 @@ import { z } from 'zod';
 import { toTrpcError } from '../domain-error';
 import { router, sessionProcedure } from '../trpc';
 
+function toLogInput(input: EntryLogInput) {
+  if (input?.after === undefined) {
+    return undefined;
+  }
+  const { after, shown } = input;
+  return { after: { enteredAt: new Date(after.enteredAt), id: after.id }, shown };
+}
+
 export const entriesRouter = router({
   search: sessionProcedure
     .input(searchCriteriaSchema.default({}))
@@ -39,11 +48,7 @@ export const entriesRouter = router({
     .input(entryLogInputSchema)
     .output(entryLogSchema)
     .query(async ({ ctx, input }) => {
-      const after = input?.after;
-      const result = await ctx.container.getEntryLog(
-        ctx.auth,
-        after === undefined ? undefined : { after: { enteredAt: new Date(after.enteredAt), id: after.id } },
-      );
+      const result = await ctx.container.getEntryLog(ctx.auth, toLogInput(input));
       if (!result.ok) {
         throw toTrpcError(result.error);
       }

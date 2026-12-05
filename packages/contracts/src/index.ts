@@ -136,6 +136,7 @@ export type {
   PostEntryInput,
   EntryLogCursorInput,
   EntryLogEnd,
+  EntryLogInput,
   EntryLogOutput,
   LoggedEntry,
   PostedEntry,
