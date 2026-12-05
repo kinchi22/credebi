@@ -197,9 +197,10 @@ is the one reviewed on its milestone and that it is backwards compatible with
 Current Production, which keeps serving on the new schema until Promotion.
 When the migration is classified Owner required under "Migration risk
 categories" in `docs/ARCHITECTURE.md`, take a manual Neon snapshot of the
-production database first, immediately before approving; it replaces the
-previous one. No gate checks that it was taken. What it is for is in
-[Restoring the production database](#restoring-the-production-database).
+production database first, immediately before approving. No gate checks that
+it was taken. [Restoring the production
+database](#restoring-the-production-database) says what it is for and what the
+plan allows.
 Approve, and the rest runs on its own. A rejected approval fails `Production
 ready`; the migration stays pending, and the next push to `main` asks again.
 
@@ -403,7 +404,8 @@ a transient failure or an expired Smoke User session looks the same. Read the
 job log; if the deployment is at fault, roll back in Vercel to the previous
 Current Production (Instant Rollback). That is safe because every migration is
 backwards compatible, so the previous deployment runs on the current schema.
-Then fix forward.
+Then fix forward, and promote the fix by hand
+([After an Instant Rollback](#after-an-instant-rollback)).
 
 **Compatibility smoke fails after a migration.** The migration is applied and
 Current Production is failing on it, which the backwards-compatibility rule
@@ -415,6 +417,13 @@ With nothing migrated, a compatibility failure means Current Production is
 failing on a schema that did not change: an incident in the deployment already
 serving, or in the smoke run's own configuration. The candidate is held back
 until it is resolved and the release re-run.
+
+**After an Instant Rollback.** Vercel stops assigning production domains to
+new Production deployments automatically, so the next release stays unpromoted
+whatever its checks say. Once its `Production ready` passes, promote it by hand
+from the production tile's "Manage" menu in the Vercel dashboard, or with
+`vercel promote`; that restores automatic assignment. This is not Force
+Promote: its checks passed.
 
 **Force Promote.** Vercel lets anyone with the dashboard promote a deployment
 past failed checks, and nothing here can remove that. It is prohibited while a
@@ -464,16 +473,16 @@ forward fix can repair is repaired that way.
 
 **The point to restore to.**
 
-- Within 6 hours of the migration: the moment before the damaging migration's
+- Within the restore window of the migration: the moment before the damaging migration's
   `Apply migrations` job started. Read it from that job in the release's
   workflow run on GitHub Actions: its start time.
-- Beyond 6 hours: the manual snapshot, when the migration was Owner required.
+- Beyond the window: the manual snapshot, when the migration was Owner required.
 - Otherwise there is none, and the damage is fixed forward only. That is an
   accepted risk while the app has no outside Users, and it is revisited when
   the app starts taking them.
 
-**The Neon Free plan's limits.** A 6-hour restore window, and one manual
-snapshot: each new one replaces the last, so only the latest Owner-required
+**The Neon Free plan's limits.** A 6-hour restore window, change history
+capped at 1 GB, and one manual snapshot: each new one replaces the last, so only the latest Owner required
 migration is covered. No scheduled snapshots exist. The owner takes the
 snapshot, as [Releasing](#releasing) says.
 
@@ -483,12 +492,18 @@ snapshot, as [Releasing](#releasing) says.
    before the migration, so nothing serves against the wrong schema during the
    restore.
 2. Restore the production database to the point above.
-3. Open a pull request on `main` reverting the damaging migration, which the
-   owner approves. Merging it makes the next release see a pending migration,
+3. Open a pull request on `main` reverting the damaging migration. This is
+   the one exception to "A migration is carried by its milestone" under
+   [Migrations](#migrations): the owner approves it as code owner of the
+   migrations. Merging it makes the next release see a pending migration,
    which brings the migration record in the `production-database`
    environment back in line with the restored database. Nothing else is pushed
    to `main` until it merges, or a release would run against a record that
    disagrees with the database.
+4. That release asks for one more `Apply migrations` approval, which applies
+   nothing and records the revert commit. Once its `Production ready` passes,
+   promote its Production deployment by hand ([After an Instant
+   Rollback](#after-an-instant-rollback)).
 
 **Lost writes.** Writes made between the migration and the restore are absent
 from the restored database. They are recovered by hand from the pre-restore

@@ -711,7 +711,7 @@ person.
 | Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |
 | User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty; nothing about a migration. | #1111 |
 | Compatibility with Current Production | Step 5 of the release sequence, and the smoke seams below. | #1112 |
-| Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; no restore of the production database. | #1113 |
+| Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; "Restoring the production database" there, not yet rehearsed. | #1113 |
 
 **Status tracking.** Migration state is recorded apart from Promotion. A
 successful `production-database` deployment, which GitHub writes when `Apply
