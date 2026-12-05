@@ -1,9 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import stryker from '../../stryker.config';
+import stryker, { reportersFor } from '../../stryker.config';
+import { withLogPath } from '../run-logged';
 import { REPO_ROOT } from './run-gate';
 import {
+  LOCAL_REPORT_DIR,
+  LOCAL_STRYKER_LOG,
   buildChangeReport,
   parseLocalArguments,
   planLocalRun,
@@ -638,8 +643,60 @@ describe('the Stryker configuration', () => {
     expect(stryker.jsonReporter.fileName).toBe('reports/mutation/mutation.json');
   });
 
+  it('keeps the html and json reports and drops the clear-text list', () => {
+    expect(stryker.reporters).toContain('html');
+    expect(stryker.reporters).toContain('json');
+    expect(stryker.reporters).not.toContain('clear-text');
+    expect(reportersFor(true)).not.toContain('clear-text');
+    expect(reportersFor(false)).not.toContain('clear-text');
+  });
+
+  it('includes the progress bar only when output is a terminal', () => {
+    expect(reportersFor(true)).toEqual(['progress', 'html', 'json']);
+    expect(reportersFor(false)).toEqual(['html', 'json']);
+  });
+
   it('keeps the floor of 90', () => {
     expect(stryker.thresholds).toEqual({ high: 95, low: 90, break: 90 });
+  });
+});
+
+describe('the output of the local Change score run', () => {
+  const scratch = (): string => mkdtempSync(path.join(tmpdir(), 'run-logged-'));
+  const noisy = `process.stdout.write('stryker stdout\\n'); process.stderr.write('stryker stderr\\n'); process.exit(3);`;
+
+  it('sends the output of the run to the log file and nothing to the console', () => {
+    const dir = scratch();
+    const log = path.join(dir, 'nested', 'stryker.log');
+    const output = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { runLogged } from ${JSON.stringify(path.join(REPO_ROOT, 'tools', 'run-logged.ts'))};
+         const status = runLogged({ command: process.execPath, args: ['-e', ${JSON.stringify(noisy)}], cwd: process.cwd(), log: ${JSON.stringify(log)} });
+         console.log('status=' + String(status));`,
+      ],
+      { encoding: 'utf8' },
+    );
+
+    expect(output.stdout).toBe('status=3\n');
+    expect(output.stderr).toBe('');
+    expect(readFileSync(log, 'utf8')).toBe('stryker stdout\nstryker stderr\n');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('prints the summary followed by the path of the log', () => {
+    const printed = withLogPath('# Change score\n\nScore 95\n\n', 'reports/mutation-changed/stryker.log');
+
+    expect(printed).toBe(
+      '# Change score\n\nScore 95\n\nStryker output: `reports/mutation-changed/stryker.log`\n',
+    );
+  });
+
+  it('keeps the log inside the ignored reports directory', () => {
+    expect(LOCAL_STRYKER_LOG).toBe(`${LOCAL_REPORT_DIR}/stryker.log`);
+    expect(LOCAL_REPORT_DIR.startsWith('reports/')).toBe(true);
   });
 });
 

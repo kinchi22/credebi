@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, statSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,6 +8,7 @@ import {
   LOCAL_CHANGE_REPORT_JSON,
   LOCAL_CHANGE_REPORT_MARKDOWN,
   LOCAL_REPORT_DIR,
+  LOCAL_STRYKER_LOG,
   LOCAL_STRYKER_JSON,
   TOLERATED_REGISTER,
   planLocalRun,
@@ -16,6 +16,7 @@ import {
   type ChangeReport,
   type DiffReader,
 } from './change-score.ts';
+import { runLogged, withLogPath } from './run-logged.ts';
 import { findMergeBase, git } from './run-advisory-specs.ts';
 
 const cwd = process.cwd();
@@ -81,22 +82,23 @@ const measure = (): ChangeReport => {
       JSON.stringify({
         ...stryker,
         mutate: plan.mutate,
-        reporters: ['progress', 'json'],
+        reporters: ['json'],
         jsonReporter: { fileName: LOCAL_STRYKER_JSON },
         thresholds: { high: stryker.thresholds.high, low: stryker.thresholds.low },
       }),
     );
-    const run = spawnSync('pnpm', ['exec', 'stryker', 'run', config], {
+    const status = runLogged({
+      command: 'pnpm',
+      args: ['exec', 'stryker', 'run', config],
       cwd,
-      stdio: 'inherit',
-      shell: false,
+      log: LOCAL_STRYKER_LOG,
     });
-    if (run.status !== 0) {
+    if (status !== 0) {
       return {
         state: 'incomplete',
         scope: plan.scope,
         measuresSurface: false,
-        reason: `Stryker failed with exit status ${String(run.status)}`,
+        reason: `Stryker failed with exit status ${String(status)}`,
         elapsedMs: elapsedMs(),
       };
     }
@@ -115,7 +117,7 @@ const measure = (): ChangeReport => {
 };
 
 const report = measure();
-const markdown = renderChangeReport(report);
+const markdown = withLogPath(renderChangeReport(report), LOCAL_STRYKER_LOG);
 writeFileSync(LOCAL_CHANGE_REPORT_MARKDOWN, markdown);
 writeFileSync(LOCAL_CHANGE_REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
 console.log(markdown);
