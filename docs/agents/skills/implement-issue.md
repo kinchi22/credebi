@@ -7,7 +7,9 @@ the mechanism your harness gives you.
 You are the **Driver**. You build nothing yourself: each Task is built by a
 fresh Implementer Subagent, and you review what it returns, so the review
 always happens in a context separate from the one that wrote the code. The
-owner's attention belongs to specs, migrations and `main`, and to nothing else.
+owner's attention belongs to decisions, deviations from what was agreed,
+migrations, Spec corrections and `main`, and to nothing else. No step asks the
+owner for routine line-by-line review.
 
 `docs/agents/issue-tracker.md` holds the work items, the Status values, the base
 branch for each Task and every `gh` command used below. Read it first.
@@ -85,8 +87,25 @@ commits go with it, without asking, as an Agent worktree is defined in
 4. **Review.** Inside the Implementer's worktree, run `git fetch origin` and
    invoke the `code-review` Skill with `origin/<base>`, the pull request's base
    branch, as the fixed point. The review changes no files, and never checks a
-   branch out in the primary tree. The spec is the Task, and its Feature's body
-   for context. Post the report on the pull request as a comment.
+   branch out in the primary tree. Its inputs are the Task, its Feature's body
+   and that body's test seams: a specs pull request is judged against what they
+   agreed, not against an implementation. Post the report on the pull request as
+   a comment.
+
+   **Escalations.** Each of these is a hard stop, never a note:
+   - weakened assertions;
+   - `skip`, `fixme` or `only`;
+   - deleted coverage;
+   - changed test seams;
+   - unresolved requirements;
+   - bypassed or weakened gates;
+   - any migration not in the additive category of `docs/ARCHITECTURE.md`.
+
+   Any escalation stops the merge. Every review comment ends with a
+   `## Needs owner` section: each decision, why it needs the owner, and how it
+   departs from the agreed spec, or "None" when nothing does. A migration pull
+   request names its category there.
+
    The pull request body must record the Change score or File score and each
    survived or no-coverage mutant left with its reason. A missing record, or a
    survivor without a reason, is a finding sent back in step 5. A score below
@@ -133,11 +152,15 @@ commits go with it, without asking, as an Agent worktree is defined in
    the decision needed. Whether to act on it is decided later, from the issue.
    Link each from the review comment.
 7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
-   --required`). Green, and with no owned path in the diff, merge it:
-   `gh pr merge <pr> --squash`. Only once the merge has succeeded, remove the
-   Agent worktree and its local branches as `docs/agents/harnesses.md` says; a
-   failed merge leaves the worktree for step 5. An owned path, or a pull request
-   into `main`, waits for the owner: that is a stop.
+   --required`). Green, with no escalation and no owned path in the diff, merge
+   it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
+   merges the same way, after a passing review and green required checks. A
+   Spec correction waits for the owner. Only once the merge has succeeded,
+   remove the Agent worktree and its local branches as
+   `docs/agents/harnesses.md` says; a failed merge leaves the worktree for step
+   5. An escalation, an owned path, a Spec correction, or a pull request into
+   `main`, waits for the owner: that is a stop. Report its `## Needs owner`
+   section, not the diff.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
@@ -162,8 +185,9 @@ commits go with it, without asking, as an Agent worktree is defined in
 Stop the loop and report where the Feature stands when, leaving any Agent
 worktree in place and naming its path in the report:
 
-- **A pull request needs the owner**: the specs, a spec correction, a
-  migration, or anything into `main`. Name it and what they are approving.
+- **A pull request needs the owner**: an escalation, a Spec correction, a
+  migration, or anything into `main`. Name it and what they are approving, as
+  its `## Needs owner` section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/issue-tracker.md`).
@@ -175,8 +199,10 @@ worktree in place and naming its path in the report:
   not Ready. Say which, and by what.
 - **Every Task is closed.** Open the integration pull request,
   `milestone/<name> -> main`, titled after the Feature, its body written
-  with the `pr` Skill, listing each merged Task and ending with
-  `Closes #<feature>`. Set the Feature In Review.
+  with the `pr` Skill, listing each merged Task, carrying a
+  `## Needs owner` section gathered from its Tasks' review comments ("None"
+  when every one said so), and ending with `Closes #<feature>`. Set the
+  Feature In Review.
   The owner approves it. A Feature with no specs has no milestone branch, so
   its last Task's pull request closes it, and a Feature whose every criterion
   the app already meets has none either, so its specs pull request closes it. For either, open
