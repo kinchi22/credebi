@@ -11,10 +11,11 @@ import {
   journalOf,
   journalUpTo,
   languagesOf,
-  linesAfterLast,
   pendingAfter,
   plan,
+  runMarker,
   scenariosOf,
+  serverErrorLines,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
@@ -25,7 +26,6 @@ import {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 const JOURNAL = 'meta/_journal.json';
-const RUN_MARKER = 'upgrade-head-run';
 const SCENARIO_SOURCE = 'packages/seeder/src/scenario.ts';
 const LANGUAGE_SOURCE = 'packages/contracts/src/settings.ts';
 
@@ -135,19 +135,23 @@ function readLogs(container: StartedPostgreSqlContainer): Promise<string> {
   });
 }
 
-const SERVER_ERROR = /\b(ERROR|DETAIL|STATEMENT):/;
+let attempts = 0;
 
 async function attempt(
   container: StartedPostgreSqlContainer,
   folder: string,
   scratch: string,
 ): Promise<GateRun> {
-  await psql(container, '-c', `do $$ begin raise warning '${RUN_MARKER}'; end $$`);
+  attempts += 1;
+  const marker = runMarker(attempts);
+  const written = await psql(container, '-c', `do $$ begin raise warning '${marker}'; end $$`);
   const result = migrateFolder(container.getConnectionUri(), folder, scratch);
   if (result.status === 0) return result;
-  const logged = linesAfterLast(await readLogs(container), RUN_MARKER);
-  const errors = lines(logged).filter((line) => SERVER_ERROR.test(line));
-  return { ...result, stderr: `${result.stderr}\n${errors.join('\n')}` };
+  const logged = serverErrorLines(await readLogs(container), marker, {
+    status: written.exitCode,
+    output: written.output,
+  });
+  return { ...result, stderr: `${result.stderr}\n${logged}` };
 }
 
 async function headHalf(
