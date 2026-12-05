@@ -245,8 +245,7 @@ Two rules follow from how a release works, and no gate enforces either:
    release once nothing reads them.
 
 When two milestones each carry a migration, the one that reaches `main` second
-has its migration regenerated first: `docs/agents/issue-tracker.md`,
-"Regenerating a migration".
+has its migration regenerated first: `docs/agents/migration-regeneration.md`.
 
 ## Preview
 

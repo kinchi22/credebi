@@ -131,7 +131,7 @@ Every Feature gets these Tasks beside its vertical slices:
   `-- Hand-written:` that says why, as in `0002_entries_user_not_null.sql`.
 
 Every other Task stays out of `e2e/` and `packages/db/drizzle/`, except the
-regeneration Task below, which rewrites the Migration Task's SQL.
+regeneration Task in `docs/agents/migration-regeneration.md`, which rewrites the Migration Task's SQL.
 
 **Regenerating a migration.** When a milestone carrying a migration reaches
 `main` while another open milestone also carries one, read
