@@ -7,6 +7,8 @@ export const LONG_LOG_SIZE = 700;
 
 const MULTI_LINE_EVERY = 10;
 
+const isMultiLine = (index: number): boolean => index % MULTI_LINE_EVERY === 0;
+
 const FIRST_DAY = Date.UTC(2024, 0, 1);
 
 const BATCH = 20;
@@ -20,7 +22,7 @@ function longLogEntry(index: number): Titled {
   const day = dayNumbered(index);
   const memo = `Long log ${String(index)}.`;
   const title = `Entry ${String(index)}`;
-  return index % MULTI_LINE_EVERY === 0
+  return isMultiLine(index)
     ? {
         day,
         title,
@@ -35,14 +37,34 @@ function longLogEntry(index: number): Titled {
     : { day, title, memo, lines: [line('Debit', 'Food', '1200'), line('Credit', 'Cash', '1200')] };
 }
 
-export const FAR_DOWN_MULTI_LINE: Titled = longLogEntry(MULTI_LINE_EVERY);
+const FAR_DOWN_INDEX = 33 * MULTI_LINE_EVERY;
 
-export const postLongLog = (page: Page): Promise<void> =>
-  postEntries(
-    page,
-    Array.from({ length: LONG_LOG_SIZE }, (_, index) => longLogEntry(index)),
-    BATCH,
-  );
+export const FAR_DOWN_MULTI_LINE: Titled = longLogEntry(FAR_DOWN_INDEX);
+
+function postingRuns(): readonly (readonly Titled[])[] {
+  const runs: Titled[][] = [];
+  let singles: Titled[] = [];
+  for (let index = 0; index < LONG_LOG_SIZE; index += 1) {
+    if (isMultiLine(index)) {
+      runs.push(singles, [longLogEntry(index)]);
+      singles = [];
+    } else {
+      singles.push(longLogEntry(index));
+      if (singles.length === BATCH) {
+        runs.push(singles);
+        singles = [];
+      }
+    }
+  }
+  runs.push(singles);
+  return runs.filter((run) => run.length > 0);
+}
+
+export async function postLongLog(page: Page): Promise<void> {
+  for (const run of postingRuns()) {
+    await postEntries(page, run, BATCH);
+  }
+}
 
 export async function onScreenCount(page: Page, selector: string, below?: Locator): Promise<number> {
   const box = await below?.boundingBox();

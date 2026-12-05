@@ -1,4 +1,5 @@
 import { type EntryFormMode } from '@repo/contracts';
+import { LOG_LIMIT } from '@repo/core/entries';
 import { cache, type ReactNode } from 'react';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
@@ -9,7 +10,8 @@ import {
   titlesOfRequest,
 } from '../server/signed-in-read-request';
 import { type EntryFormProps } from './entry-form';
-import { EntryList, type EntryControls } from './entry-list';
+import { EntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
+import { type EntryControls } from './entry-list';
 import { MultiLineEntryForm } from './multi-line-entry-form';
 import { TwoLineEntryForm } from './two-line-entry-form';
 
@@ -34,10 +36,14 @@ export async function EntriesFormSection({ action }: Pick<EntryFormProps, 'actio
 
 export async function EntriesListSection({
   controls,
+  loadMore,
+  reread,
 }: {
   readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
+  readonly loadMore: LoadEntryLogAction;
+  readonly reread: RereadEntryLogAction;
 }): Promise<ReactNode> {
-  const [settings, chart, titles, entries] = await withSectionFault('entries.list', () =>
+  const [settings, chart, titles, log] = await withSectionFault('entries.list', () =>
     Promise.all([
       settingsOfRequest(SIGNED_IN_HOME),
       chartOfRequest(SIGNED_IN_HOME),
@@ -46,9 +52,13 @@ export async function EntriesListSection({
     ]),
   );
   return (
-    <EntryList
-      entries={entries}
+    <EntryLog
+      entries={log.entries}
+      end={log.end}
+      limit={LOG_LIMIT}
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
+      loadMore={loadMore}
+      reread={reread}
     />
   );
 }

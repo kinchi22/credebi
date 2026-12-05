@@ -37,6 +37,7 @@ export type EntryListProps = {
   readonly controls: EntryControls;
   readonly heldOpen?: HeldOpen;
   readonly standIn?: boolean;
+  readonly footer?: ReactNode;
 };
 
 const CREDIT_DIVIDER = '@list:border-l @list:border-l-border';
@@ -328,7 +329,7 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, standIn = false }: EntryListProps): ReactNode {
+export function EntryList({ entries, controls, heldOpen, standIn = false, footer }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
@@ -350,6 +351,7 @@ export function EntryList({ entries, controls, heldOpen, standIn = false }: Entr
           ))}
         </div>
       )}
+      {footer}
     </Panel>
   );
 }
