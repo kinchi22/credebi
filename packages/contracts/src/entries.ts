@@ -127,8 +127,10 @@ export const entryLogCursorSchema = z.object({
 
 export type EntryLogCursorInput = z.infer<typeof entryLogCursorSchema>;
 
+export const entryLogShownSchema = z.number().int().nonnegative();
+
 export const entryLogInputSchema = z
-  .object({ after: entryLogCursorSchema.optional(), shown: z.number().int().nonnegative().default(0) })
+  .object({ after: entryLogCursorSchema.optional(), shown: entryLogShownSchema.default(0) })
   .optional();
 
 export type EntryLogInput = z.infer<typeof entryLogInputSchema>;

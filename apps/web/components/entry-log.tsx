@@ -5,6 +5,7 @@ import { type EntryLogCursorInput, type EntryLogEnd, type LoggedEntry } from '@r
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { EntryList, type EntryControls } from './entry-list';
+import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { DANGER_TEXT, LINK } from './text-classes';
@@ -18,6 +19,7 @@ export type LoadEntryLogAction = (after: EntryLogCursorInput, shown: number) => 
 export type EntryLogProps = {
   readonly entries: readonly LoggedEntry[];
   readonly end: EntryLogEnd;
+  readonly limit: number;
   readonly controls: EntryControls;
   readonly loadMore: LoadEntryLogAction;
 };
@@ -28,7 +30,7 @@ type Announcement = 'none' | 'loaded' | 'limit';
 
 const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entry.enteredAt, id: entry.id });
 
-export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: EntryLogProps): ReactNode {
+export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadMore }: EntryLogProps): ReactNode {
   const t = useTranslations();
   const [shownFrom, setShownFrom] = useState(first);
   const [entries, setEntries] = useState(first);
@@ -110,7 +112,7 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
       : phase === 'failed'
         ? t('entryList.failed')
         : announcement === 'limit'
-          ? t('entryList.limitReached')
+          ? t('entryList.limitReached', { limit: String(limit) })
           : announcement === 'loaded'
             ? t('entryList.loaded')
             : '';
@@ -135,8 +137,9 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
             </button>
           ) : null}
           {end === 'limit' ? (
-            <p className="mt-4">
+            <p className={`mt-4 ${typeClasses['body-sm']}`}>
               {t.rich('entryList.limitMessage', {
+                limit: String(limit),
                 search: (chunks) => (
                   <Link href={ENTRY_SEARCH_PATH} className={LINK}>
                     {chunks}

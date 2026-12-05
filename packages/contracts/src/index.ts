@@ -178,6 +178,7 @@ export {
   entryLogEndSchema,
   entryLogInputSchema,
   entryLogSchema,
+  entryLogShownSchema,
   loggedEntrySchema,
   postedEntrySchema,
   postedLineSchema,

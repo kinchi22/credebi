@@ -4,10 +4,10 @@ import {
   deleteEntryInputSchema,
   entryIdSchema,
   entryLogCursorSchema,
+  entryLogShownSchema,
   parseEntryForm,
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
 import { type EntryDeletion } from '../../../../components/delete-entry';
 import { type EntryLogLoad } from '../../../../components/entry-log';
 import { type EntryFormState } from '../../../../components/entry-form';
@@ -76,7 +76,7 @@ export async function deleteEntry(id: string): Promise<EntryDeletion> {
 
 export async function loadEntryLog(after: unknown, shown: unknown): Promise<EntryLogLoad> {
   const cursor = entryLogCursorSchema.safeParse(after);
-  const count = z.number().int().nonnegative().safeParse(shown);
+  const count = entryLogShownSchema.safeParse(shown);
   if (!cursor.success || !count.success) {
     return { outcome: 'failed' };
   }

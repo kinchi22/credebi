@@ -515,8 +515,8 @@ export const ja = {
     loadingAnnouncement: '仕訳を読み込み中です。',
     loaded: '仕訳を読み込みました。',
     failed: '仕訳を読み込めませんでした。',
-    limitReached: '最新の仕訳500件を表示しました。',
-    limitMessage: '最新の仕訳500件です。これより前の仕訳は<search>仕訳検索</search>で探せます。',
+    limitReached: '最新の仕訳{limit}件を表示しました。',
+    limitMessage: '最新の仕訳{limit}件です。これより前の仕訳は<search>仕訳検索</search>で探せます。',
   },
   editEntry: {
     open: '編集',

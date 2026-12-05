@@ -1,4 +1,5 @@
 import { type EntryFormMode } from '@repo/contracts';
+import { LOG_LIMIT } from '@repo/core/entries';
 import { cache, type ReactNode } from 'react';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
@@ -52,6 +53,7 @@ export async function EntriesListSection({
     <EntryLog
       entries={log.entries}
       end={log.end}
+      limit={LOG_LIMIT}
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
       loadMore={loadMore}
     />
