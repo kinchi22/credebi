@@ -84,13 +84,27 @@ commits go with it, without asking, as an Agent worktree is defined in
    too. When the Subagent's worktree is gone by now, dispatch a fresh
    Implementer into a new Agent worktree instead: the answer is already on the
    issue.
-4. **Review.** Inside the Implementer's worktree, run `git fetch origin` and
-   invoke the `code-review` Skill with `origin/<base>`, the pull request's base
-   branch, as the fixed point. The review changes no files, and never checks a
-   branch out in the primary tree. Its inputs are the Task, its Feature's body
-   and that body's test seams: a specs pull request is judged against what they
-   agreed, not against an implementation. Post the report on the pull request as
-   a comment.
+4. **Review.** Inside the Implementer's worktree, run `git fetch origin`. The
+   review changes no files, and never checks a branch out in the primary tree.
+   Its inputs are the Task, its Feature's body and that body's test seams: a
+   specs pull request is judged against what they agreed, not against an
+   implementation. Post the report on the pull request as a comment. You never
+   review a diff inline yourself, so its cost stays out of your context across
+   a milestone. Reviewers inherit the session's model; set none.
+   - **First review of a pull request.** Invoke the `code-review` Skill with
+     `origin/<base>`, the pull request's base branch, as the fixed point. It
+     runs two fresh reviewers, Standards and Spec.
+   - **Every later round of the same pull request.** Dispatch one fresh
+     reviewer Subagent, never the `code-review` Skill and never yourself. Its
+     prompt names the delta, `<last-reviewed-commit>..HEAD` in the
+     Implementer's worktree, where the last reviewed commit is the head the
+     previous round reviewed; the original acceptance criteria, which are the
+     Task, its Feature's body and that body's test seams; and the reads to make.
+     It judges the delta on both axes, Standards and Spec, against those
+     criteria. It reads only the sections of `docs/ARCHITECTURE.md` and
+     `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
+     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files
+     and returns its findings.
 
    **Escalations.** Each of these is a hard stop, never a note:
    - weakened assertions;
