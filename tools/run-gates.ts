@@ -1,7 +1,7 @@
-import { spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readTail, runToLog, TAIL_LINES } from './run-logged.ts';
 
 export type GateStep = {
   readonly name: string;
@@ -25,8 +25,6 @@ export const GATE_STEPS: readonly GateStep[] = [
   { name: 'verify:gates:migration' },
 ];
 
-export const TAIL_LINES = 40;
-
 export const GATE_REPORTS_DIR = path.join('reports', 'gates');
 
 type GateMode = 'full' | 'local';
@@ -37,9 +35,6 @@ export const stepsFor = (mode: GateMode): readonly GateStep[] =>
   mode === 'full' ? GATE_STEPS : GATE_STEPS.filter((step) => step.fullOnly !== true);
 
 const commandFor = (step: GateStep): string => `pnpm ${step.name}`;
-
-export const readTail = (logFile: string, lines: number): string =>
-  readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-lines).join('\n');
 
 export type StepExecutor = (step: GateStep, logFile: string) => Promise<{ readonly status: number }>;
 
@@ -75,26 +70,7 @@ export async function runSteps(steps: readonly GateStep[], deps: RunDeps): Promi
 }
 
 const executeInShell: StepExecutor = (step, logFile) =>
-  new Promise((resolve) => {
-    const log = createWriteStream(logFile);
-    const child = spawn(commandFor(step), { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.pipe(log, { end: false });
-    child.stderr.pipe(log, { end: false });
-    let settled = false;
-    const settle = (status: number, note = ''): void => {
-      if (settled) return;
-      settled = true;
-      log.end(note, () => {
-        resolve({ status });
-      });
-    };
-    child.on('error', (error) => {
-      settle(1, `could not start: ${error.message}\n`);
-    });
-    child.on('close', (code) => {
-      settle(code ?? 1);
-    });
-  });
+  runToLog({ command: commandFor(step), shell: true, log: logFile });
 
 const entryPoint = process.argv[1];
 

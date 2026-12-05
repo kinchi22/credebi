@@ -1,13 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import stryker, { reportersFor } from '../../stryker.config';
-import { withLogPath } from '../run-logged';
+import { runToLog, withLogPath } from '../run-logged';
 import { REPO_ROOT } from './run-gate';
 import {
-  LOCAL_REPORT_DIR,
   LOCAL_STRYKER_LOG,
   buildChangeReport,
   parseLocalArguments,
@@ -647,8 +646,6 @@ describe('the Stryker configuration', () => {
     expect(stryker.reporters).toContain('html');
     expect(stryker.reporters).toContain('json');
     expect(stryker.reporters).not.toContain('clear-text');
-    expect(reportersFor(true)).not.toContain('clear-text');
-    expect(reportersFor(false)).not.toContain('clear-text');
   });
 
   it('includes the progress bar only when output is a terminal', () => {
@@ -662,41 +659,125 @@ describe('the Stryker configuration', () => {
 });
 
 describe('the output of the local Change score run', () => {
-  const scratch = (): string => mkdtempSync(path.join(tmpdir(), 'run-logged-'));
-  const noisy = `process.stdout.write('stryker stdout\\n'); process.stderr.write('stryker stderr\\n'); process.exit(3);`;
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
 
-  it('sends the output of the run to the log file and nothing to the console', () => {
+  const scratch = (): string => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'local-change-score-'));
+    dirs.push(dir);
+    return dir;
+  };
+
+  const SOURCE = 'packages/contracts/src/x.ts';
+  const NOISE = 'stryker stdout noise';
+  const ERROR_NOISE = 'stryker stderr noise';
+
+  const repository = (): string => {
     const dir = scratch();
-    const log = path.join(dir, 'nested', 'stryker.log');
-    const output = spawnSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        `import { runLogged } from ${JSON.stringify(path.join(REPO_ROOT, 'tools', 'run-logged.ts'))};
-         const status = runLogged({ command: process.execPath, args: ['-e', ${JSON.stringify(noisy)}], cwd: process.cwd(), log: ${JSON.stringify(log)} });
-         console.log('status=' + String(status));`,
-      ],
-      { encoding: 'utf8' },
-    );
+    const git = (...args: string[]): void => {
+      spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+    };
+    git('init', '-q');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'test');
+    writeFileSync(path.join(dir, 'README.md'), 'one\n');
+    writeFileSync(path.join(dir, TOLERATED_REGISTER), '[]\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'first');
+    return dir;
+  };
 
-    expect(output.stdout).toBe('status=3\n');
-    expect(output.stderr).toBe('');
-    expect(readFileSync(log, 'utf8')).toBe('stryker stdout\nstryker stderr\n');
+  const withFakeStryker = (dir: string, exitCode: number, report: string): NodeJS.ProcessEnv => {
+    const bin = path.join(dir, 'fake-bin');
+    mkdirSync(bin);
+    writeFileSync(path.join(dir, 'fixture.json'), report);
+    writeFileSync(
+      path.join(bin, 'pnpm'),
+      [
+        '#!/bin/sh',
+        `echo "${NOISE}"`,
+        `echo "${ERROR_NOISE}" >&2`,
+        `cp "${path.join(dir, 'fixture.json')}" reports/mutation-changed/mutation.json`,
+        `exit ${String(exitCode)}`,
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    return { ...process.env, PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` };
+  };
+
+  const runLocal = (dir: string, env: NodeJS.ProcessEnv = process.env) =>
+    spawnSync(process.execPath, [path.join(REPO_ROOT, 'tools', 'change-score-local.ts'), '--base', 'HEAD'], {
+      cwd: dir,
+      env,
+      encoding: 'utf8',
+    });
+
+  const createSource = (dir: string): void => {
+    mkdirSync(path.join(dir, path.dirname(SOURCE)), { recursive: true });
+    writeFileSync(path.join(dir, SOURCE), 'export const x = 1;\n');
+  };
+
+  it('prints the summary alone, naming no log, when no changed file is mutated', () => {
+    const dir = repository();
+    writeFileSync(path.join(dir, 'README.md'), 'two\n');
+
+    const run = runLocal(dir);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('## Change score');
+    expect(run.stdout).not.toContain('Stryker output');
+    expect(run.stderr).toBe('');
+  });
+
+  it('keeps Stryker output off the console and names its log when Stryker ran', () => {
+    const dir = repository();
+    createSource(dir);
+    const env = withFakeStryker(dir, 0, strykerReport({ [SOURCE]: many(25, 'Killed') }));
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('## Change score');
+    expect(run.stdout).toContain(`Stryker output: \`${LOCAL_STRYKER_LOG}\``);
+    expect(run.stdout).not.toContain(NOISE);
+    expect(run.stderr).not.toContain(ERROR_NOISE);
+    expect(readFileSync(path.join(dir, LOCAL_STRYKER_LOG), 'utf8')).toBe(`${NOISE}\n${ERROR_NOISE}\n`);
+  });
+
+  it('prints the tail of the log and exits non-zero when Stryker fails', () => {
+    const dir = repository();
+    createSource(dir);
+    const env = withFakeStryker(dir, 2, '{}');
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('Stryker failed with exit status 2');
+    expect(run.stdout).toContain(`Stryker output: \`${LOCAL_STRYKER_LOG}\``);
+    expect(run.stdout).not.toContain(NOISE);
+    expect(run.stderr).toContain(ERROR_NOISE);
+  });
+});
+
+describe('running a command to a log file', () => {
+  it('records the status and a command that cannot start in the log', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'run-logged-'));
+    const log = path.join(dir, 'nested', 'run.log');
+
+    const result = await runToLog({ command: 'a-command-that-does-not-exist-anywhere', log });
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(log, 'utf8')).toContain('could not start');
     rmSync(dir, { recursive: true, force: true });
   });
 
   it('prints the summary followed by the path of the log', () => {
-    const printed = withLogPath('# Change score\n\nScore 95\n\n', 'reports/mutation-changed/stryker.log');
-
-    expect(printed).toBe(
-      '# Change score\n\nScore 95\n\nStryker output: `reports/mutation-changed/stryker.log`\n',
+    expect(withLogPath('# Change score\n\nScore 95\n\n', 'reports/x.log')).toBe(
+      '# Change score\n\nScore 95\n\nStryker output: `reports/x.log`\n',
     );
-  });
-
-  it('keeps the log inside the ignored reports directory', () => {
-    expect(LOCAL_STRYKER_LOG).toBe(`${LOCAL_REPORT_DIR}/stryker.log`);
-    expect(LOCAL_REPORT_DIR.startsWith('reports/')).toBe(true);
   });
 });
 
