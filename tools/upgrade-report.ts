@@ -98,6 +98,20 @@ export function journalOf(journal: string): readonly JournalEntry[] {
 export const pendingAfter = (entries: readonly JournalEntry[], lastApplied: number): readonly string[] =>
   entries.filter((entry) => entry.when > lastApplied).map((entry) => entry.tag);
 
+export function journalUpTo(journal: string, tag: string): string {
+  const parsed: unknown = JSON.parse(journal);
+  const entries: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'entries') : undefined;
+  const all = Array.isArray(entries) ? (entries as readonly unknown[]) : [];
+  const cut = all.findIndex((entry) => typeof entry === 'object' && entry !== null && Reflect.get(entry, 'tag') === tag);
+  return JSON.stringify({ ...(parsed as object), entries: cut < 0 ? all : all.slice(0, cut + 1) }, null, 2);
+}
+
+export function linesAfterLast(text: string, marker: string): string {
+  const all = text.split('\n');
+  const at = all.findLastIndex((line) => line.includes(marker));
+  return all.slice(at + 1).join('\n');
+}
+
 const TAIL_CHARACTERS = 4000;
 
 const tail = (output: string): string => output.trim().slice(-TAIL_CHARACTERS);
@@ -122,9 +136,9 @@ const describeFailure = (outcome: StepOutcome): string => {
   }
   const [only] = outcome.migrations;
   const named =
-    outcome.migrations.length === 1 && only !== undefined
-      ? `The head migration ${only} failed.`
-      : `One of the head migrations failed: ${outcome.migrations.join(', ')}.`;
+    only === undefined
+      ? 'The head migrations could not be applied.'
+      : `The head migration ${only} failed.`;
   return `${named}\n${tail(outcome.output)}`;
 };
 

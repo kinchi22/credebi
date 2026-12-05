@@ -211,9 +211,10 @@ whose tests are missing: under `apps/web/server` each reaches the composition
 root, and that imports `server-only`; under `apps/web/components` they are hook
 shells and class-string modules, named by pattern. So the rows above that say
 Playwright are outside every automated coverage gate, and `tools/**` is outside
-too, for a different reason -- its tests run under `vitest.gates.config.ts` or
-the browser suite in `vitest.e2e-liveness.config.ts`, and the mutation runner
-runs the unit config. ADR-0004 carries the reasoning, the numbers and the
+too, for a different reason -- its tests run under `vitest.gates.config.ts`,
+the browser suite in `vitest.e2e-liveness.config.ts`, or, for the
+`tools/test-upgrade.integration.test.ts` command test, the integration config,
+and the mutation runner runs the unit config. ADR-0004 carries the reasoning, the numbers and the
 limits; the config is an owned path below, so the exclusion list cannot grow
 without the owner seeing it.
 

@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { languageSchema } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
+import { REPO_ROOT } from './run-gate';
 import {
   describeParameters,
   journalOf,
+  journalUpTo,
   languagesOf,
+  linesAfterLast,
   pendingAfter,
   plan,
   scenariosOf,
@@ -99,11 +105,63 @@ describe('summarize', () => {
   });
 });
 
-it('names every pending migration when the failing one is not known', () => {
-  const report = summarize([head(['0016_a', '0017_b'], 1, 'boom')]);
+it('says the head could not start when no migration could be named', () => {
+  const report = summarize([head([], 1, 'the read failed')]);
 
-  expect(report.text).toContain('0016_a');
-  expect(report.text).toContain('0017_b');
+  expect(report.passed).toBe(false);
+  expect(report.text).toContain('could not be applied');
+  expect(report.text).toContain('the read failed');
+});
+
+describe('journalUpTo', () => {
+  const journal = JSON.stringify({
+    version: '7',
+    entries: [{ tag: '0000_a', when: 1 }, { tag: '0001_b', when: 2 }, { tag: '0002_c', when: 3 }],
+  });
+
+  it('cuts the journal after the named entry and keeps the rest of it', () => {
+    const cut = JSON.parse(journalUpTo(journal, '0001_b')) as { version: string };
+
+    expect(journalOf(journalUpTo(journal, '0001_b')).map((entry) => entry.tag)).toEqual(['0000_a', '0001_b']);
+    expect(cut.version).toBe('7');
+  });
+
+  it('keeps every entry when the tag is not in the journal', () => {
+    expect(journalOf(journalUpTo(journal, 'nope'))).toHaveLength(3);
+  });
+});
+
+describe('linesAfterLast', () => {
+  it('keeps only what follows the last marker', () => {
+    expect(linesAfterLast('a\nMARK\nb\nMARK\nc\nd', 'MARK')).toBe('c\nd');
+  });
+
+  it('keeps everything when the marker never appears', () => {
+    expect(linesAfterLast('a\nb', 'MARK')).toBe('a\nb');
+  });
+});
+
+describe('the base-source readers at this commit', () => {
+  it('list the same Scenarios and versions as the seeder', async () => {
+    const source = readFileSync(path.join(REPO_ROOT, 'packages', 'seeder', 'src', 'scenario.ts'), 'utf8');
+    const module = (await import(path.join(REPO_ROOT, 'packages', 'seeder', 'src', 'scenario.ts'))) as {
+      SCENARIOS: Record<string, { version: number; routine: boolean }>;
+    };
+
+    expect(scenariosOf(source)).toEqual(
+      Object.entries(module.SCENARIOS).map(([name, traits]) => ({
+        name,
+        version: traits.version,
+        routine: traits.routine,
+      })),
+    );
+  });
+
+  it('list the same Languages as the contract', () => {
+    const source = readFileSync(path.join(REPO_ROOT, 'packages', 'contracts', 'src', 'settings.ts'), 'utf8');
+
+    expect(languagesOf(source)).toEqual(languageSchema.options);
+  });
 });
 
 const SCENARIO_SOURCE = `export const SCENARIOS = {

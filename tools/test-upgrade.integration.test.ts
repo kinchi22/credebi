@@ -49,6 +49,14 @@ describe('pnpm test:upgrade', () => {
       expect(outcome.output).toContain('Seed: 1');
       expect(outcome.output).toContain('Reference date: 2026-01-15');
       expect(outcome.output).not.toContain('large (version');
+      for (const scenario of ['empty', 'typical', 'edge', 'complex']) {
+        expect(outcome.output).toContain(`Scenario: ${scenario} (version`);
+      }
+      for (const language of ['en', 'ko', 'ja']) {
+        expect(outcome.output).toContain(`Language: ${language}`);
+        expect(outcome.output).toContain(`Created Seed User seed-complex-${language}.`);
+      }
+      expect(outcome.output).not.toContain('Scenario: large');
       expect(outcome.output).toContain('Migration upgrade passed');
       expect(outcome.status).toBe(0);
     },
@@ -65,6 +73,21 @@ describe('pnpm test:upgrade', () => {
       expect(outcome.output).toContain('contains null values');
       expect(outcome.output).toContain('Languages: en, ko, ja');
       expect(outcome.output).not.toContain('base half failed');
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'names the second of two pending migrations when it is the one that fails',
+    () => {
+      const clean = path.join(scratch, 'first_clean_column.sql');
+      writeFileSync(clean, 'ALTER TABLE "entries" ADD COLUMN "first_probe" text;\n');
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean, '--extra-migration', FIXTURE);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('The head migration 0017_upgrade-not-null-column failed.');
+      expect(outcome.output).toContain('contains null values');
     },
     UPGRADE_TIMEOUT,
   );
