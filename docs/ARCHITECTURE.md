@@ -704,7 +704,7 @@ person.
 
 | Safeguard | Current state | Gap |
 | --------- | ------------- | --- |
-| Upgrade from populated prior schemas | `Integration` and `E2E build` migrate an empty database. Partial: `Migrate preview` migrates whatever the shared Preview database holds, which `Seed Preview` can fill. | #1106 |
+| Upgrade from populated prior schemas | `Migration upgrade`, on every pull request: it migrates a throwaway Postgres with the base branch's migrations, seeds it with that commit's `pnpm db:seed all --seed 1 --date 2026-01-15`, then applies the pull request's pending migrations and fails when one errors. It passes at once when nothing under `packages/db/drizzle/` changes. `Integration` and `E2E build` still migrate an empty database. | None. |
 | Data preservation | None. | #1107 |
 | Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
 | Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
