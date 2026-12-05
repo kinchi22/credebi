@@ -1,22 +1,33 @@
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { runGate, type GateRun } from '../gates/run-gate.ts';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 
-const IMAGE = 'postgres:18-alpine';
+export const IMAGE = 'postgres:18-alpine';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
-const DRIZZLE_KIT = path.join(DB_PACKAGE, 'node_modules', 'drizzle-kit', 'bin.cjs');
 
 let container: StartedPostgreSqlContainer | undefined;
 
+export function runMigrations(
+  databaseUrl: string,
+  databasePackage: string = DB_PACKAGE,
+  config?: string,
+): GateRun {
+  return runGate(
+    process.execPath,
+    [
+      path.join(databasePackage, 'node_modules', 'drizzle-kit', 'bin.cjs'),
+      'migrate',
+      ...(config === undefined ? [] : ['--config', config]),
+    ],
+    databasePackage,
+    { ...process.env, DATABASE_URL: databaseUrl },
+  );
+}
+
 function migrate(databaseUrl: string): void {
-  const result = spawnSync(process.execPath, [DRIZZLE_KIT, 'migrate'], {
-    cwd: DB_PACKAGE,
-    encoding: 'utf8',
-    shell: false,
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-  });
+  const result = runMigrations(databaseUrl);
 
   if (result.status !== 0) {
     throw new Error(

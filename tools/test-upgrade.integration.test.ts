@@ -33,7 +33,7 @@ describe('pnpm test:upgrade', () => {
 
     expect(outcome.status).toBe(0);
     expect(outcome.output).toContain('nothing to upgrade');
-    expect(outcome.output).not.toContain('Scenario:');
+    expect(outcome.output).not.toContain('base install');
   });
 
   it(
@@ -44,10 +44,11 @@ describe('pnpm test:upgrade', () => {
 
       const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean);
 
-      expect(outcome.output).toContain('Scenario: typical');
-      expect(outcome.output).toContain('Scenario: edge');
-      expect(outcome.output).toContain('Scenario: complex');
-      expect(outcome.output).not.toContain('Scenario: large');
+      expect(outcome.output).toMatch(/Scenarios: .*typical \(version \d+\)/);
+      expect(outcome.output).toContain('Languages: en, ko, ja');
+      expect(outcome.output).toContain('Seed: 1');
+      expect(outcome.output).toContain('Reference date: 2026-01-15');
+      expect(outcome.output).not.toContain('large (version');
       expect(outcome.output).toContain('Migration upgrade passed');
       expect(outcome.status).toBe(0);
     },
@@ -62,6 +63,7 @@ describe('pnpm test:upgrade', () => {
       expect(outcome.status).not.toBe(0);
       expect(outcome.output).toContain('upgrade-not-null-column');
       expect(outcome.output).toContain('contains null values');
+      expect(outcome.output).toContain('Languages: en, ko, ja');
       expect(outcome.output).not.toContain('base half failed');
     },
     UPGRADE_TIMEOUT,

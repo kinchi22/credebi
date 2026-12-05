@@ -1,4 +1,4 @@
-import { MIGRATIONS_ROOT } from './find-pending-migrations.ts';
+import { MIGRATIONS_ROOT, migrationsAmong } from './find-pending-migrations.ts';
 
 export const UPGRADE_SEED = 1;
 
@@ -10,7 +10,7 @@ export type Plan = {
 };
 
 export function plan(changed: readonly string[]): Plan {
-  const migrations = changed.filter((file) => file.startsWith(MIGRATIONS_ROOT));
+  const migrations = migrationsAmong(changed);
   if (migrations.length === 0) {
     return {
       run: false,
@@ -26,7 +26,7 @@ export function plan(changed: readonly string[]): Plan {
   };
 }
 
-export type BaseStep = 'install' | 'migration' | 'seed';
+export type BaseStep = 'checkout' | 'install' | 'migration' | 'seed';
 
 export type StepOutcome =
   | {
@@ -37,16 +37,24 @@ export type StepOutcome =
     }
   | {
       readonly half: 'head';
-      readonly migration: string;
+      readonly migrations: readonly string[];
       readonly status: number;
       readonly output: string;
     };
+
+export type Scenario = {
+  readonly name: string;
+  readonly version: number;
+  readonly routine: boolean;
+};
 
 export type Parameters = {
   readonly base: string;
   readonly head: string;
   readonly seed: number;
   readonly referenceDate: string;
+  readonly scenarios: readonly Scenario[];
+  readonly languages: readonly string[];
 };
 
 export type Report = {
@@ -54,31 +62,78 @@ export type Report = {
   readonly text: string;
 };
 
+export type JournalEntry = {
+  readonly tag: string;
+  readonly when: number;
+};
+
+const SCENARIO_ENTRY = /(\w+):\s*\{\s*version:\s*(\d+),\s*routine:\s*(true|false)/g;
+
+const LANGUAGE_LIST = /languageSchema\s*=\s*z\.enum\(\[([^\]]*)\]\)/;
+
+export function scenariosOf(source: string): readonly Scenario[] {
+  return [...source.matchAll(SCENARIO_ENTRY)].map(([, name = '', version = '0', routine = 'false']) => ({
+    name,
+    version: Number(version),
+    routine: routine === 'true',
+  }));
+}
+
+export function languagesOf(source: string): readonly string[] {
+  const list = LANGUAGE_LIST.exec(source)?.[1] ?? '';
+  return [...list.matchAll(/'([^']+)'/g)].map(([, language = '']) => language);
+}
+
+export function journalOf(journal: string): readonly JournalEntry[] {
+  const parsed: unknown = JSON.parse(journal);
+  const entries: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'entries') : undefined;
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((entry: unknown) => {
+    const tag: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'tag') : undefined;
+    const when: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'when') : undefined;
+    return typeof tag === 'string' && typeof when === 'number' ? [{ tag, when }] : [];
+  });
+}
+
+export const pendingAfter = (entries: readonly JournalEntry[], lastApplied: number): readonly string[] =>
+  entries.filter((entry) => entry.when > lastApplied).map((entry) => entry.tag);
+
 const TAIL_CHARACTERS = 4000;
 
 const tail = (output: string): string => output.trim().slice(-TAIL_CHARACTERS);
 
+const UNREAD = 'could not be read from the base commit';
+
 export function describeParameters(parameters: Parameters): string {
+  const routine = parameters.scenarios.filter((scenario) => scenario.routine);
   return [
     `Base commit: ${parameters.base}`,
     `Head commit: ${parameters.head}`,
     `Seed: ${String(parameters.seed)}`,
     `Reference date: ${parameters.referenceDate}`,
-    'Scenarios: every routine Scenario, seeded by the base commit in every Language',
+    `Scenarios: ${routine.length === 0 ? UNREAD : routine.map((scenario) => `${scenario.name} (version ${String(scenario.version)})`).join(', ')}`,
+    `Languages: ${parameters.languages.length === 0 ? UNREAD : parameters.languages.join(', ')}`,
   ].join('\n');
 }
 
-const describeFailure = (outcome: StepOutcome): string =>
-  outcome.half === 'base'
-    ? `The base half failed at its ${outcome.step}, so the head's migrations were not tried.\n${tail(outcome.output)}`
-    : `The head migration ${outcome.migration} failed.\n${tail(outcome.output)}`;
+const describeFailure = (outcome: StepOutcome): string => {
+  if (outcome.half === 'base') {
+    return `The base half failed at its ${outcome.step}, so the head's migrations were not tried.\n${tail(outcome.output)}`;
+  }
+  const [only] = outcome.migrations;
+  const named =
+    outcome.migrations.length === 1 && only !== undefined
+      ? `The head migration ${only} failed.`
+      : `One of the head migrations failed: ${outcome.migrations.join(', ')}.`;
+  return `${named}\n${tail(outcome.output)}`;
+};
 
 export function summarize(outcomes: readonly StepOutcome[]): Report {
   const failure = outcomes.find((outcome) => outcome.status !== 0);
   if (failure !== undefined) {
     return { passed: false, text: `Migration upgrade FAILED. ${describeFailure(failure)}` };
   }
-  const migrations = outcomes.flatMap((outcome) => (outcome.half === 'head' ? [outcome.migration] : []));
+  const migrations = outcomes.flatMap((outcome) => (outcome.half === 'head' ? outcome.migrations : []));
   return {
     passed: true,
     text:

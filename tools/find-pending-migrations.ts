@@ -25,6 +25,9 @@ export function lastAppliedSha(deployments: Iterable<Deployment>): string | unde
   return undefined;
 }
 
+export const migrationsAmong = (changed: readonly string[]): readonly string[] =>
+  changed.filter((file) => file.startsWith(MIGRATIONS_ROOT));
+
 export function decide(
   appliedSha: string | undefined,
   changed: readonly string[] | undefined,
@@ -42,7 +45,7 @@ export function decide(
     };
   }
 
-  const migrations = changed.filter((file) => file.startsWith(MIGRATIONS_ROOT));
+  const migrations = migrationsAmong(changed);
   if (migrations.length === 0) {
     return {
       pending: false,
@@ -71,7 +74,7 @@ function gh(args: readonly string[]): string | undefined {
   }
 }
 
-const lines = (text: string): readonly string[] =>
+export const lines = (text: string): readonly string[] =>
   text
     .split('\n')
     .map((line) => line.trim())

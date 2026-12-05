@@ -14,9 +14,15 @@ export function bin(name: string): string {
   return path.join(REPO_ROOT, 'node_modules', '.bin', name);
 }
 
-export function runGate(command: string, args: readonly string[], cwd: string): GateRun {
+export function runGate(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): GateRun {
   const result = spawnSync(command, [...args], {
     cwd,
+    env,
     encoding: 'utf8',
     shell: false,
     maxBuffer: 32 * 1024 * 1024,

@@ -1,13 +1,18 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { MIGRATIONS_ROOT } from './find-pending-migrations.ts';
+import { runGate, type GateRun } from './gates/run-gate.ts';
+import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
+import { IMAGE, runMigrations } from './integration/postgres-container.ts';
 import {
   describeParameters,
+  journalOf,
+  languagesOf,
+  pendingAfter,
   plan,
+  scenariosOf,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
@@ -15,83 +20,86 @@ import {
   type StepOutcome,
 } from './upgrade-report.ts';
 
-const IMAGE = 'postgres:18-alpine';
-
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
-const JOURNAL = `${MIGRATIONS_ROOT}meta/_journal.json`;
-const DRIZZLE_KIT = path.join('node_modules', 'drizzle-kit', 'bin.cjs');
+const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
+const JOURNAL = 'meta/_journal.json';
+const SCENARIO_SOURCE = 'packages/seeder/src/scenario.ts';
+const LANGUAGE_SOURCE = 'packages/contracts/src/settings.ts';
 
-type Run = { readonly status: number; readonly output: string };
+const combined = (run: GateRun): string => `${run.stdout}${run.stderr}`;
 
-type PendingMigration = { readonly name: string; readonly sql: string };
+const git = (args: readonly string[]): GateRun => runGate('git', args, REPO_ROOT);
 
-const run = (command: string, args: readonly string[], cwd: string, env: NodeJS.ProcessEnv = process.env): Run => {
-  const result = spawnSync(command, [...args], {
-    cwd,
-    env,
-    encoding: 'utf8',
-    shell: false,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return {
-    status: result.status ?? 1,
-    output: `${result.stdout}${result.stderr}${result.error === undefined ? '' : String(result.error)}`,
-  };
+const baseSource = (base: string, file: string): string => {
+  const shown = git(['show', `${base}:${file}`]);
+  return shown.status === 0 ? shown.stdout : '';
 };
 
-const git = (args: readonly string[]): Run => run('git', args, REPO_ROOT);
-
-const lines = (text: string): readonly string[] => text.split('\n').filter((line) => line.trim() !== '');
-
-function tagsOf(journal: string): readonly string[] {
-  const parsed: unknown = JSON.parse(journal);
-  const entries: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'entries') : undefined;
-  if (!Array.isArray(entries)) return [];
-  return entries.flatMap((entry: unknown) => {
-    const tag: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'tag') : undefined;
-    return typeof tag === 'string' ? [tag] : [];
-  });
-}
-
 function changedSince(base: string): readonly string[] {
-  const tracked = git(['diff', '--name-only', base]);
-  const untracked = git(['ls-files', '--others', '--exclude-standard']);
-  return [...lines(tracked.output), ...lines(untracked.output)];
-}
-
-function pendingMigrations(base: string, extra: readonly string[]): readonly PendingMigration[] {
-  const priorTags = new Set(tagsOf(git(['show', `${base}:${JOURNAL}`]).output));
-  const pending = tagsOf(readFileSync(path.join(REPO_ROOT, JOURNAL), 'utf8')).filter((tag) => !priorTags.has(tag));
   return [
-    ...pending.map((tag) => ({
-      name: tag,
-      sql: readFileSync(path.join(REPO_ROOT, MIGRATIONS_ROOT, `${tag}.sql`), 'utf8'),
-    })),
-    ...extra.map((file) => ({
-      name: path.basename(file, '.sql'),
-      sql: readFileSync(path.resolve(file), 'utf8'),
-    })),
+    ...lines(git(['diff', '--name-only', base]).stdout),
+    ...lines(git(['ls-files', '--others', '--exclude-standard']).stdout),
   ];
 }
 
-function baseHalf(directory: string, databaseUrl: string): readonly StepOutcome[] {
+type Head = { readonly folder: string; readonly config: string | undefined };
+
+function headWith(extra: readonly string[], scratch: string): Head {
+  const source = path.join(DB_PACKAGE, 'drizzle');
+  if (extra.length === 0) return { folder: source, config: undefined };
+
+  const folder = path.join(scratch, 'drizzle');
+  cpSync(source, folder, { recursive: true });
+  const journalFile = path.join(folder, JOURNAL);
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as {
+    entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
+  };
+  for (const file of extra) {
+    const last = journal.entries.at(-1);
+    const tag = `${String((last?.idx ?? -1) + 1).padStart(4, '0')}_${path.basename(file, '.sql')}`;
+    journal.entries.push({
+      idx: (last?.idx ?? -1) + 1,
+      version: last?.version ?? '7',
+      when: (last?.when ?? 0) + 1,
+      tag,
+      breakpoints: true,
+    });
+    writeFileSync(path.join(folder, `${tag}.sql`), readFileSync(path.resolve(file), 'utf8'));
+  }
+  writeFileSync(journalFile, JSON.stringify(journal, null, 2));
+  return { folder, config: path.join(scratch, 'drizzle.config.mjs') };
+}
+
+function writeConfig(head: Head, databaseUrl: string): void {
+  if (head.config === undefined) return;
+  writeFileSync(
+    head.config,
+    `export default ${JSON.stringify({ dialect: 'postgresql', out: head.folder, dbCredentials: { url: databaseUrl } })};\n`,
+  );
+}
+
+function baseHalf(checkout: string, base: string, databaseUrl: string): readonly StepOutcome[] {
   const environment = { ...process.env, DATABASE_URL: databaseUrl };
-  const steps: readonly { readonly step: BaseStep; readonly start: () => Run }[] = [
+  const steps: readonly { readonly step: BaseStep; readonly start: () => GateRun }[] = [
+    {
+      step: 'checkout',
+      start: () => git(['worktree', 'add', '--detach', checkout, base]),
+    },
     {
       step: 'install',
-      start: () => run('pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], directory, environment),
+      start: () => runGate('pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], checkout, environment),
     },
     {
       step: 'migration',
-      start: () => run(process.execPath, [DRIZZLE_KIT, 'migrate'], path.join(directory, 'packages', 'db'), environment),
+      start: () => runMigrations(databaseUrl, path.join(checkout, 'packages', 'db')),
     },
     {
       step: 'seed',
       start: () =>
-        run(
+        runGate(
           'pnpm',
           ['db:seed', 'all', '--seed', String(UPGRADE_SEED), '--date', UPGRADE_REFERENCE_DATE],
-          directory,
+          checkout,
           environment,
         ),
     },
@@ -100,71 +108,79 @@ function baseHalf(directory: string, databaseUrl: string): readonly StepOutcome[
   for (const { step, start } of steps) {
     const result = start();
     console.log(`base ${step}: ${result.status === 0 ? 'ok' : 'failed'}`);
-    if (step === 'seed') console.log(result.output);
-    outcomes.push({ half: 'base', step, ...result });
+    outcomes.push({ half: 'base', step, status: result.status, output: combined(result) });
     if (result.status !== 0) break;
   }
   return outcomes;
 }
 
-async function headHalf(
-  container: StartedPostgreSqlContainer,
-  migrations: readonly PendingMigration[],
-): Promise<readonly StepOutcome[]> {
-  const outcomes: StepOutcome[] = [];
-  for (const migration of migrations) {
-    const result = await container.exec([
-      'psql',
-      '-U',
-      container.getUsername(),
-      '-d',
-      container.getDatabase(),
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-c',
-      migration.sql,
-    ]);
-    console.log(`head ${migration.name}: ${result.exitCode === 0 ? 'ok' : 'failed'}`);
-    outcomes.push({ half: 'head', migration: migration.name, status: result.exitCode, output: result.output });
-    if (result.exitCode !== 0) break;
-  }
-  return outcomes;
+async function lastApplied(container: StartedPostgreSqlContainer): Promise<number> {
+  const result = await container.exec([
+    'psql',
+    '-U',
+    container.getUsername(),
+    '-d',
+    container.getDatabase(),
+    '-At',
+    '-c',
+    'select coalesce(max(created_at), 0) from drizzle.__drizzle_migrations',
+  ]);
+  return Number(result.output.trim());
+}
+
+const SERVER_ERROR = /\b(ERROR|DETAIL|STATEMENT):/;
+
+function serverErrors(container: StartedPostgreSqlContainer): string {
+  const logs = runGate('docker', ['logs', container.getId()], REPO_ROOT);
+  return lines(`${logs.stdout}${logs.stderr}`)
+    .filter((line) => SERVER_ERROR.test(line))
+    .join('\n');
+}
+
+async function headHalf(container: StartedPostgreSqlContainer, head: Head): Promise<StepOutcome> {
+  const pending = pendingAfter(
+    journalOf(readFileSync(path.join(head.folder, JOURNAL), 'utf8')),
+    await lastApplied(container),
+  );
+  writeConfig(head, container.getConnectionUri());
+  const result = runMigrations(container.getConnectionUri(), DB_PACKAGE, head.config);
+  console.log(`head ${pending.join(', ')}: ${result.status === 0 ? 'ok' : 'failed'}`);
+  const errors = result.status === 0 ? '' : serverErrors(container);
+  return { half: 'head', migrations: pending, status: result.status, output: `${combined(result)}\n${errors}` };
 }
 
 async function upgrade(requestedBase: string, extra: readonly string[]): Promise<number> {
   const resolved = git(['rev-parse', '--verify', `${requestedBase}^{commit}`]);
   if (resolved.status !== 0) {
-    console.error(`The base commit ${requestedBase} does not exist here.\n${resolved.output}`);
+    console.error(`The base commit ${requestedBase} does not exist here.\n${combined(resolved)}`);
     return 2;
   }
-  const base = resolved.output.trim();
-  const changed = changedSince(base).concat(extra.map((file) => `${MIGRATIONS_ROOT}${path.basename(file)}`));
-  const decision = plan(changed);
+  const base = resolved.stdout.trim();
   console.log(
     describeParameters({
       base,
-      head: git(['rev-parse', 'HEAD']).output.trim(),
+      head: git(['rev-parse', 'HEAD']).stdout.trim(),
       seed: UPGRADE_SEED,
       referenceDate: UPGRADE_REFERENCE_DATE,
+      scenarios: scenariosOf(baseSource(base, SCENARIO_SOURCE)),
+      languages: languagesOf(baseSource(base, LANGUAGE_SOURCE)),
     }),
+  );
+
+  const decision = plan(
+    changedSince(base).concat(extra.map((file) => `${MIGRATIONS_ROOT}${path.basename(file)}`)),
   );
   console.log(decision.reason);
   if (!decision.run) return 0;
 
-  const directory = mkdtempSync(path.join(tmpdir(), 'credebi-upgrade-'));
-  const checkout = path.join(directory, 'base');
+  const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-upgrade-'));
+  const checkout = path.join(scratch, 'base');
   let container: StartedPostgreSqlContainer | undefined;
   try {
-    const added = git(['worktree', 'add', '--detach', checkout, base]);
-    if (added.status !== 0) {
-      const report = summarize([{ half: 'base', step: 'install', status: added.status, output: added.output }]);
-      console.error(report.text);
-      return 1;
-    }
     container = await new PostgreSqlContainer(IMAGE).start();
-    const outcomes = [...baseHalf(checkout, container.getConnectionUri())];
-    if (outcomes.every((outcome) => outcome.status === 0) && outcomes.length === 3) {
-      outcomes.push(...(await headHalf(container, pendingMigrations(base, extra))));
+    const outcomes = [...baseHalf(checkout, base, container.getConnectionUri())];
+    if (outcomes.every((outcome) => outcome.status === 0)) {
+      outcomes.push(await headHalf(container, headWith(extra, scratch)));
     }
     const report = summarize(outcomes);
     (report.passed ? console.log : console.error)(report.text);
@@ -172,7 +188,8 @@ async function upgrade(requestedBase: string, extra: readonly string[]): Promise
   } finally {
     await container?.stop();
     git(['worktree', 'remove', '--force', checkout]);
-    rmSync(directory, { recursive: true, force: true });
+    git(['worktree', 'prune']);
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
