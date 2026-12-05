@@ -152,14 +152,15 @@ commits go with it, without asking, as an Agent worktree is defined in
    the decision needed. Whether to act on it is decided later, from the issue.
    Link each from the review comment.
 7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
-   --required`). Green, with no escalation and no owned path in the diff, merge it:
-   `gh pr merge <pr> --squash`. A specs pull request whose only owned-path
-   concern was `e2e/` merges the same way, after a passing review and green
-   required checks. A Spec correction waits for the owner. Only once the merge has succeeded, remove the
-   Agent worktree and its local branches as `docs/agents/harnesses.md` says; a
-   failed merge leaves the worktree for step 5. An escalation, an owned path, a Spec correction, or a pull request
-   into `main`, waits for the owner: that is a stop. Report its
-   `## Needs owner` section, not the diff.
+   --required`). Green, with no escalation and no owned path in the diff, merge
+   it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
+   merges the same way, after a passing review and green required checks. A
+   Spec correction waits for the owner. Only once the merge has succeeded,
+   remove the Agent worktree and its local branches as
+   `docs/agents/harnesses.md` says; a failed merge leaves the worktree for step
+   5. An escalation, an owned path, a Spec correction, or a pull request into
+   `main`, waits for the owner: that is a stop. Report its `## Needs owner`
+   section, not the diff.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
@@ -200,7 +201,8 @@ worktree in place and naming its path in the report:
   `milestone/<name> -> main`, titled after the Feature, its body written
   with the `pr` Skill, listing each merged Task, carrying a
   `## Needs owner` section gathered from its Tasks' review comments ("None"
-  when every one said so), and ending with `Closes #<feature>`. Set the Feature In Review.
+  when every one said so), and ending with `Closes #<feature>`. Set the
+  Feature In Review.
   The owner approves it. A Feature with no specs has no milestone branch, so
   its last Task's pull request closes it, and a Feature whose every criterion
   the app already meets has none either, so its specs pull request closes it. For either, open
