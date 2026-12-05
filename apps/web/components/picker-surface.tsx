@@ -159,10 +159,12 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
     }
     if (popoverOpen) {
       event.preventDefault();
+      event.stopPropagation();
       closePopover();
       trigger.current?.focus();
     } else if (floating && sheet.open) {
       event.preventDefault();
+      event.stopPropagation();
       sheet.close();
     }
   };
