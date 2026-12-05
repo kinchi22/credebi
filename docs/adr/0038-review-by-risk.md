@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-05
+**Amended:** 2026-12-05, PR #1137
 
 ## Problem
 
@@ -64,8 +65,10 @@ Two migrations walked through them:
   the owner still reviews the SQL because the path is owned.
 - *Split `accounts.name` into two columns and backfill them, dropping the
   original.* Dropping a column is destructive and the backfill is a data
-  transformation, so it is owner-required, and Current Production still reads
-  the dropped column. The Driver escalates and stops, naming the category and
+  transformation, so it is owner-required. Current Production still reads the
+  dropped column, so ADR-0024 makes it an expand, then a contract, across
+  releases: the column is dropped only in a later release, once no Production
+  deployment reads it. The Driver escalates and stops, naming the category and
   why. The owner agrees the transformation, compatibility, failure recovery and
   invariants before it is built.
 
