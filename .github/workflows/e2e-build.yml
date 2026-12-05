@@ -210,7 +210,7 @@ jobs:
       # The baseline is the Feature-specs report of the latest completed push
       # run of this workflow on the pull request's base branch, and of no older
       # one: when that run kept none, the comparison is "no baseline", with the
-      # reason in the job summary, not a comparison against an older state of
+      # reason in the job summary and the check run's output summary, not a comparison against an older state of
       # the milestone. The path is exported whether or not a report was found,
       # so the command reports "no baseline" itself. Nothing here fails the job.
       - name: Find the baseline report
@@ -250,10 +250,7 @@ jobs:
         continue-on-error: true
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite != 'strict' && (steps.advisory.outcome == 'success' || steps.advisory.outcome == 'failure') }}
         run: |
-          head -c 60000 "$ADVISORY_CHECK_SUMMARY" | iconv -c -f UTF-8 -t UTF-8 > "$ADVISORY_CHECK_SUMMARY.cut"
-          if ! cmp -s "$ADVISORY_CHECK_SUMMARY" "$ADVISORY_CHECK_SUMMARY.cut"; then
-            printf '\n(truncated)\n```\n' >> "$ADVISORY_CHECK_SUMMARY.cut"
-          fi
+          node tools/advisory-summary.ts clip "$ADVISORY_CHECK_SUMMARY" > "$ADVISORY_CHECK_SUMMARY.cut"
           gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID" \
             -f 'output[title]=Comparison with the baseline report' \
             -F "output[summary]=@$ADVISORY_CHECK_SUMMARY.cut"

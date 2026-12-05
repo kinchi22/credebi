@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { appendToSummaries } from './advisory-summary.ts';
 import { SPEC_ROOT } from './check-pr-isolation.ts';
 import {
   type LivenessReport,
@@ -433,9 +434,6 @@ if (import.meta.main) {
   const outcome = await runAdvisoryGroup({ cwd: process.cwd(), group, baseRef: values.base, config: values.config, baseline: values.baseline });
   (outcome.status === 0 ? console.log : console.error)(outcome.lines.join('\n'));
   const markdown = `### ${LABEL[group]}\n\n\`\`\`text\n${outcome.lines.join('\n')}\n\`\`\`\n`;
-  for (const variable of ['GITHUB_STEP_SUMMARY', 'ADVISORY_CHECK_SUMMARY']) {
-    const target = process.env[variable];
-    if (target !== undefined && target !== '') appendFileSync(target, markdown);
-  }
+  appendToSummaries(markdown);
   process.exit(outcome.status);
 }

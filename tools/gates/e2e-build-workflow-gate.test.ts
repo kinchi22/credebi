@@ -268,8 +268,7 @@ describe('the E2E build workflow', () => {
     expect(run).toContain('--method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID"');
     expect(run).toContain("'output[title]=");
     expect(run).toContain('output[summary]=@');
-    expect(run).toContain('iconv -c -f UTF-8 -t UTF-8');
-    expect(run).toContain('```');
+    expect(run).toContain('node tools/advisory-summary.ts clip "$ADVISORY_CHECK_SUMMARY" >');
     expect(field(stepNamed('Find the baseline report'), 'ADVISORY_CHECK_SUMMARY')).toBe(field(publish, 'ADVISORY_CHECK_SUMMARY'));
     expect(field(publish, 'CHECK_RUN_ID')).toBe('${{ job.check_run_id }}');
     expect(field(publish, 'continue-on-error')).toBe('true');
