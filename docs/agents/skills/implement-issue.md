@@ -106,9 +106,12 @@ commits go with it, without asking, as an Agent worktree is defined in
      It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
      `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
      looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
-     It returns the escalations below it finds, hard violations and judgement
-     calls reported separately, and the content of the `## Needs owner`
-     section.
+     When the base was merged into the branch since the recorded head, the
+     prompt names that merge commit, and the reviewer leaves out the changes the
+     base brought in (`git diff <merge>^1 <merge>` lists them) and reviews
+     only the Task's own changes. It returns any of the escalations below,
+     hard violations, requirements missing or wrong, and judgement calls, each
+     reported separately, and the content of the `## Needs owner` section.
 
    **Escalations.** Each of these is a hard stop, never a note:
    - weakened assertions;
