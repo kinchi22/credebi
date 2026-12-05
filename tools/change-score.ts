@@ -1038,6 +1038,7 @@ export function renderChangeReport(report: ChangeReport): string {
 export const LOCAL_BASE = 'origin/main';
 export const LOCAL_REPORT_DIR = 'reports/mutation-changed';
 export const LOCAL_STRYKER_JSON = `${LOCAL_REPORT_DIR}/mutation.json`;
+export const LOCAL_STRYKER_LOG = `${LOCAL_REPORT_DIR}/stryker.log`;
 export const LOCAL_CHANGE_REPORT_MARKDOWN = `${LOCAL_REPORT_DIR}/change-report.md`;
 export const LOCAL_CHANGE_REPORT_JSON = `${LOCAL_REPORT_DIR}/change-report.json`;
 

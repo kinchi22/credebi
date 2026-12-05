@@ -7,12 +7,11 @@ import {
   GATE_REPORTS_DIR,
   type GateStep,
   modeFor,
-  readTail,
   runSteps,
   type StepExecutor,
   stepsFor,
-  TAIL_LINES,
 } from '../run-gates';
+import { readTail, TAIL_LINES } from '../run-logged';
 import { REPO_ROOT, runGate } from './run-gate';
 
 const dirs: string[] = [];

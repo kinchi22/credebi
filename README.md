@@ -130,7 +130,9 @@ still runs.
 `pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate and blocks nothing: it
 prints the advisory Change score of local work, committed or not, against the
 merge base with `origin/main` (or `<ref>`), running Stryker over the changed
-files only and writing `reports/mutation-changed/`. It exits non-zero only when
+files only and writing `reports/mutation-changed/`. Stryker's own output goes to
+`reports/mutation-changed/stryker.log`, not the console; the summary names that
+file when Stryker ran, and a failed run prints the log's tail. It exits non-zero only when
 the run is incomplete or fails, never on a score. `--file <path>`, repeatable
 and never with `--base`, measures the named source files whole and prints their
 File score instead, for a change to tests alone. ADR-0033.

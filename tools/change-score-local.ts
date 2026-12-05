@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, statSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,6 +8,7 @@ import {
   LOCAL_CHANGE_REPORT_JSON,
   LOCAL_CHANGE_REPORT_MARKDOWN,
   LOCAL_REPORT_DIR,
+  LOCAL_STRYKER_LOG,
   LOCAL_STRYKER_JSON,
   TOLERATED_REGISTER,
   planLocalRun,
@@ -16,6 +16,7 @@ import {
   type ChangeReport,
   type DiffReader,
 } from './change-score.ts';
+import { readTail, runToLog, TAIL_LINES, withLogPath } from './run-logged.ts';
 import { findMergeBase, git } from './run-advisory-specs.ts';
 
 const cwd = process.cwd();
@@ -72,7 +73,7 @@ mkdirSync(LOCAL_REPORT_DIR, { recursive: true });
 const startedAt = Date.now();
 const elapsedMs = (): number => Date.now() - startedAt;
 
-const measure = (): ChangeReport => {
+const measure = async (): Promise<{ readonly report: ChangeReport; readonly strykerRan: boolean }> => {
   let strykerReport: string | undefined = JSON.stringify({ files: {} });
   if (plan.kind === 'run') {
     const config = `${LOCAL_REPORT_DIR}/stryker.config.json`;
@@ -81,28 +82,33 @@ const measure = (): ChangeReport => {
       JSON.stringify({
         ...stryker,
         mutate: plan.mutate,
-        reporters: ['progress', 'json'],
+        reporters: ['json'],
         jsonReporter: { fileName: LOCAL_STRYKER_JSON },
         thresholds: { high: stryker.thresholds.high, low: stryker.thresholds.low },
       }),
     );
-    const run = spawnSync('pnpm', ['exec', 'stryker', 'run', config], {
+    const { status } = await runToLog({
+      command: 'pnpm',
+      args: ['exec', 'stryker', 'run', config],
       cwd,
-      stdio: 'inherit',
-      shell: false,
+      log: LOCAL_STRYKER_LOG,
     });
-    if (run.status !== 0) {
+    if (status !== 0) {
+      console.error(readTail(LOCAL_STRYKER_LOG, TAIL_LINES));
       return {
-        state: 'incomplete',
-        scope: plan.scope,
-        measuresSurface: false,
-        reason: `Stryker failed with exit status ${String(run.status)}`,
-        elapsedMs: elapsedMs(),
+        strykerRan: true,
+        report: {
+          state: 'incomplete',
+          scope: plan.scope,
+          measuresSurface: false,
+          reason: `Stryker failed with exit status ${String(status)}`,
+          elapsedMs: elapsedMs(),
+        },
       };
     }
     strykerReport = existsSync(LOCAL_STRYKER_JSON) ? readFileSync(LOCAL_STRYKER_JSON, 'utf8') : undefined;
   }
-  return buildChangeReport({
+  const report = buildChangeReport({
     scope: plan.scope,
     measureSurface: false,
     report: strykerReport,
@@ -112,10 +118,12 @@ const measure = (): ChangeReport => {
     mutate: stryker.mutate,
     elapsedMs: elapsedMs(),
   });
+  return { report, strykerRan: plan.kind === 'run' };
 };
 
-const report = measure();
-const markdown = renderChangeReport(report);
+const { report, strykerRan } = await measure();
+const summary = renderChangeReport(report);
+const markdown = strykerRan ? withLogPath(summary, LOCAL_STRYKER_LOG) : summary;
 writeFileSync(LOCAL_CHANGE_REPORT_MARKDOWN, markdown);
 writeFileSync(LOCAL_CHANGE_REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
 console.log(markdown);
