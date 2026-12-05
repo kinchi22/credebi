@@ -21,6 +21,7 @@ import {
   postFromForm,
   searchLink,
 } from './entry-log-pages';
+import { PHONE, viewportOf } from './viewport';
 import { ENTRY_SEARCH_PATH, ENTRY_SEARCH_WITHOUT_QUERY } from './routes';
 
 const NEWEST = BULK_SIZE - 1;
@@ -188,13 +189,18 @@ test('keeps a held-open Multi-line Entry from a later Log page open when more En
   await loadNext(page, LOG_PAGE, 2 * LOG_PAGE);
   const entry = listedEntry(page, FAR_DOWN_MULTI_LINE.memo);
   await expect(entry).toHaveCount(1);
+  const desktop = viewportOf(page);
+  await page.setViewportSize(PHONE);
+  await entry.scrollIntoViewIfNeeded();
   await chevron(entry, FAR_DOWN_MULTI_LINE).click();
   await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
 
   await loadNext(page, 2 * LOG_PAGE, 3 * LOG_PAGE);
   await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
 
+  await page.setViewportSize(desktop);
   await postFromForm(page, posted);
+  await page.setViewportSize(PHONE);
   await expect(shownEntries(page)).toHaveCount(3 * LOG_PAGE + 1);
   await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
 });
