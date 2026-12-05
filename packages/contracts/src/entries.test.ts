@@ -9,6 +9,7 @@ import {
   entryIdSchema,
   entryLineSchema,
   entryLogInputSchema,
+  entryLogSchema,
   loggedEntrySchema,
   incomeStatementSchema,
   offeredTitleSchema,
@@ -1073,6 +1074,12 @@ describe('toLoggedEntry', () => {
     expect(logged.createdAt).toBe('2026-09-15T00:30:00.000Z');
     expect(loggedEntrySchema.safeParse(logged).success).toBe(true);
   });
+
+  it('is a contract that refuses an Entry without the instant it was entered', () => {
+    const { enteredAt: _enteredAt, ...withoutIt } = toLoggedEntry(entry);
+
+    expect(loggedEntrySchema.safeParse(withoutIt).success).toBe(false);
+  });
 });
 
 describe('entryLogInputSchema', () => {
@@ -1089,5 +1096,17 @@ describe('entryLogInputSchema', () => {
     expect(
       entryLogInputSchema.safeParse({ after: { enteredAt: '2026-09-14T00:00:00.000Z', id: 'x' } }).success,
     ).toBe(false);
+  });
+});
+
+describe('entryLogSchema', () => {
+  it.each(['more', 'end'])('accepts the end %s', (end) => {
+    expect(entryLogSchema.safeParse({ entries: [], end }).success).toBe(true);
+  });
+
+  it('refuses an end that is not more or end, and a log missing its entries or its end', () => {
+    expect(entryLogSchema.safeParse({ entries: [], end: 'limit' }).success).toBe(false);
+    expect(entryLogSchema.safeParse({ entries: [] }).success).toBe(false);
+    expect(entryLogSchema.safeParse({ end: 'end' }).success).toBe(false);
   });
 });

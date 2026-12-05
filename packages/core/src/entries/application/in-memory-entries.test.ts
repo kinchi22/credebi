@@ -176,4 +176,36 @@ describe('inMemoryEntries entryLog', () => {
 
     expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([1]);
   });
+
+  it('keeps an older entry whose id is larger than the cursor id', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(9, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, stamped(2, '2026-10-01T11:00:00.000Z'));
+
+    const log = await entries.entryLog(ADA, {
+      after: {
+        enteredAt: new Date('2026-10-01T11:00:00.000Z'),
+        id: '01920000-0000-7000-8000-000000000002' as EntryId,
+      },
+      count: 10,
+    });
+
+    expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([9]);
+  });
+
+  it('leaves out a newer entry whose id is smaller than the cursor id', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(1, '2026-10-01T11:00:00.000Z'));
+    await entries.save(ADA, stamped(5, '2026-10-01T10:00:00.000Z'));
+
+    const log = await entries.entryLog(ADA, {
+      after: {
+        enteredAt: new Date('2026-10-01T10:00:00.000Z'),
+        id: '01920000-0000-7000-8000-000000000005' as EntryId,
+      },
+      count: 10,
+    });
+
+    expect(isOk(log) && log.value.entries).toEqual([]);
+  });
 });
