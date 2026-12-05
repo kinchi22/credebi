@@ -31,7 +31,10 @@ the base branch for your Task and the `gh` commands.
    and every push, check that `git rev-parse --show-toplevel` is your worktree
    and `git branch --show-current` is your Task's branch. On a mismatch change
    nothing and return it to the Driver.
-6. **Gate.** `pnpm gates` passes. A specs Task passes
+6. **Gate.** `pnpm gates:local` passes. It is `pnpm gates` without the full
+   mutation run and the verification that reads its report, which CI's required
+   `Mutation testing` job runs; the pull request body says the full mutation run
+   was left to CI. A specs Task passes
    `pnpm verify:gates:e2e` too: every spec fails against an empty page.
 7. **Measure.** After the gates pass and before the pull request opens, run
    `pnpm test:mutation:changed --base origin/<base>` and read its Change score
@@ -41,7 +44,7 @@ the base branch for your Task and the `gh` commands.
    until it is met. A survived or no-coverage mutant you leave needs a reason:
    an equivalent mutant no test can kill, or behaviour outside the Task. Not
    applicable passes. Nothing blocks on the score. When this step changes any
-   file, run `pnpm gates` again before opening.
+   file, run `pnpm gates:local` again before opening.
 8. **Open.** Push and open the pull request into the base branch. The title is
    the change in the imperative, as the log reads. Write the body with the `pr`
    Skill. Its Merge Danger names every owned path in the diff and why the owner
