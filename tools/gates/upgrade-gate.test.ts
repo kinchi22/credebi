@@ -1,0 +1,241 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { languageSchema } from '@repo/contracts';
+import { describe, expect, it } from 'vitest';
+import { REPO_ROOT } from './run-gate';
+import {
+  describeParameters,
+  journalOf,
+  journalUpTo,
+  languagesOf,
+  linesAfterLast,
+  pendingAfter,
+  plan,
+  scenariosOf,
+  summarize,
+  UPGRADE_REFERENCE_DATE,
+  UPGRADE_SEED,
+  type Parameters,
+  type StepOutcome,
+} from '../upgrade-report';
+
+const base = (step: 'checkout' | 'install' | 'migration' | 'seed', status: number, output = ''): StepOutcome => ({
+  half: 'base',
+  step,
+  status,
+  output,
+});
+
+const head = (migrations: string | readonly string[], status: number, output = ''): StepOutcome => ({
+  half: 'head',
+  migrations: typeof migrations === 'string' ? [migrations] : migrations,
+  status,
+  output,
+});
+
+describe('plan', () => {
+  it('passes at once when nothing under the migrations folder differs', () => {
+    expect(plan(['apps/web/app/page.tsx', 'packages/db/src/schema.ts']).run).toBe(false);
+    expect(plan([]).run).toBe(false);
+  });
+
+  it('runs for a new migration or a changed journal', () => {
+    expect(plan(['packages/db/drizzle/0016_new.sql']).run).toBe(true);
+    expect(plan(['packages/db/drizzle/meta/_journal.json']).run).toBe(true);
+  });
+
+  it('does not run for a path that only starts like the migrations folder', () => {
+    expect(plan(['packages/db/drizzle-kit/config.ts', 'packages/db/drizzle.config.ts']).run).toBe(false);
+  });
+
+  it('names the files that made it run', () => {
+    expect(plan(['packages/db/drizzle/0016_new.sql']).reason).toContain('0016_new.sql');
+  });
+});
+
+describe('summarize', () => {
+  it('passes when every step succeeded', () => {
+    const report = summarize([base('install', 0), base('migration', 0), base('seed', 0), head('0016_new', 0)]);
+
+    expect(report.passed).toBe(true);
+    expect(report.text).toContain('0016_new');
+  });
+
+  it('passes with no head migration to apply', () => {
+    expect(summarize([base('install', 0), base('migration', 0), base('seed', 0)]).passed).toBe(true);
+  });
+
+  it.each(['checkout', 'install', 'migration', 'seed'] as const)('says the base half failed at its %s', (step) => {
+    const report = summarize([base('install', 0), base(step, 1, 'the base broke')]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('base half failed');
+    expect(report.text).toContain(step);
+    expect(report.text).toContain('the base broke');
+  });
+
+  it('names the head migration that failed and its error', () => {
+    const report = summarize([
+      base('install', 0),
+      base('migration', 0),
+      base('seed', 0),
+      head('0016_ok', 0),
+      head('0017_bad', 3, 'column "x" contains null values'),
+    ]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('0017_bad');
+    expect(report.text).toContain('column "x" contains null values');
+    expect(report.text).not.toContain('base half failed');
+    expect(report.text).not.toContain('0016_ok');
+  });
+
+  it('reports the first failure when several steps failed', () => {
+    const report = summarize([base('install', 1, 'first'), base('seed', 1, 'second')]);
+
+    expect(report.text).toContain('first');
+    expect(report.text).not.toContain('second');
+  });
+
+  it('keeps the end of a long error, where the cause is', () => {
+    const report = summarize([head('0017_bad', 1, `${'x'.repeat(10_000)}the cause`)]);
+
+    expect(report.text).toContain('the cause');
+    expect(report.text.length).toBeLessThan(5000);
+  });
+});
+
+it('names no migration when none could be isolated as the failing one', () => {
+  const report = summarize([head([], 1, 'the read failed')]);
+
+  expect(report.passed).toBe(false);
+  expect(report.text).toContain('The head migrations could not be applied');
+  expect(report.text).not.toContain('The head migration ');
+  expect(report.text).toContain('the read failed');
+});
+
+describe('journalUpTo', () => {
+  const journal = JSON.stringify({
+    version: '7',
+    entries: [{ tag: '0000_a', when: 1 }, { tag: '0001_b', when: 2 }, { tag: '0002_c', when: 3 }],
+  });
+
+  it('cuts the journal after the named entry and keeps the rest of it', () => {
+    const cut = JSON.parse(journalUpTo(journal, '0001_b')) as { version: string };
+
+    expect(journalOf(journalUpTo(journal, '0001_b')).map((entry) => entry.tag)).toEqual(['0000_a', '0001_b']);
+    expect(cut.version).toBe('7');
+  });
+
+  it('keeps every entry when the tag is not in the journal', () => {
+    expect(journalOf(journalUpTo(journal, 'nope'))).toHaveLength(3);
+  });
+});
+
+describe('linesAfterLast', () => {
+  it('keeps only what follows the last marker', () => {
+    expect(linesAfterLast('a\nMARK\nb\nMARK\nc\nd', 'MARK')).toBe('c\nd');
+  });
+
+  it('keeps everything when the marker never appears', () => {
+    expect(linesAfterLast('a\nb', 'MARK')).toBe('a\nb');
+  });
+});
+
+describe('the base-source readers at this commit', () => {
+  it('list the same Scenarios and versions as the seeder', async () => {
+    const source = readFileSync(path.join(REPO_ROOT, 'packages', 'seeder', 'src', 'scenario.ts'), 'utf8');
+    const module = (await import(path.join(REPO_ROOT, 'packages', 'seeder', 'src', 'scenario.ts'))) as {
+      SCENARIOS: Record<string, { version: number; routine: boolean }>;
+    };
+
+    expect(scenariosOf(source)).toEqual(
+      Object.entries(module.SCENARIOS).map(([name, traits]) => ({
+        name,
+        version: traits.version,
+        routine: traits.routine,
+      })),
+    );
+  });
+
+  it('list the same Languages as the contract', () => {
+    const source = readFileSync(path.join(REPO_ROOT, 'packages', 'contracts', 'src', 'settings.ts'), 'utf8');
+
+    expect(languagesOf(source)).toEqual(languageSchema.options);
+  });
+});
+
+const SCENARIO_SOURCE = `export const SCENARIOS = {
+  empty: { version: 1, routine: true, sized: false },
+  typical: { version: 3, routine: true, sized: false },
+  large: { version: 2, routine: false, sized: true },
+} as const;`;
+
+describe('what is read from the base commit', () => {
+  it('lists the Scenarios with their versions and whether they are routine', () => {
+    expect(scenariosOf(SCENARIO_SOURCE)).toEqual([
+      { name: 'empty', version: 1, routine: true },
+      { name: 'typical', version: 3, routine: true },
+      { name: 'large', version: 2, routine: false },
+    ]);
+  });
+
+  it('lists the Languages', () => {
+    expect(languagesOf("export const languageSchema = z.enum(['en', 'ko', 'ja']);")).toEqual(['en', 'ko', 'ja']);
+  });
+
+  it('finds nothing in a source it does not recognise', () => {
+    expect(scenariosOf('')).toEqual([]);
+    expect(languagesOf('')).toEqual([]);
+  });
+
+  it('reads the journal, and the entries later than the last applied one are pending', () => {
+    const entries = journalOf(
+      JSON.stringify({ entries: [{ tag: '0000_a', when: 10 }, { tag: '0001_b', when: 20 }, { tag: 'bad' }] }),
+    );
+
+    expect(entries).toEqual([
+      { tag: '0000_a', when: 10 },
+      { tag: '0001_b', when: 20 },
+    ]);
+    expect(pendingAfter(entries, 10)).toEqual(['0001_b']);
+    expect(pendingAfter(entries, 0)).toEqual(['0000_a', '0001_b']);
+    expect(pendingAfter(entries, 20)).toEqual([]);
+  });
+});
+
+describe('describeParameters', () => {
+  const parameters: Parameters = {
+    base: 'a'.repeat(40),
+    head: 'b'.repeat(40),
+    seed: UPGRADE_SEED,
+    referenceDate: UPGRADE_REFERENCE_DATE,
+    scenarios: [
+      { name: 'typical', version: 3, routine: true },
+      { name: 'large', version: 1, routine: false },
+    ],
+    languages: ['en', 'ko', 'ja'],
+  };
+
+  it('prints what a failure needs to be reproduced', () => {
+    const text = describeParameters(parameters);
+
+    expect(text).toContain('a'.repeat(40));
+    expect(text).toContain('b'.repeat(40));
+    expect(text).toContain('Seed: 1');
+    expect(text).toContain('Reference date: 2026-01-15');
+    expect(text).toContain('typical (version 3)');
+    expect(text).toContain('Languages: en, ko, ja');
+  });
+
+  it('leaves out the Scenario the check does not seed', () => {
+    expect(describeParameters(parameters)).not.toContain('large');
+  });
+
+  it('says so when the base commit could not be read', () => {
+    const text = describeParameters({ ...parameters, scenarios: [], languages: [] });
+
+    expect(text).toContain('Scenarios: could not be read');
+    expect(text).toContain('Languages: could not be read');
+  });
+});

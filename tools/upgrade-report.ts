@@ -1,0 +1,158 @@
+import { MIGRATIONS_ROOT, migrationsAmong } from './find-pending-migrations.ts';
+
+export const UPGRADE_SEED = 1;
+
+export const UPGRADE_REFERENCE_DATE = '2026-01-15';
+
+export type Plan = {
+  readonly run: boolean;
+  readonly reason: string;
+};
+
+export function plan(changed: readonly string[]): Plan {
+  const migrations = migrationsAmong(changed);
+  if (migrations.length === 0) {
+    return {
+      run: false,
+      reason: `Nothing under ${MIGRATIONS_ROOT} differs between base and head, so there is nothing to upgrade.`,
+    };
+  }
+  return {
+    run: true,
+    reason: [
+      `${String(migrations.length)} file(s) under ${MIGRATIONS_ROOT} differ between base and head:`,
+      ...migrations.map((file) => `  ${file}`),
+    ].join('\n'),
+  };
+}
+
+export type BaseStep = 'checkout' | 'install' | 'migration' | 'seed';
+
+export type StepOutcome =
+  | {
+      readonly half: 'base';
+      readonly step: BaseStep;
+      readonly status: number;
+      readonly output: string;
+    }
+  | {
+      readonly half: 'head';
+      readonly migrations: readonly string[];
+      readonly status: number;
+      readonly output: string;
+    };
+
+export type Scenario = {
+  readonly name: string;
+  readonly version: number;
+  readonly routine: boolean;
+};
+
+export type Parameters = {
+  readonly base: string;
+  readonly head: string;
+  readonly seed: number;
+  readonly referenceDate: string;
+  readonly scenarios: readonly Scenario[];
+  readonly languages: readonly string[];
+};
+
+export type Report = {
+  readonly passed: boolean;
+  readonly text: string;
+};
+
+export type JournalEntry = {
+  readonly tag: string;
+  readonly when: number;
+};
+
+const SCENARIO_ENTRY = /(\w+):\s*\{\s*version:\s*(\d+),\s*routine:\s*(true|false)/g;
+
+const LANGUAGE_LIST = /languageSchema\s*=\s*z\.enum\(\[([^\]]*)\]\)/;
+
+export function scenariosOf(source: string): readonly Scenario[] {
+  return [...source.matchAll(SCENARIO_ENTRY)].map(([, name = '', version = '0', routine = 'false']) => ({
+    name,
+    version: Number(version),
+    routine: routine === 'true',
+  }));
+}
+
+export function languagesOf(source: string): readonly string[] {
+  const list = LANGUAGE_LIST.exec(source)?.[1] ?? '';
+  return [...list.matchAll(/'([^']+)'/g)].map(([, language = '']) => language);
+}
+
+export function journalOf(journal: string): readonly JournalEntry[] {
+  const parsed: unknown = JSON.parse(journal);
+  const entries: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'entries') : undefined;
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((entry: unknown) => {
+    const tag: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'tag') : undefined;
+    const when: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'when') : undefined;
+    return typeof tag === 'string' && typeof when === 'number' ? [{ tag, when }] : [];
+  });
+}
+
+export const pendingAfter = (entries: readonly JournalEntry[], lastApplied: number): readonly string[] =>
+  entries.filter((entry) => entry.when > lastApplied).map((entry) => entry.tag);
+
+export function journalUpTo(journal: string, tag: string): string {
+  const parsed: unknown = JSON.parse(journal);
+  const entries: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'entries') : undefined;
+  const all = Array.isArray(entries) ? (entries as readonly unknown[]) : [];
+  const cut = all.findIndex((entry) => typeof entry === 'object' && entry !== null && Reflect.get(entry, 'tag') === tag);
+  return JSON.stringify({ ...(parsed as object), entries: cut < 0 ? all : all.slice(0, cut + 1) }, null, 2);
+}
+
+export function linesAfterLast(text: string, marker: string): string {
+  const all = text.split('\n');
+  const at = all.findLastIndex((line) => line.includes(marker));
+  return all.slice(at + 1).join('\n');
+}
+
+const TAIL_CHARACTERS = 4000;
+
+const tail = (output: string): string => output.trim().slice(-TAIL_CHARACTERS);
+
+const UNREAD = 'could not be read from the base commit';
+
+export function describeParameters(parameters: Parameters): string {
+  const routine = parameters.scenarios.filter((scenario) => scenario.routine);
+  return [
+    `Base commit: ${parameters.base}`,
+    `Head commit: ${parameters.head}`,
+    `Seed: ${String(parameters.seed)}`,
+    `Reference date: ${parameters.referenceDate}`,
+    `Scenarios: ${routine.length === 0 ? UNREAD : routine.map((scenario) => `${scenario.name} (version ${String(scenario.version)})`).join(', ')}`,
+    `Languages: ${parameters.languages.length === 0 ? UNREAD : parameters.languages.join(', ')}`,
+  ].join('\n');
+}
+
+const describeFailure = (outcome: StepOutcome): string => {
+  if (outcome.half === 'base') {
+    return `The base half failed at its ${outcome.step}, so the head's migrations were not tried.\n${tail(outcome.output)}`;
+  }
+  const [only] = outcome.migrations;
+  const named =
+    only === undefined
+      ? 'The head migrations could not be applied.'
+      : `The head migration ${only} failed.`;
+  return `${named}\n${tail(outcome.output)}`;
+};
+
+export function summarize(outcomes: readonly StepOutcome[]): Report {
+  const failure = outcomes.find((outcome) => outcome.status !== 0);
+  if (failure !== undefined) {
+    return { passed: false, text: `Migration upgrade FAILED. ${describeFailure(failure)}` };
+  }
+  const migrations = outcomes.flatMap((outcome) => (outcome.half === 'head' ? outcome.migrations : []));
+  return {
+    passed: true,
+    text:
+      migrations.length === 0
+        ? 'Migration upgrade passed: the base half succeeded and the head had no pending migration to apply.'
+        : `Migration upgrade passed: applied ${migrations.join(', ')} to the seeded books.`,
+  };
+}

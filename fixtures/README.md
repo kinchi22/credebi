@@ -83,6 +83,7 @@ the test-collection gate excludes this directory too.
 | `server-only/client-imports-server.tsx`     | build (server-only)                         |
 | `mutation/`                                 | Stryker threshold                           |
 | `migration/schema-with-a-table.ts`          | migration drift (`pnpm db:drift`)           |
+| `migration/upgrade-not-null-column.sql`     | migration upgrade (`pnpm verify:gates:upgrade`) |
 | `e2e-liveness/no-assertions.spec.ts`        | E2E liveness (passes against an empty page) |
 | `e2e-liveness/browser-failure.spec.ts`      | E2E liveness (browser never launches)       |
 | `e2e-projects/tagged.spec.ts`               | Playwright projects (listed in mobile WebKit as well as Chromium) |

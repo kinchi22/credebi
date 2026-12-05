@@ -203,6 +203,10 @@ jobs:
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:migration
 
+      - name: Migration upgrade fixture
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        run: pnpm verify:gates:upgrade
+
       # ADR-0006. The specs against an empty page, where every one of them must
       # fail on a line of its own. Here rather than in `E2E build` so it runs on
       # every pull request, including the one that lands a spec on a milestone:

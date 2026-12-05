@@ -1,0 +1,101 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+const COMMAND = path.join(REPO_ROOT, 'tools', 'test-upgrade.ts');
+const FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-not-null-column.sql');
+const UPGRADE_TIMEOUT = 600_000;
+
+const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-upgrade-test-'));
+
+afterAll(() => {
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+type Outcome = { readonly status: number; readonly output: string };
+
+const upgrade = (...args: readonly string[]): Outcome => {
+  const result = spawnSync(process.execPath, [COMMAND, ...args], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    shell: false,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return { status: result.status ?? -1, output: `${result.stdout}${result.stderr}` };
+};
+
+describe('pnpm test:upgrade', () => {
+  it('passes at once, without seeding, when no migration is pending', () => {
+    const outcome = upgrade('--base', 'HEAD');
+
+    expect(outcome.status).toBe(0);
+    expect(outcome.output).toContain('nothing to upgrade');
+    expect(outcome.output).not.toContain('base install');
+  });
+
+  it(
+    'applies a clean pending migration to books seeded by the base commit',
+    () => {
+      const clean = path.join(scratch, '9999_clean_column.sql');
+      writeFileSync(clean, 'ALTER TABLE "entries" ADD COLUMN "clean_probe" text;\n');
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean);
+
+      expect(outcome.output).toMatch(/Scenarios: .*typical \(version \d+\)/);
+      expect(outcome.output).toContain('Languages: en, ko, ja');
+      expect(outcome.output).toContain('Seed: 1');
+      expect(outcome.output).toContain('Reference date: 2026-01-15');
+      expect(outcome.output).not.toContain('large (version');
+      for (const scenario of ['empty', 'typical', 'edge', 'complex']) {
+        expect(outcome.output).toContain(`Scenario: ${scenario} (version`);
+      }
+      for (const language of ['en', 'ko', 'ja']) {
+        expect(outcome.output).toContain(`Language: ${language}`);
+        expect(outcome.output).toContain(`Created Seed User seed-complex-${language}.`);
+      }
+      expect(outcome.output).not.toContain('Scenario: large');
+      expect(outcome.output).toContain('Migration upgrade passed');
+      expect(outcome.status).toBe(0);
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'fails a pending migration that cannot apply to the seeded books, naming it and its error',
+    () => {
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', FIXTURE);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('upgrade-not-null-column');
+      expect(outcome.output).toContain('contains null values');
+      expect(outcome.output).toContain('Languages: en, ko, ja');
+      expect(outcome.output).not.toContain('base half failed');
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'names the second of two pending migrations when it is the one that fails',
+    () => {
+      const clean = path.join(scratch, 'first_clean_column.sql');
+      writeFileSync(clean, 'ALTER TABLE "entries" ADD COLUMN "first_probe" text;\n');
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean, '--extra-migration', FIXTURE);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('The head migration 0017_upgrade-not-null-column failed.');
+      expect(outcome.output).toContain('contains null values');
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it('fails when the base commit does not exist', () => {
+    const outcome = upgrade('--base', 'no-such-commit-anywhere');
+
+    expect(outcome.status).not.toBe(0);
+    expect(outcome.output).toContain('no-such-commit-anywhere');
+  });
+});
