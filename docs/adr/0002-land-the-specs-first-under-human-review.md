@@ -6,7 +6,7 @@
 **Amended:** 2026-09-25, PR #121
 **Amended:** 2026-09-29, PR #139
 **Amended:** 2026-11-15, PR #716
-**Amended:** 2026-12-05, ADR-0038
+**Amended:** 2026-12-05, PR #1116
 
 ## Problem
 
@@ -59,9 +59,9 @@ logic put in `packages/core` is as much a behaviour as logic put in
 
 ### The surface
 
-On top of the approval, three paths are owned:
+On top of the approval, these paths are owned (ADR-0038 later took `e2e/**`
+off the list and put every Spec correction under a required check):
 
-- `e2e/**` -- the requirements, stated as executable specs.
 - `packages/db/drizzle/**` -- an applied migration is the one change a later fix
   cannot undo.
 - `.github/**` -- the gates, and the ownership list itself.
@@ -85,16 +85,16 @@ behaviour it describes, on a milestone branch:
    states an acceptance criterion the app does not yet meet. A Feature states
    one or more criteria.
 2. The specs of every criterion the Feature states land on it first, in one
-   pull request of their own, which the owner reviews because `e2e/**` is in
-   its diff. One review covers every criterion: the owner's attention is the
-   scarce resource, and a pull request per criterion would spend it again for
-   each. A criterion the app already meets is stated there too, green on
+   pull request of their own, which the Driver reviews against the Feature
+   (ADR-0038). One review covers every criterion: attention is the scarce
+   resource, and a pull request per criterion would spend it again for each. A criterion the app already meets is stated there too, green on
    arrival.
 3. Feature branches target the milestone. They carry no owned path, so they
    merge without a human -- and they may not touch `e2e/**`, which is what the
    isolation rule below enforces. A spec that turns out to be wrong is corrected
-   in its own pull request onto the milestone, reviewed like the first one; for
-   a Feature with no milestone, that pull request goes to `main`.
+   in its own pull request onto the milestone, a Spec correction the owner
+   approves (ADR-0038); for a Feature with no milestone, that pull request goes
+   to `main`.
 4. `main` is merged into the milestone only when the milestone needs something
    from it, and not by pull request: every pull request onto a milestone is
    squashed, and a squashed sync leaves the first later edit to a file it
@@ -108,7 +108,7 @@ behaviour it describes, on a milestone branch:
 A Feature whose every criterion the app already meets has no behaviour to
 build, so it has no milestone branch. Its specs go to `main` green, in a pull
 request of their own that touches `e2e/**` alone: the isolation rule holds, the
-owner reviews it as code owner, and `E2E build` is required on it as on every
+owner approves it as every pull request into `main`, and `E2E build` is required on it as on every
 pull request into `main`. This is not the specs-onto-`main` route rejected
 below. Those specs wait red or skipped for behaviour still to come; these are
 green when they land, because the behaviour is already there.
@@ -154,9 +154,9 @@ The requirement is agreed before the code exists, which is the point, and the
 red specs on a milestone branch are its progress bar. Nothing else in this
 repository shows how much of a criterion is done.
 
-The human's leverage sits in two places: the spec, and the trunk. Feature pull
+The human's leverage sits in two places: the spec correction, and the trunk. Feature pull
 requests onto a milestone merge with no approval at all, by design -- what they
-may do was decided when the spec was approved, and what they may not do, touch
+may do was decided when the spec was agreed, and what they may not do, touch
 the spec, is checked rather than reviewed. A migration is the exception, because
 CODEOWNERS matches paths, not branches: a feature pull request carrying one
 still needs the owner, even onto a milestone.
@@ -205,8 +205,7 @@ Five limits, stated rather than discovered:
 - The exemption keys on a branch name, so an agent can create a
   `milestone/<name>` branch that already contains specs and behaviour together
   and open it against `main` with the isolation check switched off. What stands
-  behind that is the owner's approval: the specs are in the diff, so CODEOWNERS
-  requests it.
+  behind that is the owner's approval of every pull request into `main`.
 - `GET /pulls/{number}/files` returns at most 3000 files. A larger pull request
   would be checked against a truncated list, which the empty-list guard does not
   catch. The fix, if anything ever approaches it, is to compare the list against

@@ -122,8 +122,8 @@ after Promotion (`promoted-production-smoke.yml`). A spec that writes stays
 untagged and runs in `E2E build` only: Production becomes the owner's real
 books, and these jobs hold a deployment bypass secret rather than a database
 credential, so they could not clean up after themselves. The tag is a claim a
-person makes and no gate checks it, so review of `e2e/` is where a wrongly
-tagged write is caught.
+person makes and no gate checks it, so the Driver's review of the
+specs is where a wrongly tagged write is caught.
 
 Each run tests a deployment with the specs of the commit it was built from,
 and first makes the deployment name itself through `health.get`'s

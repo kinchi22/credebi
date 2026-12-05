@@ -379,13 +379,11 @@ the same list said twice, and `tools/gates/review-surface-gate.test.ts` fails
 when they stop agreeing. They disagreed until ADR-0002, and what fell through
 the gap was `e2e/`.
 
-`e2e/` is owned by a check rather than a path. A **Spec correction** is a pull
-request onto a `milestone/**` branch that changes `e2e/` after that milestone's
-specs have landed, and the `Spec correction` check fails it until the owner has
-approved its current head. A milestone's first specs pull request is never one:
-the Driver reviews it against the Feature, and it merges without the owner. A
-pull request into `main` is outside the check, since it needs an approval
-anyway. ADR-0038.
+`e2e/` is owned by a check rather than a path: the `Spec correction` check fails
+a Spec correction until the owner has approved its current head. A milestone's
+first specs pull request is not one: the Driver reviews it against the Feature,
+and it merges without the owner. A pull request into `main` is outside the
+check, since it needs an approval anyway. ADR-0038.
 
 Ownership does two different jobs depending on where a pull request lands. Into
 `main`, where an approval is required anyway, it decides *whose*: a change under
@@ -426,7 +424,7 @@ its own pull request onto the milestone, a Spec correction the owner approves;
 for a Feature with no milestone, that pull request goes to `main`.
 
 Nothing forces product code through this route. A pull request straight into
-`main` is allowed and sometimes right -- a spec correction, a tooling change, a
+`main` is allowed and sometimes right -- a fix to a spec, a tooling change, a
 fix with no criterion behind it. What stops a behaviour from arriving with no
 specification is the approval on that pull request, not a rule about paths.
 
