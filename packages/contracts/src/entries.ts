@@ -130,7 +130,10 @@ export type EntryLogCursorInput = z.infer<typeof entryLogCursorSchema>;
 export const entryLogShownSchema = z.number().int().nonnegative();
 
 export const entryLogInputSchema = z
-  .object({ after: entryLogCursorSchema.optional(), shown: entryLogShownSchema.default(0) })
+  .union([
+    z.strictObject({ through: entryLogCursorSchema }),
+    z.strictObject({ after: entryLogCursorSchema.optional(), shown: entryLogShownSchema.default(0) }),
+  ])
   .optional();
 
 export type EntryLogInput = z.infer<typeof entryLogInputSchema>;

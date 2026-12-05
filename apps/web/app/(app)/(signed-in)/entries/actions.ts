@@ -88,3 +88,17 @@ export async function loadEntryLog(after: unknown, shown: unknown): Promise<Entr
     return { outcome: 'failed' };
   }
 }
+
+export async function rereadEntryLog(through: unknown): Promise<EntryLogLoad> {
+  const cursor = entryLogCursorSchema.safeParse(through);
+  if (!cursor.success) {
+    return { outcome: 'failed' };
+  }
+
+  try {
+    const log = await createCaller(await createContext()).entries.log({ through: cursor.data });
+    return { outcome: 'loaded', entries: log.entries, end: log.end };
+  } catch {
+    return { outcome: 'failed' };
+  }
+}

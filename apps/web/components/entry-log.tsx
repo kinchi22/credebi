@@ -16,12 +16,15 @@ export type EntryLogLoad =
 
 export type LoadEntryLogAction = (after: EntryLogCursorInput, shown: number) => Promise<EntryLogLoad>;
 
+export type RereadEntryLogAction = (through: EntryLogCursorInput) => Promise<EntryLogLoad>;
+
 export type EntryLogProps = {
   readonly entries: readonly LoggedEntry[];
   readonly end: EntryLogEnd;
   readonly limit: number;
   readonly controls: EntryControls;
   readonly loadMore: LoadEntryLogAction;
+  readonly reread: RereadEntryLogAction;
 };
 
 type Phase = 'idle' | 'loading' | 'failed';
@@ -30,9 +33,10 @@ type Announcement = 'none' | 'loaded' | 'limit';
 
 const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entry.enteredAt, id: entry.id });
 
-export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadMore }: EntryLogProps): ReactNode {
+export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadMore, reread }: EntryLogProps): ReactNode {
   const t = useTranslations();
-  const [shownFrom, setShownFrom] = useState(first);
+  const initial = useRef(first);
+  const shownRef = useRef(first);
   const [entries, setEntries] = useState(first);
   const [end, setEnd] = useState(firstEnd);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -41,18 +45,45 @@ export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadM
   const button = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
 
-  if (shownFrom !== first) {
-    setShownFrom(first);
-    setEntries(first);
-    setEnd(firstEnd);
-    setPhase('idle');
-    setAnnouncement('none');
-  }
+  useEffect(() => {
+    shownRef.current = entries;
+  }, [entries]);
 
   useEffect(() => {
     current.current = first;
     inFlight.current = false;
-  }, [first]);
+    if (initial.current === first) {
+      return undefined;
+    }
+    const through = shownRef.current.at(-1);
+    if (through === undefined) {
+      setEntries(first);
+      setEnd(firstEnd);
+      setPhase('idle');
+      setAnnouncement('none');
+      return undefined;
+    }
+    let superseded = false;
+    const run = async (): Promise<void> => {
+      let result: EntryLogLoad;
+      try {
+        result = await reread(cursorOf(through));
+      } catch {
+        result = { outcome: 'failed' };
+      }
+      if (superseded) {
+        return;
+      }
+      setEntries(result.outcome === 'loaded' ? result.entries : first);
+      setEnd(result.outcome === 'loaded' ? result.end : firstEnd);
+      setPhase('idle');
+      setAnnouncement('none');
+    };
+    void run();
+    return () => {
+      superseded = true;
+    };
+  }, [first, firstEnd, reread]);
 
   const last = entries.at(-1);
 

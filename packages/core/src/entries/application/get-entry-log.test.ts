@@ -11,6 +11,7 @@ import {
 } from '@repo/contracts';
 import { SIGNED_OUT } from '../../auth/domain/auth-context';
 import { makeEntry, type Entry } from '../domain/entry';
+import { makeReversal } from '../domain/reversal';
 import { type EntryRepository } from '../ports/entry-repository';
 import { createGetEntryLog } from './get-entry-log';
 import { inMemoryEntries } from './in-memory-entries';
@@ -223,5 +224,118 @@ describe('createGetEntryLog', () => {
     );
 
     expect(log).toEqual(ok({ entries: [], end: 'limit' }));
+  });
+
+  describe('reread through a cursor', () => {
+    const reverse = async (entries: EntryRepository, original: Entry, n: number): Promise<void> => {
+      await entries.saveReversal(
+        ADA,
+        makeReversal(original, {
+          id: `01920000-0000-7000-8000-${String(n).padStart(12, '0')}` as EntryId,
+          createdAt: new Date('2026-12-01T00:00:00.000Z'),
+          enteredAt: new Date('2026-12-01T00:00:00.000Z'),
+        }),
+      );
+    };
+    const through = (logged: Entry | undefined): { through: { enteredAt: Date; id: EntryId } } => ({
+      through: { enteredAt: logged?.enteredAt ?? new Date(0), id: logged?.id ?? ('' as EntryId) },
+    });
+
+    it('answers every entry down to and including the cursor and says more exist', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[74]));
+
+      expect(log).toEqual(ok({ entries: newestFirst.slice(0, 75), end: 'more' }));
+    });
+
+    it('puts a posted entry on top', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+      const posted = entry(900, '2026-10-01T00:00:00.000Z');
+      await entries.save(ADA, posted);
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[49]));
+
+      expect(log).toEqual(ok({ entries: [posted, ...newestFirst.slice(0, 50)], end: 'more' }));
+    });
+
+    it('shows the replacement of a Correction where the entry it replaced was', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+      const replaced = newestFirst[10];
+      const replacement = entry(901, replaced?.enteredAt.toISOString() ?? '');
+      if (replaced !== undefined) {
+        await reverse(entries, replaced, 9001);
+      }
+      await entries.save(ADA, replacement);
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[49]));
+
+      expect(log).toEqual(
+        ok({
+          entries: newestFirst.slice(0, 50).map((logged) => (logged === replaced ? replacement : logged)),
+          end: 'more',
+        }),
+      );
+    });
+
+    it('leaves out an entry that was reversed', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+      const reversed = newestFirst[20];
+      if (reversed !== undefined) {
+        await reverse(entries, reversed, 9002);
+      }
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[49]));
+
+      expect(log).toEqual(
+        ok({ entries: newestFirst.slice(0, 50).filter((logged) => logged !== reversed), end: 'more' }),
+      );
+    });
+
+    it('still rereads when the cursor entry itself was reversed, by comparing keys', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+      const cursor = newestFirst[49];
+      if (cursor !== undefined) {
+        await reverse(entries, cursor, 9003);
+      }
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(cursor));
+
+      expect(log).toEqual(ok({ entries: newestFirst.slice(0, 49), end: 'more' }));
+    });
+
+    it('says the log ends when the cursor entry is the oldest', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 60);
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[59]));
+
+      expect(log).toEqual(ok({ entries: newestFirst, end: 'end' }));
+    });
+
+    it('shows no more than the Log limit when a post pushes the oldest shown entry off the end', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 510);
+      const posted = entry(902, '2026-10-01T00:00:00.000Z');
+      await entries.save(ADA, posted);
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[499]));
+
+      expect(log).toEqual(ok({ entries: [posted, ...newestFirst.slice(0, 499)], end: 'limit' }));
+    });
+
+    it('says the log ends, not the limit, when exactly the Log limit of entries exist', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 500);
+
+      const log = await createGetEntryLog({ entries })({ userId: ADA }, through(newestFirst[499]));
+
+      expect(log).toEqual(ok({ entries: newestFirst, end: 'end' }));
+    });
   });
 });

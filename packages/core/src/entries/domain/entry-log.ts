@@ -9,7 +9,6 @@ export type EntryLogCursor = {
   readonly id: EntryId;
 };
 
-export type EntryLogWindow = {
-  readonly after?: EntryLogCursor;
-  readonly count: number;
-};
+export type EntryLogWindow =
+  | { readonly after?: EntryLogCursor; readonly count: number }
+  | { readonly through: EntryLogCursor; readonly count: number };

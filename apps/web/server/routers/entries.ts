@@ -25,10 +25,16 @@ import { toTrpcError } from '../domain-error';
 import { router, sessionProcedure } from '../trpc';
 
 function toLogInput(input: EntryLogInput) {
-  if (input?.after === undefined) {
+  if (input === undefined) {
     return undefined;
   }
+  if ('through' in input) {
+    return { through: { enteredAt: new Date(input.through.enteredAt), id: input.through.id } };
+  }
   const { after, shown } = input;
+  if (after === undefined) {
+    return undefined;
+  }
   return { after: { enteredAt: new Date(after.enteredAt), id: after.id }, shown };
 }
 
