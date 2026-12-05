@@ -445,23 +445,6 @@ in an owner-reviewed pull request of its own, before its integration pull
 request opens: the conflict is never resolved inside the integration.
 `docs/agents/issue-tracker.md`, "Regenerating a migration", has the procedure.
 
-**Migration safeguards.** What stands between a migration and the owner's books,
-and what is missing. Each gap is a `type:feature` `kind:infra` issue, so
-relaxing the owner's review of migrations waits on evidence. Every database a
-gate migrates is built from `0000` and holds no rows; `pnpm db:drift` and
-`pnpm db:check` keep the generated SQL equal to `schema.ts`.
-
-| Safeguard | Current state | Gap |
-| --------- | ------------- | --- |
-| Upgrade from populated prior schemas | None. `Integration`, `E2E build` and the seeder migrate an empty database; `Migrate preview` runs on whatever the shared Preview database holds. | #1106 |
-| Data preservation | None. The owner's review of the SQL. | #1107 |
-| Journal balance | The domain rejects an unbalanced Entry when it is posted or edited; no database constraint, and no check after a migration. | #1108 |
-| Account balances and net worth, where a migration does not change them by design | None. | #1109 |
-| Referential integrity | Postgres enforces the foreign keys in `schema.ts`, and `db:drift` keeps them equal to the generated SQL; `Hand-written:` SQL is outside the drift check. | #1110 |
-| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty; nothing about a migration. | #1111 |
-| Compatibility with Current Production | The owner's review of the SQL, and step 5 of the release sequence: the read-only `@smoke` specs against Current Production on the migrated schema. | #1112 |
-| Recovery | Fix forward, or Instant Rollback of the deployment (`docs/DEPLOYMENT.md`, "Rollback and incidents"). No documented restore of the production database. | #1113 |
-
 `tools/check-pr-isolation.ts` decides the isolation column from the pull
 request's file list and the two branch names, and the `Spec isolation` job fails
 when both sides moved. It reads a pull request, so it has no local equivalent
@@ -660,6 +643,24 @@ waits for it.
 ready, and `Production ready` fails unless it is and step 5 passed. An
 intentional no-migration skip and a skipped or failed prerequisite reach it as
 different values, so a skipped `Apply migrations` is never read as success.
+
+**Migration safeguards.** The owner reviews every migration's SQL, because
+`packages/db/drizzle/` is owned; that is not repeated below. The table lists what
+else stands between a migration and a User's books without a person, and what
+is missing, so relaxing that review waits on evidence (#1096). Each gap is a
+`type:feature` `kind:infra` issue. "None" means nothing checks it without a
+person.
+
+| Safeguard | Current state | Gap |
+| --------- | ------------- | --- |
+| Upgrade from populated prior schemas | `Integration` and `E2E build` migrate an empty database. Partial: `Migrate preview` migrates whatever the shared Preview database holds, which `Seed Preview` can fill. | #1106 |
+| Data preservation | None. | #1107 |
+| Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
+| Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
+| Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |
+| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty; nothing about a migration. | #1111 |
+| Compatibility with Current Production | Step 5 of the release sequence, and the smoke seams below. | #1112 |
+| Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; no restore of the production database. | #1113 |
 
 **Status tracking.** Migration state is recorded apart from Promotion. A
 successful `production-database` deployment, which GitHub writes when `Apply
