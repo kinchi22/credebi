@@ -224,7 +224,10 @@ worktree in place and naming its path in the report:
   with the `pr` Skill, listing each merged Task, carrying a
   `## Needs owner` section gathered from its Tasks' review comments ("None"
   when every one said so), and ending with `Closes #<feature>`. Set the
-  Feature In Review.
+  Feature In Review. When the milestone carries a migration of the Owner
+  required category, that section also reminds the owner to take a manual Neon
+  snapshot of the production database before approving `Apply migrations`
+  (`docs/DEPLOYMENT.md`, "Releasing").
   The owner approves it. A Feature with no specs has no milestone branch, so
   its last Task's pull request closes it, and a Feature whose every criterion
   the app already meets has none either, so its specs pull request closes it. For either, open

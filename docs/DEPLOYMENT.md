@@ -195,6 +195,11 @@ its checks pass.
 `production-database` environment. Before approving, check that the migration
 is the one reviewed on its milestone and that it is backwards compatible with
 Current Production, which keeps serving on the new schema until Promotion.
+When the migration is classified Owner required under "Migration risk
+categories" in `docs/ARCHITECTURE.md`, take a manual Neon snapshot of the
+production database first, immediately before approving; it replaces the
+previous one. No gate checks that it was taken. What it is for is in
+[Restoring the production database](#restoring-the-production-database).
 Approve, and the rest runs on its own. A rejected approval fails `Production
 ready`; the migration stays pending, and the next push to `main` asks again.
 
@@ -443,6 +448,54 @@ cannot be the evidence here. Force Promote the commit's Production deployment.
 Its post-Promotion run then checks that the production domain reports that
 commit and smokes it; read that run before closing the release. Every later
 release finds an identity and needs no hand.
+
+### Restoring the production database
+
+A rollback restores code, not rows. When an applied migration has damaged a
+User's data, the database is restored with Neon's instant restore on
+`credebi-production`, which keeps the state it replaced as a branch.
+
+**Who decides.** The owner alone decides on a restore and performs it. An
+agent that finds damage only proposes one.
+
+**When.** Only when the damage cannot be reconstructed by fixing forward. A
+restore discards every User's writes since the restore point, so damage a
+forward fix can repair is repaired that way.
+
+**The point to restore to.**
+
+- Within 6 hours of the migration: the moment before the damaging migration's
+  `Apply migrations` job started. Read it from that job in the release's
+  workflow run on GitHub Actions: its start time.
+- Beyond 6 hours: the manual snapshot, when the migration was Owner required.
+- Otherwise there is none, and the damage is fixed forward only. That is an
+  accepted risk while the app has no outside Users, and it is revisited when
+  the app starts taking them.
+
+**The Neon Free plan's limits.** A 6-hour restore window, and one manual
+snapshot: each new one replaces the last, so only the latest Owner-required
+migration is covered. No scheduled snapshots exist. The owner takes the
+snapshot, as [Releasing](#releasing) says.
+
+**The order.**
+
+1. Instant Rollback in Vercel to the deployment that was Current Production
+   before the migration, so nothing serves against the wrong schema during the
+   restore.
+2. Restore the production database to the point above.
+3. Open a pull request on `main` reverting the damaging migration, which the
+   owner approves. Merging it makes the next release see a pending migration,
+   which brings the migration record in the `production-database`
+   environment back in line with the restored database. Nothing else is pushed
+   to `main` until it merges, or a release would run against a record that
+   disagrees with the database.
+
+**Lost writes.** Writes made between the migration and the restore are absent
+from the restored database. They are recovered by hand from the pre-restore
+branch Neon keeps, and that branch is not deleted until that is done.
+
+**Rehearsal.** The procedure is rehearsed again only when the Neon plan or the
+procedure changes.
 
 ## Local development database
 
