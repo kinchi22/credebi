@@ -29,14 +29,14 @@ export const TAIL_LINES = 40;
 
 export const GATE_REPORTS_DIR = path.join('reports', 'gates');
 
-export type GateMode = 'full' | 'local';
+type GateMode = 'full' | 'local';
 
 export const modeFor = (argv: readonly string[]): GateMode => (argv.includes('--local') ? 'local' : 'full');
 
 export const stepsFor = (mode: GateMode): readonly GateStep[] =>
   mode === 'full' ? GATE_STEPS : GATE_STEPS.filter((step) => step.fullOnly !== true);
 
-export const commandFor = (step: GateStep): string => `pnpm ${step.name}`;
+const commandFor = (step: GateStep): string => `pnpm ${step.name}`;
 
 export const readTail = (logFile: string, lines: number): string =>
   readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-lines).join('\n');
@@ -74,21 +74,25 @@ export async function runSteps(steps: readonly GateStep[], deps: RunDeps): Promi
   return 0;
 }
 
-export const executeInShell: StepExecutor = (step, logFile) =>
+const executeInShell: StepExecutor = (step, logFile) =>
   new Promise((resolve) => {
     const log = createWriteStream(logFile);
     const child = spawn(commandFor(step), { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.pipe(log, { end: false });
     child.stderr.pipe(log, { end: false });
-    child.on('error', (error) => {
-      log.end(`could not start: ${error.message}\n`, () => {
-        resolve({ status: 1 });
+    let settled = false;
+    const settle = (status: number, note = ''): void => {
+      if (settled) return;
+      settled = true;
+      log.end(note, () => {
+        resolve({ status });
       });
+    };
+    child.on('error', (error) => {
+      settle(1, `could not start: ${error.message}\n`);
     });
     child.on('close', (code) => {
-      log.end(() => {
-        resolve({ status: code ?? 1 });
-      });
+      settle(code ?? 1);
     });
   });
 

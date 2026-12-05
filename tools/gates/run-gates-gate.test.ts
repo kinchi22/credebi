@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   GATE_REPORTS_DIR,
-  GATE_STEPS,
   type GateStep,
   modeFor,
   readTail,
@@ -27,9 +26,13 @@ const scriptsOf = (scripts: Readonly<Record<string, string>>): StepExecutor => (
   return Promise.resolve({ status: result.status ?? 1 });
 };
 
-const drive = async (steps: readonly GateStep[], scripts: Readonly<Record<string, string>>) => {
+const freshLogDir = (): string => {
   const logDir = path.join(mkdtempSync(path.join(tmpdir(), 'gates-')), 'reports');
   dirs.push(path.dirname(logDir));
+  return logDir;
+};
+
+const drive = async (steps: readonly GateStep[], scripts: Readonly<Record<string, string>>, logDir = freshLogDir()) => {
   const lines: string[] = [];
   let clock = 0;
   const status = await runSteps(steps, {
@@ -80,13 +83,11 @@ describe('the gate runner', () => {
   });
 
   it('clears the logs of an earlier run before it starts', async () => {
-    const logDir = path.join(mkdtempSync(path.join(tmpdir(), 'gates-')), 'reports');
-    dirs.push(path.dirname(logDir));
+    const logDir = freshLogDir();
     mkdirSync(logDir);
     writeFileSync(path.join(logDir, 'stale.log'), 'old');
-    await runSteps([{ name: 'one' }], { execute: scriptsOf({ one: 'echo new' }), logDir, print: () => undefined, now: () => 0 });
+    await drive([{ name: 'one' }], { one: 'echo new' }, logDir);
     expect(readdirSync(logDir)).toEqual(['one.log']);
-    expect(existsSync(path.join(logDir, 'stale.log'))).toBe(false);
   });
 
   it('reads the last lines of a log', () => {
@@ -118,13 +119,11 @@ describe('the gate step list', () => {
       'verify:gates:mutation',
       'verify:gates:migration',
     ]);
-    expect(stepsFor('full')).toBe(GATE_STEPS);
   });
 
   it('differs for the local gate only by the full mutation run and its verification', () => {
     const full = names(stepsFor('full'));
     const local = names(stepsFor('local'));
-    expect(full.filter((name) => !local.includes(name))).toEqual(['test:mutation', 'verify:gates:mutation']);
     expect(local).toEqual(full.filter((name) => name !== 'test:mutation' && name !== 'verify:gates:mutation'));
   });
 
