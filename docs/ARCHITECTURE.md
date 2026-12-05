@@ -1,7 +1,5 @@
 # Architecture
 
-List this file's sections with `grep -n '^#' docs/ARCHITECTURE.md`.
-
 ## Design principle
 
 Verifiability is the architecture. Documentation and conventions do not constrain

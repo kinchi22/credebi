@@ -204,8 +204,6 @@ components:
 
 # Credebi design
 
-List this file's sections with `grep -n '^#' docs/DESIGN.md`.
-
 This file governs how Credebi looks. The values above are the design; the file
 that holds them for the code is `packages/ui/src/tokens.ts`. The global
 stylesheet, `apps/web/app/globals.css`, declares the same values in Tailwind's
