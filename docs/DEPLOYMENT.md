@@ -639,6 +639,12 @@ pnpm db:seed all                                     # every Scenario but Large,
   all, in `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes
   `--seed`, `--date` and `--reset`, and no `--locale` and no volume. A Seed User
   it refuses is reported and the rest are still seeded; the command then exits 1.
+- **Migration upgrade.** The `Migration upgrade` job of every pull request, and
+  `pnpm test:upgrade --base <commit>` locally, seed a throwaway Postgres with
+  the base commit's own `pnpm db:seed all --seed 1 --date 2026-01-15`, then
+  apply the head's pending migrations. To reproduce a failure by hand, migrate a
+  local database with the base commit's migrations, run that seed command at the
+  base commit against it, then migrate it with the head.
 
 ### Signing in
 

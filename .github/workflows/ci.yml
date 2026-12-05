@@ -106,6 +106,31 @@ jobs:
       - name: 4b. test:integration
         run: pnpm test:integration
 
+  # Applies the pull request's pending migrations to books the base branch's
+  # own seeder wrote. A pull request that changes nothing under
+  # packages/db/drizzle/ passes at once. Not in the release sequence: a commit
+  # already checked on its pull request is not checked again.
+  upgrade:
+    name: Migration upgrade
+    needs: classify
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Full history, so the base commit is in the clone for its worktree.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The checkout is the merge commit, whose first parent is the base branch.
+      - name: Upgrade a populated prior schema
+        run: pnpm test:upgrade --base HEAD^1
+
   # Section 6, gate 5. Split out because it is slow and independent of the rest.
   mutation:
     name: Mutation testing

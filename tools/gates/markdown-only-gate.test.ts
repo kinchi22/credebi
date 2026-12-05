@@ -129,6 +129,26 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
     expect(job).toContain(heavyCondition);
   });
 
+  it('runs Migration upgrade on pull requests only, skipped on a Markdown-only one, against the first parent', () => {
+    const job = jobBlock(ci, 'upgrade');
+
+    expect(job).toContain('name: Migration upgrade\n');
+    expect(job).toContain('needs: classify\n');
+    expect(job).toContain(
+      `if: \${{ !cancelled() && github.event_name == 'pull_request' && ${MARKDOWN_ONLY} }}\n`,
+    );
+    expect(job).toContain('run: pnpm test:upgrade --base HEAD^1\n');
+    expect(job).toContain('fetch-depth: 0\n');
+    expect(job).toContain('cache: pnpm\n');
+  });
+
+  it('keeps Migration upgrade out of the release sequence and readiness', () => {
+    expect(ci).not.toMatch(/needs\.upgrade\b/);
+    for (const id of ['release', 'production-ready']) {
+      expect(jobBlock(ci, id)).not.toMatch(/needs:.*\bupgrade\b/);
+    }
+  });
+
   it('keeps Gate liveness running and its shape gates unconditional', () => {
     const job = jobBlock(ci, 'gate-liveness');
 
