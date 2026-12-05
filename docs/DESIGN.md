@@ -1202,7 +1202,9 @@ numerals.
   danger button after it. Focus starts on `Cancel`.
   Escape, `Cancel` or a click on the scrim closes it and changes nothing, and
   focus returns to the button that opened it; while the action runs both
-  buttons are disabled and the dialog does not close. It is `Delete entry`,
+  buttons are disabled and the dialog does not close. A picker, list or tip
+  open inside any dialog takes Escape to close itself, and the dialog closes
+  only on the next Escape. It is `Delete entry`,
   opened by an Entry's `Delete`, whose thing is the Entry's date in `date` and
   `text-muted`, its Title, when it has one, semibold in `text`, its memo
   Regular in `text-muted`, and total in `figure`, as its row shows them.
