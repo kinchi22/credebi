@@ -136,7 +136,8 @@ commits go with it, without asking, as an Agent worktree is defined in
    On a pull request into a milestone, read the comparison from the output
    summary of its `E2E build (advisory, Feature specs)` check run, headed
    "Comparison with the baseline report", with one call and no job log:
-   `gh api repos/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | select(.name == "E2E build (advisory, Feature specs)") | .output.summary'`.
+   `gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'`,
+   which picks the latest run after a rerun.
    It is a finding sent back in step 5 when a Task that builds
    behaviour has no Feature spec turned to passing, or has any turned to
    failing. A report that says "No baseline" proves nothing either way: it is

@@ -61,7 +61,8 @@ name: E2E build
 # request is the specs, and ADR-0002 says the specs must not block the branch
 # that exists to satisfy them, so it is in no ruleset and blocks nothing. It
 # runs so that a Task's pull request shows which Feature specs changed state
-# against the milestone as it stands: the job summary compares this run with the
+# against the milestone as it stands: the job summary and the check run's
+# output summary compare this run with the
 # JSON report of the latest completed push run of the milestone, taken from its
 # `playwright-report-advisory-feature` artifact, so the base is not built or run
 # again. No such report is reported as "no baseline", never as a pass. The
@@ -223,6 +224,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BASE_REF: ${{ github.base_ref }}
+          ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
 
       # The same server and environment as the strict step, through the command
       # that selects the group, runs it once per test and judges its report.
@@ -239,7 +241,8 @@ jobs:
           GOOGLE_CLIENT_ID: e2e-build-placeholder
           GOOGLE_CLIENT_SECRET: e2e-build-placeholder
 
-      # The comparison is the job's own check run's output summary too, so one
+      # The comparison, headed by the baseline run and its commit, is the job's
+      # own check run's output summary too, so one
       # `gh api repos/<repo>/commits/<sha>/check-runs` call returns it and no
       # job log is read. It runs after the specs whatever they did, and a
       # failure here never fails the job.
@@ -247,7 +250,10 @@ jobs:
         continue-on-error: true
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite != 'strict' && (steps.advisory.outcome == 'success' || steps.advisory.outcome == 'failure') }}
         run: |
-          head -c 60000 "$ADVISORY_CHECK_SUMMARY" > "$ADVISORY_CHECK_SUMMARY.cut"
+          head -c 60000 "$ADVISORY_CHECK_SUMMARY" | iconv -c -f UTF-8 -t UTF-8 > "$ADVISORY_CHECK_SUMMARY.cut"
+          if ! cmp -s "$ADVISORY_CHECK_SUMMARY" "$ADVISORY_CHECK_SUMMARY.cut"; then
+            printf '\n(truncated)\n```\n' >> "$ADVISORY_CHECK_SUMMARY.cut"
+          fi
           gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID" \
             -f 'output[title]=Comparison with the baseline report' \
             -F "output[summary]=@$ADVISORY_CHECK_SUMMARY.cut"

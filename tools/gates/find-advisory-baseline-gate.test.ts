@@ -48,6 +48,7 @@ const lookup = (scenario: Scenario) => {
   chmodSync(path.join(bin, 'gh'), 0o755);
   const log = path.join(home, 'gh.log');
   const summary = path.join(home, 'summary.md');
+  const checkSummary = path.join(home, 'check-summary.md');
   const directory = path.join(home, 'baseline');
   const result = spawnSync(process.execPath, [COMMAND, 'milestone/x', directory], {
     encoding: 'utf8',
@@ -57,12 +58,14 @@ const lookup = (scenario: Scenario) => {
       FAKE_GH: JSON.stringify({ download: {}, ...scenario }),
       FAKE_GH_LOG: log,
       GITHUB_STEP_SUMMARY: summary,
+      ADVISORY_CHECK_SUMMARY: checkSummary,
     },
   });
   return {
     status: result.status,
     stdout: result.stdout,
     summary: existsSync(summary) ? readFileSync(summary, 'utf8') : '',
+    checkSummary: existsSync(checkSummary) ? readFileSync(checkSummary, 'utf8') : '',
     report: existsSync(path.join(directory, 'report.json')) ? readFileSync(path.join(directory, 'report.json'), 'utf8') : undefined,
     calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [],
   };
@@ -78,6 +81,7 @@ describe('find-advisory-baseline.ts', () => {
     expect(found.status).toBe(0);
     expect(found.report).toBe('{"suites":[]}');
     expect(found.summary).toContain('Baseline: the JSON report of run 42 at abc123, the latest completed push run on milestone/x.');
+    expect(found.checkSummary).toBe(found.summary);
     expect(found.calls[0]).toContain('--branch milestone/x --event push --status completed --limit 1');
   });
 

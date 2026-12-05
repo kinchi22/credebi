@@ -493,8 +493,9 @@ merge-base: no group runs them, and none counts as passing.
 A pull request onto a milestone runs the Feature-specs leg alone, as `E2E build
 (advisory, Feature specs)`, never as `E2E build`; the existing-specs leg does
 not run there, and a pull request whose changed files all end in `.md` runs
-nothing. It is in no ruleset and blocks nothing. Its job summary compares each
-Feature spec with the milestone as it stands, without building or running the
+nothing. It is in no ruleset and blocks nothing. Its job summary, and the output
+summary of its check run, which `gh api repos/<repo>/commits/<sha>/check-runs`
+returns without a job log read, compare each Feature spec with the milestone as it stands, without building or running the
 base again: the baseline is the JSON report in the
 `playwright-report-advisory-feature` artifact of the latest completed push run
 of the workflow on the pull request's base branch (`tools/find-advisory-baseline.ts`),

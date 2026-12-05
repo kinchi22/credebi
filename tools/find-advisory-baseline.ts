@@ -68,6 +68,8 @@ if (import.meta.main) {
     line = `No baseline: the lookup failed: ${message(error)}`;
   }
   console.log(line);
-  const summary = process.env['GITHUB_STEP_SUMMARY'];
-  if (summary !== undefined && summary !== '') appendFileSync(summary, `${line}\n\n`);
+  for (const variable of ['GITHUB_STEP_SUMMARY', 'ADVISORY_CHECK_SUMMARY']) {
+    const target = process.env[variable];
+    if (target !== undefined && target !== '') appendFileSync(target, `${line}\n\n`);
+  }
 }
