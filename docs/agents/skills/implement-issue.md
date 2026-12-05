@@ -133,9 +133,12 @@ commits go with it, without asking, as an Agent worktree is defined in
    survived or no-coverage mutant left with its reason. A missing record, or a
    survivor without a reason, is a finding sent back in step 5. A score below
    the target of ADR-0033 with every survivor reasoned is not.
-   On a pull request into a milestone, read the comparison in the job summary of
-   its `E2E build (advisory, Feature specs)` check, headed "Comparison with the
-   baseline report". It is a finding sent back in step 5 when a Task that builds
+   On a pull request into a milestone, read the comparison from the output
+   summary of its `E2E build (advisory, Feature specs)` check run, headed
+   "Comparison with the baseline report", with one call and no job log:
+   `gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'`,
+   which picks the latest run after a rerun.
+   It is a finding sent back in step 5 when a Task that builds
    behaviour has no Feature spec turned to passing, or has any turned to
    failing. A report that says "No baseline" proves nothing either way: it is
    neither a pass nor a finding by itself.

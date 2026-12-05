@@ -1,5 +1,6 @@
-import { appendFileSync, copyFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { appendToSummaries } from './advisory-summary.ts';
 import { runGh } from './gh.ts';
 
 const WORKFLOW = 'e2e-build.yml';
@@ -68,6 +69,5 @@ if (import.meta.main) {
     line = `No baseline: the lookup failed: ${message(error)}`;
   }
   console.log(line);
-  const summary = process.env['GITHUB_STEP_SUMMARY'];
-  if (summary !== undefined && summary !== '') appendFileSync(summary, `${line}\n\n`);
+  appendToSummaries(`${line}\n\n`);
 }

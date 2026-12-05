@@ -61,7 +61,8 @@ name: E2E build
 # request is the specs, and ADR-0002 says the specs must not block the branch
 # that exists to satisfy them, so it is in no ruleset and blocks nothing. It
 # runs so that a Task's pull request shows which Feature specs changed state
-# against the milestone as it stands: the job summary compares this run with the
+# against the milestone as it stands: the job summary and the check run's
+# output summary compare this run with the
 # JSON report of the latest completed push run of the milestone, taken from its
 # `playwright-report-advisory-feature` artifact, so the base is not built or run
 # again. No such report is reported as "no baseline", never as a pass. The
@@ -109,6 +110,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: write
     strategy:
       fail-fast: false
       matrix:
@@ -208,7 +210,7 @@ jobs:
       # The baseline is the Feature-specs report of the latest completed push
       # run of this workflow on the pull request's base branch, and of no older
       # one: when that run kept none, the comparison is "no baseline", with the
-      # reason in the job summary, not a comparison against an older state of
+      # reason in the job summary and the check run's output summary, not a comparison against an older state of
       # the milestone. The path is exported whether or not a report was found,
       # so the command reports "no baseline" itself. Nothing here fails the job.
       - name: Find the baseline report
@@ -222,6 +224,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BASE_REF: ${{ github.base_ref }}
+          ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
 
       # The same server and environment as the strict step, through the command
       # that selects the group, runs it once per test and judges its report.
@@ -231,11 +234,31 @@ jobs:
         run: pnpm test:e2e:advisory "$SUITE" --base origin/main ${BASELINE:+--baseline "$BASELINE"}
         env:
           SUITE: ${{ matrix.suite }}
+          ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
           DATABASE_URL: postgres://e2e:e2e@127.0.0.1:5432/e2e
           AUTH_TEST_LOGIN: '1'
           E2E_SECTION_FAULTS: '1'
           GOOGLE_CLIENT_ID: e2e-build-placeholder
           GOOGLE_CLIENT_SECRET: e2e-build-placeholder
+
+      # The comparison, headed by the baseline run and its commit, is the job's
+      # own check run's output summary too, so one
+      # `gh api repos/<repo>/commits/<sha>/check-runs` call returns it and no
+      # job log is read. It runs after the specs whatever they did, and a
+      # failure here never fails the job.
+      - name: Publish the comparison to the check run
+        continue-on-error: true
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite != 'strict' && (steps.advisory.outcome == 'success' || steps.advisory.outcome == 'failure') }}
+        run: |
+          node tools/advisory-summary.ts clip "$ADVISORY_CHECK_SUMMARY" > "$ADVISORY_CHECK_SUMMARY.cut"
+          gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID" \
+            -f 'output[title]=Comparison with the baseline report' \
+            -F "output[summary]=@$ADVISORY_CHECK_SUMMARY.cut"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
 
       # Each shard keeps its blob report, whatever its run did, for
       # `e2e-build-result` to merge into the one HTML report of the run.
