@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSpecCorrectionProblems, ownerApprovedHead, type Review } from './spec-correction.ts';
+import { findSpecCorrectionProblems, ownerApprovedHead, type Review } from '../spec-correction';
 
 const decide = (overrides: Partial<Parameters<typeof findSpecCorrectionProblems>[0]>) =>
   findSpecCorrectionProblems({
