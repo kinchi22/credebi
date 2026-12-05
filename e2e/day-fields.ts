@@ -9,6 +9,7 @@ import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, 
 
 export type DayField = {
   readonly name: string;
+  readonly inDialog?: true;
   readonly open: (page: Page) => Promise<Locator>;
 };
 
@@ -19,6 +20,7 @@ export const DAY_FIELDS: readonly DayField[] = [
   },
   {
     name: 'Edit entry Date',
+    inDialog: true,
     open: async (page: Page): Promise<Locator> => {
       const memo = `Dated ${randomUUID()}`;
       await postEntries(page, [twoLine({ day: DAY, memo })]);
@@ -64,6 +66,7 @@ export const DAY_FIELDS: readonly DayField[] = [
   },
   {
     name: 'Add account Active from',
+    inDialog: true,
     open: async (page: Page): Promise<Locator> => {
       await page.goto(SETTINGS_PATH);
       return activeFrom(await openAdd(page, 'Assets', 'account'));
@@ -71,6 +74,7 @@ export const DAY_FIELDS: readonly DayField[] = [
   },
   {
     name: 'Add account Active until',
+    inDialog: true,
     open: async (page: Page): Promise<Locator> => {
       await page.goto(SETTINGS_PATH);
       return activeUntil(await openAdd(page, 'Assets', 'account'));
@@ -78,6 +82,7 @@ export const DAY_FIELDS: readonly DayField[] = [
   },
   {
     name: 'Edit account Active from',
+    inDialog: true,
     open: async (page: Page): Promise<Locator> => {
       await page.goto(SETTINGS_PATH);
       return activeFrom(await openEdit(page, 'Assets', 'Cash'));
@@ -85,9 +90,12 @@ export const DAY_FIELDS: readonly DayField[] = [
   },
   {
     name: 'Edit account Active until',
+    inDialog: true,
     open: async (page: Page): Promise<Locator> => {
       await page.goto(SETTINGS_PATH);
       return activeUntil(await openEdit(page, 'Assets', 'Cash'));
     },
   },
 ];
+
+export const DAY_FIELDS_IN_DIALOGS: readonly DayField[] = DAY_FIELDS.filter(({ inDialog }) => inDialog === true);

@@ -3,7 +3,7 @@ import { BOOKS_OPEN } from './accounts';
 import { reportDate, reportDateForm, reportDatePickerButton } from './assets-and-liabilities';
 import { gridMonth } from './assets-and-liabilities-trend';
 import { fixToday } from './date-presets';
-import { DAY_FIELDS } from './day-fields';
+import { DAY_FIELDS, DAY_FIELDS_IN_DIALOGS } from './day-fields';
 import { chooseDate, chooseDateOf } from './day-input';
 import {
   SURFACE_CHOSEN,
@@ -372,11 +372,9 @@ for (const { name, open } of DAY_FIELDS) {
   });
 }
 
-const FIELDS_IN_DIALOGS = DAY_FIELDS.filter(({ name }) =>
-  ['Add account Active from', 'Add account Active until', 'Edit account Active from', 'Edit entry Date'].includes(name),
-);
+const CHANGED_DAY = '20991231';
 
-for (const { name, open } of FIELDS_IN_DIALOGS) {
+for (const { name, open } of DAY_FIELDS_IN_DIALOGS) {
   test(`closes only the picker on Escape in ${name}, then the dialog on the next Escape when nothing changed`, async ({ page }) => {
     const field = await open(page);
     const held = await field.inputValue();
@@ -396,11 +394,12 @@ for (const { name, open } of FIELDS_IN_DIALOGS) {
     await page.keyboard.press('Escape');
 
     await expect(field).toBeHidden();
+    await expect(discardDialog(page)).toBeHidden();
   });
 
   test(`closes only the picker on Escape in ${name}, then asks Discard changes on the next Escape when the form changed`, async ({ page }) => {
     const field = await open(page);
-    await field.fill('20260915');
+    await field.fill(CHANGED_DAY);
     await chooseDateOf(field).click();
     await expect(previousMonth(page)).toBeVisible();
     await page.keyboard.press('ArrowRight');
@@ -409,7 +408,7 @@ for (const { name, open } of FIELDS_IN_DIALOGS) {
 
     await expectPickerClosed(page);
     await expect(field).toBeVisible();
-    await expect(field).toHaveValue('20260915');
+    await expect(field).toHaveValue(CHANGED_DAY);
     await expect(chooseDateOf(field)).toBeFocused();
     await expect(discardDialog(page)).toBeHidden();
 
