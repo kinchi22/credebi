@@ -106,12 +106,14 @@ commits go with it, without asking, as an Agent worktree is defined in
      It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
      `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
      looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
-     When the base was merged into the branch since the recorded head, the
-     prompt names that merge commit, and the reviewer leaves out the changes the
-     base brought in (`git diff <merge>^1 <merge>` lists them) and reviews
-     only the Task's own changes. It returns any of the escalations below,
-     hard violations, requirements missing or wrong, and judgement calls, each
-     reported separately, and the content of the `## Needs owner` section.
+     The Driver finds each merge of the base since the recorded head with
+     `git log --merges --first-parent <recorded>..HEAD` and names every one in
+     the prompt. The reviewer reviews the Task's own changes on either side of
+     each merge and the merge's conflict resolutions (`git show <merge>`), and
+     leaves out the changes the base brought in. It returns any of the
+     escalations below, hard violations, requirements missing or wrong, and
+     judgement calls, each reported separately, and the content of the
+     `## Needs owner` section.
 
    **Escalations.** Each of these is a hard stop, never a note:
    - weakened assertions;
