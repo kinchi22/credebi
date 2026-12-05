@@ -88,23 +88,27 @@ commits go with it, without asking, as an Agent worktree is defined in
    review changes no files, and never checks a branch out in the primary tree.
    Its inputs are the Task, its Feature's body and that body's test seams: a
    specs pull request is judged against what they agreed, not against an
-   implementation. Post the report on the pull request as a comment. You never
-   review a diff inline yourself, so its cost stays out of your context across
-   a milestone. Reviewers inherit the session's model; set none.
+   implementation. You never review a diff inline, in any round, so its cost
+   stays out of your context across a milestone. Reviewers inherit the
+   session's model; set none. Post the report on the pull request as a comment,
+   headed with the head commit it reviewed, so a resumed loop finds the last
+   reviewed commit on GitHub.
    - **First review of a pull request.** Invoke the `code-review` Skill with
      `origin/<base>`, the pull request's base branch, as the fixed point. It
      runs two fresh reviewers, Standards and Spec.
    - **Every later round of the same pull request.** Dispatch one fresh
-     reviewer Subagent, never the `code-review` Skill and never yourself. Its
-     prompt names the delta, `<last-reviewed-commit>..HEAD` in the
-     Implementer's worktree, where the last reviewed commit is the head the
-     previous round reviewed; the original acceptance criteria, which are the
-     Task, its Feature's body and that body's test seams; and the reads to make.
-     It judges the delta on both axes, Standards and Spec, against those
-     criteria. It reads only the sections of `docs/ARCHITECTURE.md` and
+     reviewer Subagent instead of the `code-review` Skill. Its prompt names the
+     delta, `<last-reviewed-commit>..HEAD` in the Implementer's worktree, where
+     the last reviewed commit is the head recorded in the previous review
+     comment; the original acceptance criteria, which are the Task, its
+     Feature's body and that body's test seams; and the reads to make. It
+     judges the delta on both axes, Standards and Spec, against those criteria.
+     It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
      `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
-     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files
-     and returns its findings.
+     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
+     It returns the escalations below it finds, hard violations and judgement
+     calls reported separately, and the content of the `## Needs owner`
+     section.
 
    **Escalations.** Each of these is a hard stop, never a note:
    - weakened assertions;
