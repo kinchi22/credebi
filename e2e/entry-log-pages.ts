@@ -21,7 +21,7 @@ export const shownEntries = (page: Page): Locator => entries(page).getByTestId('
 export const showMoreControl = (page: Page): Locator =>
   entries(page).getByRole('button', { name: /^(show more|loading|try again)/i });
 
-export const announcements = (page: Page): Locator => entries(page).getByRole('status');
+export const statusRegion = (page: Page): Locator => entries(page).getByRole('status');
 
 export const searchLink = (page: Page): Locator => entries(page).getByRole('link', { name: /search/i });
 

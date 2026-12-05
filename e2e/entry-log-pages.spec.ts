@@ -5,7 +5,7 @@ import { DAY, deleteButton, listedEntry, openDelete, openEditEntry, postEntries,
 import { chevron, expectExpanded } from './entry-density';
 import { FAR_DOWN_MULTI_LINE } from './long-log';
 import {
-  announcements,
+  statusRegion,
   BULK_SIZE,
   expectShown,
   showMoreControl,
@@ -56,18 +56,16 @@ test('loads the next 50 Entries in the same order when the end of the shown Entr
   expect(new URL(page.url()).search, 'the loaded Entries are not kept in the address').toBe('');
 });
 
-test('loads the next 50 Entries when the control is activated from the keyboard', async ({ page }) => {
+test('loads the next 50 Entries when the Show more control is activated from the keyboard without scrolling to it', async ({ page }) => {
   test.slow();
   await openLogWith(page, BULK_SIZE);
-  const failing = await failLoads(page);
-  await showMoreControl(page).scrollIntoViewIfNeeded();
-  await expect(showMoreControl(page)).toHaveAccessibleName(/try again/i);
-  await expect(shownEntries(page)).toHaveCount(LOG_PAGE);
-  failing.release();
+  await expect(showMoreControl(page)).toHaveAccessibleName(/show more/i);
 
-  await deleteButton(shownEntries(page).last()).focus();
-  await page.keyboard.press('Tab');
+  await showMoreControl(page).evaluate((element: { focus: (options: { preventScroll: boolean }) => void }) => {
+    element.focus({ preventScroll: true });
+  });
   await expect(showMoreControl(page)).toBeFocused();
+  expect(await page.evaluate('window.scrollY'), 'the control was not scrolled into view').toBe(0);
   await page.keyboard.press('Enter');
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - 2 * LOG_PAGE + 1));
@@ -120,11 +118,14 @@ test('stops loading at 500 Entries and shows a message that links to Entry searc
   test.slow();
   await openLogWith(page, BULK_SIZE);
 
-  await loadUpTo(page, LOG_LIMIT);
+  await loadUpTo(page, LOG_LIMIT - LOG_PAGE);
+  const beforeLimit = await statusRegion(page).textContent();
+
+  await loadNext(page, LOG_LIMIT - LOG_PAGE, LOG_LIMIT);
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - LOG_LIMIT + 1));
   await expect(showMoreControl(page)).toHaveCount(0);
-  await expect(announcements(page)).toHaveText(/\S/);
+  await expect(statusRegion(page)).not.toHaveText(beforeLimit ?? '');
   await expect(searchLink(page)).toHaveAttribute('href', ENTRY_SEARCH_PATH);
   await searchLink(page).click();
   await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
@@ -207,13 +208,13 @@ test('says that more Entries are loading, disables the control meanwhile, and an
 
   await expect(showMoreControl(page)).toBeDisabled();
   await expect(showMoreControl(page)).toHaveAccessibleName(/loading/i);
-  await expect(announcements(page)).toContainText(/loading/i);
+  await expect(statusRegion(page)).toContainText(/loading/i);
   await expect(shownEntries(page)).toHaveCount(LOG_PAGE);
 
   held.release();
 
   await expect(shownEntries(page)).toHaveCount(2 * LOG_PAGE);
-  await expect(announcements(page)).toContainText(/loaded/i);
+  await expect(statusRegion(page)).toContainText(/loaded/i);
   await expect(showMoreControl(page)).toHaveAccessibleName(/show more/i);
   await expect(showMoreControl(page)).toBeEnabled();
 });
@@ -227,12 +228,12 @@ test('says that loading failed, announces it, keeps the shown Entries, and retri
 
   await expect(showMoreControl(page)).toHaveAccessibleName(/try again/i);
   await expect(showMoreControl(page)).toBeEnabled();
-  await expect(announcements(page)).toContainText(/failed|could not/i);
+  await expect(statusRegion(page)).toContainText(/failed|could not/i);
   await expectShown(page, memosFrom(NEWEST, NEWEST - LOG_PAGE + 1));
 
   failing.release();
   await showMoreControl(page).click();
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - 2 * LOG_PAGE + 1));
-  await expect(announcements(page)).not.toContainText(/failed|could not/i);
+  await expect(statusRegion(page)).not.toContainText(/failed|could not/i);
 });
