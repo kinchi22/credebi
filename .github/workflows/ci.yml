@@ -222,8 +222,8 @@ jobs:
   # a failing requirement pass by rewriting it. The branch names decide the one
   # exemption: a milestone meeting the trunk carries both halves, because both
   # were reviewed on the way in. Nothing here limits how much else a pull request
-  # does. It needs a pull request to read, so it is the one gate `pnpm gates`
-  # cannot run.
+  # does. It needs a pull request to read, so `pnpm gates` cannot run it, and
+  # `Spec correction` reads one too.
   isolation:
     name: Spec isolation
     if: github.event_name == 'pull_request'

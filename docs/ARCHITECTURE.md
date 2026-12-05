@@ -614,7 +614,7 @@ pass on its exact commit:
 | `E2E build` | `.github/workflows/e2e-build.yml` | the whole suite, against a build of the commit on a database migrated with its own migrations |
 | `Candidate Production smoke` | commit status from `.github/workflows/candidate-production-smoke.yml` | the `@smoke` specs, against the candidate deployment's own URL |
 
-`Gate liveness` and `Spec isolation` stay merge checks and are not Deployment
+`Gate liveness`, `Spec isolation` and `Spec correction` stay merge checks and are not Deployment
 Checks: a commit on `main` has already passed them. `Mutation testing` is a merge
 check too, and runs again on the push to `main`, where the release sequence
 waits for it.
