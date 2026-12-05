@@ -509,6 +509,12 @@ export const ja = {
     total: '合計',
     line: '{account}、{type}、{direction}',
     expand: '{date} {entry}を展開',
+    showMore: 'さらに表示',
+    loading: '仕訳を読み込み中...',
+    retry: 'もう一度試す',
+    loadingAnnouncement: '仕訳を読み込み中です。',
+    loaded: '仕訳を読み込みました。',
+    failed: '仕訳を読み込めませんでした。',
   },
   editEntry: {
     open: '編集',

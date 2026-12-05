@@ -507,6 +507,12 @@ export const ko = {
     total: '합계',
     line: '{account}, {type}, {direction}',
     expand: '{date} {entry} 펼치기',
+    showMore: '더 보기',
+    loading: '거래를 더 불러오는 중...',
+    retry: '다시 시도',
+    loadingAnnouncement: '거래를 더 불러오는 중입니다.',
+    loaded: '거래를 더 불러왔습니다.',
+    failed: '거래를 더 불러오지 못했습니다.',
   },
   editEntry: {
     open: '수정',

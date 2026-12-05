@@ -1,6 +1,7 @@
 import { type DomainError, type EntryId, type Result, type UserId } from '@repo/contracts';
 import { type MonthRange, type TrendSums } from '../domain/assets-and-liabilities-trend';
 import { type Entry, type FoundEntry } from '../domain/entry';
+import { type EntryLogWindow } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry } from '../domain/offered-titles';
 import { type Reversal } from '../domain/reversal';
@@ -8,6 +9,11 @@ import { type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 
 export type { FoundEntry } from '../domain/entry';
+
+export type EntryLogRead = {
+  readonly entries: readonly Entry[];
+  readonly more: boolean;
+};
 
 export type EntryRepository = {
   readonly save: (userId: UserId, entry: Entry) => Promise<Result<void, DomainError>>;
@@ -20,7 +26,10 @@ export type EntryRepository = {
     userId: UserId,
     criteria: SearchCriteria,
   ) => Promise<Result<readonly Entry[], DomainError>>;
-  readonly entryLog: (userId: UserId) => Promise<Result<readonly Entry[], DomainError>>;
+  readonly entryLog: (
+    userId: UserId,
+    window: EntryLogWindow,
+  ) => Promise<Result<EntryLogRead, DomainError>>;
   readonly accountTotals: (
     userId: UserId,
     range: OpenDayRange,
