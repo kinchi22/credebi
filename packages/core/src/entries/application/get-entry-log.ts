@@ -17,7 +17,9 @@ export type EntryLogPage = {
 
 export type GetEntryLog = (
   auth: AuthContext,
-  input?: { readonly after?: EntryLogCursor; readonly shown?: number },
+  input?:
+    | { readonly after?: EntryLogCursor; readonly shown?: number }
+    | { readonly through: EntryLogCursor },
 ) => Promise<Result<EntryLogPage, DomainError>>;
 
 export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntryLog {
@@ -26,13 +28,14 @@ export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntr
     if (!userId.ok) {
       return userId;
     }
-    const after = input?.after;
-    const shown = input?.shown ?? 0;
-    const count = Math.max(0, Math.min(LOG_PAGE, LOG_LIMIT - shown));
-    const read = await entries.entryLog(userId.value, {
-      ...(after === undefined ? {} : { after }),
-      count,
-    });
+    const shown = input !== undefined && 'shown' in input ? (input.shown ?? 0) : 0;
+    const read =
+      input !== undefined && 'through' in input
+        ? await entries.entryLog(userId.value, { through: input.through, count: LOG_LIMIT })
+        : await entries.entryLog(userId.value, {
+            ...(input?.after === undefined ? {} : { after: input.after }),
+            count: Math.max(0, Math.min(LOG_PAGE, LOG_LIMIT - shown)),
+          });
     if (!read.ok) {
       return read;
     }

@@ -1099,6 +1099,13 @@ describe('entryLogInputSchema', () => {
     expect(entryLogInputSchema.safeParse({ after, shown: 1.5 }).success).toBe(false);
   });
 
+  it('accepts a cursor to reread through and refuses one with no cursor', () => {
+    const through = { enteredAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+
+    expect(entryLogInputSchema.parse({ through })).toEqual({ through });
+    expect(entryLogInputSchema.safeParse({ through: { id: ENTRY_ID } }).success).toBe(false);
+  });
+
   it('refuses a cursor missing its instant or with an id that is not an Entry id', () => {
     expect(entryLogInputSchema.safeParse({ after: { id: ENTRY_ID } }).success).toBe(false);
     expect(

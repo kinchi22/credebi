@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   exists,
+  gt,
   gte,
   ilike,
   inArray,
@@ -42,7 +43,7 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
-import { type EntryLogWindow } from '../domain/entry-log';
+import { type EntryLogCursor, type EntryLogWindow } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
 import { type SearchCriteria } from '../domain/search-criteria';
@@ -299,26 +300,45 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
 
     entryLog: async (
       userId: UserId,
-      { after, count }: EntryLogWindow,
+      window: EntryLogWindow,
     ): Promise<Result<EntryLogRead, DomainError>> => {
-      const read = await readEntries(
-        and(
-          eq(schema.entries.userId, userId),
-          shownEntry(),
-          after === undefined
-            ? undefined
-            : or(
-                lt(schema.entries.enteredAt, after.enteredAt),
-                and(
-                  eq(schema.entries.enteredAt, after.enteredAt),
-                  lt(schema.entries.id, after.id),
-                ),
-              ),
-        ),
-        [desc(schema.entries.enteredAt), desc(schema.entries.id)],
-        'entries.entry_log_failed',
-        count + 1,
-      );
+      const { count } = window;
+      const readLog = (matching: SQL | undefined, limit: number) =>
+        readEntries(
+          and(eq(schema.entries.userId, userId), shownEntry(), matching),
+          [desc(schema.entries.enteredAt), desc(schema.entries.id)],
+          'entries.entry_log_failed',
+          limit,
+        );
+      const olderThan = (cursor: EntryLogCursor): SQL | undefined =>
+        or(
+          lt(schema.entries.enteredAt, cursor.enteredAt),
+          and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
+        );
+      if ('through' in window) {
+        const { through } = window;
+        const read = await readLog(
+          or(
+            gt(schema.entries.enteredAt, through.enteredAt),
+            and(
+              eq(schema.entries.enteredAt, through.enteredAt),
+              gte(schema.entries.id, through.id),
+            ),
+          ),
+          count + 1,
+        );
+        if (!read.ok) {
+          return read;
+        }
+        if (read.value.length > count) {
+          return ok({ entries: read.value.slice(0, count), more: true });
+        }
+        const last = read.value.at(-1);
+        const beyond = await readLog(last === undefined ? undefined : olderThan(last), 1);
+        return beyond.ok ? ok({ entries: read.value, more: beyond.value.length > 0 }) : beyond;
+      }
+      const { after } = window;
+      const read = await readLog(after === undefined ? undefined : olderThan(after), count + 1);
       return read.ok
         ? ok({ entries: read.value.slice(0, count), more: read.value.length > count })
         : read;

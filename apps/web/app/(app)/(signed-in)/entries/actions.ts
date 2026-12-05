@@ -74,17 +74,30 @@ export async function deleteEntry(id: string): Promise<EntryDeletion> {
   return { outcome: 'deleted' };
 }
 
+async function readEntryLog(
+  input: Parameters<ReturnType<typeof createCaller>['entries']['log']>[0],
+): Promise<EntryLogLoad> {
+  try {
+    const log = await createCaller(await createContext()).entries.log(input);
+    return { outcome: 'loaded', entries: log.entries, end: log.end };
+  } catch {
+    return { outcome: 'failed' };
+  }
+}
+
 export async function loadEntryLog(after: unknown, shown: unknown): Promise<EntryLogLoad> {
   const cursor = entryLogCursorSchema.safeParse(after);
   const count = entryLogShownSchema.safeParse(shown);
   if (!cursor.success || !count.success) {
     return { outcome: 'failed' };
   }
+  return readEntryLog({ after: cursor.data, shown: count.data });
+}
 
-  try {
-    const log = await createCaller(await createContext()).entries.log({ after: cursor.data, shown: count.data });
-    return { outcome: 'loaded', entries: log.entries, end: log.end };
-  } catch {
+export async function rereadEntryLog(through: unknown): Promise<EntryLogLoad> {
+  const cursor = entryLogCursorSchema.safeParse(through);
+  if (!cursor.success) {
     return { outcome: 'failed' };
   }
+  return readEntryLog({ through: cursor.data });
 }

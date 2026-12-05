@@ -10,7 +10,7 @@ import {
   titlesOfRequest,
 } from '../server/signed-in-read-request';
 import { type EntryFormProps } from './entry-form';
-import { EntryLog, type LoadEntryLogAction } from './entry-log';
+import { EntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
 import { type EntryControls } from './entry-list';
 import { MultiLineEntryForm } from './multi-line-entry-form';
 import { TwoLineEntryForm } from './two-line-entry-form';
@@ -37,9 +37,11 @@ export async function EntriesFormSection({ action }: Pick<EntryFormProps, 'actio
 export async function EntriesListSection({
   controls,
   loadMore,
+  reread,
 }: {
   readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
   readonly loadMore: LoadEntryLogAction;
+  readonly reread: RereadEntryLogAction;
 }): Promise<ReactNode> {
   const [settings, chart, titles, log] = await withSectionFault('entries.list', () =>
     Promise.all([
@@ -56,6 +58,7 @@ export async function EntriesListSection({
       limit={LOG_LIMIT}
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
       loadMore={loadMore}
+      reread={reread}
     />
   );
 }
