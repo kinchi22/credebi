@@ -35,7 +35,10 @@ the base branch for your Task and the `gh` commands.
    mutation run and the verification that reads its report, which CI's required
    `Mutation testing` job runs; the pull request body says the full mutation run
    was left to CI. A specs Task passes
-   `pnpm verify:gates:e2e` too: every spec fails against an empty page.
+   `pnpm verify:gates:e2e` too: every spec fails against an empty page. That
+   is the one local e2e run, and it needs `127.0.0.1:3000` free
+   (`lsof -nP -iTCP:3000 -sTCP:LISTEN` prints nothing); when it is not, change
+   nothing and return to the Driver.
 7. **Measure.** After the gates pass and before the pull request opens, run
    `pnpm test:mutation:changed --base origin/<base>` and read its Change score
    against the target of ADR-0033. For a Task that changes only tests, run
@@ -54,14 +57,20 @@ the base branch for your Task and the `gh` commands.
    the specs Task of a Feature whose every criterion the app already meets, or
    the last Task of a Feature with no specs -- it carries `Closes #<feature>` as
    well. Set the Task In Review.
-9. **Return** the pull request number once its required checks finish:
-   `gh pr checks <n> --watch --required` is the one wait, and it ends by itself.
-   Every server, database and process you started is stopped first, so the
-   next Task finds port 3000 free.
-
-Before every local e2e run, in any step, check that `127.0.0.1:3000` is free
-(`lsof -nP -iTCP:3000 -sTCP:LISTEN` prints nothing). When it is not, change
-nothing and return to the Driver.
+9. **Check the specs.** You never run e2e specs locally: there is no setup for
+   them here, and an attempt only times out. On a pull request into a
+   milestone, wait for its `E2E build (advisory, Feature specs)` check run to
+   finish, then read the comparison, headed "Comparison with the baseline
+   report", with one call and no job log:
+   `gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'`,
+   where `<sha>` is the pull request's head commit. When a spec your Task is
+   meant to make pass still fails there, fix it, run `pnpm gates:local`, push,
+   and read the comparison for the new head the same way. Ignore specs outside
+   your Task, and do not wait on unrelated failures. A report that says "No
+   baseline" proves nothing either way.
+10. **Return** the pull request number once its required checks finish:
+    `gh pr checks <n> --watch --required` is the one wait, and it ends by
+    itself. Every server, database and process you started is stopped first.
 
 When the Driver sends review findings, fix them on the same branch, run the
 gates again, push, and return the number again, the same way.

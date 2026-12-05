@@ -38,7 +38,8 @@ own through testcontainers, on a port it picks
 
 `playwright.config.ts` binds `127.0.0.1:3000` and reuses a server already
 listening, so a server another session started silently answers a local e2e run.
-The Implementer returns to you when the port is busy before one.
+The Implementer runs none but `pnpm verify:gates:e2e` on a specs Task, and
+returns to you when the port is busy before it.
 
 Each Agent worktree is removed once its pull request has merged. When a loop
 resumes, list the worktrees with `git worktree list --porcelain` and consider
@@ -138,8 +139,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    "Comparison with the baseline report", with one call and no job log:
    `gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'`,
    which picks the latest run after a rerun.
-   It is a finding sent back in step 5 when a Task that builds
-   behaviour has no Feature spec turned to passing, or has any turned to
+   The Implementer has already fixed its Task's own failing specs from this
+   comparison before handing back, so it is no first line of defence here, but
+   you still read it. It is a finding sent back in step 5 when a Task that
+   builds behaviour has no Feature spec turned to passing, or has any turned to
    failing. A report that says "No baseline" proves nothing either way: it is
    neither a pass nor a finding by itself.
 5. **Fix.** A review fails when either axis reports a hard violation, or a
