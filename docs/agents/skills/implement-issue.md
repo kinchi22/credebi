@@ -134,9 +134,9 @@ commits go with it, without asking, as an Agent worktree is defined in
    "Comparison with the baseline report", with the one call in
    `docs/ARCHITECTURE.md`, "How a criterion ships".
    The Implementer has already fixed its Task's own failing specs from this
-   comparison before handing back, and you still read it. It is a finding sent back in step 5 when a Task that
-   builds behaviour has no Feature spec turned to passing, or has any turned to
-   failing. A report that says "No baseline" proves nothing either way: it is
+   comparison before handing back, and you still read it. It is a finding sent
+   back in step 5 when a Task that builds behaviour has no Feature spec turned
+   to passing, or has any turned to failing. A report that says "No baseline" proves nothing either way: it is
    neither a pass nor a finding by itself.
 5. **Fix.** A review fails when either axis reports a hard violation, or a
    requirement missing or wrong. Judgement calls are the Subagent's to take or
