@@ -5,7 +5,7 @@ import { type EntryLogCursorInput, type EntryLogEnd, type LoggedEntry } from '@r
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { EntryList, type EntryControls } from './entry-list';
-import { MUTED_TEXT } from './text-classes';
+import { DANGER_TEXT } from './text-classes';
 
 export type EntryLogLoad =
   | { readonly outcome: 'loaded'; readonly entries: readonly LoggedEntry[]; readonly end: EntryLogEnd }
@@ -35,6 +35,7 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
   const [announcement, setAnnouncement] = useState<Announcement>('none');
   const current = useRef(first);
   const button = useRef<HTMLButtonElement>(null);
+  const inFlight = useRef(false);
 
   if (shownFrom !== first) {
     setShownFrom(first);
@@ -46,14 +47,16 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
 
   useEffect(() => {
     current.current = first;
+    inFlight.current = false;
   }, [first]);
 
   const last = entries.at(-1);
 
   const load = useCallback(async (): Promise<void> => {
-    if (last === undefined) {
+    if (last === undefined || inFlight.current) {
       return;
     }
+    inFlight.current = true;
     const started = current.current;
     setPhase('loading');
     setAnnouncement('none');
@@ -66,14 +69,15 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
     if (current.current !== started) {
       return;
     }
+    inFlight.current = false;
     if (loaded.outcome === 'failed') {
       setPhase('failed');
       return;
     }
-    const alreadyShown = loaded.entries;
+    const fetched = loaded.entries;
     setEntries((shown) => {
       const ids = new Set(shown.map((entry) => entry.id));
-      return [...shown, ...alreadyShown.filter((entry) => !ids.has(entry.id))];
+      return [...shown, ...fetched.filter((entry) => !ids.has(entry.id))];
     });
     setEnd(loaded.end);
     setPhase('idle');
@@ -126,7 +130,7 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
               {label}
             </button>
           ) : null}
-          <p role="status" className={phase === 'failed' ? `mt-2 ${MUTED_TEXT}` : 'sr-only'}>
+          <p role="status" className={phase === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
             {status}
           </p>
         </>
