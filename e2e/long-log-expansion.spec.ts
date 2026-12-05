@@ -12,6 +12,7 @@ import {
   transitionStarted,
 } from './animations';
 import { FAR_DOWN_MULTI_LINE, LONG_LOG_SIZE, markToggled, onScreenCount, postLongLog } from './long-log';
+import { loadUntilListed } from './entry-log-pages';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { PHONE } from './viewport';
@@ -20,6 +21,7 @@ type Surface = {
   readonly name: string;
   readonly open: (page: Page) => Promise<Locator>;
   readonly entry: (page: Page) => Locator;
+  readonly reveal: (page: Page, list: Locator) => Promise<void>;
 };
 
 const SURFACES: readonly Surface[] = [
@@ -30,6 +32,7 @@ const SURFACES: readonly Surface[] = [
       return entries(page);
     },
     entry: (page) => listedHeading(page, FAR_DOWN_MULTI_LINE),
+    reveal: (page) => loadUntilListed(page, listedHeading(page, FAR_DOWN_MULTI_LINE)),
   },
   {
     name: 'an Entry search result',
@@ -39,6 +42,7 @@ const SURFACES: readonly Surface[] = [
       return results(page);
     },
     entry: (page) => resultFor(page, FAR_DOWN_MULTI_LINE.memo),
+    reveal: (_page, list) => expect(list.getByTestId('entry')).toHaveCount(LONG_LOG_SIZE),
   },
 ];
 
@@ -51,7 +55,7 @@ async function openLongLog(page: Page, surface: Surface): Promise<Locator> {
   await postLongLog(page);
   await page.setViewportSize(PHONE);
   const list = await surface.open(page);
-  await expect(list.getByTestId('entry')).toHaveCount(LONG_LOG_SIZE);
+  await surface.reveal(page, list);
   const entry = surface.entry(page);
   await entry.scrollIntoViewIfNeeded();
   await markToggled(entry);

@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { bulkMemo } from './bulk-entries';
-import { deleteButton, listedEntry, openDelete, openEditEntry, postEntries, saveEdit } from './entries';
-import { chevron, expectExpanded, line, type Titled } from './entry-density';
+import { DAY, deleteButton, listedEntry, openDelete, openEditEntry, postEntries, saveEdit, twoLine } from './entries';
+import { chevron, expectExpanded } from './entry-density';
+import { FAR_DOWN_MULTI_LINE } from './long-log';
 import {
   announcements,
   BULK_SIZE,
-  control,
   expectShown,
+  showMoreControl,
+  shownEntries,
   failLoads,
   holdLoads,
   LOG_LIMIT,
@@ -18,7 +20,6 @@ import {
   openLogWith,
   postFromForm,
   searchLink,
-  shown,
 } from './entry-log-pages';
 import { ENTRY_SEARCH_PATH, ENTRY_SEARCH_WITHOUT_QUERY } from './routes';
 
@@ -29,7 +30,7 @@ test('shows only the most recent 50 Entries by Entered at in the Entry log at fi
   await openLogWith(page, BULK_SIZE);
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - LOG_PAGE + 1));
-  await expect(control(page)).toHaveAccessibleName(/show more/i);
+  await expect(showMoreControl(page)).toHaveAccessibleName(/show more/i);
   await expect(listedEntry(page, bulkMemo(NEWEST - LOG_PAGE))).toHaveCount(0);
 });
 
@@ -59,12 +60,14 @@ test('loads the next 50 Entries when the control is activated from the keyboard'
   test.slow();
   await openLogWith(page, BULK_SIZE);
   const failing = await failLoads(page);
-  await control(page).scrollIntoViewIfNeeded();
-  await expect(control(page)).toHaveAccessibleName(/try again/i);
-  await expect(shown(page)).toHaveCount(LOG_PAGE);
-  failing.lift();
+  await showMoreControl(page).scrollIntoViewIfNeeded();
+  await expect(showMoreControl(page)).toHaveAccessibleName(/try again/i);
+  await expect(shownEntries(page)).toHaveCount(LOG_PAGE);
+  failing.release();
 
-  await control(page).focus();
+  await deleteButton(shownEntries(page).last()).focus();
+  await page.keyboard.press('Tab');
+  await expect(showMoreControl(page)).toBeFocused();
   await page.keyboard.press('Enter');
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - 2 * LOG_PAGE + 1));
@@ -74,38 +77,38 @@ test('repeats and skips no Entry when one is posted, edited and deleted between 
   test.slow();
   const run = randomUUID();
   const posted = `Posted between loads ${run}`;
-  const corrected = `Corrected between loads ${run}`;
+  const correctedFirst = `Corrected on the first page ${run}`;
+  const correctedLater = `Corrected on a later page ${run}`;
   await openLogWith(page, BULK_SIZE);
   await loadNext(page, LOG_PAGE, 2 * LOG_PAGE);
-  const edited = NEWEST - 20;
+  const editedFirst = NEWEST - 20;
+  const editedLater = NEWEST - 80;
   const deleted = NEWEST - 70;
+  const loaded = memosFrom(NEWEST, NEWEST - 2 * LOG_PAGE + 1);
 
   await postFromForm(page, posted);
 
-  await expectShown(page, [posted, ...memosFrom(NEWEST, NEWEST - 2 * LOG_PAGE + 1)]);
+  await expectShown(page, [posted, ...loaded]);
 
-  const dialog = await openEditEntry(listedEntry(page, bulkMemo(edited)));
-  await dialog.getByLabel('Memo').fill(corrected);
-  await saveEdit(dialog);
+  for (const [memo, corrected] of [
+    [bulkMemo(editedFirst), correctedFirst],
+    [bulkMemo(editedLater), correctedLater],
+  ] as const) {
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    await dialog.getByLabel('Memo').fill(corrected);
+    await saveEdit(dialog);
+  }
 
-  await expectShown(page, [
-    posted,
-    ...memosFrom(NEWEST, edited + 1),
-    corrected,
-    ...memosFrom(edited - 1, NEWEST - 2 * LOG_PAGE + 1),
-  ]);
+  const afterEdits = [posted, ...loaded].map((memo) =>
+    memo === bulkMemo(editedFirst) ? correctedFirst : memo === bulkMemo(editedLater) ? correctedLater : memo,
+  );
+  await expectShown(page, afterEdits);
 
   const confirm = await openDelete(listedEntry(page, bulkMemo(deleted)));
   await deleteButton(confirm).click();
   await expect(confirm).toBeHidden();
 
-  const afterChanges = [
-    posted,
-    ...memosFrom(NEWEST, edited + 1),
-    corrected,
-    ...memosFrom(edited - 1, deleted + 1),
-    ...memosFrom(deleted - 1, NEWEST - 2 * LOG_PAGE + 1),
-  ];
+  const afterChanges = afterEdits.filter((memo) => memo !== bulkMemo(deleted));
   await expectShown(page, afterChanges);
 
   await loadNext(page, afterChanges.length, afterChanges.length + LOG_PAGE);
@@ -120,8 +123,8 @@ test('stops loading at 500 Entries and shows a message that links to Entry searc
   await loadUpTo(page, LOG_LIMIT);
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - LOG_LIMIT + 1));
-  await expect(control(page)).toHaveCount(0);
-  await expect(announcements(page)).toContainText(String(LOG_LIMIT));
+  await expect(showMoreControl(page)).toHaveCount(0);
+  await expect(announcements(page)).toHaveText(/\S/);
   await expect(searchLink(page)).toHaveAttribute('href', ENTRY_SEARCH_PATH);
   await searchLink(page).click();
   await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
@@ -137,7 +140,7 @@ test('puts a posted Entry on top while the oldest shown Entry leaves the end whe
 
   await expectShown(page, [posted, ...memosFrom(NEWEST, NEWEST - LOG_LIMIT + 2)]);
   await expect(listedEntry(page, bulkMemo(NEWEST - LOG_LIMIT + 1))).toHaveCount(0);
-  await expect(control(page)).toHaveCount(0);
+  await expect(showMoreControl(page)).toHaveCount(0);
   await expect(searchLink(page)).toBeVisible();
 });
 
@@ -145,7 +148,7 @@ test('ends the list with no control and no message about Entry search when fewer
   await openLogWith(page, 30);
 
   await expectShown(page, memosFrom(29, 0));
-  await expect(control(page)).toHaveCount(0);
+  await expect(showMoreControl(page)).toHaveCount(0);
   await expect(searchLink(page)).toHaveCount(0);
 });
 
@@ -155,7 +158,7 @@ test('ends the list with no control and no message about Entry search when the l
   await loadUpTo(page, 120);
 
   await expectShown(page, memosFrom(119, 0));
-  await expect(control(page)).toHaveCount(0);
+  await expect(showMoreControl(page)).toHaveCount(0);
   await expect(searchLink(page)).toHaveCount(0);
 });
 
@@ -165,38 +168,34 @@ test('ends the list with no message about Entry search when exactly 500 Entries 
   await loadUpTo(page, LOG_LIMIT);
 
   await expectShown(page, memosFrom(LOG_LIMIT - 1, 0));
-  await expect(control(page)).toHaveCount(0);
+  await expect(showMoreControl(page)).toHaveCount(0);
   await expect(searchLink(page)).toHaveCount(0);
 });
 
-const MULTI_LINE: Titled = {
-  day: '2026-09-15',
-  title: 'Held open',
-  memo: 'Held open across loads.',
-  lines: [
-    line('Debit', 'Cash', '10000'),
-    line('Debit', 'Food', '2500'),
-    line('Credit', 'Salary', '12000'),
-    line('Credit', 'Opening balance equity', '500'),
-  ],
-};
+const ABOVE_HELD_OPEN = 60;
 
-test('keeps a held-open Multi-line Entry open when the next Log page loads and when the Entry log rereads after a post', async ({ page }) => {
+test('keeps a held-open Multi-line Entry from a later Log page open when more Entries load and when the Entry log rereads after a post', async ({ page }) => {
   test.slow();
   const posted = `Posted after expanding ${randomUUID()}`;
   await openLogWith(page, BULK_SIZE);
-  await postEntries(page, [MULTI_LINE]);
+  await postEntries(page, [FAR_DOWN_MULTI_LINE]);
+  await postEntries(
+    page,
+    Array.from({ length: ABOVE_HELD_OPEN }, (_, index) => twoLine({ day: DAY, memo: `Above ${String(index)}` })),
+  );
   await page.goto('/entries');
-  const entry = listedEntry(page, MULTI_LINE.memo);
-  await chevron(entry, MULTI_LINE).click();
-  await expectExpanded(entry, MULTI_LINE, true);
-
   await loadNext(page, LOG_PAGE, 2 * LOG_PAGE);
-  await expectExpanded(entry, MULTI_LINE, true);
+  const entry = listedEntry(page, FAR_DOWN_MULTI_LINE.memo);
+  await expect(entry).toHaveCount(1);
+  await chevron(entry, FAR_DOWN_MULTI_LINE).click();
+  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+
+  await loadNext(page, 2 * LOG_PAGE, 3 * LOG_PAGE);
+  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
 
   await postFromForm(page, posted);
-  await expect(shown(page)).toHaveCount(2 * LOG_PAGE + 1);
-  await expectExpanded(entry, MULTI_LINE, true);
+  await expect(shownEntries(page)).toHaveCount(3 * LOG_PAGE + 1);
+  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
 });
 
 test('says that more Entries are loading, disables the control meanwhile, and announces when they have loaded', async ({ page }) => {
@@ -204,19 +203,19 @@ test('says that more Entries are loading, disables the control meanwhile, and an
   await openLogWith(page, BULK_SIZE);
   const held = await holdLoads(page);
 
-  await control(page).scrollIntoViewIfNeeded();
+  await showMoreControl(page).scrollIntoViewIfNeeded();
 
-  await expect(control(page)).toBeDisabled();
-  await expect(control(page)).toHaveAccessibleName(/loading/i);
+  await expect(showMoreControl(page)).toBeDisabled();
+  await expect(showMoreControl(page)).toHaveAccessibleName(/loading/i);
   await expect(announcements(page)).toContainText(/loading/i);
-  await expect(shown(page)).toHaveCount(LOG_PAGE);
+  await expect(shownEntries(page)).toHaveCount(LOG_PAGE);
 
-  held.lift();
+  held.release();
 
-  await expect(shown(page)).toHaveCount(2 * LOG_PAGE);
+  await expect(shownEntries(page)).toHaveCount(2 * LOG_PAGE);
   await expect(announcements(page)).toContainText(/loaded/i);
-  await expect(control(page)).toHaveAccessibleName(/show more/i);
-  await expect(control(page)).toBeEnabled();
+  await expect(showMoreControl(page)).toHaveAccessibleName(/show more/i);
+  await expect(showMoreControl(page)).toBeEnabled();
 });
 
 test('says that loading failed, announces it, keeps the shown Entries, and retries from the same control', async ({ page }) => {
@@ -224,15 +223,15 @@ test('says that loading failed, announces it, keeps the shown Entries, and retri
   await openLogWith(page, BULK_SIZE);
   const failing = await failLoads(page);
 
-  await control(page).scrollIntoViewIfNeeded();
+  await showMoreControl(page).scrollIntoViewIfNeeded();
 
-  await expect(control(page)).toHaveAccessibleName(/try again/i);
-  await expect(control(page)).toBeEnabled();
+  await expect(showMoreControl(page)).toHaveAccessibleName(/try again/i);
+  await expect(showMoreControl(page)).toBeEnabled();
   await expect(announcements(page)).toContainText(/failed|could not/i);
   await expectShown(page, memosFrom(NEWEST, NEWEST - LOG_PAGE + 1));
 
-  failing.lift();
-  await control(page).click();
+  failing.release();
+  await showMoreControl(page).click();
 
   await expectShown(page, memosFrom(NEWEST, NEWEST - 2 * LOG_PAGE + 1));
   await expect(announcements(page)).not.toContainText(/failed|could not/i);

@@ -35,7 +35,9 @@ function longLogEntry(index: number): Titled {
     : { day, title, memo, lines: [line('Debit', 'Food', '1200'), line('Credit', 'Cash', '1200')] };
 }
 
-export const FAR_DOWN_MULTI_LINE: Titled = longLogEntry(MULTI_LINE_EVERY);
+const FAR_DOWN_INDEX = 330;
+
+export const FAR_DOWN_MULTI_LINE: Titled = longLogEntry(FAR_DOWN_INDEX);
 
 export const postLongLog = (page: Page): Promise<void> =>
   postEntries(
