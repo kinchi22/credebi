@@ -59,15 +59,18 @@ the base branch for your Task and the `gh` commands.
    to a pull request into `main`, where no advisory leg runs, or to a specs
    Task. On a pull request into a milestone, wait for its `E2E build (advisory,
    Feature specs)` check run alone to be completed, with the bounded poll in
-   `docs/ARCHITECTURE.md`, "How a criterion ships". When the bound is reached,
+   `docs/ARCHITECTURE.md`, "How a criterion ships", run as
+   `docs/agents/harnesses.md` says for a long wait. When the bound is reached,
    stop waiting and return to the Driver, saying the check run did not
    complete. Once it is completed, read its comparison with the one call there,
-   where `<sha>` is the pull request's head commit. Fix each Feature spec your Task is meant to
-   make pass that still fails, and each one your change turned from passing to
-   failing; run `pnpm gates:local`, push, and read the comparison for the new
-   head the same way. Ignore specs that were already red and are not your
-   Task's, and do not wait on unrelated failures. A report that says "No
-   baseline" proves nothing either way.
+   where `<sha>` is the pull request's head commit. When it completed cancelled
+   or timed out, or its summary is empty, the result is inconclusive: return
+   that to the Driver and fix nothing from it. Fix each Feature spec your Task
+   is meant to make pass that still fails, and each one your change turned from
+   passing to failing; run `pnpm gates:local`, push, and read the comparison
+   for the new head the same way. Ignore specs that were already red and are
+   not your Task's, and do not wait on unrelated failures. A report that says
+   "No baseline" proves nothing either way.
 10. **Return** the pull request number once its required checks finish:
     `gh pr checks <n> --watch --required` ends by itself. Every server,
     database and process you started is stopped first.

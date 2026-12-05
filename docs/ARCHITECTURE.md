@@ -519,9 +519,8 @@ gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name
 
 It holds the comparison only once that check run's `status` is `completed`. To
 wait for that, and for nothing else, poll the status of the same run, bounded at
-30 minutes, which covers the leg's 20-minute budget and its queueing. Run it in
-the background, since a foreground command ends after 10 minutes; it exits
-non-zero when the bound is reached:
+30 minutes, which covers the leg's 20-minute budget and its queueing. The poll
+exits non-zero when the bound is reached:
 
 ```bash
 for i in $(seq 60); do
