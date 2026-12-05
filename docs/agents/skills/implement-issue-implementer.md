@@ -33,8 +33,14 @@ the base branch for your Task and the `gh` commands.
    nothing and return it to the Driver.
 6. **Gate.** `pnpm gates:local` passes. It is `pnpm gates` without the full
    mutation run and the verification that reads its report, which CI's required
-   `Mutation testing` job runs; the pull request body says the full mutation run
-   was left to CI. A specs Task passes
+   `Mutation testing` job runs. On a Markdown-only pull request the local
+   run is the evidence that `pnpm gates` passes. Judge it as the classifier
+   does, from the files the pull request changes against its base; running the
+   classifier script is not required. The pull request body says
+   which case it is in: for a Markdown-only pull request, that CI skipped
+   `Gates`, `Integration` and `Mutation testing` and that `pnpm gates:local`
+   passed locally; otherwise, that the full mutation run is left to CI's
+   `Mutation testing`. A specs Task passes
    `pnpm verify:gates:e2e` too: every spec fails against an empty page.
 7. **Measure.** After the gates pass and before the pull request opens, run
    `pnpm test:mutation:changed --base origin/<base>` and read its Change score
@@ -76,4 +82,6 @@ the base branch for your Task and the `gh` commands.
     database and process you started is stopped first.
 
 When the Driver sends review findings, fix them on the same branch, run the
-gates again, push, and return the number again, the same way.
+gates again, and judge Markdown-only again before pushing: when the fix changed
+it, correct the body's gate sentence. Push, and return the number again, the
+same way.
