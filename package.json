@@ -33,6 +33,8 @@
     "gates:local": "node tools/run-gates.ts --local",
     "verify:gates:mutation": "node tools/verify-mutation-gate.mjs",
     "verify:gates:migration": "node tools/verify-migration-gate.mjs",
+    "verify:gates:upgrade": "node tools/verify-upgrade-gate.mjs",
+    "test:upgrade": "node tools/test-upgrade.ts",
     "verify:gates:e2e": "vitest run --config vitest.e2e-liveness.config.ts"
   },
   "devDependencies": {

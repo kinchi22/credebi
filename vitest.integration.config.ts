@@ -16,7 +16,7 @@ export default defineConfig({
         test: {
           ...shared,
           name: 'integration',
-          include: ['packages/*/src/**/*.integration.test.ts'],
+          include: ['packages/*/src/**/*.integration.test.ts', 'tools/*.integration.test.ts'],
           exclude: ['packages/seeder/**'],
         },
       },
