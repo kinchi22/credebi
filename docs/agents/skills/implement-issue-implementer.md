@@ -54,14 +54,26 @@ the base branch for your Task and the `gh` commands.
    the specs Task of a Feature whose every criterion the app already meets, or
    the last Task of a Feature with no specs -- it carries `Closes #<feature>` as
    well. Set the Task In Review.
-9. **Return** the pull request number once its required checks finish:
-   `gh pr checks <n> --watch --required` is the one wait, and it ends by itself.
-   Every server, database and process you started is stopped first, so the
-   next Task finds port 3000 free.
-
-Before every local e2e run, in any step, check that `127.0.0.1:3000` is free
-(`lsof -nP -iTCP:3000 -sTCP:LISTEN` prints nothing). When it is not, change
-nothing and return to the Driver.
+9. **Check the specs.** Beyond step 6's `pnpm verify:gates:e2e`, you never run
+   e2e specs locally: there is no setup for them here. This step does not apply
+   to a pull request into `main`, where no advisory leg runs, or to a specs
+   Task. On a pull request into a milestone, wait for its `E2E build (advisory,
+   Feature specs)` check run alone to be completed, with the bounded poll in
+   `docs/ARCHITECTURE.md`, "How a criterion ships", run as
+   `docs/agents/harnesses.md` says for a long wait. When the bound is reached,
+   stop waiting and return to the Driver, saying the check run did not
+   complete. Once it is completed, read its comparison with the one call there,
+   where `<sha>` is the pull request's head commit. When its summary is empty,
+   the result is inconclusive: return that to the Driver and fix nothing from
+   it. Fix each Feature spec your Task is meant to make pass that still fails,
+   and each one your change turned from passing to failing; run
+   `pnpm gates:local`, push, and read the comparison for the new head the same
+   way. Ignore specs that were already red and are not your Task's, and do not
+   wait on unrelated failures. A report that says "No baseline" proves nothing
+   either way.
+10. **Return** the pull request number once its required checks finish:
+    `gh pr checks <n> --watch --required` ends by itself. Every server,
+    database and process you started is stopped first.
 
 When the Driver sends review findings, fix them on the same branch, run the
 gates again, push, and return the number again, the same way.

@@ -29,16 +29,12 @@ In Progress.
 Take one Task at a time, each in an Agent worktree of its own, made as
 `docs/agents/harnesses.md` says, whether or not any other session is using the
 repository's primary tree: isolation never depends on your judging whether it is
-busy. The loop stays serial. The gates share nothing but port 3000, which is why
-a worktree is enough: `pnpm test:integration` starts a throwaway Postgres of its
+busy. The loop stays serial. The gates share nothing, which is why a worktree is
+enough: `pnpm test:integration` starts a throwaway Postgres of its
 own through testcontainers, on a port it picks
 (`tools/integration/postgres-container.ts`); the container in
 `docker-compose.yml` is the development database and no gate touches it.
 `db:drift` and `db:check` read files and never connect.
-
-`playwright.config.ts` binds `127.0.0.1:3000` and reuses a server already
-listening, so a server another session started silently answers a local e2e run.
-The Implementer returns to you when the port is busy before one.
 
 Each Agent worktree is removed once its pull request has merged. When a loop
 resumes, list the worktrees with `git worktree list --porcelain` and consider
@@ -135,13 +131,13 @@ commits go with it, without asking, as an Agent worktree is defined in
    the target of ADR-0033 with every survivor reasoned is not.
    On a pull request into a milestone, read the comparison from the output
    summary of its `E2E build (advisory, Feature specs)` check run, headed
-   "Comparison with the baseline report", with one call and no job log:
-   `gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'`,
-   which picks the latest run after a rerun.
-   It is a finding sent back in step 5 when a Task that builds
-   behaviour has no Feature spec turned to passing, or has any turned to
-   failing. A report that says "No baseline" proves nothing either way: it is
-   neither a pass nor a finding by itself.
+   "Comparison with the baseline report", with the one call in
+   `docs/ARCHITECTURE.md`, "How a criterion ships".
+   The Implementer has already fixed its Task's own failing specs from this
+   comparison before handing back, and you still read it. It is a finding sent
+   back in step 5 when a Task that builds behaviour has no Feature spec turned
+   to passing, or has any turned to failing. A report that says "No baseline"
+   proves nothing either way: it is neither a pass nor a finding by itself.
 5. **Fix.** A review fails when either axis reports a hard violation, or a
    requirement missing or wrong. Judgement calls are the Subagent's to take or
    leave, with a reason in the pull request. A question only the owner can

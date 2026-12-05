@@ -510,6 +510,27 @@ read, the summary says "no baseline" with the reason and lists every test as
 new: that is not a pass, and no older run stands in for it. The term is
 this report's alone; an unresolved merge-base is the failure below.
 
+The comparison is read with one call and no job log, and it picks the latest run
+after a rerun:
+
+```bash
+gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'
+```
+
+It holds the comparison only once that check run's `status` is `completed`. To
+wait for that, and for nothing else, poll the status of the same run, bounded at
+30 minutes, which covers the leg's 20-minute budget and its queueing. The poll
+exits non-zero when the bound is reached:
+
+```bash
+for i in $(seq 60); do
+  s=$(gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .status')
+  [ "$s" = completed ] && exit 0
+  sleep 30
+done
+exit 1
+```
+
 Each leg has its own 20-minute budget, preparation included, runs each test
 once with no retry, and keeps the trace of a failed first attempt;
 `fail-fast: false` keeps one leg's failure or timeout from cancelling the
