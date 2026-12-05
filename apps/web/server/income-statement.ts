@@ -5,7 +5,7 @@ import {
   type IncomeStatementQuery,
   type SearchQuery,
 } from '@repo/contracts';
-import { unanswered, type Unanswered } from './report-outcome';
+import { parsedOrEmpty, unanswered, type Unanswered } from './report-outcome';
 
 export type ShowIncomeStatement = (period: IncomeStatementQuery) => Promise<IncomeStatementOutput>;
 
@@ -18,6 +18,10 @@ export type IncomeStatementAnswer =
       readonly statement: IncomeStatementOutput;
     }
   | { readonly outcome: Unanswered; readonly period: StatementPeriod };
+
+export function periodOfQuery(query: SearchQuery): StatementPeriod {
+  return parsedOrEmpty(parseIncomeStatementQuery(query));
+}
 
 export async function answerIncomeStatement(
   show: ShowIncomeStatement,

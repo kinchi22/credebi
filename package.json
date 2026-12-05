@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.8.0",
+  "packageManager": "pnpm@11.28.13",
   "engines": {
-    "node": ">=24"
+    "node": "^24.22.3"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env node_modules/turbo/bin/turbo run dev --filter @repo/web",
@@ -13,21 +13,24 @@
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "db:check": "pnpm --filter @repo/db db:check",
+    "db:seed": "node --env-file-if-exists=.env --conditions=react-server --experimental-transform-types --disable-warning=ExperimentalWarning --import ./packages/seeder/register.mjs packages/seeder/src/index.ts",
     "db:drift": "node tools/check-migration-drift.mjs",
-    "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
+    "typecheck": "turbo run typecheck && tsc -p tsconfig.json && tsc -p tsconfig.node-scripts.json",
     "lint": "eslint .",
     "dep-cruise": "depcruise packages apps e2e tools --config .dependency-cruiser.cjs",
     "dep-cruise:graph": "depcruise packages apps --config .dependency-cruiser.cjs --output-type dot | dot -T svg > reports/dependency-graph.svg",
     "test:unit": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:mutation": "stryker run stryker.config.ts",
+    "test:mutation:changed": "node tools/change-score-local.ts",
     "build": "turbo run build",
     "test:e2e": "playwright test",
     "test:e2e:advisory": "node tools/run-advisory-specs.ts",
     "jscpd": "jscpd",
     "verify:gates": "vitest run --config vitest.gates.config.ts",
     "verify:gates:build": "node tools/verify-server-only-gate.mjs",
-    "gates": "pnpm typecheck && pnpm lint && pnpm dep-cruise && pnpm db:drift && pnpm db:check && pnpm test:unit && pnpm test:integration && pnpm test:mutation && pnpm build && pnpm jscpd && pnpm verify:gates && pnpm verify:gates:build && pnpm verify:gates:mutation && pnpm verify:gates:migration",
+    "gates": "node tools/run-gates.ts",
+    "gates:local": "node tools/run-gates.ts --local",
     "verify:gates:mutation": "node tools/verify-mutation-gate.mjs",
     "verify:gates:migration": "node tools/verify-migration-gate.mjs",
     "verify:gates:e2e": "vitest run --config vitest.e2e-liveness.config.ts"
@@ -41,13 +44,13 @@
     "@repo/ui": "workspace:*",
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
-    "@testcontainers/postgresql": "^11.14.0",
+    "@testcontainers/postgresql": "^12.2.1",
     "@types/node": "^26.0.0",
     "dependency-cruiser": "^18.0.0",
     "eslint": "^10.0.0",
     "jscpd": "^5.0.0",
     "turbo": "^2.0.0",
     "typescript": "~6.0.3",
-    "vitest": "^4.0.0"
+    "vitest": "^4.1.12"
   }
 }

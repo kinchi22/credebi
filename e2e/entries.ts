@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
+import { expectTabSelected } from './tabs';
 
 export const AMOUNT = '12500';
 
@@ -37,9 +39,9 @@ export const added = (name: string): AddedAccount => ({ added: name });
 
 export const SIDES = ['Debit', 'Credit'] as const;
 
-export const ACCOUNT_TYPES = ['Assets', 'Liabilities', 'Equity', 'Revenue', 'Expenses'] as const;
+export const ACCOUNT_TYPES = ['Assets', 'Liabilities', 'Equity', 'Revenue', 'Expenses'] as const satisfies readonly AccountType[];
 
-export type AccountType = (typeof ACCOUNT_TYPES)[number];
+export type { AccountType };
 
 export const BALANCE_DIRECTIONS = ['Increase', 'Decrease'] as const;
 
@@ -200,13 +202,10 @@ export const chooseAccountButton = (form: Locator, side: Side): Locator =>
 
 export const NO_ACCOUNT_CHOSEN = 'Choose an account';
 
-export const sheetTab = (sheet: Locator, side: Side): Locator =>
-  sheet.getByRole('tablist').getByRole('tab', { name: side, exact: true });
-
 export const findAnAccount = (sheet: Locator): Locator =>
   sheet.getByRole('searchbox', { name: 'Find an account', exact: true });
 
-const accountSheet = (page: Page): Locator =>
+export const accountSheet = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Choose accounts', exact: true });
 
 async function openSheetWith(button: Locator): Promise<Locator> {
@@ -236,9 +235,7 @@ export const closeButton = (sheet: Locator): Locator =>
   sheet.getByRole('button', { name: 'Close', exact: true });
 
 export async function expectSheetOnSide(sheet: Locator, side: Side): Promise<void> {
-  for (const tab of SIDES) {
-    await expect(sheetTab(sheet, tab)).toHaveAttribute('aria-selected', String(tab === side));
-  }
+  await expectTabSelected(sheet, SIDES, side);
 }
 
 export async function expectPickerOnSide(
@@ -292,6 +289,9 @@ export async function deleteListed(entry: Locator): Promise<void> {
 
 export const listedEntry = (page: Page, text: string): Locator =>
   page.getByTestId('entry').filter({ hasText: text });
+
+export const listedHeading = (page: Page, heading: Heading): Locator =>
+  listedEntry(page, heading.memo === '' ? (heading.title ?? '') : heading.memo);
 
 export const titleField = (form: Locator): Locator =>
   form.getByRole('combobox', { name: 'Title', exact: true });
@@ -416,13 +416,41 @@ export async function submitMultiLineEntryOnPhone(
   await submitLines(form, entry, addLineOnPhone);
 }
 
-export async function postEntries(page: Page, entries: readonly TwoLineEntry[]): Promise<void> {
-  await setEntryFormMode(page, 'Two-line mode');
-  for (const entry of entries) {
-    await page.goto('/entries');
-    await submitTwoLineEntry(entryForm(page), entry);
-    await expect(listedEntry(page, entry.memo)).toHaveCount(1);
-  }
+const isMultiLine = (entry: TwoLineEntry | MultiLineEntry): entry is MultiLineEntry => 'lines' in entry;
+
+const linesOf = (entry: TwoLineEntry | MultiLineEntry): readonly Line[] =>
+  isMultiLine(entry)
+    ? entry.lines
+    : [
+        { side: 'Debit', account: entry.debitAccount, amount: entry.amount },
+        { side: 'Credit', account: entry.creditAccount, amount: entry.amount },
+      ];
+
+export async function postEntries(
+  page: Page,
+  entries: readonly (TwoLineEntry | MultiLineEntry)[],
+  batch = 1,
+): Promise<void> {
+  await withSession(page, async (api) => {
+    const ids = await accountIdsByName(api);
+    const idOf = (account: LineAccount): string => idNamed(ids, nameOf(account), 'account');
+    for (let first = 0; first < entries.length; first += batch) {
+      await Promise.all(
+        entries.slice(first, first + batch).map((entry) =>
+          callProcedure(api, 'entries.post', {
+            entryDate: entry.day,
+            title: entry.title ?? '',
+            memo: entry.memo,
+            lines: linesOf(entry).map(({ side, account, amount }) => ({
+              account: idOf(account),
+              side: side.toLowerCase(),
+              amount: Number(amount),
+            })),
+          }),
+        ),
+      );
+    }
+  });
 }
 
 export async function expectDebitAndCreditColumns(list: Locator): Promise<void> {

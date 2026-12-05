@@ -30,6 +30,7 @@ import {
   ZERO_LINE_LOOK,
   type ChartSeriesLook,
 } from './chart-look';
+import { TREND_CHART_FRAME } from './text-classes';
 import { useMonthLabel } from './use-month-label';
 
 const FULL = '100%';
@@ -40,8 +41,8 @@ type TrendSeries = 'netWorth' | 'totalAssets' | 'totalLiabilities';
 
 const SERIES: readonly { readonly key: TrendSeries; readonly id: TrendLine; readonly look: ChartSeriesLook }[] = [
   { key: 'netWorth', id: 'net-worth', look: { color: 'var(--color-accent-text)', emphasised: true } },
-  { key: 'totalAssets', id: 'total-assets', look: { color: 'var(--color-debit)' } },
-  { key: 'totalLiabilities', id: 'total-liabilities', look: { color: 'var(--color-danger)', dash: '6 4' } },
+  { key: 'totalAssets', id: 'total-assets', look: { color: 'var(--color-type-asset)' } },
+  { key: 'totalLiabilities', id: 'total-liabilities', look: { color: 'var(--color-type-liability)', dash: '6 4' } },
 ];
 
 const ALL_SERIES: readonly TrendSeries[] = SERIES.map(({ key }) => key);
@@ -105,7 +106,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
 
   return (
     <>
-      <div className="h-80 min-w-0 wide:h-96">
+      <div className={TREND_CHART_FRAME}>
         <ResponsiveContainer width={FULL} height={FULL}>
           <LineChart
             data={[...months]}

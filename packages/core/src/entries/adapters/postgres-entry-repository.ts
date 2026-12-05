@@ -4,12 +4,15 @@ import {
   desc,
   eq,
   exists,
+  gt,
   gte,
   ilike,
   inArray,
   isNull,
+  lt,
   lte,
   ne,
+  or,
   getTableColumns,
   sql,
   type SQL,
@@ -40,13 +43,14 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
+import { type EntryLogCursor, type EntryLogWindow } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
 import { type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 import { reversedAlready, type Reversal } from '../domain/reversal';
 import { reversed, shownEntry } from './shown-entry';
-import { type EntryRepository, type FoundEntry } from '../ports/entry-repository';
+import { type EntryLogRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 
 export type PostgresEntryRepository = EntryRepository & {
   readonly close: () => Promise<void>;
@@ -71,6 +75,30 @@ const LINE_COLUMNS = {
   amount: schema.entryLines.amount,
 };
 
+export const entryRow = (
+  userId: UserId,
+  entry: Entry,
+  reverses: EntryId | null,
+): typeof schema.entries.$inferInsert => ({
+  id: entry.id,
+  userId,
+  entryDate: entry.entryDate,
+  title: entry.title,
+  memo: entry.memo,
+  createdAt: entry.createdAt,
+  enteredAt: entry.enteredAt,
+  reversesEntryId: reverses,
+});
+
+export const entryLineRows = (entry: Entry): (typeof schema.entryLines.$inferInsert)[] =>
+  entry.lines.map((line, index) => ({
+    entryId: entry.id,
+    lineNumber: index + 1,
+    accountId: line.account,
+    side: line.side,
+    amount: line.amount,
+  }));
+
 export function createPostgresEntryRepository(
   connectionString: string,
   logger: Logger,
@@ -86,24 +114,8 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     entry: Entry,
     reverses: EntryId | null,
   ): Promise<void> => {
-    await transaction.insert(schema.entries).values({
-      id: entry.id,
-      userId,
-      entryDate: entry.entryDate,
-      title: entry.title,
-      memo: entry.memo,
-      createdAt: entry.createdAt,
-      reversesEntryId: reverses,
-    });
-    await transaction.insert(schema.entryLines).values(
-      entry.lines.map((line, index) => ({
-        entryId: entry.id,
-        lineNumber: index + 1,
-        accountId: line.account,
-        side: line.side,
-        amount: line.amount,
-      })),
-    );
+    await transaction.insert(schema.entries).values(entryRow(userId, entry, reverses));
+    await transaction.insert(schema.entryLines).values(entryLineRows(entry));
   };
 
   const unheldAccount = async (
@@ -145,6 +157,61 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       );
     }
     return entry;
+  };
+
+  const readEntries = async (
+    matching: SQL | undefined,
+    order: readonly SQL[],
+    failedEvent: string,
+    limit?: number,
+  ): Promise<Result<readonly Entry[], DomainError>> => {
+    let entryRows: EntryRow[];
+    let lineRows: LineRow[];
+    try {
+      const ordered = database
+        .select()
+        .from(schema.entries)
+        .where(matching)
+        .orderBy(...order);
+      entryRows = await (limit === undefined ? ordered : ordered.limit(limit));
+      const linesOf =
+        limit === undefined
+          ? matching
+          : inArray(
+              schema.entries.id,
+              entryRows.map((row) => row.id),
+            );
+      lineRows = await database
+        .select(LINE_COLUMNS)
+        .from(schema.entryLines)
+        .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
+        .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entryLines.accountId))
+        .where(linesOf)
+        .orderBy(asc(schema.entryLines.entryId), asc(schema.entryLines.lineNumber));
+    } catch (error) {
+      logger.error(
+        { event: failedEvent, error: describeError(error) },
+        'The entries could not be read.',
+      );
+      return unavailable('The entries could not be read.');
+    }
+
+    const linesByEntry = new Map<string, LineRow[]>();
+    for (const line of lineRows) {
+      const lines = linesByEntry.get(line.entryId) ?? [];
+      lines.push(line);
+      linesByEntry.set(line.entryId, lines);
+    }
+
+    const entries: Entry[] = [];
+    for (const row of entryRows) {
+      const entry = restoreOrReport(row, linesByEntry.get(row.id) ?? []);
+      if (!entry.ok) {
+        return entry;
+      }
+      entries.push(entry.value);
+    }
+    return ok(entries);
   };
 
   return {
@@ -224,54 +291,57 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       return ok({ entry: entry.value, reversed: row.reversed });
     },
 
-    search: async (
+    search: (userId: UserId, criteria: SearchCriteria): Promise<Result<readonly Entry[], DomainError>> =>
+      readEntries(
+        matches(userId, criteria),
+        [desc(schema.entries.entryDate), desc(schema.entries.createdAt), desc(schema.entries.id)],
+        'entries.search_failed',
+      ),
+
+    entryLog: async (
       userId: UserId,
-      criteria: SearchCriteria,
-    ): Promise<Result<readonly Entry[], DomainError>> => {
-      const matching = matches(userId, criteria);
-      let entryRows: EntryRow[];
-      let lineRows: LineRow[];
-      try {
-        entryRows = await database
-          .select()
-          .from(schema.entries)
-          .where(matching)
-          .orderBy(
-            desc(schema.entries.entryDate),
-            desc(schema.entries.createdAt),
-            desc(schema.entries.id),
-          );
-        lineRows = await database
-          .select(LINE_COLUMNS)
-          .from(schema.entryLines)
-          .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
-          .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entryLines.accountId))
-          .where(matching)
-          .orderBy(asc(schema.entryLines.entryId), asc(schema.entryLines.lineNumber));
-      } catch (error) {
-        logger.error(
-          { event: 'entries.search_failed', error: describeError(error) },
-          'The entries could not be read.',
+      window: EntryLogWindow,
+    ): Promise<Result<EntryLogRead, DomainError>> => {
+      const { count } = window;
+      const readLog = (matching: SQL | undefined, limit: number) =>
+        readEntries(
+          and(eq(schema.entries.userId, userId), shownEntry(), matching),
+          [desc(schema.entries.enteredAt), desc(schema.entries.id)],
+          'entries.entry_log_failed',
+          limit,
         );
-        return unavailable('The entries could not be read.');
-      }
-
-      const linesByEntry = new Map<string, LineRow[]>();
-      for (const line of lineRows) {
-        const lines = linesByEntry.get(line.entryId) ?? [];
-        lines.push(line);
-        linesByEntry.set(line.entryId, lines);
-      }
-
-      const entries: Entry[] = [];
-      for (const row of entryRows) {
-        const entry = restoreOrReport(row, linesByEntry.get(row.id) ?? []);
-        if (!entry.ok) {
-          return entry;
+      const olderThan = (cursor: EntryLogCursor): SQL | undefined =>
+        or(
+          lt(schema.entries.enteredAt, cursor.enteredAt),
+          and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
+        );
+      if ('through' in window) {
+        const { through } = window;
+        const read = await readLog(
+          or(
+            gt(schema.entries.enteredAt, through.enteredAt),
+            and(
+              eq(schema.entries.enteredAt, through.enteredAt),
+              gte(schema.entries.id, through.id),
+            ),
+          ),
+          count + 1,
+        );
+        if (!read.ok) {
+          return read;
         }
-        entries.push(entry.value);
+        if (read.value.length > count) {
+          return ok({ entries: read.value.slice(0, count), more: true });
+        }
+        const last = read.value.at(-1);
+        const beyond = await readLog(last === undefined ? undefined : olderThan(last), 1);
+        return beyond.ok ? ok({ entries: read.value, more: beyond.value.length > 0 }) : beyond;
       }
-      return ok(entries);
+      const { after } = window;
+      const read = await readLog(after === undefined ? undefined : olderThan(after), count + 1);
+      return read.ok
+        ? ok({ entries: read.value.slice(0, count), more: read.value.length > count })
+        : read;
     },
 
     accountTotals: async (
@@ -527,7 +597,7 @@ function restore(row: EntryRow, lineRows: readonly LineRow[]): Result<Entry, Dom
 
   const entry = makeEntry(
     { entryDate: row.entryDate, title: row.title, memo: row.memo, lines },
-    { id: row.id as EntryId, createdAt: row.createdAt },
+    { id: row.id as EntryId, createdAt: row.createdAt, enteredAt: row.enteredAt },
     names,
   );
   return entry.ok

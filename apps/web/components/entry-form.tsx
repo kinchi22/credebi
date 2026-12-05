@@ -29,11 +29,14 @@ import {
   CONTROL,
   DATE_CONTROL,
   DENSE_FIELD,
+  ENTRY_FORM_FRAME,
+  ENTRY_FORM_HEADING,
   FIELD_LABEL,
   PRIMARY_BUTTON,
 } from './control-classes';
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
+import { DayInput } from './day-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -83,9 +86,10 @@ type EntryFormShellProps = Omit<EntryFormProps, 'chart'> & {
 type ShellState = {
   readonly result: EntryFormState;
   readonly resetKey: number;
+  readonly keptDay: string | undefined;
 };
 
-const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0 };
+const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
 
 type Translate = ReturnType<typeof useTranslations<never>>;
 
@@ -136,6 +140,7 @@ function variantFor(
   mode: EntryFormMode,
   editing: EditedEntry | undefined,
   today: string | undefined,
+  keptDay: string | undefined,
 ): FormVariant {
   if (editing === undefined) {
     return {
@@ -145,7 +150,7 @@ function variantFor(
       submit: t('entryForm.submit'),
       pending: t('entryForm.pending'),
       refusal: newEntryRefusal(t, mode),
-      entryDate: today,
+      entryDate: keptDay ?? today,
       onSaved: resetForm,
     };
   }
@@ -220,10 +225,18 @@ export function EntryFormShell({
   children,
 }: EntryFormShellProps): ReactNode {
   const t = useTranslations();
-  const [{ result: state, resetKey }, submitAction, pending] = useActionState(
+  const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
       const result = await action(previous.result, fields);
-      return { result, resetKey: previous.resetKey + (result.outcome === 'saved' ? 1 : 0) };
+      if (result.outcome !== 'saved') {
+        return { ...previous, result };
+      }
+      const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
+      return {
+        result,
+        resetKey: previous.resetKey + 1,
+        keptDay: typeof savedDay === 'string' ? savedDay : previous.keptDay,
+      };
     },
     IDLE,
   );
@@ -231,7 +244,7 @@ export function EntryFormShell({
   const id = useId();
   const today = useBrowserToday();
 
-  const variant = variantFor(t, mode, editing, today);
+  const variant = variantFor(t, mode, editing, today, keptDay);
   const [day, setDay] = useUntilReset(resetKey, variant.entryDate);
   const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
@@ -268,17 +281,14 @@ export function EntryFormShell({
         </h2>
       ) : null}
 
-      <div className="flex flex-wrap gap-3 wide:grid wide:grid-cols-[9.25rem_minmax(0,1fr)]">
+      <div className={ENTRY_FORM_HEADING}>
         <div className={DENSE_FIELD}>
           <label htmlFor={`${id}-date`} className={FIELD_LABEL}>{t('entryForm.date')}</label>
-          <input
+          <DayInput
             id={`${id}-date`}
             name={ENTRY_FORM_FIELDS.entryDate}
-            type="date"
-            defaultValue={variant.entryDate}
-            onChange={(event) => {
-              setDay(event.target.value);
-            }}
+            day={day ?? ''}
+            onDay={setDay}
             required
             className={DATE_CONTROL}
           />
@@ -335,7 +345,7 @@ export function EntryFormShell({
       ref={form}
       aria-labelledby={variant.labelledBy ?? `${id}-title`}
       onSubmit={submit}
-      className={`flex flex-col gap-3 ${variant.frame}`}
+      className={`${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
       <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 

@@ -2,6 +2,12 @@ import type { Stryker } from '@stryker-mutator/core';
 
 type StrykerOptions = ConstructorParameters<typeof Stryker>[0];
 
+export const reportersFor = (isTerminal: boolean): readonly string[] => [
+  ...(isTerminal ? ['progress'] : []),
+  'html',
+  'json',
+];
+
 export default {
   packageManager: 'pnpm',
   plugins: ['@stryker-mutator/vitest-runner'],
@@ -21,8 +27,9 @@ export default {
     '!**/*.test.ts',
   ],
   coverageAnalysis: 'perTest',
-  reporters: ['progress', 'clear-text', 'html'],
+  reporters: [...reportersFor(process.stdout.isTTY)],
   htmlReporter: { fileName: 'reports/mutation/index.html' },
+  jsonReporter: { fileName: 'reports/mutation/mutation.json' },
   thresholds: { high: 95, low: 90, break: 90 },
   tempDirName: '.stryker-tmp',
 } satisfies StrykerOptions;

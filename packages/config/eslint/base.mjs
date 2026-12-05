@@ -39,7 +39,12 @@ export function createBaseConfig({ tsconfigRootDir, tokens }) {
     {
       name: 'repo/english-only',
       files: ['**/*'],
-      ignores: ['apps/web/messages/ko.ts', 'apps/web/messages/ja.ts'],
+      ignores: [
+        'apps/web/messages/ko.ts',
+        'apps/web/messages/ja.ts',
+        'packages/seeder/src/vocabulary-ko.ts',
+        'packages/seeder/src/vocabulary-ja.ts',
+      ],
       plugins: { repo: repoPlugin },
       rules: {
         'repo/no-non-ascii': 'error',

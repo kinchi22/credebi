@@ -1,0 +1,83 @@
+name: Seed Preview database
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario to seed
+        required: true
+        type: choice
+        options:
+          - empty
+          - typical
+          - edge
+          - complex
+          - all
+      seed:
+        description: Seed, an integer (the seeder's default when empty)
+        required: false
+        type: string
+      date:
+        description: Reference date, YYYY-MM-DD (today on a first run when empty)
+        required: false
+        type: string
+      locale:
+        description: Language of the Seed User (ignored by all)
+        required: true
+        type: choice
+        default: en
+        options:
+          - en
+          - ko
+          - ja
+      reset:
+        description: Reset the Seed User first
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-preview
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/main'
+    name: Seed Preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: preview-database
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the seeder
+        env:
+          DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          SCENARIO: ${{ inputs.scenario }}
+          SEED: ${{ inputs.seed }}
+          REFERENCE_DATE: ${{ inputs.date }}
+          LOCALE: ${{ inputs.locale }}
+          RESET: ${{ inputs.reset }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo 'PREVIEW_DATABASE_URL is not set.' >&2
+            exit 1
+          fi
+          args=("$SCENARIO")
+          if [ "$SCENARIO" != all ]; then args+=(--locale "$LOCALE"); fi
+          if [ -n "$SEED" ]; then args+=(--seed "$SEED"); fi
+          if [ -n "$REFERENCE_DATE" ]; then args+=(--date "$REFERENCE_DATE"); fi
+          if [ "$RESET" = true ]; then args+=(--reset); fi
+          pnpm db:seed "${args[@]}"

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isOk, type AccountId, type EntryId, type Money } from '@repo/contracts';
-import { changesEntry } from './correction';
+import { type Account } from '../../accounts/domain/account';
+import { changesEntry, makeCorrection } from './correction';
 import { makeEntry, type Entry, type EntryDraft } from './entry';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
@@ -28,6 +29,7 @@ function posted(draft: EntryDraft = AS_POSTED): Entry {
   const made = makeEntry(draft, {
     id: '01920000-0000-7000-8000-000000000001' as EntryId,
     createdAt: new Date('2026-09-15T00:30:00.000Z'),
+    enteredAt: new Date('2026-09-15T00:30:00.000Z'),
   }, NAMES);
   expect(isOk(made), 'test setup built an entry that breaks a rule').toBe(true);
   return isOk(made) ? made.value : ({} as Entry);
@@ -119,5 +121,78 @@ describe('changesEntry', () => {
     expect(changesEntry({ ...AS_POSTED, lines: AS_POSTED.lines.slice(0, 2) }, posted())).toBe(
       true,
     );
+  });
+});
+
+const account = (id: AccountId, accountType: Account['accountType'], name: string): Account => ({
+  id,
+  accountType,
+  groupId: null,
+  name,
+  description: null,
+  position: 0,
+  activeFrom: '2026-01-01',
+  activeUntil: null,
+});
+
+const ACCOUNTS: readonly Account[] = [
+  account(CASH, 'asset', 'Cash'),
+  account(PAYABLE, 'liability', 'Accounts payable'),
+  account(EXPENSES, 'expense', 'Expenses'),
+];
+
+const IDS = {
+  replacement: '01920000-0000-7000-8000-000000000002' as EntryId,
+  reversal: '01920000-0000-7000-8000-000000000003' as EntryId,
+};
+const CORRECTED_AT = new Date('2026-10-01T09:00:00.000Z');
+
+describe('makeCorrection', () => {
+  const rewritten: EntryDraft = {
+    ...AS_POSTED,
+    entryDate: '2026-09-16',
+    lines: withLine(0, { amount: 70001 as Money }).map((line, at) =>
+      at === 1 ? { ...line, amount: 40001 as Money } : line,
+    ),
+  };
+
+  it('makes a Reversal of the Entry and a replacement that keeps its Entered at', () => {
+    const entry = posted();
+
+    const made = makeCorrection(entry, rewritten, IDS, CORRECTED_AT, ACCOUNTS);
+
+    expect(isOk(made)).toBe(true);
+    if (!isOk(made)) {
+      return;
+    }
+    expect(made.value.reversal).toMatchObject({
+      id: IDS.reversal,
+      reverses: entry.id,
+      entryDate: entry.entryDate,
+      createdAt: CORRECTED_AT,
+      enteredAt: CORRECTED_AT,
+    });
+    expect(made.value.replacement).toMatchObject({
+      id: IDS.replacement,
+      entryDate: '2026-09-16',
+      total: 70001,
+      createdAt: CORRECTED_AT,
+      enteredAt: entry.enteredAt,
+    });
+  });
+
+  it('refuses a draft that changes nothing', () => {
+    const made = makeCorrection(posted(), AS_POSTED, IDS, CORRECTED_AT, ACCOUNTS);
+
+    expect(!made.ok && made.error).toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'A Correction must change the Entry.',
+    });
+  });
+
+  it('refuses a replacement that breaks a rule of an Entry, so no Reversal is made', () => {
+    const made = makeCorrection(posted(), { ...rewritten, lines: withLine(0, { amount: 1 as Money }) }, IDS, CORRECTED_AT, ACCOUNTS);
+
+    expect(!made.ok && made.error.code).toBe('UNBALANCED');
   });
 });

@@ -13,7 +13,6 @@ import {
   createEntry,
   expectNothingPosted,
   expectToolError,
-  idOf,
   accountIds,
   postEntry,
   searchEntries,
@@ -24,6 +23,7 @@ import {
 } from './mcp';
 import { connect, expect, test } from './oauth';
 import { ENTRIES_URL, UUID_V7 } from './routes';
+import { idNamed } from './seeding';
 
 const DAY = '2026-09-15';
 
@@ -57,7 +57,7 @@ test('posts an Entry and returns it exactly as a search reads it', async ({ page
 
 test('posts an Entry of more than two lines, without a Title or memo', async ({ page, request, client }) => {
   const { token, food, cash } = await connectBooks(page, request, client);
-  const transport = idOf(await accountIds(request, token), 'Transportation');
+  const transport = idNamed(await accountIds(request, token), 'Transportation', 'account');
   const day = '2026-09-17';
 
   const posted = await postEntry(request, token, {

@@ -16,6 +16,7 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { type Entry } from '../domain/entry';
+import { type EntryLogCursor } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
@@ -112,6 +113,26 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
       );
     },
     search: (userId) => Promise.resolve(ok(shownOf(userId))),
+    entryLog: (userId, window) => {
+      const newestFirst = shownOf(userId).toSorted(
+        (first, second) =>
+          second.enteredAt.getTime() - first.enteredAt.getTime() ||
+          second.id.localeCompare(first.id),
+      );
+      const comparedTo = (entry: Entry, cursor: EntryLogCursor): number =>
+        entry.enteredAt.getTime() - cursor.enteredAt.getTime() || entry.id.localeCompare(cursor.id);
+      if ('through' in window) {
+        const reached = newestFirst.filter((entry) => comparedTo(entry, window.through) >= 0);
+        const shown = reached.slice(0, window.count);
+        return Promise.resolve(ok({ entries: shown, more: newestFirst.length > shown.length }));
+      }
+      const { after, count } = window;
+      const remaining =
+        after === undefined ? newestFirst : newestFirst.filter((entry) => comparedTo(entry, after) < 0);
+      return Promise.resolve(
+        ok({ entries: remaining.slice(0, count), more: remaining.length > count }),
+      );
+    },
     accountTotals: (userId, range): Promise<Result<readonly AccountSums[], DomainError>> => {
       const totals = new Map<AccountId, AccountSums>();
       for (const entry of shownOf(userId)) {

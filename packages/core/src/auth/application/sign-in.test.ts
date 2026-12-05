@@ -325,6 +325,7 @@ describe('createTestSignIn', () => {
               name: 'cashAndDeposits in en',
               description: 'About cashAndDeposits in en',
               position: 0,
+              collapsed: false,
             },
             {
               id: groupId(2),
@@ -332,6 +333,7 @@ describe('createTestSignIn', () => {
               name: 'livingExpenses in en',
               description: 'About livingExpenses in en',
               position: 0,
+              collapsed: false,
             },
           ],
           accounts: [
@@ -383,6 +385,20 @@ describe('createTestSignIn', () => {
     expect(settings.map(({ language }) => language)).toEqual(['ja']);
     expect([...users.charts.values()]).toEqual(charts);
     expect(session.language).toBe('ja');
+  });
+
+  it("keeps the name an existing User holds when they sign in again by identifier", async () => {
+    const { testSignIn, users } = world();
+    issued(await testSignIn('seed-empty-en', 'en'));
+    const userId = '01920000-0000-7000-8000-000000000001' as UserId;
+    const user = users.users.get(userId);
+    if (user !== undefined) {
+      users.users.set(userId, { ...user, name: 'a run record' });
+    }
+
+    issued(await testSignIn('seed-empty-en', 'en'));
+
+    expect(users.users.get(userId)?.name).toBe('a run record');
   });
 
   it('signs an existing User in to the Language their Settings hold now', async () => {

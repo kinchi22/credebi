@@ -48,6 +48,7 @@ the test-collection gate excludes this directory too.
 | `violations/apps/web/server/routers/branchy-handler.ts` | `complexity`                              |
 | `violations/apps/web/messages/imports-server.ts`        | `boundaries/dependencies` (the catalogue imports nothing else in the repo) |
 | `violations/apps/web/components/imports-catalogue.ts`   | `boundaries/dependencies` (only `apps/web/server` imports the catalogue) |
+| `violations/apps/web/server/imports-seeder.ts`          | `boundaries/dependencies` (nothing in the application imports the seeder) |
 | `violations/apps/web/components/inline-text.tsx`        | `repo/no-inline-copy` (JSX text)          |
 | `violations/apps/web/components/inline-attribute.tsx`   | `repo/no-inline-copy` (an attribute not listed as markup) |
 | `violations/apps/web/app/inline-expression.tsx`         | `repo/no-inline-copy` (a string an expression renders) |
@@ -71,6 +72,7 @@ the test-collection gate excludes this directory too.
 | `violations/packages/contracts/src/imports-core.ts` | `contracts-is-a-leaf`      |
 | `violations/packages/ui/src/imports-core.ts`     | `ui-is-domain-agnostic`       |
 | `violations/apps/web/server/uses-db.ts`          | `web-not-to-db`               |
+| `violations/apps/web/server/imports-seeder.ts`   | `nothing-imports-the-seeder`  |
 | `violations/.../domain/imports-unknown.ts`       | `not-to-unresolvable`         |
 
 ## Other gates

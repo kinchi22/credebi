@@ -63,23 +63,38 @@ export const en = {
   notFoundPage: {
     title: 'Page not found',
   },
-  healthPanel: {
-    title: 'Pipeline health',
-    reachable: 'reachable',
-    unreachable: 'unreachable',
-    checkedAt: 'checked at {instant}',
-  },
-  refreshButton: {
-    idle: 'Re-check',
-    pending: 'Checking...',
-  },
-  home: {
-    entriesLink: 'Entries',
-  },
   signInPage: {
     title: 'Sign in',
     google: 'Sign in with Google',
     failed: 'Signing in did not work. Try again.',
+  },
+  landingPage: {
+    headline: 'See where your money came from, and where it went.',
+    valueProposition:
+      'Record every transaction on two sides and your balances always add up, with assets, liabilities, income and spending in one set of books.',
+    getStarted: 'Get started',
+    logIn: 'Log in',
+    source: 'View the source on GitHub',
+    sampleTitles: {
+      salary: 'October salary',
+      groceries: 'Weekend groceries',
+      teamDinner: 'Team dinner',
+      subwayFare: 'Subway fare',
+    },
+    highlights: {
+      entries: {
+        title: 'Every transaction, both sides',
+        body: 'Buy a coffee by card and your food spending goes up, and so does what you owe the card. Credebi records both, so the totals never drift. Double-entry bookkeeping is one idea: money never disappears, it only moves. Write down where it came from and where it went, and the books check themselves.',
+      },
+      trend: {
+        title: 'Watch your net worth grow',
+        body: 'See assets, liabilities and the difference between them at the end of every month. You record; the arithmetic is done for you.',
+      },
+      statement: {
+        title: 'What came in, what went out',
+        body: 'Income and spending, totalled by account, show what is left this month. Group accounts to see only the big picture.',
+      },
+    },
   },
   consentPage: {
     title: 'Connect an application',
@@ -128,6 +143,15 @@ export const en = {
     },
     notSaved: 'Your choice was not saved, so your Entry form mode is unchanged. Try again.',
     languageNotSaved: 'Your choice was not saved, so your Language is unchanged. Try again.',
+  },
+  statementTable: {
+    account: 'Account',
+    amount: 'Amount',
+  },
+  sectionState: {
+    loading: 'Loading {section}...',
+    unavailable: 'This section could not be loaded just now.',
+    tryAgain: 'Try again',
   },
   connectionsSection: {
     title: 'Connections',
@@ -277,8 +301,6 @@ export const en = {
     memo: 'Memo',
     submit: 'Search',
     results: 'Results',
-    searching: 'Searching the last month...',
-    unavailable: 'The search could not be run just now. Press Search to try again.',
     nothingMatched: 'Nothing matched what you asked for.',
     refused:
       'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Title and the memo are no longer than a Title and a memo can be.',
@@ -295,11 +317,11 @@ export const en = {
     show: 'Show',
     totals: 'Totals',
     totalAssets: 'Total assets',
+    shareOfTotalAssets: 'Share of total assets',
     totalLiabilities: 'Total liabilities',
+    shareOfTotalLiabilities: 'Share of total liabilities',
     netWorth: 'Net worth',
     refused: 'That report was not shown. Check the date: it must be a single calendar day.',
-    unavailable: 'The report could not be loaded just now. Press Show to try again.',
-    loading: "Loading today's balances...",
   },
   assetsAndLiabilitiesTrendPage: {
     title: 'Assets and liabilities trend',
@@ -309,27 +331,27 @@ export const en = {
     show: 'Show',
     lines: 'Lines',
     month: 'Month',
-    loading: 'Loading the last twelve months...',
     nothingRecorded: 'Nothing recorded yet on or before the last month of this range.',
     refused:
       'That trend was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the range covers at most {most} months.',
-    unavailable: 'The trend could not be loaded just now. Press Show to try again.',
   },
   incomeStatement: {
     period: 'Statement period',
     show: 'Show',
     totals: 'Totals',
     totalRevenue: 'Total revenue',
+    shareOfTotalRevenue: 'Share of total revenue',
     totalExpense: 'Total expense',
+    shareOfTotalExpense: 'Share of total expense',
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',
-    unavailable: 'The statement could not be loaded just now. Press Show to try again.',
-    loading: 'Loading this month...',
   },
   datePresets: {
-    title: 'Date presets',
     choosePeriod: 'Choose a period',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: 'Previous',
+    nextYears: 'Next',
     close: 'Close',
     categories: {
       year: 'Year',
@@ -341,18 +363,47 @@ export const en = {
     month:
       '{month, plural, =1 {Jan} =2 {Feb} =3 {Mar} =4 {Apr} =5 {May} =6 {Jun} =7 {Jul} =8 {Aug} =9 {Sep} =10 {Oct} =11 {Nov} =12 {Dec} other {#}}',
     periodOfYear: '{period} {year}',
+    current: {
+      year: '{name}, current year',
+      quarter: '{name}, current quarter',
+      month: '{name}, current month',
+    },
+    matrix: {
+      last: 'Last',
+      around: 'Around',
+      next: 'Next',
+      length: '{months, plural, one {# month} other {# months}}',
+    },
     relative: {
       last: 'Last {months, plural, one {# month} other {# months}}',
       next: 'Next {months, plural, one {# month} other {# months}}',
       around: '\u00B1{months, plural, one {# month} other {# months}}',
     },
   },
+  dayInput: {
+    chooseDate: 'Choose date',
+    calendar: 'Calendar',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    chooseMonthAndYear: 'Choose month and year',
+    close: 'Close',
+    weekdays: {
+      sun: 'S',
+      mon: 'M',
+      tue: 'T',
+      wed: 'W',
+      thu: 'T',
+      fri: 'F',
+      sat: 'S',
+    },
+    invalid: 'Enter a date as YYYYMMDD',
+  },
   monthInput: {
     chooseMonth: 'Choose month',
     previousYear: 'Previous year',
     nextYear: 'Next year',
     close: 'Close',
-    invalid: 'Enter a month as YYYY/MM',
+    invalid: 'Enter a month as YYYYMM',
   },
   entryForm: {
     title: 'New entry',
@@ -439,6 +490,15 @@ export const en = {
     empty: 'No entries yet.',
     total: 'Total',
     line: '{account}, {type}, {direction}',
+    expand: 'Expand {date} {entry}',
+    showMore: 'Show more',
+    loading: 'Loading more entries...',
+    retry: 'Try again',
+    loadingAnnouncement: 'Loading more entries.',
+    loaded: 'More entries loaded.',
+    failed: 'More entries could not be loaded.',
+    limitReached: 'Showing the {limit} most recent entries.',
+    limitMessage: 'These are the {limit} most recent entries. To find older ones, use <search>Entry search</search>.',
   },
   editEntry: {
     open: 'Edit',

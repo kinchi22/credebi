@@ -1,4 +1,4 @@
-export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, makeEntry } from './domain/entry';
+export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, makeEntry, makePostedEntry } from './domain/entry';
 export type { Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
 export { differenceFill, draftTotals } from './domain/draft-totals';
@@ -8,7 +8,18 @@ export { titleMatching } from './domain/title-match';
 
 export { NO_CRITERIA, makeSearchCriteria } from './domain/search-criteria';
 export type { SearchCriteria, SearchCriteriaDraft } from './domain/search-criteria';
-export { calendarMonth, defaultSearchRange, makeDayRange, monthOf, yearOf } from './domain/search-range';
+export {
+  calendarDay,
+  calendarMonth,
+  dateOf,
+  daysAfter,
+  defaultSearchRange,
+  lastDateOfMonth,
+  makeDayRange,
+  monthOf,
+  monthsAfter,
+  yearOf,
+} from './domain/search-range';
 export type { DayRange } from './domain/search-range';
 export type {
   AccountSums,
@@ -19,26 +30,37 @@ export type {
 } from './domain/statement';
 export { incomeStatement } from './domain/income-statement';
 export type { IncomeStatement } from './domain/income-statement';
+export { shareOfTotal } from './domain/share';
 export { assetsAndLiabilities } from './domain/assets-and-liabilities';
 export type { AssetsAndLiabilities } from './domain/assets-and-liabilities';
-export { MOST_TREND_MONTHS, defaultTrendRange, monthAfter, monthRangeOf } from './domain/assets-and-liabilities-trend';
+export { MOST_TREND_MONTHS, daysOfRange, defaultTrendRange, monthAfter, monthRangeOf } from './domain/assets-and-liabilities-trend';
 export type {
   AssetsAndLiabilitiesTrend,
   MonthRange,
   TrendMonth,
 } from './domain/assets-and-liabilities-trend';
 export {
+  PRESET_FIELD,
   RELATIVE_DIRECTIONS,
+  appliedPreset,
   currentPeriod,
+  monthPreset,
   monthPresets,
+  presetChoiceOf,
+  presetParam,
+  quarterPreset,
   quarterPresets,
   relativeMonthPresets,
   relativePresets,
+  relativePresetsFor,
+  yearPreset,
   yearPresets,
 } from './domain/date-presets';
 export type {
   CurrentPeriod,
   MonthPreset,
+  PresetChoice,
+  PresetGranularity,
   PresetRow,
   Quarter,
   QuarterPreset,
@@ -46,6 +68,11 @@ export type {
   RelativePreset,
   YearPreset,
 } from './domain/date-presets';
+
+export { changesEntry, makeCorrection } from './domain/correction';
+export type { Correction, CorrectionIds } from './domain/correction';
+export { checkReversible, isReversal, makeReversal } from './domain/reversal';
+export type { Reversal } from './domain/reversal';
 
 export { createPostEntry } from './application/post-entry';
 export type { PostEntry, PostEntryDependencies } from './application/post-entry';
@@ -58,6 +85,16 @@ export type { EditEntry, EditEntryDependencies } from './application/edit-entry'
 
 export { createSearchEntries } from './application/search-entries';
 export type { SearchEntries, SearchEntriesDependencies } from './application/search-entries';
+
+export { createGetEntryLog } from './application/get-entry-log';
+export type {
+  EntryLogEnd,
+  EntryLogPage,
+  GetEntryLog,
+  GetEntryLogDependencies,
+} from './application/get-entry-log';
+export { LOG_LIMIT } from './domain/entry-log';
+export type { EntryLogCursor } from './domain/entry-log';
 
 export { createGetIncomeStatement } from './application/get-income-statement';
 export type {

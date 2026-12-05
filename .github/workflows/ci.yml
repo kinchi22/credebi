@@ -10,21 +10,35 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # See classify-changed-files.yml. Each heavy job below skips on a
+  # Markdown-only pull request, and !cancelled() lets it run when the
+  # classification itself failed.
+  classify:
+    uses: ./.github/workflows/classify-changed-files.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   # Section 6, gates 1-4, 6 and 8, in the order the brief specifies. Any failure
   # blocks the merge.
   gates:
     name: Gates
+    needs: classify
+    if: ${{ !cancelled() && !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
+
+      - name: Toolchain versions
+        run: node --version && pnpm --version
 
       - name: Install graphviz
         run: sudo apt-get update && sudo apt-get install -y graphviz
@@ -48,7 +62,7 @@ jobs:
         if: always()
         run: mkdir -p reports && pnpm dep-cruise:graph
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: dependency-graph
@@ -77,12 +91,14 @@ jobs:
   # reusing a shared database, so it either gets a real server or fails.
   integration:
     name: Integration
+    needs: classify
+    if: ${{ !cancelled() && !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -93,16 +109,27 @@ jobs:
   # Section 6, gate 5. Split out because it is slow and independent of the rest.
   mutation:
     name: Mutation testing
+    needs: classify
+    if: ${{ !cancelled() && !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      # Full history, so the change report can find the pull request's merge
+      # base with its base branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Record the start of the mutation run
+        run: echo "MUTATION_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       # Vitest adds its `github-actions` reporter whenever `GITHUB_ACTIONS` is
       # set, and that reporter appends a "Vitest Test Report" to the job summary
       # at the end of every run. Stryker runs Vitest once per mutant, so the
@@ -111,23 +138,46 @@ jobs:
       # the annotations go, never reaches the log anyway.
       - name: 5. test:mutation
         run: env -u GITHUB_STEP_SUMMARY pnpm test:mutation
-      - uses: actions/upload-artifact@v4
+      # ADR-0033, ADR-0034. The Change score, beside the whole-surface score, in
+      # the job summary and the artifact. Advisory: a low score passes, and so
+      # does a stale or expired tolerated-mutant entry. Only the reporter itself
+      # failing, or an invalid tolerated-mutant register, fails this step, and
+      # so does failing to reach the API for the Baseline. It
+      # runs when Stryker failed too, so a broken or partial run reads as
+      # incomplete rather than as nothing.
+      - name: Change score
+        if: always() && github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/change-score.ts "origin/$BASE_REF"
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: mutation-report
           path: reports/mutation
+          if-no-files-found: warn
+      # The baseline later comparisons read: main's Stryker JSON report alone.
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && github.event_name == 'push'
+        with:
+          name: mutation-json
+          path: reports/mutation/mutation.json
+          retention-days: 90
           if-no-files-found: warn
 
   # Section 9. Kept in CI permanently: a rule that dies later must surface here,
   # not months afterwards when someone notices the gate never fired.
   gate-liveness:
     name: Gate liveness
+    needs: classify
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -141,13 +191,16 @@ jobs:
         run: pnpm verify:gates
 
       - name: server-only build fixture
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:build
 
       # Stryker, so the same flood as `5. test:mutation`; see there.
       - name: Mutation threshold fixture
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
 
       - name: Migration drift fixture
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:migration
 
       # ADR-0006. The specs against an empty page, where every one of them must
@@ -156,9 +209,12 @@ jobs:
       # a spec that asserts nothing is caught while it is being reviewed, not
       # after a milestone has been built on it. It needs no build and no server
       # beyond the one the script starts.
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Install Playwright browsers
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: E2E specs fail against an empty page
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:e2e
 
   # ADR-0002. The specs are the requirements and they land first, so a change
@@ -166,8 +222,8 @@ jobs:
   # a failing requirement pass by rewriting it. The branch names decide the one
   # exemption: a milestone meeting the trunk carries both halves, because both
   # were reviewed on the way in. Nothing here limits how much else a pull request
-  # does. It needs a pull request to read, so it is the one gate `pnpm gates`
-  # cannot run.
+  # does. It needs a pull request to read, so `pnpm gates` cannot run it, and
+  # `Spec correction` reads one too.
   isolation:
     name: Spec isolation
     if: github.event_name == 'pull_request'
@@ -177,13 +233,13 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # package-manager-cache defaults to true, and setup-node then reads
       # `packageManager` out of package.json and shells out to pnpm to find its
       # store. This job installs nothing, so pnpm is not on PATH and the step
       # fails before the check runs. Turning the cache off is the whole fix:
       # there is nothing to cache.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -217,8 +273,9 @@ jobs:
     name: Production release sequence
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      needs.gates.result == 'success' && needs.integration.result == 'success'
-    needs: [gates, integration]
+      needs.gates.result == 'success' && needs.integration.result == 'success' &&
+      needs.mutation.result == 'success'
+    needs: [gates, integration, mutation]
     # A called workflow holds this job's lease through Production approval and
     # DDL. Queue every run: a late validation result must not replace the newest
     # commit's waiting run. Each run checks main's head before touching a database.
@@ -234,11 +291,11 @@ jobs:
   production-ready:
     name: Production ready
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [gates, integration, release]
+    needs: [gates, integration, mutation, release]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -246,11 +303,12 @@ jobs:
         env:
           GATES_RESULT: ${{ needs.gates.result }}
           INTEGRATION_RESULT: ${{ needs.integration.result }}
+          MUTATION_RESULT: ${{ needs.mutation.result }}
           MIGRATION_STATE: ${{ needs.release.outputs.migration_state }}
           MIGRATION_OUTCOME: ${{ needs.release.outputs.migration_outcome }}
           COMPATIBILITY_RESULT: ${{ needs.release.outputs.compatibility_result }}
         run: |
-          input=$(node -e 'console.log(JSON.stringify({prerequisites:[{name:"Gates",outcome:process.env.GATES_RESULT},{name:"Integration",outcome:process.env.INTEGRATION_RESULT}],migration:{state:process.env.MIGRATION_STATE || "pending",outcome:process.env.MIGRATION_OUTCOME || "failure"}}))')
+          input=$(node -e 'console.log(JSON.stringify({prerequisites:[{name:"Gates",outcome:process.env.GATES_RESULT},{name:"Integration",outcome:process.env.INTEGRATION_RESULT},{name:"Mutation testing",outcome:process.env.MUTATION_RESULT}],migration:{state:process.env.MIGRATION_STATE || "pending",outcome:process.env.MIGRATION_OUTCOME || "failure"}}))')
           decision=$(node tools/production-release.ts decide "$input" | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>console.log(JSON.parse(s).decision))')
           test "$decision" = production-ready
           test "$COMPATIBILITY_RESULT" = success

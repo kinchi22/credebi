@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'vitest';
+import { type EntryId, type Language } from '@repo/contracts';
+import { isActiveOn, type Account } from '@repo/core/accounts';
+import {
+  MEMO_MAX_LENGTH,
+  TITLE_MAX_LENGTH,
+  isReversal,
+  type Entry,
+} from '@repo/core/entries';
+import { moneyToMinorUnits, sumMoney } from '@repo/core/money';
+import { type LogicalBooks } from './books';
+import { generateEdge, OWN_CASES, SHARED_CASES, type EdgeBooks } from './edge';
+import { EDGE_PARTS, formatCatalog, type Case, type EdgePart } from './edge-catalog';
+import { fitted } from './edge-cases-text';
+import { digestOfScenario, generateBooks, seedUserParts } from './generate';
+import { type RunParameters } from './scenario';
+import { VOCABULARY } from './vocabulary';
+import { EDGE_TEXT_KEYS } from './vocabulary-types';
+
+function must<Value>(value: Value | undefined, what: string): Value {
+  if (value === undefined) {
+    throw new Error(`Expected ${what}`);
+  }
+  return value;
+}
+
+const LANGUAGES = ['en', 'ko', 'ja'] as const satisfies readonly Language[];
+
+const parameters = (overrides: Partial<RunParameters> = {}): RunParameters => ({
+  scenario: 'edge',
+  version: 1,
+  seed: 1,
+  referenceDate: '2026-12-04',
+  language: 'en',
+  ...overrides,
+});
+
+function edgeOf(overrides: Partial<RunParameters> = {}): EdgeBooks {
+  const generated = generateEdge(parameters(overrides));
+  if (!generated.ok) {
+    throw new Error(generated.error.message);
+  }
+  return generated.value;
+}
+
+const accountsOf = (books: LogicalBooks): readonly Account[] => [
+  ...books.starting.accounts,
+  ...books.added.accounts,
+];
+
+const CASE_IDS = [
+  'leap-day',
+  'non-leap-february',
+  'month-boundary',
+  'year-boundary',
+  'future-and-backdated',
+  'multi-line-entries',
+  'corrections',
+  'deletions-by-reversal',
+  'active-period-boundaries',
+  'empty-groups-and-ungrouped',
+  'zero-and-negative-balances',
+  'large-amounts',
+  'zero-denominator',
+  'shares-beyond-range',
+  'long-text',
+  'multilingual-text',
+  'duplicate-titles-and-days',
+  'ordering',
+  'sparse-time-series',
+];
+
+describe('the Edge Cases books', () => {
+  it.each(LANGUAGES)('are generated in %s without any Case failing', (language) => {
+    expect(generateEdge(parameters({ language })).ok).toBe(true);
+  });
+
+  it('give equal books for equal parameters and different books for any other', () => {
+    const digests = [
+      parameters(),
+      parameters({ seed: 2 }),
+      parameters({ referenceDate: '2026-12-05' }),
+      parameters({ language: 'ko' }),
+    ].map((each) => digestOfScenario(each));
+
+    expect(digestOfScenario(parameters())).toEqual(digests[0]);
+    expect(new Set(digests.map((digest) => digest.ok && digest.value)).size).toBe(digests.length);
+  });
+
+  it('name every Case the criteria list, once, in the catalog', () => {
+    const ids = edgeOf().cases.map((each) => each.id);
+
+    expect(ids.toSorted()).toEqual(CASE_IDS.toSorted());
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(SHARED_CASES.length + OWN_CASES.length).toBe(CASE_IDS.length);
+  });
+
+  it('put every Case in the shared Seed User unless it names a Seed User of its own', () => {
+    const { cases } = edgeOf({ language: 'ko' });
+
+    for (const each of cases) {
+      const own = OWN_CASES.find(({ id }) => id === each.id);
+      expect(each.seedUser).toBe(own === undefined ? 'seed-edge-ko' : `seed-edge-${own.id}-ko`);
+    }
+    expect(EDGE_PARTS).toEqual(OWN_CASES.map(({ part }) => part));
+    expect(seedUserParts('edge')).toEqual([undefined, ...EDGE_PARTS]);
+    expect(seedUserParts('typical')).toEqual([undefined]);
+  });
+
+  it('refuse a Seed User the Scenario does not hold', () => {
+    expect(generateBooks({ ...parameters(), scenario: 'typical' }, 'large-amounts').ok).toBe(false);
+    expect(generateBooks({ ...parameters(), scenario: 'empty' }, 'sparse-time-series').ok).toBe(false);
+  });
+
+  describe.each(LANGUAGES)('in %s', (language) => {
+    const { parts } = edgeOf({ language });
+
+    it('hold only Balanced Entries on Accounts their Active period holds on the day', () => {
+      for (const { books } of parts) {
+        const accounts = new Map(accountsOf(books).map((account) => [account.id, account]));
+        for (const entry of books.entries) {
+          const sum = (side: 'debit' | 'credit') =>
+            sumMoney(entry.lines.filter((line) => line.side === side).map((line) => line.amount));
+          expect(entry.lines.length).toBeGreaterThanOrEqual(2);
+          expect(sum('debit')).toEqual({ ok: true, value: entry.total });
+          expect(sum('credit')).toEqual({ ok: true, value: entry.total });
+          for (const line of entry.lines) {
+            const account = accounts.get(line.account);
+            expect(account !== undefined && isActiveOn(account, entry.entryDate)).toBe(true);
+          }
+        }
+      }
+    });
+
+    it('name every Account and Account group once, ignoring case, in each Seed User', () => {
+      for (const { books } of parts) {
+        const names = accountsOf(books).map((account) => account.name.toLowerCase());
+        expect(new Set(names).size).toBe(names.length);
+        const groups = [...books.starting.groups, ...books.added.groups].map(
+          (group) => `${group.accountType}:${group.name.toLowerCase()}`,
+        );
+        expect(new Set(groups).size).toBe(groups.length);
+      }
+    });
+
+    it('keep every Title and memo within its limit', () => {
+      for (const { books } of parts) {
+        for (const entry of books.entries) {
+          expect(Array.from(entry.title).length).toBeLessThanOrEqual(TITLE_MAX_LENGTH);
+          expect(Array.from(entry.memo).length).toBeLessThanOrEqual(MEMO_MAX_LENGTH);
+        }
+      }
+    });
+  });
+
+  describe('the Cases', () => {
+    const { parts, cases } = edgeOf();
+    const caseOf = (id: string): Case => {
+      const found = cases.find((each) => each.id === id);
+      if (found === undefined) {
+        throw new Error(`No Case ${id}`);
+      }
+      return found;
+    };
+    const entriesOf = (part: EdgePart | undefined): readonly Entry[] =>
+      must(
+        parts.find((each) => each.part === part),
+        'the books of the Seed User',
+      ).books.entries;
+
+    it('link each Reversal to the Entry it reverses, with the sides swapped, on the same day', () => {
+      const entries = entriesOf(undefined);
+      const reversals = entries.filter(isReversal);
+
+      expect(reversals).toHaveLength(7);
+      for (const reversal of reversals) {
+        const reversed = must(
+          entries.find((entry) => entry.id === reversal.reverses),
+          'the reversed Entry',
+        );
+        expect(reversal.entryDate).toBe(reversed.entryDate);
+        expect(reversal.total).toBe(reversed.total);
+        expect(
+          reversal.lines.map((line) => [line.account, line.amount, line.side]),
+        ).toEqual(
+          reversed.lines.map((line) => [line.account, line.amount, line.side === 'debit' ? 'credit' : 'debit']),
+        );
+        expect(reversal.enteredAt.getTime()).toBeGreaterThan(reversed.enteredAt.getTime());
+      }
+      expect(new Set(reversals.map((reversal) => reversal.reverses)).size).toBe(7);
+    });
+
+    it('record each Correction as the Reversal and the replacement that share its moment, the replacement keeping the Entered at of the first Entry', () => {
+      const shared = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      );
+      const { entries } = shared.books;
+      const byId = (id: EntryId): Entry => must(entries.find((entry) => entry.id === id), `the Entry ${id}`);
+
+      expect(shared.corrections).toHaveLength(5);
+      for (const { reversal, replacement } of shared.corrections) {
+        const reversing = byId(reversal);
+        const replacing = byId(replacement);
+        if (!isReversal(reversing)) {
+          throw new Error(`Entry ${reversal} is no Reversal`);
+        }
+        const reversed = byId(reversing.reverses);
+
+        expect(isReversal(replacing)).toBe(false);
+        expect(replacing.createdAt.getTime()).toBe(reversing.createdAt.getTime());
+        expect(replacing.createdAt.getTime()).toBeGreaterThan(reversed.createdAt.getTime());
+        expect(replacing.enteredAt).toEqual(reversed.enteredAt);
+      }
+    });
+
+    it('enter a backdated Entry long after its day and a future Entry before the reference date', () => {
+      const entries = entriesOf('future-and-backdated').toSorted((first, second) =>
+        first.entryDate.localeCompare(second.entryDate),
+      );
+
+      expect(entries.map((entry) => [entry.entryDate, entry.enteredAt.toISOString().slice(0, 10)])).toEqual([
+        ['2025-10-30', '2026-12-03'],
+        ['2025-11-09', '2026-12-03'],
+        ['2026-12-05', '2026-11-29'],
+        ['2027-04-03', '2026-12-02'],
+      ]);
+      for (const entry of entries.slice(2)) {
+        expect(entry.enteredAt.toISOString().slice(0, 10) < '2026-12-04').toBe(true);
+      }
+    });
+
+    it('count from the reference date for the days that depend on it', () => {
+      const days = caseOf('future-and-backdated').days;
+
+      expect(days).toEqual(['2025-10-30', '2025-11-09', '2026-12-05', '2027-04-03']);
+    });
+
+    it('reach the largest and smallest amount, four lines in an Entry, and the longest Title and memo', () => {
+      const lines = entriesOf(undefined).map((entry) => entry.lines.length);
+      const totals = entriesOf('large-amounts').map((entry) => moneyToMinorUnits(entry.total));
+      const largest = totals.reduce((most, each) => (each > most ? each : most));
+      const smallest = totals.reduce((least, each) => (each < least ? each : least));
+
+      expect(Math.max(...lines)).toBe(4);
+      expect(largest).toBe(4_000_000_000_000_000);
+      expect(smallest).toBe(1);
+      expect(
+        entriesOf(undefined).some((entry) => Array.from(entry.title).length === TITLE_MAX_LENGTH),
+      ).toBe(true);
+      expect(
+        entriesOf(undefined).some((entry) => Array.from(entry.memo).length === MEMO_MAX_LENGTH),
+      ).toBe(true);
+    });
+
+    it('state a purpose, Accounts, Entries, days and an expected result for every Case', () => {
+      for (const each of cases) {
+        expect(each.expected.length, each.id).toBeGreaterThan(0);
+        expect(each.entries.length, each.id).toBeGreaterThan(0);
+        expect(each.days.length, each.id).toBeGreaterThan(0);
+        expect(each.accounts.length, each.id).toBeGreaterThan(0);
+        expect(each.purpose.length, each.id).toBeGreaterThan(20);
+      }
+    });
+
+    it('print every Case with its Seed User, Accounts, Entries, days and expected results', () => {
+      const text = formatCatalog([['edge', 1]], [caseOf('leap-day')], 'Header');
+
+      expect(text).toContain('Scenarios\n  edge (version 1)\n\nHeader\n\nleap-day');
+      expect(text).toContain('Seed User: seed-edge-en');
+      expect(text).toContain('Days: 2024-02-27, 2024-02-28, 2024-02-29, 2024-03-01');
+      expect(text).toContain('2024-02-29 "Lunch on the leap day": debit Test spending 20, credit Test wallet 20');
+      expect(text).toContain('Income statement 2024-02-29 to 2024-02-29');
+      expect(text).toContain('Accounts: Test spending 20, Test income 500');
+      expect(text).toContain('Entry search from "2024-02-29", to "2024-02-29", account "Test spending", latest day first');
+      expect(text.endsWith('\n')).toBe(false);
+    });
+  });
+});
+
+describe('fitted', () => {
+  it.each([
+    ['a', 5, 'aaaaa'],
+    ['ab-', 7, 'ab-ab-a'],
+    ['\u{1F375}x', 3, '\u{1F375}x\u{1F375}'],
+  ])('cuts %s to %i characters', (unit, length, expected) => {
+    expect(fitted(unit, length)).toBe(expected);
+  });
+});
+
+describe('the edge vocabulary', () => {
+  it.each(LANGUAGES)('words every key in %s within the Title limit', (language) => {
+    for (const key of EDGE_TEXT_KEYS) {
+      const text = VOCABULARY[language].edge[key];
+      expect(text.trim(), key).toBe(text);
+      expect(Array.from(text).length, key).toBeGreaterThan(0);
+      expect(Array.from(text).length, key).toBeLessThanOrEqual(TITLE_MAX_LENGTH);
+    }
+  });
+
+  it('words Title keys that differ only in letter case differently in English', () => {
+    expect(VOCABULARY.en.edge.coffee.toLowerCase()).toBe(VOCABULARY.en.edge.coffeeLower);
+    expect(VOCABULARY.en.edge.coffee).not.toBe(VOCABULARY.en.edge.coffeeLower);
+  });
+});

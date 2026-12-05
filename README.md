@@ -8,8 +8,8 @@ pipeline probe rather than a feature and should not be deleted.
 
 ## Requirements
 
-- Node 24+
-- pnpm 11 (`corepack enable`)
+- Node.js 24.22.3 or a newer 24.x release (`nvm install` uses the version in `.nvmrc`)
+- pnpm 11.28.13 (`corepack enable` uses the workspace pin)
 - Docker with Compose v2+ (local Postgres only; not needed to build or test)
 - `git`, `jq` and `openssl` with `-addext` (OpenSSL 1.1.1+ or LibreSSL 3.1+) on PATH, for `pnpm verify:gates`
 
@@ -23,11 +23,12 @@ pnpm build
 pnpm dev                       # http://localhost:3000
 ```
 
-The health panel should report `postgres: reachable`.
+`/` shows the Landing page, and `/api/trpc/health.get` should report `postgres`
+reachable.
 
-The app also renders without a *reachable* database: the probe reports
+`health.get` answers without a *reachable* database too: the probe reports
 `postgres` as unreachable and the status degrades rather than erroring. That is
-deliberate: a page must not fail because a probe did.
+deliberate: a healthcheck must not fail because a probe did.
 
 The smoke run against Production says so out loud instead of accepting it. The
 spec that calls `health.get` asserts `healthy`, so a deployment whose database
@@ -84,6 +85,18 @@ they made stale. `/api/trpc` exists for clients outside this app; nothing in
 Contracts are JSON-safe: an instant crosses as an ISO 8601 string and becomes a
 `Date` only inside `core`. See "Dates on the wire" in `docs/ARCHITECTURE.md`.
 
+## Dependency updates
+
+Enable the dependency graph, Dependabot alerts and Dependabot security updates in
+GitHub's Advanced Security settings. The root pnpm workspace receives security
+update pull requests. GitHub Actions receive individual weekly version updates.
+A person reviews and merges each update after the required checks pass. Changes
+to workflows require code-owner approval.
+
+The frozen install keeps the seven-day release-age policy and version-specific
+build-script approvals in force. For a security update, check that the lockfile
+diff changes the vulnerable dependency path reported in the advisory.
+
 ## Gates
 
 Run in this order; any failure blocks a merge.
@@ -108,6 +121,22 @@ fails. Both need browsers (`pnpm exec playwright install chromium webkit`): a
 spec tagged `@webkit` runs in mobile WebKit as well as Chromium (ADR-0029). CI
 runs them in `E2E build` and `Gate liveness`. ADR-0006.
 
+`pnpm gates` prints one line per step, and at the first failure only that
+step's tail and the path of its full log; every step's output is under
+`reports/gates/`. `pnpm gates:local` runs the same list without `pnpm test:mutation`
+and `pnpm verify:gates:mutation`, which CI's required `Mutation testing` job
+still runs.
+
+`pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate and blocks nothing: it
+prints the advisory Change score of local work, committed or not, against the
+merge base with `origin/main` (or `<ref>`), running Stryker over the changed
+files only and writing `reports/mutation-changed/`. Stryker's own output goes to
+`reports/mutation-changed/stryker.log`, not the console; the summary names that
+file when Stryker ran, and a failed run prints the log's tail. It exits non-zero only when
+the run is incomplete or fails, never on a score. `--file <path>`, repeatable
+and never with `--base`, measures the named source files whole and prints their
+File score instead, for a change to tests alone. ADR-0033.
+
 CI runs one more check that has no local form. `Spec isolation` fails a pull
 request that changes `e2e/` and anything else in the same change: the specs are
 the requirements, they land before the behaviour, and editing one beside the code
@@ -117,8 +146,9 @@ needs a pull request to read, so `pnpm gates` cannot run it.
 Every pull request into `main` needs an approval, whatever it changes. Work
 proceeds unattended on a milestone branch instead, one per Feature with an
 acceptance criterion the app does not yet meet: the specs of every criterion the
-Feature states land on `milestone/<name>` first and the owner reviews them,
-feature branches merge into it unreviewed, and it goes to `main` when the suite
+Feature states land on `milestone/<name>` first and the Driver reviews them,
+feature branches merge into it unreviewed, and a later change to the specs is a
+Spec correction the owner approves, and it goes to `main` when the suite
 is green. A Feature whose every criterion the app already meets has no
 milestone: its specs go to `main` green, reviewed by the owner. See "How a
 criterion ships" in `docs/ARCHITECTURE.md`, and ADR-0002.
@@ -260,6 +290,19 @@ the issue tracker is GitHub Issues and the project board, and a Task's
 readiness is the board's `Status` field rather than a triage label -- see
 `docs/agents/issue-tracker.md`, which says the Status replaces the
 `ready-for-agent` label.
+
+The project board is read and written only through `tools/board.ts`, which
+takes its token from `BOARD_TOKEN` and nothing else. The token is the owner's
+own, because a GitHub App can be granted an organisation's projects but not a
+user's: a classic personal access token with the `project` and `read:org` scopes
+and nothing else, so it cannot approve or merge. Without `read:org`, `gh` fails
+with `unknown owner type`. The token expires; check both scopes when it is
+reissued.
+
+Locally, export `BOARD_TOKEN` from the shell profile. In a cloud environment,
+add it as an environment secret. The board needs no `gh` wrapper: every other
+`gh` and `git` call keeps the environment's own authentication. How a session
+authenticates as the GitHub App is outside this repository.
 
 ## Documentation
 

@@ -30,6 +30,10 @@ describe('typeClasses', () => {
     expect(typeClasses.figure).toBe('text-figure font-mono tabular-nums');
   });
 
+  it('sets the compact figure step in IBM Plex Mono with tabular numerals', () => {
+    expect(typeClasses['figure-sm']).toBe('text-figure-sm font-mono tabular-nums');
+  });
+
   it('sets the dense body step of the entry form in IBM Plex Sans', () => {
     expect(typeClasses['body-dense']).toBe('text-body-dense font-sans');
   });

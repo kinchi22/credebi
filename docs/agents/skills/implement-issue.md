@@ -7,7 +7,9 @@ the mechanism your harness gives you.
 You are the **Driver**. You build nothing yourself: each Task is built by a
 fresh Implementer Subagent, and you review what it returns, so the review
 always happens in a context separate from the one that wrote the code. The
-owner's attention belongs to specs, migrations and `main`, and to nothing else.
+owner's attention belongs to decisions, deviations from what was agreed,
+migrations, Spec corrections and `main`, and to nothing else. No step asks the
+owner for routine line-by-line review.
 
 `docs/agents/issue-tracker.md` holds the work items, the Status values, the base
 branch for each Task and every `gh` command used below. Read it first.
@@ -24,42 +26,168 @@ In Progress.
 
 ## The loop
 
-Take one Task at a time in the repository's working tree: two agents editing
-the same tree collide whatever they are building. The gates do not force that on
-their own. `pnpm test:integration` starts a throwaway Postgres of its own
-through testcontainers, on a port it picks (`tools/integration/postgres-container.ts`);
-the container in `docker-compose.yml` is the development database and no gate
-touches it. `db:drift` and `db:check` read files and never connect. So a Task
-can be built in parallel in an Agent worktree of its own, which costs a cold
-`pnpm install` there.
+Take one Task at a time, each in an Agent worktree of its own, made as
+`docs/agents/harnesses.md` says, whether or not any other session is using the
+repository's primary tree: isolation never depends on your judging whether it is
+busy. The loop stays serial. The gates share nothing but port 3000, which is why
+a worktree is enough: `pnpm test:integration` starts a throwaway Postgres of its
+own through testcontainers, on a port it picks
+(`tools/integration/postgres-container.ts`); the container in
+`docker-compose.yml` is the development database and no gate touches it.
+`db:drift` and `db:check` read files and never connect.
 
-One thing is genuinely shared. `playwright.config.ts` binds `127.0.0.1:3000` and
-reuses a server already listening, so two local e2e runs at once silently test
-each other's code. Whoever drives parallel Tasks coordinates that run, or keeps
-it serial.
+`playwright.config.ts` binds `127.0.0.1:3000` and reuses a server already
+listening, so a server another session started silently answers a local e2e run.
+The Implementer returns to you when the port is busy before one.
+
+Each Agent worktree is removed once its pull request has merged. When a loop
+resumes, list the worktrees with `git worktree list --porcelain` and consider
+only those under the two directories `docs/agents/harnesses.md` names for an
+Agent worktree: never the primary tree, never one made by other tooling. Map
+each to its pull request through the branch checked out there (`gh pr list
+--head <branch> --state merged`, then `--state open`, then `--state closed`,
+in that order, since `closed` includes merged), and classify it:
+
+- A merged pull request: remove it, with no liveness check. Its work is on
+  `main`, and no branch of another tool maps to a merged pull request of this
+  loop.
+- An open pull request: keep it. The review of that pull request happens inside
+  it.
+- No Task branch (a detached Codex worktree has none to look up), a Task
+  branch with no pull request, or a pull request closed without merging: remove it unless it is live. An Implementer that stopped on
+  a question or failed part-way leaves such a worktree, and no Subagent of an
+  earlier session can continue in it, since a resumed loop runs in a new
+  session, where none of them survives. A worktree is live while another session's
+  Implementer may still be running in it, and until that Implementer branches it
+  looks exactly like an abandoned one, so removing a live worktree deletes a
+  build mid-run. `docs/agents/harnesses.md` says what live means on each
+  Harness and which worktrees are candidates. On Codex nothing marks a worktree
+  live, so one clone runs at most one Codex Driver at a time and every Codex
+  Agent worktree counts as not live.
+
+An abandoned worktree is removed with the same command as a merged one, and its
+local branches are deleted as that file says. Uncommitted changes and unpushed
+commits go with it, without asking, as an Agent worktree is defined in
+`docs/agents/harnesses.md`.
 
 1. **Pick.** The first frontier Task, specs first. An empty frontier is a stop.
-2. **Build.** Dispatch an Implementer Subagent with the prompt: "Implement
+2. **Build.** Dispatch an Implementer Subagent into a new Agent worktree, from
+   the `implementer` Agent definition, with the prompt: "Implement
    issue #<n>. Follow `docs/agents/skills/implement-issue-implementer.md`." Pass
-   nothing else; the issue is the brief. It returns a pull request number, or a
-   question.
+   nothing else; the issue is the brief, and the worktree is how it is
+   dispatched, not something the prompt carries. It returns a pull request
+   number, or a question, and `docs/agents/harnesses.md` says how you learn the
+   worktree's path.
 3. **Answer questions.** A question means the Task left a decision open. Put it
    to the owner, write the answer into the issue as a comment, and send the same
    Subagent on. When the answer changes the Task's scope, edit the issue body
-   too.
-4. **Review.** Check out the pull request's branch and invoke the `code-review`
-   Skill with the pull request's base branch as the fixed point. The spec is the
-   Task, and its Feature's body for context. Post the report on the pull request
-   as a comment.
-5. **Fix.** When either axis reports a hard violation, or a requirement missing
-   or wrong, send the findings back to the same Subagent and review again.
-   Judgement calls are the Subagent's to take or leave, with a reason in the
-   pull request. After a second review that still fails, stop.
-6. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
-   --required`). Green, and with no owned path in the diff, merge it:
-   `gh pr merge <pr> --squash --delete-branch`. An owned path, or a pull
-   request into `main`, waits for the owner: that is a stop.
-7. **Read the milestone's two advisory checks**, on a Feature with a
+   too. When the Subagent's worktree is gone by now, dispatch a fresh
+   Implementer into a new Agent worktree instead: the answer is already on the
+   issue.
+4. **Review.** Inside the Implementer's worktree, run `git fetch origin`. The
+   review changes no files, and never checks a branch out in the primary tree.
+   Its inputs are the Task, its Feature's body and that body's test seams: a
+   specs pull request is judged against what they agreed, not against an
+   implementation. You never review a diff inline, in any round, so its cost
+   stays out of your context across a milestone. Reviewers inherit the
+   session's model; set none. Post the report on the pull request as a comment,
+   headed with the head commit it reviewed, so a resumed loop finds the last
+   reviewed commit on GitHub.
+   - **First review of a pull request.** Invoke the `code-review` Skill with
+     `origin/<base>`, the pull request's base branch, as the fixed point. It
+     runs two fresh reviewers, Standards and Spec.
+   - **Every later round of the same pull request.** Dispatch one fresh
+     reviewer Subagent instead of the `code-review` Skill. Its prompt names the
+     delta, `<last-reviewed-commit>..HEAD` in the Implementer's worktree, where
+     the last reviewed commit is the head recorded in the previous review
+     comment; the original acceptance criteria, which are the Task, its
+     Feature's body and that body's test seams; and the reads to make. It
+     judges the delta on both axes, Standards and Spec, against those criteria.
+     It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
+     `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
+     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
+     The Driver finds each merge of the base since the recorded head with
+     `git log --merges --first-parent <recorded>..HEAD` and names every one in
+     the prompt. The reviewer reviews the Task's own changes on either side of
+     each merge and the merge's conflict resolutions (`git show --remerge-diff
+     <merge>`), and leaves out the changes the base brought in. It returns any of the
+     escalations below, hard violations, requirements missing or wrong, and
+     judgement calls, each reported separately, and the content of the
+     `## Needs owner` section.
+
+   **Escalations.** Each of these is a hard stop, never a note:
+   - weakened assertions;
+   - `skip`, `fixme` or `only`;
+   - deleted coverage;
+   - changed test seams;
+   - unresolved requirements;
+   - bypassed or weakened gates;
+   - any migration not in the additive category of `docs/ARCHITECTURE.md`.
+
+   Any escalation stops the merge. Every review comment ends with a
+   `## Needs owner` section: each decision, why it needs the owner, and how it
+   departs from the agreed spec, or "None" when nothing does. A migration pull
+   request names its category there.
+
+   The pull request body must record the Change score or File score and each
+   survived or no-coverage mutant left with its reason. A missing record, or a
+   survivor without a reason, is a finding sent back in step 5. A score below
+   the target of ADR-0033 with every survivor reasoned is not.
+   On a pull request into a milestone, read the comparison from the output
+   summary of its `E2E build (advisory, Feature specs)` check run, headed
+   "Comparison with the baseline report", with one call and no job log:
+   `gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.name == "E2E build (advisory, Feature specs)")] | max_by(.id) | .output.summary'`,
+   which picks the latest run after a rerun.
+   It is a finding sent back in step 5 when a Task that builds
+   behaviour has no Feature spec turned to passing, or has any turned to
+   failing. A report that says "No baseline" proves nothing either way: it is
+   neither a pass nor a finding by itself.
+5. **Fix.** A review fails when either axis reports a hard violation, or a
+   requirement missing or wrong. Judgement calls are the Subagent's to take or
+   leave, with a reason in the pull request. A question only the owner can
+   answer goes to them as in step 3, whenever it arises, and is no review.
+   Reviews are counted per Task, across every pull request it has:
+   - **Reviews 1 to 3.** Send the findings back to the same Subagent and review
+     again.
+   - **From review 4 on.** A failing review whose hard finding repeats a kind
+     raised by an earlier one -- the same rule broken, however it is worded,
+     such as a second reimplementation of something that already exists --
+     means the approach is wrong, not its details. Rebuild: close the pull
+     request unmerged, write into the issue body, as scope, the approach the
+     rebuild takes instead and every hard finding so far, and dispatch a fresh
+     Implementer into a new Agent worktree as in step 2. A Task is rebuilt at
+     most once. A failing review whose findings are all of new kinds, or one
+     after the rebuild, goes back to the Subagent then building.
+   - **Review 6** that still fails is a stop.
+6. **Fold in, then ticket the leftovers.** A real problem is behaviour that is
+   wrong, a document that contradicts the code or itself, a second source of
+   truth that can drift, or a criterion nothing checks. A naming or shape smell
+   is not one, and stays in the review comment.
+   A real problem the reviews raised goes back to the same Subagent, as in step
+   5, when the fix that closes the Task reaches it: it sits in code the diff
+   touches, it is the same defect copied into a sibling, or it is a duplicate
+   the fix would merge into one implementation. Add it to the issue body as
+   scope, and it is no longer the Subagent's to leave. It stays out when it
+   needs the owner's decision, touches an owned path, changes another issue's
+   criteria, is a different defect, or would take the pull request past one
+   session.
+   Before merging, open an issue for each real problem that stays out, whether
+   a judgement call the Subagent left or a finding outside the Task. Open each
+   one without asking the owner: a defect as a Bug, anything else as a Feature
+   with its kind, and a choice only the owner can make written into its body as
+   the decision needed. Whether to act on it is decided later, from the issue.
+   Link each from the review comment.
+7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
+   --required`). Green, with no escalation and no owned path in the diff, merge
+   it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
+   merges the same way, after a passing review and green required checks. A
+   Spec correction waits for the owner. Only once the merge has succeeded,
+   remove the Agent worktree and its local branches as
+   `docs/agents/harnesses.md` says; a failed merge leaves the worktree for step
+   5. An escalation, an owned path, a Spec correction, or a pull request into
+   `main`, waits for the owner: that is a stop. Report its `## Needs owner`
+   section, not the diff.
+8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
    neither says anything about the other.
@@ -76,25 +204,31 @@ it serial.
    The log lists the spec files removed since the merge-base: none is tested.
    Each finished leg uploads its HTML report and traces under an artifact
    named after its group.
-8. **Next.** On a Feature, go back to 1.
+9. **Next.** On a Feature, go back to 1.
 
 ## Stops
 
-Stop the loop and report where the Feature stands when:
+Stop the loop and report where the Feature stands when, leaving any Agent
+worktree in place and naming its path in the report:
 
-- **A pull request needs the owner**: the specs, a spec correction, a
-  migration, or anything into `main`. Name it and what they are approving.
+- **A pull request needs the owner**: an escalation, a Spec correction, a
+  migration, or anything into `main`. Name it and what they are approving, as
+  its `## Needs owner` section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/issue-tracker.md`).
 - **Checks are red** and the Subagent cannot make them green without changing
   a gate, a spec, or a decision outside the Task.
+- **A sixth review still fails** (step 5). Name the findings that remain, the
+  kinds that kept returning, and the approach of the rebuild if there was one.
 - **The frontier is empty but Tasks are open**: they are blocked, assigned or
   not Ready. Say which, and by what.
 - **Every Task is closed.** Open the integration pull request,
   `milestone/<name> -> main`, titled after the Feature, its body written
-  with the `pr` Skill, listing each merged Task and ending with
-  `Closes #<feature>`. Set the Feature In Review.
+  with the `pr` Skill, listing each merged Task, carrying a
+  `## Needs owner` section gathered from its Tasks' review comments ("None"
+  when every one said so), and ending with `Closes #<feature>`. Set the
+  Feature In Review.
   The owner approves it. A Feature with no specs has no milestone branch, so
   its last Task's pull request closes it, and a Feature whose every criterion
   the app already meets has none either, so its specs pull request closes it. For either, open

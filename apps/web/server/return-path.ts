@@ -1,7 +1,6 @@
 import {
   SEARCH_CRITERIA_FIELDS,
   type AccountId,
-  type IncomeStatementQuery,
   type SearchQuery,
 } from '@repo/contracts';
 
@@ -16,6 +15,8 @@ export const ASSETS_AND_LIABILITIES_PATH = '/assets-and-liabilities';
 export const ASSETS_AND_LIABILITIES_TREND_PATH = '/assets-and-liabilities/trend';
 
 export const SETTINGS_PATH = '/settings';
+
+export const SIGN_IN_PATH = '/sign-in';
 
 const PROBE = 'http://return-path.invalid';
 
@@ -36,7 +37,7 @@ export function returnPath(requested: unknown): string {
 }
 
 export function signInPath(from: string): string {
-  return `/sign-in?${new URLSearchParams({ returnTo: from }).toString()}`;
+  return `${SIGN_IN_PATH}?${new URLSearchParams({ returnTo: from }).toString()}`;
 }
 
 export const REQUESTED_PATH_HEADER = 'x-requested-path';
@@ -71,7 +72,9 @@ export function pathWithQuery(path: string, query: SearchQuery): string {
   return `${path}${queryOf(query)}`;
 }
 
-export function accountSearchPath(account: AccountId, range: IncomeStatementQuery): string {
+type SearchRange = { readonly from?: string; readonly to: string };
+
+export function accountSearchPath(account: AccountId, range: SearchRange): string {
   return pathWithQuery(ENTRY_SEARCH_PATH, {
     [SEARCH_CRITERIA_FIELDS.account]: account,
     [SEARCH_CRITERIA_FIELDS.from]: range.from,

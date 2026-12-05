@@ -32,6 +32,13 @@ type GroupRow = Omit<typeof schema.accountGroups.$inferSelect, 'userId'>;
 
 const FOREIGN_KEY_VIOLATION = '23503';
 
+export const accountRow = (userId: UserId, account: Account): typeof schema.accounts.$inferInsert => ({ ...account, userId });
+
+export const accountGroupRow = (
+  userId: UserId,
+  group: AccountGroup,
+): typeof schema.accountGroups.$inferInsert => ({ ...group, userId });
+
 export function createPostgresAccountRepository(
   connectionString: string,
   logger: Logger,
@@ -64,6 +71,7 @@ export function createPostgresAccountRepository(
               name: schema.accountGroups.name,
               description: schema.accountGroups.description,
               position: schema.accountGroups.position,
+              collapsed: schema.accountGroups.collapsed,
             })
             .from(schema.accountGroups)
             .where(eq(schema.accountGroups.userId, userId))
@@ -122,7 +130,7 @@ export function createPostgresAccountRepository(
 
     addAccount: async (userId: UserId, account: Account): Promise<Result<void, DomainError>> => {
       try {
-        await database.insert(schema.accounts).values({ ...account, userId });
+        await database.insert(schema.accounts).values(accountRow(userId, account));
         return ok(undefined);
       } catch (error) {
         return saveFailure(logger, 'accounts.add_failed', error, account);
@@ -154,7 +162,7 @@ export function createPostgresAccountRepository(
 
     addGroup: async (userId: UserId, group: AccountGroup): Promise<Result<void, DomainError>> => {
       try {
-        await database.insert(schema.accountGroups).values({ ...group, userId });
+        await database.insert(schema.accountGroups).values(accountGroupRow(userId, group));
         return ok(undefined);
       } catch (error) {
         return groupSaveFailure(logger, 'accounts.add_group_failed', error, group);
@@ -176,6 +184,31 @@ export function createPostgresAccountRepository(
         ? err(
             domainError('NOT_FOUND', `Account group ${group.id} is not in the User's chart of accounts.`),
           )
+        : ok(undefined);
+    },
+
+    collapseGroup: async (
+      userId: UserId,
+      id: AccountGroupId,
+      collapsed: boolean,
+    ): Promise<Result<void, DomainError>> => {
+      let updated: { readonly id: string }[];
+      try {
+        updated = await database
+          .update(schema.accountGroups)
+          .set({ collapsed })
+          .where(and(eq(schema.accountGroups.id, id), eq(schema.accountGroups.userId, userId)))
+          .returning({ id: schema.accountGroups.id });
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'accounts.collapse_group_failed',
+          error,
+          'Whether the Account group is collapsed could not be kept.',
+        );
+      }
+      return updated.length === 0
+        ? err(domainError('NOT_FOUND', `Account group ${id} is not in the User's chart of accounts.`))
         : ok(undefined);
     },
 

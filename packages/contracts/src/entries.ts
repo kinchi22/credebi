@@ -110,6 +110,45 @@ export function toPostedEntry(entry: {
   };
 }
 
+export const loggedEntrySchema = postedEntrySchema.extend({
+  enteredAt: z.iso.datetime(),
+});
+
+export type LoggedEntry = z.infer<typeof loggedEntrySchema>;
+
+export function toLoggedEntry(entry: Parameters<typeof toPostedEntry>[0] & { readonly enteredAt: Date }): LoggedEntry {
+  return { ...toPostedEntry(entry), enteredAt: entry.enteredAt.toISOString() };
+}
+
+export const entryLogCursorSchema = z.object({
+  enteredAt: z.iso.datetime(),
+  id: entryIdSchema,
+});
+
+export type EntryLogCursorInput = z.infer<typeof entryLogCursorSchema>;
+
+export const entryLogShownSchema = z.number().int().nonnegative();
+
+export const entryLogInputSchema = z
+  .union([
+    z.strictObject({ through: entryLogCursorSchema }),
+    z.strictObject({ after: entryLogCursorSchema.optional(), shown: entryLogShownSchema.default(0) }),
+  ])
+  .optional();
+
+export type EntryLogInput = z.infer<typeof entryLogInputSchema>;
+
+export const entryLogEndSchema = z.enum(['more', 'end', 'limit']);
+
+export type EntryLogEnd = z.infer<typeof entryLogEndSchema>;
+
+export const entryLogSchema = z.object({
+  entries: z.array(loggedEntrySchema),
+  end: entryLogEndSchema,
+});
+
+export type EntryLogOutput = z.infer<typeof entryLogSchema>;
+
 export const titleLineSchema = postedLineSchema.omit({ accountName: true });
 
 export type TitleLine = z.infer<typeof titleLineSchema>;
@@ -288,6 +327,7 @@ export const statementGroupSchema = z.object({
   group: accountGroupIdSchema,
   name: z.string(),
   total: moneySchema,
+  collapsed: z.boolean(),
   accounts: z.array(statementAccountSchema),
 });
 
@@ -337,6 +377,7 @@ type BuiltStatementRow =
       readonly group: AccountGroupId;
       readonly name: string;
       readonly total: Money;
+      readonly collapsed: boolean;
       readonly accounts: readonly BuiltStatementAccount[];
     };
 
@@ -360,6 +401,7 @@ const toStatementRow = (row: BuiltStatementRow): StatementRowOutput =>
         group: row.group,
         name: row.name,
         total: row.total,
+        collapsed: row.collapsed,
         accounts: row.accounts.map(toStatementAccount),
       };
 

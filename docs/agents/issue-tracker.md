@@ -5,6 +5,8 @@ The work is tracked in this repository's GitHub Issues and on the project
 They are the durable state: requirements, decisions and progress are written
 there, so a session with no memory of an earlier one can pick the work up. Work
 found along the way that is not the current Task becomes an issue of its own.
+Everything written there -- titles, bodies, comments -- is in English, whatever
+language the session is held in.
 
 ## Work items
 
@@ -77,21 +79,46 @@ kind when it has none ("Kind"). The body adds a section to the skill's template:
 ```
 
 For a Feature whose every criterion the app already meets, the section reads
-`None: the app already meets every criterion.` instead.
+`None: the app already meets every criterion.` instead. For a Feature with no
+specs it reads `None: no criterion a spec can state.`
 
 **Publishing tickets** opens each Task labelled `type:task`, adds it as a
 sub-issue of the Feature, records every blocking edge as a native dependency,
-and sets its Status to Ready. The Status replaces the `ready-for-agent` label.
-Then the Feature's Status goes to Ready.
+and sets its Status to Ready, unless it already has a Status past Backlog. The
+Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
+Ready on the same condition.
+
+`node tools/publish-tasks.ts <manifest.json>` does all of it, and is how
+tickets are published: a loop written by hand in the shell has given Tasks each
+other's titles and bodies. The manifest names the Feature and lists its Tasks
+in dependency order, each with a title, a body file relative to the manifest,
+an optional assignee, and its blockers, each the title of a Task listed before
+it or the number of an existing issue:
+
+```json
+{
+  "feature": 736,
+  "tasks": [
+    { "title": "Specs for entry density", "body": "specs.md" },
+    { "title": "UAT of entry density", "body": "uat.md", "blockedBy": ["Specs for entry density"], "assignee": "kinchi22" }
+  ]
+}
+```
+
+A Task already under the Feature by that title is kept, not opened again, so a
+run that stopped part-way is finished by running it again. A rerun sets a Task
+or the Feature to Ready only while its Status is Backlog or it is not on the
+board, and leaves any other Status alone. It reads the Feature back at the
+end and fails naming any sub-issue or blocking edge it does not find.
 
 Every Feature gets these Tasks beside its vertical slices:
 
 - **Specs for `<feature>`**, first, and only one. The Playwright specs under
   `e2e/` that state every criterion of the Feature a spec can state, in one pull
-  request onto the milestone that touches nothing else (ADR-0002), so the owner
-  reviews the requirements once. Those of a criterion the app does not yet meet
-  fail; those of one it already meets are green on arrival. The owner reviews it
-  as code owner. It blocks every other Task. A Feature whose every criterion the
+  request onto the milestone that touches nothing else (ADR-0002), so the
+  requirements are reviewed once. Those of a criterion the app does not yet meet
+  fail; those of one it already meets are green on arrival. The Driver reviews
+  it against the Feature, and it is not a Spec correction (ADR-0038). It blocks every other Task. A Feature whose every criterion the
   app already meets ships its specs differently: see "A Feature the app already
   meets". A criterion no spec can state, such as a gate's, is met by a Task and
   checked by that gate.
@@ -146,7 +173,7 @@ A Feature whose every criterion the app already meets, stated as specs so
 nothing breaks it silently, has no milestone branch: there is no behaviour to
 build against a failing spec. A Feature that also states a criterion the app
 does not yet meet has a milestone, and its specs Task carries both sorts. It gets its specs Task alone, whose pull request touches `e2e/`
-only, goes to `main`, is approved by the owner as code owner, and carries
+only, goes to `main`, is approved by the owner like every pull request into `main`, and carries
 `Closes #<feature>` as well.
 
 ## Base branch
@@ -164,34 +191,33 @@ only, goes to `main`, is approved by the owner as code owner, and carries
 
 A pull request is squashed, and its body carries `Closes #<task>`.
 
+A spec that turns out to be wrong is corrected in its own pull request onto the
+milestone, which is a Spec correction: the owner approves it, and the `Spec
+correction` check holds it until they do. The Specs Task is never one.
+
 ### A Bug with a failing spec
 
 A Bug whose spec fails until its fix lands cannot reach `main` in two pull
 requests: the spec's would merge red past `E2E build`, and one carrying both
 fails `Spec isolation`. Such a Bug gets `milestone/<name>`, created from
-`main`. Its spec and its fix each merge onto it, the spec reviewed by the owner
-as code owner and the fix unattended, and each carries `Refs #<bug>`, since
+`main`. Its spec and its fix each merge onto it, the spec reviewed by the Driver
+and the fix unattended, and each carries `Refs #<bug>`, since
 `Closes` would close the Bug on the milestone. The `milestone/<name> -> main`
 pull request carries `Closes #<bug>`, and the owner approves it.
 
 ## Operations
 
-`gh` infers the repository inside a clone. Project writes need the token's
-`project` scope (`gh auth refresh -s project`).
-
-| Thing         | Id |
-| ------------- | -- |
-| Project       | `PVT_kwHOAPo8ps4Bj5BZ` (number 2, owner `kinchi22`) |
-| Status field  | `PVTSSF_lAHOAPo8ps4Bj5BZzhirtAQ` |
-| Backlog       | `f75ad846` |
-| Ready         | `412e474e` |
-| In Progress   | `47fc9ee4` |
-| In Review     | `02ce40ea` |
-| Done          | `98236657` |
+`gh` infers the repository inside a clone. Every board read and write goes
+through `tools/board.ts`, which hands `gh` the token in `BOARD_TOKEN` and holds
+the project, field and option ids. Nothing else runs a `gh project` command,
+queries `projectV2` or requests `projectItems`.
 
 ```bash
-# Read an issue, with its Status
-gh issue view <n> --comments --json number,title,body,labels,state,assignees,projectItems
+# Read an issue
+gh issue view <n> --comments --json number,title,body,labels,state,assignees
+
+# Read its Status, or "not on the board"
+node tools/board.ts status <n>
 
 # Open one; the project adds it as Backlog
 gh issue create --label type:task --title "..." --body "..."
@@ -199,10 +225,8 @@ gh issue create --label type:task --title "..." --body "..."
 # Open a Feature, with its kind
 gh issue create --label type:feature --label kind:<kind> --title "..." --body "..."
 
-# Set a Status: item-add returns the existing item when there is one
-item=$(gh project item-add 2 --owner kinchi22 --url <issue-url> --format json --jq .id)
-gh project item-edit --project-id PVT_kwHOAPo8ps4Bj5BZ --id "$item" \
-  --field-id PVTSSF_lAHOAPo8ps4Bj5BZzhirtAQ --single-select-option-id <option-id>
+# Set a Status by name (Backlog, Ready, In Progress, In Review, Done); adds the issue to the board when missing
+node tools/board.ts set <n> "In Progress"
 
 # The database id, which the two endpoints below take instead of the number
 gh api repos/{owner}/{repo}/issues/<n> --jq .id

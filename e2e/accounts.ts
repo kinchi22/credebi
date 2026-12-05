@@ -9,7 +9,8 @@ import {
   type Side,
 } from './entries';
 import { CATALOGUE, type Language } from './language';
-import { BOOKS_OPEN } from './session';
+import { ACCOUNT_TYPE_OF, accountGroupIdsByName, callProcedure, idNamed, withSession } from './seeding';
+import { BOOKS_OPEN, signIn } from './session';
 import { viewportOf } from './viewport';
 
 export { BOOKS_OPEN };
@@ -92,6 +93,16 @@ async function fill(dialog: Locator, fields: AccountFields): Promise<void> {
   if (fields.activeUntil !== undefined) await activeUntil(dialog).fill(fields.activeUntil);
 }
 
+export async function showSettings(page: Page): Promise<void> {
+  await page.goto('/settings');
+  await expect(accountsSection(page)).toBeVisible();
+}
+
+export async function openSettings(page: Page): Promise<void> {
+  await signIn(page);
+  await showSettings(page);
+}
+
 export async function openAdd(page: Page, type: AccountType, kind: Kind): Promise<Locator> {
   await button(accountType(page, type), `Add ${kind}`).click();
   const dialog = addDialog(page, kind);
@@ -113,7 +124,7 @@ export async function expectRefused(dialog: Locator): Promise<void> {
   await expect(dialog).toBeVisible();
 }
 
-export async function addAccount(
+export async function addAccountThroughForm(
   page: Page,
   type: AccountType,
   fields: AccountFields & { readonly name: string },
@@ -121,6 +132,38 @@ export async function addAccount(
   const dialog = await openAdd(page, type, 'account');
   await fill(dialog, fields);
   await save(dialog);
+}
+
+export async function addGroupThroughForm(
+  page: Page,
+  type: AccountType,
+  fields: GroupFields & { readonly name: string },
+): Promise<void> {
+  const dialog = await openAdd(page, type, 'group');
+  await fill(dialog, fields);
+  await save(dialog);
+}
+
+export async function addAccount(
+  page: Page,
+  type: AccountType,
+  fields: AccountFields & { readonly name: string },
+): Promise<void> {
+  const activeFrom = fields.activeFrom ?? (await dayInBrowser(page));
+  await withSession(page, async (api) => {
+    const groupId =
+      fields.group === undefined
+        ? null
+        : idNamed(await accountGroupIdsByName(api, type), fields.group, `${type} group`);
+    await callProcedure(api, 'accounts.add', {
+      accountType: ACCOUNT_TYPE_OF[type],
+      name: fields.name,
+      description: fields.description ?? '',
+      groupId,
+      activeFrom,
+      activeUntil: fields.activeUntil ?? null,
+    });
+  });
 }
 
 export async function addAccounts(page: Page, type: AccountType, names: readonly string[]): Promise<void> {
@@ -134,9 +177,13 @@ export async function addGroup(
   type: AccountType,
   fields: GroupFields & { readonly name: string },
 ): Promise<void> {
-  const dialog = await openAdd(page, type, 'group');
-  await fill(dialog, fields);
-  await save(dialog);
+  await withSession(page, async (api) => {
+    await callProcedure(api, 'accounts.addGroup', {
+      accountType: ACCOUNT_TYPE_OF[type],
+      name: fields.name,
+      description: fields.description ?? '',
+    });
+  });
 }
 
 export async function openEdit(
@@ -325,7 +372,6 @@ export const WALLET_ACTIVE_UNTIL = '2026-09-30';
 export const WALLET_ENDED = '2026-10-05';
 
 export async function addOldWallet(page: Page): Promise<void> {
-  await page.goto('/settings');
   await addAccount(page, 'Assets', {
     name: nameOf(OLD_WALLET),
     activeFrom: WALLET_ACTIVE_FROM,

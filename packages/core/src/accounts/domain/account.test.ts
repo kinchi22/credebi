@@ -7,6 +7,7 @@ import {
   dayOf,
   parseDay,
   startingChart,
+  startingNodes,
   type Account,
   type AccountGroup,
   type ChartNode,
@@ -92,7 +93,7 @@ describe('startingChart', () => {
     },
   };
 
-  it('starts a User with two Account groups and eight Accounts for personal living expenses, described as given, from the given day', () => {
+  it('starts a User with two expanded Account groups and eight Accounts for personal living expenses, described as given, from the given day', () => {
     issued = 0;
 
     const chart = startingChart('2026-09-18', STARTING_COPY, ids);
@@ -115,8 +116,8 @@ describe('startingChart', () => {
     });
     expect(chart).toEqual({
       groups: [
-        { id: groupIdOf(1), accountType: 'asset', position: 0, ...STARTING_COPY.cashAndDeposits },
-        { id: groupIdOf(7), accountType: 'expense', position: 0, ...STARTING_COPY.livingExpenses },
+        { id: groupIdOf(1), accountType: 'asset', position: 0, collapsed: false, ...STARTING_COPY.cashAndDeposits },
+        { id: groupIdOf(7), accountType: 'expense', position: 0, collapsed: false, ...STARTING_COPY.livingExpenses },
       ],
       accounts: [
         starting(2, 'asset', 1, 0, STARTING_COPY.cash),
@@ -129,6 +130,26 @@ describe('startingChart', () => {
         starting(10, 'expense', 7, 2, STARTING_COPY.otherLivingExpenses),
       ],
     });
+  });
+
+  it('names each starting node, so a node is found by what it is and not by its wording', () => {
+    issued = 0;
+
+    const { groups, accounts, chart } = startingNodes('2026-09-18', STARTING_COPY, ids);
+
+    expect(groups.cashAndDeposits.name).toBe(STARTING_COPY.cashAndDeposits.name);
+    expect(groups.livingExpenses.name).toBe(STARTING_COPY.livingExpenses.name);
+    expect(accounts.cash.groupId).toBe(groups.cashAndDeposits.id);
+    expect(accounts.bankDeposits.groupId).toBe(groups.cashAndDeposits.id);
+    expect(accounts.food.groupId).toBe(groups.livingExpenses.id);
+    expect(accounts.otherLivingExpenses.groupId).toBe(groups.livingExpenses.id);
+    expect(accounts.creditCardPayable).toMatchObject({ accountType: 'liability', groupId: null });
+    expect(accounts.openingBalanceEquity.accountType).toBe('equity');
+    expect(accounts.salary.accountType).toBe('revenue');
+    expect(accounts.transportation.name).toBe(STARTING_COPY.transportation.name);
+    expect(Object.keys(accounts)).toHaveLength(8);
+    expect(chart.groups).toEqual([groups.cashAndDeposits, groups.livingExpenses]);
+    expect(chart.accounts).toEqual(Object.values(accounts));
   });
 
   it('lays the starting chart out in Account type order, each group holding its Accounts in order', () => {
@@ -161,6 +182,7 @@ const group = (n: number, accountType: AccountGroup['accountType'], position: nu
   name: `Group ${String(n)}`,
   description: null,
   position,
+  collapsed: false,
 });
 
 const inGroup = (grouped: Account, n: number): Account => ({ ...grouped, groupId: groupIdOf(n) });

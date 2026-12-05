@@ -5,6 +5,10 @@ import {
   assetsAndLiabilitiesTrendSchema,
   deleteEntryInputSchema,
   editEntryInputSchema,
+  entryLogInputSchema,
+  type EntryId,
+  type EntryLogInput,
+  entryLogSchema,
   incomeStatementQuerySchema,
   incomeStatementSchema,
   offeredTitleSchema,
@@ -14,11 +18,27 @@ import {
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
   toIncomeStatement,
+  toLoggedEntry,
   toPostedEntry,
 } from '@repo/contracts';
 import { z } from 'zod';
 import { toTrpcError } from '../domain-error';
 import { router, sessionProcedure } from '../trpc';
+
+function toCursor(cursor: { readonly enteredAt: string; readonly id: EntryId }) {
+  return { enteredAt: new Date(cursor.enteredAt), id: cursor.id };
+}
+
+function toLogInput(input: EntryLogInput) {
+  if (input === undefined) {
+    return undefined;
+  }
+  if ('through' in input) {
+    return { through: toCursor(input.through) };
+  }
+  const { after, shown } = input;
+  return after === undefined ? undefined : { after: toCursor(after), shown };
+}
 
 export const entriesRouter = router({
   search: sessionProcedure
@@ -30,6 +50,20 @@ export const entriesRouter = router({
         throw toTrpcError(result.error);
       }
       return result.value.map((entry) => toPostedEntry(entry));
+    }),
+
+  log: sessionProcedure
+    .input(entryLogInputSchema)
+    .output(entryLogSchema)
+    .query(async ({ ctx, input }) => {
+      const result = await ctx.container.getEntryLog(ctx.auth, toLogInput(input));
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
+      return {
+        entries: result.value.entries.map((entry) => toLoggedEntry(entry)),
+        end: result.value.end,
+      };
     }),
 
   incomeStatement: sessionProcedure

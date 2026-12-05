@@ -17,8 +17,11 @@ the install route for each harness -- which is why it names harness directories
 too, being written for a person setting a clone up rather than for an agent
 following a rule.
 
-Read `docs/ARCHITECTURE.md` before changing anything structural. Read
-`docs/DESIGN.md` before changing anything visual.
+Before changing anything structural, read the sections of
+`docs/ARCHITECTURE.md` that the change touches. Before changing anything
+visual, read the sections of `docs/DESIGN.md` that it touches. List a
+document's sections with `grep -n '^#' <file>`, then read the ones you need.
+Look up a term in `docs/GLOSSARY.md` with `grep`; do not read the whole table.
 
 ## Non-negotiable
 
@@ -51,7 +54,8 @@ Read `docs/ARCHITECTURE.md` before changing anything structural. Read
 - **One milestone branch per Feature with a criterion the app does not yet
   meet.** A Feature states one or more acceptance criteria. `milestone/<name>`,
   branched from `main`. The specs of every criterion the Feature states land on
-  it first, in one pull request, reviewed by the owner; a schema change lands next, its migration in a pull
+  it first, in one pull request, reviewed by the Driver against the Feature
+  (ADR-0038); a schema change lands next, its migration in a pull
   request of its own, reviewed by the owner as code owner (ADR-0024); feature
   branches then target the milestone and merge with no review; the milestone
   goes to `main` once every spec is green. Feature flags are for anything
@@ -66,6 +70,11 @@ Read `docs/ARCHITECTURE.md` before changing anything structural. Read
   ADR-0002.
 - **Review in a fresh session**, separate from the one that wrote the code,
   against the original acceptance criteria.
+- **Use a Scenario for exploratory and UI checks**, not books typed in by hand:
+  `pnpm db:seed`, described in `docs/DEPLOYMENT.md` under `## Seeding`. When
+  reporting what you saw, record its Scenario, version, seed, reference date and
+  Language. A feature that brings a new corner case adds a Case to the Edge Cases
+  Scenario, with the expected result a use case gives, and raises its version.
 
 ## Work tracking
 
@@ -125,6 +134,10 @@ them:
 ```bash
 pnpm gates
 ```
+
+An Implementer runs `pnpm gates:local` instead, which is the same list without
+the full mutation run and the verification that reads its report; CI's required
+`Mutation testing` job runs those, and the pull request body says so.
 
 If a gate fails in a way that looks wrong, the gate is probably right. Do not
 weaken a rule to make a change pass without saying so explicitly in the PR.

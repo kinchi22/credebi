@@ -65,10 +65,10 @@ export const semanticColors = {
   'type-expense': 'magenta',
   'type-expense-tint': 'magenta-pale',
   'band-suggested': 'mint-fog',
+  skeleton: 'fog',
   'border-control': 'steel',
   danger: 'rust',
   warning: 'ochre',
-  positive: 'mint-deep',
   focus: 'mint-deep',
   'focus-on-dark': 'mint',
   debit: 'cobalt',
@@ -107,6 +107,8 @@ export const TEXT_MINIMUM = 4.5;
 export const CONTROL_EDGE_MINIMUM = 3;
 
 export const ICON_MINIMUM = 3;
+
+export const GRAPHIC_MINIMUM = 3;
 
 export const DIFFERENCE_MINIMUM = 20;
 
@@ -168,6 +170,10 @@ export const iconPairs: readonly ColorPair[] = Object.values(typeHues).flatMap(
   ],
 );
 
+export const graphicPairs: readonly ColorPair[] = Object.values(typeHues).map(
+  ({ color }): ColorPair => ({ foreground: color, background: 'white' }),
+);
+
 export type TypeStep = {
   readonly fontFamily: FontFamily;
   readonly fontSize: number;
@@ -202,6 +208,7 @@ export type TypeStepName =
   | 'body-dense'
   | 'label'
   | 'figure'
+  | 'figure-sm'
   | 'date';
 
 export const typeScale: Readonly<Record<TypeStepName, TypeStep>> = {
@@ -281,6 +288,14 @@ export const typeScale: Readonly<Record<TypeStepName, TypeStep>> = {
     caps: false,
     tabularNumerals: true,
   },
+  'figure-sm': {
+    fontFamily: fontFaces.mono,
+    fontSize: 12,
+    lineHeight: 20,
+    fontWeight: 400,
+    caps: false,
+    tabularNumerals: true,
+  },
   date: {
     fontFamily: fontFaces.mono,
     fontSize: 13,
@@ -294,6 +309,10 @@ export const typeScale: Readonly<Record<TypeStepName, TypeStep>> = {
 export const breakpoints = {
   wide: 720,
   split: 1280,
+} as const satisfies Record<string, number>;
+
+export const containerWidths = {
+  list: 640,
 } as const satisfies Record<string, number>;
 
 export type RadiusName = 'control' | 'panel' | 'card';
@@ -410,6 +429,10 @@ export function themeDeclarations(): Readonly<Record<string, string>> {
     `--breakpoint-${name}`,
     `${String(width / ROOT_FONT_SIZE)}rem`,
   ]);
+  const containers = Object.entries(containerWidths).map(([name, width]): [string, string] => [
+    `--container-${name}`,
+    `${String(width / ROOT_FONT_SIZE)}rem`,
+  ]);
   const corners = Object.entries(radii).map(([name, radius]): [string, string] => [
     `--radius-${name}`,
     px(radius),
@@ -427,6 +450,7 @@ export function themeDeclarations(): Readonly<Record<string, string>> {
     ...faces,
     ...type,
     ...widths,
+    ...containers,
     ...corners,
     ...lifts,
     ['--height-control', px(controlHeight)],

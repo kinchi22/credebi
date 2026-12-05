@@ -1,0 +1,21 @@
+{
+  "name": "@repo/seeder",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@repo/contracts": "workspace:*",
+    "@repo/core": "workspace:*",
+    "@repo/db": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "uuid": "^14.0.2"
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

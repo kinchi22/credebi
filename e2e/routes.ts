@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Request, type Route } from '@playwright/test';
 
 export const SIGN_IN_URL = /\/sign-in(\?.*)?$/;
 
@@ -28,6 +28,8 @@ export const SETTINGS_URL = /\/settings$/;
 
 export const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+export const rangePath = (path: string, from: string, to: string): string => `${path}?from=${from}&to=${to}`;
+
 export const withQuery =
   (path: string, expected: Readonly<Record<string, string>>) =>
   (url: URL): boolean =>
@@ -39,16 +41,49 @@ export const withQuery =
 
 export const queryOf = (page: Page): URLSearchParams => new URL(page.url()).searchParams;
 
-export async function abortServerActions(page: Page, path: string): Promise<void> {
+export type ServerActionInterception = { readonly release: () => void };
+
+async function interceptServerActions(
+  page: Page,
+  path: string,
+  intercept: (route: Route, released: Promise<void>, isReleased: () => boolean) => Promise<void>,
+): Promise<ServerActionInterception> {
+  let open = false;
+  let openGate: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    openGate = resolve;
+  });
+  const release = (): void => {
+    open = true;
+    openGate();
+  };
   await page.route(
     (url) => url.pathname === path,
     async (route) => {
       const request = route.request();
       if (request.method() === 'POST' && (await request.headerValue('next-action')) !== null) {
-        await route.abort();
+        await intercept(route, released, () => open);
         return;
       }
       await route.fallback();
     },
   );
+  return { release };
 }
+
+export const abortServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>
+  interceptServerActions(page, path, async (route, _released, isReleased) => {
+    await (isReleased() ? route.fallback() : route.abort());
+  });
+
+export const holdServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>
+  interceptServerActions(page, path, async (route, released) => {
+    await released;
+    await route.fallback();
+  });
+
+export const failedServerAction = (page: Page): Promise<Request> =>
+  page.waitForEvent(
+    'requestfailed',
+    (request) => request.method() === 'POST' && request.headers()['next-action'] !== undefined,
+  );

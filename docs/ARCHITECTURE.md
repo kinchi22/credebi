@@ -68,6 +68,12 @@ status in the ADR itself.
 | [ADR-0030: Draw charts with Recharts](adr/0030-draw-charts-with-recharts.md) | Accepted |
 | [ADR-0031: Authorize MCP clients with our own OAuth server](adr/0031-authorize-mcp-clients-with-our-own-oauth-server.md) | Accepted |
 | [ADR-0032: Identify a retried post by its Request key](adr/0032-identify-a-retried-post-by-its-request-key.md) | Accepted |
+| [ADR-0033: Report the Change score beside the floor](adr/0033-report-the-change-score-beside-the-floor.md) | Accepted |
+| [ADR-0034: Record tolerated mutants in a reviewed register](adr/0034-record-tolerated-mutants-in-a-reviewed-register.md) | Accepted |
+| [ADR-0035: Inject section faults in the E2E build](adr/0035-inject-section-faults-in-the-e2e-build.md) | Accepted |
+| [ADR-0036: Seed development books from a package outside the runtime](adr/0036-seed-development-books-from-a-package-outside-the-runtime.md) | Accepted |
+| [ADR-0037: Use what is Baseline newly available](adr/0037-use-what-is-baseline-newly-available.md) | Accepted |
+| [ADR-0038: Review by risk](adr/0038-review-by-risk.md) | Accepted |
 
 ## Package layout
 
@@ -77,6 +83,7 @@ packages/contracts zod schemas and shared types. Zero internal dependencies.
 packages/core     domain + application + ports + adapters, per feature.
 packages/db       Drizzle schema and client.
 packages/ui       design system, domain-agnostic.
+packages/seeder   the development seeder: a command outside the runtime that nothing imports (ADR-0036).
 packages/config    eslint / ts / tailwind / dependency-cruiser presets.
 ```
 
@@ -156,7 +163,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | Item                 | Decision                                                              |
 | -------------------- | --------------------------------------------------------------------- |
 | Error model          | Domain returns `Result<T, DomainError>`. No throwing.                  |
-| HTTP mapping         | In tRPC routers, via `apps/web/server/domain-error.ts`, and in the OAuth routes `/oauth/token` and `/mcp`, which cannot be tRPC: they answer OAuth errors, and a Domain error inside a tool is a tool result, not an HTTP error. ADR-0031. |
+| HTTP mapping         | In tRPC routers, via `apps/web/server/domain-error.ts`, and in the OAuth routes `/oauth/token` and `/mcp`, which cannot be tRPC: they answer OAuth errors, and a Domain error inside a tool is a tool result, not an HTTP error. ADR-0031. The E2E-only release route `/api/e2e/faults/<token>/<section>/release` is a route handler too: it carries no Domain error, only a 204 or a 404, and is not part of the app's API. ADR-0035. |
 | IDs                  | uuid v7, branded per entity from `uuidV7Schema`. Generators are injected, never imported into a pure layer. |
 | Money                | A branded integer in contracts, scale 0: no decimal places, no currency symbol, locale grouping at display only. Arithmetic only through `@repo/core/money`, which returns `Result`. A per-book scale is the additive path if a decimal currency ever appears. |
 | Dates                | An instant is stored in UTC as `timestamptz` and converted only at display. A calendar day -- the day an entry is posted -- is a `date`: it holds no time, so there is nothing to convert. ADR-0010. |
@@ -170,7 +177,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | Client writes        | Server Actions in `apps/web/app/**/actions.ts`, invoking `createCaller`. |
 | Wire types           | Contracts are JSON-safe. An instant crosses as an ISO 8601 string; `Date` exists only inside core, and the serializer that converts lives beside the schema. |
 | Logging              | Adapters report an infrastructure failure through the `Logger` port, as an event name and fields, describing any error with `describeError`; a field's type admits no raw error or object. pino writes one JSON object per line to stderr, built in the composition root; core never imports it. A request that fails on the server is logged by `onRequestError` in `apps/web/instrumentation.ts`. ADR-0018. |
-| Environment          | `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_TEST_LOGIN` and Vercel's `VERCEL_DEPLOYMENT_ID`, `VERCEL_GIT_COMMIT_SHA` and `VERCEL_URL`, validated by `parseEnv` in `apps/web/server/env.ts` and read in `apps/web/server/container.ts` alone, at first use rather than at import. Missing or malformed fails the request; unreachable degrades to the probe's amber dot. `AUTH_TEST_LOGIN` with `VERCEL_ENV=production` fails it too. The three `VERCEL_*` variables are the exception: unset or blank, the Deployment identity reports `null` and the request goes on. ADR-0005, ADR-0021, ADR-0024. |
+| Environment          | `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_TEST_LOGIN`, `E2E_SECTION_FAULTS` and Vercel's `VERCEL_DEPLOYMENT_ID`, `VERCEL_GIT_COMMIT_SHA` and `VERCEL_URL`, validated by `parseEnv` in `apps/web/server/env.ts` and read in `apps/web/server/container.ts` alone, at first use rather than at import. Missing or malformed fails the request; unreachable degrades to the probe's amber dot. `AUTH_TEST_LOGIN` or `E2E_SECTION_FAULTS` with `VERCEL_ENV=production` fails it too. The three `VERCEL_*` variables are the exception: unset or blank, the Deployment identity reports `null` and the request goes on. ADR-0005, ADR-0021, ADR-0024, ADR-0035. |
 | Healthcheck          | `health.get` is the deployment's healthcheck, not a demonstration of the Phase 0 slice, and outlives the panel that renders it. Every external component the app depends on reports through it as a named component, and the smoke run asserts the strict answer: `healthy`, with `postgres` reachable. It also carries the Deployment identity, which never changes the status. ADR-0020, ADR-0024. |
 | Barrels              | One `index.ts` per public surface. No barrels inside a package.        |
 | Metadata files       | The favicon, icons, web manifest and share image use Next.js metadata file conventions at the root of `apps/web/app/`, drawn from the `Logo` module's geometry and the tokens. An image the conventions cannot name, such as a web manifest icon, is served by a route handler at `apps/web/app/<name>/[param]/route.tsx` that renders it and nothing else: its params come from `generateStaticParams`, with `dynamicParams` off. The shared rendering lives in `apps/web/components/`. The share image sets its text in IBM Plex Sans from `apps/web/app/fonts/IBMPlexSans-Regular.ttf`, because `ImageResponse` cannot read woff2. |
@@ -186,8 +193,9 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `adapters/**`                | `*.integration.test.ts` against a real Postgres. Unmeasured: the mutation runner does not run that suite. |
 | `packages/contracts`         | Unit tests, pure. Measured since ADR-0004.             |
 | `packages/ui`                | Its pure `.ts` modules, such as the design tokens: unit tests, measured. Its `.tsx` components: Playwright, where the app renders them. |
+| `packages/seeder`            | Its pure modules: unit tests, unmeasured. Its run function and CLI: `*.integration.test.ts` against a real Postgres. |
 | `apps/web/components`        | Its `.ts` modules: unit tests, measured, except hook shells (`use-*.ts`) and class-string modules (`*-classes.ts`). Those and its `.tsx` components: Playwright. |
-| `apps/web/server`            | The half a unit test can import -- `catalogues.ts`, `domain-error.ts`, `env.ts`, `logger.ts`, `request-error.ts`, `return-path.ts`, `session-cookie.ts` and `sign-in-redirect.ts` today -- unit tested and measured. |
+| `apps/web/server`            | The half a unit test can import -- `assets-and-liabilities-trend.ts`, `assets-and-liabilities.ts`, `catalogues.ts`, `domain-error.ts`, `entry-search.ts`, `env.ts`, `income-statement.ts`, `logger.ts`, `report-outcome.ts`, `request-error.ts`, `return-path.ts`, `section-fault-release.ts`, `section-faults.ts`, `session-cookie.ts` and `sign-in-redirect.ts` today -- unit tested and measured. |
 | the composition root, `routers/**`, `app/**` | Playwright, against a production build in CI (`E2E build`), on a Postgres service container migrated before the suite. Nothing else reaches them. |
 
 "Measured" means the mutation score, which is the only coverage floor here:
@@ -195,7 +203,7 @@ there is no line-coverage gate and no `@vitest/coverage-v8`. `stryker.config.ts`
 states the measured surface as patterns rather than a list, so a new file in a
 measured directory is measured by existing. A file nobody tests scores 0, and the
 break threshold of 90 is over the whole surface, so what fails is a named file
-rather than a percentage. Measured today: 89 files, 2,889 mutants, score 98.20.
+rather than a percentage. Measured today: 136 files, 5,304 mutants, score 97.83.
 
 The exclusions in that config name files no unit test can usefully run, not files
 whose tests are missing: under `apps/web/server` each reaches the composition
@@ -207,6 +215,10 @@ the browser suite in `vitest.e2e-liveness.config.ts`, and the mutation runner
 runs the unit config. ADR-0004 carries the reasoning, the numbers and the
 limits; the config is an owned path below, so the exclusion list cannot grow
 without the owner seeing it.
+
+Beside the floor, every pull request's `Mutation testing` job reports its
+Change score, the score of its Changed mutants alone, against a target of 95.
+It is advisory: a low one fails nothing. ADR-0033.
 
 Which files those suites run is gated too. The unit project collects
 `{packages,apps}/**/*.test.ts` as one glob, and
@@ -276,6 +288,59 @@ its own day with the preset functions of `@repo/core/entries`, and choosing one
 fills From and To and submits the form, so the range lands in the query exactly
 as if the User had typed it and pressed Search.
 
+## How a page loads
+
+A signed-in page appears at once and its sections fill in as their data
+arrives. A page that reads data follows these rules, and a new one is built the
+same way.
+
+- **Sign-in first.** The signed-in layout checks the session and redirects a
+  signed-out request to sign-in before anything renders. A page whose return
+  path carries a query, which only the page knows, checks it again itself, so
+  the redirect brings the User back to the same query. A signed-out request
+  never reaches a Suspense boundary, so it never sees data or an error.
+- **Shell immediately.** The page heading and every section that needs no data
+  render without waiting. A form whose fields come from the URL's query alone
+  renders from it, normalised by a pure function such as `periodOfQuery`, and
+  does not wait for the read it asks for. A form that also needs data, as the
+  entry form needs the chart of accounts and titles and the Entry search form
+  needs them for its account choices, sits in a boundary of its own with its
+  own Skeleton.
+- **One boundary per data dependency.** Each section that waits for data is
+  wrapped in `LoadingSection`, which pairs a Suspense boundary, whose fallback is
+  that section's Skeleton, with an error boundary. Boundaries follow data
+  dependencies, not components: the Entries page has one for the entry form and
+  one for the Entries list, Settings one per section, a report one for the
+  report. The figures of one report come from one read and sit in one boundary,
+  so a total never disagrees with its rows.
+- **Skeleton and failure.** The Skeleton is drawn in the section's own frame
+  (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
+  `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
+  section that throws shows one shared message and `Try again`, which refreshes
+  the route, in its own place; the rest of the page keeps working.
+- **Keyed by query.** A result boundary on a page that takes a query carries
+  `key={JSON.stringify(query)}`, so a changed filter shows the result's
+  Skeleton instead of the previous result, and a report's form, which sits
+  outside it, keeps what was typed. The Entry search form waits on data and is
+  keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
+  why an older response never overwrites a newer one.
+- **Shared reads are memoised per request.** A read that more than one section of
+  a page makes goes through React's `cache`, as `settingsOfRequest`,
+  `chartOfRequest` and `titlesOfRequest` do in
+  `apps/web/server/signed-in-read-request.ts`, so splitting a page into
+  boundaries adds no database reads.
+- **Nothing else.** No route-level `loading` file, which would replace the whole
+  page on every navigation. No client fetching, polling or artificial delay:
+  streaming happens inside the one request the navigation already makes. The
+  exception is the visit with no query to a report or to Entry search, which
+  "How the browser writes" describes: the browser's day decides what to ask, so
+  the heading and form render at once and the answer is fetched through a Server
+  Action behind the same Skeleton.
+
+The E2E build can hold a named section until a spec releases it, or fail it,
+per request, so a spec asserts the Skeleton and the failure state without
+sleeping (ADR-0035).
+
 ## Dates on the wire
 
 `checkedAt` is a `Date` in `core` and an ISO 8601 string in `packages/contracts`,
@@ -300,25 +365,31 @@ Every pull request into `main` needs one approval. An agent cannot land anything
 there alone -- a document, a gate, a dependency bump included -- and the place it
 works unattended is a milestone branch.
 
-Four paths are owned on top of that:
+Four paths are owned on top of that, and so is every Spec correction:
 
 | Path                     | Why                                                                                                                    |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `e2e/**`                 | The requirements, as executable specs. An agent that may edit them can make a failing requirement pass by rewriting it. |
 | `packages/db/drizzle/**` | An applied migration is the one change a later fix cannot undo.                                                        |
 | `.github/**`             | The gates, and the ownership list itself: how everything else on this page stops being a promise.                      |
 | `stryker.config.ts`      | The coverage floor. One `!` line takes a file out of the only gate that requires it to be tested, and on a milestone branch nothing else would review that. ADR-0004. |
+| `tolerated-mutants.json` | The Tolerated-mutant register. An entry excuses a survived mutant from being killed, and on a milestone branch nothing else would review that judgement. ADR-0034. |
 
 `.github/CODEOWNERS` declares exactly these four: this table and that file are
 the same list said twice, and `tools/gates/review-surface-gate.test.ts` fails
 when they stop agreeing. They disagreed until ADR-0002, and what fell through
 the gap was `e2e/`.
 
+`e2e/` is owned by a check rather than a path: the `Spec correction` check fails
+a Spec correction until the owner has approved its current head. A milestone's
+first specs pull request is not one: the Driver reviews it against the Feature,
+and it merges without the owner. A pull request into `main` is outside the
+check, since it needs an approval anyway. ADR-0038.
+
 Ownership does two different jobs depending on where a pull request lands. Into
 `main`, where an approval is required anyway, it decides *whose*: a change under
 an owned path needs the code owner's. Into `milestone/**`, where no approval is
-required, it is the entire rule -- a spec change is reviewed, and everything else
-merges unattended, behind the gates.
+required, it is the entire rule -- an owned path or a Spec correction is
+reviewed, and everything else merges unattended, behind the gates.
 
 Schema changes, auth and permission logic, money and `apps/web/server/container.ts`
 were on this list and came off it. ADR-0002 says why, and ends the lint exemption
@@ -338,21 +409,22 @@ whose every criterion the app already meets has no milestone: its specs go to
 
 | Pull request                | Approved by | E2E    | Isolation |
 | --------------------------- | ----------- | ------ | --------- |
-| specs -> `milestone/x`      | the owner, as code owner | not on the pull request (the specs would fail by design); the two advisory checks on the merge | e2e only |
+| specs -> `milestone/x`      | the Driver, against the Feature | the Feature-specs advisory check on the pull request, red by design; the two advisory checks on the merge | e2e only |
 | migration -> `milestone/x`  | the owner, as code owner of `packages/db/drizzle/` | as for a feature | no specs |
-| feature -> `milestone/x`    | nobody      | not on the pull request (the specs would fail until the behaviour lands); the two advisory checks on the merge | no specs |
+| feature -> `milestone/x`    | nobody      | the Feature-specs advisory check on the pull request, compared with the milestone; the two advisory checks on the merge | no specs |
 | `main` -> `milestone/x`     | the owner, who pushes it: a merge commit, not a pull request | the two advisory checks, on the push | exempt |
 | `milestone/x` -> `main`     | the owner, like every pull request into `main` | green, required | exempt |
-| specs -> `main`, for a Feature whose every criterion the app already meets | the owner, as code owner | green, required | e2e only |
+| specs -> `main`, for a Feature whose every criterion the app already meets | the owner, like every pull request into `main` | green, required | e2e only |
+| spec correction -> `milestone/x` | the owner, enforced by `Spec correction` | as for a feature | e2e only |
 
 A feature branch merges with no approval at all: what it may do was settled when
 the spec was approved, and the one thing it must not do -- edit the spec -- is
 checked rather than reviewed. A spec that turns out to be wrong is corrected in
-its own pull request onto the milestone, reviewed like the first one; for a
-Feature with no milestone, that pull request goes to `main`.
+its own pull request onto the milestone, a Spec correction the owner approves;
+for a Feature with no milestone, that pull request goes to `main`.
 
 Nothing forces product code through this route. A pull request straight into
-`main` is allowed and sometimes right -- a spec correction, a tooling change, a
+`main` is allowed and sometimes right -- a fix to a spec, a tooling change, a
 fix with no criterion behind it. What stops a behaviour from arriving with no
 specification is the approval on that pull request, not a rule about paths.
 
@@ -386,10 +458,11 @@ when both sides moved. It reads a pull request, so it has no local equivalent
 and `pnpm gates` does not run it.
 
 The E2E column is the `E2E build` workflow: the suite against a production build
-of the commit, run on every pull request into `main`, on `main` itself, and on a
-push to a `milestone/**` branch. A pull request onto a milestone does not run
-it: that one would be red by design, and ADR-0002 does not let the specs block
-it. The push run lands as each Task merges, and it is advisory -- in no ruleset,
+of the commit, run on every pull request into `main`, on `main` itself, on a
+push to a `milestone/**` branch, and, as the Feature-specs advisory leg alone, on
+a pull request onto a milestone. That leg is red by design while the behaviour
+is unbuilt, and ADR-0002 does not let the specs block the milestone, so it is in
+no ruleset. The push run lands as each Task merges, and it is advisory -- in no ruleset,
 blocking no merge -- because no gate can tell a spec that is red by design from
 one that regressed: the run reports, and the driver reading it judges, which is
 a step in the `implement-issue` Skill's loop. The job brings a
@@ -417,11 +490,31 @@ as an existing spec ("Writing a spec"). Each
 run prints the classification, including the spec files removed since the
 merge-base: no group runs them, and none counts as passing.
 
+A pull request onto a milestone runs the Feature-specs leg alone, as `E2E build
+(advisory, Feature specs)`, never as `E2E build`; the existing-specs leg does
+not run there, and a pull request whose changed files all end in `.md` runs
+nothing. It is in no ruleset and blocks nothing. Its job summary, and the output
+summary of its check run, which `gh api repos/<repo>/commits/<sha>/check-runs`
+returns without a job log read, compare each Feature spec with the milestone as it stands, without building or running the
+base again: the baseline is the JSON report in the
+`playwright-report-advisory-feature` artifact of the latest completed push run
+of the workflow on the pull request's base branch (`tools/find-advisory-baseline.ts`),
+and of no older run. The
+summary names that run and its commit, and
+groups each test, per project, as turned to passing, turned to failing,
+unchanged, other change, new (absent from the baseline) or gone, with its state
+on both sides. A Task that builds a behaviour shows its specs turning to
+passing; none turned, or one turned to failing, is for the driver to read as a
+finding. When that run kept no report, the lookup failed or the report cannot be
+read, the summary says "no baseline" with the reason and lists every test as
+new: that is not a pass, and no older run stands in for it. The term is
+this report's alone; an unresolved merge-base is the failure below.
+
 Each leg has its own 20-minute budget, preparation included, runs each test
 once with no retry, and keeps the trace of a failed first attempt;
 `fail-fast: false` keeps one leg's failure or timeout from cancelling the
 other. The leg checks out the whole history, which brings `origin/main`. A
-missing baseline, an unresolved merge-base or a failed Git command fails the
+missing base reference, an unresolved merge-base or a failed Git command fails the
 leg before any test runs, and a run Playwright did not finish fails it too:
 none is a green result. A group with no spec file is reported as skipped,
 green, and Playwright is not started, since an empty selection would run the
@@ -434,16 +527,40 @@ Every check name is distinct from `E2E build`, which is what the `main` ruleset
 requires, because a required check's name must resolve to one run: a
 milestone's last commit is both the tip of the branch and the head of the
 integration pull request, so a shared name would put red advisory runs and the
-green gate on one commit. Into `main` and on `main` the workflow runs one strict
-leg, the whole suite with two retries, under `E2E build`. The legs come from the
+green gate on one commit. Into `main` and on `main` the workflow runs the whole
+suite with two retries, split by Playwright's `--shard` across four strict legs,
+`E2E build (shard 1/4)` to `E2E build (shard 4/4)`: unsharded, a green run took
+up to about 19 minutes, most of it the suite on two workers, and each shard
+repeats only the few minutes of preparation. Each shard writes a blob report.
+The second job, `e2e-build-result`, carries the required name `E2E build`: it
+waits for every leg, merges the blob reports into the one HTML report
+`playwright-report-build`, and fails unless every leg succeeded. It never skips,
+since a skipped job reports a success under a name it never resolved, so on a
+milestone event, which runs no strict leg, it is named
+`E2E build (advisory, nothing to merge)` and runs nothing. That second job is
+the one exception to the legs coming from one matrix. Each shard has a 35-minute
+budget: one that fails widely and retries each failure still has to reach
+Playwright's final tally rather than be cancelled before it. Playwright stops a
+shard's run itself after 28 minutes,
+failing it and writing its tally and report, and its step has 30: a step that
+runs out fails, where a job that runs out is cancelled, which shows no red and
+sends no failure notification. A step killed at its limit writes no report, so
+Playwright's own limit ends first. A shard also stops once 10 of its tests have
+failed every attempt: a defect that breaks the suite widely then shows red in a
+few minutes, with its tally and report, instead of after the budget. A flaky test
+passes on a retry and does not count. Neither limit applies to an advisory leg,
+which must run every spec to compare it. The legs come from the
 matrix rather than from jobs behind `if:`, because a skipped job still reports
 a success under its name.
 
 Required checks belong to a ruleset, and there are two: `main`, which requires
 one approval, a code owner's where one applies, and six checks -- `Gates`,
 `Integration`, `Mutation testing`, `Gate liveness`, `Spec isolation` and
-`E2E build`; and `milestone/**`, which requires the first five and no approval, allows squash
-alone, and lets the owner bypass it to push a sync.
+`E2E build`; and `milestone/**`, which requires the first five and `Spec correction`, with
+"Require branches to be up to date" on, and no approval, allows squash alone,
+and lets the owner bypass it to push a sync. A `Spec correction` pass can go
+stale when a sibling's specs land, and the up-to-date requirement closes that.
+ADR-0038.
 That is how the suite is required on the trunk alone: it is a line in the first
 of them and not in the second. ADR-0006.
 
@@ -504,16 +621,18 @@ pass on its exact commit:
 
 | Check | Where | What it proves |
 | ----- | ----- | -------------- |
-| `Production ready` | job in `.github/workflows/ci.yml` | `Gates` and `Integration` passed, the release sequence finished for this commit, and Current Production passed smoke on the resulting schema |
+| `Production ready` | job in `.github/workflows/ci.yml` | `Gates`, `Integration` and `Mutation testing` passed, the release sequence finished for this commit, and Current Production passed smoke on the resulting schema |
 | `E2E build` | `.github/workflows/e2e-build.yml` | the whole suite, against a build of the commit on a database migrated with its own migrations |
 | `Candidate Production smoke` | commit status from `.github/workflows/candidate-production-smoke.yml` | the `@smoke` specs, against the candidate deployment's own URL |
 
-`Mutation testing`, `Gate liveness` and `Spec isolation` stay merge checks and
-are not Deployment Checks: a commit on `main` has already passed them.
+`Gate liveness`, `Spec isolation` and `Spec correction` stay merge checks and are not Deployment
+Checks: a commit on `main` has already passed them. `Mutation testing` is a merge
+check too, and runs again on the push to `main`, where the release sequence
+waits for it.
 
 **Migration ordering.** The release sequence,
-`.github/workflows/production-release.yml`, runs once `Gates` and `Integration`
-pass on a push to `main`:
+`.github/workflows/production-release.yml`, runs once `Gates`, `Integration` and
+`Mutation testing` pass on a push to `main`:
 
 1. *Select.* The commit must still be `main`'s head, or the sequence stops and
    its `Production ready` fails.
@@ -535,6 +654,41 @@ pass on a push to `main`:
 ready, and `Production ready` fails unless it is and step 5 passed. An
 intentional no-migration skip and a skipped or failed prerequisite reach it as
 different values, so a skipped `Apply migrations` is never read as success.
+
+**Migration risk categories.** Every migration pull request is judged on this
+scale, and the Driver names its category in `## Needs owner`, so the owner sees
+the risk before reading the SQL. The categories change no approval rule:
+`packages/db/drizzle/` stays owned (ADR-0038).
+
+| Category | Changes |
+| -------- | ------- |
+| Additive | a new table; a nullable column; an index whose locking is acceptable |
+| Classified by actual impact | a rename; a new constraint; an index with locking risk; a compatibility change |
+| Owner required | a destructive change; a risky type conversion; a backfill or other data transformation; a financial recalculation; a change to user ownership or isolation |
+
+An uncertain classification is owner-required. A change in the middle category
+is judged by what it does to the data and to Current Production, and lands in
+Additive or Owner required accordingly. Before an owner-required migration is
+built, the owner agrees the data transformation, compatibility, failure
+recovery and invariants.
+
+**Migration safeguards.** The owner reviews every migration's SQL, because
+`packages/db/drizzle/` is owned; that is not repeated below. The table lists what
+else stands between a migration and a User's books without a person, and what
+is missing, so relaxing that review waits on evidence (#1096). Each gap is a
+`type:feature` `kind:infra` issue. "None" means nothing checks it without a
+person.
+
+| Safeguard | Current state | Gap |
+| --------- | ------------- | --- |
+| Upgrade from populated prior schemas | `Integration` and `E2E build` migrate an empty database. Partial: `Migrate preview` migrates whatever the shared Preview database holds, which `Seed Preview` can fill. | #1106 |
+| Data preservation | None. | #1107 |
+| Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
+| Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
+| Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |
+| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty; nothing about a migration. | #1111 |
+| Compatibility with Current Production | Step 5 of the release sequence, and the smoke seams below. | #1112 |
+| Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; no restore of the production database. | #1113 |
 
 **Status tracking.** Migration state is recorded apart from Promotion. A
 successful `production-database` deployment, which GitHub writes when `Apply

@@ -13,7 +13,7 @@ import {
   postEntries,
   saveEdit,
 } from './entries';
-import { SETTINGS_PATH, TREND_PATH as TREND } from './routes';
+import { TREND_PATH as TREND } from './routes';
 import { signIn } from './session';
 
 const IN_JUNE = '2026-06-15';
@@ -74,7 +74,6 @@ test('balances an asset Account as its debits less its credits and a liability A
   const bank = added('Overdrawn bank');
   const card = added('Card');
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Overdrawn bank', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: 'Card', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
@@ -119,7 +118,6 @@ test('leaves out a deleted Entry and the Entry a Correction replaced, and counts
 test('counts an asset or liability Account from the month its Active period starts, even on its last day, and not in the month before', async ({ page }) => {
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Wallet', activeFrom: '2026-06-30' });
   await addAccount(page, 'Liabilities', { name: 'Tab', activeFrom: '2026-06-20' });
   await postEntries(page, [
@@ -140,7 +138,6 @@ test('counts an Account with a balance in every month its Active period overlaps
   test.slow();
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Deposit', activeFrom: BOOKS_OPEN, activeUntil: IN_JUNE });
   await addAccount(page, 'Assets', { name: 'Short fund', activeFrom: BOOKS_OPEN, activeUntil: '2026-07-01' });
   await addAccount(page, 'Liabilities', { name: 'Old loan', activeFrom: BOOKS_OPEN, activeUntil: IN_JUNE });

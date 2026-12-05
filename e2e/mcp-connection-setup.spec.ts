@@ -21,9 +21,7 @@ import { SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import {
   addConnectionButton,
-  clientGuidance,
   clientStep,
-  clientTab,
   clientTabs,
   clipboardText,
   connectionItems,
@@ -45,6 +43,7 @@ import {
   type McpClientName,
 } from './settings';
 import { expectWithinPhone, PHONE } from './viewport';
+import { expectTabSelected, tabOf, tabpanelOf } from './tabs';
 
 const OTHER_CLIENTS = /\b(?:Muse|Cursor|Gemini|Copilot|Perplexity|Windsurf|Mistral|Grok|DeepSeek)\b/i;
 
@@ -82,7 +81,7 @@ const CLOSERS: readonly Closer[] = [
   { how: 'a press outside it', close: (dialog) => clickScrim(dialog.page()) },
 ];
 
-async function openSettings(page: Page, title?: string): Promise<Locator> {
+async function openConnectionsSection(page: Page, title?: string): Promise<Locator> {
   await page.goto(SETTINGS_PATH);
   const section = connectionsSection(page, title);
   await expect(section).toBeVisible();
@@ -97,9 +96,7 @@ async function explanationBeside(section: Locator, opener: Locator): Promise<str
 }
 
 async function expectClientShown(dialog: Locator, shown: McpClientName): Promise<void> {
-  for (const client of MCP_CLIENTS) {
-    await expect(clientTab(dialog, client)).toHaveAttribute('aria-selected', String(client === shown));
-  }
+  await expectTabSelected(dialog, MCP_CLIENTS, shown);
 }
 
 async function expectHelpLink(guidance: Locator, client: McpClientName): Promise<void> {
@@ -121,7 +118,7 @@ async function expectRevoked(request: APIRequestContext, revoked: Connected, ori
 
 test('shows at `/settings` an MCP URL that is the origin `/settings` was requested on followed by `/mcp`', async ({ page, baseURL }) => {
   await signIn(page);
-  await openSettings(page);
+  await openConnectionsSection(page);
 
   const dialog = await openConnectionDialog(startConnectingButton(page));
 
@@ -131,7 +128,7 @@ test('shows at `/settings` an MCP URL that is the origin `/settings` was request
 
 test('puts exactly the MCP URL on the clipboard with Copy, reads Copied for a moment, and announces the copy through a live region that held no such message before', async ({ page, baseURL }) => {
   await signIn(page);
-  await openSettings(page);
+  await openConnectionsSection(page);
   await grantClipboard(page);
   await page.evaluate("navigator.clipboard.writeText('')");
   const dialog = await openConnectionDialog(startConnectingButton(page));
@@ -150,7 +147,7 @@ test('puts exactly the MCP URL on the clipboard with Copy, reads Copied for a mo
 test('selects the MCP URL and asks the User to copy it themselves when the browser refuses the clipboard', async ({ page, baseURL }) => {
   await signIn(page);
   await refuseClipboardWrites(page);
-  await openSettings(page);
+  await openConnectionsSection(page);
   const dialog = await openConnectionDialog(startConnectingButton(page));
   const field = mcpUrlField(dialog);
   await expect(field).toHaveValue(mcpUrlOf(baseURL));
@@ -170,7 +167,7 @@ test('selects the MCP URL and asks the User to copy it themselves when the brows
 
 test('explains connecting beside Start connecting when the User has no Connection, and offers Add connection beside the Connections heading once they have one', async ({ page, request, client }) => {
   await signIn(page);
-  const section = await openSettings(page);
+  const section = await openConnectionsSection(page);
 
   expect(await explanationBeside(section, startConnectingButton(page))).toMatch(/\p{L}{2,}.*\p{L}{2,}/su);
   await expect(addConnectionButton(page)).toHaveCount(0);
@@ -179,7 +176,7 @@ test('explains connecting beside Start connecting when the User has no Connectio
   await expect(dialog).toBeHidden();
 
   await connect(page, request, client);
-  await openSettings(page);
+  await openConnectionsSection(page);
 
   await expect(connectionItems(page, client.name)).toHaveCount(1);
   await expect(addConnectionButton(page)).toBeVisible();
@@ -189,7 +186,7 @@ test('explains connecting beside Start connecting when the User has no Connectio
 
 test('takes the User through three numbered steps: copy the MCP URL, add it to the application, then sign in and approve', async ({ page }) => {
   await signIn(page);
-  await openSettings(page);
+  await openConnectionsSection(page);
 
   const dialog = await openConnectionDialog(startConnectingButton(page));
 
@@ -205,19 +202,19 @@ test('takes the User through three numbered steps: copy the MCP URL, add it to t
 
 test('guides Claude and ChatGPT in tabs, each with a link to its vendor\'s own help, opening on Claude every time and naming no other client', async ({ page, baseURL }) => {
   await signIn(page);
-  await openSettings(page);
+  await openConnectionsSection(page);
 
   const dialog = await openConnectionDialog(startConnectingButton(page));
 
   await expect(clientTabs(dialog)).toHaveCount(MCP_CLIENTS.length);
   await expectClientShown(dialog, 'Claude');
-  const guidance = clientGuidance(dialog);
+  const guidance = tabpanelOf(dialog);
   await expect(guidance).toHaveCount(1);
   await expect(guidance).toContainText(`${CLAUDE_CODE_COMMAND} ${mcpUrlOf(baseURL)}`);
   await expectHelpLink(guidance, 'Claude');
   await expect(dialog).not.toContainText(OTHER_CLIENTS);
 
-  await clientTab(dialog, 'ChatGPT').click();
+  await tabOf(dialog, 'ChatGPT').click();
 
   await expectClientShown(dialog, 'ChatGPT');
   await expect(guidance).toHaveCount(1);
@@ -238,20 +235,20 @@ test('guides Claude and ChatGPT in tabs, each with a link to its vendor\'s own h
 
 test('moves between the Claude and ChatGPT tabs with the arrow keys', async ({ page }) => {
   await signIn(page);
-  await openSettings(page);
+  await openConnectionsSection(page);
   const dialog = await openConnectionDialog(startConnectingButton(page));
-  const guidance = clientGuidance(dialog);
-  await clientTab(dialog, 'Claude').focus();
+  const guidance = tabpanelOf(dialog);
+  await tabOf(dialog, 'Claude').focus();
 
   await page.keyboard.press('ArrowRight');
 
-  await expect(clientTab(dialog, 'ChatGPT')).toBeFocused();
+  await expect(tabOf(dialog, 'ChatGPT')).toBeFocused();
   await expectClientShown(dialog, 'ChatGPT');
   await expect(guidance).toContainText('OAuth');
 
   await page.keyboard.press('ArrowLeft');
 
-  await expect(clientTab(dialog, 'Claude')).toBeFocused();
+  await expect(tabOf(dialog, 'Claude')).toBeFocused();
   await expectClientShown(dialog, 'Claude');
   await expect(guidance).toContainText(CLAUDE_CODE_COMMAND);
 });
@@ -259,7 +256,7 @@ test('moves between the Claude and ChatGPT tabs with the arrow keys', async ({ p
 for (const { how, close } of CLOSERS) {
   test(`closes the connection dialog by ${how}, returning focus to Start connecting or Add connection, whichever opened it`, async ({ page, request, client }) => {
     await signIn(page);
-    await openSettings(page);
+    await openConnectionsSection(page);
 
     const fromEmpty = await openConnectionDialog(startConnectingButton(page));
     await close(fromEmpty);
@@ -267,7 +264,7 @@ for (const { how, close } of CLOSERS) {
     await expect(startConnectingButton(page)).toBeFocused();
 
     await connect(page, request, client);
-    await openSettings(page);
+    await openConnectionsSection(page);
 
     const fromList = await openConnectionDialog(addConnectionButton(page));
     await close(fromList);
@@ -334,7 +331,7 @@ for (const language of ['ko', 'ja'] as const) {
   test(`shows the empty state, the connection dialog, the copy feedback and the revoke button's name in ${language}`, async ({ page, request, baseURL, client }) => {
     const letter = LETTER_OF[language];
     await signUpAfterChoosing(page, language);
-    const section = await openSettings(page, CATALOGUE[language].connections);
+    const section = await openConnectionsSection(page, CATALOGUE[language].connections);
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     await grantClipboard(page);
 
@@ -368,7 +365,7 @@ for (const language of ['ko', 'ja'] as const) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await connect(page, request, client);
-    await openSettings(page, CATALOGUE[language].connections);
+    await openConnectionsSection(page, CATALOGUE[language].connections);
     const item = connectionItems(page, client.name);
     await expect(item).toHaveCount(1);
     await expect(item.getByRole('button')).toHaveAccessibleName(new RegExp(escaped(client.name)));
@@ -382,7 +379,7 @@ test.describe('on a phone', () => {
 
   test('opens the connection dialog as a sheet rising from the foot of the screen at 390px', { tag: '@webkit' }, async ({ page }) => {
     await signIn(page);
-    await openSettings(page);
+    await openConnectionsSection(page);
 
     const dialog = await openConnectionDialog(startConnectingButton(page));
 
@@ -407,7 +404,7 @@ test.describe('on a phone', () => {
         });
       },
     );
-    await openSettings(page);
+    await openConnectionsSection(page);
 
     const dialog = await openConnectionDialog(startConnectingButton(page));
 

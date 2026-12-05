@@ -80,23 +80,38 @@ export const ko = {
   notFoundPage: {
     title: '페이지를 찾을 수 없습니다',
   },
-  healthPanel: {
-    title: '파이프라인 상태',
-    reachable: '연결됨',
-    unreachable: '연결 안 됨',
-    checkedAt: '{instant}에 확인',
-  },
-  refreshButton: {
-    idle: '다시 확인',
-    pending: '확인 중...',
-  },
-  home: {
-    entriesLink: '거래 입력',
-  },
   signInPage: {
     title: '로그인',
     google: 'Google로 로그인',
     failed: '로그인하지 못했습니다. 다시 시도해 주세요.',
+  },
+  landingPage: {
+    headline: '내 돈이 어디서 와서 어디로 갔는지, 한눈에.',
+    valueProposition:
+      '모든 거래를 두 쪽으로 기록하면 잔액이 저절로 맞고, 자산·부채·수입·지출이 한 장부에서 이어집니다.',
+    getStarted: '시작하기',
+    logIn: '로그인',
+    source: 'GitHub에서 소스 보기',
+    sampleTitles: {
+      salary: '10월 급여',
+      groceries: '주말 장보기',
+      teamDinner: '팀 회식',
+      subwayFare: '지하철 요금',
+    },
+    highlights: {
+      entries: {
+        title: '모든 거래를 두 쪽으로',
+        body: '카드로 커피를 사면 식비가 늘고 카드 빚도 늘어납니다. Credebi는 두 쪽을 함께 기록해서 합계가 어긋나는 일이 없습니다. 복식부기는 "돈은 사라지지 않고 옮겨 갈 뿐"이라는 생각입니다. 어디서 왔는지와 어디로 갔는지를 함께 적으면, 장부가 스스로 맞는지 확인해 줍니다.',
+      },
+      trend: {
+        title: '순자산이 자라는 모습',
+        body: '매달 말 자산과 부채, 그 차이인 순자산을 그래프로 봅니다. 기록만 하면 계산은 알아서 됩니다.',
+      },
+      statement: {
+        title: '이번 달 얼마 벌고 얼마 썼나',
+        body: '수입과 지출을 계정별로 모아 이번 달 남은 돈을 보여 줍니다. 그룹으로 묶어 큰 흐름만 볼 수도 있습니다.',
+      },
+    },
   },
   consentPage: {
     title: '애플리케이션 연결',
@@ -145,6 +160,15 @@ export const ko = {
     },
     notSaved: '저장에 실패했습니다. 다시 시도해 주세요.',
     languageNotSaved: '저장에 실패했습니다. 다시 시도해 주세요.',
+  },
+  statementTable: {
+    account: '계정',
+    amount: '금액',
+  },
+  sectionState: {
+    loading: '{section}을(를) 불러오는 중...',
+    unavailable: '지금은 이 섹션을 불러올 수 없습니다.',
+    tryAgain: '다시 시도',
   },
   connectionsSection: {
     title: '연결',
@@ -294,8 +318,6 @@ export const ko = {
     memo: '메모',
     submit: '검색',
     results: '결과',
-    searching: '지난 한 달을 검색하는 중...',
-    unavailable: '지금은 검색할 수 없습니다. 잠시 후 다시 시도해 주세요.',
     nothingMatched: '조건에 맞는 거래가 없습니다.',
     refused:
       '날짜 범위의 시작일은 종료일보다 늦을 수 없습니다. 계정이 목록에 있는 것인지, 제목과 메모가 허용된 길이를 넘지 않는지 확인하세요.',
@@ -312,11 +334,11 @@ export const ko = {
     show: '조회',
     totals: '합계',
     totalAssets: '자산 합계',
+    shareOfTotalAssets: '자산 합계 대비 비중',
     totalLiabilities: '부채 합계',
+    shareOfTotalLiabilities: '부채 합계 대비 비중',
     netWorth: '순자산',
     refused: '자산·부채를 표시하지 않았습니다. 날짜를 확인하세요. 달력상의 하루여야 합니다.',
-    unavailable: '지금은 자산·부채를 불러올 수 없습니다. 조회를 눌러 다시 시도해 주세요.',
-    loading: '오늘의 잔액을 불러오는 중...',
   },
   assetsAndLiabilitiesTrendPage: {
     title: '자산·부채 추이',
@@ -326,27 +348,27 @@ export const ko = {
     show: '조회',
     lines: '선',
     month: '월',
-    loading: '최근 12개월을 불러오는 중...',
     nothingRecorded: '이 기간의 마지막 달까지 기록된 내용이 아직 없습니다.',
     refused:
       '자산·부채 추이를 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
-    unavailable: '지금은 자산·부채 추이를 불러올 수 없습니다. 조회를 눌러 다시 시도해 주세요.',
   },
   incomeStatement: {
     period: '조회 기간',
     show: '조회',
     totals: '합계',
     totalRevenue: '수익 합계',
+    shareOfTotalRevenue: '수익 합계 대비 비중',
     totalExpense: '비용 합계',
+    shareOfTotalExpense: '비용 합계 대비 비중',
     netIncome: '순이익',
     refused:
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',
-    unavailable: '지금은 손익계산서를 불러올 수 없습니다. 조회를 눌러 다시 시도해 주세요.',
-    loading: '이번 달을 불러오는 중...',
   },
   datePresets: {
-    title: '기간 프리셋',
     choosePeriod: '기간 선택',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: '이전',
+    nextYears: '다음',
     close: '닫기',
     categories: {
       year: '연도',
@@ -357,18 +379,47 @@ export const ko = {
     quarter: '{quarter}분기',
     month: '{month}월',
     periodOfYear: '{year}년 {period}',
+    current: {
+      year: '{name}, 올해',
+      quarter: '{name}, 이번 분기',
+      month: '{name}, 이번 달',
+    },
+    matrix: {
+      last: '지난 기간',
+      around: '전후',
+      next: '다음 기간',
+      length: '{months}개월',
+    },
     relative: {
       last: '지난 {months}개월',
       next: '다음 {months}개월',
       around: '±{months}개월',
     },
   },
+  dayInput: {
+    chooseDate: '날짜 선택',
+    calendar: '달력',
+    previousMonth: '이전 달',
+    nextMonth: '다음 달',
+    chooseMonthAndYear: '연월 선택',
+    close: '닫기',
+    weekdays: {
+      sun: '일',
+      mon: '월',
+      tue: '화',
+      wed: '수',
+      thu: '목',
+      fri: '금',
+      sat: '토',
+    },
+    invalid: '날짜를 YYYYMMDD 형식으로 입력하세요',
+  },
   monthInput: {
     chooseMonth: '월 선택',
     previousYear: '이전 연도',
     nextYear: '다음 연도',
     close: '닫기',
-    invalid: '월을 YYYY/MM 형식으로 입력하세요',
+    invalid: '월을 YYYYMM 형식으로 입력하세요',
   },
   entryForm: {
     title: '새 거래',
@@ -455,6 +506,15 @@ export const ko = {
     empty: '아직 거래가 없습니다.',
     total: '합계',
     line: '{account}, {type}, {direction}',
+    expand: '{date} {entry} 펼치기',
+    showMore: '더 보기',
+    loading: '거래를 더 불러오는 중...',
+    retry: '다시 시도',
+    loadingAnnouncement: '거래를 더 불러오는 중입니다.',
+    loaded: '거래를 더 불러왔습니다.',
+    failed: '거래를 더 불러오지 못했습니다.',
+    limitReached: '최근 거래 {limit}건을 표시했습니다.',
+    limitMessage: '최근 거래 {limit}건입니다. 이전 거래는 <search>거래 검색</search>에서 찾을 수 있습니다.',
   },
   editEntry: {
     open: '수정',

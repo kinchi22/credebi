@@ -81,23 +81,38 @@ export const ja = {
   notFoundPage: {
     title: 'ページが見つかりません',
   },
-  healthPanel: {
-    title: 'パイプラインの状態',
-    reachable: '接続可能',
-    unreachable: '接続不可',
-    checkedAt: '{instant}に確認',
-  },
-  refreshButton: {
-    idle: '再確認',
-    pending: '確認中...',
-  },
-  home: {
-    entriesLink: '仕訳',
-  },
   signInPage: {
     title: 'ログイン',
     google: 'Googleでログイン',
     failed: 'ログインできませんでした。もう一度お試しください。',
+  },
+  landingPage: {
+    headline: 'お金がどこから来て、どこへ行ったのか、ひと目で。',
+    valueProposition:
+      'すべての取引を二つの側で記録すれば残高はいつも合い、資産・負債・収入・支出がひとつの帳簿でつながります。',
+    getStarted: 'はじめる',
+    logIn: 'ログイン',
+    source: 'GitHubでソースを見る',
+    sampleTitles: {
+      salary: '10月分の給与',
+      groceries: '週末の買い出し',
+      teamDinner: 'チームの食事会',
+      subwayFare: '地下鉄の運賃',
+    },
+    highlights: {
+      entries: {
+        title: 'すべての取引を両側から',
+        body: 'カードでコーヒーを買うと、食費が増え、カードへの支払い義務も増えます。Credebiは両方を記録するので、合計がずれることはありません。複式簿記の考え方はひとつだけ。お金は消えず、移るだけです。どこから来てどこへ行ったかを書けば、帳簿が自分で正しさを確かめます。',
+      },
+      trend: {
+        title: '純資産が育つ様子',
+        body: '毎月末の資産と負債、その差である純資産をグラフで見られます。記録するだけで、計算は自動です。',
+      },
+      statement: {
+        title: '今月いくら入って、いくら出たか',
+        body: '収入と支出を勘定科目ごとに集計し、今月残ったお金を示します。グループにまとめて大きな流れだけを見ることもできます。',
+      },
+    },
   },
   consentPage: {
     title: 'アプリケーションの接続',
@@ -146,6 +161,15 @@ export const ja = {
     },
     notSaved: '保存に失敗しました。もう一度お試しください。',
     languageNotSaved: '保存に失敗しました。もう一度お試しください。',
+  },
+  statementTable: {
+    account: '勘定科目',
+    amount: '金額',
+  },
+  sectionState: {
+    loading: '{section}を読み込み中...',
+    unavailable: 'このセクションを今は読み込めません。',
+    tryAgain: 'もう一度試す',
   },
   connectionsSection: {
     title: '接続',
@@ -296,8 +320,6 @@ export const ja = {
     memo: 'メモ',
     submit: '検索',
     results: '結果',
-    searching: '過去1か月を検索中...',
-    unavailable: '今は検索できません。しばらくしてからもう一度お試しください。',
     nothingMatched: '条件に合う仕訳はありません。',
     refused:
       '日付の範囲の開始日を終了日より後にはできません。勘定科目が一覧にあるものか、タイトルとメモが上限の長さを超えていないかを確認してください。',
@@ -314,11 +336,11 @@ export const ja = {
     show: '表示',
     totals: '合計',
     totalAssets: '資産合計',
+    shareOfTotalAssets: '資産合計に対する割合',
     totalLiabilities: '負債合計',
+    shareOfTotalLiabilities: '負債合計に対する割合',
     netWorth: '純資産',
     refused: '資産・負債を表示しませんでした。日付を確認してください。暦の上の一日である必要があります。',
-    unavailable: '今は資産・負債を読み込めません。「表示」を押してもう一度お試しください。',
-    loading: '今日の残高を読み込み中...',
   },
   assetsAndLiabilitiesTrendPage: {
     title: '資産・負債推移',
@@ -328,27 +350,27 @@ export const ja = {
     show: '表示',
     lines: '線',
     month: '月',
-    loading: '直近12か月を読み込み中...',
     nothingRecorded: 'この期間の最終月までに記録された内容はまだありません。',
     refused:
       '資産・負債推移を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
-    unavailable: '今は資産・負債推移を読み込めません。「表示」を押してもう一度お試しください。',
   },
   incomeStatement: {
     period: '表示期間',
     show: '表示',
     totals: '合計',
     totalRevenue: '収益合計',
+    shareOfTotalRevenue: '収益合計に対する割合',
     totalExpense: '費用合計',
+    shareOfTotalExpense: '費用合計に対する割合',
     netIncome: '純利益',
     refused:
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',
-    unavailable: '今は損益計算書を読み込めません。「表示」を押してもう一度お試しください。',
-    loading: '今月を読み込み中...',
   },
   datePresets: {
-    title: '期間のプリセット',
     choosePeriod: '期間を選択',
+    yearsRange: '{first}\u2013{last}',
+    previousYears: '前へ',
+    nextYears: '次へ',
     close: '閉じる',
     categories: {
       year: '年',
@@ -359,18 +381,47 @@ export const ja = {
     quarter: '第{quarter}四半期',
     month: '{month}月',
     periodOfYear: '{year}年{period}',
+    current: {
+      year: '{name}、今年',
+      quarter: '{name}、今四半期',
+      month: '{name}、今月',
+    },
+    matrix: {
+      last: '過去',
+      around: '前後',
+      next: '今後',
+      length: '{months}か月',
+    },
     relative: {
       last: '過去{months}か月',
       next: '今後{months}か月',
       around: '±{months}か月',
     },
   },
+  dayInput: {
+    chooseDate: '日付を選択',
+    calendar: 'カレンダー',
+    previousMonth: '前の月',
+    nextMonth: '次の月',
+    chooseMonthAndYear: '年月を選択',
+    close: '閉じる',
+    weekdays: {
+      sun: '日',
+      mon: '月',
+      tue: '火',
+      wed: '水',
+      thu: '木',
+      fri: '金',
+      sat: '土',
+    },
+    invalid: '日付をYYYYMMDDの形式で入力してください',
+  },
   monthInput: {
     chooseMonth: '月を選択',
     previousYear: '前の年',
     nextYear: '次の年',
     close: '閉じる',
-    invalid: '月をYYYY/MMの形式で入力してください',
+    invalid: '月をYYYYMMの形式で入力してください',
   },
   entryForm: {
     title: '新しい仕訳',
@@ -457,6 +508,15 @@ export const ja = {
     empty: '仕訳はまだありません。',
     total: '合計',
     line: '{account}、{type}、{direction}',
+    expand: '{date} {entry}を展開',
+    showMore: 'さらに表示',
+    loading: '仕訳を読み込み中...',
+    retry: 'もう一度試す',
+    loadingAnnouncement: '仕訳を読み込み中です。',
+    loaded: '仕訳を読み込みました。',
+    failed: '仕訳を読み込めませんでした。',
+    limitReached: '最新の仕訳{limit}件を表示しました。',
+    limitMessage: '最新の仕訳{limit}件です。これより前の仕訳は<search>仕訳検索</search>で探せます。',
   },
   editEntry: {
     open: '編集',

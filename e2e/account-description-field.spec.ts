@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  accountsSection,
   accountType,
   boxOf,
   descriptionField,
@@ -9,6 +8,7 @@ import {
   openAdd,
   openEdit,
   row,
+  showSettings,
 } from './accounts';
 import { closeDialog, discardChanges } from './dialog';
 import { signIn } from './session';
@@ -63,8 +63,7 @@ for (const { at, size } of VIEWPORTS) {
   test(`draws Description as Name is in Add account, Add group, Edit account and Edit group, empty and holding the same text, ${at}`, async ({ page }) => {
     await signIn(page);
     await page.setViewportSize(size);
-    await page.goto('/settings');
-    await expect(accountsSection(page)).toBeVisible();
+    await showSettings(page);
 
     for (const { title, open } of DIALOGS) {
       const dialog = await open(page);
@@ -86,8 +85,7 @@ for (const { at, size } of VIEWPORTS) {
 
 test('saves Add account and Add group by Enter in Description, as by Enter in Name', async ({ page }) => {
   await signIn(page);
-  await page.goto('/settings');
-  await expect(accountsSection(page)).toBeVisible();
+  await showSettings(page);
 
   for (const kind of ['account', 'group'] as const) {
     const dialog = await openAdd(page, 'Assets', kind);

@@ -1,6 +1,7 @@
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   date,
   foreignKey,
   index,
@@ -58,6 +59,7 @@ export const entries = pgTable(
     memo: text('memo').notNull(),
     title: text('title').notNull().default(''),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    enteredAt: timestamp('entered_at', { withTimezone: true }).notNull().defaultNow(),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -79,6 +81,7 @@ export const accountGroups = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     position: integer('position').notNull(),
+    collapsed: boolean('collapsed').notNull().default(false),
   },
   (table) => [
     unique('account_groups_id_user_id_account_type_unique').on(

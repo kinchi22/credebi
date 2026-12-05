@@ -1,15 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { ACCOUNT_TYPES, type AccountType } from './entries';
+import { ACCOUNT_TYPES } from './entries';
 import { INITIAL_CHART, namesOf } from './initial-chart';
 import {
-  accountsOf,
   callTool,
   callToolResponse,
   connectBooks,
   expectInsufficientScope,
   expectToolError,
   expectUnauthorized,
-  idOf,
   listAccounts,
   listTools,
   mcpPost,
@@ -22,20 +20,12 @@ import {
   twoLines,
   uuidV7Like,
   WRITE_TOOLS,
-  type McpChartNode,
   type McpEntry,
 } from './mcp';
+import { ACCOUNT_TYPE_OF, accountsOf, idNamed, type McpChartNode } from './seeding';
 import { connect, expect, originOf, recordOf, test } from './oauth';
 import { ENTRIES_URL, SIGN_IN_URL, UUID_V7 } from './routes';
 import { BOOKS_OPEN, SESSION_COOKIE, signIn } from './session';
-
-const ACCOUNT_TYPE_OF: Readonly<Record<AccountType, string>> = {
-  Assets: 'asset',
-  Liabilities: 'liability',
-  Equity: 'equity',
-  Revenue: 'revenue',
-  Expenses: 'expense',
-};
 
 const namesInOrder = (chart: readonly McpChartNode[]): readonly string[] =>
   chart.flatMap((node) =>
@@ -131,7 +121,7 @@ test.describe('searches the User\'s Entries', () => {
   test('by a range of days, an Account, a Title and a memo substring, as the web app does', async ({ page, request, client }) => {
     const { token, ids, food, cash } = await connectBooks(page, request, client);
     const run = randomUUID();
-    const card = idOf(ids, 'Credit card payable');
+    const card = idNamed(ids, 'Credit card payable', 'account');
     const lunch = await postEntry(request, token, {
       entryDate: '2026-09-10',
       title: 'Lunch',
@@ -203,7 +193,7 @@ test('reads the User\'s Assets and liabilities on a day', async ({ page, request
   await postEntry(request, token, {
     entryDate: '2026-09-15',
     memo: `Opening ${randomUUID()}`,
-    lines: twoLines(cash, idOf(ids, 'Opening balance equity'), 100000),
+    lines: twoLines(cash, idNamed(ids, 'Opening balance equity', 'account'), 100000),
   });
   await postEntry(request, token, {
     entryDate: '2026-09-16',
@@ -317,7 +307,7 @@ test('keeps each User\'s Connection to that User\'s books, and answers another U
       lines: owner.lines,
     });
 
-    expect(Object.values(other.ids)).not.toContain(owner.food);
+    expect([...other.ids.values()]).not.toContain(owner.food);
     expect((await searchEntries(request, owner.token, { memo: run })).entries).toEqual([posted]);
     expect((await searchEntries(request, other.token, { memo: run })).entries).toEqual([]);
 

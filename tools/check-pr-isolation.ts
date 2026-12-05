@@ -1,10 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readStdinLines } from './stdin-lines.ts';
 
 export const SPEC_ROOT = 'e2e/';
 
 export const TRUNK = 'main';
 
 const MILESTONE = /^milestone\/[a-z0-9][a-z0-9-]*$/;
+
+export const isMilestone = (branch: string): boolean => MILESTONE.test(branch);
+
+export const NO_FILES_PROBLEM =
+  'no changed files were reported. A pull request changes at least one file, ' +
+  'so this list is missing rather than empty.';
 
 export type PullRequest = {
   readonly head: string;
@@ -16,7 +22,7 @@ const isSpec = (file: string): boolean => file.startsWith(SPEC_ROOT);
 
 export function isIntegration({ head, base }: Pick<PullRequest, 'head' | 'base'>): boolean {
   return (
-    (MILESTONE.test(head) && base === TRUNK) || (head === TRUNK && MILESTONE.test(base))
+    (isMilestone(head) && base === TRUNK) || (head === TRUNK && isMilestone(base))
   );
 }
 
@@ -24,10 +30,7 @@ export function findIsolationProblems(pr: PullRequest): readonly string[] {
   const changed = [...new Set(pr.files)].sort();
 
   if (changed.length === 0) {
-    return [
-      'no changed files were reported. A pull request changes at least one file, ' +
-        'so this list is missing rather than empty.',
-    ];
+    return [NO_FILES_PROBLEM];
   }
 
   if (isIntegration(pr)) return [];
@@ -47,10 +50,7 @@ export function findIsolationProblems(pr: PullRequest): readonly string[] {
 if (import.meta.main) {
   const [head = '', base = ''] = process.argv.slice(2);
 
-  const files = readFileSync(0, 'utf8')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
+  const files = readStdinLines();
 
   const problems = findIsolationProblems({ head, base, files });
   if (problems.length > 0) {

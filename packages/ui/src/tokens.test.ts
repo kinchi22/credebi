@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { colorDifference, contrastRatio } from './contrast';
 import {
   breakpoints,
+  containerWidths,
   CONTROL_EDGE_MINIMUM,
   controlEdgePairs,
   controlFontSize,
@@ -9,6 +10,8 @@ import {
   DIFFERENCE_MINIMUM,
   fontDeclarations,
   fontFaces,
+  GRAPHIC_MINIMUM,
+  graphicPairs,
   ICON_MINIMUM,
   iconPairs,
   palette,
@@ -48,6 +51,20 @@ describe('the declared pairs', () => {
       expect(ratio(foreground, background)).toBeGreaterThanOrEqual(ICON_MINIMUM);
     },
   );
+
+  it.each(graphicPairs.map((pair) => [pair.foreground, pair.background] as const))(
+    'draws a %s graphic on %s at 3:1 or better',
+    (foreground, background) => {
+      expect(ratio(foreground, background)).toBeGreaterThanOrEqual(GRAPHIC_MINIMUM);
+    },
+  );
+
+  it('declares each type colour as a graphic on white', () => {
+    expect(graphicPairs).toEqual(
+      Object.values(typeHues).map(({ color }) => ({ foreground: color, background: 'white' })),
+    );
+    expect(GRAPHIC_MINIMUM).toBe(3);
+  });
 
   it('holds text to 4.5:1 and a control edge and an icon to 3:1, the AA thresholds', () => {
     expect(TEXT_MINIMUM).toBe(4.5);
@@ -139,10 +156,10 @@ describe('the semantic tokens', () => {
       'type-expense': 'magenta',
       'type-expense-tint': 'magenta-pale',
       'band-suggested': 'mint-fog',
+      skeleton: 'fog',
       'border-control': 'steel',
       danger: 'rust',
       warning: 'ochre',
-      positive: 'mint-deep',
       focus: 'mint-deep',
       'focus-on-dark': 'mint',
       debit: 'cobalt',
@@ -265,6 +282,12 @@ describe('the breakpoints', () => {
   });
 });
 
+describe('the container widths', () => {
+  it('holds one container width, the Entries list laying itself out from 640px of its own width', () => {
+    expect(containerWidths).toEqual({ list: 640 });
+  });
+});
+
 describe('the shapes', () => {
   it('rounds a control 6px, a panel 8px and the Sign in card 12px', () => {
     expect(radii).toEqual({ control: 6, panel: 8, card: 12 });
@@ -350,6 +373,10 @@ describe('themeDeclarations', () => {
     expect(themeDeclarations()['--breakpoint-split']).toBe('80rem');
   });
 
+  it('declares each container width in rem, the unit of the container widths Tailwind keeps', () => {
+    expect(themeDeclarations()['--container-list']).toBe('40rem');
+  });
+
   it('declares each radius in px', () => {
     const declarations = themeDeclarations();
     expect(declarations['--radius-control']).toBe('6px');
@@ -378,18 +405,19 @@ describe('themeDeclarations', () => {
     expect(declarations['--text-control--font-weight']).toBeUndefined();
   });
 
-  it('declares nothing but the colours, the faces, the type scale, the breakpoints, the radii, the shadows, the control height and the control text size', () => {
+  it('declares nothing but the colours, the faces, the type scale, the breakpoints, the container widths, the radii, the shadows, the control height and the control text size', () => {
     const declarations = themeDeclarations();
     const colours = Object.keys(semanticColors).length;
     const faces = Object.keys(fontFaces).length;
     const typeSteps = Object.values(typeScale);
     const spacing = typeSteps.filter((step) => step.letterSpacing !== undefined).length;
     const widths = Object.keys(breakpoints).length;
+    const containers = Object.keys(containerWidths).length;
     const corners = Object.keys(radii).length;
     const lifts = Object.keys(shadows).length;
     const sizes = Object.keys(textSizeTokens).length;
     expect(Object.keys(declarations)).toHaveLength(
-      colours + faces + typeSteps.length * 3 + spacing + widths + corners + lifts + 1 + sizes,
+      colours + faces + typeSteps.length * 3 + spacing + widths + containers + corners + lifts + 1 + sizes,
     );
   });
 });
@@ -428,6 +456,7 @@ describe('the type scale', () => {
         caps: true,
       },
       figure: { ...mono, fontSize: 14, lineHeight: 20 },
+      'figure-sm': { ...mono, fontSize: 12, lineHeight: 20 },
       date: { ...mono, fontSize: 13, lineHeight: 20 },
     });
   });

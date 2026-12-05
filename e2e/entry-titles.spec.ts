@@ -164,7 +164,11 @@ test('trims a Title of surrounding spaces, and posts a Title of only spaces as n
   const trimmed = `Trimmed ${run}`;
   const blank = `Blank ${run}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, [titled('  Salary  ', trimmed), titled('   ', blank)]);
+  for (const entry of [titled('  Salary  ', trimmed), titled('   ', blank)]) {
+    await openEntryForm(page, 'Two-line mode');
+    await submitTwoLineEntry(entryForm(page), entry);
+    await expect(listedEntry(page, entry.memo)).toHaveCount(1);
+  }
 
   await page.goto('/entries');
   await expect(listedEntry(page, trimmed)).toContainText(headingShowing({ day: DAY, title: 'Salary', memo: trimmed }));

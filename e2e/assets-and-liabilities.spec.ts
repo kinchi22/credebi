@@ -5,6 +5,7 @@ import {
   addAccount,
   addAccounts,
   addGroup,
+  addGroupThroughForm,
   BOOKS_OPEN,
   dayInBrowser,
   drag,
@@ -12,6 +13,7 @@ import {
   expectOrder,
   grip,
 } from './accounts';
+import { shownDay } from './day-input';
 import {
   expectReport,
   type Report,
@@ -141,14 +143,14 @@ test("opens with no date on the browser's calendar day, ahead of the server's, f
   await page.goto(REPORT);
 
   await expect(reportDateForm(page)).toBeVisible();
-  await expect(reportDate(page)).toHaveValue('2026-09-15');
+  await expect(reportDate(page)).toHaveValue(shownDay('2026-09-15'));
   await expectReport(page, cashOnly('3,000'));
   await expect(page).toHaveURL(ASSETS_AND_LIABILITIES_WITHOUT_QUERY);
 
   await page.clock.setFixedTime(new Date('2026-09-15T12:00:00Z'));
   await page.goto(REPORT);
 
-  await expect(reportDate(page)).toHaveValue('2026-09-16');
+  await expect(reportDate(page)).toHaveValue(shownDay('2026-09-16'));
   await expectReport(page, cashOnly('7,000'));
   await expect(page).toHaveURL(ASSETS_AND_LIABILITIES_WITHOUT_QUERY);
 
@@ -176,12 +178,12 @@ test('puts a day chosen with Date and Show into the URL, which a reload and the 
 
   await page.goBack();
   await expect(page).toHaveURL(withQuery(REPORT, { date: JUNE_LAST }));
-  await expect(reportDate(page)).toHaveValue(JUNE_LAST);
+  await expect(reportDate(page)).toHaveValue(shownDay(JUNE_LAST));
   await expectReport(page, june);
 
   await page.reload();
   await expect(page).toHaveURL(withQuery(REPORT, { date: JUNE_LAST }));
-  await expect(reportDate(page)).toHaveValue(JUNE_LAST);
+  await expect(reportDate(page)).toHaveValue(shownDay(JUNE_LAST));
   await expectReport(page, june);
 });
 
@@ -192,11 +194,11 @@ test('shows a future day opened from the URL, counting the Entries already recor
   await fixToday(page, TODAY);
 
   await page.goto(dated('2030-01-14'));
-  await expect(reportDate(page)).toHaveValue('2030-01-14');
+  await expect(reportDate(page)).toHaveValue(shownDay('2030-01-14'));
   await expectReport(page, cashOnly('1,000'));
 
   await page.goto(dated('2030-01-15'));
-  await expect(reportDate(page)).toHaveValue('2030-01-15');
+  await expect(reportDate(page)).toHaveValue(shownDay('2030-01-15'));
   await expectReport(page, cashOnly('6,000'));
 });
 
@@ -208,7 +210,7 @@ test("shows an error and no report when the browser's read of today fails, and s
 
   await page.goto(REPORT);
 
-  await expect(reportDate(page)).toHaveValue(TODAY);
+  await expect(reportDate(page)).toHaveValue(shownDay(TODAY));
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await expect(reportTables(page)).toHaveCount(0);
 
@@ -273,7 +275,6 @@ test('balances an asset Account as its debits less its credits and a liability A
   const bank = added('Overdrawn bank');
   const card = added('Card');
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Overdrawn bank', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Liabilities', { name: 'Card', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
@@ -298,7 +299,6 @@ test('balances an asset Account as its debits less its credits and a liability A
 
 test('lists an Account on the first and last days of its Active period, at zero with no Entry, and leaves it out the day before it starts and the day after it ends', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Wallet', activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
   await addAccount(page, 'Liabilities', { name: 'Tab', activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
   const listed: Report = {
@@ -323,7 +323,6 @@ test('leaves an ended Account with a balance out of its row, its group subtotal,
   test.slow();
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Assets', { name: 'Savings' });
   await addAccount(page, 'Assets', { name: 'Deposit', group: 'Savings', activeFrom: BOOKS_OPEN, activeUntil: JUNE_LAST });
   await addAccount(page, 'Assets', { name: 'Fund', group: 'Savings', activeFrom: BOOKS_OPEN });
@@ -373,7 +372,6 @@ test("puts each Account under its Account group with the group's subtotal, in Ch
   test.slow();
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addGroup(page, 'Assets', { name: 'Banks' });
   await addAccount(page, 'Assets', { name: 'Checking', group: 'Banks', activeFrom: BOOKS_OPEN });
   await addAccount(page, 'Assets', { name: 'Savings account', group: 'Banks', activeFrom: BOOKS_OPEN });
@@ -415,7 +413,6 @@ test("puts each Account under its Account group with the group's subtotal, in Ch
 test("shows a past day's balances under each Account's current name and Account group, in the current Chart of accounts order", async ({ page }) => {
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Assets', ['Wallet', 'Bank']);
   await postEntries(page, [
     entryOn(IN_JUNE, `Pocketed ${run}`, added('Wallet'), 'Opening balance equity', '2000'),
@@ -432,7 +429,7 @@ test("shows a past day's balances under each Account's current name and Account 
   await page.goto(SETTINGS_PATH);
   const assets = accountType(page, 'Assets');
   await editAccount(page, 'Assets', 'Wallet', { name: 'Pocket money' });
-  await addGroup(page, 'Assets', { name: 'Banks' });
+  await addGroupThroughForm(page, 'Assets', { name: 'Banks' });
   await editAccount(page, 'Assets', 'Bank', { group: 'Banks' });
   await drag(page, grip(assets, 'Pocket money'), grip(assets, 'Cash'));
   await expectOrder(assets, ['Cash and deposits', 'Pocket money', 'Cash', 'Bank deposits', 'Banks', 'Bank']);
@@ -485,7 +482,6 @@ test("counts no other User's Accounts or Entries in a User's balances, subtotals
   const owner = await browser.newContext();
   const ownerPage = await owner.newPage();
   await signIn(ownerPage, { accountsStartOn: BOOKS_OPEN });
-  await ownerPage.goto(SETTINGS_PATH);
   await addAccount(ownerPage, 'Assets', { name: safe, activeFrom: BOOKS_OPEN });
   await postEntries(ownerPage, [
     intoCash(IN_JUNE, `Private cash ${run}`, '1000'),
@@ -518,7 +514,7 @@ test('sends a signed-out visitor to sign in, and back to the report for the day 
   await submitTestSignIn(page, freshIdentifier(), BOOKS_OPEN);
 
   await expect(page).toHaveURL(withQuery(REPORT, { date: JUNE_LAST }));
-  await expect(reportDate(page)).toHaveValue(JUNE_LAST);
+  await expect(reportDate(page)).toHaveValue(shownDay(JUNE_LAST));
   await expectReport(page, nothingCounted);
 });
 
@@ -578,7 +574,7 @@ test("shows Assets and liabilities in the User's Language: its heading, title, S
 
   const form = page.getByRole('main').getByRole('form');
   await expect(form).toHaveAccessibleName(HANGUL);
-  await expect(form.locator('input[name="date"]')).toHaveAccessibleName(HANGUL);
+  await expect(reportDate(page)).toHaveAccessibleName(HANGUL);
 
   const tables = reportTables(page);
   await expect(tables).toHaveCount(3);
@@ -609,7 +605,7 @@ test("shows Assets and liabilities in Japanese when that is the User's Language:
 
   const form = page.getByRole('main').getByRole('form');
   await expect(form).toHaveAccessibleName(JAPANESE);
-  await expect(form.locator('input[name="date"]')).toHaveAccessibleName(JAPANESE);
+  await expect(reportDate(page)).toHaveAccessibleName(JAPANESE);
 
   const tables = reportTables(page);
   await expect(tables).toHaveCount(3);
@@ -642,7 +638,6 @@ for (const language of ['ko', 'ja'] as const) {
 
 test('shows each Account with one whole, grouped amount within the screen at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: LONG_NAME, activeFrom: BOOKS_OPEN });
   await postEntries(page, [entryOn(IN_JUNE, `Saved up ${randomUUID()}`, added(LONG_NAME), 'Opening balance equity', '1234567')]);
 
@@ -661,7 +656,6 @@ test('shows each Account with one whole, grouped amount within the screen at 390
 
 test('puts Assets left of Liabilities at 1280px, their tops level, and Totals directly below Assets when Assets has fewer rows', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Liabilities', FIVE_ACCOUNTS);
 
   await showJuneLastAt(page, WIDE);
@@ -672,7 +666,6 @@ test('puts Assets left of Liabilities at 1280px, their tops level, and Totals di
 
 test('puts Assets left of Liabilities at 1280px, their tops level, and Totals directly below Liabilities when Liabilities has fewer rows', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Assets', THREE_ACCOUNTS);
 
   await showJuneLastAt(page, WIDE);
@@ -690,7 +683,6 @@ test("counts each Account group's row as a row at 1280px, so Totals goes directl
     ['Tax', 'Tax owed'],
   ] as const;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   for (const [group, name] of groups) {
     await addGroup(page, 'Liabilities', { name: group });
     await addAccount(page, 'Liabilities', { name, group, activeFrom: BOOKS_OPEN });
@@ -710,7 +702,6 @@ test("counts each Account group's row as a row at 1280px, so Totals goes directl
 test('puts Assets left of Liabilities at 1280px, their tops level, and Totals below Liabilities when the two have the same number of rows', async ({ page }) => {
   const twoMore = THREE_ACCOUNTS.slice(0, 2);
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccounts(page, 'Liabilities', twoMore);
 
   await showJuneLastAt(page, WIDE);
@@ -721,7 +712,6 @@ test('puts Assets left of Liabilities at 1280px, their tops level, and Totals be
 
 test('stacks Assets, Liabilities and Totals in one column below 1280px and at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await page.goto(SETTINGS_PATH);
   await addAccount(page, 'Assets', { name: 'Wallet', activeFrom: BOOKS_OPEN });
 
   for (const viewport of [WIDE_BELOW_SPLIT, PHONE]) {

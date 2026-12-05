@@ -122,8 +122,8 @@ after Promotion (`promoted-production-smoke.yml`). A spec that writes stays
 untagged and runs in `E2E build` only: Production becomes the owner's real
 books, and these jobs hold a deployment bypass secret rather than a database
 credential, so they could not clean up after themselves. The tag is a claim a
-person makes and no gate checks it, so review of `e2e/` is where a wrongly
-tagged write is caught.
+person makes and no gate checks it, so the Driver's review of the
+specs is where a wrongly tagged write is caught.
 
 Each run tests a deployment with the specs of the commit it was built from,
 and first makes the deployment name itself through `health.get`'s
@@ -165,9 +165,9 @@ in the job log, where GitHub masks the secret.
 A green smoke run proves the production database answered. The spec that calls
 `health.get` asserts the strict answer -- `healthy`, with `postgres` reachable
 -- so a deployment whose database is unreachable fails the smoke run instead of
-reporting a degraded status to nobody. That endpoint is the healthcheck and
-stays when the health panel goes; every component added later reports through
-it, and `healthy` means all of them answered. ADR-0020.
+reporting a degraded status to nobody. That endpoint is the healthcheck; every
+component added later reports through it, and `healthy` means all of them
+answered. ADR-0020.
 
 So a `DATABASE_URL` change needs no manual check: redeploy and read the smoke
 run. The probe issues `select 1`, so it says nothing about migrations, and the
@@ -288,7 +288,8 @@ After adopting the configuration on `main`, verify the real Git integration:
 GitHub environment `Preview` is the single application Preview environment: it
 gates the token-bearing job, holds `VERCEL_TOKEN`, and keeps the `Preview`
 deployment history that Vercel's Git integration filled before #371.
-`preview-database` is a separate environment for the database migration only.
+`preview-database` is a separate environment for the database: the migration and
+the seeding workflow.
 
 1. Configure `Preview`: required reviewer `kinchi22`, deployment branch `main`
    only, administrator bypass disabled, self-review allowed.
@@ -331,6 +332,10 @@ Preview retention: an active record can outlive the Preview it links to.
 Each approved run requests a Preview deployment, including repeats and `main`,
 using Vercel's default build cache. This workflow provides no Production,
 Promotion or rollback path.
+
+The workflow uses one exact `VERCEL_CLI_VERSION` for `vercel` and
+`@vercel/vc-native-linux-x64`. It installs both with `--omit=optional` and logs
+the CLI version before recording the deployment. [Workflow pin](../.github/workflows/manual-preview.yml)
 
 The run summary shows the requested target, resolved SHA, status and successful
 Preview URL. Build/deployment failures fail the workflow; inspect them in Vercel.
@@ -429,8 +434,9 @@ once by hand, and only when all of these hold:
 1. Its commit introduces the Deployment identity, and Current Production is
    older than it.
 2. `Production ready` failed in the compatibility run only, because Current
-   Production reports no identity: `Gates`, `Integration` and `Migrate preview`
-   passed, and `Apply migrations` was skipped because nothing was pending.
+   Production reports no identity: `Gates`, `Integration`, `Mutation testing`
+   and `Migrate preview` passed, and `Apply migrations` was skipped because
+   nothing was pending.
 3. `E2E build` passed on the commit.
 
 `Candidate Production smoke` waits for `Production ready`, so it fails too and
@@ -484,11 +490,12 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `PRODUCTION_URL` | GitHub repository variable, read by the compatibility and post-Promotion smoke runs | The production domain, which routes to Current Production |
 | `VERCEL_DEPLOYMENT_ID`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_URL` | Set by Vercel on every deployment, with system environment variables exposed | The Deployment identity `health.get` reports: the deployment id, its commit and its fixed URL, served as `https://` plus `VERCEL_URL`. Unset, each is `null` and health is unaffected |
 | `PRODUCTION_DATABASE_URL` | Secret of the GitHub environment `production-database` | Direct connection string the `Apply migrations` job applies migrations through |
-| `PREVIEW_DATABASE_URL` | Secret of the GitHub environment `preview-database` | Direct connection string the `Migrate preview` job applies migrations through |
+| `PREVIEW_DATABASE_URL` | Secret of the GitHub environment `preview-database` | Direct connection string the `Migrate preview` job applies migrations through, and the `Seed Preview database` workflow seeds through |
 | `VERCEL_TOKEN` | Secret of the GitHub environment `Preview`, read only by the approved manual Preview deployment step | Team-scoped Vercel token; never used by Production release |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | GitHub repository secret, read by the three smoke runs | Sent as `x-vercel-protection-bypass`, so Playwright gets past Deployment Protection |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel Preview + Production (the secret marked Sensitive), and local `.env`; placeholders in the `test:e2e` step of `E2E build` | The Google OAuth client. Required everywhere, like `DATABASE_URL`; only Production and a local server can finish a Google sign-in. ADR-0021 |
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
+| `E2E_SECTION_FAULTS` | Local `.env` and the `test:e2e` step of `E2E build`; never Vercel | Set to anything non-empty, a request carrying the `credebi-faults` cookie has the sections it names held or failed, and `POST /api/e2e/faults/<token>/<section>/release` frees a hold. `parseEnv` refuses it when `VERCEL_ENV` is `production`. ADR-0035 |
 | `SMOKE_SESSION_TOKEN` | GitHub repository secret, read by the three smoke runs | The Smoke User's session token, presented as the `session` cookie. See [Authentication](#authentication) |
 | `SMOKE_SESSION_EXPIRES_ON` | GitHub repository variable, read by `Smoke token expiry` | The day `SMOKE_SESSION_TOKEN` expires, `YYYY-MM-DD`, printed by `tools/seed-smoke-user.ts` |
 
@@ -496,6 +503,210 @@ Nothing reads `process.env` inside `packages/core` -- a lint rule forbids it.
 Configuration enters through `apps/web/server/container.ts`, which validates it
 through `apps/web/server/env.ts` and passes it down as arguments. That is what
 keeps core testable and portable.
+
+## Seeding
+
+`pnpm db:seed` writes synthetic books for a Seed User into a development
+database, so a screen or a bug can be checked against known data without typing
+it in. It is a command in `packages/seeder`, outside the application: it ships to
+no deployment, and nothing imports it. ADR-0036.
+
+```bash
+pnpm db:up
+pnpm db:seed empty                                   # seed 1, today, English
+pnpm db:seed empty --seed 7 --date 2026-02-28 --locale ko
+pnpm db:seed typical --locale ja                     # about 24 months of history, 6 ahead
+pnpm db:seed edge --locale ko                        # the Edge Cases, one Seed User per group of Cases
+pnpm db:seed complex                                 # about 60 months, 70 Accounts, 8,000 Entries
+pnpm db:seed large --months 120 --accounts 200 --entries 50000   # local only, never on Preview
+pnpm db:seed list                                    # every Scenario's version and the Case catalog
+pnpm db:seed empty --reset                           # seed the Seed User again
+pnpm db:seed all                                     # every Scenario but Large, in en, ko and ja
+```
+
+- **Scenarios.** Each is a version; the run prints it.
+
+  | Scenario  | Seed User                  | Books |
+  | --------- | -------------------------- | ----- |
+  | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else. |
+  | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
+  | `edge`    | `seed-edge-<language>`, and `seed-edge-<case-id>-<language>` for each Case that cannot share it | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
+  | `complex` | `seed-complex-<language>`  | 70 Accounts and 8,000 Entries over 60 months, from the first of the month 59 months before the reference month to the reference date. Investments, property and loans, below. |
+  | `large`   | `seed-large-<language>`    | The months, Accounts and Entries asked for, within the limits below, from the fewest the schedule allows to 600 months, 2,000 Accounts and 1,000,000 Entries. Local only. |
+
+  Typical holds opening balances, a monthly salary and bonuses, recurring bills,
+  everyday spending on cash, a bank account, a mobile wallet, a transit card and
+  three credit cards, monthly card payments and repayments of a phone
+  installment plan, transfers to savings, interest, freelance income and
+  refunds. One card closes and one opens during the history, so Active periods
+  start late and end early. Its amounts follow the Language: whole dollars in
+  `en`, won in `ko` and yen in `ja`.
+
+  Entries dated after the reference date are scheduled activity only: salary,
+  bonuses, rent, utilities and interest (at a fixed forecast amount), phone,
+  internet, insurance and subscriptions, installment payments, card payments,
+  transfers to savings, the emergency fund and the travel fund, transfers back
+  from savings, or from the emergency fund when savings cannot cover it, when
+  the bank balance needs them ahead of rent, bills and card payments, and the
+  yearly bank fee. There
+  is no everyday spending, freelance income, refund or cash, wallet or transit
+  card top-up after it. Each is entered one to fourteen days before the
+  reference date, as if scheduled ahead; a past Entry is entered on its own day,
+  at a time that is the same day in UTC, Seoul and Tokyo. The books are the same
+  for the same five values on any machine, whatever ids the database assigns.
+- **Complex and Large.** Both write the same kind of dense books. Complex is
+  fixed at 60 months, 70 Accounts and 8,000 Entries. Large takes `--months`,
+  `--accounts` and `--entries`, default 120, 200 and 50,000, the illustrative
+  volume, and holds exactly the numbers it is given: Accounts counts the
+  starting Chart of accounts too, and Entries counts every Entry. Months end
+  with the month of the reference date, and no Entry falls after it. There are
+  no scheduled Entries, Corrections or Reversals. The books hold a salary and
+  bonuses, a mortgage, a car loan bought in the seventh month and a student
+  loan, bills, a credit card paid each month, monthly deposits to a savings
+  account, a brokerage account, index funds and a retirement account, and
+  everyday spending across spend Accounts that fill the Accounts asked for, some
+  of which start late or close early. Investments, property and loans are
+  ordinary Accounts and Entries, with no concept of their own: a valuation
+  adjustment, monthly for the investments and the car and yearly for the home,
+  posts against the `Unrealized gain or loss` Account, as a gain or a loss, and
+  a loan repayment is one Entry of several lines that debits the loan for the
+  principal, debits an interest Account and credits the bank for both. The
+  amounts follow the Language, as Typical's do. Large is the only Scenario that
+  commits in chunks, in four steps of a transaction each: the Seed User with its
+  starting Chart of accounts (a reset deletes the old Seed User in this step), then
+  the Account groups and Accounts the Scenario adds, then the Entries 400 at a
+  time, then the run record. A run that stops part-way leaves a Seed User with no
+  run record, which the next run reports as incomplete and refuses until
+  `--reset`. The
+  months, Accounts and Entries are part of the run record, so another volume is
+  reported as a difference and needs `--reset`. A volume outside the limits is
+  refused with the limits, before any write. The limits come from the schedule
+  and the cost: at least twice the month the car is bought in, so a loan has run;
+  at least the Accounts the chart fixes plus one for each kind of spending;
+  at least as many Entries as the most the fixed schedule posts in a month times
+  the months, so everyday spending can fill the rest; and at most
+  600 months, 2,000 Accounts and 1,000,000 Entries, about 400 MiB at the cost
+  measured below, which is as much as a local database should take in one run.
+
+  `pnpm db:seed all` never runs Large, and the guard below refuses Large on the
+  Preview database. Run it for performance checks only.
+- **Edge Cases.** `pnpm db:seed edge` writes every Case of the catalog. Most
+  Cases share `seed-edge-<language>` and are told apart by their date range and
+  their own Accounts: leap days, month and year boundaries, Entries of several
+  lines, Corrections, deletions by Reversal, Active period boundaries, empty
+  Account groups and ungrouped Accounts, zero and negative balances, a zero
+  denominator and Shares below 0% and above 100%, long and multilingual text,
+  duplicate Titles and days, and ordering. Three Cases cannot share it, and each
+  has a Seed User of its own, `seed-edge-<case-id>-<language>`:
+  `future-and-backdated`, whose days are counted from the reference date and so
+  move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
+  in every total after its day; and `sparse-time-series`, whose trend sums every
+  Account. The command seeds the shared Seed User and those three, so one `edge`
+  run touches four Seed Users, and `--reset` resets all four. The Case catalog is
+  the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
+  cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
+  version: each Case's id, purpose, Seed User, Accounts, Entries, days and
+  expected results, worded in the `--locale` and counted from the `--date` it
+  is given. The seed does not change a Case's Accounts or days, only the time of
+  day of an Entry whose Entered at the Case leaves open. Each expected result is
+  a read through the Income statement, Assets and liabilities, its trend or
+  Entry search, and the integration tests assert every one of them, in `en`, `ko`
+  and `ja`. No use case returns a Share, because the app derives it from a
+  section's totals with `shareOfTotal`; the tests read the totals through the use
+  case and apply that function. A feature
+  that brings a new corner case adds a Case there and raises the Scenario's
+  version.
+- **Options.** `--seed` is an integer, default 1. `--date` is the reference date,
+  `YYYY-MM-DD`, default today. `--locale` is `en`, `ko` or `ja`, default `en`, and
+  sets the Seed User's Language Setting and the wording of its starting Accounts.
+- **Output.** The run prints the Scenario with its version, the seed, the
+  reference date and the Language it resolved, then its outcome. Put all five
+  values in a bug report so someone else can reproduce the run.
+- **Database.** `DATABASE_URL`, read from `.env` or the shell.
+- **Rerunning.** The same parameters change nothing, say so, and keep every
+  Entry added by hand. Different parameters are reported value by value, for
+  example `seed: stored 1, requested 2`, and nothing is written. A Seed User
+  with no readable run record is reported as incomplete and refused. Without
+  `--date` a rerun takes the stored reference date, so rerunning tomorrow is not
+  a mismatch; the first run takes today.
+- **Reset.** `--reset` returns one Seed User to its seeded state, with the
+  parameters given. It checks that the User is a Seed User, deletes it, lets the
+  cascades remove what it owns, and seeds it again, all in one transaction: a
+  failure leaves the old Seed User as it was. Only Seed Users can be reset, so a
+  `test` User without the `seed-` prefix, a Google User and a User with no
+  Identity keep all their data.
+- **All.** `pnpm db:seed all` seeds every Scenario that exists, except Large, so
+  Complex too, about 8,000 Entries for each of three Languages and 24,000 in
+  all, in `en`, `ko` and `ja`, and prints each Seed User's outcome. It takes
+  `--seed`, `--date` and `--reset`, and no `--locale` and no volume. A Seed User
+  it refuses is reported and the rest are still seeded; the command then exits 1.
+
+### Signing in
+
+The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
+example `seed-empty-ko` or `seed-typical-en`; a Case of the Edge Cases that has
+a Seed User of its own is `seed-edge-<case-id>-<language>`, for example
+`seed-edge-large-amounts-en`. Start the app with
+`AUTH_TEST_LOGIN=1`, as the local `.env` does, and type the identifier into the
+Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
+and leaves the run record alone.
+
+### Seeding Preview
+
+The shared Preview database is seeded by a workflow, so nobody needs
+`PREVIEW_DATABASE_URL` locally. Run **Actions -> Seed Preview database**
+(`.github/workflows/seed-preview.yml`) from `main`:
+
+```bash
+gh workflow run seed-preview.yml --ref main -f scenario=typical -f locale=ko
+gh workflow run seed-preview.yml --ref main -f scenario=typical -f locale=ko \
+  -f seed=7 -f date=2026-02-28 -f reset=true
+```
+
+- **Inputs.** `scenario` (`empty`, `typical`, `edge`, `complex` or `all`), `seed`, `date`,
+  `locale` and `reset`, with the meaning and defaults of the options above. An
+  empty `seed` or `date` takes the seeder's default. `all` ignores `locale`.
+- **Boundary.** The job runs in the environment `preview-database`, which accepts
+  `main` only, and reads `PREVIEW_DATABASE_URL` from it. It runs on a manual
+  dispatch and on nothing else: a deployment, a push and a schedule never seed.
+  Runs queue one at a time, never cancelling one in progress.
+  The target guard still decides: Large is refused on the Preview host.
+- **Signing in.** Open a Preview, pass Deployment Protection, and type the Seed
+  User's identifier into the Test sign-in, as in "Signing in". Preview sets
+  `AUTH_TEST_LOGIN`.
+- **Etiquette.** Preview is one database shared by everyone. Seed and reset only
+  the Scenario and Language you need: a reset deletes that Seed User and what it
+  owns, so someone else checking the same Seed User loses their edits. Do not
+  run `all` with `reset` to tidy up. Other Users on Preview, Seed or not, are
+  never touched by a run for a different Seed User. Put the Scenario, seed,
+  date and Language in the issue or pull request you are checking.
+
+### Safety boundary
+
+Before it writes anything, the seeder reads the host of `DATABASE_URL` and
+refuses unless it is `localhost`, `127.0.0.1` or `[::1]`, or the Preview Neon
+endpoint hosts committed in `packages/seeder/src/target-guard.ts`: the direct and
+the pooled endpoint of `credebi-preview`. The Production endpoint, every other
+host and a connection string that names its host in its query are refused,
+whatever `NODE_ENV` or any flag says. A refusal writes nothing. The Preview
+hosts are refused too for the Large Scenario, before any write: the shared
+Preview database stays small.
+
+### The cost of a Large run
+
+A local Large run at the illustrative volume (`pnpm db:seed large`, 120 months,
+200 Accounts, 50,000 Entries, English, seed 1) on an empty Postgres 18 in
+Docker, migrated and otherwise unused, took 4.3 seconds from the command to its
+exit, as `time` reports it. The size is `pg_database_size` before and after the
+run, and the tables' `pg_total_relation_size`, which counts their indexes. The database grew from 8.1 MiB to 28.0 MiB, 19.9 MiB for the books: the
+`entries` table with its indexes holds 7.4 MiB and `entry_lines`, 100,309 lines,
+12 MiB. Entries and size grow in proportion to the Entries asked for, so 1,000,000
+Entries would be about 400 MiB. Measured on one laptop in 2026-12; the
+time depends on the machine, the size does not.
+
+A Seed User is a User with an Identity of provider `test` whose subject starts
+`seed-`. The record of a run -- Scenario, version, seed, reference date and
+Language -- is kept in its `name`, written last.
 
 ## Authentication
 

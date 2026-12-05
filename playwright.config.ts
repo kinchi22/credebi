@@ -6,6 +6,7 @@ const baseURL = externalUrl ?? 'http://127.0.0.1:3000';
 const isCI = process.env['CI'] === 'true' || process.env['CI'] === '1';
 const isLiveness = process.env['E2E_LIVENESS'] === '1';
 const isAdvisory = process.env['E2E_ADVISORY'] === '1';
+const isStrictCI = isCI && !isAdvisory && !isLiveness;
 
 const bypassSecret = process.env['VERCEL_AUTOMATION_BYPASS_SECRET'] ?? '';
 const protectionBypass: Pick<NonNullable<PlaywrightTestConfig['use']>, 'extraHTTPHeaders'> =
@@ -30,9 +31,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
+  maxFailures: isStrictCI ? 10 : 0,
+  globalTimeout: isStrictCI ? 28 * 60_000 : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
-    ...(isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),
+    ...(isStrictCI ? [['blob']] as const : isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),
     ...(isAdvisory ? [['json']] as const : []),
   ],
   use: {
