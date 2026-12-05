@@ -46,8 +46,9 @@ describe('the human review surface', () => {
     expect(documented.length).toBeGreaterThan(0);
   });
 
-  it('owns the directory the isolation check protects', () => {
-    expect(owned).toContain(normalise(SPEC_ROOT));
+  it('leaves the spec directory to the Spec correction job', () => {
+    expect(owned).not.toContain(normalise(SPEC_ROOT));
+    expect(read('.github/workflows/spec-correction.yml')).toMatch(/^\s+name: Spec correction$/m);
   });
 });
 

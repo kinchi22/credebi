@@ -73,6 +73,7 @@ status in the ADR itself.
 | [ADR-0035: Inject section faults in the E2E build](adr/0035-inject-section-faults-in-the-e2e-build.md) | Accepted |
 | [ADR-0036: Seed development books from a package outside the runtime](adr/0036-seed-development-books-from-a-package-outside-the-runtime.md) | Accepted |
 | [ADR-0037: Use what is Baseline newly available](adr/0037-use-what-is-baseline-newly-available.md) | Accepted |
+| [ADR-0038: Review by risk](adr/0038-review-by-risk.md) | Accepted |
 
 ## Package layout
 
@@ -364,26 +365,33 @@ Every pull request into `main` needs one approval. An agent cannot land anything
 there alone -- a document, a gate, a dependency bump included -- and the place it
 works unattended is a milestone branch.
 
-Five paths are owned on top of that:
+Four paths are owned on top of that, and so is every Spec correction:
 
 | Path                     | Why                                                                                                                    |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `e2e/**`                 | The requirements, as executable specs. An agent that may edit them can make a failing requirement pass by rewriting it. |
 | `packages/db/drizzle/**` | An applied migration is the one change a later fix cannot undo.                                                        |
 | `.github/**`             | The gates, and the ownership list itself: how everything else on this page stops being a promise.                      |
 | `stryker.config.ts`      | The coverage floor. One `!` line takes a file out of the only gate that requires it to be tested, and on a milestone branch nothing else would review that. ADR-0004. |
 | `tolerated-mutants.json` | The Tolerated-mutant register. An entry excuses a survived mutant from being killed, and on a milestone branch nothing else would review that judgement. ADR-0034. |
 
-`.github/CODEOWNERS` declares exactly these five: this table and that file are
+`.github/CODEOWNERS` declares exactly these four: this table and that file are
 the same list said twice, and `tools/gates/review-surface-gate.test.ts` fails
 when they stop agreeing. They disagreed until ADR-0002, and what fell through
 the gap was `e2e/`.
 
+`e2e/` is owned by a check rather than a path. A **Spec correction** is a pull
+request onto a `milestone/**` branch that changes `e2e/` after that milestone's
+specs have landed, and the `Spec correction` check fails it until the owner has
+approved its current head. A milestone's first specs pull request is never one:
+the Driver reviews it against the Feature, and it merges without the owner. A
+pull request into `main` is outside the check, since it needs an approval
+anyway. ADR-0038.
+
 Ownership does two different jobs depending on where a pull request lands. Into
 `main`, where an approval is required anyway, it decides *whose*: a change under
 an owned path needs the code owner's. Into `milestone/**`, where no approval is
-required, it is the entire rule -- a spec change is reviewed, and everything else
-merges unattended, behind the gates.
+required, it is the entire rule -- an owned path or a Spec correction is
+reviewed, and everything else merges unattended, behind the gates.
 
 Schema changes, auth and permission logic, money and `apps/web/server/container.ts`
 were on this list and came off it. ADR-0002 says why, and ends the lint exemption
@@ -403,18 +411,19 @@ whose every criterion the app already meets has no milestone: its specs go to
 
 | Pull request                | Approved by | E2E    | Isolation |
 | --------------------------- | ----------- | ------ | --------- |
-| specs -> `milestone/x`      | the owner, as code owner | the Feature-specs advisory check on the pull request, red by design; the two advisory checks on the merge | e2e only |
+| specs -> `milestone/x`      | the Driver, against the Feature | the Feature-specs advisory check on the pull request, red by design; the two advisory checks on the merge | e2e only |
 | migration -> `milestone/x`  | the owner, as code owner of `packages/db/drizzle/` | as for a feature | no specs |
 | feature -> `milestone/x`    | nobody      | the Feature-specs advisory check on the pull request, compared with the milestone; the two advisory checks on the merge | no specs |
 | `main` -> `milestone/x`     | the owner, who pushes it: a merge commit, not a pull request | the two advisory checks, on the push | exempt |
 | `milestone/x` -> `main`     | the owner, like every pull request into `main` | green, required | exempt |
-| specs -> `main`, for a Feature whose every criterion the app already meets | the owner, as code owner | green, required | e2e only |
+| specs -> `main`, for a Feature whose every criterion the app already meets | the owner, like every pull request into `main` | green, required | e2e only |
+| spec correction -> `milestone/x` | the owner, enforced by `Spec correction` | as for a feature | e2e only |
 
 A feature branch merges with no approval at all: what it may do was settled when
 the spec was approved, and the one thing it must not do -- edit the spec -- is
 checked rather than reviewed. A spec that turns out to be wrong is corrected in
-its own pull request onto the milestone, reviewed like the first one; for a
-Feature with no milestone, that pull request goes to `main`.
+its own pull request onto the milestone, a Spec correction the owner approves;
+for a Feature with no milestone, that pull request goes to `main`.
 
 Nothing forces product code through this route. A pull request straight into
 `main` is allowed and sometimes right -- a spec correction, a tooling change, a
@@ -548,8 +557,11 @@ a success under its name.
 Required checks belong to a ruleset, and there are two: `main`, which requires
 one approval, a code owner's where one applies, and six checks -- `Gates`,
 `Integration`, `Mutation testing`, `Gate liveness`, `Spec isolation` and
-`E2E build`; and `milestone/**`, which requires the first five and no approval, allows squash
-alone, and lets the owner bypass it to push a sync.
+`E2E build`; and `milestone/**`, which requires the first five and `Spec correction`, with
+"Require branches to be up to date" on, and no approval, allows squash alone,
+and lets the owner bypass it to push a sync. A `Spec correction` pass can go
+stale when a sibling's specs land, and the up-to-date requirement closes that.
+ADR-0038.
 That is how the suite is required on the trunk alone: it is a line in the first
 of them and not in the second. ADR-0006.
 

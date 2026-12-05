@@ -6,6 +6,7 @@
 **Amended:** 2026-09-25, PR #121
 **Amended:** 2026-09-29, PR #139
 **Amended:** 2026-11-15, PR #716
+**Amended:** 2026-12-05, ADR-0038
 
 ## Problem
 
