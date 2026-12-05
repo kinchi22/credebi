@@ -189,7 +189,7 @@ async function headHalf(
       return { half: 'head', migrations: [tag], status: result.status, output: combined(result) };
     }
   }
-  return { half: 'head', migrations: pending, status: full.status, output: combined(full) };
+  return { half: 'head', migrations: [], status: full.status, output: combined(full) };
 }
 
 async function upgrade(requestedBase: string, extra: readonly string[]): Promise<number> {

@@ -105,11 +105,12 @@ describe('summarize', () => {
   });
 });
 
-it('says the head could not start when no migration could be named', () => {
+it('names no migration when none could be isolated as the failing one', () => {
   const report = summarize([head([], 1, 'the read failed')]);
 
   expect(report.passed).toBe(false);
-  expect(report.text).toContain('could not be applied');
+  expect(report.text).toContain('The head migrations could not be applied');
+  expect(report.text).not.toContain('The head migration ');
   expect(report.text).toContain('the read failed');
 });
 
