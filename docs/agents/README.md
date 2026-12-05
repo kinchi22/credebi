@@ -17,6 +17,8 @@ Each file has a **kind**, and the kind says how to read it:
 | `README.md` | Index | This table. Every file here, with its kind. |
 | `harnesses.md` | Reference | One table mapping each neutral concept the agreement uses to the mechanism each harness gives you, and the Harness vocabulary. The only file allowed to name a harness's own directory. |
 | `issue-tracker.md` | Reference | The work items, Status values, base branch per Task and the `gh` commands, for GitHub Issues and the project board. |
+| `migration-regeneration.md` | Reference | How a milestone's migration is regenerated after another milestone's migration reaches `main`. Read only then. |
+| `worktree-upkeep.md` | Reference | How Codex Agent worktrees are made and removed, and the sweep of abandoned ones. Read only on Codex or when a loop resumes. |
 | `skills/implement-issue.md` | Skill body | The Driver's brief: pick a Task, dispatch an Implementer Subagent, review what comes back, merge it or stop for the owner. |
 | `skills/implement-issue-implementer.md` | Skill body | The Implementer's brief: build one Task and open its pull request. Dispatched by the Driver, never read alongside the Driver's brief. |
 
