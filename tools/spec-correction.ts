@@ -1,8 +1,6 @@
-export const SPEC_ROOT = 'e2e/';
+import { isMilestone, NO_FILES_PROBLEM, SPEC_ROOT } from './check-pr-isolation.ts';
 
-export const MILESTONE_PREFIX = 'milestone/';
-
-export type SpecCorrection = {
+export type SpecCorrectionFacts = {
   readonly base: string;
   readonly files: readonly string[];
   readonly specsLanded: boolean;
@@ -11,7 +9,7 @@ export type SpecCorrection = {
 
 export type Review = {
   readonly user: string;
-  readonly state: string;
+  readonly state: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED' | 'DISMISSED' | 'PENDING';
   readonly commit: string;
 };
 
@@ -28,15 +26,12 @@ export function ownerApprovedHead(
   return last !== undefined && last.state === 'APPROVED' && last.commit === head;
 }
 
-export function findSpecCorrectionProblems(pr: SpecCorrection): readonly string[] {
+export function findSpecCorrectionProblems(pr: SpecCorrectionFacts): readonly string[] {
   if (pr.files.length === 0) {
-    return [
-      'no changed files were reported. A pull request changes at least one file, ' +
-        'so this list is missing rather than empty.',
-    ];
+    return [NO_FILES_PROBLEM];
   }
 
-  if (!pr.base.startsWith(MILESTONE_PREFIX)) return [];
+  if (!isMilestone(pr.base)) return [];
 
   const specs = [...new Set(pr.files.filter((file) => file.startsWith(SPEC_ROOT)))].sort();
   if (specs.length === 0 || !pr.specsLanded || pr.ownerApprovedHead) return [];

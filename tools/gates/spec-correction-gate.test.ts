@@ -11,7 +11,16 @@ const workflow = readFileSync(
 
 describe('the Spec correction workflow', () => {
   it('runs on a pull request and on a review of one', () => {
-    expect(workflow).toMatch(/\non:\n {2}pull_request:\n {2}pull_request_review:\n/);
+    expect(workflow).toMatch(/\non:\n {2}pull_request:\n(?: {4}.*\n)* {2}pull_request_review:\n/);
+  });
+
+  it('checks a pull request again when it is retargeted', () => {
+    expect(workflow).toMatch(/pull_request:\n {4}types: \[[^\]]*\bedited\b[^\]]*\]/);
+  });
+
+  it('reads the base branch from the pull request, which a review event also carries', () => {
+    expect(workflow).toContain('BASE_REF: ${{ github.event.pull_request.base.ref }}');
+    expect(workflow).not.toContain('github.base_ref');
   });
 
   it('names its job Spec correction', () => {

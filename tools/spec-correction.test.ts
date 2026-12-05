@@ -52,7 +52,7 @@ describe('the Spec correction decision', () => {
 });
 
 describe('the owner approval of the head', () => {
-  const review = (state: string, commit = 'new', user = 'owner'): Review => ({
+  const review = (state: Review['state'], commit = 'new', user = 'owner'): Review => ({
     user,
     state,
     commit,

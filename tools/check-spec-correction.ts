@@ -1,10 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { isMilestone, SPEC_ROOT, TRUNK } from './check-pr-isolation.ts';
 import { runGh } from './gh.ts';
 import {
   findSpecCorrectionProblems,
-  MILESTONE_PREFIX,
   ownerApprovedHead,
-  SPEC_ROOT,
   type Review,
 } from './spec-correction.ts';
 import { readStdinLines } from './stdin-lines.ts';
@@ -24,7 +23,7 @@ const git = (...args: readonly string[]): string => {
 };
 
 function specsLanded(base: string): boolean {
-  const mergeBase = git('merge-base', 'origin/main', `origin/${base}`);
+  const mergeBase = git('merge-base', `origin/${TRUNK}`, `origin/${base}`);
   return git('diff', '--name-only', mergeBase, `origin/${base}`, '--', SPEC_ROOT) !== '';
 }
 
@@ -47,7 +46,7 @@ if (import.meta.main) {
     const base = need('BASE_REF');
     const files = readStdinLines();
     const inScope =
-      base.startsWith(MILESTONE_PREFIX) && files.some((file) => file.startsWith(SPEC_ROOT));
+      isMilestone(base) && files.some((file) => file.startsWith(SPEC_ROOT));
 
     const landed = inScope && specsLanded(base);
     const approved = landed
