@@ -280,9 +280,18 @@ describe('createPostgresEntryRepository', () => {
     const entered = (enteredAt: string, overrides: Partial<EntryDraft> = {}): Entry =>
       entry({ ...overrides, enteredAt: new Date(enteredAt) });
     const logIds = async (userId: UserId = ADA): Promise<readonly string[]> => {
-      const log = await repository.entryLog(userId);
+      const log = await repository.entryLog(userId, { count: 100 });
       expect(isOk(log)).toBe(true);
-      return isOk(log) ? log.value.map((logged) => logged.id) : [];
+      return isOk(log) ? log.value.entries.map((logged) => logged.id) : [];
+    };
+    const window = async (
+      options: Parameters<typeof repository.entryLog>[1],
+    ): Promise<{ readonly ids: readonly string[]; readonly more: boolean }> => {
+      const log = await repository.entryLog(ADA, options);
+      expect(isOk(log)).toBe(true);
+      return isOk(log)
+        ? { ids: log.value.entries.map((logged) => logged.id), more: log.value.more }
+        : { ids: [], more: false };
     };
 
     it('answers with the latest Entered at first, whatever the calendar day', async () => {
@@ -346,6 +355,67 @@ describe('createPostgresEntryRepository', () => {
             from entries where id = ${replacement.id}`,
       );
       expect(rows.rows).toEqual([{ same: true }]);
+    });
+
+    it('answers with at most the count and says whether more exist', async () => {
+      const saved = [
+        entered('2026-09-10T00:00:00Z'),
+        entered('2026-09-11T00:00:00Z'),
+        entered('2026-09-12T00:00:00Z'),
+      ];
+      for (const entryToSave of saved) {
+        await repository.save(ADA, entryToSave);
+      }
+
+      expect(await window({ count: 2 })).toEqual({ ids: [saved[2]?.id, saved[1]?.id], more: true });
+      expect(await window({ count: 3 })).toEqual({
+        ids: [saved[2]?.id, saved[1]?.id, saved[0]?.id],
+        more: false,
+      });
+    });
+
+    it('starts strictly after the cursor and breaks a tie in Entered at by id', async () => {
+      const tied = [
+        entered('2026-09-10T00:00:00Z'),
+        entered('2026-09-10T00:00:00Z'),
+        entered('2026-09-10T00:00:00Z'),
+      ].toSorted((first, second) => first.id.localeCompare(second.id));
+      const newer = entered('2026-09-11T00:00:00Z');
+      const older = entered('2026-09-09T00:00:00Z');
+      for (const entryToSave of [...tied, newer, older]) {
+        await repository.save(ADA, entryToSave);
+      }
+      const middle = tied[1];
+      expect(middle).toBeDefined();
+      if (middle === undefined) return;
+
+      const next = await window({ after: { enteredAt: middle.enteredAt, id: middle.id }, count: 10 });
+
+      expect(next).toEqual({ ids: [tied[0]?.id, older.id], more: false });
+    });
+
+    it('starts after a cursor whose own Entry has since been reversed', async () => {
+      const kept = entered('2026-09-10T00:00:00Z');
+      const doomed = entered('2026-09-11T00:00:00Z');
+      await repository.save(ADA, kept);
+      await repository.save(ADA, doomed);
+      await repository.saveReversal(ADA, reversalOf(doomed));
+
+      const next = await window({ after: { enteredAt: doomed.enteredAt, id: doomed.id }, count: 10 });
+
+      expect(next.ids).toEqual([kept.id]);
+    });
+
+    it('never returns a Reversal or a reversed Entry in a window', async () => {
+      const first = entered('2026-09-10T00:00:00Z');
+      const doomed = entered('2026-09-11T00:00:00Z');
+      const last = entered('2026-09-12T00:00:00Z');
+      for (const entryToSave of [first, doomed, last]) {
+        await repository.save(ADA, entryToSave);
+      }
+      await repository.saveReversal(ADA, reversalOf(doomed));
+
+      expect(await window({ count: 2 })).toEqual({ ids: [last.id, first.id], more: false });
     });
 
     it('does not change the order of search', async () => {

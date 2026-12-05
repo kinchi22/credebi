@@ -72,13 +72,13 @@ describe('createGetEntryLog', () => {
 
     const log = await createGetEntryLog({ entries })({ userId: ADA });
 
-    expect(log).toEqual(ok([newer, older]));
+    expect(log).toEqual(ok({ entries: [newer, older], end: 'end' }));
   });
 
   it('answers with an empty log for a User with no entries', async () => {
     const log = await createGetEntryLog({ entries: inMemoryEntries().entries })({ userId: ADA });
 
-    expect(log).toEqual(ok([]));
+    expect(log).toEqual(ok({ entries: [], end: 'end' }));
   });
 
   it('passes on the failure of the repository as it is', async () => {
@@ -90,5 +90,61 @@ describe('createGetEntryLog', () => {
     const log = await getEntryLog({ userId: ADA });
 
     expect(log).toEqual(err(failure));
+  });
+
+  const saveMany = async (entries: EntryRepository, count: number): Promise<readonly Entry[]> => {
+    const saved = Array.from({ length: count }, (_, index) =>
+      entry(index + 1, new Date(Date.UTC(2026, 8, 1, 0, 0, index)).toISOString()),
+    );
+    for (const toSave of saved) {
+      await entries.save(ADA, toSave);
+    }
+    return saved.toReversed();
+  };
+
+  it('shows the 50 most recent entries first and says that more exist', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 51);
+
+    const log = await createGetEntryLog({ entries })({ userId: ADA });
+
+    expect(log).toEqual(ok({ entries: newestFirst.slice(0, 50), end: 'more' }));
+  });
+
+  it('shows the whole log and its end when exactly 50 entries exist', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 50);
+
+    const log = await createGetEntryLog({ entries })({ userId: ADA });
+
+    expect(log).toEqual(ok({ entries: newestFirst, end: 'end' }));
+  });
+
+  it('continues after the cursor with no entry repeated or skipped', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 120);
+    const getEntryLog = createGetEntryLog({ entries });
+    const first = await getEntryLog({ userId: ADA });
+    const lastOfFirst = isOk(first) ? first.value.entries.at(-1) : undefined;
+
+    const second = await getEntryLog(
+      { userId: ADA },
+      { after: { enteredAt: lastOfFirst?.enteredAt ?? new Date(0), id: lastOfFirst?.id ?? ('' as EntryId) } },
+    );
+
+    expect(second).toEqual(ok({ entries: newestFirst.slice(50, 100), end: 'more' }));
+  });
+
+  it('says it ends when the last page holds fewer entries than a page', async () => {
+    const { entries } = inMemoryEntries();
+    const newestFirst = await saveMany(entries, 70);
+    const cursor = newestFirst[49];
+
+    const log = await createGetEntryLog({ entries })(
+      { userId: ADA },
+      { after: { enteredAt: cursor?.enteredAt ?? new Date(0), id: cursor?.id ?? ('' as EntryId) } },
+    );
+
+    expect(log).toEqual(ok({ entries: newestFirst.slice(50), end: 'end' }));
   });
 });

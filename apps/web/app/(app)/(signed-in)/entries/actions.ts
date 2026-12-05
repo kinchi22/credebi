@@ -1,8 +1,14 @@
 'use server';
 
-import { deleteEntryInputSchema, entryIdSchema, parseEntryForm } from '@repo/contracts';
+import {
+  deleteEntryInputSchema,
+  entryIdSchema,
+  entryLogCursorSchema,
+  parseEntryForm,
+} from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
 import { type EntryDeletion } from '../../../../components/delete-entry';
+import { type EntryLogLoad } from '../../../../components/entry-log';
 import { type EntryFormState } from '../../../../components/entry-form';
 import { createContext } from '../../../../server/context';
 import { fromTrpcError } from '../../../../server/domain-error';
@@ -65,4 +71,18 @@ export async function deleteEntry(id: string): Promise<EntryDeletion> {
   revalidatePath(SIGNED_IN_HOME);
   revalidatePath(ENTRY_SEARCH_PATH);
   return { outcome: 'deleted' };
+}
+
+export async function loadEntryLog(after: unknown): Promise<EntryLogLoad> {
+  const cursor = entryLogCursorSchema.safeParse(after);
+  if (!cursor.success) {
+    return { outcome: 'failed' };
+  }
+
+  try {
+    const log = await createCaller(await createContext()).entries.log({ after: cursor.data });
+    return { outcome: 'loaded', entries: log.entries, end: log.end };
+  } catch {
+    return { outcome: 'failed' };
+  }
 }

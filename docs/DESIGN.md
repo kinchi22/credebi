@@ -1114,6 +1114,15 @@ numerals.
   There is no shared header row: the first Entry's Side names are
   the table's `Debit` and `Credit` column headers, visually hidden while it is
   compact, and every later Entry's are hidden from assistive technology.
+- **Entry log control.** Below the last Entry of the Entries list, a secondary
+  button reading `Show more`, 16px under the list. It loads the next Log page by
+  itself when it scrolls into view, and by touch, pointer or keyboard when
+  activated. While loading it is disabled and reads `Loading more entries...`.
+  After a failure it reads `Try again` and loads the same Log page again, and the
+  failure is said below it in the Section error's way: `body-sm` in `danger`. A
+  `role="status"` line, visually hidden except for the failure, announces
+  loading, loaded and failed politely. At the end of the log the button is
+  removed and nothing replaces it.
 - **Income statement tables.** Below the `Statement period` form: `Revenue`,
   `Expenses` and `Totals`, each table a panel of its own, the panels 16px
   apart. Below `split` they stack in one column in that order. From `split` up

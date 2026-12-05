@@ -87,7 +87,13 @@ export { createSearchEntries } from './application/search-entries';
 export type { SearchEntries, SearchEntriesDependencies } from './application/search-entries';
 
 export { createGetEntryLog } from './application/get-entry-log';
-export type { GetEntryLog, GetEntryLogDependencies } from './application/get-entry-log';
+export type {
+  EntryLogEnd,
+  EntryLogPage,
+  GetEntryLog,
+  GetEntryLogDependencies,
+} from './application/get-entry-log';
+export type { EntryLogCursor } from './domain/entry-log';
 
 export { createGetIncomeStatement } from './application/get-income-statement';
 export type {

@@ -491,6 +491,12 @@ export const en = {
     total: 'Total',
     line: '{account}, {type}, {direction}',
     expand: 'Expand {date} {entry}',
+    showMore: 'Show more',
+    loading: 'Loading more entries...',
+    retry: 'Try again',
+    loadingAnnouncement: 'Loading more entries.',
+    loaded: 'More entries loaded.',
+    failed: 'More entries could not be loaded.',
   },
   editEntry: {
     open: 'Edit',

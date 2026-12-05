@@ -112,16 +112,25 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
       );
     },
     search: (userId) => Promise.resolve(ok(shownOf(userId))),
-    entryLog: (userId) =>
-      Promise.resolve(
-        ok(
-          shownOf(userId).toSorted(
-            (first, second) =>
-              second.enteredAt.getTime() - first.enteredAt.getTime() ||
-              second.id.localeCompare(first.id),
-          ),
-        ),
-      ),
+    entryLog: (userId, { after, count }) => {
+      const newestFirst = shownOf(userId).toSorted(
+        (first, second) =>
+          second.enteredAt.getTime() - first.enteredAt.getTime() ||
+          second.id.localeCompare(first.id),
+      );
+      const remaining =
+        after === undefined
+          ? newestFirst
+          : newestFirst.filter(
+              (entry) =>
+                entry.enteredAt.getTime() < after.enteredAt.getTime() ||
+                (entry.enteredAt.getTime() === after.enteredAt.getTime() &&
+                  entry.id.localeCompare(after.id) < 0),
+            );
+      return Promise.resolve(
+        ok({ entries: remaining.slice(0, count), more: remaining.length > count }),
+      );
+    },
     accountTotals: (userId, range): Promise<Result<readonly AccountSums[], DomainError>> => {
       const totals = new Map<AccountId, AccountSums>();
       for (const entry of shownOf(userId)) {

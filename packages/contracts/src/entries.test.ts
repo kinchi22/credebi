@@ -8,6 +8,9 @@ import {
   entryDateSchema,
   entryIdSchema,
   entryLineSchema,
+  entryLogInputSchema,
+  entryLogSchema,
+  loggedEntrySchema,
   incomeStatementSchema,
   offeredTitleSchema,
   parseEntryForm,
@@ -26,6 +29,7 @@ import {
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
   toIncomeStatement,
+  toLoggedEntry,
   toPostedEntry,
   type EntryId,
   type SubmittedFields,
@@ -1048,5 +1052,61 @@ describe('incomeStatementSchema', () => {
     ['a row of another kind', { kind: 'title', account: CASH, name: 'Rent', total: 0 }],
   ])('refuses %s', (_case, row) => {
     expect(incomeStatementSchema.safeParse(statement(row)).success).toBe(false);
+  });
+});
+
+describe('toLoggedEntry', () => {
+  const entry = {
+    id: ENTRY_ID,
+    entryDate: '2026-09-15',
+    title: '',
+    memo: '',
+    lines: [],
+    total: 0 as Money,
+    createdAt: CREATED_AT,
+    enteredAt: new Date('2026-09-14T00:00:00.000Z'),
+  };
+
+  it('carries the instant it was entered beside the posted fields', () => {
+    const logged = toLoggedEntry(entry);
+
+    expect(logged.enteredAt).toBe('2026-09-14T00:00:00.000Z');
+    expect(logged.createdAt).toBe('2026-09-15T00:30:00.000Z');
+    expect(loggedEntrySchema.safeParse(logged).success).toBe(true);
+  });
+
+  it('is a contract that refuses an Entry without the instant it was entered', () => {
+    const { enteredAt: _enteredAt, ...withoutIt } = toLoggedEntry(entry);
+
+    expect(loggedEntrySchema.safeParse(withoutIt).success).toBe(false);
+  });
+});
+
+describe('entryLogInputSchema', () => {
+  it('accepts no input, an empty one, and a cursor', () => {
+    const after = { enteredAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+
+    expect(entryLogInputSchema.safeParse(undefined).success).toBe(true);
+    expect(entryLogInputSchema.safeParse({}).success).toBe(true);
+    expect(entryLogInputSchema.parse({ after })).toEqual({ after });
+  });
+
+  it('refuses a cursor missing its instant or with an id that is not an Entry id', () => {
+    expect(entryLogInputSchema.safeParse({ after: { id: ENTRY_ID } }).success).toBe(false);
+    expect(
+      entryLogInputSchema.safeParse({ after: { enteredAt: '2026-09-14T00:00:00.000Z', id: 'x' } }).success,
+    ).toBe(false);
+  });
+});
+
+describe('entryLogSchema', () => {
+  it.each(['more', 'end'])('accepts the end %s', (end) => {
+    expect(entryLogSchema.safeParse({ entries: [], end }).success).toBe(true);
+  });
+
+  it('refuses an end that is not more or end, and a log missing its entries or its end', () => {
+    expect(entryLogSchema.safeParse({ entries: [], end: 'limit' }).success).toBe(false);
+    expect(entryLogSchema.safeParse({ entries: [] }).success).toBe(false);
+    expect(entryLogSchema.safeParse({ end: 'end' }).success).toBe(false);
   });
 });

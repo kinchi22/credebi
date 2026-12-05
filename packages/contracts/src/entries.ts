@@ -110,6 +110,38 @@ export function toPostedEntry(entry: {
   };
 }
 
+export const loggedEntrySchema = postedEntrySchema.extend({
+  enteredAt: z.iso.datetime(),
+});
+
+export type LoggedEntry = z.infer<typeof loggedEntrySchema>;
+
+export function toLoggedEntry(entry: Parameters<typeof toPostedEntry>[0] & { readonly enteredAt: Date }): LoggedEntry {
+  return { ...toPostedEntry(entry), enteredAt: entry.enteredAt.toISOString() };
+}
+
+export const entryLogCursorSchema = z.object({
+  enteredAt: z.iso.datetime(),
+  id: entryIdSchema,
+});
+
+export type EntryLogCursorInput = z.infer<typeof entryLogCursorSchema>;
+
+export const entryLogInputSchema = z.object({ after: entryLogCursorSchema.optional() }).optional();
+
+export type EntryLogInput = z.infer<typeof entryLogInputSchema>;
+
+export const entryLogEndSchema = z.enum(['more', 'end']);
+
+export type EntryLogEnd = z.infer<typeof entryLogEndSchema>;
+
+export const entryLogSchema = z.object({
+  entries: z.array(loggedEntrySchema),
+  end: entryLogEndSchema,
+});
+
+export type EntryLogOutput = z.infer<typeof entryLogSchema>;
+
 export const titleLineSchema = postedLineSchema.omit({ accountName: true });
 
 export type TitleLine = z.infer<typeof titleLineSchema>;

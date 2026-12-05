@@ -5,6 +5,8 @@ import {
   assetsAndLiabilitiesTrendSchema,
   deleteEntryInputSchema,
   editEntryInputSchema,
+  entryLogInputSchema,
+  entryLogSchema,
   incomeStatementQuerySchema,
   incomeStatementSchema,
   offeredTitleSchema,
@@ -14,6 +16,7 @@ import {
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
   toIncomeStatement,
+  toLoggedEntry,
   toPostedEntry,
 } from '@repo/contracts';
 import { z } from 'zod';
@@ -32,13 +35,23 @@ export const entriesRouter = router({
       return result.value.map((entry) => toPostedEntry(entry));
     }),
 
-  log: sessionProcedure.output(z.array(postedEntrySchema)).query(async ({ ctx }) => {
-    const result = await ctx.container.getEntryLog(ctx.auth);
-    if (!result.ok) {
-      throw toTrpcError(result.error);
-    }
-    return result.value.map((entry) => toPostedEntry(entry));
-  }),
+  log: sessionProcedure
+    .input(entryLogInputSchema)
+    .output(entryLogSchema)
+    .query(async ({ ctx, input }) => {
+      const after = input?.after;
+      const result = await ctx.container.getEntryLog(
+        ctx.auth,
+        after === undefined ? undefined : { after: { enteredAt: new Date(after.enteredAt), id: after.id } },
+      );
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
+      return {
+        entries: result.value.entries.map((entry) => toLoggedEntry(entry)),
+        end: result.value.end,
+      };
+    }),
 
   incomeStatement: sessionProcedure
     .input(incomeStatementQuerySchema)

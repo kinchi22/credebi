@@ -58,8 +58,8 @@ function stamped(n: number, enteredAt: string, entryDate = '2026-06-15', created
 }
 
 async function logged(entries: EntryRepository, userId: UserId): Promise<number[]> {
-  const log = await entries.entryLog(userId);
-  return isOk(log) ? log.value.map((entry) => Number(entry.id.slice(-12))) : [];
+  const log = await entries.entryLog(userId, { count: 100 });
+  return isOk(log) ? log.value.entries.map((entry) => Number(entry.id.slice(-12))) : [];
 }
 
 describe('inMemoryEntries entryLog', () => {
@@ -111,6 +111,101 @@ describe('inMemoryEntries entryLog', () => {
     const { entries } = inMemoryEntries();
     await entries.save(GRACE, stamped(1, '2026-10-01T10:00:00.000Z'));
 
-    expect(await entries.entryLog(ADA)).toEqual({ ok: true, value: [] });
+    expect(await entries.entryLog(ADA, { count: 5 })).toEqual({
+      ok: true,
+      value: { entries: [], more: false },
+    });
+  });
+
+  it('answers with the first entries up to the count and says that more remain', async () => {
+    const { entries } = inMemoryEntries();
+    for (const n of [1, 2, 3]) {
+      await entries.save(ADA, stamped(n, `2026-10-01T1${String(n)}:00:00.000Z`));
+    }
+
+    const log = await entries.entryLog(ADA, { count: 2 });
+
+    expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([3, 2]);
+    expect(isOk(log) && log.value.more).toBe(true);
+  });
+
+  it('says that no more remain when exactly the count are left', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(1, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, stamped(2, '2026-10-01T11:00:00.000Z'));
+
+    const log = await entries.entryLog(ADA, { count: 2 });
+
+    expect(isOk(log) && log.value.more).toBe(false);
+  });
+
+  it('starts strictly after the cursor, by entered at and then by id', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(1, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, stamped(2, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, stamped(3, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, stamped(4, '2026-10-01T11:00:00.000Z'));
+    const cursor = {
+      enteredAt: new Date('2026-10-01T10:00:00.000Z'),
+      id: '01920000-0000-7000-8000-000000000002' as EntryId,
+    };
+
+    const log = await entries.entryLog(ADA, { after: cursor, count: 10 });
+
+    expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([1]);
+  });
+
+  it('starts after a cursor whose own entry has since been reversed', async () => {
+    const { entries } = inMemoryEntries();
+    const reversedLater = stamped(2, '2026-10-01T11:00:00.000Z');
+    await entries.save(ADA, stamped(1, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, reversedLater);
+    await entries.saveReversal(
+      ADA,
+      makeReversal(reversedLater, {
+        id: '01920000-0000-7000-8000-000000000009' as EntryId,
+        createdAt: new Date('2026-10-01T12:00:00.000Z'),
+        enteredAt: new Date('2026-10-01T12:00:00.000Z'),
+      }),
+    );
+
+    const log = await entries.entryLog(ADA, {
+      after: { enteredAt: reversedLater.enteredAt, id: reversedLater.id },
+      count: 10,
+    });
+
+    expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([1]);
+  });
+
+  it('keeps an older entry whose id is larger than the cursor id', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(9, '2026-10-01T10:00:00.000Z'));
+    await entries.save(ADA, stamped(2, '2026-10-01T11:00:00.000Z'));
+
+    const log = await entries.entryLog(ADA, {
+      after: {
+        enteredAt: new Date('2026-10-01T11:00:00.000Z'),
+        id: '01920000-0000-7000-8000-000000000002' as EntryId,
+      },
+      count: 10,
+    });
+
+    expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([9]);
+  });
+
+  it('leaves out a newer entry whose id is smaller than the cursor id', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(1, '2026-10-01T11:00:00.000Z'));
+    await entries.save(ADA, stamped(5, '2026-10-01T10:00:00.000Z'));
+
+    const log = await entries.entryLog(ADA, {
+      after: {
+        enteredAt: new Date('2026-10-01T10:00:00.000Z'),
+        id: '01920000-0000-7000-8000-000000000005' as EntryId,
+      },
+      count: 10,
+    });
+
+    expect(isOk(log) && log.value.entries).toEqual([]);
   });
 });

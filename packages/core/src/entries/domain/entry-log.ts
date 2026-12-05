@@ -1,0 +1,13 @@
+import { type EntryId } from '@repo/contracts';
+
+export const LOG_PAGE = 50;
+
+export type EntryLogCursor = {
+  readonly enteredAt: Date;
+  readonly id: EntryId;
+};
+
+export type EntryLogWindow = {
+  readonly after?: EntryLogCursor;
+  readonly count: number;
+};
