@@ -121,6 +121,12 @@ fails. Both need browsers (`pnpm exec playwright install chromium webkit`): a
 spec tagged `@webkit` runs in mobile WebKit as well as Chromium (ADR-0029). CI
 runs them in `E2E build` and `Gate liveness`. ADR-0006.
 
+`pnpm gates` prints one line per step, and at the first failure only that
+step's tail and the path of its full log; every step's output is under
+`reports/gates/`. `pnpm gates:local` runs the same list without `pnpm test:mutation`
+and `pnpm verify:gates:mutation`, which CI's required `Mutation testing` job
+still runs.
+
 `pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate and blocks nothing: it
 prints the advisory Change score of local work, committed or not, against the
 merge base with `origin/main` (or `<ref>`), running Stryker over the changed

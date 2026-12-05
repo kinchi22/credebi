@@ -29,7 +29,8 @@
     "jscpd": "jscpd",
     "verify:gates": "vitest run --config vitest.gates.config.ts",
     "verify:gates:build": "node tools/verify-server-only-gate.mjs",
-    "gates": "pnpm typecheck && pnpm lint && pnpm dep-cruise && pnpm db:drift && pnpm db:check && pnpm test:unit && pnpm test:integration && pnpm test:mutation && pnpm build && pnpm jscpd && pnpm verify:gates && pnpm verify:gates:build && pnpm verify:gates:mutation && pnpm verify:gates:migration",
+    "gates": "node tools/run-gates.ts",
+    "gates:local": "node tools/run-gates.ts --local",
     "verify:gates:mutation": "node tools/verify-mutation-gate.mjs",
     "verify:gates:migration": "node tools/verify-migration-gate.mjs",
     "verify:gates:e2e": "vitest run --config vitest.e2e-liveness.config.ts"
