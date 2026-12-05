@@ -67,14 +67,20 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const root = useRef<HTMLDivElement | null>(null);
   const controls = useId();
   const anchorName = `--${controls.replaceAll(/[^a-zA-Z0-9_-]/g, '')}`;
-  const bindTrigger = useCallback(
-    (element: HTMLButtonElement | null): void => {
-      trigger.current = element;
-      if (floating && element !== null) {
+  const anchorTo = useCallback(
+    (element: HTMLElement | null, anchored: boolean): void => {
+      if (anchored && element !== null) {
         element.style.setProperty('anchor-name', anchorName);
       }
     },
-    [floating, anchorName],
+    [anchorName],
+  );
+  const bindTrigger = useCallback(
+    (element: HTMLButtonElement | null): void => {
+      trigger.current = element;
+      anchorTo(element, floating);
+    },
+    [floating, anchorTo],
   );
   const popover = useRef<HTMLElement | null>(null);
   const bindPopover = useCallback((element: HTMLElement | null): void => {
@@ -84,11 +90,9 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const bindRoot = useCallback(
     (element: HTMLDivElement | null): void => {
       setRootElement(element);
-      if (!floating && element !== null) {
-        element.style.setProperty('anchor-name', anchorName);
-      }
+      anchorTo(element, !floating);
     },
-    [floating, anchorName],
+    [floating, anchorTo],
   );
   useLayoutEffect(() => {
     root.current = rootElement;
@@ -227,39 +231,22 @@ function Popover({ id, label, className, floating, anchorName, bind, children }:
     </div>
   );
 
-  if (!floating) {
-    return (
-      <div
-        ref={bind}
-        className="fixed z-10 mt-1.5 max-w-[calc(100vw-1rem)]"
-        style={{
-          positionAnchor: anchorName,
-          top: 'anchor(bottom)',
-          left: 'anchor(left)',
-          positionVisibility: 'always',
-          positionTryFallbacks: 'flip-inline, flip-block, flip-block flip-inline',
-        }}
-      >
-        {panel}
-      </div>
-    );
-  }
-  return createPortal(
+  const placed = (
     <div
       ref={bind}
-      className="absolute z-10 mt-1.5 max-w-[calc(100vw-1rem)]"
+      className={`${floating ? 'absolute' : 'fixed'} z-10 mt-1.5 max-w-[calc(100vw-1rem)]`}
       style={{
         positionAnchor: anchorName,
         top: 'anchor(bottom)',
         left: 'anchor(left)',
         positionVisibility: 'always',
-        positionTryFallbacks: 'flip-inline',
+        positionTryFallbacks: floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline',
       }}
     >
       {panel}
-    </div>,
-    document.body,
+    </div>
   );
+  return floating ? createPortal(placed, document.body) : placed;
 }
 
 export type PickerPanelProps = {
