@@ -644,6 +644,24 @@ ready, and `Production ready` fails unless it is and step 5 passed. An
 intentional no-migration skip and a skipped or failed prerequisite reach it as
 different values, so a skipped `Apply migrations` is never read as success.
 
+**Migration safeguards.** The owner reviews every migration's SQL, because
+`packages/db/drizzle/` is owned; that is not repeated below. The table lists what
+else stands between a migration and a User's books without a person, and what
+is missing, so relaxing that review waits on evidence (#1096). Each gap is a
+`type:feature` `kind:infra` issue. "None" means nothing checks it without a
+person.
+
+| Safeguard | Current state | Gap |
+| --------- | ------------- | --- |
+| Upgrade from populated prior schemas | `Integration` and `E2E build` migrate an empty database. Partial: `Migrate preview` migrates whatever the shared Preview database holds, which `Seed Preview` can fill. | #1106 |
+| Data preservation | None. | #1107 |
+| Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
+| Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
+| Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |
+| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty; nothing about a migration. | #1111 |
+| Compatibility with Current Production | Step 5 of the release sequence, and the smoke seams below. | #1112 |
+| Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; no restore of the production database. | #1113 |
+
 **Status tracking.** Migration state is recorded apart from Promotion. A
 successful `production-database` deployment, which GitHub writes when `Apply
 migrations` succeeds, is the durable record of the last migrated commit, and
