@@ -109,8 +109,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      The Driver finds each merge of the base since the recorded head with
      `git log --merges --first-parent <recorded>..HEAD` and names every one in
      the prompt. The reviewer reviews the Task's own changes on either side of
-     each merge and the merge's conflict resolutions (`git show <merge>`), and
-     leaves out the changes the base brought in. It returns any of the
+     each merge and the merge's conflict resolutions (`git show --remerge-diff
+     <merge>`), and leaves out the changes the base brought in. It returns any of the
      escalations below, hard violations, requirements missing or wrong, and
      judgement calls, each reported separately, and the content of the
      `## Needs owner` section.
