@@ -33,10 +33,10 @@ the base branch for your Task and the `gh` commands.
    nothing and return it to the Driver.
 6. **Gate.** `pnpm gates:local` passes. It is `pnpm gates` without the full
    mutation run and the verification that reads its report, which CI's required
-   `Mutation testing` job runs. On a Markdown-only pull request CI skips
-   `Gates`, `Integration` and `Mutation testing`, and the local run is the
-   evidence that `pnpm gates` passes; judge it as the classifier does, from the
-   files the pull request changes against its base. The pull request body says
+   `Mutation testing` job runs. On a Markdown-only pull request the local
+   run is the evidence that `pnpm gates` passes. Judge it as the classifier
+   does, from the files the pull request changes against its base; running the
+   classifier script is not required. The pull request body says
    which case it is in: for a Markdown-only pull request, that CI skipped
    `Gates`, `Integration` and `Mutation testing` and that `pnpm gates:local`
    passed locally; otherwise, that the full mutation run is left to CI's

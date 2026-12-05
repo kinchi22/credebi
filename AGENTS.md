@@ -138,9 +138,8 @@ pnpm gates
 An Implementer runs `pnpm gates:local` instead, which is the same list without
 the full mutation run and the verification that reads its report; CI's required
 `Mutation testing` job runs those, and the pull request body says so. A
-Markdown-only pull request (`docs/agents/harnesses.md`) is the exception: CI
-skips that job, and the local `pnpm gates:local` run is the evidence that
-`pnpm gates` passes.
+Markdown-only pull request is the exception; the term in
+`docs/agents/harnesses.md` says what stands as evidence.
 
 If a gate fails in a way that looks wrong, the gate is probably right. Do not
 weaken a rule to make a change pass without saying so explicitly in the PR.

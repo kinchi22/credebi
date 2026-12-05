@@ -125,8 +125,7 @@ runs them in `E2E build` and `Gate liveness`. ADR-0006.
 step's tail and the path of its full log; every step's output is under
 `reports/gates/`. `pnpm gates:local` runs the same list without `pnpm test:mutation`
 and `pnpm verify:gates:mutation`, which CI's required `Mutation testing` job
-still runs, except on a Markdown-only pull request (`docs/agents/harnesses.md`),
-where CI skips it.
+still runs, except on a Markdown-only pull request (`docs/agents/harnesses.md`).
 
 `pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate and blocks nothing: it
 prints the advisory Change score of local work, committed or not, against the
