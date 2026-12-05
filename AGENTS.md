@@ -19,8 +19,8 @@ following a rule.
 
 Before changing anything structural, read the sections of
 `docs/ARCHITECTURE.md` that the change touches. Before changing anything
-visual, read the sections of `docs/DESIGN.md` that it touches. Each opens with a
-line saying how to list its sections. Look up a term in `docs/GLOSSARY.md` with
+visual, read the sections of `docs/DESIGN.md` that it touches. Each has, under its
+title, a line saying how to list its sections. Look up a term in `docs/GLOSSARY.md` with
 `grep`; do not read the whole table.
 
 ## Non-negotiable
