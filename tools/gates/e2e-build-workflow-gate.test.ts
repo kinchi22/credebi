@@ -258,6 +258,25 @@ describe('the E2E build workflow', () => {
     expect(job).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n/);
   });
 
+  it('writes the comparison to the check run output summary after the specs, on an advisory leg only, without failing the job', () => {
+    const advisory = stepNamed('7. test:e2e:advisory');
+    const publish = stepNamed('Publish the comparison to the check run');
+    const run = required(field(publish, 'run'), 'the publish command');
+
+    expect(steps.indexOf(publish)).toBeGreaterThan(steps.indexOf(advisory));
+    expect(field(advisory, 'ADVISORY_CHECK_SUMMARY')).toBe(field(publish, 'ADVISORY_CHECK_SUMMARY'));
+    expect(run).toContain('--method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID"');
+    expect(run).toContain("'output[title]=");
+    expect(run).toContain('output[summary]=@');
+    expect(field(publish, 'CHECK_RUN_ID')).toBe('${{ job.check_run_id }}');
+    expect(field(publish, 'continue-on-error')).toBe('true');
+    expect(job).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {6}checks: write\n/);
+    expect(['strict', 'existing', 'feature'].map((suite) => runs(publish, suite))).toEqual([false, true, true]);
+    expect(runs(publish, 'feature', 'failure')).toBe(true);
+    expect(runs(publish, 'feature', 'skipped')).toBe(false);
+    expect(runs(publish, 'feature', 'cancelled')).toBe(false);
+  });
+
   it('gives the strict leg a 35-minute budget and each advisory leg its own 20, preparation included, and lets neither cancel the other', () => {
     const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
     expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);

@@ -417,6 +417,7 @@ const advisoryEnvironment = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   PLAYWRIGHT_HTML_OUTPUT_DIR: undefined,
   GITHUB_ACTIONS: undefined,
   GITHUB_STEP_SUMMARY: undefined,
+  ADVISORY_CHECK_SUMMARY: undefined,
   ...env,
 });
 
@@ -526,6 +527,17 @@ describe('run-advisory-specs.ts, run as CI runs it', () => {
     expect(written).toContain('### Feature specs');
     expect(written).toContain('No baseline:');
     expect(written).toContain('New, absent from the baseline (2):');
+  });
+
+  it('writes the same comparison to the check summary file when the workflow names one', () => {
+    const jobSummary = path.join(sandbox, 'job-summary-same.md');
+    const checkSummary = path.join(sandbox, 'check-summary.md');
+    const missing = path.join(sandbox, 'absent.json');
+
+    runIn({ CI: 'true', GITHUB_STEP_SUMMARY: jobSummary, ADVISORY_CHECK_SUMMARY: checkSummary }, 'feature', '--base', 'main', '--config', config, '--baseline', missing);
+
+    expect(readFileSync(checkSummary, 'utf8')).toBe(readFileSync(jobSummary, 'utf8'));
+    expect(readFileSync(checkSummary, 'utf8')).toContain('No baseline:');
   });
 
   it('adds the comparison with a baseline report and leaves the exit status alone', () => {
