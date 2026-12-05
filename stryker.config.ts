@@ -12,6 +12,7 @@ export default {
     'packages/contracts/src/**/*.ts',
     'apps/web/server/**/*.ts',
     'packages/ui/src/**/*.ts',
+    'tools/spec-correction.ts',
     'apps/web/components/**/*.ts',
     '!apps/web/server/{container,context,trpc,root-router}.ts',
     '!apps/web/server/routers/**',
