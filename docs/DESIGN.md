@@ -1125,7 +1125,13 @@ numerals.
   removed and nothing replaces it. At the Log limit the button is replaced by a
   message in `body-sm`, 16px under the list, that names the limit and carries a
   link to Entry search in the `link` style; the status line announces that the
-  limit is reached.
+  limit is reached. After a post, edit or delete the list keeps every Log page
+  it has loaded and rereads them in place; while it does, the button is
+  disabled and reads `Loading more entries...`, even when it would otherwise be
+  absent, and no Log page loads. When the reread fails, the Entries already
+  shown stay, the failure is said below the button as after a failed load, the
+  button reads `Try again` and repeats the reread, and the status line
+  announces the failure.
 - **Income statement tables.** Below the `Statement period` form: `Revenue`,
   `Expenses` and `Totals`, each table a panel of its own, the panels 16px
   apart. Below `split` they stack in one column in that order. From `split` up

@@ -27,7 +27,7 @@ export type EntryLogProps = {
   readonly reread: RereadEntryLogAction;
 };
 
-type Phase = 'idle' | 'loading' | 'failed';
+type Phase = 'idle' | 'loading' | 'failed' | 'rereading' | 'rereadFailed';
 
 type Announcement = 'none' | 'loaded' | 'limit';
 
@@ -35,7 +35,7 @@ const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entr
 
 export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadMore, reread }: EntryLogProps): ReactNode {
   const t = useTranslations();
-  const initial = useRef(first);
+  const servedFirst = useRef(first);
   const shownRef = useRef(first);
   const [entries, setEntries] = useState(first);
   const [end, setEnd] = useState(firstEnd);
@@ -49,41 +49,44 @@ export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadM
     shownRef.current = entries;
   }, [entries]);
 
-  useEffect(() => {
-    current.current = first;
-    inFlight.current = false;
-    if (initial.current === first) {
-      return undefined;
-    }
+  const reload = useCallback(async (): Promise<void> => {
     const through = shownRef.current.at(-1);
     if (through === undefined) {
+      inFlight.current = false;
       setEntries(first);
       setEnd(firstEnd);
       setPhase('idle');
       setAnnouncement('none');
-      return undefined;
+      return;
     }
-    let superseded = false;
-    const run = async (): Promise<void> => {
-      let result: EntryLogLoad;
-      try {
-        result = await reread(cursorOf(through));
-      } catch {
-        result = { outcome: 'failed' };
-      }
-      if (superseded) {
-        return;
-      }
-      setEntries(result.outcome === 'loaded' ? result.entries : first);
-      setEnd(result.outcome === 'loaded' ? result.end : firstEnd);
-      setPhase('idle');
-      setAnnouncement('none');
-    };
-    void run();
-    return () => {
-      superseded = true;
-    };
+    inFlight.current = true;
+    setPhase('rereading');
+    setAnnouncement('none');
+    let result: EntryLogLoad;
+    try {
+      result = await reread(cursorOf(through));
+    } catch {
+      result = { outcome: 'failed' };
+    }
+    if (current.current !== first) {
+      return;
+    }
+    inFlight.current = false;
+    if (result.outcome === 'failed') {
+      setPhase('rereadFailed');
+      return;
+    }
+    setEntries(result.entries);
+    setEnd(result.end);
+    setPhase('idle');
   }, [first, firstEnd, reread]);
+
+  useEffect(() => {
+    current.current = first;
+    if (servedFirst.current !== first) {
+      void reload();
+    }
+  }, [first, reload]);
 
   const last = entries.at(-1);
 
@@ -136,11 +139,15 @@ export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadM
   }, [phase, end, load]);
 
   const label =
-    phase === 'loading' ? t('entryList.loading') : phase === 'failed' ? t('entryList.retry') : t('entryList.showMore');
+    phase === 'loading' || phase === 'rereading'
+      ? t('entryList.loading')
+      : phase === 'failed' || phase === 'rereadFailed'
+        ? t('entryList.retry')
+        : t('entryList.showMore');
   const status =
-    phase === 'loading'
+    phase === 'loading' || phase === 'rereading'
       ? t('entryList.loadingAnnouncement')
-      : phase === 'failed'
+      : phase === 'failed' || phase === 'rereadFailed'
         ? t('entryList.failed')
         : announcement === 'limit'
           ? t('entryList.limitReached', { limit: String(limit) })
@@ -154,13 +161,13 @@ export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadM
       controls={controls}
       footer={
         <>
-          {end === 'more' ? (
+          {end === 'more' || phase === 'rereadFailed' ? (
             <button
               ref={button}
               type="button"
-              disabled={phase === 'loading'}
+              disabled={phase === 'loading' || phase === 'rereading'}
               onClick={() => {
-                void load();
+                void (phase === 'rereadFailed' ? reload() : load());
               }}
               className={`mt-4 ${BUTTON}`}
             >
@@ -179,7 +186,7 @@ export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadM
               })}
             </p>
           ) : null}
-          <p role="status" className={phase === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
+          <p role="status" className={phase === 'failed' || phase === 'rereadFailed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
             {status}
           </p>
         </>
