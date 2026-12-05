@@ -1122,7 +1122,10 @@ numerals.
   failure is said below it in the Section error's way: `body-sm` in `danger`. A
   `role="status"` line, visually hidden except for the failure, announces
   loading, loaded and failed politely. At the end of the log the button is
-  removed and nothing replaces it.
+  removed and nothing replaces it. At the Log limit the button is replaced by a
+  message in `body-sm`, 16px under the list, that names the limit and carries a
+  link to Entry search in the `link` style; the status line announces that the
+  limit is reached.
 - **Income statement tables.** Below the `Statement period` form: `Revenue`,
   `Expenses` and `Totals`, each table a panel of its own, the panels 16px
   apart. Below `split` they stack in one column in that order. From `split` up

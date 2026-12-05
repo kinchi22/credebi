@@ -2,6 +2,8 @@ import { type EntryId } from '@repo/contracts';
 
 export const LOG_PAGE = 50;
 
+export const LOG_LIMIT = 500;
+
 export type EntryLogCursor = {
   readonly enteredAt: Date;
   readonly id: EntryId;

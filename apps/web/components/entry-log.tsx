@@ -5,28 +5,32 @@ import { type EntryLogCursorInput, type EntryLogEnd, type LoggedEntry } from '@r
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { EntryList, type EntryControls } from './entry-list';
-import { DANGER_TEXT } from './text-classes';
+import { typeClasses } from '@repo/ui/type-classes';
+import Link from 'next/link';
+import { ENTRY_SEARCH_PATH } from '../server/return-path';
+import { DANGER_TEXT, LINK } from './text-classes';
 
 export type EntryLogLoad =
   | { readonly outcome: 'loaded'; readonly entries: readonly LoggedEntry[]; readonly end: EntryLogEnd }
   | { readonly outcome: 'failed' };
 
-export type LoadEntryLogAction = (after: EntryLogCursorInput) => Promise<EntryLogLoad>;
+export type LoadEntryLogAction = (after: EntryLogCursorInput, shown: number) => Promise<EntryLogLoad>;
 
 export type EntryLogProps = {
   readonly entries: readonly LoggedEntry[];
   readonly end: EntryLogEnd;
+  readonly limit: number;
   readonly controls: EntryControls;
   readonly loadMore: LoadEntryLogAction;
 };
 
 type Phase = 'idle' | 'loading' | 'failed';
 
-type Announcement = 'none' | 'loaded';
+type Announcement = 'none' | 'loaded' | 'limit';
 
 const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entry.enteredAt, id: entry.id });
 
-export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: EntryLogProps): ReactNode {
+export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadMore }: EntryLogProps): ReactNode {
   const t = useTranslations();
   const [shownFrom, setShownFrom] = useState(first);
   const [entries, setEntries] = useState(first);
@@ -62,7 +66,7 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
     setAnnouncement('none');
     let loaded: EntryLogLoad;
     try {
-      loaded = await loadMore(cursorOf(last));
+      loaded = await loadMore(cursorOf(last), entries.length);
     } catch {
       loaded = { outcome: 'failed' };
     }
@@ -81,8 +85,8 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
     });
     setEnd(loaded.end);
     setPhase('idle');
-    setAnnouncement('loaded');
-  }, [last, loadMore]);
+    setAnnouncement(loaded.end === 'limit' ? 'limit' : 'loaded');
+  }, [last, loadMore, entries.length]);
 
   useEffect(() => {
     const control = button.current;
@@ -107,9 +111,11 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
       ? t('entryList.loadingAnnouncement')
       : phase === 'failed'
         ? t('entryList.failed')
-        : announcement === 'loaded'
-          ? t('entryList.loaded')
-          : '';
+        : announcement === 'limit'
+          ? t('entryList.limitReached', { limit: String(limit) })
+          : announcement === 'loaded'
+            ? t('entryList.loaded')
+            : '';
 
   return (
     <EntryList
@@ -129,6 +135,18 @@ export function EntryLog({ entries: first, end: firstEnd, controls, loadMore }: 
             >
               {label}
             </button>
+          ) : null}
+          {end === 'limit' ? (
+            <p className={`mt-4 ${typeClasses['body-sm']}`}>
+              {t.rich('entryList.limitMessage', {
+                limit: String(limit),
+                search: (chunks) => (
+                  <Link href={ENTRY_SEARCH_PATH} className={LINK}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
           ) : null}
           <p role="status" className={phase === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
             {status}

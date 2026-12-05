@@ -1,14 +1,14 @@
 import { ok, type DomainError, type Result } from '@repo/contracts';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry } from '../domain/entry';
-import { LOG_PAGE, type EntryLogCursor } from '../domain/entry-log';
+import { LOG_LIMIT, LOG_PAGE, type EntryLogCursor } from '../domain/entry-log';
 import { type EntryRepository } from '../ports/entry-repository';
 
 export type GetEntryLogDependencies = {
   readonly entries: EntryRepository;
 };
 
-export type EntryLogEnd = 'more' | 'end';
+export type EntryLogEnd = 'more' | 'end' | 'limit';
 
 export type EntryLogPage = {
   readonly entries: readonly Entry[];
@@ -17,7 +17,7 @@ export type EntryLogPage = {
 
 export type GetEntryLog = (
   auth: AuthContext,
-  input?: { readonly after?: EntryLogCursor },
+  input?: { readonly after?: EntryLogCursor; readonly shown?: number },
 ) => Promise<Result<EntryLogPage, DomainError>>;
 
 export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntryLog {
@@ -27,13 +27,17 @@ export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntr
       return userId;
     }
     const after = input?.after;
+    const shown = input?.shown ?? 0;
+    const count = Math.max(0, Math.min(LOG_PAGE, LOG_LIMIT - shown));
     const read = await entries.entryLog(userId.value, {
       ...(after === undefined ? {} : { after }),
-      count: LOG_PAGE,
+      count,
     });
     if (!read.ok) {
       return read;
     }
-    return ok({ entries: read.value.entries, end: read.value.more ? 'more' : 'end' });
+    const reachedLimit = shown + read.value.entries.length >= LOG_LIMIT;
+    const end: EntryLogEnd = !read.value.more ? 'end' : reachedLimit ? 'limit' : 'more';
+    return ok({ entries: read.value.entries, end });
   };
 }

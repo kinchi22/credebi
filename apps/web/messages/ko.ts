@@ -513,6 +513,8 @@ export const ko = {
     loadingAnnouncement: '거래를 더 불러오는 중입니다.',
     loaded: '거래를 더 불러왔습니다.',
     failed: '거래를 더 불러오지 못했습니다.',
+    limitReached: '최근 거래 {limit}건을 표시했습니다.',
+    limitMessage: '최근 거래 {limit}건입니다. 이전 거래는 <search>거래 검색</search>에서 찾을 수 있습니다.',
   },
   editEntry: {
     open: '수정',

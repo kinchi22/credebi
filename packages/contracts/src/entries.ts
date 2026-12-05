@@ -127,11 +127,15 @@ export const entryLogCursorSchema = z.object({
 
 export type EntryLogCursorInput = z.infer<typeof entryLogCursorSchema>;
 
-export const entryLogInputSchema = z.object({ after: entryLogCursorSchema.optional() }).optional();
+export const entryLogShownSchema = z.number().int().nonnegative();
+
+export const entryLogInputSchema = z
+  .object({ after: entryLogCursorSchema.optional(), shown: entryLogShownSchema.default(0) })
+  .optional();
 
 export type EntryLogInput = z.infer<typeof entryLogInputSchema>;
 
-export const entryLogEndSchema = z.enum(['more', 'end']);
+export const entryLogEndSchema = z.enum(['more', 'end', 'limit']);
 
 export type EntryLogEnd = z.infer<typeof entryLogEndSchema>;
 
