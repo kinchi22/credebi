@@ -79,7 +79,8 @@ kind when it has none ("Kind"). The body adds a section to the skill's template:
 ```
 
 For a Feature whose every criterion the app already meets, the section reads
-`None: the app already meets every criterion.` instead.
+`None: the app already meets every criterion.` instead. For a Feature with no
+specs it reads `None: no criterion a spec can state.`
 
 **Publishing tickets** opens each Task labelled `type:task`, adds it as a
 sub-issue of the Feature, records every blocking edge as a native dependency,
@@ -114,10 +115,10 @@ Every Feature gets these Tasks beside its vertical slices:
 
 - **Specs for `<feature>`**, first, and only one. The Playwright specs under
   `e2e/` that state every criterion of the Feature a spec can state, in one pull
-  request onto the milestone that touches nothing else (ADR-0002), so the owner
-  reviews the requirements once. Those of a criterion the app does not yet meet
-  fail; those of one it already meets are green on arrival. The owner reviews it
-  as code owner. It blocks every other Task. A Feature whose every criterion the
+  request onto the milestone that touches nothing else (ADR-0002), so the
+  requirements are reviewed once. Those of a criterion the app does not yet meet
+  fail; those of one it already meets are green on arrival. The Driver reviews
+  it against the Feature, and it is not a Spec correction (ADR-0038). It blocks every other Task. A Feature whose every criterion the
   app already meets ships its specs differently: see "A Feature the app already
   meets". A criterion no spec can state, such as a gate's, is met by a Task and
   checked by that gate.
@@ -172,7 +173,7 @@ A Feature whose every criterion the app already meets, stated as specs so
 nothing breaks it silently, has no milestone branch: there is no behaviour to
 build against a failing spec. A Feature that also states a criterion the app
 does not yet meet has a milestone, and its specs Task carries both sorts. It gets its specs Task alone, whose pull request touches `e2e/`
-only, goes to `main`, is approved by the owner as code owner, and carries
+only, goes to `main`, is approved by the owner like every pull request into `main`, and carries
 `Closes #<feature>` as well.
 
 ## Base branch
@@ -190,13 +191,17 @@ only, goes to `main`, is approved by the owner as code owner, and carries
 
 A pull request is squashed, and its body carries `Closes #<task>`.
 
+A spec that turns out to be wrong is corrected in its own pull request onto the
+milestone, which is a Spec correction: the owner approves it, and the `Spec
+correction` check holds it until they do. The Specs Task is never one.
+
 ### A Bug with a failing spec
 
 A Bug whose spec fails until its fix lands cannot reach `main` in two pull
 requests: the spec's would merge red past `E2E build`, and one carrying both
 fails `Spec isolation`. Such a Bug gets `milestone/<name>`, created from
-`main`. Its spec and its fix each merge onto it, the spec reviewed by the owner
-as code owner and the fix unattended, and each carries `Refs #<bug>`, since
+`main`. Its spec and its fix each merge onto it, the spec reviewed by the Driver
+and the fix unattended, and each carries `Refs #<bug>`, since
 `Closes` would close the Bug on the milestone. The `milestone/<name> -> main`
 pull request carries `Closes #<bug>`, and the owner approves it.
 

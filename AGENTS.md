@@ -51,7 +51,8 @@ Read `docs/ARCHITECTURE.md` before changing anything structural. Read
 - **One milestone branch per Feature with a criterion the app does not yet
   meet.** A Feature states one or more acceptance criteria. `milestone/<name>`,
   branched from `main`. The specs of every criterion the Feature states land on
-  it first, in one pull request, reviewed by the owner; a schema change lands next, its migration in a pull
+  it first, in one pull request, reviewed by the Driver against the Feature
+  (ADR-0038); a schema change lands next, its migration in a pull
   request of its own, reviewed by the owner as code owner (ADR-0024); feature
   branches then target the milestone and merge with no review; the milestone
   goes to `main` once every spec is green. Feature flags are for anything

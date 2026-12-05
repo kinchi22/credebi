@@ -138,8 +138,9 @@ needs a pull request to read, so `pnpm gates` cannot run it.
 Every pull request into `main` needs an approval, whatever it changes. Work
 proceeds unattended on a milestone branch instead, one per Feature with an
 acceptance criterion the app does not yet meet: the specs of every criterion the
-Feature states land on `milestone/<name>` first and the owner reviews them,
-feature branches merge into it unreviewed, and it goes to `main` when the suite
+Feature states land on `milestone/<name>` first and the Driver reviews them,
+feature branches merge into it unreviewed, and a later change to the specs is a
+Spec correction the owner approves, and it goes to `main` when the suite
 is green. A Feature whose every criterion the app already meets has no
 milestone: its specs go to `main` green, reviewed by the owner. See "How a
 criterion ships" in `docs/ARCHITECTURE.md`, and ADR-0002.
