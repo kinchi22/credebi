@@ -17,8 +17,11 @@ the install route for each harness -- which is why it names harness directories
 too, being written for a person setting a clone up rather than for an agent
 following a rule.
 
-Read `docs/ARCHITECTURE.md` before changing anything structural. Read
-`docs/DESIGN.md` before changing anything visual.
+Before changing anything structural, read the sections of
+`docs/ARCHITECTURE.md` that the change touches. Before changing anything
+visual, read the sections of `docs/DESIGN.md` that it touches. Each opens with a
+line saying how to list its sections. Look up a term in `docs/GLOSSARY.md` with
+`grep`; do not read the whole table.
 
 ## Non-negotiable
 

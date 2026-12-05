@@ -204,6 +204,8 @@ components:
 
 # Credebi design
 
+List this file's sections with `grep -n '^#' docs/DESIGN.md`.
+
 This file governs how Credebi looks. The values above are the design; the file
 that holds them for the code is `packages/ui/src/tokens.ts`. The global
 stylesheet, `apps/web/app/globals.css`, declares the same values in Tailwind's
@@ -577,786 +579,941 @@ numerals.
 
 ## Components
 
-- **Primary button.** `accent` fill with `text`. White on mint reads 2.0:1 and
-  is never used. It is kept for a page's main action: the entry form's submit,
-  Entry search's submit and the Landing page's Get started. Every other button on a light ground is
-  secondary, except the Google sign-in button, the danger button and the bare
-  icon buttons named below. It is 36px tall, as an Input is, so it stands as
-  tall as the Input it sits beside: Entry search's submit beside the memo
-  field, and the entry form's submit beside the amount field in Two-line mode.
-  A transparent edge as wide as an Input's border keeps its text where a
-  secondary button's sits. The one exception to its height is the Landing
-  page's Get started, 48px tall in `body` with 24px at its sides.
-- **Secondary button.** `surface` fill, `text`, a `border-control` edge, 36px
-  tall.
-- **Danger button.** `danger` fill, `surface` text, semibold, 36px tall, with
-  a transparent edge as wide as a secondary button's, so the two stand the same
-  height side by side. It is kept for the action a confirmation dialog asks
-  about when that action takes something away: `Delete` in `Delete entry`,
-  `Delete account` and `Delete group`, `Revoke` in `Revoke connection`, and
-  `Discard` in `Discard changes`.
-- **Google sign-in button.** "Sign in with Google" follows Google's sign-in
-  branding rather than the primary button: a `surface` fill, `text`, a
-  `border-google` edge, 40px tall and as wide as the Sign in card, with Google's
-  four-colour G, 18px, before its text, and the `control` radius. It keeps
-  Google's 40px rather than the 36px of the app's own controls. The G is hidden from assistive
-  technology, so the button's name is its text alone.
-- **Sign in card.** The sign-in page's one panel, centred on the `ground` both
-  ways. It is the panel's `surface` fill and `border` edge, as `SIGN_IN_CARD`
-  in `packages/ui` draws it, with the `card` radius, the `lift-card` shadow and
-  roomier padding: 400px wide and 40px of padding from `wide` up; below `wide`
-  as wide as the page gutter allows, with 28px above and below and 20px at the
-  sides. Inside, 24px apart: the stacked Lockup, the `Sign in` heading (an `h1`
-  element set in the `h2` step, centred), the failure line when sign-in failed,
-  centred, the Google sign-in button, and, where test sign-in is offered, the
-  `Test sign-in` form below a dashed `border` rule with 20px above it.
-- **Language switch.** On `/sign-in`, centred 16px below the Sign in card, and
-  in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
-  pointer: a 16px globe icon, never a flag, 6px before `Language` in the
-  page's Language, which is its accessible name. It opens a menu above it,
-  except in the dark variant, whose menu opens below it: a
-  `surface` fill, a `border` edge and the `control` radius, at least 160px wide,
-  with no shadow. The menu lists each Language in itself -- English, 한국어,
-  日本語 -- in that order whatever the page's Language, each a row 36px tall in
-  `body-sm`, tinted `surface-hover` under the pointer or focus. The current one
-  is semibold, with a 16px check in `accent-text` before it; the others keep
-  the check's space empty, so the names line up. Opening the menu focuses the
-  current Language; the arrow keys, Home and End move between them, Enter or a
-  click chooses one, and Escape or a click outside closes it. Choosing writes
-  the browser's Language and renders the page again in it. Its dark variant
-  keeps the same button and menu, its text in `text-muted-on-dark`, and under
-  the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
-  `focus-on-dark` ring, as the Quiet button on dark is. Its menu sits 4px
-  below the button, aligned to its right edge, since the header has no room
-  above it.
-- **Quiet button on dark.** No fill and no border: `text-muted-on-dark` text,
-  and under the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
-  `control` radius and the `focus-on-dark` ring. It is Sign out in the Sidebar:
-  an 18px exit icon in `currentColor` 10px before its text, padded 8px by 10px
-  as a Sidebar link is, and as wide as the Sidebar's links.
-- **Icon button on dark.** No fill and no border: a 40px square holding a
-  stroke icon in `text-on-dark`, with the `focus-on-dark` ring and an accessible
-  name in place of text. It is `Menu`, a hamburger icon, in the Top bar, where it
-  opens the Sidebar drawer.
-- **Segmented control.** A radiogroup drawn as one `surface` strip framed as
-  a panel is, `PANEL_FRAME` in `packages/ui`: a `border` edge, the `panel`
-  radius and the `lift` shadow, without a panel's padding. Each choice is a
-  segment with the `control` radius. Only the chosen segment is
-  marked: an `accent` tint at 15%, a 1.5px inset `accent-text` edge beside it,
-  and the semibold weight. It is the Entry form mode in
-  Settings, where each segment fills an equal share of the strip. From `wide`
-  up the strip sits right of its legend and grows to fill the space beside it,
-  up to 42rem. The segments are equal height and share three rows: a
-  decorative drawing of the mode at the top, its name, and a one-line
-  description in `body-dense`, so the names of the two modes line up on one row
-  and their descriptions side by side below them. The drawing is
-  4px bars with round ends, 72px wide at most: Two-line is two equal bars, one `debit`
-  over one `credit`; Multi-line is four of varying length, two `debit` then two
-  `credit`.
-  It is also the Language in Settings, in the row below the Entry form mode:
-  three equal segments, each the Language's name in itself -- English, 한국어,
-  日本語 -- centred, in that order whatever the page's Language, with no
-  drawing and no description. Choosing a Language renders the page in it at
-  once.
-  Choosing a mode or a Language saves it silently, as the Accounts section
-  saves: no confirmation shows. A refused save puts the earlier choice back and
-  shows the refusal in `danger` below the strip.
-- **Settings row.** Settings' rows sit on the page ground, not in a panel:
-  each setting is a row between
-  `border` hairlines, padded 20px above and below, its name on the left and its
-  control on the right, and stacked below `wide`.
-- **Accounts section.** The Chart of accounts in Settings, under its
-  `Accounts` heading, semibold in `body-sm`, with `Show ended accounts`, a
-  checkbox in `body-sm`, at the heading's right. Below them the Account types
-  and their rows sit in one list drawn as a panel: a `surface` fill, a `border`
-  edge, the `panel` radius and the `lift` shadow, padded as `PANEL` pads. The
-  rows are in `body-sm`.
-  Each Account type is a Band, padded 8px 12px, with no account count: its
-  icon and name, then at the Band's right `+ Account` and `+ Group`, text
-  buttons in `accent-text-hover`, since `accent-text` on a type tint falls
-  short of 4.5:1, underlined under the pointer, named `Add account` and
-  `Add group`. Every row starts with its grip and ends with `Edit` and then
-  `Delete`, drawn as the Entry row actions are, and an optional description
-  sits under its name in `body-dense` and `text-muted`. An Account group's row holds the
-  folder icon, 16px in `text-muted`, between its grip and its name, semibold.
-  The Accounts in a group hang from it by tree connectors, a 20px column
-  before each Account's grip: `├` before each Account shown but the last, and
-  `└` before the last shown, its corner rounded by the `control` radius. The connectors' vertical
-  runs under the folder icon's centre and starts below it, never over it. An
-  Account outside a group has none, and an empty group draws none. The
-  connectors follow the rows shown: with `Show ended accounts` off an ended
-  Account is not shown, and the Account above it draws the `└`. An Account
-  whose start day is still to come shows `Starts` and that day in `date` and
-  `text-muted` after its name. Until the browser knows today, an Account with
-  any end day counts as ended.
-- **Accounts section drag.** A grip moves an Account or an Account group.
-  While it is dragged, a copy of its row, its grip, name and description on a
-  `surface` fill with an `accent` edge, follows the pointer, and the row itself stays in
-  place at half opacity; nothing else in the list shifts. A 2px `accent` line
-  marks where it will land: across the top of the row it will go before, or
-  across the foot of the list it will end. While it would land in an Account
-  group, by its heading or in its list, the group is tinted `accent` at 15%
-  with a 1px inset `accent` edge. An Account dropped on a group's heading goes
-  last in that group, and on the heading's top quarter, at the top level just
-  before the group. A 24px drop zone after each Account type's list, not a
-  row, takes an Account last at the top level. A drop does not animate.
-  Screen readers hear where it would land each time that changes: into a
-  group, before a row, or last in an Account type. From the drop until the
-  move is saved or refused, the section holds still: its rows, bands and
-  `Show ended accounts` are at 60% opacity, every button, grip and the toggle
-  is disabled, nothing can be dragged, and the section is `aria-busy`.
-- **Connections section.** The User's Connections in Settings, below the
-  Language, under its `Connections` heading, semibold in `body-sm`. With
-  Connections, a secondary `+ Add connection`, named `Add connection`, sits at
-  the heading's right, and the Connections are a list of panel cards in
-  `body-sm`, 12px apart, one column below `wide` and two from `wide` up, most
-  recently created first. A card holds, 12px apart: the MCP client's name,
-  semibold and wrapping anywhere, over the host of the redirect the User
-  approved, in `text-muted` and breaking anywhere, with a Danger icon button
-  named `Revoke <client name>` at their right; its scopes as chips in the
-  consent page's words, each a `control`-radius box in `body-dense` with an
-  edge of its own colour, `Post entries` in `accent-text` and
-  `Read your books` in `text-muted` on a `border` edge; and `Created` and
-  `Last used` in `text-muted`, each with its day in `date`, in the browser's
-  time zone. With no Connection the
-  section holds an empty-state panel instead, its text centred in `body-sm`: a
-  semibold line, one short sentence in `text-muted` saying that an AI
-  application reads the books and posts Entries, and a primary
-  `Start connecting`.
-- **Connection dialog.** `Connect an AI application`, opened by
-  `Start connecting` or `+ Add connection`. Below `wide` it is a sheet on the
-  `surface` rising from the foot of the screen over a `ground-dark` scrim at
-  60%, its top corners rounded, as tall as its content and at most the viewport
-  less 64px; from `wide` up it is centred over the same scrim, a `surface`
-  panel with a `border` edge, 560px wide at most. A `surface` bar holds its
-  title and a close icon named `Close`, and below it three numbered steps in
-  `body-sm` scroll, each with a semibold title: `Copy the MCP URL`,
-  `Add it to your application` and `Sign in and approve`. The second step holds
-  a tab strip, `Claude` and `ChatGPT`, drawn as the segment strip of the
-  Settings choices: the shown tab semibold in the chosen segment's tint and
-  ring, the other in `text-muted`. It opens on `Claude` every time, the left
-  and right arrow keys move between the tabs, a touch swipe across the panel
-  moves between them as the Account sheet's does, the incoming panel sliding in
-  as the Account picker's does, while a mouse drag, selecting a command
-  included, never does, and the panel below the strip holds the shown client's
-  guidance in short groups 16px apart, each ending in a link to that vendor's
-  own help, opening in a new tab. `Claude` has two: add the MCP URL as a custom
-  connector in claude.ai or the desktop app; and in Claude Code, run `claude mcp
-  add --transport http credebi <MCP URL>`, then authenticate from `/mcp`, the
-  command in a `control`-radius box on the `ground` with a `border` edge, in the
-  sans face, wrapping anywhere. `ChatGPT` has one: turn on developer mode under
-  Apps in its settings, create an app with the MCP URL and choose OAuth. The
-  guidance names as few of the vendor's menus as it can, and no other client.
-  The last step says in `text-muted` that the application opens a Credebi page
-  to sign in, review and approve, after which the Connection appears in the
-  list. `Close`, Escape or a click on the scrim closes it, and focus returns to
-  the button that opened it. It remembers nothing between openings.
-- **MCP URL field.** The first step's read-only field, drawn as a control in
-  the sans face, not `figure` or `date`, wrapping anywhere and as tall as its
-  text, so a long MCP URL shows whole at any width. A secondary `Copy` sits at
-  its right. Pressed, it puts the MCP URL on the clipboard and reads `Copied`
-  for two seconds, counted afresh on each press, and a polite status line
-  below the field, in `body-sm` and `text-muted`, says the MCP URL was copied.
-  When the browser refuses the clipboard, the field's text is selected and the
-  status line asks the User to copy it themselves, said again on each refused
-  press.
-- **Entry search form.** After From and To come Account, Title and Memo, in
-  that order, then the submit. Account is as wide as a closed select of its
-  choices would be, sized by the widest of `Any account` and the Account
-  names, and never wider than the row. From `wide` up Title, Memo and the
-  submit are one group, at least 320px wide, that wraps below the other
-  fields as a whole, so the submit stays on Title's row and an open Title
-  list does not cover it. Title and Memo share the group's spare width. Title
-  is the search form's field size, `body-sm` with a plain label, as its
-  neighbours are, and offers the same Title suggestions as the entry form.
-- **Date presets.** One secondary button, holding a bolt icon, not a calendar,
-  so that the only calendar on a range form is each field's own, and the name
-  of the Applied preset, or the text `Choose a period` when none applies, sits beside From and To on every width, on Entry
-  search, the Income statement's `Statement period` form and the Assets and
-  liabilities trend's `Trend range` form. A long name is truncated on the
-  button, and its whole name is the button's accessible name. Below `wide` the
-  button is narrow, 40px wide, and shows the bolt icon alone, its visible label
-  truncated away, so From and To keep their width; the whole name stays its
-  accessible name. It
-  opens the picker by click, tap, Enter or Space, never by hover. From `wide`
-  up the picker is a popover 6px under the button, a `surface` panel with a
-  `border` edge and no shadow; below `wide` it is a compact sheet rising from
-  the foot of the page on the `ground`, a `surface` bar holding `Choose a
-  period` and a close icon, so the page above it stays in view and does not scroll while the sheet is
-  open. Four tabs run
-  the picker's full width, `Year`, `Quarter`, `Month` and `Relative`, the shown
-  one underlined in `accent` and set in `accent-text`, semibold. The picker
-  opens on the Applied preset's tab, on the year page or year that holds it;
-  with no Applied preset it opens on the tab of the last preset chosen on that
-  screen, which the browser's local storage keeps under one key per screen
-  holding only the category, written when a preset is chosen and never on
-  browsing or dismissal; with nothing remembered, an unknown value or storage
-  unavailable it opens on `Month` without an error. A touch swipe across the choices moves one tab, as a swipe
-  does in the Account sheet, the incoming panel sliding in as the Account
-  picker's does, and never wraps from `Relative` to `Year` or back. Nothing
-  scrolls. `Year` shows twelve years in rows of four, between a `Previous` and
-  a `Next` chevron, paging by twelve years from 0001 to 9999. `Quarter` and
-  `Month` follow the Month input's grid: one year between a `Previous year` and
-  a `Next year` chevron, then the four quarters or the twelve months in rows of
-  four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
-  `Jun`. `Relative` is a matrix: three columns, `Last`, `Around` and `Next` in that
-  order, under column headers set in `text-muted`, and a row for each length,
-  each row headed by its length for assistive technology, with no empty cell.
-  Each cell is a whole preset named in full, such as `Last 6 months` or
-  `±6 months`. The picker marks the Applied preset, and only it, on
-  `surface-chosen` and as pressed to assistive technology. The year, quarter and month that hold today, the
-  Current period, each carry a small dot in `accent` at the top right of the
-  choice, in place of any underline, and a hidden label that names them as the
-  current year, quarter or month; a Relative choice never does. A Current
-  period that is also the Applied preset shows both the dot and
-  `surface-chosen`. Arrows move across the tabs and across
-  the choices of `Year`, `Quarter`, `Month` and `Relative`, the matrix moving a
-  row with Up and Down. In the popover and in the sheet Tab
-  and Shift+Tab stay within it, while the page behind the sheet stays tappable
-  to dismiss it. Choosing a choice fills From and To, submits the form and closes
-  the picker; moving between tabs, years and pages changes nothing. Escape, a
-  click or tap outside, or the close icon closes it without choosing, and focus
-  returns to the button. On the trend a choice fills From month and To month
-  with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36 months, each
-  counting the current month. Entry search and the Income statement have rows of
-  1, 3, 6, 12, 24 and 36 months.
-- **Account picker.** From `wide` up the Accounts to choose from sit right of
-  the entry form in a `ground` panel with a `border` edge, the `panel` radius
-  and the `lift` shadow. At its top a
-  `surface` strip holds a `Find an account` search field with a search icon
-  inside its start, on the `ground` with a transparent edge rather than an
-  Input's, narrowing both Sides as the Account sheet's does, with the
-  same `No account matches` line. From `wide` to below `split` one Side is
-  shown at a time under `Debit` and `Credit` tabs, drawn as the Account sheet's
-  but with the shown tab underlined and set in its Side's colour. In Two-line
-  mode, choosing an Account on one Side while the other has none shows the
-  other Side's tab, as the Account sheet does; a choice that leaves both Sides
-  with an Account keeps the tab, and in Multi-line mode ticking an Account keeps
-  it too. A touch swipe across the Accounts switches the tab as the Account
-  sheet's does, and from `split` up, where the tab strip is not shown, it
-  changes nothing and slides nothing. When a submit
-  finds a Side missing its required Account, the first such Side's tab is
-  shown, so the browser's message is visible. From `split`
-  up there are no tabs and the two Sides sit side by side, Credit's column
-  behind a `border` hairline. Each Side is headed by its name in `label` and the
-  Side's colour over a 2px rule in that colour. Each Side lists Assets,
-  Liabilities and Equity first, in that order, then Revenue and Expenses, the
-  one usually posted on that Side first: Debit lists Assets, Liabilities,
-  Equity, Expenses, Revenue, and Credit lists Assets, Liabilities, Equity,
-  Revenue, Expenses. Only the types move: within
-  each, the Accounts and Account groups keep the User's order, a search narrows
-  them without reordering, and a type with no Account on the Entry's day stays
-  hidden wherever it falls. Everywhere else, the Chart of accounts in Settings
-  and Entry search among them, the types keep their usual order. Each Account
-  type is a Band inset in the Side's column, padded 6px 8px, carrying at its
-  right edge the type's Balance direction for that Side, and its Accounts sit after it as
-  chips that wrap, so many Accounts list across rather than down: a chip has no
-  fill and a `border` edge, `border-control` under the pointer, and a chosen
-  one a `surface-chosen` fill, `accent` at 12%, an `accent-text` edge and
-  medium text. Under each Band the Accounts sit in two
-  columns, an 84px caption column with 10px after it, and the chips. An Account
-  group's name sits in the caption column, medium and in `text-muted`, level
-  with the first row of its chips, which wrap beside it; it is a heading over
-  its Accounts, not a control. The group is padded 8px above and below and
-  bounded by 1px dashed rules across the Side's column, above and below, in
-  `border-control` at 55%; two groups that meet share one rule, and a group
-  draws none where it meets the edge of its Account type: none above when no
-  Account shows between it and the Band, none below when no Account shows
-  after it in the type. A search that hides Accounts moves those edges with it. The rules are
-  decoration and carry no contrast pair. Ungrouped Accounts, wherever they fall
-  in the User's order, are padded 6px above and below, carry no rule and leave
-  the caption column empty. An Account type none of whose Account groups
-  holds an Account on the Entry's day has no caption column at all: its chips start at the
-  Band's edge, padded 6px above and below. A search does not count, so the
-  layout holds still while the User types. The picker draws no folder icon and
-  no tree connector.
-- **Suggested accounts.** While the form's Title matches one of the User's,
-  each Side of the Account picker, and each tab of the Account sheet, opens
-  with up to three Suggested accounts under a Band of their own above the
-  Account types' Bands: the Suggested Band, drawn as an Account type's is,
-  with the same padding and radius, `Suggested` in `body-sm`, semibold, in
-  `text`, led by a 16px sparkle icon in `text`, and tinted `band-suggested`,
-  a touch mintier than `fog`, so it reads as no Account type's. The Accounts under it are drawn as those below -- chips
-  that wrap in the picker, padded 6px above and below, rows in the sheet --
-  with the same radio or checkbox, and a chosen one is shown chosen in both
-  places. The section is gone while `Find an account` holds text, and absent
-  when the Title is empty or matches none. The Suggested Band carries no
-  Balance direction, since it mixes Account types.
-- **Account sheet.** Below `wide` the Accounts leave the form
-  and open `Choose accounts` as a modal dialog rising from the foot of the page
-  to 64px below its top, on the `ground` over a `ground-dark` scrim at 60%. In
-  Multi-line mode each Side opens it with `Add debit account` or
-  `Add credit account`, a text button in the Side's colour after a `+`. In
-  Two-line mode each Side's row is itself one full-width button, named
-  `Choose debit account` or `Choose credit account`: the Side in `label` and the
-  Side's colour, then `Choose an account`, semibold and in the Side's colour,
-  while it has none, or the Account's name, semibold, led by its Tile and
-  followed by its Balance direction as an Entry line's, and a chevron icon at
-  the row's end once it has one. From `wide` up the row is not a button and
-  shows the chosen Account the same way. A `surface` bar holds the sheet's title and, in
-  Multi-line mode, `Done`, a primary button, or in Two-line mode the close
-  icon, as the Date presets sheet's bar is; below it Debit and Credit are tabs drawn as
-  the Date presets sheet's, then a `Find an account` search field, then the
-  shown Side's Accounts grouped by Account type in that Side's order, as the
-  Account picker's, narrowed to those whose name
-  holds the text typed, or `No account matches` and the text when none does.
-  Each Account type is a Band, padded 6px 8px, carrying the type's Balance
-  direction for the shown Side at its right edge as the Account picker's does,
-  and each Account is a row 32px tall; a chosen one is tinted `accent` at 15% and semibold. An
-  Account group's name, semibold, follows the folder icon, 14px in
-  `text-muted`, and its Accounts hang from it by tree connectors as in the
-  Accounts section: `├` before each but the last shown, `└` before the last
-  shown, so Accounts that `Find an account` or the Entry's day leave out draw
-  none.
-  The tab names the Side, so no Side heading is shown above the Accounts, though
-  each column from `wide` up keeps one. In Two-line mode, choosing an Account
-  on one Side while the other has none shows the other Side's tab, and a choice
-  that leaves both Sides with an Account closes the sheet; in Multi-line mode
-  ticking an Account keeps the tab. A touch swipe across the Accounts shows
-  the neighbouring tab, left for the next and right for the previous, as a tap
-  on it does: it must move at least 48px across and at least 1.5 times as far
-  across as down, start more than 24px from either edge of the screen, and
-  start off the tab strip, the bar and any field that takes text, `Find an
-  account` included. A swipe that starts on an Account switches without
-  choosing it, and nothing happens past either end or where the tab strip is
-  hidden. Every change of shown tab while the panels are showing, by swipe, tap,
-  arrow key or the form's own rules, slides the incoming panel in over 200ms,
-  ease-out, from the side its tab lies on, the left for an earlier tab and the
-  right for a later one, with no finger tracking and the outgoing panel hiding
-  at once, and with no motion under `prefers-reduced-motion: reduce`. Opening
-  the sheet on a Side other than the one it was left on shows that tab with no
-  slide. `Done` or the close icon, Escape or a click on the scrim closes it, and
-  focus returns to the button that opened it.
-- **Entry form grid.** From `wide` up the entry form and the Account picker
-  sit side by side, 24px apart: as two equal columns below `split`, and from
-  `split` up the entry form in a fixed 400px column with the picker taking the
-  rest. Wherever the form names a Side, the name is in `label` and the Side's
-  colour.
-- **Date, Title and Memo.** From `wide` up Date and Title share one row: Date
-  in a 148px column, Title filling the rest. Below `wide` they wrap, Date at its
-  own width and Title growing beside it. Memo takes the next row at full width.
-  Their labels are medium, in `text-muted`.
-- **Title suggestions.** Title is a combobox, in the entry form, Edit entry
-  and Entry search's Title criterion alike: clicked, typed in or opened with
-  the arrow keys, it lists the User's Titles containing the typed text, in
-  `body-dense`, just below the field and exactly as wide. The list is a
-  `surface` panel with a `border` edge, the `control` radius and no shadow,
-  scrolling past 240px. An option under the pointer, and the one the arrow keys
-  reach, is tinted `surface-hover`. Choosing one, by click or Enter, fills the
-  field and closes the list; Escape closes it alone. Nothing is listed when no
-  Title matches. Enter and Escape pressed while an input method is composing
-  finish the text and nothing else, in Edit entry too, whose dialog they never
-  close.
-- **Account combobox.** Entry search's Account criterion is a combobox that
-  takes an Account and nothing else, sharing the Title combobox's keys and its
-  list's look, at every width. Clicked, typed in or opened with the arrow keys,
-  it lists the Accounts whose names hold the typed text by Typed match, every
-  one while the field is empty, flat in the Chart of accounts' order with ended
-  Accounts last. Each option leads with its Account type's Tile, and is named
-  its Account name then its Account type's name.
-  When nothing matches, the list says `No account matches` in `text-muted`.
-  Choosing fills the field with the name and submits the Account's id. The
-  field showing a chosen Account leads with its Tile, inset 8px, and while an
-  Account is chosen a bare Icon button holding the close icon, named `Clear
-  account`, sits at its right end and returns it to empty. Empty, the field
-  reads `Any account`. Opening it with an Account shown selects the name.
-  Escape closes the list keeping the text, and with the list closed puts back
-  the last chosen Account's name, or empties the field. Typed text settles when
-  the field loses focus and when the form is submitted: empty or only spaces,
-  it is Any account; an Account's exact name, ignoring case, is that Account
-  even when other names contain it; otherwise text Typed match finds in exactly
-  one name is that Account. A settled Account fills the field with its full
-  name. Any other text stays as typed, and the browser refuses the search,
-  focusing the field and showing `Choose an account from the list, or clear the
-  field to search every account.`, with no inline error.
-- **Entry form dividers.** In both Entry form modes a 2px rule in the Side's
-  colour sits above each Side: above its row, padded 12px above and below, in
-  Two-line mode, above its block
-  in Multi-line mode. In Multi-line mode the lines of one Side have no rule
-  between them, and a dashed `border` hairline sits above the Side's total,
-  below its `+ Add … account`; from `wide` up, where that button is not shown,
-  a Side with no line draws no dashed rule above its total. A 3px double rule
-  in `text` sits above the Difference row.
-- **Amount field.** In both Entry form modes no visible label and no
-  placeholder: its accessible name is `Amount`.
-- **Multi-line line.** Each Side's block is headed once by the Side, in
-  `label` and the Side's colour, and its lines name no Side. Two columns at all
-  widths, about 6:4, the Account's the wider: the left holds the Account name,
-  semibold, led by its Tile and followed by the line's Balance direction as an
-  Entry line's; the right holds the amount field and, beside it, the Remove button.
-  In either Entry form mode a chosen Account is named by its Side and the
-  message an Entry line is named by, as `Debit Mortgage, Liabilities, Decrease`,
-  so the direction changes with the Side.
-- **Line not active on the day.** In either Entry form mode an Account not
-  active on the Entry's day stays in the form, and below its Account name
-  `Not active on this day` in `body-dense` and `warning`, with a Help tip whose
-  `Settings` links there. In Multi-line mode the line keeps its amount and
-  counts in neither Side's total nor the Difference; in Two-line mode the
-  Account keeps its slot, the mark aligned with its name. Choosing a day on
-  which the Account is active clears the mark. While one is shown, the submit
-  posts or saves nothing: the refusal below the submit, in place of any earlier
-  one, names the first such Account, debits first, and every input is kept.
-  Each refusal opens with `The entry was not added.` in the entry form, or
-  `The entry was not saved.` in Edit entry. The two modes differ only in the
-  way out they name, since Two-line mode has no line to remove:
+### Primary button
 
-  | Mode            | Help tip | Refusal, after its opening |
-  | --------------- | -------- | -------------------------- |
-  | Multi-line mode | `<Account> can be used only within its active period. Change the day, remove the line, or change the period in Settings.` | `<Side> <Account> is not active on this day. Remove that line, or choose a day on which its account is active.` |
-  | Two-line mode   | `<Account> can be used only within its active period. Change the day, choose another account, or change the period in Settings.` | `<Account> is not active on this day. Choose another account, or choose a day on which it is active.` |
+`accent` fill with `text`. White on mint reads 2.0:1 and
+is never used. It is kept for a page's main action: the entry form's submit,
+Entry search's submit and the Landing page's Get started. Every other button on a light ground is
+secondary, except the Google sign-in button, the danger button and the bare
+icon buttons named below. It is 36px tall, as an Input is, so it stands as
+tall as the Input it sits beside: Entry search's submit beside the memo
+field, and the entry form's submit beside the amount field in Two-line mode.
+A transparent edge as wide as an Input's border keeps its text where a
+secondary button's sits. The one exception to its height is the Landing
+page's Get started, 48px tall in `body` with 24px at its sides.
 
-  Removing that line, choosing another Account or any change of day clears the
-  refusal, and only a submit shows it again. The mark is the form's one message
-  about it, in an edited Entry too.
-- **Needs Multi-line mode.** In Two-line mode, choosing a Title whose last
-  Entry has more than one line on a Side while the lines are empty fills
-  nothing, and under the Title field `Needs Multi-line mode` in `body-dense`
-  and `warning`, with a Help tip: `The last Entry titled <Title> has more than
-  one line on a Side, so nothing was filled in. Choose a debit and a credit
-  account to write this Entry yourself, or change the Entry form mode in
-  Settings to fill every line.`, its `Settings` linking there. Typing in the
-  Title field or choosing another Title clears it.
-- **Multi-line totals.** At every width each Side ends with its own total,
-  `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
-  in `figure` on the line grid, right-aligned with the lines' amounts and
-  leaving the Remove button's column empty. Below both Sides the Difference row
-  holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
-  right after it the secondary button `Fill difference`, on the left, and
-  `Add entry` on the right, with a refusal below them. `Fill difference` is
-  shown at every width and disabled unless there is a Difference fill. The
-  amount is in `warning` and medium while it is not 0, and in `text`, plain and
-  with no word beside it, at 0. When the amounts add up to more than an amount can hold, the
-  `danger` message takes the Difference's place, `Fill difference` after it,
-  and neither Side shows a total.
-- **Remove button.** A bare × icon in `text-muted`, `text` under the pointer,
-  with no fill and no border, named `Remove`, on each Multi-line line: 32px
-  wide below `wide` and 24px from `wide` up, as tall as the amount field, 36px.
-- **Help tip.** A bare question-mark icon, 24px square, in `text-muted` and
-  `text` under the pointer, right after its message. Its panel opens just
-  below the message's row, aligned with its start, 256px wide. It keeps a
-  24px gutter from each edge of the screen, scrollbar excluded: never wider
-  than the screen less 48px, and a panel that would run past the right gutter
-  shifts left by as much, never past the left one. It is a `surface` panel with a `border` edge, the
-  `control` radius and the `lift` shadow, its text `body-dense` in `text`.
-  Escape closes every open Help tip wherever focus is, never the dialog
-  around it, and returns focus to the button only when focus was inside the
-  tip.
-- **Icon button.** A secondary button holding a stroke icon in place of text,
-  with an accessible name: square and 36px, as tall as the Input beside it, as
-  `Choose a period` is.
-- **Danger icon button.** A bare icon button for an action that takes
-  something away, kept off the confirmation it opens: a stroke icon in
-  `danger`, no border, and no fill but a `danger` tint at 10% under the
-  pointer, with an accessible name in place of text. It is sized as the Entry
-  row actions are, 32px square below `wide` and 28px from `wide` up. It is a
-  Connection's `Revoke <client name>`, an unlink icon, in the Connections
-  section.
-- **Entries list.** The same in Entries and in Entry
-  search. Its panel shows no `Entries` heading, which is visually hidden, not
-  removed, so the region is still named `Entries`. A full-width `border`
-  hairline parts each Entry from the one above; the first has none and starts
-  4px below the panel's padding. Each Entry is padded 16px above and below and
-  reaches the panel's edges, as `PANEL_BLEED` does, and under the pointer it is
-  tinted `surface-hover`. The list lays itself out by its own width, not the
-  window's: the `list` container width, 40rem of the list, decides how an
-  Entry's top and its lines are laid out, and no viewport breakpoint does. Above
-  its lines an Entry shows the date in `date` and `text-muted`, the Title, when
-  it has one, semibold in `text`, the memo Regular in `text-muted`, the Entry's
-  total in `figure`, medium, and the row actions. From 40rem these are one row:
-  the date, then the Title and memo filling the space and wrapping together,
-  then the total, then the actions; the date, the total and the actions keep
-  their place on the first line while the text grows downward between them.
-  Below 40rem they take three rows: the date with the actions at the right; the
-  Title with the total at the right, or the total alone at the right when there
-  is no Title; and the memo across the full width, a row that is absent when
-  there is no memo. Below them an Entry's lines are laid out detailed or
-  compact. Detailed, every Entry alike whatever its line count, each Side is
-  headed by the Side in `label` and the Side's colour over a 1.5px rule in that
-  colour. From 40rem every Entry is detailed and the two Sides are two equal
-  columns, Debit and Credit, Credit's behind a `border` hairline. Below 40rem a
-  detailed Entry stacks them, full width, Credit 8px below Debit with no
-  hairline, so an Account name never shares a narrow column with an amount.
-  Below 40rem every Entry starts compact: Debit and Credit side by side in two
-  equal columns, Debit left, each over its Side's 1.5px rule, Credit's behind a
-  `border` hairline and 8px in from it, and each line shows its Tile, name and
-  arrow but neither its amount nor the Side's name, both kept for assistive
-  technology only. An Entry with more than one line on a Side expands to the
-  detailed layout and collapses back. Its chevron, a button holding a 16px
-  chevron in `text-muted`, `text` under the pointer, sits centred in the
-  Entry's 16px bottom padding, adding no height, pointing down while collapsed
-  and up while expanded; it carries `aria-expanded` and is named for the action
-  and the Entry, by its date and its Title, or its memo when it has none, as
-  `Expand 2026-09-25 Payroll`. A click anywhere on such an Entry toggles it as
-  well, and it shows the pointer cursor, but not a click on a button, a link or
-  a form control, inside a dialog, or one ending a text selection; the chevron
-  is the one keyboard stop. An Entry of one line per Side has no chevron and
-  does not expand, and from 40rem nothing is compact and there is no chevron.
-  Several Entries may be expanded at once. The state lives in the page for its
-  lifetime alone: a width change keeps it, and a reload, a revisit or a new
-  Entry search starts every Entry compact. The change moves, as a view
-  transition over the Entry expansion's timing, both ways: each line glides
-  to its new place, the Side names and the line amounts fade in or out, and
-  the Entries below slide rather than jump, every snapshot anchored at its top
-  left and never stretched. Elements are named for the transition only
-  while it runs, and only those on screen: the Entry, its lines and the
-  Entries on screen below it, so the cost of the change depends on the
-  screen and not on the length of the list, and nothing in the list is named
-  at rest. Under `prefers-reduced-motion: reduce`, or where the browser has
-  no view transitions, the change is instant. Lines are set in
-  `body-dense`. A detailed line is one row, the Account name on the left and its amount on the right in `figure` and the
-  Side's colour, never wrapped or shrunk. The name is led by its
-  Account type's Tile and followed by the line's Balance direction, the 14px
-  arrow, up for `Increase` and down for `Decrease`, in `text-muted`, 6px apart,
-  with no word, no Side colour and no red or green; tile and arrow sit level
-  with the name's first line when it wraps. The arrow is hidden from assistive
-  technology, and the line is named by one message joining the Account's name,
-  its type's name and the direction, as `Mortgage, Liabilities, Decrease`.
-  There is no shared header row: the first Entry's Side names are
-  the table's `Debit` and `Credit` column headers, visually hidden while it is
-  compact, and every later Entry's are hidden from assistive technology.
-- **Entry log control.** Below the last Entry of the Entries list, a secondary
-  button reading `Show more`, 16px under the list. It loads the next Log page by
-  itself when it scrolls into view, and by touch, pointer or keyboard when
-  activated. While loading it is disabled and reads `Loading more entries...`.
-  After a failure it reads `Try again` and loads the same Log page again, and the
-  failure is said below it in the Section error's way: `body-sm` in `danger`. A
-  `role="status"` line, visually hidden except for the failure, announces
-  loading, loaded and failed politely. At the end of the log the button is
-  removed and nothing replaces it. At the Log limit the button is replaced by a
-  message in `body-sm`, 16px under the list, that names the limit and carries a
-  link to Entry search in the `link` style; the status line announces that the
-  limit is reached. After a post, edit or delete the list keeps every Log page
-  it has loaded and rereads them in place; while it does, the button is
-  disabled and reads `Loading more entries...`, even when it would otherwise be
-  absent, and no Log page loads. When the reread fails, the Entries already
-  shown stay, the failure is said below the button as after a failed load, the
-  button reads `Try again` and repeats the reread, and the status line
-  announces the failure.
-- **Income statement tables.** Below the `Statement period` form: `Revenue`,
-  `Expenses` and `Totals`, each table a panel of its own, the panels 16px
-  apart. Below `split` they stack in one column in that order. From `split` up
-  they sit in two equal columns, `Expenses` on the left and `Revenue` on the
-  right, their tops level, and `Totals` sits directly below whichever of the
-  two has fewer rows, in its column, or below `Revenue` when the counts are
-  equal. A section's rows are counted, not measured: each Account row, Account
-  group row and grouped Account row, and its total. The server decides from
-  those counts, so nothing moves after the page loads; the grid has rows
-  `auto 1fr`, the longer section spans both and the shorter one and `Totals`
-  take one each. `Revenue` and `Expenses` open with their type's Band, drawn
-  as the Accounts section's and carrying no Balance direction, 8px above the
-  rows, and each table is named by its type; `Totals` mixes types, so its
-  caption is the panel's title, `PANEL_TITLE`, on the left above the rows. In `body-sm`, each row holds
-  a name on the left, Regular in `text`, and one amount on the right in
-  `figure`, never wrapped; a long name wraps anywhere, so the row stays within
-  the screen at 390px. A `border` hairline parts each row from the one above. A
-  total row -- `Total revenue`, `Total expense`, and `Net income` in `Totals` --
-  is semibold above a 2px `border` rule. A negative amount keeps its minus sign
-  and its colour.
-  Each Account row, Account group row and grouped Account row of `Revenue`,
-  `Expenses`, `Assets` and `Liabilities` carries a second figure after the
-  amount, its Share: right-aligned in a cell only as wide as its table's widest
-  Share, 8px after the amount, in `figure-sm` and `text-muted`, never wrapped,
-  at every width; tables side by side may differ in Share width.
-  It reads with one decimal and a percent sign, and an em dash while its type's
-  total is 0. A total row and the `Totals` panel carry none. Each section table
-  also has a visually hidden header row naming the name, the amount and the
-  Share of that type's total, for assistive technology alone.
-  An Account's name is a link to its Entry search, set as the name is, Regular
-  in `text`, with no underline or accent at rest or under the pointer, only the
-  pointing-hand cursor under it, and the `focus` ring on keyboard focus.
-  An Account group's row holds its name in semibold and its subtotal in
-  medium, weight 500 (`font-medium`), whether expanded or collapsed, and its
-  Accounts follow it, their names indented 16px; their hairlines and amounts
-  are an Account row's. The group's name is one button as wide as its cell,
-  named by the name alone, followed by a 16px chevron in `text-muted`, hidden
-  from assistive technology, pointing down while the group is expanded and
-  right while it is collapsed, with no motion. Pressing it hides or shows the
-  group's Accounts; the group's row and subtotal stay. An Account outside any
-  group has no button.
-- **Assets and liabilities tables.** Use the Income statement tables' styling
-  and placement rule for `Totals`; `Assets` and `Liabilities` open with their
-  types' Bands as `Revenue` and `Expenses` do. Below `split`, stack `Assets`, `Liabilities`
-  and `Totals` in that order. From `split` up, put `Assets` on the left and
-  `Liabilities` on the right; equal row counts place `Totals` below `Liabilities`.
-- **Line chart.** Drawn with Recharts (ADR-0030) in a panel spanning the page,
-  at a fixed height: 320px below `wide`, 384px from `wide` up.
-  Monotone lines, each with a 3px dot on every point in its own colour; under
-  the pointer or keyboard the dot grows to 6.5px with a 3px `surface` outline,
-  popping in over 220ms, ease-out, and instantly under
-  `prefers-reduced-motion: reduce`. A horizontal `border` grid only, a dashed
-  `text-muted` zero line, and axes with no line or tick marks: the y axis in
-  compact amounts, `1.5K`, `10M`, fitted to the values and zero in even steps,
-  each the smallest of 1, 2, 2.5 or 5 times a power of ten that covers a
-  quarter of the span, zero always a tick, and never a single point; the x axis's month labels `YY.MM`, thinned to the width.
-  Both in `text-muted`, in the `label` step's size and weight in IBM Plex
-  Sans, without its capitals. The tooltip is a `surface` card with a `border` edge, `card` radius and
-  `shadow-lift`: the point's name in `date`, then one row per line with a
-  swatch of its stroke, its label in `body-dense` and its value in `figure`, a
-  negative one in `danger`. While the tooltip shows, a vertical
-  `border-control` line marks its point. Below the chart, centred and wrapping,
-  a legend holds one plain button per line, with no border or fill: a swatch
-  of its stroke and its label in `body-dense` and `text`. The button toggles
-  its line and states it with `aria-pressed`; a hidden line's button is
-  `text-muted` at 50% opacity, its swatch in `border-control`. The y axis fits
-  the lines shown, and with none shown it keeps the last fit. Lines never differ by colour alone. A line standing
-  for one Account type takes that type's colour, and a line mixing types takes
-  a colour that is no type's. In the Assets and liabilities trend, Net worth is
-  `accent-text` 3px, total assets `type-asset` and total liabilities
-  `type-liability` dashed, both 2px.
-- **Entry row actions.** At the end of each Entry's first row, after its
-  total, `Edit` and then `Delete` are bare icon buttons, drawn as the Remove
-  button: a stroke icon in `text-muted`, `text` under the pointer, no fill and
-  no border, a pencil for `Edit` and a trash can for `Delete`, each named by
-  its action rather than by text. They are 32px square below `wide` and 28px
-  from `wide` up, and they do not make the row taller than its text. They sit
-  there at every width, in Entries and in Entry search.
-- **Confirmation dialog.** A modal dialog centred on the page over a
-  `ground-dark` scrim at 60%: a `surface` panel with a `border` edge, 400px
-  wide at most and as wide as the 16px page gutter allows below that, padded
-  16px below `wide` and 24px from `wide` up, its parts 16px apart. It holds its
-  title, an `h2` element in the `h2` step, then the thing it asks about between
-  `border` hairlines, then, when the action failed, the refusal in `danger`,
-  then its buttons at the end of the last row: the secondary `Cancel` and the
-  danger button after it. Focus starts on `Cancel`.
-  Escape, `Cancel` or a click on the scrim closes it and changes nothing, and
-  focus returns to the button that opened it; while the action runs both
-  buttons are disabled and the dialog does not close. A picker, list or tip
-  open inside any dialog takes Escape to close itself, and the dialog closes
-  only on the next Escape. It is `Delete entry`,
-  opened by an Entry's `Delete`, whose thing is the Entry's date in `date` and
-  `text-muted`, its Title, when it has one, semibold in `text`, its memo
-  Regular in `text-muted`, and total in `figure`, as its row shows them.
-  It is also `Delete account` and `Delete group`, opened by a row's `Delete`
-  in the Accounts section, with the Account type in `text-muted` below the
-  title and the Account's or group's name, semibold, as the thing.
-  It is also `Revoke connection`, opened by a Connection's
-  `Revoke <client name>` in the
-  Connections section, whose thing is the MCP client's name, semibold, over
-  its redirect host in `text-muted`; its danger button is `Revoke`.
-- **Edit entry dialog.** `Edit entry`, opened by an Entry's `Edit`, holds the
-  entry form filled with the Entry. Below `wide` it is a full-screen modal
-  dialog on the `ground`: a `surface` bar holds
-  its title and a close icon named `Close`, and the form scrolls below it. From
-  `wide` up it is centred over a `ground-dark` scrim at 60%, a `surface` panel
-  with a `border` edge, as wide as the page content -- its edges on the page's
-  56px side gutters, beside the Sidebar, never over it -- and at most as tall
-  as the viewport less 64px, with the same bar on top and the form scrolling inside
-  it, padded 24px, the form and the Account picker side by side as on Entries.
-  The form has no `New entry` heading, since the dialog's title names it, and
-  its submit is a primary button reading `Save`, and `Saving...` while it runs.
-  A refusal shows in place, as the entry form's does, and the dialog stays open
-  with the input. Focus starts on the dialog. Below `wide` the Account sheet opens
-  above it. `Close`, Escape or a click on the scrim closes it at once when the
-  form holds what it opened with, and focus returns to the button that opened
-  it; when the form holds changes, they open `Discard changes` instead.
-- **Account dialog.** `Add account`, `Edit account`, `Add group` and
-  `Edit group` are drawn as a confirmation dialog, opened from the Accounts
-  section. Its first row holds the title and, below it, the Account type in
-  `text-muted`, with a close icon named `Close` at the top right of the panel
-  beside them; the form follows, then the status line, then the last row:
-  `Save`, a primary button reading `Saving...` while it runs, at its end. It
-  has no `Cancel`. Focus starts on Name. Description is a one-line field drawn
-  as Name is, the same height, frame, padding and text position, and Enter in
-  it saves the form as Enter in Name does. The status line is one `status` region
-  in `text-muted` holding one message at a time: the refusal in `danger`, or
-  the confirmation `<name> was added.`. In `Add account` and `Add group` the
-  last row starts with an `Add another` checkbox in `body-sm`. It is unchecked
-  whenever the dialog opens. It is not part of the form, so toggling it alone
-  is no change. `Save` with it checked keeps the dialog open on the same Account
-  type: Name and Description clear, an Account keeps the Group, Active from and
-  Active until it was saved with, focus returns to Name, and the confirmation
-  replaces any refusal. `Edit account` and `Edit group` have no checkbox.
-  `Close`, Escape or a click on the scrim closes it at once when the form holds
-  what it opened with, and focus returns to the button that opened it; when
-  the form holds changes, they open `Discard changes` instead. What it opened
-  with is taken again from the cleared form after each kept-open save. While it
-  saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
-- **Discard changes dialog.** `Discard changes` is a confirmation dialog over
-  `Edit entry` or an Account dialog, whose thing is a sentence saying the
-  changes will be lost, in `body-sm`. `Keep editing` stands where `Cancel` does
-  and takes focus first, and `Discard` is the danger button. `Keep editing`,
-  Escape or a click on its scrim closes it and returns to the edit with the
-  input kept, focus back where it was. `Discard` closes both dialogs, changes
-  nothing, and focus returns to the button that opened the edit.
-- **Link.** `accent-text`, underlined, and `accent-text-hover` under the
-  pointer, except an Account's name in the report tables, which "Income
-  statement tables" describes.
-- **Input.** `surface` fill, `text`, a `border-control` edge, the `control`
-  radius, 36px tall. The spec's component properties have no border colour, so
-  the edge is stated here only. A select is drawn the same. A Day input is a
-  text Input, so it stands as tall as the text Input beside it: the entry
-  form's Date beside Title, and Entry search's From and To. Focused,
-  it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
-- **Sidebar.** Dark: a `ground-dark` ground and `text-on-dark` text, 232px
-  wide from `wide` up, padded 20px above, 16px below and 12px at the sides. The
-  logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
-  below it before the links. Each link, 2px from the next, leads with an 18px
-  stroke icon 10px before its text and is padded 8px by 10px with the `control`
-  radius: `Entries` a list, `Entry search` a magnifier, `Income statement` a
-  sheet, `Settings` sliders. An
-  idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
-  `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
-  weight on `ground-dark-raised`, its icon in `accent`. No link carries a
-  coloured edge. Sign out sits at the foot, below a `ground-dark-raised`
-  hairline with 12px above it; from `wide` up the Sidebar is as
-  tall as the viewport and stays in place as the page scrolls. Below `wide` it is
-  a drawer: the Top bar, 56px tall, holds `Menu` at its left and the logo after
-  it, and `Menu` opens the Sidebar as a modal dialog on the page's left edge over
-  a `ground-dark` scrim at 60%, with the same logo, links and Sign out.
-  The Top bar's logo hides while it is open, so one logo shows. The Top bar is
-  fixed to the top of the viewport and drawn over the page, which keeps its
-  56px free above its content, so showing or hiding the bar never shifts the
-  content. It is shown while the page is scrolled no more than its height;
-  past that, a downward scroll hides it and any upward scroll shows it, with no
-  distance threshold, and a scroll position outside the page's range, as the
-  iOS overscroll bounce reports, changes nothing. Focus reaching `Menu`, or
-  anything else in the Top bar, shows it at once. It hides and shows by sliding
-  vertically past the top edge over 200ms, ease-out, both ways, without a fade,
-  and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
-  slide, the Entry expansion in the Entries list, the Landing page's opening
-  Entry and the Line chart's dot pop are the design's only motion. The Entry
-  expansion and the opening Entry share the Entry expansion's timing; the Top
-  bar, the sheet tabs' slide and the dot pop each state their own. Focus starts
-  on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
-  or following a link closes it, and focus returns to `Menu`.
-- **Focus.** A 2px ring on every focusable element: `focus` on a light ground,
-  `focus-on-dark` on a dark one, 2px outside its edge. A focused Input adds a
-  3px `accent` halo at 25%, `ring-3 ring-accent/25`, around its edge and under
-  the ring. The halo is decoration beside the ring, which alone carries the focus,
-  so it has no contrast pair.
-- **Pointer.** Every enabled control a click acts on shows the pointer cursor:
-  a button, a tab, an option of a listbox, a radio or checkbox and the label
-  that wraps one. One base
-  rule in `apps/web/app/globals.css` gives it, so no component sets a cursor of
-  its own. A disabled control keeps the default cursor. Links have the pointer
-  already.
-- **Icons.** Stroke icons in `currentColor`, 2px strokes with round caps and
-  joins on a 24px grid, from `packages/ui`. Each is hidden from assistive
-  technology, so a control holding one is named by its text or its accessible
-  name. The folder icon marks an Account group in the Accounts section and the
-  Account sheet; it is decoration, and the group keeps its name alone. Each
-  Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
-  Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
-  falling line -- decoration too, so the Band is named by its type alone; the
-  Suggested Band leads with a sparkle, a four-point star beside a small plus,
-  and is named `Suggested` alone. Each
-  Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
-  sheet, a wallet, sliders and an exit -- so each is named by its text alone; the
-  magnifier is the Account picker's search icon and the wallet, for Assets and
-  liabilities, the Assets Band's icon, each at 18px rather than 16px.
-- **Skeleton.** The stand-in a section shows until its data arrives. Its blocks
-  are `skeleton` (`fog`) with the `control` radius, laid out in the section's
-  own frame: the panel, the table header, the row height and the field layout
-  it will have, so the content takes its place without the page moving. Where
-  the count is unknown it draws three rows. A statement table's row draws a
-  name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
-  nothing to the motion list and has no reduced-motion variant. The section
-  carries `aria-busy` and holds one visually hidden `role="status"` message
-  naming what is loading; every block is hidden from assistive technology.
-- **Section error.** What a section shows when its data could not be read: the
-  section's name in `body-sm`, semibold, one shared message in `danger`, and a
-  secondary `Try again` button that reads the page again. It stands in the
-  section's place, so the rest of the page keeps working.
+### Secondary button
+
+`surface` fill, `text`, a `border-control` edge, 36px
+tall.
+
+### Danger button
+
+`danger` fill, `surface` text, semibold, 36px tall, with
+a transparent edge as wide as a secondary button's, so the two stand the same
+height side by side. It is kept for the action a confirmation dialog asks
+about when that action takes something away: `Delete` in `Delete entry`,
+`Delete account` and `Delete group`, `Revoke` in `Revoke connection`, and
+`Discard` in `Discard changes`.
+
+### Google sign-in button
+
+"Sign in with Google" follows Google's sign-in
+branding rather than the primary button: a `surface` fill, `text`, a
+`border-google` edge, 40px tall and as wide as the Sign in card, with Google's
+four-colour G, 18px, before its text, and the `control` radius. It keeps
+Google's 40px rather than the 36px of the app's own controls. The G is hidden from assistive
+technology, so the button's name is its text alone.
+
+### Sign in card
+
+The sign-in page's one panel, centred on the `ground` both
+ways. It is the panel's `surface` fill and `border` edge, as `SIGN_IN_CARD`
+in `packages/ui` draws it, with the `card` radius, the `lift-card` shadow and
+roomier padding: 400px wide and 40px of padding from `wide` up; below `wide`
+as wide as the page gutter allows, with 28px above and below and 20px at the
+sides. Inside, 24px apart: the stacked Lockup, the `Sign in` heading (an `h1`
+element set in the `h2` step, centred), the failure line when sign-in failed,
+centred, the Google sign-in button, and, where test sign-in is offered, the
+`Test sign-in` form below a dashed `border` rule with 20px above it.
+
+### Language switch
+
+On `/sign-in`, centred 16px below the Sign in card, and
+in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
+pointer: a 16px globe icon, never a flag, 6px before `Language` in the
+page's Language, which is its accessible name. It opens a menu above it,
+except in the dark variant, whose menu opens below it: a
+`surface` fill, a `border` edge and the `control` radius, at least 160px wide,
+with no shadow. The menu lists each Language in itself -- English, 한국어,
+日本語 -- in that order whatever the page's Language, each a row 36px tall in
+`body-sm`, tinted `surface-hover` under the pointer or focus. The current one
+is semibold, with a 16px check in `accent-text` before it; the others keep
+the check's space empty, so the names line up. Opening the menu focuses the
+current Language; the arrow keys, Home and End move between them, Enter or a
+click chooses one, and Escape or a click outside closes it. Choosing writes
+the browser's Language and renders the page again in it. Its dark variant
+keeps the same button and menu, its text in `text-muted-on-dark`, and under
+the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
+`focus-on-dark` ring, as the Quiet button on dark is. Its menu sits 4px
+below the button, aligned to its right edge, since the header has no room
+above it.
+
+### Quiet button on dark
+
+No fill and no border: `text-muted-on-dark` text,
+and under the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
+`control` radius and the `focus-on-dark` ring. It is Sign out in the Sidebar:
+an 18px exit icon in `currentColor` 10px before its text, padded 8px by 10px
+as a Sidebar link is, and as wide as the Sidebar's links.
+
+### Icon button on dark
+
+No fill and no border: a 40px square holding a
+stroke icon in `text-on-dark`, with the `focus-on-dark` ring and an accessible
+name in place of text. It is `Menu`, a hamburger icon, in the Top bar, where it
+opens the Sidebar drawer.
+
+### Segmented control
+
+A radiogroup drawn as one `surface` strip framed as
+a panel is, `PANEL_FRAME` in `packages/ui`: a `border` edge, the `panel`
+radius and the `lift` shadow, without a panel's padding. Each choice is a
+segment with the `control` radius. Only the chosen segment is
+marked: an `accent` tint at 15%, a 1.5px inset `accent-text` edge beside it,
+and the semibold weight. It is the Entry form mode in
+Settings, where each segment fills an equal share of the strip. From `wide`
+up the strip sits right of its legend and grows to fill the space beside it,
+up to 42rem. The segments are equal height and share three rows: a
+decorative drawing of the mode at the top, its name, and a one-line
+description in `body-dense`, so the names of the two modes line up on one row
+and their descriptions side by side below them. The drawing is
+4px bars with round ends, 72px wide at most: Two-line is two equal bars, one `debit`
+over one `credit`; Multi-line is four of varying length, two `debit` then two
+`credit`.
+It is also the Language in Settings, in the row below the Entry form mode:
+three equal segments, each the Language's name in itself -- English, 한국어,
+日本語 -- centred, in that order whatever the page's Language, with no
+drawing and no description. Choosing a Language renders the page in it at
+once.
+Choosing a mode or a Language saves it silently, as the Accounts section
+saves: no confirmation shows. A refused save puts the earlier choice back and
+shows the refusal in `danger` below the strip.
+
+### Settings row
+
+Settings' rows sit on the page ground, not in a panel:
+each setting is a row between
+`border` hairlines, padded 20px above and below, its name on the left and its
+control on the right, and stacked below `wide`.
+
+### Accounts section
+
+The Chart of accounts in Settings, under its
+`Accounts` heading, semibold in `body-sm`, with `Show ended accounts`, a
+checkbox in `body-sm`, at the heading's right. Below them the Account types
+and their rows sit in one list drawn as a panel: a `surface` fill, a `border`
+edge, the `panel` radius and the `lift` shadow, padded as `PANEL` pads. The
+rows are in `body-sm`.
+Each Account type is a Band, padded 8px 12px, with no account count: its
+icon and name, then at the Band's right `+ Account` and `+ Group`, text
+buttons in `accent-text-hover`, since `accent-text` on a type tint falls
+short of 4.5:1, underlined under the pointer, named `Add account` and
+`Add group`. Every row starts with its grip and ends with `Edit` and then
+`Delete`, drawn as the Entry row actions are, and an optional description
+sits under its name in `body-dense` and `text-muted`. An Account group's row holds the
+folder icon, 16px in `text-muted`, between its grip and its name, semibold.
+The Accounts in a group hang from it by tree connectors, a 20px column
+before each Account's grip: `├` before each Account shown but the last, and
+`└` before the last shown, its corner rounded by the `control` radius. The connectors' vertical
+runs under the folder icon's centre and starts below it, never over it. An
+Account outside a group has none, and an empty group draws none. The
+connectors follow the rows shown: with `Show ended accounts` off an ended
+Account is not shown, and the Account above it draws the `└`. An Account
+whose start day is still to come shows `Starts` and that day in `date` and
+`text-muted` after its name. Until the browser knows today, an Account with
+any end day counts as ended.
+
+### Accounts section drag
+
+A grip moves an Account or an Account group.
+While it is dragged, a copy of its row, its grip, name and description on a
+`surface` fill with an `accent` edge, follows the pointer, and the row itself stays in
+place at half opacity; nothing else in the list shifts. A 2px `accent` line
+marks where it will land: across the top of the row it will go before, or
+across the foot of the list it will end. While it would land in an Account
+group, by its heading or in its list, the group is tinted `accent` at 15%
+with a 1px inset `accent` edge. An Account dropped on a group's heading goes
+last in that group, and on the heading's top quarter, at the top level just
+before the group. A 24px drop zone after each Account type's list, not a
+row, takes an Account last at the top level. A drop does not animate.
+Screen readers hear where it would land each time that changes: into a
+group, before a row, or last in an Account type. From the drop until the
+move is saved or refused, the section holds still: its rows, bands and
+`Show ended accounts` are at 60% opacity, every button, grip and the toggle
+is disabled, nothing can be dragged, and the section is `aria-busy`.
+
+### Connections section
+
+The User's Connections in Settings, below the
+Language, under its `Connections` heading, semibold in `body-sm`. With
+Connections, a secondary `+ Add connection`, named `Add connection`, sits at
+the heading's right, and the Connections are a list of panel cards in
+`body-sm`, 12px apart, one column below `wide` and two from `wide` up, most
+recently created first. A card holds, 12px apart: the MCP client's name,
+semibold and wrapping anywhere, over the host of the redirect the User
+approved, in `text-muted` and breaking anywhere, with a Danger icon button
+named `Revoke <client name>` at their right; its scopes as chips in the
+consent page's words, each a `control`-radius box in `body-dense` with an
+edge of its own colour, `Post entries` in `accent-text` and
+`Read your books` in `text-muted` on a `border` edge; and `Created` and
+`Last used` in `text-muted`, each with its day in `date`, in the browser's
+time zone. With no Connection the
+section holds an empty-state panel instead, its text centred in `body-sm`: a
+semibold line, one short sentence in `text-muted` saying that an AI
+application reads the books and posts Entries, and a primary
+`Start connecting`.
+
+### Connection dialog
+
+`Connect an AI application`, opened by
+`Start connecting` or `+ Add connection`. Below `wide` it is a sheet on the
+`surface` rising from the foot of the screen over a `ground-dark` scrim at
+60%, its top corners rounded, as tall as its content and at most the viewport
+less 64px; from `wide` up it is centred over the same scrim, a `surface`
+panel with a `border` edge, 560px wide at most. A `surface` bar holds its
+title and a close icon named `Close`, and below it three numbered steps in
+`body-sm` scroll, each with a semibold title: `Copy the MCP URL`,
+`Add it to your application` and `Sign in and approve`. The second step holds
+a tab strip, `Claude` and `ChatGPT`, drawn as the segment strip of the
+Settings choices: the shown tab semibold in the chosen segment's tint and
+ring, the other in `text-muted`. It opens on `Claude` every time, the left
+and right arrow keys move between the tabs, a touch swipe across the panel
+moves between them as the Account sheet's does, the incoming panel sliding in
+as the Account picker's does, while a mouse drag, selecting a command
+included, never does, and the panel below the strip holds the shown client's
+guidance in short groups 16px apart, each ending in a link to that vendor's
+own help, opening in a new tab. `Claude` has two: add the MCP URL as a custom
+connector in claude.ai or the desktop app; and in Claude Code, run `claude mcp
+add --transport http credebi <MCP URL>`, then authenticate from `/mcp`, the
+command in a `control`-radius box on the `ground` with a `border` edge, in the
+sans face, wrapping anywhere. `ChatGPT` has one: turn on developer mode under
+Apps in its settings, create an app with the MCP URL and choose OAuth. The
+guidance names as few of the vendor's menus as it can, and no other client.
+The last step says in `text-muted` that the application opens a Credebi page
+to sign in, review and approve, after which the Connection appears in the
+list. `Close`, Escape or a click on the scrim closes it, and focus returns to
+the button that opened it. It remembers nothing between openings.
+
+### MCP URL field
+
+The first step's read-only field, drawn as a control in
+the sans face, not `figure` or `date`, wrapping anywhere and as tall as its
+text, so a long MCP URL shows whole at any width. A secondary `Copy` sits at
+its right. Pressed, it puts the MCP URL on the clipboard and reads `Copied`
+for two seconds, counted afresh on each press, and a polite status line
+below the field, in `body-sm` and `text-muted`, says the MCP URL was copied.
+When the browser refuses the clipboard, the field's text is selected and the
+status line asks the User to copy it themselves, said again on each refused
+press.
+
+### Entry search form
+
+After From and To come Account, Title and Memo, in
+that order, then the submit. Account is as wide as a closed select of its
+choices would be, sized by the widest of `Any account` and the Account
+names, and never wider than the row. From `wide` up Title, Memo and the
+submit are one group, at least 320px wide, that wraps below the other
+fields as a whole, so the submit stays on Title's row and an open Title
+list does not cover it. Title and Memo share the group's spare width. Title
+is the search form's field size, `body-sm` with a plain label, as its
+neighbours are, and offers the same Title suggestions as the entry form.
+
+### Date presets
+
+One secondary button, holding a bolt icon, not a calendar,
+so that the only calendar on a range form is each field's own, and the name
+of the Applied preset, or the text `Choose a period` when none applies, sits beside From and To on every width, on Entry
+search, the Income statement's `Statement period` form and the Assets and
+liabilities trend's `Trend range` form. A long name is truncated on the
+button, and its whole name is the button's accessible name. Below `wide` the
+button is narrow, 40px wide, and shows the bolt icon alone, its visible label
+truncated away, so From and To keep their width; the whole name stays its
+accessible name. It
+opens the picker by click, tap, Enter or Space, never by hover. From `wide`
+up the picker is a popover 6px under the button, a `surface` panel with a
+`border` edge and no shadow; below `wide` it is a compact sheet rising from
+the foot of the page on the `ground`, a `surface` bar holding `Choose a
+period` and a close icon, so the page above it stays in view and does not scroll while the sheet is
+open. Four tabs run
+the picker's full width, `Year`, `Quarter`, `Month` and `Relative`, the shown
+one underlined in `accent` and set in `accent-text`, semibold. The picker
+opens on the Applied preset's tab, on the year page or year that holds it;
+with no Applied preset it opens on the tab of the last preset chosen on that
+screen, which the browser's local storage keeps under one key per screen
+holding only the category, written when a preset is chosen and never on
+browsing or dismissal; with nothing remembered, an unknown value or storage
+unavailable it opens on `Month` without an error. A touch swipe across the choices moves one tab, as a swipe
+does in the Account sheet, the incoming panel sliding in as the Account
+picker's does, and never wraps from `Relative` to `Year` or back. Nothing
+scrolls. `Year` shows twelve years in rows of four, between a `Previous` and
+a `Next` chevron, paging by twelve years from 0001 to 9999. `Quarter` and
+`Month` follow the Month input's grid: one year between a `Previous year` and
+a `Next year` chevron, then the four quarters or the twelve months in rows of
+four, each named in full as `Q2 2026` or `Jun 2026` and showing `Q2` or
+`Jun`. `Relative` is a matrix: three columns, `Last`, `Around` and `Next` in that
+order, under column headers set in `text-muted`, and a row for each length,
+each row headed by its length for assistive technology, with no empty cell.
+Each cell is a whole preset named in full, such as `Last 6 months` or
+`±6 months`. The picker marks the Applied preset, and only it, on
+`surface-chosen` and as pressed to assistive technology. The year, quarter and month that hold today, the
+Current period, each carry a small dot in `accent` at the top right of the
+choice, in place of any underline, and a hidden label that names them as the
+current year, quarter or month; a Relative choice never does. A Current
+period that is also the Applied preset shows both the dot and
+`surface-chosen`. Arrows move across the tabs and across
+the choices of `Year`, `Quarter`, `Month` and `Relative`, the matrix moving a
+row with Up and Down. In the popover and in the sheet Tab
+and Shift+Tab stay within it, while the page behind the sheet stays tappable
+to dismiss it. Choosing a choice fills From and To, submits the form and closes
+the picker; moving between tabs, years and pages changes nothing. Escape, a
+click or tap outside, or the close icon closes it without choosing, and focus
+returns to the button. On the trend a choice fills From month and To month
+with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36 months, each
+counting the current month. Entry search and the Income statement have rows of
+1, 3, 6, 12, 24 and 36 months.
+
+### Account picker
+
+From `wide` up the Accounts to choose from sit right of
+the entry form in a `ground` panel with a `border` edge, the `panel` radius
+and the `lift` shadow. At its top a
+`surface` strip holds a `Find an account` search field with a search icon
+inside its start, on the `ground` with a transparent edge rather than an
+Input's, narrowing both Sides as the Account sheet's does, with the
+same `No account matches` line. From `wide` to below `split` one Side is
+shown at a time under `Debit` and `Credit` tabs, drawn as the Account sheet's
+but with the shown tab underlined and set in its Side's colour. In Two-line
+mode, choosing an Account on one Side while the other has none shows the
+other Side's tab, as the Account sheet does; a choice that leaves both Sides
+with an Account keeps the tab, and in Multi-line mode ticking an Account keeps
+it too. A touch swipe across the Accounts switches the tab as the Account
+sheet's does, and from `split` up, where the tab strip is not shown, it
+changes nothing and slides nothing. When a submit
+finds a Side missing its required Account, the first such Side's tab is
+shown, so the browser's message is visible. From `split`
+up there are no tabs and the two Sides sit side by side, Credit's column
+behind a `border` hairline. Each Side is headed by its name in `label` and the
+Side's colour over a 2px rule in that colour. Each Side lists Assets,
+Liabilities and Equity first, in that order, then Revenue and Expenses, the
+one usually posted on that Side first: Debit lists Assets, Liabilities,
+Equity, Expenses, Revenue, and Credit lists Assets, Liabilities, Equity,
+Revenue, Expenses. Only the types move: within
+each, the Accounts and Account groups keep the User's order, a search narrows
+them without reordering, and a type with no Account on the Entry's day stays
+hidden wherever it falls. Everywhere else, the Chart of accounts in Settings
+and Entry search among them, the types keep their usual order. Each Account
+type is a Band inset in the Side's column, padded 6px 8px, carrying at its
+right edge the type's Balance direction for that Side, and its Accounts sit after it as
+chips that wrap, so many Accounts list across rather than down: a chip has no
+fill and a `border` edge, `border-control` under the pointer, and a chosen
+one a `surface-chosen` fill, `accent` at 12%, an `accent-text` edge and
+medium text. Under each Band the Accounts sit in two
+columns, an 84px caption column with 10px after it, and the chips. An Account
+group's name sits in the caption column, medium and in `text-muted`, level
+with the first row of its chips, which wrap beside it; it is a heading over
+its Accounts, not a control. The group is padded 8px above and below and
+bounded by 1px dashed rules across the Side's column, above and below, in
+`border-control` at 55%; two groups that meet share one rule, and a group
+draws none where it meets the edge of its Account type: none above when no
+Account shows between it and the Band, none below when no Account shows
+after it in the type. A search that hides Accounts moves those edges with it. The rules are
+decoration and carry no contrast pair. Ungrouped Accounts, wherever they fall
+in the User's order, are padded 6px above and below, carry no rule and leave
+the caption column empty. An Account type none of whose Account groups
+holds an Account on the Entry's day has no caption column at all: its chips start at the
+Band's edge, padded 6px above and below. A search does not count, so the
+layout holds still while the User types. The picker draws no folder icon and
+no tree connector.
+
+### Suggested accounts
+
+While the form's Title matches one of the User's,
+each Side of the Account picker, and each tab of the Account sheet, opens
+with up to three Suggested accounts under a Band of their own above the
+Account types' Bands: the Suggested Band, drawn as an Account type's is,
+with the same padding and radius, `Suggested` in `body-sm`, semibold, in
+`text`, led by a 16px sparkle icon in `text`, and tinted `band-suggested`,
+a touch mintier than `fog`, so it reads as no Account type's. The Accounts under it are drawn as those below -- chips
+that wrap in the picker, padded 6px above and below, rows in the sheet --
+with the same radio or checkbox, and a chosen one is shown chosen in both
+places. The section is gone while `Find an account` holds text, and absent
+when the Title is empty or matches none. The Suggested Band carries no
+Balance direction, since it mixes Account types.
+
+### Account sheet
+
+Below `wide` the Accounts leave the form
+and open `Choose accounts` as a modal dialog rising from the foot of the page
+to 64px below its top, on the `ground` over a `ground-dark` scrim at 60%. In
+Multi-line mode each Side opens it with `Add debit account` or
+`Add credit account`, a text button in the Side's colour after a `+`. In
+Two-line mode each Side's row is itself one full-width button, named
+`Choose debit account` or `Choose credit account`: the Side in `label` and the
+Side's colour, then `Choose an account`, semibold and in the Side's colour,
+while it has none, or the Account's name, semibold, led by its Tile and
+followed by its Balance direction as an Entry line's, and a chevron icon at
+the row's end once it has one. From `wide` up the row is not a button and
+shows the chosen Account the same way. A `surface` bar holds the sheet's title and, in
+Multi-line mode, `Done`, a primary button, or in Two-line mode the close
+icon, as the Date presets sheet's bar is; below it Debit and Credit are tabs drawn as
+the Date presets sheet's, then a `Find an account` search field, then the
+shown Side's Accounts grouped by Account type in that Side's order, as the
+Account picker's, narrowed to those whose name
+holds the text typed, or `No account matches` and the text when none does.
+Each Account type is a Band, padded 6px 8px, carrying the type's Balance
+direction for the shown Side at its right edge as the Account picker's does,
+and each Account is a row 32px tall; a chosen one is tinted `accent` at 15% and semibold. An
+Account group's name, semibold, follows the folder icon, 14px in
+`text-muted`, and its Accounts hang from it by tree connectors as in the
+Accounts section: `├` before each but the last shown, `└` before the last
+shown, so Accounts that `Find an account` or the Entry's day leave out draw
+none.
+The tab names the Side, so no Side heading is shown above the Accounts, though
+each column from `wide` up keeps one. In Two-line mode, choosing an Account
+on one Side while the other has none shows the other Side's tab, and a choice
+that leaves both Sides with an Account closes the sheet; in Multi-line mode
+ticking an Account keeps the tab. A touch swipe across the Accounts shows
+the neighbouring tab, left for the next and right for the previous, as a tap
+on it does: it must move at least 48px across and at least 1.5 times as far
+across as down, start more than 24px from either edge of the screen, and
+start off the tab strip, the bar and any field that takes text, `Find an
+account` included. A swipe that starts on an Account switches without
+choosing it, and nothing happens past either end or where the tab strip is
+hidden. Every change of shown tab while the panels are showing, by swipe, tap,
+arrow key or the form's own rules, slides the incoming panel in over 200ms,
+ease-out, from the side its tab lies on, the left for an earlier tab and the
+right for a later one, with no finger tracking and the outgoing panel hiding
+at once, and with no motion under `prefers-reduced-motion: reduce`. Opening
+the sheet on a Side other than the one it was left on shows that tab with no
+slide. `Done` or the close icon, Escape or a click on the scrim closes it, and
+focus returns to the button that opened it.
+
+### Entry form grid
+
+From `wide` up the entry form and the Account picker
+sit side by side, 24px apart: as two equal columns below `split`, and from
+`split` up the entry form in a fixed 400px column with the picker taking the
+rest. Wherever the form names a Side, the name is in `label` and the Side's
+colour.
+
+### Date, Title and Memo
+
+From `wide` up Date and Title share one row: Date
+in a 148px column, Title filling the rest. Below `wide` they wrap, Date at its
+own width and Title growing beside it. Memo takes the next row at full width.
+Their labels are medium, in `text-muted`.
+
+### Title suggestions
+
+Title is a combobox, in the entry form, Edit entry
+and Entry search's Title criterion alike: clicked, typed in or opened with
+the arrow keys, it lists the User's Titles containing the typed text, in
+`body-dense`, just below the field and exactly as wide. The list is a
+`surface` panel with a `border` edge, the `control` radius and no shadow,
+scrolling past 240px. An option under the pointer, and the one the arrow keys
+reach, is tinted `surface-hover`. Choosing one, by click or Enter, fills the
+field and closes the list; Escape closes it alone. Nothing is listed when no
+Title matches. Enter and Escape pressed while an input method is composing
+finish the text and nothing else, in Edit entry too, whose dialog they never
+close.
+
+### Account combobox
+
+Entry search's Account criterion is a combobox that
+takes an Account and nothing else, sharing the Title combobox's keys and its
+list's look, at every width. Clicked, typed in or opened with the arrow keys,
+it lists the Accounts whose names hold the typed text by Typed match, every
+one while the field is empty, flat in the Chart of accounts' order with ended
+Accounts last. Each option leads with its Account type's Tile, and is named
+its Account name then its Account type's name.
+When nothing matches, the list says `No account matches` in `text-muted`.
+Choosing fills the field with the name and submits the Account's id. The
+field showing a chosen Account leads with its Tile, inset 8px, and while an
+Account is chosen a bare Icon button holding the close icon, named `Clear
+account`, sits at its right end and returns it to empty. Empty, the field
+reads `Any account`. Opening it with an Account shown selects the name.
+Escape closes the list keeping the text, and with the list closed puts back
+the last chosen Account's name, or empties the field. Typed text settles when
+the field loses focus and when the form is submitted: empty or only spaces,
+it is Any account; an Account's exact name, ignoring case, is that Account
+even when other names contain it; otherwise text Typed match finds in exactly
+one name is that Account. A settled Account fills the field with its full
+name. Any other text stays as typed, and the browser refuses the search,
+focusing the field and showing `Choose an account from the list, or clear the
+field to search every account.`, with no inline error.
+
+### Entry form dividers
+
+In both Entry form modes a 2px rule in the Side's
+colour sits above each Side: above its row, padded 12px above and below, in
+Two-line mode, above its block
+in Multi-line mode. In Multi-line mode the lines of one Side have no rule
+between them, and a dashed `border` hairline sits above the Side's total,
+below its `+ Add … account`; from `wide` up, where that button is not shown,
+a Side with no line draws no dashed rule above its total. A 3px double rule
+in `text` sits above the Difference row.
+
+### Amount field
+
+In both Entry form modes no visible label and no
+placeholder: its accessible name is `Amount`.
+
+### Multi-line line
+
+Each Side's block is headed once by the Side, in
+`label` and the Side's colour, and its lines name no Side. Two columns at all
+widths, about 6:4, the Account's the wider: the left holds the Account name,
+semibold, led by its Tile and followed by the line's Balance direction as an
+Entry line's; the right holds the amount field and, beside it, the Remove button.
+In either Entry form mode a chosen Account is named by its Side and the
+message an Entry line is named by, as `Debit Mortgage, Liabilities, Decrease`,
+so the direction changes with the Side.
+
+### Line not active on the day
+
+In either Entry form mode an Account not
+active on the Entry's day stays in the form, and below its Account name
+`Not active on this day` in `body-dense` and `warning`, with a Help tip whose
+`Settings` links there. In Multi-line mode the line keeps its amount and
+counts in neither Side's total nor the Difference; in Two-line mode the
+Account keeps its slot, the mark aligned with its name. Choosing a day on
+which the Account is active clears the mark. While one is shown, the submit
+posts or saves nothing: the refusal below the submit, in place of any earlier
+one, names the first such Account, debits first, and every input is kept.
+Each refusal opens with `The entry was not added.` in the entry form, or
+`The entry was not saved.` in Edit entry. The two modes differ only in the
+way out they name, since Two-line mode has no line to remove:
+
+| Mode            | Help tip | Refusal, after its opening |
+| --------------- | -------- | -------------------------- |
+| Multi-line mode | `<Account> can be used only within its active period. Change the day, remove the line, or change the period in Settings.` | `<Side> <Account> is not active on this day. Remove that line, or choose a day on which its account is active.` |
+| Two-line mode   | `<Account> can be used only within its active period. Change the day, choose another account, or change the period in Settings.` | `<Account> is not active on this day. Choose another account, or choose a day on which it is active.` |
+
+Removing that line, choosing another Account or any change of day clears the
+refusal, and only a submit shows it again. The mark is the form's one message
+about it, in an edited Entry too.
+
+### Needs Multi-line mode
+
+In Two-line mode, choosing a Title whose last
+Entry has more than one line on a Side while the lines are empty fills
+nothing, and under the Title field `Needs Multi-line mode` in `body-dense`
+and `warning`, with a Help tip: `The last Entry titled <Title> has more than
+one line on a Side, so nothing was filled in. Choose a debit and a credit
+account to write this Entry yourself, or change the Entry form mode in
+Settings to fill every line.`, its `Settings` linking there. Typing in the
+Title field or choosing another Title clears it.
+
+### Multi-line totals
+
+At every width each Side ends with its own total,
+`Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
+in `figure` on the line grid, right-aligned with the lines' amounts and
+leaving the Remove button's column empty. Below both Sides the Difference row
+holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
+right after it the secondary button `Fill difference`, on the left, and
+`Add entry` on the right, with a refusal below them. `Fill difference` is
+shown at every width and disabled unless there is a Difference fill. The
+amount is in `warning` and medium while it is not 0, and in `text`, plain and
+with no word beside it, at 0. When the amounts add up to more than an amount can hold, the
+`danger` message takes the Difference's place, `Fill difference` after it,
+and neither Side shows a total.
+
+### Remove button
+
+A bare × icon in `text-muted`, `text` under the pointer,
+with no fill and no border, named `Remove`, on each Multi-line line: 32px
+wide below `wide` and 24px from `wide` up, as tall as the amount field, 36px.
+
+### Help tip
+
+A bare question-mark icon, 24px square, in `text-muted` and
+`text` under the pointer, right after its message. Its panel opens just
+below the message's row, aligned with its start, 256px wide. It keeps a
+24px gutter from each edge of the screen, scrollbar excluded: never wider
+than the screen less 48px, and a panel that would run past the right gutter
+shifts left by as much, never past the left one. It is a `surface` panel with a `border` edge, the
+`control` radius and the `lift` shadow, its text `body-dense` in `text`.
+Escape closes every open Help tip wherever focus is, never the dialog
+around it, and returns focus to the button only when focus was inside the
+tip.
+
+### Icon button
+
+A secondary button holding a stroke icon in place of text,
+with an accessible name: square and 36px, as tall as the Input beside it, as
+`Choose a period` is.
+
+### Danger icon button
+
+A bare icon button for an action that takes
+something away, kept off the confirmation it opens: a stroke icon in
+`danger`, no border, and no fill but a `danger` tint at 10% under the
+pointer, with an accessible name in place of text. It is sized as the Entry
+row actions are, 32px square below `wide` and 28px from `wide` up. It is a
+Connection's `Revoke <client name>`, an unlink icon, in the Connections
+section.
+
+### Entries list
+
+The same in Entries and in Entry
+search. Its panel shows no `Entries` heading, which is visually hidden, not
+removed, so the region is still named `Entries`. A full-width `border`
+hairline parts each Entry from the one above; the first has none and starts
+4px below the panel's padding. Each Entry is padded 16px above and below and
+reaches the panel's edges, as `PANEL_BLEED` does, and under the pointer it is
+tinted `surface-hover`. The list lays itself out by its own width, not the
+window's: the `list` container width, 40rem of the list, decides how an
+Entry's top and its lines are laid out, and no viewport breakpoint does. Above
+its lines an Entry shows the date in `date` and `text-muted`, the Title, when
+it has one, semibold in `text`, the memo Regular in `text-muted`, the Entry's
+total in `figure`, medium, and the row actions. From 40rem these are one row:
+the date, then the Title and memo filling the space and wrapping together,
+then the total, then the actions; the date, the total and the actions keep
+their place on the first line while the text grows downward between them.
+Below 40rem they take three rows: the date with the actions at the right; the
+Title with the total at the right, or the total alone at the right when there
+is no Title; and the memo across the full width, a row that is absent when
+there is no memo. Below them an Entry's lines are laid out detailed or
+compact. Detailed, every Entry alike whatever its line count, each Side is
+headed by the Side in `label` and the Side's colour over a 1.5px rule in that
+colour. From 40rem every Entry is detailed and the two Sides are two equal
+columns, Debit and Credit, Credit's behind a `border` hairline. Below 40rem a
+detailed Entry stacks them, full width, Credit 8px below Debit with no
+hairline, so an Account name never shares a narrow column with an amount.
+Below 40rem every Entry starts compact: Debit and Credit side by side in two
+equal columns, Debit left, each over its Side's 1.5px rule, Credit's behind a
+`border` hairline and 8px in from it, and each line shows its Tile, name and
+arrow but neither its amount nor the Side's name, both kept for assistive
+technology only. An Entry with more than one line on a Side expands to the
+detailed layout and collapses back. Its chevron, a button holding a 16px
+chevron in `text-muted`, `text` under the pointer, sits centred in the
+Entry's 16px bottom padding, adding no height, pointing down while collapsed
+and up while expanded; it carries `aria-expanded` and is named for the action
+and the Entry, by its date and its Title, or its memo when it has none, as
+`Expand 2026-09-25 Payroll`. A click anywhere on such an Entry toggles it as
+well, and it shows the pointer cursor, but not a click on a button, a link or
+a form control, inside a dialog, or one ending a text selection; the chevron
+is the one keyboard stop. An Entry of one line per Side has no chevron and
+does not expand, and from 40rem nothing is compact and there is no chevron.
+Several Entries may be expanded at once. The state lives in the page for its
+lifetime alone: a width change keeps it, and a reload, a revisit or a new
+Entry search starts every Entry compact. The change moves, as a view
+transition over the Entry expansion's timing, both ways: each line glides
+to its new place, the Side names and the line amounts fade in or out, and
+the Entries below slide rather than jump, every snapshot anchored at its top
+left and never stretched. Elements are named for the transition only
+while it runs, and only those on screen: the Entry, its lines and the
+Entries on screen below it, so the cost of the change depends on the
+screen and not on the length of the list, and nothing in the list is named
+at rest. Under `prefers-reduced-motion: reduce`, or where the browser has
+no view transitions, the change is instant. Lines are set in
+`body-dense`. A detailed line is one row, the Account name on the left and its amount on the right in `figure` and the
+Side's colour, never wrapped or shrunk. The name is led by its
+Account type's Tile and followed by the line's Balance direction, the 14px
+arrow, up for `Increase` and down for `Decrease`, in `text-muted`, 6px apart,
+with no word, no Side colour and no red or green; tile and arrow sit level
+with the name's first line when it wraps. The arrow is hidden from assistive
+technology, and the line is named by one message joining the Account's name,
+its type's name and the direction, as `Mortgage, Liabilities, Decrease`.
+There is no shared header row: the first Entry's Side names are
+the table's `Debit` and `Credit` column headers, visually hidden while it is
+compact, and every later Entry's are hidden from assistive technology.
+
+### Entry log control
+
+Below the last Entry of the Entries list, a secondary
+button reading `Show more`, 16px under the list. It loads the next Log page by
+itself when it scrolls into view, and by touch, pointer or keyboard when
+activated. While loading it is disabled and reads `Loading more entries...`.
+After a failure it reads `Try again` and loads the same Log page again, and the
+failure is said below it in the Section error's way: `body-sm` in `danger`. A
+`role="status"` line, visually hidden except for the failure, announces
+loading, loaded and failed politely. At the end of the log the button is
+removed and nothing replaces it. At the Log limit the button is replaced by a
+message in `body-sm`, 16px under the list, that names the limit and carries a
+link to Entry search in the `link` style; the status line announces that the
+limit is reached. After a post, edit or delete the list keeps every Log page
+it has loaded and rereads them in place; while it does, the button is
+disabled and reads `Loading more entries...`, even when it would otherwise be
+absent, and no Log page loads. When the reread fails, the Entries already
+shown stay, the failure is said below the button as after a failed load, the
+button reads `Try again` and repeats the reread, and the status line
+announces the failure.
+
+### Income statement tables
+
+Below the `Statement period` form: `Revenue`,
+`Expenses` and `Totals`, each table a panel of its own, the panels 16px
+apart. Below `split` they stack in one column in that order. From `split` up
+they sit in two equal columns, `Expenses` on the left and `Revenue` on the
+right, their tops level, and `Totals` sits directly below whichever of the
+two has fewer rows, in its column, or below `Revenue` when the counts are
+equal. A section's rows are counted, not measured: each Account row, Account
+group row and grouped Account row, and its total. The server decides from
+those counts, so nothing moves after the page loads; the grid has rows
+`auto 1fr`, the longer section spans both and the shorter one and `Totals`
+take one each. `Revenue` and `Expenses` open with their type's Band, drawn
+as the Accounts section's and carrying no Balance direction, 8px above the
+rows, and each table is named by its type; `Totals` mixes types, so its
+caption is the panel's title, `PANEL_TITLE`, on the left above the rows. In `body-sm`, each row holds
+a name on the left, Regular in `text`, and one amount on the right in
+`figure`, never wrapped; a long name wraps anywhere, so the row stays within
+the screen at 390px. A `border` hairline parts each row from the one above. A
+total row -- `Total revenue`, `Total expense`, and `Net income` in `Totals` --
+is semibold above a 2px `border` rule. A negative amount keeps its minus sign
+and its colour.
+Each Account row, Account group row and grouped Account row of `Revenue`,
+`Expenses`, `Assets` and `Liabilities` carries a second figure after the
+amount, its Share: right-aligned in a cell only as wide as its table's widest
+Share, 8px after the amount, in `figure-sm` and `text-muted`, never wrapped,
+at every width; tables side by side may differ in Share width.
+It reads with one decimal and a percent sign, and an em dash while its type's
+total is 0. A total row and the `Totals` panel carry none. Each section table
+also has a visually hidden header row naming the name, the amount and the
+Share of that type's total, for assistive technology alone.
+An Account's name is a link to its Entry search, set as the name is, Regular
+in `text`, with no underline or accent at rest or under the pointer, only the
+pointing-hand cursor under it, and the `focus` ring on keyboard focus.
+An Account group's row holds its name in semibold and its subtotal in
+medium, weight 500 (`font-medium`), whether expanded or collapsed, and its
+Accounts follow it, their names indented 16px; their hairlines and amounts
+are an Account row's. The group's name is one button as wide as its cell,
+named by the name alone, followed by a 16px chevron in `text-muted`, hidden
+from assistive technology, pointing down while the group is expanded and
+right while it is collapsed, with no motion. Pressing it hides or shows the
+group's Accounts; the group's row and subtotal stay. An Account outside any
+group has no button.
+
+### Assets and liabilities tables
+
+Use the Income statement tables' styling
+and placement rule for `Totals`; `Assets` and `Liabilities` open with their
+types' Bands as `Revenue` and `Expenses` do. Below `split`, stack `Assets`, `Liabilities`
+and `Totals` in that order. From `split` up, put `Assets` on the left and
+`Liabilities` on the right; equal row counts place `Totals` below `Liabilities`.
+
+### Line chart
+
+Drawn with Recharts (ADR-0030) in a panel spanning the page,
+at a fixed height: 320px below `wide`, 384px from `wide` up.
+Monotone lines, each with a 3px dot on every point in its own colour; under
+the pointer or keyboard the dot grows to 6.5px with a 3px `surface` outline,
+popping in over 220ms, ease-out, and instantly under
+`prefers-reduced-motion: reduce`. A horizontal `border` grid only, a dashed
+`text-muted` zero line, and axes with no line or tick marks: the y axis in
+compact amounts, `1.5K`, `10M`, fitted to the values and zero in even steps,
+each the smallest of 1, 2, 2.5 or 5 times a power of ten that covers a
+quarter of the span, zero always a tick, and never a single point; the x axis's month labels `YY.MM`, thinned to the width.
+Both in `text-muted`, in the `label` step's size and weight in IBM Plex
+Sans, without its capitals. The tooltip is a `surface` card with a `border` edge, `card` radius and
+`shadow-lift`: the point's name in `date`, then one row per line with a
+swatch of its stroke, its label in `body-dense` and its value in `figure`, a
+negative one in `danger`. While the tooltip shows, a vertical
+`border-control` line marks its point. Below the chart, centred and wrapping,
+a legend holds one plain button per line, with no border or fill: a swatch
+of its stroke and its label in `body-dense` and `text`. The button toggles
+its line and states it with `aria-pressed`; a hidden line's button is
+`text-muted` at 50% opacity, its swatch in `border-control`. The y axis fits
+the lines shown, and with none shown it keeps the last fit. Lines never differ by colour alone. A line standing
+for one Account type takes that type's colour, and a line mixing types takes
+a colour that is no type's. In the Assets and liabilities trend, Net worth is
+`accent-text` 3px, total assets `type-asset` and total liabilities
+`type-liability` dashed, both 2px.
+
+### Entry row actions
+
+At the end of each Entry's first row, after its
+total, `Edit` and then `Delete` are bare icon buttons, drawn as the Remove
+button: a stroke icon in `text-muted`, `text` under the pointer, no fill and
+no border, a pencil for `Edit` and a trash can for `Delete`, each named by
+its action rather than by text. They are 32px square below `wide` and 28px
+from `wide` up, and they do not make the row taller than its text. They sit
+there at every width, in Entries and in Entry search.
+
+### Confirmation dialog
+
+A modal dialog centred on the page over a
+`ground-dark` scrim at 60%: a `surface` panel with a `border` edge, 400px
+wide at most and as wide as the 16px page gutter allows below that, padded
+16px below `wide` and 24px from `wide` up, its parts 16px apart. It holds its
+title, an `h2` element in the `h2` step, then the thing it asks about between
+`border` hairlines, then, when the action failed, the refusal in `danger`,
+then its buttons at the end of the last row: the secondary `Cancel` and the
+danger button after it. Focus starts on `Cancel`.
+Escape, `Cancel` or a click on the scrim closes it and changes nothing, and
+focus returns to the button that opened it; while the action runs both
+buttons are disabled and the dialog does not close. A picker, list or tip
+open inside any dialog takes Escape to close itself, and the dialog closes
+only on the next Escape. It is `Delete entry`,
+opened by an Entry's `Delete`, whose thing is the Entry's date in `date` and
+`text-muted`, its Title, when it has one, semibold in `text`, its memo
+Regular in `text-muted`, and total in `figure`, as its row shows them.
+It is also `Delete account` and `Delete group`, opened by a row's `Delete`
+in the Accounts section, with the Account type in `text-muted` below the
+title and the Account's or group's name, semibold, as the thing.
+It is also `Revoke connection`, opened by a Connection's
+`Revoke <client name>` in the
+Connections section, whose thing is the MCP client's name, semibold, over
+its redirect host in `text-muted`; its danger button is `Revoke`.
+
+### Edit entry dialog
+
+`Edit entry`, opened by an Entry's `Edit`, holds the
+entry form filled with the Entry. Below `wide` it is a full-screen modal
+dialog on the `ground`: a `surface` bar holds
+its title and a close icon named `Close`, and the form scrolls below it. From
+`wide` up it is centred over a `ground-dark` scrim at 60%, a `surface` panel
+with a `border` edge, as wide as the page content -- its edges on the page's
+56px side gutters, beside the Sidebar, never over it -- and at most as tall
+as the viewport less 64px, with the same bar on top and the form scrolling inside
+it, padded 24px, the form and the Account picker side by side as on Entries.
+The form has no `New entry` heading, since the dialog's title names it, and
+its submit is a primary button reading `Save`, and `Saving...` while it runs.
+A refusal shows in place, as the entry form's does, and the dialog stays open
+with the input. Focus starts on the dialog. Below `wide` the Account sheet opens
+above it. `Close`, Escape or a click on the scrim closes it at once when the
+form holds what it opened with, and focus returns to the button that opened
+it; when the form holds changes, they open `Discard changes` instead.
+
+### Account dialog
+
+`Add account`, `Edit account`, `Add group` and
+`Edit group` are drawn as a confirmation dialog, opened from the Accounts
+section. Its first row holds the title and, below it, the Account type in
+`text-muted`, with a close icon named `Close` at the top right of the panel
+beside them; the form follows, then the status line, then the last row:
+`Save`, a primary button reading `Saving...` while it runs, at its end. It
+has no `Cancel`. Focus starts on Name. Description is a one-line field drawn
+as Name is, the same height, frame, padding and text position, and Enter in
+it saves the form as Enter in Name does. The status line is one `status` region
+in `text-muted` holding one message at a time: the refusal in `danger`, or
+the confirmation `<name> was added.`. In `Add account` and `Add group` the
+last row starts with an `Add another` checkbox in `body-sm`. It is unchecked
+whenever the dialog opens. It is not part of the form, so toggling it alone
+is no change. `Save` with it checked keeps the dialog open on the same Account
+type: Name and Description clear, an Account keeps the Group, Active from and
+Active until it was saved with, focus returns to Name, and the confirmation
+replaces any refusal. `Edit account` and `Edit group` have no checkbox.
+`Close`, Escape or a click on the scrim closes it at once when the form holds
+what it opened with, and focus returns to the button that opened it; when
+the form holds changes, they open `Discard changes` instead. What it opened
+with is taken again from the cleared form after each kept-open save. While it
+saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
+
+### Discard changes dialog
+
+`Discard changes` is a confirmation dialog over
+`Edit entry` or an Account dialog, whose thing is a sentence saying the
+changes will be lost, in `body-sm`. `Keep editing` stands where `Cancel` does
+and takes focus first, and `Discard` is the danger button. `Keep editing`,
+Escape or a click on its scrim closes it and returns to the edit with the
+input kept, focus back where it was. `Discard` closes both dialogs, changes
+nothing, and focus returns to the button that opened the edit.
+
+### Link
+
+`accent-text`, underlined, and `accent-text-hover` under the
+pointer, except an Account's name in the report tables, which "Income
+statement tables" describes.
+
+### Input
+
+`surface` fill, `text`, a `border-control` edge, the `control`
+radius, 36px tall. The spec's component properties have no border colour, so
+the edge is stated here only. A select is drawn the same. A Day input is a
+text Input, so it stands as tall as the text Input beside it: the entry
+form's Date beside Title, and Entry search's From and To. Focused,
+it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
+
+### Sidebar
+
+Dark: a `ground-dark` ground and `text-on-dark` text, 232px
+wide from `wide` up, padded 20px above, 16px below and 12px at the sides. The
+logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
+below it before the links. Each link, 2px from the next, leads with an 18px
+stroke icon 10px before its text and is padded 8px by 10px with the `control`
+radius: `Entries` a list, `Entry search` a magnifier, `Income statement` a
+sheet, `Settings` sliders. An
+idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
+`ground-dark-hover` fill. The active link is `text-on-dark` in the medium
+weight on `ground-dark-raised`, its icon in `accent`. No link carries a
+coloured edge. Sign out sits at the foot, below a `ground-dark-raised`
+hairline with 12px above it; from `wide` up the Sidebar is as
+tall as the viewport and stays in place as the page scrolls. Below `wide` it is
+a drawer: the Top bar, 56px tall, holds `Menu` at its left and the logo after
+it, and `Menu` opens the Sidebar as a modal dialog on the page's left edge over
+a `ground-dark` scrim at 60%, with the same logo, links and Sign out.
+The Top bar's logo hides while it is open, so one logo shows. The Top bar is
+fixed to the top of the viewport and drawn over the page, which keeps its
+56px free above its content, so showing or hiding the bar never shifts the
+content. It is shown while the page is scrolled no more than its height;
+past that, a downward scroll hides it and any upward scroll shows it, with no
+distance threshold, and a scroll position outside the page's range, as the
+iOS overscroll bounce reports, changes nothing. Focus reaching `Menu`, or
+anything else in the Top bar, shows it at once. It hides and shows by sliding
+vertically past the top edge over 200ms, ease-out, both ways, without a fade,
+and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
+slide, the Entry expansion in the Entries list, the Landing page's opening
+Entry and the Line chart's dot pop are the design's only motion. The Entry
+expansion and the opening Entry share the Entry expansion's timing; the Top
+bar, the sheet tabs' slide and the dot pop each state their own. Focus starts
+on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
+or following a link closes it, and focus returns to `Menu`.
+
+### Focus
+
+A 2px ring on every focusable element: `focus` on a light ground,
+`focus-on-dark` on a dark one, 2px outside its edge. A focused Input adds a
+3px `accent` halo at 25%, `ring-3 ring-accent/25`, around its edge and under
+the ring. The halo is decoration beside the ring, which alone carries the focus,
+so it has no contrast pair.
+
+### Pointer
+
+Every enabled control a click acts on shows the pointer cursor:
+a button, a tab, an option of a listbox, a radio or checkbox and the label
+that wraps one. One base
+rule in `apps/web/app/globals.css` gives it, so no component sets a cursor of
+its own. A disabled control keeps the default cursor. Links have the pointer
+already.
+
+### Icons
+
+Stroke icons in `currentColor`, 2px strokes with round caps and
+joins on a 24px grid, from `packages/ui`. Each is hidden from assistive
+technology, so a control holding one is named by its text or its accessible
+name. The folder icon marks an Account group in the Accounts section and the
+Account sheet; it is decoration, and the group keeps its name alone. Each
+Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
+Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
+falling line -- decoration too, so the Band is named by its type alone; the
+Suggested Band leads with a sparkle, a four-point star beside a small plus,
+and is named `Suggested` alone. Each
+Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
+sheet, a wallet, sliders and an exit -- so each is named by its text alone; the
+magnifier is the Account picker's search icon and the wallet, for Assets and
+liabilities, the Assets Band's icon, each at 18px rather than 16px.
+
+### Skeleton
+
+The stand-in a section shows until its data arrives. Its blocks
+are `skeleton` (`fog`) with the `control` radius, laid out in the section's
+own frame: the panel, the table header, the row height and the field layout
+it will have, so the content takes its place without the page moving. Where
+the count is unknown it draws three rows. A statement table's row draws a
+name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
+nothing to the motion list and has no reduced-motion variant. The section
+carries `aria-busy` and holds one visually hidden `role="status"` message
+naming what is loading; every block is hidden from assistive technology.
+
+### Section error
+
+What a section shows when its data could not be read: the
+section's name in `body-sm`, semibold, one shared message in `danger`, and a
+secondary `Try again` button that reads the page again. It stands in the
+section's place, so the rest of the page keeps working.
 
 ## Logo
 
