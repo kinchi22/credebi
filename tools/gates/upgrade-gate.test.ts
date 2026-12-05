@@ -10,8 +10,10 @@ import {
   languagesOf,
   linesAfterLast,
   pendingAfter,
+  runMarker,
   plan,
   scenariosOf,
+  serverErrorLines,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
@@ -137,8 +139,45 @@ describe('linesAfterLast', () => {
     expect(linesAfterLast('a\nMARK\nb\nMARK\nc\nd', 'MARK')).toBe('c\nd');
   });
 
-  it('keeps everything when the marker never appears', () => {
-    expect(linesAfterLast('a\nb', 'MARK')).toBe('a\nb');
+  it('keeps nothing when the marker never appears', () => {
+    expect(linesAfterLast('a\nb', 'MARK')).toBe('');
+  });
+
+  it('matches a numbered marker exactly', () => {
+    const logs = `x\n${runMarker(1)}\nfrom one\n${runMarker(10)}\nfrom ten`;
+
+    expect(linesAfterLast(logs, runMarker(1))).toBe(`from one\n${runMarker(10)}\nfrom ten`);
+    expect(linesAfterLast(logs, runMarker(10))).toBe('from ten');
+    expect(linesAfterLast('x\n' + runMarker(10) + '\ny', runMarker(1))).toBe('');
+  });
+
+  it('finds a marker inside a logged line', () => {
+    expect(linesAfterLast(`WARNING:  ${runMarker(2)}'; end $$\nnext`, runMarker(2))).toBe('next');
+  });
+});
+
+describe('serverErrorLines', () => {
+  const ok = { status: 0, output: '' };
+  const logs = `ERROR: earlier\nWARNING:  ${runMarker(2)}\nERROR:  bad column\nDETAIL:  more\nLOG: noise`;
+
+  it('keeps the error lines logged after the marker', () => {
+    expect(serverErrorLines(logs, runMarker(2), ok)).toBe('ERROR:  bad column\nDETAIL:  more');
+  });
+
+  it('shows no server lines and says so when the marker write failed', () => {
+    const report = serverErrorLines(logs, runMarker(2), { status: 2, output: 'connection refused' });
+
+    expect(report).toContain('could not be written');
+    expect(report).toContain('connection refused');
+    expect(report).not.toContain('bad column');
+  });
+
+  it('shows no server lines and says so when the marker is not in the log', () => {
+    const report = serverErrorLines(logs, runMarker(3), ok);
+
+    expect(report).toContain('not found in the server log');
+    expect(report).not.toContain('bad column');
+    expect(report).not.toContain('earlier');
   });
 });
 

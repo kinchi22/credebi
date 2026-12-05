@@ -106,10 +106,37 @@ export function journalUpTo(journal: string, tag: string): string {
   return JSON.stringify({ ...(parsed as object), entries: cut < 0 ? all : all.slice(0, cut + 1) }, null, 2);
 }
 
+export const runMarker = (attempt: number): string => `upgrade-head-run-${String(attempt)}`;
+
+const escapeForPattern = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+
+const markerPattern = (marker: string): RegExp => new RegExp(`(?<![\\w-])${escapeForPattern(marker)}(?![\\w-])`);
+
 export function linesAfterLast(text: string, marker: string): string {
+  const pattern = markerPattern(marker);
   const all = text.split('\n');
-  const at = all.findLastIndex((line) => line.includes(marker));
-  return all.slice(at + 1).join('\n');
+  const at = all.findLastIndex((line) => pattern.test(line));
+  return at < 0 ? '' : all.slice(at + 1).join('\n');
+}
+
+export type MarkerWrite = {
+  readonly status: number;
+  readonly output: string;
+};
+
+const SERVER_ERROR = /\b(ERROR|DETAIL|STATEMENT):/;
+
+export function serverErrorLines(logs: string, marker: string, write: MarkerWrite): string {
+  if (write.status !== 0) {
+    return `The run marker could not be written, so no server log lines are shown.\n${write.output.trim()}`;
+  }
+  if (!markerPattern(marker).test(logs)) {
+    return 'The run marker was not found in the server log, so no server log lines are shown.';
+  }
+  return linesAfterLast(logs, marker)
+    .split('\n')
+    .filter((line) => SERVER_ERROR.test(line))
+    .join('\n');
 }
 
 const TAIL_CHARACTERS = 4000;
