@@ -445,6 +445,23 @@ in an owner-reviewed pull request of its own, before its integration pull
 request opens: the conflict is never resolved inside the integration.
 `docs/agents/issue-tracker.md`, "Regenerating a migration", has the procedure.
 
+**Migration safeguards.** What stands between a migration and the owner's books,
+and what is missing. Each gap is a `type:feature` `kind:infra` issue, so
+relaxing the owner's review of migrations waits on evidence. Every database a
+gate migrates is built from `0000` and holds no rows; `pnpm db:drift` and
+`pnpm db:check` keep the generated SQL equal to `schema.ts`.
+
+| Safeguard | Current state | Gap |
+| --------- | ------------- | --- |
+| Upgrade from populated prior schemas | None. `Integration`, `E2E build` and the seeder migrate an empty database; `Migrate preview` runs on whatever the shared Preview database holds. | #1106 |
+| Data preservation | None. The owner's review of the SQL. | #1107 |
+| Journal balance | The domain rejects an unbalanced Entry when it is posted or edited; no database constraint, and no check after a migration. | #1108 |
+| Account balances and net worth, where a migration does not change them by design | None. | #1109 |
+| Referential integrity | Postgres enforces the foreign keys in `schema.ts`, and `db:drift` keeps them equal to the generated SQL; `Hand-written:` SQL is outside the drift check. | #1110 |
+| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty; nothing about a migration. | #1111 |
+| Compatibility with Current Production | The owner's review of the SQL, and step 5 of the release sequence: the read-only `@smoke` specs against Current Production on the migrated schema. | #1112 |
+| Recovery | Fix forward, or Instant Rollback of the deployment (`docs/DEPLOYMENT.md`, "Rollback and incidents"). No documented restore of the production database. | #1113 |
+
 `tools/check-pr-isolation.ts` decides the isolation column from the pull
 request's file list and the two branch names, and the `Spec isolation` job fails
 when both sides moved. It reads a pull request, so it has no local equivalent
