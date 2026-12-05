@@ -127,10 +127,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The checkout is the merge commit, whose first parent is the base branch.
       - name: Upgrade a populated prior schema
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: pnpm test:upgrade --base "origin/$BASE_REF"
+        run: pnpm test:upgrade --base HEAD^1
 
   # Section 6, gate 5. Split out because it is slow and independent of the rest.
   mutation:
