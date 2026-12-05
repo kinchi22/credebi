@@ -84,13 +84,36 @@ commits go with it, without asking, as an Agent worktree is defined in
    too. When the Subagent's worktree is gone by now, dispatch a fresh
    Implementer into a new Agent worktree instead: the answer is already on the
    issue.
-4. **Review.** Inside the Implementer's worktree, run `git fetch origin` and
-   invoke the `code-review` Skill with `origin/<base>`, the pull request's base
-   branch, as the fixed point. The review changes no files, and never checks a
-   branch out in the primary tree. Its inputs are the Task, its Feature's body
-   and that body's test seams: a specs pull request is judged against what they
-   agreed, not against an implementation. Post the report on the pull request as
-   a comment.
+4. **Review.** Inside the Implementer's worktree, run `git fetch origin`. The
+   review changes no files, and never checks a branch out in the primary tree.
+   Its inputs are the Task, its Feature's body and that body's test seams: a
+   specs pull request is judged against what they agreed, not against an
+   implementation. You never review a diff inline, in any round, so its cost
+   stays out of your context across a milestone. Reviewers inherit the
+   session's model; set none. Post the report on the pull request as a comment,
+   headed with the head commit it reviewed, so a resumed loop finds the last
+   reviewed commit on GitHub.
+   - **First review of a pull request.** Invoke the `code-review` Skill with
+     `origin/<base>`, the pull request's base branch, as the fixed point. It
+     runs two fresh reviewers, Standards and Spec.
+   - **Every later round of the same pull request.** Dispatch one fresh
+     reviewer Subagent instead of the `code-review` Skill. Its prompt names the
+     delta, `<last-reviewed-commit>..HEAD` in the Implementer's worktree, where
+     the last reviewed commit is the head recorded in the previous review
+     comment; the original acceptance criteria, which are the Task, its
+     Feature's body and that body's test seams; and the reads to make. It
+     judges the delta on both axes, Standards and Spec, against those criteria.
+     It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
+     `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
+     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
+     The Driver finds each merge of the base since the recorded head with
+     `git log --merges --first-parent <recorded>..HEAD` and names every one in
+     the prompt. The reviewer reviews the Task's own changes on either side of
+     each merge and the merge's conflict resolutions (`git show --remerge-diff
+     <merge>`), and leaves out the changes the base brought in. It returns any of the
+     escalations below, hard violations, requirements missing or wrong, and
+     judgement calls, each reported separately, and the content of the
+     `## Needs owner` section.
 
    **Escalations.** Each of these is a hard stop, never a note:
    - weakened assertions;
