@@ -53,6 +53,22 @@ every pull request into `main` are unchanged. `.github/CODEOWNERS` and
 `Spec correction` job exists, so `e2e/` cannot leave the list with nothing
 protecting it.
 
+## Migration risk scenarios
+
+The categories are in "Migration risk categories" in `docs/ARCHITECTURE.md`.
+Two migrations walked through them:
+
+- *Add a nullable `note` column to `entries`.* A nullable column is additive:
+  existing rows and Current Production, which never reads it, are unaffected.
+  The Driver writes `Additive` in `## Needs owner`. Nothing is escalated, though
+  the owner still reviews the SQL because the path is owned.
+- *Split `accounts.name` into two columns and backfill them, dropping the
+  original.* Dropping a column is destructive and the backfill is a data
+  transformation, so it is owner-required, and Current Production still reads
+  the dropped column. The Driver escalates and stops, naming the category and
+  why. The owner agrees the transformation, compatibility, failure recovery and
+  invariants before it is built.
+
 ## Consequences
 
 - The owner no longer reads a milestone's first specs. A wrong requirement the

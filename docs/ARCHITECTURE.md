@@ -654,6 +654,23 @@ ready, and `Production ready` fails unless it is and step 5 passed. An
 intentional no-migration skip and a skipped or failed prerequisite reach it as
 different values, so a skipped `Apply migrations` is never read as success.
 
+**Migration risk categories.** Every migration pull request is judged on this
+scale, and the Driver names its category in `## Needs owner`, so the owner sees
+the risk before reading the SQL. The categories change no approval rule:
+`packages/db/drizzle/` stays owned (ADR-0038).
+
+| Category | Changes |
+| -------- | ------- |
+| Additive | a new table; a nullable column; an index whose locking is acceptable |
+| Classified by actual impact | a rename; a new constraint; an index with locking risk; a compatibility change |
+| Owner required | a destructive change; a risky type conversion; a backfill or other data transformation; a financial recalculation; a change to user ownership or isolation |
+
+An uncertain classification is owner-required. A change in the middle category
+is judged by what it does to the data and to Current Production, and lands in
+Additive or Owner required accordingly. Before an owner-required migration is
+built, the owner agrees the data transformation, compatibility, failure
+recovery and invariants.
+
 **Migration safeguards.** The owner reviews every migration's SQL, because
 `packages/db/drizzle/` is owned; that is not repeated below. The table lists what
 else stands between a migration and a User's books without a person, and what
