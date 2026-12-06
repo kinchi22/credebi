@@ -162,9 +162,22 @@ commits go with it, without asking, as an Agent worktree is defined in
    requirement missing or wrong. Judgement calls are the Subagent's to take or
    leave, with a reason in the pull request. A question only the owner can
    answer goes to them as in step 3, whenever it arises, and is no review.
-   Reviews are counted per Task, across every pull request it has:
-   - **Reviews 1 to 3.** Send the findings back to the same Subagent and review
-     again.
+   Reviews are counted per Task, across every pull request it has. A round
+   that fixes red required checks, or resolves a conflict with the base, is
+   reviewed as a later round of step 4, and the red checks it fixes are no
+   review.
+   - **Sending a pull request back.** Findings, red required checks and a
+     conflict with the base all go to an open pull request by one route: the
+     same Subagent when it can still be continued in this session, which a
+     resumed loop never can, with its Agent worktree. Otherwise remove the old
+     Agent worktree, when one remains, as `docs/agents/harnesses.md` says for
+     removal and keeping the remote branch, and dispatch a fresh Implementer
+     into a new Agent worktree as in step 2. A fresh Implementer gets the
+     prompt: "Return to pull request #<pr>: <the findings, the failing checks,
+     or: merge the base>. Follow
+     `docs/agents/skills/implement-issue-implementer.md`, `## Returning to an
+     open pull request`."
+   - **Reviews 1 to 3.** Send the findings back and review again.
    - **From review 4 on.** A failing review whose hard finding repeats a kind
      raised by an earlier one -- the same rule broken, however it is worded,
      such as a second reimplementation of something that already exists --
@@ -173,7 +186,7 @@ commits go with it, without asking, as an Agent worktree is defined in
      rebuild takes instead and every hard finding so far, and dispatch a fresh
      Implementer into a new Agent worktree as in step 2. A Task is rebuilt at
      most once. A failing review whose findings are all of new kinds, or one
-     after the rebuild, goes back to the Subagent then building.
+     after the rebuild, is sent back to the one then building.
    - **Review 6** that still fails is a stop.
 6. **Fold in, then ticket the leftovers.** A real problem is behaviour that is
    wrong, a document that contradicts the code or itself, a second source of
@@ -194,34 +207,43 @@ commits go with it, without asking, as an Agent worktree is defined in
    the decision needed. Whether to act on it is decided later, from the issue.
    Link each from the review comment.
 7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
-   --required`). Pull requests merge in the order they pass review with green
-   required checks. Green, with no escalation and no owned path in the diff,
+   --required`). Green, with no escalation and no owned path in the diff,
    merge it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
-   merges the same way, after a passing review and green required checks. A
-   Spec correction waits for the owner. Only once the merge has succeeded,
-   remove the Agent worktree and its local branches as
-   `docs/agents/harnesses.md` says; a failed merge leaves the worktree for step
-   5. A pull request into `main` merges only after the owner's approval
-   (Stops). An escalation, a Spec correction, or an owned path in a pull request
-   into a milestone waits for the owner: that is a stop. Report its
-   `## Needs owner` section, not the diff.
+   merges the same way, after a passing review and green required checks. Only
+   once the merge has succeeded, remove the Agent worktree and its local
+   branches as `docs/agents/harnesses.md` says; a failed merge leaves the
+   worktree for step 5. A pull request into `main` merges only after the
+   owner's approval (Stops), is never brought up to date, and takes no Merge
+   turn, since `main` requires no up-to-date branch.
 
-   **Bring the base in.** A pull request into a milestone is brought up to date
-   before it merges, and every open one after a sibling merges. Run
-   `git fetch origin`, and when
-   `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
-   `gh pr update-branch <pr>`, which merges the base and never rebases. A pull
-   request into `main` needs no update, since `main` requires no up-to-date
-   branch. A clean update is a skipped round of step 4, so the required checks
-   run again and the merge follows. When the update reports a conflict, the
-   Implementer resolves it, as in step 5: the same Subagent only when it can
-   still be continued in this session, which a resumed loop never can. In every
-   other case remove the old Agent worktree as `docs/agents/harnesses.md` says
-   for removal, keeping the remote branch, and dispatch a fresh Implementer into
-   a new Agent worktree. Either gets the prompt: "Merge the base
-   into pull request #<pr>. Follow
-   `docs/agents/skills/implement-issue-implementer.md`." A merge that resolved a
-   conflict is reviewed as a later round of step 4.
+   **Pull requests into a milestone take the Merge turn.** They merge one at a
+   time, and the Driver finishes one before it considers another.
+   - **Ready.** A pull request is ready for the turn when its latest review
+     passes, the commits since the head recorded in that review form a skipped
+     round (step 4), and its required checks are green. Only a ready pull
+     request is ever brought up to date. One still awaiting review or a later
+     round is never touched, and a sibling's merge leaves every other open pull
+     request as it was.
+   - **The turn.** Take the ready pull request whose passing review was posted
+     first, and carry it through. Run `git fetch origin`, and when
+     `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
+     `gh pr update-branch <pr>`, which merges the base and never rebases. Then
+     wait for its required checks and merge it. Until it does, no other pull
+     request into that milestone is brought up to date or merged. The turn ends
+     when it merges, its update conflicts, or a required check turns red.
+   - **A resumed loop** finds a pull request whose only commits since its
+     passing review are base merges with an empty `--remerge-diff` and whose
+     required checks are still running, and carries it through first, before
+     any other.
+   - **Giving up the turn.** A conflict on the update, or a required check red
+     at any time, sends the pull request back as in step 5. It is ready again
+     only once a later round passes, live or resumed, and then waits for the
+     turn like any other.
+   - **The owner's pull requests.** A pull request into a milestone that waits
+     for the owner (an escalation, an owned path or a migration, a Spec
+     correction) is a stop and never takes the turn, so it blocks neither the
+     turn nor the report. The Driver never merges it: the owner brings its base
+     in and merges it, as for a pull request into `main`.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
@@ -282,10 +304,10 @@ specs pull request closes it. For either, open no integration pull request.
 requests into `main` awaiting the owner's approval, and no Task can be
 dispatched: the frontier is empty, no room is left, or a stop halted dispatches.
 It names every stop with its `## Needs owner` section, lists each pull request
-awaiting approval, the integration pull request among them, with its
+awaiting the owner, the integration pull request among them, with its
 `## Needs owner` section, and names every Agent worktree left in place with its
 path. A Feature with no milestone whose Tasks have all merged is reported done.
-The owner merges the pull requests, or resumes the loop with the same
-invocation.
+The owner merges the pull requests, bringing the base into one that targets a
+milestone first, or resumes the loop with the same invocation.
 
 Resuming later is the same invocation. The state is on GitHub.
