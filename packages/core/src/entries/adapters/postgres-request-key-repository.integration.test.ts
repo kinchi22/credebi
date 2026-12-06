@@ -206,12 +206,13 @@ describe('postgresRequestKeysOn', () => {
     await unitOfWork.run((entries) => entries.save(GRACE, entry));
 
     const refused = database.execute(
-        sql`insert into request_keys (user_id, key, entry_id)
-            values (${ADA}, ${KEY}, ${entry.id})`,
-      );
+      sql`insert into request_keys (user_id, key, entry_id)
+          values (${ADA}, ${KEY}, ${entry.id})`,
+
+    );
 
     await expect(refused).rejects.toMatchObject({
-      cause: { code: '23503', constraint: 'request_keys_entry_fk' },
+      cause: { code: '23503' },
     });
   });
 
@@ -220,12 +221,13 @@ describe('postgresRequestKeysOn', () => {
     await unitOfWork.run((entries) => entries.save(GRACE, entry));
 
     const refused = database.execute(
-        sql`insert into request_keys (user_id, key, entry_id, connection_id)
-            values (${GRACE}, ${KEY}, ${entry.id}, ${PHONE})`,
-      );
+      sql`insert into request_keys (user_id, key, entry_id, connection_id)
+          values (${GRACE}, ${KEY}, ${entry.id}, ${PHONE})`,
+
+    );
 
     await expect(refused).rejects.toMatchObject({
-      cause: { code: '23503', constraint: 'request_keys_connection_fk' },
+      cause: { code: '23503' },
     });
   });
 

@@ -1,22 +1,32 @@
-import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
+import { runMigrations } from './integration/postgres-container.ts';
+import { journalUpTo } from './upgrade-report.ts';
 
-const DB_PACKAGE = path.resolve(import.meta.dirname, '..');
-const DRIZZLE_KIT = path.join(DB_PACKAGE, 'node_modules', 'drizzle-kit', 'bin.cjs');
+const DB_PACKAGE = path.resolve(import.meta.dirname, '..', 'packages', 'db');
+
+type Client = {
+  connect(): Promise<void>;
+  query(text: string, values?: readonly string[]): Promise<{ rows: unknown[] }>;
+  end(): Promise<void>;
+};
+const { Client } = createRequire(path.join(DB_PACKAGE, 'package.json'))('pg') as {
+  Client: new (options: { connectionString: string }) => Client;
+};
 const BEFORE_BACKFILL = '0015_entries_entered_at';
 const PROBE_DATABASE = 'entry_lines_user_backfill';
 
-const adminUrl = process.env['TEST_DATABASE_URL'];
-if (adminUrl === undefined) {
+const configuredUrl = process.env['TEST_DATABASE_URL'];
+if (configuredUrl === undefined) {
   throw new Error(
     'TEST_DATABASE_URL is not set. Run integration tests with `pnpm test:integration`, ' +
       'which starts the Postgres container this suite needs.',
   );
 }
+const adminUrl: string = configuredUrl;
 const probeUrl = (() => {
   const url = new URL(adminUrl);
   url.pathname = `/${PROBE_DATABASE}`;
@@ -26,7 +36,7 @@ const probeUrl = (() => {
 const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-backfill-test-'));
 
 async function recreateProbeDatabase(create: boolean): Promise<void> {
-  const admin = new pg.Client({ connectionString: adminUrl });
+  const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`drop database if exists ${PROBE_DATABASE}`);
   if (create) {
@@ -41,26 +51,14 @@ function migrate(out: string): number {
     config,
     `export default { dialect: 'postgresql', out: ${JSON.stringify(out)}, dbCredentials: { url: process.env.DATABASE_URL } };\n`,
   );
-  const result = spawnSync(process.execPath, [DRIZZLE_KIT, 'migrate', '--config', config], {
-    cwd: DB_PACKAGE,
-    env: { ...process.env, DATABASE_URL: probeUrl },
-    encoding: 'utf8',
-  });
-  return result.status ?? -1;
+  return runMigrations(probeUrl, DB_PACKAGE, config).status;
 }
 
 function drizzleFolderUpTo(tag: string): string {
   const folder = path.join(scratch, 'earlier');
   cpSync(path.join(DB_PACKAGE, 'drizzle'), folder, { recursive: true });
   const journalFile = path.join(folder, 'meta', '_journal.json');
-  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as {
-    entries: { tag: string }[];
-  };
-  const cut = journal.entries.findIndex((entry) => entry.tag === tag);
-  writeFileSync(
-    journalFile,
-    JSON.stringify({ ...journal, entries: journal.entries.slice(0, cut + 1) }),
-  );
+  writeFileSync(journalFile, journalUpTo(readFileSync(journalFile, 'utf8'), tag));
   return folder;
 }
 
@@ -81,7 +79,7 @@ describe('the Entry line User backfill', () => {
     await recreateProbeDatabase(true);
     expect(migrate(drizzleFolderUpTo(BEFORE_BACKFILL))).toBe(0);
 
-    const probe = new pg.Client({ connectionString: probeUrl });
+    const probe = new Client({ connectionString: probeUrl });
     await probe.connect();
     for (const [id, email] of [
       [ADA, 'ada@example.com'],
