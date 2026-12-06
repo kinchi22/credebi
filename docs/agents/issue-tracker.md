@@ -44,7 +44,7 @@ states a criterion a spec can state has a milestone like any other.
 
 ## Priority
 
-A Feature and a Bug carry exactly one value of the `Priority` Issue Field, and
+A Feature and a Bug carry at most one value of the `Priority` Issue Field, and
 a Task carries none. Unset means not yet triaged.
 
 | Priority | Meaning |
@@ -57,7 +57,8 @@ a Task carries none. Unset means not yet triaged.
 An agent sets it when it opens a Feature or a Bug, a follow-up or a bug found
 while working included. `to-spec` re-evaluates it every time it runs, and
 changes it when the situation has changed. The agent sets the value it
-proposes, unless the owner names another, without asking. Each set or change
+proposes, unless the owner names another, without asking, an exception to "If
+unsure, ask" in `AGENTS.md`, and the owner corrects it if they disagree. Each set or change
 gets a one-line comment on the issue giving the reason, so the owner and a
 later session can see why and correct it.
 
@@ -74,11 +75,12 @@ a Bug carry none.
 
 It is set when tickets are published, from the Task count. It is set earlier
 only when the count is already known, and otherwise left unset, never guessed.
+Each set or change gets a one-line comment on the issue giving the reason.
 
 ## Field descriptions
 
-The descriptions the account gives the `Kind`, `Priority` and `Effort` fields
-are generic, because the account holds other repositories. This file alone
+The descriptions the account gives the `Kind` and `Priority` fields and their
+options, and the `Effort` field, whose options carry none, are generic, because the account holds other repositories. This file alone
 holds what each value means here. A change to a meaning that a description also
 states changes both.
 
@@ -128,11 +130,11 @@ specs it reads `None: no criterion a spec can state.`
 sub-issue of the Feature, records every blocking edge as a native dependency,
 and sets its Status to Ready, unless it already has a Status past Backlog. The
 Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
-Ready on the same condition. It also sets the Feature's Effort from the Task
-count, Low, Medium or High ("Effort"), with a one-line reason comment, unless
-the Effort is already set to the value the count gives.
+Ready on the same condition. It sets no Effort: once the script has run, set the
+Feature's Effort from the Task count with `set-effort`, with its one-line reason
+comment ("Effort"), unless it is already set to the value the count gives.
 
-`node tools/publish-tasks.ts <manifest.json>` does all of it, and is how
+`node tools/publish-tasks.ts <manifest.json>` does all of it but the Effort, and is how
 tickets are published: a loop written by hand in the shell has given Tasks each
 other's titles and bodies. The manifest names the Feature and lists its Tasks
 in dependency order, each with a title, a body file relative to the manifest,
@@ -263,9 +265,9 @@ node tools/tracker.ts set-priority <n> <P0 | P1 | P2 | P3>
 node tools/tracker.ts set-effort <n> <Low | Medium | High>
 gh issue comment <n> --body "Priority P1: <reason>"
 
-# Open one, then set its Type and, on a Feature, its Kind with the two commands
-# above; the project adds it as Backlog, and the command prints the URL, whose
-# last segment is <n>
+# Open one, then set its Type, its Priority if it is a Feature or a Bug, and its
+# Kind if it is a Feature, with the commands above; the project adds it as
+# Backlog, and the command prints the URL, whose last segment is <n>
 gh issue create --title "..." --body "..."
 
 # One-off: set every issue's Type, and every Feature's Kind, from its type:* and kind:* labels
