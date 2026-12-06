@@ -33,6 +33,19 @@ describe('the tracker calls', () => {
     ['gh project', 'gh   project item-list'],
     ['projectV2', 'query { projectV2(number: 2) }'],
     ['projectItems', 'node { projectItems(first: 1) }'],
+    ['issueType', 'query { issue { issueType { name } } }'],
+    ['issueType', 'mutation { updateIssueIssueType(input: {}) }'],
+    ['issueField', 'issueFieldValues(first: 5)'],
+    ['issueField', 'mutation { setIssueFieldValue(input: {}) }'],
+    ['gh issue --type', 'gh issue create --type Task --title x'],
+    ['gh issue --type', 'gh issue edit 7 --type=Feature'],
+    ['gh issue --type', 'gh  issue  create --title x --type Bug'],
+    ["'--type'", "run('gh', ['issue', 'create', '--type', 'Task'])"],
+    ['"--type"', 'run("gh", ["issue", "edit", "7", "--type=Bug"])'],
+    ['-f type=', 'gh api -X PATCH repos/o/r/issues/7 -f type=Task'],
+    ['-f type=', 'gh api repos/o/r/issues/7 -F type=Task'],
+    ['-f type=', 'gh api repos/o/r/issues --raw-field type=Task'],
+    ['-f type=', 'gh api repos/o/r/issues --field=type=Task'],
     ["'project',", "execFile('gh', ['project', 'list'])"],
     ['"project",', 'exec("gh", ["project", "list"])'],
   ])('reports %s outside the allowed places, naming the file', (name, content) => {
@@ -50,6 +63,10 @@ describe('the tracker calls', () => {
     ['projectV2', 'ProjectV2ItemFieldSingleSelectValue'],
     ['projectItems', 'PROJECTITEMS'],
     ['projectItems', 'ProjectItems'],
+    ['issueType', 'ISSUETYPE'],
+    ['issueType', 'IssueTypeId'],
+    ['issueField', 'ISSUEFIELD'],
+    ['issueField', 'IssueFieldSingleSelect'],
     ["'project',", "['PROJECT', 'x']"],
     ["'project',", "['Project',"],
     ['"project",', '["PROJECT",'],
@@ -81,13 +98,28 @@ describe('the tracker calls', () => {
     expect(problems[0]).toContain('was not found');
   });
 
+  it.each([
+    'use --type to filter, or the type of the issue',
+    'gh issue list --label type:task',
+    'gh issue create --label type:task --title x',
+    'gh api repos/o/r/issues/7 -f title=x',
+    'node tools/tracker.ts set-type 7 Task',
+    'tsc --type-check, a --typeahead flag',
+  ])('does not report ordinary text %j', (content) => {
+    expect(scan(file('a.md', content))).toEqual([]);
+  });
+
+  it('does not report the words issue type or issue field written as prose', () => {
+    expect(scan(file('a.md', 'the issue type and the issue field'))).toEqual([]);
+  });
+
   it('does not report a word that merely contains project', () => {
     expect(scan(file('a.ts', 'the project, a projection'))).toEqual([]);
   });
 
   it.each(TRACKER_CALLS_ALLOWED_IN)('does not report %s', (allowed) => {
     expect(
-      scan(file(allowed, "gh project projectV2 projectItems 'project',")),
+      scan(file(allowed, "gh project projectV2 projectItems issueType issueField 'project',")),
     ).toEqual([]);
   });
 

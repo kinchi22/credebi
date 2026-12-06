@@ -82,7 +82,7 @@ For a Feature whose every criterion the app already meets, the section reads
 `None: the app already meets every criterion.` instead. For a Feature with no
 specs it reads `None: no criterion a spec can state.`
 
-**Publishing tickets** opens each Task labelled `type:task`, adds it as a
+**Publishing tickets** opens each Task labelled `type:task` and sets its Issue Type to Task, adds it as a
 sub-issue of the Feature, records every blocking edge as a native dependency,
 and sets its Status to Ready, unless it already has a Status past Backlog. The
 Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
@@ -190,10 +190,13 @@ pull request carries `Closes #<bug>`, and the owner approves it.
 
 ## Operations
 
-`gh` infers the repository inside a clone. Every read and write of the board goes
-through `tools/tracker.ts`, which hands `gh` the token in `BOARD_TOKEN` and
-holds the project, field and option ids. Nothing but the tracker tool runs a
-`gh project` command, queries `projectV2` or requests `projectItems`.
+`gh` infers the repository inside a clone. Every read and write of the board, and of an
+issue's Issue Type and `Kind` field, goes through `tools/tracker.ts`. Board calls
+get the token in `BOARD_TOKEN`; Issue Type and Issue Field calls keep the
+environment's own authentication, which the agent's GitHub App token can read
+and write. The tool holds the project, field, type and option ids. Nothing but
+the tracker tool runs a `gh project` command, queries `projectV2`, requests
+`projectItems`, or reads or writes an `issueType` or an `issueField`.
 
 ```bash
 # Read an issue
@@ -201,6 +204,15 @@ gh issue view <n> --comments --json number,title,body,labels,state,assignees
 
 # Read its Status, or "not on the board"
 node tools/tracker.ts status <n>
+
+# Read its Issue Type and Kind, each "not set" when unset
+node tools/tracker.ts show <n>
+
+# Set its Issue Type (Feature, Task, Bug); anything else is refused
+node tools/tracker.ts set-type <n> <Feature | Task | Bug>
+
+# Set a Feature's Kind (Agent, Capability, Improvement, Infra, Polish); anything else is refused
+node tools/tracker.ts set-kind <n> <Agent | Capability | Improvement | Infra | Polish>
 
 # Open one; the project adds it as Backlog
 gh issue create --label type:task --title "..." --body "..."

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGh } from './gh.ts';
-import { processGh, readStatus, setStatus } from './tracker.ts';
+import { processGh, readStatus, setType, setStatus } from './tracker.ts';
 
 export type Blocker = string | number;
 
@@ -20,6 +20,7 @@ export type Manifest = {
 export type Tracker = {
   readonly subIssues: (feature: number) => ReadonlyMap<string, number>;
   readonly create: (task: TaskPlan) => number;
+  readonly setTaskType: (issue: number) => void;
   readonly addSubIssue: (feature: number, task: number) => void;
   readonly blockers: (task: number) => ReadonlySet<number>;
   readonly addBlocker: (task: number, blocker: number) => void;
@@ -72,7 +73,10 @@ export function publish(manifest: Manifest, tracker: Tracker): readonly Publishe
   for (const task of manifest.tasks) {
     const found = existing.get(task.title);
     const number = found ?? tracker.create(task);
-    if (found === undefined) tracker.addSubIssue(manifest.feature, number);
+    if (found === undefined) {
+      tracker.setTaskType(number);
+      tracker.addSubIssue(manifest.feature, number);
+    }
     numbers.set(task.title, number);
 
     const wanted = task.blockedBy.map((blocker) => resolve(blocker, numbers));
@@ -150,6 +154,9 @@ export const githubTracker: Tracker = {
         ...(task.assignee === undefined ? [] : ['--assignee', task.assignee]),
       ]),
     ),
+  setTaskType: (issue) => {
+    setType(issue, 'Task', processGh);
+  },
   addSubIssue: (feature, task) => {
     gh(['api', '-X', 'POST', `repos/{owner}/{repo}/issues/${String(feature)}/sub_issues`, '-F', `sub_issue_id=${databaseId(task)}`]);
   },
