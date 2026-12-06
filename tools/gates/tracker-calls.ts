@@ -10,12 +10,14 @@ export const TRACKER_CALLS_ALLOWED_IN: readonly string[] = [
 export const ISSUE_TRACKER_GUIDE = 'docs/agents/issue-tracker.md';
 
 export const TRACKER_RULE_SENTENCE =
-  'Nothing but the tracker tool runs a `gh project` command, queries `projectV2` or requests `projectItems`.';
+  'Nothing but the tracker tool runs a `gh project` command, queries `projectV2`, requests `projectItems`, or reads or writes an `issueType` or an `issueField`.';
 
 const TRACKER_PATTERNS: readonly (readonly [name: string, pattern: RegExp])[] = [
   ['gh project', /gh\s+project/i],
   ['projectV2', /projectV2/i],
   ['projectItems', /projectItems/i],
+  ['issueType', /issueType/i],
+  ['issueField', /issueField/i],
   ['\'project\',', /'project',/i],
   ['"project",', /"project",/i],
 ];

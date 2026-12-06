@@ -8,6 +8,7 @@ function memoryTracker(feature: number, firstNumber: number) {
   const children = new Map<number, number[]>([[feature, []]]);
   const blockedBy = new Map<number, Set<number>>();
   const statuses = new Map<number, string>();
+  const types = new Map<number, string>();
   let next = firstNumber;
   const tracker: Tracker = {
     subIssues: (parent) =>
@@ -16,6 +17,9 @@ function memoryTracker(feature: number, firstNumber: number) {
       const number = next++;
       issues.set(number, { title: task.title, body: task.body, assignee: task.assignee });
       return number;
+    },
+    setTaskType: (issue) => {
+      types.set(issue, 'Task');
     },
     addSubIssue: (parent, task) => {
       children.set(parent, [...(children.get(parent) ?? []), task]);
@@ -29,7 +33,7 @@ function memoryTracker(feature: number, firstNumber: number) {
       statuses.set(issue, 'Ready');
     },
   };
-  return { tracker, issues, children, blockedBy, statuses };
+  return { tracker, issues, children, blockedBy, statuses, types };
 }
 
 const task = (title: string, blockedBy: TaskPlan['blockedBy'] = [], assignee?: string): TaskPlan => ({
@@ -62,6 +66,18 @@ describe('publish', () => {
       ['UAT', 'Body of UAT'],
     ]);
     expect(memory.issues.get(203)?.assignee).toBe('owner');
+  });
+
+  it('gives each Task it creates the Task Issue Type', () => {
+    const memory = memoryTracker(100, 200);
+    publish(CHAIN, memory.tracker);
+
+    expect([...memory.types.entries()]).toEqual([
+      [200, 'Task'],
+      [201, 'Task'],
+      [202, 'Task'],
+      [203, 'Task'],
+    ]);
   });
 
   it('records each blocker named by title as the issue that title was given, and one named by number as that issue', () => {

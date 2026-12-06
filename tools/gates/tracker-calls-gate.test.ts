@@ -33,6 +33,10 @@ describe('the tracker calls', () => {
     ['gh project', 'gh   project item-list'],
     ['projectV2', 'query { projectV2(number: 2) }'],
     ['projectItems', 'node { projectItems(first: 1) }'],
+    ['issueType', 'query { issue { issueType { name } } }'],
+    ['issueType', 'mutation { updateIssueIssueType(input: {}) }'],
+    ['issueField', 'issueFieldValues(first: 5)'],
+    ['issueField', 'mutation { setIssueFieldValue(input: {}) }'],
     ["'project',", "execFile('gh', ['project', 'list'])"],
     ['"project",', 'exec("gh", ["project", "list"])'],
   ])('reports %s outside the allowed places, naming the file', (name, content) => {
@@ -50,6 +54,10 @@ describe('the tracker calls', () => {
     ['projectV2', 'ProjectV2ItemFieldSingleSelectValue'],
     ['projectItems', 'PROJECTITEMS'],
     ['projectItems', 'ProjectItems'],
+    ['issueType', 'ISSUETYPE'],
+    ['issueType', 'IssueTypeId'],
+    ['issueField', 'ISSUEFIELD'],
+    ['issueField', 'IssueFieldSingleSelect'],
     ["'project',", "['PROJECT', 'x']"],
     ["'project',", "['Project',"],
     ['"project",', '["PROJECT",'],
@@ -81,13 +89,17 @@ describe('the tracker calls', () => {
     expect(problems[0]).toContain('was not found');
   });
 
+  it('does not report the words issue type or issue field written as prose', () => {
+    expect(scan(file('a.md', 'the issue type and the issue field'))).toEqual([]);
+  });
+
   it('does not report a word that merely contains project', () => {
     expect(scan(file('a.ts', 'the project, a projection'))).toEqual([]);
   });
 
   it.each(TRACKER_CALLS_ALLOWED_IN)('does not report %s', (allowed) => {
     expect(
-      scan(file(allowed, "gh project projectV2 projectItems 'project',")),
+      scan(file(allowed, "gh project projectV2 projectItems issueType issueField 'project',")),
     ).toEqual([]);
   });
 

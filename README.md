@@ -299,6 +299,11 @@ the `project` and `read:org` scopes and nothing else, so it cannot approve or
 merge. Without `read:org`, `gh` fails with `unknown owner type`. The token
 expires; check both scopes when it is reissued.
 
+An issue's Issue Type and `Kind` field are read and written through the same
+tool, but with the environment's own authentication: the agent's GitHub App
+token can read and write both on this repository, so `BOARD_TOKEN` needs no
+further scope for them.
+
 Locally, export `BOARD_TOKEN` from the shell profile. In a cloud environment,
 add it as an environment secret. The board needs no `gh` wrapper: every other
 `gh` and `git` call keeps the environment's own authentication. How a session

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { GhEnv } from '../gh.ts';
-import { readStatus, setStatus, STATUS_NAMES, type StatusName } from '../tracker';
+import {
+  ISSUE_TYPE_NAMES,
+  KIND_NAMES,
+  readClassification,
+  readStatus,
+  setType,
+  setKind,
+  setStatus,
+  STATUS_NAMES,
+  type StatusName,
+} from '../tracker';
 
 type Call = { readonly args: readonly string[]; readonly env: GhEnv };
 
@@ -81,5 +91,88 @@ describe('setting a Status', () => {
     expect(new Set(options).size).toBe(5);
     expect(optionOf('Ready')).toBe('412e474e');
     expect(optionOf('Done')).toBe('98236657');
+  });
+});
+
+const appEnv = { GH_TOKEN: 'app', BOARD_TOKEN: 'board', HOME: '/home' };
+
+const queryOf = (args: readonly string[] | undefined): string =>
+  (args ?? []).find((arg) => arg.startsWith('query=')) ?? '';
+
+describe('reading Type and Kind', () => {
+  it('returns both when set, with the environment authentication untouched', () => {
+    const { gh, calls } = fakeGh(['{"type":"Feature","kind":"Infra"}']);
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Feature', kind: 'Infra' });
+    expect(calls[0]?.env).toEqual(appEnv);
+    expect(calls[0]?.args).toContain('number=7');
+  });
+
+  it('reports each as undefined when unset', () => {
+    const { gh } = fakeGh(['{"type":null,"kind":null}']);
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: undefined, kind: undefined });
+  });
+
+  it('reports a Type without a Kind', () => {
+    const { gh } = fakeGh(['{"type":"Task","kind":null}']);
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Task', kind: undefined });
+  });
+});
+
+describe('setting a Type', () => {
+  const typeIdOf = (type: string): string | undefined => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setType(7, type, { env: appEnv, gh });
+    return /issueTypeId: "([^"]+)"/.exec(queryOf(calls[1]?.args))?.[1];
+  };
+
+  it('looks the issue up then sets its Type with the environment authentication', () => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setType(7, 'Task', { env: appEnv, gh });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.args).toContain('number=7');
+    expect(queryOf(calls[1]?.args)).toContain('updateIssueIssueType');
+    expect(calls[1]?.args).toContain('id=I_node');
+    expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
+  });
+
+  it('passes a distinct type id for each name', () => {
+    const ids = ISSUE_TYPE_NAMES.map(typeIdOf);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => id?.startsWith('IT_'))).toBe(true);
+  });
+
+  it.each(['task', 'Epic', ''])('refuses %j before calling gh', (value) => {
+    const { gh, calls } = fakeGh();
+    expect(() => { setType(7, value, { env: appEnv, gh }); }).toThrow(/Task, Bug, Feature/);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('setting a Kind', () => {
+  const optionOf = (kind: string): string | undefined => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setKind(7, kind, { env: appEnv, gh });
+    return /singleSelectOptionId: "([^"]+)"/.exec(queryOf(calls[1]?.args))?.[1];
+  };
+
+  it('sets the Kind field on the issue it looked up', () => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setKind(7, 'Infra', { env: appEnv, gh });
+    expect(queryOf(calls[1]?.args)).toContain('setIssueFieldValue');
+    expect(queryOf(calls[1]?.args)).toContain('IFSS_kgDOAwkTYg');
+    expect(calls[1]?.args).toContain('id=I_node');
+    expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
+  });
+
+  it('passes a distinct option id for each Kind', () => {
+    const options = KIND_NAMES.map(optionOf);
+    expect(KIND_NAMES).toEqual(['Agent', 'Capability', 'Improvement', 'Infra', 'Polish']);
+    expect(new Set(options).size).toBe(5);
+  });
+
+  it.each(['infra', 'Bogus', 'P0'])('refuses %j before calling gh', (value) => {
+    const { gh, calls } = fakeGh();
+    expect(() => { setKind(7, value, { env: appEnv, gh }); }).toThrow(/Agent, Capability, Improvement, Infra, Polish/);
+    expect(calls).toEqual([]);
   });
 });
