@@ -141,7 +141,7 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
 
 describe('what a Markdown-only pull request skips in e2e-build.yml', () => {
   const job = jobBlock(workflow('e2e-build.yml'), 'e2e-build');
-  const steps = job.slice(job.indexOf('\n    steps:\n')).split(/\n {6}- /).slice(1);
+  const steps = stepsOf(job);
 
   it('runs the job, so it resolves its own name, and skips every step', () => {
     expect(job).toContain('needs: classify\n');
@@ -153,7 +153,7 @@ describe('what a Markdown-only pull request skips in e2e-build.yml', () => {
 
   it('runs the required result, so it resolves its own name, and skips all but its verdict on the skipped shards', () => {
     const result = jobBlock(workflow('e2e-build.yml'), 'e2e-build-result');
-    const resultSteps = result.slice(result.indexOf('\n    steps:\n')).split(/\n {6}- /).slice(1);
+    const resultSteps = stepsOf(result);
     const [verdict, ...rest] = [...resultSteps].reverse();
 
     expect(result).toContain('if: ${{ !cancelled() }}\n');

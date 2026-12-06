@@ -30,6 +30,7 @@ describe('the Gate liveness jobs', () => {
     const verdict = stepNamed(unionSteps, 'Require every job to pass');
     const results = ['success', 'failure', 'cancelled', 'skipped'];
     const command = /\brun: (.+)/.exec(verdict)?.[1] ?? '';
+    const condition = /\bif: \$\{\{ (.+) \}\}/.exec(verdict)?.[1] ?? '';
 
     expect(verdict).toContain('if: ${{ always() }}');
     expect(verdict).not.toContain(MARKDOWN_ONLY);
@@ -48,7 +49,7 @@ describe('the Gate liveness jobs', () => {
             ]),
           );
 
-          expect(truthy(evaluate('always()', { needs }))).toBe(true);
+          expect(truthy(evaluate(condition, { needs }))).toBe(true);
           expect(spawnSync('sh', ['-c', command], { env }).status === 0).toBe(
             [planResult, fixturesResult, legsResult].every((result) => result === 'success'),
           );
@@ -100,7 +101,7 @@ describe('the Gate liveness jobs', () => {
       '-e',
       /node -e '([^']+)'/.exec(plan)?.[1] ?? '',
     ], { encoding: 'utf8', env: { ...process.env, LIVENESS_SHARDS: String(count) } }).stdout;
-    expect(JSON.parse(output)).toEqual([1, 2, 3, 4]);
+    expect(JSON.parse(output)).toEqual(Array.from({ length: count }, (_, index) => index + 1));
     expect(plan).toContain('echo "total=$LIVENESS_SHARDS" >> "$GITHUB_OUTPUT"\n');
     for (const job of [shard, union]) expect(job).not.toMatch(/\/\d+\n|shards "?\d/);
   });
@@ -140,9 +141,9 @@ describe('the Gate liveness jobs', () => {
       ]);
     }
     expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).not.toContain('if:');
-    expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).toContain('run: pnpm verify:gates');
-    expect(stepNamed(shardSteps, 'Install Playwright browsers')).toContain(
-      'run: pnpm exec playwright install --with-deps chromium webkit',
+    expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).toMatch(/run: pnpm verify:gates$/m);
+    expect(stepNamed(shardSteps, 'Install Playwright browsers')).toMatch(
+      /run: pnpm exec playwright install --with-deps chromium webkit$/m,
     );
     expect(fixtures).toContain('if: ${{ !cancelled() }}\n');
     expect(probes).toHaveLength(4);
