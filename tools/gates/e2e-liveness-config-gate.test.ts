@@ -9,7 +9,6 @@ describe('the E2E liveness configuration', () => {
     expect(config.maxFailures).toBe(0);
     expect(config.globalTimeout).toBe(0);
     expect(config.timeout).toBeUndefined();
-    expect(config.expect?.timeout).toBe(2000);
   });
 
   it('shortens the assertion timeout under liveness to two seconds when none is set', () => {
@@ -32,7 +31,7 @@ describe('the E2E liveness configuration', () => {
     { mode: 'strict CI', env: { CI: 'true' } },
     { mode: 'advisory', env: { CI: 'true', E2E_ADVISORY: '1' } },
   ])('ignores the liveness assertion timeout in $mode runs', ({ env }) => {
-    const config = playwrightConfigFor({ ...env, E2E_LIVENESS_EXPECT_TIMEOUT: '2000' });
+    const config = playwrightConfigFor({ ...env, E2E_LIVENESS_EXPECT_TIMEOUT: '1000' });
 
     expect(config.expect).toBeUndefined();
   });

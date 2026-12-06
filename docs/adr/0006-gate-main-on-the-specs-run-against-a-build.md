@@ -7,6 +7,9 @@
 **Amended:** 2026-10-25, PR #575
 **Amended:** 2026-11-15, PR #716
 **Amended:** 2026-12-01, PR #1030
+**Amended:** 2026-12-06, PR #1194
+**Amended:** 2026-12-06, PR #1196
+**Amended:** 2026-12-06, PR #1197
 
 ## Problem
 
@@ -103,7 +106,7 @@ with deliberate breakages as inputs in `tools/gates/e2e-liveness-gate.test.ts`.
 spec that asserts nothing is caught on the pull request that lands it on a
 milestone, while the owner is reviewing it.
 
-**Bound action waits instead of reducing the test budget.** Empty-page actions
+**Bound action and assertion waits instead of reducing the test budget.** Empty-page actions
 wait for elements that will not arrive. Limiting those waits preserves the test
 and navigation budgets. A slow spec can still spend its longer test budget on
 hooks or other waits outside the action limit.
@@ -116,6 +119,11 @@ empty page holds at once, however short the timeout, and the gate wants it to
 pass. A shorter timeout only makes an assertion that cannot hold fail sooner,
 which is the outcome the gate requires. Test and navigation timeouts keep their
 normal budgets.
+
+`expect.poll` with no timeout of its own inherits the two-second assertion
+timeout under liveness. `e2e/top-bar.spec.ts`, `e2e/landing.spec.ts` and the
+trend-chart spec poll this way. It is safe for the same reason: a static page
+fails the polled expectation just the same, only sooner.
 
 Four workers make the command's parallelism explicit on local machines and CI.
 This is a bound for the empty-page workload, whose time is mostly waiting;
@@ -130,8 +138,8 @@ which remains runnable without a browser. The full app run has no Vitest test
 timeout: each Playwright spec retains its budget, and the existing 40-minute
 CI job limit bounds the aggregate run as the suite grows. The two rejection
 fixtures retain the browser suite's five-minute test timeout. Configuration
-tests check the liveness action limit and ordinary local and external defaults
-without browser timing fixtures.
+tests check the liveness action limit, the assertion-timeout default and
+ordinary local and external defaults without browser timing fixtures.
 
 **Neither `test:e2e` nor `verify:gates:e2e` is in `pnpm gates`.** Both need a
 browser, and CI is already the stronger claim (ADR-0002).
@@ -157,8 +165,12 @@ any run. Medians over five runs, in seconds:
 
 Runner preparation (checkout, install and browser download) took about a
 minute and the other gate steps about two minutes in every configuration. Four
-workers with a two-second assertion timeout was the fastest, so they are the
-defaults. The job fell from about 20 to about 11.5 minutes. The five-minute
+workers with a two-second assertion timeout was the fastest median, so they are
+the defaults by the stated rule, not a clear win: the three four-worker
+configurations lie within each other's noise. The liveness step spread within
+one configuration is about 150 seconds (466 to 611 at 4 workers and 2 s), the
+4-worker, 1 s runs split into two groups (457 and 464 against 577, 598 and 599),
+and all 45 jobs ran together under queue contention. The job fell from about 20 to about 11.5 minutes. The five-minute
 target is not met; further reduction needs sharding.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
