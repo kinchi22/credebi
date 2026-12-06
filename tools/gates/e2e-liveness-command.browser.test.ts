@@ -39,6 +39,16 @@ describe('the E2E liveness command with Chromium', () => {
     ]));
   });
 
+  it('runs the worker count it is given and still rejects a spec that passes', async () => {
+    vi.stubEnv('E2E_LIVENESS_FIXTURE', 'no-assertions.spec.ts');
+    vi.stubEnv('E2E_LIVENESS_WORKERS', '1');
+
+    const run = await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG);
+
+    expect(run.report?.config.workers).toBe(1);
+    expect(run.problems).toHaveLength(1);
+  });
+
   it('runs every collected app spec against the empty page', { timeout: 0 }, async () => {
     vi.stubEnv('PLAYWRIGHT_JSON_OUTPUT_NAME', undefined);
     const listed = runGate(

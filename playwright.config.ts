@@ -1,5 +1,6 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 import { PHONE } from './e2e/viewport.ts';
+import { positiveIntegerFromEnv } from './tools/gates/positive-integer-env.ts';
 
 const externalUrl = process.env['E2E_BASE_URL'];
 const baseURL = externalUrl ?? 'http://127.0.0.1:3000';
@@ -7,6 +8,10 @@ const isCI = process.env['CI'] === 'true' || process.env['CI'] === '1';
 const isLiveness = process.env['E2E_LIVENESS'] === '1';
 const isAdvisory = process.env['E2E_ADVISORY'] === '1';
 const isStrictCI = isCI && !isAdvisory && !isLiveness;
+
+const livenessExpectTimeout = isLiveness
+  ? positiveIntegerFromEnv(process.env, 'E2E_LIVENESS_EXPECT_TIMEOUT')
+  : undefined;
 
 const bypassSecret = process.env['VERCEL_AUTOMATION_BYPASS_SECRET'] ?? '';
 const protectionBypass: Pick<NonNullable<PlaywrightTestConfig['use']>, 'extraHTTPHeaders'> =
@@ -38,6 +43,7 @@ export default defineConfig({
     ...(isStrictCI ? [['blob']] as const : isCI || isAdvisory ? [['html', { open: 'never' }]] as const : []),
     ...(isAdvisory ? [['json']] as const : []),
   ],
+  ...(livenessExpectTimeout === undefined ? {} : { expect: { timeout: livenessExpectTimeout } }),
   use: {
     baseURL,
     ...(isLiveness ? { actionTimeout: 1000 } : {}),

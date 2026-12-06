@@ -628,9 +628,10 @@ A spec that writes three or more Entries through the form carries
 `test.slow()`, because it spends most of its budget before it reaches what it
 tests. The fixed threshold limits unnecessary extensions of the test budget:
 hooks and waits outside the action timeout can still consume that budget in
-`Gate liveness`. The liveness command uses two workers and a one-second action
-timeout for missing elements; test and assertion timeouts retain their normal
-budgets. ADR-0006.
+`Gate liveness`. By default the liveness command uses two workers
+(`E2E_LIVENESS_WORKERS`) and a one-second action timeout for missing elements;
+test timeouts retain their normal budgets, and the assertion timeout does too
+unless `E2E_LIVENESS_EXPECT_TIMEOUT` sets one under liveness. ADR-0006.
 
 ## How a release reaches Production
 

@@ -12,6 +12,40 @@ describe('the E2E liveness configuration', () => {
     expect(config.expect?.timeout).toBeUndefined();
   });
 
+  it('leaves the assertion timeout at Playwright default under liveness when none is set', () => {
+    const config = playwrightConfigFor({ E2E_LIVENESS: '1' });
+
+    expect(config.expect).toBeUndefined();
+  });
+
+  it('shortens only the assertion timeout under liveness when one is set', () => {
+    const config = playwrightConfigFor({ E2E_LIVENESS: '1', E2E_LIVENESS_EXPECT_TIMEOUT: '2000' });
+
+    expect(config.expect?.timeout).toBe(2000);
+    expect(config.timeout).toBeUndefined();
+    expect(config.use?.actionTimeout).toBe(1000);
+    expect(config.use?.navigationTimeout).toBeUndefined();
+  });
+
+  it.each([
+    { mode: 'local', env: {} },
+    { mode: 'strict CI', env: { CI: 'true' } },
+    { mode: 'advisory', env: { CI: 'true', E2E_ADVISORY: '1' } },
+  ])('ignores the liveness assertion timeout in $mode runs', ({ env }) => {
+    const config = playwrightConfigFor({ ...env, E2E_LIVENESS_EXPECT_TIMEOUT: '2000' });
+
+    expect(config.expect).toBeUndefined();
+  });
+
+  it.each(['abc', '0', '-5', '1.5', '2s'])(
+    'refuses the liveness assertion timeout "%s"',
+    (value) => {
+      expect(() =>
+        playwrightConfigFor({ E2E_LIVENESS: '1', E2E_LIVENESS_EXPECT_TIMEOUT: value }),
+      ).toThrow(/E2E_LIVENESS_EXPECT_TIMEOUT/);
+    },
+  );
+
   it.each([
     { mode: 'local', env: {} },
     { mode: 'external', env: { E2E_BASE_URL: 'https://example.com' } },
