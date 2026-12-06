@@ -577,6 +577,14 @@ reported -- is inconclusive: neither a pass nor a regression, and the check fail
 so it is never read as one. A whole-group run, which is what `pnpm
 test:e2e:advisory existing` does locally with no shard, needs no aggregation.
 
+Measured on a push of this change to a temporary milestone branch (run
+47681481253, 82 existing spec files, no Feature spec): the four shards took
+3m51s, 5m37s, 9m00s and 7m41s from start to finish, preparation included, and
+the aggregate 27s, so the check resolved 9m27s after the push started. The
+legs run concurrently and the aggregate starts after the last of them, so the
+peak was five concurrent jobs, the four shards and the Feature-specs leg, with
+the classification finished before any began. The account allows 20.
+
 Every check name is distinct from `E2E build`, which is what the `main` ruleset
 requires, because a required check's name must resolve to one run: a
 milestone's last commit is both the tip of the branch and the head of the

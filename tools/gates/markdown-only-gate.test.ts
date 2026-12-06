@@ -157,7 +157,7 @@ describe('what a Markdown-only pull request skips in e2e-build.yml', () => {
     const [verdict, ...rest] = [...resultSteps].reverse();
 
     expect(result).toContain('if: ${{ !cancelled() }}\n');
-    expect(result).toContain("&& 'E2E build'\n");
+    expect(result).toContain("|| 'E2E build' }}");
     expect(verdict).toContain('name: Require every shard to pass\n');
     expect(verdict).not.toContain(MARKDOWN_ONLY);
     expect(rest.length).toBeGreaterThan(0);

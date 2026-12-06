@@ -376,12 +376,6 @@ jobs:
           path: playwright-report
           if-no-files-found: warn
 
-      - name: Require every shard to pass
-        if: ${{ always() && env.STRICT == 'true' }}
-        run: test "$LEGS" = success
-        env:
-          LEGS: ${{ needs.e2e-build.result }}
-
       - uses: actions/checkout@v7
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
         with:
@@ -440,3 +434,9 @@ jobs:
             playwright-report/advisory-existing
             test-results/advisory-existing
           if-no-files-found: ignore
+
+      - name: Require every shard to pass
+        if: ${{ always() && env.STRICT == 'true' }}
+        run: test "$LEGS" = success
+        env:
+          LEGS: ${{ needs.e2e-build.result }}
