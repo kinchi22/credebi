@@ -287,94 +287,15 @@ export function setEffort(issue: number, effort: string, deps: GhDeps): void {
   setField(issue, EFFORT_FIELD, EFFORT_OPTIONS[effort], deps);
 }
 
-export type MigrationReport = {
-  readonly migrated: readonly number[];
-  readonly skipped: number;
-  readonly problems: readonly { readonly issue: number; readonly reason: string }[];
-};
-
-type ListedIssue = { readonly number: number; readonly labels: readonly { readonly name: string }[] };
-
-type Choice<T> = { readonly value: T; readonly problem?: undefined } | { readonly value?: undefined; readonly problem: string };
-
-function fromLabel<T extends string>(issue: ListedIssue, prefix: string, isName: (value: string) => value is T): Choice<T> {
-  const labels = issue.labels.map((label) => label.name).filter((name) => name.startsWith(prefix));
-  if (labels.length === 0) return { problem: `no ${prefix}* label` };
-  if (labels.length > 1) return { problem: `${String(labels.length)} ${prefix}* labels: ${labels.join(', ')}` };
-  const raw = (labels[0] ?? '').slice(prefix.length);
-  const name = raw.charAt(0).toUpperCase() + raw.slice(1);
-  return isName(name) ? { value: name } : { problem: `${prefix}${raw} names no option` };
-}
-
-type Plan = { readonly type: IssueTypeName | undefined; readonly kind: KindName | undefined; readonly problems: readonly string[] };
-
-function plan<T extends string>(current: string | undefined, label: Choice<T>, field: string): { readonly set?: T; readonly problems: readonly string[] } {
-  if (current === undefined) return label.problem === undefined ? { set: label.value, problems: [] } : { problems: [label.problem] };
-  if (label.value !== undefined && label.value !== current) return { problems: [`${field} ${current} disagrees with its label ${label.value}`] };
-  return { problems: [] };
-}
-
-function planIssue(issue: ListedIssue, current: Classification): Plan {
-  const type = plan(current.type, fromLabel(issue, 'type:', isIssueTypeName), 'Type');
-  const isFeature = (current.type ?? type.set) === 'Feature';
-  const kind = isFeature ? plan(current.kind, fromLabel(issue, 'kind:', isKindName), 'Kind') : { problems: [] };
-  return { type: type.set, kind: 'set' in kind ? kind.set : undefined, problems: [...type.problems, ...kind.problems] };
-}
-
-export function migrateLabels(deps: GhDeps, log: (line: string) => void = () => undefined): MigrationReport {
-  const listed = deps.gh(
-    ['issue', 'list', '--repo', `${PROJECT.owner}/${PROJECT.repository}`, '--state', 'all', '--limit', '5000', '--json', 'number,labels'],
-    deps.env,
-  );
-  const issues = (JSON.parse(listed) as readonly ListedIssue[]).toSorted((a, b) => a.number - b.number);
-  const migrated: number[] = [];
-  const problems: { issue: number; reason: string }[] = [];
-  let skipped = 0;
-  for (const issue of issues) {
-    const { type, kind, problems: found } = planIssue(issue, readClassification(issue.number, deps));
-    if (found.length > 0) {
-      const reason = found.join('; ');
-      problems.push({ issue: issue.number, reason });
-      log(`#${String(issue.number)} reported: ${reason}`);
-    } else if (type === undefined && kind === undefined) {
-      skipped += 1;
-    } else {
-      if (type !== undefined) setType(issue.number, type, deps);
-      if (kind !== undefined) setKind(issue.number, kind, deps);
-      migrated.push(issue.number);
-      log(`#${String(issue.number)} migrated: ${[type, kind].filter((value) => value !== undefined).join(', ')}`);
-    }
-  }
-  return { migrated, skipped, problems };
-}
-
-export function formatMigration({ migrated, skipped, problems }: MigrationReport): string {
-  return [
-    `Migrated ${String(migrated.length)}: ${migrated.map((n) => `#${String(n)}`).join(' ') || 'none'}`,
-    `Skipped ${String(skipped)} already migrated.`,
-    `Reported ${String(problems.length)}${problems.length === 0 ? '' : ':'}`,
-    ...problems.map(({ issue, reason }) => `#${String(issue)}: ${reason}`),
-  ].join('\n');
-}
-
 export const processGh: GhDeps = { env: process.env, gh: runGh };
 
 function usage(): never {
-  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts set-priority <issue> <${PRIORITY_NAMES.join(' | ')}>\n       node tools/tracker.ts set-effort <issue> <${EFFORT_NAMES.join(' | ')}>\n       node tools/tracker.ts migrate-labels`);
+  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts set-priority <issue> <${PRIORITY_NAMES.join(' | ')}>\n       node tools/tracker.ts set-effort <issue> <${EFFORT_NAMES.join(' | ')}>`);
   return process.exit(2);
 }
 
 if (import.meta.main) {
   const [command, rawIssue, rawValue] = process.argv.slice(2);
-  if (command === 'migrate-labels' && rawIssue === undefined) {
-    try {
-      console.log(formatMigration(migrateLabels(processGh, console.log)));
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exit(1);
-    }
-    process.exit(0);
-  }
   const issue = Number(rawIssue);
   if (!Number.isInteger(issue) || issue <= 0) usage();
   try {

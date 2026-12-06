@@ -699,7 +699,7 @@ recovery and invariants.
 `packages/db/drizzle/` is owned; that is not repeated below. The table lists what
 else stands between a migration and a User's books without a person, and what
 is missing, so relaxing that review waits on evidence (#1096). Each gap is a
-`type:feature` `kind:infra` issue. "None" means nothing checks it without a
+Feature issue of kind `Infra`. "None" means nothing checks it without a
 person.
 
 | Safeguard | Current state | Gap |
