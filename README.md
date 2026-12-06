@@ -294,8 +294,8 @@ readiness is the board's `Status` field rather than a triage label -- see
 The project board is read and written only through the tracker tool,
 `tools/tracker.ts`, which takes its token from `BOARD_TOKEN` and nothing
 else. The token is the owner's own, because a GitHub App can be granted an
-organisation's projects but not a user's: a classic personal access token with the `project` and `read:org` scopes
-and nothing else, so it cannot approve or merge. Without `read:org`, `gh` fails
+organisation's projects but not a user's: a classic personal access token with
+the `project` and `read:org` scopes and nothing else, so it cannot approve or merge. Without `read:org`, `gh` fails
 with `unknown owner type`. The token expires; check both scopes when it is
 reissued.
 
