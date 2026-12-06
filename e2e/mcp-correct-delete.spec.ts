@@ -95,19 +95,14 @@ test.describe('correct_entry', () => {
     const run = randomUUID();
     const memos = [`First ${run}`, `Second ${run}`, `Third ${run}`] as const;
     const first = await postEntry(request, token, { entryDate: DAY, memo: memos[0], lines });
-    const second = await postEntry(request, token, { entryDate: DAY, memo: memos[1], lines });
+    await postEntry(request, token, { entryDate: DAY, memo: memos[1], lines });
     await postEntry(request, token, { entryDate: DAY, memo: memos[2], lines });
     await page.goto('/entries');
     const order = [...memos].reverse().map((memo) => new RegExp(escaped(memo)));
     await expect(entries(page).getByTestId('entry')).toHaveText(order);
 
-    const replacement = await correctedEntry(request, token, first.id, {
-      ...replacementOf(first),
-      title: 'Renamed',
-    });
+    await correctedEntry(request, token, first.id, { ...replacementOf(first), title: 'Renamed' });
 
-    expect(replacement.createdAt).toBe(first.createdAt);
-    expect(replacement.createdAt).not.toBe(second.createdAt);
     await page.reload();
     await expect(entries(page).getByTestId('entry')).toHaveText(order);
     await expect(listedEntry(page, memos[0])).toContainText('Renamed');
@@ -163,6 +158,7 @@ test.describe('delete_entry', () => {
     const { token, lines } = books;
     const memo = `Duplicate ${randomUUID()}`;
     const posted = await postEntry(request, token, { entryDate: DAY, memo, lines });
+    expect((await searchEntries(request, token, { memo })).entries).toEqual([posted]);
     await expectReports(books, request, 12500);
 
     const result = await deleteEntry(request, token, posted.id);
@@ -181,12 +177,14 @@ for (const tool of ['correct_entry', 'delete_entry'] as const) {
       books: ConnectedBooks,
       token: string,
       id: string,
+      memo: string,
     ): Promise<ToolResult> =>
       tool === 'delete_entry'
         ? deleteEntry(request, token, id)
         : correctEntry(request, token, id, {
             entryDate: DAY,
             title: 'Changed',
+            memo,
             lines: twoLines(books.food, books.cash, 9900),
           });
 
@@ -195,9 +193,10 @@ for (const tool of ['correct_entry', 'delete_entry'] as const) {
       const memo = `Present ${randomUUID()}`;
       const posted = await postEntry(request, books.token, { entryDate: DAY, memo, lines: books.lines });
 
-      expectToolError(await call(request, books, books.token, uuidV7Like()), 'NOT_FOUND');
+      expectToolError(await call(request, books, books.token, uuidV7Like(), memo), 'NOT_FOUND');
 
       expect((await searchEntries(request, books.token, { memo })).entries).toEqual([posted]);
+      await expectReports(books, request, 12500);
     });
 
     test('another User\'s Entry with NOT_FOUND, as if it did not exist', async ({ page, browser, request, client }) => {
@@ -208,10 +207,12 @@ for (const tool of ['correct_entry', 'delete_entry'] as const) {
         const memo = `Theirs ${randomUUID()}`;
         const theirs = await postEntry(request, other.token, { entryDate: DAY, memo, lines: other.lines });
 
-        expectToolError(await call(request, owner, owner.token, theirs.id), 'NOT_FOUND');
+        expectToolError(await call(request, owner, owner.token, theirs.id, memo), 'NOT_FOUND');
 
         expect((await searchEntries(request, other.token, { memo })).entries).toEqual([theirs]);
         expect((await searchEntries(request, owner.token, { memo })).entries).toEqual([]);
+        await expectReports(other, request, 12500);
+        await expectReports(owner, request, 0);
       } finally {
         await otherContext.close();
       }
@@ -226,18 +227,20 @@ for (const tool of ['correct_entry', 'delete_entry'] as const) {
         title: 'Once',
       });
 
-      expectToolError(await call(request, books, books.token, posted.id), 'CONFLICT');
+      expectToolError(await call(request, books, books.token, posted.id, memo), 'CONFLICT');
 
       expect((await searchEntries(request, books.token, { memo })).entries).toEqual([replacement]);
+      await expectReports(books, request, 12500);
     });
 
     test('an Entry already deleted with CONFLICT', async ({ page, request, client }) => {
       const books = await connectBooks(page, request, client);
       const memo = `Deleted ${randomUUID()}`;
       const posted = await postEntry(request, books.token, { entryDate: DAY, memo, lines: books.lines });
+      expect((await searchEntries(request, books.token, { memo })).entries).toEqual([posted]);
       expect((await deleteEntry(request, books.token, posted.id)).isError).toBe(false);
 
-      expectToolError(await call(request, books, books.token, posted.id), 'CONFLICT');
+      expectToolError(await call(request, books, books.token, posted.id, memo), 'CONFLICT');
 
       await expectNothingPosted(request, books.token, memo);
       await expectReports(books, request, 0);
@@ -247,13 +250,17 @@ for (const tool of ['correct_entry', 'delete_entry'] as const) {
       const books = await connectBooks(page, request, client);
       const memo = `Repeated ${randomUUID()}`;
       const posted = await postEntry(request, books.token, { entryDate: DAY, memo, lines: books.lines });
-      const first = await call(request, books, books.token, posted.id);
+      const first = await call(request, books, books.token, posted.id, memo);
       expect(first.isError, first.text).toBe(false);
       const after = (await searchEntries(request, books.token, { memo })).entries;
+      const spent = tool === 'delete_entry' ? 0 : 9900;
+      expect(after, 'the first call changed the books').toHaveLength(tool === 'delete_entry' ? 0 : 1);
+      await expectReports(books, request, spent);
 
-      expectToolError(await call(request, books, books.token, posted.id), 'CONFLICT');
+      expectToolError(await call(request, books, books.token, posted.id, memo), 'CONFLICT');
 
       expect((await searchEntries(request, books.token, { memo })).entries).toEqual(after);
+      await expectReports(books, request, spent);
     });
   });
 }

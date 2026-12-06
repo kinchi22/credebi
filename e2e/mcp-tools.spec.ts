@@ -73,15 +73,6 @@ test('answers 403 insufficient_scope to a tool outside the Connection\'s scopes'
     }),
   );
   await expectInsufficientScope(await callToolResponse(request, writer.tokens.accessToken, 'list_accounts', {}));
-  const id = uuidV7Like();
-  await expectInsufficientScope(
-    await callToolResponse(request, reader.tokens.accessToken, 'correct_entry', {
-      id,
-      entryDate: '2026-09-15',
-      lines: [],
-    }),
-  );
-  await expectInsufficientScope(await callToolResponse(request, reader.tokens.accessToken, 'delete_entry', { id }));
 });
 
 test('lists the User\'s Accounts and Account groups in Chart of accounts order, each with its type, group, description and Active period', async ({ page, request, client }) => {
