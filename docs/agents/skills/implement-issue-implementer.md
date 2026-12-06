@@ -93,8 +93,9 @@ its prompt names a pull request and the work. This section is your brief, with
 the rule above never to rebase or force-push, the check of step 5 and the
 return of step 10. You may be a fresh Implementer that built none of it. Work
 on the pull request's branch, checked out normally and never detached, and
-push to that branch: open no second pull request. Do these in order, with
-`<branch>` the `headRefName` of the first.
+push to that branch: open no second pull request. Do these in order. `<branch>` and `<baseRefName>`
+are the pull request's `headRefName` and `baseRefName`, which the first bullet
+reads.
 
 - Read the branch with `gh pr view <pr> --json headRefName,baseRefName`, and
   run `git fetch origin`. An Implementer already on `<branch>` stays on it.
@@ -102,12 +103,14 @@ push to that branch: open no second pull request. Do these in order, with
   `git switch --track origin/<branch>`.
 - Run `git merge --ff-only origin/<branch>`, since the Driver may have merged
   the base into the pull request on GitHub.
+- Run `pnpm install --frozen-lockfile --reporter=silent`, so a red check can
+  be reproduced before it is fixed.
 - Do the work. Findings: fix each. Red required checks: read the failing ones
   with `gh pr checks <pr>` and fix their cause. A base merge: run
   `git merge origin/<baseRefName>`, resolve every conflict, and commit the
-  merge.
-- Run `pnpm install --frozen-lockfile --reporter=silent`, since the base may
-  have changed the lockfile, then `pnpm gates:local`. Judge Markdown-only
+  merge, then run `pnpm install --frozen-lockfile --reporter=silent` again,
+  since the base may have changed the lockfile.
+- Run `pnpm gates:local`. Judge Markdown-only
   again: when the work changed it, correct the body's gate sentence.
 - Check, as step 5 does, that `git rev-parse --show-toplevel` is your worktree
   and `git branch --show-current` is `<branch>`, then push.

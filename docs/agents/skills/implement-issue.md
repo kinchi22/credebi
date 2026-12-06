@@ -52,7 +52,8 @@ merged`, then `--state open`, then `--state closed`, in that order, since
   `main`, and no branch of another tool maps to a merged pull request of this
   loop.
 - An open pull request: keep it, and its Task is in flight, unless the pull
-  request is into a milestone and waits for the owner: that Task has stopped.
+  request is into a milestone and waits for the owner (step 4): that Task has
+  stopped.
   The review of that pull request happens inside it.
 - No Task branch (a detached Codex worktree has none to look up), a Task
   branch with no pull request, or a pull request closed without merging: remove
@@ -144,7 +145,14 @@ commits go with it, without asking, as an Agent worktree is defined in
    Any escalation stops the merge, and is a stop of its Task. Every review
    comment ends with a `## Needs owner` section: each decision, why it needs the
    owner, and how it departs from the agreed spec, or "None" when nothing does.
-   A migration pull request names its category there.
+   The section names each escalation, each owned path in the diff, each Spec
+   correction, and a migration's category. A pull request into a milestone
+   waits for the owner when the latest review comment on it has a
+   `## Needs owner` section other than "None"; one with no review comment yet
+   is in flight and gets its review.
+
+   Read the pull request's required checks
+   (`gh pr checks <pr> --required`) every time a review of it finishes.
 
    The pull request body must record the Change score or File score and each
    survived or no-coverage mutant left with its reason. A missing record, or a
@@ -166,9 +174,13 @@ commits go with it, without asking, as an Agent worktree is defined in
    Reviews are counted per Task, across every pull request it has. Red
    required checks sent back are not a review and are not counted; the fix is
    reviewed as a later round of step 4.
-   - **Sending a pull request back.** Review findings and red required checks
-     go to the same Subagent when it can still be continued in this session,
-     which a resumed loop never can. A conflict with the base always goes to a
+   - **Sending a pull request back.** A failing review sends its findings and
+     any red required checks back together; a passing review with red required
+     checks sends the red checks alone. A holder of the Merge turn that turns
+     red, and one a resumed loop finds red, go back the same way. The Driver has
+     no rerun policy for required checks: the Implementer reads the cause.
+     Findings and red checks go to the same Subagent when it can still be
+     continued in this session, which a resumed loop never can. A conflict with the base always goes to a
      fresh Implementer, and so do findings and red checks when the Subagent
      cannot be continued. To dispatch one, remove the old Agent worktree, when
      one remains, as `docs/agents/harnesses.md` says for removal and keeping
@@ -213,8 +225,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    once its required checks are green (`gh pr checks <pr> --watch --required`),
    with no escalation and no owned path in the diff. Only once the merge has
    succeeded, remove the Agent worktree and its local branches as
-   `docs/agents/harnesses.md` says; a failed merge leaves the worktree for
-   step 5.
+   `docs/agents/harnesses.md` says. A merge refused because the base moved
+   again is handled under Holding it below; any other refusal is a stop of
+   its Task (Stops), whether the pull request is into `main` or a milestone,
+   with no retry, and the Agent worktree stays.
 
    **The Merge turn.** The Driver gives it to one pull request into a
    milestone at a time and finishes with that pull request before it gives it
@@ -225,8 +239,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      is ever brought up to date. A pull request awaiting review or a later
      round is never touched, and a sibling's merge leaves every other open pull
      request as it was.
-   - **Holding it.** The eligible pull request whose passing review was posted
-     first takes the turn and keeps it until it merges or gives it up, and no
+   - **Holding it.** The eligible pull request whose latest passing review was
+     posted first takes the turn and keeps it until it merges or gives it up, and no
      other pull request into that milestone is brought up to date or merged
      meanwhile. Run `git fetch origin`, and when
      `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
@@ -236,13 +250,14 @@ commits go with it, without asking, as an Agent worktree is defined in
      holds the turn.
    - **Giving it up.** The holder gives up the turn when its update conflicts,
      which goes to a fresh Implementer, or when a required check of its own
-     turns red, which goes back as step 5 says. It is eligible again once a
-     later round of step 4 passes, live or resumed, and takes its turn after
-     the others.
+     turns red, which goes back as step 5 says. In those two cases it is
+     eligible again once a later round of step 4 passes, live or resumed. A
+     holder whose merge is refused for another reason gives it up too (step 7),
+     and is never eligible again.
    - **A resumed loop** gives the turn first to a pull request whose commits
      since its passing review form a skipped round and whose required checks
-     are running or green, the one whose passing review was posted first when
-     two match. A holder found red is sent back as above.
+     are running or green, in the order of Holding it when two match. A holder found red is sent back
+     as step 5 says.
    - **The owner's pull requests.** A pull request into a milestone that waits
      for the owner never takes the turn and is never merged by the Driver: the
      owner brings its base in and merges it, as for `main`.
@@ -270,12 +285,15 @@ commits go with it, without asking, as an Agent worktree is defined in
 A stop on one Task stops new dispatches; the Tasks in flight continue to their
 own merge or stop. A stop is:
 
-- **A pull request needs the owner**: an escalation, a Spec correction, or an
-  owned path in a pull request into a milestone, including a migration. Name it
-  and what they are approving, as its `## Needs owner` section says.
+- **A pull request needs the owner**: one into a milestone whose
+  `## Needs owner` section (step 4) is not "None", or any pull request with an
+  escalation. Name it and what they are approving, as that section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/migration-regeneration.md`).
+- **A merge is refused** for a reason other than the base moving again
+  (step 7). Quote `gh`'s refusal message, and name the Agent worktree left in
+  place.
 - **Checks are red** and the Subagent cannot make them green without changing
   a gate, a spec, or a decision outside the Task.
 - **A sixth review still fails** (step 5). Name the findings that remain, the
