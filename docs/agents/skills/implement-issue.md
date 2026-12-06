@@ -274,8 +274,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      read is inconclusive, neither a pass nor a regression: the check fails,
      and the failures it does list still stand.
      Read only the aggregate: a shard's own check goes red when a test in its
-     share fails, because its step exits with Playwright's status, and that is
-     not a second verdict.
+     share fails, when its step times out or when the comparison fails, because
+     its step exits non-zero, and that is not a second verdict.
    - **`E2E build (advisory, Feature specs)`**: the Feature's own specs, red
      until their Task lands. Read it as progress, not as a regression.
    - **Skipped**: the log says no spec file is in that group, and nothing ran.
@@ -285,8 +285,10 @@ commits go with it, without asking, as an Agent worktree is defined in
      lists as never run. It proves nothing either way;
      neither a pass nor a regression. Rerun it, or find what broke the leg.
    The log lists the spec files removed since the merge-base: none is tested.
-   Each finished leg uploads its HTML report and traces under an artifact
-   named after its group.
+   The Feature-specs leg uploads its HTML report and traces as
+   `playwright-report-advisory-feature`. The aggregate uploads the existing
+   specs' merged HTML report and traces as `playwright-report-advisory-existing`;
+   a shard uploads only its blob report, as `advisory-existing-blob-report-n`.
 9. **Next.** On a Feature, go back to 1.
 
 ## Stops
