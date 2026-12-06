@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -658,6 +659,174 @@ describe('run-advisory-specs.ts, run as CI runs it', () => {
 
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('Usage: run-advisory-specs.ts <existing|feature>');
+  });
+});
+
+describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', () => {
+  const repository = newRepository();
+  const config = path.join(repository, FIXTURE_CONFIG);
+  const blobs = path.join(repository, 'blob-report');
+  const merged = path.join(repository, 'merged-blobs');
+
+  const run = (...args: string[]): Run => runIn({ CI: 'true' }, ...args);
+
+  const runIn = (env: NodeJS.ProcessEnv, ...args: string[]): Run => {
+    const result = spawnSync(process.execPath, [COMMAND, ...args], {
+      cwd: repository,
+      encoding: 'utf8',
+      env: advisoryEnvironment(env),
+    });
+    return { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
+  };
+
+  const specFile = (name: string, failing: boolean): string =>
+    [
+      `import { expect, test } from '@playwright/test';`,
+      '',
+      ...Array.from({ length: failing ? 4 : 5 }, (_, index) => `test('${name} ${String(index)}', () => { expect(${String(index)}).toBe(${String(index)}); });`),
+      ...(failing ? [`test('${name} breaks', () => { expect('built').toBe('missing'); });`] : []),
+      '',
+    ].join('\n');
+
+  const collected = path.join(repository, 'collected-blobs');
+
+  const shardRun = (index: number): Run => {
+    const result = run('existing', '--base', 'main', '--config', config, '--shard', `${String(index)}/2`);
+    const [blob] = readdirSync(blobs);
+    mkdirSync(collected, { recursive: true });
+    if (blob !== undefined) copyFileSync(path.join(blobs, blob), path.join(collected, blob));
+    return result;
+  };
+
+  const shardBlob = (index: number): string => {
+    const found = readdirSync(collected).find((file) => file.endsWith(`-${String(index)}.zip`));
+    return path.join(collected, found ?? `missing-${String(index)}.zip`);
+  };
+
+  const aggregate = (directory = merged): Run => run('existing', '--base', 'main', '--config', config, '--blobs', directory);
+
+  const gatherBlobs = (...indexes: number[]): void => {
+    rmSync(merged, { recursive: true, force: true });
+    mkdirSync(merged, { recursive: true });
+    for (const index of indexes) copyFileSync(shardBlob(index), path.join(merged, path.basename(shardBlob(index))));
+  };
+
+  beforeAll(() => {
+    prepareFixture(repository);
+    write(repository, 'e2e/first.spec.ts', specFile('first', false));
+    write(repository, 'e2e/second.spec.ts', specFile('second', true));
+    commit(repository, 'inherited');
+    git(repository, 'switch', '--quiet', '--create', 'milestone/y');
+    write(repository, 'e2e/added.spec.ts', specFile('added', false));
+    commit(repository, 'milestone work');
+  });
+
+  it('reports the same tally and failures from two shards and an aggregate as from the whole group, and leaves one merged report', () => {
+    const whole = run('existing', '--base', 'main', '--config', config);
+    const wholeReport = readFileSync(path.join(repository, 'test-results', 'advisory-existing', 'report.json'), 'utf8');
+    rmSync(path.join(repository, 'test-results'), { recursive: true, force: true });
+    rmSync(path.join(repository, 'playwright-report'), { recursive: true, force: true });
+
+    const firstShard = shardRun(1);
+    const secondShard = shardRun(2);
+    gatherBlobs(1, 2);
+    const result = aggregate();
+
+    expect(whole.status).toBe(1);
+    expect(firstShard.status, firstShard.stdout + firstShard.stderr).toBe(0);
+    expect(secondShard.status, secondShard.stdout + secondShard.stderr).toBe(1);
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, from 2 of 2 selected spec files.');
+    expect(whole.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, from 2 of 2 selected spec files.');
+    expect(executedIn(repository, 'existing')).toEqual(
+      specsIn((JSON.parse(wholeReport) as LivenessReport).suites)
+        .map((spec) => `${spec.file} ${spec.title} ${spec.tests.map((test) => `${test.status}x${String(test.results.length)}`).join()}`)
+        .sort(),
+    );
+    expect(existsSync(path.join(repository, 'playwright-report', 'advisory-existing', 'index.html'))).toBe(true);
+  });
+
+  it('judges nothing in a shard run and leaves a blob report with Playwright status', () => {
+    const result = shardRun(1);
+
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(result.stdout).toContain('Nothing is judged here.');
+    expect(result.stdout).not.toContain('selected spec files');
+    expect(readdirSync(blobs)).toHaveLength(1);
+    expect(readdirSync(blobs)[0]).toMatch(/^report-.*-1\.zip$/);
+    expect(existsSync(path.join(repository, 'test-results', 'advisory-existing', 'report.json'))).toBe(false);
+  });
+
+  it('lists the specs of a missing shard as never run, keeps the failures that ran, and fails', () => {
+    shardRun(1);
+    shardRun(2);
+    gatherBlobs(2);
+
+    const result = aggregate();
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Existing specs: 4 passed, 1 failed, 0 flaky, 0 skipped, from 1 of 2 selected spec files.');
+    expect(result.stderr).toContain('selected but never run: e2e/first.spec.ts');
+    expect(result.stderr).not.toContain('selected but never run: e2e/second.spec.ts');
+  });
+
+  it('fails as incomplete when there is no blob report', () => {
+    rmSync(merged, { recursive: true, force: true });
+    mkdirSync(merged);
+
+    const result = aggregate();
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Existing specs are incomplete:');
+    expect(result.stderr).toContain('holds no blob report');
+  });
+
+  it('fails as incomplete when a blob report cannot be read', () => {
+    rmSync(merged, { recursive: true, force: true });
+    mkdirSync(merged);
+    writeFileSync(path.join(merged, 'report-1.zip'), 'not a zip archive');
+
+    const result = aggregate();
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Existing specs are incomplete:');
+  });
+
+  it('writes the aggregate to the job summary and the check summary file, and a shard run to neither', () => {
+    shardRun(1);
+    shardRun(2);
+    gatherBlobs(1, 2);
+    const jobSummary = path.join(sandbox, 'shard-job-summary.md');
+    const checkSummary = path.join(sandbox, 'shard-check-summary.md');
+    const env = { CI: 'true', GITHUB_STEP_SUMMARY: jobSummary, ADVISORY_CHECK_SUMMARY: checkSummary };
+
+    runIn(env, 'existing', '--base', 'main', '--config', config, '--shard', '1/2');
+    expect(existsSync(jobSummary)).toBe(false);
+    expect(existsSync(checkSummary)).toBe(false);
+
+    runIn(env, 'existing', '--base', 'main', '--config', config, '--blobs', merged);
+    expect(readFileSync(jobSummary, 'utf8')).toContain('### Existing specs');
+    expect(readFileSync(checkSummary, 'utf8')).toBe(readFileSync(jobSummary, 'utf8'));
+  });
+
+  it('refuses a shard or blob directory on the feature group', () => {
+    const shard = run('feature', '--base', 'main', '--config', config, '--shard', '1/2');
+    const aggregated = run('feature', '--base', 'main', '--config', config, '--blobs', merged);
+
+    expect(shard.status).toBe(2);
+    expect(shard.stderr).toContain('Feature specs are not sharded');
+    expect(aggregated.status).toBe(2);
+    expect(aggregated.stderr).toContain('Feature specs are not sharded');
+  });
+
+  it('refuses a shard that is not n/N, and a shard together with a blob directory', () => {
+    const malformed = run('existing', '--base', 'main', '--config', config, '--shard', '3/2');
+    const both = run('existing', '--base', 'main', '--config', config, '--shard', '1/2', '--blobs', merged);
+
+    expect(malformed.status).toBe(2);
+    expect(malformed.stderr).toContain('--shard must be n/N');
+    expect(both.status).toBe(2);
+    expect(both.stderr).toContain('cannot be combined');
   });
 });
 
