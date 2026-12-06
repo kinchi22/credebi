@@ -8,7 +8,7 @@ import {
   findIndexProblems,
   findSharedTermProblems,
   findStubProblems,
-  findVendorPathProblems,
+  findHarnessDirectoryProblems,
   type Glossaries,
   HARNESS_PATHS_ALLOWED_IN,
   type SkillStub,
@@ -62,7 +62,7 @@ describe('the harness layout', () => {
   });
 
   it('keeps harness directories out of the agreement and out of docs/agents/', () => {
-    expect(findVendorPathProblems(sharedProse())).toEqual([]);
+    expect(findHarnessDirectoryProblems(sharedProse())).toEqual([]);
   });
 
   it('defines no term in more than one glossary', () => {
@@ -283,10 +283,10 @@ describe('the docs/agents index check', () => {
 
 const prose = (file: string, content: string): DocFile => ({ path: file, content });
 
-describe('the vendor path check', () => {
+describe('the harness directory check', () => {
   it('passes prose that names a concept rather than a directory', () => {
     expect(
-      findVendorPathProblems([
+      findHarnessDirectoryProblems([
         prose('AGENTS.md', 'Dispatch an Implementer Subagent with the brief.\n'),
         prose('docs/agents/skills/implement-issue.md', 'Follow `docs/agents/harnesses.md`.\n'),
       ]),
@@ -295,17 +295,17 @@ describe('the vendor path check', () => {
 
   const named = (file: string, directory: string): string =>
     `${file}: names '${directory}', and only ` +
-    `${HARNESS_PATHS_ALLOWED_IN} may name a harness's own directory`;
+    `${HARNESS_PATHS_ALLOWED_IN} may name a Harness directory`;
 
   it('rejects a harness directory that leaked into the agreement', () => {
     expect(
-      findVendorPathProblems([prose('AGENTS.md', 'The Skill lives in `.claude/skills/`.\n')]),
+      findHarnessDirectoryProblems([prose('AGENTS.md', 'The Skill lives in `.claude/skills/`.\n')]),
     ).toEqual([named('AGENTS.md', '.claude')]);
   });
 
   it('rejects one that leaked into a Skill body', () => {
     expect(
-      findVendorPathProblems([
+      findHarnessDirectoryProblems([
         prose('docs/agents/skills/implement-issue.md', 'Write `.codex/config.toml` first.\n'),
       ]),
     ).toEqual([named('docs/agents/skills/implement-issue.md', '.codex')]);
@@ -313,28 +313,54 @@ describe('the vendor path check', () => {
 
   it('rejects one named without a trailing slash', () => {
     expect(
-      findVendorPathProblems([
+      findHarnessDirectoryProblems([
         prose('docs/agents/issue-tracker.md', 'The settings live in `.claude` today.\n'),
       ]),
     ).toEqual([named('docs/agents/issue-tracker.md', '.claude')]);
   });
 
+  it('rejects a Codex worktree path named in a Skill body', () => {
+    expect(
+      findHarnessDirectoryProblems([
+        prose('docs/agents/skills/implement-issue.md', 'Build in `.agents/worktrees/<task>`.\n'),
+      ]),
+    ).toEqual([named('docs/agents/skills/implement-issue.md', '.agents')]);
+  });
+
+  it('rejects .agents named in the agreement without a trailing slash', () => {
+    expect(
+      findHarnessDirectoryProblems([prose('AGENTS.md', 'See the `.agents` directory.\n')]),
+    ).toEqual([named('AGENTS.md', '.agents')]);
+  });
+
+  it('rejects a user-level .agents directory', () => {
+    expect(
+      findHarnessDirectoryProblems([prose('docs/agents/issue-tracker.md', 'Put it in ~/.agents/skills.\n')]),
+    ).toEqual([named('docs/agents/issue-tracker.md', '.agents')]);
+  });
+
+  it('allows a longer name that starts like .agents', () => {
+    expect(findHarnessDirectoryProblems([prose('AGENTS.md', 'Read `.agentsrc` first.\n')])).toEqual(
+      [],
+    );
+  });
+
   it('allows a longer name that merely starts the same way', () => {
     expect(
-      findVendorPathProblems([prose('AGENTS.md', 'Add it to `.claudeignore` instead.\n')]),
+      findHarnessDirectoryProblems([prose('AGENTS.md', 'Add it to `.claudeignore` instead.\n')]),
     ).toEqual([]);
   });
 
   it('allows the one file whose job is to name them', () => {
     expect(
-      findVendorPathProblems([
-        prose(HARNESS_PATHS_ALLOWED_IN, '`.claude/skills/`, `.claude` and `.codex`, mapped.\n'),
+      findHarnessDirectoryProblems([
+        prose(HARNESS_PATHS_ALLOWED_IN, '`.claude/skills/`, `.claude`, `.codex` and `.agents/skills/`, mapped.\n'),
       ]),
     ).toEqual([]);
   });
 
   it('reports a missing scan rather than passing an empty list', () => {
-    expect(findVendorPathProblems([])).toEqual([
+    expect(findHarnessDirectoryProblems([])).toEqual([
       'no shared prose was found, so nothing was compared. The scan is broken, not the ' +
         'repository empty.',
     ]);

@@ -23,7 +23,7 @@ const POINTER = /`(docs\/agents\/skills\/[^`]+\.md)`/g;
 
 const INDEX_ROW = /^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|/gm;
 
-const VENDOR_PATH = /\.(?:claude|codex)(?![\w-])/g;
+const HARNESS_DIRECTORY = /\.(?:claude|codex|agents)(?![\w-])/g;
 
 const TERM_ROW = /^\|\s*([^|]+?)\s*\|/gm;
 const SEPARATOR_CELL = /^[-: ]+$/;
@@ -180,7 +180,7 @@ export function findIndexProblems(
   return problems;
 }
 
-export function findVendorPathProblems(files: readonly DocFile[]): readonly string[] {
+export function findHarnessDirectoryProblems(files: readonly DocFile[]): readonly string[] {
   if (files.length === 0) {
     return [
       'no shared prose was found, so nothing was compared. The scan is broken, not the ' +
@@ -193,11 +193,11 @@ export function findVendorPathProblems(files: readonly DocFile[]): readonly stri
   for (const file of files) {
     if (file.path === HARNESS_PATHS_ALLOWED_IN) continue;
 
-    const named = new Set([...file.content.matchAll(VENDOR_PATH)].map((match) => match[0]));
+    const named = new Set([...file.content.matchAll(HARNESS_DIRECTORY)].map((match) => match[0]));
     for (const directory of [...named].sort()) {
       problems.push(
         `${file.path}: names '${directory}', and only ${HARNESS_PATHS_ALLOWED_IN} may name a ` +
-          "harness's own directory",
+          'Harness directory',
       );
     }
   }

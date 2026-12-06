@@ -5,7 +5,7 @@ is where those words become something a session can actually run: one table
 mapping a concept to the mechanism each harness gives you, and one defining the
 words themselves.
 
-It is the only file allowed to name `.claude/` or `.codex/`. Everywhere else --
+It is the only file allowed to name a Harness directory. Everywhere else --
 the agreement, the tracker, a Skill body -- a rule says what a thing *is*, so an
 instruction a harness cannot literally execute is never mistaken for one it may
 skip.
@@ -47,6 +47,7 @@ and no term is defined in both tables.
 | ---- | ------- |
 | Harness | The agent tool a session runs in: Claude Code or Codex. It supplies the mechanisms in the table above and no rules of its own; the rules are the Working agreement, and they are the same whichever Harness reads them. |
 | Working agreement | `AGENTS.md`: the rules for working in this repository, written once and read by every Harness. A rule lives there or nowhere. `CLAUDE.md` is an import of it and holds nothing else. |
+| Harness directory | A directory a Harness reads by its own convention: `.claude/`, `.codex/` and `.agents/`. Only this file may name one; the agents gate holds its own list, which grows beside this one. |
 | Skill | A named procedure a Harness loads when it is invoked. Its prose is a **Skill body** under `docs/agents/skills/`, written once; each Harness has a **Skill stub** in its own skill directory whose body points at it. `implement-issue` is invoked by a person alone, never by a model. |
 | Driver | The role that runs the `implement-issue` loop: it picks a Task, dispatches an Implementer, reviews what comes back, and merges it or stops for the owner. It builds nothing itself. |
 | Implementer | The role that builds one Task and opens its pull request. It reads its own brief and the issue, and none of the Driver's loop, so the review of its work happens in a context that did not write the code. |
