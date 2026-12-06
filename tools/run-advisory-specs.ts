@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -343,25 +343,25 @@ const BLOB_DIRECTORY = 'blob-report';
 const exitWith = (status: number | null): number => (status === null || status === 0 ? 1 : status);
 
 type Merge =
-  | { readonly ok: true; readonly report: LivenessReport }
+  | { readonly ok: true; readonly report: LivenessReport; readonly unreadable: readonly string[] }
   | { readonly ok: false; readonly problem: string };
 
-function mergeBlobs(
-  cwd: string,
-  blobs: string,
-  config: string | undefined,
-  reportDirectory: string,
-  reportFile: string,
-): Merge {
-  if (!existsSync(blobs) || !readdirSync(blobs).some((entry) => entry.endsWith('.zip'))) {
-    return { ok: false, problem: `${path.relative(cwd, blobs) || '.'} holds no blob report.` };
-  }
+type MergeTarget = {
+  readonly cwd: string;
+  readonly config: string | undefined;
+  readonly reportDirectory: string;
+  readonly reportFile: string;
+};
+
+const mergeReports = (
+  { cwd, config, reportDirectory, reportFile }: MergeTarget,
+  directory: string,
+  reporter: string,
+): { readonly ok: boolean; readonly reason: string } => {
   rmSync(reportFile, { force: true });
-  rmSync(reportDirectory, { recursive: true, force: true });
-  mkdirSync(path.dirname(reportFile), { recursive: true });
   const merged = spawnSync(
     bin('playwright'),
-    ['merge-reports', '--reporter', 'html,json', ...(config === undefined ? [] : ['--config', config]), blobs],
+    ['merge-reports', '--reporter', reporter, ...(config === undefined ? [] : ['--config', config]), directory],
     {
       cwd,
       encoding: 'utf8',
@@ -377,21 +377,54 @@ function mergeBlobs(
       },
     },
   );
-  if (merged.status !== 0 || !existsSync(reportFile)) {
-    const reason = `${merged.stderr}${merged.error?.message ?? ''}`.trim().split('\n')[0] ?? '';
-    return {
-      ok: false,
-      problem: `the blob reports could not be merged (exit status ${String(merged.status)})${reason === '' ? '.' : `: ${reason}`}`,
-    };
+  const reason = `${merged.stderr}${merged.error?.message ?? ''}`.trim().split('\n')[0] ?? '';
+  return {
+    ok: merged.status === 0 && (reporter === 'null' || existsSync(reportFile)),
+    reason: `exit status ${String(merged.status)}${reason === '' ? '' : `: ${reason}`}`,
+  };
+};
+
+function mergeBlobs(target: MergeTarget, blobs: string): Merge {
+  const { cwd, reportDirectory, reportFile } = target;
+  const archives = existsSync(blobs) ? readdirSync(blobs).filter((entry) => entry.endsWith('.zip')).sort() : [];
+  if (archives.length === 0) {
+    return { ok: false, problem: `${path.relative(cwd, blobs) || '.'} holds no blob report.` };
   }
+  rmSync(reportDirectory, { recursive: true, force: true });
+  mkdirSync(path.dirname(reportFile), { recursive: true });
+
+  const scratch = mkdtempSync(path.join(tmpdir(), 'advisory-blobs-'));
   try {
-    return { ok: true, report: JSON.parse(readFileSync(reportFile, 'utf8')) as LivenessReport };
-  } catch (error) {
-    return { ok: false, problem: `the merged JSON report cannot be read: ${error instanceof Error ? error.message : String(error)}` };
+    const unreadable: string[] = [];
+    let from = blobs;
+    if (!mergeReports(target, blobs, 'html,json').ok) {
+      from = path.join(scratch, 'readable');
+      mkdirSync(from);
+      for (const archive of archives) {
+        const alone = path.join(scratch, 'alone');
+        rmSync(alone, { recursive: true, force: true });
+        mkdirSync(alone);
+        copyFileSync(path.join(blobs, archive), path.join(alone, archive));
+        if (mergeReports(target, alone, 'null').ok) copyFileSync(path.join(blobs, archive), path.join(from, archive));
+        else unreadable.push(archive);
+      }
+      if (unreadable.length === archives.length) {
+        return { ok: false, problem: `no blob report can be read: ${unreadable.join(', ')}.` };
+      }
+      const rest = mergeReports(target, from, 'html,json');
+      if (!rest.ok) return { ok: false, problem: `the readable blob reports could not be merged (${rest.reason}).` };
+    }
+    try {
+      return { ok: true, report: JSON.parse(readFileSync(reportFile, 'utf8')) as LivenessReport, unreadable };
+    } catch (error) {
+      return { ok: false, problem: `the merged JSON report cannot be read: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
-const failedAny = (report: LivenessReport): number =>
+const exitStatusOf = (report: LivenessReport): number =>
   tally(specsIn(report.suites)).failed > 0 || report.errors.length > 0 ? 1 : 0;
 
 export async function runAdvisoryGroup({ cwd, group, baseRef, config, baseline, shard, blobs }: RunOptions): Promise<Outcome> {
@@ -421,16 +454,25 @@ export async function runAdvisoryGroup({ cwd, group, baseRef, config, baseline, 
   const reportFile = path.join(outputDirectory, 'report.json');
 
   if (blobs !== undefined) {
-    const merge = mergeBlobs(cwd, path.resolve(cwd, blobs), config, reportDirectory, reportFile);
+    const merge = mergeBlobs({ cwd, config, reportDirectory, reportFile }, path.resolve(cwd, blobs));
     if (!merge.ok) {
       return { status: 1, lines: [header, `${LABEL[group]} are incomplete: ${merge.problem}`] };
     }
-    const outcome = judgeReport(group, selected, path.join(cwd, SPEC_ROOT), merge.report, failedAny(merge.report));
+    const outcome = judgeReport(group, selected, path.join(cwd, SPEC_ROOT), merge.report, exitStatusOf(merge.report));
+    const failures = [...testStatesIn(merge.report.suites).values()]
+      .filter(({ state }) => state === 'failed')
+      .map(({ name }) => name)
+      .sort();
+    const damaged = merge.unreadable.length === 0
+      ? []
+      : [`${LABEL[group]} are incomplete: unreadable blob report: ${merge.unreadable.join(', ')}`];
     return {
-      status: outcome.status,
+      status: damaged.length > 0 ? Math.max(outcome.status, 1) : outcome.status,
       lines: [
         header,
         ...outcome.lines,
+        ...(failures.length === 0 ? [] : [`Failed tests (${String(failures.length)}):`, ...failures.map((name) => `  ${name}`)]),
+        ...damaged,
         `HTML report: ${path.relative(cwd, reportDirectory)}`,
         `JSON report: ${path.relative(cwd, reportFile)}`,
       ],

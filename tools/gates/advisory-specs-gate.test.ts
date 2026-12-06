@@ -767,6 +767,7 @@ describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', ()
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Existing specs: 4 passed, 1 failed, 0 flaky, 0 skipped, from 1 of 2 selected spec files.');
     expect(result.stderr).toContain('selected but never run: e2e/first.spec.ts');
+    expect(result.stderr).toContain('Failed tests (1):\n  second.spec.ts > second breaks');
     expect(result.stderr).not.toContain('selected but never run: e2e/second.spec.ts');
   });
 
@@ -781,7 +782,7 @@ describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', ()
     expect(result.stderr).toContain('holds no blob report');
   });
 
-  it('fails as incomplete when a blob report cannot be read', () => {
+  it('fails as incomplete when the only blob report cannot be read', () => {
     rmSync(merged, { recursive: true, force: true });
     mkdirSync(merged);
     writeFileSync(path.join(merged, 'report-1.zip'), 'not a zip archive');
@@ -789,7 +790,35 @@ describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', ()
     const result = aggregate();
 
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('Existing specs are incomplete:');
+    expect(result.stderr).toContain('Existing specs are incomplete: no blob report can be read: report-1.zip');
+  });
+
+  it('judges the readable shards and fails as incomplete, naming the blob it cannot read', () => {
+    shardRun(1);
+    shardRun(2);
+    gatherBlobs(1, 2);
+    writeFileSync(path.join(merged, 'report-corrupt.zip'), 'not a zip archive');
+
+    const result = aggregate();
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, from 2 of 2 selected spec files.');
+    expect(result.stderr).toContain('unreadable blob report: report-corrupt.zip');
+    expect(result.stderr).not.toContain('selected but never run');
+    expect(result.stderr).toContain('Failed tests (1):\n  second.spec.ts > second breaks');
+  });
+
+  it('fails as incomplete when one readable shard sits beside an unreadable blob, and still lists its failure', () => {
+    shardRun(2);
+    gatherBlobs(2);
+    writeFileSync(path.join(merged, 'report-corrupt.zip'), 'not a zip archive');
+
+    const result = aggregate();
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('unreadable blob report: report-corrupt.zip');
+    expect(result.stderr).toContain('selected but never run: e2e/first.spec.ts');
+    expect(result.stderr).toContain('Failed tests (1):\n  second.spec.ts > second breaks');
   });
 
   it('writes the aggregate to the job summary and the check summary file, and a shard run to neither', () => {
