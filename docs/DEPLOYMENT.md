@@ -189,12 +189,19 @@ once and promotes it when its Deployment Checks pass; `docs/ARCHITECTURE.md`,
 
 **Nothing to migrate.** Nobody is asked anything. `Apply migrations` is skipped
 as an intentional no-migration decision, and the release promotes itself when
-its checks pass.
+its checks pass, except after an Instant Rollback
+([After an Instant Rollback](#after-an-instant-rollback)).
 
 **A migration is pending.** `Apply migrations` waits in the
 `production-database` environment. Before approving, check that the migration
 is the one reviewed on its milestone and that it is backwards compatible with
 Current Production, which keeps serving on the new schema until Promotion.
+When the migration is classified Owner required under "Migration risk
+categories" in `docs/ARCHITECTURE.md`, take a manual Neon snapshot of the
+production database first, immediately before approving. No gate checks that
+it was taken. [Restoring the production
+database](#restoring-the-production-database) says what it is for and what the
+plan allows.
 Approve, and the rest runs on its own. A rejected approval fails `Production
 ready`; the migration stays pending, and the next push to `main` asks again.
 
@@ -398,18 +405,27 @@ a transient failure or an expired Smoke User session looks the same. Read the
 job log; if the deployment is at fault, roll back in Vercel to the previous
 Current Production (Instant Rollback). That is safe because every migration is
 backwards compatible, so the previous deployment runs on the current schema.
-Then fix forward.
+Then fix forward, and promote the fix by hand
+([After an Instant Rollback](#after-an-instant-rollback)).
 
 **Compatibility smoke fails after a migration.** The migration is applied and
 Current Production is failing on it, which the backwards-compatibility rule
 should have prevented. Rolling back does not help: every earlier deployment is
 older than the schema too. If the candidate has passed `Candidate Production
-smoke`, promote it as below. Otherwise fix forward.
+smoke`, Force Promote it as below. Otherwise fix forward.
 
 With nothing migrated, a compatibility failure means Current Production is
 failing on a schema that did not change: an incident in the deployment already
 serving, or in the smoke run's own configuration. The candidate is held back
 until it is resolved and the release re-run.
+
+**After an Instant Rollback.** Vercel stops assigning production domains to
+new Production deployments automatically, so the next release stays unpromoted
+whatever its checks say. Once its Deployment Checks pass, promote it by hand
+from the production tile's "Manage" menu in the Vercel dashboard, or with
+`vercel promote`; that restores automatic assignment. This is not Force
+Promote: its Deployment Checks passed. Promoting with any of them pending or
+red is Force Promote.
 
 **Force Promote.** Vercel lets anyone with the dashboard promote a deployment
 past failed checks, and nothing here can remove that. It is prohibited while a
@@ -443,6 +459,60 @@ cannot be the evidence here. Force Promote the commit's Production deployment.
 Its post-Promotion run then checks that the production domain reports that
 commit and smokes it; read that run before closing the release. Every later
 release finds an identity and needs no hand.
+
+### Restoring the production database
+
+A rollback restores code, not rows. When an applied migration has damaged a
+User's data, the database is restored with Neon's instant restore on
+`credebi-production`, which keeps the state it replaced as a branch.
+
+**Who decides.** The owner alone decides on a restore and performs it. An
+agent that finds damage only proposes one.
+
+**When.** Only when the damage cannot be reconstructed by fixing forward. A
+restore discards every User's writes since the restore point, so damage a
+forward fix can repair is repaired that way.
+
+**The point to restore to.**
+
+- Within the restore window of the migration: the moment before the damaging migration's
+  `Apply migrations` job started. Read it from that job in the release's
+  workflow run on GitHub Actions: its start time.
+- Beyond the window: the manual snapshot, when the migration was Owner required.
+- Otherwise there is none, and the damage is fixed forward only. That is an
+  accepted risk while the app has no outside Users, and it is revisited when
+  the app starts taking them.
+
+**The Neon Free plan's limits.** A 6-hour restore window, change history
+capped at 1 GB, and one manual snapshot: each new one replaces the last, so
+only the latest Owner required migration is covered. No scheduled snapshots
+exist. The owner takes the snapshot, as [Releasing](#releasing) says.
+
+**The order.**
+
+1. Instant Rollback in Vercel to the deployment that was Current Production
+   before the migration, so nothing serves against the wrong schema during the
+   restore.
+2. Restore the production database to the point above.
+3. Open a pull request on `main` reverting the damaging migration. This is
+   the one exception to "A migration is carried by its milestone" under
+   [Migrations](#migrations): the owner approves it as code owner of the
+   migrations. Merging it makes the next release see a pending migration,
+   which brings the migration record in the `production-database`
+   environment back in line with the restored database. Nothing else is pushed
+   to `main` until it merges, or a release would run against a record that
+   disagrees with the database.
+4. That release asks for one more `Apply migrations` approval, which applies
+   nothing and records the revert commit. Once its Deployment Checks pass,
+   promote its Production deployment by hand ([After an Instant
+   Rollback](#after-an-instant-rollback)).
+
+**Lost writes.** Writes made between the migration and the restore are absent
+from the restored database. They are recovered by hand from the pre-restore
+branch Neon keeps, and that branch is not deleted until that is done.
+
+**Rehearsal.** The procedure is rehearsed again only when the Neon plan or the
+procedure changes.
 
 ## Local development database
 
