@@ -192,9 +192,28 @@ jobs:
           if-no-files-found: warn
 
   # Section 9. Kept in CI permanently: a rule that dies later must surface here,
-  # not months afterwards when someone notices the gate never fired.
-  gate-liveness:
-    name: Gate liveness
+  # not months afterwards when someone notices the gate never fired. ADR-0006.
+  # `Gate liveness` is the aggregate over three kinds of job: the fixtures, one
+  # leg per shard, and the plan that fixes how many shards there are.
+  liveness-plan:
+    name: Gate liveness plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      LIVENESS_SHARDS: 4
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+    steps:
+      - id: plan
+        run: |
+          echo "shards=$(node -e 'console.log(JSON.stringify(Array.from({length: Number(process.env.LIVENESS_SHARDS)}, (_, i) => i + 1)))')" >> "$GITHUB_OUTPUT"
+          echo "total=$LIVENESS_SHARDS" >> "$GITHUB_OUTPUT"
+
+  # The probes edit source files in place, so they run one after another and
+  # apart from the legs.
+  liveness-fixtures:
+    name: Gate liveness fixtures
     needs: classify
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -232,12 +251,36 @@ jobs:
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:upgrade
 
-      # ADR-0006. The specs against an empty page, where every one of them must
-      # fail on a line of its own. Here rather than in `E2E build` so it runs on
-      # every pull request, including the one that lands a spec on a milestone:
-      # a spec that asserts nothing is caught while it is being reviewed, not
-      # after a milestone has been built on it. It needs no build and no server
-      # beyond the one the script starts.
+  # ADR-0006. The specs against an empty page, where every one of them must
+  # fail on a line of its own. Here rather than in `E2E build` so it runs on
+  # every pull request, including the one that lands a spec on a milestone: a
+  # spec that asserts nothing is caught while it is being reviewed, not after a
+  # milestone has been built on it. It needs no build and no server beyond the
+  # one the script starts. Each leg runs one shard and uploads its evidence
+  # whatever its outcome; `Gate liveness` judges the union.
+  liveness-shard:
+    name: Gate liveness (shard ${{ matrix.shard }}/${{ needs.liveness-plan.outputs.total }})
+    needs: [classify, liveness-plan]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.liveness-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+      - uses: pnpm/action-setup@v6.1.1
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+      - uses: actions/setup-node@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+
       - name: Install Playwright browsers
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm exec playwright install --with-deps chromium webkit
@@ -245,6 +288,56 @@ jobs:
       - name: E2E specs fail against an empty page
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/${{ needs.liveness-plan.outputs.total }}
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() }}
+        with:
+          name: liveness-evidence-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  liveness-union:
+    name: Gate liveness
+    needs: [classify, liveness-plan, liveness-fixtures, liveness-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+      - uses: pnpm/action-setup@v6.1.1
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+      - uses: actions/setup-node@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+
+      - uses: actions/download-artifact@v8.0.2
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        with:
+          pattern: liveness-evidence-*
+          path: liveness-evidence
+          merge-multiple: true
+
+      - name: Judge the union of the shards
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() }}
+        run: pnpm verify:gates:e2e:union --shards "$SHARDS" --evidence liveness-evidence
+        env:
+          SHARDS: ${{ needs.liveness-plan.outputs.total }}
+
+      - name: Require every job to pass
+        if: ${{ always() }}
+        run: test "$PLAN" = success && test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          PLAN: ${{ needs.liveness-plan.result }}
+          FIXTURES: ${{ needs.liveness-fixtures.result }}
+          LEGS: ${{ needs.liveness-shard.result }}
 
   # ADR-0002. The specs are the requirements and they land first, so a change
   # that edits a spec and the code the spec judges, in one pull request, can make

@@ -4,30 +4,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isMarkdownOnly } from '../markdown-only';
 import { REPO_ROOT } from './run-gate';
+import { jobBlock, MARKDOWN_ONLY, stepNamed, stepsOf } from './workflow-shape';
 
 const workflow = (name: string): string =>
   readFileSync(path.join(REPO_ROOT, '.github', 'workflows', name), 'utf8');
 
-const jobBlock = (text: string, id: string): string => {
-  const start = text.indexOf(`\n  ${id}:\n`);
-  if (start === -1) throw new Error(`the job ${id} is missing`);
-  const next = text.slice(start + 1).search(/\n {2}[\w-]+:\n/);
-  return next === -1 ? text.slice(start) : text.slice(start, start + 1 + next);
-};
-
-const stepBlock = (job: string, name: string): string => {
-  const start = job.indexOf(`      - name: ${name}\n`);
-  if (start === -1) throw new Error(`the step ${name} is missing`);
-  const next = job.slice(start + 1).search(/\n {6}- /);
-  return next === -1 ? job.slice(start) : job.slice(start, start + 1 + next);
-};
-
-const MARKDOWN_ONLY =
-  "!(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true')";
-
 const heavyCondition = `if: \${{ !cancelled() && ${MARKDOWN_ONLY} }}\n`;
-
-const skipsOnMarkdownOnly = (block: string): boolean => block.includes(`if: \${{ ${MARKDOWN_ONLY} }}\n`);
 
 describe('the Markdown-only rule', () => {
   it('holds for a list of Markdown files alone', () => {
@@ -98,7 +80,7 @@ describe('the shared classification', () => {
   });
 
   it('classifies a pull request and never a push', () => {
-    const step = stepBlock(classify, 'Markdown-only pull request');
+    const step = stepNamed(stepsOf(classify), 'Markdown-only pull request');
 
     expect(step).toContain('id: classify\n');
     expect(step).toContain("if: github.event_name == 'pull_request'\n");
@@ -149,31 +131,6 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
     }
   });
 
-  it('keeps Gate liveness running and its shape gates unconditional', () => {
-    const job = jobBlock(ci, 'gate-liveness');
-
-    expect(job).toContain('needs: classify\n');
-    expect(job).toContain('if: ${{ !cancelled() }}\n');
-    expect(stepBlock(job, 'Fixture and shape gates')).not.toContain('if:');
-    expect(stepBlock(job, 'Fixture and shape gates')).toContain('run: pnpm verify:gates\n');
-  });
-
-  it.each([
-    'server-only build fixture',
-    'Mutation threshold fixture',
-    'Migration drift fixture',
-    'Install Playwright browsers',
-    'E2E specs fail against an empty page',
-  ])('skips the Gate liveness step %s', (name) => {
-    expect(skipsOnMarkdownOnly(stepBlock(jobBlock(ci, 'gate-liveness'), name))).toBe(true);
-  });
-
-  it('installs Playwright through the step that is skipped', () => {
-    expect(stepBlock(jobBlock(ci, 'gate-liveness'), 'Install Playwright browsers')).toContain(
-      'run: pnpm exec playwright install --with-deps chromium webkit\n',
-    );
-  });
-
   it('leaves Spec isolation, the release and readiness as they are', () => {
     expect(jobBlock(ci, 'isolation')).toContain("if: github.event_name == 'pull_request'\n");
     expect(jobBlock(ci, 'isolation')).not.toContain('classify');
@@ -184,7 +141,7 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
 
 describe('what a Markdown-only pull request skips in e2e-build.yml', () => {
   const job = jobBlock(workflow('e2e-build.yml'), 'e2e-build');
-  const steps = job.slice(job.indexOf('\n    steps:\n')).split(/\n {6}- /).slice(1);
+  const steps = stepsOf(job);
 
   it('runs the job, so it resolves its own name, and skips every step', () => {
     expect(job).toContain('needs: classify\n');
@@ -196,7 +153,7 @@ describe('what a Markdown-only pull request skips in e2e-build.yml', () => {
 
   it('runs the required result, so it resolves its own name, and skips all but its verdict on the skipped shards', () => {
     const result = jobBlock(workflow('e2e-build.yml'), 'e2e-build-result');
-    const resultSteps = result.slice(result.indexOf('\n    steps:\n')).split(/\n {6}- /).slice(1);
+    const resultSteps = stepsOf(result);
     const [verdict, ...rest] = [...resultSteps].reverse();
 
     expect(result).toContain('if: ${{ !cancelled() }}\n');
