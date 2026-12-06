@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   compareTests,
   findLivenessProblems,
+  livenessWorkers,
   type ReportSuite,
   type LivenessReport,
   type ReportError,
@@ -15,6 +16,11 @@ afterEach(() => {
 });
 
 describe('the E2E liveness worker count', () => {
+  it('is four when none is set and the configured number otherwise', () => {
+    expect(livenessWorkers({})).toBe(4);
+    expect(livenessWorkers({ E2E_LIVENESS_WORKERS: '2' })).toBe(2);
+  });
+
   it.each(['abc', '0', '-1', '1.5'])('refuses "%s" before starting anything', async (value) => {
     vi.stubEnv('E2E_LIVENESS_WORKERS', value);
 

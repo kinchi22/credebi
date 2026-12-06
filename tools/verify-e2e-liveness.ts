@@ -35,7 +35,10 @@ export type LivenessRun = {
   readonly report: LivenessReport | undefined;
 };
 
-const DEFAULT_LIVENESS_WORKERS = 2;
+const DEFAULT_LIVENESS_WORKERS = 4;
+
+export const livenessWorkers = (env: NodeJS.ProcessEnv): number =>
+  positiveIntegerFromEnv(env, 'E2E_LIVENESS_WORKERS') ?? DEFAULT_LIVENESS_WORKERS;
 
 const firstLine = (message: string): string =>
   stripVTControlCharacters(message).split('\n')[0] ?? '';
@@ -215,8 +218,7 @@ export async function runAgainstEmptyPage(
   repoRoot: string,
   configFile?: string,
 ): Promise<LivenessRun> {
-  const workers =
-    positiveIntegerFromEnv(process.env, 'E2E_LIVENESS_WORKERS') ?? DEFAULT_LIVENESS_WORKERS;
+  const workers = livenessWorkers(process.env);
   let requests = 0;
   const server = createServer((request, response) => {
     requests += 1;
