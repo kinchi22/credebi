@@ -9,9 +9,7 @@ import {
   setType,
   setKind,
   setPriority,
-  setEffort,
   PRIORITY_NAMES,
-  EFFORT_NAMES,
   setStatus,
   STATUS_NAMES,
   type StatusName,
@@ -111,24 +109,23 @@ const answer = (type: string | null, values: readonly (object | null)[]): string
 
 const kindValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkTYg' } });
 const priorityValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkRRQ' } });
-const effortValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkRSA' } });
 
 describe('reading Type and Kind', () => {
   it('returns both when set, with the environment authentication untouched', () => {
     const { gh, calls } = fakeGh([answer('Feature', [kindValue('Infra')])]);
-    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Feature', kind: 'Infra', priority: undefined, effort: undefined });
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Feature', kind: 'Infra', priority: undefined });
     expect(calls[0]?.env).toEqual(appEnv);
     expect(calls[0]?.args).toContain('number=7');
   });
 
   it('reports each as undefined when unset', () => {
     const { gh } = fakeGh([answer(null, [])]);
-    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: undefined, kind: undefined, priority: undefined, effort: undefined });
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: undefined, kind: undefined, priority: undefined });
   });
 
   it('reports a Type without a Kind', () => {
     const { gh } = fakeGh([answer('Task', [])]);
-    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Task', kind: undefined, priority: undefined, effort: undefined });
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Task', kind: undefined, priority: undefined });
   });
 
   it('picks the Kind by the field id, ignoring another field and a value with no field', () => {
@@ -143,36 +140,35 @@ describe('reading Type and Kind', () => {
   });
 });
 
-describe('reading Priority and Effort', () => {
-  it('returns each by its own field id', () => {
-    const { gh } = fakeGh([answer('Feature', [kindValue('Infra'), effortValue('High'), priorityValue('P1')])]);
+describe('reading Priority', () => {
+  it('returns it by its own field id', () => {
+    const { gh } = fakeGh([answer('Feature', [kindValue('Infra'), priorityValue('P1')])]);
     expect(readClassification(7, { env: appEnv, gh })).toEqual({
       type: 'Feature',
       kind: 'Infra',
       priority: 'P1',
-      effort: 'High',
     });
   });
 
-  it('does not take the Priority for the Effort or the reverse', () => {
+  it('does not take the Priority for the Kind or the reverse', () => {
     const { gh } = fakeGh([answer('Bug', [priorityValue('P0')])]);
     const read = readClassification(7, { env: appEnv, gh });
     expect(read.priority).toBe('P0');
-    expect(read.effort).toBeUndefined();
+    expect(read.kind).toBeUndefined();
   });
 });
 
 describe('formatting a classification', () => {
   it('prints each value', () => {
     expect(
-      formatClassification({ type: 'Feature', kind: 'Infra', priority: 'P2', effort: 'Low' }),
-    ).toBe('Type: Feature\nKind: Infra\nPriority: P2\nEffort: Low');
+      formatClassification({ type: 'Feature', kind: 'Infra', priority: 'P2' }),
+    ).toBe('Type: Feature\nKind: Infra\nPriority: P2');
   });
 
   it('says so when one is unset', () => {
     expect(
-      formatClassification({ type: undefined, kind: undefined, priority: undefined, effort: undefined }),
-    ).toBe('Type: not set\nKind: not set\nPriority: not set\nEffort: not set');
+      formatClassification({ type: undefined, kind: undefined, priority: undefined }),
+    ).toBe('Type: not set\nKind: not set\nPriority: not set');
   });
 });
 
@@ -273,36 +269,6 @@ describe('setting a Priority', () => {
   });
 });
 
-describe('setting an Effort', () => {
-  const optionOf = (value: string): string | undefined => {
-    const { gh, calls } = fakeGh(['I_node']);
-    setEffort(7, value, { env: appEnv, gh });
-    return /singleSelectOptionId: "([^"]+)"/.exec(queryOf(calls[1]?.args))?.[1];
-  };
-
-  it('sets the Effort field on the issue it looked up', () => {
-    const { gh, calls } = fakeGh(['I_node']);
-    setEffort(7, 'High', { env: appEnv, gh });
-    expect(queryOf(calls[1]?.args)).toContain('fieldId: "IFSS_kgDOAwkRSA"');
-    expect(calls[1]?.args).toContain('id=I_node');
-    expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
-  });
-
-  it('passes the option id GitHub holds for each Effort', () => {
-    expect(EFFORT_NAMES.map((name) => [name, optionOf(name)])).toEqual([
-      ['Low', 'IFSSO_kgDOBVC67g'],
-      ['Medium', 'IFSSO_kgDOBVC67Q'],
-      ['High', 'IFSSO_kgDOBVC67A'],
-    ]);
-  });
-
-  it.each(['low', 'Huge', 'P0'])('refuses %j before calling gh', (value) => {
-    const { gh, calls } = fakeGh();
-    expect(() => { setEffort(7, value, { env: appEnv, gh }); }).toThrow(/Low, Medium, High/);
-    expect(calls).toEqual([]);
-  });
-});
-
 describe('setting Ready', () => {
   const ready = (type: string | null, values: readonly (object | null)[]) => {
     const fake = fakeGh([answer(type, values), 'PVTI_item']);
@@ -312,30 +278,26 @@ describe('setting Ready', () => {
     return { ...fake, run };
   };
   const added = (calls: readonly Call[]): boolean => calls.some((call) => call.args[1] === 'item-add' || call.args[1] === 'item-edit');
-  const all = [kindValue('Infra'), priorityValue('P1'), effortValue('Low')];
+  const all = [kindValue('Infra'), priorityValue('P1')];
 
   it.each([
-    ['Kind, Priority, Effort', []],
-    ['Priority, Effort', [kindValue('Infra')]],
-    ['Kind, Effort', [priorityValue('P1')]],
-    ['Kind, Priority', [effortValue('Low')]],
-    ['Effort', [kindValue('Infra'), priorityValue('P1')]],
-    ['Kind', [priorityValue('P1'), effortValue('Low')]],
-    ['Priority', [kindValue('Infra'), effortValue('Low')]],
+    ['Kind, Priority', []],
+    ['Priority', [kindValue('Infra')]],
+    ['Kind', [priorityValue('P1')]],
   ])('refuses a Feature, naming the issue and %s, and sets nothing', (missing, values) => {
     const { run, calls } = ready('Feature', values);
     expect(run).toThrow(`#7 is a Feature and cannot be Ready: ${missing} not set.`);
     expect(added(calls)).toBe(false);
   });
 
-  it('sets a Feature that has Kind, Priority and Effort', () => {
+  it('sets a Feature that has Kind and Priority', () => {
     const { run, calls } = ready('Feature', all);
     run();
     expect(calls.at(-1)?.args.slice(0, 2)).toEqual(['project', 'item-edit']);
   });
 
   it('refuses a Bug without a Priority and sets nothing', () => {
-    const { run, calls } = ready('Bug', [kindValue('Infra'), effortValue('Low')]);
+    const { run, calls } = ready('Bug', [kindValue('Infra')]);
     expect(run).toThrow('#7 is a Bug and cannot be Ready: Priority not set.');
     expect(added(calls)).toBe(false);
   });
@@ -365,7 +327,7 @@ describe('setting Ready', () => {
   });
 
   it('refuses an issue with no Issue Type, naming the missing Type, and sets nothing', () => {
-    const { run, calls } = ready(null, [kindValue('Infra'), priorityValue('P1'), effortValue('Low')]);
+    const { run, calls } = ready(null, [kindValue('Infra'), priorityValue('P1')]);
     expect(run).toThrow('#7 cannot be Ready: Issue Type not set.');
     expect(added(calls)).toBe(false);
   });

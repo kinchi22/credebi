@@ -139,9 +139,9 @@ describe('publish', () => {
 
   it('fails after its Tasks are published when the Feature is refused Ready, naming the missing fields', () => {
     const memory = memoryTracker(100, 200);
-    memory.untriaged.set(100, ['Priority', 'Effort']);
+    memory.untriaged.set(100, ['Kind', 'Priority']);
 
-    expect(() => publish(CHAIN, memory.tracker)).toThrow(/#100.*Priority, Effort/);
+    expect(() => publish(CHAIN, memory.tracker)).toThrow(/#100.*Kind, Priority/);
     expect([200, 201, 202, 203].map((n) => memory.statuses.get(n))).toEqual(['Ready', 'Ready', 'Ready', 'Ready']);
     expect(memory.statuses.get(100)).toBeUndefined();
     expect(memory.children.get(100)).toEqual([200, 201, 202, 203]);

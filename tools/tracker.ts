@@ -58,23 +58,10 @@ export type PriorityName = keyof typeof PRIORITY_OPTIONS;
 
 export const PRIORITY_NAMES = Object.keys(PRIORITY_OPTIONS) as readonly PriorityName[];
 
-const EFFORT_FIELD = 'IFSS_kgDOAwkRSA';
-
-const EFFORT_OPTIONS = {
-  Low: 'IFSSO_kgDOBVC67g',
-  Medium: 'IFSSO_kgDOBVC67Q',
-  High: 'IFSSO_kgDOBVC67A',
-} as const;
-
-export type EffortName = keyof typeof EFFORT_OPTIONS;
-
-export const EFFORT_NAMES = Object.keys(EFFORT_OPTIONS) as readonly EffortName[];
-
 export type Classification = {
   readonly type: string | undefined;
   readonly kind: string | undefined;
   readonly priority: string | undefined;
-  readonly effort: string | undefined;
 };
 
 export type GhDeps = {
@@ -96,10 +83,6 @@ export function isKindName(value: string): value is KindName {
 
 export function isPriorityName(value: string): value is PriorityName {
   return Object.hasOwn(PRIORITY_OPTIONS, value);
-}
-
-export function isEffortName(value: string): value is EffortName {
-  return Object.hasOwn(EFFORT_OPTIONS, value);
 }
 
 function boardEnv(env: GhEnv): GhEnv {
@@ -130,12 +113,12 @@ export function readStatus(issue: number, deps: GhDeps): string | undefined {
 }
 
 const READY_NEEDS = {
-  Feature: ['kind', 'priority', 'effort'],
+  Feature: ['kind', 'priority'],
   Bug: ['priority'],
   Task: [],
 } as const;
 
-const FIELD_LABELS = { kind: 'Kind', priority: 'Priority', effort: 'Effort' } as const;
+const FIELD_LABELS = { kind: 'Kind', priority: 'Priority' } as const;
 
 function requireReadyFields(issue: number, deps: GhDeps): void {
   const found = readClassification(issue, deps);
@@ -228,16 +211,14 @@ export function readClassification(issue: number, deps: GhDeps): Classification 
     type: found.issueType?.name,
     kind: valueOf(KIND_FIELD),
     priority: valueOf(PRIORITY_FIELD),
-    effort: valueOf(EFFORT_FIELD),
   };
 }
 
-export function formatClassification({ type, kind, priority, effort }: Classification): string {
+export function formatClassification({ type, kind, priority }: Classification): string {
   return [
     `Type: ${type ?? 'not set'}`,
     `Kind: ${kind ?? 'not set'}`,
     `Priority: ${priority ?? 'not set'}`,
-    `Effort: ${effort ?? 'not set'}`,
   ].join('\n');
 }
 
@@ -280,17 +261,10 @@ export function setPriority(issue: number, priority: string, deps: GhDeps): void
   setField(issue, PRIORITY_FIELD, PRIORITY_OPTIONS[priority], deps);
 }
 
-export function setEffort(issue: number, effort: string, deps: GhDeps): void {
-  if (!isEffortName(effort)) {
-    throw new Error(`"${effort}" is not an Effort. Use one of: ${EFFORT_NAMES.join(', ')}.`);
-  }
-  setField(issue, EFFORT_FIELD, EFFORT_OPTIONS[effort], deps);
-}
-
 export const processGh: GhDeps = { env: process.env, gh: runGh };
 
 function usage(): never {
-  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts set-priority <issue> <${PRIORITY_NAMES.join(' | ')}>\n       node tools/tracker.ts set-effort <issue> <${EFFORT_NAMES.join(' | ')}>`);
+  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts set-priority <issue> <${PRIORITY_NAMES.join(' | ')}>`);
   return process.exit(2);
 }
 
@@ -315,9 +289,6 @@ if (import.meta.main) {
     } else if (command === 'set-priority' && rawValue !== undefined) {
       setPriority(issue, rawValue, processGh);
       console.log(`#${String(issue)} is ${rawValue}.`);
-    } else if (command === 'set-effort' && rawValue !== undefined) {
-      setEffort(issue, rawValue, processGh);
-      console.log(`#${String(issue)} has ${rawValue} effort.`);
     } else {
       usage();
     }
