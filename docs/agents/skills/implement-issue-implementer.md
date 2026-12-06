@@ -53,8 +53,9 @@ the base branch for your Task and the `gh` commands.
    file, run `pnpm gates:local` again before opening.
 8. **Open.** Push and open the pull request into the base branch. The title is
    the change in the imperative, as the log reads. Write the body with the `pr`
-   Skill. Its Merge Danger names every owned path in the diff and why the owner
-   is needed, and the body ends with `Closes #<n>`. The body also records the
+   Skill, keeping its three sections; what this step adds goes in sections
+   after Merge Danger (`AGENTS.md`, "Before opening a PR"). Its Merge Danger
+   names every owned path in the diff and why the owner is needed, and the body ends with `Closes #<n>`. The body also records the
    Change score or File score from step 7, and each survived or no-coverage
    mutant left with its reason. When the pull request also closes the Feature --
    the specs Task of a Feature whose every criterion the app already meets, or
