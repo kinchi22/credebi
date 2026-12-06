@@ -145,9 +145,8 @@ commits go with it, without asking, as an Agent worktree is defined in
    Any escalation stops the merge, and is a stop of its Task. Every review
    comment ends with a `## Needs owner` section: each decision, why it needs the
    owner, and how it departs from the agreed spec, or "None" when nothing does.
-   A migration pull request names its category there. The section names each
-   escalation, each owned path in the diff, each Spec correction, and a
-   migration's category. A pull request into a milestone waits for the owner
+   The section names each escalation, each owned path in the diff, each Spec
+   correction, and a migration's category. A pull request into a milestone waits for the owner
    when the latest review comment on it has a `## Needs owner` section other
    than "None"; one with no review comment yet is in flight and gets its
    review.
@@ -179,8 +178,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      any red required checks back together; a passing review with red required
      checks sends the red checks alone. A holder of the Merge turn that turns
      red, and one a resumed loop finds red, go back the same way. The Driver has
-     no rerun policy: the Implementer reads the cause. They
-     go to the same Subagent when it can still be continued in this session,
+     no rerun policy for required checks: the Implementer reads the cause.
+     Findings and red checks go to the same Subagent when it can still be continued in this session,
      which a resumed loop never can. A conflict with the base always goes to a
      fresh Implementer, and so do findings and red checks when the Subagent
      cannot be continued. To dispatch one, remove the old Agent worktree, when
@@ -251,13 +250,13 @@ commits go with it, without asking, as an Agent worktree is defined in
      holds the turn.
    - **Giving it up.** The holder gives up the turn when its update conflicts,
      which goes to a fresh Implementer, or when a required check of its own
-     turns red, which goes back as step 5 says. It is eligible again once a
-     later round of step 4 passes, live or resumed. A holder whose merge is
-     refused for another reason gives it up too (step 7).
+     turns red, which goes back as step 5 says. In those two cases it is
+     eligible again once a later round of step 4 passes, live or resumed. A
+     holder whose merge is refused for another reason gives it up too (step 7),
+     and is never eligible again.
    - **A resumed loop** gives the turn first to a pull request whose commits
      since its passing review form a skipped round and whose required checks
-     are running or green, the one whose passing review was posted first when
-     two match. A holder found red is sent back as step 5 says.
+     are running or green, in the order of Holding it when two match. A holder found red is sent back as step 5 says.
    - **The owner's pull requests.** A pull request into a milestone that waits
      for the owner never takes the turn and is never merged by the Driver: the
      owner brings its base in and merges it, as for `main`.
@@ -285,9 +284,9 @@ commits go with it, without asking, as an Agent worktree is defined in
 A stop on one Task stops new dispatches; the Tasks in flight continue to their
 own merge or stop. A stop is:
 
-- **A pull request needs the owner**: an escalation, a Spec correction, or an
-  owned path in a pull request into a milestone, including a migration. Name it
-  and what they are approving, as its `## Needs owner` section says.
+- **A pull request needs the owner**: its `## Needs owner` section (step 4) is
+  not "None", or it has an owned path in a pull request into a milestone.
+  Name it and what they are approving, as that section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/migration-regeneration.md`).
