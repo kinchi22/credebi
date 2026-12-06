@@ -73,8 +73,10 @@ export function publish(manifest: Manifest, tracker: Tracker): readonly Publishe
   for (const task of manifest.tasks) {
     const found = existing.get(task.title);
     const number = found ?? tracker.create(task);
-    if (found === undefined) tracker.setTaskType(number);
-    if (found === undefined) tracker.addSubIssue(manifest.feature, number);
+    if (found === undefined) {
+      tracker.setTaskType(number);
+      tracker.addSubIssue(manifest.feature, number);
+    }
     numbers.set(task.title, number);
 
     const wanted = task.blockedBy.map((blocker) => resolve(blocker, numbers));

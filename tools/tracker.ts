@@ -134,6 +134,22 @@ function issueNodeId(issue: number, deps: GhDeps): string {
   );
 }
 
+type ClassificationAnswer = {
+  readonly data: {
+    readonly repository: {
+      readonly issue: {
+        readonly issueType: { readonly name: string } | null;
+        readonly issueFieldValues: {
+          readonly nodes: readonly ({
+            readonly name?: string;
+            readonly field?: { readonly id?: string };
+          } | null)[];
+        };
+      };
+    };
+  };
+};
+
 export function readClassification(issue: number, deps: GhDeps): Classification {
   const answer = deps.gh(
     [
@@ -142,31 +158,32 @@ export function readClassification(issue: number, deps: GhDeps): Classification 
       '-F',
       `number=${String(issue)}`,
       '-f',
-      `query=query($number: Int!) { repository(owner: "${PROJECT.owner}", name: "${PROJECT.repository}") { issue(number: $number) { issueType { name } issueFieldValues(first: 20) { nodes { ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name } } } } } } } }`,
-      '--jq',
-      '.data.repository.issue | {type: .issueType.name, kind: ([.issueFieldValues.nodes[] | select(.field.name == "Kind") | .name] | first)}',
+      `query=query($number: Int!) { repository(owner: "${PROJECT.owner}", name: "${PROJECT.repository}") { issue(number: $number) { issueType { name } issueFieldValues(first: 20) { nodes { ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { id } } } } } } } }`,
     ],
     deps.env,
   );
-  const parsed = JSON.parse(answer) as { readonly type: string | null; readonly kind: string | null };
-  return { type: parsed.type ?? undefined, kind: parsed.kind ?? undefined };
+  const found = (JSON.parse(answer) as ClassificationAnswer).data.repository.issue;
+  const kind = found.issueFieldValues.nodes.find((node) => node?.field?.id === KIND_FIELD);
+  return { type: found.issueType?.name, kind: kind?.name };
+}
+
+export function formatClassification({ type, kind }: Classification): string {
+  return `Type: ${type ?? 'not set'}\nKind: ${kind ?? 'not set'}`;
+}
+
+function mutateIssue(issue: number, mutation: (id: string) => string, deps: GhDeps): void {
+  const id = issueNodeId(issue, deps);
+  deps.gh(['api', 'graphql', '-f', `query=${mutation('$id')}`, '-f', `id=${id}`], deps.env);
 }
 
 export function setType(issue: number, type: string, deps: GhDeps): void {
   if (!isIssueTypeName(type)) {
     throw new Error(`"${type}" is not an issue type. Use one of: ${ISSUE_TYPE_NAMES.join(', ')}.`);
   }
-  const id = issueNodeId(issue, deps);
-  deps.gh(
-    [
-      'api',
-      'graphql',
-      '-f',
-      `query=mutation($id: ID!) { updateIssueIssueType(input: {issueId: $id, issueTypeId: "${ISSUE_TYPES[type]}"}) { issue { id } } }`,
-      '-f',
-      `id=${id}`,
-    ],
-    deps.env,
+  mutateIssue(
+    issue,
+    (id) => `mutation($id: ID!) { updateIssueIssueType(input: {issueId: ${id}, issueTypeId: "${ISSUE_TYPES[type]}"}) { issue { id } } }`,
+    deps,
   );
 }
 
@@ -174,17 +191,11 @@ export function setKind(issue: number, kind: string, deps: GhDeps): void {
   if (!isKindName(kind)) {
     throw new Error(`"${kind}" is not a Kind. Use one of: ${KIND_NAMES.join(', ')}.`);
   }
-  const id = issueNodeId(issue, deps);
-  deps.gh(
-    [
-      'api',
-      'graphql',
-      '-f',
-      `query=mutation($id: ID!) { setIssueFieldValue(input: {issueId: $id, issueFields: [{fieldId: "${KIND_FIELD}", singleSelectOptionId: "${KIND_OPTIONS[kind]}"}]}) { issue { id } } }`,
-      '-f',
-      `id=${id}`,
-    ],
-    deps.env,
+  mutateIssue(
+    issue,
+    (id) =>
+      `mutation($id: ID!) { setIssueFieldValue(input: {issueId: ${id}, issueFields: [{fieldId: "${KIND_FIELD}", singleSelectOptionId: "${KIND_OPTIONS[kind]}"}]}) { issue { id } } }`,
+    deps,
   );
 }
 
@@ -196,24 +207,23 @@ function usage(): never {
 }
 
 if (import.meta.main) {
-  const [command, rawIssue, rawStatus] = process.argv.slice(2);
+  const [command, rawIssue, rawValue] = process.argv.slice(2);
   const issue = Number(rawIssue);
   if (!Number.isInteger(issue) || issue <= 0) usage();
   try {
-    if (command === 'status' && rawStatus === undefined) {
+    if (command === 'status' && rawValue === undefined) {
       console.log(readStatus(issue, processGh) ?? 'not on the board');
-    } else if (command === 'set' && rawStatus !== undefined && isStatusName(rawStatus)) {
-      setStatus(issue, rawStatus, processGh);
-      console.log(`#${String(issue)} is ${rawStatus}.`);
-    } else if (command === 'show' && rawStatus === undefined) {
-      const { type, kind } = readClassification(issue, processGh);
-      console.log(`Type: ${type ?? 'not set'}\nKind: ${kind ?? 'not set'}`);
-    } else if (command === 'set-type' && rawStatus !== undefined) {
-      setType(issue, rawStatus, processGh);
-      console.log(`#${String(issue)} is a ${rawStatus}.`);
-    } else if (command === 'set-kind' && rawStatus !== undefined) {
-      setKind(issue, rawStatus, processGh);
-      console.log(`#${String(issue)} is ${rawStatus}.`);
+    } else if (command === 'set' && rawValue !== undefined && isStatusName(rawValue)) {
+      setStatus(issue, rawValue, processGh);
+      console.log(`#${String(issue)} is ${rawValue}.`);
+    } else if (command === 'show' && rawValue === undefined) {
+      console.log(formatClassification(readClassification(issue, processGh)));
+    } else if (command === 'set-type' && rawValue !== undefined) {
+      setType(issue, rawValue, processGh);
+      console.log(`#${String(issue)} is a ${rawValue}.`);
+    } else if (command === 'set-kind' && rawValue !== undefined) {
+      setKind(issue, rawValue, processGh);
+      console.log(`#${String(issue)} is ${rawValue}.`);
     } else {
       usage();
     }

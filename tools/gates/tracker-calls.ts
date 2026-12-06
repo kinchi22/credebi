@@ -18,6 +18,10 @@ const TRACKER_PATTERNS: readonly (readonly [name: string, pattern: RegExp])[] = 
   ['projectItems', /projectItems/i],
   ['issueType', /issueType/i],
   ['issueField', /issueField/i],
+  ['gh issue --type', /gh\s+issue\s+(?:create|edit)[^\n]*--type\b/i],
+  ["'--type'", /'--type(?:=[^']*)?'/i],
+  ['"--type"', /"--type(?:=[^"]*)?"/i],
+  ['-f type=', /(?:-[fF]|--(?:raw-)?field)[\s=]+['"]?type=/i],
   ['\'project\',', /'project',/i],
   ['"project",', /"project",/i],
 ];

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GhEnv } from '../gh.ts';
 import {
+  formatClassification,
   ISSUE_TYPE_NAMES,
   KIND_NAMES,
   readClassification,
@@ -99,22 +100,48 @@ const appEnv = { GH_TOKEN: 'app', BOARD_TOKEN: 'board', HOME: '/home' };
 const queryOf = (args: readonly string[] | undefined): string =>
   (args ?? []).find((arg) => arg.startsWith('query=')) ?? '';
 
+const answer = (type: string | null, values: readonly (object | null)[]): string =>
+  JSON.stringify({ data: { repository: { issue: { issueType: type === null ? null : { name: type }, issueFieldValues: { nodes: values } } } } });
+
+const kindValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkTYg' } });
+
 describe('reading Type and Kind', () => {
   it('returns both when set, with the environment authentication untouched', () => {
-    const { gh, calls } = fakeGh(['{"type":"Feature","kind":"Infra"}']);
+    const { gh, calls } = fakeGh([answer('Feature', [kindValue('Infra')])]);
     expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Feature', kind: 'Infra' });
     expect(calls[0]?.env).toEqual(appEnv);
     expect(calls[0]?.args).toContain('number=7');
   });
 
   it('reports each as undefined when unset', () => {
-    const { gh } = fakeGh(['{"type":null,"kind":null}']);
+    const { gh } = fakeGh([answer(null, [])]);
     expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: undefined, kind: undefined });
   });
 
   it('reports a Type without a Kind', () => {
-    const { gh } = fakeGh(['{"type":"Task","kind":null}']);
+    const { gh } = fakeGh([answer('Task', [])]);
     expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Task', kind: undefined });
+  });
+
+  it('picks the Kind by the field id, ignoring another field and a value with no field', () => {
+    const other = { name: 'P1', field: { id: 'IFSS_kgDOAwkRRQ' } };
+    const { gh } = fakeGh([answer('Feature', [other, {}, null, kindValue('Polish')])]);
+    expect(readClassification(7, { env: appEnv, gh }).kind).toBe('Polish');
+  });
+
+  it('does not take a value named Kind from another field for the Kind', () => {
+    const { gh } = fakeGh([answer('Feature', [{ name: 'Kind', field: { id: 'IFSS_other' } }])]);
+    expect(readClassification(7, { env: appEnv, gh }).kind).toBeUndefined();
+  });
+});
+
+describe('formatting a classification', () => {
+  it('prints each value', () => {
+    expect(formatClassification({ type: 'Feature', kind: 'Infra' })).toBe('Type: Feature\nKind: Infra');
+  });
+
+  it('says so when one is unset', () => {
+    expect(formatClassification({ type: undefined, kind: undefined })).toBe('Type: not set\nKind: not set');
   });
 });
 
@@ -135,10 +162,12 @@ describe('setting a Type', () => {
     expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
   });
 
-  it('passes a distinct type id for each name', () => {
-    const ids = ISSUE_TYPE_NAMES.map(typeIdOf);
-    expect(new Set(ids).size).toBe(3);
-    expect(ids.every((id) => id?.startsWith('IT_'))).toBe(true);
+  it('passes the id GitHub holds for each name', () => {
+    expect(ISSUE_TYPE_NAMES.map((name) => [name, typeIdOf(name)])).toEqual([
+      ['Task', 'IT_kwDOAPo8ps4EzDuY'],
+      ['Bug', 'IT_kwDOAPo8ps4EzDuZ'],
+      ['Feature', 'IT_kwDOAPo8ps4EzDua'],
+    ]);
   });
 
   it.each(['task', 'Epic', ''])('refuses %j before calling gh', (value) => {
@@ -164,10 +193,14 @@ describe('setting a Kind', () => {
     expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
   });
 
-  it('passes a distinct option id for each Kind', () => {
-    const options = KIND_NAMES.map(optionOf);
-    expect(KIND_NAMES).toEqual(['Agent', 'Capability', 'Improvement', 'Infra', 'Polish']);
-    expect(new Set(options).size).toBe(5);
+  it('passes the option id GitHub holds for each Kind', () => {
+    expect(KIND_NAMES.map((name) => [name, optionOf(name)])).toEqual([
+      ['Agent', 'IFSSO_kgDOBVC-mw'],
+      ['Capability', 'IFSSO_kgDOBVC-nA'],
+      ['Improvement', 'IFSSO_kgDOBVC-nQ'],
+      ['Infra', 'IFSSO_kgDOBVC-ng'],
+      ['Polish', 'IFSSO_kgDOBVC-nw'],
+    ]);
   });
 
   it.each(['infra', 'Bogus', 'P0'])('refuses %j before calling gh', (value) => {
