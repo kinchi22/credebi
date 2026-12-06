@@ -1,11 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   findLivenessProblems,
   type LivenessReport,
   type ReportError,
   type ReportResult,
   type ReportSpec,
+  runAgainstEmptyPage,
 } from '../verify-e2e-liveness';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('the E2E liveness worker count', () => {
+  it.each(['abc', '0', '-1', '1.5'])('refuses "%s" before starting anything', async (value) => {
+    vi.stubEnv('E2E_LIVENESS_WORKERS', value);
+
+    await expect(runAgainstEmptyPage('/nonexistent')).rejects.toThrow(/E2E_LIVENESS_WORKERS/);
+  });
+});
 
 const ROOT = '/repo/e2e';
 
