@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type LivenessReport,
   type ReportSpec,
+  livenessWorkers,
   runAgainstEmptyPage,
   specsIn,
 } from '../verify-e2e-liveness';
@@ -62,7 +63,7 @@ describe('the E2E liveness command with Chromium', () => {
     const run = await runAgainstEmptyPage(REPO_ROOT);
 
     expect(run.problems).toEqual([]);
-    expect(run.report?.config.workers).toBe(2);
+    expect(run.report?.config.workers).toBe(livenessWorkers(process.env));
     expect(specsIn(run.report?.suites ?? []).map(identity).sort()).toEqual(
       specsIn(collected.suites).map(identity).sort(),
     );
