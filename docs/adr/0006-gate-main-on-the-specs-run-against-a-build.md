@@ -225,9 +225,9 @@ one after another. Medians over five runs, in seconds:
 | 4 | 163 | 274 (252 to 293) | 16.9 |
 
 Medians of the other parts, in seconds, two shards and four: queue 20 and 4,
-runner preparation 67 and 73, fixtures job 143 and 146, union job 30 and 22. The
-union job also waited 3 seconds for its runner, in both counts (17 to 19 in two
-of the ten runs). The per-run data is in the comment on #1188.
+runner preparation 67 and 73, fixtures job 143 and 146, union job 30 and 22,
+and the union job's own wait for a runner 3 and 3 (17 to 19 in two of the ten
+runs). The per-run data is in the comment on #1188.
 
 Two shards missed five minutes in all five runs; four met it in all five, and
 every job passed in every run. Four is therefore the shard count
