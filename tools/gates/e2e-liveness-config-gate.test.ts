@@ -89,7 +89,6 @@ describe('the strict and advisory E2E configuration', () => {
       expect(config.use?.trace).toBe('retain-on-first-failure');
       expect(config.maxFailures).toBe(0);
       expect(config.globalTimeout).toBe(0);
-    expect(config.globalTimeout).toBe(0);
       expect(config.reporter).toEqual(reporter);
     },
   );

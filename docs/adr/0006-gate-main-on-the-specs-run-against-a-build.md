@@ -121,9 +121,9 @@ which is the outcome the gate requires. Test and navigation timeouts keep their
 normal budgets.
 
 `expect.poll` with no timeout of its own inherits the two-second assertion
-timeout under liveness. `e2e/top-bar.spec.ts`, `e2e/landing.spec.ts` and the
-trend-chart spec poll this way. It is safe for the same reason: a static page
-fails the polled expectation just the same, only sooner.
+timeout under liveness. It is safe for the same reason: a poll that holds on the
+empty page passes whatever its timeout, and one that cannot hold fails, only
+sooner.
 
 Four workers make the command's parallelism explicit on local machines and CI.
 This is a bound for the empty-page workload, whose time is mostly waiting;
@@ -170,8 +170,9 @@ the defaults by the stated rule, not a clear win: the three four-worker
 configurations lie within each other's noise. The liveness step spread within
 one configuration is about 150 seconds (466 to 611 at 4 workers and 2 s), the
 4-worker, 1 s runs split into two groups (457 and 464 against 577, 598 and 599),
-and all 45 jobs ran together under queue contention. The job fell from about 20 to about 11.5 minutes. The five-minute
-target is not met; further reduction needs sharding.
+and all 45 jobs ran together under queue contention. The job fell from about 20
+to about 11.5 minutes. The five-minute target is not met; further reduction
+needs sharding.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and
