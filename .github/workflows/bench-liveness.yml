@@ -1,0 +1,44 @@
+name: Bench liveness
+on:
+  push:
+    branches: [bench/liveness-tuning]
+permissions:
+  contents: read
+jobs:
+  bench:
+    name: bench w${{ matrix.workers }} e${{ matrix.expect }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [2, 3, 4]
+        expect: [default, 2000, 1000]
+        rep: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        env:
+          E2E_LIVENESS_WORKERS: ${{ matrix.workers }}
+          EXPECT_CHOICE: ${{ matrix.expect }}
+        run: |
+          if [ "$EXPECT_CHOICE" != default ]; then export E2E_LIVENESS_EXPECT_TIMEOUT="$EXPECT_CHOICE"; fi
+          pnpm verify:gates:e2e
