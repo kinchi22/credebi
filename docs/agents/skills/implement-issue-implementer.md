@@ -90,7 +90,9 @@ same way.
 ## Merging the base
 
 When your prompt names a pull request to merge the base into, you do not build
-a Task. Work on that pull request's branch: `git fetch origin`, check the branch
-out, merge `origin/<base>`, and resolve each conflict. Never rebase and never
-force-push, so the reviewed head stays in the history. Run `pnpm gates:local`,
-push, and return the pull request number once its required checks finish.
+a Task. Find its branch with `gh pr view <pr> --json headRefName`, run
+`git fetch origin`, and check the branch out in your worktree. Run `pnpm
+install --frozen-lockfile --reporter=silent`, merge `origin/<base>`, and
+resolve each conflict. Never rebase and never force-push, so the reviewed head
+stays in the history. Run `pnpm gates:local`, push, and return the pull request
+number once its required checks finish.
