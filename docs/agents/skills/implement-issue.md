@@ -206,22 +206,31 @@ commits go with it, without asking, as an Agent worktree is defined in
    into a milestone waits for the owner: that is a stop. Report its
    `## Needs owner` section, not the diff.
 
-   **Bring the base in.** A pull request into a milestone is brought up to date
-   before it merges, and every open one after a sibling merges. Run
-   `git fetch origin`, and when
-   `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
-   `gh pr update-branch <pr>`, which merges the base and never rebases. A pull
-   request into `main` needs no update, since `main` requires no up-to-date
-   branch. A clean update is a skipped round of step 4, so the required checks
-   run again and the merge follows. When the update reports a conflict, the
-   Implementer resolves it, as in step 5: the same Subagent only when it can
-   still be continued in this session, which a resumed loop never can. In every
-   other case remove the old Agent worktree as `docs/agents/harnesses.md` says
-   for removal, keeping the remote branch, and dispatch a fresh Implementer into
-   a new Agent worktree. Either gets the prompt: "Merge the base
-   into pull request #<pr>. Follow
-   `docs/agents/skills/implement-issue-implementer.md`." A merge that resolved a
-   conflict is reviewed as a later round of step 4.
+   **Bring the base in.** Only the pull request into a milestone that holds the
+   Merge turn (`docs/agents/harnesses.md`) is brought up to date. A sibling's
+   merge touches no other open pull request, so no Implementer's remote branch
+   moves under it. The turn goes to the first pull request that has passed
+   review with green required checks and none holds it. Run `git fetch origin`,
+   and when `git merge-base --is-ancestor origin/<base> origin/<branch>` fails,
+   run `gh pr update-branch <pr>`, which merges the base and never rebases.
+   When it succeeds the pull request merges as above. A pull request into
+   `main` needs no update, since `main` requires no up-to-date branch, and
+   holds no Merge turn. The turn is held until the pull request merges, the
+   update conflicts, or a required check turns red after the update:
+   - **Clean update.** It is a skipped round of step 4, so the required checks
+     run again and the merge follows.
+   - **Conflict.** The pull request gives up the turn. Remove the old Agent
+     worktree as `docs/agents/harnesses.md` says for removal, keeping the remote
+     branch, and dispatch a fresh Implementer into a new Agent worktree, with
+     the prompt: "Merge the base into pull request #<pr>. Follow
+     `docs/agents/skills/implement-issue-implementer.md`." Whether a Subagent
+     could still be continued never decides this. The merge that resolved the
+     conflict is reviewed as a later round of step 4, and once it passes with
+     green required checks the pull request rejoins the end of the line.
+   - **Red check after a clean update.** The pull request gives up the turn and
+     the failure goes to the Implementer by the route step 5 gives review
+     findings. The round is not counted as a review, and the fix is reviewed in
+     the next round.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
