@@ -35,7 +35,8 @@
     "verify:gates:migration": "node tools/verify-migration-gate.mjs",
     "verify:gates:upgrade": "node tools/verify-upgrade-gate.mjs",
     "test:upgrade": "node tools/test-upgrade.ts",
-    "verify:gates:e2e": "vitest run --config vitest.e2e-liveness.config.ts"
+    "verify:gates:e2e": "vitest run --config vitest.e2e-liveness.config.ts",
+    "verify:gates:e2e:aggregate": "node tools/aggregate-e2e-liveness.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -39,6 +39,33 @@ const DEFAULT_LIVENESS_WORKERS = 4;
 
 export const livenessWorkers = (env: NodeJS.ProcessEnv): number =>
   positiveIntegerFromEnv(env, 'E2E_LIVENESS_WORKERS') ?? DEFAULT_LIVENESS_WORKERS;
+
+export type ShardEvidence = {
+  readonly requests: number;
+  readonly report: LivenessReport | null;
+};
+
+export type ShardOptions = {
+  readonly shard?: string;
+  readonly evidenceFile?: string;
+};
+
+export const parseShard = (value: string): string => {
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value);
+  if (match === null || Number(match[1]) > Number(match[2])) {
+    throw new Error(`E2E_LIVENESS_SHARD must be i/N with 1 <= i <= N, got "${value}".`);
+  }
+  return value;
+};
+
+export const shardOptionsFromEnv = (env: NodeJS.ProcessEnv): ShardOptions => {
+  const shard = env['E2E_LIVENESS_SHARD'];
+  const evidenceFile = env['E2E_LIVENESS_EVIDENCE'];
+  return {
+    ...(shard === undefined || shard === '' ? {} : { shard: parseShard(shard) }),
+    ...(evidenceFile === undefined || evidenceFile === '' ? {} : { evidenceFile }),
+  };
+};
 
 const firstLine = (message: string): string =>
   stripVTControlCharacters(message).split('\n')[0] ?? '';
@@ -164,6 +191,79 @@ export function findLivenessProblems(report: LivenessReport, requests: number): 
   return problems;
 }
 
+export type EvidenceFile = {
+  readonly name: string;
+  readonly content: string | undefined;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const parseEvidence = (content: string): ShardEvidence | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed) || typeof parsed['requests'] !== 'number') return undefined;
+  const report = parsed['report'];
+  if (report === null) return { requests: parsed['requests'], report: null };
+  if (
+    !isRecord(report) ||
+    !Array.isArray(report['suites']) ||
+    !Array.isArray(report['errors']) ||
+    !isRecord(report['config']) ||
+    typeof report['config']['rootDir'] !== 'string'
+  ) {
+    return undefined;
+  }
+  return { requests: parsed['requests'], report: report as unknown as LivenessReport };
+};
+
+const describeDifferences = (label: string, differences: readonly TestDifference[]): readonly string[] =>
+  differences.map(({ identity, count }) => `${label} (${String(count)}): ${identity}`);
+
+export function findAggregateProblems(
+  inventory: readonly ReportSuite[],
+  evidence: readonly EvidenceFile[],
+  shards: number,
+): readonly string[] {
+  const problems: string[] = [];
+
+  if (evidence.length !== shards) {
+    problems.push(`expected evidence from ${String(shards)} shards, found ${String(evidence.length)}.`);
+  }
+
+  const union: ReportSuite[] = [];
+  for (const { name, content } of evidence) {
+    if (content === undefined) {
+      problems.push(`${name}: evidence is missing or unreadable.`);
+      continue;
+    }
+    const parsed = parseEvidence(content);
+    if (parsed === undefined) {
+      problems.push(`${name}: evidence is truncated or malformed.`);
+      continue;
+    }
+    if (parsed.report === null) {
+      problems.push(`${name}: the shard wrote no report.`);
+      continue;
+    }
+    problems.push(
+      ...findLivenessProblems(parsed.report, parsed.requests).map((problem) => `${name}: ${problem}`),
+    );
+    union.push(...parsed.report.suites);
+  }
+
+  const { missing, extra } = compareTests(inventory, union);
+  problems.push(
+    ...describeDifferences('collected but not run by any shard', missing),
+    ...describeDifferences('run but not collected, or run by more than one shard', extra),
+  );
+  return problems;
+}
+
 export type PlaywrightRun = {
   readonly exitStatus: number | null;
   readonly signal: NodeJS.Signals | null;
@@ -217,8 +317,10 @@ export async function runPlaywright({
 export async function runAgainstEmptyPage(
   repoRoot: string,
   configFile?: string,
+  { shard, evidenceFile }: ShardOptions = {},
 ): Promise<LivenessRun> {
   const workers = livenessWorkers(process.env);
+  if (shard !== undefined) parseShard(shard);
   let requests = 0;
   const server = createServer((request, response) => {
     requests += 1;
@@ -229,6 +331,7 @@ export async function runAgainstEmptyPage(
   const port = typeof address === 'object' && address !== null ? address.port : 0;
 
   const directory = mkdtempSync(path.join(tmpdir(), 'e2e-liveness-'));
+  let evidenceReport: LivenessReport | null = null;
 
   try {
     const run = await runPlaywright({
@@ -238,12 +341,14 @@ export async function runAgainstEmptyPage(
         '--retries=0',
         '--forbid-only',
         '--reporter=json',
+        ...(shard === undefined ? [] : [`--shard=${shard}`]),
         ...(configFile === undefined ? [] : ['--config', configFile]),
       ],
       env: { E2E_LIVENESS: '1', E2E_BASE_URL: `http://127.0.0.1:${String(port)}` },
       reportFile: path.join(directory, 'report.json'),
     });
     const { report } = run;
+    evidenceReport = report ?? null;
 
     if (report === undefined) {
       return { problems: [noReport(run)], report: undefined };
@@ -258,6 +363,10 @@ export async function runAgainstEmptyPage(
     return { problems, report };
   } finally {
     server.close();
+    if (evidenceFile !== undefined) {
+      mkdirSync(path.dirname(evidenceFile), { recursive: true });
+      writeFileSync(evidenceFile, JSON.stringify({ requests, report: evidenceReport } satisfies ShardEvidence));
+    }
     rmSync(directory, { recursive: true, force: true });
   }
 }
