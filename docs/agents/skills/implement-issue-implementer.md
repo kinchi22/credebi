@@ -82,19 +82,31 @@ the base branch for your Task and the `gh` commands.
     `gh pr checks <n> --watch --required` ends by itself. Every server,
     database and process you started is stopped first.
 
-When the Driver sends review findings, fix them on the same branch, run the
-gates again, and judge Markdown-only again before pushing: when the fix changed
-it, correct the body's gate sentence. Push, and return the number again, the
-same way.
+When the Driver sends review findings, first bring your local branch up to
+`origin/<branch>` with `git fetch origin` and `git merge --ff-only
+origin/<branch>`, since the Driver may have merged the base into the pull
+request on GitHub. Then fix them on the same branch, run the gates again, and
+judge Markdown-only again before pushing: when the fix changed it, correct the
+body's gate sentence. Push, and return the number again, the same way.
 
-When the Driver sends a base merge, its prompt names a pull request whose branch
-conflicts with its moved base. Work on the pull request's own branch, checked
-out normally and never detached. A Subagent that built it is already on that
-branch. A fresh Implementer reads the branch with `gh pr view <pr> --json
-headRefName,baseRefName`, runs `git fetch origin`, and checks it out tracking
-`origin` with `git switch --track origin/<headRefName>`. Then
-`git merge origin/<baseRefName>`, resolve every conflict, and commit the merge.
-Never rebase and never force-push. After the merge, `pnpm install
---frozen-lockfile --reporter=silent`, then `pnpm gates:local`, push, and return
-the pull request number as in step 10. From then on you are an ordinary
-Implementer on that branch: review findings, step 9 and the push work as above.
+## A base merge
+
+When the Driver sends a base merge, its prompt names a pull request, and this
+section alone is your brief: none of steps 1 to 10 applies. The pull request's
+branch conflicts with its moved base. Work on that branch, checked out normally
+and never detached. A Subagent that built it is already on it. A fresh
+Implementer reads it with `gh pr view <pr> --json headRefName,baseRefName`, runs
+`git fetch origin`, and checks it out tracking `origin` with
+`git switch --track origin/<headRefName>`.
+
+1. `git merge origin/<baseRefName>`, resolve every conflict, and commit the
+   merge. Never rebase and never force-push.
+2. `pnpm install --frozen-lockfile --reporter=silent`, since the base may have
+   changed the lockfile, then `pnpm gates:local`.
+3. Check, as step 5 says, that `git rev-parse --show-toplevel` is your worktree
+   and `git branch --show-current` is the pull request's branch, then push.
+4. Return the pull request number once its required checks finish, as step 10
+   says.
+
+From then on you are an ordinary Implementer on that branch, so review findings
+reach you as above.
