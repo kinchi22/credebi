@@ -189,7 +189,8 @@ once and promotes it when its Deployment Checks pass; `docs/ARCHITECTURE.md`,
 
 **Nothing to migrate.** Nobody is asked anything. `Apply migrations` is skipped
 as an intentional no-migration decision, and the release promotes itself when
-its checks pass.
+its checks pass, except after an Instant Rollback
+([After an Instant Rollback](#after-an-instant-rollback)).
 
 **A migration is pending.** `Apply migrations` waits in the
 `production-database` environment. Before approving, check that the migration
@@ -411,7 +412,7 @@ Then fix forward, and promote the fix by hand
 Current Production is failing on it, which the backwards-compatibility rule
 should have prevented. Rolling back does not help: every earlier deployment is
 older than the schema too. If the candidate has passed `Candidate Production
-smoke`, promote it as below. Otherwise fix forward.
+smoke`, Force Promote it as below. Otherwise fix forward.
 
 With nothing migrated, a compatibility failure means Current Production is
 failing on a schema that did not change: an incident in the deployment already
@@ -420,10 +421,11 @@ until it is resolved and the release re-run.
 
 **After an Instant Rollback.** Vercel stops assigning production domains to
 new Production deployments automatically, so the next release stays unpromoted
-whatever its checks say. Once its `Production ready` passes, promote it by hand
+whatever its checks say. Once its Deployment Checks pass, promote it by hand
 from the production tile's "Manage" menu in the Vercel dashboard, or with
 `vercel promote`; that restores automatic assignment. This is not Force
-Promote: its checks passed.
+Promote: its Deployment Checks passed. Promoting with any of them pending or
+red is Force Promote.
 
 **Force Promote.** Vercel lets anyone with the dashboard promote a deployment
 past failed checks, and nothing here can remove that. It is prohibited while a
@@ -482,8 +484,8 @@ forward fix can repair is repaired that way.
   the app starts taking them.
 
 **The Neon Free plan's limits.** A 6-hour restore window, change history
-capped at 1 GB, and one manual snapshot: each new one replaces the last, so only the latest Owner required
-migration is covered. No scheduled snapshots exist. The owner takes the
+capped at 1 GB, and one manual snapshot: each new one replaces the last, so
+only the latest Owner required migration is covered. No scheduled snapshots exist. The owner takes the
 snapshot, as [Releasing](#releasing) says.
 
 **The order.**
@@ -501,7 +503,7 @@ snapshot, as [Releasing](#releasing) says.
    to `main` until it merges, or a release would run against a record that
    disagrees with the database.
 4. That release asks for one more `Apply migrations` approval, which applies
-   nothing and records the revert commit. Once its `Production ready` passes,
+   nothing and records the revert commit. Once its Deployment Checks pass,
    promote its Production deployment by hand ([After an Instant
    Rollback](#after-an-instant-rollback)).
 
