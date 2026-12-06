@@ -21,7 +21,7 @@ export type StatusName = keyof typeof STATUS_OPTIONS;
 
 export const STATUS_NAMES = Object.keys(STATUS_OPTIONS) as readonly StatusName[];
 
-export type TrackerDeps = {
+export type GhDeps = {
   readonly env: GhEnv;
   readonly gh: GhRunner;
 };
@@ -30,7 +30,7 @@ export function isStatusName(value: string): value is StatusName {
   return Object.hasOwn(STATUS_OPTIONS, value);
 }
 
-function trackerEnv(env: GhEnv): GhEnv {
+function boardEnv(env: GhEnv): GhEnv {
   const token = env['BOARD_TOKEN'];
   if (token === undefined || token === '') {
     throw new Error('BOARD_TOKEN is not set. Board operations need a personal access token with the project and read:org scopes.');
@@ -39,8 +39,8 @@ function trackerEnv(env: GhEnv): GhEnv {
   return { ...rest, GH_TOKEN: token };
 }
 
-export function readStatus(issue: number, deps: TrackerDeps): string | undefined {
-  const env = trackerEnv(deps.env);
+export function readStatus(issue: number, deps: GhDeps): string | undefined {
+  const env = boardEnv(deps.env);
   const name = deps.gh(
     [
       'api',
@@ -57,8 +57,8 @@ export function readStatus(issue: number, deps: TrackerDeps): string | undefined
   return name === '' ? undefined : name;
 }
 
-export function setStatus(issue: number, status: StatusName, deps: TrackerDeps): void {
-  const env = trackerEnv(deps.env);
+export function setStatus(issue: number, status: StatusName, deps: GhDeps): void {
+  const env = boardEnv(deps.env);
   const url = `https://github.com/${PROJECT.owner}/${PROJECT.repository}/issues/${String(issue)}`;
   const item = deps.gh(
     ['project', 'item-add', PROJECT.number, '--owner', PROJECT.owner, '--url', url, '--format', 'json', '--jq', '.id'],
@@ -81,7 +81,7 @@ export function setStatus(issue: number, status: StatusName, deps: TrackerDeps):
   );
 }
 
-export const processTracker: TrackerDeps = { env: process.env, gh: runGh };
+export const processGh: GhDeps = { env: process.env, gh: runGh };
 
 function usage(): never {
   console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>`);
@@ -94,9 +94,9 @@ if (import.meta.main) {
   if (!Number.isInteger(issue) || issue <= 0) usage();
   try {
     if (command === 'status' && rawStatus === undefined) {
-      console.log(readStatus(issue, processTracker) ?? 'not on the board');
+      console.log(readStatus(issue, processGh) ?? 'not on the board');
     } else if (command === 'set' && rawStatus !== undefined && isStatusName(rawStatus)) {
-      setStatus(issue, rawStatus, processTracker);
+      setStatus(issue, rawStatus, processGh);
       console.log(`#${String(issue)} is ${rawStatus}.`);
     } else {
       usage();

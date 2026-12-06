@@ -191,9 +191,9 @@ pull request carries `Closes #<bug>`, and the owner approves it.
 ## Operations
 
 `gh` infers the repository inside a clone. Every read and write of the board goes
-through `tools/tracker.ts`, which hands `gh` the token in `BOARD_TOKEN` and holds
-the project, field and option ids. Nothing but the tracker tool runs a `gh project` command,
-queries `projectV2` or requests `projectItems`.
+through `tools/tracker.ts`, which hands `gh` the token in `BOARD_TOKEN` and
+holds the project, field and option ids. Nothing but the tracker tool runs a
+`gh project` command, queries `projectV2` or requests `projectItems`.
 
 ```bash
 # Read an issue
