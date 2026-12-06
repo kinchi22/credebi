@@ -33,7 +33,7 @@ function memoryTracker(feature: number, firstNumber: number) {
     setReady: (issue) => {
       const missing = untriaged.get(issue);
       if (missing !== undefined && missing.length > 0) {
-        throw new Error(`#${String(issue)} is a Feature and cannot be Ready: ${missing.join(', ')} not set.`);
+        throw new Error(`#${String(issue)} cannot be Ready: ${missing.join(', ')} not set.`);
       }
       statuses.set(issue, 'Ready');
     },
@@ -141,7 +141,7 @@ describe('publish', () => {
     const memory = memoryTracker(100, 200);
     memory.untriaged.set(100, ['Priority', 'Effort']);
 
-    expect(() => publish(CHAIN, memory.tracker)).toThrow('#100 is a Feature and cannot be Ready: Priority, Effort not set.');
+    expect(() => publish(CHAIN, memory.tracker)).toThrow(/#100.*Priority, Effort/);
     expect([200, 201, 202, 203].map((n) => memory.statuses.get(n))).toEqual(['Ready', 'Ready', 'Ready', 'Ready']);
     expect(memory.statuses.get(100)).toBeUndefined();
     expect(memory.children.get(100)).toEqual([200, 201, 202, 203]);

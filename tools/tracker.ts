@@ -132,23 +132,29 @@ export function readStatus(issue: number, deps: GhDeps): string | undefined {
 const READY_NEEDS = {
   Feature: ['kind', 'priority', 'effort'],
   Bug: ['priority'],
+  Task: [],
 } as const;
 
 const FIELD_LABELS = { kind: 'Kind', priority: 'Priority', effort: 'Effort' } as const;
 
-function refuseUntriaged(issue: number, deps: GhDeps): void {
+function requireReadyFields(issue: number, deps: GhDeps): void {
   const found = readClassification(issue, deps);
-  const needed: readonly (keyof typeof FIELD_LABELS)[] =
-    found.type === 'Feature' || found.type === 'Bug' ? READY_NEEDS[found.type] : [];
+  if (found.type === undefined) {
+    throw new Error(`#${String(issue)} cannot be Ready: Issue Type not set.`);
+  }
+  if (!Object.hasOwn(READY_NEEDS, found.type)) {
+    throw new Error(`#${String(issue)} cannot be Ready: Issue Type ${found.type} is not one of ${ISSUE_TYPE_NAMES.join(', ')}.`);
+  }
+  const needed: readonly (keyof typeof FIELD_LABELS)[] = READY_NEEDS[found.type as IssueTypeName];
   const missing = needed.filter((field) => found[field] === undefined).map((field) => FIELD_LABELS[field]);
   if (missing.length > 0) {
-    throw new Error(`#${String(issue)} is a ${found.type ?? 'issue'} and cannot be Ready: ${missing.join(', ')} not set.`);
+    throw new Error(`#${String(issue)} is a ${found.type} and cannot be Ready: ${missing.join(', ')} not set.`);
   }
 }
 
 export function setStatus(issue: number, status: StatusName, deps: GhDeps): void {
   const env = boardEnv(deps.env);
-  if (status === 'Ready') refuseUntriaged(issue, deps);
+  if (status === 'Ready') requireReadyFields(issue, deps);
   const url = `https://github.com/${PROJECT.owner}/${PROJECT.repository}/issues/${String(issue)}`;
   const item = deps.gh(
     ['project', 'item-add', PROJECT.number, '--owner', PROJECT.owner, '--url', url, '--format', 'json', '--jq', '.id'],

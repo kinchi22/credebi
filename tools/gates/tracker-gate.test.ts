@@ -465,9 +465,8 @@ describe('setting an Effort', () => {
 });
 
 describe('setting Ready', () => {
-  const issueAnswer = (type: string | null, values: readonly (object | null)[]): string => answer(type, values);
   const ready = (type: string | null, values: readonly (object | null)[]) => {
-    const fake = fakeGh([issueAnswer(type, values), 'PVTI_item']);
+    const fake = fakeGh([answer(type, values), 'PVTI_item']);
     const run = (): void => {
       setStatus(7, 'Ready', { env: appEnv, gh: fake.gh });
     };
@@ -482,6 +481,8 @@ describe('setting Ready', () => {
     ['Kind, Effort', [priorityValue('P1')]],
     ['Kind, Priority', [effortValue('Low')]],
     ['Effort', [kindValue('Infra'), priorityValue('P1')]],
+    ['Kind', [priorityValue('P1'), effortValue('Low')]],
+    ['Priority', [kindValue('Infra'), effortValue('Low')]],
   ])('refuses a Feature, naming the issue and %s, and sets nothing', (missing, values) => {
     const { run, calls } = ready('Feature', values);
     expect(run).toThrow(`#7 is a Feature and cannot be Ready: ${missing} not set.`);
@@ -510,6 +511,30 @@ describe('setting Ready', () => {
     const { run, calls } = ready('Task', []);
     run();
     expect(added(calls)).toBe(true);
+  });
+
+  it('reads the issue with the environment token and writes the board with the board token', () => {
+    const { run, calls } = ready('Task', []);
+    run();
+    expect(calls.map((call) => [call.args[0], call.env['GH_TOKEN']])).toEqual([
+      ['api', 'app'],
+      ['project', 'board'],
+      ['project', 'board'],
+    ]);
+    expect(calls[1]?.args[1]).toBe('item-add');
+    expect(calls[2]?.args[1]).toBe('item-edit');
+  });
+
+  it('refuses an issue with no Issue Type, naming the missing Type, and sets nothing', () => {
+    const { run, calls } = ready(null, [kindValue('Infra'), priorityValue('P1'), effortValue('Low')]);
+    expect(run).toThrow('#7 cannot be Ready: Issue Type not set.');
+    expect(added(calls)).toBe(false);
+  });
+
+  it('refuses an Issue Type the tool does not know and sets nothing', () => {
+    const { run, calls } = ready('Epic', []);
+    expect(run).toThrow('#7 cannot be Ready: Issue Type Epic is not one of Task, Bug, Feature.');
+    expect(added(calls)).toBe(false);
   });
 
   it('does not read the issue for any other Status', () => {
