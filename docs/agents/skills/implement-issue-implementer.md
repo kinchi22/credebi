@@ -97,11 +97,11 @@ number again, the same way.
 ## A base merge
 
 When the Driver sends a base merge, you are a fresh Implementer in a new Agent
-worktree, its prompt names a pull request, and this section and the rule above
-against rebasing and force-pushing are your whole brief, with the check of
-step 5 and the return of step 10 it cites. The pull request's branch conflicts
-with its moved base. Work on that branch, checked out normally and never
-detached. Read it with `gh pr view <pr> --json headRefName,baseRefName`, run
+worktree and its prompt names a pull request. This section, the rule above
+against rebasing and force-pushing, the check of step 5 and the return of
+step 10 are your whole brief. The pull request's branch conflicts with its
+moved base. Work on that branch, checked out normally and never detached. Read
+it with `gh pr view <pr> --json headRefName,baseRefName`, run
 `git fetch origin`, and check it out tracking `origin` with
 `git switch --track origin/<headRefName>`.
 

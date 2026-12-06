@@ -210,32 +210,37 @@ commits go with it, without asking, as an Agent worktree is defined in
    `main` needs no update, since `main` requires no up-to-date branch. A
    sibling's merge touches no other open pull request, so no Implementer's
    remote branch moves under it.
-   - **Order.** A pull request's place in the order is the time of its latest
-     passing review comment, and only while the commits since that comment form
-     a skipped round of step 4. A pull request that waits for the owner is not
-     in the order while it waits, and once the owner approves it takes its
-     place from the approval. The order and the holder are read from GitHub on
-     a resumed loop alike. The holder is the first in the order, and starts
-     only when its required checks are green.
-   - **Holder.** Run `git fetch origin`, and when
+   - **Eligible.** A pull request into a milestone is eligible for the turn
+     only when all three hold: its latest review comment passes and the
+     commits since the head recorded in it form a skipped round of step 4;
+     `gh pr view <pr> --json mergeable` does not report `CONFLICTING`, and
+     reports `UNKNOWN` only until a second call does not; and its required
+     checks on its head are green. A pull request that waits for the owner
+     is eligible only once the owner has approved it, and an approval holds
+     for the head it was given on, so a conflict resolution waits for the
+     owner again.
+   - **Holder.** The holder is the earliest eligible pull request, ordered by
+     the time of that review comment, or of the approval for one the owner
+     approved. This is read from GitHub alone, so a live loop and a resumed one
+     agree. The turn is held until the pull request merges, or it stops being
+     eligible.
+   - **Update.** Run `git fetch origin`, and when
      `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
      `gh pr update-branch <pr>`, which merges the base and never rebases. When
-     `is-ancestor` fails again after the update because the base moved, bring
-     the base in again while the pull request still holds the turn. The turn is
-     held until the pull request merges, the update conflicts, or a required
-     check turns red after the update.
-   - **Clean update.** It is a skipped round of step 4, so the required checks
+     `is-ancestor` fails again because the base moved, bring the base in
+     again. A clean update is a skipped round of step 4, so the required checks
      run again and the merge follows.
-   - **Conflict.** The pull request gives up the turn. Remove the old Agent
-     worktree as `docs/agents/harnesses.md` says for removal, keeping the remote
-     branch, and dispatch a fresh Implementer into a new Agent worktree, with
-     the prompt: "Merge the base into pull request #<pr>. Follow
+   - **Conflict.** A pull request reported as `CONFLICTING`, or whose
+     `gh pr update-branch` conflicts, is not eligible. When no Implementer is
+     working on it in this session, remove the old Agent worktree as
+     `docs/agents/harnesses.md` says for removal, keeping the remote branch,
+     and dispatch a fresh Implementer into a new Agent worktree, with the
+     prompt: "Merge the base into pull request #<pr>. Follow
      `docs/agents/skills/implement-issue-implementer.md`." The merge that
-     resolved the conflict is reviewed as a later round of step 4, and the pull
-     request takes its place in the order from that review's comment, once its
-     required checks are green.
-   - **Red check after a clean update.** The pull request gives up the turn.
-     Send the failing checks to the same Subagent as step 5 does review
+     resolved the conflict is reviewed as a later round of step 4.
+   - **Red check.** A pull request whose required checks on its head are red
+     is not eligible. When no Implementer is working on it in this session,
+     send the failing checks to the same Subagent as step 5 does review
      findings, only when it can still be continued in this session, which a
      resumed loop never can. In every other case remove the old Agent worktree
      as `docs/agents/harnesses.md` says for removal, keeping the remote branch,
