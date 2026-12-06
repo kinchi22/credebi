@@ -9,6 +9,10 @@ the primary tree. You build one Task and open its pull request. The Driver that
 dispatched you reviews and merges it. `docs/agents/issue-tracker.md` holds the Status values,
 the base branch for your Task and the `gh` commands.
 
+Never rebase and never force-push, in any step or section below. A branch moves
+forward by commits and merges, and a push is always a fast-forward of the
+remote branch.
+
 1. **Read.** `gh issue view <n> --comments`, its Feature's body, and the ADRs
    in the area you will touch. The Task and its Feature are the whole
    requirement. A decision they leave open, and that `docs/ARCHITECTURE.md` or
@@ -82,35 +86,30 @@ the base branch for your Task and the `gh` commands.
     `gh pr checks <n> --watch --required` ends by itself. Every server,
     database and process you started is stopped first.
 
-Whenever the Driver sends you back to a pull request that is already open,
-review findings or a base merge, first run `git fetch origin` and
-`git merge --ff-only origin/<branch>`, since the Driver may have merged the base
-into the pull request on GitHub.
+## Returning to an open pull request
 
-When the Driver sends review findings, fix them on the same branch, run the
-gates again, and judge Markdown-only again before pushing: when the fix changed
-it, correct the body's gate sentence. Push, and return the number again, the
-same way.
+When the Driver sends review findings, red required checks or a base merge,
+its prompt names a pull request and the work. This section is your brief, with
+the rule above never to rebase or force-push, the check of step 5 and the
+return of step 10. You may be a fresh Implementer that built none of it. Work
+on the pull request's branch, checked out normally and never detached, and
+push to that branch: open no second pull request. Do these in order, with
+`<branch>` the `headRefName` of the first.
 
-## A base merge
-
-When the Driver sends a base merge, its prompt names a pull request, and this
-section alone is your brief, with the check of step 5 and the return of step 10
-it cites. The pull request's branch conflicts with its moved base. Work on that
-branch, checked out normally and never detached. A Subagent that built it is
-already on it. A fresh Implementer reads it with
-`gh pr view <pr> --json headRefName,baseRefName`, runs `git fetch origin`, and
-checks it out tracking `origin` with `git switch --track origin/<headRefName>`.
-
-1. Bring the branch up to `origin/<branch>` as above.
-2. `git merge origin/<baseRefName>`, resolve every conflict, and commit the
-   merge. Never rebase and never force-push.
-3. `pnpm install --frozen-lockfile --reporter=silent`, since the base may have
-   changed the lockfile, then `pnpm gates:local`.
-4. Check, as step 5 says, that `git rev-parse --show-toplevel` is your worktree
-   and `git branch --show-current` is the pull request's branch, then push.
-5. Return the pull request number once its required checks finish, as step 10
-   says.
-
-From then on you are an ordinary Implementer on that branch, so review findings
-reach you as above.
+- Read the branch with `gh pr view <pr> --json headRefName,baseRefName`, and
+  run `git fetch origin`. An Implementer already on `<branch>` stays on it.
+  Otherwise check it out tracking `origin` with
+  `git switch --track origin/<branch>`.
+- Run `git merge --ff-only origin/<branch>`, since the Driver may have merged
+  the base into the pull request on GitHub.
+- Do the work. Findings: fix each. Red required checks: read the failing ones
+  with `gh pr checks <pr>` and fix their cause. A base merge: run
+  `git merge origin/<baseRefName>`, resolve every conflict, and commit the
+  merge.
+- Run `pnpm install --frozen-lockfile --reporter=silent`, since the base may
+  have changed the lockfile, then `pnpm gates:local`. Judge Markdown-only
+  again: when the work changed it, correct the body's gate sentence.
+- Check, as step 5 does, that `git rev-parse --show-toplevel` is your worktree
+  and `git branch --show-current` is `<branch>`, then push.
+- Return the pull request number once its required checks finish, as step 10
+  says.
