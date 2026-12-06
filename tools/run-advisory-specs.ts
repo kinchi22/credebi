@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { appendToSummaries } from './advisory-summary.ts';
 import { SPEC_ROOT } from './check-pr-isolation.ts';
+import { bin } from './gates/run-gate.ts';
 import {
   isRecord,
   isWellFormedSuite,
@@ -12,7 +13,9 @@ import {
   noReport,
   type ReportSpec,
   type ReportSuite,
+  parseShard,
   runPlaywright,
+  type Shard,
   specsIn,
   testsIn,
 } from './verify-e2e-liveness.ts';
@@ -331,9 +334,107 @@ type RunOptions = {
   readonly baseRef: string;
   readonly config?: string | undefined;
   readonly baseline?: string | undefined;
+  readonly shard?: Shard | undefined;
+  readonly blobs?: string | undefined;
 };
 
-export async function runAdvisoryGroup({ cwd, group, baseRef, config, baseline }: RunOptions): Promise<Outcome> {
+const BLOB_DIRECTORY = 'blob-report';
+
+const exitWith = (status: number | null): number => (status === null || status === 0 ? 1 : status);
+
+type Merge =
+  | { readonly ok: true; readonly report: LivenessReport; readonly unreadable: readonly string[] }
+  | { readonly ok: false; readonly problem: string };
+
+type MergeTarget = {
+  readonly cwd: string;
+  readonly config: string | undefined;
+  readonly reportDirectory: string;
+  readonly reportFile: string;
+};
+
+const mergeReports = (
+  { cwd, config, reportDirectory, reportFile }: MergeTarget,
+  directory: string,
+  reporter: string,
+): { readonly ok: boolean; readonly reason: string } => {
+  rmSync(reportFile, { force: true });
+  const merged = spawnSync(
+    bin('playwright'),
+    ['merge-reports', '--reporter', reporter, ...(config === undefined ? [] : ['--config', config]), directory],
+    {
+      cwd,
+      encoding: 'utf8',
+      shell: false,
+      env: {
+        ...process.env,
+        E2E_LIVENESS: undefined,
+        E2E_ADVISORY: '1',
+        E2E_ADVISORY_SHARD: undefined,
+        PLAYWRIGHT_HTML_OUTPUT_DIR: reportDirectory,
+        PLAYWRIGHT_HTML_OPEN: 'never',
+        PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
+      },
+    },
+  );
+  const reason = `${merged.stderr}${merged.error?.message ?? ''}`.trim().split('\n')[0] ?? '';
+  return {
+    ok: merged.status === 0 && (reporter === 'null' || existsSync(reportFile)),
+    reason: `exit status ${String(merged.status)}${reason === '' ? '' : `: ${reason}`}`,
+  };
+};
+
+function mergeBlobs(target: MergeTarget, blobs: string): Merge {
+  const { cwd, reportDirectory, reportFile } = target;
+  const archives = existsSync(blobs) ? readdirSync(blobs).filter((entry) => entry.endsWith('.zip')).sort() : [];
+  if (archives.length === 0) {
+    return { ok: false, problem: `${path.relative(cwd, blobs) || '.'} holds no blob report.` };
+  }
+  rmSync(reportDirectory, { recursive: true, force: true });
+  mkdirSync(path.dirname(reportFile), { recursive: true });
+
+  const scratch = mkdtempSync(path.join(tmpdir(), 'advisory-blobs-'));
+  try {
+    const unreadable: string[] = [];
+    let from = blobs;
+    if (!mergeReports(target, blobs, 'html,json').ok) {
+      from = path.join(scratch, 'readable');
+      mkdirSync(from);
+      for (const archive of archives) {
+        const alone = path.join(scratch, 'alone');
+        rmSync(alone, { recursive: true, force: true });
+        mkdirSync(alone);
+        copyFileSync(path.join(blobs, archive), path.join(alone, archive));
+        if (mergeReports(target, alone, 'null').ok) copyFileSync(path.join(blobs, archive), path.join(from, archive));
+        else unreadable.push(archive);
+      }
+      if (unreadable.length === archives.length) {
+        return { ok: false, problem: `no blob report can be read: ${unreadable.join(', ')}.` };
+      }
+      const rest = mergeReports(target, from, 'html,json');
+      if (!rest.ok) return { ok: false, problem: `the readable blob reports could not be merged (${rest.reason}).` };
+    }
+    try {
+      return { ok: true, report: JSON.parse(readFileSync(reportFile, 'utf8')) as LivenessReport, unreadable };
+    } catch (error) {
+      return { ok: false, problem: `the merged JSON report cannot be read: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+const exitStatusOf = (report: LivenessReport): number =>
+  tally(specsIn(report.suites)).failed > 0 || report.errors.length > 0 ? 1 : 0;
+
+export async function runAdvisoryGroup({ cwd, group, baseRef, config, baseline, shard, blobs }: RunOptions): Promise<Outcome> {
+  if ((shard !== undefined || blobs !== undefined) && group !== 'existing') {
+    return { status: 2, lines: [`${LABEL[group]} are not sharded: --shard and --blobs apply to the existing group only.`] };
+  }
+  if (shard !== undefined && blobs !== undefined) {
+    return { status: 2, lines: ['--shard and --blobs cannot be combined: a run is a shard or an aggregate.'] };
+  }
+
   const comparison = compareWithBase(cwd, baseRef);
   if (!comparison.ok) {
     return { status: 2, lines: [`${LABEL[group]} were not run: the comparison failed.`, comparison.problem] };
@@ -345,6 +446,36 @@ export async function runAdvisoryGroup({ cwd, group, baseRef, config, baseline }
     return {
       status: 0,
       lines: [header, `No ${LABEL[group].toLowerCase()} to run, so Playwright was not started. Skipped.`],
+    };
+  }
+
+  const outputDirectory = path.join(cwd, 'test-results', `advisory-${group}`);
+  const reportDirectory = path.join(cwd, 'playwright-report', `advisory-${group}`);
+  const reportFile = path.join(outputDirectory, 'report.json');
+
+  if (blobs !== undefined) {
+    const merge = mergeBlobs({ cwd, config, reportDirectory, reportFile }, path.resolve(cwd, blobs));
+    if (!merge.ok) {
+      return { status: 1, lines: [header, `${LABEL[group]} are incomplete: ${merge.problem}`] };
+    }
+    const outcome = judgeReport(group, selected, path.join(cwd, SPEC_ROOT), merge.report, exitStatusOf(merge.report));
+    const failures = [...testStatesIn(merge.report.suites).values()]
+      .filter(({ state }) => state === 'failed')
+      .map(({ name }) => name)
+      .sort();
+    const damaged = merge.unreadable.length === 0
+      ? []
+      : [`${LABEL[group]} are incomplete: unreadable blob report: ${merge.unreadable.join(', ')}`];
+    return {
+      status: damaged.length > 0 ? Math.max(outcome.status, 1) : outcome.status,
+      lines: [
+        header,
+        ...outcome.lines,
+        ...(failures.length === 0 ? [] : [`Failed tests (${String(failures.length)}):`, ...failures.map((name) => `  ${name}`)]),
+        ...damaged,
+        `HTML report: ${path.relative(cwd, reportDirectory)}`,
+        `JSON report: ${path.relative(cwd, reportFile)}`,
+      ],
     };
   }
 
@@ -360,26 +491,45 @@ export async function runAdvisoryGroup({ cwd, group, baseRef, config, baseline }
     };
   }
 
-  const outputDirectory = path.join(cwd, 'test-results', `advisory-${group}`);
-  const reportDirectory = path.join(cwd, 'playwright-report', `advisory-${group}`);
-  const reportFile = path.join(outputDirectory, 'report.json');
   const listDirectory = mkdtempSync(path.join(tmpdir(), `advisory-${group}-`));
   const listFile = path.join(listDirectory, 'specs.txt');
   writeFileSync(listFile, selected.map((file) => `${path.relative(SPEC_ROOT, file)}\n`).join(''));
 
   console.log(header);
 
+  const blobDirectory = path.join(cwd, BLOB_DIRECTORY);
+
   const run = await runPlaywright({
     cwd,
-    args: ['--test-list', listFile, '--output', outputDirectory, ...(config === undefined ? [] : ['--config', config])],
-    env: { E2E_LIVENESS: undefined, E2E_ADVISORY: '1', PLAYWRIGHT_HTML_OUTPUT_DIR: reportDirectory },
+    args: [
+      '--test-list',
+      listFile,
+      '--output',
+      outputDirectory,
+      ...(config === undefined ? [] : ['--config', config]),
+      ...(shard === undefined ? [] : ['--shard', `${String(shard.index)}/${String(shard.total)}`]),
+    ],
+    env: {
+      E2E_LIVENESS: undefined,
+      E2E_ADVISORY: '1',
+      E2E_ADVISORY_SHARD: shard === undefined ? undefined : '1',
+      PLAYWRIGHT_HTML_OUTPUT_DIR: reportDirectory,
+      PLAYWRIGHT_BLOB_OUTPUT_DIR: blobDirectory,
+    },
     reportFile,
   }).finally(() => {
     rmSync(listDirectory, { recursive: true, force: true });
   });
 
+  if (shard !== undefined) {
+    return {
+      status: run.exitStatus ?? 1,
+      lines: [`Shard ${String(shard.index)}/${String(shard.total)} of the ${LABEL[group].toLowerCase()} ran. Blob report: ${path.relative(cwd, blobDirectory)}. Nothing is judged here.`],
+    };
+  }
+
   if (run.report === undefined || run.exitStatus === null) {
-    return { status: run.exitStatus === null || run.exitStatus === 0 ? 1 : run.exitStatus, lines: [`${LABEL[group]} are incomplete: ${noReport(run)}`] };
+    return { status: exitWith(run.exitStatus), lines: [`${LABEL[group]} are incomplete: ${noReport(run)}`] };
   }
 
   const outcome = judgeReport(group, selected, path.join(cwd, SPEC_ROOT), run.report, run.exitStatus);
@@ -400,16 +550,39 @@ const isGroup = (value: string | undefined): value is Group =>
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { base: { type: 'string', default: DEFAULT_BASE }, config: { type: 'string' }, baseline: { type: 'string' } },
+    options: {
+      base: { type: 'string', default: DEFAULT_BASE },
+      config: { type: 'string' },
+      baseline: { type: 'string' },
+      shard: { type: 'string' },
+      blobs: { type: 'string' },
+    },
   });
   const [group] = positionals;
   if (positionals.length !== 1 || !isGroup(group)) {
-    console.error(`Usage: run-advisory-specs.ts <${GROUPS.join('|')}> [--base <ref>] [--config <file>] [--baseline <report.json>]`);
+    console.error(`Usage: run-advisory-specs.ts <${GROUPS.join('|')}> [--base <ref>] [--config <file>] [--baseline <report.json>] [--shard <n/N> | --blobs <directory>]`);
     process.exit(2);
   }
 
-  const outcome = await runAdvisoryGroup({ cwd: process.cwd(), group, baseRef: values.base, config: values.config, baseline: values.baseline });
+  let shard: Shard | undefined;
+  try {
+    shard = values.shard === undefined ? undefined : parseShard(values.shard);
+  } catch {
+    console.error(`--shard must be n/N with 1 <= n <= N, got "${values.shard ?? ''}".`);
+    process.exit(2);
+  }
+
+  const outcome = await runAdvisoryGroup({
+    cwd: process.cwd(),
+    group,
+    baseRef: values.base,
+    config: values.config,
+    baseline: values.baseline,
+    shard,
+    blobs: values.blobs,
+  });
   (outcome.status === 0 ? console.log : console.error)(outcome.lines.join('\n'));
+  if (shard !== undefined) process.exit(outcome.status);
   const markdown = `### ${LABEL[group]}\n\n\`\`\`text\n${outcome.lines.join('\n')}\n\`\`\`\n`;
   appendToSummaries(markdown);
   process.exit(outcome.status);

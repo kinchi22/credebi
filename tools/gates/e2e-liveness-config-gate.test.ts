@@ -93,6 +93,23 @@ describe('the strict and advisory E2E configuration', () => {
     },
   );
 
+  it('stops an advisory shard run through Playwright after 15 minutes and writes a blob report, and no other run', () => {
+    const shard = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' });
+
+    expect(shard.globalTimeout).toBe(15 * 60_000);
+    expect(shard.maxFailures).toBe(0);
+    expect(shard.retries).toBe(0);
+    expect(shard.reporter).toEqual([['github'], ['blob']]);
+
+    const others = [
+      playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' }),
+      playwrightConfigFor({ CI: 'true', E2E_ADVISORY_SHARD: '1' }),
+      playwrightConfigFor({ E2E_ADVISORY_SHARD: '1' }),
+      playwrightConfigFor({ E2E_ADVISORY: '1', E2E_LIVENESS: '1' }),
+    ];
+    expect(others.map((config) => config.globalTimeout)).toEqual([0, 28 * 60_000, 0, 0]);
+  });
+
   it('keeps the ordinary waits, workers and server start for advisory app tests', () => {
     const strict = playwrightConfigFor({ CI: 'true' });
     const advisory = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' });
