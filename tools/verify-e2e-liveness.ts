@@ -18,6 +18,7 @@ export type ReportSpec = {
   readonly title: string;
   readonly file: string;
   readonly line: number;
+  readonly column?: number;
   readonly tests: readonly { readonly projectName?: string; readonly status: string; readonly results: readonly ReportResult[] }[];
 };
 
@@ -41,6 +42,61 @@ const firstLine = (message: string): string =>
 
 export const specsIn = (suites: readonly ReportSuite[]): readonly ReportSpec[] =>
   suites.flatMap((suite) => [...suite.specs, ...specsIn(suite.suites ?? [])]);
+
+export type TestDifference = { readonly identity: string; readonly count: number };
+
+export type TestComparison = {
+  readonly missing: readonly TestDifference[];
+  readonly extra: readonly TestDifference[];
+};
+
+const testIdentities = (
+  suites: readonly ReportSuite[],
+  titles: readonly string[] = [],
+): readonly string[] =>
+  suites.flatMap((suite) => {
+    const path = suite.title === undefined ? titles : [...titles, suite.title];
+    return [
+      ...suite.specs.flatMap((spec) =>
+        spec.tests.map((test) =>
+          JSON.stringify([
+            spec.file,
+            spec.line,
+            spec.column ?? null,
+            [...path, spec.title],
+            test.projectName ?? null,
+          ]),
+        ),
+      ),
+      ...testIdentities(suite.suites ?? [], path),
+    ];
+  });
+
+const countIdentities = (suites: readonly ReportSuite[]): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>();
+  for (const identity of testIdentities(suites)) {
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+  }
+  return counts;
+};
+
+const surplus = (
+  from: ReadonlyMap<string, number>,
+  against: ReadonlyMap<string, number>,
+): readonly TestDifference[] =>
+  [...from]
+    .map(([identity, count]) => ({ identity, count: count - (against.get(identity) ?? 0) }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => a.identity.localeCompare(b.identity));
+
+export function compareTests(
+  collected: readonly ReportSuite[],
+  executed: readonly ReportSuite[],
+): TestComparison {
+  const wanted = countIdentities(collected);
+  const ran = countIdentities(executed);
+  return { missing: surplus(wanted, ran), extra: surplus(ran, wanted) };
+}
 
 export function findLivenessProblems(report: LivenessReport, requests: number): readonly string[] {
   const problems: string[] = [];
