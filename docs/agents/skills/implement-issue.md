@@ -146,10 +146,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    comment ends with a `## Needs owner` section: each decision, why it needs the
    owner, and how it departs from the agreed spec, or "None" when nothing does.
    The section names each escalation, each owned path in the diff, each Spec
-   correction, and a migration's category. A pull request into a milestone waits for the owner
-   when the latest review comment on it has a `## Needs owner` section other
-   than "None"; one with no review comment yet is in flight and gets its
-   review.
+   correction, and a migration's category. A pull request into a milestone
+   waits for the owner when the latest review comment on it has a
+   `## Needs owner` section other than "None"; one with no review comment yet
+   is in flight and gets its review.
 
    Read the pull request's required checks
    (`gh pr checks <pr> --required`) every time a review of it finishes.
@@ -179,8 +179,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      checks sends the red checks alone. A holder of the Merge turn that turns
      red, and one a resumed loop finds red, go back the same way. The Driver has
      no rerun policy for required checks: the Implementer reads the cause.
-     Findings and red checks go to the same Subagent when it can still be continued in this session,
-     which a resumed loop never can. A conflict with the base always goes to a
+     Findings and red checks go to the same Subagent when it can still be
+     continued in this session, which a resumed loop never can. A conflict with the base always goes to a
      fresh Implementer, and so do findings and red checks when the Subagent
      cannot be continued. To dispatch one, remove the old Agent worktree, when
      one remains, as `docs/agents/harnesses.md` says for removal and keeping
@@ -239,8 +239,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      is ever brought up to date. A pull request awaiting review or a later
      round is never touched, and a sibling's merge leaves every other open pull
      request as it was.
-   - **Holding it.** The eligible pull request whose latest passing review was posted
-     first takes the turn and keeps it until it merges or gives it up, and no
+   - **Holding it.** The eligible pull request whose latest passing review was
+     posted first takes the turn and keeps it until it merges or gives it up, and no
      other pull request into that milestone is brought up to date or merged
      meanwhile. Run `git fetch origin`, and when
      `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
@@ -256,7 +256,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      and is never eligible again.
    - **A resumed loop** gives the turn first to a pull request whose commits
      since its passing review form a skipped round and whose required checks
-     are running or green, in the order of Holding it when two match. A holder found red is sent back as step 5 says.
+     are running or green, in the order of Holding it when two match. A holder found red is sent back
+     as step 5 says.
    - **The owner's pull requests.** A pull request into a milestone that waits
      for the owner never takes the turn and is never merged by the Driver: the
      owner brings its base in and merges it, as for `main`.
@@ -284,9 +285,9 @@ commits go with it, without asking, as an Agent worktree is defined in
 A stop on one Task stops new dispatches; the Tasks in flight continue to their
 own merge or stop. A stop is:
 
-- **A pull request needs the owner**: its `## Needs owner` section (step 4) is
-  not "None", or it has an owned path in a pull request into a milestone.
-  Name it and what they are approving, as that section says.
+- **A pull request needs the owner**: one into a milestone whose
+  `## Needs owner` section (step 4) is not "None", or any pull request with an
+  escalation. Name it and what they are approving, as that section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/migration-regeneration.md`).
