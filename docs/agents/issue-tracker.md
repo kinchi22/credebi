@@ -139,14 +139,15 @@ and sets its Status to Ready, unless it already has a Status past Backlog. The
 Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
 Ready on the same condition. It sets no Effort, and a Feature without one is
 refused Ready (see "Status"), so the first run publishes the Tasks and then
-fails naming Effort. Set the Feature's Effort from the Task count with
+fails naming Effort, once Kind and Priority are set, as publishing the spec
+does. Set the Feature's Effort from the Task count with
 `set-effort`, with its one-line reason comment ("Effort"), unless it is already
 set to the value the count gives, and run the script again: that run sets the
 Feature Ready and reads it back.
 
 `node tools/publish-tasks.ts <manifest.json>` does all of it but the Effort, and is
-how tickets are published: a loop written by hand in the shell has given Tasks each
-other's titles and bodies. The manifest names the Feature and lists its Tasks
+how tickets are published: a loop written by hand in the shell has given Tasks
+each other's titles and bodies. The manifest names the Feature and lists its Tasks
 in dependency order, each with a title, a body file relative to the manifest,
 an optional assignee, and its blockers, each the title of a Task listed before
 it or the number of an existing issue:

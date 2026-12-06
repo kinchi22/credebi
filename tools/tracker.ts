@@ -142,10 +142,10 @@ function requireReadyFields(issue: number, deps: GhDeps): void {
   if (found.type === undefined) {
     throw new Error(`#${String(issue)} cannot be Ready: Issue Type not set.`);
   }
-  if (!Object.hasOwn(READY_NEEDS, found.type)) {
+  if (!isIssueTypeName(found.type)) {
     throw new Error(`#${String(issue)} cannot be Ready: Issue Type ${found.type} is not one of ${ISSUE_TYPE_NAMES.join(', ')}.`);
   }
-  const needed: readonly (keyof typeof FIELD_LABELS)[] = READY_NEEDS[found.type as IssueTypeName];
+  const needed: readonly (keyof typeof FIELD_LABELS)[] = READY_NEEDS[found.type];
   const missing = needed.filter((field) => found[field] === undefined).map((field) => FIELD_LABELS[field]);
   if (missing.length > 0) {
     throw new Error(`#${String(issue)} is a ${found.type} and cannot be Ready: ${missing.join(', ')} not set.`);
