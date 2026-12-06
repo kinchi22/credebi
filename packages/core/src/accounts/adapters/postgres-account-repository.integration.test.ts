@@ -584,9 +584,9 @@ describe('createPostgresAccountRepository', () => {
             values ('01920000-0000-7000-8000-000000000102', ${ADA}, '2026-09-15', 'Racing', now())`,
       );
       await transaction.execute(
-        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount)
-            values ('01920000-0000-7000-8000-000000000102', 1, ${float.id}, 'debit', 1000),
-                   ('01920000-0000-7000-8000-000000000102', 2, ${sales.id}, 'credit', 1000)`,
+        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
+            values ('01920000-0000-7000-8000-000000000102', 1, ${float.id}, 'debit', 1000, ${ADA}),
+                   ('01920000-0000-7000-8000-000000000102', 2, ${sales.id}, 'credit', 1000, ${ADA})`,
       );
       removal = repository.removeAccount(ADA, float.id, MOMENT);
       await untilWaitingOnLock();

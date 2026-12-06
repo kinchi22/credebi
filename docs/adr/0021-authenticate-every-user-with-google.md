@@ -38,11 +38,13 @@ foreign key to `users` with `ON DELETE CASCADE`; an Entry line belongs to a User
 through its Entry. There is no `books` table: with isolated books it would be an
 abstraction with one shape and no behaviour.
 
-**Where isolation is enforced.** In the application, not in Postgres. Every
+**Where isolation is enforced.** In the application, and in Postgres for
+references. The application filters every read and write by User: every
 repository port method that reads or writes user data takes a `userId`, required
 by its signature, so omitting it is a type error. Each adapter filters on it, and
 its `*.integration.test.ts` asserts that one User's rows are invisible to
-another. A row owned by someone else is `NOT_FOUND`, never `FORBIDDEN`, so an id
+another. Postgres refuses any row that refers to another User's, through
+composite foreign keys over the referenced row's id and its User. A row owned by someone else is `NOT_FOUND`, never `FORBIDDEN`, so an id
 reveals nothing about whether it exists.
 
 **The feature.** `packages/core/src/auth/`, shaped like `health/`, holds User,

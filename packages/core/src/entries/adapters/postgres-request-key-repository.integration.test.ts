@@ -130,6 +130,16 @@ async function postKeyed(userId: UserId, connectionId?: ConnectionId) {
 const findKey = (userId: UserId, requestKey = KEY) =>
   unitOfWork.run((_, requestKeys) => requestKeys.find(userId, requestKey));
 
+async function foreignKeyCodeOf(statement: Promise<unknown>): Promise<unknown> {
+  try {
+    await statement;
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    return (cause as { code?: unknown } | undefined)?.code;
+  }
+  return undefined;
+}
+
 async function storedKeys(): Promise<readonly Record<string, unknown>[]> {
   const result = await database.execute(
     sql`select user_id, key, entry_id, connection_id from request_keys order by user_id`,
@@ -199,6 +209,34 @@ describe('postgresRequestKeysOn', () => {
     expect(await storedKeys()).toEqual([
       { user_id: ADA, key: KEY, entry_id: entry.id, connection_id: null },
     ]);
+  });
+
+  it("refuses a key naming another User's Entry", async () => {
+    const entry = entryOf(GRACE);
+    await unitOfWork.run((entries) => entries.save(GRACE, entry));
+
+    const code = await foreignKeyCodeOf(
+      database.execute(
+        sql`insert into request_keys (user_id, key, entry_id)
+            values (${ADA}, ${KEY}, ${entry.id})`,
+      ),
+    );
+
+    expect(code).toBe('23503');
+  });
+
+  it("refuses a key naming another User's Connection", async () => {
+    const entry = entryOf(GRACE);
+    await unitOfWork.run((entries) => entries.save(GRACE, entry));
+
+    const code = await foreignKeyCodeOf(
+      database.execute(
+        sql`insert into request_keys (user_id, key, entry_id, connection_id)
+            values (${GRACE}, ${KEY}, ${entry.id}, ${PHONE})`,
+      ),
+    );
+
+    expect(code).toBe('23503');
   });
 
   it('reports a key it cannot record, rolling its Entry back', async () => {
