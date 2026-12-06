@@ -473,11 +473,13 @@ writes is judged against the schema its own commit carries; the smoke runs
 against deployed URLs are not merge checks and run the `@smoke`-tagged reads
 alone. ADR-0012.
 
-On a milestone push the workflow runs two advisory executions instead of the
-suite, through `pnpm test:e2e:advisory <existing|feature>`
-(`tools/run-advisory-specs.ts`). The Feature specs are one matrix leg. The
-existing specs are four, each a Playwright `--shard` of the selection, and a
-fifth job, `e2e-build-result`, judges them together:
+On a milestone push the workflow runs two advisory groups instead of the suite,
+through `pnpm test:e2e:advisory <existing|feature>`
+(`tools/run-advisory-specs.ts`), as five matrix legs and one result job. The
+Feature specs are one leg. The existing specs are four legs, each a Playwright
+`--shard` of the selection that judges nothing, and `e2e-build-result` judges
+them together. Only the two checks in the table are read; a shard's own check
+is not a verdict:
 
 | Check | Runs | Read as |
 | ----- | ---- | ------- |
@@ -557,8 +559,12 @@ and writes a blob report, judging nothing. A shard keeps the order the strict
 shards follow, Playwright's own limit of 15 minutes below its step's 17 below its
 job's 20, so a shard that runs out of time stops through Playwright, still
 writes its blob report and fails, where a job that ran out would be cancelled and
-leave nothing. It uploads that blob report as `advisory-existing-blob-report-n`
-whatever its run did, unless its step was skipped.
+leave nothing. A shard uploads its blob report as
+`advisory-existing-blob-report-n` whatever its run did, unless its step was
+skipped. It judges nothing, but its step exits with Playwright's own status, so
+its check goes red when a test in its share fails. That is not a second verdict:
+only the aggregate is read, and it lists the same failures with the specs that
+never ran.
 
 `e2e-build-result` is the aggregate. On a milestone push it is named `E2E build
 (advisory, existing specs)`, needs every leg and never skips. It checks out the
@@ -577,10 +583,11 @@ reported -- is inconclusive: neither a pass nor a regression, and the check fail
 so it is never read as one. A whole-group run, which is what `pnpm
 test:e2e:advisory existing` does locally with no shard, needs no aggregation.
 
-Measured on a push of this change to a temporary milestone branch (run
-47681481253, 82 existing spec files, no Feature spec): the four shards took
-3m51s, 5m37s, 9m00s and 7m41s from start to finish, preparation included, and
-the aggregate 27s, so the check resolved 9m27s after the push started. The
+Run 47681481253, a push of commit 8c404b8 to a temporary milestone branch
+(82 existing spec files, no Feature spec), measured the sharding: the four
+shards took 3m51s, 5m37s, 9m00s and 7m41s from start to finish, preparation
+included, and the aggregate 27s. From the first shard's start to the aggregate's
+end was 9m30s, and from the run's creation 9m40s. The
 legs run concurrently and the aggregate starts after the last of them, so the
 peak was five concurrent jobs, the four shards and the Feature-specs leg, with
 the classification finished before any began. The account allows 20.

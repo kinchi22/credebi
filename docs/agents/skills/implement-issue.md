@@ -273,6 +273,9 @@ commits go with it, without asking, as an Agent worktree is defined in
      shard that timed out or never reported, or a blob report it could not
      read is inconclusive, neither a pass nor a regression: the check fails,
      and the failures it does list still stand.
+     Read only the aggregate: a shard's own check goes red when a test in its
+     share fails, because its step exits with Playwright's status, and that is
+     not a second verdict.
    - **`E2E build (advisory, Feature specs)`**: the Feature's own specs, red
      until their Task lands. Read it as progress, not as a regression.
    - **Skipped**: the log says no spec file is in that group, and nothing ran.
