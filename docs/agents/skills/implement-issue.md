@@ -29,9 +29,8 @@ In Progress.
 Build frontier Tasks in parallel, up to three in flight per Driver, on either
 Harness and for every base branch. A Task is in flight from its dispatch until
 its pull request merges or the Task stops, so a pull request waiting on review or
-checks holds its slot. On Codex, that Driver may run three delegated runs at
-once. Each Task is in an Agent worktree of its own,
-made as `docs/agents/harnesses.md` says, whether or not any other session is
+checks holds its slot. Each Task is in an Agent worktree of its own, made as
+`docs/agents/harnesses.md` says, whether or not any other session is
 using the repository's primary tree: isolation never depends on your judging
 whether it is busy. You make no judgement of conflict risk, of any kind, not
 even for Tasks that name the same file: order comes only from native blocking
@@ -62,9 +61,9 @@ in that order, since `closed` includes merged), and classify it:
   Implementer that stopped on a question or failed part-way leaves such a
   worktree, and no Subagent of an earlier session can continue in it, since a
   resumed loop runs in a new session, where none of them survives. A worktree
-  is live while another session's Implementer may still be running in it, and until that Implementer branches it
-  looks exactly like an abandoned one, so removing a live worktree deletes a
-  build mid-run. `docs/agents/harnesses.md` says what live means on each
+  is live while another session's Implementer may still be running in it, and
+  until that Implementer branches it looks exactly like an abandoned one, so
+  removing a live worktree deletes a build mid-run. `docs/agents/harnesses.md` says what live means on each
   Harness and which worktrees are candidates. On Codex nothing marks a worktree
   live, so one clone runs at most one Codex Driver at a time and every Codex
   Agent worktree counts as not live.
@@ -116,14 +115,14 @@ commits go with it, without asking, as an Agent worktree is defined in
      The Driver finds each merge of the base since the recorded head with
      `git log --merges --first-parent <recorded>..origin/<branch>` and names
      every one in the prompt. A round whose only new commits since the recorded
-     head are base merges, each with no diff from `git show --format=
-     --remerge-diff <merge>`, is skipped and not counted. A base merge that
-     resolved a conflict is reviewed as a later round of this step. The reviewer reviews the Task's own changes on either side of
-     each merge and the merge's conflict resolutions (`git show --remerge-diff
+     head are base merges, each with no diff from
+     `git show --format= --remerge-diff <merge>`, is skipped and not counted. A
+     base merge that resolved a conflict is reviewed as a later round of this
+     step. The reviewer reviews the Task's own changes on either side of each
+     merge and the merge's conflict resolutions (`git show --remerge-diff
      <merge>`), and leaves out the changes the base brought in. It returns any
-     of the
-     escalations below, hard violations, requirements missing or wrong, and
-     judgement calls, each reported separately, and the content of the
+     of the escalations below, hard violations, requirements missing or wrong,
+     and judgement calls, each reported separately, and the content of the
      `## Needs owner` section.
 
    **Escalations.** Each of these is a hard stop, never a note:
@@ -209,10 +208,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    Implementer: the same Subagent when it still runs, sent "Merge
    `origin/<base>` into pull request #<pr>'s branch and resolve it. Follow
    `docs/agents/skills/implement-issue-implementer.md`, section Merging the
-   base." Otherwise, once its old Agent worktree is gone (step 3's condition),
-   a fresh Implementer into a new Agent worktree, with that same prompt. Its
-   result is reviewed as a later round of step 4. Pull requests into `main` need no update, since `main` requires no
-   up-to-date branch.
+   base." Otherwise, whenever that Subagent no longer runs, a fresh Implementer
+   into a new Agent worktree, with that same prompt. Its result is reviewed as
+   a later round of step 4. Pull requests into `main` need no update, since
+   `main` requires no up-to-date branch.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
@@ -235,17 +234,18 @@ commits go with it, without asking, as an Agent worktree is defined in
 ## Stops
 
 A stop on one Task stops new dispatches. Running Tasks continue to their own
-merge or stop, and you report once all have, where the Feature stands, naming
-every stop, its `## Needs owner` section and every Agent worktree left in place
-with its path. A pull request into `main` waiting for the owner's approval is
-not a stop: its Task stays in flight and counts toward the limit until it
+merge or stop, and you report once each has merged, stopped, or is a pull
+request into `main` awaiting the owner's approval, where the Feature stands,
+naming every stop, its `## Needs owner` section and every Agent worktree left
+in place with its path. A pull request into `main` awaiting approval is not a
+stop of its Task: it stays in flight and counts toward the limit until it
 merges, and you keep filling free slots. Stop when:
 
 - **Only pull requests into `main` await approval**: nothing else is in flight
-  and no frontier Task can be dispatched. List each such pull request with its
-  `## Needs owner` section. The owner merges them, or resumes the loop with the
-  same invocation.
-
+  and no frontier Task can be dispatched, which includes every slot being taken
+  by such pull requests while the frontier still has Tasks. List each such pull
+  request with its `## Needs owner` section. The owner merges them, or resumes
+  the loop with the same invocation.
 - **A pull request needs the owner**: an escalation, a Spec correction or a
   migration. Name it and what they are approving, as its `## Needs owner`
   section says.
@@ -270,8 +270,7 @@ merges, and you keep filling free slots. Stop when:
   The owner approves it. A Feature with no specs has no milestone branch, so
   its last Task's pull request closes it, and a Feature whose every criterion
   the app already meets has none either, so its specs pull request closes it.
-  For either, open no integration pull request: report that it is waiting on
-  the owner.
+  For either, open no integration pull request: report the Feature done.
 - **The milestone needs something from `main`.** The owner syncs it (a merge
   commit they push, `docs/ARCHITECTURE.md`); a pull request cannot.
 

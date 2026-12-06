@@ -91,8 +91,11 @@ same way.
 
 When your prompt names a pull request to merge the base into, you do not build
 a Task. Find its branch with `gh pr view <pr> --json headRefName`, run
-`git fetch origin`, and check the branch out in your worktree. Run `pnpm
-install --frozen-lockfile --reporter=silent`, merge `origin/<base>`, and
-resolve each conflict. Never rebase and never force-push, so the reviewed head
-stays in the history. Run `pnpm gates:local`, push, and return the pull request
-number once its required checks finish.
+`git fetch origin`, and check out `origin/<branch>` detached, so a worktree
+that already holds the branch is no obstacle. Merge `origin/<base>` and resolve
+each conflict. Never rebase and never force-push, so the reviewed head stays
+in the history. Run `pnpm install --frozen-lockfile --reporter=silent`, since
+the merge may have changed the lockfile, then `pnpm gates:local`. Before the
+push, check as step 5 says that `git rev-parse --show-toplevel` is your
+worktree, then push with `git push origin HEAD:<branch>` and return the pull
+request number once its required checks finish.
