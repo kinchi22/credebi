@@ -1,11 +1,45 @@
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGate, type GateRun } from '../gates/run-gate.ts';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 
 export const IMAGE = 'postgres:18-alpine';
 
+export const JOURNAL = 'meta/_journal.json';
+
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
+
+export type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
+
+export const psql = (
+  started: StartedPostgreSqlContainer,
+  ...args: readonly string[]
+): Promise<ExecResult> =>
+  started.exec(['psql', '-U', started.getUsername(), '-d', started.getDatabase(), '-At', ...args]);
+
+export const copyMigrations = (source: string, scratch: string): string => {
+  const folder = path.join(scratch, 'drizzle');
+  cpSync(source, folder, { recursive: true });
+  return folder;
+};
+
+export const withExtras = (source: string, extra: readonly string[], scratch: string): string => {
+  const folder = copyMigrations(source, scratch);
+  const journalFile = path.join(folder, JOURNAL);
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as {
+    entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
+  };
+  for (const file of extra) {
+    const last = journal.entries.at(-1);
+    const idx = (last?.idx ?? -1) + 1;
+    const tag = `${String(idx).padStart(4, '0')}_${path.basename(file, '.sql')}`;
+    journal.entries.push({ idx, version: last?.version ?? '7', when: (last?.when ?? 0) + 1, tag, breakpoints: true });
+    writeFileSync(path.join(folder, `${tag}.sql`), readFileSync(path.resolve(file), 'utf8'));
+  }
+  writeFileSync(journalFile, JSON.stringify(journal, null, 2));
+  return folder;
+};
 
 let container: StartedPostgreSqlContainer | undefined;
 
@@ -25,6 +59,15 @@ export function runMigrations(
     { ...process.env, DATABASE_URL: databaseUrl },
   );
 }
+
+export const migrateFolder = (databaseUrl: string, folder: string, scratch: string): GateRun => {
+  const config = path.join(scratch, 'drizzle.config.mjs');
+  writeFileSync(
+    config,
+    `export default ${JSON.stringify({ dialect: 'postgresql', out: folder, dbCredentials: { url: databaseUrl } })};\n`,
+  );
+  return runMigrations(databaseUrl, DB_PACKAGE, config);
+};
 
 function migrate(databaseUrl: string): void {
   const result = runMigrations(databaseUrl);

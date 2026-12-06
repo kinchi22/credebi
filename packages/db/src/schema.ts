@@ -1,5 +1,4 @@
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   date,
@@ -63,11 +62,17 @@ export const entries = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    reversesEntryId: uuid('reverses_entry_id')
-      .unique()
-      .references((): AnyPgColumn => entries.id),
+    reversesEntryId: uuid('reverses_entry_id').unique(),
   },
-  (table) => [index('entries_user_id_idx').on(table.userId)],
+  (table) => [
+    index('entries_user_id_idx').on(table.userId),
+    unique('entries_id_user_id_unique').on(table.id, table.userId),
+    foreignKey({
+      name: 'entries_reverses_entry_fk',
+      columns: [table.reversesEntryId, table.userId],
+      foreignColumns: [table.id, table.userId],
+    }),
+  ],
 );
 
 export const accountGroups = pgTable(
@@ -114,6 +119,7 @@ export const accounts = pgTable(
     removedAt: timestamp('removed_at', { withTimezone: true }),
   },
   (table) => [
+    unique('accounts_id_user_id_unique').on(table.id, table.userId),
     foreignKey({
       name: 'accounts_group_fk',
       columns: [table.groupId, table.userId, table.accountType],
@@ -133,15 +139,24 @@ export const entryLines = pgTable(
       .notNull()
       .references(() => entries.id, { onDelete: 'cascade' }),
     lineNumber: smallint('line_number').notNull(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id),
+    accountId: uuid('account_id').notNull(),
+    userId: uuid('user_id'),
     side: text('side').notNull(),
     amount: bigint('amount', { mode: 'number' }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.lineNumber] }),
     index('entry_lines_account_id_idx').on(table.accountId),
+    foreignKey({
+      name: 'entry_lines_entry_fk',
+      columns: [table.entryId, table.userId],
+      foreignColumns: [entries.id, entries.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entry_lines_account_fk',
+      columns: [table.accountId, table.userId],
+      foreignColumns: [accounts.id, accounts.userId],
+    }),
   ],
 );
 
@@ -180,7 +195,10 @@ export const connections = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
   },
-  (table) => [index('connections_user_id_idx').on(table.userId)],
+  (table) => [
+    index('connections_user_id_idx').on(table.userId),
+    unique('connections_id_user_id_unique').on(table.id, table.userId),
+  ],
 );
 
 export const authorizationCodes = pgTable(
@@ -234,15 +252,21 @@ export const requestKeys = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     key: text('key').notNull(),
-    entryId: uuid('entry_id')
-      .notNull()
-      .references(() => entries.id),
-    connectionId: uuid('connection_id').references(() => connections.id, {
-      onDelete: 'set null',
-    }),
+    entryId: uuid('entry_id').notNull(),
+    connectionId: uuid('connection_id'),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.key] }),
+    foreignKey({
+      name: 'request_keys_entry_fk',
+      columns: [table.entryId, table.userId],
+      foreignColumns: [entries.id, entries.userId],
+    }),
+    foreignKey({
+      name: 'request_keys_connection_fk',
+      columns: [table.connectionId, table.userId],
+      foreignColumns: [connections.id, connections.userId],
+    }).onDelete('set null'),
     index('request_keys_entry_id_idx').on(table.entryId),
     index('request_keys_connection_id_idx').on(table.connectionId),
   ],
