@@ -22,7 +22,7 @@ export const READ_TOOLS = [
   'search_entries',
 ] as const;
 
-export const WRITE_TOOLS = ['create_entry'] as const;
+export const WRITE_TOOLS = ['correct_entry', 'create_entry', 'delete_entry'] as const;
 
 export const TOOLS_BY_SCOPE: Readonly<Record<Scope, readonly string[]>> = {
   read: READ_TOOLS,
@@ -233,6 +233,30 @@ export const createEntry = (
   token: string,
   input: McpEntryInput,
 ): Promise<ToolResult> => callTool(request, token, 'create_entry', input);
+
+export const correctEntry = (
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  replacement: Omit<McpEntryInput, 'requestKey'>,
+): Promise<ToolResult> => callTool(request, token, 'correct_entry', { id, ...replacement });
+
+export const deleteEntry = (
+  request: APIRequestContext,
+  token: string,
+  id: string,
+): Promise<ToolResult> => callTool(request, token, 'delete_entry', { id });
+
+export async function correctedEntry(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  replacement: Omit<McpEntryInput, 'requestKey'>,
+): Promise<McpEntry> {
+  const result = await correctEntry(request, token, id, replacement);
+  expect(result.isError, `correct_entry succeeds: ${result.text}`).toBe(false);
+  return recordOf(result.structured, 'the replacement Entry') as McpEntry;
+}
 
 export async function postEntry(
   request: APIRequestContext,

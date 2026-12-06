@@ -33,7 +33,7 @@ export const LOOPBACK_HOST = '127.0.0.1';
 
 export const SCOPE_SHOWN: Readonly<Record<Scope, RegExp>> = {
   read: /read your books/i,
-  write: /post entries/i,
+  write: /post, correct and delete entries/i,
 };
 
 export const RAW_SCOPE_NAME = /\bwrite\b|\bread\b(?! your books)/i;
