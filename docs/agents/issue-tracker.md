@@ -42,6 +42,48 @@ never changes how an issue is worked: milestone, specs, base branch and review
 follow from the rules below alone, so an `Infra` or `Agent` Feature that
 states a criterion a spec can state has a milestone like any other.
 
+## Priority
+
+A Feature and a Bug carry at most one value of the `Priority` Issue Field, and
+a Task carries none. Unset means not yet triaged.
+
+| Priority | Meaning |
+| -------- | ------- |
+| `P0`     | Blocks public release, data safety or user isolation, or is work in progress. |
+| `P1`     | Next after every P0. |
+| `P2`     | When there is room. |
+| `P3`     | Parked. Its body states what would start it. |
+
+An agent sets it when it opens a Feature or a Bug, a follow-up or a bug found
+while working included. `to-spec` re-evaluates it every time it runs, and
+changes it when the situation has changed. The agent sets the value it
+proposes, unless the owner names another, without asking, an exception to "If
+unsure, ask" in `AGENTS.md`, and the owner corrects it if they disagree. Each set or change
+gets a one-line comment on the issue giving the reason, so the owner and a
+later session can see why and correct it.
+
+## Effort
+
+A Feature carries at most one value of the `Effort` Issue Field, and a Task and
+a Bug carry none.
+
+| Effort   | Meaning |
+| -------- | ------- |
+| `Low`    | One Task. |
+| `Medium` | Two to four Tasks. |
+| `High`   | Five or more Tasks. |
+
+It is set when tickets are published, from the Task count. It is set earlier
+only when the count is already known, and otherwise left unset, never guessed.
+Each set or change gets a one-line comment on the issue giving the reason.
+
+## Field descriptions
+
+The descriptions the account gives the `Kind` and `Priority` fields and their
+options, and the `Effort` field, whose options carry none, are generic, because the account holds other repositories. This file alone
+holds what each value means here. A change to a meaning that a description also
+states changes both.
+
 ## Status
 
 `Backlog -> Ready -> In Progress -> In Review -> Done`, the project's `Status`
@@ -69,7 +111,10 @@ Skill is invoked there. They are typed by hand: a Skill cannot reach them. Where
 
 **Publishing a spec** rewrites the Feature's body when the Feature exists, and
 otherwise opens one with the Feature Issue Type. Either way it sets the Feature's
-kind when it has none ("Kind"). The body adds a section to the skill's template:
+kind when it has none ("Kind"), and sets its Priority, or re-evaluates it and
+changes it when the situation has changed ("Priority"), with the one-line
+reason comment. It sets no Effort unless the Task count is already known
+("Effort"). The body adds a section to the skill's template:
 
 ```markdown
 ## Milestone branch
@@ -85,9 +130,11 @@ specs it reads `None: no criterion a spec can state.`
 sub-issue of the Feature, records every blocking edge as a native dependency,
 and sets its Status to Ready, unless it already has a Status past Backlog. The
 Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
-Ready on the same condition.
+Ready on the same condition. It sets no Effort: once the script has run, set the
+Feature's Effort from the Task count with `set-effort`, with its one-line reason
+comment ("Effort"), unless it is already set to the value the count gives.
 
-`node tools/publish-tasks.ts <manifest.json>` does all of it, and is how
+`node tools/publish-tasks.ts <manifest.json>` does all of it but the Effort, and is how
 tickets are published: a loop written by hand in the shell has given Tasks each
 other's titles and bodies. The manifest names the Feature and lists its Tasks
 in dependency order, each with a title, a body file relative to the manifest,
@@ -190,7 +237,7 @@ pull request carries `Closes #<bug>`, and the owner approves it.
 ## Operations
 
 `gh` infers the repository inside a clone. Every read and write of the board, and of an
-issue's Issue Type and `Kind` field, goes through `tools/tracker.ts`. Board calls
+issue's Issue Type and its `Kind`, `Priority` and `Effort` fields, goes through `tools/tracker.ts`. Board calls
 get the token in `BOARD_TOKEN`; Issue Type and Issue Field calls keep the
 environment's own authentication, which the agent's GitHub App token can read
 and write. The tool holds the project, field, type and option ids. Nothing but
@@ -204,7 +251,7 @@ gh issue view <n> --comments --json number,title,body,labels,state,assignees
 # Read its Status, or "not on the board"
 node tools/tracker.ts status <n>
 
-# Read its Issue Type and Kind, each "not set" when unset
+# Read its Issue Type, Kind, Priority and Effort, each "not set" when unset
 node tools/tracker.ts show <n>
 
 # Set its Issue Type (Feature, Task, Bug) or a Feature's Kind (Agent, Capability,
@@ -212,9 +259,15 @@ node tools/tracker.ts show <n>
 node tools/tracker.ts set-type <n> <Feature | Task | Bug>
 node tools/tracker.ts set-kind <n> <Agent | Capability | Improvement | Infra | Polish>
 
-# Open one, then set its Type and, on a Feature, its Kind with the two commands
-# above; the project adds it as Backlog, and the command prints the URL, whose
-# last segment is <n>
+# Set a Feature's or Bug's Priority (P0, P1, P2, P3) or a Feature's Effort (Low,
+# Medium, High); anything else is refused. Then comment the reason in one line
+node tools/tracker.ts set-priority <n> <P0 | P1 | P2 | P3>
+node tools/tracker.ts set-effort <n> <Low | Medium | High>
+gh issue comment <n> --body "Priority P1: <reason>"
+
+# Open one, then set its Type, its Priority if it is a Feature or a Bug, and its
+# Kind if it is a Feature, with the commands above; the project adds it as
+# Backlog, and the command prints the URL, whose last segment is <n>
 gh issue create --title "..." --body "..."
 
 # One-off: set every issue's Type, and every Feature's Kind, from its type:* and kind:* labels
