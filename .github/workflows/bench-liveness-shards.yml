@@ -5,99 +5,1133 @@ on:
 permissions:
   contents: read
 jobs:
-  s2r1:
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: s2r1
-  s4r1:
-    needs: [s2r1]
+  s2r1-fixtures:
+    name: s2r1 fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s2r1-shard:
+    name: s2r1 shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s2r1-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s2r1-union:
+    name: s2r1 union
+    needs: [s2r1-fixtures, s2r1-shard]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: s4r1
-  s2r2:
-    needs: [s4r1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s2r1-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s2r1-fixtures.result }}
+          LEGS: ${{ needs.s2r1-shard.result }}
+  s4r1-fixtures:
+    name: s4r1 fixtures
+    needs: [s2r1-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: s2r2
-  s4r2:
-    needs: [s2r2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s4r1-shard:
+    name: s4r1 shard ${{ matrix.shard }}
+    needs: [s2r1-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: s4r2
-  s2r3:
-    needs: [s4r2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s4r1-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s4r1-union:
+    name: s4r1 union
+    needs: [s4r1-fixtures, s4r1-shard]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: s2r3
-  s4r3:
-    needs: [s2r3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s4r1-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s4r1-fixtures.result }}
+          LEGS: ${{ needs.s4r1-shard.result }}
+  s2r2-fixtures:
+    name: s2r2 fixtures
+    needs: [s4r1-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: s4r3
-  s2r4:
-    needs: [s4r3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s2r2-shard:
+    name: s2r2 shard ${{ matrix.shard }}
+    needs: [s4r1-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: s2r4
-  s4r4:
-    needs: [s2r4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s2r2-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s2r2-union:
+    name: s2r2 union
+    needs: [s2r2-fixtures, s2r2-shard]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: s4r4
-  s2r5:
-    needs: [s4r4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s2r2-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s2r2-fixtures.result }}
+          LEGS: ${{ needs.s2r2-shard.result }}
+  s4r2-fixtures:
+    name: s4r2 fixtures
+    needs: [s2r2-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: s2r5
-  s4r5:
-    needs: [s2r5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s4r2-shard:
+    name: s4r2 shard ${{ matrix.shard }}
+    needs: [s2r2-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: s4r5
-  pair2a:
-    needs: [s4r5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s4r2-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s4r2-union:
+    name: s4r2 union
+    needs: [s4r2-fixtures, s4r2-shard]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: pair2a
-  pair2b:
-    needs: [s4r5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s4r2-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s4r2-fixtures.result }}
+          LEGS: ${{ needs.s4r2-shard.result }}
+  s2r3-fixtures:
+    name: s2r3 fixtures
+    needs: [s4r2-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '2'
-      tag: pair2b
-  pair4a:
-    needs: [pair2a, pair2b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s2r3-shard:
+    name: s2r3 shard ${{ matrix.shard }}
+    needs: [s4r2-union]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: pair4a
-  pair4b:
-    needs: [pair2a, pair2b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s2r3-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s2r3-union:
+    name: s2r3 union
+    needs: [s2r3-fixtures, s2r3-shard]
     if: ${{ always() }}
-    uses: ./.github/workflows/bench-liveness-pipeline.yml
-    with:
-      shards: '4'
-      tag: pair4b
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s2r3-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s2r3-fixtures.result }}
+          LEGS: ${{ needs.s2r3-shard.result }}
+  s4r3-fixtures:
+    name: s4r3 fixtures
+    needs: [s2r3-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s4r3-shard:
+    name: s4r3 shard ${{ matrix.shard }}
+    needs: [s2r3-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s4r3-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s4r3-union:
+    name: s4r3 union
+    needs: [s4r3-fixtures, s4r3-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s4r3-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s4r3-fixtures.result }}
+          LEGS: ${{ needs.s4r3-shard.result }}
+  s2r4-fixtures:
+    name: s2r4 fixtures
+    needs: [s4r3-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s2r4-shard:
+    name: s2r4 shard ${{ matrix.shard }}
+    needs: [s4r3-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s2r4-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s2r4-union:
+    name: s2r4 union
+    needs: [s2r4-fixtures, s2r4-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s2r4-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s2r4-fixtures.result }}
+          LEGS: ${{ needs.s2r4-shard.result }}
+  s4r4-fixtures:
+    name: s4r4 fixtures
+    needs: [s2r4-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s4r4-shard:
+    name: s4r4 shard ${{ matrix.shard }}
+    needs: [s2r4-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s4r4-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s4r4-union:
+    name: s4r4 union
+    needs: [s4r4-fixtures, s4r4-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s4r4-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s4r4-fixtures.result }}
+          LEGS: ${{ needs.s4r4-shard.result }}
+  s2r5-fixtures:
+    name: s2r5 fixtures
+    needs: [s4r4-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s2r5-shard:
+    name: s2r5 shard ${{ matrix.shard }}
+    needs: [s4r4-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s2r5-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s2r5-union:
+    name: s2r5 union
+    needs: [s2r5-fixtures, s2r5-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s2r5-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s2r5-fixtures.result }}
+          LEGS: ${{ needs.s2r5-shard.result }}
+  s4r5-fixtures:
+    name: s4r5 fixtures
+    needs: [s2r5-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  s4r5-shard:
+    name: s4r5 shard ${{ matrix.shard }}
+    needs: [s2r5-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-s4r5-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  s4r5-union:
+    name: s4r5 union
+    needs: [s4r5-fixtures, s4r5-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-s4r5-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.s4r5-fixtures.result }}
+          LEGS: ${{ needs.s4r5-shard.result }}
+  p2a-fixtures:
+    name: p2a fixtures
+    needs: [s4r5-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  p2a-shard:
+    name: p2a shard ${{ matrix.shard }}
+    needs: [s4r5-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-p2a-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  p2a-union:
+    name: p2a union
+    needs: [p2a-fixtures, p2a-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-p2a-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.p2a-fixtures.result }}
+          LEGS: ${{ needs.p2a-shard.result }}
+  p2b-fixtures:
+    name: p2b fixtures
+    needs: [s4r5-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  p2b-shard:
+    name: p2b shard ${{ matrix.shard }}
+    needs: [s4r5-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/2
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-p2b-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  p2b-union:
+    name: p2b union
+    needs: [p2b-fixtures, p2b-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-p2b-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 2 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.p2b-fixtures.result }}
+          LEGS: ${{ needs.p2b-shard.result }}
+  p4a-fixtures:
+    name: p4a fixtures
+    needs: [p2a-union, p2b-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  p4a-shard:
+    name: p4a shard ${{ matrix.shard }}
+    needs: [p2a-union, p2b-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-p4a-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  p4a-union:
+    name: p4a union
+    needs: [p4a-fixtures, p4a-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-p4a-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.p4a-fixtures.result }}
+          LEGS: ${{ needs.p4a-shard.result }}
+  p4b-fixtures:
+    name: p4b fixtures
+    needs: [p2a-union, p2b-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fixture and shape gates
+        run: pnpm verify:gates
+      - name: server-only build fixture
+        run: pnpm verify:gates:build
+      - name: Mutation threshold fixture
+        run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation
+      - name: Migration drift fixture
+        run: pnpm verify:gates:migration
+      - name: Migration upgrade fixture
+        run: pnpm verify:gates:upgrade
+  p4b-shard:
+    name: p4b shard ${{ matrix.shard }}
+    needs: [p2a-union, p2b-union]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: E2E specs fail against an empty page
+        run: pnpm verify:gates:e2e
+        env:
+          E2E_LIVENESS_SHARD: ${{ matrix.shard }}/4
+          E2E_LIVENESS_EVIDENCE: liveness-evidence/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: liveness-evidence-p4b-${{ matrix.shard }}
+          path: liveness-evidence/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+  p4b-union:
+    name: p4b union
+    needs: [p4b-fixtures, p4b-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: liveness-evidence-p4b-*
+          path: liveness-evidence
+          merge-multiple: true
+      - name: Judge the union of the shards
+        run: pnpm verify:gates:e2e:union --shards 4 --evidence liveness-evidence
+      - name: Require every job to pass
+        run: test "$FIXTURES" = success && test "$LEGS" = success
+        env:
+          FIXTURES: ${{ needs.p4b-fixtures.result }}
+          LEGS: ${{ needs.p4b-shard.result }}
