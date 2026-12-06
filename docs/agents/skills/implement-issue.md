@@ -194,8 +194,7 @@ commits go with it, without asking, as an Agent worktree is defined in
    the decision needed. Whether to act on it is decided later, from the issue.
    Link each from the review comment.
 7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
-   --required`). Pull requests merge in the order they pass review with green
-   required checks. Green, with no escalation and no owned path in the diff,
+   --required`). Green, with no escalation and no owned path in the diff,
    merge it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
    merges the same way, after a passing review and green required checks. A
    Spec correction waits for the owner. Only once the merge has succeeded,
@@ -206,22 +205,47 @@ commits go with it, without asking, as an Agent worktree is defined in
    into a milestone waits for the owner: that is a stop. Report its
    `## Needs owner` section, not the diff.
 
-   **Bring the base in.** A pull request into a milestone is brought up to date
-   before it merges, and every open one after a sibling merges. Run
-   `git fetch origin`, and when
-   `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
-   `gh pr update-branch <pr>`, which merges the base and never rebases. A pull
-   request into `main` needs no update, since `main` requires no up-to-date
-   branch. A clean update is a skipped round of step 4, so the required checks
-   run again and the merge follows. When the update reports a conflict, the
-   Implementer resolves it, as in step 5: the same Subagent only when it can
-   still be continued in this session, which a resumed loop never can. In every
-   other case remove the old Agent worktree as `docs/agents/harnesses.md` says
-   for removal, keeping the remote branch, and dispatch a fresh Implementer into
-   a new Agent worktree. Either gets the prompt: "Merge the base
-   into pull request #<pr>. Follow
-   `docs/agents/skills/implement-issue-implementer.md`." A merge that resolved a
-   conflict is reviewed as a later round of step 4.
+   **Bring the base in.** The Merge turn (`docs/agents/harnesses.md`) is how a
+   pull request into a milestone is brought up to date, and a pull request into
+   `main` needs no update, since `main` requires no up-to-date branch. A
+   sibling's merge touches no other open pull request, so no Implementer's
+   remote branch moves under it.
+   - **Eligible.** A pull request into a milestone is eligible for the turn
+     only when all three hold: its latest review comment passes and the
+     commits since the head recorded in it form a skipped round of step 4;
+     `gh pr view <pr> --json mergeable` does not report `CONFLICTING`, and
+     reports `UNKNOWN` only until a second call does not; and its required
+     checks on its head are green. A pull request that waits for the owner
+     is eligible only once the owner has approved it, and an approval holds
+     for the head it was given on, so a conflict resolution waits for the
+     owner again.
+   - **Holder.** The holder is the earliest eligible pull request, ordered by
+     the time of that review comment, or of the approval for one the owner
+     approved. This is read from GitHub alone, so a live loop and a resumed one
+     agree. The turn is held until the pull request merges, or it stops being
+     eligible.
+   - **Update.** Run `git fetch origin`, and when
+     `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
+     `gh pr update-branch <pr>`, which merges the base and never rebases. When
+     `is-ancestor` fails again because the base moved, bring the base in
+     again. A clean update is a skipped round of step 4, so the required checks
+     run again and the merge follows.
+   - **Conflict.** A pull request reported as `CONFLICTING`, or whose
+     `gh pr update-branch` conflicts, is not eligible. When no Implementer is
+     working on it in this session, remove the old Agent worktree as
+     `docs/agents/harnesses.md` says for removal, keeping the remote branch,
+     and dispatch a fresh Implementer into a new Agent worktree, with the
+     prompt: "Merge the base into pull request #<pr>. Follow
+     `docs/agents/skills/implement-issue-implementer.md`." The merge that
+     resolved the conflict is reviewed as a later round of step 4.
+   - **Red check.** A pull request whose required checks on its head are red
+     is not eligible. When no Implementer is working on it in this session,
+     send the failing checks to the same Subagent as step 5 does review
+     findings, only when it can still be continued in this session, which a
+     resumed loop never can. In every other case remove the old Agent worktree
+     as `docs/agents/harnesses.md` says for removal, keeping the remote branch,
+     and dispatch a fresh Implementer into a new Agent worktree. The review
+     count is unchanged, and the fix is reviewed in the next round.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
