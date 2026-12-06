@@ -1,11 +1,10 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  compareTests,
   type LivenessReport,
-  type ReportSpec,
   livenessWorkers,
   runAgainstEmptyPage,
-  specsIn,
 } from '../verify-e2e-liveness';
 import { bin, REPO_ROOT, runGate } from './run-gate';
 
@@ -14,9 +13,6 @@ const FIXTURE_CONFIG = path.join(REPO_ROOT, 'fixtures/e2e-liveness/playwright.co
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-
-const identity = (spec: ReportSpec): string =>
-  `${spec.file}:${String(spec.line)} ${spec.title} (${String(spec.tests.length)})`;
 
 describe('the E2E liveness command with Chromium', () => {
   it('rejects a spec that passes against the empty page', async () => {
@@ -64,8 +60,9 @@ describe('the E2E liveness command with Chromium', () => {
 
     expect(run.problems).toEqual([]);
     expect(run.report?.config.workers).toBe(livenessWorkers(process.env));
-    expect(specsIn(run.report?.suites ?? []).map(identity).sort()).toEqual(
-      specsIn(collected.suites).map(identity).sort(),
-    );
+    expect(compareTests(collected.suites, run.report?.suites ?? [])).toEqual({
+      missing: [],
+      extra: [],
+    });
   });
 });

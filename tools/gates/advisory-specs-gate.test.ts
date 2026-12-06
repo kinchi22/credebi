@@ -111,6 +111,7 @@ const reportOf = (...tests: readonly FixtureTest[]): LivenessReport => ({
             title,
             file: 'feature.spec.ts',
             line: 1,
+            column: 1,
             tests: tests
               .filter(([name]) => name === title)
               .map(([, status, projectName]) => ({ status, results: [], ...(projectName === undefined ? {} : { projectName }) })),

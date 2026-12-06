@@ -18,6 +18,7 @@ export type ReportSpec = {
   readonly title: string;
   readonly file: string;
   readonly line: number;
+  readonly column: number;
   readonly tests: readonly { readonly projectName?: string; readonly status: string; readonly results: readonly ReportResult[] }[];
 };
 
@@ -44,6 +45,74 @@ const firstLine = (message: string): string =>
 
 export const specsIn = (suites: readonly ReportSuite[]): readonly ReportSpec[] =>
   suites.flatMap((suite) => [...suite.specs, ...specsIn(suite.suites ?? [])]);
+
+export type TestDifference = { readonly identity: string; readonly count: number };
+
+export type TestComparison = {
+  readonly missing: readonly TestDifference[];
+  readonly extra: readonly TestDifference[];
+};
+
+export type ReportedTest = {
+  readonly spec: ReportSpec;
+  readonly test: ReportSpec['tests'][number];
+  readonly titlePath: readonly string[];
+  readonly describePath: readonly string[];
+};
+
+export const testsIn = (
+  suites: readonly ReportSuite[],
+  titlePath: readonly string[] = [],
+  describePath: readonly string[] = [],
+  nested = false,
+): readonly ReportedTest[] =>
+  suites.flatMap((suite) => {
+    const here = suite.title === undefined ? titlePath : [...titlePath, suite.title];
+    const describes = nested && suite.title !== undefined ? [...describePath, suite.title] : describePath;
+    return [
+      ...suite.specs.flatMap((spec) =>
+        spec.tests.map((test) => ({ spec, test, titlePath: here, describePath: describes })),
+      ),
+      ...testsIn(suite.suites ?? [], here, describes, true),
+    ];
+  });
+
+const testIdentities = (suites: readonly ReportSuite[]): readonly string[] =>
+  testsIn(suites).map(({ spec, test, titlePath }) =>
+    JSON.stringify([
+      spec.file,
+      spec.line,
+      spec.column,
+      [...titlePath, spec.title],
+      test.projectName ?? null,
+    ]),
+  );
+
+const countIdentities = (suites: readonly ReportSuite[]): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>();
+  for (const identity of testIdentities(suites)) {
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+  }
+  return counts;
+};
+
+const surplus = (
+  from: ReadonlyMap<string, number>,
+  against: ReadonlyMap<string, number>,
+): readonly TestDifference[] =>
+  [...from]
+    .map(([identity, count]) => ({ identity, count: count - (against.get(identity) ?? 0) }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => a.identity.localeCompare(b.identity));
+
+export function compareTests(
+  collected: readonly ReportSuite[],
+  executed: readonly ReportSuite[],
+): TestComparison {
+  const wanted = countIdentities(collected);
+  const ran = countIdentities(executed);
+  return { missing: surplus(wanted, ran), extra: surplus(ran, wanted) };
+}
 
 export function findLivenessProblems(report: LivenessReport, requests: number): readonly string[] {
   const problems: string[] = [];
