@@ -214,10 +214,11 @@ commits go with it, without asking, as an Agent worktree is defined in
    request into `main` needs no update, since `main` requires no up-to-date
    branch. A clean update is a skipped round of step 4, so the required checks
    run again and the merge follows. When the update reports a conflict, the
-   Implementer resolves it, as in step 5: the same Subagent when its Agent
-   worktree is still there, otherwise a fresh Implementer in a new Agent
-   worktree, after removing the old one as `docs/agents/harnesses.md` says for
-   removal, keeping the remote branch. Either gets the prompt: "Merge the base
+   Implementer resolves it, as in step 5: the same Subagent only when it can
+   still be continued in this session, which a resumed loop never can. In every
+   other case remove the old Agent worktree as `docs/agents/harnesses.md` says
+   for removal, keeping the remote branch, and dispatch a fresh Implementer into
+   a new Agent worktree. Either gets the prompt: "Merge the base
    into pull request #<pr>. Follow
    `docs/agents/skills/implement-issue-implementer.md`." A merge that resolved a
    conflict is reviewed as a later round of step 4.
