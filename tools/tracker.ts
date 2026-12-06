@@ -45,9 +45,36 @@ export type KindName = keyof typeof KIND_OPTIONS;
 
 export const KIND_NAMES = Object.keys(KIND_OPTIONS) as readonly KindName[];
 
+const PRIORITY_FIELD = 'IFSS_kgDOAwkRRQ';
+
+const PRIORITY_OPTIONS = {
+  P0: 'IFSSO_kgDOBVC66A',
+  P1: 'IFSSO_kgDOBVC66Q',
+  P2: 'IFSSO_kgDOBVC66g',
+  P3: 'IFSSO_kgDOBVC66w',
+} as const;
+
+export type PriorityName = keyof typeof PRIORITY_OPTIONS;
+
+export const PRIORITY_NAMES = Object.keys(PRIORITY_OPTIONS) as readonly PriorityName[];
+
+const EFFORT_FIELD = 'IFSS_kgDOAwkRSA';
+
+const EFFORT_OPTIONS = {
+  Low: 'IFSSO_kgDOBVC67g',
+  Medium: 'IFSSO_kgDOBVC67Q',
+  High: 'IFSSO_kgDOBVC67A',
+} as const;
+
+export type EffortName = keyof typeof EFFORT_OPTIONS;
+
+export const EFFORT_NAMES = Object.keys(EFFORT_OPTIONS) as readonly EffortName[];
+
 export type Classification = {
   readonly type: string | undefined;
   readonly kind: string | undefined;
+  readonly priority: string | undefined;
+  readonly effort: string | undefined;
 };
 
 export type GhDeps = {
@@ -65,6 +92,14 @@ export function isIssueTypeName(value: string): value is IssueTypeName {
 
 export function isKindName(value: string): value is KindName {
   return Object.hasOwn(KIND_OPTIONS, value);
+}
+
+export function isPriorityName(value: string): value is PriorityName {
+  return Object.hasOwn(PRIORITY_OPTIONS, value);
+}
+
+export function isEffortName(value: string): value is EffortName {
+  return Object.hasOwn(EFFORT_OPTIONS, value);
 }
 
 function boardEnv(env: GhEnv): GhEnv {
@@ -163,12 +198,23 @@ export function readClassification(issue: number, deps: GhDeps): Classification 
     deps.env,
   );
   const found = (JSON.parse(answer) as ClassificationAnswer).data.repository.issue;
-  const kind = found.issueFieldValues.nodes.find((node) => node?.field?.id === KIND_FIELD);
-  return { type: found.issueType?.name, kind: kind?.name };
+  const valueOf = (field: string): string | undefined =>
+    found.issueFieldValues.nodes.find((node) => node?.field?.id === field)?.name;
+  return {
+    type: found.issueType?.name,
+    kind: valueOf(KIND_FIELD),
+    priority: valueOf(PRIORITY_FIELD),
+    effort: valueOf(EFFORT_FIELD),
+  };
 }
 
-export function formatClassification({ type, kind }: Classification): string {
-  return `Type: ${type ?? 'not set'}\nKind: ${kind ?? 'not set'}`;
+export function formatClassification({ type, kind, priority, effort }: Classification): string {
+  return [
+    `Type: ${type ?? 'not set'}`,
+    `Kind: ${kind ?? 'not set'}`,
+    `Priority: ${priority ?? 'not set'}`,
+    `Effort: ${effort ?? 'not set'}`,
+  ].join('\n');
 }
 
 function mutateIssue(issue: number, mutation: (id: string) => string, deps: GhDeps): void {
@@ -187,16 +233,34 @@ export function setType(issue: number, type: string, deps: GhDeps): void {
   );
 }
 
+function setField(issue: number, field: string, option: string, deps: GhDeps): void {
+  mutateIssue(
+    issue,
+    (id) =>
+      `mutation($id: ID!) { setIssueFieldValue(input: {issueId: ${id}, issueFields: [{fieldId: "${field}", singleSelectOptionId: "${option}"}]}) { issue { id } } }`,
+    deps,
+  );
+}
+
 export function setKind(issue: number, kind: string, deps: GhDeps): void {
   if (!isKindName(kind)) {
     throw new Error(`"${kind}" is not a Kind. Use one of: ${KIND_NAMES.join(', ')}.`);
   }
-  mutateIssue(
-    issue,
-    (id) =>
-      `mutation($id: ID!) { setIssueFieldValue(input: {issueId: ${id}, issueFields: [{fieldId: "${KIND_FIELD}", singleSelectOptionId: "${KIND_OPTIONS[kind]}"}]}) { issue { id } } }`,
-    deps,
-  );
+  setField(issue, KIND_FIELD, KIND_OPTIONS[kind], deps);
+}
+
+export function setPriority(issue: number, priority: string, deps: GhDeps): void {
+  if (!isPriorityName(priority)) {
+    throw new Error(`"${priority}" is not a Priority. Use one of: ${PRIORITY_NAMES.join(', ')}.`);
+  }
+  setField(issue, PRIORITY_FIELD, PRIORITY_OPTIONS[priority], deps);
+}
+
+export function setEffort(issue: number, effort: string, deps: GhDeps): void {
+  if (!isEffortName(effort)) {
+    throw new Error(`"${effort}" is not an Effort. Use one of: ${EFFORT_NAMES.join(', ')}.`);
+  }
+  setField(issue, EFFORT_FIELD, EFFORT_OPTIONS[effort], deps);
 }
 
 export type MigrationReport = {
@@ -272,7 +336,7 @@ export function formatMigration({ migrated, skipped, problems }: MigrationReport
 export const processGh: GhDeps = { env: process.env, gh: runGh };
 
 function usage(): never {
-  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts migrate-labels`);
+  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts set-priority <issue> <${PRIORITY_NAMES.join(' | ')}>\n       node tools/tracker.ts set-effort <issue> <${EFFORT_NAMES.join(' | ')}>\n       node tools/tracker.ts migrate-labels`);
   return process.exit(2);
 }
 
@@ -303,6 +367,12 @@ if (import.meta.main) {
     } else if (command === 'set-kind' && rawValue !== undefined) {
       setKind(issue, rawValue, processGh);
       console.log(`#${String(issue)} is ${rawValue}.`);
+    } else if (command === 'set-priority' && rawValue !== undefined) {
+      setPriority(issue, rawValue, processGh);
+      console.log(`#${String(issue)} is ${rawValue}.`);
+    } else if (command === 'set-effort' && rawValue !== undefined) {
+      setEffort(issue, rawValue, processGh);
+      console.log(`#${String(issue)} has ${rawValue} effort.`);
     } else {
       usage();
     }

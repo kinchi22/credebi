@@ -10,6 +10,10 @@ import {
   readStatus,
   setType,
   setKind,
+  setPriority,
+  setEffort,
+  PRIORITY_NAMES,
+  EFFORT_NAMES,
   setStatus,
   STATUS_NAMES,
   type StatusName,
@@ -106,27 +110,29 @@ const answer = (type: string | null, values: readonly (object | null)[]): string
   JSON.stringify({ data: { repository: { issue: { issueType: type === null ? null : { name: type }, issueFieldValues: { nodes: values } } } } });
 
 const kindValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkTYg' } });
+const priorityValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkRRQ' } });
+const effortValue = (name: string): object => ({ name, field: { id: 'IFSS_kgDOAwkRSA' } });
 
 describe('reading Type and Kind', () => {
   it('returns both when set, with the environment authentication untouched', () => {
     const { gh, calls } = fakeGh([answer('Feature', [kindValue('Infra')])]);
-    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Feature', kind: 'Infra' });
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Feature', kind: 'Infra', priority: undefined, effort: undefined });
     expect(calls[0]?.env).toEqual(appEnv);
     expect(calls[0]?.args).toContain('number=7');
   });
 
   it('reports each as undefined when unset', () => {
     const { gh } = fakeGh([answer(null, [])]);
-    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: undefined, kind: undefined });
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: undefined, kind: undefined, priority: undefined, effort: undefined });
   });
 
   it('reports a Type without a Kind', () => {
     const { gh } = fakeGh([answer('Task', [])]);
-    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Task', kind: undefined });
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({ type: 'Task', kind: undefined, priority: undefined, effort: undefined });
   });
 
   it('picks the Kind by the field id, ignoring another field and a value with no field', () => {
-    const other = { name: 'P1', field: { id: 'IFSS_kgDOAwkRRQ' } };
+    const other = { name: 'P1', field: { id: 'IFSS_other' } };
     const { gh } = fakeGh([answer('Feature', [other, {}, null, kindValue('Polish')])]);
     expect(readClassification(7, { env: appEnv, gh }).kind).toBe('Polish');
   });
@@ -137,13 +143,36 @@ describe('reading Type and Kind', () => {
   });
 });
 
+describe('reading Priority and Effort', () => {
+  it('returns each by its own field id', () => {
+    const { gh } = fakeGh([answer('Feature', [kindValue('Infra'), effortValue('High'), priorityValue('P1')])]);
+    expect(readClassification(7, { env: appEnv, gh })).toEqual({
+      type: 'Feature',
+      kind: 'Infra',
+      priority: 'P1',
+      effort: 'High',
+    });
+  });
+
+  it('does not take the Priority for the Effort or the reverse', () => {
+    const { gh } = fakeGh([answer('Bug', [priorityValue('P0')])]);
+    const read = readClassification(7, { env: appEnv, gh });
+    expect(read.priority).toBe('P0');
+    expect(read.effort).toBeUndefined();
+  });
+});
+
 describe('formatting a classification', () => {
   it('prints each value', () => {
-    expect(formatClassification({ type: 'Feature', kind: 'Infra' })).toBe('Type: Feature\nKind: Infra');
+    expect(
+      formatClassification({ type: 'Feature', kind: 'Infra', priority: 'P2', effort: 'Low' }),
+    ).toBe('Type: Feature\nKind: Infra\nPriority: P2\nEffort: Low');
   });
 
   it('says so when one is unset', () => {
-    expect(formatClassification({ type: undefined, kind: undefined })).toBe('Type: not set\nKind: not set');
+    expect(
+      formatClassification({ type: undefined, kind: undefined, priority: undefined, effort: undefined }),
+    ).toBe('Type: not set\nKind: not set\nPriority: not set\nEffort: not set');
   });
 });
 
@@ -368,5 +397,67 @@ describe('formatting a migration', () => {
 
   it('says none when nothing migrated or reported', () => {
     expect(formatMigration({ migrated: [], skipped: 0, problems: [] })).toBe('Migrated 0: none\nSkipped 0 already migrated.\nReported 0');
+  });
+});
+
+describe('setting a Priority', () => {
+  const optionOf = (value: string): string | undefined => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setPriority(7, value, { env: appEnv, gh });
+    return /singleSelectOptionId: "([^"]+)"/.exec(queryOf(calls[1]?.args))?.[1];
+  };
+
+  it('sets the Priority field on the issue it looked up', () => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setPriority(7, 'P1', { env: appEnv, gh });
+    expect(queryOf(calls[1]?.args)).toContain('setIssueFieldValue');
+    expect(queryOf(calls[1]?.args)).toContain('fieldId: "IFSS_kgDOAwkRRQ"');
+    expect(calls[1]?.args).toContain('id=I_node');
+    expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
+  });
+
+  it('passes the option id GitHub holds for each Priority', () => {
+    expect(PRIORITY_NAMES.map((name) => [name, optionOf(name)])).toEqual([
+      ['P0', 'IFSSO_kgDOBVC66A'],
+      ['P1', 'IFSSO_kgDOBVC66Q'],
+      ['P2', 'IFSSO_kgDOBVC66g'],
+      ['P3', 'IFSSO_kgDOBVC66w'],
+    ]);
+  });
+
+  it.each(['p0', 'P4', 'High', ''])('refuses %j before calling gh', (value) => {
+    const { gh, calls } = fakeGh();
+    expect(() => { setPriority(7, value, { env: appEnv, gh }); }).toThrow(/P0, P1, P2, P3/);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('setting an Effort', () => {
+  const optionOf = (value: string): string | undefined => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setEffort(7, value, { env: appEnv, gh });
+    return /singleSelectOptionId: "([^"]+)"/.exec(queryOf(calls[1]?.args))?.[1];
+  };
+
+  it('sets the Effort field on the issue it looked up', () => {
+    const { gh, calls } = fakeGh(['I_node']);
+    setEffort(7, 'High', { env: appEnv, gh });
+    expect(queryOf(calls[1]?.args)).toContain('fieldId: "IFSS_kgDOAwkRSA"');
+    expect(calls[1]?.args).toContain('id=I_node');
+    expect(calls.every((call) => call.env['GH_TOKEN'] === 'app')).toBe(true);
+  });
+
+  it('passes the option id GitHub holds for each Effort', () => {
+    expect(EFFORT_NAMES.map((name) => [name, optionOf(name)])).toEqual([
+      ['Low', 'IFSSO_kgDOBVC67g'],
+      ['Medium', 'IFSSO_kgDOBVC67Q'],
+      ['High', 'IFSSO_kgDOBVC67A'],
+    ]);
+  });
+
+  it.each(['low', 'Huge', 'P0'])('refuses %j before calling gh', (value) => {
+    const { gh, calls } = fakeGh();
+    expect(() => { setEffort(7, value, { env: appEnv, gh }); }).toThrow(/Low, Medium, High/);
+    expect(calls).toEqual([]);
   });
 });
