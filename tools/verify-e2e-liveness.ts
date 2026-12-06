@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
+import { parsePositiveInteger, positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
 import { bin } from './gates/run-gate.ts';
 
 export type ReportError = {
@@ -39,6 +39,37 @@ const DEFAULT_LIVENESS_WORKERS = 4;
 
 export const livenessWorkers = (env: NodeJS.ProcessEnv): number =>
   positiveIntegerFromEnv(env, 'E2E_LIVENESS_WORKERS') ?? DEFAULT_LIVENESS_WORKERS;
+
+export type ShardEvidence = {
+  readonly requests: number;
+  readonly report: LivenessReport | null;
+};
+
+export type Shard = { readonly index: number; readonly total: number };
+
+export type ShardOptions = {
+  readonly shard?: Shard;
+  readonly evidenceFile?: string;
+};
+
+export const parseShard = (value: string): Shard => {
+  const [index, total, ...rest] = value.split('/');
+  const parsedIndex = parsePositiveInteger(index ?? '');
+  const parsedTotal = parsePositiveInteger(total ?? '');
+  if (parsedIndex === undefined || parsedTotal === undefined || rest.length > 0 || parsedIndex > parsedTotal) {
+    throw new Error(`E2E_LIVENESS_SHARD must be i/N with 1 <= i <= N, got "${value}".`);
+  }
+  return { index: parsedIndex, total: parsedTotal };
+};
+
+export const shardOptionsFromEnv = (env: NodeJS.ProcessEnv): ShardOptions => {
+  const shard = env['E2E_LIVENESS_SHARD'];
+  const evidenceFile = env['E2E_LIVENESS_EVIDENCE'];
+  return {
+    ...(shard === undefined || shard === '' ? {} : { shard: parseShard(shard) }),
+    ...(evidenceFile === undefined || evidenceFile === '' ? {} : { evidenceFile }),
+  };
+};
 
 const firstLine = (message: string): string =>
   stripVTControlCharacters(message).split('\n')[0] ?? '';
@@ -164,6 +195,121 @@ export function findLivenessProblems(report: LivenessReport, requests: number): 
   return problems;
 }
 
+export type EvidenceFile = {
+  readonly name: string;
+  readonly content: string | undefined;
+};
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const isWellFormedSuite = (value: unknown): value is ReportSuite =>
+  isRecord(value) &&
+  (value['title'] === undefined || typeof value['title'] === 'string') &&
+  Array.isArray(value['specs']) &&
+  value['specs'].every(
+    (spec) =>
+      isRecord(spec) &&
+      typeof spec['title'] === 'string' &&
+      typeof spec['file'] === 'string' &&
+      Array.isArray(spec['tests']) &&
+      spec['tests'].every(
+        (test) =>
+          isRecord(test) &&
+          typeof test['status'] === 'string' &&
+          (test['projectName'] === undefined || typeof test['projectName'] === 'string'),
+      ),
+  ) &&
+  (value['suites'] === undefined || (Array.isArray(value['suites']) && value['suites'].every(isWellFormedSuite)));
+
+const isReportError = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value['message'] === 'string' &&
+  (value['location'] === undefined ||
+    (isRecord(value['location']) &&
+      typeof value['location']['file'] === 'string' &&
+      typeof value['location']['line'] === 'number'));
+
+const isJudgeableReport = (value: unknown): value is LivenessReport =>
+  isRecord(value) &&
+  isRecord(value['config']) &&
+  typeof value['config']['rootDir'] === 'string' &&
+  Array.isArray(value['errors']) &&
+  value['errors'].every(isReportError) &&
+  Array.isArray(value['suites']) &&
+  value['suites'].every(isWellFormedSuite) &&
+  testsIn(value['suites'] as readonly ReportSuite[]).every(
+    ({ spec, test }) =>
+      typeof spec.line === 'number' &&
+      typeof spec.column === 'number' &&
+      Array.isArray(test.results) &&
+      test.results.every(
+        (result) =>
+          isRecord(result) &&
+          typeof result['status'] === 'string' &&
+          Array.isArray(result['errors']) &&
+          result['errors'].every(isReportError),
+      ),
+  );
+
+const parseEvidence = (content: string): ShardEvidence | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed)) return undefined;
+  const requests = parsed['requests'];
+  if (typeof requests !== 'number' || !Number.isInteger(requests) || requests < 0) return undefined;
+  const report = parsed['report'];
+  if (report === null) return { requests, report: null };
+  return isJudgeableReport(report) ? { requests, report } : undefined;
+};
+
+const describeDifferences = (label: string, differences: readonly TestDifference[]): readonly string[] =>
+  differences.map(({ identity, count }) => `${label} (${String(count)}): ${identity}`);
+
+export function findUnionProblems(
+  inventory: readonly ReportSuite[],
+  evidence: readonly EvidenceFile[],
+  shards: number,
+): readonly string[] {
+  const problems: string[] = [];
+
+  if (evidence.length !== shards) {
+    problems.push(`expected evidence from ${String(shards)} shards, found ${String(evidence.length)}.`);
+  }
+
+  const union: ReportSuite[] = [];
+  for (const { name, content } of evidence) {
+    if (content === undefined) {
+      problems.push(`${name}: evidence is missing or unreadable.`);
+      continue;
+    }
+    const parsed = parseEvidence(content);
+    if (parsed === undefined) {
+      problems.push(`${name}: evidence is truncated or malformed.`);
+      continue;
+    }
+    if (parsed.report === null) {
+      problems.push(`${name}: the shard wrote no report.`);
+      continue;
+    }
+    problems.push(
+      ...findLivenessProblems(parsed.report, parsed.requests).map((problem) => `${name}: ${problem}`),
+    );
+    union.push(...parsed.report.suites);
+  }
+
+  const { missing, extra } = compareTests(inventory, union);
+  problems.push(
+    ...describeDifferences('collected but not run by any shard', missing),
+    ...describeDifferences('run but not collected, or run by more than one shard', extra),
+  );
+  return problems;
+}
+
 export type PlaywrightRun = {
   readonly exitStatus: number | null;
   readonly signal: NodeJS.Signals | null;
@@ -217,6 +363,7 @@ export async function runPlaywright({
 export async function runAgainstEmptyPage(
   repoRoot: string,
   configFile?: string,
+  { shard, evidenceFile }: ShardOptions = {},
 ): Promise<LivenessRun> {
   const workers = livenessWorkers(process.env);
   let requests = 0;
@@ -229,6 +376,7 @@ export async function runAgainstEmptyPage(
   const port = typeof address === 'object' && address !== null ? address.port : 0;
 
   const directory = mkdtempSync(path.join(tmpdir(), 'e2e-liveness-'));
+  let evidenceReport: LivenessReport | null = null;
 
   try {
     const run = await runPlaywright({
@@ -238,12 +386,14 @@ export async function runAgainstEmptyPage(
         '--retries=0',
         '--forbid-only',
         '--reporter=json',
+        ...(shard === undefined ? [] : [`--shard=${String(shard.index)}/${String(shard.total)}`]),
         ...(configFile === undefined ? [] : ['--config', configFile]),
       ],
       env: { E2E_LIVENESS: '1', E2E_BASE_URL: `http://127.0.0.1:${String(port)}` },
       reportFile: path.join(directory, 'report.json'),
     });
     const { report } = run;
+    evidenceReport = report ?? null;
 
     if (report === undefined) {
       return { problems: [noReport(run)], report: undefined };
@@ -258,6 +408,10 @@ export async function runAgainstEmptyPage(
     return { problems, report };
   } finally {
     server.close();
+    if (evidenceFile !== undefined) {
+      mkdirSync(path.dirname(evidenceFile), { recursive: true });
+      writeFileSync(evidenceFile, JSON.stringify({ requests, report: evidenceReport } satisfies ShardEvidence));
+    }
     rmSync(directory, { recursive: true, force: true });
   }
 }

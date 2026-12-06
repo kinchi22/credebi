@@ -6,6 +6,8 @@ import { parseArgs } from 'node:util';
 import { appendToSummaries } from './advisory-summary.ts';
 import { SPEC_ROOT } from './check-pr-isolation.ts';
 import {
+  isRecord,
+  isWellFormedSuite,
   type LivenessReport,
   noReport,
   type ReportSpec,
@@ -204,28 +206,6 @@ function testStatesIn(suites: readonly ReportSuite[]): ReadonlyMap<string, Named
   }
   return states;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isWellFormedSuite = (value: unknown): value is ReportSuite =>
-  isRecord(value) &&
-  (value['title'] === undefined || typeof value['title'] === 'string') &&
-  Array.isArray(value['specs']) &&
-  value['specs'].every(
-    (spec) =>
-      isRecord(spec) &&
-      typeof spec['title'] === 'string' &&
-      typeof spec['file'] === 'string' &&
-      Array.isArray(spec['tests']) &&
-      spec['tests'].every(
-        (test) =>
-          isRecord(test) &&
-          typeof test['status'] === 'string' &&
-          (test['projectName'] === undefined || typeof test['projectName'] === 'string'),
-      ),
-  ) &&
-  (value['suites'] === undefined || (Array.isArray(value['suites']) && value['suites'].every(isWellFormedSuite)));
 
 type BaselineRead =
   | { readonly ok: true; readonly suites: readonly ReportSuite[] }

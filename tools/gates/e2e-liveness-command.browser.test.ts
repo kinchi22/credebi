@@ -1,12 +1,16 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { collectInventory, readEvidence } from '../union-e2e-liveness';
 import {
   compareTests,
-  type LivenessReport,
+  findUnionProblems,
   livenessWorkers,
   runAgainstEmptyPage,
+  shardOptionsFromEnv,
 } from '../verify-e2e-liveness';
-import { bin, REPO_ROOT, runGate } from './run-gate';
+import { REPO_ROOT } from './run-gate';
 
 const FIXTURE_CONFIG = path.join(REPO_ROOT, 'fixtures/e2e-liveness/playwright.config.ts');
 
@@ -46,23 +50,58 @@ describe('the E2E liveness command with Chromium', () => {
     expect(run.problems).toHaveLength(1);
   });
 
+  it('proves liveness across two shards and judges their union', async () => {
+    vi.stubEnv('E2E_LIVENESS_FIXTURE', 'failing-*.spec.ts');
+    const directory = mkdtempSync(path.join(tmpdir(), 'e2e-liveness-evidence-'));
+
+    try {
+      const runs = [];
+      for (const shard of [{ index: 1, total: 2 }, { index: 2, total: 2 }]) {
+        runs.push(
+          await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG, {
+            shard,
+            evidenceFile: path.join(directory, `shard-${String(shard.index)}.json`),
+          }),
+        );
+      }
+
+      expect(runs.map((run) => run.problems)).toEqual([[], []]);
+      const inventory = collectInventory(REPO_ROOT, ['--config', FIXTURE_CONFIG]).suites;
+      expect(findUnionProblems(inventory, readEvidence(directory), 2)).toEqual([]);
+      expect(findUnionProblems(inventory, readEvidence(directory), 3)).toEqual([
+        'expected evidence from 3 shards, found 2.',
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('writes evidence when a shard fails', async () => {
+    vi.stubEnv('E2E_LIVENESS_FIXTURE', 'browser-failure.spec.ts');
+    const directory = mkdtempSync(path.join(tmpdir(), 'e2e-liveness-evidence-'));
+    const evidenceFile = path.join(directory, 'shard-1.json');
+
+    try {
+      const run = await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG, { shard: { index: 1, total: 1 }, evidenceFile });
+
+      expect(run.problems).not.toEqual([]);
+      expect(JSON.parse(readFileSync(evidenceFile, 'utf8'))).toMatchObject({ requests: 0 });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('runs every collected app spec against the empty page', { timeout: 0 }, async () => {
     vi.stubEnv('PLAYWRIGHT_JSON_OUTPUT_NAME', undefined);
-    const listed = runGate(
-      bin('playwright'),
-      ['test', '--list', '--forbid-only', '--reporter=json'],
-      REPO_ROOT,
-    );
-    expect(listed.status, listed.stderr).toBe(0);
-    const collected = JSON.parse(listed.stdout) as LivenessReport;
+    const collected = collectInventory(REPO_ROOT);
+    const options = shardOptionsFromEnv(process.env);
 
-    const run = await runAgainstEmptyPage(REPO_ROOT);
+    const run = await runAgainstEmptyPage(REPO_ROOT, undefined, options);
 
     expect(run.problems).toEqual([]);
     expect(run.report?.config.workers).toBe(livenessWorkers(process.env));
-    expect(compareTests(collected.suites, run.report?.suites ?? [])).toEqual({
-      missing: [],
-      extra: [],
-    });
+    const comparison = compareTests(collected.suites, run.report?.suites ?? []);
+    expect(comparison.extra).toEqual([]);
+    if (options.shard === undefined) expect(comparison.missing).toEqual([]);
   });
 });
