@@ -97,6 +97,13 @@ field.
 | In Review   | the `implement-issue` Skill | a Task's pull request is open; a Feature's integration pull request is open |
 | Done        | the project, on close | the issue closes |
 
+Setting Ready through `tools/tracker.ts` reads the issue's Issue Type first, and
+refuses an issue with none, or one the tool does not know. A
+Feature needs its Kind, Priority and Effort, a Bug its Priority, and a Task
+nothing. When a field is unset the tool names the issue and every missing field,
+and sets nothing. Other Status values are not checked. A card moved by hand on
+the board is not checked either.
+
 An issue closes when the pull request carrying `Closes #<n>` merges. GitHub does
 that for a pull request into `main` alone; for one into `milestone/**`,
 `.github/workflows/close-milestone-issues.yml` does it.
@@ -130,13 +137,17 @@ specs it reads `None: no criterion a spec can state.`
 sub-issue of the Feature, records every blocking edge as a native dependency,
 and sets its Status to Ready, unless it already has a Status past Backlog. The
 Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
-Ready on the same condition. It sets no Effort: once the script has run, set the
-Feature's Effort from the Task count with `set-effort`, with its one-line reason
-comment ("Effort"), unless it is already set to the value the count gives.
+Ready on the same condition. It sets no Effort, and a Feature without one is
+refused Ready (see "Status"), so the first run publishes the Tasks and then
+fails naming Effort, once Kind and Priority are set, as publishing the spec
+does. Set the Feature's Effort from the Task count with
+`set-effort`, with its one-line reason comment ("Effort"), unless it is already
+set to the value the count gives, and run the script again: that run sets the
+Feature Ready and reads it back.
 
-`node tools/publish-tasks.ts <manifest.json>` does all of it but the Effort, and is how
-tickets are published: a loop written by hand in the shell has given Tasks each
-other's titles and bodies. The manifest names the Feature and lists its Tasks
+`node tools/publish-tasks.ts <manifest.json>` does all of it but the Effort, and is
+how tickets are published: a loop written by hand in the shell has given Tasks
+each other's titles and bodies. The manifest names the Feature and lists its Tasks
 in dependency order, each with a title, a body file relative to the manifest,
 an optional assignee, and its blockers, each the title of a Task listed before
 it or the number of an existing issue:
@@ -154,8 +165,11 @@ it or the number of an existing issue:
 A Task already under the Feature by that title is kept, not opened again, so a
 run that stopped part-way is finished by running it again. A rerun sets a Task
 or the Feature to Ready only while its Status is Backlog or it is not on the
-board, and leaves any other Status alone. It reads the Feature back at the
-end and fails naming any sub-issue or blocking edge it does not find.
+board, and leaves any other Status alone. When the Feature's Ready is refused
+for a missing field, it fails after its Tasks are published, naming the fields,
+before it reads anything back; once they are set, a rerun keeps those Tasks and
+sets the Feature Ready. The run that finishes reads the Feature back at the end
+and fails naming any sub-issue or blocking edge it does not find.
 
 Every Feature gets these Tasks beside its vertical slices:
 
@@ -273,7 +287,8 @@ gh issue create --title "..." --body "..."
 # One-off: set every issue's Type, and every Feature's Kind, from its type:* and kind:* labels
 node tools/tracker.ts migrate-labels
 
-# Set a Status by name (Backlog, Ready, In Progress, In Review, Done); adds the issue to the board when missing
+# Set a Status by name (Backlog, Ready, In Progress, In Review, Done); adds the issue to the
+# board when missing. Ready is refused while a field its Issue Type needs is unset
 node tools/tracker.ts set <n> "In Progress"
 
 # The database id, which the two endpoints below take instead of the number
