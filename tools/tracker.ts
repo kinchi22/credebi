@@ -199,15 +199,88 @@ export function setKind(issue: number, kind: string, deps: GhDeps): void {
   );
 }
 
+export type MigrationReport = {
+  readonly migrated: readonly number[];
+  readonly skipped: number;
+  readonly problems: readonly { readonly issue: number; readonly reason: string }[];
+};
+
+type ListedIssue = { readonly number: number; readonly labels: readonly { readonly name: string }[] };
+
+function labelsWithPrefix(issue: ListedIssue, prefix: string): readonly string[] {
+  return issue.labels.map((label) => label.name).filter((name) => name.startsWith(prefix));
+}
+
+function pick<T extends string>(
+  labels: readonly string[],
+  prefix: string,
+  isName: (value: string) => value is T,
+  capitalise: boolean,
+): { readonly value: T } | { readonly problem: string } {
+  if (labels.length === 0) return { problem: `no ${prefix}* label` };
+  if (labels.length > 1) return { problem: `${String(labels.length)} ${prefix}* labels: ${labels.join(', ')}` };
+  const raw = (labels[0] ?? '').slice(prefix.length);
+  const name = capitalise ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
+  return isName(name) ? { value: name } : { problem: `${prefix}${raw} names no option` };
+}
+
+export function migrateLabels(deps: GhDeps): MigrationReport {
+  const listed = deps.gh(
+    ['issue', 'list', '--repo', `${PROJECT.owner}/${PROJECT.repository}`, '--state', 'all', '--limit', '5000', '--json', 'number,labels'],
+    deps.env,
+  );
+  const issues = (JSON.parse(listed) as readonly ListedIssue[]).toSorted((a, b) => a.number - b.number);
+  const migrated: number[] = [];
+  const problems: { issue: number; reason: string }[] = [];
+  let skipped = 0;
+  for (const issue of issues) {
+    const current = readClassification(issue.number, deps);
+    const typeFromLabel = current.type === undefined ? pick(labelsWithPrefix(issue, 'type:'), 'type:', isIssueTypeName, true) : undefined;
+    const type = current.type ?? (typeFromLabel !== undefined && 'value' in typeFromLabel ? typeFromLabel.value : undefined);
+    const kindFromLabel = type === 'Feature' && current.kind === undefined ? pick(labelsWithPrefix(issue, 'kind:'), 'kind:', isKindName, true) : undefined;
+    const found = [typeFromLabel, kindFromLabel].flatMap((choice) => (choice !== undefined && 'problem' in choice ? [choice.problem] : []));
+    if (found.length > 0) {
+      problems.push({ issue: issue.number, reason: found.join('; ') });
+      continue;
+    }
+    if (typeFromLabel === undefined && kindFromLabel === undefined) {
+      skipped += 1;
+      continue;
+    }
+    if (typeFromLabel !== undefined && 'value' in typeFromLabel) setType(issue.number, typeFromLabel.value, deps);
+    if (kindFromLabel !== undefined && 'value' in kindFromLabel) setKind(issue.number, kindFromLabel.value, deps);
+    migrated.push(issue.number);
+  }
+  return { migrated, skipped, problems };
+}
+
+export function formatMigration({ migrated, skipped, problems }: MigrationReport): string {
+  return [
+    `Migrated ${String(migrated.length)}: ${migrated.map((n) => `#${String(n)}`).join(' ') || 'none'}`,
+    `Skipped ${String(skipped)} already migrated.`,
+    `Reported ${String(problems.length)}${problems.length === 0 ? '' : ':'}`,
+    ...problems.map(({ issue, reason }) => `#${String(issue)}: ${reason}`),
+  ].join('\n');
+}
+
 export const processGh: GhDeps = { env: process.env, gh: runGh };
 
 function usage(): never {
-  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>`);
+  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts migrate-labels`);
   return process.exit(2);
 }
 
 if (import.meta.main) {
   const [command, rawIssue, rawValue] = process.argv.slice(2);
+  if (command === 'migrate-labels' && rawIssue === undefined) {
+    try {
+      console.log(formatMigration(migrateLabels(processGh)));
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+    process.exit(0);
+  }
   const issue = Number(rawIssue);
   if (!Number.isInteger(issue) || issue <= 0) usage();
   try {

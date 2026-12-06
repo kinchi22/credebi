@@ -10,37 +10,36 @@ language the session is held in.
 
 ## Work items
 
-| Item    | Label          | What it is |
-| ------- | -------------- | ---------- |
-| Feature | `type:feature` | One or more acceptance criteria. Its body is the spec. It gets one milestone branch (`docs/ARCHITECTURE.md`, "How a criterion ships"), and the `milestone/<name> -> main` pull request closes it, except as "Features with no milestone" says. |
-| Task    | `type:task`    | A sub-issue of a Feature, sized to one session: one Task, one branch, one pull request. A Task that needs more than one session is split before it starts. |
-| Bug     | `type:bug`     | A defect. Worked like a Task, and with no Feature above it, its pull request goes to `main`, except as "A Bug with a failing spec" says. |
+| Item    | Issue Type | What it is |
+| ------- | ---------- | ---------- |
+| Feature | Feature    | One or more acceptance criteria. Its body is the spec. It gets one milestone branch (`docs/ARCHITECTURE.md`, "How a criterion ships"), and the `milestone/<name> -> main` pull request closes it, except as "Features with no milestone" says. |
+| Task    | Task       | A sub-issue of a Feature, sized to one session: one Task, one branch, one pull request. A Task that needs more than one session is split before it starts. |
+| Bug     | Bug        | A defect. Worked like a Task, and with no Feature above it, its pull request goes to `main`, except as "A Bug with a failing spec" says. |
 
-The label is the type. GitHub's Issue Types are an organisation feature and are
-not used. A Feature's progress is its sub-issues' completion.
+The type is the issue's GitHub Issue Type. A Feature's progress is its sub-issues' completion.
 
 ## Kind
 
-Every Feature carries exactly one `kind:*` label, which says what kind of change
-it is, and a Task and a Bug carry none. The label shows on the project board, so
-the mix of open Features reads without opening any.
+Every Feature carries exactly one value of the `Kind` Issue Field, which says
+what kind of change it is, and a Task and a Bug carry none. It shows on the
+project board, so the mix of open Features reads without opening any.
 
-| Label              | Test | Examples |
-| ------------------ | ---- | -------- |
-| `kind:capability`  | A User can do something they could not do before, in any form. | #252, #238, #239 |
-| `kind:improvement` | Something a User could already do now covers more cases, performance included. | #364, #385, #53 |
-| `kind:polish`      | The same thing is done, only easier or clearer. | #334, #359, #314 |
-| `kind:infra`       | Build, CI/CD, deployment, hosting, observability. | #371, #345, #51 |
-| `kind:agent`       | How agents work on this repository: rules, Skills, Harnesses, evals. | #81, #108, #118, #390 |
+| Kind          | Test | Examples |
+| ------------- | ---- | -------- |
+| `Capability`  | A User can do something they could not do before, in any form. | #252, #238, #239 |
+| `Improvement` | Something a User could already do now covers more cases, performance included. | #364, #385, #53 |
+| `Polish`      | The same thing is done, only easier or clearer. | #334, #359, #314 |
+| `Infra`       | Build, CI/CD, deployment, hosting, observability. | #371, #345, #51 |
+| `Agent`       | How agents work on this repository: rules, Skills, Harnesses, evals. | #81, #108, #118, #390 |
 
-The kind is applied when a Feature is opened, and when its spec is published if
+The kind is set when a Feature is opened, and when its spec is published if
 it has none yet; an existing kind is left alone. A Feature that fits more than
 one kind gets the closest without asking, an exception to "If unsure, ask" in
 `AGENTS.md`, and the owner corrects it if they disagree.
 
 A kind is a reference for reading the board, and nothing is routed by it. It
 never changes how an issue is worked: milestone, specs, base branch and review
-follow from the rules below alone, so a `kind:infra` or `kind:agent` Feature that
+follow from the rules below alone, so an `Infra` or `Agent` Feature that
 states a criterion a spec can state has a milestone like any other.
 
 ## Status
@@ -69,7 +68,7 @@ here; `docs/agents/harnesses.md` names how each harness installs it, and how a
 Skill is invoked there. They are typed by hand: a Skill cannot reach them. Where they publish, they publish as follows.
 
 **Publishing a spec** rewrites the Feature's body when the Feature exists, and
-otherwise opens one labelled `type:feature`. Either way it applies the Feature's
+otherwise opens one with the Feature Issue Type. Either way it sets the Feature's
 kind when it has none ("Kind"). The body adds a section to the skill's template:
 
 ```markdown
@@ -214,11 +213,20 @@ node tools/tracker.ts set-type <n> <Feature | Task | Bug>
 # Set a Feature's Kind (Agent, Capability, Improvement, Infra, Polish); anything else is refused
 node tools/tracker.ts set-kind <n> <Agent | Capability | Improvement | Infra | Polish>
 
-# Open one; the project adds it as Backlog
-gh issue create --label type:task --title "..." --body "..."
+# Open one, then set its Type; the project adds it as Backlog
+gh issue create --title "..." --body "..."
+node tools/tracker.ts set-type <n> <Feature | Task | Bug>
 
-# Open a Feature, with its kind
-gh issue create --label type:feature --label kind:<kind> --title "..." --body "..."
+# Open a Feature, then set its Type and its Kind (Agent, Capability, Improvement, Infra, Polish)
+gh issue create --title "..." --body "..."
+node tools/tracker.ts set-type <n> Feature
+node tools/tracker.ts set-kind <n> <kind>
+
+# Read an issue's Type and Kind, "not set" when one is
+node tools/tracker.ts show <n>
+
+# One-off: set every issue's Type, and every Feature's Kind, from its type:* and kind:* labels
+node tools/tracker.ts migrate-labels
 
 # Set a Status by name (Backlog, Ready, In Progress, In Review, Done); adds the issue to the board when missing
 node tools/tracker.ts set <n> "In Progress"
