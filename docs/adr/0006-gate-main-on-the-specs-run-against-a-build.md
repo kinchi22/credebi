@@ -83,12 +83,12 @@ it and moved it to its own workflow, `e2e-deployed.yml`, in ADR-0009.)
 Chromium suite in `vitest.e2e-liveness.config.ts`. The suite calls
 `runAgainstEmptyPage` from `tools/verify-e2e-liveness.ts`, which starts a server
 that answers an empty 200 at `/` and 404 elsewhere, and runs Playwright with
-`--workers=2 --retries=0 --forbid-only --reporter=json`. The child process sets
+`--workers=4 --retries=0 --forbid-only --reporter=json`. The child process sets
 `E2E_LIVENESS=1`, which limits action waits to one second in the shared
 configuration. Ordinary local and external app runs do not set it.
-`E2E_LIVENESS_WORKERS` replaces the two workers, and `E2E_LIVENESS_EXPECT_TIMEOUT`
-(milliseconds) sets the assertion timeout under `E2E_LIVENESS=1` only; unset,
-the assertion timeout is Playwright's default. A value that is not a positive
+`E2E_LIVENESS_WORKERS` replaces the four workers, and `E2E_LIVENESS_EXPECT_TIMEOUT`
+(milliseconds) replaces the two-second assertion timeout, which applies under
+`E2E_LIVENESS=1` only. A value that is not a positive
 whole number is refused. It fails unless:
 
 - Playwright reported no error outside a spec;
@@ -104,14 +104,22 @@ spec that asserts nothing is caught on the pull request that lands it on a
 milestone, while the owner is reviewing it.
 
 **Bound action waits instead of reducing the test budget.** Empty-page actions
-wait for elements that will not arrive. Limiting those waits preserves the test,
-navigation and assertion budgets. A slow spec can still spend its longer test
-budget on hooks or other waits outside the action limit.
+wait for elements that will not arrive. Limiting those waits preserves the test
+and navigation budgets. A slow spec can still spend its longer test budget on
+hooks or other waits outside the action limit.
 
-Two workers make the command's parallelism explicit on local machines and CI.
+Web-first assertions wait for elements that will not arrive too, so liveness
+also shortens the assertion timeout to two seconds. This cannot turn a spec that
+asserts nothing into a failing one: such a spec calls no assertion, so no
+timeout is consulted, and it still passes. An assertion that holds against the
+empty page holds at once, however short the timeout, and the gate wants it to
+pass. A shorter timeout only makes an assertion that cannot hold fail sooner,
+which is the outcome the gate requires. Test and navigation timeouts keep their
+normal budgets.
+
+Four workers make the command's parallelism explicit on local machines and CI.
 This is a bound for the empty-page workload, whose time is mostly waiting;
-ordinary app runs continue to use Playwright's worker default. On runners where
-that default is already two, the worker flag changes nothing.
+ordinary app runs continue to use Playwright's worker default.
 
 `pnpm verify:gates:e2e` runs the Chromium regression suite in
 `vitest.e2e-liveness.config.ts`. It exercises rejection of a passing spec and a
@@ -129,6 +137,29 @@ without browser timing fixtures.
 browser, and CI is already the stronger claim (ADR-0002).
 
 ## Consequences
+
+`Gate liveness` was tuned on standard `ubuntu-latest` runners (#1193): each of
+nine configurations, worker count 2, 3 and 4 crossed with an assertion timeout
+of Playwright's default (5 s), 2 s and 1 s, ran five times, and none failed in
+any run. Medians over five runs, in seconds:
+
+| Workers | Assertion timeout | E2E liveness step | Whole job |
+| ------- | ----------------- | ----------------- | --------- |
+| 2 | 5 s (baseline) | 1019 | 1205 |
+| 2 | 2 s | 887 | 1050 |
+| 2 | 1 s | 942 | 1124 |
+| 3 | 5 s | 665 | 826 |
+| 3 | 2 s | 593 | 783 |
+| 3 | 1 s | 622 | 786 |
+| 4 | 5 s | 540 | 709 |
+| 4 | 2 s | 515 | 688 |
+| 4 | 1 s | 577 | 757 |
+
+Runner preparation (checkout, install and browser download) took about a
+minute and the other gate steps about two minutes in every configuration. Four
+workers with a two-second assertion timeout was the fastest, so they are the
+defaults. The job fell from about 20 to about 11.5 minutes. The five-minute
+target is not met; further reduction needs sharding.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and

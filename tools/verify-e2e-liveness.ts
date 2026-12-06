@@ -34,7 +34,7 @@ export type LivenessRun = {
   readonly report: LivenessReport | undefined;
 };
 
-const DEFAULT_LIVENESS_WORKERS = 2;
+const DEFAULT_LIVENESS_WORKERS = 4;
 
 export const livenessWorkers = (env: NodeJS.ProcessEnv): number =>
   positiveIntegerFromEnv(env, 'E2E_LIVENESS_WORKERS') ?? DEFAULT_LIVENESS_WORKERS;

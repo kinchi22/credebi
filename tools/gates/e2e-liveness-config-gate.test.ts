@@ -9,19 +9,19 @@ describe('the E2E liveness configuration', () => {
     expect(config.maxFailures).toBe(0);
     expect(config.globalTimeout).toBe(0);
     expect(config.timeout).toBeUndefined();
-    expect(config.expect?.timeout).toBeUndefined();
+    expect(config.expect?.timeout).toBe(2000);
   });
 
-  it('leaves the assertion timeout at Playwright default under liveness when none is set', () => {
+  it('shortens the assertion timeout under liveness to two seconds when none is set', () => {
     const config = playwrightConfigFor({ E2E_LIVENESS: '1' });
 
-    expect(config.expect).toBeUndefined();
+    expect(config.expect?.timeout).toBe(2000);
   });
 
   it('shortens only the assertion timeout under liveness when one is set', () => {
-    const config = playwrightConfigFor({ E2E_LIVENESS: '1', E2E_LIVENESS_EXPECT_TIMEOUT: '2000' });
+    const config = playwrightConfigFor({ E2E_LIVENESS: '1', E2E_LIVENESS_EXPECT_TIMEOUT: '1000' });
 
-    expect(config.expect?.timeout).toBe(2000);
+    expect(config.expect?.timeout).toBe(1000);
     expect(config.timeout).toBeUndefined();
     expect(config.use?.actionTimeout).toBe(1000);
     expect(config.use?.navigationTimeout).toBeUndefined();
