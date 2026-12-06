@@ -598,8 +598,8 @@ here checks them.
 A green suite does not prove a spec asserts anything, so `Gate liveness`, which
 runs on every pull request, runs the specs against an empty page, in parallel
 shards whose union it judges, and fails unless each one fails on a line of its
-own. A spec that asserts nothing is
-caught on the pull request that lands it, on the milestone or on `main`.
+own. A spec that asserts nothing is caught on the pull request that lands it,
+on the milestone or on `main`.
 
 This is what "one PR per acceptance criterion" in `AGENTS.md` now means: one
 milestone per Feature that states a criterion the app does not yet meet, one

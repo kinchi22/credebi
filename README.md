@@ -207,7 +207,8 @@ pnpm verify:gates:e2e        # every E2E spec fails against an empty page (needs
 ```
 
 They run in CI on every PR, under the one required check `Gate liveness`, which
-aggregates a fixtures job and the shard legs of the E2E liveness run. See `fixtures/README.md`.
+aggregates a fixtures job and the shard legs of the E2E liveness run. See
+`fixtures/README.md`.
 
 ## Supply chain
 

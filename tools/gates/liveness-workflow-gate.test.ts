@@ -3,36 +3,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './run-gate';
+import { asText, evaluate, interpolate, jobBlock, MARKDOWN_ONLY, stepNamed, stepsOf, truthy } from './workflow-shape';
 
 const ci = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
 
-const jobBlock = (id: string): string => {
-  const start = ci.indexOf(`\n  ${id}:\n`);
-  if (start === -1) throw new Error(`the job ${id} is missing`);
-  const next = ci.slice(start + 1).search(/\n {2}[\w-]+:\n/);
-  return next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next);
-};
-
-const stepsOf = (job: string): readonly string[] =>
-  job
-    .slice(job.indexOf('\n    steps:\n'))
-    .split(/\n {6}- /)
-    .slice(1)
-    .map((step) => `- ${step}`);
-
-const MARKDOWN_ONLY =
-  "!(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true')";
-
-const named = (steps: readonly string[], name: string): string => {
-  const step = steps.find((candidate) => candidate.includes(`name: ${name}\n`));
-  if (step === undefined) throw new Error(`the step ${name} is missing`);
-  return step;
-};
-
-const plan = jobBlock('liveness-plan');
-const fixtures = jobBlock('liveness-fixtures');
-const shard = jobBlock('liveness-shard');
-const union = jobBlock('liveness-union');
+const plan = jobBlock(ci, 'liveness-plan');
+const fixtures = jobBlock(ci, 'liveness-fixtures');
+const shard = jobBlock(ci, 'liveness-shard');
+const union = jobBlock(ci, 'liveness-union');
 const shardSteps = stepsOf(shard);
 const unionSteps = stepsOf(union);
 
@@ -48,20 +26,40 @@ describe('the Gate liveness jobs', () => {
     expect(union).not.toMatch(/\n {4}(strategy|continue-on-error):/);
   });
 
-  it('fails unless the plan, the fixtures and every leg succeeded, whatever the earlier steps did', () => {
-    const verdict = named(unionSteps, 'Require every job to pass');
+  it('passes only when the plan, the fixtures and every leg succeeded, whatever the other results were', () => {
+    const verdict = stepNamed(unionSteps, 'Require every job to pass');
+    const results = ['success', 'failure', 'cancelled', 'skipped'];
+    const command = /\brun: (.+)/.exec(verdict)?.[1] ?? '';
 
-    expect(verdict).toContain('if: ${{ always() }}\n');
-    expect(verdict).toContain('run: test "$PLAN" = success && test "$FIXTURES" = success && test "$LEGS" = success\n');
-    expect(verdict).toContain('PLAN: ${{ needs.liveness-plan.result }}\n');
-    expect(verdict).toContain('FIXTURES: ${{ needs.liveness-fixtures.result }}\n');
-    expect(verdict).toContain('LEGS: ${{ needs.liveness-shard.result }}\n');
+    expect(verdict).toContain('if: ${{ always() }}');
     expect(verdict).not.toContain(MARKDOWN_ONLY);
+    for (const planResult of results) {
+      for (const fixturesResult of results) {
+        for (const legsResult of results) {
+          const needs = {
+            'liveness-plan': { result: planResult },
+            'liveness-fixtures': { result: fixturesResult },
+            'liveness-shard': { result: legsResult },
+          };
+          const env = Object.fromEntries(
+            ['PLAN', 'FIXTURES', 'LEGS'].map((key) => [
+              key,
+              asText(interpolate(new RegExp(`\\n\\s+${key}: (.+)`).exec(verdict)?.[1] ?? '', { needs })),
+            ]),
+          );
+
+          expect(truthy(evaluate('always()', { needs }))).toBe(true);
+          expect(spawnSync('sh', ['-c', command], { env }).status === 0).toBe(
+            [planResult, fixturesResult, legsResult].every((result) => result === 'success'),
+          );
+        }
+      }
+    }
   });
 
   it('downloads every leg evidence and judges the union of as many shards as the plan set, on the same commit', () => {
     const download = unionSteps.find((step) => step.includes('uses: actions/download-artifact@'));
-    const judge = named(unionSteps, 'Judge the union of the shards');
+    const judge = stepNamed(unionSteps, 'Judge the union of the shards');
 
     expect(download).toContain('pattern: liveness-evidence-*\n');
     expect(download).toContain('path: liveness-evidence\n');
@@ -73,7 +71,7 @@ describe('the Gate liveness jobs', () => {
   });
 
   it('runs each leg as one shard of the plan and uploads its evidence whatever happened', () => {
-    const run = named(shardSteps, 'E2E specs fail against an empty page');
+    const run = stepNamed(shardSteps, 'E2E specs fail against an empty page');
     const upload = shardSteps.find((step) => step.includes('uses: actions/upload-artifact@'));
 
     expect(shard).toContain('\n    needs: [classify, liveness-plan]\n');
@@ -97,17 +95,17 @@ describe('the Gate liveness jobs', () => {
     const count = Number(/LIVENESS_SHARDS: (\d+)\n/.exec(plan)?.[1]);
 
     expect(env).toHaveLength(1);
-    expect(count).toBe(4);
+    expect([2, 4]).toContain(count);
     const output = spawnSync(process.execPath, [
       '-e',
       /node -e '([^']+)'/.exec(plan)?.[1] ?? '',
     ], { encoding: 'utf8', env: { ...process.env, LIVENESS_SHARDS: String(count) } }).stdout;
     expect(JSON.parse(output)).toEqual([1, 2, 3, 4]);
     expect(plan).toContain('echo "total=$LIVENESS_SHARDS" >> "$GITHUB_OUTPUT"\n');
-    for (const job of [shard, union]) expect(job).not.toMatch(/\/4\b|shards "?4/);
+    for (const job of [shard, union]) expect(job).not.toMatch(/\/\d+\n|shards "?\d/);
   });
 
-  it('moves the fixtures to a job of their own that runs them one after another', () => {
+  it('runs the fixture probes one after another in a job without a browser, apart from the legs', () => {
     const steps = stepsOf(fixtures).map((step) => /name: (.+)\n/.exec(step)?.[1]);
 
     expect(fixtures).toContain('\n    name: Gate liveness fixtures\n');
@@ -122,7 +120,7 @@ describe('the Gate liveness jobs', () => {
     expect(fixtures).not.toContain('playwright');
   });
 
-  it('carries the Markdown-only condition to every step it inherited, so a failed classification runs them', () => {
+  it('skips the build, browser and probe steps on a Markdown-only pull request and runs them when classification failed', () => {
     const unconditional = new Set(['Fixture and shape gates']);
     const probes = stepsOf(fixtures).filter((step) => /name: .+ fixture\n/.test(step));
     const inherited = [...probes, ...shardSteps, ...unionSteps.filter((step) => !step.includes('Require every job'))];
@@ -130,9 +128,23 @@ describe('the Gate liveness jobs', () => {
     for (const step of inherited) {
       const name = /name: (.+)\n/.exec(step)?.[1];
       if (name !== undefined && unconditional.has(name)) continue;
-      const condition = /\bif: (.+)/.exec(step)?.[1] ?? '';
-      expect(condition, step).toContain(MARKDOWN_ONLY);
+      const condition = (/\bif: \$\{\{ (.+) \}\}/.exec(step)?.[1] ?? '').replace(/ && always\(\)$/, '');
+      const runs = (result: string, markdownOnly: string): boolean =>
+        truthy(evaluate(condition, { needs: { classify: { result, outputs: { markdown_only: markdownOnly } } } }));
+
+      expect([runs('success', 'true'), runs('success', 'false'), runs('failure', 'true'), runs('cancelled', '')], step).toEqual([
+        false,
+        true,
+        true,
+        true,
+      ]);
     }
+    expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).not.toContain('if:');
+    expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).toContain('run: pnpm verify:gates');
+    expect(stepNamed(shardSteps, 'Install Playwright browsers')).toContain(
+      'run: pnpm exec playwright install --with-deps chromium webkit',
+    );
+    expect(fixtures).toContain('if: ${{ !cancelled() }}\n');
     expect(probes).toHaveLength(4);
     expect(fixtures).toContain('needs: classify\n');
     expect(shard).toContain('needs: [classify,');

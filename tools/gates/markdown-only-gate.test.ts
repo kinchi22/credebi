@@ -4,30 +4,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isMarkdownOnly } from '../markdown-only';
 import { REPO_ROOT } from './run-gate';
+import { jobBlock, MARKDOWN_ONLY, stepNamed, stepsOf } from './workflow-shape';
 
 const workflow = (name: string): string =>
   readFileSync(path.join(REPO_ROOT, '.github', 'workflows', name), 'utf8');
 
-const jobBlock = (text: string, id: string): string => {
-  const start = text.indexOf(`\n  ${id}:\n`);
-  if (start === -1) throw new Error(`the job ${id} is missing`);
-  const next = text.slice(start + 1).search(/\n {2}[\w-]+:\n/);
-  return next === -1 ? text.slice(start) : text.slice(start, start + 1 + next);
-};
-
-const stepBlock = (job: string, name: string): string => {
-  const start = job.indexOf(`      - name: ${name}\n`);
-  if (start === -1) throw new Error(`the step ${name} is missing`);
-  const next = job.slice(start + 1).search(/\n {6}- /);
-  return next === -1 ? job.slice(start) : job.slice(start, start + 1 + next);
-};
-
-const MARKDOWN_ONLY =
-  "!(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true')";
-
 const heavyCondition = `if: \${{ !cancelled() && ${MARKDOWN_ONLY} }}\n`;
-
-const skipsOnMarkdownOnly = (block: string): boolean => block.includes(`if: \${{ ${MARKDOWN_ONLY} }}\n`);
 
 describe('the Markdown-only rule', () => {
   it('holds for a list of Markdown files alone', () => {
@@ -98,7 +80,7 @@ describe('the shared classification', () => {
   });
 
   it('classifies a pull request and never a push', () => {
-    const step = stepBlock(classify, 'Markdown-only pull request');
+    const step = stepNamed(stepsOf(classify), 'Markdown-only pull request');
 
     expect(step).toContain('id: classify\n');
     expect(step).toContain("if: github.event_name == 'pull_request'\n");
@@ -147,37 +129,6 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
     for (const id of ['release', 'production-ready']) {
       expect(jobBlock(ci, id)).not.toMatch(/needs:.*\bupgrade\b/);
     }
-  });
-
-  it('keeps the Gate liveness fixtures running and their shape gates unconditional', () => {
-    const job = jobBlock(ci, 'liveness-fixtures');
-
-    expect(job).toContain('needs: classify\n');
-    expect(job).toContain('if: ${{ !cancelled() }}\n');
-    expect(stepBlock(job, 'Fixture and shape gates')).not.toContain('if:');
-    expect(stepBlock(job, 'Fixture and shape gates')).toContain('run: pnpm verify:gates\n');
-  });
-
-  it.each([
-    'server-only build fixture',
-    'Mutation threshold fixture',
-    'Migration drift fixture',
-    'Migration upgrade fixture',
-  ])('skips the Gate liveness fixtures step %s', (name) => {
-    expect(skipsOnMarkdownOnly(stepBlock(jobBlock(ci, 'liveness-fixtures'), name))).toBe(true);
-  });
-
-  it.each(['Install Playwright browsers', 'E2E specs fail against an empty page'])(
-    'skips the Gate liveness shard step %s',
-    (name) => {
-      expect(skipsOnMarkdownOnly(stepBlock(jobBlock(ci, 'liveness-shard'), name))).toBe(true);
-    },
-  );
-
-  it('installs Playwright through the step that is skipped', () => {
-    expect(stepBlock(jobBlock(ci, 'liveness-shard'), 'Install Playwright browsers')).toContain(
-      'run: pnpm exec playwright install --with-deps chromium webkit\n',
-    );
   });
 
   it('leaves Spec isolation, the release and readiness as they are', () => {

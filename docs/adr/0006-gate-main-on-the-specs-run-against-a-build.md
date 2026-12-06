@@ -123,8 +123,10 @@ after another because some probes edit source files in place; and
 its shard and uploads its evidence whatever its outcome. A cancelled, failed,
 timed-out or skipped job, or a missing evidence file, fails the aggregate. The
 Markdown-only classification, with its fail-closed fallback, applies to every
-step each job inherited from the single job it replaces. This is the pattern
-`E2E build` uses for its strict shards.
+step each job inherited from the single job it replaces. Like `E2E build`'s
+required result, the aggregate needs every leg and fails unless all succeeded;
+unlike it, it runs under `always()` rather than `!cancelled()`, and it also
+needs the plan and the fixtures job.
 
 **One shard at a time, and the union judged apart.** `E2E_LIVENESS_SHARD=i/N`
 makes the command pass `--shard=i/N` to Playwright and apply every rule above to
