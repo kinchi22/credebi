@@ -21,7 +21,7 @@ export type StatusName = keyof typeof STATUS_OPTIONS;
 
 export const STATUS_NAMES = Object.keys(STATUS_OPTIONS) as readonly StatusName[];
 
-export type BoardDeps = {
+export type GhDeps = {
   readonly env: GhEnv;
   readonly gh: GhRunner;
 };
@@ -39,7 +39,7 @@ function boardEnv(env: GhEnv): GhEnv {
   return { ...rest, GH_TOKEN: token };
 }
 
-export function readStatus(issue: number, deps: BoardDeps): string | undefined {
+export function readStatus(issue: number, deps: GhDeps): string | undefined {
   const env = boardEnv(deps.env);
   const name = deps.gh(
     [
@@ -57,7 +57,7 @@ export function readStatus(issue: number, deps: BoardDeps): string | undefined {
   return name === '' ? undefined : name;
 }
 
-export function setStatus(issue: number, status: StatusName, deps: BoardDeps): void {
+export function setStatus(issue: number, status: StatusName, deps: GhDeps): void {
   const env = boardEnv(deps.env);
   const url = `https://github.com/${PROJECT.owner}/${PROJECT.repository}/issues/${String(issue)}`;
   const item = deps.gh(
@@ -81,10 +81,10 @@ export function setStatus(issue: number, status: StatusName, deps: BoardDeps): v
   );
 }
 
-export const processBoard: BoardDeps = { env: process.env, gh: runGh };
+export const processGh: GhDeps = { env: process.env, gh: runGh };
 
 function usage(): never {
-  console.error(`Usage: node tools/board.ts status <issue>\n       node tools/board.ts set <issue> <${STATUS_NAMES.join(' | ')}>`);
+  console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>`);
   return process.exit(2);
 }
 
@@ -94,9 +94,9 @@ if (import.meta.main) {
   if (!Number.isInteger(issue) || issue <= 0) usage();
   try {
     if (command === 'status' && rawStatus === undefined) {
-      console.log(readStatus(issue, processBoard) ?? 'not on the board');
+      console.log(readStatus(issue, processGh) ?? 'not on the board');
     } else if (command === 'set' && rawStatus !== undefined && isStatusName(rawStatus)) {
-      setStatus(issue, rawStatus, processBoard);
+      setStatus(issue, rawStatus, processGh);
       console.log(`#${String(issue)} is ${rawStatus}.`);
     } else {
       usage();

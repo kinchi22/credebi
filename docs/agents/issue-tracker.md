@@ -190,17 +190,17 @@ pull request carries `Closes #<bug>`, and the owner approves it.
 
 ## Operations
 
-`gh` infers the repository inside a clone. Every board read and write goes
-through `tools/board.ts`, which hands `gh` the token in `BOARD_TOKEN` and holds
-the project, field and option ids. Nothing else runs a `gh project` command,
-queries `projectV2` or requests `projectItems`.
+`gh` infers the repository inside a clone. Every read and write of the board goes
+through `tools/tracker.ts`, which hands `gh` the token in `BOARD_TOKEN` and
+holds the project, field and option ids. Nothing but the tracker tool runs a
+`gh project` command, queries `projectV2` or requests `projectItems`.
 
 ```bash
 # Read an issue
 gh issue view <n> --comments --json number,title,body,labels,state,assignees
 
 # Read its Status, or "not on the board"
-node tools/board.ts status <n>
+node tools/tracker.ts status <n>
 
 # Open one; the project adds it as Backlog
 gh issue create --label type:task --title "..." --body "..."
@@ -209,7 +209,7 @@ gh issue create --label type:task --title "..." --body "..."
 gh issue create --label type:feature --label kind:<kind> --title "..." --body "..."
 
 # Set a Status by name (Backlog, Ready, In Progress, In Review, Done); adds the issue to the board when missing
-node tools/board.ts set <n> "In Progress"
+node tools/tracker.ts set <n> "In Progress"
 
 # The database id, which the two endpoints below take instead of the number
 gh api repos/{owner}/{repo}/issues/<n> --jq .id
