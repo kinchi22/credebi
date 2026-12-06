@@ -474,12 +474,14 @@ against deployed URLs are not merge checks and run the `@smoke`-tagged reads
 alone. ADR-0012.
 
 On a milestone push the workflow runs two advisory executions instead of the
-suite, one matrix leg each, through `pnpm test:e2e:advisory <existing|feature>`
-(`tools/run-advisory-specs.ts`):
+suite, through `pnpm test:e2e:advisory <existing|feature>`
+(`tools/run-advisory-specs.ts`). The Feature specs are one matrix leg. The
+existing specs are four, each a Playwright `--shard` of the selection, and a
+fifth job, `e2e-build-result`, judges them together:
 
 | Check | Runs | Read as |
 | ----- | ---- | ------- |
-| `E2E build (advisory, existing specs)` | every current spec file the merge-base already had, edited or renamed ones included | a failure is a regression candidate |
+| `E2E build (advisory, existing specs)` | every current spec file the merge-base already had, edited or renamed ones included, in four shards `E2E build (advisory, existing specs, shard n/4)` judged together by this check | a failure is a regression candidate |
 | `E2E build (advisory, Feature specs)` | the spec files added since the merge-base | the Feature's progress: red until its Tasks land |
 
 The command classifies by file, against the milestone commit's merge-base with
@@ -533,18 +535,47 @@ done
 exit 1
 ```
 
-Each leg has its own 20-minute budget, preparation included, runs each test
-once with no retry, and keeps the trace of a failed first attempt;
-`fail-fast: false` keeps one leg's failure or timeout from cancelling the
-other. The leg checks out the whole history, which brings `origin/main`. A
+The Feature-specs leg and each existing-specs shard have a 20-minute budget,
+preparation included, run each test once with no retry, and keep the trace of a
+failed first attempt; `fail-fast: false` keeps one leg's failure or timeout from
+cancelling another. A leg checks out the whole history, which brings
+`origin/main`. A
 missing base reference, an unresolved merge-base or a failed Git command fails the
 leg before any test runs, and a run Playwright did not finish fails it too:
 none is a green result. A group with no spec file is reported as skipped,
 green, and Playwright is not started, since an empty selection would run the
 whole suite; with no spec file added, every current spec runs as an existing
-spec. A leg that finished, passing or failing, uploads its HTML report, traces
-and JSON report as `playwright-report-advisory-existing` or
-`playwright-report-advisory-feature`; a cancelled or timed-out leg uploads none.
+spec. The Feature-specs leg, once it finished, passing or failing, uploads its
+HTML report, traces and JSON report as `playwright-report-advisory-feature`; a
+cancelled or timed-out one uploads none.
+
+The existing specs run in shards because one runner with two workers could not
+finish the suite inside its budget as it grew. A shard runs `pnpm
+test:e2e:advisory existing --shard n/4`: it computes the selection from the
+merge-base, runs its share through Playwright's `--shard`, which splits by test,
+and writes a blob report, judging nothing. A shard keeps the order the strict
+shards follow, Playwright's own limit of 15 minutes below its step's 17 below its
+job's 20, so a shard that runs out of time stops through Playwright, still
+writes its blob report and fails, where a job that ran out would be cancelled and
+leave nothing. It uploads that blob report as `advisory-existing-blob-report-n`
+whatever its run did, unless its step was skipped.
+
+`e2e-build-result` is the aggregate. On a milestone push it is named `E2E build
+(advisory, existing specs)`, needs every leg and never skips. It checks out the
+whole history, downloads the blob reports, and runs `pnpm test:e2e:advisory
+existing --blobs <directory>`, which recomputes the selection on its own
+checkout so that no shard vouches for its own completeness, merges the blobs into
+the group's one HTML and JSON report, and judges them as a whole-group run does:
+the tally, the failed tests, the specs `selected but never run` and those `run
+but never selected`. With no blob report, or one it cannot read, the run is
+incomplete and fails, and it judges whatever merged. It uploads the merged
+report as `playwright-report-advisory-existing` and writes its judgement to the
+output summary of its own check run, so the query above, with that name, reads
+it. A failure in the listed tests is a regression candidate. A spec listed as
+never run, whatever the reason -- a shard that timed out, was cancelled or never
+reported -- is inconclusive: neither a pass nor a regression, and the check fails
+so it is never read as one. A whole-group run, which is what `pnpm
+test:e2e:advisory existing` does locally with no shard, needs no aggregation.
 
 Every check name is distinct from `E2E build`, which is what the `main` ruleset
 requires, because a required check's name must resolve to one run: a
@@ -559,8 +590,9 @@ The second job, `e2e-build-result`, carries the required name `E2E build`: it
 waits for every leg, merges the blob reports into the one HTML report
 `playwright-report-build`, and fails unless every leg succeeded. It never skips,
 since a skipped job reports a success under a name it never resolved, so on a
-milestone event, which runs no strict leg, it is named
-`E2E build (advisory, nothing to merge)` and runs nothing. That second job is
+milestone event, which runs no strict leg, it takes a name of its own: the
+aggregate above on a push, and `E2E build (advisory, nothing to merge)`, running
+nothing, on a pull request onto a milestone. That second job is
 the one exception to the legs coming from one matrix. Each shard has a 35-minute
 budget: one that fails widely and retries each failure still has to reach
 Playwright's final tally rather than be cancelled before it. Playwright stops a
@@ -571,8 +603,9 @@ sends no failure notification. A step killed at its limit writes no report, so
 Playwright's own limit ends first. A shard also stops once 10 of its tests have
 failed every attempt: a defect that breaks the suite widely then shows red in a
 few minutes, with its tally and report, instead of after the budget. A flaky test
-passes on a retry and does not count. Neither limit applies to an advisory leg,
-which must run every spec to compare it. The legs come from the
+passes on a retry and does not count. Neither limit applies to the Feature-specs
+leg, which must run every spec to compare it, and a shard stops on no number of
+failures for the same reason; only its time limit applies. The legs come from the
 matrix rather than from jobs behind `if:`, because a skipped job still reports
 a success under its name.
 

@@ -265,15 +265,21 @@ commits go with it, without asking, as an Agent worktree is defined in
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
    neither says anything about the other.
-   - **`E2E build (advisory, existing specs)`**: a failing test is a regression
-     candidate. Investigate it; a regression the milestone is carrying is a
-     Bug, opened and kept from the integration pull request.
+   - **`E2E build (advisory, existing specs)`**: the aggregate of four shards,
+     `E2E build (advisory, existing specs, shard n/4)`, which judge nothing. A
+     failing test it lists is a regression candidate. Investigate it; a
+     regression the milestone is carrying is a Bug, opened and kept from the
+     integration pull request. A spec it lists as `selected but never run`, a
+     shard that timed out or never reported, or a blob report it could not
+     read is inconclusive, neither a pass nor a regression: the check fails,
+     and the failures it does list still stand.
    - **`E2E build (advisory, Feature specs)`**: the Feature's own specs, red
      until their Task lands. Read it as progress, not as a regression.
    - **Skipped**: the log says no spec file is in that group, and nothing ran.
      That is not a pass of anything.
    - **Inconclusive**: a failed comparison, a step before the tests that
-     failed, a cancelled leg or a timed-out one. It proves nothing either way;
+     failed, a cancelled leg or a timed-out one, and the specs an aggregate
+     lists as never run. It proves nothing either way;
      neither a pass nor a regression. Rerun it, or find what broke the leg.
    The log lists the spec files removed since the merge-base: none is tested.
    Each finished leg uploads its HTML report and traces under an artifact
