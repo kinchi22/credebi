@@ -222,12 +222,20 @@ export const isWellFormedSuite = (value: unknown): value is ReportSuite =>
   ) &&
   (value['suites'] === undefined || (Array.isArray(value['suites']) && value['suites'].every(isWellFormedSuite)));
 
+const isReportError = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value['message'] === 'string' &&
+  (value['location'] === undefined ||
+    (isRecord(value['location']) &&
+      typeof value['location']['file'] === 'string' &&
+      typeof value['location']['line'] === 'number'));
+
 const isJudgeableReport = (value: unknown): value is LivenessReport =>
   isRecord(value) &&
   isRecord(value['config']) &&
   typeof value['config']['rootDir'] === 'string' &&
   Array.isArray(value['errors']) &&
-  value['errors'].every((error) => isRecord(error) && typeof error['message'] === 'string') &&
+  value['errors'].every(isReportError) &&
   Array.isArray(value['suites']) &&
   value['suites'].every(isWellFormedSuite) &&
   testsIn(value['suites'] as readonly ReportSuite[]).every(
@@ -235,7 +243,13 @@ const isJudgeableReport = (value: unknown): value is LivenessReport =>
       typeof spec.line === 'number' &&
       typeof spec.column === 'number' &&
       Array.isArray(test.results) &&
-      test.results.every((result) => isRecord(result) && Array.isArray(result['errors'])),
+      test.results.every(
+        (result) =>
+          isRecord(result) &&
+          typeof result['status'] === 'string' &&
+          Array.isArray(result['errors']) &&
+          result['errors'].every(isReportError),
+      ),
   );
 
 const parseEvidence = (content: string): ShardEvidence | undefined => {

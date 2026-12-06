@@ -482,6 +482,36 @@ describe('the E2E liveness union decision', () => {
     );
   });
 
+  it.each([
+    ['a null error', [null]],
+    ['a location whose file is not a string', [{ message: 'x', location: { file: 1, line: 1 } }]],
+    ['a location whose line is not a number', [{ message: 'x', location: { file: 'a.ts', line: '1' } }]],
+    ['a message that is not a string', [{ message: 5 }]],
+  ])('reports an attempt with %s instead of throwing', (_name, errors) => {
+    const broken = report([third]);
+    const test = { status: 'unexpected', results: [{ status: 'failed', errors }] };
+    const content = JSON.stringify({
+      requests: 1,
+      report: { ...broken, suites: [{ specs: [{ ...third, tests: [test] }], suites: [] }] },
+    });
+
+    expect(findUnionProblems(inventory, [shardOne, { name: 'shard-2.json', content }], 2)).toContain(
+      'shard-2.json: evidence is truncated or malformed.',
+    );
+  });
+
+  it('reports an attempt with no status and a top-level error that is not a record', () => {
+    const noStatus = report([spec('third', 30, 'unexpected', { errors: [] } as unknown as ReportResult)]);
+    const badTop = report([third], { errors: [null] as unknown as LivenessReport['errors'] });
+
+    for (const broken of [noStatus, badTop]) {
+      const content = JSON.stringify({ requests: 1, report: broken });
+      expect(findUnionProblems(inventory, [shardOne, { name: 'shard-2.json', content }], 2)).toContain(
+        'shard-2.json: evidence is truncated or malformed.',
+      );
+    }
+  });
+
   it.each(['not json', '[]', '{}', 'null', '{"requests":1,"report":{"suites":[]}}', '{"requests":1.5,"report":null}'])(
     'reports misshapen evidence %s',
     (content) => {
