@@ -86,3 +86,15 @@ When the Driver sends review findings, fix them on the same branch, run the
 gates again, and judge Markdown-only again before pushing: when the fix changed
 it, correct the body's gate sentence. Push, and return the number again, the
 same way.
+
+When the Driver sends a base merge, its prompt names a pull request whose branch
+conflicts with its moved base. Work on the pull request's own branch, checked
+out normally and never detached. A Subagent that built it is already on that
+branch. A fresh Implementer reads the branch with `gh pr view <pr> --json
+headRefName,baseRefName`, runs `git fetch origin`, and checks it out tracking
+`origin` with `git switch --track origin/<headRefName>`. Then
+`git merge origin/<baseRefName>`, resolve every conflict, and commit the merge.
+Never rebase and never force-push. After the merge, `pnpm install
+--frozen-lockfile --reporter=silent`, then `pnpm gates:local`, push, and return
+the pull request number as in step 10. From then on you are an ordinary
+Implementer on that branch: review findings, step 9 and the push work as above.
