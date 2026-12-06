@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+import { positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
 import { bin } from './gates/run-gate.ts';
 
 export type ReportError = {
@@ -33,7 +34,7 @@ export type LivenessRun = {
   readonly report: LivenessReport | undefined;
 };
 
-const LIVENESS_WORKERS = 2;
+const DEFAULT_LIVENESS_WORKERS = 2;
 
 const firstLine = (message: string): string =>
   stripVTControlCharacters(message).split('\n')[0] ?? '';
@@ -145,6 +146,8 @@ export async function runAgainstEmptyPage(
   repoRoot: string,
   configFile?: string,
 ): Promise<LivenessRun> {
+  const workers =
+    positiveIntegerFromEnv(process.env, 'E2E_LIVENESS_WORKERS') ?? DEFAULT_LIVENESS_WORKERS;
   let requests = 0;
   const server = createServer((request, response) => {
     requests += 1;
@@ -160,7 +163,7 @@ export async function runAgainstEmptyPage(
     const run = await runPlaywright({
       cwd: repoRoot,
       args: [
-        `--workers=${String(LIVENESS_WORKERS)}`,
+        `--workers=${String(workers)}`,
         '--retries=0',
         '--forbid-only',
         '--reporter=json',

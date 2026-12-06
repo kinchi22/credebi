@@ -85,8 +85,11 @@ Chromium suite in `vitest.e2e-liveness.config.ts`. The suite calls
 that answers an empty 200 at `/` and 404 elsewhere, and runs Playwright with
 `--workers=2 --retries=0 --forbid-only --reporter=json`. The child process sets
 `E2E_LIVENESS=1`, which limits action waits to one second in the shared
-configuration. Ordinary local and external app runs do not set it. It fails
-unless:
+configuration. Ordinary local and external app runs do not set it.
+`E2E_LIVENESS_WORKERS` replaces the two workers, and `E2E_LIVENESS_EXPECT_TIMEOUT`
+(milliseconds) sets the assertion timeout under `E2E_LIVENESS=1` only; unset,
+the assertion timeout is Playwright's default. A value that is not a positive
+whole number is refused. It fails unless:
 
 - Playwright reported no error outside a spec;
 - at least one spec ran;
