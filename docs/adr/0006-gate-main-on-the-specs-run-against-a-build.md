@@ -11,6 +11,7 @@
 **Amended:** 2026-12-06, PR #1196
 **Amended:** 2026-12-06, PR #1197
 **Amended:** 2026-12-06, PR #1203
+**Amended:** 2026-12-07, PR #1202
 **Amended:** 2026-12-07, PR #1206
 
 ## Problem
@@ -212,6 +213,24 @@ one configuration is about 150 seconds (466 to 611 at 4 workers and 2 s), the
 and all 45 jobs ran together under queue contention. The job fell from about 20
 to about 11.5 minutes. The five-minute target is not met; further reduction
 needs sharding.
+
+Sharded on standard `ubuntu-latest` runners (#1202): two and four shards, each
+five times, as the full pipeline of fixtures job, shard legs and union job, run
+one after another. Medians over five runs, in seconds:
+
+| Shards | Slowest leg's liveness step | Wall clock | Runner minutes |
+| ------ | --------------------------- | ---------- | -------------- |
+| 2 | 322 | 433 (406 to 454) | 14.7 |
+| 4 | 163 | 274 (252 to 293) | 16.9 |
+
+Two shards missed five minutes in all five runs; four met it in all five, and
+every job passed in every run. Four is therefore the shard count
+(`LIVENESS_SHARDS`). Against the single tuned job (about 11.5 minutes and 11.5
+runner minutes), `Gate liveness` takes about 4.6 minutes and uses about 5 more
+runner minutes. Peak concurrent jobs: 5 for `Gate liveness` alone with four
+shards, 10 for two pull requests started together; for a whole pull request
+with `E2E build` 13, and 26 for two at once, above the account's limit of 20,
+so some jobs wait. Two shards would have peaked at 11 and 22.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and

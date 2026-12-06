@@ -636,7 +636,8 @@ retain their normal budgets. It can run one shard (`E2E_LIVENESS_SHARD=i/N`,
 evidence in `E2E_LIVENESS_EVIDENCE`), and `pnpm verify:gates:e2e:union`
 judges the union of the shards against the collected inventory. In CI,
 `Gate liveness` is the aggregate job over a plan that sets the shard count
-(`LIVENESS_SHARDS`), a fixtures job and one leg per shard; it needs them all,
+(`LIVENESS_SHARDS`, four: the smaller of two and four that met the five-minute
+target in all five measured runs), a fixtures job and one leg per shard; it needs them all,
 never skips, and fails unless each succeeded and the union of the evidence of
 every leg holds. ADR-0006.
 
