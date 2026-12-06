@@ -104,26 +104,26 @@ whole number is refused. It fails unless:
 The decision is `findLivenessProblems`, a function over the JSON report, tested
 with deliberate breakages as inputs in `tools/gates/e2e-liveness-gate.test.ts`.
 
-**One shard at a time, and the union judged apart.** `E2E_LIVENESS_SHARD=i/N`
-makes the same command pass `--shard=i/N` to Playwright and apply every rule
-above to its own share, including a request count above zero for that shard.
-`E2E_LIVENESS_EVIDENCE=<file>` makes it write the evidence whatever the
-outcome: the request count and the JSON report, or `null` when Playwright wrote
-none. Neither set, the command runs the whole suite in one process as before.
-`pnpm verify:gates:e2e:aggregate --shards N --evidence <directory>` collects the
-inventory with `playwright test --list` on the same checkout, reads every
-`*.json` in the directory, and fails unless `findAggregateProblems` returns
-nothing. That function takes the inventory, the evidence files (each possibly
-unreadable) and the expected number of shards. It returns a problem for a count
-of evidence files other than N, an unreadable, truncated or misshapen file, a
-shard that wrote no report, any problem the per-shard rules find, and any
-difference between the inventory and the union by `compareTests`: a test
-missing, an extra test, a test run by two shards, or a parameterised case run
-fewer times than collected. Running every shard in turn and then the aggregate
-reproduces locally what CI does later; CI is not changed by this amendment.
 `Gate liveness` is required by both rulesets and runs on every pull request, so a
 spec that asserts nothing is caught on the pull request that lands it on a
 milestone, while the owner is reviewing it.
+
+**One shard at a time, and the union judged apart.** `E2E_LIVENESS_SHARD=i/N`
+makes the command pass `--shard=i/N` to Playwright and apply every rule above to
+its own share, including a request count above zero for that shard.
+`E2E_LIVENESS_EVIDENCE=<file>` makes it write its evidence whatever the outcome:
+the request count and the JSON report, or `null` when Playwright wrote none.
+Without a shard the command runs the whole suite in one process.
+`pnpm verify:gates:e2e:union --shards N --evidence <directory>` collects the
+inventory with `playwright test --list` on the same checkout, reads every
+`*.json` in the directory, and fails unless `findUnionProblems` returns nothing.
+That function takes the inventory, the evidence files (each possibly unreadable)
+and the expected number of shards. It returns a problem for a count of evidence
+files other than N, an unreadable, truncated or misshapen file, a request count
+that is not a whole number of at least zero, a shard that wrote no report, any
+problem the per-shard rules find, and any difference between the inventory and
+the union by `compareTests`: a test missing, an extra test, a test run by two
+shards, or a parameterised case run fewer times than collected.
 
 **Bound action and assertion waits instead of reducing the test budget.** Empty-page actions
 wait for elements that will not arrive. Limiting those waits preserves the test

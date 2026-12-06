@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectInventory, readEvidence } from '../aggregate-e2e-liveness';
+import { collectInventory, readEvidence } from '../union-e2e-liveness';
 import {
   compareTests,
-  findAggregateProblems,
+  findUnionProblems,
   livenessWorkers,
   runAgainstEmptyPage,
   shardOptionsFromEnv,
@@ -56,19 +56,19 @@ describe('the E2E liveness command with Chromium', () => {
 
     try {
       const runs = [];
-      for (const shard of ['1/2', '2/2']) {
+      for (const shard of [{ index: 1, total: 2 }, { index: 2, total: 2 }]) {
         runs.push(
           await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG, {
             shard,
-            evidenceFile: path.join(directory, `shard-${shard.slice(0, 1)}.json`),
+            evidenceFile: path.join(directory, `shard-${String(shard.index)}.json`),
           }),
         );
       }
 
       expect(runs.map((run) => run.problems)).toEqual([[], []]);
-      const inventory = collectInventory(REPO_ROOT, FIXTURE_CONFIG).suites;
-      expect(findAggregateProblems(inventory, readEvidence(directory), 2)).toEqual([]);
-      expect(findAggregateProblems(inventory, readEvidence(directory), 3)).toEqual([
+      const inventory = collectInventory(REPO_ROOT, ['--config', FIXTURE_CONFIG]).suites;
+      expect(findUnionProblems(inventory, readEvidence(directory), 2)).toEqual([]);
+      expect(findUnionProblems(inventory, readEvidence(directory), 3)).toEqual([
         'expected evidence from 3 shards, found 2.',
       ]);
     } finally {
@@ -82,7 +82,7 @@ describe('the E2E liveness command with Chromium', () => {
     const evidenceFile = path.join(directory, 'shard-1.json');
 
     try {
-      const run = await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG, { shard: '1/1', evidenceFile });
+      const run = await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG, { shard: { index: 1, total: 1 }, evidenceFile });
 
       expect(run.problems).not.toEqual([]);
       expect(JSON.parse(readFileSync(evidenceFile, 'utf8'))).toMatchObject({ requests: 0 });
@@ -100,11 +100,8 @@ describe('the E2E liveness command with Chromium', () => {
 
     expect(run.problems).toEqual([]);
     expect(run.report?.config.workers).toBe(livenessWorkers(process.env));
-    if (options.shard === undefined) {
-      expect(compareTests(collected.suites, run.report?.suites ?? [])).toEqual({
-        missing: [],
-        extra: [],
-      });
-    }
+    const comparison = compareTests(collected.suites, run.report?.suites ?? []);
+    expect(comparison.extra).toEqual([]);
+    if (options.shard === undefined) expect(comparison.missing).toEqual([]);
   });
 });

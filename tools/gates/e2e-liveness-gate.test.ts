@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   compareTests,
-  findAggregateProblems,
+  findUnionProblems,
   findLivenessProblems,
   livenessWorkers,
   parseShard,
@@ -324,18 +324,18 @@ describe('comparing collected tests with executed tests', () => {
 
 describe('the E2E liveness shard setting', () => {
   it('accepts a shard i/N', () => {
-    expect(parseShard('2/4')).toBe('2/4');
-    expect(parseShard('4/4')).toBe('4/4');
+    expect(parseShard('2/4')).toEqual({ index: 2, total: 4 });
+    expect(parseShard('4/4')).toEqual({ index: 4, total: 4 });
   });
 
-  it.each(['0/2', '3/2', '1', 'a/b', '1/0', '1/2/3', ''])('refuses "%s"', (value) => {
+  it.each(['0/2', '3/2', '1', 'a/b', '1/0', '1/2/3', '', '1e0/2', '0x1/2', ' 1/2', '1/2 '])('refuses "%s"', (value) => {
     expect(() => parseShard(value)).toThrow(/E2E_LIVENESS_SHARD/);
   });
 
   it('reads the shard and the evidence file from the environment', () => {
     expect(
       shardOptionsFromEnv({ E2E_LIVENESS_SHARD: '1/2', E2E_LIVENESS_EVIDENCE: '/out/shard-1.json' }),
-    ).toEqual({ shard: '1/2', evidenceFile: '/out/shard-1.json' });
+    ).toEqual({ shard: { index: 1, total: 2 }, evidenceFile: '/out/shard-1.json' });
   });
 
   it('runs unsharded and writes no evidence when neither is set', () => {
@@ -344,7 +344,7 @@ describe('the E2E liveness shard setting', () => {
   });
 });
 
-describe('the E2E liveness aggregate decision', () => {
+describe('the E2E liveness union decision', () => {
   const first = spec('first', 10, 'unexpected', failedAt(11));
   const second = spec('second', 20, 'unexpected', failedAt(21));
   const third = spec('third', 30, 'unexpected', failedAt(31));
@@ -358,11 +358,11 @@ describe('the E2E liveness aggregate decision', () => {
   const shardTwo = evidence('shard-2.json', report([third]));
 
   it('returns no problems for a clean union', () => {
-    expect(findAggregateProblems(inventory, [shardOne, shardTwo], 2)).toEqual([]);
+    expect(findUnionProblems(inventory, [shardOne, shardTwo], 2)).toEqual([]);
   });
 
   it('reports a test missing from the union', () => {
-    const problems = findAggregateProblems(inventory, [shardOne, evidence('shard-2.json', report([]))], 2);
+    const problems = findUnionProblems(inventory, [shardOne, evidence('shard-2.json', report([]))], 2);
 
     expect(problems.join('\n')).toContain('collected but not run by any shard');
     expect(problems.join('\n')).toContain('"third"');
@@ -371,7 +371,7 @@ describe('the E2E liveness aggregate decision', () => {
   it('reports an extra test in the union', () => {
     const extra = spec('extra', 40, 'unexpected', failedAt(41));
 
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [shardOne, evidence('shard-2.json', report([third, extra]))],
       2,
@@ -381,7 +381,7 @@ describe('the E2E liveness aggregate decision', () => {
   });
 
   it('reports a test run by two shards', () => {
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [shardOne, evidence('shard-2.json', report([third, first]))],
       2,
@@ -394,7 +394,7 @@ describe('the E2E liveness aggregate decision', () => {
   it('reports a parameterised case run fewer times than collected', () => {
     const twice = report([first, first, second, third]).suites;
 
-    const problems = findAggregateProblems(twice, [shardOne, shardTwo], 2);
+    const problems = findUnionProblems(twice, [shardOne, shardTwo], 2);
 
     expect(problems).toEqual([expect.stringContaining('collected but not run by any shard (1)')]);
   });
@@ -402,7 +402,7 @@ describe('the E2E liveness aggregate decision', () => {
   it('reports a passing test in one shard', () => {
     const passing = spec('second', 20, 'expected', { status: 'passed', errors: [] });
 
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [evidence('shard-1.json', report([first, passing])), shardTwo],
       2,
@@ -414,7 +414,7 @@ describe('the E2E liveness aggregate decision', () => {
   it('reports a skipped test in one shard', () => {
     const skipped = spec('second', 20, 'skipped');
 
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [evidence('shard-1.json', report([first, skipped])), shardTwo],
       2,
@@ -424,7 +424,7 @@ describe('the E2E liveness aggregate decision', () => {
   });
 
   it('reports a shard that never reached the empty page', () => {
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [shardOne, evidence('shard-2.json', report([third]), 0)],
       2,
@@ -436,13 +436,13 @@ describe('the E2E liveness aggregate decision', () => {
   });
 
   it('reports a shard that wrote no report', () => {
-    const problems = findAggregateProblems(inventory, [shardOne, evidence('shard-2.json', null)], 2);
+    const problems = findUnionProblems(inventory, [shardOne, evidence('shard-2.json', null)], 2);
 
     expect(problems).toContain('shard-2.json: the shard wrote no report.');
   });
 
   it('reports an unreadable evidence file', () => {
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [shardOne, { name: 'shard-2.json', content: undefined }],
       2,
@@ -454,7 +454,7 @@ describe('the E2E liveness aggregate decision', () => {
   it('reports a truncated evidence file', () => {
     const whole = shardTwo.content;
 
-    const problems = findAggregateProblems(
+    const problems = findUnionProblems(
       inventory,
       [shardOne, { name: 'shard-2.json', content: whole.slice(0, whole.length / 2) }],
       2,
@@ -463,23 +463,42 @@ describe('the E2E liveness aggregate decision', () => {
     expect(problems).toContain('shard-2.json: evidence is truncated or malformed.');
   });
 
-  it.each(['not json', '[]', '{}', 'null', '{"requests":1,"report":{"suites":[]}}'])(
+  it('reports evidence with a negative request count', () => {
+    const negative = { name: 'shard-2.json', content: JSON.stringify({ requests: -1, report: report([third]) }) };
+
+    expect(findUnionProblems(inventory, [shardOne, negative], 2)).toContain(
+      'shard-2.json: evidence is truncated or malformed.',
+    );
+  });
+
+  it('reports a report whose suites are not those of a Playwright report instead of throwing', () => {
+    const content = JSON.stringify({
+      requests: 1,
+      report: { config: { rootDir: ROOT }, errors: [], suites: [{}] },
+    });
+
+    expect(findUnionProblems(inventory, [shardOne, { name: 'shard-2.json', content }], 2)).toContain(
+      'shard-2.json: evidence is truncated or malformed.',
+    );
+  });
+
+  it.each(['not json', '[]', '{}', 'null', '{"requests":1,"report":{"suites":[]}}', '{"requests":1.5,"report":null}'])(
     'reports misshapen evidence %s',
     (content) => {
-      const problems = findAggregateProblems(inventory, [shardOne, { name: 'shard-2.json', content }], 2);
+      const problems = findUnionProblems(inventory, [shardOne, { name: 'shard-2.json', content }], 2);
 
       expect(problems).toContain('shard-2.json: evidence is truncated or malformed.');
     },
   );
 
   it('reports fewer evidence files than shards', () => {
-    expect(findAggregateProblems(inventory, [shardOne, shardTwo], 3)).toContain(
+    expect(findUnionProblems(inventory, [shardOne, shardTwo], 3)).toContain(
       'expected evidence from 3 shards, found 2.',
     );
   });
 
   it('reports more evidence files than shards', () => {
-    expect(findAggregateProblems(inventory, [shardOne, shardTwo, shardOne], 2)).toContain(
+    expect(findUnionProblems(inventory, [shardOne, shardTwo, shardOne], 2)).toContain(
       'expected evidence from 2 shards, found 3.',
     );
   });

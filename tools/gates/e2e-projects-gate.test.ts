@@ -1,32 +1,24 @@
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PHONE } from '../../e2e/viewport';
+import { collectInventory } from '../union-e2e-liveness';
+import { type ReportSpec, specsIn } from '../verify-e2e-liveness';
 import { playwrightConfigFor } from './playwright-config';
-import { bin, REPO_ROOT, runGate } from './run-gate';
+import { REPO_ROOT } from './run-gate';
 
 const FIXTURE_CONFIG = path.join(REPO_ROOT, 'fixtures/e2e-projects/playwright.config.ts');
 
-type ListedTest = { readonly projectName: string };
-type ListedSpec = { readonly title: string; readonly tests: readonly ListedTest[] };
-type ListedSuite = { readonly specs: readonly ListedSpec[]; readonly suites?: readonly ListedSuite[] };
+const listed = (args: readonly string[]): readonly ReportSpec[] =>
+  specsIn(collectInventory(REPO_ROOT, args).suites);
 
-const specsOf = (suites: readonly ListedSuite[]): readonly ListedSpec[] =>
-  suites.flatMap((suite) => [...suite.specs, ...specsOf(suite.suites ?? [])]);
-
-const listed = (args: readonly string[]): readonly ListedSpec[] => {
-  const run = runGate(bin('playwright'), ['test', '--list', '--reporter=json', ...args], REPO_ROOT);
-  expect(run.status, run.stderr).toBe(0);
-  return specsOf((JSON.parse(run.stdout) as { readonly suites: readonly ListedSuite[] }).suites);
-};
-
-const projectsOf = (specs: readonly ListedSpec[], title: string): readonly string[] =>
+const projectsOf = (specs: readonly ReportSpec[], title: string): readonly string[] =>
   specs
     .filter((spec) => spec.title === title)
-    .flatMap((spec) => spec.tests.map((test) => test.projectName))
+    .flatMap((spec) => spec.tests.flatMap((test) => test.projectName ?? []))
     .sort();
 
 describe('the Playwright projects', () => {
-  let fixtures: readonly ListedSpec[] = [];
+  let fixtures: readonly ReportSpec[] = [];
 
   beforeAll(() => {
     fixtures = listed(['--config', FIXTURE_CONFIG]);

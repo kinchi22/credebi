@@ -632,7 +632,7 @@ hooks and waits outside the action timeout can still consume that budget in
 (`E2E_LIVENESS_WORKERS`), a one-second action timeout for missing elements and a
 two-second assertion timeout (`E2E_LIVENESS_EXPECT_TIMEOUT`); test timeouts
 retain their normal budgets. It can run one shard (`E2E_LIVENESS_SHARD=i/N`,
-evidence in `E2E_LIVENESS_EVIDENCE`), and `pnpm verify:gates:e2e:aggregate`
+evidence in `E2E_LIVENESS_EVIDENCE`), and `pnpm verify:gates:e2e:union`
 judges the union of the shards against the collected inventory. ADR-0006.
 
 ## How a release reaches Production

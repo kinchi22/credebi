@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
+import { parsePositiveInteger, positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
 import { bin } from './gates/run-gate.ts';
 
 export type ReportError = {
@@ -45,17 +45,21 @@ export type ShardEvidence = {
   readonly report: LivenessReport | null;
 };
 
+export type Shard = { readonly index: number; readonly total: number };
+
 export type ShardOptions = {
-  readonly shard?: string;
+  readonly shard?: Shard;
   readonly evidenceFile?: string;
 };
 
-export const parseShard = (value: string): string => {
-  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value);
-  if (match === null || Number(match[1]) > Number(match[2])) {
+export const parseShard = (value: string): Shard => {
+  const [index, total, ...rest] = value.split('/');
+  const parsedIndex = parsePositiveInteger(index ?? '');
+  const parsedTotal = parsePositiveInteger(total ?? '');
+  if (parsedIndex === undefined || parsedTotal === undefined || rest.length > 0 || parsedIndex > parsedTotal) {
     throw new Error(`E2E_LIVENESS_SHARD must be i/N with 1 <= i <= N, got "${value}".`);
   }
-  return value;
+  return { index: parsedIndex, total: parsedTotal };
 };
 
 export const shardOptionsFromEnv = (env: NodeJS.ProcessEnv): ShardOptions => {
@@ -196,8 +200,43 @@ export type EvidenceFile = {
   readonly content: string | undefined;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const isWellFormedSuite = (value: unknown): value is ReportSuite =>
+  isRecord(value) &&
+  (value['title'] === undefined || typeof value['title'] === 'string') &&
+  Array.isArray(value['specs']) &&
+  value['specs'].every(
+    (spec) =>
+      isRecord(spec) &&
+      typeof spec['title'] === 'string' &&
+      typeof spec['file'] === 'string' &&
+      Array.isArray(spec['tests']) &&
+      spec['tests'].every(
+        (test) =>
+          isRecord(test) &&
+          typeof test['status'] === 'string' &&
+          (test['projectName'] === undefined || typeof test['projectName'] === 'string'),
+      ),
+  ) &&
+  (value['suites'] === undefined || (Array.isArray(value['suites']) && value['suites'].every(isWellFormedSuite)));
+
+const isJudgeableReport = (value: unknown): value is LivenessReport =>
+  isRecord(value) &&
+  isRecord(value['config']) &&
+  typeof value['config']['rootDir'] === 'string' &&
+  Array.isArray(value['errors']) &&
+  value['errors'].every((error) => isRecord(error) && typeof error['message'] === 'string') &&
+  Array.isArray(value['suites']) &&
+  value['suites'].every(isWellFormedSuite) &&
+  testsIn(value['suites'] as readonly ReportSuite[]).every(
+    ({ spec, test }) =>
+      typeof spec.line === 'number' &&
+      typeof spec.column === 'number' &&
+      Array.isArray(test.results) &&
+      test.results.every((result) => isRecord(result) && Array.isArray(result['errors'])),
+  );
 
 const parseEvidence = (content: string): ShardEvidence | undefined => {
   let parsed: unknown;
@@ -206,25 +245,18 @@ const parseEvidence = (content: string): ShardEvidence | undefined => {
   } catch {
     return undefined;
   }
-  if (!isRecord(parsed) || typeof parsed['requests'] !== 'number') return undefined;
+  if (!isRecord(parsed)) return undefined;
+  const requests = parsed['requests'];
+  if (typeof requests !== 'number' || !Number.isInteger(requests) || requests < 0) return undefined;
   const report = parsed['report'];
-  if (report === null) return { requests: parsed['requests'], report: null };
-  if (
-    !isRecord(report) ||
-    !Array.isArray(report['suites']) ||
-    !Array.isArray(report['errors']) ||
-    !isRecord(report['config']) ||
-    typeof report['config']['rootDir'] !== 'string'
-  ) {
-    return undefined;
-  }
-  return { requests: parsed['requests'], report: report as unknown as LivenessReport };
+  if (report === null) return { requests, report: null };
+  return isJudgeableReport(report) ? { requests, report } : undefined;
 };
 
 const describeDifferences = (label: string, differences: readonly TestDifference[]): readonly string[] =>
   differences.map(({ identity, count }) => `${label} (${String(count)}): ${identity}`);
 
-export function findAggregateProblems(
+export function findUnionProblems(
   inventory: readonly ReportSuite[],
   evidence: readonly EvidenceFile[],
   shards: number,
@@ -320,7 +352,6 @@ export async function runAgainstEmptyPage(
   { shard, evidenceFile }: ShardOptions = {},
 ): Promise<LivenessRun> {
   const workers = livenessWorkers(process.env);
-  if (shard !== undefined) parseShard(shard);
   let requests = 0;
   const server = createServer((request, response) => {
     requests += 1;
@@ -341,7 +372,7 @@ export async function runAgainstEmptyPage(
         '--retries=0',
         '--forbid-only',
         '--reporter=json',
-        ...(shard === undefined ? [] : [`--shard=${shard}`]),
+        ...(shard === undefined ? [] : [`--shard=${String(shard.index)}/${String(shard.total)}`]),
         ...(configFile === undefined ? [] : ['--config', configFile]),
       ],
       env: { E2E_LIVENESS: '1', E2E_BASE_URL: `http://127.0.0.1:${String(port)}` },
