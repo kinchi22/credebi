@@ -18,7 +18,7 @@ Each file has a **kind**, and the kind says how to read it:
 | `harnesses.md` | Reference | One table mapping each neutral concept the agreement uses to the mechanism each harness gives you, and the Harness vocabulary. The only file allowed to name a Harness directory. |
 | `issue-tracker.md` | Reference | The work items, Status values, base branch per Task and the `gh` commands, for GitHub Issues and the project board. |
 | `migration-regeneration.md` | Reference | How a milestone's migration is regenerated after another milestone's migration reaches `main`. Read only then. |
-| `skills/implement-issue.md` | Skill body | The Driver's brief: pick a Task, dispatch an Implementer Subagent, review what comes back, merge it or stop for the owner. |
+| `skills/implement-issue.md` | Skill body | The Driver's brief: pick frontier Tasks, dispatch up to three Implementer Subagents at once, review what comes back, merge it or stop for the owner. |
 | `skills/implement-issue-implementer.md` | Skill body | The Implementer's brief: build one Task and open its pull request. Dispatched by the Driver, never read alongside the Driver's brief. |
 
 A new file here is added to this table in the same change that creates it.
