@@ -1,0 +1,103 @@
+name: Bench liveness shards
+on:
+  push:
+    branches: [bench/liveness-shards]
+permissions:
+  contents: read
+jobs:
+  s2r1:
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: s2r1
+  s4r1:
+    needs: [s2r1]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: s4r1
+  s2r2:
+    needs: [s4r1]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: s2r2
+  s4r2:
+    needs: [s2r2]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: s4r2
+  s2r3:
+    needs: [s4r2]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: s2r3
+  s4r3:
+    needs: [s2r3]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: s4r3
+  s2r4:
+    needs: [s4r3]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: s2r4
+  s4r4:
+    needs: [s2r4]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: s4r4
+  s2r5:
+    needs: [s4r4]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: s2r5
+  s4r5:
+    needs: [s2r5]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: s4r5
+  pair2a:
+    needs: [s4r5]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: pair2a
+  pair2b:
+    needs: [s4r5]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '2'
+      tag: pair2b
+  pair4a:
+    needs: [pair2a, pair2b]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: pair4a
+  pair4b:
+    needs: [pair2a, pair2b]
+    if: ${{ always() }}
+    uses: ./.github/workflows/bench-liveness-pipeline.yml
+    with:
+      shards: '4'
+      tag: pair4b
