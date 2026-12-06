@@ -194,8 +194,7 @@ commits go with it, without asking, as an Agent worktree is defined in
    the decision needed. Whether to act on it is decided later, from the issue.
    Link each from the review comment.
 7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
-   --required`). Pull requests merge in the order they pass review with green
-   required checks. Green, with no escalation and no owned path in the diff,
+   --required`). Green, with no escalation and no owned path in the diff,
    merge it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
    merges the same way, after a passing review and green required checks. A
    Spec correction waits for the owner. Only once the merge has succeeded,
@@ -211,18 +210,18 @@ commits go with it, without asking, as an Agent worktree is defined in
    `main` needs no update, since `main` requires no up-to-date branch. A
    sibling's merge touches no other open pull request, so no Implementer's
    remote branch moves under it.
-   - **Order.** A pull request is in the order from the comment of the review
-     it passed until it merges or leaves the order, and its place is the time
-     of that comment, so a resumed loop rebuilds the order and the holder from
-     GitHub alone: the holder is the first in the order whose required checks
-     are green or still running. A pull request that waits for the owner is
-     not in the order while it waits, and once the owner approves it takes its
-     place at the end.
+   - **Order.** A pull request's place in the order is the time of its latest
+     passing review comment, and only while the commits since that comment form
+     a skipped round of step 4. A pull request that waits for the owner is not
+     in the order while it waits, and once the owner approves it takes its
+     place from the approval. The order and the holder are read from GitHub on
+     a resumed loop alike. The holder is the first in the order, and starts
+     only when its required checks are green.
    - **Holder.** Run `git fetch origin`, and when
      `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
      `gh pr update-branch <pr>`, which merges the base and never rebases. When
-     the merge fails because the base moved again after the update, bring the
-     base in again while the pull request still holds the turn. The turn is
+     `is-ancestor` fails again after the update because the base moved, bring
+     the base in again while the pull request still holds the turn. The turn is
      held until the pull request merges, the update conflicts, or a required
      check turns red after the update.
    - **Clean update.** It is a skipped round of step 4, so the required checks
@@ -233,13 +232,15 @@ commits go with it, without asking, as an Agent worktree is defined in
      the prompt: "Merge the base into pull request #<pr>. Follow
      `docs/agents/skills/implement-issue-implementer.md`." The merge that
      resolved the conflict is reviewed as a later round of step 4, and the pull
-     request takes its place at the end of the order once that review passes
-     with green required checks.
-   - **Red check after a clean update.** The pull request gives up the
-     turn. Send the failing checks to the same Subagent as step 5 does review
-     findings, and dispatch a fresh Implementer into a new Agent worktree as step 3 does
-     when its worktree is gone. The review count is unchanged, and the fix is
-     reviewed in the next round.
+     request takes its place in the order from that review's comment, once its
+     required checks are green.
+   - **Red check after a clean update.** The pull request gives up the turn.
+     Send the failing checks to the same Subagent as step 5 does review
+     findings, only when it can still be continued in this session, which a
+     resumed loop never can. In every other case remove the old Agent worktree
+     as `docs/agents/harnesses.md` says for removal, keeping the remote branch,
+     and dispatch a fresh Implementer into a new Agent worktree. The review
+     count is unchanged, and the fix is reviewed in the next round.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
