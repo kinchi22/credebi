@@ -174,16 +174,6 @@ async function untilWaitingOnLock(): Promise<void> {
   throw new Error('The Entry write never waited on the Account row.');
 }
 
-async function foreignKeyCodeOf(statement: Promise<unknown>): Promise<unknown> {
-  try {
-    await statement;
-  } catch (error) {
-    const cause = error instanceof Error ? error.cause : undefined;
-    return (cause as { code?: unknown } | undefined)?.code;
-  }
-  return undefined;
-}
-
 async function countEntries(): Promise<number> {
   const result = await database.execute<{ count: number }>(
     sql`select count(*)::int as count from entries`,
@@ -533,39 +523,39 @@ describe('createPostgresEntryRepository', () => {
     });
 
     it("refuses an Entry line naming another User's Account", async () => {
-      const code = await foreignKeyCodeOf(
-        database.execute(
+      const refused = database.execute(
           sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
               values (${ADAS_ENTRY}, 1, ${GRACES_CASH}, 'debit', 100, ${ADA})`,
-        ),
-      );
+        );
 
-      expect(code).toBe('23503');
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23503', constraint: 'entry_lines_account_fk' },
+      });
     });
 
     it("refuses an Entry line whose User differs from its Entry's", async () => {
-      const code = await foreignKeyCodeOf(
-        database.execute(
+      const refused = database.execute(
           sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
-              values (${GRACES_ENTRY}, 1, ${GRACES_CASH}, 'debit', 100, ${ADA})`,
-        ),
-      );
+              values (${GRACES_ENTRY}, 1, ${CASH}, 'debit', 100, ${ADA})`,
+        );
 
-      expect(code).toBe('23503');
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23503', constraint: 'entry_lines_entry_fk' },
+      });
     });
 
     it("refuses an Entry reversing another User's Entry", async () => {
-      const code = await foreignKeyCodeOf(
-        database.execute(
+      const refused = database.execute(
           sql`insert into entries (id, entry_date, memo, created_at, user_id, reverses_entry_id)
               values (${'01920000-0000-7000-8000-0000000e0003'}, '2026-09-15', 'Reversal', now(), ${ADA}, ${GRACES_ENTRY})`,
-        ),
-      );
+        );
 
-      expect(code).toBe('23503');
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23503', constraint: 'entries_reverses_entry_fk' },
+      });
     });
 
-    it('accepts an Entry line written with no User, as Current Production writes it', async () => {
+    it('accepts an Entry line written with no User', async () => {
       await database.execute(
         sql`insert into entry_lines (entry_id, line_number, account_id, side, amount)
             values (${ADAS_ENTRY}, 1, ${CASH}, 'debit', 100)`,
