@@ -485,8 +485,8 @@ forward fix can repair is repaired that way.
 
 **The Neon Free plan's limits.** A 6-hour restore window, change history
 capped at 1 GB, and one manual snapshot: each new one replaces the last, so
-only the latest Owner required migration is covered. No scheduled snapshots exist. The owner takes the
-snapshot, as [Releasing](#releasing) says.
+only the latest Owner required migration is covered. No scheduled snapshots
+exist. The owner takes the snapshot, as [Releasing](#releasing) says.
 
 **The order.**
 
