@@ -115,8 +115,8 @@ that default is already two, the worker flag changes nothing.
 
 `pnpm verify:gates:e2e` runs the Chromium regression suite in
 `vitest.e2e-liveness.config.ts`. It exercises rejection of a passing spec and a
-browser launch failure, and compares the full run's reported specs with
-Playwright's own discovery. Its
+browser launch failure, and compares the full run's tests with Playwright's own
+discovery by file, line, column, title path and project, counting multiplicity. Its
 fixtures live in `fixtures/e2e-liveness/`. This suite is outside `pnpm gates`,
 which remains runnable without a browser. The full app run has no Vitest test
 timeout: each Playwright spec retains its budget, and the existing 40-minute

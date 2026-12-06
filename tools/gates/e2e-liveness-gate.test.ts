@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  compareTests,
   findLivenessProblems,
+  type ReportSuite,
   type LivenessReport,
   type ReportError,
   type ReportResult,
@@ -43,6 +45,7 @@ const spec = (
   title,
   file: 'health.spec.ts',
   line,
+  column: 5,
   tests: [{ status, results }],
 });
 
@@ -195,5 +198,117 @@ describe('a run that proves nothing', () => {
     expect(findLivenessProblems(alive, 0)).toEqual([
       'the empty page was never requested, so the specs did not run against it.',
     ]);
+  });
+});
+
+type CaseOptions = { readonly line?: number; readonly column?: number; readonly projects?: readonly string[] };
+
+const testCase = (
+  title: string,
+  { line = 10, column = 5, projects = ['chromium'] }: CaseOptions = {},
+): ReportSpec => ({
+  title,
+  file: 'health.spec.ts',
+  line,
+  column,
+  tests: projects.map((projectName) => ({ projectName, status: 'unexpected', results: [] })),
+});
+
+const suitesOf = (...specs: readonly ReportSpec[]): readonly ReportSuite[] => [{ specs, suites: [] }];
+
+const identityOf = (title: string, line: number, column: number, project: string): string =>
+  JSON.stringify(['health.spec.ts', line, column, [title], project]);
+
+describe('comparing collected tests with executed tests', () => {
+  const collected = suitesOf(testCase('a', { line: 10 }), testCase('b', { line: 20 }));
+
+  it('reports no difference between identical reports', () => {
+    expect(compareTests(collected, collected)).toEqual({ missing: [], extra: [] });
+  });
+
+  it('reports a case that did not run as missing', () => {
+    const executed = suitesOf(testCase('a', { line: 10 }));
+
+    expect(compareTests(collected, executed)).toEqual({
+      missing: [{ identity: identityOf('b', 20, 5, 'chromium'), count: 1 }],
+      extra: [],
+    });
+  });
+
+  it('reports a case that was not collected as extra', () => {
+    const executed = suitesOf(
+      testCase('a', { line: 10 }),
+      testCase('b', { line: 20 }),
+      testCase('c', { line: 30 }),
+    );
+
+    expect(compareTests(collected, executed)).toEqual({
+      missing: [],
+      extra: [{ identity: identityOf('c', 30, 5, 'chromium'), count: 1 }],
+    });
+  });
+
+  it('reports a case that ran twice as extra with its surplus count', () => {
+    const executed = suitesOf(
+      testCase('a', { line: 10 }),
+      testCase('a', { line: 10 }),
+      testCase('b', { line: 20 }),
+    );
+
+    expect(compareTests(collected, executed)).toEqual({
+      missing: [],
+      extra: [{ identity: identityOf('a', 10, 5, 'chromium'), count: 1 }],
+    });
+  });
+
+  it('tells apart two cases declared on one line', () => {
+    const both = suitesOf(testCase('a', { column: 3 }), testCase('b', { column: 40 }));
+    const onlyFirst = suitesOf(testCase('a', { column: 3 }));
+
+    expect(compareTests(both, onlyFirst).missing).toEqual([
+      { identity: identityOf('b', 10, 40, 'chromium'), count: 1 },
+    ]);
+  });
+
+  it('reports a parameterised case run once instead of twice as missing once', () => {
+    const twice = suitesOf(testCase('a', { line: 10 }), testCase('a', { line: 10 }));
+    const once = suitesOf(testCase('a', { line: 10 }));
+
+    expect(compareTests(twice, once)).toEqual({
+      missing: [{ identity: identityOf('a', 10, 5, 'chromium'), count: 1 }],
+      extra: [],
+    });
+  });
+
+  it('tells apart the same spec in a different project', () => {
+    const chromium = suitesOf(testCase('a', { projects: ['chromium'] }));
+    const webkit = suitesOf(testCase('a', { projects: ['mobile-webkit'] }));
+
+    expect(compareTests(chromium, webkit)).toEqual({
+      missing: [{ identity: identityOf('a', 10, 5, 'chromium'), count: 1 }],
+      extra: [{ identity: identityOf('a', 10, 5, 'mobile-webkit'), count: 1 }],
+    });
+  });
+
+  it('counts a case in one project and not in another', () => {
+    const both = suitesOf(testCase('a', { projects: ['chromium', 'mobile-webkit'] }));
+    const one = suitesOf(testCase('a', { projects: ['chromium'] }));
+
+    expect(compareTests(both, one).missing).toEqual([
+      { identity: identityOf('a', 10, 5, 'mobile-webkit'), count: 1 },
+    ]);
+  });
+
+  it('tells apart the same title under different describe blocks', () => {
+    const nested = (title: string): ReportSuite[] => [
+      { title, specs: [], suites: [{ title: 'inner', specs: [testCase('a')], suites: [] }] },
+    ];
+
+    const comparison = compareTests(nested('one'), nested('two'));
+
+    expect(comparison.missing).toEqual([
+      { identity: JSON.stringify(['health.spec.ts', 10, 5, ['one', 'inner', 'a'], 'chromium']), count: 1 },
+    ]);
+    expect(comparison.extra).toHaveLength(1);
   });
 });
