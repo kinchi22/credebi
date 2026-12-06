@@ -145,8 +145,6 @@ export const githubTracker: Tracker = {
       gh([
         'issue',
         'create',
-        '--label',
-        'type:task',
         '--title',
         task.title,
         '--body',

@@ -26,7 +26,7 @@ the base branch for your Task and the `gh` commands.
    --reporter=silent`. When it fails, rerun it without the reporter flag to see
    why.
 5. **Build.** Test-first, with the `tdd` Skill. Stay inside the Task. Work you
-   find that it does not cover becomes a new issue, labelled and added as a
+   find that it does not cover becomes a new issue, typed and added as a
    sub-issue of the Feature, and you carry on without it. Before every commit
    and every push, check that `git rev-parse --show-toplevel` is your worktree
    and `git branch --show-current` is your Task's branch. On a mismatch change

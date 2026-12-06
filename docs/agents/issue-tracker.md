@@ -133,7 +133,7 @@ For a Feature whose every criterion the app already meets, the section reads
 `None: the app already meets every criterion.` instead. For a Feature with no
 specs it reads `None: no criterion a spec can state.`
 
-**Publishing tickets** opens each Task labelled `type:task` and sets its Issue Type to Task, adds it as a
+**Publishing tickets** opens each Task, sets its Issue Type to Task, adds it as a
 sub-issue of the Feature, records every blocking edge as a native dependency,
 and sets its Status to Ready, unless it already has a Status past Backlog. The
 Status replaces the `ready-for-agent` label. Then the Feature's Status goes to
@@ -283,9 +283,6 @@ gh issue comment <n> --body "Priority P1: <reason>"
 # Kind if it is a Feature, with the commands above; the project adds it as
 # Backlog, and the command prints the URL, whose last segment is <n>
 gh issue create --title "..." --body "..."
-
-# One-off: set every issue's Type, and every Feature's Kind, from its type:* and kind:* labels
-node tools/tracker.ts migrate-labels
 
 # Set a Status by name (Backlog, Ready, In Progress, In Review, Done); adds the issue to the
 # board when missing. Ready is refused while a field its Issue Type needs is unset
