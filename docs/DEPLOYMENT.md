@@ -478,8 +478,8 @@ forward fix can repair is repaired that way.
 - Within the restore window of the migration: the moment before the damaging migration's
   `Apply migrations` job started. Read it from that job in the release's
   workflow run on GitHub Actions: its start time, which GitHub shows in UTC.
-  Neon's restore picker shows the browser's local time (JST, UTC+9, in the
-  rehearsal), so convert before choosing the point.
+  Neon's restore picker showed local time (JST, UTC+9, in the rehearsal), so
+  convert from UTC before choosing the point.
 - Beyond the window: the manual snapshot, when the migration was Owner required.
 - Otherwise there is none, and the damage is fixed forward only. That is an
   accepted risk while the app has no outside Users, and it is revisited when
@@ -510,12 +510,13 @@ exist. The owner takes the snapshot, as [Releasing](#releasing) says.
    Rollback](#after-an-instant-rollback)).
 
 **Lost writes.** Writes made between the migration and the restore are absent
-from the restored database, whoever made them: a restore also undoes other
-Users' writes after the restore point, as the rehearsal saw. They are recovered
-by hand from the pre-restore branch Neon keeps, and that branch is not deleted
-until that is done.
+from the restored database, whoever made them. They are recovered by hand from
+the pre-restore branch Neon keeps, and that branch is not deleted until that
+is done. Instant restore names it `<branch>_old_<timestamp>`; a snapshot
+restore keeps one too, named `<branch> (old)`.
 
-**After a snapshot restore.** Per Neon's docs, a branch restored from a
+**After a snapshot restore.** Per [Neon's
+docs](https://neon.com/docs/guides/backup-restore), a branch restored from a
 snapshot no longer supports instant restore. The rehearsal could not confirm
 it either way, so assume no instant restore is available afterwards. Taking a
 new manual snapshot stays possible.
@@ -526,8 +527,7 @@ afterwards; the record is on
 [#1113](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451049487)
 and its
 [follow-up](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451057251).
-It found no step that disagreed with Neon. It is rehearsed again only when the
-Neon plan or the procedure changes.
+It is rehearsed again only when the Neon plan or the procedure changes.
 
 ## Local development database
 
