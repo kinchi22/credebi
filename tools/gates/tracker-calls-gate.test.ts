@@ -100,8 +100,8 @@ describe('the tracker calls', () => {
 
   it.each([
     'use --type to filter, or the type of the issue',
-    'gh issue list --label type:task',
-    'gh issue create --label type:task --title x',
+    'gh issue list --label bug',
+    'gh issue create --label bug --title x',
     'gh api repos/o/r/issues/7 -f title=x',
     'node tools/tracker.ts set-type 7 Task',
     'tsc --type-check, a --typeahead flag',
