@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { GhEnv } from '../gh.ts';
 import {
   formatClassification,
+  formatMigration,
   ISSUE_TYPE_NAMES,
   KIND_NAMES,
+  migrateLabels,
   readClassification,
   readStatus,
   setType,
@@ -207,5 +209,164 @@ describe('setting a Kind', () => {
     const { gh, calls } = fakeGh();
     expect(() => { setKind(7, value, { env: appEnv, gh }); }).toThrow(/Agent, Capability, Improvement, Infra, Polish/);
     expect(calls).toEqual([]);
+  });
+});
+
+type Seeded = {
+  readonly number: number;
+  readonly labels: readonly string[];
+  readonly type?: string;
+  readonly kind?: string;
+};
+
+function fakeRepository(seeded: readonly Seeded[]) {
+  const writes: string[] = [];
+  const gh = (args: readonly string[]): string => {
+    if (args[0] === 'issue') {
+      return JSON.stringify(seeded.map(({ number, labels }) => ({ number, labels: labels.map((name) => ({ name })) })));
+    }
+    const number = Number(args.find((arg) => arg.startsWith('number='))?.slice('number='.length));
+    const query = args.find((arg) => arg.startsWith('query='))?.slice('query='.length) ?? '';
+    const found = seeded.find((issue) => issue.number === number);
+    if (query.includes('issueType {')) {
+      const nodes = found?.kind === undefined ? [] : [{ name: found.kind, field: { id: 'IFSS_kgDOAwkTYg' } }];
+      const issueType = found?.type === undefined ? null : { name: found.type };
+      return JSON.stringify({ data: { repository: { issue: { issueType, issueFieldValues: { nodes } } } } });
+    }
+    if (query.includes('issue(number')) return `node-${String(number)}`;
+    writes.push(`${query.includes('updateIssueIssueType') ? 'type' : 'kind'} ${args.find((arg) => arg.startsWith('id=')) ?? ''} ${query}`);
+    return '';
+  };
+  return { gh, writes };
+}
+
+describe('migrating labels', () => {
+  it('sets a Type from its label and a Feature Kind from its capitalised label', () => {
+    const { gh, writes } = fakeRepository([
+      { number: 1, labels: ['type:feature', 'kind:infra'] },
+      { number: 2, labels: ['type:task'] },
+      { number: 3, labels: ['type:bug', 'kind:polish'] },
+    ]);
+    const report = migrateLabels({ env: {}, gh });
+    expect(report).toEqual({ migrated: [1, 2, 3], skipped: 0, problems: [] });
+    expect(writes).toHaveLength(4);
+    expect(writes[0]).toContain('id=node-1');
+    expect(writes[0]).toContain('IT_kwDOAPo8ps4EzDua');
+    expect(writes[1]).toContain('IFSSO_kgDOBVC-ng');
+    expect(writes[2]).toContain('id=node-2');
+    expect(writes[2]).toContain('IT_kwDOAPo8ps4EzDuY');
+    expect(writes[3]).toContain('IT_kwDOAPo8ps4EzDuZ');
+  });
+
+  it('skips an issue whose Type is set, and a Feature whose Kind is set too', () => {
+    const { gh, writes } = fakeRepository([
+      { number: 1, labels: ['type:task'], type: 'Task' },
+      { number: 2, labels: ['type:feature', 'kind:agent'], type: 'Feature', kind: 'Agent' },
+    ]);
+    expect(migrateLabels({ env: {}, gh })).toEqual({ migrated: [], skipped: 2, problems: [] });
+    expect(writes).toEqual([]);
+  });
+
+  it('finishes the Kind of a Feature whose Type is already set, without setting its Type again', () => {
+    const { gh, writes } = fakeRepository([{ number: 5, labels: ['kind:capability'], type: 'Feature' }]);
+    expect(migrateLabels({ env: {}, gh }).migrated).toEqual([5]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('IFSSO_kgDOBVC-nA');
+  });
+
+  it('does not read a Kind label on a Task', () => {
+    const { gh, writes } = fakeRepository([{ number: 4, labels: ['type:task', 'kind:infra'] }]);
+    expect(migrateLabels({ env: {}, gh }).migrated).toEqual([4]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('IT_kwDOAPo8ps4EzDuY');
+  });
+
+  it('reports and changes nothing on an issue with no label, two labels, an unknown label or a Feature without a Kind', () => {
+    const { gh, writes } = fakeRepository([
+      { number: 1, labels: ['bug'] },
+      { number: 2, labels: ['type:task', 'type:bug'] },
+      { number: 3, labels: ['type:docs'] },
+      { number: 4, labels: ['type:feature'] },
+      { number: 5, labels: ['type:feature', 'kind:infra', 'kind:agent'] },
+      { number: 6, labels: ['type:feature', 'kind:other'] },
+    ]);
+    const report = migrateLabels({ env: {}, gh });
+    expect(report.migrated).toEqual([]);
+    expect(report.problems.map((problem) => problem.issue)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(report.problems[0]?.reason).toBe('no type:* label');
+    expect(report.problems[1]?.reason).toBe('2 type:* labels: type:task, type:bug');
+    expect(report.problems[2]?.reason).toBe('type:docs names no option');
+    expect(report.problems[3]?.reason).toBe('no kind:* label');
+    expect(report.problems[4]?.reason).toBe('2 kind:* labels: kind:infra, kind:agent');
+    expect(report.problems[5]?.reason).toBe('kind:other names no option');
+    expect(writes).toEqual([]);
+  });
+
+  it('reports a set Type or Kind that disagrees with its label, changing nothing', () => {
+    const { gh, writes } = fakeRepository([
+      { number: 1, labels: ['type:task'], type: 'Bug' },
+      { number: 2, labels: ['type:feature', 'kind:infra'], type: 'Feature', kind: 'Agent' },
+    ]);
+    const report = migrateLabels({ env: {}, gh });
+    expect(report.migrated).toEqual([]);
+    expect(report.problems).toEqual([
+      { issue: 1, reason: 'Type Bug disagrees with its label Task' },
+      { issue: 2, reason: 'Kind Agent disagrees with its label Infra' },
+    ]);
+    expect(writes).toEqual([]);
+  });
+
+  it('logs each issue as it is migrated or reported, so a stop part-way keeps the evidence', () => {
+    const { gh } = fakeRepository([
+      { number: 1, labels: ['type:feature', 'kind:infra'] },
+      { number: 2, labels: [] },
+    ]);
+    const lines: string[] = [];
+    migrateLabels({ env: {}, gh }, (line) => lines.push(line));
+    expect(lines).toEqual(['#1 migrated: Feature, Infra', '#2 reported: no type:* label']);
+  });
+
+  it('keeps going after a reported issue', () => {
+    const { gh } = fakeRepository([
+      { number: 1, labels: [] },
+      { number: 2, labels: ['type:task'] },
+    ]);
+    const report = migrateLabels({ env: {}, gh });
+    expect(report.migrated).toEqual([2]);
+    expect(report.problems).toHaveLength(1);
+  });
+
+  it('lists every issue, open and closed, with the environment authentication', () => {
+    const calls: Call[] = [];
+    migrateLabels({
+      env: { GH_TOKEN: 'app' },
+      gh: (args, env) => {
+        calls.push({ args, env });
+        return '[]';
+      },
+    });
+    expect(calls[0]?.args).toContain('all');
+    expect(calls[0]?.env['GH_TOKEN']).toBe('app');
+  });
+
+  it('is finished by running it again after it stopped part-way', () => {
+    const { gh, writes } = fakeRepository([
+      { number: 1, labels: ['type:task'], type: 'Task' },
+      { number: 2, labels: ['type:task'] },
+    ]);
+    expect(migrateLabels({ env: {}, gh }).migrated).toEqual([2]);
+    expect(writes).toHaveLength(1);
+  });
+});
+
+describe('formatting a migration', () => {
+  it('prints the counts and each problem by number', () => {
+    expect(formatMigration({ migrated: [1, 2], skipped: 3, problems: [{ issue: 9, reason: 'no type:* label' }] })).toBe(
+      'Migrated 2: #1 #2\nSkipped 3 already migrated.\nReported 1:\n#9: no type:* label',
+    );
+  });
+
+  it('says none when nothing migrated or reported', () => {
+    expect(formatMigration({ migrated: [], skipped: 0, problems: [] })).toBe('Migrated 0: none\nSkipped 0 already migrated.\nReported 0');
   });
 });
