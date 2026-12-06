@@ -207,23 +207,15 @@ node tools/tracker.ts status <n>
 # Read its Issue Type and Kind, each "not set" when unset
 node tools/tracker.ts show <n>
 
-# Set its Issue Type (Feature, Task, Bug); anything else is refused
+# Set its Issue Type (Feature, Task, Bug) or a Feature's Kind (Agent, Capability,
+# Improvement, Infra, Polish); anything else is refused
 node tools/tracker.ts set-type <n> <Feature | Task | Bug>
-
-# Set a Feature's Kind (Agent, Capability, Improvement, Infra, Polish); anything else is refused
 node tools/tracker.ts set-kind <n> <Agent | Capability | Improvement | Infra | Polish>
 
-# Open one, then set its Type; the project adds it as Backlog
+# Open one, then set its Type and, on a Feature, its Kind with the two commands
+# above; the project adds it as Backlog, and the command prints the URL, whose
+# last segment is <n>
 gh issue create --title "..." --body "..."
-node tools/tracker.ts set-type <n> <Feature | Task | Bug>
-
-# Open a Feature, then set its Type and its Kind (Agent, Capability, Improvement, Infra, Polish)
-gh issue create --title "..." --body "..."
-node tools/tracker.ts set-type <n> Feature
-node tools/tracker.ts set-kind <n> <kind>
-
-# Read an issue's Type and Kind, "not set" when one is
-node tools/tracker.ts show <n>
 
 # One-off: set every issue's Type, and every Feature's Kind, from its type:* and kind:* labels
 node tools/tracker.ts migrate-labels

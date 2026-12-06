@@ -278,6 +278,7 @@ describe('migrating labels', () => {
     const { gh, writes } = fakeRepository([{ number: 4, labels: ['type:task', 'kind:infra'] }]);
     expect(migrateLabels({ env: {}, gh }).migrated).toEqual([4]);
     expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('IT_kwDOAPo8ps4EzDuY');
   });
 
   it('reports and changes nothing on an issue with no label, two labels, an unknown label or a Feature without a Kind', () => {
@@ -296,7 +297,33 @@ describe('migrating labels', () => {
     expect(report.problems[1]?.reason).toBe('2 type:* labels: type:task, type:bug');
     expect(report.problems[2]?.reason).toBe('type:docs names no option');
     expect(report.problems[3]?.reason).toBe('no kind:* label');
+    expect(report.problems[4]?.reason).toBe('2 kind:* labels: kind:infra, kind:agent');
+    expect(report.problems[5]?.reason).toBe('kind:other names no option');
     expect(writes).toEqual([]);
+  });
+
+  it('reports a set Type or Kind that disagrees with its label, changing nothing', () => {
+    const { gh, writes } = fakeRepository([
+      { number: 1, labels: ['type:task'], type: 'Bug' },
+      { number: 2, labels: ['type:feature', 'kind:infra'], type: 'Feature', kind: 'Agent' },
+    ]);
+    const report = migrateLabels({ env: {}, gh });
+    expect(report.migrated).toEqual([]);
+    expect(report.problems).toEqual([
+      { issue: 1, reason: 'Type Bug disagrees with its label Task' },
+      { issue: 2, reason: 'Kind Agent disagrees with its label Infra' },
+    ]);
+    expect(writes).toEqual([]);
+  });
+
+  it('logs each issue as it is migrated or reported, so a stop part-way keeps the evidence', () => {
+    const { gh } = fakeRepository([
+      { number: 1, labels: ['type:feature', 'kind:infra'] },
+      { number: 2, labels: [] },
+    ]);
+    const lines: string[] = [];
+    migrateLabels({ env: {}, gh }, (line) => lines.push(line));
+    expect(lines).toEqual(['#1 migrated: Feature, Infra', '#2 reported: no type:* label']);
   });
 
   it('keeps going after a reported issue', () => {

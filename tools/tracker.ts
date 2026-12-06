@@ -207,24 +207,33 @@ export type MigrationReport = {
 
 type ListedIssue = { readonly number: number; readonly labels: readonly { readonly name: string }[] };
 
-function labelsWithPrefix(issue: ListedIssue, prefix: string): readonly string[] {
-  return issue.labels.map((label) => label.name).filter((name) => name.startsWith(prefix));
-}
+type Choice<T> = { readonly value: T; readonly problem?: undefined } | { readonly value?: undefined; readonly problem: string };
 
-function pick<T extends string>(
-  labels: readonly string[],
-  prefix: string,
-  isName: (value: string) => value is T,
-  capitalise: boolean,
-): { readonly value: T } | { readonly problem: string } {
+function fromLabel<T extends string>(issue: ListedIssue, prefix: string, isName: (value: string) => value is T): Choice<T> {
+  const labels = issue.labels.map((label) => label.name).filter((name) => name.startsWith(prefix));
   if (labels.length === 0) return { problem: `no ${prefix}* label` };
   if (labels.length > 1) return { problem: `${String(labels.length)} ${prefix}* labels: ${labels.join(', ')}` };
   const raw = (labels[0] ?? '').slice(prefix.length);
-  const name = capitalise ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
+  const name = raw.charAt(0).toUpperCase() + raw.slice(1);
   return isName(name) ? { value: name } : { problem: `${prefix}${raw} names no option` };
 }
 
-export function migrateLabels(deps: GhDeps): MigrationReport {
+type Plan = { readonly type: IssueTypeName | undefined; readonly kind: KindName | undefined; readonly problems: readonly string[] };
+
+function plan<T extends string>(current: string | undefined, label: Choice<T>, field: string): { readonly set?: T; readonly problems: readonly string[] } {
+  if (current === undefined) return label.problem === undefined ? { set: label.value, problems: [] } : { problems: [label.problem] };
+  if (label.value !== undefined && label.value !== current) return { problems: [`${field} ${current} disagrees with its label ${label.value}`] };
+  return { problems: [] };
+}
+
+function planIssue(issue: ListedIssue, current: Classification): Plan {
+  const type = plan(current.type, fromLabel(issue, 'type:', isIssueTypeName), 'Type');
+  const isFeature = (current.type ?? type.set) === 'Feature';
+  const kind = isFeature ? plan(current.kind, fromLabel(issue, 'kind:', isKindName), 'Kind') : { problems: [] };
+  return { type: type.set, kind: 'set' in kind ? kind.set : undefined, problems: [...type.problems, ...kind.problems] };
+}
+
+export function migrateLabels(deps: GhDeps, log: (line: string) => void = () => undefined): MigrationReport {
   const listed = deps.gh(
     ['issue', 'list', '--repo', `${PROJECT.owner}/${PROJECT.repository}`, '--state', 'all', '--limit', '5000', '--json', 'number,labels'],
     deps.env,
@@ -234,22 +243,19 @@ export function migrateLabels(deps: GhDeps): MigrationReport {
   const problems: { issue: number; reason: string }[] = [];
   let skipped = 0;
   for (const issue of issues) {
-    const current = readClassification(issue.number, deps);
-    const typeFromLabel = current.type === undefined ? pick(labelsWithPrefix(issue, 'type:'), 'type:', isIssueTypeName, true) : undefined;
-    const type = current.type ?? (typeFromLabel !== undefined && 'value' in typeFromLabel ? typeFromLabel.value : undefined);
-    const kindFromLabel = type === 'Feature' && current.kind === undefined ? pick(labelsWithPrefix(issue, 'kind:'), 'kind:', isKindName, true) : undefined;
-    const found = [typeFromLabel, kindFromLabel].flatMap((choice) => (choice !== undefined && 'problem' in choice ? [choice.problem] : []));
+    const { type, kind, problems: found } = planIssue(issue, readClassification(issue.number, deps));
     if (found.length > 0) {
-      problems.push({ issue: issue.number, reason: found.join('; ') });
-      continue;
-    }
-    if (typeFromLabel === undefined && kindFromLabel === undefined) {
+      const reason = found.join('; ');
+      problems.push({ issue: issue.number, reason });
+      log(`#${String(issue.number)} reported: ${reason}`);
+    } else if (type === undefined && kind === undefined) {
       skipped += 1;
-      continue;
+    } else {
+      if (type !== undefined) setType(issue.number, type, deps);
+      if (kind !== undefined) setKind(issue.number, kind, deps);
+      migrated.push(issue.number);
+      log(`#${String(issue.number)} migrated: ${[type, kind].filter((value) => value !== undefined).join(', ')}`);
     }
-    if (typeFromLabel !== undefined && 'value' in typeFromLabel) setType(issue.number, typeFromLabel.value, deps);
-    if (kindFromLabel !== undefined && 'value' in kindFromLabel) setKind(issue.number, kindFromLabel.value, deps);
-    migrated.push(issue.number);
   }
   return { migrated, skipped, problems };
 }
@@ -274,7 +280,7 @@ if (import.meta.main) {
   const [command, rawIssue, rawValue] = process.argv.slice(2);
   if (command === 'migrate-labels' && rawIssue === undefined) {
     try {
-      console.log(formatMigration(migrateLabels(processGh)));
+      console.log(formatMigration(migrateLabels(processGh, console.log)));
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exit(1);
