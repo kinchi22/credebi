@@ -2,20 +2,20 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BOARD_CALLS_ALLOWED_IN,
-  BOARD_RULE_SENTENCE,
-  findBoardCallProblems,
+  TRACKER_CALLS_ALLOWED_IN,
+  TRACKER_RULE_SENTENCE,
+  findTrackerCallProblems,
   ISSUE_TRACKER_GUIDE,
-} from './board-calls';
+} from './tracker-calls';
 import type { DocFile } from './agents-shape';
 import { REPO_ROOT, runGate } from './run-gate';
 
 const file = (filePath: string, content: string): DocFile => ({ path: filePath, content });
 
-const guide = file(ISSUE_TRACKER_GUIDE, BOARD_RULE_SENTENCE);
+const guide = file(ISSUE_TRACKER_GUIDE, TRACKER_RULE_SENTENCE);
 
 const scan = (...files: readonly DocFile[]): readonly string[] =>
-  findBoardCallProblems([guide, ...files]);
+  findTrackerCallProblems([guide, ...files]);
 
 const trackedTextFiles = (): readonly DocFile[] => {
   const run = runGate('git', ['ls-files', '-z'], REPO_ROOT);
@@ -27,7 +27,7 @@ const trackedTextFiles = (): readonly DocFile[] => {
     .map((name) => file(name, readFileSync(path.join(REPO_ROOT, name), 'utf8')));
 };
 
-describe('the board calls', () => {
+describe('the tracker calls', () => {
   it.each([
     ['gh project', 'run: gh project item-list'],
     ['gh project', 'gh   project item-list'],
@@ -68,16 +68,16 @@ describe('the board calls', () => {
   });
 
   it('reports a scan holding only files that are not text as broken', () => {
-    expect(findBoardCallProblems([file('logo.png', '\0gh project')])[0]).toContain(
+    expect(findTrackerCallProblems([file('logo.png', '\0gh project')])[0]).toContain(
       'scan is broken',
     );
   });
 
   it('reports the rule sentence missing when the guide is not in the file list', () => {
-    const problems = findBoardCallProblems([file('a.ts', 'ok')]);
+    const problems = findTrackerCallProblems([file('a.ts', 'ok')]);
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain(BOARD_RULE_SENTENCE);
+    expect(problems[0]).toContain(TRACKER_RULE_SENTENCE);
     expect(problems[0]).toContain('was not found');
   });
 
@@ -85,23 +85,23 @@ describe('the board calls', () => {
     expect(scan(file('a.ts', 'the project, a projection'))).toEqual([]);
   });
 
-  it.each(BOARD_CALLS_ALLOWED_IN)('does not report %s', (allowed) => {
+  it.each(TRACKER_CALLS_ALLOWED_IN)('does not report %s', (allowed) => {
     expect(
       scan(file(allowed, "gh project projectV2 projectItems 'project',")),
     ).toEqual([]);
   });
 
   it('passes the guide holding only the rule sentence, wrapped at any width', () => {
-    const wrapped = BOARD_RULE_SENTENCE.replaceAll(' ', '\n');
+    const wrapped = TRACKER_RULE_SENTENCE.replaceAll(' ', '\n');
 
-    expect(findBoardCallProblems([file(ISSUE_TRACKER_GUIDE, `intro\n\n${wrapped}\n`)])).toEqual(
+    expect(findTrackerCallProblems([file(ISSUE_TRACKER_GUIDE, `intro\n\n${wrapped}\n`)])).toEqual(
       [],
     );
   });
 
-  it('reports a board command elsewhere in the guide', () => {
-    const problems = findBoardCallProblems([
-      file(ISSUE_TRACKER_GUIDE, `${BOARD_RULE_SENTENCE}\n\ngh project item-list\n`),
+  it('reports a project command elsewhere in the guide', () => {
+    const problems = findTrackerCallProblems([
+      file(ISSUE_TRACKER_GUIDE, `${TRACKER_RULE_SENTENCE}\n\ngh project item-list\n`),
     ]);
 
     expect(problems).toHaveLength(1);
@@ -110,14 +110,14 @@ describe('the board calls', () => {
   });
 
   it('reports a guide without the rule sentence, naming the sentence', () => {
-    const problems = findBoardCallProblems([file(ISSUE_TRACKER_GUIDE, 'nothing here\n')]);
+    const problems = findTrackerCallProblems([file(ISSUE_TRACKER_GUIDE, 'nothing here\n')]);
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain(BOARD_RULE_SENTENCE);
+    expect(problems[0]).toContain(TRACKER_RULE_SENTENCE);
   });
 
   it('reports an empty file list as a broken scan', () => {
-    const problems = findBoardCallProblems([]);
+    const problems = findTrackerCallProblems([]);
 
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('scan is broken');
@@ -127,6 +127,6 @@ describe('the board calls', () => {
     const files = trackedTextFiles();
 
     expect(files.length).toBeGreaterThan(0);
-    expect(findBoardCallProblems(files)).toEqual([]);
+    expect(findTrackerCallProblems(files)).toEqual([]);
   });
 });

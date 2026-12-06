@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GhEnv } from '../gh.ts';
-import { readStatus, setStatus, STATUS_NAMES, type StatusName } from '../board';
+import { readStatus, setStatus, STATUS_NAMES, type StatusName } from '../tracker';
 
 type Call = { readonly args: readonly string[]; readonly env: GhEnv };
 

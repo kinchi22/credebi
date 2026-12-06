@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGh } from './gh.ts';
-import { processBoard, readStatus, setStatus } from './board.ts';
+import { processTracker, readStatus, setStatus } from './tracker.ts';
 
 export type Blocker = string | number;
 
@@ -170,9 +170,9 @@ export const githubTracker: Tracker = {
       `issue_id=${databaseId(blocker)}`,
     ]);
   },
-  status: (issue) => readStatus(issue, processBoard),
+  status: (issue) => readStatus(issue, processTracker),
   setReady: (issue) => {
-    setStatus(issue, 'Ready', processBoard);
+    setStatus(issue, 'Ready', processTracker);
   },
 };
 

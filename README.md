@@ -291,7 +291,7 @@ readiness is the board's `Status` field rather than a triage label -- see
 `docs/agents/issue-tracker.md`, which says the Status replaces the
 `ready-for-agent` label.
 
-The project board is read and written only through `tools/board.ts`, which
+The project board is read and written only through the tracker tool, `tools/tracker.ts`, which
 takes its token from `BOARD_TOKEN` and nothing else. The token is the owner's
 own, because a GitHub App can be granted an organisation's projects but not a
 user's: a classic personal access token with the `project` and `read:org` scopes
