@@ -11,6 +11,7 @@
 **Amended:** 2026-12-06, PR #1196
 **Amended:** 2026-12-06, PR #1197
 **Amended:** 2026-12-06, PR #1203
+**Amended:** 2026-12-07, PR #1205
 
 ## Problem
 
@@ -107,6 +108,23 @@ with deliberate breakages as inputs in `tools/gates/e2e-liveness-gate.test.ts`.
 `Gate liveness` is required by both rulesets and runs on every pull request, so a
 spec that asserts nothing is caught on the pull request that lands it on a
 milestone, while the owner is reviewing it.
+
+**`Gate liveness` is an aggregate over parallel jobs.** The required name stays
+on one job, `liveness-union`, so the rulesets need no change. It needs every
+other job of the gate, never skips (`if: always()`), downloads the evidence of
+every leg, runs `pnpm verify:gates:e2e:union` on the same commit, and fails
+unless the plan, the fixture job and every leg succeeded and the union returns
+no problems. The other jobs are `liveness-plan`, which sets the shard count in
+one place (`LIVENESS_SHARDS`, initially four) and emits the matrix;
+`liveness-fixtures`, which runs the fixture and shape gates, the server-only
+build, mutation threshold, migration drift and migration upgrade fixtures one
+after another because some probes edit source files in place; and
+`liveness-shard`, one matrix leg per shard, which runs the empty-page specs for
+its shard and uploads its evidence whatever its outcome. A cancelled, failed,
+timed-out or skipped job, or a missing evidence file, fails the aggregate. The
+Markdown-only classification, with its fail-closed fallback, applies to every
+step each job inherited from the single job it replaces. This is the pattern
+`E2E build` uses for its strict shards.
 
 **One shard at a time, and the union judged apart.** `E2E_LIVENESS_SHARD=i/N`
 makes the command pass `--shard=i/N` to Playwright and apply every rule above to

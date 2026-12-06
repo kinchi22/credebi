@@ -596,8 +596,9 @@ needs the owner. Rulesets are repository settings rather than files, so no gate
 here checks them.
 
 A green suite does not prove a spec asserts anything, so `Gate liveness`, which
-runs on every pull request, runs the specs against an empty page and fails
-unless each one fails on a line of its own. A spec that asserts nothing is
+runs on every pull request, runs the specs against an empty page, in parallel
+shards whose union it judges, and fails unless each one fails on a line of its
+own. A spec that asserts nothing is
 caught on the pull request that lands it, on the milestone or on `main`.
 
 This is what "one PR per acceptance criterion" in `AGENTS.md` now means: one
@@ -633,7 +634,11 @@ hooks and waits outside the action timeout can still consume that budget in
 two-second assertion timeout (`E2E_LIVENESS_EXPECT_TIMEOUT`); test timeouts
 retain their normal budgets. It can run one shard (`E2E_LIVENESS_SHARD=i/N`,
 evidence in `E2E_LIVENESS_EVIDENCE`), and `pnpm verify:gates:e2e:union`
-judges the union of the shards against the collected inventory. ADR-0006.
+judges the union of the shards against the collected inventory. In CI,
+`Gate liveness` is the aggregate job over a plan that sets the shard count
+(`LIVENESS_SHARDS`), a fixtures job and one leg per shard; it needs them all,
+never skips, and fails unless each succeeded and the union of the evidence of
+every leg holds. ADR-0006.
 
 ## How a release reaches Production
 

@@ -149,8 +149,8 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
     }
   });
 
-  it('keeps Gate liveness running and its shape gates unconditional', () => {
-    const job = jobBlock(ci, 'gate-liveness');
+  it('keeps the Gate liveness fixtures running and their shape gates unconditional', () => {
+    const job = jobBlock(ci, 'liveness-fixtures');
 
     expect(job).toContain('needs: classify\n');
     expect(job).toContain('if: ${{ !cancelled() }}\n');
@@ -162,14 +162,20 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
     'server-only build fixture',
     'Mutation threshold fixture',
     'Migration drift fixture',
-    'Install Playwright browsers',
-    'E2E specs fail against an empty page',
-  ])('skips the Gate liveness step %s', (name) => {
-    expect(skipsOnMarkdownOnly(stepBlock(jobBlock(ci, 'gate-liveness'), name))).toBe(true);
+    'Migration upgrade fixture',
+  ])('skips the Gate liveness fixtures step %s', (name) => {
+    expect(skipsOnMarkdownOnly(stepBlock(jobBlock(ci, 'liveness-fixtures'), name))).toBe(true);
   });
 
+  it.each(['Install Playwright browsers', 'E2E specs fail against an empty page'])(
+    'skips the Gate liveness shard step %s',
+    (name) => {
+      expect(skipsOnMarkdownOnly(stepBlock(jobBlock(ci, 'liveness-shard'), name))).toBe(true);
+    },
+  );
+
   it('installs Playwright through the step that is skipped', () => {
-    expect(stepBlock(jobBlock(ci, 'gate-liveness'), 'Install Playwright browsers')).toContain(
+    expect(stepBlock(jobBlock(ci, 'liveness-shard'), 'Install Playwright browsers')).toContain(
       'run: pnpm exec playwright install --with-deps chromium webkit\n',
     );
   });

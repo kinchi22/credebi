@@ -206,7 +206,8 @@ pnpm verify:gates:migration  # migration drift, via an unmigrated schema change
 pnpm verify:gates:e2e        # every E2E spec fails against an empty page (needs chromium)
 ```
 
-They run in CI on every PR. See `fixtures/README.md`.
+They run in CI on every PR, under the one required check `Gate liveness`, which
+aggregates a fixtures job and the shard legs of the E2E liveness run. See `fixtures/README.md`.
 
 ## Supply chain
 
