@@ -144,6 +144,15 @@ Markdown-only pull request is the exception; the term in
 If a gate fails in a way that looks wrong, the gate is probably right. Do not
 weaken a rule to make a change pass without saying so explicitly in the PR.
 
+Write every pull request body with the `pr` Skill, opening or rewriting it.
+Its three sections -- Summary, Evidence, Merge Danger -- are always there, in
+that order, and nothing replaces one of them. Anything else the pull request
+should record, required or not -- the gates, a mutation score, review
+follow-ups, notes, `Closes #<n>` -- goes in sections of its own after Merge
+Danger, as many as it needs. Where a Harness can refuse the command that writes
+a body before the Skill has run, it does; `docs/agents/harnesses.md` says
+where.
+
 ## Things that will bite you
 
 - Element patterns in `packages/config/eslint/boundaries.mjs` match **folders**.
