@@ -86,3 +86,11 @@ When the Driver sends review findings, fix them on the same branch, run the
 gates again, and judge Markdown-only again before pushing: when the fix changed
 it, correct the body's gate sentence. Push, and return the number again, the
 same way.
+
+## Merging the base
+
+When your prompt names a pull request to merge the base into, you do not build
+a Task. Work on that pull request's branch: `git fetch origin`, check the branch
+out, merge `origin/<base>`, and resolve each conflict. Never rebase and never
+force-push, so the reviewed head stays in the history. Run `pnpm gates:local`,
+push, and return the pull request number once its required checks finish.

@@ -26,22 +26,27 @@ In Progress.
 
 ## The loop
 
-Build frontier Tasks in parallel, up to three Implementers running at once, per
-Driver, on either Harness and for every base branch. Each is in an Agent
-worktree of its own, made as `docs/agents/harnesses.md` says, whether or not any
-other session is using the repository's primary tree: isolation never depends on
-your judging whether it is busy. You make no judgement of conflict risk, of any
-kind, not even for Tasks that name the same file: order comes only from native
-blocking edges, which the frontier already honours. A conflict is resolved when
-a pull request brings in a base that moved under it (step 7). The gates share
-nothing, which is why a worktree is enough: `pnpm test:integration` starts a throwaway Postgres of its
+Build frontier Tasks in parallel, up to three in flight per Driver, on either
+Harness and for every base branch. A Task is in flight from its dispatch until
+its pull request merges or the Task stops, so a pull request waiting on review or
+checks holds its slot. On Codex, one Driver per clone holds, and that Driver may
+run three delegated runs at once. Each Task is in an Agent worktree of its own,
+made as `docs/agents/harnesses.md` says, whether or not any other session is
+using the repository's primary tree: isolation never depends on your judging
+whether it is busy. You make no judgement of conflict risk, of any kind, not
+even for Tasks that name the same file: order comes only from native blocking
+edges, which the frontier already honours. A conflict is resolved when a pull
+request brings in a base that moved under it (step 7). The gates share nothing,
+which is why a worktree is enough: `pnpm test:integration` starts a throwaway
+Postgres of its
 own through testcontainers, on a port it picks
 (`tools/integration/postgres-container.ts`); the container in
 `docker-compose.yml` is the development database and no gate touches it.
 `db:drift` and `db:check` read files and never connect.
 
 Each Agent worktree is removed once its pull request has merged. When a loop
-resumes, expect several live Agent worktrees, and list the worktrees with `git worktree list --porcelain` and consider
+resumes, expect several Agent worktrees, each with an open pull request or none
+yet, and list them with `git worktree list --porcelain`, considering
 only those under the two directories `docs/agents/harnesses.md` names for an
 Agent worktree: never the primary tree, never one made by other tooling. Map
 each to its pull request through the branch checked out there (`gh pr list
@@ -70,11 +75,11 @@ local branches are deleted as that file says. Uncommitted changes and unpushed
 commits go with it, without asking, as an Agent worktree is defined in
 `docs/agents/harnesses.md`.
 
-1. **Pick.** Take frontier Tasks, specs first, until three Implementers are
-   running. When one finishes and frees a slot, fill it with the next frontier
-   Task. An empty frontier with no Task running is a stop; with Tasks running,
-   wait for them.
-2. **Build.** Dispatch an Implementer Subagent for each picked Task into a new Agent worktree, from
+1. **Pick.** Take frontier Tasks, specs first, until three are in flight. A
+   freed slot is filled with the next frontier Task. An empty frontier with no
+   Task in flight is a stop; with Tasks in flight, wait for them.
+2. **Build.** Dispatch an Implementer Subagent for each picked Task into a new
+   Agent worktree, from
    the `implementer` Agent definition, with the prompt: "Implement
    issue #<n>. Follow `docs/agents/skills/implement-issue-implementer.md`." Pass
    nothing else; the issue is the brief, and the worktree is how it is
@@ -110,9 +115,12 @@ commits go with it, without asking, as an Agent worktree is defined in
      `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
      looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
      A round whose only new commits since the recorded head are base merges
-     with an empty `git show --remerge-diff <merge>` is skipped and not counted:
-     wait for the required checks and merge. A base merge that resolved a
-     conflict is reviewed as a later round of this step.
+     with an empty `git show --remerge-diff <merge>` is skipped and not counted.
+     A base merge that resolved a conflict is reviewed as a later round of this
+     step. `gh pr update-branch` makes its merge on GitHub, so read the delta
+     from `origin/<branch>` after `git fetch origin`, and bring the
+     Implementer's worktree level with `git pull --ff-only` before sending it
+     anything.
      The Driver finds each merge of the base since the recorded head with
      `git log --merges --first-parent <recorded>..HEAD` and names every one in
      the prompt. The reviewer reviews the Task's own changes on either side of
@@ -187,20 +195,26 @@ commits go with it, without asking, as an Agent worktree is defined in
    Link each from the review comment.
 7. **Merge.** Wait for the required checks (`gh pr checks <pr> --watch
    --required`). Pull requests merge in the order they pass review with green
-   required checks. Green, with no escalation and no owned path in the diff, merge
-   it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
+   required checks. Green, with no escalation and no owned path in the diff,
+   merge it: `gh pr merge <pr> --squash`. A milestone's first specs pull request
    merges the same way, after a passing review and green required checks. A
    Spec correction waits for the owner. Only once the merge has succeeded,
    remove the Agent worktree and its local branches as
    `docs/agents/harnesses.md` says; a failed merge leaves the worktree for step
-   5. When a merge into a milestone leaves a sibling's open pull request into
-   that milestone behind, bring the base into it with `gh pr update-branch
-   <pr>`: it merges and never rebases, so the reviewed head stays. A conflict
-   goes to the Implementer as in step 3: the same Subagent when it still runs,
-   otherwise a fresh Implementer into a new Agent worktree. Pull requests into
-   `main` need no update, since `main` requires no up-to-date branch. An escalation, an owned path, a Spec correction, or a pull request into
+   5. An escalation, an owned path, a Spec correction, or a pull request into
    `main`, waits for the owner: that is a stop. Report its `## Needs owner`
    section, not the diff.
+
+   After a merge into a milestone, each sibling's open pull request into it that
+   fell behind gets the base with `gh pr update-branch <pr>`, which merges and
+   never rebases, so the reviewed head stays. The updated pull request then
+   goes through step 4's skip rule before it merges. A conflict goes to the
+   Implementer: the same Subagent when it still runs, sent "Merge
+   `origin/<base>` into pull request #<pr>'s branch and resolve it. Follow
+   `docs/agents/skills/implement-issue-implementer.md`, section Merging the base."
+   Otherwise a fresh Implementer into a new Agent worktree, with that same
+   prompt. Pull requests into `main` need no update, since `main` requires no
+   up-to-date branch.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
