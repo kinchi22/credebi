@@ -12,6 +12,7 @@
 **Amended:** 2026-12-06, PR #1197
 **Amended:** 2026-12-06, PR #1203
 **Amended:** 2026-12-07, PR #1206
+**Amended:** 2026-12-07, PR #1221
 
 ## Problem
 
@@ -115,7 +116,8 @@ other job of the gate, never skips (`if: always()`), downloads the evidence of
 every leg, runs `pnpm verify:gates:e2e:union` on the same commit, and fails
 unless the plan, the fixture job and every leg succeeded and the union returns
 no problems. The other jobs are `liveness-plan`, which sets the shard count in
-one place (`LIVENESS_SHARDS`, initially four) and emits the matrix;
+one place (`LIVENESS_SHARDS`, four, as measured in the Consequences) and
+emits the matrix;
 `liveness-fixtures`, which runs the fixture and shape gates, the server-only
 build, mutation threshold, migration drift and migration upgrade fixtures one
 after another because some probes edit source files in place; and
@@ -212,6 +214,33 @@ one configuration is about 150 seconds (466 to 611 at 4 workers and 2 s), the
 and all 45 jobs ran together under queue contention. The job fell from about 20
 to about 11.5 minutes. The five-minute target is not met; further reduction
 needs sharding.
+
+Sharded on standard `ubuntu-latest` runners (#1202): two and four shards, each
+five times, as the full pipeline of fixtures job, shard legs and union job, run
+one after another. Medians over five runs, in seconds:
+
+| Shards | Slowest leg's liveness step | Wall clock | Runner minutes |
+| ------ | --------------------------- | ---------- | -------------- |
+| 2 | 322 | 433 (406 to 454) | 14.7 |
+| 4 | 163 | 274 (252 to 293) | 16.9 |
+
+Medians of the other parts, in seconds, two shards and four: queue 20 and 4,
+runner preparation 67 and 73, fixtures job 143 and 146, union job 30 and 22,
+and the union job's own wait for a runner 3 and 2 (17 to 19 in two of the ten
+runs). The per-run data is in the comment on #1188.
+
+Two shards missed five minutes in all five runs; four met it in all five, and
+every job passed in every run. Four is therefore the shard count
+(`LIVENESS_SHARDS`). Against the single tuned job (about 11.5 minutes and 11.5
+runner minutes), `Gate liveness` takes about 4.6 minutes and uses about 5 more
+runner minutes.
+
+Measured peaks of concurrent jobs: 3 for one pipeline of two shards and 5 for
+four; 6 and 10 for two such pipelines started together; 13 for one whole pull
+request with four shards, counted from the jobs of the CI and `E2E build` runs
+of #1206. Estimated, not observed: two whole pull requests at once would demand
+26 jobs with four shards and 22 with two, above the account's limit of 20, so
+some jobs would wait.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and
