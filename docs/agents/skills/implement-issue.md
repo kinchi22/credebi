@@ -201,9 +201,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    Spec correction waits for the owner. Only once the merge has succeeded,
    remove the Agent worktree and its local branches as
    `docs/agents/harnesses.md` says; a failed merge leaves the worktree for step
-   5. An escalation, an owned path, a Spec correction, or a pull request into
-   `main`, waits for the owner: that is a stop. Report its `## Needs owner`
-   section, not the diff.
+   5. An escalation, an owned path or a Spec correction waits for the owner:
+   that is a stop. A pull request into `main` waits for the owner's approval
+   too, as Stops says. Report its `## Needs owner` section, not
+   the diff.
 
    After a merge into a milestone, each sibling's open pull request into it that
    fell behind gets the base with `gh pr update-branch <pr>`, which merges and
@@ -239,11 +240,13 @@ commits go with it, without asking, as an Agent worktree is defined in
 A stop on one Task stops new dispatches. Running Tasks continue to their own
 merge or stop, and you report once all have, where the Feature stands, naming
 every stop, its `## Needs owner` section and every Agent worktree left in place
-with its path. Stop when:
+with its path. A pull request into `main` waiting for the owner's approval is
+not a stop: its Task stays in flight and counts toward the limit until it
+merges, and you keep filling free slots. Stop when:
 
-- **A pull request needs the owner**: an escalation, a Spec correction, a
-  migration, or anything into `main`. Name it and what they are approving, as
-  its `## Needs owner` section says.
+- **A pull request needs the owner**: an escalation, a Spec correction or a
+  migration. Name it and what they are approving, as its `## Needs owner`
+  section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/migration-regeneration.md`).
