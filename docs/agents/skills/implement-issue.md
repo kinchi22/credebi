@@ -206,31 +206,40 @@ commits go with it, without asking, as an Agent worktree is defined in
    into a milestone waits for the owner: that is a stop. Report its
    `## Needs owner` section, not the diff.
 
-   **Bring the base in.** Only the pull request into a milestone that holds the
-   Merge turn (`docs/agents/harnesses.md`) is brought up to date. A sibling's
-   merge touches no other open pull request, so no Implementer's remote branch
-   moves under it. The turn goes to the first pull request that has passed
-   review with green required checks and none holds it. Run `git fetch origin`,
-   and when `git merge-base --is-ancestor origin/<base> origin/<branch>` fails,
-   run `gh pr update-branch <pr>`, which merges the base and never rebases.
-   When it succeeds the pull request merges as above. A pull request into
-   `main` needs no update, since `main` requires no up-to-date branch, and
-   holds no Merge turn. The turn is held until the pull request merges, the
-   update conflicts, or a required check turns red after the update:
+   **Bring the base in.** The Merge turn (`docs/agents/harnesses.md`) is how a
+   pull request into a milestone is brought up to date, and a pull request into
+   `main` needs no update, since `main` requires no up-to-date branch. A
+   sibling's merge touches no other open pull request, so no Implementer's
+   remote branch moves under it.
+   - **Order.** A pull request is in the order from the comment of the review
+     it passed until it merges or leaves the order, and its place is the time
+     of that comment, so a resumed loop rebuilds the order and the holder from
+     GitHub alone: the holder is the first in the order whose required checks
+     are green or still running. A pull request that waits for the owner is
+     not in the order while it waits, and once the owner approves it takes its
+     place at the end.
+   - **Holder.** Run `git fetch origin`, and when
+     `git merge-base --is-ancestor origin/<base> origin/<branch>` fails, run
+     `gh pr update-branch <pr>`, which merges the base and never rebases. When
+     the merge fails because the base moved again after the update, bring the
+     base in again while the pull request still holds the turn. The turn is
+     held until the pull request merges, the update conflicts, or a required
+     check turns red after the update.
    - **Clean update.** It is a skipped round of step 4, so the required checks
      run again and the merge follows.
    - **Conflict.** The pull request gives up the turn. Remove the old Agent
      worktree as `docs/agents/harnesses.md` says for removal, keeping the remote
      branch, and dispatch a fresh Implementer into a new Agent worktree, with
      the prompt: "Merge the base into pull request #<pr>. Follow
-     `docs/agents/skills/implement-issue-implementer.md`." Whether a Subagent
-     could still be continued never decides this. The merge that resolved the
-     conflict is reviewed as a later round of step 4, and once it passes with
-     green required checks the pull request rejoins the end of the line.
-   - **Red check after a clean update.** The pull request gives up the turn and
-     the failure goes to the Implementer by the route step 5 gives review
-     findings. The round is not counted as a review, and the fix is reviewed in
-     the next round.
+     `docs/agents/skills/implement-issue-implementer.md`." The merge that
+     resolved the conflict is reviewed as a later round of step 4, and the pull
+     request takes its place at the end of the order once that review passes
+     with green required checks.
+   - **Red check after a clean update.** The pull request gives up the
+     turn. Send the failing checks to the same Subagent as step 5 does review
+     findings, and dispatch a fresh Implementer into a new Agent worktree as step 3 does
+     when its worktree is gone. The review count is unchanged, and the fix is
+     reviewed in the next round.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;

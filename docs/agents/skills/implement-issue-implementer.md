@@ -89,20 +89,20 @@ review findings or red checks, first run `git fetch origin` and
 `git merge --ff-only origin/<branch>`, since the remote branch may be ahead of
 yours.
 
-When the Driver sends review findings or red checks, fix them on the same branch, run the
-gates again, and judge Markdown-only again before pushing: when the fix changed
-it, correct the body's gate sentence. Push, and return the number again, the
-same way.
+When the Driver sends review findings or red checks, fix them on the same
+branch, run the gates again, and judge Markdown-only again before pushing: when
+the fix changed it, correct the body's gate sentence. Push, and return the
+number again, the same way.
 
 ## A base merge
 
 When the Driver sends a base merge, you are a fresh Implementer in a new Agent
 worktree, its prompt names a pull request, and this section alone is your brief,
 with the check of step 5 and the return of step 10 it cites. The pull request's
-branch conflicts with its moved base. Work on that branch, checked out normally
-and never detached. Read it with `gh pr view <pr> --json headRefName,baseRefName`,
-run `git fetch origin`, and check it out tracking `origin` with
-`git switch --track origin/<headRefName>`.
+branch conflicts with its moved base. Never rebase and never force-push. Work
+on that branch, checked out normally and never detached. Read it with
+`gh pr view <pr> --json headRefName,baseRefName`, run `git fetch origin`, and
+check it out tracking `origin` with `git switch --track origin/<headRefName>`.
 
 1. `git merge origin/<baseRefName>`, resolve every conflict, and commit the
    merge.
