@@ -20,14 +20,16 @@ name: E2E build
 # the ground that nobody reads it, and the answer is the reader, written into
 # `/implement-issue`'s loop.
 #
-# That advisory run is two matrix legs, the existing specs and the Feature
-# specs, each through `pnpm test:e2e:advisory`. How the command splits them, and
-# what each leg's budget, history, empty group and report mean, is in
-# `docs/ARCHITECTURE.md`, "How a criterion ships".
+# That advisory run is five matrix legs: the existing specs in four shards, and
+# the Feature specs, each through `pnpm test:e2e:advisory`. A shard runs its
+# share and judges nothing; `e2e-build-result` merges the shards' blob reports
+# and judges them, under the name `E2E build (advisory, existing specs)`. How the
+# command splits the groups, and what each leg's budget, history, empty group
+# and report mean, is in `docs/ARCHITECTURE.md`, "How a criterion ships".
 #
 # Each leg reports under a name of its own, `E2E build (advisory, existing
-# specs)` and `E2E build (advisory, Feature specs)`, which is what the `name:`
-# expression on the job below produces. The `main` ruleset requires `E2E build`
+# specs, shard n/4)` and `E2E build (advisory, Feature specs)`, which is what
+# the `name:` expression on the job below produces. The `main` ruleset requires `E2E build`
 # by name, and a required check's name has to mean one thing: GitHub's "About
 # protected branches" says to keep job names unique across workflows, because a
 # shared name "can cause ambiguous status check results and block pull requests
@@ -101,7 +103,7 @@ jobs:
     needs: classify
     if: ${{ !cancelled() }}
     name: ${{ matrix.suite == 'existing'
-      && 'E2E build (advisory, existing specs)'
+      && format('E2E build (advisory, existing specs, shard {0}/4)', matrix.shard)
       || matrix.suite == 'feature'
       && 'E2E build (advisory, Feature specs)'
       || format('E2E build (shard {0}/4)', matrix.shard) }}
@@ -116,7 +118,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event_name == 'push'
           && startsWith(github.ref, 'refs/heads/milestone/')
-          && '[{"suite":"existing"}, {"suite":"feature"}]'
+          && '[{"suite":"existing","shard":1}, {"suite":"existing","shard":2}, {"suite":"existing","shard":3}, {"suite":"existing","shard":4}, {"suite":"feature"}]'
           || github.event_name == 'pull_request'
           && startsWith(github.base_ref, 'milestone/')
           && '[{"suite":"feature"}]'
@@ -216,7 +218,7 @@ jobs:
       - name: Find the baseline report
         id: baseline
         continue-on-error: true
-        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && github.event_name == 'pull_request' && matrix.suite != 'strict' }}
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && github.event_name == 'pull_request' && matrix.suite == 'feature' }}
         run: |
           echo "BASELINE=$RUNNER_TEMP/baseline/report.json" >> "$GITHUB_ENV"
           node tools/find-advisory-baseline.ts "$BASE_REF" "$RUNNER_TEMP/baseline"
@@ -226,11 +228,28 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
 
+      # An existing-specs shard runs its share of the selection through
+      # Playwright's `--shard`, judges nothing and writes a blob report. The
+      # command stops Playwright at 15 minutes, this step at 17 and the job at
+      # 20, so a shard that runs out of time still leaves its report.
+      - name: 7. test:e2e:advisory (existing shard)
+        id: shard
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'existing' }}
+        timeout-minutes: 17
+        run: pnpm test:e2e:advisory existing --shard "$SHARD/4" --base origin/main
+        env:
+          SHARD: ${{ matrix.shard }}
+          DATABASE_URL: postgres://e2e:e2e@127.0.0.1:5432/e2e
+          AUTH_TEST_LOGIN: '1'
+          E2E_SECTION_FAULTS: '1'
+          GOOGLE_CLIENT_ID: e2e-build-placeholder
+          GOOGLE_CLIENT_SECRET: e2e-build-placeholder
+
       # The same server and environment as the strict step, through the command
       # that selects the group, runs it once per test and judges its report.
       - name: 7. test:e2e:advisory
         id: advisory
-        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite != 'strict' }}
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'feature' }}
         run: pnpm test:e2e:advisory "$SUITE" --base origin/main ${BASELINE:+--baseline "$BASELINE"}
         env:
           SUITE: ${{ matrix.suite }}
@@ -248,7 +267,7 @@ jobs:
       # failure here never fails the job.
       - name: Publish the comparison to the check run
         continue-on-error: true
-        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite != 'strict' && (steps.advisory.outcome == 'success' || steps.advisory.outcome == 'failure') }}
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite == 'feature' && (steps.advisory.outcome == 'success' || steps.advisory.outcome == 'failure') }}
         run: |
           node tools/advisory-summary.ts clip "$ADVISORY_CHECK_SUMMARY" > "$ADVISORY_CHECK_SUMMARY.cut"
           gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID" \
@@ -269,6 +288,16 @@ jobs:
           path: blob-report
           if-no-files-found: warn
 
+      # Each existing-specs shard keeps its blob report whatever its run did,
+      # a timeout included, unless the step was skipped, for `e2e-build-result`
+      # to merge and judge.
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && matrix.suite == 'existing' && steps.shard.outcome != 'skipped' }}
+        with:
+          name: advisory-existing-blob-report-${{ matrix.shard }}
+          path: blob-report
+          if-no-files-found: warn
+
       # Only after the group finished, passing or failing: a cancelled or
       # timed-out run wrote no complete report, and a skipped one wrote none.
       # The HTML report carries the traces of failed tests; the JSON report and
@@ -276,7 +305,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: >-
           !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') &&
-          always() && matrix.suite != 'strict'
+          always() && matrix.suite == 'feature'
           && (steps.advisory.outcome == 'success' || steps.advisory.outcome == 'failure')
         with:
           name: playwright-report-advisory-${{ matrix.suite }}
@@ -290,20 +319,27 @@ jobs:
   # it. It never skips, because a skipped job reports a success under a name it
   # never resolved; on a milestone event, which runs no strict leg, it takes a
   # name of its own and does nothing. It merges the shards' blob reports, then
-  # fails unless every leg succeeded.
+  # fails unless every leg succeeded. On a milestone push it is the aggregate of
+  # the existing-specs shards instead, named `E2E build (advisory, existing
+  # specs)`: it recomputes the selection, merges the shards' blob reports and
+  # judges them, so a shard that ran out of time or never reported shows as
+  # specs that never ran, and a pull request onto a milestone keeps it idle.
   e2e-build-result:
     needs: [classify, e2e-build]
     if: ${{ !cancelled() }}
-    name: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/milestone/'))
-      && !(github.event_name == 'pull_request' && startsWith(github.base_ref, 'milestone/'))
-      && 'E2E build'
-      || 'E2E build (advisory, nothing to merge)' }}
+    name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/milestone/')
+      && 'E2E build (advisory, existing specs)'
+      || github.event_name == 'pull_request' && startsWith(github.base_ref, 'milestone/')
+      && 'E2E build (advisory, nothing to merge)'
+      || 'E2E build' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
+      checks: write
     env:
+      AGGREGATE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/milestone/') }}
       STRICT: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/milestone/'))
         && !(github.event_name == 'pull_request' && startsWith(github.base_ref, 'milestone/')) }}
 
@@ -339,6 +375,65 @@ jobs:
           name: playwright-report-build
           path: playwright-report
           if-no-files-found: warn
+
+      - uses: actions/checkout@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6.1.1
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
+      - uses: actions/setup-node@v7
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
+
+      # A shard that left no blob report is not an error of its own: the
+      # aggregate reports the run incomplete and fails, and the specs of the
+      # missing shard are listed as selected but never run.
+      - uses: actions/download-artifact@v8.0.2
+        id: blobs
+        continue-on-error: true
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
+        with:
+          pattern: advisory-existing-blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      # It recomputes the selection on its own checkout, merges the blob
+      # reports into the one HTML and JSON report of the group and judges them,
+      # so a shard cannot vouch for its own completeness.
+      - name: Judge the existing specs
+        id: aggregate
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && env.AGGREGATE == 'true' }}
+        run: pnpm test:e2e:advisory existing --base origin/main --blobs all-blob-reports
+        env:
+          ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
+
+      - name: Publish the judgement to the check run
+        continue-on-error: true
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && env.AGGREGATE == 'true' && (steps.aggregate.outcome == 'success' || steps.aggregate.outcome == 'failure') }}
+        run: |
+          node tools/advisory-summary.ts clip "$ADVISORY_CHECK_SUMMARY" > "$ADVISORY_CHECK_SUMMARY.cut"
+          gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID" \
+            -f 'output[title]=Existing specs judgement' \
+            -F "output[summary]=@$ADVISORY_CHECK_SUMMARY.cut"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          ADVISORY_CHECK_SUMMARY: ${{ runner.temp }}/advisory-check-summary.md
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && env.AGGREGATE == 'true' && (steps.aggregate.outcome == 'success' || steps.aggregate.outcome == 'failure') }}
+        with:
+          name: playwright-report-advisory-existing
+          path: |
+            playwright-report/advisory-existing
+            test-results/advisory-existing
+          if-no-files-found: ignore
 
       - name: Require every shard to pass
         if: ${{ always() && env.STRICT == 'true' }}

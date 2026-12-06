@@ -9,6 +9,7 @@ import {
   field,
   interpolate,
   jobBlock,
+  MARKDOWN_ONLY,
   required,
   stepNamed as stepNamedIn,
   stepsOf,
@@ -44,26 +45,32 @@ const matrixOf = (event: keyof typeof EVENTS): readonly Leg[] =>
 
 const legsOf = (event: keyof typeof EVENTS): readonly string[] => matrixOf(event).map(({ suite }) => suite);
 
+const SHARDS = [1, 2, 3, 4] as const;
+
 const nameOf = (suite: string, shard?: number): Value =>
   interpolate(required(field(job, 'name'), 'the job name'), { matrix: { suite, shard: shard ?? null } });
 
 const strictOf = (event: keyof typeof EVENTS): boolean =>
   interpolate(required(field(result, 'STRICT'), 'the strict flag'), EVENTS[event]) === true;
 
+const aggregateOf = (event: keyof typeof EVENTS): boolean =>
+  interpolate(required(field(result, 'AGGREGATE'), 'the aggregate flag'), EVENTS[event]) === true;
+
 const resultNameOf = (event: keyof typeof EVENTS): Value =>
   interpolate(required(field(result, 'name'), 'the result name'), EVENTS[event]);
 
-const resultRuns = (step: string, event: keyof typeof EVENTS, legs: string, markdownOnly = false): boolean => {
+const resultRuns = (step: string, event: keyof typeof EVENTS, legs: string, markdownOnly = false, aggregate = 'success'): boolean => {
   const condition = required(field(step, 'if'), 'a result step condition').replace(/^\$\{\{\s*([\s\S]*?)\s*\}\}$/, '$1');
   return truthy(
     evaluate(condition, {
-      env: { STRICT: strictOf(event) ? 'true' : 'false' },
+      env: { STRICT: strictOf(event) ? 'true' : 'false', AGGREGATE: aggregateOf(event) ? 'true' : 'false' },
+      steps: { aggregate: { outcome: aggregate } },
       needs: { classify: { result: 'success', outputs: { markdown_only: markdownOnly ? 'true' : 'false' } }, 'e2e-build': { result: legs } },
     }),
   );
 };
 
-const runs = (step: string, suite: string, outcome?: string, github: Context = {}): boolean => {
+const runs = (step: string, suite: string, outcome?: string, github: Context = {}, shard: number | null = null): boolean => {
   const raw = field(step, 'if');
   const condition = raw?.replace(/^\$\{\{\s*([\s\S]*?)\s*\}\}$/, '$1');
   if (condition === undefined) return outcome === undefined || outcome === 'success';
@@ -73,8 +80,8 @@ const runs = (step: string, suite: string, outcome?: string, github: Context = {
   return truthy(
     evaluate(condition, {
       github,
-      matrix: { suite },
-      steps: { advisory: { outcome: outcome ?? 'success' } },
+      matrix: { suite, shard },
+      steps: { advisory: { outcome: outcome ?? 'success' }, shard: { outcome: outcome ?? 'success' } },
     }),
   );
 };
@@ -98,14 +105,19 @@ describe('the E2E build workflow', () => {
     },
   );
 
-  it('splits a milestone push into the existing and Feature groups, each under a name of its own', () => {
-    const legs = legsOf('a push to a milestone');
-    const names = legs.map((suite) => nameOf(suite));
+  it('splits a milestone push into four existing-specs shards and the Feature specs, each under a name of its own, and lets no leg cancel another', () => {
+    const legs = matrixOf('a push to a milestone');
+    const names = legs.map(({ suite, shard }) => nameOf(suite, shard));
 
-    expect(legs).toEqual(['existing', 'feature']);
-    expect(names).toEqual(['E2E build (advisory, existing specs)', 'E2E build (advisory, Feature specs)']);
+    expect(legs).toEqual([...SHARDS.map((shard) => ({ suite: 'existing', shard })), { suite: 'feature' }]);
+    expect(names).toEqual([
+      ...SHARDS.map((shard) => `E2E build (advisory, existing specs, shard ${String(shard)}/4)`),
+      'E2E build (advisory, Feature specs)',
+    ]);
     expect(names).not.toContain('E2E build (advisory)');
-    expect(resultNameOf('a push to a milestone')).toBe('E2E build (advisory, nothing to merge)');
+    expect(names).not.toContain('E2E build (advisory, existing specs)');
+    expect(job).toMatch(/\n {4}strategy:\n {6}fail-fast: false\n/);
+    expect(job).not.toMatch(/\n {4}continue-on-error:/);
   });
 
   it('runs the Feature specs alone, under their advisory name, on a pull request into a milestone', () => {
@@ -148,7 +160,7 @@ describe('the E2E build workflow', () => {
     expect(field(publish, 'CHECK_RUN_ID')).toBe('${{ job.check_run_id }}');
     expect(field(publish, 'continue-on-error')).toBe('true');
     expect(job).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {6}checks: write\n/);
-    expect(['strict', 'existing', 'feature'].map((suite) => runs(publish, suite))).toEqual([false, true, true]);
+    expect(['strict', 'existing', 'feature'].map((suite) => runs(publish, suite))).toEqual([false, false, true]);
     expect(runs(publish, 'feature', 'failure')).toBe(true);
     expect(runs(publish, 'feature', 'skipped')).toBe(false);
     expect(runs(publish, 'feature', 'cancelled')).toBe(false);
@@ -157,6 +169,16 @@ describe('the E2E build workflow', () => {
   it('gives the strict leg a 35-minute budget and each advisory leg its own 20, preparation included, and lets neither cancel the other', () => {
     const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
     expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);
+  });
+
+  it.each(SHARDS)('keeps Playwright limit below step limit below job limit on existing-specs shard %i', (shard) => {
+    const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
+    const step = stepNamed('7. test:e2e:advisory (existing shard)');
+    const playwright = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' }).globalTimeout;
+
+    expect(playwright).toBe(15 * 60_000);
+    expect(Number(field(step, 'timeout-minutes'))).toBe(17);
+    expect(interpolate(budget, { matrix: { suite: 'existing', shard } })).toBe(20);
   });
 
   it('lets Playwright stop a strict run and write its report before its 30-minute step fails, inside the job budget', () => {
@@ -189,12 +211,21 @@ describe('the E2E build workflow', () => {
 
     expect(field(strict, 'run')).toBe('pnpm test:e2e --shard="$SHARD/4"');
     expect(field(strict, 'SHARD')).toBe('${{ matrix.shard }}');
+    const shard = stepNamed('7. test:e2e:advisory (existing shard)');
+
+    expect(field(shard, 'run')).toBe('pnpm test:e2e:advisory existing --shard "$SHARD/4" --base origin/main');
+    expect(field(shard, 'SHARD')).toBe('${{ matrix.shard }}');
+    expect(field(shard, 'id')).toBe('shard');
+    expect(['strict', 'existing', 'feature'].map((suite) => runs(shard, suite))).toEqual([false, true, false]);
+    for (const key of ['DATABASE_URL', 'AUTH_TEST_LOGIN', 'E2E_SECTION_FAULTS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']) {
+      expect(field(shard, key)).toBe(field(strict, key));
+    }
     expect(field(advisory, 'run')).toBe('pnpm test:e2e:advisory "$SUITE" --base origin/main ${BASELINE:+--baseline "$BASELINE"}');
     expect(field(advisory, 'SUITE')).toBe('${{ matrix.suite }}');
     expect(field(advisory, 'id')).toBe('advisory');
     expect(['strict', 'existing', 'feature'].map((suite) => [runs(strict, suite), runs(advisory, suite)])).toEqual([
       [true, false],
-      [false, true],
+      [false, false],
       [false, true],
     ]);
     for (const key of ['DATABASE_URL', 'AUTH_TEST_LOGIN', 'E2E_SECTION_FAULTS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']) {
@@ -204,14 +235,19 @@ describe('the E2E build workflow', () => {
   });
 
   it('uploads each leg under an artifact name of its own', () => {
-    const legs: readonly Leg[] = [{ suite: 'strict', shard: 1 }, { suite: 'strict', shard: 4 }, { suite: 'existing' }, { suite: 'feature' }];
+    const legs: readonly Leg[] = [
+      { suite: 'strict', shard: 1 },
+      { suite: 'strict', shard: 4 },
+      { suite: 'existing', shard: 2 },
+      { suite: 'feature' },
+    ];
     const names = legs.flatMap(({ suite, shard }) =>
       uploads
-        .filter((step) => runs(step, suite, 'failure'))
+        .filter((step) => runs(step, suite, 'failure', {}, shard ?? null))
         .map((step) => interpolate(required(field(step, 'name'), 'an artifact name'), { matrix: { suite, shard: shard ?? null } })),
     );
 
-    expect(names).toEqual(['blob-report-1', 'blob-report-4', 'playwright-report-advisory-existing', 'playwright-report-advisory-feature']);
+    expect(names).toEqual(['blob-report-1', 'blob-report-4', 'advisory-existing-blob-report-2', 'playwright-report-advisory-feature']);
   });
 
   it('uploads a group report and its traces after a failure, never after an interrupted or skipped run', () => {
@@ -223,7 +259,7 @@ describe('the E2E build workflow', () => {
       'playwright-report/advisory-feature',
       'test-results/advisory-feature',
     ]);
-    expect(['success', 'failure', 'cancelled', 'skipped'].map((outcome) => uploads.some((step) => runs(step, 'existing', outcome)))).toEqual([
+    expect(['success', 'failure', 'cancelled', 'skipped'].map((outcome) => uploads.some((step) => runs(step, 'feature', outcome)))).toEqual([
       true,
       true,
       false,
@@ -231,9 +267,20 @@ describe('the E2E build workflow', () => {
     ]);
   });
 
+  it('uploads each existing-specs shard blob report whatever its run did, unless the step was skipped', () => {
+    const blob = required(uploads.find((step) => step.includes('advisory-existing-blob-report-')), 'the shard blob upload');
+
+    expect(['success', 'failure', 'cancelled', 'skipped'].map((outcome) => runs(blob, 'existing', outcome, {}, 3))).toEqual([true, true, true, false]);
+    expect(runs(blob, 'feature', 'failure')).toBe(false);
+    expect(runs(blob, 'strict', 'failure')).toBe(false);
+    expect(field(blob, 'path')).toBe('blob-report');
+    expect(field(blob, 'name')).toBe('advisory-existing-blob-report-${{ matrix.shard }}');
+    expect(field(blob, 'if-no-files-found')).toBe('warn');
+  });
+
   it('keeps uploading each shard blob report whatever the strict run did', () => {
     expect(['success', 'failure', 'cancelled'].map((outcome) => uploads.filter((step) => runs(step, 'strict', outcome)).length)).toEqual([1, 1, 1]);
-    expect(uploads.map((step) => field(step, 'path')).filter((path) => path === 'blob-report')).toHaveLength(1);
+    expect(uploads.map((step) => field(step, 'path')).filter((path) => path === 'blob-report')).toHaveLength(2);
   });
 });
 
@@ -269,11 +316,81 @@ describe('the required E2E build result', () => {
     expect(field(verdict, 'LEGS')).toBe('${{ needs.e2e-build.result }}');
   });
 
-  it('does nothing on a milestone event, where advisory legs are allowed to be red', () => {
+  it('does nothing on a pull request onto a milestone, where advisory legs are allowed to be red', () => {
     for (const step of resultSteps) {
-      expect(resultRuns(step, 'a push to a milestone', 'failure')).toBe(false);
       expect(resultRuns(step, 'a pull request into a milestone', 'failure')).toBe(false);
+      expect(resultRuns(step, 'a pull request into a milestone', 'success')).toBe(false);
     }
+  });
+
+  it('runs no strict step on a milestone push', () => {
+    for (const step of [verdict, merge, download, upload]) {
+      expect(resultRuns(step, 'a push to a milestone', 'failure')).toBe(false);
+    }
+  });
+
+  describe('as the existing-specs aggregate on a milestone push', () => {
+    const aggregateSteps = resultSteps.filter((step) => field(step, 'if')?.includes('AGGREGATE') === true);
+    const judge = resultStep('name: Judge the existing specs\n');
+    const publish = resultStep('name: Publish the judgement to the check run\n');
+    const blobs = required(aggregateSteps.find((step) => step.includes('uses: actions/download-artifact@')), 'the blob download');
+    const checkout = required(aggregateSteps.find((step) => step.includes('uses: actions/checkout@')), 'the checkout');
+    const report = required(aggregateSteps.find((step) => step.includes('uses: actions/upload-artifact@')), 'the report upload');
+
+    it('takes the name of the existing-specs check on a milestone push, and the other two names elsewhere', () => {
+      expect(resultNameOf('a push to a milestone')).toBe('E2E build (advisory, existing specs)');
+      expect(resultNameOf('a pull request into a milestone')).toBe('E2E build (advisory, nothing to merge)');
+      expect([resultNameOf('a pull request into main'), resultNameOf('a push to main')]).toEqual(['E2E build', 'E2E build']);
+    });
+
+    it('never skips, and waits for every leg whatever it did', () => {
+      expect(result).toMatch(/\n {4}needs: \[classify, e2e-build\]\n/);
+      expect(result).toMatch(/\n {4}if: \$\{\{ !cancelled\(\) \}\}\n/);
+    });
+
+    it('runs every aggregate step on a milestone push alone', () => {
+      expect(aggregateSteps).toHaveLength(8);
+      for (const step of aggregateSteps) {
+        expect(
+          (['a pull request into main', 'a push to main', 'a pull request into a milestone', 'a push to a milestone'] as const).map((event) =>
+            resultRuns(step, event, 'failure'),
+          ),
+        ).toEqual([false, false, false, true]);
+      }
+    });
+
+    it('carries the Markdown-only condition on every aggregate step, so a Markdown-only change skips it and a failed classification runs it', () => {
+      for (const step of aggregateSteps) {
+        expect(field(step, 'if')).toContain(MARKDOWN_ONLY);
+        expect(resultRuns(step, 'a push to a milestone', 'success', true)).toBe(false);
+      }
+    });
+
+    it('checks out the whole history and runs the aggregate over the downloaded blob reports', () => {
+      expect(field(checkout, 'fetch-depth')).toBe('0');
+      expect(field(blobs, 'pattern')).toBe('advisory-existing-blob-report-*');
+      expect(field(blobs, 'path')).toBe('all-blob-reports');
+      expect(field(blobs, 'merge-multiple')).toBe('true');
+      expect(field(blobs, 'continue-on-error')).toBe('true');
+      expect(field(judge, 'run')).toBe('pnpm test:e2e:advisory existing --base origin/main --blobs all-blob-reports');
+      expect(field(judge, 'id')).toBe('aggregate');
+      expect(field(judge, 'ADVISORY_CHECK_SUMMARY')).toBe(field(publish, 'ADVISORY_CHECK_SUMMARY'));
+    });
+
+    it('publishes the judgement and uploads the merged report whatever the judgement was, but not when it never ran', () => {
+      expect(field(report, 'name')).toBe('playwright-report-advisory-existing');
+      expect(field(publish, 'continue-on-error')).toBe('true');
+      expect(field(publish, 'CHECK_RUN_ID')).toBe('${{ job.check_run_id }}');
+      expect(result).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {6}checks: write\n/);
+      for (const step of [publish, report]) {
+        expect(['success', 'failure', 'cancelled', 'skipped'].map((outcome) => resultRuns(step, 'a push to a milestone', 'failure', false, outcome))).toEqual([
+          true,
+          true,
+          false,
+          false,
+        ]);
+      }
+    });
   });
 
   it('merges every shard blob report into one HTML report and uploads it whatever the shards did, skipping it for Markdown alone', () => {
