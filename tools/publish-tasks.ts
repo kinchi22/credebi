@@ -214,7 +214,13 @@ if (import.meta.main) {
     process.exit(2);
   }
   const manifest = readManifest(file);
-  const published = publish(manifest, githubTracker);
+  let published: readonly Published[];
+  try {
+    published = publish(manifest, githubTracker);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
   for (const task of published) {
     const blockers = task.blockedBy.map((n) => `#${String(n)}`).join(', ');
     console.log(

@@ -129,8 +129,26 @@ export function readStatus(issue: number, deps: GhDeps): string | undefined {
   return name === '' ? undefined : name;
 }
 
+const READY_NEEDS = {
+  Feature: ['kind', 'priority', 'effort'],
+  Bug: ['priority'],
+} as const;
+
+const FIELD_LABELS = { kind: 'Kind', priority: 'Priority', effort: 'Effort' } as const;
+
+function refuseUntriaged(issue: number, deps: GhDeps): void {
+  const found = readClassification(issue, deps);
+  const needed: readonly (keyof typeof FIELD_LABELS)[] =
+    found.type === 'Feature' || found.type === 'Bug' ? READY_NEEDS[found.type] : [];
+  const missing = needed.filter((field) => found[field] === undefined).map((field) => FIELD_LABELS[field]);
+  if (missing.length > 0) {
+    throw new Error(`#${String(issue)} is a ${found.type ?? 'issue'} and cannot be Ready: ${missing.join(', ')} not set.`);
+  }
+}
+
 export function setStatus(issue: number, status: StatusName, deps: GhDeps): void {
   const env = boardEnv(deps.env);
+  if (status === 'Ready') refuseUntriaged(issue, deps);
   const url = `https://github.com/${PROJECT.owner}/${PROJECT.repository}/issues/${String(issue)}`;
   const item = deps.gh(
     ['project', 'item-add', PROJECT.number, '--owner', PROJECT.owner, '--url', url, '--format', 'json', '--jq', '.id'],

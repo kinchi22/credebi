@@ -97,6 +97,12 @@ field.
 | In Review   | the `implement-issue` Skill | a Task's pull request is open; a Feature's integration pull request is open |
 | Done        | the project, on close | the issue closes |
 
+Setting Ready through `tools/tracker.ts` reads the issue's Issue Type first. A
+Feature needs its Kind, Priority and Effort, a Bug its Priority, and a Task
+nothing. When a field is unset the tool names the issue and every missing field,
+and sets nothing. Other Status values are not checked. A card moved by hand on
+the board is not checked either.
+
 An issue closes when the pull request carrying `Closes #<n>` merges. GitHub does
 that for a pull request into `main` alone; for one into `milestone/**`,
 `.github/workflows/close-milestone-issues.yml` does it.
@@ -154,7 +160,9 @@ it or the number of an existing issue:
 A Task already under the Feature by that title is kept, not opened again, so a
 run that stopped part-way is finished by running it again. A rerun sets a Task
 or the Feature to Ready only while its Status is Backlog or it is not on the
-board, and leaves any other Status alone. It reads the Feature back at the
+board, and leaves any other Status alone. When the Feature's Ready is refused
+for a missing field, it fails after its Tasks are published, naming the fields;
+once they are set, a rerun keeps those Tasks and sets the Feature Ready. It reads the Feature back at the
 end and fails naming any sub-issue or blocking edge it does not find.
 
 Every Feature gets these Tasks beside its vertical slices:

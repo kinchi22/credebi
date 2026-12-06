@@ -9,6 +9,7 @@ function memoryTracker(feature: number, firstNumber: number) {
   const blockedBy = new Map<number, Set<number>>();
   const statuses = new Map<number, string>();
   const types = new Map<number, string>();
+  const untriaged = new Map<number, string[]>();
   let next = firstNumber;
   const tracker: Tracker = {
     subIssues: (parent) =>
@@ -30,10 +31,14 @@ function memoryTracker(feature: number, firstNumber: number) {
     },
     status: (issue) => statuses.get(issue),
     setReady: (issue) => {
+      const missing = untriaged.get(issue);
+      if (missing !== undefined && missing.length > 0) {
+        throw new Error(`#${String(issue)} is a Feature and cannot be Ready: ${missing.join(', ')} not set.`);
+      }
       statuses.set(issue, 'Ready');
     },
   };
-  return { tracker, issues, children, blockedBy, statuses, types };
+  return { tracker, issues, children, blockedBy, statuses, types, untriaged };
 }
 
 const task = (title: string, blockedBy: TaskPlan['blockedBy'] = [], assignee?: string): TaskPlan => ({
@@ -130,6 +135,33 @@ describe('publish', () => {
     publish(CHAIN, memory.tracker);
 
     expect([100, 200, 201, 202, 203].map((n) => memory.statuses.get(n))).toEqual(['Ready', 'Ready', 'Ready', 'Ready', 'Ready']);
+  });
+
+  it('fails after its Tasks are published when the Feature is refused Ready, naming the missing fields', () => {
+    const memory = memoryTracker(100, 200);
+    memory.untriaged.set(100, ['Priority', 'Effort']);
+
+    expect(() => publish(CHAIN, memory.tracker)).toThrow('#100 is a Feature and cannot be Ready: Priority, Effort not set.');
+    expect([200, 201, 202, 203].map((n) => memory.statuses.get(n))).toEqual(['Ready', 'Ready', 'Ready', 'Ready']);
+    expect(memory.statuses.get(100)).toBeUndefined();
+    expect(memory.children.get(100)).toEqual([200, 201, 202, 203]);
+  });
+
+  it('finishes on a rerun once the fields are set, keeping the existing Tasks', () => {
+    const memory = memoryTracker(100, 200);
+    memory.untriaged.set(100, ['Kind']);
+    expect(() => publish(CHAIN, memory.tracker)).toThrow(/Kind not set/);
+    memory.untriaged.set(100, []);
+    const rerun = publish(CHAIN, memory.tracker);
+
+    expect(rerun.map((entry) => [entry.number, entry.created])).toEqual([
+      [200, false],
+      [201, false],
+      [202, false],
+      [203, false],
+    ]);
+    expect(memory.issues.size).toBe(4);
+    expect(memory.statuses.get(100)).toBe('Ready');
   });
 
   it('refuses a manifest whose blocker is not a Task listed before it, creating nothing', () => {

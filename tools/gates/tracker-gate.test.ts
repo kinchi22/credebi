@@ -75,16 +75,18 @@ describe('reading a Status', () => {
 });
 
 describe('setting a Status', () => {
+  const taskAnswer = JSON.stringify({ data: { repository: { issue: { issueType: { name: 'Task' }, issueFieldValues: { nodes: [] } } } } });
+  const outputsFor = (status: StatusName): readonly string[] => (status === 'Ready' ? [taskAnswer, 'PVTI_item'] : ['PVTI_item']);
   const optionOf = (status: StatusName): string | undefined => {
-    const { gh, calls } = fakeGh(['PVTI_item']);
+    const { gh, calls } = fakeGh(outputsFor(status));
     setStatus(7, status, { env: { BOARD_TOKEN: 'board' }, gh });
-    const edit = calls[1]?.args ?? [];
+    const edit = calls.at(-1)?.args ?? [];
     return edit[edit.indexOf('--single-select-option-id') + 1];
   };
 
   it('adds the issue to the board then edits the item it returned', () => {
     const { gh, calls } = fakeGh(['PVTI_item']);
-    setStatus(7, 'Ready', { env: { BOARD_TOKEN: 'board' }, gh });
+    setStatus(7, 'Done', { env: { BOARD_TOKEN: 'board' }, gh });
     expect(calls[0]?.args).toContain('https://github.com/kinchi22/credebi/issues/7');
     expect(calls[0]?.args.slice(0, 2)).toEqual(['project', 'item-add']);
     expect(calls[1]?.args.slice(0, 2)).toEqual(['project', 'item-edit']);
@@ -459,5 +461,62 @@ describe('setting an Effort', () => {
     const { gh, calls } = fakeGh();
     expect(() => { setEffort(7, value, { env: appEnv, gh }); }).toThrow(/Low, Medium, High/);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('setting Ready', () => {
+  const issueAnswer = (type: string | null, values: readonly (object | null)[]): string => answer(type, values);
+  const ready = (type: string | null, values: readonly (object | null)[]) => {
+    const fake = fakeGh([issueAnswer(type, values), 'PVTI_item']);
+    const run = (): void => {
+      setStatus(7, 'Ready', { env: appEnv, gh: fake.gh });
+    };
+    return { ...fake, run };
+  };
+  const added = (calls: readonly Call[]): boolean => calls.some((call) => call.args[1] === 'item-add' || call.args[1] === 'item-edit');
+  const all = [kindValue('Infra'), priorityValue('P1'), effortValue('Low')];
+
+  it.each([
+    ['Kind, Priority, Effort', []],
+    ['Priority, Effort', [kindValue('Infra')]],
+    ['Kind, Effort', [priorityValue('P1')]],
+    ['Kind, Priority', [effortValue('Low')]],
+    ['Effort', [kindValue('Infra'), priorityValue('P1')]],
+  ])('refuses a Feature, naming the issue and %s, and sets nothing', (missing, values) => {
+    const { run, calls } = ready('Feature', values);
+    expect(run).toThrow(`#7 is a Feature and cannot be Ready: ${missing} not set.`);
+    expect(added(calls)).toBe(false);
+  });
+
+  it('sets a Feature that has Kind, Priority and Effort', () => {
+    const { run, calls } = ready('Feature', all);
+    run();
+    expect(calls.at(-1)?.args.slice(0, 2)).toEqual(['project', 'item-edit']);
+  });
+
+  it('refuses a Bug without a Priority and sets nothing', () => {
+    const { run, calls } = ready('Bug', [kindValue('Infra'), effortValue('Low')]);
+    expect(run).toThrow('#7 is a Bug and cannot be Ready: Priority not set.');
+    expect(added(calls)).toBe(false);
+  });
+
+  it('sets a Bug that has a Priority', () => {
+    const { run, calls } = ready('Bug', [priorityValue('P2')]);
+    run();
+    expect(added(calls)).toBe(true);
+  });
+
+  it('sets a Task with no fields', () => {
+    const { run, calls } = ready('Task', []);
+    run();
+    expect(added(calls)).toBe(true);
+  });
+
+  it('does not read the issue for any other Status', () => {
+    for (const status of STATUS_NAMES.filter((name) => name !== 'Ready')) {
+      const { gh, calls } = fakeGh(['PVTI_item']);
+      setStatus(7, status, { env: appEnv, gh });
+      expect(calls.map((call) => call.args[0])).toEqual(['project', 'project']);
+    }
   });
 });
