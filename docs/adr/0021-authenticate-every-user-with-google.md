@@ -6,7 +6,7 @@
 **Amended:** 2026-11-07, PR #669, which adds the routes of ADR-0031 to those
 that answer anybody
 **Amended:** 2026-12-04, PR #1059: the Test sign-in no longer refreshes an existing `test` User's profile. Its email is a function of the identifier and it has no name, so a refresh changed nothing but erased the run record a Seed User keeps in `name` (ADR-0036). Owner-approved on #1053.
-**Amended:** 2026-12-07, PR #1226: Postgres refuses any row that refers to another User's, so isolation of references is no longer application-only. Owner-approved on #1153.
+**Amended:** 2026-12-07, PR #1232: Postgres refuses any row that refers to another User's, so isolation of references is no longer application-only. Owner-approved on #1153.
 
 ## Problem
 
