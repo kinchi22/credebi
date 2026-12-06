@@ -45,6 +45,7 @@ const spec = (
   title,
   file: 'health.spec.ts',
   line,
+  column: 5,
   tests: [{ status, results }],
 });
 

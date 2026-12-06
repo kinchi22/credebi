@@ -12,6 +12,7 @@ import {
   type ReportSuite,
   runPlaywright,
   specsIn,
+  testsIn,
 } from './verify-e2e-liveness.ts';
 
 const GROUPS = ['existing', 'feature'] as const;
@@ -184,27 +185,23 @@ const WORST_FIRST: readonly TestState[] = ['failed', 'flaky', 'skipped', 'passed
 type NamedState = { readonly name: string; readonly state: TestState };
 
 function testStatesIn(suites: readonly ReportSuite[]): ReadonlyMap<string, NamedState> {
+  const found = new Map<string, { name: string; states: TestState[] }>();
+  for (const { spec, test, describePath } of testsIn(suites)) {
+    const project = test.projectName ?? '';
+    const path = [spec.file, ...describePath, spec.title];
+    const key = JSON.stringify([...path, project]);
+    const entry = found.get(key) ?? {
+      name: `${path.join(' > ')}${project === '' ? '' : ` [${project}]`}`,
+      states: [],
+    };
+    entry.states.push(stateOfStatus(test.status));
+    found.set(key, entry);
+  }
   const states = new Map<string, NamedState>();
-  const visit = (suite: ReportSuite, titles: readonly string[]): void => {
-    for (const spec of suite.specs) {
-      const projects = new Set(spec.tests.map((test) => test.projectName ?? ''));
-      for (const project of projects) {
-        const found = spec.tests.filter((test) => (test.projectName ?? '') === project).map((test) => stateOfStatus(test.status));
-        const state = WORST_FIRST.find((candidate) => found.includes(candidate));
-        const path = [spec.file, ...titles, spec.title];
-        if (state !== undefined) {
-          states.set(JSON.stringify([...path, project]), {
-            name: `${path.join(' > ')}${project === '' ? '' : ` [${project}]`}`,
-            state,
-          });
-        }
-      }
-    }
-    for (const nested of suite.suites ?? []) {
-      visit(nested, [...titles, ...(nested.title === undefined ? [] : [nested.title])]);
-    }
-  };
-  for (const fileSuite of suites) visit(fileSuite, []);
+  for (const [key, { name, states: seen }] of found) {
+    const state = WORST_FIRST.find((candidate) => seen.includes(candidate));
+    if (state !== undefined) states.set(key, { name, state });
+  }
   return states;
 }
 

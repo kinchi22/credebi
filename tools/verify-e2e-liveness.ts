@@ -18,7 +18,7 @@ export type ReportSpec = {
   readonly title: string;
   readonly file: string;
   readonly line: number;
-  readonly column?: number;
+  readonly column: number;
   readonly tests: readonly { readonly projectName?: string; readonly status: string; readonly results: readonly ReportResult[] }[];
 };
 
@@ -50,27 +50,40 @@ export type TestComparison = {
   readonly extra: readonly TestDifference[];
 };
 
-const testIdentities = (
+export type ReportedTest = {
+  readonly spec: ReportSpec;
+  readonly test: ReportSpec['tests'][number];
+  readonly titlePath: readonly string[];
+  readonly describePath: readonly string[];
+};
+
+export const testsIn = (
   suites: readonly ReportSuite[],
-  titles: readonly string[] = [],
-): readonly string[] =>
+  titlePath: readonly string[] = [],
+  describePath: readonly string[] = [],
+  nested = false,
+): readonly ReportedTest[] =>
   suites.flatMap((suite) => {
-    const path = suite.title === undefined ? titles : [...titles, suite.title];
+    const here = suite.title === undefined ? titlePath : [...titlePath, suite.title];
+    const describes = nested && suite.title !== undefined ? [...describePath, suite.title] : describePath;
     return [
       ...suite.specs.flatMap((spec) =>
-        spec.tests.map((test) =>
-          JSON.stringify([
-            spec.file,
-            spec.line,
-            spec.column ?? null,
-            [...path, spec.title],
-            test.projectName ?? null,
-          ]),
-        ),
+        spec.tests.map((test) => ({ spec, test, titlePath: here, describePath: describes })),
       ),
-      ...testIdentities(suite.suites ?? [], path),
+      ...testsIn(suite.suites ?? [], here, describes, true),
     ];
   });
+
+const testIdentities = (suites: readonly ReportSuite[]): readonly string[] =>
+  testsIn(suites).map(({ spec, test, titlePath }) =>
+    JSON.stringify([
+      spec.file,
+      spec.line,
+      spec.column,
+      [...titlePath, spec.title],
+      test.projectName ?? null,
+    ]),
+  );
 
 const countIdentities = (suites: readonly ReportSuite[]): ReadonlyMap<string, number> => {
   const counts = new Map<string, number>();
