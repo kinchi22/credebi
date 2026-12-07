@@ -47,10 +47,11 @@ export async function insertBulkEntries(page: Page, count: number): Promise<void
         FROM unnest(ARRAY[${ids}], ARRAY[${memos}], ARRAY[${enteredAts}]) AS series(id, memo, entered_at), owner
         RETURNING id
       )
-      INSERT INTO entry_lines (entry_id, line_number, account_id, side, amount)
+      INSERT INTO entry_lines (entry_id, line_number, account_id, user_id, side, amount)
       SELECT posted.id,
              lines.line_number,
              CASE lines.side WHEN 'debit' THEN (SELECT id FROM debit) ELSE (SELECT id FROM credit) END,
+             (SELECT id FROM owner),
              lines.side,
              ${String(AMOUNT)}
       FROM posted, (VALUES (1, 'debit'), (2, 'credit')) AS lines(line_number, side)
