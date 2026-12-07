@@ -14,8 +14,10 @@ import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts'
 import { accountNames, type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT } from '../../auth/domain/auth-context';
 import { makeEntry, MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, type Entry } from '../domain/entry';
+import { makeReversal } from '../domain/reversal';
 import { NO_CRITERIA } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
+import { inMemoryEntries } from './in-memory-entries';
 import { createSearchEntries } from './search-entries';
 
 const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -112,6 +114,99 @@ describe('createSearchEntries', () => {
     expect(isOk(found)).toBe(true);
     if (!isOk(found)) return;
     expect(found.value).toEqual([later, made.value]);
+  });
+
+  describe('under a limit, against the in-memory entries', () => {
+    const idOf = (index: number): EntryId =>
+      `01920000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}` as EntryId;
+
+    const held = async (drafts: readonly Partial<Entry>[]) => {
+      expect(isOk(made)).toBe(true);
+      if (!isOk(made)) throw new Error('setup');
+      const memory = inMemoryEntries();
+      for (const [index, draft] of drafts.entries()) {
+        await memory.entries.save(ADA, { ...made.value, id: idOf(index), ...draft });
+      }
+      return { memory, searchEntries: createSearchEntries({ entries: memory.entries, accounts }) };
+    };
+
+    const idsOf = (found: Awaited<ReturnType<ReturnType<typeof createSearchEntries>>>): EntryId[] =>
+      isOk(found) ? found.value.map((entry) => entry.id) : [];
+
+    it('answers the latest Entries by calendar day, then created time, then id, each whole', async () => {
+      const { searchEntries } = await held([
+        { entryDate: '2026-09-01' },
+        { entryDate: '2026-09-03', createdAt: new Date('2026-09-03T01:00:00Z') },
+        { entryDate: '2026-09-03', createdAt: new Date('2026-09-03T02:00:00Z') },
+        { entryDate: '2026-09-03', createdAt: new Date('2026-09-03T02:00:00Z') },
+        { entryDate: '2026-09-02' },
+      ]);
+
+      const limited = await searchEntries({ userId: ADA }, NO_CRITERIA, 3);
+      const unlimited = await searchEntries({ userId: ADA }, NO_CRITERIA);
+
+      expect(idsOf(limited)).toEqual([idOf(3), idOf(2), idOf(1)]);
+      expect(isOk(limited) && limited.value.every((entry) => entry.lines.length === 2)).toBe(true);
+      expect(idsOf(unlimited)).toEqual([idOf(3), idOf(2), idOf(1), idOf(4), idOf(0)]);
+    });
+
+    it('applies a Search criterion before the limit', async () => {
+      const { searchEntries } = await held([
+        { entryDate: '2026-09-01', memo: 'Rent' },
+        { entryDate: '2026-09-02', memo: 'Lunch' },
+        { entryDate: '2026-09-03', memo: 'Rent' },
+        { entryDate: '2026-09-04', memo: 'Lunch' },
+      ]);
+
+      const limited = await searchEntries({ userId: ADA }, { memo: 'rent' }, 1);
+      const range = await searchEntries({ userId: ADA }, { to: '2026-09-02' }, 1);
+
+      expect(idsOf(limited)).toEqual([idOf(2)]);
+      expect(idsOf(range)).toEqual([idOf(1)]);
+    });
+
+    it('applies each of the other criteria before the limit, matching a Title whole and ignoring case', async () => {
+      const onPayable = [
+        { account: EXPENSES, accountName: 'Expenses', side: 'debit', amount: 700 as Money },
+        { account: PAYABLE, accountName: 'Accounts payable', side: 'credit', amount: 700 as Money },
+      ] as Entry['lines'];
+      const { searchEntries } = await held([
+        { entryDate: '2026-09-01', title: 'Rent', lines: onPayable },
+        { entryDate: '2026-09-02', title: 'Rent bonus' },
+        { entryDate: '2026-09-03' },
+      ]);
+
+      expect(idsOf(await searchEntries({ userId: ADA }, { account: PAYABLE }, 1))).toEqual([idOf(0)]);
+      expect(idsOf(await searchEntries({ userId: ADA }, { title: 'rEnT' }, 1))).toEqual([idOf(0)]);
+      expect(idsOf(await searchEntries({ userId: ADA }, { from: '2026-09-02' }, 5))).toEqual([
+        idOf(2),
+        idOf(1),
+      ]);
+      expect(idsOf(await searchEntries({ userId: ADA }, { from: '2026-09-02', to: '2026-09-02' }, 5))).toEqual([
+        idOf(1),
+      ]);
+    });
+
+    it('leaves out a Reversal and the Entry it reverses, and does not count them toward the limit', async () => {
+      const { memory, searchEntries } = await held([
+        { entryDate: '2026-09-01' },
+        { entryDate: '2026-09-02' },
+        { entryDate: '2026-09-03' },
+      ]);
+      const doomed = memory.rows.find((row) => row.entry.id === idOf(2));
+      expect(doomed).toBeDefined();
+      if (doomed === undefined) return;
+      await memory.entries.saveReversal(
+        ADA,
+        makeReversal(doomed.entry, {
+          id: idOf(9),
+          createdAt: new Date('2026-10-01T00:00:00Z'),
+          enteredAt: new Date('2026-10-01T00:00:00Z'),
+        }),
+      );
+
+      expect(idsOf(await searchEntries({ userId: ADA }, NO_CRITERIA, 2))).toEqual([idOf(1), idOf(0)]);
+    });
   });
 
   it('passes a repository failure through as the result', async () => {

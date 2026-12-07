@@ -151,8 +151,8 @@ describe('createEditEntry', () => {
       enteredAt: NOW,
     });
     expect(await visible(ADA)).toEqual([
-      expect.objectContaining({ memo: 'Kept' }),
       edited.value,
+      expect.objectContaining({ memo: 'Kept' }),
     ]);
   });
 
