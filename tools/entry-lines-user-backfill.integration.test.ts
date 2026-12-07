@@ -11,7 +11,7 @@ import {
 } from './integration/postgres-container.ts';
 
 const DB_PACKAGE = path.resolve(import.meta.dirname, '..', 'packages', 'db');
-const BEFORE_BACKFILL = '0015_entries_entered_at';
+const CUTS = ['0015_entries_entered_at', '0016_cross_user_composite_foreign_keys'] as const;
 
 const ADA = '01920000-0000-7000-8000-0000000000a1';
 const GRACE = '01920000-0000-7000-8000-0000000000a2';
@@ -23,16 +23,19 @@ const GRACES_ENTRY = '01920000-0000-7000-8000-0000000e0002';
 const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-backfill-test-'));
 let container: StartedPostgreSqlContainer | undefined;
 
-beforeAll(async () => {
-  container = await new PostgreSqlContainer(IMAGE).start();
-});
-
-afterAll(async () => {
+afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
-  await container?.stop();
 });
 
-describe('the Entry line User backfill', () => {
+describe.each(CUTS)('the Entry line User backfill from %s', (cut) => {
+  beforeAll(async () => {
+    container = await new PostgreSqlContainer(IMAGE).start();
+  });
+
+  afterAll(async () => {
+    await container?.stop();
+  });
+
   it('gives every Entry line written before it the User of its Entry', async () => {
     const started = container;
     if (started === undefined) {
@@ -41,7 +44,7 @@ describe('the Entry line User backfill', () => {
     const url = started.getConnectionUri();
     const earlier = cutMigrations(
       path.join(DB_PACKAGE, 'drizzle'),
-      BEFORE_BACKFILL,
+      cut,
       path.join(scratch, 'earlier'),
     );
     expect(migrateFolder(url, earlier, scratch).status).toBe(0);
