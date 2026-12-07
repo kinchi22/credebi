@@ -741,6 +741,8 @@ describe('serveMcp', () => {
     expect(listed?.description).toMatch(/uuid v7 Entry id/);
     expect(listed?.description).toMatch(/minor units/);
     expect(listed?.description).toMatch(/replaced by a Correction/);
+    expect(listed?.description).toMatch(/destroys the Entry it names/);
+    expect(listed?.description).toMatch(/omitted title or memo replaces the original's with empty/);
     expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
     expect(listed?.description).toMatch(/finds the replacement with search_entries/);
     expect(listed?.annotations).toEqual({
