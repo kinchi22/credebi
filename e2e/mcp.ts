@@ -220,7 +220,7 @@ export async function accountIds(
 export async function searchEntries(
   request: APIRequestContext,
   token: string,
-  criteria: Readonly<Record<string, string>>,
+  criteria: Readonly<Record<string, string | number>>,
 ): Promise<McpSearch> {
   const value = recordOf(await toolValue(request, token, 'search_entries', criteria), 'search_entries');
   expect(Array.isArray(value['entries']), 'search_entries answers a list of entries').toBe(true);
