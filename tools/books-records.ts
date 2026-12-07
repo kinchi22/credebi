@@ -1,4 +1,5 @@
-import { isObject, type BookRecord, type TableRecord } from './books-comparison.ts';
+import type { BookRecord, TableRecord } from './books-comparison.ts';
+import { isRecord } from './verify-e2e-liveness.ts';
 
 export type Query = (sql: string) => Promise<string>;
 
@@ -48,7 +49,7 @@ function tablesOf(output: string): readonly { readonly name: string; readonly pr
   const parsed: unknown = JSON.parse(output);
   if (!Array.isArray(parsed)) throw new Error('The list of tables is not an array.');
   return parsed.map((entry: unknown) => {
-    if (!isObject(entry) || typeof entry['name'] !== 'string' || !isStrings(entry['primaryKey'])) {
+    if (!isRecord(entry) || typeof entry['name'] !== 'string' || !isStrings(entry['primaryKey'])) {
       throw new Error('A table in the list has no name or primary key.');
     }
     return { name: entry['name'], primaryKey: entry['primaryKey'] };
@@ -57,9 +58,9 @@ function tablesOf(output: string): readonly { readonly name: string; readonly pr
 
 function contentsFrom(table: string, primaryKey: readonly string[], output: string): TableRecord {
   const parsed: unknown = JSON.parse(output);
-  const rows = isObject(parsed) ? parsed['rows'] : undefined;
-  const count = isObject(parsed) ? parsed['count'] : undefined;
-  if (typeof count !== 'number' || !Array.isArray(rows) || !rows.every(isObject)) {
+  const rows = isRecord(parsed) ? parsed['rows'] : undefined;
+  const count = isRecord(parsed) ? parsed['count'] : undefined;
+  if (typeof count !== 'number' || !Array.isArray(rows) || !rows.every(isRecord)) {
     throw new Error(`The contents of ${table} are not a count and rows.`);
   }
   return { primaryKey, count, rows };

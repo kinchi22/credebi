@@ -9,6 +9,8 @@ import { runGate, type GateRun } from './gates/run-gate.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
 import {
   cutMigrations,
+  DB_PACKAGE,
+  REPO_ROOT,
   queryOf,
   IMAGE,
   JOURNAL,
@@ -36,8 +38,6 @@ import {
   type StepOutcome,
 } from './upgrade-report.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '..');
-const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 const SCENARIO_SOURCE = 'packages/seeder/src/scenario.ts';
 const LANGUAGE_SOURCE = 'packages/contracts/src/settings.ts';
 

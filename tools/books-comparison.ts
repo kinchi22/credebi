@@ -1,3 +1,5 @@
+import { isRecord } from './verify-e2e-liveness.ts';
+
 export type Row = Readonly<Record<string, unknown>>;
 
 export type TableRecord = {
@@ -10,21 +12,18 @@ export type BookRecord = Readonly<Record<string, TableRecord>>;
 
 export type SnapshotColumns = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
-export const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 export function columnsOf(snapshot: string): SnapshotColumns {
   const parsed: unknown = JSON.parse(snapshot);
-  const tables = isObject(parsed) ? parsed['tables'] : undefined;
-  if (!isObject(tables)) throw new Error('The snapshot has no tables.');
+  const tables = isRecord(parsed) ? parsed['tables'] : undefined;
+  if (!isRecord(tables)) throw new Error('The snapshot has no tables.');
   const result: Record<string, Record<string, string>> = {};
   for (const table of Object.values(tables)) {
-    if (!isObject(table) || typeof table['name'] !== 'string' || !isObject(table['columns'])) {
+    if (!isRecord(table) || typeof table['name'] !== 'string' || !isRecord(table['columns'])) {
       throw new Error('The snapshot holds a table without a name or columns.');
     }
     const columns: Record<string, string> = {};
     for (const column of Object.values(table['columns'])) {
-      if (!isObject(column) || typeof column['name'] !== 'string' || typeof column['type'] !== 'string') {
+      if (!isRecord(column) || typeof column['name'] !== 'string' || typeof column['type'] !== 'string') {
         throw new Error(`The snapshot holds a column of ${table['name']} without a name or type.`);
       }
       columns[column['name']] = column['type'];
@@ -48,7 +47,7 @@ const unchangedColumns = (snapshots: Snapshots, table: string): ReadonlySet<stri
 
 const canonical = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (isObject(value)) {
+  if (isRecord(value)) {
     return `{${Object.keys(value)
       .toSorted()
       .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`)

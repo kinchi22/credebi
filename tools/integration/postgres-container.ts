@@ -8,7 +8,7 @@ export const IMAGE = 'postgres:18-alpine';
 
 export const JOURNAL = 'meta/_journal.json';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
+export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 
 type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
