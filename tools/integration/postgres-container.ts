@@ -1,4 +1,4 @@
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { journalUpTo } from '../upgrade-report.ts';
 import { runGate, type GateRun } from '../gates/run-gate.ts';
@@ -48,6 +48,11 @@ export const withExtras = (source: string, extra: readonly string[], scratch: st
     const tag = `${String(idx).padStart(4, '0')}_${path.basename(file, '.sql')}`;
     journal.entries.push({ idx, version: last?.version ?? '7', when: (last?.when ?? 0) + 1, tag, breakpoints: true });
     writeFileSync(path.join(folder, `${tag}.sql`), readFileSync(path.resolve(file), 'utf8'));
+    const declaration = path.resolve(path.dirname(file), `${path.basename(file, '.sql')}.json`);
+    if (existsSync(declaration)) {
+      mkdirSync(path.join(folder, 'declarations'), { recursive: true });
+      writeFileSync(path.join(folder, 'declarations', `${tag}.json`), readFileSync(declaration, 'utf8'));
+    }
   }
   writeFileSync(journalFile, JSON.stringify(journal, null, 2));
   return folder;

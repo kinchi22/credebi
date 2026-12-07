@@ -1,0 +1,1 @@
+UPDATE "entry_lines" SET "amount" = "amount" + 1 WHERE ("entry_id", "line_number") IN (SELECT "entry_id", "line_number" FROM "entry_lines" WHERE "side" = 'debit' ORDER BY "entry_id", "line_number" LIMIT 1);

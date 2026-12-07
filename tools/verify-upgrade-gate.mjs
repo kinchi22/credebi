@@ -16,6 +16,11 @@ const CASES = [
     rejects: 'the deletion of seeded entry_lines rows',
     expected: [/at the comparison step/, /entry_lines: row count before \d+, after \d+/, /entry_lines, key .*, column amount: before "\d+", after absent/],
   },
+  {
+    file: 'upgrade-unbalances-entry.sql',
+    rejects: 'an Entry left Unbalanced by a declared change to entry_lines.amount',
+    expected: [/at the entry balance step/, /Entry [0-9a-f-]+ of Seed User seed-\w+(-\w+)*-(en|ko|ja) is Unbalanced: debits \d+, credits \d+\./],
+  },
 ];
 
 const fail = (message) => {

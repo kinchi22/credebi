@@ -11,6 +11,7 @@ import {
 import { type Account, type AccountNames } from '../../accounts/domain/account';
 import { MONEY_ZERO, money } from '../../money/domain/money';
 import {
+  balanceOf,
   makeEntry,
   makePostedEntry,
   MEMO_MAX_LENGTH,
@@ -128,6 +129,17 @@ describe('makeEntry', () => {
       withLines(line(EXPENSES, 'debit', 12500), line(CASH, 'credit', 12000)),
       'UNBALANCED',
       'differ',
+    );
+  });
+
+  it('reports a missing side before sums too large to hold', () => {
+    expectRefused(
+      withLines(
+        line(EXPENSES, 'debit', Number.MAX_SAFE_INTEGER),
+        line(CASH, 'debit', Number.MAX_SAFE_INTEGER),
+      ),
+      'INVALID_INPUT',
+      'at least one debit and one credit',
     );
   });
 
@@ -402,5 +414,55 @@ describe('makePostedEntry', () => {
     );
 
     expect(isErr(result) && result.error.message).toContain('memo');
+  });
+});
+
+describe('balanceOf', () => {
+  const side = (which: Side, minorUnits: number): { side: Side; amount: Money } => ({
+    side: which,
+    amount: amount(minorUnits),
+  });
+
+  it('finds lines whose debits equal their credits Balanced and totals each side', () => {
+    const balance = balanceOf([side('debit', 300), side('credit', 100), side('credit', 200)]);
+
+    expect(isOk(balance) && balance.value).toEqual({ debits: 300, credits: 300, bothSides: true, balanced: true });
+  });
+
+  it('finds lines whose debits differ from their credits not Balanced, with both totals', () => {
+    const balance = balanceOf([side('debit', 301), side('credit', 300)]);
+
+    expect(isOk(balance) && balance.value).toEqual({ debits: 301, credits: 300, bothSides: true, balanced: false });
+  });
+
+  it('finds lines with no credit not Balanced', () => {
+    const balance = balanceOf([side('debit', 100)]);
+
+    expect(isOk(balance) && balance.value).toEqual({ debits: 100, credits: 0, bothSides: false, balanced: false });
+  });
+
+  it.each(['debit', 'credit'] as const)('finds a lone zero %s line not Balanced although its totals are equal', (only) => {
+    const balance = balanceOf([side(only, 0)]);
+
+    expect(isOk(balance) && balance.value.balanced).toBe(false);
+  });
+
+  it('finds a zero debit and a zero credit Balanced', () => {
+    const balance = balanceOf([side('debit', 0), side('credit', 0)]);
+
+    expect(isOk(balance) && balance.value.balanced).toBe(true);
+  });
+
+  it('finds no lines not Balanced', () => {
+    const balance = balanceOf([]);
+
+    expect(isOk(balance) && balance.value).toEqual({ debits: 0, credits: 0, bothSides: false, balanced: false });
+  });
+
+  it('refuses totals an amount cannot hold', () => {
+    const big = Number.MAX_SAFE_INTEGER;
+
+    expect(isErr(balanceOf([side('debit', big), side('debit', big), side('credit', 1)]))).toBe(true);
+    expect(isErr(balanceOf([side('debit', 1), side('credit', big), side('credit', big)]))).toBe(true);
   });
 });
