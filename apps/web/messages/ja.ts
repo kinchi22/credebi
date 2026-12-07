@@ -121,7 +121,7 @@ export const ja = {
     asks: '求めている権限',
     scopes: {
       read: '帳簿を読む',
-      write: '仕訳を記帳する',
+      write: '仕訳を記帳・訂正・削除する',
     },
     approve: '許可',
     deny: '拒否',
@@ -204,7 +204,7 @@ export const ja = {
       'アプリケーションがCredebiのページを開きます。ログインし、求められた権限を確認して承認してください。承認すると、接続がこの一覧に表示されます。',
     scopes: {
       read: '帳簿を読む',
-      write: '仕訳を記帳する',
+      write: '仕訳を記帳・訂正・削除する',
     },
     created: '接続日',
     lastUsed: '最終利用',

@@ -120,7 +120,7 @@ export const ko = {
     asks: '요청하는 권한',
     scopes: {
       read: '장부 읽기',
-      write: '거래 기록',
+      write: '거래 기록·수정·삭제',
     },
     approve: '허용',
     deny: '거부',
@@ -203,7 +203,7 @@ export const ko = {
       '애플리케이션이 Credebi 페이지를 엽니다. 로그인하고 요청한 권한을 확인한 뒤 허용하세요. 그러면 연결이 이 목록에 나타납니다.',
     scopes: {
       read: '장부 읽기',
-      write: '거래 기록',
+      write: '거래 기록·수정·삭제',
     },
     created: '연결한 날',
     lastUsed: '마지막 사용',
