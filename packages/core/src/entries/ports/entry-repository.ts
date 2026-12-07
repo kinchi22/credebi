@@ -25,6 +25,7 @@ export type EntryRepository = {
   readonly search: (
     userId: UserId,
     criteria: SearchCriteria,
+    limit?: number,
   ) => Promise<Result<readonly Entry[], DomainError>>;
   readonly entryLog: (
     userId: UserId,

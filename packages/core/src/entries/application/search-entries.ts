@@ -14,13 +14,14 @@ export type SearchEntriesDependencies = {
 export type SearchEntries = (
   auth: AuthContext,
   criteria: SearchCriteriaDraft,
+  limit?: number,
 ) => Promise<Result<readonly Entry[], DomainError>>;
 
 export function createSearchEntries({
   entries,
   accounts,
 }: SearchEntriesDependencies): SearchEntries {
-  return async (auth, draft) => {
+  return async (auth, draft, limit) => {
     const userId = requireUser(auth);
     if (!userId.ok) {
       return userId;
@@ -36,6 +37,6 @@ export function createSearchEntries({
       return criteria;
     }
 
-    return entries.search(userId.value, criteria.value);
+    return entries.search(userId.value, criteria.value, limit);
   };
 }

@@ -295,11 +295,16 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       return ok({ entry: entry.value, reversed: row.reversed });
     },
 
-    search: (userId: UserId, criteria: SearchCriteria): Promise<Result<readonly Entry[], DomainError>> =>
+    search: (
+      userId: UserId,
+      criteria: SearchCriteria,
+      limit?: number,
+    ): Promise<Result<readonly Entry[], DomainError>> =>
       readEntries(
         matches(userId, criteria),
         [desc(schema.entries.entryDate), desc(schema.entries.createdAt), desc(schema.entries.id)],
         'entries.search_failed',
+        limit,
       ),
 
     entryLog: async (

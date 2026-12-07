@@ -552,6 +552,114 @@ describe('createPostgresEntryRepository', () => {
     });
   });
 
+  describe('search with a limit', () => {
+    const limited = async (
+      limit: number,
+      criteria: SearchCriteria = NO_CRITERIA,
+      userId: UserId = ADA,
+    ): Promise<readonly Entry[]> => {
+      const result = await repository.search(userId, criteria, limit);
+      expect(isOk(result)).toBe(true);
+      return isOk(result) ? result.value : [];
+    };
+
+    it('answers the latest Entries up to the limit, in the order of an unlimited search', async () => {
+      const days = ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'];
+      for (const entryDate of days) {
+        await repository.save(ADA, entry({ entryDate }));
+      }
+
+      const everything = await found();
+      const two = await limited(2);
+
+      expect(two.map((read) => read.id)).toEqual(everything.slice(0, 2).map((read) => read.id));
+      expect(two.map((read) => read.entryDate)).toEqual(['2026-09-04', '2026-09-03']);
+    });
+
+    it('breaks ties on the same day by created time and then id, latest first', async () => {
+      const early = entry({ createdAt: new Date('2026-09-15T01:00:00Z') });
+      const late = entry({ createdAt: new Date('2026-09-15T02:00:00Z') });
+      const sameInstant = entry({ createdAt: new Date('2026-09-15T02:00:00Z') });
+      for (const saved of [early, late, sameInstant]) {
+        await repository.save(ADA, saved);
+      }
+
+      expect((await limited(3)).map((read) => read.id)).toEqual([sameInstant.id, late.id, early.id]);
+      expect((await limited(2)).map((read) => read.id)).toEqual([sameInstant.id, late.id]);
+    });
+
+    it('applies the User scope before the limit', async () => {
+      await repository.save(ADA, entry({ entryDate: '2026-09-01' }));
+      await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-09-30' }));
+
+      expect((await limited(1)).map((read) => read.entryDate)).toEqual(['2026-09-01']);
+    });
+
+    it('leaves out a Reversal and the Entry it reverses before the limit', async () => {
+      const kept = entry({ entryDate: '2026-09-01' });
+      const doomed = entry({ entryDate: '2026-09-02' });
+      await repository.save(ADA, kept);
+      await repository.save(ADA, doomed);
+      await repository.saveReversal(ADA, reversalOf(doomed));
+
+      expect((await limited(1)).map((read) => read.id)).toEqual([kept.id]);
+    });
+
+    it('applies every Search criterion before the limit', async () => {
+      const wanted = entry({ entryDate: '2026-09-10', title: 'Rent', memo: 'September rent' });
+      await repository.save(ADA, wanted);
+      for (const entryDate of ['2026-09-11', '2026-09-12', '2026-09-13']) {
+        await repository.save(ADA, entry({ entryDate }));
+      }
+
+      expect((await limited(1, { memo: 'rent' })).map((read) => read.id)).toEqual([wanted.id]);
+      expect((await limited(1, { title: 'RENT' })).map((read) => read.id)).toEqual([wanted.id]);
+      expect((await limited(1, { to: '2026-09-10' })).map((read) => read.id)).toEqual([wanted.id]);
+      expect((await limited(1, { from: '2026-09-10', to: '2026-09-10' })).map((read) => read.id)).toEqual([
+        wanted.id,
+      ]);
+    });
+
+    it('applies the Account criterion before the limit', async () => {
+      const onPayable = entry({
+        entryDate: '2026-09-01',
+        lines: [
+          { account: EXPENSES, side: 'debit', amount: 700 as Money },
+          { account: PAYABLE, side: 'credit', amount: 700 as Money },
+        ],
+      });
+      await repository.save(ADA, onPayable);
+      await repository.save(ADA, entry({ entryDate: '2026-09-02' }));
+
+      expect((await limited(1, { account: PAYABLE })).map((read) => read.id)).toEqual([onPayable.id]);
+    });
+
+    it('returns each Entry whole with every one of its lines', async () => {
+      const split = entry({
+        entryDate: '2026-09-05',
+        lines: [
+          { account: EXPENSES, side: 'debit', amount: 300 as Money },
+          { account: PAYABLE, side: 'debit', amount: 200 as Money },
+          { account: CASH, side: 'credit', amount: 500 as Money },
+        ],
+      });
+      await repository.save(ADA, split);
+      await repository.save(ADA, entry({ entryDate: '2026-09-01' }));
+
+      const [read, ...rest] = await limited(1);
+
+      expect(rest).toEqual([]);
+      expect(read).toEqual(split);
+    });
+
+    it('answers every match when fewer than the limit match', async () => {
+      await repository.save(ADA, entry({ entryDate: '2026-09-01' }));
+      await repository.save(ADA, entry({ entryDate: '2026-09-02' }));
+
+      expect(await limited(5)).toHaveLength(2);
+    });
+  });
+
   describe('cross-User references', () => {
     const GRACES_CASH = graceAccount(CASH);
     const ADAS_ENTRY = '01920000-0000-7000-8000-0000000e0001' as EntryId;

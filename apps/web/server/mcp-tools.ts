@@ -34,9 +34,8 @@ import {
   type PostEntry,
   type SearchEntries,
 } from '@repo/core';
+import { SEARCH_LIMIT } from '@repo/core/entries';
 import { z } from 'zod';
-
-export const SEARCH_LIMIT = 100;
 
 export type ToolDependencies = {
   readonly getChart: GetChart;
@@ -137,6 +136,23 @@ function tool<Contract extends z.ZodType>(definition: {
   };
 }
 
+const searchInputSchema = searchCriteriaSchema.extend({
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(SEARCH_LIMIT)
+    .optional()
+    .describe(`The most Entries to answer, from 1 to ${String(SEARCH_LIMIT)}. Defaults to ${String(SEARCH_LIMIT)}.`),
+});
+
+function parseSearchInput(args: ToolArguments): Result<z.output<typeof searchInputSchema>, DomainError> {
+  const criteria = parseSearchQuery(args);
+  return criteria.ok
+    ? parsedBy('search_entries', searchInputSchema)({ ...criteria.value, limit: args['limit'] })
+    : criteria;
+}
+
 const MCP_TOOLS: readonly McpTool[] = [
   tool({
     name: 'list_accounts',
@@ -151,14 +167,14 @@ const MCP_TOOLS: readonly McpTool[] = [
   tool({
     name: 'search_entries',
     scope: 'read',
-    description: `Searches the User's Entries, most recent first. Every criterion is optional: from and to are calendar days (YYYY-MM-DD) bounding the Entry's day inclusively, account is an Account id from list_accounts, title matches the Title exactly and memo is a substring of the memo. Answers at most ${String(SEARCH_LIMIT)} Entries, each with its lines, total and creation time, and truncated is true when more matched: narrow the range of days to see the rest. Reversals and the Entries they reverse never appear.`,
-    inputSchema: searchCriteriaSchema,
-    parse: parseSearchQuery,
+    description: `Searches the User's Entries, most recent first. Every criterion is optional: from and to are calendar days (YYYY-MM-DD) bounding the Entry's day inclusively, account is an Account id from list_accounts, title matches the whole Title ignoring case and memo is a substring of the memo. Answers at most limit Entries (default and most ${String(SEARCH_LIMIT)}), each with its lines, total and creation time, and truncated is true when more matched: narrow the range of days or raise limit to see the rest. Reversals and the Entries they reverse never appear.`,
+    inputSchema: searchInputSchema,
+    parse: parseSearchInput,
     annotations: { readOnlyHint: true },
-    handle: async (auth, { searchEntries }, criteria) =>
-      toolResult(await searchEntries(auth, criteria), (entries) => ({
-        entries: entries.slice(0, SEARCH_LIMIT).map(toPostedEntry),
-        truncated: entries.length > SEARCH_LIMIT,
+    handle: async (auth, { searchEntries }, { limit = SEARCH_LIMIT, ...criteria }) =>
+      toolResult(await searchEntries(auth, criteria, limit + 1), (entries) => ({
+        entries: entries.slice(0, limit).map(toPostedEntry),
+        truncated: entries.length > limit,
       })),
   }),
   tool({
