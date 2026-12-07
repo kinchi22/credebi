@@ -120,6 +120,13 @@
       "when": 1796596937056,
       "tag": "0016_cross_user_composite_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796615944691,
+      "tag": "0017_entry_lines_user_required",
+      "breakpoints": true
     }
   ]
 }
