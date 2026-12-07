@@ -37,13 +37,14 @@ const replacementOf = ({ entryDate, title, memo, lines }: McpEntry): Replacement
 });
 
 async function expectReports(books: ConnectedBooks, request: APIRequestContext, spent: number): Promise<void> {
+  const net = spent === 0 ? 0 : -spent;
   expect(await toolValue(request, books.token, 'get_income_statement', MONTH)).toMatchObject({
     expense: { total: spent },
-    netIncome: -spent,
+    netIncome: net,
   });
   expect(
     await toolValue(request, books.token, 'get_assets_and_liabilities', { date: '2026-09-30' }),
-  ).toMatchObject({ netWorth: -spent });
+  ).toMatchObject({ netWorth: net });
 }
 
 test.describe('correct_entry', () => {
