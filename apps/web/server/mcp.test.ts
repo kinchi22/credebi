@@ -463,8 +463,11 @@ describe('serveMcp', () => {
     }[];
     expect(listed?.name).toBe('create_entry');
     expect(listed?.description).toMatch(/Posts an Entry/);
-    expect(listed?.description).toMatch(/minor units/);
+    expect(JSON.stringify(listed)).toMatch(/minor units, greater than zero/i);
+    expect(listed?.description).toMatch(/debits must equal the credits/);
+    expect(listed?.description).toMatch(/active on entryDate/);
     expect(listed?.description).toMatch(/requestKey/);
+    expect(listed?.description).toMatch(/CONFLICT/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
@@ -498,6 +501,53 @@ describe('serveMcp', () => {
       annotations: { readOnlyHint: true },
     });
     expect(Object.keys(listed?.inputSchema.properties ?? {})).toEqual(properties);
+  });
+
+  it('describes search_entries by its order, inclusive days, whole-Title and substring matching, Reversals and limit', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'search_entries');
+    const text = JSON.stringify(listed);
+    expect(text).toMatch(/most recent first/);
+    expect(text).toMatch(/First day, inclusive/);
+    expect(text).toMatch(/Last day, inclusive/);
+    expect(text).toMatch(/whole Title, ignoring case/);
+    expect(text).toMatch(/substring of the memo/);
+    expect(text).toMatch(/Reversals.*never appear/);
+    expect(text).toMatch(/Defaults to 100/);
+    expect(text).toMatch(/Account id from list_accounts/);
+  });
+
+  it.each([['get_assets_and_liabilities'], ['get_income_statement']])(
+    'describes %s by what it answers and that amounts are in minor units',
+    async (name) => {
+      const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+      const listed = (result['tools'] as { name: string; description: string }[]).find(
+        (tool) => tool.name === name,
+      );
+      expect(listed?.description).toMatch(/Reads the User's/);
+      expect(listed?.description).toMatch(/minor units/);
+    },
+  );
+
+  it('describes the range of days of get_income_statement as inclusive', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'get_income_statement');
+    expect(JSON.stringify(listed)).toMatch(/First day, inclusive.*Last day, inclusive/);
+  });
+
+  it('states each rule of create_entry once across its description and schema', async () => {
+    const result = await resultOf(await serving()(mcpCall('writer', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'create_entry');
+    const text = JSON.stringify(listed);
+    expect(text.match(/greater than zero/g)).toHaveLength(1);
+    expect(text).toMatch(/Account id from list_accounts/);
+    expect(text).toMatch(/Two or more lines/);
+    expect(text).toMatch(/new for each Entry/);
+    expect(text.match(/debits must equal/g)).toHaveLength(1);
   });
 
   it('lists the Chart of accounts of the Access token\'s User, in order', async () => {
@@ -785,13 +835,15 @@ describe('serveMcp', () => {
         annotations: Record<string, unknown>;
       }[]
     ).find((tool) => tool.name === 'correct_entry');
-    expect(listed?.description).toMatch(/uuid v7 Entry id/);
-    expect(listed?.description).toMatch(/minor units/);
+    expect(JSON.stringify(listed)).toMatch(/uuid v7 Entry id/);
+    expect(JSON.stringify(listed)).toMatch(/minor units, greater than zero/i);
+    expect(listed?.description).toMatch(/create_entry/);
     expect(listed?.description).toMatch(/replaced by a Correction/);
     expect(listed?.description).toMatch(/destroys the Entry it names/);
-    expect(listed?.description).toMatch(/omitted title or memo replaces the original's with empty/);
+    expect(listed?.description).toMatch(/omitted title or memo.*empty/);
+    expect(listed?.description).toMatch(/Refuses an unknown id/);
     expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
-    expect(listed?.description).toMatch(/finds the replacement with search_entries/);
+    expect(listed?.description).toMatch(/replacement with search_entries/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: true,
@@ -889,9 +941,11 @@ describe('serveMcp', () => {
         annotations: Record<string, unknown>;
       }[]
     ).find((tool) => tool.name === 'delete_entry');
-    expect(listed?.description).toMatch(/uuid v7 Entry id/);
+    expect(JSON.stringify(listed)).toMatch(/uuid v7 Entry id/);
     expect(listed?.description).toMatch(/empty object/);
+    expect(listed?.description).toMatch(/destroys the Entry/);
     expect(listed?.description).toMatch(/Reversal/);
+    expect(listed?.description).toMatch(/Refuses an unknown id/);
     expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
