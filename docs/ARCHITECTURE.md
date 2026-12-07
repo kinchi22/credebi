@@ -74,6 +74,7 @@ status in the ADR itself.
 | [ADR-0036: Seed development books from a package outside the runtime](adr/0036-seed-development-books-from-a-package-outside-the-runtime.md) | Accepted |
 | [ADR-0037: Use what is Baseline newly available](adr/0037-use-what-is-baseline-newly-available.md) | Accepted |
 | [ADR-0038: Review by risk](adr/0038-review-by-risk.md) | Accepted |
+| [ADR-0039: Check a migration against the books it upgrades](adr/0039-check-a-migration-against-the-books-it-upgrades.md) | Accepted |
 
 ## Package layout
 
@@ -195,6 +196,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `packages/ui`                | Its pure `.ts` modules, such as the design tokens: unit tests, measured. Its `.tsx` components: Playwright, where the app renders them. |
 | `packages/seeder`            | Its pure modules: unit tests, unmeasured. Its run function and CLI: `*.integration.test.ts` against a real Postgres. |
 | `tools/test-upgrade.ts`      | Its pure decision module, `tools/upgrade-report.ts`: unit tests in `tools/gates/`, run by `verify:gates`. The command itself: `tools/test-upgrade.integration.test.ts`, which starts its own Postgres, so it runs under `pnpm test:integration` and is unmeasured. |
+| `tools/books-comparison.ts`, `tools/books-records.ts` | The comparison of a migration's rows before and after (ADR-0039). The decision, records and snapshots in, problems out: unit tests in `tools/gates/`, run by `verify:gates`. Taking a record: `tools/books-records.integration.test.ts`, against a real Postgres of its own, run by `pnpm test:integration` and unmeasured. |
 | `tools/entry-lines-user-backfill.integration.test.ts` | A migration's backfill: it migrates a Postgres of its own to the previous migration, inserts the rows, applies the rest and reads them back, through the helpers in `tools/integration/postgres-container.ts`. Run by `pnpm test:integration` and unmeasured. |
 | `apps/web/components`        | Its `.ts` modules: unit tests, measured, except hook shells (`use-*.ts`) and class-string modules (`*-classes.ts`). Those and its `.tsx` components: Playwright. |
 | `apps/web/server`            | The half a unit test can import -- `assets-and-liabilities-trend.ts`, `assets-and-liabilities.ts`, `catalogues.ts`, `domain-error.ts`, `entry-search.ts`, `env.ts`, `income-statement.ts`, `logger.ts`, `report-outcome.ts`, `request-error.ts`, `return-path.ts`, `section-fault-release.ts`, `section-faults.ts`, `session-cookie.ts` and `sign-in-redirect.ts` today -- unit tested and measured. |
@@ -762,7 +764,7 @@ person.
 | Safeguard | Current state | Gap |
 | --------- | ------------- | --- |
 | Upgrade from populated prior schemas | `Migration upgrade`, on every pull request: it migrates a throwaway Postgres with the base branch's migrations, seeds it with that commit's own `pnpm db:seed all` (seed and date under `## Seeding` in `docs/DEPLOYMENT.md`), then applies the pull request's pending migrations and fails when one errors. It passes at once when nothing under `packages/db/drizzle/` changes. `Integration` and `E2E build` still migrate an empty database. | None. |
-| Data preservation | None. | #1107 |
+| Data preservation | `Migration upgrade` records every table's row count and every row's values before and after the pending migrations (ADR-0039) and fails on any difference in row count or in a column the base and head snapshots agree on: a removed row, an added row or a changed value, named by table, key, column and both values. There is no way to declare a change yet, so a migration that rewrites data on purpose cannot pass. | #1107 |
 | Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
 | Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
 | Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |

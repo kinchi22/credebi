@@ -28,7 +28,20 @@ export function plan(changed: readonly string[]): Plan {
 
 export type BaseStep = 'checkout' | 'install' | 'migration' | 'seed';
 
+export type BooksStep =
+  | 'record before'
+  | 'record after'
+  | 'base snapshot'
+  | 'head snapshot'
+  | 'comparison';
+
 export type StepOutcome =
+  | {
+      readonly half: 'books';
+      readonly step: BooksStep;
+      readonly status: number;
+      readonly output: string;
+    }
   | {
       readonly half: 'base';
       readonly step: BaseStep;
@@ -157,7 +170,25 @@ export function describeParameters(parameters: Parameters): string {
   ].join('\n');
 }
 
+const PROBLEMS_SHOWN = 20;
+
+export function describeProblems(problems: readonly string[]): string {
+  const shown = problems.slice(0, PROBLEMS_SHOWN);
+  const hidden = problems.length - shown.length;
+  return [...shown, ...(hidden > 0 ? [`... and ${String(hidden)} more`] : [])].join('\n');
+}
+
+export function snapshotNames(journal: string): readonly string[] {
+  return journalOf(journal)
+    .map((entry) => `${entry.tag.slice(0, 4)}_snapshot.json`)
+    .toReversed();
+}
+
 const describeFailure = (outcome: StepOutcome): string => {
+  if (outcome.half === 'books') {
+    const body = outcome.step === 'comparison' ? outcome.output : tail(outcome.output);
+    return `The books changed or could not be compared, at the ${outcome.step} step.\n${body}`;
+  }
   if (outcome.half === 'base') {
     return `The base half failed at its ${outcome.step}, so the head's migrations were not tried.\n${tail(outcome.output)}`;
   }
