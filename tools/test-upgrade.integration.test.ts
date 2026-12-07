@@ -86,7 +86,7 @@ describe('pnpm test:upgrade', () => {
       const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean, '--extra-migration', FIXTURE);
 
       expect(outcome.status).not.toBe(0);
-      expect(outcome.output).toContain('The head migration 0017_upgrade-not-null-column failed.');
+      expect(outcome.output).toContain('The head migration 0018_upgrade-not-null-column failed.');
       expect(outcome.output).toContain('contains null values');
     },
     UPGRADE_TIMEOUT,

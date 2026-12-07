@@ -501,6 +501,73 @@ describe('createPostgresEntryRepository', () => {
     });
   });
 
+  describe('cross-User references', () => {
+    const GRACES_CASH = '01920000-0000-7000-8000-00000000d001' as AccountId;
+    const ADAS_ENTRY = '01920000-0000-7000-8000-0000000e0001' as EntryId;
+    const GRACES_ENTRY = '01920000-0000-7000-8000-0000000e0002' as EntryId;
+
+    beforeEach(async () => {
+      await database.execute(
+        sql`insert into accounts (id, user_id, account_type, name, position, active_from)
+            values (${GRACES_CASH}, ${GRACE}, 'asset', 'Cash', 0, '2026-01-01')`,
+      );
+      for (const [id, userId] of [
+        [ADAS_ENTRY, ADA],
+        [GRACES_ENTRY, GRACE],
+      ] as const) {
+        await database.execute(
+          sql`insert into entries (id, entry_date, memo, created_at, user_id)
+              values (${id}, '2026-09-15', 'Seed', now(), ${userId})`,
+        );
+      }
+    });
+
+    it("refuses an Entry line naming another User's Account", async () => {
+      const refused = database.execute(
+        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
+            values (${ADAS_ENTRY}, 1, ${GRACES_CASH}, 'debit', 100, ${ADA})`,
+      );
+
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23503' },
+      });
+    });
+
+    it("refuses an Entry line whose User differs from its Entry's", async () => {
+      const refused = database.execute(
+        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
+            values (${GRACES_ENTRY}, 1, ${CASH}, 'debit', 100, ${ADA})`,
+      );
+
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23503' },
+      });
+    });
+
+    it("refuses an Entry reversing another User's Entry", async () => {
+      const refused = database.execute(
+        sql`insert into entries (id, entry_date, memo, created_at, user_id, reverses_entry_id)
+            values (${'01920000-0000-7000-8000-0000000e0003'}, '2026-09-15', 'Reversal', now(), ${ADA}, ${GRACES_ENTRY})`,
+      );
+
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23503' },
+      });
+    });
+
+    it('accepts an Entry line written with no User', async () => {
+      await database.execute(
+        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount)
+            values (${ADAS_ENTRY}, 1, ${CASH}, 'debit', 100)`,
+      );
+
+      const result = await database.execute<{ count: number }>(
+        sql`select count(*)::int as count from entry_lines`,
+      );
+      expect(result.rows[0]?.count).toBe(1);
+    });
+  });
+
   it('answers with nothing when nothing was saved', async () => {
     expect(await found()).toEqual([]);
   });

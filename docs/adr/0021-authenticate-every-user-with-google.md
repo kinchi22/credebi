@@ -6,6 +6,7 @@
 **Amended:** 2026-11-07, PR #669, which adds the routes of ADR-0031 to those
 that answer anybody
 **Amended:** 2026-12-04, PR #1059: the Test sign-in no longer refreshes an existing `test` User's profile. Its email is a function of the identifier and it has no name, so a refresh changed nothing but erased the run record a Seed User keeps in `name` (ADR-0036). Owner-approved on #1053.
+**Amended:** 2026-12-07, PR #1232: Postgres refuses any row that refers to another User's, so isolation of references is no longer application-only. Owner-approved on #1153.
 
 ## Problem
 
@@ -38,12 +39,16 @@ foreign key to `users` with `ON DELETE CASCADE`; an Entry line belongs to a User
 through its Entry. There is no `books` table: with isolated books it would be an
 abstraction with one shape and no behaviour.
 
-**Where isolation is enforced.** In the application, not in Postgres. Every
+**Where isolation is enforced.** In the application, and in Postgres for
+references. The application filters every read and write by User: every
 repository port method that reads or writes user data takes a `userId`, required
 by its signature, so omitting it is a type error. Each adapter filters on it, and
 its `*.integration.test.ts` asserts that one User's rows are invisible to
-another. A row owned by someone else is `NOT_FOUND`, never `FORBIDDEN`, so an id
-reveals nothing about whether it exists.
+another. Postgres refuses any row that refers to another User's, through
+composite foreign keys over the referenced row's id and its User; an Entry line
+written with no User is exempt until its User is required. A row owned by
+someone else is `NOT_FOUND`, never `FORBIDDEN`, so an id reveals nothing about
+whether it exists.
 
 **The feature.** `packages/core/src/auth/`, shaped like `health/`, holds User,
 Identity and Session. An Identity is one sign-in method attached to a User:

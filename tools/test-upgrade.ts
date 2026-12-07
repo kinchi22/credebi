@@ -1,15 +1,22 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { runGate, type GateRun } from './gates/run-gate.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
-import { IMAGE, runMigrations } from './integration/postgres-container.ts';
+import {
+  cutMigrations,
+  IMAGE,
+  JOURNAL,
+  migrateFolder,
+  psql,
+  runMigrations,
+  withExtras,
+} from './integration/postgres-container.ts';
 import {
   describeParameters,
   journalOf,
-  journalUpTo,
   languagesOf,
   pendingAfter,
   plan,
@@ -25,7 +32,6 @@ import {
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
-const JOURNAL = 'meta/_journal.json';
 const SCENARIO_SOURCE = 'packages/seeder/src/scenario.ts';
 const LANGUAGE_SOURCE = 'packages/contracts/src/settings.ts';
 
@@ -44,33 +50,6 @@ function changedSince(base: string): readonly string[] {
     ...lines(git(['ls-files', '--others', '--exclude-standard']).stdout),
   ];
 }
-
-const withExtras = (source: string, extra: readonly string[], scratch: string): string => {
-  const folder = path.join(scratch, 'drizzle');
-  cpSync(source, folder, { recursive: true });
-  const journalFile = path.join(folder, JOURNAL);
-  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as {
-    entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
-  };
-  for (const file of extra) {
-    const last = journal.entries.at(-1);
-    const idx = (last?.idx ?? -1) + 1;
-    const tag = `${String(idx).padStart(4, '0')}_${path.basename(file, '.sql')}`;
-    journal.entries.push({ idx, version: last?.version ?? '7', when: (last?.when ?? 0) + 1, tag, breakpoints: true });
-    writeFileSync(path.join(folder, `${tag}.sql`), readFileSync(path.resolve(file), 'utf8'));
-  }
-  writeFileSync(journalFile, JSON.stringify(journal, null, 2));
-  return folder;
-};
-
-const migrateFolder = (databaseUrl: string, folder: string, scratch: string): GateRun => {
-  const config = path.join(scratch, 'drizzle.config.mjs');
-  writeFileSync(
-    config,
-    `export default ${JSON.stringify({ dialect: 'postgresql', out: folder, dbCredentials: { url: databaseUrl } })};\n`,
-  );
-  return runMigrations(databaseUrl, DB_PACKAGE, config);
-};
 
 function baseHalf(checkout: string, base: string, databaseUrl: string): readonly StepOutcome[] {
   const environment = { ...process.env, DATABASE_URL: databaseUrl };
@@ -108,11 +87,6 @@ function baseHalf(checkout: string, base: string, databaseUrl: string): readonly
   }
   return outcomes;
 }
-
-type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
-
-const psql = (container: StartedPostgreSqlContainer, ...args: readonly string[]): Promise<ExecResult> =>
-  container.exec(['psql', '-U', container.getUsername(), '-d', container.getDatabase(), '-At', ...args]);
 
 const LOG_IDLE_MILLISECONDS = 1500;
 
@@ -184,10 +158,7 @@ async function headHalf(
   }
 
   for (const tag of pending) {
-    const cut = path.join(scratch, 'cut');
-    rmSync(cut, { recursive: true, force: true });
-    cpSync(folder, cut, { recursive: true });
-    writeFileSync(path.join(cut, JOURNAL), journalUpTo(journal, tag));
+    const cut = cutMigrations(folder, tag, path.join(scratch, 'cut'));
     const result = await attempt(container, cut, scratch);
     if (result.status !== 0) {
       return { half: 'head', migrations: [tag], status: result.status, output: combined(result) };
