@@ -71,13 +71,12 @@ const ADAS_CHART = [
   [EXPENSES, 'expense', 'Expenses'],
 ] as const;
 
-const GRACES_CHART = ADAS_CHART.map(
-  ([id, accountType, name]) =>
-    [id.replace('-00000000c', '-00000000f') as AccountId, accountType, name] as const,
-);
-
 const graceAccount = (account: AccountId): AccountId =>
   account.replace('-00000000c', '-00000000f') as AccountId;
+
+const GRACES_CHART = ADAS_CHART.map(
+  ([id, accountType, name]) => [graceAccount(id), accountType, name] as const,
+);
 
 const NAMES = new Map(
   [...ADAS_CHART, ...GRACES_CHART].map(([id, , name]) => [id, { id, name }]),
@@ -266,8 +265,7 @@ describe('createPostgresEntryRepository', () => {
       sql`select user_id from entry_lines where entry_id in (${saved.id}, ${reversal.id})`,
     );
 
-    expect(rows.rows).toHaveLength(4);
-    expect(rows.rows.every((row) => row.user_id === ADA)).toBe(true);
+    expect(rows.rows).toEqual(Array.from({ length: 4 }, () => ({ user_id: ADA })));
   });
 
   it("refuses a line that names another User's Account", async () => {
@@ -275,7 +273,8 @@ describe('createPostgresEntryRepository', () => {
 
     const result = await repository.save(GRACE, saved);
 
-    expect(isErr(result)).toBe(true);
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged).toHaveLength(1);
     expect(await countEntries()).toBe(0);
   });
 
