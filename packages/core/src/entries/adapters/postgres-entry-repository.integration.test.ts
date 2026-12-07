@@ -71,7 +71,17 @@ const ADAS_CHART = [
   [EXPENSES, 'expense', 'Expenses'],
 ] as const;
 
-const NAMES = new Map(ADAS_CHART.map(([id, , name]) => [id, { id, name }]));
+const GRACES_CHART = ADAS_CHART.map(
+  ([id, accountType, name]) =>
+    [id.replace('-00000000c', '-00000000f') as AccountId, accountType, name] as const,
+);
+
+const graceAccount = (account: AccountId): AccountId =>
+  account.replace('-00000000c', '-00000000f') as AccountId;
+
+const NAMES = new Map(
+  [...ADAS_CHART, ...GRACES_CHART].map(([id, , name]) => [id, { id, name }]),
+);
 
 beforeEach(async () => {
   await database.execute(sql`truncate table users, entry_lines, entries cascade`);
@@ -83,11 +93,16 @@ beforeEach(async () => {
       sql`insert into users (id, email, created_at) values (${id}, ${email}, now())`,
     );
   }
-  for (const [id, accountType, name] of ADAS_CHART) {
-    await database.execute(
-      sql`insert into accounts (id, user_id, account_type, name, position, active_from)
-          values (${id}, ${ADA}, ${accountType}, ${name}, 0, '2026-01-01')`,
-    );
+  for (const [owner, chart] of [
+    [ADA, ADAS_CHART],
+    [GRACE, GRACES_CHART],
+  ] as const) {
+    for (const [id, accountType, name] of chart) {
+      await database.execute(
+        sql`insert into accounts (id, user_id, account_type, name, position, active_from)
+            values (${id}, ${owner}, ${accountType}, ${name}, 0, '2026-01-01')`,
+      );
+    }
   }
   logged.length = 0;
 });
@@ -95,23 +110,34 @@ beforeEach(async () => {
 let sequence = 0;
 
 function entry(overrides: Partial<EntryDraft> & {
+    readonly owner?: UserId;
     readonly createdAt?: Date;
     readonly enteredAt?: Date;
   } = {}): Entry {
   sequence += 1;
-  const { createdAt = new Date('2026-09-15T00:30:00.000Z'), enteredAt = createdAt, ...draft } =
-    overrides;
+  const {
+    owner = ADA,
+    createdAt = new Date('2026-09-15T00:30:00.000Z'),
+    enteredAt = createdAt,
+    ...draft
+  } = overrides;
+  const drafted: EntryDraft = {
+    entryDate: '2026-09-15',
+    title: 'Stationers',
+    memo: 'Office supplies',
+    lines: [
+      { account: EXPENSES, side: 'debit', amount: 12500 as Money },
+      { account: CASH, side: 'credit', amount: 12500 as Money },
+    ],
+    ...draft,
+  };
   const made = makeEntry(
-    {
-      entryDate: '2026-09-15',
-      title: 'Stationers',
-      memo: 'Office supplies',
-      lines: [
-        { account: EXPENSES, side: 'debit', amount: 12500 as Money },
-        { account: CASH, side: 'credit', amount: 12500 as Money },
-      ],
-      ...draft,
-    },
+    owner === GRACE
+      ? {
+          ...drafted,
+          lines: drafted.lines.map((line) => ({ ...line, account: graceAccount(line.account as AccountId) })),
+        }
+      : drafted,
     {
       id: `01920000-0000-7000-8000-${sequence.toString().padStart(12, '0')}` as EntryId,
       createdAt,
@@ -230,6 +256,29 @@ describe('createPostgresEntryRepository', () => {
     expect(rows.rows).toEqual(ADAS_CHART.map(([accountId]) => ({ account_id: accountId })));
   });
 
+  it("writes each line of an Entry and of its Reversal with the Entry's User", async () => {
+    const saved = entry();
+    const reversal = reversalOf(saved);
+    await repository.save(ADA, saved);
+    await repository.saveReversal(ADA, reversal);
+
+    const rows = await database.execute<{ user_id: string | null }>(
+      sql`select user_id from entry_lines where entry_id in (${saved.id}, ${reversal.id})`,
+    );
+
+    expect(rows.rows).toHaveLength(4);
+    expect(rows.rows.every((row) => row.user_id === ADA)).toBe(true);
+  });
+
+  it("refuses a line that names another User's Account", async () => {
+    const saved = entry();
+
+    const result = await repository.save(GRACE, saved);
+
+    expect(isErr(result)).toBe(true);
+    expect(await countEntries()).toBe(0);
+  });
+
   it("reads each line with its Account's name as it is now", async () => {
     const saved = entry();
     await repository.save(ADA, saved);
@@ -277,7 +326,10 @@ describe('createPostgresEntryRepository', () => {
   });
 
   describe('entryLog', () => {
-    const entered = (enteredAt: string, overrides: Partial<EntryDraft> = {}): Entry =>
+    const entered = (
+      enteredAt: string,
+      overrides: Partial<EntryDraft> & { readonly owner?: UserId } = {},
+    ): Entry =>
       entry({ ...overrides, enteredAt: new Date(enteredAt) });
     const logIds = async (userId: UserId = ADA): Promise<readonly string[]> => {
       const log = await repository.entryLog(userId, { count: 100 });
@@ -328,7 +380,7 @@ describe('createPostgresEntryRepository', () => {
 
     it("leaves out another User's Entries", async () => {
       const adas = entered('2026-09-10T00:00:00Z');
-      const graces = entered('2026-09-11T00:00:00Z');
+      const graces = entered('2026-09-11T00:00:00Z', { owner: GRACE });
       await repository.save(ADA, adas);
       await repository.save(GRACE, graces);
 
@@ -502,15 +554,11 @@ describe('createPostgresEntryRepository', () => {
   });
 
   describe('cross-User references', () => {
-    const GRACES_CASH = '01920000-0000-7000-8000-00000000d001' as AccountId;
+    const GRACES_CASH = graceAccount(CASH);
     const ADAS_ENTRY = '01920000-0000-7000-8000-0000000e0001' as EntryId;
     const GRACES_ENTRY = '01920000-0000-7000-8000-0000000e0002' as EntryId;
 
     beforeEach(async () => {
-      await database.execute(
-        sql`insert into accounts (id, user_id, account_type, name, position, active_from)
-            values (${GRACES_CASH}, ${GRACE}, 'asset', 'Cash', 0, '2026-01-01')`,
-      );
       for (const [id, userId] of [
         [ADAS_ENTRY, ADA],
         [GRACES_ENTRY, GRACE],
@@ -669,7 +717,7 @@ describe('createPostgresEntryRepository', () => {
 
   it("answers with one User's entries to nobody else (ADR-0021)", async () => {
     const adas = entry({ memo: 'Ada' });
-    const graces = entry({ memo: 'Grace' });
+    const graces = entry({ owner: GRACE, memo: 'Grace' });
 
     await repository.save(ADA, adas);
     await repository.save(GRACE, graces);
@@ -679,7 +727,7 @@ describe('createPostgresEntryRepository', () => {
   });
 
   it('answers with nothing for a User who has written nothing, whatever others have', async () => {
-    await repository.save(GRACE, entry());
+    await repository.save(GRACE, entry({ owner: GRACE }));
 
     expect(await found(ADA)).toEqual([]);
   });
@@ -823,15 +871,15 @@ describe('createPostgresEntryRepository', () => {
       { account: CASH, side: 'credit', amount: 300 as Money },
     ] as const;
     await repository.save(ADA, entry({ memo: 'Ada', lines: onCash }));
-    await repository.save(GRACE, entry({ memo: 'Grace', lines: onCash }));
+    await repository.save(GRACE, entry({ owner: GRACE, memo: 'Grace', lines: onCash }));
 
     expect(await memosFound({ account: CASH }, ADA)).toEqual(['Ada']);
-    expect(await memosFound({ account: CASH }, GRACE)).toEqual(['Grace']);
+    expect(await memosFound({ account: graceAccount(CASH) }, GRACE)).toEqual(['Grace']);
   });
 
   it('keeps a range inside one User\'s books (ADR-0021)', async () => {
     await repository.save(ADA, entry({ entryDate: '2026-06-15', memo: 'Ada' }));
-    await repository.save(GRACE, entry({ entryDate: '2026-06-15', memo: 'Grace' }));
+    await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-06-15', memo: 'Grace' }));
 
     const range = { from: '2026-06-01', to: '2026-06-30' };
 
@@ -942,7 +990,7 @@ describe('createPostgresEntryRepository', () => {
 
   it("keeps a memo search inside one User's books (ADR-0021)", async () => {
     await repository.save(ADA, entry({ memo: 'Coffee, Ada' }));
-    await repository.save(GRACE, entry({ memo: 'Coffee, Grace' }));
+    await repository.save(GRACE, entry({ owner: GRACE, memo: 'Coffee, Grace' }));
 
     expect(await memosFound({ memo: 'coffee' }, ADA)).toEqual(['Coffee, Ada']);
     expect(await memosFound({ memo: 'coffee' }, GRACE)).toEqual(['Coffee, Grace']);
@@ -1020,7 +1068,7 @@ describe('createPostgresEntryRepository', () => {
     await repository.save(ADA, reversed);
     await repository.saveReversal(ADA, reversalOf(reversed));
     await repository.save(ADA, entry({ title: 'Coffee', memo: 'Ada' }));
-    await repository.save(GRACE, entry({ title: 'Coffee', memo: 'Grace' }));
+    await repository.save(GRACE, entry({ owner: GRACE, title: 'Coffee', memo: 'Grace' }));
 
     expect(await memosFound({ title: 'coffee' }, ADA)).toEqual(['Ada']);
     expect(await memosFound({ title: 'coffee' }, GRACE)).toEqual(['Grace']);
@@ -1051,7 +1099,7 @@ describe('createPostgresEntryRepository', () => {
   });
 
   it('answers not found for an id no Entry has, for another User\'s Entry and for a Reversal', async () => {
-    const graces = entry();
+    const graces = entry({ owner: GRACE });
     await repository.save(GRACE, graces);
     const adas = entry();
     await repository.save(ADA, adas);
@@ -1199,7 +1247,7 @@ describe('createPostgresEntryRepository', () => {
 
   it("keeps the titled Entries inside one User's books (ADR-0021)", async () => {
     await repository.save(ADA, entry({ title: 'Secret' }));
-    await repository.save(GRACE, entry({ title: 'Mine' }));
+    await repository.save(GRACE, entry({ owner: GRACE, title: 'Mine' }));
 
     expect(await titledFound(GRACE)).toEqual(['Mine']);
     expect(await titledFound(ADA)).toEqual(['Secret']);
@@ -1326,7 +1374,7 @@ describe('accountTotals', () => {
     await repository.save(ADA, entry({ entryDate: '1970-01-01', lines: lines(EXPENSES, CASH, 1) }));
     await repository.save(ADA, entry({ entryDate: '2026-06-30', lines: lines(EXPENSES, CASH, 20) }));
     await repository.save(ADA, entry({ entryDate: '2026-07-01', lines: lines(EXPENSES, CASH, 300) }));
-    await repository.save(GRACE, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 4000) }));
+    await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 4000) }));
 
     expect(await totals(ADA, { to: '2026-06-30' })).toEqual([
       { account: CASH, debit: 0, credit: 21 },
@@ -1369,11 +1417,11 @@ describe('accountTotals', () => {
 
   it("sums one User's Entries for nobody else (ADR-0021)", async () => {
     await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 700) }));
-    await repository.save(GRACE, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 90) }));
+    await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 90) }));
 
     expect(await totals(GRACE)).toEqual([
-      { account: CASH, debit: 0, credit: 90 },
-      { account: EXPENSES, debit: 90, credit: 0 },
+      { account: graceAccount(CASH), debit: 0, credit: 90 },
+      { account: graceAccount(EXPENSES), debit: 90, credit: 0 },
     ]);
     expect(await totals(ADA)).toEqual([
       { account: CASH, debit: 0, credit: 700 },
@@ -1510,13 +1558,13 @@ describe('monthlyAccountTotals', () => {
   it("sums one User's Entries for nobody else (ADR-0021)", async () => {
     await repository.save(ADA, entry({ entryDate: '2026-01-15', lines: lines(EXPENSES, CASH, 700) }));
     await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 70) }));
-    await repository.save(GRACE, entry({ entryDate: '2026-07-15', lines: lines(EXPENSES, CASH, 90) }));
+    await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-07-15', lines: lines(EXPENSES, CASH, 90) }));
 
     expect(await monthly(GRACE)).toEqual({
       opening: [],
       months: [
-        { month: '2026-07', account: CASH, debit: 0, credit: 90 },
-        { month: '2026-07', account: EXPENSES, debit: 90, credit: 0 },
+        { month: '2026-07', account: graceAccount(CASH), debit: 0, credit: 90 },
+        { month: '2026-07', account: graceAccount(EXPENSES), debit: 90, credit: 0 },
       ],
     });
     expect((await monthly(ADA)).opening).toEqual([

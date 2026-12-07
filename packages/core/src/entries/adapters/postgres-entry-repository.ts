@@ -90,11 +90,15 @@ export const entryRow = (
   reversesEntryId: reverses,
 });
 
-export const entryLineRows = (entry: Entry): (typeof schema.entryLines.$inferInsert)[] =>
+export const entryLineRows = (
+  userId: UserId,
+  entry: Entry,
+): (typeof schema.entryLines.$inferInsert)[] =>
   entry.lines.map((line, index) => ({
     entryId: entry.id,
     lineNumber: index + 1,
     accountId: line.account,
+    userId,
     side: line.side,
     amount: line.amount,
   }));
@@ -115,7 +119,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     reverses: EntryId | null,
   ): Promise<void> => {
     await transaction.insert(schema.entries).values(entryRow(userId, entry, reverses));
-    await transaction.insert(schema.entryLines).values(entryLineRows(entry));
+    await transaction.insert(schema.entryLines).values(entryLineRows(userId, entry));
   };
 
   const unheldAccount = async (
