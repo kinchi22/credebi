@@ -6,7 +6,7 @@
 **Amended:** 2026-12-04, PR #1068
 **Amended:** 2026-12-04, PR #1069
 **Amended:** 2026-12-04, PR #1070
-**Amended:** 2026-12-07, PR #PRNUM
+**Amended:** 2026-12-07, PR #1253
 
 ## Problem
 
