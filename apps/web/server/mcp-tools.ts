@@ -7,6 +7,7 @@ import {
 import {
   assetsAndLiabilitiesQuerySchema,
   createEntryInputSchema,
+  deleteEntryInputSchema,
   domainError,
   err,
   incomeStatementQuerySchema,
@@ -24,6 +25,7 @@ import {
 } from '@repo/contracts';
 import {
   type AuthContext,
+  type DeleteEntry,
   type GetAssetsAndLiabilities,
   type GetChart,
   type GetIncomeStatement,
@@ -40,6 +42,7 @@ export type ToolDependencies = {
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getIncomeStatement: GetIncomeStatement;
   readonly postEntry: PostEntry;
+  readonly deleteEntry: DeleteEntry;
 };
 
 type McpTool = {
@@ -195,6 +198,21 @@ const MCP_TOOLS: readonly McpTool[] = [
     },
     handle: async (auth, { postEntry }, { requestKey, ...draft }) =>
       toolResult(await postEntry(auth, draft, requestKey), toPostedEntry),
+  }),
+  tool({
+    name: 'delete_entry',
+    scope: 'write',
+    description:
+      "Deletes an Entry by its id, a uuid v7 Entry id as search_entries answers it, and answers an empty object. The Entry is removed from the books by posting its Reversal: it and the Reversal then appear nowhere, in search_entries or in either report. An unknown id, another User's Entry, an Entry already deleted or corrected, or a Reversal is refused. A repeated call is refused with CONFLICT and changes nothing.",
+    inputSchema: deleteEntryInputSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handle: async (auth, { deleteEntry }, { id }) =>
+      toolResult(await deleteEntry(auth, id), () => ({})),
   }),
 ];
 
