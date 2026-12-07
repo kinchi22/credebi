@@ -6,7 +6,9 @@ import {
 } from '@modelcontextprotocol/server';
 import {
   assetsAndLiabilitiesQuerySchema,
+  correctEntryInputSchema,
   createEntryInputSchema,
+  deleteEntryInputSchema,
   domainError,
   err,
   incomeStatementQuerySchema,
@@ -24,6 +26,8 @@ import {
 } from '@repo/contracts';
 import {
   type AuthContext,
+  type DeleteEntry,
+  type EditEntry,
   type GetAssetsAndLiabilities,
   type GetChart,
   type GetIncomeStatement,
@@ -40,6 +44,8 @@ export type ToolDependencies = {
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getIncomeStatement: GetIncomeStatement;
   readonly postEntry: PostEntry;
+  readonly editEntry: EditEntry;
+  readonly deleteEntry: DeleteEntry;
 };
 
 type McpTool = {
@@ -195,6 +201,36 @@ const MCP_TOOLS: readonly McpTool[] = [
     },
     handle: async (auth, { postEntry }, { requestKey, ...draft }) =>
       toolResult(await postEntry(auth, draft, requestKey), toPostedEntry),
+  }),
+  tool({
+    name: 'correct_entry',
+    scope: 'write',
+    description:
+      "Corrects an Entry by its id, a uuid v7 Entry id as search_entries answers it, with a complete replacement, and answers the replacement as search_entries answers an Entry, with its new id. The input is id and the fields create_entry takes other than requestKey: entryDate (YYYY-MM-DD), optional title and memo, and lines, two or more, each naming an Account id from list_accounts, a side (debit or credit) and an amount in minor units greater than zero. An omitted title or memo replaces the original's with empty, as create_entry defaults it, so send them again to keep them. The debits must equal the credits, and every Account must be active on entryDate, even when only the title or memo changes. This tool destroys the Entry it names: the original is replaced by a Correction, its Reversal and the replacement are posted together, the replacement keeps the original's Entered at, and the original then appears nowhere. A replacement that changes nothing posts nothing and answers the Entry unchanged. An unknown id, another User's Entry, an Entry already deleted or corrected, or a Reversal is refused. A repeated call is refused with CONFLICT and changes nothing; a client that lost the answer finds the replacement with search_entries.",
+    inputSchema: correctEntryInputSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handle: async (auth, { editEntry }, { id, ...draft }) =>
+      toolResult(await editEntry(auth, id, draft), toPostedEntry),
+  }),
+  tool({
+    name: 'delete_entry',
+    scope: 'write',
+    description:
+      "Deletes an Entry by its id, a uuid v7 Entry id as search_entries answers it, and answers an empty object. The Entry is removed from the books by posting its Reversal: it and the Reversal then appear nowhere, in search_entries or in either report. An unknown id, another User's Entry, an Entry already deleted or corrected, or a Reversal is refused. A repeated call is refused with CONFLICT and changes nothing.",
+    inputSchema: deleteEntryInputSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handle: async (auth, { deleteEntry }, { id }) =>
+      toolResult(await deleteEntry(auth, id), () => ({})),
   }),
 ];
 
