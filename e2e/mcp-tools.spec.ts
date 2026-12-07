@@ -53,7 +53,7 @@ test.describe('lists only the tools a Connection\'s scopes reach', () => {
     expect(await listTools(request, tokens.accessToken)).toEqual([...WRITE_TOOLS]);
   });
 
-  test('read and write, and no tool that edits, deletes or changes the Chart of accounts or Settings', async ({ page, request, client }) => {
+  test('read and write, and no tool that changes the Chart of accounts or Settings', async ({ page, request, client }) => {
     await signIn(page);
     const { tokens } = await connect(page, request, client);
 

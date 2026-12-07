@@ -68,6 +68,10 @@ export const editEntryInputSchema = postEntryInputSchema.extend({
 
 export type EditEntryInput = z.infer<typeof editEntryInputSchema>;
 
+export const correctEntryInputSchema = createEntryInputSchema
+  .omit({ requestKey: true })
+  .extend({ id: entryIdSchema });
+
 export const postedEntrySchema = z.object({
   id: entryIdSchema,
   entryDate: entryDateSchema,
