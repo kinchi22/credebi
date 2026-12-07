@@ -178,6 +178,7 @@ type Fakes = McpDependencies & {
     readonly draft: EntryDraft;
     readonly requestKey?: string | undefined;
   }[];
+  readonly deleted: { readonly auth: AuthContext; readonly id: string }[];
 };
 
 function fakes({
@@ -186,6 +187,7 @@ function fakes({
   assetsAndLiabilities = ASSETS_AND_LIABILITIES,
   statement = INCOME_STATEMENT,
   posting,
+  deletion = ok(undefined),
   resolved,
 }: {
   readonly chart?: Result<readonly ChartNode[], DomainError>;
@@ -193,13 +195,16 @@ function fakes({
   readonly assetsAndLiabilities?: Result<AssetsAndLiabilities, DomainError>;
   readonly statement?: Result<IncomeStatement, DomainError>;
   readonly posting?: Result<Entry, DomainError>;
+  readonly deletion?: Result<void, DomainError>;
   readonly resolved?: Result<AccessGrant | undefined, DomainError>;
 } = {}): Fakes {
   const charted: AuthContext[] = [];
   const asked: { auth: AuthContext; query: unknown }[] = [];
   const drafts: { auth: AuthContext; draft: EntryDraft; requestKey?: string | undefined }[] = [];
+  const deleted: { auth: AuthContext; id: string }[] = [];
   return {
     charted,
+    deleted,
     asked,
     drafts,
     resolveAccessToken: (token) => Promise.resolve(resolved ?? ok(GRANTS[token])),
@@ -218,6 +223,10 @@ function fakes({
     getIncomeStatement: (auth, range) => {
       asked.push({ auth, query: range });
       return Promise.resolve(statement);
+    },
+    deleteEntry: (auth, id) => {
+      deleted.push({ auth, id });
+      return Promise.resolve(deletion);
     },
     postEntry: (auth, draft, requestKey) => {
       drafts.push({ auth, draft, requestKey });
@@ -426,12 +435,12 @@ describe('serveMcp', () => {
     expect(await toolNames('reader')).toEqual(READ_TOOLS);
   });
 
-  it('lists create_entry alone to a Connection with write alone', async () => {
-    expect(await toolNames('writer')).toEqual(['create_entry']);
+  it('lists create_entry and delete_entry alone to a Connection with write alone', async () => {
+    expect(await toolNames('writer')).toEqual(['create_entry', 'delete_entry']);
   });
 
-  it('lists the reading tools and create_entry, and no tool that edits, deletes or changes anything else, to a Connection with both', async () => {
-    expect(await toolNames('both')).toEqual([...READ_TOOLS, 'create_entry']);
+  it('lists the reading tools, create_entry and delete_entry to a Connection with both', async () => {
+    expect(await toolNames('both')).toEqual([...READ_TOOLS, 'create_entry', 'delete_entry']);
   });
 
   it('describes create_entry as a tool that adds, never destroys, repeats safely only with a Request key, and the arguments it takes', async () => {
@@ -707,6 +716,83 @@ describe('serveMcp', () => {
       { type: 'text', text: expect.stringMatching(/^INVALID_INPUT: .*create_entry/s) as unknown },
     ]);
     expect(dependencies.drafts).toEqual([]);
+  });
+
+  it('describes delete_entry as a destructive, safely repeatable tool, the argument it takes and its empty answer', async () => {
+    const result = await resultOf(await serving()(mcpCall('writer', 'tools/list')));
+
+    const listed = (
+      result['tools'] as {
+        name: string;
+        description: string;
+        inputSchema: { properties?: object; required?: string[] };
+        annotations: Record<string, unknown>;
+      }[]
+    ).find((tool) => tool.name === 'delete_entry');
+    expect(listed?.description).toMatch(/uuid v7 Entry id/);
+    expect(listed?.description).toMatch(/empty object/);
+    expect(listed?.description).toMatch(/Reversal/);
+    expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
+    expect(listed?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(Object.keys(listed?.inputSchema.properties ?? {})).toEqual(['id']);
+    expect(listed?.inputSchema.required).toEqual(['id']);
+  });
+
+  it("deletes the Entry it was given for the Access token's User and answers an empty object", async () => {
+    const dependencies = fakes();
+
+    const result = await resultOf(await callTool('writer', 'delete_entry', dependencies, { id: entryOn(1).id }));
+
+    expect(result['isError']).toBeUndefined();
+    expect(result['structuredContent']).toEqual({});
+    expect(result['content']).toEqual([{ type: 'text', text: '{}' }]);
+    expect(dependencies.deleted).toEqual([
+      { auth: { userId: USER_ID, scopes: ['write'] }, id: entryOn(1).id },
+    ]);
+  });
+
+  it.each(['NOT_FOUND', 'CONFLICT', 'INVALID_INPUT'] as const)(
+    'answers a deletion refused with %s as a tool result carrying that code',
+    async (code) => {
+      const refused = fakes({ deletion: err(domainError(code, 'The Entry is refused.')) });
+
+      const result = await resultOf(await callTool('writer', 'delete_entry', refused, { id: entryOn(1).id }));
+
+      expect(result['isError']).toBe(true);
+      expect(result['structuredContent']).toBeUndefined();
+      expect(result['content']).toEqual([{ type: 'text', text: `${code}: The Entry is refused.` }]);
+    },
+  );
+
+  it.each([
+    ['no id', {}],
+    ['an id that is not a uuid', { id: 'coffee' }],
+    ['an id that is not text', { id: 7 }],
+  ])('refuses a deletion with %s as INVALID_INPUT naming delete_entry, deleting nothing', async (_, args) => {
+    const dependencies = fakes();
+
+    const result = await resultOf(await callTool('writer', 'delete_entry', dependencies, args));
+
+    expect(result['isError']).toBe(true);
+    expect(result['content']).toEqual([
+      { type: 'text', text: expect.stringMatching(/^INVALID_INPUT: .*delete_entry/s) as unknown },
+    ]);
+    expect(dependencies.deleted).toEqual([]);
+  });
+
+  it('answers 403 insufficient_scope to delete_entry called with read alone, deleting nothing', async () => {
+    const dependencies = fakes();
+
+    const response = await callTool('reader', 'delete_entry', dependencies, { id: entryOn(1).id });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('www-authenticate')).toContain('scope="write"');
+    expect(dependencies.deleted).toEqual([]);
   });
 
   it('answers 403 insufficient_scope to create_entry called with read alone, posting nothing', async () => {
