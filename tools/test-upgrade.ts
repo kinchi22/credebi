@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { checkEntryBalance } from './entry-balance.ts';
 import { columnsOf, judgeBooks, readDeclarations, type BookRecord } from './books-comparison.ts';
 import { takeRecord } from './books-records.ts';
 import { runGate, type GateRun } from './gates/run-gate.ts';
@@ -130,18 +131,22 @@ const headSnapshot = (): string =>
     'utf8',
   );
 
-const DECLARATIONS = path.join(REPO_ROOT, MIGRATIONS_ROOT, 'declarations');
+const declarationFiles = (folder: string): readonly { readonly file: string; readonly text: string }[] =>
+  existsSync(folder)
+    ? readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => ({ file: entry.name, text: readFileSync(path.join(folder, entry.name), 'utf8') }))
+    : [];
 
-const declarationFiles = (): readonly { readonly file: string; readonly text: string }[] =>
-  readdirSync(DECLARATIONS, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => ({ file: entry.name, text: readFileSync(path.join(DECLARATIONS, entry.name), 'utf8') }));
-
-const declarationsOf = (pending: readonly string[]) =>
+const declarationsOf = (pending: readonly string[], scratch: string) =>
   taking('declarations', () => {
-    const journal = readFileSync(path.join(REPO_ROOT, JOURNAL_FILE), 'utf8');
-    const files = existsSync(DECLARATIONS) ? declarationFiles() : [];
-    const declared = readDeclarations(files, journalOf(journal).map((entry) => entry.tag), pending);
+    const folder = path.join(scratch, 'drizzle');
+    const journal = readFileSync(path.join(folder, JOURNAL), 'utf8');
+    const declared = readDeclarations(
+      declarationFiles(path.join(folder, 'declarations')),
+      journalOf(journal).map((entry) => entry.tag),
+      pending,
+    );
     if (declared.problems.length > 0) throw new Error(declared.problems.join('\n'));
     return declared.declarations;
   });
@@ -151,6 +156,7 @@ async function compareHalf(
   base: string,
   before: BookRecord,
   pending: readonly string[],
+  scratch: string,
 ): Promise<readonly StepOutcome[]> {
   const after = await taking('record after', () => takeRecord(queryOf(container)));
   if (after.value === undefined) return [after.outcome];
@@ -158,7 +164,7 @@ async function compareHalf(
   if (baseColumns.value === undefined) return [after.outcome, baseColumns.outcome];
   const headColumns = await taking('head snapshot', () => columnsOf(headSnapshot()));
   if (headColumns.value === undefined) return [after.outcome, baseColumns.outcome, headColumns.outcome];
-  const declared = await declarationsOf(pending);
+  const declared = await declarationsOf(pending, scratch);
   const settled = [after.outcome, baseColumns.outcome, headColumns.outcome, declared.outcome];
   if (declared.value === undefined) return settled;
   const judgement = judgeBooks(
@@ -167,7 +173,22 @@ async function compareHalf(
     { base: baseColumns.value, head: headColumns.value },
     declared.value,
   );
-  return [...settled, books('comparison', judgement.problems.length === 0 ? 0 : 1, describeJudgement(judgement))];
+  const compared = books('comparison', judgement.problems.length === 0 ? 0 : 1, describeJudgement(judgement));
+  return compared.status === 0 ? [...settled, compared, ...balanceHalf(container)] : [...settled, compared];
+}
+
+function balanceHalf(container: StartedPostgreSqlContainer): readonly StepOutcome[] {
+  const summary = runGate('pnpm', ['--silent', 'db:summarize'], REPO_ROOT, {
+    ...process.env,
+    DATABASE_URL: container.getConnectionUri(),
+  });
+  console.log(`summary: ${summary.status === 0 ? 'ok' : 'failed'}`);
+  if (summary.status !== 0) return [books('summary', summary.status, combined(summary))];
+  const problems = checkEntryBalance(summary.stdout);
+  return [
+    books('summary', 0, ''),
+    books('entry balance', problems.length === 0 ? 0 : 1, problems.join('\n')),
+  ];
 }
 
 const LOG_IDLE_MILLISECONDS = 1500;
@@ -287,7 +308,7 @@ async function upgrade(requestedBase: string, extra: readonly string[]): Promise
     if (before?.value !== undefined) {
       const applied = await headHalf(started, extra, scratch);
       outcomes.push(applied);
-      if (applied.status === 0) outcomes.push(...(await compareHalf(started, base, before.value, applied.half === 'head' ? applied.migrations : [])));
+      if (applied.status === 0) outcomes.push(...(await compareHalf(started, base, before.value, applied.half === 'head' ? applied.migrations : [], scratch)));
     }
     const report = summarize(outcomes);
     (report.passed ? console.log : console.error)(report.text);

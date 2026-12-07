@@ -1,5 +1,5 @@
-export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, makeEntry, makePostedEntry } from './domain/entry';
-export type { Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
+export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, makeEntry, makePostedEntry } from './domain/entry';
+export type { Balance, Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
 export { differenceFill, draftTotals } from './domain/draft-totals';
 export type { DifferenceFill, DraftLine, DraftTotals } from './domain/draft-totals';

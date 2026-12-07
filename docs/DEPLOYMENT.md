@@ -798,6 +798,12 @@ A Seed User is a User with an Identity of provider `test` whose subject starts
 `seed-`. The record of a run -- Scenario, version, seed, reference date and
 Language -- is kept in its `name`, written last.
 
+`pnpm db:summarize` reads the books of every Seed User in the database named by
+`DATABASE_URL` and prints a JSON summary with a `formatVersion`: per Entry,
+whether the domain finds it Balanced, with its debit and credit totals. It
+writes nothing. `pnpm test:upgrade` runs it after the pending migrations and
+fails on an Unbalanced Entry.
+
 ## Authentication
 
 Google is the only way to sign in on Production. ADR-0021. Set up once:

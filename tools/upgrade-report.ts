@@ -35,7 +35,9 @@ export type BooksStep =
   | 'base snapshot'
   | 'head snapshot'
   | 'declarations'
-  | 'comparison';
+  | 'comparison'
+  | 'summary'
+  | 'entry balance';
 
 export type StepOutcome =
   | {
@@ -198,9 +200,11 @@ export function lastSnapshotName(journal: string): string {
   return `${last.tag.slice(0, 4)}_snapshot.json`;
 }
 
+const FULL_OUTPUT: ReadonlySet<BooksStep> = new Set(['comparison', 'declarations', 'entry balance']);
+
 const describeFailure = (outcome: StepOutcome): string => {
   if (outcome.half === 'books') {
-    const body = outcome.step === 'comparison' || outcome.step === 'declarations' ? outcome.output : tail(outcome.output);
+    const body = FULL_OUTPUT.has(outcome.step) ? outcome.output : tail(outcome.output);
     return `The books changed or could not be compared, at the ${outcome.step} step.\n${body}`;
   }
   if (outcome.half === 'base') {

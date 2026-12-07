@@ -160,13 +160,17 @@ function checkLines(
   return ok(lines);
 }
 
-function balancedTotal(lines: readonly EntryLine[]): Result<Money, DomainError> {
+export type Balance = {
+  readonly debits: Money;
+  readonly credits: Money;
+  readonly balanced: boolean;
+};
+
+export function balanceOf(
+  lines: readonly { readonly side: Side; readonly amount: Money }[],
+): Result<Balance, DomainError> {
   const debits = lines.filter((line) => line.side === 'debit').map((line) => line.amount);
   const credits = lines.filter((line) => line.side === 'credit').map((line) => line.amount);
-  if (debits.length === 0 || credits.length === 0) {
-    return invalid('An entry needs at least one debit and one credit.');
-  }
-
   const debitTotal = sumMoney(debits);
   if (!debitTotal.ok) {
     return invalid('The debits add up to more than an amount can hold.');
@@ -175,9 +179,23 @@ function balancedTotal(lines: readonly EntryLine[]): Result<Money, DomainError> 
   if (!creditTotal.ok) {
     return invalid('The credits add up to more than an amount can hold.');
   }
+  return ok({
+    debits: debitTotal.value,
+    credits: creditTotal.value,
+    balanced: debits.length > 0 && credits.length > 0 && debitTotal.value === creditTotal.value,
+  });
+}
 
-  if (debitTotal.value !== creditTotal.value) {
+function balancedTotal(lines: readonly EntryLine[]): Result<Money, DomainError> {
+  if (!lines.some((line) => line.side === 'debit') || !lines.some((line) => line.side === 'credit')) {
+    return invalid('An entry needs at least one debit and one credit.');
+  }
+  const balance = balanceOf(lines);
+  if (!balance.ok) {
+    return balance;
+  }
+  if (!balance.value.balanced) {
     return err(domainError('UNBALANCED', 'The debits and the credits differ.'));
   }
-  return ok(debitTotal.value);
+  return ok(balance.value.debits);
 }
