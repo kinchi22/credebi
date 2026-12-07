@@ -93,7 +93,7 @@ export type {
   GetEntryLog,
   GetEntryLogDependencies,
 } from './application/get-entry-log';
-export { LOG_LIMIT } from './domain/entry-log';
+export { LOG_LIMIT, SEARCH_LIMIT } from './domain/entry-log';
 export type { EntryLogCursor } from './domain/entry-log';
 
 export { createGetIncomeStatement } from './application/get-income-statement';

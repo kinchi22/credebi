@@ -21,6 +21,7 @@ import {
   type EntryDraft,
   type IncomeStatement,
 } from '@repo/core';
+import { SEARCH_LIMIT } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessTokenVerifier,
@@ -29,7 +30,6 @@ import {
   serveMcp,
   type McpDependencies,
 } from './mcp';
-import { SEARCH_LIMIT } from './mcp-tools';
 
 const MCP_PATH = '/mcp';
 
@@ -217,9 +217,9 @@ function fakes({
       charted.push(auth);
       return Promise.resolve(chart);
     },
-    searchEntries: (auth, criteria) => {
+    searchEntries: (auth, criteria, limit) => {
       asked.push({ auth, query: criteria });
-      return Promise.resolve(found);
+      return Promise.resolve(found.ok ? ok(found.value.slice(0, limit)) : found);
     },
     getAssetsAndLiabilities: (auth, day) => {
       asked.push({ auth, query: day });
@@ -483,7 +483,7 @@ describe('serveMcp', () => {
 
   it.each([
     ['list_accounts', /Chart of accounts/, []],
-    ['search_entries', /most recent first/, ['from', 'to', 'account', 'title', 'memo']],
+    ['search_entries', /most recent first/, ['from', 'to', 'account', 'title', 'memo', 'limit']],
     ['get_assets_and_liabilities', /Assets and liabilities/, ['date']],
     ['get_income_statement', /Income statement/, ['from', 'to']],
   ])('describes %s as a read-only tool and the arguments it takes', async (name, description, properties) => {
@@ -566,10 +566,6 @@ describe('serveMcp', () => {
     expect(dependencies.asked.map(({ query }) => query)).toEqual([{}]);
   });
 
-  it('caps a search at 100 Entries', () => {
-    expect(SEARCH_LIMIT).toBe(100);
-  });
-
   it('answers every Entry found, untruncated, when exactly as many as the cap match', async () => {
     const result = await resultOf(
       await callTool('reader', 'search_entries', fakes({ found: ok(entriesNewestFirst(SEARCH_LIMIT)) })),
@@ -590,6 +586,39 @@ describe('serveMcp', () => {
       entries: found.slice(0, SEARCH_LIMIT).map(postedEntry),
       truncated: true,
     });
+  });
+
+  it('answers the most recent Entries up to the limit it was given and says it truncated when more match', async () => {
+    const found = entriesNewestFirst(8);
+
+    const result = await resultOf(
+      await callTool('reader', 'search_entries', fakes({ found: ok(found) }), { limit: 5 }),
+    );
+
+    expect(result['structuredContent']).toEqual({
+      entries: found.slice(0, 5).map(postedEntry),
+      truncated: true,
+    });
+  });
+
+  it('answers every Entry, untruncated, when exactly as many as the limit match', async () => {
+    const found = entriesNewestFirst(5);
+
+    const result = await resultOf(
+      await callTool('reader', 'search_entries', fakes({ found: ok(found) }), { limit: 5 }),
+    );
+
+    expect(result['structuredContent']).toEqual({ entries: found.map(postedEntry), truncated: false });
+  });
+
+  it('answers the one most recent Entry for a limit of 1', async () => {
+    const found = entriesNewestFirst(3);
+
+    const result = await resultOf(
+      await callTool('reader', 'search_entries', fakes({ found: ok(found) }), { limit: 1 }),
+    );
+
+    expect(result['structuredContent']).toEqual({ entries: found.slice(0, 1).map(postedEntry), truncated: true });
   });
 
   it('takes an empty Search criterion as one not given, as Entry search on the web does', async () => {
@@ -939,6 +968,11 @@ describe('serveMcp', () => {
   it.each([
     ['search_entries', { from: 'last week' }],
     ['search_entries', { account: 7 }],
+    ['search_entries', { limit: 0 }],
+    ['search_entries', { limit: -1 }],
+    ['search_entries', { limit: 2.5 }],
+    ['search_entries', { limit: 101 }],
+    ['search_entries', { limit: '5' }],
     ['get_assets_and_liabilities', {}],
     ['get_assets_and_liabilities', { date: '16 September' }],
     ['get_income_statement', { from: '2026-09-01' }],

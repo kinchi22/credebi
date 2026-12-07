@@ -16,6 +16,7 @@ import { SIGNED_OUT } from '../../auth/domain/auth-context';
 import { makeEntry, MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, type Entry } from '../domain/entry';
 import { NO_CRITERIA } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
+import { inMemoryEntries } from './in-memory-entries';
 import { createSearchEntries } from './search-entries';
 
 const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -112,6 +113,28 @@ describe('createSearchEntries', () => {
     expect(isOk(found)).toBe(true);
     if (!isOk(found)) return;
     expect(found.value).toEqual([later, made.value]);
+  });
+
+  it('answers at most the limit of Entries a repository holds, each whole, and all of them without one', async () => {
+    expect(isOk(made)).toBe(true);
+    if (!isOk(made)) return;
+    const { entries } = inMemoryEntries();
+    const days = ['2026-09-01', '2026-09-02', '2026-09-03'];
+    for (const [index, entryDate] of days.entries()) {
+      await entries.save(ADA, {
+        ...made.value,
+        id: `01920000-0000-7000-8000-00000000000${String(index + 2)}` as EntryId,
+        entryDate,
+      });
+    }
+    const searchEntries = createSearchEntries({ entries, accounts });
+
+    const limited = await searchEntries({ userId: ADA }, NO_CRITERIA, 2);
+    const unlimited = await searchEntries({ userId: ADA }, NO_CRITERIA);
+
+    expect(isOk(limited) && limited.value).toHaveLength(2);
+    expect(isOk(limited) && limited.value.every((entry) => entry.lines.length === 2)).toBe(true);
+    expect(isOk(unlimited) && unlimited.value).toHaveLength(3);
   });
 
   it('passes a repository failure through as the result', async () => {

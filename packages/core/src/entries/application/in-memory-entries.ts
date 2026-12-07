@@ -112,7 +112,7 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
           : ok({ entry: row.entry, reversed: reversed(id) }),
       );
     },
-    search: (userId) => Promise.resolve(ok(shownOf(userId))),
+    search: (userId, _criteria, limit) => Promise.resolve(ok(shownOf(userId).slice(0, limit))),
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted(
         (first, second) =>
