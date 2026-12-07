@@ -20,6 +20,7 @@ import {
   parseAssetsAndLiabilitiesTrendQuery,
   parseIncomeStatementQuery,
   parseSearchQuery,
+  correctEntryInputSchema,
   createEntryInputSchema,
   REQUEST_KEY_MAX_LENGTH,
   postEntryInputSchema,
@@ -136,6 +137,28 @@ describe('postEntryInputSchema', () => {
     expect(postEntryInputSchema.safeParse({ ...input, lines: undefined }).success).toBe(false);
     expect(postEntryInputSchema.safeParse({ ...input, title: undefined }).success).toBe(false);
     expect(postEntryInputSchema.safeParse({ ...input, entryDate: undefined }).success).toBe(false);
+  });
+});
+
+describe('correctEntryInputSchema', () => {
+  const id = '01920000-0000-7000-8000-000000000001';
+  const lines = [{ account: CASH, side: 'credit', amount: 12500 }];
+
+  it('carries the Entry id with the fields of a post, an absent Title and memo being empty', () => {
+    expect(correctEntryInputSchema.parse({ id, entryDate: '2026-09-15', lines })).toEqual({
+      id,
+      entryDate: '2026-09-15',
+      title: '',
+      memo: '',
+      lines,
+    });
+  });
+
+  it('drops a Request key and refuses an id that is not a uuid', () => {
+    expect(correctEntryInputSchema.parse({ id, entryDate: '2026-09-15', lines, requestKey: 'k' })).not.toHaveProperty(
+      'requestKey',
+    );
+    expect(correctEntryInputSchema.safeParse({ id: 'coffee', entryDate: '2026-09-15', lines }).success).toBe(false);
   });
 });
 

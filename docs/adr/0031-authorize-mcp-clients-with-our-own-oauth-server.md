@@ -69,7 +69,7 @@ with its client, redirect host, scopes, creation day and last use, and revoked
 there by deleting it.
 
 **Scopes are `read` and `write`.** `read` reaches the tools that read; `write`
-reaches `create_entry`. Neither implies the other. A tool outside the token's
+reaches `create_entry`, `correct_entry` and `delete_entry`. Neither implies the other. A tool outside the token's
 scopes is not listed, and calling it answers 403 `insufficient_scope`.
 
 **Tokens are opaque and hashed**, as a Session token is: 32 random bytes, stored
