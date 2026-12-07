@@ -53,7 +53,8 @@ merged`, then `--state open`, then `--state closed`, in that order, since
   loop.
 - An open pull request: keep it, and its Task is in flight, unless the pull
   request is into a milestone and waits for the owner (step 4): that Task has
-  stopped.
+  stopped. One whose wait has ended, because the owner approved its current
+  head, is in flight.
   The review of that pull request happens inside it.
 - No Task branch (a detached Codex worktree has none to look up), a Task
   branch with no pull request, or a pull request closed without merging: remove
@@ -146,10 +147,31 @@ commits go with it, without asking, as an Agent worktree is defined in
    comment ends with a `## Needs owner` section: each decision, why it needs the
    owner, and how it departs from the agreed spec, or "None" when nothing does.
    The section names each escalation, each owned path in the diff, each Spec
-   correction, and a migration's category. A pull request into a milestone
-   waits for the owner when the latest review comment on it has a
-   `## Needs owner` section other than "None"; one with no review comment yet
-   is in flight and gets its review.
+   correction, and a migration's category. This is the one definition of waiting
+   for the owner, and every step below reads it. A pull request into a
+   milestone waits for the owner while the latest review comment on it has a
+   `## Needs owner` section other than "None", unless the owner's latest
+   decisive review approves its current head. A decisive review is APPROVED,
+   CHANGES_REQUESTED or DISMISSED, and the last of them counts; a comment from
+   the owner is not decisive and does not end the wait. "Approves its current
+   head" is the condition the `Spec correction` check applies
+   (`ownerApprovedHead` in `tools/spec-correction.ts`): the latest decisive
+   review of the owner is APPROVED and its `commit_id` is the pull request's
+   head. The rule is the same for a Spec correction, an owned path, an
+   escalation and a migration's category. One with no review comment yet is in
+   flight and gets its review.
+
+   Read the head the approval names (`gh api
+   repos/{owner}/{repo}/pulls/<pr>/reviews`, each review's `commit_id`),
+   never an assumption that an approval follows the pull request. On #1237
+   GitHub moved the owner's approval to the clean `gh pr update-branch` merge
+   commit: the approval was submitted at 01:34 on `2ad9923`, the update commit
+   `b768448` was made at 01:52, and the approval's `commit_id` then read
+   `b768448`. That was observed once. When the approval does not name the
+   current head, the pull request waits for the owner again. Any commit after
+   the approval other than a clean base update, a CHANGES_REQUESTED review or a
+   dismissed approval ends it the same way, and CHANGES_REQUESTED from the
+   owner sends the pull request back to its Implementer as step 5 says.
 
    Read the pull request's required checks
    (`gh pr checks <pr> --required`) every time a review of it finishes.
@@ -174,7 +196,9 @@ commits go with it, without asking, as an Agent worktree is defined in
    Reviews are counted per Task, across every pull request it has. Red
    required checks sent back are not a review and are not counted; the fix is
    reviewed as a later round of step 4.
-   - **Sending a pull request back.** A failing review sends its findings and
+   - **Sending a pull request back.** A failing review, or CHANGES_REQUESTED
+     from the owner as the latest decisive review, sends its findings (the
+     owner's, in the second case) and
      any red required checks back together; a passing review with red required
      checks sends the red checks alone. A holder of the Merge turn that turns
      red, and one a resumed loop finds red, go back the same way. The Driver has
@@ -223,7 +247,8 @@ commits go with it, without asking, as an Agent worktree is defined in
    up-to-date branch. A pull request into a milestone merges only while it
    holds the Merge turn, below. Either merges with `gh pr merge <pr> --squash`
    once its required checks are green (`gh pr checks <pr> --watch --required`),
-   with no escalation and no owned path in the diff. Only once the merge has
+   with no wait for the owner outstanding (step 4); an owned path or an
+   escalation the owner has approved does not stop it. Only once the merge has
    succeeded, remove the Agent worktree and its local branches as
    `docs/agents/harnesses.md` says. A merge refused because the base moved
    again is handled under Holding it below; any other refusal is a stop of
@@ -235,7 +260,9 @@ commits go with it, without asking, as an Agent worktree is defined in
    to another.
    - **Eligible.** A pull request is eligible for the turn when its latest
      review passes, the commits since the head recorded in that review form a
-     skipped round (step 4), and its required checks are green. Only the holder
+     skipped round (step 4), and its required checks are green. A pull request
+     whose wait for the owner has ended (step 4) is eligible on the same terms,
+     its owner's approval standing for the review that passes. Only the holder
      is ever brought up to date. A pull request awaiting review or a later
      round is never touched, and a sibling's merge leaves every other open pull
      request as it was.
@@ -255,12 +282,14 @@ commits go with it, without asking, as an Agent worktree is defined in
      holder whose merge is refused for another reason gives it up too (step 7),
      and is never eligible again.
    - **A resumed loop** gives the turn first to a pull request whose commits
-     since its passing review form a skipped round and whose required checks
+     since its passing review, or the owner's approval that ended its wait, form a
+     skipped round and whose required checks
      are running or green, in the order of Holding it when two match. A holder found red is sent back
      as step 5 says.
-   - **The owner's pull requests.** A pull request into a milestone that waits
-     for the owner never takes the turn and is never merged by the Driver: the
-     owner brings its base in and merges it, as for `main`.
+   - **A pull request that waits for the owner** (step 4) never takes the turn
+     and is never merged by the Driver. Once the owner approves its current
+     head it waits no longer, and holds the turn like any other, the Driver
+     bringing its base in with `gh pr update-branch` and merging it.
 8. **Read the milestone's two advisory checks**, on a Feature with a
    milestone. A push to the milestone starts both, and `docs/ARCHITECTURE.md`,
    "How a criterion ships", says how they split the specs. Read each on its own;
@@ -296,9 +325,9 @@ commits go with it, without asking, as an Agent worktree is defined in
 A stop on one Task stops new dispatches; the Tasks in flight continue to their
 own merge or stop. A stop is:
 
-- **A pull request needs the owner**: one into a milestone whose
-  `## Needs owner` section (step 4) is not "None", or any pull request with an
-  escalation. Name it and what they are approving, as that section says.
+- **A pull request needs the owner**: one into a milestone that waits for the
+  owner (step 4), or any pull request with an escalation that the owner has not
+  approved. An approved one is in flight, not stopped. Name it and what they are approving, as that section says.
   After a milestone carrying a migration reaches `main`, `Apply migrations`
   waits for their approval too, and every other milestone carrying a migration
   needs it regenerated (`docs/agents/migration-regeneration.md`).
