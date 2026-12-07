@@ -515,6 +515,7 @@ describe('serveMcp', () => {
     expect(text).toMatch(/substring of the memo/);
     expect(text).toMatch(/Reversals and the Entries they reverse never appear/);
     expect(text).toMatch(/Defaults to 100/);
+    expect(text).toMatch(/Account id from list_accounts/);
   });
 
   it.each([['get_assets_and_liabilities'], ['get_income_statement']])(
@@ -530,12 +531,22 @@ describe('serveMcp', () => {
     },
   );
 
+  it('describes the range of days of get_income_statement as inclusive', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'get_income_statement');
+    expect(JSON.stringify(listed)).toMatch(/First day, inclusive.*Last day, inclusive/);
+  });
+
   it('states each rule of create_entry once across its description and schema', async () => {
     const result = await resultOf(await serving()(mcpCall('writer', 'tools/list')));
 
     const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'create_entry');
     const text = JSON.stringify(listed);
     expect(text.match(/greater than zero/g)).toHaveLength(1);
+    expect(text).toMatch(/Account id from list_accounts/);
+    expect(text).toMatch(/Two or more lines/);
+    expect(text).toMatch(/new for each Entry/);
     expect(text.match(/debits must equal/g)).toHaveLength(1);
   });
 
