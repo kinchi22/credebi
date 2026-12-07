@@ -753,7 +753,7 @@ semibold and wrapping anywhere, over the host of the redirect the User
 approved, in `text-muted` and breaking anywhere, with a Danger icon button
 named `Revoke <client name>` at their right; its scopes as chips in the
 consent page's words, each a `control`-radius box in `body-dense` with an
-edge of its own colour, `Post entries` in `accent-text` and
+edge of its own colour, `Post, correct and delete entries` in `accent-text` and
 `Read your books` in `text-muted` on a `border` edge; and `Created` and
 `Last used` in `text-muted`, each with its day in `date`, in the browser's
 time zone. With no Connection the
