@@ -167,6 +167,9 @@ export type Balance = {
   readonly balanced: boolean;
 };
 
+const hasBothSides = (lines: readonly { readonly side: Side }[]): boolean =>
+  lines.some((line) => line.side === 'debit') && lines.some((line) => line.side === 'credit');
+
 export function balanceOf(
   lines: readonly { readonly side: Side; readonly amount: Money }[],
 ): Result<Balance, DomainError> {
@@ -180,7 +183,7 @@ export function balanceOf(
   if (!creditTotal.ok) {
     return invalid('The credits add up to more than an amount can hold.');
   }
-  const bothSides = debits.length > 0 && credits.length > 0;
+  const bothSides = hasBothSides(lines);
   return ok({
     debits: debitTotal.value,
     credits: creditTotal.value,
@@ -190,12 +193,12 @@ export function balanceOf(
 }
 
 function balancedTotal(lines: readonly EntryLine[]): Result<Money, DomainError> {
+  if (!hasBothSides(lines)) {
+    return invalid('An entry needs at least one debit and one credit.');
+  }
   const balance = balanceOf(lines);
   if (!balance.ok) {
     return balance;
-  }
-  if (!balance.value.bothSides) {
-    return invalid('An entry needs at least one debit and one credit.');
   }
   if (!balance.value.balanced) {
     return err(domainError('UNBALANCED', 'The debits and the credits differ.'));

@@ -132,6 +132,17 @@ describe('makeEntry', () => {
     );
   });
 
+  it('reports a missing side before sums too large to hold', () => {
+    expectRefused(
+      withLines(
+        line(EXPENSES, 'debit', Number.MAX_SAFE_INTEGER),
+        line(CASH, 'debit', Number.MAX_SAFE_INTEGER),
+      ),
+      'INVALID_INPUT',
+      'at least one debit and one credit',
+    );
+  });
+
   it('refuses an imbalance on the credit side too', () => {
     expectRefused(
       withLines(line(EXPENSES, 'debit', 12000), line(CASH, 'credit', 12500)),
