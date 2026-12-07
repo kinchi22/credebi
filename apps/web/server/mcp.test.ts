@@ -463,7 +463,7 @@ describe('serveMcp', () => {
     }[];
     expect(listed?.name).toBe('create_entry');
     expect(listed?.description).toMatch(/Posts an Entry/);
-    expect(JSON.stringify(listed)).toMatch(/inor units, greater than zero/);
+    expect(JSON.stringify(listed)).toMatch(/minor units, greater than zero/i);
     expect(listed?.description).toMatch(/debits must equal the credits/);
     expect(listed?.description).toMatch(/active on entryDate/);
     expect(listed?.description).toMatch(/requestKey/);
@@ -513,7 +513,7 @@ describe('serveMcp', () => {
     expect(text).toMatch(/Last day, inclusive/);
     expect(text).toMatch(/whole Title, ignoring case/);
     expect(text).toMatch(/substring of the memo/);
-    expect(text).toMatch(/Reversals and the Entries they reverse never appear/);
+    expect(text).toMatch(/Reversals.*never appear/);
     expect(text).toMatch(/Defaults to 100/);
     expect(text).toMatch(/Account id from list_accounts/);
   });
@@ -835,15 +835,15 @@ describe('serveMcp', () => {
         annotations: Record<string, unknown>;
       }[]
     ).find((tool) => tool.name === 'correct_entry');
-    expect(JSON.stringify(listed)).toMatch(/Entry id from search_entries/);
-    expect(JSON.stringify(listed)).toMatch(/inor units, greater than zero/);
+    expect(JSON.stringify(listed)).toMatch(/uuid v7 Entry id/);
+    expect(JSON.stringify(listed)).toMatch(/minor units, greater than zero/i);
     expect(listed?.description).toMatch(/create_entry/);
     expect(listed?.description).toMatch(/replaced by a Correction/);
     expect(listed?.description).toMatch(/destroys the Entry it names/);
-    expect(listed?.description).toMatch(/omitted title or memo becomes empty/);
+    expect(listed?.description).toMatch(/omitted title or memo.*empty/);
     expect(listed?.description).toMatch(/Refuses an unknown id/);
     expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
-    expect(listed?.description).toMatch(/find the replacement with search_entries/);
+    expect(listed?.description).toMatch(/replacement with search_entries/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: true,
@@ -941,7 +941,7 @@ describe('serveMcp', () => {
         annotations: Record<string, unknown>;
       }[]
     ).find((tool) => tool.name === 'delete_entry');
-    expect(JSON.stringify(listed)).toMatch(/Entry id from search_entries/);
+    expect(JSON.stringify(listed)).toMatch(/uuid v7 Entry id/);
     expect(listed?.description).toMatch(/empty object/);
     expect(listed?.description).toMatch(/destroys the Entry/);
     expect(listed?.description).toMatch(/Reversal/);

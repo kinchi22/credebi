@@ -9,8 +9,9 @@ import {
   correctEntryInputSchema,
   createEntryInputSchema,
   deleteEntryInputSchema,
-  entryLineSchema,
   domainError,
+  entryIdSchema,
+  entryLineSchema,
   err,
   incomeStatementQuerySchema,
   ok,
@@ -137,10 +138,16 @@ function tool<Contract extends z.ZodType>(definition: {
   };
 }
 
+const ACCOUNT_ID = 'Account id from list_accounts.';
+
+const FIRST_DAY = 'First day, inclusive.';
+
+const LAST_DAY = 'Last day, inclusive.';
+
 const searchInputSchema = searchCriteriaSchema.extend({
-  from: searchCriteriaSchema.shape.from.describe('First day, inclusive.'),
-  to: searchCriteriaSchema.shape.to.describe('Last day, inclusive.'),
-  account: searchCriteriaSchema.shape.account.describe('Account id from list_accounts.'),
+  from: searchCriteriaSchema.shape.from.describe(FIRST_DAY),
+  to: searchCriteriaSchema.shape.to.describe(LAST_DAY),
+  account: searchCriteriaSchema.shape.account.describe(ACCOUNT_ID),
   title: searchCriteriaSchema.shape.title.describe('Matches the whole Title, ignoring case.'),
   memo: searchCriteriaSchema.shape.memo.describe('Matches a substring of the memo.'),
   limit: z
@@ -152,11 +159,11 @@ const searchInputSchema = searchCriteriaSchema.extend({
     .describe(`The most Entries to answer, from 1 to ${String(SEARCH_LIMIT)}. Defaults to ${String(SEARCH_LIMIT)}.`),
 });
 
-const entryFields = {
+const linesField = {
   lines: z
     .array(
       entryLineSchema.extend({
-        account: entryLineSchema.shape.account.describe('Account id from list_accounts.'),
+        account: entryLineSchema.shape.account.describe(ACCOUNT_ID),
         amount: entryLineSchema.shape.amount.describe('Minor units, greater than zero.'),
       }),
     )
@@ -164,19 +171,19 @@ const entryFields = {
 };
 
 const createInputSchema = createEntryInputSchema.extend({
-  ...entryFields,
-  requestKey: createEntryInputSchema.shape.requestKey.describe('Of your choosing, new for each Entry.'),
+  ...linesField,
+  requestKey: createEntryInputSchema.shape.requestKey.describe('Of your choosing, new for each Entry; makes a retry safe.'),
 });
 
-const entryIdField = deleteEntryInputSchema.shape.id.describe('Entry id from search_entries.');
+const entryIdField = entryIdSchema.describe('uuid v7 Entry id from search_entries.');
 
-const correctInputSchema = correctEntryInputSchema.extend({ ...entryFields, id: entryIdField });
+const correctInputSchema = correctEntryInputSchema.extend({ ...linesField, id: entryIdField });
 
 const deleteInputSchema = deleteEntryInputSchema.extend({ id: entryIdField });
 
 const incomeStatementInputSchema = incomeStatementQuerySchema.extend({
-  from: incomeStatementQuerySchema.shape.from.describe('First day, inclusive.'),
-  to: incomeStatementQuerySchema.shape.to.describe('Last day, inclusive.'),
+  from: incomeStatementQuerySchema.shape.from.describe(FIRST_DAY),
+  to: incomeStatementQuerySchema.shape.to.describe(LAST_DAY),
 });
 
 function parseSearchInput(args: ToolArguments): Result<z.output<typeof searchInputSchema>, DomainError> {
@@ -201,7 +208,7 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'search_entries',
     scope: 'read',
     description:
-      "Searches the User's Entries, most recent first. Every criterion is optional. Answers at most limit Entries, each with its lines, total and creation time, and truncated is true when more matched: narrow the range of days or raise limit to see the rest. Reversals and the Entries they reverse never appear.",
+      "Searches the User's Entries, most recent first. Every criterion is optional. Answers each Entry with its lines, total and creation time, and truncated is true when more matched: narrow the range of days or raise limit to see the rest. Reversals and the Entries they reverse never appear.",
     inputSchema: searchInputSchema,
     parse: parseSearchInput,
     annotations: { readOnlyHint: true },
@@ -215,7 +222,7 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'get_assets_and_liabilities',
     scope: 'read',
     description:
-      "Reads the User's Assets and liabilities at the end of a calendar day (date): each section's total and its rows in Chart of accounts order, an Account group with its Accounts, and the net worth. Amounts are in minor units.",
+      "Reads the User's Assets and liabilities at the end of a calendar day (YYYY-MM-DD): each section's total and its rows in Chart of accounts order, an Account group with its Accounts, and the net worth. Amounts are in minor units.",
     inputSchema: assetsAndLiabilitiesQuerySchema,
     annotations: { readOnlyHint: true },
     handle: async (auth, { getAssetsAndLiabilities }, { date }) =>
@@ -256,7 +263,7 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'correct_entry',
     scope: 'write',
     description:
-      "Corrects an Entry with a complete replacement and answers the replacement, with its new id. Takes the fields of create_entry other than requestKey, under its line and Account rules, even when only the title or memo changes; an omitted title or memo becomes empty, so send them again to keep them. This tool destroys the Entry it names: the original is replaced by a Correction, its Reversal and the replacement are posted together, the replacement keeps the original's Entered at, and the original then appears nowhere. A replacement that changes nothing posts nothing and answers the Entry unchanged. Refuses an unknown id, another User's Entry, an Entry already deleted or corrected, and a Reversal. A repeated call is refused with CONFLICT and changes nothing; find the replacement with search_entries.",
+      "Corrects an Entry with a complete replacement and answers the replacement as search_entries answers an Entry, with its new id. Takes the fields of create_entry other than requestKey, under its line and Account rules, even when only the title or memo changes; an omitted title or memo becomes empty, so send them again to keep them. This tool destroys the Entry it names: the original is replaced by a Correction, its Reversal and the replacement are posted together, the replacement keeps the original's Entered at, and the original then appears nowhere. A replacement that changes nothing posts nothing and answers the Entry unchanged. Refuses an unknown id, another User's Entry, an Entry already deleted or corrected, and a Reversal. A repeated call is refused with CONFLICT and changes nothing; find the replacement with search_entries.",
     inputSchema: correctInputSchema,
     annotations: {
       readOnlyHint: false,
