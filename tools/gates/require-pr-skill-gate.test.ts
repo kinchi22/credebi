@@ -27,7 +27,7 @@ const typed = (name: string): Line => ({
 });
 const blob = (...lines: Line[]): Line => ({
   type: 'api-request-blob',
-  message: { content: lines.flatMap((line) => line.message.content as unknown[]) },
+  message: { content: lines.flatMap((line) => [line.message.content].flat()) },
 });
 
 describe('the pr Skill hook', () => {
@@ -36,16 +36,16 @@ describe('the pr Skill hook', () => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  const run = (lines: Line[]) => {
+  const run = (lines: Line[], command = bodyCommand) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'pr-hook-'));
     dirs.push(dir);
     const transcript = path.join(dir, 'session.jsonl');
     writeFileSync(transcript, lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
-    const result = spawnSync('node', [hook], {
+    const result = spawnSync(process.execPath, [hook], {
       input: JSON.stringify({
         transcript_path: transcript,
         tool_use_id: 'current',
-        tool_input: { command: bodyCommand },
+        tool_input: { command },
       }),
       encoding: 'utf8',
     });
@@ -102,15 +102,7 @@ describe('the pr Skill hook', () => {
     expect(result.stderr).toContain('already written');
   });
 
-  it('allows a command that writes no body without reading the transcript', () => {
-    const result = spawnSync('node', [hook], {
-      input: JSON.stringify({
-        transcript_path: '/nonexistent/session.jsonl',
-        tool_input: { command: 'gh pr view 12' },
-      }),
-      encoding: 'utf8',
-    });
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe('');
+  it('allows a command that writes no body even when the transcript would refuse a body write', () => {
+    expect(run([], 'gh pr view 12')).toEqual({ status: 0, stderr: '' });
   });
 });

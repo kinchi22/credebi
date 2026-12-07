@@ -30,18 +30,11 @@ const transcriptOf = (input) => {
   return existsSync(main) ? main : null;
 };
 
-const isOwnMessage = (line) => {
-  try {
-    const type = JSON.parse(line)?.type;
-    return type === "user" || type === "assistant";
-  } catch {
-    return false;
-  }
-};
-
 const blocksOf = (line) => {
   try {
-    const content = JSON.parse(line)?.message?.content;
+    const entry = JSON.parse(line);
+    if (entry?.type !== "user" && entry?.type !== "assistant") return [];
+    const content = entry.message?.content;
     return Array.isArray(content)
       ? content
       : typeof content === "string"
@@ -59,7 +52,6 @@ const lastIndexes = (transcript, current) => {
   readFileSync(transcript, "utf8")
     .split("\n")
     .forEach((line, index) => {
-      if (!isOwnMessage(line)) return;
       for (const block of blocksOf(line)) {
         if (typeof block === "string") {
           const typed = /<command-name>\/([\w:-]+)<\/command-name>/.exec(block);
