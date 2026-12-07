@@ -30,7 +30,8 @@ of its own.
   JSON, a number as its exact text, and carried as base64 so that no multi-byte
   character is split in transit.
 - Which columns a migration leaves alone is read from the drizzle snapshots of
-  the base and the head: a column of the same table, under the same name and
+  the base and the head, each the one its journal's last entry names, with no
+  fallback to an older one when it is missing: a column of the same table, under the same name and
   type in both, is unchanged and its content is compared. A column added,
   dropped or retyped is left out, because the snapshot diff already states it.
   A renamed column is one dropped and one added, so its content goes uncompared;
@@ -41,7 +42,9 @@ of its own.
   compared by row count only: the check does not guess at a pairing.
 - A removed row, an added row, a changed row count and a changed value of an
   unchanged column each fail. The report names the table, the key, the column and
-  both values. Because every row's owner is an unchanged column like any other,
+  both values; a removed or added row is named column by column, the missing side
+  shown as absent. A table the base snapshot lacks is recorded after the
+  migration by row count only, and fails when it holds rows. Because every row's owner is an unchanged column like any other,
   a migration that moves a row to another User fails the same way, which closes
   the user isolation gap (#1111) with no check of its own.
 - Any failure to take a record or read a snapshot fails the check and names the

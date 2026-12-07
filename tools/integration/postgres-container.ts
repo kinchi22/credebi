@@ -9,7 +9,7 @@ export const IMAGE = 'postgres:18-alpine';
 export const JOURNAL = 'meta/_journal.json';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
-const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
+export const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 
 type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
 
@@ -18,6 +18,14 @@ export const psql = (
   ...args: readonly string[]
 ): Promise<ExecResult> =>
   started.exec(['psql', '-U', started.getUsername(), '-d', started.getDatabase(), '-At', ...args]);
+
+export const queryOf =
+  (started: StartedPostgreSqlContainer) =>
+  async (sql: string): Promise<string> => {
+    const result = await psql(started, '-c', sql);
+    if (result.exitCode !== 0) throw new Error(result.output);
+    return result.output.trim();
+  };
 
 export const cutMigrations = (folder: string, tag: string, destination: string): string => {
   rmSync(destination, { recursive: true, force: true });

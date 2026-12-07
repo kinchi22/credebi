@@ -10,7 +10,7 @@ export type BookRecord = Readonly<Record<string, TableRecord>>;
 
 export type SnapshotColumns = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function columnsOf(snapshot: string): SnapshotColumns {
@@ -75,10 +75,16 @@ function compareRows(
   const kept = byKey(after.rows, before.primaryKey);
   const present = byKey(before.rows, before.primaryKey);
   const problems: string[] = [];
+  const absent = (key: string, row: Row, side: 'removed' | 'added'): string[] =>
+    [...unchanged].map((column) =>
+      side === 'removed'
+        ? `${table}, key ${key}, column ${column}: before ${canonical(row[column])}, after absent`
+        : `${table}, key ${key}, column ${column}: before absent, after ${canonical(row[column])}`,
+    );
   for (const [key, row] of present) {
     const counterpart = kept.get(key);
     if (counterpart === undefined) {
-      problems.push(`${table}, key ${key}: row removed`);
+      problems.push(...absent(key, row, 'removed'));
       continue;
     }
     for (const column of unchanged) {
@@ -89,8 +95,8 @@ function compareRows(
       }
     }
   }
-  for (const key of kept.keys()) {
-    if (!present.has(key)) problems.push(`${table}, key ${key}: row added`);
+  for (const [key, row] of kept) {
+    if (!present.has(key)) problems.push(...absent(key, row, 'added'));
   }
   return problems;
 }
@@ -113,8 +119,20 @@ function compareTable(
   return pairable ? [...problems, ...compareRows(table, before, after, unchanged)] : problems;
 }
 
+function newTables(after: BookRecord, snapshots: Snapshots): readonly string[] {
+  return Object.keys(after)
+    .toSorted()
+    .flatMap((table) => {
+      const record = after[table];
+      const isNew = snapshots.base[table] === undefined && snapshots.head[table] !== undefined;
+      return isNew && record !== undefined && record.count > 0
+        ? [`${table}: new table holds ${String(record.count)} rows, none may exist after the migration`]
+        : [];
+    });
+}
+
 export function compareBooks(before: BookRecord, after: BookRecord, snapshots: Snapshots): readonly string[] {
-  return Object.keys(before)
+  const kept = Object.keys(before)
     .toSorted()
     .flatMap((table) => {
       const unchanged = unchangedColumns(snapshots, table);
@@ -123,4 +141,5 @@ export function compareBooks(before: BookRecord, after: BookRecord, snapshots: S
         ? []
         : compareTable(table, record, after[table], unchanged);
     });
+  return [...kept, ...newTables(after, snapshots)];
 }

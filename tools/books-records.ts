@@ -1,4 +1,4 @@
-import type { BookRecord, TableRecord } from './books-comparison.ts';
+import { isObject, type BookRecord, type TableRecord } from './books-comparison.ts';
 
 export type Query = (sql: string) => Promise<string>;
 
@@ -40,9 +40,6 @@ select jsonb_build_object(
   )), '[]'::jsonb)
 )
 from public.${quote(table)} r`;
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');

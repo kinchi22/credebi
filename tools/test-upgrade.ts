@@ -9,6 +9,7 @@ import { runGate, type GateRun } from './gates/run-gate.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
 import {
   cutMigrations,
+  queryOf,
   IMAGE,
   JOURNAL,
   migrateFolder,
@@ -26,7 +27,7 @@ import {
   runMarker,
   scenariosOf,
   serverErrorLines,
-  snapshotNames,
+  lastSnapshotName,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
@@ -112,43 +113,22 @@ async function taking<T>(step: BooksStep, work: () => Promise<T> | T): Promise<T
   }
 }
 
-const queryOf =
-  (container: StartedPostgreSqlContainer) =>
-  async (sql: string): Promise<string> => {
-    const result = await psql(container, '-c', sql);
-    if (result.exitCode !== 0) throw new Error(result.output);
-    return result.output.trim();
-  };
-
 const JOURNAL_FILE = `${MIGRATIONS_ROOT}${JOURNAL}`;
 
-function latestSnapshot(journal: string, read: (name: string) => string | undefined): string {
-  for (const name of snapshotNames(journal)) {
-    const found = read(name);
-    if (found !== undefined) return found;
-  }
-  throw new Error(`No snapshot named by the journal could be read.`);
-}
+const snapshotFile = (name: string): string => `${MIGRATIONS_ROOT}meta/${name}`;
 
 function baseSnapshot(base: string): string {
-  const journal = baseSource(base, JOURNAL_FILE);
-  return latestSnapshot(journal, (name) => {
-    const shown = git(['show', `${base}:${MIGRATIONS_ROOT}${JOURNAL.replace('_journal.json', name)}`]);
-    return shown.status === 0 ? shown.stdout : undefined;
-  });
+  const file = snapshotFile(lastSnapshotName(baseSource(base, JOURNAL_FILE)));
+  const shown = git(['show', `${base}:${file}`]);
+  if (shown.status !== 0) throw new Error(`${file} could not be read at ${base}.\n${combined(shown)}`);
+  return shown.stdout;
 }
 
-function headSnapshot(): string {
-  const folder = path.join(DB_PACKAGE, 'drizzle');
-  const journal = readFileSync(path.join(folder, JOURNAL), 'utf8');
-  return latestSnapshot(journal, (name) => {
-    try {
-      return readFileSync(path.join(folder, 'meta', name), 'utf8');
-    } catch {
-      return undefined;
-    }
-  });
-}
+const headSnapshot = (): string =>
+  readFileSync(
+    path.join(REPO_ROOT, snapshotFile(lastSnapshotName(readFileSync(path.join(REPO_ROOT, JOURNAL_FILE), 'utf8')))),
+    'utf8',
+  );
 
 async function compareHalf(
   container: StartedPostgreSqlContainer,

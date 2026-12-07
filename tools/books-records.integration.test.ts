@@ -4,9 +4,7 @@ import path from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { takeRecord, type Query } from './books-records.ts';
-import { IMAGE, migrateFolder, psql } from './integration/postgres-container.ts';
-
-const DB_PACKAGE = path.resolve(import.meta.dirname, '..', 'packages', 'db');
+import { DB_PACKAGE, IMAGE, migrateFolder, psql, queryOf } from './integration/postgres-container.ts';
 
 const ADA = '01920000-0000-7000-8000-0000000000a1';
 const CASH = '01920000-0000-7000-8000-00000000c001';
@@ -22,11 +20,7 @@ const started = (): StartedPostgreSqlContainer => {
   return container;
 };
 
-const query: Query = async (sql) => {
-  const result = await psql(started(), '-c', sql);
-  if (result.exitCode !== 0) throw new Error(result.output);
-  return result.output.trim();
-};
+const query: Query = (sql) => queryOf(started())(sql);
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer(IMAGE).start();

@@ -178,10 +178,10 @@ export function describeProblems(problems: readonly string[]): string {
   return [...shown, ...(hidden > 0 ? [`... and ${String(hidden)} more`] : [])].join('\n');
 }
 
-export function snapshotNames(journal: string): readonly string[] {
-  return journalOf(journal)
-    .map((entry) => `${entry.tag.slice(0, 4)}_snapshot.json`)
-    .toReversed();
+export function lastSnapshotName(journal: string): string {
+  const last = journalOf(journal).at(-1);
+  if (last === undefined) throw new Error('The journal names no migration, so it names no snapshot.');
+  return `${last.tag.slice(0, 4)}_snapshot.json`;
 }
 
 const describeFailure = (outcome: StepOutcome): string => {

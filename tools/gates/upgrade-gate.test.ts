@@ -15,7 +15,7 @@ import {
   plan,
   scenariosOf,
   serverErrorLines,
-  snapshotNames,
+  lastSnapshotName,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
@@ -342,10 +342,14 @@ describe('describeProblems', () => {
   });
 });
 
-describe('snapshotNames', () => {
-  it('lists the snapshot files of the journal, latest first', () => {
+describe('lastSnapshotName', () => {
+  it('names the snapshot of the last entry of the journal', () => {
     const journal = JSON.stringify({ entries: [{ tag: '0000_a', when: 1 }, { tag: '0001_b', when: 2 }] });
 
-    expect(snapshotNames(journal)).toEqual(['0001_snapshot.json', '0000_snapshot.json']);
+    expect(lastSnapshotName(journal)).toBe('0001_snapshot.json');
+  });
+
+  it('throws on a journal with no entry', () => {
+    expect(() => lastSnapshotName(JSON.stringify({ entries: [] }))).toThrow('names no migration');
   });
 });

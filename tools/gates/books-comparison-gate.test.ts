@@ -52,7 +52,9 @@ describe('compareBooks', () => {
     const problems = compareBooks(before, after, same('entry_lines', TYPES));
 
     expect(problems).toContain('entry_lines: row count before 2, after 1');
-    expect(problems).toContain('entry_lines, key {"id":"b"}: row removed');
+    expect(problems).toContain('entry_lines, key {"id":"b"}, column id: before "b", after absent');
+    expect(problems).toContain('entry_lines, key {"id":"b"}, column amount: before "200", after absent');
+    expect(problems).toContain('entry_lines, key {"id":"b"}, column note: before "y", after absent');
   });
 
   it('fails an added row, naming table and key', () => {
@@ -61,7 +63,9 @@ describe('compareBooks', () => {
     const problems = compareBooks(before, after, same('entry_lines', TYPES));
 
     expect(problems).toContain('entry_lines: row count before 2, after 3');
-    expect(problems).toContain('entry_lines, key {"id":"c"}: row added');
+    expect(problems).toContain('entry_lines, key {"id":"c"}, column id: before absent, after "c"');
+    expect(problems).toContain('entry_lines, key {"id":"c"}, column amount: before absent, after "1"');
+    expect(problems).toContain('entry_lines, key {"id":"c"}, column note: before absent, after "z"');
   });
 
   it('fails a changed value of an unchanged column, naming table, key, column and both values', () => {
@@ -215,10 +219,31 @@ describe('compareBooks', () => {
     expect(compareBooks(before, {}, snapshots)).toEqual([]);
   });
 
-  it('does not compare a table the base snapshot did not hold', () => {
+  it('passes a table the base snapshot did not hold while it holds no rows', () => {
     const snapshots: Snapshots = { base: {}, head: columns('entry_lines', TYPES) };
 
     expect(compareBooks(before, book([]), snapshots)).toEqual([]);
+  });
+
+  it('fails a table the base snapshot did not hold once it holds rows, naming it and its count', () => {
+    const snapshots: Snapshots = { base: {}, head: columns('entry_lines', TYPES) };
+
+    expect(compareBooks({}, book([{ id: 'a' }, { id: 'b' }]), snapshots)).toEqual([
+      'entry_lines: new table holds 2 rows, none may exist after the migration',
+    ]);
+  });
+
+  it('does not report a table that neither snapshot holds', () => {
+    expect(compareBooks({}, book([{ id: 'a' }]), { base: {}, head: {} })).toEqual([]);
+  });
+
+  it('fails a row that moved to another User, naming the table, key and both owners', () => {
+    const owned = (user: string): BookRecord => book([{ id: 'a', user_id: user }]);
+    const types = { id: 'uuid', user_id: 'uuid' };
+
+    expect(compareBooks(owned('ada'), owned('grace'), same('entry_lines', types))).toEqual([
+      'entry_lines, key {"id":"a"}, column user_id: before "ada", after "grace"',
+    ]);
   });
 
   it('fails a table the after record lacks although the head snapshot holds it', () => {
@@ -233,17 +258,17 @@ describe('compareBooks', () => {
       accounts: lines(accounts),
     });
     const snapshots: Snapshots = {
-      base: { entry_lines: TYPES, accounts: TYPES },
-      head: { entry_lines: TYPES, accounts: TYPES },
+      base: { entry_lines: { id: 'uuid' }, accounts: { id: 'uuid' } },
+      head: { entry_lines: { id: 'uuid' }, accounts: { id: 'uuid' } },
     };
 
     const problems = compareBooks(two([{ id: 'a' }], [{ id: 'x' }]), two([], []), snapshots);
 
     expect(problems).toEqual([
       'accounts: row count before 1, after 0',
-      'accounts, key {"id":"x"}: row removed',
+      'accounts, key {"id":"x"}, column id: before "x", after absent',
       'entry_lines: row count before 1, after 0',
-      'entry_lines, key {"id":"a"}: row removed',
+      'entry_lines, key {"id":"a"}, column id: before "a", after absent',
     ]);
   });
 });

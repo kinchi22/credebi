@@ -14,7 +14,7 @@ const CASES = [
   {
     file: 'upgrade-deletes-entry-lines.sql',
     rejects: 'the deletion of seeded entry_lines rows',
-    expected: [/at the comparison step/, /entry_lines: row count before \d+, after \d+/, /entry_lines, key .*: row removed/],
+    expected: [/at the comparison step/, /entry_lines: row count before \d+, after \d+/, /entry_lines, key .*, column amount: before "\d+", after absent/],
   },
 ];
 

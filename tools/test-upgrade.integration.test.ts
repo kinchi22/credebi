@@ -101,7 +101,7 @@ describe('pnpm test:upgrade', () => {
       expect(outcome.status).not.toBe(0);
       expect(outcome.output).toContain('at the comparison step');
       expect(outcome.output).toMatch(/entry_lines: row count before \d+, after \d+/);
-      expect(outcome.output).toMatch(/entry_lines, key \{"entry_id":"[^"]+","line_number":"1"\}: row removed/);
+      expect(outcome.output).toMatch(/entry_lines, key \{"entry_id":"[^"]+","line_number":"1"\}, column amount: before "\d+", after absent/);
     },
     UPGRADE_TIMEOUT,
   );
