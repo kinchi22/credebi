@@ -32,7 +32,9 @@ const transcriptOf = (input) => {
 
 const blocksOf = (line) => {
   try {
-    const content = JSON.parse(line)?.message?.content;
+    const entry = JSON.parse(line);
+    if (entry?.type !== "user" && entry?.type !== "assistant") return [];
+    const content = entry.message?.content;
     return Array.isArray(content)
       ? content
       : typeof content === "string"
@@ -91,10 +93,21 @@ if (transcript === null) process.exit(0);
 const { skill, body } = lastIndexes(transcript, input.tool_use_id);
 if (skill >= 0 && skill > body) process.exit(0);
 
+const lead =
+  skill >= 0
+    ? [
+        "Blocked: a pull request body was already written since the last `pr` Skill invocation.",
+        'Each body write needs its own invocation of the `pr` Skill (AGENTS.md, "Before opening a PR").',
+        "Invoking the Skill tool with skill `mattpocock-skills:pr` again lets the next write through; then write the body to its template:",
+      ]
+    : [
+        'Blocked: a pull request body is written with the `pr` Skill (AGENTS.md, "Before opening a PR").',
+        "Invoke the Skill tool with skill `mattpocock-skills:pr` first, then write the body to its template:",
+      ];
+
 process.stderr.write(
   [
-    'Blocked: a pull request body is written with the `pr` Skill (AGENTS.md, "Before opening a PR").',
-    "Invoke the Skill tool with skill `mattpocock-skills:pr` first, then write the body to its template:",
+    ...lead,
     "`## Summary`, `## Evidence`, `## Merge Danger`, in that order. Anything else the pull request must",
     "record goes in sections of its own after `## Merge Danger`. Then run this command again.",
   ].join("\n") + "\n",
