@@ -621,6 +621,24 @@ describe('serveMcp', () => {
     expect(result['structuredContent']).toEqual({ entries: found.slice(0, 1).map(postedEntry), truncated: true });
   });
 
+  it('advertises limit as an optional integer from 1 to 100 and says what it bounds and its default', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (
+      result['tools'] as {
+        name: string
+        inputSchema: { required?: string[]; properties: Record<string, Record<string, unknown>> }
+      }[]
+    ).find((tool) => tool.name === 'search_entries');
+    expect(listed?.inputSchema.properties['limit']).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      maximum: SEARCH_LIMIT,
+      description: expect.stringMatching(/most Entries.*1 to 100.*Defaults to 100/) as unknown,
+    });
+    expect(listed?.inputSchema.required ?? []).not.toContain('limit');
+  });
+
   it('takes an empty Search criterion as one not given, as Entry search on the web does', async () => {
     const dependencies = fakes();
 
@@ -991,6 +1009,7 @@ describe('serveMcp', () => {
   it.each([
     ['get_assets_and_liabilities', { date: '16 September' }, /get_assets_and_liabilities.*date/s],
     ['get_income_statement', { from: '2026-09-01' }, /get_income_statement.*to/s],
+    ['search_entries', { limit: 0 }, /search_entries.*limit/s],
   ])('names the tool and the malformed argument when refusing %s', async (name, args, message) => {
     const result = await resultOf(await callTool('reader', name, fakes(), args));
 
