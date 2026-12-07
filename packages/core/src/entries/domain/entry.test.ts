@@ -430,6 +430,18 @@ describe('balanceOf', () => {
     expect(isOk(balance) && balance.value).toEqual({ debits: 100, credits: 0, balanced: false });
   });
 
+  it.each(['debit', 'credit'] as const)('finds a lone zero %s line not Balanced although its totals are equal', (only) => {
+    const balance = balanceOf([side(only, 0)]);
+
+    expect(isOk(balance) && balance.value.balanced).toBe(false);
+  });
+
+  it('finds a zero debit and a zero credit Balanced', () => {
+    const balance = balanceOf([side('debit', 0), side('credit', 0)]);
+
+    expect(isOk(balance) && balance.value.balanced).toBe(true);
+  });
+
   it('finds no lines not Balanced', () => {
     const balance = balanceOf([]);
 
