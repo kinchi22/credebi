@@ -135,12 +135,10 @@ export const accounts = pgTable(
 export const entryLines = pgTable(
   'entry_lines',
   {
-    entryId: uuid('entry_id')
-      .notNull()
-      .references(() => entries.id, { onDelete: 'cascade' }),
+    entryId: uuid('entry_id').notNull(),
     lineNumber: smallint('line_number').notNull(),
     accountId: uuid('account_id').notNull(),
-    userId: uuid('user_id'),
+    userId: uuid('user_id').notNull(),
     side: text('side').notNull(),
     amount: bigint('amount', { mode: 'number' }).notNull(),
   },

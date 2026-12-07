@@ -602,16 +602,41 @@ describe('createPostgresEntryRepository', () => {
       });
     });
 
-    it('accepts an Entry line written with no User', async () => {
-      await database.execute(
+    it('refuses an Entry line written with no User', async () => {
+      const refused = database.execute(
         sql`insert into entry_lines (entry_id, line_number, account_id, side, amount)
             values (${ADAS_ENTRY}, 1, ${CASH}, 'debit', 100)`,
       );
 
+      await expect(refused).rejects.toMatchObject({
+        cause: { code: '23502' },
+      });
+    });
+
+    it('removes the lines of a deleted Entry', async () => {
+      await database.execute(
+        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
+            values (${ADAS_ENTRY}, 1, ${CASH}, 'debit', 100, ${ADA})`,
+      );
+      await database.execute(sql`delete from entries where id = ${ADAS_ENTRY}`);
+
       const result = await database.execute<{ count: number }>(
         sql`select count(*)::int as count from entry_lines`,
       );
-      expect(result.rows[0]?.count).toBe(1);
+      expect(result.rows[0]?.count).toBe(0);
+    });
+
+    it('removes the lines of a deleted User', async () => {
+      await database.execute(
+        sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
+            values (${ADAS_ENTRY}, 1, ${CASH}, 'debit', 100, ${ADA})`,
+      );
+      await database.execute(sql`delete from users where id = ${ADA}`);
+
+      const result = await database.execute<{ count: number }>(
+        sql`select count(*)::int as count from entry_lines`,
+      );
+      expect(result.rows[0]?.count).toBe(0);
     });
   });
 
