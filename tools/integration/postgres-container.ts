@@ -1,5 +1,6 @@
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { journalUpTo } from '../upgrade-report.ts';
 import { runGate, type GateRun } from '../gates/run-gate.ts';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 
@@ -10,7 +11,7 @@ export const JOURNAL = 'meta/_journal.json';
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 
-export type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
+type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
 
 export const psql = (
   started: StartedPostgreSqlContainer,
@@ -18,14 +19,17 @@ export const psql = (
 ): Promise<ExecResult> =>
   started.exec(['psql', '-U', started.getUsername(), '-d', started.getDatabase(), '-At', ...args]);
 
-export const copyMigrations = (source: string, scratch: string): string => {
-  const folder = path.join(scratch, 'drizzle');
-  cpSync(source, folder, { recursive: true });
-  return folder;
+export const cutMigrations = (folder: string, tag: string, destination: string): string => {
+  rmSync(destination, { recursive: true, force: true });
+  cpSync(folder, destination, { recursive: true });
+  const journalFile = path.join(destination, JOURNAL);
+  writeFileSync(journalFile, journalUpTo(readFileSync(journalFile, 'utf8'), tag));
+  return destination;
 };
 
 export const withExtras = (source: string, extra: readonly string[], scratch: string): string => {
-  const folder = copyMigrations(source, scratch);
+  const folder = path.join(scratch, 'drizzle');
+  cpSync(source, folder, { recursive: true });
   const journalFile = path.join(folder, JOURNAL);
   const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as {
     entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];

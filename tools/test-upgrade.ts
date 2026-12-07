@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -6,6 +6,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { runGate, type GateRun } from './gates/run-gate.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
 import {
+  cutMigrations,
   IMAGE,
   JOURNAL,
   migrateFolder,
@@ -16,7 +17,6 @@ import {
 import {
   describeParameters,
   journalOf,
-  journalUpTo,
   languagesOf,
   pendingAfter,
   plan,
@@ -158,10 +158,7 @@ async function headHalf(
   }
 
   for (const tag of pending) {
-    const cut = path.join(scratch, 'cut');
-    rmSync(cut, { recursive: true, force: true });
-    cpSync(folder, cut, { recursive: true });
-    writeFileSync(path.join(cut, JOURNAL), journalUpTo(journal, tag));
+    const cut = cutMigrations(folder, tag, path.join(scratch, 'cut'));
     const result = await attempt(container, cut, scratch);
     if (result.status !== 0) {
       return { half: 'head', migrations: [tag], status: result.status, output: combined(result) };

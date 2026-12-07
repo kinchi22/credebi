@@ -1,16 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  copyMigrations,
+  cutMigrations,
   IMAGE,
-  JOURNAL,
   migrateFolder,
   psql,
 } from './integration/postgres-container.ts';
-import { journalUpTo } from './upgrade-report.ts';
 
 const DB_PACKAGE = path.resolve(import.meta.dirname, '..', 'packages', 'db');
 const BEFORE_BACKFILL = '0015_entries_entered_at';
@@ -34,19 +32,6 @@ afterAll(async () => {
   await container?.stop();
 });
 
-function migrationsUpTo(tag: string): string {
-  const folder = copyMigrations(path.join(DB_PACKAGE, 'drizzle'), path.join(scratch, 'earlier'));
-  const journalFile = path.join(folder, JOURNAL);
-  writeFileSync(journalFile, journalUpTo(readFileSync(journalFile, 'utf8'), tag));
-  return folder;
-}
-
-async function statement(started: StartedPostgreSqlContainer, sql: string): Promise<string> {
-  const result = await psql(started, '-v', 'ON_ERROR_STOP=1', '-c', sql);
-  expect(result.exitCode, result.output).toBe(0);
-  return result.output.trim();
-}
-
 describe('the Entry line User backfill', () => {
   it('gives every Entry line written before it the User of its Entry', async () => {
     const started = container;
@@ -54,10 +39,18 @@ describe('the Entry line User backfill', () => {
       throw new Error('The Postgres container did not start.');
     }
     const url = started.getConnectionUri();
-    expect(migrateFolder(url, migrationsUpTo(BEFORE_BACKFILL), scratch).status).toBe(0);
+    const earlier = cutMigrations(
+      path.join(DB_PACKAGE, 'drizzle'),
+      BEFORE_BACKFILL,
+      path.join(scratch, 'earlier'),
+    );
+    expect(migrateFolder(url, earlier, scratch).status).toBe(0);
 
-    await statement(
+    const written = await psql(
       started,
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
       `insert into users (id, email, created_at) values
          ('${ADA}', 'ada@example.com', now()), ('${GRACE}', 'grace@example.com', now());
        insert into accounts (id, user_id, account_type, name, position, active_from) values
@@ -70,11 +63,15 @@ describe('the Entry line User backfill', () => {
          ('${ADAS_ENTRY}', 1, '${ADAS_CASH}', 'debit', 100),
          ('${GRACES_ENTRY}', 1, '${GRACES_CASH}', 'debit', 100);`,
     );
+    expect(written.exitCode, written.output).toBe(0);
 
     expect(migrateFolder(url, path.join(DB_PACKAGE, 'drizzle'), scratch).status).toBe(0);
 
-    expect(
-      await statement(started, 'select entry_id, user_id from entry_lines order by entry_id'),
-    ).toBe(`${ADAS_ENTRY}|${ADA}\n${GRACES_ENTRY}|${GRACE}`);
+    const read = await psql(
+      started,
+      '-c',
+      'select entry_id, user_id from entry_lines order by entry_id',
+    );
+    expect(read.output.trim()).toBe(`${ADAS_ENTRY}|${ADA}\n${GRACES_ENTRY}|${GRACE}`);
   }, 180_000);
 });
