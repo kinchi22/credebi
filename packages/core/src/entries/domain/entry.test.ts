@@ -415,19 +415,19 @@ describe('balanceOf', () => {
   it('finds lines whose debits equal their credits Balanced and totals each side', () => {
     const balance = balanceOf([side('debit', 300), side('credit', 100), side('credit', 200)]);
 
-    expect(isOk(balance) && balance.value).toEqual({ debits: 300, credits: 300, balanced: true });
+    expect(isOk(balance) && balance.value).toEqual({ debits: 300, credits: 300, bothSides: true, balanced: true });
   });
 
   it('finds lines whose debits differ from their credits not Balanced, with both totals', () => {
     const balance = balanceOf([side('debit', 301), side('credit', 300)]);
 
-    expect(isOk(balance) && balance.value).toEqual({ debits: 301, credits: 300, balanced: false });
+    expect(isOk(balance) && balance.value).toEqual({ debits: 301, credits: 300, bothSides: true, balanced: false });
   });
 
   it('finds lines with no credit not Balanced', () => {
     const balance = balanceOf([side('debit', 100)]);
 
-    expect(isOk(balance) && balance.value).toEqual({ debits: 100, credits: 0, balanced: false });
+    expect(isOk(balance) && balance.value).toEqual({ debits: 100, credits: 0, bothSides: false, balanced: false });
   });
 
   it.each(['debit', 'credit'] as const)('finds a lone zero %s line not Balanced although its totals are equal', (only) => {
@@ -445,7 +445,7 @@ describe('balanceOf', () => {
   it('finds no lines not Balanced', () => {
     const balance = balanceOf([]);
 
-    expect(isOk(balance) && balance.value).toEqual({ debits: 0, credits: 0, balanced: false });
+    expect(isOk(balance) && balance.value).toEqual({ debits: 0, credits: 0, bothSides: false, balanced: false });
   });
 
   it('refuses totals an amount cannot hold', () => {

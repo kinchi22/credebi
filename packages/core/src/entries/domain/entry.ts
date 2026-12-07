@@ -163,6 +163,7 @@ function checkLines(
 export type Balance = {
   readonly debits: Money;
   readonly credits: Money;
+  readonly bothSides: boolean;
   readonly balanced: boolean;
 };
 
@@ -179,20 +180,22 @@ export function balanceOf(
   if (!creditTotal.ok) {
     return invalid('The credits add up to more than an amount can hold.');
   }
+  const bothSides = debits.length > 0 && credits.length > 0;
   return ok({
     debits: debitTotal.value,
     credits: creditTotal.value,
-    balanced: debits.length > 0 && credits.length > 0 && debitTotal.value === creditTotal.value,
+    bothSides,
+    balanced: bothSides && debitTotal.value === creditTotal.value,
   });
 }
 
 function balancedTotal(lines: readonly EntryLine[]): Result<Money, DomainError> {
-  if (!lines.some((line) => line.side === 'debit') || !lines.some((line) => line.side === 'credit')) {
-    return invalid('An entry needs at least one debit and one credit.');
-  }
   const balance = balanceOf(lines);
   if (!balance.ok) {
     return balance;
+  }
+  if (!balance.value.bothSides) {
+    return invalid('An entry needs at least one debit and one credit.');
   }
   if (!balance.value.balanced) {
     return err(domainError('UNBALANCED', 'The debits and the credits differ.'));
