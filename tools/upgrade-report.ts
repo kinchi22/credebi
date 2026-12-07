@@ -1,3 +1,4 @@
+import type { Judgement } from './books-comparison.ts';
 import { MIGRATIONS_ROOT, migrationsAmong } from './find-pending-migrations.ts';
 
 export const UPGRADE_SEED = 1;
@@ -33,6 +34,7 @@ export type BooksStep =
   | 'record after'
   | 'base snapshot'
   | 'head snapshot'
+  | 'declarations'
   | 'comparison';
 
 export type StepOutcome =
@@ -178,6 +180,18 @@ export function describeProblems(problems: readonly string[]): string {
   return [...shown, ...(hidden > 0 ? [`... and ${String(hidden)} more`] : [])].join('\n');
 }
 
+export function describeJudgement(judgement: Pick<Judgement, 'problems' | 'covered' | 'unused'>): string {
+  return [
+    ...(judgement.problems.length === 0 ? [] : [describeProblems(judgement.problems)]),
+    ...(judgement.covered.length === 0
+      ? []
+      : ['Differences covered by a Data change declaration:', describeProblems(judgement.covered)]),
+    ...(judgement.unused.length === 0
+      ? []
+      : ['Declared but did not happen:', ...judgement.unused.map((line) => `  ${line}`)]),
+  ].join('\n');
+}
+
 export function lastSnapshotName(journal: string): string {
   const last = journalOf(journal).at(-1);
   if (last === undefined) throw new Error('The journal names no migration, so it names no snapshot.');
@@ -186,7 +200,7 @@ export function lastSnapshotName(journal: string): string {
 
 const describeFailure = (outcome: StepOutcome): string => {
   if (outcome.half === 'books') {
-    const body = outcome.step === 'comparison' ? outcome.output : tail(outcome.output);
+    const body = outcome.step === 'comparison' || outcome.step === 'declarations' ? outcome.output : tail(outcome.output);
     return `The books changed or could not be compared, at the ${outcome.step} step.\n${body}`;
   }
   if (outcome.half === 'base') {
@@ -206,11 +220,12 @@ export function summarize(outcomes: readonly StepOutcome[]): Report {
     return { passed: false, text: `Migration upgrade FAILED. ${describeFailure(failure)}` };
   }
   const migrations = outcomes.flatMap((outcome) => (outcome.half === 'head' ? outcome.migrations : []));
-  return {
-    passed: true,
-    text:
-      migrations.length === 0
-        ? 'Migration upgrade passed: the base half succeeded and the head had no pending migration to apply.'
-        : `Migration upgrade passed: applied ${migrations.join(', ')} to the seeded books.`,
-  };
+  const headline =
+    migrations.length === 0
+      ? 'Migration upgrade passed: the base half succeeded and the head had no pending migration to apply.'
+      : `Migration upgrade passed: applied ${migrations.join(', ')} to the seeded books.`;
+  const notes = outcomes.flatMap((outcome) =>
+    outcome.half === 'books' && outcome.step === 'comparison' && outcome.output !== '' ? [outcome.output] : [],
+  );
+  return { passed: true, text: [headline, ...notes].join('\n') };
 }

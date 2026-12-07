@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './run-gate';
 import {
   describeParameters,
+  describeJudgement,
   describeProblems,
   journalOf,
   journalUpTo,
@@ -290,7 +291,7 @@ const books = (step: BooksStep, status: number, output = ''): StepOutcome => ({
 });
 
 describe('summarize the books', () => {
-  it.each(['record before', 'record after', 'base snapshot', 'head snapshot'] as const)(
+  it.each(['record before', 'record after', 'base snapshot', 'head snapshot', 'declarations'] as const)(
     'fails a %s that could not be taken, naming the step and its error',
     (step) => {
       const report = summarize([base('seed', 0), books(step, 1, 'connection refused')]);
@@ -322,6 +323,50 @@ describe('summarize the books', () => {
     const output = `${'x'.repeat(9000)}\nthe real error`;
 
     expect(summarize([books('record before', 1, output)]).text).toContain('the real error');
+  });
+});
+
+describe('summarize a declared change', () => {
+  const judged = describeJudgement({
+    problems: [],
+    covered: ['entry_lines: row count before 5, after 3 (declared by 0018_prune)'],
+    unused: ['0018_prune allows added rows in entry_lines, which did not happen'],
+  });
+
+  it('passes and says which declaration covered a difference and what did not happen', () => {
+    const report = summarize([head('0018_prune', 0), books('comparison', 0, judged)]);
+
+    expect(report.passed).toBe(true);
+    expect(report.text).toContain('applied 0018_prune');
+    expect(report.text).toContain('entry_lines: row count before 5, after 3 (declared by 0018_prune)');
+    expect(report.text).toContain('0018_prune allows added rows in entry_lines, which did not happen');
+  });
+
+  it('passes quietly when nothing was declared or covered', () => {
+    expect(summarize([head('0018_x', 0), books('comparison', 0, '')]).text).not.toContain('declaration');
+  });
+
+  it('fails a declaration that could not be read, naming it', () => {
+    const report = summarize([head('0018_x', 0), books('declarations', 1, '0020_gone.json: the journal holds no migration tagged 0020_gone.')]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('at the declarations step');
+    expect(report.text).toContain('0020_gone.json');
+  });
+});
+
+describe('describeJudgement', () => {
+  it('shows the problems first, then what was covered, then what did not happen', () => {
+    const text = describeJudgement({ problems: ['p'], covered: ['c'], unused: ['u'] });
+
+    expect(text.indexOf('p')).toBeLessThan(text.indexOf('c'));
+    expect(text.indexOf('c')).toBeLessThan(text.indexOf('u'));
+    expect(text).toContain('Differences covered by a Data change declaration:');
+    expect(text).toContain('Declared but did not happen:');
+  });
+
+  it('is empty when there is nothing to say', () => {
+    expect(describeJudgement({ problems: [], covered: [], unused: [] })).toBe('');
   });
 });
 
