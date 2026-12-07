@@ -126,7 +126,7 @@ export async function writeBooks(
       await transaction
         .insert(schema.entries)
         .values(chunk.map(({ entry, reverses }) => entryRow(userId, entry, reverses)));
-      await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(entry)));
+      await transaction.insert(schema.entryLines).values(chunk.flatMap(({ entry }) => entryLineRows(userId, entry)));
     });
   }
   return ok(new Map<StoredId, StoredId>([...accountIds, ...groupIds, ...entryIds]));

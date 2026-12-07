@@ -218,8 +218,8 @@ async function addEntryPair(userId: string, tag = '00'): Promise<void> {
   });
   await database.insert(schema.entryLines).values(
     [original, reversal].flatMap((entryId) => [
-      { entryId, lineNumber: 1, accountId, side: 'debit', amount: 100 },
-      { entryId, lineNumber: 2, accountId, side: 'credit', amount: 100 },
+      { entryId, lineNumber: 1, accountId, userId, side: 'debit', amount: 100 },
+      { entryId, lineNumber: 2, accountId, userId, side: 'credit', amount: 100 },
     ]),
   );
 }
@@ -236,8 +236,8 @@ async function addManualEntry(userId: string): Promise<void> {
     userId,
   });
   await database.insert(schema.entryLines).values([
-    { entryId: id, lineNumber: 1, accountId, side: 'debit', amount: 5 },
-    { entryId: id, lineNumber: 2, accountId, side: 'credit', amount: 5 },
+    { entryId: id, lineNumber: 1, accountId, userId, side: 'debit', amount: 5 },
+    { entryId: id, lineNumber: 2, accountId, userId, side: 'credit', amount: 5 },
   ]);
 }
 

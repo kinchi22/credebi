@@ -307,9 +307,9 @@ describe('createPostgresUserRepository', () => {
           values ('01920000-0000-7000-8000-00000000f001', '2026-09-18', '', now(), ${ADA.id})`,
     );
     await database.execute(
-      sql`insert into entry_lines (entry_id, line_number, account_id, side, amount) values
-          ('01920000-0000-7000-8000-00000000f001', 1, '01920000-0000-7000-8000-00000000e004', 'debit', 1200),
-          ('01920000-0000-7000-8000-00000000f001', 2, '01920000-0000-7000-8000-00000000e000', 'credit', 1200)`,
+      sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id) values
+          ('01920000-0000-7000-8000-00000000f001', 1, '01920000-0000-7000-8000-00000000e004', 'debit', 1200, ${ADA.id}),
+          ('01920000-0000-7000-8000-00000000f001', 2, '01920000-0000-7000-8000-00000000e000', 'credit', 1200, ${ADA.id})`,
     );
     const entryLines = async (): Promise<readonly unknown[]> =>
       (await database.execute(sql`select * from entry_lines order by line_number`)).rows;

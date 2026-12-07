@@ -53,10 +53,10 @@ ${accountRows}
 where users.id = '${SMOKE_USER_ID}'
 on conflict (id) do nothing;
 
-insert into entry_lines (entry_id, line_number, account_id, side, amount)
+insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
 values
-  ('${SMOKE_ENTRY_ID}', 1, '${EXPENSES.id}', 'debit', 100),
-  ('${SMOKE_ENTRY_ID}', 2, '${CASH.id}', 'credit', 100);
+  ('${SMOKE_ENTRY_ID}', 1, '${EXPENSES.id}', 'debit', 100, '${SMOKE_USER_ID}'),
+  ('${SMOKE_ENTRY_ID}', 2, '${CASH.id}', 'credit', 100, '${SMOKE_USER_ID}');
 
 delete from sessions where user_id = '${SMOKE_USER_ID}';
 
