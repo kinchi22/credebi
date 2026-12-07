@@ -205,7 +205,11 @@ const FULL_OUTPUT: ReadonlySet<BooksStep> = new Set(['comparison', 'declarations
 const describeFailure = (outcome: StepOutcome): string => {
   if (outcome.half === 'books') {
     const body = FULL_OUTPUT.has(outcome.step) ? outcome.output : tail(outcome.output);
-    return `The books changed or could not be compared, at the ${outcome.step} step.\n${body}`;
+    const heading =
+      outcome.step === 'entry balance'
+        ? `The books hold an Unbalanced Entry, or could not be checked for one, at the ${outcome.step} step.`
+        : `The books changed or could not be compared, at the ${outcome.step} step.`;
+    return `${heading}\n${body}`;
   }
   if (outcome.half === 'base') {
     return `The base half failed at its ${outcome.step}, so the head's migrations were not tried.\n${tail(outcome.output)}`;

@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-07
+**Amended:** 2026-12-07, PR #1253
 
 ## Problem
 
@@ -67,8 +68,9 @@ first Task builds the comparison with no declaration, so any difference fails.
 **Entry balance (#1108).** `pnpm db:summarize`, a command of `packages/seeder`
 (the one package outside the runtime that imports `@repo/core` and `@repo/db`,
 ADR-0036), writes a versioned JSON summary of the books. Run once, at the head,
-after the migration, it reads every Entry of every Seed User through the head's
-own adapters and asks the head's `domain/` whether each is Balanced. The check
+after the migration, it reads every Entry of every Seed User from the head's
+tables through `@repo/db`, not through the Entry repository, which refuses an
+Unbalanced Entry when it rebuilds one (ADR-0036), and asks the head's `domain/` whether each is Balanced. The check
 fails on any Unbalanced Entry or any format version it does not know, and no
 declaration can excuse it.
 

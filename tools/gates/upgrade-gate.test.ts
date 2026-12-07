@@ -325,6 +325,8 @@ describe('summarize the books', () => {
 
     expect(report.passed).toBe(false);
     expect(report.text).toContain('at the entry balance step');
+    expect(report.text).toContain('The books hold an Unbalanced Entry');
+    expect(report.text).not.toContain('could not be compared');
     expect(report.text).toContain('Entry e0 ');
     expect(report.text).toContain('Entry e39 ');
   });

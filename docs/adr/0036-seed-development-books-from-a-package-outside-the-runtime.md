@@ -33,7 +33,10 @@ real one.
 - **The package also summarises books.** `pnpm db:summarize` reads every Entry
   of every Seed User from a database through `@repo/core` and `@repo/db`, and
   writes a JSON summary carrying a format version. Per Entry it records whether
-  the head's `domain/` finds it Balanced, with its debit and credit totals.
+  the head's `domain/` finds it Balanced, with its debit and credit totals. It
+  reads the head's tables through `@repo/db`, not the Entry repository, because
+  the repository rebuilds each Entry with `makeEntry`, which refuses an
+  Unbalanced one, so it could never report one.
   `Migration upgrade` runs it at the head after the pending migrations
   (ADR-0039). It writes nothing to the database.
 - **Persistence is domain validation plus a seeder-owned batch writer.** The

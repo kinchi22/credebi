@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { judgeBooks, readDeclarations, type BookRecord } from '../books-comparison';
 import { checkEntryBalance } from '../entry-balance';
 
 const entry = (id: string, debits: number, credits: number) => ({
@@ -89,5 +90,31 @@ describe('checkEntryBalance', () => {
     { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [null] }] },
   ])('fails a summary that does not list Entries as it should: %j', (body) => {
     expect(checkEntryBalance(JSON.stringify(body))).toEqual(['The summary does not list Seed Users with their Entries.']);
+  });
+
+  it('fails the same Entry while the row comparison passes because entry_lines.amount is declared', () => {
+    const types = { entry_id: 'uuid', line_number: 'smallint', amount: 'bigint' };
+    const table = (amount: string): BookRecord[string] => ({
+      primaryKey: ['entry_id', 'line_number'],
+      count: 1,
+      rows: [{ entry_id: 'e1', line_number: '1', amount }],
+    });
+    const declared = readDeclarations(
+      [{ file: '0018_x.json', text: JSON.stringify({ tables: { entry_lines: { changeColumns: ['amount'] } } }) }],
+      ['0018_x'],
+      ['0018_x'],
+    );
+    const judgement = judgeBooks(
+      { entry_lines: table('100') },
+      { entry_lines: table('101') },
+      { base: { entry_lines: types }, head: { entry_lines: types } },
+      declared.declarations,
+    );
+    const books = summary([{ seedUser: 'seed-typical-en', entries: [entry('e1', 101, 100)] }]);
+
+    expect(judgement.problems).toEqual([]);
+    expect(checkEntryBalance(books)).toEqual([
+      'Entry e1 of Seed User seed-typical-en is Unbalanced: debits 101, credits 100.',
+    ]);
   });
 });
