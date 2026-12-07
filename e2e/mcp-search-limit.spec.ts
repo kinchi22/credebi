@@ -44,7 +44,6 @@ test.describe('limits a search to the Search limit a client asks for', () => {
   });
 
   test('answering up to 100 at a limit of 100', async ({ page, request, client }) => {
-    test.slow();
     const { token } = await connectBooks(page, request, client);
     await insertBulkEntries(page, SEARCH_LIMIT + 1);
 
@@ -164,13 +163,13 @@ test.describe('limits a search to the Search limit a client asks for', () => {
   test('refusing a limit of 0, -1, 2.5, 101 or "5" with INVALID_INPUT', async ({ page, request, client }) => {
     const { token, lines } = await connectBooks(page, request, client);
     const run = randomUUID();
-    await postEntry(request, token, { entryDate: dayOf('03', 1), memo: `Snack ${run}`, lines });
+    const posted = await postEntry(request, token, { entryDate: dayOf('03', 1), memo: `Snack ${run}`, lines });
 
+    expect((await searchEntries(request, token, { memo: run, limit: 1 })).entries).toEqual([posted]);
     for (const limit of [0, -1, 2.5, SEARCH_LIMIT + 1, '5']) {
       const refused = await toolError(request, token, 'search_entries', { memo: run, limit }, 'INVALID_INPUT');
-      expect(refused.structured, `a limit of ${JSON.stringify(limit)} answers nothing`).not.toHaveProperty(
-        'entries',
-      );
+      expect(refused.structured, `a limit of ${JSON.stringify(limit)} answers no structured content`).toBeUndefined();
+      expect(refused.text, `a limit of ${JSON.stringify(limit)} answers no Entry`).not.toContain(posted.id);
     }
   });
 
