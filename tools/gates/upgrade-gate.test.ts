@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './run-gate';
 import {
   describeParameters,
+  describeProblems,
   journalOf,
   journalUpTo,
   languagesOf,
@@ -14,9 +15,11 @@ import {
   plan,
   scenariosOf,
   serverErrorLines,
+  lastSnapshotName,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
+  type BooksStep,
   type Parameters,
   type StepOutcome,
 } from '../upgrade-report';
@@ -276,5 +279,77 @@ describe('describeParameters', () => {
 
     expect(text).toContain('Scenarios: could not be read');
     expect(text).toContain('Languages: could not be read');
+  });
+});
+
+const books = (step: BooksStep, status: number, output = ''): StepOutcome => ({
+  half: 'books',
+  step,
+  status,
+  output,
+});
+
+describe('summarize the books', () => {
+  it.each(['record before', 'record after', 'base snapshot', 'head snapshot'] as const)(
+    'fails a %s that could not be taken, naming the step and its error',
+    (step) => {
+      const report = summarize([base('seed', 0), books(step, 1, 'connection refused')]);
+
+      expect(report.passed).toBe(false);
+      expect(report.text).toContain(`at the ${step} step`);
+      expect(report.text).toContain('connection refused');
+    },
+  );
+
+  it('fails a comparison, naming every difference it was given', () => {
+    const report = summarize([
+      head('0016_new', 0),
+      books('comparison', 1, 'entry_lines: row count before 5, after 3'),
+    ]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('at the comparison step');
+    expect(report.text).toContain('entry_lines: row count before 5, after 3');
+  });
+
+  it('keeps the start of a long comparison, where the first table is named', () => {
+    const output = `entry_lines: first\n${'x'.repeat(9000)}`;
+
+    expect(summarize([books('comparison', 1, output)]).text).toContain('entry_lines: first');
+  });
+
+  it('keeps the end of a long record failure, where the error is', () => {
+    const output = `${'x'.repeat(9000)}\nthe real error`;
+
+    expect(summarize([books('record before', 1, output)]).text).toContain('the real error');
+  });
+});
+
+describe('describeProblems', () => {
+  it('lists every problem when there are few', () => {
+    expect(describeProblems(['a', 'b'])).toBe('a\nb');
+  });
+
+  it('shows the first twenty and counts the rest', () => {
+    const problems = Array.from({ length: 25 }, (_, at) => `problem ${String(at)}`);
+
+    const text = describeProblems(problems).split('\n');
+
+    expect(text).toHaveLength(21);
+    expect(text[0]).toBe('problem 0');
+    expect(text[19]).toBe('problem 19');
+    expect(text[20]).toBe('... and 5 more');
+  });
+});
+
+describe('lastSnapshotName', () => {
+  it('names the snapshot of the last entry of the journal', () => {
+    const journal = JSON.stringify({ entries: [{ tag: '0000_a', when: 1 }, { tag: '0001_b', when: 2 }] });
+
+    expect(lastSnapshotName(journal)).toBe('0001_snapshot.json');
+  });
+
+  it('throws on a journal with no entry', () => {
+    expect(() => lastSnapshotName(JSON.stringify({ entries: [] }))).toThrow('names no migration');
   });
 });

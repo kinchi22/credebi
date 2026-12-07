@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const COMMAND = path.join(REPO_ROOT, 'tools', 'test-upgrade.ts');
 const FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-not-null-column.sql');
+const DELETING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-deletes-entry-lines.sql');
 const UPGRADE_TIMEOUT = 600_000;
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-upgrade-test-'));
@@ -88,6 +89,33 @@ describe('pnpm test:upgrade', () => {
       expect(outcome.status).not.toBe(0);
       expect(outcome.output).toContain('The head migration 0019_upgrade-not-null-column failed.');
       expect(outcome.output).toContain('contains null values');
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'fails a migration that deletes seeded rows, naming the table and a key',
+    () => {
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', DELETING_FIXTURE);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('at the comparison step');
+      expect(outcome.output).toMatch(/entry_lines: row count before \d+, after \d+/);
+      expect(outcome.output).toMatch(/entry_lines, key \{"entry_id":"[^"]+","line_number":"1"\}, column amount: before "\d+", after absent/);
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'does not compare a column the migration adds',
+    () => {
+      const added = path.join(scratch, '9998_added_column.sql');
+      writeFileSync(added, 'ALTER TABLE "accounts" ADD COLUMN "added_probe" text DEFAULT \'x\';\n');
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', added);
+
+      expect(outcome.output).toContain('Migration upgrade passed');
+      expect(outcome.status).toBe(0);
     },
     UPGRADE_TIMEOUT,
   );

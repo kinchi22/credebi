@@ -3,10 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { columnsOf, compareBooks, type BookRecord } from './books-comparison.ts';
+import { takeRecord } from './books-records.ts';
 import { runGate, type GateRun } from './gates/run-gate.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
 import {
   cutMigrations,
+  DB_PACKAGE,
+  REPO_ROOT,
+  queryOf,
   IMAGE,
   JOURNAL,
   migrateFolder,
@@ -16,6 +21,7 @@ import {
 } from './integration/postgres-container.ts';
 import {
   describeParameters,
+  describeProblems,
   journalOf,
   languagesOf,
   pendingAfter,
@@ -23,15 +29,15 @@ import {
   runMarker,
   scenariosOf,
   serverErrorLines,
+  lastSnapshotName,
   summarize,
   UPGRADE_REFERENCE_DATE,
   UPGRADE_SEED,
   type BaseStep,
+  type BooksStep,
   type StepOutcome,
 } from './upgrade-report.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '..');
-const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 const SCENARIO_SOURCE = 'packages/seeder/src/scenario.ts';
 const LANGUAGE_SOURCE = 'packages/contracts/src/settings.ts';
 
@@ -86,6 +92,62 @@ function baseHalf(checkout: string, base: string, databaseUrl: string): readonly
     if (result.status !== 0) break;
   }
   return outcomes;
+}
+
+type Taken<T> = { readonly outcome: StepOutcome; readonly value?: T };
+
+const books = (step: BooksStep, status: number, output: string): StepOutcome => ({
+  half: 'books',
+  step,
+  status,
+  output,
+});
+
+async function taking<T>(step: BooksStep, work: () => Promise<T> | T): Promise<Taken<T>> {
+  try {
+    const value = await work();
+    console.log(`${step}: ok`);
+    return { outcome: books(step, 0, ''), value };
+  } catch (error) {
+    return { outcome: books(step, 1, error instanceof Error ? error.message : String(error)) };
+  }
+}
+
+const JOURNAL_FILE = `${MIGRATIONS_ROOT}${JOURNAL}`;
+
+const snapshotFile = (name: string): string => `${MIGRATIONS_ROOT}meta/${name}`;
+
+function baseSnapshot(base: string): string {
+  const file = snapshotFile(lastSnapshotName(baseSource(base, JOURNAL_FILE)));
+  const shown = git(['show', `${base}:${file}`]);
+  if (shown.status !== 0) throw new Error(`${file} could not be read at ${base}.\n${combined(shown)}`);
+  return shown.stdout;
+}
+
+const headSnapshot = (): string =>
+  readFileSync(
+    path.join(REPO_ROOT, snapshotFile(lastSnapshotName(readFileSync(path.join(REPO_ROOT, JOURNAL_FILE), 'utf8')))),
+    'utf8',
+  );
+
+async function compareHalf(
+  container: StartedPostgreSqlContainer,
+  base: string,
+  before: BookRecord,
+): Promise<readonly StepOutcome[]> {
+  const after = await taking('record after', () => takeRecord(queryOf(container)));
+  if (after.value === undefined) return [after.outcome];
+  const baseColumns = await taking('base snapshot', () => columnsOf(baseSnapshot(base)));
+  if (baseColumns.value === undefined) return [after.outcome, baseColumns.outcome];
+  const headColumns = await taking('head snapshot', () => columnsOf(headSnapshot()));
+  if (headColumns.value === undefined) return [after.outcome, baseColumns.outcome, headColumns.outcome];
+  const problems = compareBooks(before, after.value, { base: baseColumns.value, head: headColumns.value });
+  return [
+    after.outcome,
+    baseColumns.outcome,
+    headColumns.outcome,
+    books('comparison', problems.length === 0 ? 0 : 1, describeProblems(problems)),
+  ];
 }
 
 const LOG_IDLE_MILLISECONDS = 1500;
@@ -195,10 +257,17 @@ async function upgrade(requestedBase: string, extra: readonly string[]): Promise
   const checkout = path.join(scratch, 'base');
   let container: StartedPostgreSqlContainer | undefined;
   try {
-    container = await new PostgreSqlContainer(IMAGE).start();
-    const outcomes = [...baseHalf(checkout, base, container.getConnectionUri())];
-    if (outcomes.every((outcome) => outcome.status === 0)) {
-      outcomes.push(await headHalf(container, extra, scratch));
+    const started = await new PostgreSqlContainer(IMAGE).start();
+    container = started;
+    const outcomes = [...baseHalf(checkout, base, started.getConnectionUri())];
+    const before = outcomes.every((outcome) => outcome.status === 0)
+      ? await taking('record before', () => takeRecord(queryOf(started)))
+      : undefined;
+    if (before !== undefined) outcomes.push(before.outcome);
+    if (before?.value !== undefined) {
+      const applied = await headHalf(started, extra, scratch);
+      outcomes.push(applied);
+      if (applied.status === 0) outcomes.push(...(await compareHalf(started, base, before.value)));
     }
     const report = summarize(outcomes);
     (report.passed ? console.log : console.error)(report.text);
