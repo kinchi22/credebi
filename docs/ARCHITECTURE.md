@@ -783,7 +783,7 @@ person.
 | Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
 | Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
 | Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |
-| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty. Across a migration, `user_id` and the foreign keys that lead to it are columns like any other in the comparison of "Data preservation", so a row moved to another User fails it, and only a Data change declaration naming `user_id` allows one. | None. |
+| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty. Across a migration, `user_id` and the foreign keys that lead to it are columns like any other in the comparison of "Data preservation", so a row moved to another User fails it, and only a Data change declaration covering the difference (a `user_id` column, a foreign key column that leads to it, or rows removed and added) allows one. | None. |
 | Compatibility with Current Production | Step 5 of the release sequence, and the smoke seams below. | #1112 |
 | Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; "Restoring the production database" there, with its snapshot rule for Owner required migrations and its last rehearsal. | None. No restore point beyond the 6-hour window for a migration that was not Owner required is an accepted risk, as that section says. |
 
