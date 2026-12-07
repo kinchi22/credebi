@@ -178,6 +178,7 @@ type Fakes = McpDependencies & {
     readonly draft: EntryDraft;
     readonly requestKey?: string | undefined;
   }[];
+  readonly corrected: { readonly auth: AuthContext; readonly id: string; readonly draft: EntryDraft }[];
   readonly deleted: { readonly auth: AuthContext; readonly id: string }[];
 };
 
@@ -188,6 +189,7 @@ function fakes({
   statement = INCOME_STATEMENT,
   posting,
   deletion = ok(undefined),
+  correction,
   resolved,
 }: {
   readonly chart?: Result<readonly ChartNode[], DomainError>;
@@ -196,15 +198,18 @@ function fakes({
   readonly statement?: Result<IncomeStatement, DomainError>;
   readonly posting?: Result<Entry, DomainError>;
   readonly deletion?: Result<void, DomainError>;
+  readonly correction?: Result<Entry, DomainError>;
   readonly resolved?: Result<AccessGrant | undefined, DomainError>;
 } = {}): Fakes {
   const charted: AuthContext[] = [];
   const asked: { auth: AuthContext; query: unknown }[] = [];
   const drafts: { auth: AuthContext; draft: EntryDraft; requestKey?: string | undefined }[] = [];
   const deleted: { auth: AuthContext; id: string }[] = [];
+  const corrected: { auth: AuthContext; id: string; draft: EntryDraft }[] = [];
   return {
     charted,
     deleted,
+    corrected,
     asked,
     drafts,
     resolveAccessToken: (token) => Promise.resolve(resolved ?? ok(GRANTS[token])),
@@ -223,6 +228,10 @@ function fakes({
     getIncomeStatement: (auth, range) => {
       asked.push({ auth, query: range });
       return Promise.resolve(statement);
+    },
+    editEntry: (auth, id, draft) => {
+      corrected.push({ auth, id, draft });
+      return Promise.resolve(correction ?? ok(entryOn(corrected.length + 20)));
     },
     deleteEntry: (auth, id) => {
       deleted.push({ auth, id });
@@ -435,12 +444,12 @@ describe('serveMcp', () => {
     expect(await toolNames('reader')).toEqual(READ_TOOLS);
   });
 
-  it('lists create_entry and delete_entry alone to a Connection with write alone', async () => {
-    expect(await toolNames('writer')).toEqual(['create_entry', 'delete_entry']);
+  it('lists create_entry, correct_entry and delete_entry alone to a Connection with write alone', async () => {
+    expect(await toolNames('writer')).toEqual(['create_entry', 'correct_entry', 'delete_entry']);
   });
 
-  it('lists the reading tools, create_entry and delete_entry to a Connection with both', async () => {
-    expect(await toolNames('both')).toEqual([...READ_TOOLS, 'create_entry', 'delete_entry']);
+  it('lists the reading tools, create_entry, correct_entry and delete_entry to a Connection with both', async () => {
+    expect(await toolNames('both')).toEqual([...READ_TOOLS, 'create_entry', 'correct_entry', 'delete_entry']);
   });
 
   it('describes create_entry as a tool that adds, never destroys, repeats safely only with a Request key, and the arguments it takes', async () => {
@@ -716,6 +725,110 @@ describe('serveMcp', () => {
       { type: 'text', text: expect.stringMatching(/^INVALID_INPUT: .*create_entry/s) as unknown },
     ]);
     expect(dependencies.drafts).toEqual([]);
+  });
+
+  it('describes correct_entry as a destructive, safely repeatable tool, the arguments it takes and its answer', async () => {
+    const result = await resultOf(await serving()(mcpCall('writer', 'tools/list')));
+
+    const listed = (
+      result['tools'] as {
+        name: string;
+        description: string;
+        inputSchema: { properties?: object; required?: string[] };
+        annotations: Record<string, unknown>;
+      }[]
+    ).find((tool) => tool.name === 'correct_entry');
+    expect(listed?.description).toMatch(/uuid v7 Entry id/);
+    expect(listed?.description).toMatch(/minor units/);
+    expect(listed?.description).toMatch(/replaced by a Correction/);
+    expect(listed?.description).toMatch(/destroys the Entry it names/);
+    expect(listed?.description).toMatch(/omitted title or memo replaces the original's with empty/);
+    expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
+    expect(listed?.description).toMatch(/finds the replacement with search_entries/);
+    expect(listed?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(Object.keys(listed?.inputSchema.properties ?? {})).toEqual([
+      'entryDate',
+      'title',
+      'memo',
+      'lines',
+      'id',
+    ]);
+    expect(listed?.inputSchema.required).toEqual(['entryDate', 'lines', 'id']);
+  });
+
+  it("corrects the Entry for the Access token's User with the replacement it was given and answers the replacement", async () => {
+    const dependencies = fakes();
+
+    const result = await resultOf(
+      await callTool('writer', 'correct_entry', dependencies, { id: entryOn(1).id, ...COFFEE }),
+    );
+
+    expect(result['isError']).toBeUndefined();
+    expect(result['structuredContent']).toEqual(postedEntry(entryOn(21)));
+    expect(result['content']).toEqual([{ type: 'text', text: JSON.stringify(postedEntry(entryOn(21))) }]);
+    expect(dependencies.corrected).toEqual([
+      { auth: { userId: USER_ID, scopes: ['write'] }, id: entryOn(1).id, draft: COFFEE },
+    ]);
+  });
+
+  it('takes an absent Title and memo of a correction as empty', async () => {
+    const dependencies = fakes();
+
+    await callTool('writer', 'correct_entry', dependencies, {
+      id: entryOn(1).id,
+      entryDate: COFFEE.entryDate,
+      lines: COFFEE.lines,
+    });
+
+    expect(dependencies.corrected.map(({ draft }) => draft)).toEqual([
+      { entryDate: COFFEE.entryDate, title: '', memo: '', lines: COFFEE.lines },
+    ]);
+  });
+
+  it.each(['NOT_FOUND', 'CONFLICT', 'INVALID_INPUT'] as const)(
+    'answers a correction refused with %s as a tool result carrying that code',
+    async (code) => {
+      const refused = fakes({ correction: err(domainError(code, 'The Entry is refused.')) });
+
+      const result = await resultOf(
+        await callTool('writer', 'correct_entry', refused, { id: entryOn(1).id, ...COFFEE }),
+      );
+
+      expect(result['isError']).toBe(true);
+      expect(result['structuredContent']).toBeUndefined();
+      expect(result['content']).toEqual([{ type: 'text', text: `${code}: The Entry is refused.` }]);
+    },
+  );
+
+  it.each([
+    ['no id', COFFEE],
+    ['an id that is not a uuid', { ...COFFEE, id: 'coffee' }],
+    ['no lines', { id: entryOn(1).id, entryDate: COFFEE.entryDate }],
+  ])('refuses a correction with %s as INVALID_INPUT naming correct_entry, correcting nothing', async (_, args) => {
+    const dependencies = fakes();
+
+    const result = await resultOf(await callTool('writer', 'correct_entry', dependencies, args));
+
+    expect(result['isError']).toBe(true);
+    expect(result['content']).toEqual([
+      { type: 'text', text: expect.stringMatching(/^INVALID_INPUT: .*correct_entry/s) as unknown },
+    ]);
+    expect(dependencies.corrected).toEqual([]);
+  });
+
+  it('answers 403 insufficient_scope to correct_entry called with read alone, correcting nothing', async () => {
+    const dependencies = fakes();
+
+    const response = await callTool('reader', 'correct_entry', dependencies, { id: entryOn(1).id, ...COFFEE });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('www-authenticate')).toContain('scope="write"');
+    expect(dependencies.corrected).toEqual([]);
   });
 
   it('describes delete_entry as a destructive, safely repeatable tool, the argument it takes and its empty answer', async () => {

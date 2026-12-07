@@ -172,6 +172,7 @@ export {
   parseEntryForm,
   parseIncomeStatementQuery,
   parseSearchQuery,
+  correctEntryInputSchema,
   createEntryInputSchema,
   postEntryInputSchema,
   entryLogCursorSchema,
