@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   columnsOf,
-  compareBooks,
+  judgeBooks,
+  readDeclarations,
   type BookRecord,
+  type Declaration,
   type Row,
   type SnapshotColumns,
   type Snapshots,
 } from '../books-comparison';
+
+const compareBooks = (before: BookRecord, after: BookRecord, snapshots: Snapshots): readonly string[] =>
+  judgeBooks(before, after, snapshots, []).problems;
 
 const lines = (rows: readonly Row[], primaryKey: readonly string[] = ['id']): BookRecord[string] => ({
   primaryKey,
@@ -298,5 +303,204 @@ describe('columnsOf', () => {
     ['a column without a name', snapshot({ t: { name: 't', columns: { c: { type: 'text' } } } })],
   ])('throws on a snapshot with %s', (_name, text) => {
     expect(() => columnsOf(text)).toThrow();
+  });
+});
+
+const declare = (tag: string, tables: Declaration['tables']): Declaration => ({ tag, tables });
+
+const only = (table: string, allowed: Partial<Declaration['tables'][string]>): Declaration['tables'] => ({
+  [table]: { addRows: false, removeRows: false, changeColumns: [], ...allowed },
+});
+
+describe('judgeBooks with a Data change declaration', () => {
+  const snapshots = same('entry_lines', TYPES);
+
+  it('passes a declared row removal and says which declaration covered it', () => {
+    const after = book([{ id: 'a', amount: '100', note: 'x' }]);
+
+    const judgement = judgeBooks(before, after, snapshots, [declare('0018_prune', only('entry_lines', { removeRows: true }))]);
+
+    expect(judgement.problems).toEqual([]);
+    expect(judgement.covered).toContain('entry_lines: row count before 2, after 1 (declared by 0018_prune)');
+    expect(judgement.covered).toContain(
+      'entry_lines, key {"id":"b"}, column amount: before "200", after absent (declared by 0018_prune)',
+    );
+    expect(judgement.unused).toEqual([]);
+  });
+
+  it('passes a declared row addition', () => {
+    const after = book([...(before['entry_lines']?.rows ?? []), { id: 'c', amount: '1', note: 'z' }]);
+
+    const judgement = judgeBooks(before, after, snapshots, [declare('0018_seed', only('entry_lines', { addRows: true }))]);
+
+    expect(judgement.problems).toEqual([]);
+    expect(judgement.covered).toContain('entry_lines: row count before 2, after 3 (declared by 0018_seed)');
+  });
+
+  it('passes a declared column change and still fails an undeclared column beside it', () => {
+    const after = book([
+      { id: 'a', amount: '999', note: 'changed' },
+      { id: 'b', amount: '200', note: 'y' },
+    ]);
+
+    const judgement = judgeBooks(before, after, snapshots, [
+      declare('0018_fix', only('entry_lines', { changeColumns: ['amount'] })),
+    ]);
+
+    expect(judgement.problems).toEqual(['entry_lines, key {"id":"a"}, column note: before "x", after "changed"']);
+    expect(judgement.covered).toEqual([
+      'entry_lines, key {"id":"a"}, column amount: before "100", after "999" (declared by 0018_fix)',
+    ]);
+  });
+
+  it('fails a removal when the declaration allows only additions', () => {
+    const after = book([{ id: 'a', amount: '100', note: 'x' }]);
+
+    const judgement = judgeBooks(before, after, snapshots, [declare('0018_seed', only('entry_lines', { addRows: true }))]);
+
+    expect(judgement.problems).toContain('entry_lines: row count before 2, after 1');
+    expect(judgement.unused).toEqual(['0018_seed allows added rows in entry_lines, which did not happen']);
+  });
+
+  it('fails a difference in a table the declaration does not name', () => {
+    const after = book([{ id: 'a', amount: '100', note: 'x' }]);
+
+    const judgement = judgeBooks(before, after, snapshots, [declare('0018_prune', only('accounts', { removeRows: true }))]);
+
+    expect(judgement.problems).toContain('entry_lines: row count before 2, after 1');
+  });
+
+  it('reports a declared change that did not happen and passes', () => {
+    const judgement = judgeBooks(before, before, snapshots, [
+      declare('0018_broad', only('entry_lines', { addRows: true, removeRows: true, changeColumns: ['amount', 'note'] })),
+    ]);
+
+    expect(judgement.problems).toEqual([]);
+    expect(judgement.covered).toEqual([]);
+    expect(judgement.unused).toEqual([
+      '0018_broad allows added rows in entry_lines, which did not happen',
+      '0018_broad allows removed rows in entry_lines, which did not happen',
+      '0018_broad allows a change to column amount in entry_lines, which did not happen',
+      '0018_broad allows a change to column note in entry_lines, which did not happen',
+    ]);
+  });
+
+  it('combines the declarations of two pending migrations and names each that covered a difference', () => {
+    const after = book([{ id: 'a', amount: '999', note: 'x' }]);
+
+    const judgement = judgeBooks(before, after, snapshots, [
+      declare('0018_prune', only('entry_lines', { removeRows: true })),
+      declare('0019_fix', only('entry_lines', { changeColumns: ['amount'] })),
+    ]);
+
+    expect(judgement.problems).toEqual([]);
+    expect(judgement.covered).toContain('entry_lines: row count before 2, after 1 (declared by 0018_prune)');
+    expect(judgement.covered).toContain(
+      'entry_lines, key {"id":"a"}, column amount: before "100", after "999" (declared by 0019_fix)',
+    );
+    expect(judgement.unused).toEqual([]);
+  });
+
+  it('names every declaration that allows the same difference', () => {
+    const after = book([{ id: 'a', amount: '100', note: 'x' }]);
+
+    const judgement = judgeBooks(before, after, snapshots, [
+      declare('0018_a', only('entry_lines', { removeRows: true })),
+      declare('0019_b', only('entry_lines', { removeRows: true })),
+    ]);
+
+    expect(judgement.covered).toContain('entry_lines: row count before 2, after 1 (declared by 0018_a, 0019_b)');
+  });
+
+  it('passes a new table holding rows that a declaration allows', () => {
+    const fresh: Snapshots = { base: {}, head: columns('entry_lines', TYPES) };
+
+    const judgement = judgeBooks({}, book([{ id: 'a' }]), fresh, [declare('0018_new', only('entry_lines', { addRows: true }))]);
+
+    expect(judgement.problems).toEqual([]);
+    expect(judgement.covered).toEqual([
+      'entry_lines: new table holds 1 rows, none may exist after the migration (declared by 0018_new)',
+    ]);
+  });
+
+  it('passes a row moved to another User only when the declaration names user_id', () => {
+    const owned = (user: string): BookRecord => book([{ id: 'a', user_id: user }]);
+    const typed = same('entry_lines', { id: 'uuid', user_id: 'uuid' });
+    const moved = (column: string): readonly string[] =>
+      judgeBooks(owned('ada'), owned('grace'), typed, [declare('0018_move', only('entry_lines', { changeColumns: [column] }))])
+        .problems;
+
+    expect(moved('amount')).toHaveLength(1);
+    expect(moved('user_id')).toEqual([]);
+  });
+
+  it('never excuses a table missing from the record taken after the migration', () => {
+    const judgement = judgeBooks(before, {}, snapshots, [
+      declare('0018_all', only('entry_lines', { addRows: true, removeRows: true, changeColumns: ['amount'] })),
+    ]);
+
+    expect(judgement.problems).toEqual(['entry_lines: missing from the record taken after the migration']);
+  });
+});
+
+describe('readDeclarations', () => {
+  const journal = ['0017_a', '0018_b', '0019_c'];
+  const file = (name: string, content: unknown): { file: string; text: string } => ({
+    file: name,
+    text: typeof content === 'string' ? content : JSON.stringify(content),
+  });
+
+  it('reads the declaration of each pending migration', () => {
+    const declared = readDeclarations(
+      [
+        file('0018_b.json', { tables: { accounts: { removeRows: true } } }),
+        file('0019_c.json', { tables: { entry_lines: { addRows: true, changeColumns: ['amount'] } } }),
+      ],
+      journal,
+      ['0018_b', '0019_c'],
+    );
+
+    expect(declared.problems).toEqual([]);
+    expect(declared.declarations).toEqual([
+      { tag: '0018_b', tables: { accounts: { addRows: false, removeRows: true, changeColumns: [] } } },
+      { tag: '0019_c', tables: { entry_lines: { addRows: true, removeRows: false, changeColumns: ['amount'] } } },
+    ]);
+  });
+
+  it('leaves the declaration of a migration that is already applied out', () => {
+    const declared = readDeclarations([file('0017_a.json', { tables: {} })], journal, ['0018_b']);
+
+    expect(declared).toEqual({ declarations: [], problems: [] });
+  });
+
+  it('fails a declaration whose tag the journal does not hold', () => {
+    const declared = readDeclarations([file('0020_gone.json', { tables: {} })], journal, ['0018_b']);
+
+    expect(declared.problems).toEqual(['0020_gone.json: the journal holds no migration tagged 0020_gone.']);
+  });
+
+  it('fails a file that is not named for a tag', () => {
+    expect(readDeclarations([file('0018_b.txt', '{}')], journal, []).problems).toEqual([
+      '0018_b.txt: a declaration file must be named <migration tag>.json.',
+    ]);
+  });
+
+  it.each([
+    ['not JSON', 'nope'],
+    ['an array', '[]'],
+    ['no tables', '{}'],
+    ['an unknown top-level property', '{"tables":{},"note":1}'],
+    ['a table that is not an object', '{"tables":{"a":true}}'],
+    ['an unknown table property', '{"tables":{"a":{"addRow":true}}}'],
+    ['an addRows that is not a boolean', '{"tables":{"a":{"addRows":"yes"}}}'],
+    ['a removeRows that is not a boolean', '{"tables":{"a":{"removeRows":1}}}'],
+    ['a changeColumns that is not a list of names', '{"tables":{"a":{"changeColumns":[1]}}}'],
+    ['a changeColumns that is not a list', '{"tables":{"a":{"changeColumns":"amount"}}}'],
+  ])('fails a declaration that is %s', (_name, text) => {
+    const declared = readDeclarations([file('0018_b.json', text)], journal, ['0018_b']);
+
+    expect(declared.declarations).toEqual([]);
+    expect(declared.problems).toHaveLength(1);
+    expect(declared.problems[0]).toMatch(/^0018_b: /);
   });
 });

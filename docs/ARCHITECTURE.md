@@ -754,6 +754,21 @@ Additive or Owner required accordingly. Before an owner-required migration is
 built, the owner agrees the data transformation, compatibility, failure
 recovery and invariants.
 
+**Data change declaration.** A migration that is meant to change data says so
+in a JSON file, `packages/db/drizzle/declarations/<migration tag>.json`, beside
+the migration and under the owned path, so the owner reviews it with the SQL
+(ADR-0039). Per table, under `tables`, it states `addRows` (rows may be added,
+which also allows a new table to hold rows), `removeRows` (rows may be removed)
+and `changeColumns` (the columns whose values may change); each defaults to
+nothing allowed, and any other property is refused. `Migration upgrade` applies
+the declarations of every pending migration together, as a union. A difference
+a declaration covers passes and is summarised in the report, naming the
+declaration that covered it; a declaration that allowed a change which did not
+happen is reported and does not fail. A file that is not valid JSON or does not
+match this shape, or whose name is not a tag in the journal, fails the check.
+A declaration travels with its migration, so a regenerated migration renames it
+to the new tag (`docs/agents/migration-regeneration.md`).
+
 **Migration safeguards.** The owner reviews every migration's SQL, because
 `packages/db/drizzle/` is owned; that is not repeated below. The table lists what
 else stands between a migration and a User's books without a person, and what
@@ -764,11 +779,11 @@ person.
 | Safeguard | Current state | Gap |
 | --------- | ------------- | --- |
 | Upgrade from populated prior schemas | `Migration upgrade`, on every pull request: it migrates a throwaway Postgres with the base branch's migrations, seeds it with that commit's own `pnpm db:seed all` (seed and date under `## Seeding` in `docs/DEPLOYMENT.md`), then applies the pull request's pending migrations and fails when one errors or when the comparison of the books before and after rejects it (see "Data preservation"). It passes at once when nothing under `packages/db/drizzle/` changes. `Integration` and `E2E build` still migrate an empty database. | None. |
-| Data preservation | `Migration upgrade` records every table's row count and every row's values before and after the pending migrations (ADR-0039) and fails on a difference in row count or in a column the base and head snapshots agree on, naming table, key, column and both values; a removed or added row is named column by column. Rows are paired by the prior primary key; a table with no primary key or a changed one is compared by row count only. A table the base snapshot lacks fails when it holds rows after the migration. A column added, dropped or retyped is not compared. There is no way to declare a change yet, so a migration that rewrites data on purpose cannot pass. | #1107 |
+| Data preservation | `Migration upgrade` records every table's row count and every row's values before and after the pending migrations (ADR-0039) and fails on a difference in row count or in a column the base and head snapshots agree on, naming table, key, column and both values; a removed or added row is named column by column. Rows are paired by the prior primary key; a table with no primary key or a changed one is compared by row count only. A table the base snapshot lacks fails when it holds rows after the migration. A column added, dropped or retyped is not compared. A difference a Data change declaration allows passes and is summarised with the declaration that covered it. | None. |
 | Every Entry stays Balanced | The domain rejects an Unbalanced Entry when it is posted or edited. Nothing verifies a migration leaves every Entry Balanced. | #1108 |
 | Account balances and Net worth, where a migration does not change them by design | None. | #1109 |
 | Referential integrity | Postgres enforces the foreign keys in `schema.ts`. `db:drift` compares `schema.ts` with the snapshots and `db:check` checks the journal and snapshots agree; neither reads a `.sql` file. | #1110 |
-| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty. Across a migration, `user_id` and the foreign keys that lead to it are columns like any other in the comparison of "Data preservation", so a row moved to another User fails it, and only a declaration (#1148) will be able to allow one. | None. |
+| User isolation | Per-method `*.integration.test.ts` over `userId` (ADR-0021), on a database migrated from empty. Across a migration, `user_id` and the foreign keys that lead to it are columns like any other in the comparison of "Data preservation", so a row moved to another User fails it, and only a Data change declaration naming `user_id` allows one. | None. |
 | Compatibility with Current Production | Step 5 of the release sequence, and the smoke seams below. | #1112 |
 | Recovery | "Rollback and incidents" in `docs/DEPLOYMENT.md`; "Restoring the production database" there, with its snapshot rule for Owner required migrations and its last rehearsal. | None. No restore point beyond the 6-hour window for a migration that was not Owner required is an accepted risk, as that section says. |
 

@@ -17,6 +17,11 @@ older journal is regenerated before its integration pull request:
    the milestone's history, to the end of the new one unchanged, and lists them
    in the pull request body. `db:drift` cannot see a block that went missing;
    the owner checks the list when reviewing it again as code owner.
+   When the replaced migration has a Data change declaration,
+   `packages/db/drizzle/declarations/<old tag>.json`, the Task renames it to
+   `<new tag>.json` with `git mv`, keeping its content, and lists the rename in
+   the pull request body. A declaration left under the old tag fails
+   `Migration upgrade`, because the journal no longer holds that tag.
 3. It is recorded as blocking every other open Task of the Feature, so it merges
    before any other pull request onto the milestone. Between the sync and that
    merge, `packages/db/src/schema.ts` is ahead of `packages/db/drizzle/`, and
