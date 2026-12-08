@@ -21,6 +21,7 @@ import {
   type EntryDraft,
   type IncomeStatement,
 } from '@repo/core';
+import { SEARCH_LIMIT } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessTokenVerifier,
@@ -29,7 +30,6 @@ import {
   serveMcp,
   type McpDependencies,
 } from './mcp';
-import { SEARCH_LIMIT } from './mcp-tools';
 
 const MCP_PATH = '/mcp';
 
@@ -217,9 +217,9 @@ function fakes({
       charted.push(auth);
       return Promise.resolve(chart);
     },
-    searchEntries: (auth, criteria) => {
+    searchEntries: (auth, criteria, limit) => {
       asked.push({ auth, query: criteria });
-      return Promise.resolve(found);
+      return Promise.resolve(found.ok ? ok(found.value.slice(0, limit)) : found);
     },
     getAssetsAndLiabilities: (auth, day) => {
       asked.push({ auth, query: day });
@@ -463,8 +463,11 @@ describe('serveMcp', () => {
     }[];
     expect(listed?.name).toBe('create_entry');
     expect(listed?.description).toMatch(/Posts an Entry/);
-    expect(listed?.description).toMatch(/minor units/);
+    expect(JSON.stringify(listed)).toMatch(/minor units, greater than zero/i);
+    expect(listed?.description).toMatch(/debits must equal the credits/);
+    expect(listed?.description).toMatch(/active on entryDate/);
     expect(listed?.description).toMatch(/requestKey/);
+    expect(listed?.description).toMatch(/CONFLICT/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
@@ -483,7 +486,7 @@ describe('serveMcp', () => {
 
   it.each([
     ['list_accounts', /Chart of accounts/, []],
-    ['search_entries', /most recent first/, ['from', 'to', 'account', 'title', 'memo']],
+    ['search_entries', /most recent first/, ['from', 'to', 'account', 'title', 'memo', 'limit']],
     ['get_assets_and_liabilities', /Assets and liabilities/, ['date']],
     ['get_income_statement', /Income statement/, ['from', 'to']],
   ])('describes %s as a read-only tool and the arguments it takes', async (name, description, properties) => {
@@ -498,6 +501,53 @@ describe('serveMcp', () => {
       annotations: { readOnlyHint: true },
     });
     expect(Object.keys(listed?.inputSchema.properties ?? {})).toEqual(properties);
+  });
+
+  it('describes search_entries by its order, inclusive days, whole-Title and substring matching, Reversals and limit', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'search_entries');
+    const text = JSON.stringify(listed);
+    expect(text).toMatch(/most recent first/);
+    expect(text).toMatch(/First day, inclusive/);
+    expect(text).toMatch(/Last day, inclusive/);
+    expect(text).toMatch(/whole Title, ignoring case/);
+    expect(text).toMatch(/substring of the memo/);
+    expect(text).toMatch(/Reversals.*never appear/);
+    expect(text).toMatch(/Defaults to 100/);
+    expect(text).toMatch(/Account id from list_accounts/);
+  });
+
+  it.each([['get_assets_and_liabilities'], ['get_income_statement']])(
+    'describes %s by what it answers and that amounts are in minor units',
+    async (name) => {
+      const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+      const listed = (result['tools'] as { name: string; description: string }[]).find(
+        (tool) => tool.name === name,
+      );
+      expect(listed?.description).toMatch(/Reads the User's/);
+      expect(listed?.description).toMatch(/minor units/);
+    },
+  );
+
+  it('describes the range of days of get_income_statement as inclusive', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'get_income_statement');
+    expect(JSON.stringify(listed)).toMatch(/First day, inclusive.*Last day, inclusive/);
+  });
+
+  it('states each rule of create_entry once across its description and schema', async () => {
+    const result = await resultOf(await serving()(mcpCall('writer', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'create_entry');
+    const text = JSON.stringify(listed);
+    expect(text.match(/greater than zero/g)).toHaveLength(1);
+    expect(text).toMatch(/Account id from list_accounts/);
+    expect(text).toMatch(/Two or more lines/);
+    expect(text).toMatch(/new for each Entry/);
+    expect(text.match(/debits must equal/g)).toHaveLength(1);
   });
 
   it('lists the Chart of accounts of the Access token\'s User, in order', async () => {
@@ -566,10 +616,6 @@ describe('serveMcp', () => {
     expect(dependencies.asked.map(({ query }) => query)).toEqual([{}]);
   });
 
-  it('caps a search at 100 Entries', () => {
-    expect(SEARCH_LIMIT).toBe(100);
-  });
-
   it('answers every Entry found, untruncated, when exactly as many as the cap match', async () => {
     const result = await resultOf(
       await callTool('reader', 'search_entries', fakes({ found: ok(entriesNewestFirst(SEARCH_LIMIT)) })),
@@ -590,6 +636,57 @@ describe('serveMcp', () => {
       entries: found.slice(0, SEARCH_LIMIT).map(postedEntry),
       truncated: true,
     });
+  });
+
+  it('answers the most recent Entries up to the limit it was given and says it truncated when more match', async () => {
+    const found = entriesNewestFirst(8);
+
+    const result = await resultOf(
+      await callTool('reader', 'search_entries', fakes({ found: ok(found) }), { limit: 5 }),
+    );
+
+    expect(result['structuredContent']).toEqual({
+      entries: found.slice(0, 5).map(postedEntry),
+      truncated: true,
+    });
+  });
+
+  it('answers every Entry, untruncated, when exactly as many as the limit match', async () => {
+    const found = entriesNewestFirst(5);
+
+    const result = await resultOf(
+      await callTool('reader', 'search_entries', fakes({ found: ok(found) }), { limit: 5 }),
+    );
+
+    expect(result['structuredContent']).toEqual({ entries: found.map(postedEntry), truncated: false });
+  });
+
+  it('answers the one most recent Entry for a limit of 1', async () => {
+    const found = entriesNewestFirst(3);
+
+    const result = await resultOf(
+      await callTool('reader', 'search_entries', fakes({ found: ok(found) }), { limit: 1 }),
+    );
+
+    expect(result['structuredContent']).toEqual({ entries: found.slice(0, 1).map(postedEntry), truncated: true });
+  });
+
+  it('advertises limit as an optional integer from 1 to 100 and says what it bounds and its default', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (
+      result['tools'] as {
+        name: string
+        inputSchema: { required?: string[]; properties: Record<string, Record<string, unknown>> }
+      }[]
+    ).find((tool) => tool.name === 'search_entries');
+    expect(listed?.inputSchema.properties['limit']).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      maximum: SEARCH_LIMIT,
+      description: expect.stringMatching(/most Entries.*1 to 100.*Defaults to 100/) as unknown,
+    });
+    expect(listed?.inputSchema.required ?? []).not.toContain('limit');
   });
 
   it('takes an empty Search criterion as one not given, as Entry search on the web does', async () => {
@@ -738,13 +835,15 @@ describe('serveMcp', () => {
         annotations: Record<string, unknown>;
       }[]
     ).find((tool) => tool.name === 'correct_entry');
-    expect(listed?.description).toMatch(/uuid v7 Entry id/);
-    expect(listed?.description).toMatch(/minor units/);
+    expect(JSON.stringify(listed)).toMatch(/uuid v7 Entry id/);
+    expect(JSON.stringify(listed)).toMatch(/minor units, greater than zero/i);
+    expect(listed?.description).toMatch(/create_entry/);
     expect(listed?.description).toMatch(/replaced by a Correction/);
     expect(listed?.description).toMatch(/destroys the Entry it names/);
-    expect(listed?.description).toMatch(/omitted title or memo replaces the original's with empty/);
+    expect(listed?.description).toMatch(/omitted title or memo.*empty/);
+    expect(listed?.description).toMatch(/Refuses an unknown id/);
     expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
-    expect(listed?.description).toMatch(/finds the replacement with search_entries/);
+    expect(listed?.description).toMatch(/replacement with search_entries/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: true,
@@ -842,9 +941,11 @@ describe('serveMcp', () => {
         annotations: Record<string, unknown>;
       }[]
     ).find((tool) => tool.name === 'delete_entry');
-    expect(listed?.description).toMatch(/uuid v7 Entry id/);
+    expect(JSON.stringify(listed)).toMatch(/uuid v7 Entry id/);
     expect(listed?.description).toMatch(/empty object/);
+    expect(listed?.description).toMatch(/destroys the Entry/);
     expect(listed?.description).toMatch(/Reversal/);
+    expect(listed?.description).toMatch(/Refuses an unknown id/);
     expect(listed?.description).toMatch(/CONFLICT and changes nothing/);
     expect(listed?.annotations).toEqual({
       readOnlyHint: false,
@@ -939,6 +1040,11 @@ describe('serveMcp', () => {
   it.each([
     ['search_entries', { from: 'last week' }],
     ['search_entries', { account: 7 }],
+    ['search_entries', { limit: 0 }],
+    ['search_entries', { limit: -1 }],
+    ['search_entries', { limit: 2.5 }],
+    ['search_entries', { limit: 101 }],
+    ['search_entries', { limit: '5' }],
     ['get_assets_and_liabilities', {}],
     ['get_assets_and_liabilities', { date: '16 September' }],
     ['get_income_statement', { from: '2026-09-01' }],
@@ -957,6 +1063,7 @@ describe('serveMcp', () => {
   it.each([
     ['get_assets_and_liabilities', { date: '16 September' }, /get_assets_and_liabilities.*date/s],
     ['get_income_statement', { from: '2026-09-01' }, /get_income_statement.*to/s],
+    ['search_entries', { limit: 0 }, /search_entries.*limit/s],
   ])('names the tool and the malformed argument when refusing %s', async (name, args, message) => {
     const result = await resultOf(await callTool('reader', name, fakes(), args));
 

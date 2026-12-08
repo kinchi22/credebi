@@ -17,6 +17,7 @@ import {
 } from '../domain/assets-and-liabilities-trend';
 import { type Entry } from '../domain/entry';
 import { type EntryLogCursor } from '../domain/entry-log';
+import { type SearchCriteria } from '../domain/search-criteria';
 import { type AccountSums } from '../domain/statement';
 import { type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
@@ -79,6 +80,17 @@ function monthlyTotals(entries: readonly Entry[], range: MonthRange): Result<Tre
   return ok({ opening: [...opening.values()], months: [...months.values()] });
 }
 
+function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
+  const { from, to, account, title, memo } = criteria;
+  return (
+    (from === undefined || entry.entryDate >= from) &&
+    (to === undefined || entry.entryDate <= to) &&
+    (account === undefined || entry.lines.some((line) => line.account === account)) &&
+    (title === undefined || entry.title.toLowerCase() === title.toLowerCase()) &&
+    (memo === undefined || entry.memo.toLowerCase().includes(memo.toLowerCase()))
+  );
+}
+
 function repositoryOver(rows: StoredEntry[]): EntryRepository {
   const reversed = (id: EntryId): boolean => rows.some((row) => row.reverses === id);
   const shownOf = (userId: UserId): readonly Entry[] =>
@@ -112,7 +124,20 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
           : ok({ entry: row.entry, reversed: reversed(id) }),
       );
     },
-    search: (userId) => Promise.resolve(ok(shownOf(userId))),
+    search: (userId, criteria, limit) =>
+      Promise.resolve(
+        ok(
+          shownOf(userId)
+            .filter((entry) => matchesCriteria(entry, criteria))
+            .toSorted(
+              (first, second) =>
+                second.entryDate.localeCompare(first.entryDate) ||
+                second.createdAt.getTime() - first.createdAt.getTime() ||
+                second.id.localeCompare(first.id),
+            )
+            .slice(0, limit),
+        ),
+      ),
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted(
         (first, second) =>

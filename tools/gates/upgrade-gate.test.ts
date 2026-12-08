@@ -291,7 +291,7 @@ const books = (step: BooksStep, status: number, output = ''): StepOutcome => ({
 });
 
 describe('summarize the books', () => {
-  it.each(['record before', 'record after', 'base snapshot', 'head snapshot', 'declarations'] as const)(
+  it.each(['record before', 'record after', 'base snapshot', 'head snapshot', 'declarations', 'summary'] as const)(
     'fails a %s that could not be taken, naming the step and its error',
     (step) => {
       const report = summarize([base('seed', 0), books(step, 1, 'connection refused')]);
@@ -317,6 +317,22 @@ describe('summarize the books', () => {
     const output = `entry_lines: first\n${'x'.repeat(9000)}`;
 
     expect(summarize([books('comparison', 1, output)]).text).toContain('entry_lines: first');
+  });
+
+  it('keeps every Unbalanced Entry a failed balance check named, however many', () => {
+    const output = Array.from({ length: 40 }, (_, index) => `Entry e${String(index)} of Seed User seed-typical-en is Unbalanced.`).join('\n');
+    const report = summarize([books('summary', 0), books('entry balance', 1, output)]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('at the entry balance step');
+    expect(report.text).toContain('The books hold an Unbalanced Entry');
+    expect(report.text).not.toContain('could not be compared');
+    expect(report.text).toContain('Entry e0 ');
+    expect(report.text).toContain('Entry e39 ');
+  });
+
+  it('passes when the summary was taken and every Entry is Balanced', () => {
+    expect(summarize([head('0016_new', 0), books('summary', 0), books('entry balance', 0)]).passed).toBe(true);
   });
 
   it('keeps the end of a long record failure, where the error is', () => {

@@ -1,5 +1,5 @@
-export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, makeEntry, makePostedEntry } from './domain/entry';
-export type { Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
+export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, makeEntry, makePostedEntry } from './domain/entry';
+export type { Balance, Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
 export { differenceFill, draftTotals } from './domain/draft-totals';
 export type { DifferenceFill, DraftLine, DraftTotals } from './domain/draft-totals';
@@ -93,7 +93,7 @@ export type {
   GetEntryLog,
   GetEntryLogDependencies,
 } from './application/get-entry-log';
-export { LOG_LIMIT } from './domain/entry-log';
+export { LOG_LIMIT, SEARCH_LIMIT } from './domain/entry-log';
 export type { EntryLogCursor } from './domain/entry-log';
 
 export { createGetIncomeStatement } from './application/get-income-statement';

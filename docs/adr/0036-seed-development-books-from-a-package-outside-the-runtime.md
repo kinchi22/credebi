@@ -6,6 +6,7 @@
 **Amended:** 2026-12-04, PR #1068
 **Amended:** 2026-12-04, PR #1069
 **Amended:** 2026-12-04, PR #1070
+**Amended:** 2026-12-07, PR #1253
 
 ## Problem
 
@@ -29,6 +30,15 @@ real one.
   a rule in dependency-cruiser both say so, so no seeding endpoint or job can
   ship. It may read the message catalogue in `apps/web/messages`, so a Seed
   User's starting Chart of accounts is worded as the app words it.
+- **The package also summarises books.** `pnpm db:summarize` reads every Entry
+  of every Seed User from a database through `@repo/core` and `@repo/db`, and
+  writes a JSON summary carrying a format version. Per Entry it records whether
+  the head's `domain/` finds it Balanced, with its debit and credit totals. It
+  reads the head's tables through `@repo/db`, not the Entry repository, because
+  the repository rebuilds each Entry with `makeEntry`, which refuses an
+  Unbalanced one, so it could never report one.
+  `Migration upgrade` runs it at the head after the pending migrations
+  (ADR-0039). It writes nothing to the database.
 - **Persistence is domain validation plus a seeder-owned batch writer.** The
   seeder builds books through the domain's own constructors, so Balanced, Active
   period, Reversal and Correction rules come from one place, and writes them in
