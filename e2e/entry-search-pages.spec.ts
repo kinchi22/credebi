@@ -318,7 +318,8 @@ test('keeps a held-open Multi-line Entry from a later Search page open when more
   const edited = `Edited after expanding ${randomUUID()}`;
   const perDay = 120;
   await openSearchWith(page, 200, perDay);
-  await postEntries(page, [{ ...FAR_DOWN_MULTI_LINE, day: bulkDay(0, perDay) }]);
+  const posted = { ...FAR_DOWN_MULTI_LINE, day: bulkDay(0, perDay) };
+  await postEntries(page, [posted]);
   await page.goto(SEARCH_EVERYTHING);
   await loadNextResults(page, SEARCH_PAGE_SIZE, 2 * SEARCH_PAGE_SIZE);
   const entry = listedEntry(page, FAR_DOWN_MULTI_LINE.memo);
@@ -326,11 +327,11 @@ test('keeps a held-open Multi-line Entry from a later Search page open when more
   const desktop = viewportOf(page);
   await page.setViewportSize(PHONE);
   await entry.scrollIntoViewIfNeeded();
-  await chevron(entry, FAR_DOWN_MULTI_LINE).click();
-  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+  await chevron(entry, posted).click();
+  await expectExpanded(entry, posted, true);
 
   await loadNextResults(page, 2 * SEARCH_PAGE_SIZE, 3 * SEARCH_PAGE_SIZE);
-  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+  await expectExpanded(entry, posted, true);
 
   await page.setViewportSize(desktop);
   const dialog = await openEditEntry(listedEntry(page, bulkMemo(199)));
@@ -339,7 +340,7 @@ test('keeps a held-open Multi-line Entry from a later Search page open when more
   await page.setViewportSize(PHONE);
   await expect(listedEntry(page, edited)).toHaveCount(1);
   await expect(shownResults(page)).toHaveCount(3 * SEARCH_PAGE_SIZE);
-  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+  await expectExpanded(entry, posted, true);
 });
 
 test('says that more Entries are loading, disables the control meanwhile, and announces when they have loaded', async ({
