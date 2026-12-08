@@ -76,11 +76,13 @@ runs:
         if [ "$HIT" != true ]; then
           sudo apt-get update
           packages="$(pnpm exec playwright install-deps --dry-run $BROWSERS | awk '/^  [^ ]/ {print $1}')" || true
-          mkdir -p "$dir/partial"
-          if [ -z "$packages" ] || ! sudo apt-get install --download-only -y --no-install-recommends -o Dir::Cache::archives="$dir" $packages; then
+          scratch="$RUNNER_TEMP/playwright-debs-download"
+          mkdir -p "$scratch/partial" "$dir"
+          if [ -z "$packages" ] || ! sudo apt-get install --download-only -y --no-install-recommends -o Dir::Cache::archives="$scratch" $packages; then
             fallback "the system packages could not be downloaded"
             exit 0
           fi
+          cp "$scratch"/*.deb "$dir"/
         fi
         if sudo dpkg -i "$dir"/*.deb; then
           [ "$HIT" = true ] || echo "save=true" >> "$GITHUB_OUTPUT"
