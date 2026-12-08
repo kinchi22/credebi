@@ -1,18 +1,16 @@
-import { ok, type DomainError, type Result } from '@repo/contracts';
+import { ok, type DomainError, type PagedListEnd, type Result } from '@repo/contracts';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry } from '../domain/entry';
-import { LOG_LIMIT, LOG_PAGE, type EntryLogCursor } from '../domain/entry-log';
+import { LOG_LIMIT, LOG_PAGE, pagedListEnd, type EntryLogCursor } from '../domain/entry-log';
 import { type EntryRepository } from '../ports/entry-repository';
 
 export type GetEntryLogDependencies = {
   readonly entries: EntryRepository;
 };
 
-export type EntryLogEnd = 'more' | 'end' | 'limit';
-
 export type EntryLogPage = {
   readonly entries: readonly Entry[];
-  readonly end: EntryLogEnd;
+  readonly end: PagedListEnd;
 };
 
 export type GetEntryLog = (
@@ -39,8 +37,11 @@ export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntr
     if (!read.ok) {
       return read;
     }
-    const reachedLimit = shown + read.value.entries.length >= LOG_LIMIT;
-    const end: EntryLogEnd = !read.value.more ? 'end' : reachedLimit ? 'limit' : 'more';
+    const end = pagedListEnd({
+      more: read.value.more,
+      shown: shown + read.value.entries.length,
+      limit: LOG_LIMIT,
+    });
     return ok({ entries: read.value.entries, end });
   };
 }

@@ -9,12 +9,15 @@ import {
   type EntryId,
   type EntryLogInput,
   entryLogSchema,
+  type SearchCursorInput,
+  type SearchWindowInput,
+  searchPageInputSchema,
+  searchPageSchema,
   incomeStatementQuerySchema,
   incomeStatementSchema,
   offeredTitleSchema,
   postEntryInputSchema,
   postedEntrySchema,
-  searchCriteriaSchema,
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
   toIncomeStatement,
@@ -40,16 +43,34 @@ function toLogInput(input: EntryLogInput) {
   return after === undefined ? undefined : { after: toCursor(after), shown };
 }
 
+function toSearchCursor({ entryDate, createdAt, id }: SearchCursorInput) {
+  return { entryDate, createdAt: new Date(createdAt), id };
+}
+
+function toSearchWindow(window: SearchWindowInput | undefined) {
+  if (window === undefined) {
+    return undefined;
+  }
+  if ('through' in window) {
+    return { through: toSearchCursor(window.through) };
+  }
+  const { after, shown } = window;
+  return { ...(after === undefined ? {} : { after: toSearchCursor(after) }), shown };
+}
+
 export const entriesRouter = router({
   search: sessionProcedure
-    .input(searchCriteriaSchema.default({}))
-    .output(z.array(postedEntrySchema))
-    .query(async ({ ctx, input }) => {
-      const result = await ctx.container.searchEntries(ctx.auth, input);
+    .input(searchPageInputSchema.default({}))
+    .output(searchPageSchema)
+    .query(async ({ ctx, input: { window, ...criteria } }) => {
+      const result = await ctx.container.getEntrySearch(ctx.auth, criteria, toSearchWindow(window));
       if (!result.ok) {
         throw toTrpcError(result.error);
       }
-      return result.value.map((entry) => toPostedEntry(entry));
+      return {
+        entries: result.value.entries.map((entry) => toPostedEntry(entry)),
+        end: result.value.end,
+      };
     }),
 
   log: sessionProcedure

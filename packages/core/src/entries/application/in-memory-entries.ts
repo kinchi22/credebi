@@ -16,7 +16,7 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { type Entry } from '../domain/entry';
-import { type EntryLogCursor } from '../domain/entry-log';
+import { type EntryLogCursor, type SearchCursor } from '../domain/entry-log';
 import { type SearchCriteria } from '../domain/search-criteria';
 import { type AccountSums } from '../domain/statement';
 import { type EntryRepository, type FoundEntry } from '../ports/entry-repository';
@@ -124,20 +124,34 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
           : ok({ entry: row.entry, reversed: reversed(id) }),
       );
     },
-    search: (userId, criteria, limit) =>
-      Promise.resolve(
-        ok(
-          shownOf(userId)
-            .filter((entry) => matchesCriteria(entry, criteria))
-            .toSorted(
-              (first, second) =>
-                second.entryDate.localeCompare(first.entryDate) ||
-                second.createdAt.getTime() - first.createdAt.getTime() ||
-                second.id.localeCompare(first.id),
-            )
-            .slice(0, limit),
-        ),
-      ),
+    search: (userId, criteria, window) => {
+      const newestFirst = shownOf(userId)
+        .filter((entry) => matchesCriteria(entry, criteria))
+        .toSorted(
+          (first, second) =>
+            second.entryDate.localeCompare(first.entryDate) ||
+            second.createdAt.getTime() - first.createdAt.getTime() ||
+            second.id.localeCompare(first.id),
+        );
+      if (window === undefined) {
+        return Promise.resolve(ok({ entries: newestFirst, more: false }));
+      }
+      const comparedTo = (entry: Entry, cursor: SearchCursor): number =>
+        entry.entryDate.localeCompare(cursor.entryDate) ||
+        entry.createdAt.getTime() - cursor.createdAt.getTime() ||
+        entry.id.localeCompare(cursor.id);
+      if ('through' in window) {
+        const reached = newestFirst.filter((entry) => comparedTo(entry, window.through) >= 0);
+        const shown = reached.slice(0, window.count);
+        return Promise.resolve(ok({ entries: shown, more: newestFirst.length > shown.length }));
+      }
+      const { after, count } = window;
+      const remaining =
+        after === undefined ? newestFirst : newestFirst.filter((entry) => comparedTo(entry, after) < 0);
+      return Promise.resolve(
+        ok({ entries: remaining.slice(0, count), more: remaining.length > count }),
+      );
+    },
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted(
         (first, second) =>

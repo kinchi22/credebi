@@ -163,7 +163,7 @@ async function found(
 ): Promise<readonly Entry[]> {
   const result = await repository.search(userId, criteria);
   expect(isOk(result)).toBe(true);
-  return isOk(result) ? result.value : [];
+  return isOk(result) ? result.value.entries : [];
 }
 
 async function memosFound(criteria: SearchCriteria, userId: UserId = ADA): Promise<string[]> {
@@ -558,9 +558,9 @@ describe('createPostgresEntryRepository', () => {
       criteria: SearchCriteria = NO_CRITERIA,
       userId: UserId = ADA,
     ): Promise<readonly Entry[]> => {
-      const result = await repository.search(userId, criteria, limit);
+      const result = await repository.search(userId, criteria, { count: limit });
       expect(isOk(result)).toBe(true);
-      return isOk(result) ? result.value : [];
+      return isOk(result) ? result.value.entries : [];
     };
 
     it('answers the latest Entries up to the limit, in the order of an unlimited search', async () => {
@@ -657,6 +657,125 @@ describe('createPostgresEntryRepository', () => {
       await repository.save(ADA, entry({ entryDate: '2026-09-02' }));
 
       expect(await limited(5)).toHaveLength(2);
+    });
+  });
+
+  describe('search by cursor', () => {
+    const cursorOf = (read: Entry) => ({
+      entryDate: read.entryDate,
+      createdAt: read.createdAt,
+      id: read.id,
+    });
+    const searched = async (
+      window: Parameters<typeof repository.search>[2],
+      criteria: SearchCriteria = NO_CRITERIA,
+      userId: UserId = ADA,
+    ): Promise<{ readonly ids: readonly string[]; readonly more: boolean }> => {
+      const result = await repository.search(userId, criteria, window);
+      expect(isOk(result)).toBe(true);
+      return isOk(result)
+        ? { ids: result.value.entries.map((read) => read.id), more: result.value.more }
+        : { ids: [], more: false };
+    };
+    const newestFirst = async (): Promise<readonly Entry[]> => found();
+
+    it('continues across Entries sharing a calendar day and a created time by id, repeating and skipping none', async () => {
+      const tied = [1, 2, 3, 4, 5].map(() => entry({ createdAt: new Date('2026-09-15T02:00:00Z') }));
+      const later = entry({ entryDate: '2026-09-16' });
+      const earlier = entry({ entryDate: '2026-09-14' });
+      for (const saved of [...tied, later, earlier]) {
+        await repository.save(ADA, saved);
+      }
+      const everything = await newestFirst();
+
+      const first = await searched({ count: 3 });
+      const second = await searched({ after: cursorOf(everything[2] as Entry), count: 3 });
+      const third = await searched({ after: cursorOf(everything[5] as Entry), count: 3 });
+
+      expect(first.ids).toEqual(everything.slice(0, 3).map((read) => read.id));
+      expect(second.ids).toEqual(everything.slice(3, 6).map((read) => read.id));
+      expect(third.ids).toEqual(everything.slice(6).map((read) => read.id));
+      expect(everything).toHaveLength(7);
+      expect([first.more, second.more, third.more]).toEqual([true, true, false]);
+    });
+
+    it('answers more by reading beyond the count: below, at and above the asked count', async () => {
+      for (const entryDate of ['2026-09-01', '2026-09-02', '2026-09-03']) {
+        await repository.save(ADA, entry({ entryDate }));
+      }
+
+      expect((await searched({ count: 4 })).more).toBe(false);
+      expect((await searched({ count: 3 })).more).toBe(false);
+      expect((await searched({ count: 2 })).more).toBe(true);
+      expect((await searched({ count: 2 })).ids).toHaveLength(2);
+      expect((await searched(undefined)).more).toBe(false);
+    });
+
+    it('reads from the newest down to and including the through cursor, then says whether more follow', async () => {
+      const tied = [1, 2, 3].map(() => entry({ createdAt: new Date('2026-09-15T02:00:00Z') }));
+      const older = entry({ entryDate: '2026-09-14' });
+      for (const saved of [...tied, older]) {
+        await repository.save(ADA, saved);
+      }
+      const everything = await newestFirst();
+
+      const throughMiddle = await searched({ through: cursorOf(everything[1] as Entry), count: 10 });
+      const throughOldest = await searched({ through: cursorOf(everything[3] as Entry), count: 10 });
+
+      expect(throughMiddle).toEqual({
+        ids: everything.slice(0, 2).map((read) => read.id),
+        more: true,
+      });
+      expect(throughOldest).toEqual({ ids: everything.map((read) => read.id), more: false });
+    });
+
+    it('continues from a cursor whose own Entry has since been reversed', async () => {
+      const kept = entry({ entryDate: '2026-09-10' });
+      const doomed = entry({ entryDate: '2026-09-11' });
+      await repository.save(ADA, kept);
+      await repository.save(ADA, doomed);
+      await repository.saveReversal(ADA, reversalOf(doomed));
+
+      const next = await searched({ after: cursorOf(doomed), count: 10 });
+
+      expect(next.ids).toEqual([kept.id]);
+    });
+
+    it('narrows every page by the Search criteria', async () => {
+      const rent = [1, 2, 3].map((day) =>
+        entry({ entryDate: `2026-09-0${String(day)}`, title: 'Rent', memo: 'September rent' }),
+      );
+      for (const saved of rent) {
+        await repository.save(ADA, saved);
+      }
+      for (const entryDate of ['2026-09-04', '2026-09-05']) {
+        await repository.save(ADA, entry({ entryDate }));
+      }
+
+      const first = await searched({ count: 2 }, { memo: 'rent' });
+      const second = await searched(
+        { after: cursorOf(rent[1] as Entry), count: 2 },
+        { memo: 'rent' },
+      );
+
+      expect(first).toEqual({ ids: [rent[2]?.id, rent[1]?.id], more: true });
+      expect(second).toEqual({ ids: [rent[0]?.id], more: false });
+    });
+
+    it("never reads another User's Entries with a cursor", async () => {
+      const adas = entry({ entryDate: '2026-09-01' });
+      const graces = entry({ owner: GRACE, entryDate: '2026-09-02' });
+      const gracesOlder = entry({ owner: GRACE, entryDate: '2026-08-01' });
+      await repository.save(ADA, adas);
+      for (const saved of [graces, gracesOlder]) {
+        await repository.save(GRACE, saved);
+      }
+
+      const after = await searched({ after: cursorOf(graces), count: 10 }, NO_CRITERIA, ADA);
+      const through = await searched({ through: cursorOf(graces), count: 10 }, NO_CRITERIA, ADA);
+
+      expect(after).toEqual({ ids: [adas.id], more: false });
+      expect(through).toEqual({ ids: [], more: true });
     });
   });
 

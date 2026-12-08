@@ -19,7 +19,7 @@ import { type AccountRepository } from '../../accounts/ports/account-repository'
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry, type EntryDraft } from '../domain/entry';
 import { NO_CRITERIA } from '../domain/search-criteria';
-import { type EntryRepository } from '../ports/entry-repository';
+import { type EntryRead, type EntryRepository } from '../ports/entry-repository';
 import { type RequestKeyRepository } from '../ports/request-key-repository';
 import { type UnitOfWork } from '../ports/unit-of-work';
 import { createDeleteEntry } from './delete-entry';
@@ -37,9 +37,12 @@ function inMemoryEntries(): EntryRepository {
     saveReversal: () => Promise.resolve(err(domainError('CONFLICT', 'Not posted here.'))),
     find: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
     entryLog: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
-    search: (userId: UserId): Promise<Result<readonly Entry[], DomainError>> =>
+    search: (userId: UserId): Promise<Result<EntryRead, DomainError>> =>
       Promise.resolve(
-        ok(stored.filter((row) => row.userId === userId).map((row) => row.entry)),
+        ok({
+          entries: stored.filter((row) => row.userId === userId).map((row) => row.entry),
+          more: false,
+        }),
       ),
     accountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
     monthlyAccountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
@@ -82,7 +85,7 @@ const unavailableEntries: EntryRepository = {
   save: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   saveReversal: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   find: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
-  search: () => Promise.resolve(ok([])),
+  search: () => Promise.resolve(ok({ entries: [], more: false })),
   entryLog: () => Promise.resolve(ok({ entries: [], more: false })),
   accountTotals: () => Promise.resolve(ok([])),
   monthlyAccountTotals: () => Promise.resolve(ok({ opening: [], months: [] })),

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type EntryLogCursorInput, type EntryLogEnd, type LoggedEntry } from '@repo/contracts';
+import { type EntryLogCursorInput, type LoggedEntry, type PagedListEnd } from '@repo/contracts';
 import { type ReactNode } from 'react';
 import { EntryList, type EntryControls } from './entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
@@ -18,7 +18,7 @@ export type RereadEntryLogAction = (through: EntryLogCursorInput) => Promise<Ent
 
 export type EntryLogProps = {
   readonly entries: readonly LoggedEntry[];
-  readonly end: EntryLogEnd;
+  readonly end: PagedListEnd;
   readonly limit: number;
   readonly controls: EntryControls;
   readonly loadMore: LoadEntryLogAction;

@@ -45,6 +45,7 @@ import {
   createResolveSession,
   createRevokeConnection,
   createGetEntryLog,
+  createGetEntrySearch,
   createSearchEntries,
   createSignOut,
   createTestSignIn,
@@ -83,6 +84,7 @@ import {
   type ResolveSession,
   type RevokeConnection,
   type GetEntryLog,
+  type GetEntrySearch,
   type SearchEntries,
   type SignOut,
   type TestSignIn,
@@ -127,6 +129,7 @@ export type Container = {
   readonly postEntry: PostEntry;
   readonly searchEntries: SearchEntries;
   readonly getEntryLog: GetEntryLog;
+  readonly getEntrySearch: GetEntrySearch;
   readonly getIncomeStatement: GetIncomeStatement;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getAssetsAndLiabilitiesTrend: GetAssetsAndLiabilitiesTrend;
@@ -226,6 +229,7 @@ export function createContainer({
     }),
     searchEntries: createSearchEntries({ entries, accounts }),
     getEntryLog: createGetEntryLog({ entries }),
+    getEntrySearch: createGetEntrySearch({ entries, accounts }),
     getIncomeStatement: createGetIncomeStatement({ entries, accounts }),
     getAssetsAndLiabilities: createGetAssetsAndLiabilities({ entries, accounts }),
     getAssetsAndLiabilitiesTrend: createGetAssetsAndLiabilitiesTrend({ entries, accounts }),

@@ -1,12 +1,12 @@
 import { useTranslations } from 'next-intl';
-import { type PostedEntry } from '@repo/contracts';
+import { type PagedListEnd, type PostedEntry, type SearchCriteriaInput } from '@repo/contracts';
 import { PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
 import { type EntryControls } from './entry-list';
-import { LinkedEntryList } from './linked-entry-list';
+import { EntrySearchPages, type SearchPaging } from './entry-search-pages';
 import { SkeletonLine, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
 
@@ -31,17 +31,26 @@ function ResultsRegion({ children }: { readonly children: ReactNode }): ReactNod
 
 export type EntrySearchResultsProps = {
   readonly entries: readonly PostedEntry[];
+  readonly end: PagedListEnd;
+  readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;
+  readonly paging: SearchPaging;
 };
 
-export function EntrySearchResults({ entries, controls }: EntrySearchResultsProps): ReactNode {
+export function EntrySearchResults({
+  entries,
+  end,
+  criteria,
+  controls,
+  paging,
+}: EntrySearchResultsProps): ReactNode {
   const t = useTranslations();
   return (
     <ResultsRegion>
       {entries.length === 0 ? (
         <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
       ) : (
-        <LinkedEntryList entries={entries} controls={controls} />
+        <EntrySearchPages entries={entries} end={end} criteria={criteria} controls={controls} paging={paging} />
       )}
     </ResultsRegion>
   );
@@ -65,15 +74,22 @@ export function EntrySearchSkeleton(): ReactNode {
 export type EntrySearchOutcomeProps = {
   readonly answer: EntrySearchAnswer;
   readonly controls: EntryControls;
+  readonly paging: SearchPaging;
 };
 
-export function EntrySearchOutcome({ answer, controls }: EntrySearchOutcomeProps): ReactNode {
+export function EntrySearchOutcome({ answer, controls, paging }: EntrySearchOutcomeProps): ReactNode {
   const t = useTranslations();
   return answer.outcome === 'refused' ? (
     <p role="alert" className={DANGER_TEXT}>
       {t('entrySearch.refused')}
     </p>
   ) : (
-    <EntrySearchResults entries={answer.entries} controls={controls} />
+    <EntrySearchResults
+      entries={answer.entries}
+      end={answer.end}
+      criteria={answer.criteria}
+      controls={controls}
+      paging={paging}
+    />
   );
 }

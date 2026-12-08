@@ -88,13 +88,18 @@ export type { SearchEntries, SearchEntriesDependencies } from './application/sea
 
 export { createGetEntryLog } from './application/get-entry-log';
 export type {
-  EntryLogEnd,
   EntryLogPage,
   GetEntryLog,
   GetEntryLogDependencies,
 } from './application/get-entry-log';
-export { LOG_LIMIT, SEARCH_LIMIT } from './domain/entry-log';
-export type { EntryLogCursor } from './domain/entry-log';
+export { createGetEntrySearch } from './application/get-entry-search';
+export type {
+  EntrySearchPage,
+  GetEntrySearch,
+  GetEntrySearchDependencies,
+} from './application/get-entry-search';
+export { LOG_LIMIT, SEARCH_LIMIT, SEARCH_PAGE, SEARCH_RESULT_LIMIT } from './domain/entry-log';
+export type { EntryLogCursor, SearchCursor } from './domain/entry-log';
 
 export { createGetIncomeStatement } from './application/get-income-statement';
 export type {

@@ -43,14 +43,14 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
-import { type EntryLogCursor, type EntryLogWindow } from '../domain/entry-log';
+import { type EntryLogWindow, type SearchCursor, type SearchWindow } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
 import { type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 import { reversedAlready, type Reversal } from '../domain/reversal';
 import { reversed, shownEntry } from './shown-entry';
-import { type EntryLogRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
+import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 
 export type PostgresEntryRepository = EntryRepository & {
   readonly close: () => Promise<void>;
@@ -218,6 +218,41 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     return ok(entries);
   };
 
+  const readWindow = async <Cursor>(
+    window: ({ readonly count: number } & ({ readonly after?: Cursor } | { readonly through: Cursor })) | undefined,
+    bounds: {
+      readonly olderThan: (cursor: Cursor | Entry) => SQL | undefined;
+      readonly through: (cursor: Cursor) => SQL | undefined;
+    },
+    readPage: (
+      matching: SQL | undefined,
+      limit?: number,
+    ) => Promise<Result<readonly Entry[], DomainError>>,
+  ): Promise<Result<EntryRead, DomainError>> => {
+    if (window === undefined) {
+      const everything = await readPage(undefined);
+      return everything.ok ? ok({ entries: everything.value, more: false }) : everything;
+    }
+    const { count } = window;
+    if ('through' in window) {
+      const read = await readPage(bounds.through(window.through), count + 1);
+      if (!read.ok) {
+        return read;
+      }
+      if (read.value.length > count) {
+        return ok({ entries: read.value.slice(0, count), more: true });
+      }
+      const last = read.value.at(-1);
+      const beyond = await readPage(last === undefined ? undefined : bounds.olderThan(last), 1);
+      return beyond.ok ? ok({ entries: read.value, more: beyond.value.length > 0 }) : beyond;
+    }
+    const { after } = window;
+    const read = await readPage(after === undefined ? undefined : bounds.olderThan(after), count + 1);
+    return read.ok
+      ? ok({ entries: read.value.slice(0, count), more: read.value.length > count })
+      : read;
+  };
+
   return {
     save: async (userId: UserId, entry: Entry): Promise<Result<void, DomainError>> => {
       try {
@@ -298,60 +333,77 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     search: (
       userId: UserId,
       criteria: SearchCriteria,
-      limit?: number,
-    ): Promise<Result<readonly Entry[], DomainError>> =>
-      readEntries(
-        matches(userId, criteria),
-        [desc(schema.entries.entryDate), desc(schema.entries.createdAt), desc(schema.entries.id)],
-        'entries.search_failed',
-        limit,
-      ),
-
-    entryLog: async (
-      userId: UserId,
-      window: EntryLogWindow,
-    ): Promise<Result<EntryLogRead, DomainError>> => {
-      const { count } = window;
-      const readLog = (matching: SQL | undefined, limit: number) =>
+      window?: SearchWindow,
+    ): Promise<Result<EntryRead, DomainError>> => {
+      const readSearch = (after: SQL | undefined, limit?: number) =>
         readEntries(
-          and(eq(schema.entries.userId, userId), shownEntry(), matching),
-          [desc(schema.entries.enteredAt), desc(schema.entries.id)],
-          'entries.entry_log_failed',
+          and(matches(userId, criteria), after),
+          [desc(schema.entries.entryDate), desc(schema.entries.createdAt), desc(schema.entries.id)],
+          'entries.search_failed',
           limit,
         );
-      const olderThan = (cursor: EntryLogCursor): SQL | undefined =>
-        or(
-          lt(schema.entries.enteredAt, cursor.enteredAt),
-          and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
-        );
-      if ('through' in window) {
-        const { through } = window;
-        const read = await readLog(
-          or(
-            gt(schema.entries.enteredAt, through.enteredAt),
-            and(
-              eq(schema.entries.enteredAt, through.enteredAt),
-              gte(schema.entries.id, through.id),
+      const keyset = (cursor: SearchCursor, inclusive: boolean): SQL | undefined => {
+        const tie = inclusive ? gte : lt;
+        return or(
+          lt(schema.entries.entryDate, cursor.entryDate),
+          and(
+            eq(schema.entries.entryDate, cursor.entryDate),
+            or(
+              lt(schema.entries.createdAt, cursor.createdAt),
+              and(eq(schema.entries.createdAt, cursor.createdAt), tie(schema.entries.id, cursor.id)),
             ),
           ),
-          count + 1,
         );
-        if (!read.ok) {
-          return read;
-        }
-        if (read.value.length > count) {
-          return ok({ entries: read.value.slice(0, count), more: true });
-        }
-        const last = read.value.at(-1);
-        const beyond = await readLog(last === undefined ? undefined : olderThan(last), 1);
-        return beyond.ok ? ok({ entries: read.value, more: beyond.value.length > 0 }) : beyond;
-      }
-      const { after } = window;
-      const read = await readLog(after === undefined ? undefined : olderThan(after), count + 1);
-      return read.ok
-        ? ok({ entries: read.value.slice(0, count), more: read.value.length > count })
-        : read;
+      };
+      return readWindow(
+        window,
+        {
+          olderThan: (cursor) => keyset(cursor, false),
+          through: (cursor) =>
+            or(
+              gt(schema.entries.entryDate, cursor.entryDate),
+              and(
+                eq(schema.entries.entryDate, cursor.entryDate),
+                or(
+                  gt(schema.entries.createdAt, cursor.createdAt),
+                  and(
+                    eq(schema.entries.createdAt, cursor.createdAt),
+                    gte(schema.entries.id, cursor.id),
+                  ),
+                ),
+              ),
+            ),
+        },
+        readSearch,
+      );
     },
+
+    entryLog: (
+      userId: UserId,
+      window: EntryLogWindow,
+    ): Promise<Result<EntryRead, DomainError>> =>
+      readWindow(
+        window,
+        {
+          olderThan: (cursor) =>
+            or(
+              lt(schema.entries.enteredAt, cursor.enteredAt),
+              and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
+            ),
+          through: (cursor) =>
+            or(
+              gt(schema.entries.enteredAt, cursor.enteredAt),
+              and(eq(schema.entries.enteredAt, cursor.enteredAt), gte(schema.entries.id, cursor.id)),
+            ),
+        },
+        (matching, limit) =>
+          readEntries(
+            and(eq(schema.entries.userId, userId), shownEntry(), matching),
+            [desc(schema.entries.enteredAt), desc(schema.entries.id)],
+            'entries.entry_log_failed',
+            limit,
+          ),
+      ),
 
     accountTotals: async (
       userId: UserId,
