@@ -5,8 +5,8 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
-import { accountSearchPath } from '../server/return-path';
-import { EntryList, type EntryControls } from './entry-list';
+import { type EntryControls } from './entry-list';
+import { LinkedEntryList } from './linked-entry-list';
 import { SkeletonLine, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
 
@@ -41,7 +41,7 @@ export function EntrySearchResults({ entries, controls }: EntrySearchResultsProp
       {entries.length === 0 ? (
         <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
       ) : (
-        <EntryList entries={entries} controls={controls} accountHref={accountSearchPath} />
+        <LinkedEntryList entries={entries} controls={controls} />
       )}
     </ResultsRegion>
   );
