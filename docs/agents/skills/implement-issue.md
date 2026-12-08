@@ -316,7 +316,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    - **Inconclusive**: a failed comparison, a step before the tests that
      failed, a cancelled leg or a timed-out one, and the specs an aggregate
      lists as never run. It proves nothing either way;
-     neither a pass nor a regression. Rerun it, or find what broke the leg.
+     neither a pass nor a regression. Find what broke the leg: a fault in the
+     workflow or the build is a Bug. Otherwise read the next push's run; the
+     last Task's push has none, and the integration pull request's required
+     suite judges instead.
    The log lists the spec files removed since the merge-base: none is tested.
    The Feature-specs leg uploads its HTML report and traces as
    `playwright-report-advisory-feature`. The aggregate uploads the existing
