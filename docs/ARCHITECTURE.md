@@ -388,7 +388,12 @@ the gap was `e2e/`.
 a Spec correction until the owner has approved its current head. A milestone's
 first specs pull request is not one: the Driver reviews it against the Feature,
 and it merges without the owner. A pull request into `main` is outside the
-check, since it needs an approval anyway. ADR-0038.
+check, since it needs an approval anyway. ADR-0038. The check reads the reviews
+when it runs, on the pull request's own events only. A review submitted or
+dismissed starts `Spec correction recheck`, which reruns that same check run on
+the head instead of adding a second `Spec correction` beside it: branch rules
+keep judging the failed run from before the approval, however many later runs
+of the same name pass.
 
 Ownership does two different jobs depending on where a pull request lands. Into
 `main`, where an approval is required anyway, it decides *whose*: a change under

@@ -3,8 +3,6 @@ name: Spec correction
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
-  pull_request_review:
-    types: [submitted, dismissed]
 
 jobs:
   spec-correction:
