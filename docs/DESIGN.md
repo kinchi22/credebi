@@ -1218,6 +1218,11 @@ with no word, no Side colour and no red or green; tile and arrow sit level
 with the name's first line when it wraps. The arrow is hidden from assistive
 technology, and the line is named by one message joining the Account's name,
 its type's name and the direction, as `Mortgage, Liabilities, Decrease`.
+On the Entry log and in Entry search each line's Tile, name and arrow are one
+link to the Entry search for that Account alone, with no range, Title or memo
+even from a search that had them, set as the report tables' Account links are
+and named by that same message; the landing previews show plain names. Tab
+reaches Edit, Delete, the Debit links, the Credit links, then the chevron.
 There is no shared header row: the first Entry's Side names are
 the table's `Debit` and `Credit` column headers, visually hidden while it is
 compact, and every later Entry's are hidden from assistive technology.
@@ -1417,7 +1422,8 @@ nothing, and focus returns to the button that opened the edit.
 
 `accent-text`, underlined, and `accent-text-hover` under the
 pointer, except an Account's name in the report tables, which "Income
-statement tables" describes.
+statement tables" describes, and in the Entries list, which "Entries list"
+sets the same way.
 
 ### Input
 

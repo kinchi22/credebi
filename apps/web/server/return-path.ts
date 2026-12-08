@@ -72,9 +72,9 @@ export function pathWithQuery(path: string, query: SearchQuery): string {
   return `${path}${queryOf(query)}`;
 }
 
-type SearchRange = { readonly from?: string; readonly to: string };
+type SearchRange = { readonly from?: string; readonly to?: string };
 
-export function accountSearchPath(account: AccountId, range: SearchRange): string {
+export function accountSearchPath(account: AccountId, range: SearchRange = {}): string {
   return pathWithQuery(ENTRY_SEARCH_PATH, {
     [SEARCH_CRITERIA_FIELDS.account]: account,
     [SEARCH_CRITERIA_FIELDS.from]: range.from,

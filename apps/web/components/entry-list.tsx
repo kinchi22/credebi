@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  type AccountId,
   type AccountType,
   type ChartOutput,
   type EntryFormMode,
@@ -12,6 +13,7 @@ import {
 } from '@repo/contracts';
 import { ChevronIcon, Panel, PANEL_BLEED } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
+import Link from 'next/link';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
@@ -21,7 +23,7 @@ import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
-import { MUTED_TEXT } from './text-classes';
+import { ACCOUNT_LINK, MUTED_TEXT } from './text-classes';
 import { CuedAccount, useCuedAccountName } from './type-band';
 
 export type EntryControls = {
@@ -36,6 +38,7 @@ export type EntryListProps = {
   readonly entries: readonly PostedEntry[];
   readonly controls: EntryControls;
   readonly heldOpen?: HeldOpen;
+  readonly accountHref?: (account: AccountId) => string;
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
 };
@@ -87,44 +90,43 @@ function SideHeadings({ named, compact }: { readonly named: boolean; readonly co
   );
 }
 
-function LineAccount({
-  line,
-  accountType,
-}: {
-  readonly line: PostedLine;
-  readonly accountType: AccountType | undefined;
-}): ReactNode {
-  const name = <span className="min-w-0 wrap-anywhere">{line.accountName}</span>;
-  return accountType === undefined ? (
-    name
-  ) : (
-    <CuedAccount accountType={accountType} side={line.side}>
-      {name}
-    </CuedAccount>
-  );
-}
-
 function SideLine({
   line,
   accountType,
   compact,
   marked,
+  href,
 }: {
   readonly line: PostedLine;
   readonly accountType: AccountType | undefined;
   readonly compact: boolean;
   readonly marked: boolean;
+  readonly href: string | undefined;
 }): ReactNode {
   const cuedName = useCuedAccountName();
+  const name = <span className="min-w-0 wrap-anywhere">{line.accountName}</span>;
+  const account =
+    accountType === undefined ? (
+      name
+    ) : (
+      <CuedAccount accountType={accountType} side={line.side}>
+        {name}
+      </CuedAccount>
+    );
+  const message = accountType === undefined ? undefined : cuedName(line.accountName, accountType, line.side);
   return (
     <li
       data-testid={markedAs(marked, 'entry-line')}
-      aria-label={
-        accountType === undefined ? undefined : cuedName(line.accountName, accountType, line.side)
-      }
+      aria-label={href === undefined ? message : undefined}
       className="flex items-baseline gap-x-3 py-1"
     >
-      <LineAccount line={line} accountType={accountType} />{' '}
+      {href === undefined ? (
+        account
+      ) : (
+        <Link href={href} aria-label={message} className={`${ACCOUNT_LINK} min-w-0`}>
+          {account}
+        </Link>
+      )}{' '}
       <span className={`${LINE_AMOUNT} ${SIDE_TONE[line.side].text} ${compact ? COMPACT_HIDDEN : ''}`}>
         {formatAmount(line.amount)}
       </span>
@@ -138,12 +140,14 @@ function SideLines({
   accountTypes,
   compact,
   marked,
+  accountHref,
 }: {
   readonly entry: PostedEntry;
   readonly side: Side;
   readonly accountTypes: AccountTypes;
   readonly compact: boolean;
   readonly marked: boolean;
+  readonly accountHref: ((account: AccountId) => string) | undefined;
 }): ReactNode {
   return (
     <div
@@ -158,6 +162,7 @@ function SideLines({
             accountType={accountTypes.get(line.account)}
             compact={compact}
             marked={marked}
+            href={accountHref?.(line.account)}
           />
         ))}
       </ul>
@@ -205,6 +210,7 @@ function ListedEntry({
   accountTypes,
   held,
   marked,
+  accountHref,
 }: {
   readonly entry: PostedEntry;
   readonly headsColumns: boolean;
@@ -212,6 +218,7 @@ function ListedEntry({
   readonly accountTypes: AccountTypes;
   readonly held: boolean | undefined;
   readonly marked: boolean;
+  readonly accountHref: ((account: AccountId) => string) | undefined;
 }): ReactNode {
   const t = useTranslations();
   const selfToggle = useSelfToggle();
@@ -282,6 +289,7 @@ function ListedEntry({
             accountTypes={accountTypes}
             compact={compact}
             marked={marked}
+            accountHref={accountHref}
           />
         ))}
       </div>
@@ -306,7 +314,7 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, standIn = false, footer }: EntryListProps): ReactNode {
+export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
@@ -324,6 +332,7 @@ export function EntryList({ entries, controls, heldOpen, standIn = false, footer
               accountTypes={accountTypes}
               held={heldOpen?.get(entry.id)}
               marked={!standIn}
+              accountHref={accountHref}
             />
           ))}
         </div>
