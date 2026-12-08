@@ -13,6 +13,7 @@ import {
 } from './animations';
 import { FAR_DOWN_MULTI_LINE, LONG_LOG_SIZE, markToggled, onScreenCount, postLongLog } from './long-log';
 import { loadUntilListed } from './entry-log-pages';
+import { loadResultsUpTo } from './entry-search-pages';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { PHONE } from './viewport';
@@ -42,7 +43,7 @@ const SURFACES: readonly Surface[] = [
       return results(page);
     },
     entry: (page) => resultFor(page, FAR_DOWN_MULTI_LINE.memo),
-    reveal: (_page, list) => expect(list.getByTestId('entry')).toHaveCount(LONG_LOG_SIZE),
+    reveal: (page) => loadResultsUpTo(page, LONG_LOG_SIZE),
   },
 ];
 
