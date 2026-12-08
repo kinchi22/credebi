@@ -7,7 +7,7 @@ import { BUTTON } from './control-classes';
 import { EntryList, type EntryControls } from './entry-list';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
-import { ENTRY_SEARCH_PATH } from '../server/return-path';
+import { ENTRY_SEARCH_PATH, accountSearchPath } from '../server/return-path';
 import { DANGER_TEXT, LINK } from './text-classes';
 
 export type EntryLogLoad =
@@ -159,6 +159,7 @@ export function EntryLog({ entries: first, end: firstEnd, limit, controls, loadM
     <EntryList
       entries={entries}
       controls={controls}
+      accountHref={accountSearchPath}
       footer={
         <>
           {end === 'more' || phase === 'rereadFailed' ? (
