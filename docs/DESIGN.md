@@ -1159,9 +1159,9 @@ The same in Entries and in Entry
 search. Its panel shows no `Entries` heading, which is visually hidden, not
 removed, so the region is still named `Entries`. A full-width `border`
 hairline parts each Entry from the one above; the first has none and starts
-4px below the panel's padding. Each Entry is padded 16px above and below and
-reaches the panel's edges, as `PANEL_BLEED` does, and under the pointer it is
-tinted `surface-hover`. The list lays itself out by its own width, not the
+4px below the panel's padding. Each Entry is padded 16px above and below, but
+24px below when it expands and is under 40rem, and reaches the panel's edges,
+as `PANEL_BLEED` does, and under the pointer it is tinted `surface-hover`. The list lays itself out by its own width, not the
 window's: the `list` container width, 40rem of the list, decides how an
 Entry's top and its lines are laid out, and no viewport breakpoint does. Above
 its lines an Entry shows the date in `date` and `text-muted`, the Title, when
@@ -1194,8 +1194,9 @@ expands, so it adds no height beyond that and overlaps no link; an Entry that
 does not expand keeps 16px. It points down while collapsed and up while
 expanded; it carries `aria-expanded` and is named for the action and the
 Entry, by its date and its Title, or its memo when it has none, as
-`Expand 2026-09-25 Payroll`, and it is the one keyboard stop. An Entry of one line per Side has no chevron and
-does not expand, and from 40rem nothing is compact and there is no chevron.
+`Expand 2026-09-25 Payroll`, and it is the one keyboard stop. An Entry of one
+line per Side has no chevron and does not expand, and from 40rem nothing is
+compact and there is no chevron.
 Several Entries may be expanded at once. The state lives in the page for its
 lifetime alone: a width change keeps it, and a reload, a revisit or a new
 Entry search starts every Entry compact. The change moves, as a view
