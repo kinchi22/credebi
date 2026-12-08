@@ -1,0 +1,30 @@
+name: Spec correction recheck
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+jobs:
+  recheck:
+    name: Spec correction recheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Run the pull request's Spec correction again on its head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          run_id=$(gh api \
+            "repos/$REPOSITORY/actions/workflows/spec-correction.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ]; then
+            echo "No Spec correction run of the pull request on $HEAD_SHA" >&2
+            exit 1
+          fi
+          timeout 300 gh run watch "$run_id" --repo "$REPOSITORY" > /dev/null || true
+          gh api -X POST "repos/$REPOSITORY/actions/runs/$run_id/rerun"
