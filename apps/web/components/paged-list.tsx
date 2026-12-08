@@ -1,11 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { type EntryLogEnd } from '@repo/contracts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { DANGER_TEXT } from './text-classes';
 
-export type PagedEnd = 'more' | 'end' | 'limit';
+export type PagedEnd = EntryLogEnd;
 
 export type PagedLoad<Item> =
   | { readonly outcome: 'loaded'; readonly entries: readonly Item[]; readonly end: PagedEnd }
@@ -14,11 +15,11 @@ export type PagedLoad<Item> =
 export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly entries: readonly Item[];
   readonly end: PagedEnd;
-  readonly limit: number;
   readonly cursorOf: (item: Item) => Cursor;
   readonly loadMore: (after: Cursor, shown: number) => Promise<PagedLoad<Item>>;
   readonly reread: (through: Cursor) => Promise<PagedLoad<Item>>;
-  readonly endMessage: ReactNode;
+  readonly endMessage: (shown: readonly Item[]) => ReactNode;
+  readonly limitAnnouncement: (shown: readonly Item[]) => string;
   readonly render: (entries: readonly Item[], footer: ReactNode) => ReactNode;
 };
 
@@ -29,11 +30,11 @@ type Announcement = 'none' | 'loaded' | 'limit';
 export function PagedList<Item extends { readonly id: string }, Cursor>({
   entries: first,
   end: firstEnd,
-  limit,
   cursorOf,
   loadMore,
   reread,
   endMessage,
+  limitAnnouncement,
   render,
 }: PagedListProps<Item, Cursor>): ReactNode {
   const t = useTranslations();
@@ -152,7 +153,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
       : phase === 'failed' || phase === 'rereadFailed'
         ? t('entryList.failed')
         : announcement === 'limit'
-          ? t('entryList.limitReached', { limit: String(limit) })
+          ? limitAnnouncement(entries)
           : announcement === 'loaded'
             ? t('entryList.loaded')
             : '';
@@ -173,7 +174,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
           {label}
         </button>
       ) : null}
-      {end === 'limit' ? endMessage : null}
+      {end === 'limit' ? endMessage(entries) : null}
       <p role="status" className={phase === 'failed' || phase === 'rereadFailed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
         {status}
       </p>

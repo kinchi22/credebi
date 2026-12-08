@@ -33,11 +33,11 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
     <PagedList
       entries={entries}
       end={end}
-      limit={limit}
       cursorOf={cursorOf}
       loadMore={loadMore}
       reread={reread}
-      endMessage={
+      limitAnnouncement={() => t('entryList.limitReached', { limit: String(limit) })}
+      endMessage={() => (
         <p className={`mt-4 ${typeClasses['body-sm']}`}>
           {t.rich('entryList.limitMessage', {
             limit: String(limit),
@@ -48,7 +48,7 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
             ),
           })}
         </p>
-      }
+      )}
       render={(shown, footer) => (
         <EntryList entries={shown} controls={controls} accountHref={accountSearchPath} footer={footer} />
       )}
