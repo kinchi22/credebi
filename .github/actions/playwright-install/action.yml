@@ -15,8 +15,12 @@
 # file order and checks `Breaks` against what is installed at that moment, so a
 # set with upgrades such as `libicu-dev` fails. apt orders the unpack.
 # `--no-download` keeps every install of the set, hit or push miss, off the
-# mirror. `--no-install-recommends` matches the download, so apt asks for no
-# Recommends that the cached set lacks.
+# mirror. apt "fetches" local `.deb` paths into `Dir::Cache::archives`, and
+# `--no-download` forbids that fetch, so the archive directory is pointed at the
+# cached directory itself, where apt finds every file. That install leaves
+# `lock` (root) and `partial/` (`_apt`) behind, so they are removed before the
+# save archives the directory. `--no-install-recommends` matches the download,
+# so apt asks for no Recommends that the cached set lacks.
 #
 # Why one `browsers` input feeds the key and every install: the cached set and
 # the installed set cannot drift apart.
@@ -91,7 +95,8 @@ runs:
           fi
           cp "$scratch"/*.deb "$dir"/
         fi
-        if sudo apt-get install -y --no-install-recommends --no-download "$dir"/*.deb; then
+        if sudo apt-get install -y --no-install-recommends --no-download -o Dir::Cache::archives="$dir" "$dir"/*.deb; then
+          sudo rm -rf "$dir/lock" "$dir/partial"
           [ "$HIT" = true ] || echo "save=true" >> "$GITHUB_OUTPUT"
         else
           fallback "apt could not install the cached packages"
