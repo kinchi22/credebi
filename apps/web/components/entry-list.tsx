@@ -12,7 +12,7 @@ import {
 } from '@repo/contracts';
 import { ChevronIcon, Panel, PANEL_BLEED } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { type MouseEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
@@ -69,8 +69,6 @@ const SIDE_HEADING = `${typeClasses.label} leading-5`;
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const markedAs = (marked: boolean, testId: string): string | undefined => (marked ? testId : undefined);
-
-const INTERACTIVE_DESCENDANTS = 'a, button, input, select, textarea, label, dialog, [role="dialog"]';
 
 function SideHeadings({ named, compact }: { readonly named: boolean; readonly compact: boolean }): ReactNode {
   const t = useTranslations();
@@ -167,29 +165,14 @@ function SideLines({
   );
 }
 
-function togglesOnClick(event: MouseEvent<HTMLElement>, chevron: HTMLButtonElement | null): boolean {
-  const target = event.target;
-  return (
-    chevron !== null &&
-    chevron.checkVisibility() &&
-    target instanceof Element &&
-    event.currentTarget.contains(target) &&
-    target.closest(INTERACTIVE_DESCENDANTS) === null &&
-    window.getSelection()?.isCollapsed !== false
-  );
-}
-
 type SelfToggle = {
   readonly expanded: boolean;
   readonly toggle: () => void;
-  readonly chevron: RefObject<HTMLButtonElement | null>;
   readonly rowgroup: RefObject<HTMLDivElement | null>;
-  readonly toggleOnBodyClick: (event: MouseEvent<HTMLElement>) => void;
 };
 
 function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
-  const chevron = useRef<HTMLButtonElement>(null);
   const rowgroup = useRef<HTMLDivElement>(null);
   const expandedNow = useRef(false);
   const toggleAtOnce = (): void => {
@@ -211,11 +194,7 @@ function useSelfToggle(): SelfToggle {
   return {
     expanded,
     toggle,
-    chevron,
     rowgroup,
-    toggleOnBodyClick: (event) => {
-      if (togglesOnClick(event, chevron.current)) toggle();
-    },
   };
 }
 
@@ -236,7 +215,7 @@ function ListedEntry({
 }): ReactNode {
   const t = useTranslations();
   const selfToggle = useSelfToggle();
-  const { toggle, chevron, rowgroup, toggleOnBodyClick } = selfToggle;
+  const { toggle, rowgroup } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
   return (
@@ -244,8 +223,7 @@ function ListedEntry({
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
-      onClick={expandable ? toggleOnBodyClick : undefined}
-      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:cursor-pointer' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
+      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
     >
       <div role="row" className="contents">
         <div
@@ -309,7 +287,6 @@ function ListedEntry({
       </div>
       {expandable ? (
         <button
-          ref={chevron}
           type="button"
           aria-expanded={expanded}
           aria-label={t('entryList.expand', {
@@ -317,7 +294,7 @@ function ListedEntry({
             entry: entry.title === '' ? entry.memo : entry.title,
           })}
           onClick={toggle}
-          className={`absolute bottom-0 left-1/2 h-4 w-10 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
+          className={`absolute bottom-0 left-1/2 h-6 w-11 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
         >
           <span className={`flex ${expanded ? '-rotate-90' : 'rotate-90'}`}>
             <ChevronIcon />

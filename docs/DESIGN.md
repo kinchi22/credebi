@@ -1185,15 +1185,16 @@ equal columns, Debit left, each over its Side's 1.5px rule, Credit's behind a
 `border` hairline and 8px in from it, and each line shows its Tile, name and
 arrow but neither its amount nor the Side's name, both kept for assistive
 technology only. An Entry with more than one line on a Side expands to the
-detailed layout and collapses back. Its chevron, a button holding a 16px
-chevron in `text-muted`, `text` under the pointer, sits centred in the
-Entry's 16px bottom padding, adding no height, pointing down while collapsed
-and up while expanded; it carries `aria-expanded` and is named for the action
-and the Entry, by its date and its Title, or its memo when it has none, as
-`Expand 2026-09-25 Payroll`. A click anywhere on such an Entry toggles it as
-well, and it shows the pointer cursor, but not a click on a button, a link or
-a form control, inside a dialog, or one ending a text selection; the chevron
-is the one keyboard stop. An Entry of one line per Side has no chevron and
+detailed layout and collapses back, by its chevron alone: a click anywhere else
+on the Entry does nothing and the Entry shows no pointer cursor, though the
+`surface-hover` tint stays. The chevron, a button holding a 16px chevron in
+`text-muted`, `text` under the pointer, is 24px tall and 44px wide, centred in
+the Entry's bottom padding, which below 40rem is 24px for an Entry that
+expands, so it adds no height beyond that and overlaps no link; an Entry that
+does not expand keeps 16px. It points down while collapsed and up while
+expanded; it carries `aria-expanded` and is named for the action and the
+Entry, by its date and its Title, or its memo when it has none, as
+`Expand 2026-09-25 Payroll`, and it is the one keyboard stop. An Entry of one line per Side has no chevron and
 does not expand, and from 40rem nothing is compact and there is no chevron.
 Several Entries may be expanded at once. The state lives in the page for its
 lifetime alone: a width change keeps it, and a reload, a revisit or a new
