@@ -213,4 +213,53 @@ describe('createGetEntrySearch', () => {
 
     expect(page).toEqual(ok({ entries: newestFirst, end: 'end' }));
   });
+
+  describe('entries sharing a calendar day and a created time', () => {
+    const tied = (n: number): Entry => ({
+      ...entry(n, '2026-09-10'),
+      createdAt: new Date('2026-09-10T00:00:00.000Z'),
+    });
+
+    it('are ordered by id, latest first, and continue after the cursor by id', async () => {
+      const { entries } = inMemoryEntries();
+      const sameInstant = [tied(1), tied(2), tied(3), tied(4)];
+      const later = entry(5, '2026-09-11');
+      const earlier = entry(6, '2026-09-09');
+      for (const saved of [...sameInstant, later, earlier]) {
+        await entries.save(ADA, saved);
+      }
+      const search = createGetEntrySearch({ entries, accounts });
+
+      const all = await search({ userId: ADA }, NO_CRITERIA);
+      const afterSecond = await search({ userId: ADA }, NO_CRITERIA, { after: cursorOf(sameInstant[2]) });
+      const throughSecond = await search({ userId: ADA }, NO_CRITERIA, {
+        through: cursorOf(sameInstant[2]),
+      });
+
+      expect(all).toEqual(
+        ok({
+          entries: [later, sameInstant[3], sameInstant[2], sameInstant[1], sameInstant[0], earlier],
+          end: 'end',
+        }),
+      );
+      expect(afterSecond).toEqual(
+        ok({ entries: [sameInstant[1], sameInstant[0], earlier], end: 'end' }),
+      );
+      expect(throughSecond).toEqual(ok({ entries: [later, sameInstant[3], sameInstant[2]], end: 'more' }));
+    });
+
+    it('continue after a cursor on a later created time of the same day', async () => {
+      const { entries } = inMemoryEntries();
+      const early = entry(1, '2026-09-10');
+      const late = entry(2, '2026-09-10');
+      await entries.save(ADA, early);
+      await entries.save(ADA, late);
+
+      const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, NO_CRITERIA, {
+        after: cursorOf(late),
+      });
+
+      expect(page).toEqual(ok({ entries: [early], end: 'end' }));
+    });
+  });
 });

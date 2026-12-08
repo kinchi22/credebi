@@ -143,6 +143,26 @@ describe('createSearchEntries', () => {
     const idsOf = (found: Awaited<ReturnType<ReturnType<typeof createSearchEntries>>>): EntryId[] =>
       isOk(found) ? found.value.map((entry) => entry.id) : [];
 
+    it('asks the repository for no more than the limit', async () => {
+      expect(isOk(made)).toBe(true);
+      if (!isOk(made)) return;
+      const held = [made.value, { ...made.value, id: idOf(1) }, { ...made.value, id: idOf(2) }];
+      const searchEntries = createSearchEntries({
+        entries: {
+          ...holding(() => Promise.resolve(ok(held))),
+          search: (_userId, _criteria, window) =>
+            Promise.resolve(ok({ entries: held.slice(0, window?.count), more: false })),
+        },
+        accounts,
+      });
+
+      const limited = await searchEntries({ userId: ADA }, NO_CRITERIA, 2);
+      const unlimited = await searchEntries({ userId: ADA }, NO_CRITERIA);
+
+      expect(isOk(limited) && limited.value).toHaveLength(2);
+      expect(isOk(unlimited) && unlimited.value).toHaveLength(3);
+    });
+
     it('answers the latest Entries by calendar day, then created time, then id, each whole', async () => {
       const { searchEntries } = await held([
         { entryDate: '2026-09-01' },
