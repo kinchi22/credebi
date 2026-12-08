@@ -12,7 +12,15 @@ const MS_PER_DAY = 86_400_000;
 
 export const bulkMemo = (index: number): string => `Bulk ${String(index).padStart(3, '0')}`;
 
-export async function insertBulkEntries(page: Page, count: number): Promise<void> {
+export const memosFrom = (first: number, last: number): readonly string[] =>
+  Array.from({ length: first - last + 1 }, (_, offset) => bulkMemo(first - offset));
+
+export const bulkDay = (index: number, entriesPerDay?: number): string => {
+  const daysIn = entriesPerDay === undefined ? 0 : Math.floor(index / entriesPerDay);
+  return new Date(Date.parse(ENTRY_DAY) + daysIn * MS_PER_DAY).toISOString().slice(0, 10);
+};
+
+export async function insertBulkEntries(page: Page, count: number, entriesPerDay?: number): Promise<void> {
   const url = process.env['DATABASE_URL'] ?? '';
   expect(url, 'inserting Entries needs the DATABASE_URL the app runs against').not.toBe('');
   const session = (await page.context().cookies()).find(({ name }) => name === SESSION_COOKIE);
@@ -25,6 +33,7 @@ export async function insertBulkEntries(page: Page, count: number): Promise<void
     Array.from({ length: count }, (_, index) => `'${value(index)}'`).join(', ');
   const ids = quoted(() => uuidV7Like());
   const memos = quoted(bulkMemo);
+  const days = quoted((index) => bulkDay(index, entriesPerDay));
   const enteredAts = quoted((index) => new Date(start + index * 1000).toISOString());
   const { database, close } = createDatabase(url);
   try {
@@ -42,9 +51,9 @@ export async function insertBulkEntries(page: Page, count: number): Promise<void
       ),
       posted AS (
         INSERT INTO entries (id, entry_date, memo, title, created_at, entered_at, user_id)
-        SELECT series.id::uuid, '${ENTRY_DAY}'::date, series.memo, '',
+        SELECT series.id::uuid, series.entry_date::date, series.memo, '',
                series.entered_at::timestamptz, series.entered_at::timestamptz, owner.id
-        FROM unnest(ARRAY[${ids}], ARRAY[${memos}], ARRAY[${enteredAts}]) AS series(id, memo, entered_at), owner
+        FROM unnest(ARRAY[${ids}], ARRAY[${memos}], ARRAY[${enteredAts}], ARRAY[${days}]) AS series(id, memo, entered_at, entry_date), owner
         RETURNING id
       )
       INSERT INTO entry_lines (entry_id, line_number, account_id, user_id, side, amount)
