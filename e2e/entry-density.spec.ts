@@ -100,12 +100,6 @@ async function openEntriesWith(page: Page, posted: readonly MultiLineEntry[], wi
   await page.goto('/entries');
 }
 
-const firstLineName = (entry: Locator, posted: MultiLineEntry): Locator => {
-  const [first] = shownLines(posted);
-  if (first === undefined) throw new Error('an Entry has lines');
-  return nameIn(entry, first);
-};
-
 test('lays an Entry out at 390px in three header rows: the date with Edit and Delete, the Title with the Entry total, then the memo across the full width', async ({ page }) => {
   await openEntriesWith(page, [RENT]);
 
@@ -174,20 +168,7 @@ test('expands an Entry at 390px by its chevron, stacking its lines under their S
   await expectCompact(entry, shownLines(PAYROLL));
 });
 
-test('expands and collapses an Entry at 390px by a click anywhere on its body', async ({ page }) => {
-  await openEntriesWith(page, [SPLIT_BILL]);
-  const entry = listedHeading(page, SPLIT_BILL);
-
-  await firstLineName(entry, SPLIT_BILL).click();
-  await expectExpanded(entry, SPLIT_BILL, true);
-  await expectDetailed(entry, shownLines(SPLIT_BILL), 'stacked');
-
-  await entryMemo(entry, SPLIT_BILL).click();
-  await expectExpanded(entry, SPLIT_BILL, false);
-  await expectCompact(entry, shownLines(SPLIT_BILL));
-});
-
-test('reaches the chevron at 390px with Tab, passing over the Entry body, and expands and collapses the Entry by Enter and Space', async ({ page }) => {
+test('reaches the chevron at 390px with Tab after the Account links of the Entry, and expands and collapses the Entry by Enter and Space', async ({ page }) => {
   await openEntriesWith(page, [PAYROLL]);
   const entry = listedHeading(page, PAYROLL);
 
@@ -227,7 +208,6 @@ test('does not expand an Entry of one line per Side at 390px when its body is cl
   await openEntriesWith(page, [LUNCH]);
   const entry = listedHeading(page, LUNCH);
 
-  await firstLineName(entry, LUNCH).click();
   await entryMemo(entry, LUNCH).click();
 
   await expectNoChevron(entry);

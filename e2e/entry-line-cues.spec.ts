@@ -75,7 +75,7 @@ async function postEveryTypeOnBothSides(page: Page, tag: string): Promise<readon
 
 async function expectCuedLines(entry: Locator, lines: readonly Line[]): Promise<void> {
   await expect(entry).toHaveCount(1);
-  const shown = entry.getByTestId('entry-line');
+  const shown = entry.getByTestId('entry-line').getByRole('link');
   await expectNamesInOrder(
     shown,
     lines.map(({ side, account }) => entryLineName(nameOf(account), side)),
@@ -119,7 +119,7 @@ test('names each Entry line in Korean by its Account, its Account type and its B
   await expectSettingsPageIn(page, 'ko');
   await page.goto('/entries');
 
-  const lines = listedEntry(page, memo).getByTestId('entry-line');
+  const lines = listedEntry(page, memo).getByTestId('entry-line').getByRole('link');
   await expectNamesInOrder(lines, [
     entryLineName('Food', 'Debit', 'ko'),
     entryLineName('Credit card payable', 'Credit', 'ko'),
