@@ -1160,10 +1160,11 @@ search. Its panel shows no `Entries` heading, which is visually hidden, not
 removed, so the region is still named `Entries`. A full-width `border`
 hairline parts each Entry from the one above; the first has none and starts
 4px below the panel's padding. Each Entry is padded 16px above and below, but
-24px below when it expands and is under 40rem, and reaches the panel's edges,
-as `PANEL_BLEED` does, and under the pointer it is tinted `surface-hover`. The list lays itself out by its own width, not the
-window's: the `list` container width, 40rem of the list, decides how an
-Entry's top and its lines are laid out, and no viewport breakpoint does. Above
+24px below when it can expand and is under 40rem, and reaches the panel's
+edges, as `PANEL_BLEED` does, and under the pointer it is tinted
+`surface-hover`. The list lays itself out by its own width, not the window's:
+the `list` container width, 40rem of the list, decides how an Entry's top and
+its lines are laid out, and no viewport breakpoint does. Above
 its lines an Entry shows the date in `date` and `text-muted`, the Title, when
 it has one, semibold in `text`, the memo Regular in `text-muted`, the Entry's
 total in `figure`, medium, and the row actions. From 40rem these are one row:
