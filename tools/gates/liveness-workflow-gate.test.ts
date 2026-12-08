@@ -143,7 +143,7 @@ describe('the Gate liveness jobs', () => {
     expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).not.toContain('if:');
     expect(stepNamed(stepsOf(fixtures), 'Fixture and shape gates')).toMatch(/run: pnpm verify:gates$/m);
     expect(stepNamed(shardSteps, 'Install Playwright browsers')).toMatch(
-      /run: pnpm exec playwright install --with-deps chromium webkit$/m,
+      /uses: \.\/\.github\/actions\/playwright-install$/m,
     );
     expect(fixtures).toContain('if: ${{ !cancelled() }}\n');
     expect(probes).toHaveLength(4);
