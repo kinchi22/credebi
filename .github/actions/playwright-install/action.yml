@@ -11,6 +11,13 @@
 # shared one. A pull request restores and never saves. Several shards saving at
 # once is fine: the first wins and the rest log a warning.
 #
+# Why apt installs the cached `.deb` files and dpkg does not: dpkg unpacks in
+# file order and checks `Breaks` against what is installed at that moment, so a
+# set with upgrades such as `libicu-dev` fails. apt orders the unpack.
+# `--no-download` keeps every install of the set, hit or push miss, off the
+# mirror. `--no-install-recommends` matches the download, so apt asks for no
+# Recommends that the cached set lacks.
+#
 # Why one `browsers` input feeds the key and every install: the cached set and
 # the installed set cannot drift apart.
 #
@@ -84,10 +91,10 @@ runs:
           fi
           cp "$scratch"/*.deb "$dir"/
         fi
-        if sudo dpkg -i "$dir"/*.deb; then
+        if sudo apt-get install -y --no-install-recommends --no-download "$dir"/*.deb; then
           [ "$HIT" = true ] || echo "save=true" >> "$GITHUB_OUTPUT"
         else
-          fallback "dpkg could not install the packages"
+          fallback "apt could not install the cached packages"
         fi
 
     - name: Install the browsers
