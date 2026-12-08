@@ -300,9 +300,9 @@ export const en = {
     entryTitle: 'Title',
     memo: 'Memo',
     submit: 'Search',
-    limitReached: 'Showing {limit} entries, from {first} back to {last}.',
+    limitReached: 'Showing {limit} entries, from {newest} back to {oldest}.',
     limitMessage:
-      'More entries match than are shown. To see older ones, search again with To on or before {last}.',
+      'Showing {newest} back to {oldest}, and more entries match. To see older ones, search again with To on or before {oldest}.',
     results: 'Results',
     nothingMatched: 'Nothing matched what you asked for.',
     refused:

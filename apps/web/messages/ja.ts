@@ -319,8 +319,8 @@ export const ja = {
     entryTitle: 'タイトル',
     memo: 'メモ',
     submit: '検索',
-    limitReached: '{first}から{last}までの仕訳{limit}件を表示しました。',
-    limitMessage: '一致する仕訳はまだあります。これより前の仕訳を見るには、終了日を{last}以前にして再検索してください。',
+    limitReached: '{newest}から{oldest}までの仕訳{limit}件を表示しました。',
+    limitMessage: '{newest}から{oldest}まで表示しました。一致する仕訳はまだあります。これより前の仕訳を見るには、終了日を{oldest}以前にして再検索してください。',
     results: '結果',
     nothingMatched: '条件に合う仕訳はありません。',
     refused:

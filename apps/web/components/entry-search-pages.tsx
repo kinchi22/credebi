@@ -8,6 +8,7 @@ import {
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
+import { SEARCH_RESULT_LIMIT } from '@repo/core/entries';
 import { useCallback, type ReactNode } from 'react';
 import { type EntryControls } from './entry-list';
 import { LinkedEntryList } from './linked-entry-list';
@@ -45,11 +46,11 @@ const cursorOf = (entry: PostedEntry): SearchCursorInput => ({
   id: entry.id,
 });
 
-type Days = { readonly first: string; readonly last: string };
+type DaysShown = { readonly newest: string; readonly oldest: string };
 
-const daysShown = (shown: readonly PostedEntry[]): Days => ({
-  first: shown[0]?.entryDate ?? '',
-  last: shown.at(-1)?.entryDate ?? '',
+const daysShown = (shown: readonly PostedEntry[]): DaysShown => ({
+  newest: shown[0]?.entryDate ?? '',
+  oldest: shown.at(-1)?.entryDate ?? '',
 });
 
 export function EntrySearchPages({
@@ -77,7 +78,7 @@ export function EntrySearchPages({
       loadMore={loadNext}
       reread={rereadThrough}
       limitAnnouncement={(shown) =>
-        t('entrySearch.limitReached', { limit: String(shown.length), ...daysShown(shown) })
+        t('entrySearch.limitReached', { limit: String(SEARCH_RESULT_LIMIT), ...daysShown(shown) })
       }
       endMessage={(shown) => (
         <p className={`mt-4 ${typeClasses['body-sm']}`}>
