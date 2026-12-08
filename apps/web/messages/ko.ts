@@ -317,6 +317,8 @@ export const ko = {
     entryTitle: '제목',
     memo: '메모',
     submit: '검색',
+    limitReached: '{first}부터 {last}까지 거래 {limit}건을 표시했습니다.',
+    limitMessage: '일치하는 거래가 더 있습니다. 더 이전 거래를 보려면 종료일을 {last} 이전으로 하여 다시 검색하세요.',
     results: '결과',
     nothingMatched: '조건에 맞는 거래가 없습니다.',
     refused:

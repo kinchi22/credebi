@@ -6,6 +6,8 @@ import {
   type SearchCriteriaInput,
   type SearchCursorInput,
 } from '@repo/contracts';
+import { typeClasses } from '@repo/ui/type-classes';
+import { useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
 import { type EntryControls } from './entry-list';
 import { LinkedEntryList } from './linked-entry-list';
@@ -43,9 +45,12 @@ const cursorOf = (entry: PostedEntry): SearchCursorInput => ({
   id: entry.id,
 });
 
-const noMessage = (): null => null;
+type Days = { readonly first: string; readonly last: string };
 
-const noAnnouncement = (): string => '';
+const daysShown = (shown: readonly PostedEntry[]): Days => ({
+  first: shown[0]?.entryDate ?? '',
+  last: shown.at(-1)?.entryDate ?? '',
+});
 
 export function EntrySearchPages({
   entries,
@@ -54,6 +59,7 @@ export function EntrySearchPages({
   controls,
   paging,
 }: EntrySearchPagesProps): ReactNode {
+  const t = useTranslations();
   const { loadMore, reread } = paging;
   const loadNext = useCallback(
     (after: SearchCursorInput, shown: number) => loadMore(criteria, after, shown),
@@ -70,8 +76,14 @@ export function EntrySearchPages({
       cursorOf={cursorOf}
       loadMore={loadNext}
       reread={rereadThrough}
-      limitAnnouncement={noAnnouncement}
-      endMessage={noMessage}
+      limitAnnouncement={(shown) =>
+        t('entrySearch.limitReached', { limit: String(shown.length), ...daysShown(shown) })
+      }
+      endMessage={(shown) => (
+        <p className={`mt-4 ${typeClasses['body-sm']}`}>
+          {t('entrySearch.limitMessage', daysShown(shown))}
+        </p>
+      )}
       render={(shown, footer) => <LinkedEntryList entries={shown} controls={controls} footer={footer} />}
     />
   );
