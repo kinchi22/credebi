@@ -1,20 +1,18 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type EntryLogEnd } from '@repo/contracts';
+import { type PagedListEnd } from '@repo/contracts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { DANGER_TEXT } from './text-classes';
 
-export type PagedEnd = EntryLogEnd;
-
 export type PagedLoad<Item> =
-  | { readonly outcome: 'loaded'; readonly entries: readonly Item[]; readonly end: PagedEnd }
+  | { readonly outcome: 'loaded'; readonly entries: readonly Item[]; readonly end: PagedListEnd }
   | { readonly outcome: 'failed' };
 
 export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly entries: readonly Item[];
-  readonly end: PagedEnd;
+  readonly end: PagedListEnd;
   readonly cursorOf: (item: Item) => Cursor;
   readonly loadMore: (after: Cursor, shown: number) => Promise<PagedLoad<Item>>;
   readonly reread: (through: Cursor) => Promise<PagedLoad<Item>>;

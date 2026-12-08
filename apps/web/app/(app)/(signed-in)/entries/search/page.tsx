@@ -16,7 +16,7 @@ import { createContext } from '../../../../../server/context';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { deleteEntry, editEntry } from '../actions';
-import { searchDefaultRange } from './actions';
+import { loadSearchPage, rereadSearchPage, searchDefaultRange } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +36,7 @@ export default async function EntrySearchPage({
   const t = await getTranslations();
   const heading = <h1 className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
   const controls = { editEntry, deleteEntry };
+  const paging = { loadMore: loadSearchPage, reread: rereadSearchPage };
 
   if (pathWithQuery(ENTRY_SEARCH_PATH, query) === ENTRY_SEARCH_PATH) {
     if (!(await createCaller(await createContext()).auth.signedIn())) {
@@ -53,7 +54,7 @@ export default async function EntrySearchPage({
             </>
           }
         >
-          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} />
+          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} />
         </LoadingSection>
       </>
     );
@@ -74,7 +75,7 @@ export default async function EntrySearchPage({
         name={t('entrySearch.results')}
         skeleton={<EntrySearchSkeleton />}
       >
-        <EntrySearchSection query={query} controls={controls} />
+        <EntrySearchSection query={query} controls={controls} paging={paging} />
       </LoadingSection>
     </>
   );

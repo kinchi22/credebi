@@ -6,8 +6,10 @@ import {
   isOk,
   ok,
   type AccountId,
+  type DomainError,
   type EntryId,
   type Money,
+  type Result,
   type UserId,
 } from '@repo/contracts';
 import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
@@ -15,7 +17,7 @@ import { accountNames, type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT } from '../../auth/domain/auth-context';
 import { makeEntry, MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, type Entry } from '../domain/entry';
 import { makeReversal } from '../domain/reversal';
-import { NO_CRITERIA } from '../domain/search-criteria';
+import { NO_CRITERIA, type SearchCriteria } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
 import { inMemoryEntries } from './in-memory-entries';
 import { createSearchEntries } from './search-entries';
@@ -69,11 +71,19 @@ const made = makeEntry(
   accountNames(ADAS_CHART),
 );
 
-const holding = (searched: EntryRepository['search']): EntryRepository => ({
+const holding = (
+  searched: (
+    userId: UserId,
+    criteria: SearchCriteria,
+  ) => Promise<Result<readonly Entry[], DomainError>>,
+): EntryRepository => ({
   save: () => Promise.resolve(ok(undefined)),
   saveReversal: () => Promise.resolve(ok(undefined)),
   find: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
-  search: searched,
+  search: async (userId, criteria) => {
+    const read = await searched(userId, criteria);
+    return read.ok ? ok({ entries: read.value, more: false }) : read;
+  },
   entryLog: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   accountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   monthlyAccountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
@@ -132,6 +142,26 @@ describe('createSearchEntries', () => {
 
     const idsOf = (found: Awaited<ReturnType<ReturnType<typeof createSearchEntries>>>): EntryId[] =>
       isOk(found) ? found.value.map((entry) => entry.id) : [];
+
+    it('asks the repository for no more than the limit', async () => {
+      expect(isOk(made)).toBe(true);
+      if (!isOk(made)) return;
+      const held = [made.value, { ...made.value, id: idOf(1) }, { ...made.value, id: idOf(2) }];
+      const searchEntries = createSearchEntries({
+        entries: {
+          ...holding(() => Promise.resolve(ok(held))),
+          search: (_userId, _criteria, window) =>
+            Promise.resolve(ok({ entries: held.slice(0, window?.count), more: false })),
+        },
+        accounts,
+      });
+
+      const limited = await searchEntries({ userId: ADA }, NO_CRITERIA, 2);
+      const unlimited = await searchEntries({ userId: ADA }, NO_CRITERIA);
+
+      expect(isOk(limited) && limited.value).toHaveLength(2);
+      expect(isOk(unlimited) && unlimited.value).toHaveLength(3);
+    });
 
     it('answers the latest Entries by calendar day, then created time, then id, each whole', async () => {
       const { searchEntries } = await held([

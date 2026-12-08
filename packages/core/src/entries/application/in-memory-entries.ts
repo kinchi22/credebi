@@ -16,10 +16,10 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { type Entry } from '../domain/entry';
-import { type EntryLogCursor } from '../domain/entry-log';
+import { type EntryLogCursor, type PageWindow, type SearchCursor } from '../domain/entry-log';
 import { type SearchCriteria } from '../domain/search-criteria';
 import { type AccountSums } from '../domain/statement';
-import { type EntryRepository, type FoundEntry } from '../ports/entry-repository';
+import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
   type RecordedRequestKey,
   type RequestKeyRepository,
@@ -91,6 +91,22 @@ function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
   );
 }
 
+function windowOf<Cursor>(
+  newestFirst: readonly Entry[],
+  window: PageWindow<Cursor>,
+  comparedTo: (entry: Entry, cursor: Cursor) => number,
+): EntryRead {
+  if ('through' in window) {
+    const reached = newestFirst.filter((entry) => comparedTo(entry, window.through) >= 0);
+    const shown = reached.slice(0, window.count);
+    return { entries: shown, more: newestFirst.length > shown.length };
+  }
+  const { after, count } = window;
+  const remaining =
+    after === undefined ? newestFirst : newestFirst.filter((entry) => comparedTo(entry, after) < 0);
+  return { entries: remaining.slice(0, count), more: remaining.length > count };
+}
+
 function repositoryOver(rows: StoredEntry[]): EntryRepository {
   const reversed = (id: EntryId): boolean => rows.some((row) => row.reverses === id);
   const shownOf = (userId: UserId): readonly Entry[] =>
@@ -124,38 +140,40 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
           : ok({ entry: row.entry, reversed: reversed(id) }),
       );
     },
-    search: (userId, criteria, limit) =>
-      Promise.resolve(
+    search: (userId, criteria, window) => {
+      const newestFirst = shownOf(userId)
+        .filter((entry) => matchesCriteria(entry, criteria))
+        .toSorted(
+          (first, second) =>
+            second.entryDate.localeCompare(first.entryDate) ||
+            second.createdAt.getTime() - first.createdAt.getTime() ||
+            second.id.localeCompare(first.id),
+        );
+      if (window === undefined) {
+        return Promise.resolve(ok({ entries: newestFirst, more: false }));
+      }
+      return Promise.resolve(
         ok(
-          shownOf(userId)
-            .filter((entry) => matchesCriteria(entry, criteria))
-            .toSorted(
-              (first, second) =>
-                second.entryDate.localeCompare(first.entryDate) ||
-                second.createdAt.getTime() - first.createdAt.getTime() ||
-                second.id.localeCompare(first.id),
-            )
-            .slice(0, limit),
+          windowOf(newestFirst, window, (entry, cursor: SearchCursor) =>
+            entry.entryDate.localeCompare(cursor.entryDate) ||
+            entry.createdAt.getTime() - cursor.createdAt.getTime() ||
+            entry.id.localeCompare(cursor.id),
+          ),
         ),
-      ),
+      );
+    },
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted(
         (first, second) =>
           second.enteredAt.getTime() - first.enteredAt.getTime() ||
           second.id.localeCompare(first.id),
       );
-      const comparedTo = (entry: Entry, cursor: EntryLogCursor): number =>
-        entry.enteredAt.getTime() - cursor.enteredAt.getTime() || entry.id.localeCompare(cursor.id);
-      if ('through' in window) {
-        const reached = newestFirst.filter((entry) => comparedTo(entry, window.through) >= 0);
-        const shown = reached.slice(0, window.count);
-        return Promise.resolve(ok({ entries: shown, more: newestFirst.length > shown.length }));
-      }
-      const { after, count } = window;
-      const remaining =
-        after === undefined ? newestFirst : newestFirst.filter((entry) => comparedTo(entry, after) < 0);
       return Promise.resolve(
-        ok({ entries: remaining.slice(0, count), more: remaining.length > count }),
+        ok(
+          windowOf(newestFirst, window, (entry, cursor: EntryLogCursor) =>
+            entry.enteredAt.getTime() - cursor.enteredAt.getTime() || entry.id.localeCompare(cursor.id),
+          ),
+        ),
       );
     },
     accountTotals: (userId, range): Promise<Result<readonly AccountSums[], DomainError>> => {
