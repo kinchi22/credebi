@@ -283,7 +283,7 @@ jobs:
 
       - name: Install Playwright browsers
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
-        run: pnpm exec playwright install --with-deps chromium webkit
+        uses: ./.github/actions/playwright-install
 
       - name: E2E specs fail against an empty page
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}

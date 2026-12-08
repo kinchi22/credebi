@@ -177,8 +177,9 @@ jobs:
         env:
           DATABASE_URL: postgres://e2e:e2e@127.0.0.1:5432/e2e
 
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Install Playwright browsers
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        uses: ./.github/actions/playwright-install
 
       # No DATABASE_URL here, as in `Gates`: the build must not need it
       # (ADR-0005), and turbo hashes it into the build task.

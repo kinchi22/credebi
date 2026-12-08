@@ -1,0 +1,106 @@
+# Installs Playwright's chromium and webkit with their system packages.
+#
+# Why apt is cached: `playwright install --with-deps` downloads about 176 MB
+# of system packages from the runner's Ubuntu mirror, and a slow mirror took
+# `Gate liveness` shards past their time limit before a single spec ran. The
+# `.deb` files and the browsers are kept in one cache entry, so a run that hits
+# it never reaches the mirror.
+#
+# Why only a push to `main` or `milestone/**` saves: a pull request that saved
+# would fill the 10 GB limit with entries no other ref can read and evict the
+# shared one. A pull request restores and never saves. Several shards saving at
+# once is fine: the first wins and the rest log a warning.
+#
+# Why one `browsers` input feeds the key and every install: the cached set and
+# the installed set cannot drift apart.
+#
+# Why the key holds ImageOS and ImageVersion: the `.deb` files are the ones
+# that image's package index resolved, so a new image must not reuse them. The
+# Playwright version comes from the CLI, not a lockfile hash, because it alone
+# decides which browsers and packages are needed.
+#
+# A pull request opened after the runner image changes and before the next push
+# to `main` misses the cache and still depends on the mirror.
+name: Install Playwright browsers
+description: Installs chromium and webkit and their system packages from a cache, falling back to the mirror.
+
+inputs:
+  browsers:
+    description: Space-separated Playwright browsers to install.
+    default: chromium webkit
+
+runs:
+  using: composite
+  steps:
+    - name: Compute the cache key and who saves
+      id: key
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        version="$(pnpm exec playwright --version | awk '{print $NF}')"
+        echo "key=playwright-${RUNNER_ARCH}-${ImageOS}-${ImageVersion}-${version}-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
+        if [ "$GITHUB_EVENT_NAME" = push ] && { [ "$GITHUB_REF" = refs/heads/main ] || [[ "$GITHUB_REF" == refs/heads/milestone/* ]]; }; then
+          echo "saves=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "saves=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Restore the Playwright cache
+      id: restore
+      uses: actions/cache/restore@v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/playwright-debs
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Install the system packages
+      id: packages
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+        HIT: ${{ steps.restore.outputs.cache-hit }}
+        SAVES: ${{ steps.key.outputs.saves }}
+      run: |
+        dir="$HOME/.cache/playwright-debs"
+        fallback() {
+          sudo apt-get -f install -y || true
+          echo "::warning::$1; falling back to the mirror"
+          pnpm exec playwright install --with-deps $BROWSERS
+        }
+        if [ "$HIT" != true ] && [ "$SAVES" != true ]; then
+          pnpm exec playwright install --with-deps $BROWSERS
+          exit 0
+        fi
+        if [ "$HIT" != true ]; then
+          sudo apt-get update
+          packages="$(pnpm exec playwright install-deps --dry-run $BROWSERS | awk '/^  [^ ]/ {print $1}')" || true
+          scratch="$RUNNER_TEMP/playwright-debs-download"
+          mkdir -p "$scratch/partial" "$dir"
+          if [ -z "$packages" ] || ! sudo apt-get install --download-only -y --no-install-recommends -o Dir::Cache::archives="$scratch" $packages; then
+            fallback "the system packages could not be downloaded"
+            exit 0
+          fi
+          cp "$scratch"/*.deb "$dir"/
+        fi
+        if sudo dpkg -i "$dir"/*.deb; then
+          [ "$HIT" = true ] || echo "save=true" >> "$GITHUB_OUTPUT"
+        else
+          fallback "dpkg could not install the packages"
+        fi
+
+    - name: Install the browsers
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: pnpm exec playwright install $BROWSERS
+
+    - name: Save the Playwright cache
+      if: ${{ steps.packages.outputs.save == 'true' }}
+      uses: actions/cache/save@v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/playwright-debs
+        key: ${{ steps.key.outputs.key }}
