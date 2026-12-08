@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { bulkMemo } from './bulk-entries';
+import { bulkMemo, memosFrom } from './bulk-entries';
 import { DAY, deleteButton, listedEntry, openDelete, openEditEntry, postEntries, saveEdit, twoLine } from './entries';
 import { chevron, expectExpanded } from './entry-density';
 import { FAR_DOWN_MULTI_LINE } from './long-log';
@@ -16,7 +16,6 @@ import {
   LOG_PAGE,
   loadNext,
   loadUpTo,
-  memosFrom,
   openLogWith,
   postFromForm,
   searchLink,

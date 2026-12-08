@@ -12,8 +12,13 @@ const MS_PER_DAY = 86_400_000;
 
 export const bulkMemo = (index: number): string => `Bulk ${String(index).padStart(3, '0')}`;
 
-export const bulkDay = (index: number, entriesPerDay = Number.MAX_SAFE_INTEGER): string =>
-  new Date(Date.parse(ENTRY_DAY) + Math.floor(index / entriesPerDay) * MS_PER_DAY).toISOString().slice(0, 10);
+export const memosFrom = (first: number, last: number): readonly string[] =>
+  Array.from({ length: first - last + 1 }, (_, offset) => bulkMemo(first - offset));
+
+export const bulkDay = (index: number, entriesPerDay?: number): string => {
+  const daysIn = entriesPerDay === undefined ? 0 : Math.floor(index / entriesPerDay);
+  return new Date(Date.parse(ENTRY_DAY) + daysIn * MS_PER_DAY).toISOString().slice(0, 10);
+};
 
 export async function insertBulkEntries(page: Page, count: number, entriesPerDay?: number): Promise<void> {
   const url = process.env['DATABASE_URL'] ?? '';
