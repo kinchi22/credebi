@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { bulkMemo, insertBulkEntries } from './bulk-entries';
+import { insertBulkEntries } from './bulk-entries';
 import { DAY, entries, entryForm, escaped, submitTwoLineEntry, twoLine } from './entries';
 import { abortServerActions, holdServerActions, type ServerActionInterception } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
@@ -12,9 +12,6 @@ export const LOG_PAGE = 50;
 export const LOG_LIMIT = 500;
 
 export const BULK_SIZE = 510;
-
-export const memosFrom = (first: number, last: number): readonly string[] =>
-  Array.from({ length: first - last + 1 }, (_, offset) => bulkMemo(first - offset));
 
 export const shownEntries = (page: Page): Locator => entries(page).getByTestId('entry');
 

@@ -1,5 +1,12 @@
 'use server';
 
+import {
+  entryLogShownSchema,
+  searchCriteriaSchema,
+  searchCursorSchema,
+  type SearchPageInput,
+} from '@repo/contracts';
+import { type SearchPageLoad } from '../../../../../components/entry-search-pages';
 import { createContext } from '../../../../../server/context';
 import { answerDefaultRangeSearch, type EntrySearchAnswer } from '../../../../../server/entry-search';
 import { ENTRY_SEARCH_PATH } from '../../../../../server/return-path';
@@ -15,4 +22,36 @@ export async function searchDefaultRange(range: unknown): Promise<EntrySearchAns
       range,
     ),
   );
+}
+
+async function readSearchPage(input: SearchPageInput): Promise<SearchPageLoad> {
+  try {
+    const page = await createCaller(await createContext()).entries.search(input);
+    return { outcome: 'loaded', entries: page.entries, end: page.end };
+  } catch {
+    return { outcome: 'failed' };
+  }
+}
+
+export async function loadSearchPage(
+  criteria: unknown,
+  after: unknown,
+  shown: unknown,
+): Promise<SearchPageLoad> {
+  const parsedCriteria = searchCriteriaSchema.safeParse(criteria);
+  const cursor = searchCursorSchema.safeParse(after);
+  const count = entryLogShownSchema.safeParse(shown);
+  if (!parsedCriteria.success || !cursor.success || !count.success) {
+    return { outcome: 'failed' };
+  }
+  return readSearchPage({ ...parsedCriteria.data, window: { after: cursor.data, shown: count.data } });
+}
+
+export async function rereadSearchPage(criteria: unknown, through: unknown): Promise<SearchPageLoad> {
+  const parsedCriteria = searchCriteriaSchema.safeParse(criteria);
+  const cursor = searchCursorSchema.safeParse(through);
+  if (!parsedCriteria.success || !cursor.success) {
+    return { outcome: 'failed' };
+  }
+  return readSearchPage({ ...parsedCriteria.data, window: { through: cursor.data } });
 }

@@ -1,22 +1,23 @@
 import {
   parseSearchQuery,
   searchCriteriaSchema,
+  type PagedListEnd,
   type PostedEntry,
   type SearchCriteriaInput,
+  type SearchPageOutput,
   type SearchQuery,
 } from '@repo/contracts';
 import { fromTrpcError } from './domain-error';
 import { parsedOrEmpty } from './report-outcome';
 
-export type SearchForEntries = (
-  criteria: SearchCriteriaInput,
-) => Promise<readonly PostedEntry[]>;
+export type SearchForEntries = (criteria: SearchCriteriaInput) => Promise<SearchPageOutput>;
 
 export type EntrySearchAnswer =
   | {
       readonly outcome: 'answered';
       readonly criteria: SearchCriteriaInput;
       readonly entries: readonly PostedEntry[];
+      readonly end: PagedListEnd;
     }
   | { readonly outcome: 'refused'; readonly criteria: SearchCriteriaInput };
 
@@ -27,9 +28,9 @@ export async function answerEntrySearch(
   const parsed = parseSearchQuery(query);
   const criteria = parsedOrEmpty(parsed);
 
-  let entries: readonly PostedEntry[];
+  let page: SearchPageOutput;
   try {
-    entries = await search(criteria);
+    page = await search(criteria);
   } catch (thrown) {
     if (fromTrpcError(thrown).code === 'INVALID_INPUT') {
       return { outcome: 'refused', criteria };
@@ -37,7 +38,7 @@ export async function answerEntrySearch(
     throw thrown;
   }
 
-  return parsed.ok ? { outcome: 'answered', criteria, entries } : { outcome: 'refused', criteria };
+  return parsed.ok ? { outcome: 'answered', criteria, entries: page.entries, end: page.end } : { outcome: 'refused', criteria };
 }
 
 const defaultRangeSchema = searchCriteriaSchema.pick({ from: true, to: true }).required();

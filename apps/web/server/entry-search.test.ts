@@ -21,15 +21,16 @@ const ENTRY = {
 } as PostedEntry;
 
 const holding = (entries: readonly PostedEntry[]): SearchForEntries => () =>
-  Promise.resolve(entries);
+  Promise.resolve({ entries: [...entries], end: 'end' });
 
 const refusing = (code: Parameters<typeof domainError>[0]): SearchForEntries => () =>
   Promise.reject(toTrpcError(domainError(code, 'No.')));
 
 const inRange: SearchForEntries = (criteria: SearchCriteriaInput) =>
-  Promise.resolve(
-    criteria.from !== undefined && ENTRY.entryDate < criteria.from ? [] : [ENTRY],
-  );
+  Promise.resolve({
+    entries: criteria.from !== undefined && ENTRY.entryDate < criteria.from ? [] : [ENTRY],
+    end: 'end',
+  });
 
 describe('answerEntrySearch', () => {
   it('answers with what the search found, under the criteria the query held', async () => {
@@ -42,6 +43,7 @@ describe('answerEntrySearch', () => {
       outcome: 'answered',
       criteria: { from: '2026-06-01', to: '2026-06-30' },
       entries: [ENTRY],
+      end: 'end',
     });
   });
 
@@ -55,7 +57,12 @@ describe('answerEntrySearch', () => {
   it('searches with the criteria it read, so the range narrows what comes back', async () => {
     const answer = await answerEntrySearch(inRange, { from: '2026-07-01' });
 
-    expect(answer).toEqual({ outcome: 'answered', criteria: { from: '2026-07-01' }, entries: [] });
+    expect(answer).toEqual({
+      outcome: 'answered',
+      criteria: { from: '2026-07-01' },
+      entries: [],
+      end: 'end',
+    });
   });
 
   it('reads the Account out of the query, and fills it back into the form', async () => {
@@ -65,6 +72,7 @@ describe('answerEntrySearch', () => {
       outcome: 'answered',
       criteria: { account: CASH },
       entries: [ENTRY],
+      end: 'end',
     });
   });
 
@@ -89,6 +97,7 @@ describe('answerEntrySearch', () => {
       outcome: 'answered',
       criteria: { memo: '  Supplies  ' },
       entries: [ENTRY],
+      end: 'end',
     });
   });
 
@@ -99,6 +108,7 @@ describe('answerEntrySearch', () => {
       outcome: 'answered',
       criteria: { title: '  Stationers  ' },
       entries: [ENTRY],
+      end: 'end',
     });
   });
 
@@ -162,6 +172,7 @@ describe('answerDefaultRangeSearch', () => {
       outcome: 'answered',
       criteria: { from: '2026-07-01', to: '2026-07-31' },
       entries: [],
+      end: 'end',
     });
   });
 
@@ -186,7 +197,7 @@ describe('answerDefaultRangeSearch', () => {
     let searched = false;
     const answer = await answerDefaultRangeSearch(() => {
       searched = true;
-      return Promise.resolve([ENTRY]);
+      return Promise.resolve({ entries: [ENTRY], end: 'end' });
     }, range);
 
     expect(answer).toEqual({ outcome: 'refused', criteria: {} });

@@ -142,13 +142,13 @@ export const entryLogInputSchema = z
 
 export type EntryLogInput = z.infer<typeof entryLogInputSchema>;
 
-export const entryLogEndSchema = z.enum(['more', 'end', 'limit']);
+export const pagedListEndSchema = z.enum(['more', 'end', 'limit']);
 
-export type EntryLogEnd = z.infer<typeof entryLogEndSchema>;
+export type PagedListEnd = z.infer<typeof pagedListEndSchema>;
 
 export const entryLogSchema = z.object({
   entries: z.array(loggedEntrySchema),
-  end: entryLogEndSchema,
+  end: pagedListEndSchema,
 });
 
 export type EntryLogOutput = z.infer<typeof entryLogSchema>;
@@ -189,6 +189,32 @@ export const searchCriteriaSchema = z.object({
 });
 
 export type SearchCriteriaInput = z.infer<typeof searchCriteriaSchema>;
+
+export const searchCursorSchema = z.object({
+  entryDate: entryDateSchema,
+  createdAt: z.iso.datetime(),
+  id: entryIdSchema,
+});
+
+export type SearchCursorInput = z.infer<typeof searchCursorSchema>;
+
+export const searchWindowSchema = z.union([
+  z.strictObject({ through: searchCursorSchema }),
+  z.strictObject({ after: searchCursorSchema.optional(), shown: entryLogShownSchema.default(0) }),
+]);
+
+export type SearchWindowInput = z.infer<typeof searchWindowSchema>;
+
+export const searchPageInputSchema = searchCriteriaSchema.extend({ window: searchWindowSchema.optional() });
+
+export type SearchPageInput = z.infer<typeof searchPageInputSchema>;
+
+export const searchPageSchema = z.object({
+  entries: z.array(postedEntrySchema),
+  end: pagedListEndSchema,
+});
+
+export type SearchPageOutput = z.infer<typeof searchPageSchema>;
 
 export type SearchQuery = {
   readonly [name: string]: string | readonly string[] | undefined;

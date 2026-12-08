@@ -26,6 +26,9 @@ import {
   postEntryInputSchema,
   postedEntrySchema,
   searchCriteriaSchema,
+  searchCursorSchema,
+  searchPageInputSchema,
+  searchPageSchema,
   sideSchema,
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
@@ -1146,5 +1149,66 @@ describe('entryLogSchema', () => {
     expect(entryLogSchema.safeParse({ entries: [], end: 'over' }).success).toBe(false);
     expect(entryLogSchema.safeParse({ entries: [] }).success).toBe(false);
     expect(entryLogSchema.safeParse({ end: 'end' }).success).toBe(false);
+  });
+});
+
+describe('searchPageInputSchema', () => {
+  const cursor = { entryDate: '2026-09-14', createdAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+
+  it('accepts the Search criteria alone, with a cursor to continue after, or with one to reread through', () => {
+    expect(searchPageInputSchema.parse({ memo: 'rent' })).toEqual({ memo: 'rent' });
+    expect(searchPageInputSchema.parse({ window: { after: cursor } })).toEqual({
+      window: { after: cursor, shown: 0 },
+    });
+    expect(searchPageInputSchema.parse({ from: '2026-09-01', window: { through: cursor } })).toEqual({
+      from: '2026-09-01',
+      window: { through: cursor },
+    });
+  });
+
+  it('carries the shown count and refuses one that is negative or not whole', () => {
+    expect(searchPageInputSchema.parse({ window: { after: cursor, shown: 450 } }).window).toEqual({
+      after: cursor,
+      shown: 450,
+    });
+    expect(searchPageInputSchema.safeParse({ window: { after: cursor, shown: -1 } }).success).toBe(false);
+    expect(searchPageInputSchema.safeParse({ window: { after: cursor, shown: 1.5 } }).success).toBe(false);
+  });
+
+  it('refuses a window that is both, or that has neither a known cursor key nor a whole cursor', () => {
+    expect(searchPageInputSchema.safeParse({ window: { after: cursor, through: cursor } }).success).toBe(
+      false,
+    );
+    expect(searchPageInputSchema.safeParse({ window: { since: cursor } }).success).toBe(false);
+    expect(searchPageInputSchema.safeParse({ window: { through: { id: ENTRY_ID } } }).success).toBe(false);
+  });
+});
+
+describe('searchCursorSchema', () => {
+  const cursor = { entryDate: '2026-09-14', createdAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+
+  it('accepts a calendar day, an instant and an Entry id', () => {
+    expect(searchCursorSchema.parse(cursor)).toEqual(cursor);
+  });
+
+  it.each([
+    ['a day that is not a calendar day', { ...cursor, entryDate: '2026-02-30' }],
+    ['an instant that is not one', { ...cursor, createdAt: 'yesterday' }],
+    ['an id that is not an Entry id', { ...cursor, id: 'x' }],
+    ['no day', { createdAt: cursor.createdAt, id: cursor.id }],
+  ])('refuses %s', (_name, input) => {
+    expect(searchCursorSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('searchPageSchema', () => {
+  it.each(['more', 'end', 'limit'])('accepts the end %s', (end) => {
+    expect(searchPageSchema.safeParse({ entries: [], end }).success).toBe(true);
+  });
+
+  it('refuses an end that is not more, end or limit, and a page missing its entries or its end', () => {
+    expect(searchPageSchema.safeParse({ entries: [], end: 'over' }).success).toBe(false);
+    expect(searchPageSchema.safeParse({ entries: [] }).success).toBe(false);
+    expect(searchPageSchema.safeParse({ end: 'end' }).success).toBe(false);
   });
 });

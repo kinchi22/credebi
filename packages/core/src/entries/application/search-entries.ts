@@ -1,9 +1,13 @@
-import { type DomainError, type Result } from '@repo/contracts';
+import { ok, type DomainError, type Result, type UserId } from '@repo/contracts';
 import { readAccountNames } from '../../accounts/application/read-account-names';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry } from '../domain/entry';
-import { makeSearchCriteria, type SearchCriteriaDraft } from '../domain/search-criteria';
+import {
+  makeSearchCriteria,
+  type SearchCriteria,
+  type SearchCriteriaDraft,
+} from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
 
 export type SearchEntriesDependencies = {
@@ -17,6 +21,15 @@ export type SearchEntries = (
   limit?: number,
 ) => Promise<Result<readonly Entry[], DomainError>>;
 
+export async function readSearchCriteria(
+  accounts: AccountRepository,
+  userId: UserId,
+  draft: SearchCriteriaDraft,
+): Promise<Result<SearchCriteria, DomainError>> {
+  const names = await readAccountNames(accounts, userId);
+  return names.ok ? makeSearchCriteria(draft, names.value) : names;
+}
+
 export function createSearchEntries({
   entries,
   accounts,
@@ -27,16 +40,16 @@ export function createSearchEntries({
       return userId;
     }
 
-    const names = await readAccountNames(accounts, userId.value);
-    if (!names.ok) {
-      return names;
-    }
-
-    const criteria = makeSearchCriteria(draft, names.value);
+    const criteria = await readSearchCriteria(accounts, userId.value, draft);
     if (!criteria.ok) {
       return criteria;
     }
 
-    return entries.search(userId.value, criteria.value, limit);
+    const read = await entries.search(
+      userId.value,
+      criteria.value,
+      limit === undefined ? undefined : { count: limit },
+    );
+    return read.ok ? ok(read.value.entries) : read;
   };
 }

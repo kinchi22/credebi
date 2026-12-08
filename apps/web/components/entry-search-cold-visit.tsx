@@ -8,6 +8,7 @@ import { type DeleteEntryAction } from './delete-entry';
 import { type EditEntryAction } from './edit-entry';
 import { type EntryControls } from './entry-list';
 import { EntrySearchForm } from './entry-search-form';
+import { type SearchPaging } from './entry-search-pages';
 import { EntrySearchOutcome, EntrySearchSkeleton } from './entry-search-results';
 import { RetryingColdVisit } from './retrying-cold-visit';
 import { SectionFailure } from './section-error-boundary';
@@ -18,11 +19,12 @@ export type SearchDefaultRange = (range: DayRange) => Promise<EntrySearchAnswer>
 export type EntrySearchColdVisitProps = {
   readonly search: SearchDefaultRange;
   readonly controls: EntryControls;
+  readonly paging: SearchPaging;
 };
 
 type AttemptProps = EntrySearchColdVisitProps & { readonly retry: () => void };
 
-function ColdVisitAttempt({ search, controls, retry }: AttemptProps): ReactNode {
+function ColdVisitAttempt({ search, controls, paging, retry }: AttemptProps): ReactNode {
   const t = useTranslations();
   const [revision, setRevision] = useState(0);
   const { asked: range, todayKey, answer } = useDefaultAnswer(defaultSearchRange, search, revision);
@@ -58,6 +60,7 @@ function ColdVisitAttempt({ search, controls, retry }: AttemptProps): ReactNode 
       <EntrySearchOutcome
         answer={answer}
         controls={{ ...controls, deleteEntry: deleteAndSearchAgain, editEntry: editAndSearchAgain }}
+        paging={paging}
       />
     );
   }
@@ -75,10 +78,10 @@ function ColdVisitAttempt({ search, controls, retry }: AttemptProps): ReactNode 
   );
 }
 
-export function EntrySearchColdVisit({ search, controls }: EntrySearchColdVisitProps): ReactNode {
+export function EntrySearchColdVisit({ search, controls, paging }: EntrySearchColdVisitProps): ReactNode {
   return (
     <RetryingColdVisit>
-      {(retry) => <ColdVisitAttempt search={search} controls={controls} retry={retry} />}
+      {(retry) => <ColdVisitAttempt search={search} controls={controls} paging={paging} retry={retry} />}
     </RetryingColdVisit>
   );
 }
