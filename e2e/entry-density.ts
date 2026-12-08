@@ -101,10 +101,10 @@ export const lineOf = (entry: Locator, shown: ShownLine): Locator =>
 export const nameIn = (entry: Locator, shown: ShownLine): Locator =>
   lineOf(entry, shown).getByText(shown.name, { exact: true });
 
-const amountIn = (entry: Locator, shown: ShownLine): Locator =>
+export const amountIn = (entry: Locator, shown: ShownLine): Locator =>
   lineOf(entry, shown).getByText(shown.amount, { exact: true });
 
-const sideName = (entry: Locator, side: Side): Locator => entry.getByText(side, { exact: true });
+export const sideName = (entry: Locator, side: Side): Locator => entry.getByText(side, { exact: true });
 
 const firstShown = (scope: Locator): Locator => scope.filter({ visible: true }).first();
 

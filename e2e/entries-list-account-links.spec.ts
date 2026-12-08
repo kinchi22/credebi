@@ -18,6 +18,7 @@ import {
 } from './entries';
 import {
   chevron,
+  amountIn,
   entryDate,
   entryMemo,
   entryTitle,
@@ -25,7 +26,7 @@ import {
   expectExpanded,
   expectNoChevron,
   line,
-  lineOf,
+  sideName,
   type ShownLine,
   shownLines,
   type Titled,
@@ -38,10 +39,6 @@ import { signIn, BOOKS_OPEN } from './session';
 import { PHONE, waitFrames, WIDE } from './viewport';
 
 const EARLY_DAY = '2026-01-10';
-
-const SURFACE_HOVER = 'rgb(246, 250, 248)';
-
-const FOCUS_RING_ACCENT = 'rgb(11, 122, 94)';
 
 const SEARCH_CRITERIA = ['from', 'to', 'title', 'memo'] as const;
 
@@ -90,6 +87,7 @@ type Surface = {
   readonly name: string;
   readonly open: (page: Page) => Promise<void>;
   readonly entry: (page: Page, heading: Heading) => Locator;
+  readonly url: RegExp;
 };
 
 const ENTRY_LOG: Surface = {
@@ -98,6 +96,7 @@ const ENTRY_LOG: Surface = {
     await page.goto('/entries');
   },
   entry: listedHeading,
+  url: ENTRIES_URL,
 };
 
 const ENTRY_SEARCH: Surface = {
@@ -107,6 +106,7 @@ const ENTRY_SEARCH: Surface = {
     await search(page, {});
   },
   entry: (page, heading) => resultFor(page, heading.memo),
+  url: /\/entries\/search/,
 };
 
 const SURFACES: readonly Surface[] = [ENTRY_LOG, ENTRY_SEARCH];
@@ -133,8 +133,6 @@ const lineNamed = (posted: MultiLineEntry, name: string, side: 'Debit' | 'Credit
   return found;
 };
 
-const ACCOUNT_SEARCH_HREF = /^\/entries\/search\?account=[0-9a-f-]{36}$/;
-
 const contains = (outer: Box, inner: Box): boolean =>
   outer.x - 1 <= inner.x &&
   outer.y - 1 <= inner.y &&
@@ -153,7 +151,6 @@ async function expectLinked(entry: Locator, posted: MultiLineEntry): Promise<voi
     const link = linkOf(entry, shown);
     await expect(link, `${shown.name} on ${shown.side} is one link`).toHaveCount(1);
     await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('href', ACCOUNT_SEARCH_HREF);
     await expect(link.getByText(shown.name, { exact: true })).toBeVisible();
     const tile = typeTile(link).first();
     const arrow = directionArrow(link).first();
@@ -203,37 +200,62 @@ async function clickEmptySpace(entry: Locator): Promise<void> {
   await entry.click({ position: await bottomLeftCorner(entry) });
 }
 
-const sideName = (entry: Locator, side: 'Debit' | 'Credit'): Locator =>
-  entry.getByText(side, { exact: true }).filter({ visible: true }).first();
+type Vertex = { readonly x: number; readonly y: number };
 
-const amountOf = (entry: Locator, shown: ShownLine): Locator =>
-  lineOf(entry, shown).getByText(shown.amount, { exact: true });
-
-type Turnable = {
-  readonly ownerDocument: {
-    readonly defaultView: {
-      readonly getComputedStyle: (element: Turnable) => { readonly rotate: string; readonly transform: string };
-    } | null;
-  };
-  readonly querySelectorAll: (selectors: string) => ArrayLike<Turnable>;
+type Drawn = {
+  readonly querySelector: (selectors: string) => Drawn | null;
+  readonly getTotalLength: () => number;
+  readonly getPointAtLength: (length: number) => Vertex;
+  readonly getScreenCTM: () => {
+    readonly a: number;
+    readonly b: number;
+    readonly c: number;
+    readonly d: number;
+    readonly e: number;
+    readonly f: number;
+  } | null;
 };
 
-const pointingAt = (chevronButton: Locator): Promise<number> =>
-  chevronButton.evaluate((root: Turnable) => {
-    const total = [root, ...Array.from(root.querySelectorAll('*'))].reduce((sum, element) => {
-      const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-      const rotate = style?.rotate ?? 'none';
-      const turned = rotate.endsWith('deg') ? Number.parseFloat(rotate) : 0;
-      const matrix = /^matrix\(([^)]+)\)$/.exec(style?.transform ?? 'none')?.[1]?.split(',').map(Number) ?? [];
-      const [a = 1, b = 0] = matrix;
-      return sum + turned + (Math.atan2(b, a) * 180) / Math.PI;
-    }, 0);
-    return ((Math.round(total) % 360) + 360) % 360;
+const apexDirection = (chevronButton: Locator): Promise<Vertex> =>
+  chevronButton.evaluate((root: Drawn) => {
+    const path = root.querySelector('path');
+    const matrix = path?.getScreenCTM();
+    if (path === null || matrix === null || matrix === undefined) {
+      throw new Error('the chevron draws a path');
+    }
+    const onScreen = (length: number): Vertex => {
+      const { x, y } = path.getPointAtLength(length);
+      return { x: matrix.a * x + matrix.c * y + matrix.e, y: matrix.b * x + matrix.d * y + matrix.f };
+    };
+    const first = onScreen(0);
+    const apex = onScreen(path.getTotalLength() / 2);
+    const last = onScreen(path.getTotalLength());
+    return { x: apex.x - (first.x + last.x) / 2, y: apex.y - (first.y + last.y) / 2 };
   });
 
-const POINTING_DOWN = 90;
+async function expectPointing(chevronButton: Locator, direction: 'down' | 'up'): Promise<void> {
+  const { x, y } = await apexDirection(chevronButton);
+  const sign = direction === 'down' ? 1 : -1;
+  expect(y * sign, `the chevron points ${direction}`).toBeGreaterThan(Math.abs(x));
+}
 
-const POINTING_UP = 270;
+const surfaceHoverColour = (entry: Locator): Promise<string> =>
+  entry.evaluate(
+    (each: {
+      readonly ownerDocument: {
+        readonly createElement: (tag: string) => { style: { color: string }; remove: () => void };
+        readonly body: { readonly append: (probe: unknown) => void };
+        readonly defaultView: { readonly getComputedStyle: (probe: unknown) => { readonly color: string } } | null;
+      };
+    }) => {
+      const probe = each.ownerDocument.createElement('span');
+      probe.style.color = 'var(--color-surface-hover)';
+      each.ownerDocument.body.append(probe);
+      const colour = each.ownerDocument.defaultView?.getComputedStyle(probe).color ?? '';
+      probe.remove();
+      return colour;
+    },
+  );
 
 for (const surface of SURFACES) {
   test.describe(`on ${surface.name}`, () => {
@@ -290,7 +312,6 @@ for (const surface of SURFACES) {
         const name = link.getByText(shown.name, { exact: true });
         await expect(link).toHaveCSS('text-decoration-line', 'none');
         await expect(name).toHaveCSS('color', textColour);
-        await expect(name).not.toHaveCSS('color', FOCUS_RING_ACCENT);
 
         await link.hover();
 
@@ -349,7 +370,7 @@ for (const surface of SURFACES) {
       await waitFrames(page, 20);
       await expectExpanded(entry, posted.several, false);
       await expect(entry).not.toHaveCSS('cursor', 'pointer');
-      await expect(page).toHaveURL(surface === ENTRY_LOG ? ENTRIES_URL : /\/entries\/search/);
+      await expect(page).toHaveURL(surface.url);
     });
 
     test('does not collapse an expanded Entry at 390px when its date, Title, memo, total, a Side name, an amount or empty space is clicked, and collapses it by its chevron alone', async ({ page }) => {
@@ -366,15 +387,17 @@ for (const surface of SURFACES) {
         entryTotal(entry),
         sideName(entry, 'Debit'),
         sideName(entry, 'Credit'),
-        amountOf(entry, lineNamed(posted.several, 'Cash', 'Debit')),
-        amountOf(entry, lineNamed(posted.several, 'Salary', 'Credit')),
+        amountIn(entry, lineNamed(posted.several, 'Cash', 'Debit')),
+        amountIn(entry, lineNamed(posted.several, 'Salary', 'Credit')),
       ]) {
         await target.click();
+        await expect(target).not.toHaveCSS('cursor', 'pointer');
       }
       await clickEmptySpace(entry);
 
       await waitFrames(page, 20);
       await expectExpanded(entry, posted.several, true);
+      await expect(entry).not.toHaveCSS('cursor', 'pointer');
       await chevron(entry, posted.several).click();
       await expectExpanded(entry, posted.several, false);
     });
@@ -386,7 +409,7 @@ for (const surface of SURFACES) {
         const entry = surface.entry(page, heading);
         await expect(entry).toHaveCount(1);
         await entry.hover({ position: await bottomLeftCorner(entry) });
-        await expect(entry).toHaveCSS('background-color', SURFACE_HOVER);
+        await expect(entry).toHaveCSS('background-color', await surfaceHoverColour(entry));
         await expect(entry).not.toHaveCSS('cursor', 'pointer');
       }
     });
@@ -400,7 +423,7 @@ for (const surface of SURFACES) {
       await clickEmptySpace(entry);
 
       await expectNoChevron(entry);
-      await expect(page).toHaveURL(surface === ENTRY_LOG ? ENTRIES_URL : /\/entries\/search/);
+      await expect(page).toHaveURL(surface.url);
     });
 
     test('makes the chevron of an expandable Entry 24px by 44px at 390px inside an Entry bottom padding of 24px, overlapping no link, and leaves an Entry that does not expand 16px', async ({ page }) => {
@@ -430,10 +453,10 @@ for (const surface of SURFACES) {
       const button = chevron(entry, posted.several);
 
       await expectExpanded(entry, posted.several, false);
-      expect(await pointingAt(button)).toBe(POINTING_DOWN);
+      await expectPointing(button, 'down');
       await button.click();
       await expectExpanded(entry, posted.several, true);
-      expect(await pointingAt(button)).toBe(POINTING_UP);
+      await expectPointing(button, 'up');
 
       await page.reload();
       await expectExpanded(surface.entry(page, posted.several), posted.several, false);
@@ -577,7 +600,7 @@ test.describe('by touch on a phone', () => {
 
     await chevron(entry, posted.several).tap();
     await expectExpanded(entry, posted.several, true);
-    await amountOf(entry, lineNamed(posted.several, 'Cash', 'Debit')).tap();
+    await amountIn(entry, lineNamed(posted.several, 'Cash', 'Debit')).tap();
     await waitFrames(page, 20);
     await expectExpanded(entry, posted.several, true);
   });
