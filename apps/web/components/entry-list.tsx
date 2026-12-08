@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  type AccountId,
   type AccountType,
   type ChartOutput,
   type EntryFormMode,
@@ -12,7 +13,8 @@ import {
 } from '@repo/contracts';
 import { ChevronIcon, Panel, PANEL_BLEED } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { type MouseEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
+import Link from 'next/link';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
@@ -21,7 +23,7 @@ import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
-import { MUTED_TEXT } from './text-classes';
+import { ACCOUNT_LINK, MUTED_TEXT } from './text-classes';
 import { CuedAccount, useCuedAccountName } from './type-band';
 
 export type EntryControls = {
@@ -36,6 +38,7 @@ export type EntryListProps = {
   readonly entries: readonly PostedEntry[];
   readonly controls: EntryControls;
   readonly heldOpen?: HeldOpen;
+  readonly accountHref?: (account: AccountId) => string;
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
 };
@@ -70,8 +73,6 @@ export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const markedAs = (marked: boolean, testId: string): string | undefined => (marked ? testId : undefined);
 
-const INTERACTIVE_DESCENDANTS = 'a, button, input, select, textarea, label, dialog, [role="dialog"]';
-
 function SideHeadings({ named, compact }: { readonly named: boolean; readonly compact: boolean }): ReactNode {
   const t = useTranslations();
   return (
@@ -89,44 +90,43 @@ function SideHeadings({ named, compact }: { readonly named: boolean; readonly co
   );
 }
 
-function LineAccount({
-  line,
-  accountType,
-}: {
-  readonly line: PostedLine;
-  readonly accountType: AccountType | undefined;
-}): ReactNode {
-  const name = <span className="min-w-0 wrap-anywhere">{line.accountName}</span>;
-  return accountType === undefined ? (
-    name
-  ) : (
-    <CuedAccount accountType={accountType} side={line.side}>
-      {name}
-    </CuedAccount>
-  );
-}
-
 function SideLine({
   line,
   accountType,
   compact,
   marked,
+  href,
 }: {
   readonly line: PostedLine;
   readonly accountType: AccountType | undefined;
   readonly compact: boolean;
   readonly marked: boolean;
+  readonly href: string | undefined;
 }): ReactNode {
   const cuedName = useCuedAccountName();
+  const name = <span className="min-w-0 wrap-anywhere">{line.accountName}</span>;
+  const account =
+    accountType === undefined ? (
+      name
+    ) : (
+      <CuedAccount accountType={accountType} side={line.side}>
+        {name}
+      </CuedAccount>
+    );
+  const message = accountType === undefined ? undefined : cuedName(line.accountName, accountType, line.side);
   return (
     <li
       data-testid={markedAs(marked, 'entry-line')}
-      aria-label={
-        accountType === undefined ? undefined : cuedName(line.accountName, accountType, line.side)
-      }
+      aria-label={href === undefined ? message : undefined}
       className="flex items-baseline gap-x-3 py-1"
     >
-      <LineAccount line={line} accountType={accountType} />{' '}
+      {href === undefined ? (
+        account
+      ) : (
+        <Link href={href} aria-label={message} className={`${ACCOUNT_LINK} min-w-0`}>
+          {account}
+        </Link>
+      )}{' '}
       <span className={`${LINE_AMOUNT} ${SIDE_TONE[line.side].text} ${compact ? COMPACT_HIDDEN : ''}`}>
         {formatAmount(line.amount)}
       </span>
@@ -140,12 +140,14 @@ function SideLines({
   accountTypes,
   compact,
   marked,
+  accountHref,
 }: {
   readonly entry: PostedEntry;
   readonly side: Side;
   readonly accountTypes: AccountTypes;
   readonly compact: boolean;
   readonly marked: boolean;
+  readonly accountHref: ((account: AccountId) => string) | undefined;
 }): ReactNode {
   return (
     <div
@@ -160,6 +162,7 @@ function SideLines({
             accountType={accountTypes.get(line.account)}
             compact={compact}
             marked={marked}
+            href={accountHref?.(line.account)}
           />
         ))}
       </ul>
@@ -167,29 +170,14 @@ function SideLines({
   );
 }
 
-function togglesOnClick(event: MouseEvent<HTMLElement>, chevron: HTMLButtonElement | null): boolean {
-  const target = event.target;
-  return (
-    chevron !== null &&
-    chevron.checkVisibility() &&
-    target instanceof Element &&
-    event.currentTarget.contains(target) &&
-    target.closest(INTERACTIVE_DESCENDANTS) === null &&
-    window.getSelection()?.isCollapsed !== false
-  );
-}
-
 type SelfToggle = {
   readonly expanded: boolean;
   readonly toggle: () => void;
-  readonly chevron: RefObject<HTMLButtonElement | null>;
   readonly rowgroup: RefObject<HTMLDivElement | null>;
-  readonly toggleOnBodyClick: (event: MouseEvent<HTMLElement>) => void;
 };
 
 function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
-  const chevron = useRef<HTMLButtonElement>(null);
   const rowgroup = useRef<HTMLDivElement>(null);
   const expandedNow = useRef(false);
   const toggleAtOnce = (): void => {
@@ -211,11 +199,7 @@ function useSelfToggle(): SelfToggle {
   return {
     expanded,
     toggle,
-    chevron,
     rowgroup,
-    toggleOnBodyClick: (event) => {
-      if (togglesOnClick(event, chevron.current)) toggle();
-    },
   };
 }
 
@@ -226,6 +210,7 @@ function ListedEntry({
   accountTypes,
   held,
   marked,
+  accountHref,
 }: {
   readonly entry: PostedEntry;
   readonly headsColumns: boolean;
@@ -233,10 +218,11 @@ function ListedEntry({
   readonly accountTypes: AccountTypes;
   readonly held: boolean | undefined;
   readonly marked: boolean;
+  readonly accountHref: ((account: AccountId) => string) | undefined;
 }): ReactNode {
   const t = useTranslations();
   const selfToggle = useSelfToggle();
-  const { toggle, chevron, rowgroup, toggleOnBodyClick } = selfToggle;
+  const { toggle, rowgroup } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
   return (
@@ -244,8 +230,7 @@ function ListedEntry({
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
-      onClick={expandable ? toggleOnBodyClick : undefined}
-      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:cursor-pointer' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
+      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
     >
       <div role="row" className="contents">
         <div
@@ -304,12 +289,12 @@ function ListedEntry({
             accountTypes={accountTypes}
             compact={compact}
             marked={marked}
+            accountHref={accountHref}
           />
         ))}
       </div>
       {expandable ? (
         <button
-          ref={chevron}
           type="button"
           aria-expanded={expanded}
           aria-label={t('entryList.expand', {
@@ -317,7 +302,7 @@ function ListedEntry({
             entry: entry.title === '' ? entry.memo : entry.title,
           })}
           onClick={toggle}
-          className={`absolute bottom-0 left-1/2 h-4 w-10 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
+          className={`absolute bottom-0 left-1/2 h-6 w-11 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
         >
           <span className={`flex ${expanded ? '-rotate-90' : 'rotate-90'}`}>
             <ChevronIcon />
@@ -329,7 +314,7 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, standIn = false, footer }: EntryListProps): ReactNode {
+export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
@@ -347,6 +332,7 @@ export function EntryList({ entries, controls, heldOpen, standIn = false, footer
               accountTypes={accountTypes}
               held={heldOpen?.get(entry.id)}
               marked={!standIn}
+              accountHref={accountHref}
             />
           ))}
         </div>

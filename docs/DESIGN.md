@@ -1159,11 +1159,12 @@ The same in Entries and in Entry
 search. Its panel shows no `Entries` heading, which is visually hidden, not
 removed, so the region is still named `Entries`. A full-width `border`
 hairline parts each Entry from the one above; the first has none and starts
-4px below the panel's padding. Each Entry is padded 16px above and below and
-reaches the panel's edges, as `PANEL_BLEED` does, and under the pointer it is
-tinted `surface-hover`. The list lays itself out by its own width, not the
-window's: the `list` container width, 40rem of the list, decides how an
-Entry's top and its lines are laid out, and no viewport breakpoint does. Above
+4px below the panel's padding. Each Entry is padded 16px above and below, but
+24px below when it can expand and is under 40rem, and reaches the panel's
+edges, as `PANEL_BLEED` does, and under the pointer it is tinted
+`surface-hover`. The list lays itself out by its own width, not the window's:
+the `list` container width, 40rem of the list, decides how an Entry's top and
+its lines are laid out, and no viewport breakpoint does. Above
 its lines an Entry shows the date in `date` and `text-muted`, the Title, when
 it has one, semibold in `text`, the memo Regular in `text-muted`, the Entry's
 total in `figure`, medium, and the row actions. From 40rem these are one row:
@@ -1185,16 +1186,18 @@ equal columns, Debit left, each over its Side's 1.5px rule, Credit's behind a
 `border` hairline and 8px in from it, and each line shows its Tile, name and
 arrow but neither its amount nor the Side's name, both kept for assistive
 technology only. An Entry with more than one line on a Side expands to the
-detailed layout and collapses back. Its chevron, a button holding a 16px
-chevron in `text-muted`, `text` under the pointer, sits centred in the
-Entry's 16px bottom padding, adding no height, pointing down while collapsed
-and up while expanded; it carries `aria-expanded` and is named for the action
-and the Entry, by its date and its Title, or its memo when it has none, as
-`Expand 2026-09-25 Payroll`. A click anywhere on such an Entry toggles it as
-well, and it shows the pointer cursor, but not a click on a button, a link or
-a form control, inside a dialog, or one ending a text selection; the chevron
-is the one keyboard stop. An Entry of one line per Side has no chevron and
-does not expand, and from 40rem nothing is compact and there is no chevron.
+detailed layout and collapses back, by its chevron alone: a click anywhere else
+on the Entry does nothing and the Entry shows no pointer cursor, though the
+`surface-hover` tint stays. The chevron, a button holding a 16px chevron in
+`text-muted`, `text` under the pointer, is 24px tall and 44px wide, centred in
+the Entry's bottom padding, which below 40rem is 24px for an Entry that
+expands, so it adds no height beyond that and overlaps no link; an Entry that
+does not expand keeps 16px. It points down while collapsed and up while
+expanded; it carries `aria-expanded` and is named for the action and the
+Entry, by its date and its Title, or its memo when it has none, as
+`Expand 2026-09-25 Payroll`, and it is the one keyboard stop. An Entry of one
+line per Side has no chevron and does not expand, and from 40rem nothing is
+compact and there is no chevron.
 Several Entries may be expanded at once. The state lives in the page for its
 lifetime alone: a width change keeps it, and a reload, a revisit or a new
 Entry search starts every Entry compact. The change moves, as a view
@@ -1215,6 +1218,11 @@ with no word, no Side colour and no red or green; tile and arrow sit level
 with the name's first line when it wraps. The arrow is hidden from assistive
 technology, and the line is named by one message joining the Account's name,
 its type's name and the direction, as `Mortgage, Liabilities, Decrease`.
+On the Entry log and in Entry search each line's Tile, name and arrow are one
+link to the Entry search for that Account alone, with no range, Title or memo
+even from a search that had them, set as the report tables' Account links are
+and named by that same message; the landing previews show plain names. Tab
+reaches Edit, Delete, the Debit links, the Credit links, then the chevron.
 There is no shared header row: the first Entry's Side names are
 the table's `Debit` and `Credit` column headers, visually hidden while it is
 compact, and every later Entry's are hidden from assistive technology.
@@ -1414,7 +1422,8 @@ nothing, and focus returns to the button that opened the edit.
 
 `accent-text`, underlined, and `accent-text-hover` under the
 pointer, except an Account's name in the report tables, which "Income
-statement tables" describes.
+statement tables" describes, and in the Entries list, which "Entries list"
+sets the same way.
 
 ### Input
 

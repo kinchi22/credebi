@@ -101,10 +101,10 @@ export const lineOf = (entry: Locator, shown: ShownLine): Locator =>
 export const nameIn = (entry: Locator, shown: ShownLine): Locator =>
   lineOf(entry, shown).getByText(shown.name, { exact: true });
 
-const amountIn = (entry: Locator, shown: ShownLine): Locator =>
+export const amountIn = (entry: Locator, shown: ShownLine): Locator =>
   lineOf(entry, shown).getByText(shown.amount, { exact: true });
 
-const sideName = (entry: Locator, side: Side): Locator => entry.getByText(side, { exact: true });
+export const sideName = (entry: Locator, side: Side): Locator => entry.getByText(side, { exact: true });
 
 const firstShown = (scope: Locator): Locator => scope.filter({ visible: true }).first();
 
@@ -304,12 +304,12 @@ const isFocused = async (locator: Locator): Promise<boolean> =>
 
 export async function tabToChevronPassingOver(page: Page, entry: Locator, target: Locator): Promise<void> {
   await expect(target).toBeVisible();
-  const stops = [editButton(entry), deleteButton(entry), target];
+  const stops = [editButton(entry), deleteButton(entry), target, ...(await entry.getByRole('link').all())];
   for (let press = 0; press < 120 && !(await isFocused(target)); press += 1) {
     await page.keyboard.press('Tab');
     if ((await entry.locator(':focus').count()) > 0 || (await isFocused(entry))) {
       const focused = await Promise.all(stops.map(isFocused));
-      expect(focused.includes(true), 'focus inside an Entry lands only on Edit, Delete or the chevron').toBe(true);
+      expect(focused.includes(true), 'focus inside an Entry lands only on Edit, Delete, an Account link or the chevron').toBe(true);
     }
   }
   await expect(target).toBeFocused();
