@@ -11,6 +11,9 @@
 # shared one. A pull request restores and never saves. Several shards saving at
 # once is fine: the first wins and the rest log a warning.
 #
+# Why one `browsers` input feeds the key and every install: the cached set and
+# the installed set cannot drift apart.
+#
 # Why the key holds ImageOS and ImageVersion: the `.deb` files are the ones
 # that image's package index resolved, so a new image must not reuse them. The
 # Playwright version comes from the CLI, not a lockfile hash, because it alone
@@ -21,20 +24,27 @@
 name: Install Playwright browsers
 description: Installs chromium and webkit and their system packages from a cache, falling back to the mirror.
 
-outputs:
-  cache-hit:
-    description: Whether the cache entry was restored.
-    value: ${{ steps.restore.outputs.cache-hit }}
+inputs:
+  browsers:
+    description: Space-separated Playwright browsers to install.
+    default: chromium webkit
 
 runs:
   using: composite
   steps:
-    - name: Compute the cache key
+    - name: Compute the cache key and who saves
       id: key
       shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
       run: |
         version="$(pnpm exec playwright --version | awk '{print $NF}')"
-        echo "key=playwright-${RUNNER_ARCH}-${ImageOS}-${ImageVersion}-${version}-chromium-webkit" >> "$GITHUB_OUTPUT"
+        echo "key=playwright-${RUNNER_ARCH}-${ImageOS}-${ImageVersion}-${version}-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
+        if [ "$GITHUB_EVENT_NAME" = push ] && { [ "$GITHUB_REF" = refs/heads/main ] || [[ "$GITHUB_REF" == refs/heads/milestone/* ]]; }; then
+          echo "saves=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "saves=false" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Restore the Playwright cache
       id: restore
@@ -45,54 +55,47 @@ runs:
           ~/.cache/playwright-debs
         key: ${{ steps.key.outputs.key }}
 
-    - name: Install system packages from the cache
-      id: from-cache
-      if: ${{ steps.restore.outputs.cache-hit == 'true' }}
+    - name: Install the system packages
+      id: packages
       shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+        HIT: ${{ steps.restore.outputs.cache-hit }}
+        SAVES: ${{ steps.key.outputs.saves }}
       run: |
-        if sudo dpkg -i "$HOME"/.cache/playwright-debs/*.deb; then
-          echo "installed=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "::warning::dpkg could not install the cached packages; falling back to the mirror"
-          echo "installed=false" >> "$GITHUB_OUTPUT"
-        fi
-
-    - name: Install from the mirror after a failed cache install
-      if: ${{ steps.from-cache.outputs.installed == 'false' }}
-      shell: bash
-      run: pnpm exec playwright install --with-deps chromium webkit
-
-    - name: Install from the mirror on a pull request miss
-      if: ${{ steps.restore.outputs.cache-hit != 'true' && !(github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/milestone/'))) }}
-      shell: bash
-      run: pnpm exec playwright install --with-deps chromium webkit
-
-    - name: Download the system packages on a push miss
-      id: download
-      if: ${{ steps.restore.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/milestone/')) }}
-      shell: bash
-      run: |
-        sudo apt-get update
-        packages="$(pnpm exec playwright install-deps --dry-run chromium webkit | awk '/^  [^ ]/ {print $1}')" || true
-        if [ -z "$packages" ]; then
-          echo "::warning::install-deps --dry-run listed no packages; installing from the mirror without saving"
-          pnpm exec playwright install --with-deps chromium webkit
-          echo "saved=false" >> "$GITHUB_OUTPUT"
+        dir="$HOME/.cache/playwright-debs"
+        fallback() {
+          sudo apt-get -f install -y || true
+          echo "::warning::$1; falling back to the mirror"
+          pnpm exec playwright install --with-deps $BROWSERS
+        }
+        if [ "$HIT" != true ] && [ "$SAVES" != true ]; then
+          pnpm exec playwright install --with-deps $BROWSERS
           exit 0
         fi
-        # shellcheck disable=SC2086
-        sudo apt-get install --download-only -y --no-install-recommends $packages
-        mkdir -p "$HOME/.cache/playwright-debs"
-        cp /var/cache/apt/archives/*.deb "$HOME/.cache/playwright-debs/"
-        sudo dpkg -i "$HOME"/.cache/playwright-debs/*.deb
-        echo "saved=true" >> "$GITHUB_OUTPUT"
+        if [ "$HIT" != true ]; then
+          sudo apt-get update
+          packages="$(pnpm exec playwright install-deps --dry-run $BROWSERS | awk '/^  [^ ]/ {print $1}')" || true
+          mkdir -p "$dir/partial"
+          if [ -z "$packages" ] || ! sudo apt-get install --download-only -y --no-install-recommends -o Dir::Cache::archives="$dir" $packages; then
+            fallback "the system packages could not be downloaded"
+            exit 0
+          fi
+        fi
+        if sudo dpkg -i "$dir"/*.deb; then
+          [ "$HIT" = true ] || echo "save=true" >> "$GITHUB_OUTPUT"
+        else
+          fallback "dpkg could not install the packages"
+        fi
 
     - name: Install the browsers
       shell: bash
-      run: pnpm exec playwright install chromium webkit
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: pnpm exec playwright install $BROWSERS
 
     - name: Save the Playwright cache
-      if: ${{ steps.download.outputs.saved == 'true' }}
+      if: ${{ steps.packages.outputs.save == 'true' }}
       uses: actions/cache/save@v6.1.0
       with:
         path: |

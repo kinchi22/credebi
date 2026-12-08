@@ -7,6 +7,8 @@ import { asText, evaluate, interpolate, jobBlock, MARKDOWN_ONLY, stepNamed, step
 
 const ci = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
 
+const playwrightInstall = readFileSync(path.join(REPO_ROOT, '.github', 'actions', 'playwright-install', 'action.yml'), 'utf8');
+
 const plan = jobBlock(ci, 'liveness-plan');
 const fixtures = jobBlock(ci, 'liveness-fixtures');
 const shard = jobBlock(ci, 'liveness-shard');
@@ -145,6 +147,10 @@ describe('the Gate liveness jobs', () => {
     expect(stepNamed(shardSteps, 'Install Playwright browsers')).toMatch(
       /uses: \.\/\.github\/actions\/playwright-install$/m,
     );
+    expect(stepNamed(shardSteps, 'Install Playwright browsers')).not.toContain('with:');
+    expect(playwrightInstall).toMatch(/\n {2}browsers:\n(?: {4}.+\n)*? {4}default: chromium webkit\n/);
+    expect(playwrightInstall).not.toMatch(/playwright install[^\n]*\b(chromium|webkit)\b/);
+    expect(playwrightInstall.match(/playwright install[^\n]*\$BROWSERS/g)).toHaveLength(4);
     expect(fixtures).toContain('if: ${{ !cancelled() }}\n');
     expect(probes).toHaveLength(4);
     expect(fixtures).toContain('needs: classify\n');
