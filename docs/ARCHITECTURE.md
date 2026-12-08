@@ -288,6 +288,13 @@ is present but empty, malformed or repeated is refused on the render path.
 Pressing Search or Show puts the range or day into the query, and from there the
 page reads it on the render path as above.
 
+The lists that load a page at a time are the other exception: the Entry log
+loads and rereads through the Server Actions `loadEntryLog` and
+`rereadEntryLog`, and Entry search through `loadSearchPage` and
+`rereadSearchPage`. Each parses its cursor and, for Entry search, its Search
+criteria, calls `entries.log` or `entries.search`, and answers loaded or failed
+to the shared paged list.
+
 A date preset is the same `GET`. The browser computes each preset's range from
 its own day with the preset functions of `@repo/core/entries`, and choosing one
 fills From and To and submits the form, so the range lands in the query exactly

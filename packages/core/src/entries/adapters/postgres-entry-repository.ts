@@ -43,7 +43,7 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
-import { type EntryLogWindow, type SearchCursor, type SearchWindow } from '../domain/entry-log';
+import { type EntryLogWindow, type SearchWindow } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
 import { type SearchCriteria } from '../domain/search-criteria';
@@ -342,23 +342,20 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
           'entries.search_failed',
           limit,
         );
-      const keyset = (cursor: SearchCursor, inclusive: boolean): SQL | undefined => {
-        const tie = inclusive ? gte : lt;
-        return or(
-          lt(schema.entries.entryDate, cursor.entryDate),
-          and(
-            eq(schema.entries.entryDate, cursor.entryDate),
-            or(
-              lt(schema.entries.createdAt, cursor.createdAt),
-              and(eq(schema.entries.createdAt, cursor.createdAt), tie(schema.entries.id, cursor.id)),
-            ),
-          ),
-        );
-      };
       return readWindow(
         window,
         {
-          olderThan: (cursor) => keyset(cursor, false),
+          olderThan: (cursor) =>
+            or(
+              lt(schema.entries.entryDate, cursor.entryDate),
+              and(
+                eq(schema.entries.entryDate, cursor.entryDate),
+                or(
+                  lt(schema.entries.createdAt, cursor.createdAt),
+                  and(eq(schema.entries.createdAt, cursor.createdAt), lt(schema.entries.id, cursor.id)),
+                ),
+              ),
+            ),
           through: (cursor) =>
             or(
               gt(schema.entries.entryDate, cursor.entryDate),

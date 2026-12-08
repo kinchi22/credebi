@@ -1,7 +1,7 @@
 import { ok, type DomainError, type PagedListEnd, type Result } from '@repo/contracts';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry } from '../domain/entry';
-import { LOG_LIMIT, LOG_PAGE, pagedListEnd, type EntryLogCursor } from '../domain/entry-log';
+import { LOG_LIMIT, LOG_PAGE, pagedListEnd, pageWindow, type EntryLogCursor, type PageRequest } from '../domain/entry-log';
 import { type EntryRepository } from '../ports/entry-repository';
 
 export type GetEntryLogDependencies = {
@@ -15,9 +15,7 @@ export type EntryLogPage = {
 
 export type GetEntryLog = (
   auth: AuthContext,
-  input?:
-    | { readonly after?: EntryLogCursor; readonly shown?: number }
-    | { readonly through: EntryLogCursor },
+  input?: PageRequest<EntryLogCursor>,
 ) => Promise<Result<EntryLogPage, DomainError>>;
 
 export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntryLog {
@@ -26,14 +24,8 @@ export function createGetEntryLog({ entries }: GetEntryLogDependencies): GetEntr
     if (!userId.ok) {
       return userId;
     }
-    const shown = input !== undefined && 'shown' in input ? (input.shown ?? 0) : 0;
-    const read =
-      input !== undefined && 'through' in input
-        ? await entries.entryLog(userId.value, { through: input.through, count: LOG_LIMIT })
-        : await entries.entryLog(userId.value, {
-            ...(input?.after === undefined ? {} : { after: input.after }),
-            count: Math.max(0, Math.min(LOG_PAGE, LOG_LIMIT - shown)),
-          });
+    const { window, shown } = pageWindow(input, { page: LOG_PAGE, limit: LOG_LIMIT });
+    const read = await entries.entryLog(userId.value, window);
     if (!read.ok) {
       return read;
     }

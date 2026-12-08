@@ -4,6 +4,8 @@ import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry } from '../domain/entry';
 import {
   pagedListEnd,
+  pageWindow,
+  type PageRequest,
   SEARCH_PAGE,
   SEARCH_RESULT_LIMIT,
   type SearchCursor,
@@ -25,9 +27,7 @@ export type EntrySearchPage = {
 export type GetEntrySearch = (
   auth: AuthContext,
   criteria: SearchCriteriaDraft,
-  window?:
-    | { readonly after?: SearchCursor; readonly shown?: number }
-    | { readonly through: SearchCursor },
+  window?: PageRequest<SearchCursor>,
 ) => Promise<Result<EntrySearchPage, DomainError>>;
 
 export function createGetEntrySearch({
@@ -43,17 +43,11 @@ export function createGetEntrySearch({
     if (!criteria.ok) {
       return criteria;
     }
-    const shown = window !== undefined && 'shown' in window ? (window.shown ?? 0) : 0;
-    const read =
-      window !== undefined && 'through' in window
-        ? await entries.search(userId.value, criteria.value, {
-            through: window.through,
-            count: SEARCH_RESULT_LIMIT,
-          })
-        : await entries.search(userId.value, criteria.value, {
-            ...(window?.after === undefined ? {} : { after: window.after }),
-            count: Math.max(0, Math.min(SEARCH_PAGE, SEARCH_RESULT_LIMIT - shown)),
-          });
+    const { window: page, shown } = pageWindow(window, {
+      page: SEARCH_PAGE,
+      limit: SEARCH_RESULT_LIMIT,
+    });
+    const read = await entries.search(userId.value, criteria.value, page);
     if (!read.ok) {
       return read;
     }
