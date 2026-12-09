@@ -17,7 +17,7 @@
 #   packages/db/src/hand-written-constraints.sql
 #                         the constraints the migrations create by hand that
 #                         schema.ts cannot express. `pnpm db:constraints`
-#                         applies it to the reference database, so changing it
+#                         applies it to the pushed database, so changing it
 #                         changes what the migrations are held to.
 #   .github/              the gates, and this file. Both are what make
 #                         everything above enforceable rather than stated.

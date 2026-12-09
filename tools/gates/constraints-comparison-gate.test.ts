@@ -113,6 +113,22 @@ describe('compareConstraintSets', () => {
     ]);
   });
 
+  it('names a NOT NULL constraint added NOT VALID', () => {
+    const notNull = (valid: boolean): TableConstraint => ({
+      table: 'entries',
+      name: 'entries_id_not_null',
+      kind: 'not null',
+      definition: valid ? 'NOT NULL id' : 'NOT NULL id NOT VALID',
+      valid,
+    });
+    const declared = set({ constraints: [...set().constraints, notNull(true)] });
+    const migrated = set({ constraints: [...set().constraints, notNull(false)] });
+    expect(compareConstraintSets(migrated, declared)).toEqual([
+      'entries: not null "entries_id_not_null" is defined differently; the migrations give NOT NULL id NOT VALID, schema.ts declares NOT NULL id',
+      'entries: not null "entries_id_not_null" is not valid in the migrated database',
+    ]);
+  });
+
   it('names a column that lost NOT NULL', () => {
     const migrated = set({
       columns: [

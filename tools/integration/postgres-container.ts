@@ -13,16 +13,19 @@ export const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 
 type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
 
-export const psql = (
+export const psqlIn = (
   started: StartedPostgreSqlContainer,
+  database: string,
   ...args: readonly string[]
-): Promise<ExecResult> =>
-  started.exec(['psql', '-U', started.getUsername(), '-d', started.getDatabase(), '-At', ...args]);
+): Promise<ExecResult> => started.exec(['psql', '-U', started.getUsername(), '-d', database, '-At', ...args]);
+
+export const psql = (started: StartedPostgreSqlContainer, ...args: readonly string[]): Promise<ExecResult> =>
+  psqlIn(started, started.getDatabase(), ...args);
 
 export const queryOf =
-  (started: StartedPostgreSqlContainer) =>
+  (started: StartedPostgreSqlContainer, database: string = started.getDatabase()) =>
   async (sql: string): Promise<string> => {
-    const result = await psql(started, '-c', sql);
+    const result = await psqlIn(started, database, '-c', sql);
     if (result.exitCode !== 0) throw new Error(result.output);
     return result.output.trim();
   };
@@ -60,6 +63,15 @@ export const withExtras = (source: string, extra: readonly string[], scratch: st
 
 let container: StartedPostgreSqlContainer | undefined;
 
+const drizzleKit = (databasePackage: string): string =>
+  path.join(databasePackage, 'node_modules', 'drizzle-kit', 'bin.cjs');
+
+const writeDrizzleConfig = (scratch: string, config: Record<string, unknown>): string => {
+  const file = path.join(scratch, 'drizzle.config.mjs');
+  writeFileSync(file, `export default ${JSON.stringify({ dialect: 'postgresql', ...config })};\n`);
+  return file;
+};
+
 export function runMigrations(
   databaseUrl: string,
   databasePackage: string = DB_PACKAGE,
@@ -67,24 +79,31 @@ export function runMigrations(
 ): GateRun {
   return runGate(
     process.execPath,
-    [
-      path.join(databasePackage, 'node_modules', 'drizzle-kit', 'bin.cjs'),
-      'migrate',
-      ...(config === undefined ? [] : ['--config', config]),
-    ],
+    [drizzleKit(databasePackage), 'migrate', ...(config === undefined ? [] : ['--config', config])],
     databasePackage,
     { ...process.env, DATABASE_URL: databaseUrl },
   );
 }
 
-export const migrateFolder = (databaseUrl: string, folder: string, scratch: string): GateRun => {
-  const config = path.join(scratch, 'drizzle.config.mjs');
-  writeFileSync(
-    config,
-    `export default ${JSON.stringify({ dialect: 'postgresql', out: folder, dbCredentials: { url: databaseUrl } })};\n`,
+export const migrateFolder = (databaseUrl: string, folder: string, scratch: string): GateRun =>
+  runMigrations(
+    databaseUrl,
+    DB_PACKAGE,
+    writeDrizzleConfig(scratch, { out: folder, dbCredentials: { url: databaseUrl } }),
   );
-  return runMigrations(databaseUrl, DB_PACKAGE, config);
-};
+
+export const pushSchema = (databaseUrl: string, schema: string, scratch: string): GateRun =>
+  runGate(
+    process.execPath,
+    [
+      drizzleKit(DB_PACKAGE),
+      'push',
+      '--config',
+      writeDrizzleConfig(scratch, { schema, dbCredentials: { url: databaseUrl } }),
+      '--force',
+    ],
+    DB_PACKAGE,
+  );
 
 function migrate(databaseUrl: string): void {
   const result = runMigrations(databaseUrl);

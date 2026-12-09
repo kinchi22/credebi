@@ -1,4 +1,4 @@
-export type ConstraintKind = 'primary key' | 'foreign key' | 'unique' | 'check' | 'exclusion' | 'trigger';
+export type ConstraintKind = 'primary key' | 'foreign key' | 'unique' | 'check' | 'exclusion' | 'not null' | 'constraint trigger';
 
 export type TableConstraint = {
   readonly table: string;
@@ -105,45 +105,6 @@ export function compareConstraintSets(migrated: ConstraintSet, declared: Constra
     ...compareNamed<TableIndex>(() => 'index', migrated.indexes, declared.indexes),
   ];
 }
-
-export const CATALOG_QUERY = `
-select json_build_object(
-  'constraints', (
-    select coalesce(json_agg(json_build_object(
-      'table', t.relname,
-      'name', c.conname,
-      'kind', case c.contype
-        when 'p' then 'primary key' when 'f' then 'foreign key' when 'u' then 'unique'
-        when 'c' then 'check' when 'x' then 'exclusion' else 'trigger' end,
-      'definition', pg_get_constraintdef(c.oid),
-      'valid', c.convalidated) order by t.relname, c.conname), '[]'::json)
-    from pg_constraint c
-    join pg_class t on t.oid = c.conrelid
-    join pg_namespace n on n.oid = t.relnamespace
-    where n.nspname = 'public' and c.contype <> 'n'),
-  'columns', (
-    select coalesce(json_agg(json_build_object(
-      'table', t.relname, 'column', a.attname, 'notNull', a.attnotnull)
-      order by t.relname, a.attname), '[]'::json)
-    from pg_attribute a
-    join pg_class t on t.oid = a.attrelid
-    join pg_namespace n on n.oid = t.relnamespace
-    where n.nspname = 'public' and t.relkind = 'r' and a.attnum > 0 and not a.attisdropped),
-  'indexes', (
-    select coalesce(json_agg(json_build_object(
-      'table', t.relname,
-      'name', ic.relname,
-      'definition', pg_get_indexdef(i.indexrelid),
-      'valid', i.indisvalid) order by t.relname, ic.relname), '[]'::json)
-    from pg_index i
-    join pg_class ic on ic.oid = i.indexrelid
-    join pg_class t on t.oid = i.indrelid
-    join pg_namespace n on n.oid = t.relnamespace
-    where n.nspname = 'public'
-      and not exists (
-        select 1 from pg_constraint k
-        where k.conindid = i.indexrelid and k.contype in ('p', 'u', 'x')))
-)`;
 
 export function parseConstraintSet(text: string): ConstraintSet {
   const parsed: unknown = JSON.parse(text);
