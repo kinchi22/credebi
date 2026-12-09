@@ -276,8 +276,8 @@ gh api repos/{owner}/{repo}/issues/<feature>/sub_issues
 # Blocking: <task> is blocked by <blocker>
 gh api -X POST repos/{owner}/{repo}/issues/<task>/dependencies/blocked_by -F issue_id=<blocker-db-id>
 gh api repos/{owner}/{repo}/issues/<task>/dependencies/blocked_by
-
 ```
 
 The **frontier** of a Feature is its sub-issues that are open, in Ready, with no
-assignee and no open blocker.
+assignee, since an assignee reserves a Task for that person, and no open
+blocker.
