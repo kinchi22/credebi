@@ -10,10 +10,15 @@
 # Driver against the Feature. A later change to e2e/ on a milestone is a Spec
 # correction, which the `Spec correction` check holds for the owner. ADR-0038.
 #
-# Four paths, each here for its own reason:
+# Five paths, each here for its own reason:
 #
 #   packages/db/drizzle/  applied migrations: the one change a later fix
 #                         cannot undo.
+#   packages/db/src/hand-written-constraints.sql
+#                         the constraints the migrations create by hand that
+#                         schema.ts cannot express. `pnpm db:constraints`
+#                         applies it to the pushed database, so changing it
+#                         changes what the migrations are held to.
 #   .github/              the gates, and this file. Both are what make
 #                         everything above enforceable rather than stated.
 #   stryker.config.ts     the coverage floor. Its `!` lines take files out of
@@ -27,6 +32,7 @@
 #                         writing, and it needs the owner's eye. ADR-0034.
 
 /packages/db/drizzle/      @kinchi22
+/packages/db/src/hand-written-constraints.sql  @kinchi22
 /.github/                  @kinchi22
 /stryker.config.ts         @kinchi22
 /tolerated-mutants.json    @kinchi22

@@ -119,6 +119,7 @@ describe('the Gate liveness jobs', () => {
       'Mutation threshold fixture',
       'Migration drift fixture',
       'Migration upgrade fixture',
+      'Migration constraints fixture',
     ]);
     expect(fixtures).not.toContain('playwright');
   });
@@ -152,7 +153,7 @@ describe('the Gate liveness jobs', () => {
     expect(playwrightInstall).not.toMatch(/playwright install[^\n]*\b(chromium|webkit)\b/);
     expect(playwrightInstall.match(/playwright install[^\n]*\$BROWSERS/g)).toHaveLength(4);
     expect(fixtures).toContain('if: ${{ !cancelled() }}\n');
-    expect(probes).toHaveLength(4);
+    expect(probes).toHaveLength(5);
     expect(fixtures).toContain('needs: classify\n');
     expect(shard).toContain('needs: [classify,');
     expect(union).toContain('needs: [classify,');
