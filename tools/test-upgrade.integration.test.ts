@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ const COMMAND = path.join(REPO_ROOT, 'tools', 'test-upgrade.ts');
 const FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-not-null-column.sql');
 const DELETING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-deletes-entry-lines.sql');
 const UNBALANCING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-unbalances-entry.sql');
+const MOVING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-moves-balances.sql');
 const UPGRADE_TIMEOUT = 600_000;
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-upgrade-test-'));
@@ -116,6 +117,55 @@ describe('pnpm test:upgrade', () => {
       expect(outcome.output).toContain('at the entry balance step');
       expect(outcome.output).not.toContain('at the comparison step');
       expect(outcome.output).toMatch(/Entry [0-9a-f-]+ of Seed User seed-\w+(-\w+)*-(en|ko|ja) is Unbalanced: debits \d+, credits \d+\./);
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'fails a declared change of both lines of an Entry, naming the Seed User, the Account and both balances',
+    () => {
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', MOVING_FIXTURE);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('at the balances step');
+      expect(outcome.output).not.toContain('at the comparison step');
+      expect(outcome.output).not.toContain('at the entry balance step');
+      expect(outcome.output).toMatch(
+        /Seed User seed-\w+(-\w+)*-(en|ko|ja), Account .+ \([0-9a-f-]+\): balance before -?\d+, after -?\d+/,
+      );
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'lets a declared change of balances pass and summarises it',
+    () => {
+      const dir = mkdtempSync(path.join(scratch, 'declared-'));
+      writeFileSync(path.join(dir, 'moves.sql'), readFileSync(MOVING_FIXTURE, 'utf8'));
+      writeFileSync(
+        path.join(dir, 'moves.json'),
+        JSON.stringify({ changesBalances: true, tables: { entry_lines: { changeColumns: ['amount'] } } }),
+      );
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', path.join(dir, 'moves.sql'));
+
+      expect(outcome.output).toMatch(/balance before -?\d+, after -?\d+ \(declared by \d+_moves\)/);
+      expect(outcome.output).toContain('Migration upgrade passed');
+      expect(outcome.status).toBe(0);
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'passes equal Account balances and Net worth of the base and the head',
+    () => {
+      const clean = path.join(scratch, '9997_equal_balances.sql');
+      writeFileSync(clean, 'ALTER TABLE "entries" ADD COLUMN "equal_probe" text;\n');
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean);
+
+      expect(outcome.output).toContain('balances: ok');
+      expect(outcome.status).toBe(0);
     },
     UPGRADE_TIMEOUT,
   );

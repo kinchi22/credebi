@@ -48,7 +48,7 @@ export type SectionScope = {
 
 const NO_SUMS = { debit: MONEY_ZERO, credit: MONEY_ZERO };
 
-function balanceOf(
+export function accountBalanceOf(
   accountType: AccountType,
   { debit, credit }: Pick<AccountSums, 'debit' | 'credit'>,
 ): Result<Money, DomainError> {
@@ -65,7 +65,7 @@ function accountRows(
   for (const account of accounts) {
     const named = sums.get(account.id);
     if (account.accountType === accountType && includes(account, named)) {
-      const total = balanceOf(accountType, named ?? NO_SUMS);
+      const total = accountBalanceOf(accountType, named ?? NO_SUMS);
       if (!total.ok) {
         return total;
       }

@@ -86,6 +86,7 @@ the test-collection gate excludes this directory too.
 | `migration/upgrade-not-null-column.sql`     | migration upgrade (`pnpm verify:gates:upgrade`) |
 | `migration/upgrade-deletes-entry-lines.sql` | migration upgrade, comparison of rows (`pnpm verify:gates:upgrade`) |
 | `migration/upgrade-unbalances-entry.sql` and its declaration `.json` | migration upgrade, every Entry stays Balanced (`pnpm verify:gates:upgrade`) |
+| `migration/upgrade-moves-balances.sql` and its declaration `.json` | migration upgrade, Account balances and Net worth (`pnpm verify:gates:upgrade`) |
 | `e2e-liveness/no-assertions.spec.ts`        | E2E liveness (passes against an empty page) |
 | `e2e-liveness/browser-failure.spec.ts`      | E2E liveness (browser never launches)       |
 | `e2e-projects/tagged.spec.ts`               | Playwright projects (listed in mobile WebKit as well as Chromium) |

@@ -306,7 +306,7 @@ describe('columnsOf', () => {
   });
 });
 
-const declare = (tag: string, tables: Declaration['tables']): Declaration => ({ tag, tables });
+const declare = (tag: string, tables: Declaration['tables']): Declaration => ({ tag, changesBalances: false, tables });
 
 const only = (table: string, allowed: Partial<Declaration['tables'][string]>): Declaration['tables'] => ({
   [table]: { addRows: false, removeRows: false, changeColumns: [], ...allowed },
@@ -462,9 +462,31 @@ describe('readDeclarations', () => {
 
     expect(declared.problems).toEqual([]);
     expect(declared.declarations).toEqual([
-      { tag: '0018_b', tables: { accounts: { addRows: false, removeRows: true, changeColumns: [] } } },
-      { tag: '0019_c', tables: { entry_lines: { addRows: true, removeRows: false, changeColumns: ['amount'] } } },
+      { tag: '0018_b', changesBalances: false, tables: { accounts: { addRows: false, removeRows: true, changeColumns: [] } } },
+      { tag: '0019_c', changesBalances: false, tables: { entry_lines: { addRows: true, removeRows: false, changeColumns: ['amount'] } } },
     ]);
+  });
+
+  it('reads changesBalances, which is false when the declaration does not state it', () => {
+    const declared = readDeclarations(
+      [
+        file('0018_b.json', { tables: {}, changesBalances: true }),
+        file('0019_c.json', { tables: {} }),
+      ],
+      journal,
+      ['0018_b', '0019_c'],
+    );
+
+    expect(declared.declarations.map(({ tag, changesBalances }) => [tag, changesBalances])).toEqual([
+      ['0018_b', true],
+      ['0019_c', false],
+    ]);
+  });
+
+  it.each(['yes', 1, null, {}])('fails a changesBalances that is not a boolean: %j', (value) => {
+    const declared = readDeclarations([file('0018_b.json', { tables: {}, changesBalances: value })], journal, ['0018_b']);
+
+    expect(declared.problems).toEqual(['0018_b: the declaration has a changesBalances that is not a boolean.']);
   });
 
   it('leaves the declaration of a migration that is already applied out', () => {

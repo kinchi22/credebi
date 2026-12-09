@@ -9,7 +9,7 @@ const entry = (id: string, debits: number, credits: number) => ({
   credits,
 });
 
-const summary = (seedUsers: readonly unknown[], formatVersion: unknown = 1): string =>
+const summary = (seedUsers: readonly unknown[], formatVersion: unknown = 2): string =>
   JSON.stringify({ formatVersion, seedUsers });
 
 describe('checkEntryBalance', () => {
@@ -53,7 +53,7 @@ describe('checkEntryBalance', () => {
     ]);
   });
 
-  it.each([2, '1', null])('fails a format version it does not know: %s', (version) => {
+  it.each([1, 3, '2', null])('fails a format version it does not know: %s', (version) => {
     const problems = checkEntryBalance(summary([], version));
 
     expect(problems).toHaveLength(1);
@@ -66,7 +66,7 @@ describe('checkEntryBalance', () => {
   });
 
   it('fails an unknown format version before it reads the Entries', () => {
-    const books = summary([{ seedUser: 'seed-typical-en', entries: [entry('e1', 1, 2)] }], 2);
+    const books = summary([{ seedUser: 'seed-typical-en', entries: [entry('e1', 1, 2)] }], 3);
 
     expect(checkEntryBalance(books)).toHaveLength(1);
     expect(checkEntryBalance(books)[0]).not.toContain('e1');
@@ -77,17 +77,17 @@ describe('checkEntryBalance', () => {
   });
 
   it.each([
-    { formatVersion: 1 },
-    { formatVersion: 1, seedUsers: {} },
-    { formatVersion: 1, seedUsers: [{ seedUser: 'seed-typical-en' }] },
-    { formatVersion: 1, seedUsers: [{ entries: [] }] },
-    { formatVersion: 1, seedUsers: [7] },
-    { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e1', balanced: true, debits: 1 }] }] },
-    { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e1', balanced: 'yes', debits: 1, credits: 1 }] }] },
-    { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [{ entry: 1, balanced: true, debits: 1, credits: 1 }] }] },
-    { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e', balanced: true, debits: '1', credits: 1 }] }] },
-    { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e', balanced: true, debits: 1, credits: '1' }] }] },
-    { formatVersion: 1, seedUsers: [{ seedUser: 's', entries: [null] }] },
+    { formatVersion: 2 },
+    { formatVersion: 2, seedUsers: {} },
+    { formatVersion: 2, seedUsers: [{ seedUser: 'seed-typical-en' }] },
+    { formatVersion: 2, seedUsers: [{ entries: [] }] },
+    { formatVersion: 2, seedUsers: [7] },
+    { formatVersion: 2, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e1', balanced: true, debits: 1 }] }] },
+    { formatVersion: 2, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e1', balanced: 'yes', debits: 1, credits: 1 }] }] },
+    { formatVersion: 2, seedUsers: [{ seedUser: 's', entries: [{ entry: 1, balanced: true, debits: 1, credits: 1 }] }] },
+    { formatVersion: 2, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e', balanced: true, debits: '1', credits: 1 }] }] },
+    { formatVersion: 2, seedUsers: [{ seedUser: 's', entries: [{ entry: 'e', balanced: true, debits: 1, credits: '1' }] }] },
+    { formatVersion: 2, seedUsers: [{ seedUser: 's', entries: [null] }] },
   ])('fails a summary that does not list Entries as it should: %j', (body) => {
     expect(checkEntryBalance(JSON.stringify(body))).toEqual(['The summary does not list Seed Users with their Entries.']);
   });

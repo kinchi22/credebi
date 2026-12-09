@@ -291,7 +291,7 @@ const books = (step: BooksStep, status: number, output = ''): StepOutcome => ({
 });
 
 describe('summarize the books', () => {
-  it.each(['record before', 'record after', 'base snapshot', 'head snapshot', 'declarations', 'summary'] as const)(
+  it.each(['record before', 'record after', 'base snapshot', 'head snapshot', 'declarations', 'base summary', 'summary'] as const)(
     'fails a %s that could not be taken, naming the step and its error',
     (step) => {
       const report = summarize([base('seed', 0), books(step, 1, 'connection refused')]);
@@ -368,6 +368,40 @@ describe('summarize a declared change', () => {
     expect(report.passed).toBe(false);
     expect(report.text).toContain('at the declarations step');
     expect(report.text).toContain('0020_gone.json');
+  });
+});
+
+describe('summarize the Account balances and Net worth', () => {
+  it('fails a difference, naming the step and every difference, however many', () => {
+    const output = Array.from({ length: 40 }, (_, index) => `Seed User s, Account A${String(index)} (id): balance before 1, after 2`).join('\n');
+    const report = summarize([head('0018_x', 0), books('entry balance', 0), books('balances', 1, output)]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('at the balances step');
+    expect(report.text).toContain('The Account balances or Net worth changed');
+    expect(report.text).not.toContain('Unbalanced');
+    expect(report.text).toContain('Account A0 ');
+    expect(report.text).toContain('Account A39 ');
+  });
+
+  it('passes a declared difference and summarises it', () => {
+    const covered = describeJudgement({
+      problems: [],
+      covered: ['Seed User s, Account Cash (id): balance before 1, after 2 (declared by 0018_x)'],
+      unused: [],
+    });
+
+    const report = summarize([head('0018_x', 0), books('balances', 0, covered)]);
+
+    expect(report.passed).toBe(true);
+    expect(report.text).toContain('balance before 1, after 2 (declared by 0018_x)');
+  });
+
+  it('passes and says so when the comparison was skipped', () => {
+    const report = summarize([head('0018_x', 0), books('balances', 0, 'Account balances and Net worth were not compared: the base commit has no db:summarize.')]);
+
+    expect(report.passed).toBe(true);
+    expect(report.text).toContain('not compared');
   });
 });
 
