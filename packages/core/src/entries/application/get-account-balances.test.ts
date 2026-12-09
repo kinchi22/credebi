@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOk, type AccountId, type EntryId, type Money, type UserId } from '@repo/contracts';
+import { domainError, err, isOk, type AccountId, type EntryId, type Money, type UserId } from '@repo/contracts';
 import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
 import { accountNames, type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT } from '../../auth/domain/auth-context';
@@ -149,5 +149,34 @@ describe('createGetAccountBalances', () => {
     const getAccountBalances = await books([]);
 
     expect(balancesOf(await getAccountBalances(SIGNED_OUT))).toBe('UNAUTHENTICATED');
+  });
+
+  it.each([
+    ['the chart of accounts', 'readChart'],
+    ['the Account totals', 'accountTotals'],
+  ] as const)('passes a failure to read %s through as the result', async (_what, failing) => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const held = inMemoryAccounts();
+    held.hold(ADA, CHART);
+    const stored = inMemoryEntries();
+    const getAccountBalances = createGetAccountBalances({
+      entries:
+        failing === 'accountTotals'
+          ? { ...stored.entries, accountTotals: () => Promise.resolve(err(down)) }
+          : stored.entries,
+      accounts:
+        failing === 'readChart' ? { ...held.accounts, readChart: () => Promise.resolve(err(down)) } : held.accounts,
+    });
+
+    expect(await getAccountBalances({ userId: ADA })).toEqual(err(down));
+  });
+
+  it('refuses balances beyond what an amount can hold', async () => {
+    const getAccountBalances = await books([
+      entry('2026-06-15', CASH, CAPITAL, Number.MAX_SAFE_INTEGER),
+      entry('2026-06-16', CASH, CAPITAL, Number.MAX_SAFE_INTEGER),
+    ]);
+
+    expect(balancesOf(await getAccountBalances({ userId: ADA }))).toBe('INVALID_INPUT');
   });
 });
