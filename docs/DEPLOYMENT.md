@@ -798,11 +798,15 @@ A Seed User is a User with an Identity of provider `test` whose subject starts
 `seed-`. The record of a run -- Scenario, version, seed, reference date and
 Language -- is kept in its `name`, written last.
 
-`pnpm db:summarize` reads the books of every Seed User in the database named by
-`DATABASE_URL` and prints a JSON summary with a `formatVersion`: per Entry,
-whether the domain finds it Balanced, with its debit and credit totals. It
-writes nothing. `pnpm test:upgrade` runs it after the pending migrations and
-fails on an Unbalanced Entry.
+`pnpm db:summarize --date <YYYY-MM-DD>` reads the books of every Seed User in the
+database named by `DATABASE_URL` and prints a JSON summary with a
+`formatVersion`: per Entry, whether the domain finds it Balanced, with its debit
+and credit totals; per Account, its Account balance; and the Net worth on the
+given date and on the latest day any Entry falls on. It writes nothing.
+`pnpm test:upgrade` runs it after the pending migrations and fails on an
+Unbalanced Entry, and runs it before them too, in the base commit's worktree, and
+fails when an Account balance or a Net worth differs and no pending migration's
+Data change declaration sets `changesBalances`.
 
 ## Authentication
 
