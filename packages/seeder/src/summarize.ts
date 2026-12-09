@@ -1,6 +1,6 @@
 import { summarizeMain } from './summary-main';
 
-process.exitCode = await summarizeMain(process.env, {
+process.exitCode = await summarizeMain(process.argv.slice(2), process.env, {
   out: (line) => {
     process.stdout.write(`${line}\n`);
   },

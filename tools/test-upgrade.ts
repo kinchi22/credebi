@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { compareBalances, SKIPPED_NOTE } from './balances-comparison.ts';
 import { checkEntryBalance } from './entry-balance.ts';
-import { columnsOf, judgeBooks, readDeclarations, type BookRecord } from './books-comparison.ts';
+import { columnsOf, judgeBooks, readDeclarations, type BookRecord, type Declaration } from './books-comparison.ts';
 import { takeRecord } from './books-records.ts';
 import { runGate, type GateRun } from './gates/run-gate.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
@@ -151,10 +152,33 @@ const declarationsOf = (pending: readonly string[], scratch: string) =>
     return declared.declarations;
   });
 
+const hasSummarize = (base: string): boolean => {
+  const parsed: unknown = JSON.parse(baseSource(base, 'package.json') || '{}');
+  const scripts: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'scripts') : undefined;
+  return typeof scripts === 'object' && scripts !== null && Reflect.has(scripts, 'db:summarize');
+};
+
+const summarizeIn = (folder: string, databaseUrl: string): GateRun =>
+  runGate('pnpm', ['--silent', 'db:summarize', '--date', UPGRADE_REFERENCE_DATE], folder, {
+    ...process.env,
+    DATABASE_URL: databaseUrl,
+  });
+
+type BaseSummary = { readonly summary: string | undefined };
+
+const baseSummaryOf = (checkout: string, base: string, databaseUrl: string) =>
+  taking<BaseSummary>('base summary', () => {
+    if (!hasSummarize(base)) return { summary: undefined };
+    const result = summarizeIn(checkout, databaseUrl);
+    if (result.status !== 0) throw new Error(combined(result));
+    return { summary: result.stdout };
+  });
+
 async function compareHalf(
   container: StartedPostgreSqlContainer,
   base: string,
   before: BookRecord,
+  baseSummary: BaseSummary,
   pending: readonly string[],
   scratch: string,
 ): Promise<readonly StepOutcome[]> {
@@ -174,21 +198,28 @@ async function compareHalf(
     declared.value,
   );
   const compared = books('comparison', judgement.problems.length === 0 ? 0 : 1, describeJudgement(judgement));
-  return compared.status === 0 ? [...settled, compared, ...balanceHalf(container)] : [...settled, compared];
+  return compared.status === 0 ? [...settled, compared, ...balanceHalf(container, baseSummary, declared.value)] : [...settled, compared];
 }
 
-function balanceHalf(container: StartedPostgreSqlContainer): readonly StepOutcome[] {
-  const summary = runGate('pnpm', ['--silent', 'db:summarize'], REPO_ROOT, {
-    ...process.env,
-    DATABASE_URL: container.getConnectionUri(),
-  });
+function balanceHalf(
+  container: StartedPostgreSqlContainer,
+  baseSummary: BaseSummary,
+  declarations: readonly Declaration[],
+): readonly StepOutcome[] {
+  const summary = summarizeIn(REPO_ROOT, container.getConnectionUri());
   console.log(`summary: ${summary.status === 0 ? 'ok' : 'failed'}`);
   if (summary.status !== 0) return [books('summary', summary.status, combined(summary))];
   const problems = checkEntryBalance(summary.stdout);
-  return [
-    books('summary', 0, ''),
-    books('entry balance', problems.length === 0 ? 0 : 1, problems.join('\n')),
-  ];
+  const settled = [books('summary', 0, ''), books('entry balance', problems.length === 0 ? 0 : 1, problems.join('\n'))];
+  if (problems.length > 0) return settled;
+  const compared = compareBalances(
+    baseSummary.summary,
+    summary.stdout,
+    declarations.filter((declaration) => declaration.changesBalances).map((declaration) => declaration.tag),
+  );
+  const described = compared.skipped ? SKIPPED_NOTE : describeJudgement(compared.judgement);
+  console.log(`balances: ${compared.skipped ? 'skipped' : compared.judgement.problems.length === 0 ? 'ok' : 'failed'}`);
+  return [...settled, books('balances', compared.judgement.problems.length === 0 ? 0 : 1, described)];
 }
 
 const LOG_IDLE_MILLISECONDS = 1500;
@@ -305,10 +336,13 @@ async function upgrade(requestedBase: string, extra: readonly string[]): Promise
       ? await taking('record before', () => takeRecord(queryOf(started)))
       : undefined;
     if (before !== undefined) outcomes.push(before.outcome);
-    if (before?.value !== undefined) {
+    const baseSummary =
+      before?.value === undefined ? undefined : await baseSummaryOf(checkout, base, started.getConnectionUri());
+    if (baseSummary !== undefined) outcomes.push(baseSummary.outcome);
+    if (before?.value !== undefined && baseSummary?.value !== undefined) {
       const applied = await headHalf(started, extra, scratch);
       outcomes.push(applied);
-      if (applied.status === 0) outcomes.push(...(await compareHalf(started, base, before.value, applied.half === 'head' ? applied.migrations : [], scratch)));
+      if (applied.status === 0) outcomes.push(...(await compareHalf(started, base, before.value, baseSummary.value, applied.half === 'head' ? applied.migrations : [], scratch)));
     }
     const report = summarize(outcomes);
     (report.passed ? console.log : console.error)(report.text);

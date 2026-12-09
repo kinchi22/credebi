@@ -1,6 +1,8 @@
 import { isRecord } from './verify-e2e-liveness.ts';
 
-const KNOWN_FORMAT_VERSIONS: readonly unknown[] = [1];
+export const KNOWN_FORMAT_VERSION = 2;
+
+const KNOWN_FORMAT_VERSIONS: readonly unknown[] = [KNOWN_FORMAT_VERSION];
 
 type Unbalanced = {
   readonly seedUser: string;

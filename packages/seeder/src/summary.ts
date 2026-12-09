@@ -1,4 +1,4 @@
-import { and, asc, eq, like } from 'drizzle-orm';
+import { and, asc, eq, like, sql } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -8,14 +8,22 @@ import {
   type Money,
   type Result,
   type Side,
+  type UserId,
 } from '@repo/contracts';
-import { balanceOf } from '@repo/core/entries';
+import { parseDay } from '@repo/core/accounts';
+import {
+  balanceOf,
+  createGetAccountBalances,
+  createGetAssetsAndLiabilities,
+  type AccountBalance,
+} from '@repo/core/entries';
 import { describeError, type Logger } from '@repo/core/logging';
 import { money } from '@repo/core/money';
+import { createPostgresAccountRepository, createPostgresEntryRepository } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
 import { SEED_SUBJECT_PREFIX } from './scenario';
 
-export const SUMMARY_FORMAT_VERSION = 1;
+export const SUMMARY_FORMAT_VERSION = 2;
 
 export type EntryBalance = {
   readonly entry: string;
@@ -24,9 +32,24 @@ export type EntryBalance = {
   readonly credits: number;
 };
 
+export type AccountBalanceSummary = {
+  readonly account: string;
+  readonly name: string;
+  readonly accountType: string;
+  readonly balance: number;
+};
+
+export type NetWorthOnDay = {
+  readonly day: string;
+  readonly amount: number;
+};
+
 export type SeedUserSummary = {
   readonly seedUser: string;
   readonly entries: readonly EntryBalance[];
+  readonly accounts: readonly AccountBalanceSummary[];
+  readonly netWorthOnReferenceDate: NetWorthOnDay;
+  readonly netWorthOnLatestDay: NetWorthOnDay | null;
 };
 
 export type BooksSummary = {
@@ -69,25 +92,80 @@ function balanceOfEntry(gathered: Gathered): EntryBalance {
   };
 }
 
-function summaryOf(gathered: readonly Gathered[]): BooksSummary {
-  const bySeedUser = new Map<string, EntryBalance[]>();
-  for (const each of gathered) {
-    const entries = bySeedUser.get(each.seedUser) ?? [];
-    entries.push(balanceOfEntry(each));
-    bySeedUser.set(each.seedUser, entries);
+type SeedUserRow = { readonly userId: UserId; readonly seedUser: string };
+
+type Books = {
+  readonly getAccountBalances: ReturnType<typeof createGetAccountBalances>;
+  readonly getAssetsAndLiabilities: ReturnType<typeof createGetAssetsAndLiabilities>;
+};
+
+const accountSummary = ({ account, name, accountType, balance }: AccountBalance): AccountBalanceSummary => ({
+  account,
+  name,
+  accountType,
+  balance,
+});
+
+async function netWorthOn(books: Books, userId: UserId, day: string): Promise<NetWorthOnDay> {
+  const report = await books.getAssetsAndLiabilities({ userId }, day);
+  if (!report.ok) {
+    throw new Unreadable(report.error.message);
+  }
+  return { day, amount: report.value.netWorth };
+}
+
+async function seedUserSummary(
+  books: Books,
+  referenceDate: string,
+  { userId, seedUser }: SeedUserRow,
+  entries: readonly EntryBalance[],
+  latestDay: string | null | undefined,
+): Promise<SeedUserSummary> {
+  const balances = await books.getAccountBalances({ userId });
+  if (!balances.ok) {
+    throw new Unreadable(balances.error.message);
   }
   return {
-    formatVersion: SUMMARY_FORMAT_VERSION,
-    seedUsers: [...bySeedUser].map(([seedUser, entries]) => ({ seedUser, entries })),
+    seedUser,
+    entries,
+    accounts: balances.value.map(accountSummary),
+    netWorthOnReferenceDate: await netWorthOn(books, userId, referenceDate),
+    netWorthOnLatestDay:
+      latestDay === null || latestDay === undefined ? null : await netWorthOn(books, userId, latestDay),
   };
 }
 
 export async function summarizeBooks(
   databaseUrl: string,
+  referenceDate: string,
   logger: Logger,
 ): Promise<Result<BooksSummary, DomainError>> {
+  const day = parseDay(referenceDate);
+  if (!day.ok) {
+    return day;
+  }
   const { database, close } = createDatabase(databaseUrl);
+  const entryRepository = createPostgresEntryRepository(databaseUrl, logger);
+  const accountRepository = createPostgresAccountRepository(databaseUrl, logger);
+  const books: Books = {
+    getAccountBalances: createGetAccountBalances({ entries: entryRepository, accounts: accountRepository }),
+    getAssetsAndLiabilities: createGetAssetsAndLiabilities({
+      entries: entryRepository,
+      accounts: accountRepository,
+    }),
+  };
   try {
+    const isSeedUser = and(
+      eq(schema.identities.provider, 'test'),
+      like(schema.identities.providerSubject, `${SEED_SUBJECT_PREFIX}%`),
+    );
+    const seedUsers: SeedUserRow[] = (
+      await database
+        .select({ userId: schema.identities.userId, seedUser: schema.identities.providerSubject })
+        .from(schema.identities)
+        .where(isSeedUser)
+        .orderBy(asc(schema.identities.providerSubject))
+    ).map((row) => ({ userId: row.userId as UserId, seedUser: row.seedUser }));
     const rows = await database
       .select({
         seedUser: schema.identities.providerSubject,
@@ -104,17 +182,23 @@ export async function summarizeBooks(
           eq(schema.entryLines.userId, schema.entries.userId),
         ),
       )
-      .where(
-        and(
-          eq(schema.identities.provider, 'test'),
-          like(schema.identities.providerSubject, `${SEED_SUBJECT_PREFIX}%`),
-        ),
-      )
+      .where(isSeedUser)
       .orderBy(
         asc(schema.identities.providerSubject),
         asc(schema.entries.id),
         asc(schema.entryLines.lineNumber),
       );
+    const latest = new Map(
+      (
+        await database
+          .select({
+            userId: schema.entries.userId,
+            day: sql<string | null>`max(${schema.entries.entryDate})`,
+          })
+          .from(schema.entries)
+          .groupBy(schema.entries.userId)
+      ).map((row) => [row.userId, row.day]),
+    );
     const gathered = new Map<string, Gathered>();
     for (const row of rows) {
       const key = `${row.seedUser}/${row.entry}`;
@@ -125,7 +209,23 @@ export async function summarizeBooks(
       }
       gathered.set(key, each);
     }
-    return ok(summaryOf([...gathered.values()]));
+    const entriesOf = new Map<string, EntryBalance[]>();
+    for (const each of gathered.values()) {
+      entriesOf.set(each.seedUser, [...(entriesOf.get(each.seedUser) ?? []), balanceOfEntry(each)]);
+    }
+    const summaries: SeedUserSummary[] = [];
+    for (const seedUser of seedUsers) {
+      summaries.push(
+        await seedUserSummary(
+          books,
+          day.value,
+          seedUser,
+          entriesOf.get(seedUser.seedUser) ?? [],
+          latest.get(seedUser.userId),
+        ),
+      );
+    }
+    return ok({ formatVersion: SUMMARY_FORMAT_VERSION, seedUsers: summaries });
   } catch (error) {
     if (error instanceof Unreadable) {
       return err(domainError('DEPENDENCY_UNAVAILABLE', error.message));
@@ -136,6 +236,6 @@ export async function summarizeBooks(
     );
     return err(domainError('DEPENDENCY_UNAVAILABLE', 'The books could not be summarised.'));
   } finally {
-    await close();
+    await Promise.all([close(), entryRepository.close(), accountRepository.close()]);
   }
 }

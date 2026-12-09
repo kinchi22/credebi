@@ -36,8 +36,10 @@ export type BooksStep =
   | 'head snapshot'
   | 'declarations'
   | 'comparison'
+  | 'base summary'
   | 'summary'
-  | 'entry balance';
+  | 'entry balance'
+  | 'balances';
 
 export type StepOutcome =
   | {
@@ -200,15 +202,17 @@ export function lastSnapshotName(journal: string): string {
   return `${last.tag.slice(0, 4)}_snapshot.json`;
 }
 
-const FULL_OUTPUT: ReadonlySet<BooksStep> = new Set(['comparison', 'declarations', 'entry balance']);
+const FULL_OUTPUT: ReadonlySet<BooksStep> = new Set(['comparison', 'declarations', 'entry balance', 'balances']);
+
+const BOOKS_HEADINGS: Partial<Record<BooksStep, string>> = {
+  'entry balance': 'The books hold an Unbalanced Entry, or could not be checked for one, at the entry balance step.',
+  balances: 'The Account balances or Net worth changed, or could not be compared, at the balances step.',
+};
 
 const describeFailure = (outcome: StepOutcome): string => {
   if (outcome.half === 'books') {
     const body = FULL_OUTPUT.has(outcome.step) ? outcome.output : tail(outcome.output);
-    const heading =
-      outcome.step === 'entry balance'
-        ? `The books hold an Unbalanced Entry, or could not be checked for one, at the ${outcome.step} step.`
-        : `The books changed or could not be compared, at the ${outcome.step} step.`;
+    const heading = BOOKS_HEADINGS[outcome.step] ?? `The books changed or could not be compared, at the ${outcome.step} step.`;
     return `${heading}\n${body}`;
   }
   if (outcome.half === 'base') {
@@ -222,6 +226,8 @@ const describeFailure = (outcome: StepOutcome): string => {
   return `${named}\n${tail(outcome.output)}`;
 };
 
+const NOTED: ReadonlySet<BooksStep> = new Set(['comparison', 'balances']);
+
 export function summarize(outcomes: readonly StepOutcome[]): Report {
   const failure = outcomes.find((outcome) => outcome.status !== 0);
   if (failure !== undefined) {
@@ -233,7 +239,7 @@ export function summarize(outcomes: readonly StepOutcome[]): Report {
       ? 'Migration upgrade passed: the base half succeeded and the head had no pending migration to apply.'
       : `Migration upgrade passed: applied ${migrations.join(', ')} to the seeded books.`;
   const notes = outcomes.flatMap((outcome) =>
-    outcome.half === 'books' && outcome.step === 'comparison' && outcome.output !== '' ? [outcome.output] : [],
+    outcome.half === 'books' && NOTED.has(outcome.step) && outcome.output !== '' ? [outcome.output] : [],
   );
   return { passed: true, text: [headline, ...notes].join('\n') };
 }

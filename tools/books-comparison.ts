@@ -73,6 +73,7 @@ export type TableDeclaration = {
 
 export type Declaration = {
   readonly tag: string;
+  readonly changesBalances: boolean;
   readonly tables: Readonly<Record<string, TableDeclaration>>;
 };
 
@@ -246,6 +247,8 @@ export function judgeBooks(
 const isStringList = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
+const DECLARATION_PROPERTIES = ['tables', 'changesBalances'];
+
 const TABLE_PROPERTIES = ['addRows', 'removeRows', 'changeColumns'];
 
 function tableDeclarationOf(value: unknown): TableDeclaration | string {
@@ -266,8 +269,12 @@ export function parseDeclaration(tag: string, text: string): Declaration {
   } catch {
     throw new Error(`${tag}: the declaration is not valid JSON.`);
   }
-  if (!isRecord(parsed) || Object.keys(parsed).some((key) => key !== 'tables')) {
-    throw new Error(`${tag}: the declaration must be an object holding only "tables".`);
+  if (!isRecord(parsed) || Object.keys(parsed).some((key) => !DECLARATION_PROPERTIES.includes(key))) {
+    throw new Error(`${tag}: the declaration must be an object holding only "tables" and "changesBalances".`);
+  }
+  const changesBalances = 'changesBalances' in parsed ? parsed['changesBalances'] : false;
+  if (typeof changesBalances !== 'boolean') {
+    throw new Error(`${tag}: the declaration has a changesBalances that is not a boolean.`);
   }
   const tables = parsed['tables'];
   if (!isRecord(tables)) throw new Error(`${tag}: the declaration has no "tables" object.`);
@@ -277,7 +284,7 @@ export function parseDeclaration(tag: string, text: string): Declaration {
     if (typeof table === 'string') throw new Error(`${tag}: table ${name} ${table}.`);
     result[name] = table;
   }
-  return { tag, tables: result };
+  return { tag, changesBalances, tables: result };
 }
 
 export type DeclarationFile = {

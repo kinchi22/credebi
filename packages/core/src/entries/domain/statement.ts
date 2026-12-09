@@ -48,7 +48,7 @@ export type SectionScope = {
 
 const NO_SUMS = { debit: MONEY_ZERO, credit: MONEY_ZERO };
 
-function balanceOf(
+export function balanceOf(
   accountType: AccountType,
   { debit, credit }: Pick<AccountSums, 'debit' | 'credit'>,
 ): Result<Money, DomainError> {

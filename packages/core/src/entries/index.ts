@@ -107,6 +107,13 @@ export type {
   GetIncomeStatementDependencies,
 } from './application/get-income-statement';
 
+export { createGetAccountBalances } from './application/get-account-balances';
+export type {
+  GetAccountBalances,
+  GetAccountBalancesDependencies,
+} from './application/get-account-balances';
+export type { AccountBalance } from './domain/account-balances';
+
 export { createGetAssetsAndLiabilities } from './application/get-assets-and-liabilities';
 export type {
   GetAssetsAndLiabilities,

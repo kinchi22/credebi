@@ -21,6 +21,11 @@ const CASES = [
     rejects: 'an Entry left Unbalanced by a declared change to entry_lines.amount',
     expected: [/at the entry balance step/, /Entry [0-9a-f-]+ of Seed User seed-\w+(-\w+)*-(en|ko|ja) is Unbalanced: debits \d+, credits \d+\./],
   },
+  {
+    file: 'upgrade-moves-balances.sql',
+    rejects: 'both lines of an Entry changed by the same amount, declared for entry_lines.amount but not for balances',
+    expected: [/at the balances step/, /Seed User seed-\w+(-\w+)*-(en|ko|ja), Account .+ \([0-9a-f-]+\): balance before -?\d+, after -?\d+/],
+  },
 ];
 
 const fail = (message) => {
