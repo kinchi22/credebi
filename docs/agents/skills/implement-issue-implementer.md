@@ -18,7 +18,7 @@ remote branch.
    requirement. A decision they leave open, and that `docs/ARCHITECTURE.md` or
    an Accepted ADR does not fix, is a question: return it to the Driver and
    stop until it answers.
-2. **Claim.** Assign yourself and set the Task In Progress.
+2. **Claim.** Set the Task In Progress.
 3. **Branch.** From the Task's base branch, fetched fresh:
    `git switch -c <type>/<short-name> origin/<base>`. The specs Task of a
    Feature whose every criterion the app already meets targets `main` and creates no milestone. For
