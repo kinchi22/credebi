@@ -148,7 +148,7 @@ describe('pnpm db:summarize', () => {
       day: latest?.day,
       amount: onLatest.ok ? onLatest.value.netWorth : undefined,
     });
-    expect(seedUser?.netWorthOnLatestDay?.day >= REFERENCE_DATE).toBe(true);
+    expect((seedUser?.netWorthOnLatestDay?.day ?? '') >= REFERENCE_DATE).toBe(true);
   });
 
   it('takes the Net worth on the day it is asked for', async () => {
