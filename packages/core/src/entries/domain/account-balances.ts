@@ -1,7 +1,7 @@
 import { ok, type AccountId, type AccountType, type DomainError, type Money, type Result } from '@repo/contracts';
 import { type Chart } from '../../accounts/domain/account';
 import { MONEY_ZERO } from '../../money/domain/money';
-import { balanceOf, sumsByAccount, type AccountSums } from './statement';
+import { accountBalanceOf, sumsByAccount, type AccountSums } from './statement';
 
 export type AccountBalance = {
   readonly account: AccountId;
@@ -18,7 +18,7 @@ export function accountBalances(
   const balances: AccountBalance[] = [];
   for (const { id, name, accountType } of chart.accounts) {
     const held = named.get(id);
-    const balance = balanceOf(accountType, held ?? { debit: MONEY_ZERO, credit: MONEY_ZERO });
+    const balance = accountBalanceOf(accountType, held ?? { debit: MONEY_ZERO, credit: MONEY_ZERO });
     if (!balance.ok) {
       return balance;
     }
