@@ -106,6 +106,9 @@ jobs:
       - name: 4b. test:integration
         run: pnpm test:integration
 
+      - name: db:constraints
+        run: pnpm db:constraints
+
   # Applies the pull request's pending migrations to books the base branch's
   # own seeder wrote. A pull request that changes nothing under
   # packages/db/drizzle/ passes at once. Not in the release sequence: a commit
@@ -250,6 +253,10 @@ jobs:
       - name: Migration upgrade fixture
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:upgrade
+
+      - name: Migration constraints fixture
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+        run: pnpm verify:gates:constraints
 
   # ADR-0006. The specs against an empty page, where every one of them must
   # fail on a line of its own. Here rather than in `E2E build` so it runs on
