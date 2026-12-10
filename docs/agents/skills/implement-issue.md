@@ -128,12 +128,13 @@ commits go with it, without asking, as an Agent worktree is defined in
      check passes, dispatch one fresh reviewer Subagent instead of the
      `code-review` Skill. Its prompt names the delta,
      `<last-reviewed-commit>..origin/<branch>`, where the last reviewed commit
-     is the head recorded in the previous review comment; the original acceptance criteria, which are the Task, its
-     Feature's body and that body's test seams; and the reads to make. It
-     judges the delta on both axes, Standards and Spec, against those criteria.
-     It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
-     `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
-     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
+     is the head recorded in the previous review comment; the original
+     acceptance criteria, which are the Task, its Feature's body and that
+     body's test seams; and the reads to make. It judges the delta on both
+     axes, Standards and Spec, against those criteria. It reads
+     `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and `docs/DESIGN.md`
+     the delta touches (`grep -n '^#' <file>` lists them), and looks up each
+     `docs/GLOSSARY.md` term the delta uses. It changes no files.
      The Driver finds each merge of the base since the recorded head with
      `git log --merges --first-parent <recorded>..origin/<branch>` and names
      every one in the prompt. The reviewer reviews the Task's own changes on
