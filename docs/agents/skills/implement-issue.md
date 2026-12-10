@@ -106,20 +106,17 @@ commits go with it, without asking, as an Agent worktree is defined in
      `origin/<base>`, the pull request's base branch, as the fixed point. It
      runs two fresh reviewers, Standards and Spec.
    - **Recorded head check.** Before a later round, and before deciding a round
-     is skipped, run `git fetch origin`, then
-     `git merge-base --is-ancestor <recorded> origin/<branch>`, where the
-     recorded head is the one in the previous review comment. Any non-zero
-     exit, a commit that cannot be found included, is a failure: history was
-     rewritten since the recorded head. On failure compute no delta, and use
-     neither the skipped-round check nor the delta reviewer. Run the first
-     review above, through the `code-review` Skill with `origin/<base>` as the
-     fixed point. Its comment names the recorded head, says history was
-     rewritten since it, is headed with the head it reviewed and ends with
-     `## Needs owner` as usual; the rewrite alone adds nothing to that section.
-     That review counts as an ordinary round of the Task. When the check
-     passes, the rounds below work as written.
-   - **Skipped round.** Once the recorded head check passes, before a later round, list the merges of the base since
-     the recorded head with
+     is skipped, run `git merge-base --is-ancestor <recorded> origin/<branch>`,
+     where the recorded head is the one in the previous review comment. Any
+     non-zero exit, a commit that cannot be found included, is a failure: the
+     recorded head is not an ancestor of the branch. On failure compute no
+     delta, and use neither the skipped-round check nor the delta reviewer. Run
+     the first review above. Its comment names the recorded head and says it is
+     not an ancestor of the branch, and is headed with the head it reviewed.
+     The failure alone adds nothing to `## Needs owner`. That review counts as
+     an ordinary round of the Task.
+   - **Skipped round.** When the recorded head check passes, list the merges
+     of the base since the recorded head with
      `git log --merges --first-parent --format=%H <recorded>..origin/<branch>`,
      and the Task's own commits with
      `git log --no-merges --first-parent --format=%H <recorded>..origin/<branch>`.
@@ -127,11 +124,11 @@ commits go with it, without asking, as an Agent worktree is defined in
      `git show --format= --remerge-diff <merge>` prints nothing for every merge,
      the round is skipped and not counted. A merge whose `--remerge-diff` is not
      empty resolved a conflict, and is reviewed as a later round below.
-   - **Every later round of the same pull request.** Once the recorded head check passes, dispatch one fresh
-     reviewer Subagent instead of the `code-review` Skill. Its prompt names the
-     delta, `<last-reviewed-commit>..origin/<branch>`, where the last reviewed
-     commit is the head recorded in the previous review
-     comment; the original acceptance criteria, which are the Task, its
+   - **Every later round of the same pull request.** When the recorded head
+     check passes, dispatch one fresh reviewer Subagent instead of the
+     `code-review` Skill. Its prompt names the delta,
+     `<last-reviewed-commit>..origin/<branch>`, where the last reviewed commit
+     is the head recorded in the previous review comment; the original acceptance criteria, which are the Task, its
      Feature's body and that body's test seams; and the reads to make. It
      judges the delta on both axes, Standards and Spec, against those criteria.
      It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
