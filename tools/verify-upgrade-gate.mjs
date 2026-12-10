@@ -30,6 +30,7 @@ const CASES = [
     file: 'upgrade-not-null-backfilled-column.sql',
     rejects: 'a backfilled NOT NULL column with no default on a table the previous code inserts into',
     expected: [/at the base integration tests step/, /null value in column "gate_probe" of relation "accounts"/],
+    absent: [/at the (comparison|summary|entry balance|balances) step/],
   },
 ];
 
@@ -38,7 +39,7 @@ const fail = (message) => {
   process.exit(1);
 };
 
-for (const { file, rejects, expected } of CASES) {
+for (const { file, rejects, expected, absent = [] } of CASES) {
   const result = spawnSync(process.execPath, [COMMAND, '--base', 'HEAD', '--extra-migration', fixture(file)], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
@@ -48,7 +49,7 @@ for (const { file, rejects, expected } of CASES) {
   const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
 
   if (result.status === 0) fail(`the upgrade accepted ${rejects}.`);
-  if (!expected.every((pattern) => pattern.test(output))) {
+  if (!expected.every((pattern) => pattern.test(output)) || absent.some((pattern) => pattern.test(output))) {
     fail(`the upgrade failed for an unrelated reason on ${rejects}. Output:\n${output.slice(-4000)}`);
   }
   console.log(`upgrade gate is alive: the upgrade rejected ${rejects}.`);

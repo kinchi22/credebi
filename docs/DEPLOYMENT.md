@@ -737,8 +737,9 @@ pnpm db:seed all                                     # every Scenario but Large,
   vitest.integration.config.ts --project integration packages/core` runs there.
   The base commit stands in for the previous deployment. It runs whatever the
   comparison concluded, and a failure lists every failed test and its error. To
-  reproduce it by hand, check out the base commit, copy the head's
-  `packages/db/drizzle/` over its own, install, and run that command.
+  reproduce it by hand, check out the base commit, remove its
+  `packages/db/drizzle/` and copy the head's in its place, install, and run that
+  command.
 
 ### Signing in
 

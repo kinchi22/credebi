@@ -214,11 +214,11 @@ const BOOKS_HEADINGS: Partial<Record<BooksStep, string>> = {
   balances: 'The Account balances or Net worth changed, or could not be compared, at the balances step.',
 };
 
-const FAILED_TESTS = 'Failed Tests';
+const FAILED_HEADINGS = ['Failed Suites', 'Failed Tests'];
 
 const failedTests = (output: string): string => {
-  const at = output.indexOf(FAILED_TESTS);
-  return (at < 0 ? tail(output) : output.slice(at)).trim();
+  const found = FAILED_HEADINGS.map((heading) => output.indexOf(heading)).filter((at) => at >= 0);
+  return (found.length === 0 ? tail(output) : output.slice(Math.min(...found))).trim();
 };
 
 const describeFailure = (outcome: StepOutcome): string => {

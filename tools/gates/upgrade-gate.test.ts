@@ -137,6 +137,25 @@ describe('summarize', () => {
     expect(report.text.length).toBeLessThan(5000);
   });
 
+  it('keeps a failed suite that no test ran in', () => {
+    const report = summarize([
+      compatibility(1, 'noise\nFailed Suites 1\nFAIL a.test.ts [ a.test.ts ]\nError: cannot import'),
+    ]);
+
+    expect(report.text).toContain('Failed Suites 1');
+    expect(report.text).toContain('cannot import');
+    expect(report.text).not.toContain('noise');
+  });
+
+  it('starts at the failed suites heading when it comes before the failed tests', () => {
+    const report = summarize([
+      compatibility(1, 'noise\nFailed Suites 1\nsuite error\nFailed Tests 1\ntest error'),
+    ]);
+
+    expect(report.text).toContain('suite error');
+    expect(report.text).toContain('test error');
+  });
+
   it('says in one line that the base integration tests passed', () => {
     const report = summarize([base('install', 0), head('0016_new', 0), compatibility(0, 'lots of vitest output')]);
 
