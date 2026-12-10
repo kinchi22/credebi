@@ -642,9 +642,10 @@ matrix rather than from jobs behind `if:`, because a skipped job still reports
 a success under its name.
 
 Required checks belong to a ruleset, and there are two: `main`, which requires
-one approval, a code owner's where one applies, and six checks -- `Gates`,
-`Integration`, `Mutation testing`, `Gate liveness`, `Spec isolation` and
-`E2E build`; and `milestone/**`, which requires the first five and `Spec correction`, with
+one approval, a code owner's where one applies, and seven checks -- `Gates`,
+`Integration`, `Mutation testing`, `Gate liveness`, `Spec isolation`,
+`E2E build` and `Migration upgrade`; and `milestone/**`, which requires the first five,
+`Migration upgrade` and `Spec correction`, with
 "Require branches to be up to date" on, and no approval, allows squash alone,
 and lets the owner bypass it to push a sync. A `Spec correction` pass can go
 stale when a sibling's specs land, and the up-to-date requirement closes that.
