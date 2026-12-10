@@ -1,6 +1,7 @@
 import { expect, test, type Page, type ViewportSize } from '@playwright/test';
 import { SETTINGS_PATH } from './routes';
 import { signIn } from './session';
+import { busySections } from './section-states';
 import { menu, sidebar } from './sidebar';
 import { PHONE, scrollEnd, scrollY, WIDE_BELOW_SPLIT } from './viewport';
 
@@ -26,6 +27,7 @@ async function openTallPage(page: Page, viewport: ViewportSize): Promise<void> {
   await signIn(page);
   await page.setViewportSize(viewport);
   await page.goto(TALL_PAGE);
+  await expect(busySections(page)).toHaveCount(0);
   expect(await scrollEnd(page), `${TALL_PAGE} scrolls well past the Top bar`).toBeGreaterThan(PAST_TOP_BAR + SHORT_SCROLL);
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
 }
