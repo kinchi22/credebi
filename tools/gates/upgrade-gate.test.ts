@@ -32,6 +32,8 @@ const base = (step: 'checkout' | 'install' | 'migration' | 'seed', status: numbe
   output,
 });
 
+const compatibility = (status: number, output: string): StepOutcome => ({ half: 'compatibility', status, output });
+
 const head = (migrations: string | readonly string[], status: number, output = ''): StepOutcome => ({
   half: 'head',
   migrations: typeof migrations === 'string' ? [migrations] : migrations,
@@ -101,6 +103,69 @@ describe('summarize', () => {
 
     expect(report.text).toContain('first');
     expect(report.text).not.toContain('second');
+  });
+
+  it('reports a broken write path together with the first other failure', () => {
+    const report = summarize([
+      base('install', 0),
+      { half: 'books', step: 'comparison', status: 1, output: 'the books changed' },
+      compatibility(1, `noise\nFailed Tests 2\nFAIL a > writes\nnull value in column "x"`),
+    ]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('at the comparison step');
+    expect(report.text).toContain('the books changed');
+    expect(report.text).toContain('at the base integration tests step');
+    expect(report.text).toContain('FAIL a > writes');
+    expect(report.text).toContain('null value in column "x"');
+    expect(report.text).not.toContain('noise');
+  });
+
+  it('reports a broken write path alone when nothing else failed', () => {
+    const report = summarize([base('install', 0), head('0016_new', 0), compatibility(1, 'no summary section here')]);
+
+    expect(report.passed).toBe(false);
+    expect(report.text).toContain('at the base integration tests step');
+    expect(report.text).toContain('no summary section here');
+    expect(report.text).not.toContain('base half failed');
+  });
+
+  it('keeps the end of the output when the runner printed no failed test section', () => {
+    const report = summarize([compatibility(1, `${'x'.repeat(10_000)}the cause`)]);
+
+    expect(report.text).toContain('the cause');
+    expect(report.text.length).toBeLessThan(5000);
+  });
+
+  it('keeps a failed suite that no test ran in', () => {
+    const report = summarize([
+      compatibility(1, 'noise\nFailed Suites 1\nFAIL a.test.ts [ a.test.ts ]\nError: cannot import'),
+    ]);
+
+    expect(report.text).toContain('Failed Suites 1');
+    expect(report.text).toContain('cannot import');
+    expect(report.text).not.toContain('noise');
+  });
+
+  it('starts at the failed suites heading when it comes before the failed tests', () => {
+    const report = summarize([
+      compatibility(1, 'noise\nFailed Suites 1\nsuite error\nFailed Tests 1\ntest error'),
+    ]);
+
+    expect(report.text).toContain('suite error');
+    expect(report.text).toContain('test error');
+  });
+
+  it('says in one line that the base integration tests passed', () => {
+    const report = summarize([base('install', 0), head('0016_new', 0), compatibility(0, 'lots of vitest output')]);
+
+    expect(report.passed).toBe(true);
+    expect(report.text).toContain("The base commit's repository integration tests passed on the head's schema.");
+    expect(report.text).not.toContain('lots of vitest output');
+  });
+
+  it('says nothing of the base integration tests when the step did not run', () => {
+    expect(summarize([base('install', 0), head('0016_new', 0)]).text).not.toContain('integration tests');
   });
 
   it('keeps the end of a long error, where the cause is', () => {

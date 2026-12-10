@@ -10,6 +10,7 @@ const FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-not-null-
 const DELETING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-deletes-entry-lines.sql');
 const UNBALANCING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-unbalances-entry.sql');
 const MOVING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-moves-balances.sql');
+const BREAKING_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'migration', 'upgrade-not-null-backfilled-column.sql');
 const UPGRADE_TIMEOUT = 600_000;
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'credebi-upgrade-test-'));
@@ -61,7 +62,41 @@ describe('pnpm test:upgrade', () => {
       }
       expect(outcome.output).not.toContain('Scenario: large');
       expect(outcome.output).toContain('Migration upgrade passed');
+      expect(outcome.output).toContain("repository integration tests passed on the head's schema");
       expect(outcome.status).toBe(0);
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    "fails a pending migration that breaks the previous code's writes, naming the base test and its error",
+    () => {
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', BREAKING_FIXTURE);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('at the base integration tests step');
+      expect(outcome.output).toContain('postgres-account-repository.integration.test.ts');
+      expect(outcome.output).toContain('null value in column "gate_probe" of relation "accounts"');
+      expect(outcome.output).not.toContain('at the comparison step');
+    },
+    UPGRADE_TIMEOUT,
+  );
+
+  it(
+    'reports a failed books comparison together with a broken write path',
+    () => {
+      const both = path.join(scratch, '9996_deletes_and_breaks.sql');
+      writeFileSync(
+        both,
+        `${readFileSync(DELETING_FIXTURE, 'utf8')}\n${readFileSync(BREAKING_FIXTURE, 'utf8')}`,
+      );
+
+      const outcome = upgrade('--base', 'HEAD', '--extra-migration', both);
+
+      expect(outcome.status).not.toBe(0);
+      expect(outcome.output).toContain('at the comparison step');
+      expect(outcome.output).toContain('at the base integration tests step');
+      expect(outcome.output).toContain('null value in column "gate_probe" of relation "accounts"');
     },
     UPGRADE_TIMEOUT,
   );

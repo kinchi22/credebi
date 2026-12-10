@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -301,6 +301,21 @@ async function headHalf(
   return { half: 'head', migrations: [], status: full.status, output: combined(full) };
 }
 
+function compatibilityHalf(checkout: string, base: string, extra: readonly string[], scratch: string): StepOutcome {
+  const head = withExtras(path.join(DB_PACKAGE, 'drizzle'), extra, path.join(scratch, 'compatibility'));
+  const baseDrizzle = path.join(checkout, 'packages', 'db', 'drizzle');
+  rmSync(baseDrizzle, { recursive: true, force: true });
+  cpSync(head, baseDrizzle, { recursive: true });
+  const result = runGate(
+    'pnpm',
+    ['exec', 'vitest', 'run', '--config', 'vitest.integration.config.ts', '--project', 'integration', 'packages/core'],
+    checkout,
+    { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+  );
+  console.log(`base integration tests on ${base}: ${result.status === 0 ? 'ok' : 'failed'}`);
+  return { half: 'compatibility', status: result.status, output: combined(result) };
+}
+
 async function upgrade(requestedBase: string, extra: readonly string[]): Promise<number> {
   const resolved = git(['rev-parse', '--verify', `${requestedBase}^{commit}`]);
   if (resolved.status !== 0) {
@@ -344,6 +359,10 @@ async function upgrade(requestedBase: string, extra: readonly string[]): Promise
       outcomes.push(applied);
       if (applied.status === 0) outcomes.push(...(await compareHalf(started, base, before.value, baseSummary.value, applied.half === 'head' ? applied.migrations : [], scratch)));
     }
+    const checkedOut = ['checkout', 'install'].every((step) =>
+      outcomes.some((outcome) => outcome.half === 'base' && outcome.step === step && outcome.status === 0),
+    );
+    if (checkedOut) outcomes.push(compatibilityHalf(checkout, base, extra, scratch));
     const report = summarize(outcomes);
     (report.passed ? console.log : console.error)(report.text);
     return report.passed ? 0 : 1;
