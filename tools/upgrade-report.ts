@@ -55,6 +55,11 @@ export type StepOutcome =
       readonly output: string;
     }
   | {
+      readonly half: 'compatibility';
+      readonly status: number;
+      readonly output: string;
+    }
+  | {
       readonly half: 'head';
       readonly migrations: readonly string[];
       readonly status: number;
@@ -209,7 +214,17 @@ const BOOKS_HEADINGS: Partial<Record<BooksStep, string>> = {
   balances: 'The Account balances or Net worth changed, or could not be compared, at the balances step.',
 };
 
+const FAILED_TESTS = 'Failed Tests';
+
+const failedTests = (output: string): string => {
+  const at = output.indexOf(FAILED_TESTS);
+  return (at < 0 ? tail(output) : output.slice(at)).trim();
+};
+
 const describeFailure = (outcome: StepOutcome): string => {
+  if (outcome.half === 'compatibility') {
+    return `The base commit's repository integration tests failed on the head's schema, at the base integration tests step.\n${failedTests(outcome.output)}`;
+  }
   if (outcome.half === 'books') {
     const body = FULL_OUTPUT.has(outcome.step) ? outcome.output : tail(outcome.output);
     const heading = BOOKS_HEADINGS[outcome.step] ?? `The books changed or could not be compared, at the ${outcome.step} step.`;
@@ -228,18 +243,25 @@ const describeFailure = (outcome: StepOutcome): string => {
 
 const NOTED: ReadonlySet<BooksStep> = new Set(['comparison', 'balances']);
 
+const COMPATIBLE = "The base commit's repository integration tests passed on the head's schema.";
+
 export function summarize(outcomes: readonly StepOutcome[]): Report {
-  const failure = outcomes.find((outcome) => outcome.status !== 0);
-  if (failure !== undefined) {
-    return { passed: false, text: `Migration upgrade FAILED. ${describeFailure(failure)}` };
+  const compatibility = outcomes.find((outcome) => outcome.half === 'compatibility');
+  const settled = outcomes.filter((outcome) => outcome.half !== 'compatibility');
+  const failures = [
+    ...settled.filter((outcome) => outcome.status !== 0).slice(0, 1),
+    ...(compatibility !== undefined && compatibility.status !== 0 ? [compatibility] : []),
+  ];
+  if (failures.length > 0) {
+    return { passed: false, text: `Migration upgrade FAILED. ${failures.map(describeFailure).join('\n\n')}` };
   }
-  const migrations = outcomes.flatMap((outcome) => (outcome.half === 'head' ? outcome.migrations : []));
+  const migrations = settled.flatMap((outcome) => (outcome.half === 'head' ? outcome.migrations : []));
   const headline =
     migrations.length === 0
       ? 'Migration upgrade passed: the base half succeeded and the head had no pending migration to apply.'
       : `Migration upgrade passed: applied ${migrations.join(', ')} to the seeded books.`;
-  const notes = outcomes.flatMap((outcome) =>
+  const notes = settled.flatMap((outcome) =>
     outcome.half === 'books' && NOTED.has(outcome.step) && outcome.output !== '' ? [outcome.output] : [],
   );
-  return { passed: true, text: [headline, ...notes].join('\n') };
+  return { passed: true, text: [headline, ...notes, ...(compatibility === undefined ? [] : [COMPATIBLE])].join('\n') };
 }

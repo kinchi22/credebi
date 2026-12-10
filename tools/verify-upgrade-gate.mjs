@@ -26,6 +26,11 @@ const CASES = [
     rejects: 'both lines of an Entry changed by the same amount, declared for entry_lines.amount but not for balances',
     expected: [/at the balances step/, /Seed User seed-\w+(-\w+)*-(en|ko|ja), Account .+ \([0-9a-f-]+\): balance before -?\d+, after -?\d+/],
   },
+  {
+    file: 'upgrade-not-null-backfilled-column.sql',
+    rejects: 'a backfilled NOT NULL column with no default on a table the previous code inserts into',
+    expected: [/at the base integration tests step/, /null value in column "gate_probe" of relation "accounts"/],
+  },
 ];
 
 const fail = (message) => {

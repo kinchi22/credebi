@@ -731,6 +731,15 @@ pnpm db:seed all                                     # every Scenario but Large,
   local database with the base commit's migrations, run that seed command at the
   base commit against it, then migrate it with the head.
 
+  The job then runs the base commit's repository integration tests on the head's
+  schema: in a checkout of the base commit, `packages/db/drizzle/` is replaced
+  by the head's, extra migrations included, and `pnpm exec vitest run --config
+  vitest.integration.config.ts --project integration packages/core` runs there.
+  The base commit stands in for the previous deployment. It runs whatever the
+  comparison concluded, and a failure lists every failed test and its error. To
+  reproduce it by hand, check out the base commit, copy the head's
+  `packages/db/drizzle/` over its own, install, and run that command.
+
 ### Signing in
 
 The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
