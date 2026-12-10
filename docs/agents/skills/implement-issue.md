@@ -105,7 +105,20 @@ commits go with it, without asking, as an Agent worktree is defined in
    - **First review of a pull request.** Invoke the `code-review` Skill with
      `origin/<base>`, the pull request's base branch, as the fixed point. It
      runs two fresh reviewers, Standards and Spec.
-   - **Skipped round.** Before a later round, list the merges of the base since
+   - **Recorded head check.** Before a later round, and before deciding a round
+     is skipped, run `git fetch origin`, then
+     `git merge-base --is-ancestor <recorded> origin/<branch>`, where the
+     recorded head is the one in the previous review comment. Any non-zero
+     exit, a commit that cannot be found included, is a failure: history was
+     rewritten since the recorded head. On failure compute no delta, and use
+     neither the skipped-round check nor the delta reviewer. Run the first
+     review above, through the `code-review` Skill with `origin/<base>` as the
+     fixed point. Its comment names the recorded head, says history was
+     rewritten since it, is headed with the head it reviewed and ends with
+     `## Needs owner` as usual; the rewrite alone adds nothing to that section.
+     That review counts as an ordinary round of the Task. When the check
+     passes, the rounds below work as written.
+   - **Skipped round.** Once the recorded head check passes, before a later round, list the merges of the base since
      the recorded head with
      `git log --merges --first-parent --format=%H <recorded>..origin/<branch>`,
      and the Task's own commits with
@@ -114,7 +127,7 @@ commits go with it, without asking, as an Agent worktree is defined in
      `git show --format= --remerge-diff <merge>` prints nothing for every merge,
      the round is skipped and not counted. A merge whose `--remerge-diff` is not
      empty resolved a conflict, and is reviewed as a later round below.
-   - **Every later round of the same pull request.** Dispatch one fresh
+   - **Every later round of the same pull request.** Once the recorded head check passes, dispatch one fresh
      reviewer Subagent instead of the `code-review` Skill. Its prompt names the
      delta, `<last-reviewed-commit>..origin/<branch>`, where the last reviewed
      commit is the head recorded in the previous review
