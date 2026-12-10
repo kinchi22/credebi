@@ -105,8 +105,18 @@ commits go with it, without asking, as an Agent worktree is defined in
    - **First review of a pull request.** Invoke the `code-review` Skill with
      `origin/<base>`, the pull request's base branch, as the fixed point. It
      runs two fresh reviewers, Standards and Spec.
-   - **Skipped round.** Before a later round, list the merges of the base since
-     the recorded head with
+   - **Recorded head check.** Before a later round, and before deciding a round
+     is skipped, run `git merge-base --is-ancestor <recorded> origin/<branch>`,
+     where the recorded head is the one in the previous review comment. Any
+     non-zero exit, a commit that cannot be found included, is a failure: the
+     recorded head is not an ancestor of the branch. On failure compute no
+     delta, and use neither the skipped-round check nor the delta reviewer. Run
+     the first review above. Its comment names the recorded head and says it is
+     not an ancestor of the branch, and is headed with the head it reviewed.
+     The failure alone adds nothing to `## Needs owner`. That review counts as
+     an ordinary round of the Task.
+   - **Skipped round.** When the recorded head check passes, list the merges
+     of the base since the recorded head with
      `git log --merges --first-parent --format=%H <recorded>..origin/<branch>`,
      and the Task's own commits with
      `git log --no-merges --first-parent --format=%H <recorded>..origin/<branch>`.
@@ -114,16 +124,17 @@ commits go with it, without asking, as an Agent worktree is defined in
      `git show --format= --remerge-diff <merge>` prints nothing for every merge,
      the round is skipped and not counted. A merge whose `--remerge-diff` is not
      empty resolved a conflict, and is reviewed as a later round below.
-   - **Every later round of the same pull request.** Dispatch one fresh
-     reviewer Subagent instead of the `code-review` Skill. Its prompt names the
-     delta, `<last-reviewed-commit>..origin/<branch>`, where the last reviewed
-     commit is the head recorded in the previous review
-     comment; the original acceptance criteria, which are the Task, its
-     Feature's body and that body's test seams; and the reads to make. It
-     judges the delta on both axes, Standards and Spec, against those criteria.
-     It reads `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and
-     `docs/DESIGN.md` the delta touches (`grep -n '^#' <file>` lists them), and
-     looks up each `docs/GLOSSARY.md` term the delta uses. It changes no files.
+   - **Every later round of the same pull request.** When the recorded head
+     check passes, dispatch one fresh reviewer Subagent instead of the
+     `code-review` Skill. Its prompt names the delta,
+     `<last-reviewed-commit>..origin/<branch>`, where the last reviewed commit
+     is the head recorded in the previous review comment; the original
+     acceptance criteria, which are the Task, its Feature's body and that
+     body's test seams; and the reads to make. It judges the delta on both
+     axes, Standards and Spec, against those criteria. It reads
+     `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and `docs/DESIGN.md`
+     the delta touches (`grep -n '^#' <file>` lists them), and looks up each
+     `docs/GLOSSARY.md` term the delta uses. It changes no files.
      The Driver finds each merge of the base since the recorded head with
      `git log --merges --first-parent <recorded>..origin/<branch>` and names
      every one in the prompt. The reviewer reviews the Task's own changes on
