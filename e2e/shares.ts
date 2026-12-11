@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { boxOf } from './accounts';
+import { expectNoSidewaysScroll } from './viewport';
 import { amountCell, groupControl, reportRow } from './report-tables';
 
 export const NO_SHARE = '\u2014';
@@ -190,7 +191,7 @@ export async function expectNarrowAlignedShareColumn(table: Locator, labels: rea
 export async function expectNothingClipped(page: Page, table: Locator, labels: readonly string[]): Promise<void> {
   await fontsSettled(table);
   const viewportWidth = Number(await page.evaluate('document.documentElement.clientWidth'));
-  expect(Number(await page.evaluate('document.documentElement.scrollWidth'))).toBeLessThanOrEqual(viewportWidth);
+  await expectNoSidewaysScroll(page);
   for (const label of labels) {
     const share = await textBox(shareCell(table, label));
     expect(share.lines, `the Share of ${label} is on one line`).toBe(1);
