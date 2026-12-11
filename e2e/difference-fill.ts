@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { CATALOGUE } from './language';
 
-export const FILL_DIFFERENCE = CATALOGUE.en.multiLineForm.fillDifference;
+const FILL_DIFFERENCE = CATALOGUE.en.multiLineForm.fillDifference;
 
 export const LARGEST_AMOUNT = String(Number.MAX_SAFE_INTEGER);
 

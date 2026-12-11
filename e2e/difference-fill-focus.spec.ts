@@ -17,7 +17,7 @@ import { PHONE, scrollY, waitFrames } from './viewport';
 
 const MOST_TABS = 40;
 
-const SHORT_PHONE = { width: PHONE.width, height: 480 } as const;
+const PHONE_480 = { width: PHONE.width, height: 480 } as const;
 
 const difference = (form: Locator): Locator => form.getByTestId('difference');
 
@@ -94,7 +94,7 @@ test('focuses the filled amount and lets it be replaced when it is clicked after
 });
 
 test.describe('on a touch phone', () => {
-  test.use({ viewport: SHORT_PHONE, hasTouch: true });
+  test.use({ viewport: PHONE_480, hasTouch: true });
 
   test('fills the amount on a tap without focusing it or scrolling the page', { tag: '@webkit' }, async ({ page }) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
