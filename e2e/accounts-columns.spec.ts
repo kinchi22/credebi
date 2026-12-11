@@ -7,8 +7,8 @@ import {
   type Box,
   bottom,
   boxOf,
-  centre,
-  dragTo,
+  drag,
+  accountsSection,
   expectOrder,
   grip,
   remove,
@@ -17,7 +17,7 @@ import {
 } from './accounts';
 import { type AccountType, ACCOUNT_TYPES } from './entries';
 import { signIn } from './session';
-import { PHONE, WIDE, WIDE_BELOW_SPLIT } from './viewport';
+import { expectNoSidewaysScroll, PHONE, WIDE, WIDE_BELOW_SPLIT, waitFrames } from './viewport';
 
 const ONE_COLUMN: readonly { readonly at: string; readonly size: ViewportSize }[] = [
   { at: 'at 390px', size: PHONE },
@@ -25,9 +25,13 @@ const ONE_COLUMN: readonly { readonly at: string; readonly size: ViewportSize }[
   { at: 'at 1024px', size: WIDE_BELOW_SPLIT },
 ];
 
-const EVERY_VIEWPORT = [...ONE_COLUMN, { at: 'at 1280px', size: WIDE }] as const;
+const EVERY_VIEWPORT = [...ONE_COLUMN.map((viewport) => ({ ...viewport, twoColumns: false })), { at: 'at 1280px', size: WIDE, twoColumns: true }] as const;
 
-const LEVEL = 1;
+const TOLERANCE = 1;
+
+const GAP = 16;
+
+const SETTLED_FRAMES = 12;
 
 const CARD = 'Credit card payable';
 
@@ -51,29 +55,27 @@ async function expectOneColumn(page: Page): Promise<void> {
     expect(box.width, `${type} is as wide as Assets`).toBeCloseTo(boxes.Assets.width, 0);
     const above = ACCOUNT_TYPES[index - 1];
     if (above !== undefined) {
-      expect(box.y, `${type} is below ${above}`).toBeGreaterThanOrEqual(bottom(boxes[above]) - LEVEL);
+      expect(box.y, `${type} is below ${above}`).toBeGreaterThanOrEqual(bottom(boxes[above]) - TOLERANCE);
     }
   }
 }
 
 async function expectTwoColumns(page: Page): Promise<void> {
   const { Assets, Liabilities, Equity, Revenue, Expenses } = await typeBoxes(page);
-  expect(Assets.x + Assets.width, 'Assets is left of Liabilities').toBeLessThanOrEqual(Liabilities.x + LEVEL);
-  expect(Math.abs(Assets.y - Liabilities.y), 'Assets and Liabilities tops are level').toBeLessThanOrEqual(LEVEL);
-  expect(Math.abs(Equity.x - Liabilities.x), 'Equity is in the column of Liabilities').toBeLessThanOrEqual(LEVEL);
-  expect(Equity.y, 'Equity is below Liabilities').toBeGreaterThanOrEqual(bottom(Liabilities) - LEVEL);
-  expect(Expenses.x + Expenses.width, 'Expenses is left of Revenue').toBeLessThanOrEqual(Revenue.x + LEVEL);
-  expect(Math.abs(Expenses.x - Assets.x), 'Expenses is in the column of Assets').toBeLessThanOrEqual(LEVEL);
-  expect(Math.abs(Revenue.x - Liabilities.x), 'Revenue is in the column of Liabilities').toBeLessThanOrEqual(LEVEL);
-  expect(Math.abs(Expenses.y - Revenue.y), 'Expenses and Revenue tops are level').toBeLessThanOrEqual(LEVEL);
+  expect(Assets.x + Assets.width, 'Assets is left of Liabilities').toBeLessThanOrEqual(Liabilities.x + TOLERANCE);
+  expect(Math.abs(Assets.y - Liabilities.y), 'Assets and Liabilities tops are level').toBeLessThanOrEqual(TOLERANCE);
+  for (const [type, box] of [['Liabilities', Liabilities], ['Equity', Equity], ['Expenses', Expenses], ['Revenue', Revenue]] as const) {
+    expect(Math.abs(box.width - Assets.width), `${type} is as wide as Assets`).toBeLessThanOrEqual(TOLERANCE);
+  }
+  expect(Math.abs(Equity.x - Liabilities.x), 'Equity is in the column of Liabilities').toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(Equity.y - (bottom(Liabilities) + GAP)), 'Equity is directly below Liabilities').toBeLessThanOrEqual(TOLERANCE);
+  expect(Expenses.x + Expenses.width, 'Expenses is left of Revenue').toBeLessThanOrEqual(Revenue.x + TOLERANCE);
+  expect(Math.abs(Expenses.x - Assets.x), 'Expenses is in the column of Assets').toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(Revenue.x - Liabilities.x), 'Revenue is in the column of Liabilities').toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(Expenses.y - Revenue.y), 'Expenses and Revenue tops are level').toBeLessThanOrEqual(TOLERANCE);
   const upperEnd = Math.max(bottom(Assets), bottom(Equity));
-  expect(Expenses.y, 'Expenses is below the taller upper column').toBeGreaterThanOrEqual(upperEnd - LEVEL);
-  expect(Revenue.y, 'Revenue is below the taller upper column').toBeGreaterThanOrEqual(upperEnd - LEVEL);
-}
-
-async function expectNoOverflow(page: Page, size: ViewportSize): Promise<void> {
-  const scrollWidth = Number(await page.evaluate('document.documentElement.scrollWidth'));
-  expect(scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(size.width);
+  expect(Math.abs(Expenses.y - (upperEnd + GAP)), 'Expenses starts below the taller upper column').toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(Revenue.y - (upperEnd + GAP)), 'Revenue starts below the taller upper column').toBeLessThanOrEqual(TOLERANCE);
 }
 
 for (const { at, size } of ONE_COLUMN) {
@@ -85,19 +87,7 @@ for (const { at, size } of ONE_COLUMN) {
   });
 }
 
-test('puts Assets left of Liabilities with their tops level, and Equity below Liabilities, in two equal columns at 1280px', async ({ page }) => {
-  await signIn(page);
-  await showAt(page, WIDE);
-
-  const { Assets, Liabilities, Equity } = await typeBoxes(page);
-  expect(Assets.x + Assets.width).toBeLessThanOrEqual(Liabilities.x + LEVEL);
-  expect(Math.abs(Assets.y - Liabilities.y)).toBeLessThanOrEqual(LEVEL);
-  expect(Math.abs(Equity.x - Liabilities.x)).toBeLessThanOrEqual(LEVEL);
-  expect(Equity.y).toBeGreaterThanOrEqual(bottom(Liabilities) - LEVEL);
-  expect(Math.abs(Liabilities.width - Assets.width)).toBeLessThanOrEqual(LEVEL);
-});
-
-test('puts Expenses left of Revenue with their tops level, both below the taller upper column, at 1280px', async ({ page }) => {
+test('puts Assets left of Liabilities with Equity directly below, and Expenses left of Revenue below the taller upper column, in two equal columns at 1280px', async ({ page }) => {
   await signIn(page);
   await showAt(page, WIDE);
 
@@ -110,8 +100,10 @@ test('keeps the placement when Assets is much taller than Liabilities and Equity
   await addAccounts(page, 'Assets', Array.from({ length: 12 }, (_, index) => `Asset ${String(index + 1)}`));
   await showAt(page, WIDE);
 
-  const { Assets, Equity } = await typeBoxes(page);
-  expect(bottom(Assets), 'Assets is the taller column').toBeGreaterThan(bottom(Equity) + 100);
+  const { Assets, Liabilities, Equity } = await typeBoxes(page);
+  expect(Assets.height, 'Assets is much taller than Liabilities and Equity together').toBeGreaterThan(
+    Liabilities.height + GAP + Equity.height + 100,
+  );
   await expectTwoColumns(page);
 });
 
@@ -122,13 +114,14 @@ test('keeps the placement when Assets is much shorter than Liabilities and Equit
   await addAccounts(page, 'Equity', Array.from({ length: 6 }, (_, index) => `Capital ${String(index + 1)}`));
   await showAt(page, WIDE);
 
-  const { Assets, Equity } = await typeBoxes(page);
-  expect(bottom(Equity), 'Liabilities and Equity are the taller column').toBeGreaterThan(bottom(Assets) + 100);
+  const { Assets, Liabilities, Equity } = await typeBoxes(page);
+  expect(Liabilities.height + GAP + Equity.height, 'Assets is much shorter than Liabilities and Equity together').toBeGreaterThan(
+    Assets.height + 100,
+  );
   await expectTwoColumns(page);
 });
 
 test('keeps an empty Account type, its Band and its add controls in its place, at 1280px', async ({ page }) => {
-  test.slow();
   await signIn(page);
   await showSettings(page);
   await remove(page, 'Revenue', 'Salary');
@@ -138,6 +131,7 @@ test('keeps an empty Account type, its Band and its add controls in its place, a
   for (const type of ['Revenue', 'Liabilities'] as const) {
     const empty = accountType(page, type);
     await expect(empty).toBeVisible();
+    await expect(empty.getByText(type, { exact: true })).toBeVisible();
     await expect(empty.getByRole('button', { name: 'Add account', exact: true })).toBeVisible();
     await expect(empty.getByRole('button', { name: 'Add group', exact: true })).toBeVisible();
   }
@@ -148,7 +142,7 @@ const LONG_NAME = 'W'.repeat(40);
 
 const LONG_DESCRIPTION = Array.from({ length: 28 }, () => 'lengthy').join(' ');
 
-for (const { at, size } of EVERY_VIEWPORT) {
+for (const { at, size, twoColumns } of EVERY_VIEWPORT) {
   test(`keeps every row's Edit and Delete within the row's column, and the page from scrolling sideways, with long names and descriptions, ${at}`, async ({ page }) => {
     test.slow();
     await signIn(page);
@@ -162,6 +156,7 @@ for (const { at, size } of EVERY_VIEWPORT) {
       await addAccount(page, type, { name, description: LONG_DESCRIPTION, group: groupName });
     }
     await showAt(page, size);
+    if (twoColumns) await expectTwoColumns(page);
 
     for (const [type, name, groupName] of names) {
       const column = await boxOf(accountType(page, type), `the ${type} Account type`);
@@ -171,14 +166,14 @@ for (const { at, size } of EVERY_VIEWPORT) {
             row(accountType(page, type), rowName).getByRole('button', { name: action, exact: true }).first(),
             `${action} of ${rowName}`,
           );
-          expect(control.x, `${action} of ${rowName} starts within ${type}`).toBeGreaterThanOrEqual(column.x - LEVEL);
+          expect(control.x, `${action} of ${rowName} starts within ${type}`).toBeGreaterThanOrEqual(column.x - TOLERANCE);
           expect(control.x + control.width, `${action} of ${rowName} ends within ${type}`).toBeLessThanOrEqual(
-            column.x + column.width + LEVEL,
+            column.x + column.width + TOLERANCE,
           );
         }
       }
     }
-    await expectNoOverflow(page, size);
+    await expectNoSidewaysScroll(page);
   });
 }
 
@@ -194,6 +189,18 @@ async function expectAfterReload(
   }).toPass({ timeout: 15_000 });
 }
 
+async function expectUnmovedAfterReload(
+  page: Page,
+  orders: readonly (readonly [AccountType, readonly string[]])[],
+): Promise<void> {
+  await waitFrames(page, SETTLED_FRAMES);
+  await expect(accountsSection(page)).not.toHaveAttribute('aria-busy', 'true');
+  for (const [type, names] of orders) {
+    await expectOrder(accountType(page, type), names);
+  }
+  await expectAfterReload(page, orders);
+}
+
 test('reorders within an Account type by dragging at 1280px and keeps the order after a reload', async ({ page }) => {
   test.slow();
   await signIn(page);
@@ -202,7 +209,7 @@ test('reorders within an Account type by dragging at 1280px and keeps the order 
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, [CARD, 'Wallet']);
 
-  await dragTo(page, grip(liabilities, 'Wallet'), centre(await boxOf(grip(liabilities, CARD), 'the grip dropped onto')));
+  await drag(page, grip(liabilities, 'Wallet'), grip(liabilities, CARD));
 
   await expectAfterReload(page, [['Liabilities', ['Wallet', CARD]]]);
 });
@@ -218,20 +225,38 @@ test('refuses a drop into the Account type beside or below the dragged one, at 1
   const assetsOrder = ['Cash and deposits', 'Cash', 'Bank deposits', 'Purse'];
   await expectOrder(assets, assetsOrder);
 
-  await dragTo(page, grip(assets, 'Purse'), centre(await boxOf(grip(liabilities, CARD), 'a grip in Liabilities')));
-  await expectAfterReload(page, [
+  await drag(page, grip(assets, 'Purse'), grip(liabilities, CARD));
+  await expectUnmovedAfterReload(page, [
     ['Assets', assetsOrder],
     ['Liabilities', [CARD]],
   ]);
 
-  await dragTo(page, grip(liabilities, CARD), centre(await boxOf(grip(equity, 'Opening balance equity'), 'a grip in Equity')));
-  await expectAfterReload(page, [
+  await drag(page, grip(liabilities, CARD), grip(equity, 'Opening balance equity'));
+  await expectUnmovedAfterReload(page, [
     ['Liabilities', [CARD]],
     ['Equity', ['Opening balance equity']],
   ]);
 
   const revenue = accountType(page, 'Revenue');
   const expenses = accountType(page, 'Expenses');
-  await dragTo(page, grip(revenue, 'Salary'), centre(await boxOf(grip(expenses, 'Food'), 'a grip in Expenses')));
-  await expectAfterReload(page, [['Revenue', ['Salary']]]);
+  await drag(page, grip(revenue, 'Salary'), grip(expenses, 'Food'));
+  await expectUnmovedAfterReload(page, [['Revenue', ['Salary']]]);
+});
+
+test('keeps the reading and focus order Assets, Liabilities, Equity, Revenue, Expenses at 1280px', async ({ page }) => {
+  await signIn(page);
+  await showAt(page, WIDE);
+  const addAccountButtons = accountsSection(page).getByRole('button', { name: 'Add account', exact: true });
+  await expect(addAccountButtons).toHaveCount(ACCOUNT_TYPES.length);
+
+  await addAccountButtons.first().focus();
+  const visited: AccountType[] = [];
+  for (let presses = 0; presses < 200 && visited.length < ACCOUNT_TYPES.length; presses += 1) {
+    for (const type of ACCOUNT_TYPES) {
+      const holdsFocus = (await accountType(page, type).locator(':focus').count()) > 0;
+      if (holdsFocus && !visited.includes(type)) visited.push(type);
+    }
+    await page.keyboard.press('Tab');
+  }
+  expect(visited).toEqual([...ACCOUNT_TYPES]);
 });
