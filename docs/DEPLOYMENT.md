@@ -70,6 +70,14 @@ from package.json#packageManager``. Do not set `ENABLE_EXPERIMENTAL_COREPACK`:
 Vercel turns Corepack off again for this repository, because the root `turbo`
 range starts below 2.1.3, and prints a warning.
 
+**Plan.** The project is on the Hobby plan. Instant Rollback there reaches
+only the immediately previous Production deployment, so once a later
+deployment has been promoted, the one before it is out of reach. On Pro,
+Instant Rollback reaches any earlier Production deployment, and
+[Restoring the production database](#restoring-the-production-database)
+changes with it: a later deployment alone no longer forces the forward path.
+Update this paragraph and that section together if the plan changes.
+
 Production's data is disposable until the MVP ships. Wipe the production
 database before its first real use.
 
@@ -490,11 +498,36 @@ capped at 1 GB, and one manual snapshot: each new one replaces the last, so
 only the latest Owner required migration is covered. No scheduled snapshots
 exist. The owner takes the snapshot, as [Releasing](#releasing) says.
 
-**The order.**
+**What reached Production after the damaging migration's release.** Determine
+this first, before touching production. It is one of three cases:
+
+- Nothing.
+- A later deployment only: a Production deployment was promoted after the
+  damaging migration's release, and none of its releases applied a migration.
+- A later migration: a release after it applied one.
+
+Read later migrations from the migration record in the `production-database`
+environment, and later deployments from the Production deployments in Vercel.
+The same rule holds inside the restore window and on the snapshot path.
+
+**Nothing later.** The order below applies unchanged.
+
+**A later deployment only.** The order below applies only when the deployment
+that was Current Production before the damaging migration's release can still
+be reached. On Hobby, that is an open point for the rehearsal: whether an older
+Production deployment can be promoted is not yet known. Until it is settled,
+this case takes the forward path.
+
+**A later migration.** An in-place restore is forbidden: it would also discard
+every later migration, while `main` and the migration record still say they are
+applied. The forward path applies.
+
+**The order.** Steps 1 to 4 below are the in-place restore.
 
 1. Instant Rollback in Vercel to the deployment that was Current Production
-   before the migration, so nothing serves against the wrong schema during the
-   restore.
+   before the damaging migration's release, not the release that carried it,
+   since that release's deployment may need the damaging schema. Nothing then
+   serves against the wrong schema during the restore.
 2. Restore the production database to the point above.
 3. Open a pull request on `main` reverting the damaging migration. This is
    the one exception to "A migration is carried by its milestone" under
@@ -509,7 +542,31 @@ exist. The owner takes the snapshot, as [Releasing](#releasing) says.
    promote its Production deployment by hand ([After an Instant
    Rollback](#after-an-instant-rollback)).
 
-**Lost writes.** Writes made between the migration and the restore are absent
+**The forward path.** Nothing is restored in place and production keeps
+serving. The restore point is brought up as a separate branch, and the owner
+repairs the damaged rows in production from it.
+
+1. If a deployment is still producing damage, stop it first with an urgent Bug
+   fix forward, or the repair is undone while it runs.
+2. Bring the restore point up as a separate Neon branch: for the snapshot, a
+   multi-step snapshot restore left unfinalized; inside the restore window, a
+   branch at the point. It is a read-only source, and is kept until the repair
+   is verified.
+3. Sort the affected rows. Rows a User changed or deleted after the damage are
+   excluded from the bulk repair and decided one by one. Rows untouched since
+   the damage are repaired in bulk.
+4. The owner repairs by hand: export the affected rows from the branch, load
+   them into a temporary schema in production, update or insert from it, then
+   drop the temporary schema. An agent only proposes the repair and drafts its
+   SQL. It is not a migration, since a migration cannot read another branch.
+5. Verify the repair, then delete the restore-point branch.
+
+The damaging migration stays applied on this path, so the migration record,
+`main` and the database never disagree. A defect in the schema it left is
+fixed by a new migration through the normal milestone route.
+
+**Lost writes.** Applies to an in-place restore only; the forward path discards
+nothing. Writes made between the migration and the restore are absent
 from the restored database, whoever made them. They are recovered by hand from
 the pre-restore branch Neon keeps, and that branch is not deleted until that
 is done. Instant restore names it `<branch>_old_<timestamp>`; a snapshot
@@ -527,7 +584,11 @@ afterwards; the record is on
 [#1113](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451049487)
 and its
 [follow-up](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451057251).
-It is rehearsed again only when the Neon plan or the procedure changes.
+The procedure has since changed, and is rehearsed again against
+`credebi-preview`. Not yet rehearsed: the forward path as a whole, whether a
+multi-step snapshot restore can be left unfinalized on the Neon Free plan, and
+whether Vercel Hobby can promote an older Production deployment. It is
+rehearsed again whenever the Neon plan or the procedure changes.
 
 ## Local development database
 
