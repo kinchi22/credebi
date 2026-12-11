@@ -7,7 +7,7 @@ import { fromField, toField } from './entry-search';
 import { periodTo } from './income-statement';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { viewportOf, waitFrames, WIDE } from './viewport';
+import { expectNoSidewaysScroll, viewportOf, waitFrames, WIDE } from './viewport';
 
 const TODAY = '2026-09-15';
 
@@ -63,11 +63,6 @@ async function expectEdgesAligned(page: Page, field: Locator, edge: 'left' | 'ri
 }
 
 const widthOfPicker = async (page: Page): Promise<number> => (await frameOf(dayPicker(page))).width;
-
-async function expectNoSidewaysScroll(page: Page): Promise<void> {
-  const { width } = viewportOf(page);
-  expect(Number(await page.evaluate('document.documentElement.scrollWidth'))).toBeLessThanOrEqual(width);
-}
 
 type Scrolling = {
   readonly scrollWidth: number;

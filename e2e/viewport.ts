@@ -35,6 +35,13 @@ export async function expectWithinPhone(page: Page, locator: Locator): Promise<v
   expect(scrollWidth).toBeLessThanOrEqual(PHONE.width);
 }
 
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const viewportWidth = Number(await page.evaluate('document.documentElement.clientWidth'));
+  expect(Number(await page.evaluate('document.documentElement.scrollWidth')), 'the page does not scroll sideways').toBeLessThanOrEqual(
+    viewportWidth,
+  );
+}
+
 const AT_LEAST_16PX = /^(?:1[6-9]|[2-9]\d|\d{3,})(?:\.\d+)?px$/;
 
 export async function expectTypedWithoutZoom(control: Locator): Promise<void> {
