@@ -2,11 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import {
-  closestCenter,
   DndContext,
   DragOverlay,
   PointerSensor,
-  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
@@ -14,9 +12,7 @@ import {
   type Active,
   type Announcements,
   type Collision,
-  type CollisionDetection,
   type DragEndEvent,
-  type DroppableContainer,
   type Over,
 } from '@dnd-kit/core';
 import {
@@ -35,85 +31,13 @@ import { GripIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { aimedAt, measuredHits, measuredOf, type ChartDrop, type ChartDropTarget } from './chart-drop';
+import { collide, nodeData, targetOf, type NodeData, type TargetData } from './chart-collision';
+import { aimedAt, measuredOf, type ChartDrop } from './chart-drop';
 import { BARE_ICON_BUTTON } from './control-classes';
 import { useHydrated } from './use-hydrated';
 
-type NodeData = {
-  readonly node: ChartNodeRef;
-  readonly place: ChartPlace;
-};
-
-type TargetData = {
-  readonly target: ChartDropTarget;
-};
-
-type Holder = { readonly data: { readonly current?: unknown } };
-
-const nodeData = (holder: Holder): NodeData | undefined => {
-  const data = holder.data.current as Partial<NodeData> | undefined;
-  return data?.node === undefined ? undefined : (data as NodeData);
-};
-
-const targetOf = (holder: Holder): ChartDropTarget | undefined =>
-  (holder.data.current as Partial<TargetData> | undefined)?.target;
-
-const typeOf = (target: ChartDropTarget): AccountType =>
-  target.on === 'heading' ? target.accountType : target.place.accountType;
-
-const topLevel = (target: ChartDropTarget): boolean =>
-  target.on !== 'heading' && target.place.groupId === null;
-
 const samePlace = (first: ChartPlace, second: ChartPlace): boolean =>
   first.accountType === second.accountType && first.groupId === second.groupId;
-
-type Keep = (target: ChartDropTarget) => boolean;
-
-const firstHit = (
-  args: Parameters<CollisionDetection>[0],
-  detect: CollisionDetection,
-  keep: Keep,
-): Collision[] =>
-  detect({
-    ...args,
-    droppableContainers: args.droppableContainers.filter((container: DroppableContainer) => {
-      const target = targetOf(container);
-      return target !== undefined && keep(target);
-    }),
-  });
-
-const accountRowOrHeading: Keep = (target) =>
-  target.on === 'heading' || (target.on === 'row' && target.node.kind === 'account');
-
-const notGroupRow: Keep = (target) => target.on !== 'row' || target.node.kind === 'account';
-
-const collide: CollisionDetection = (args) => {
-  const moving = nodeData(args.active);
-  if (moving === undefined) {
-    return [];
-  }
-  const ofType = (keep: Keep): Keep => (target) =>
-    typeOf(target) === moving.place.accountType && keep(target);
-
-  const searches: readonly [CollisionDetection, Keep][] =
-    moving.node.kind === 'group'
-      ? [
-          [pointerWithin, ofType(topLevel)],
-          [closestCenter, ofType(topLevel)],
-        ]
-      : [
-          [pointerWithin, ofType(accountRowOrHeading)],
-          [pointerWithin, ofType((target) => target.on === 'end')],
-          [closestCenter, ofType(notGroupRow)],
-        ];
-  for (const [detect, keep] of searches) {
-    const hit = firstHit(args, detect, keep);
-    if (hit.length > 0) {
-      return measuredHits(hit, args.pointerCoordinates, args.droppableRects);
-    }
-  }
-  return [];
-};
 
 type DragState = {
   readonly over: Over | null;

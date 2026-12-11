@@ -271,6 +271,14 @@ const shownIdsOf = (nodes: readonly ChartNodeOutput[], rows: Rows): string[] =>
       : shownAccounts([node.account], rows).map((account): string => account.id),
   );
 
+const TYPE_PLACEMENT: Readonly<Record<AccountType, string>> = {
+  asset: 'split:col-start-1 split:row-span-2 split:row-start-1',
+  liability: 'split:col-start-2 split:row-start-1',
+  equity: 'split:col-start-2 split:row-start-2',
+  revenue: 'split:col-start-2 split:row-start-3',
+  expense: 'split:col-start-1 split:row-start-3',
+};
+
 function TypeList({
   accountType,
   chart,
@@ -385,9 +393,16 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
         </p>
       )}
       <ChartDrag chart={shown} held={held} onMove={move}>
-        <div className={`${PANEL} flex flex-col gap-4 ${typeClasses['body-sm']} ${stillWhileHeld}`}>
+        <div
+          className={`${PANEL} flex flex-col gap-4 split:grid split:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] split:grid-rows-[auto_1fr_auto] split:items-start ${typeClasses['body-sm']} ${stillWhileHeld}`}
+        >
           {accountTypeSchema.options.map((accountType) => (
-            <div key={accountType} role="group" aria-labelledby={`${bandId}-${accountType}`}>
+            <div
+              key={accountType}
+              role="group"
+              aria-labelledby={`${bandId}-${accountType}`}
+              className={TYPE_PLACEMENT[accountType]}
+            >
               <SectionBand
                 accountType={accountType}
                 id={`${bandId}-${accountType}`}
