@@ -703,6 +703,14 @@ checkbox in `body-sm`, at the heading's right. Below them the Account types
 and their rows sit in one list drawn as a panel: a `surface` fill, a `border`
 edge, the `panel` radius and the `lift` shadow, padded as `PANEL` pads. The
 rows are in `body-sm`.
+From `split` up the panel is a grid of two equal columns with the 16px
+between Account types as every gap, and each Account type moves as one unit:
+Assets on the left and Liabilities then Equity on the right in an upper
+section, then Expenses on the left and Revenue on the right in a lower section
+that starts below the taller upper column, with no divider, caption or section
+title. Placement is fixed, whatever the number of Accounts, and the reading
+and focus order stays Assets, Liabilities, Equity, Revenue, Expenses. Below
+`split` the types are one column in that order.
 Each Account type is a Band, padded 8px 12px, with no account count: its
 icon and name, then at the Band's right `+ Account` and `+ Group`, text
 buttons in `accent-text-hover`, since `accent-text` on a type tint falls
