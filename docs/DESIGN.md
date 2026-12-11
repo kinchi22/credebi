@@ -742,7 +742,10 @@ group, by its heading or in its list, the group is tinted `accent` at 15%
 with a 1px inset `accent` edge. An Account dropped on a group's heading goes
 last in that group, and on the heading's top quarter, at the top level just
 before the group. A 24px drop zone after each Account type's list, not a
-row, takes an Account last at the top level. A drop does not animate.
+row, takes an Account last at the top level. While the pointer is over no
+row, heading or drop zone of the dragged row's own Account type, nothing
+marks a landing place, nothing is announced as one, and a drop does nothing.
+A drop does not animate.
 Screen readers hear where it would land each time that changes: into a
 group, before a row, or last in an Account type. From the drop until the
 move is saved or refused, the section holds still: its rows, bands and
