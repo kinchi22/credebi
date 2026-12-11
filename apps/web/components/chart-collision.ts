@@ -29,12 +29,8 @@ const topLevel = (target: ChartDropTarget): boolean =>
 
 type Keep = (target: ChartDropTarget) => boolean;
 
-const firstHit = (
-  args: Parameters<CollisionDetection>[0],
-  detect: CollisionDetection,
-  keep: Keep,
-): Collision[] =>
-  detect({
+const firstHit = (args: Parameters<CollisionDetection>[0], keep: Keep): Collision[] =>
+  pointerWithin({
     ...args,
     droppableContainers: args.droppableContainers.filter((container: DroppableContainer) => {
       const target = targetOf(container);
@@ -53,17 +49,12 @@ export const collide: CollisionDetection = (args) => {
   const ofType = (keep: Keep): Keep => (target) =>
     typeOf(target) === moving.place.accountType && keep(target);
 
-  const searches: readonly [CollisionDetection, Keep][] =
+  const searches: readonly Keep[] =
     moving.node.kind === 'group'
-      ? [
-          [pointerWithin, ofType(topLevel)],
-        ]
-      : [
-          [pointerWithin, ofType(accountRowOrHeading)],
-          [pointerWithin, ofType((target) => target.on === 'end')],
-        ];
-  for (const [detect, keep] of searches) {
-    const hit = firstHit(args, detect, keep);
+      ? [ofType(topLevel)]
+      : [ofType(accountRowOrHeading), ofType((target) => target.on === 'end')];
+  for (const keep of searches) {
+    const hit = firstHit(args, keep);
     if (hit.length > 0) {
       return measuredHits(hit, args.pointerCoordinates, args.droppableRects);
     }
