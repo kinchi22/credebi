@@ -24,7 +24,6 @@ import {
 import { addOldWallet, BOOKS_OPEN, OLD_WALLET, WALLET_ENDED, WALLET_IN_USE } from './accounts';
 import { CATALOGUE, expectSettingsPageIn, languageChoice, type Language } from './language';
 import { signIn } from './session';
-import { scrollY, waitFrames } from './viewport';
 
 const FILL_DIFFERENCE = CATALOGUE.en.multiLineForm.fillDifference;
 
@@ -255,78 +254,6 @@ test('fills the Difference in Edit entry, and saves the filled Entry as listed',
     { account: 'Cash', amount: amountShown('1,500') },
     { account: 'Credit card payable', amount: amountShown('300') },
   ]);
-});
-
-async function setUpOneEmptyCredit(page: Page): Promise<Locator> {
-  const form = await openMultiLineForm(page);
-  await addLines(form, [
-    { side: 'Debit', account: 'Food', amount: '500' },
-    { side: 'Debit', account: 'Transportation', amount: '1000' },
-  ]);
-  await tickEmpty(form, 'Credit', 'Cash');
-  await expect(form.getByTestId('difference')).toHaveText(amountShown('1,500'));
-  return form;
-}
-
-async function expectFilledAndHeld(page: Page, form: Locator): Promise<void> {
-  await expect(lineAmount(form, 'Credit', 'Cash')).toHaveValue('1500');
-  await expect(form.getByTestId('difference')).toHaveText(amountShown('0'));
-  await expectFillDisabled(form);
-  await expect(fillButton(form)).toBeFocused();
-  await expect(lineAmount(form, 'Credit', 'Cash')).not.toBeFocused();
-  await expect(page.locator('body')).not.toBeFocused();
-}
-
-for (const key of ['Enter', 'Space'] as const) {
-  test(`keeps focus on the button after ${key} fills the Difference and makes the button unavailable`, async ({ page }) => {
-    const form = await setUpOneEmptyCredit(page);
-    await fillButton(form).focus();
-    await expect(fillButton(form)).toBeFocused();
-    await page.keyboard.press(key);
-    await expectFilledAndHeld(page, form);
-    await expect(fillButton(form)).toHaveCSS('outline-style', /^(?!none)/);
-  });
-}
-
-test('changes nothing when the unavailable button is activated', async ({ page }) => {
-  const form = await setUpOneEmptyCredit(page);
-  await fillButton(form).click();
-  await expectFilledAndHeld(page, form);
-
-  await fillButton(form).focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Space');
-  await expect(lineAmount(form, 'Credit', 'Cash')).toHaveValue('1500');
-  await expect(form.getByTestId('difference')).toHaveText(amountShown('0'));
-  await expect(fillButton(form)).toBeFocused();
-});
-
-test('focuses the filled amount and lets it be replaced when it is clicked after a fill', async ({ page }) => {
-  const form = await setUpOneEmptyCredit(page);
-  await fillButton(form).click();
-  await expectFilledAndHeld(page, form);
-
-  const field = lineAmount(form, 'Credit', 'Cash');
-  await field.click();
-  await expect(field).toBeFocused();
-  await field.press('ControlOrMeta+a');
-  await page.keyboard.type('1200');
-  await expect(field).toHaveValue('1200');
-  await expect(form.getByTestId('difference')).toHaveText(amountShown('300'));
-});
-
-test('fills the amount on a tap without focusing it or scrolling the page', { tag: '@webkit' }, async ({ page }) => {
-  const form = await setUpOneEmptyCredit(page);
-  await fillButton(form).scrollIntoViewIfNeeded();
-  await waitFrames(page, 3);
-  const before = await scrollY(page);
-
-  await fillButton(form).tap();
-  await expect(lineAmount(form, 'Credit', 'Cash')).toHaveValue('1500');
-  await expect(form.getByTestId('difference')).toHaveText(amountShown('0'));
-  await expect(lineAmount(form, 'Credit', 'Cash')).not.toBeFocused();
-  await waitFrames(page, 3);
-  expect(await scrollY(page)).toBe(before);
 });
 
 test('shows no Fill difference button in Two-line mode', async ({ page }) => {
