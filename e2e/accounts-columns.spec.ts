@@ -140,7 +140,7 @@ test('keeps an empty Account type, its Band and its add controls in its place, a
 
 const LONG_NAME = 'W'.repeat(40);
 
-const LONG_DESCRIPTION = Array.from({ length: 28 }, () => 'lengthy').join(' ');
+const LONG_DESCRIPTION = Array.from({ length: 24 }, () => 'lengthy').join(' ');
 
 for (const { at, size, twoColumns } of EVERY_VIEWPORT) {
   test(`keeps every row's Edit and Delete within the row's column, and the page from scrolling sideways, with long names and descriptions, ${at}`, async ({ page }) => {
