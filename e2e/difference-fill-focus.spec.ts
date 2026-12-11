@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { BOOKS_OPEN } from './accounts';
+import { fillButton, LARGEST_AMOUNT } from './difference-fill';
 import {
   accountTick,
   addLine,
@@ -6,19 +8,16 @@ import {
   amountShown,
   lineAmount,
   openAccountSheet,
+  openEntryForm,
   openMultiLineForm,
   pressDone,
 } from './entries';
-import { CATALOGUE } from './language';
+import { signIn } from './session';
 import { PHONE, scrollY, waitFrames } from './viewport';
 
-const FILL_DIFFERENCE = CATALOGUE.en.multiLineForm.fillDifference;
+const MOST_TABS = 40;
 
-const LARGEST_AMOUNT = String(Number.MAX_SAFE_INTEGER);
-
-const MOST_TABS = 80;
-
-const fillButton = (form: Locator): Locator => form.getByRole('button', { name: FILL_DIFFERENCE, exact: true });
+const SHORT_PHONE = { width: PHONE.width, height: 480 } as const;
 
 const difference = (form: Locator): Locator => form.getByTestId('difference');
 
@@ -34,13 +33,12 @@ async function setUpOneEmptyCredit(page: Page): Promise<Locator> {
   return form;
 }
 
-async function tabToFillButton(page: Page, form: Locator): Promise<void> {
+async function tabTowardFillButton(page: Page, form: Locator): Promise<void> {
   await form.getByLabel('Date').click();
   for (let presses = 0; presses < MOST_TABS; presses += 1) {
     await page.keyboard.press('Tab');
-    if ((await fillButton(form).evaluate('(button) => button === document.activeElement')) === true) return;
+    if ((await fillButton(form).and(page.locator(':focus')).count()) === 1) return;
   }
-  throw new Error('Tab never reached the Fill difference button');
 }
 
 async function expectFilledAndUnavailable(form: Locator): Promise<void> {
@@ -52,31 +50,33 @@ async function expectFilledAndUnavailable(form: Locator): Promise<void> {
 for (const key of ['Enter', 'Space'] as const) {
   test(`keeps focus on the button after ${key} fills the Difference and makes the button unavailable`, async ({ page }) => {
     const form = await setUpOneEmptyCredit(page);
-    await tabToFillButton(page, form);
+    await tabTowardFillButton(page, form);
+    await expect(fillButton(form)).toBeFocused();
     await expect(fillButton(form)).not.toHaveCSS('outline-style', 'none');
 
     await page.keyboard.press(key);
 
     await expectFilledAndUnavailable(form);
-    await expect(emptyCredit(form)).not.toBeFocused();
     await expect(fillButton(form)).toBeFocused();
     await expect(fillButton(form)).not.toHaveCSS('outline-style', 'none');
+    await expect(emptyCredit(form)).not.toBeFocused();
   });
 }
 
-test('changes nothing when the unavailable button is activated from the keyboard', async ({ page }) => {
+test('keeps the unavailable button focusable and focused when it is activated from the keyboard', async ({ page }) => {
   const form = await openMultiLineForm(page);
   await addLine(form, { side: 'Debit', account: 'Food', amount: LARGEST_AMOUNT });
   await addLine(form, { side: 'Debit', account: 'Transportation', amount: '1' });
   await accountTick(form, 'Credit', 'Cash').check();
   await expect(fillButton(form)).toBeDisabled();
-  await tabToFillButton(page, form);
 
+  await tabTowardFillButton(page, form);
+  await expect(fillButton(form)).toBeFocused();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');
 
-  await expect(emptyCredit(form)).toHaveValue('');
   await expect(fillButton(form)).toBeFocused();
+  await expect(emptyCredit(form)).toHaveValue('');
 });
 
 test('focuses the filled amount and lets it be replaced when it is clicked after a fill', async ({ page }) => {
@@ -94,25 +94,24 @@ test('focuses the filled amount and lets it be replaced when it is clicked after
 });
 
 test.describe('on a touch phone', () => {
-  test.use({ viewport: PHONE, hasTouch: true });
+  test.use({ viewport: SHORT_PHONE, hasTouch: true });
 
   test('fills the amount on a tap without focusing it or scrolling the page', { tag: '@webkit' }, async ({ page }) => {
-    const form = await openMultiLineForm(page);
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    const form = await openEntryForm(page, 'Multi-line mode');
     const debitSheet = await openAccountSheet(form, 'Debit');
-    for (const account of ['Food', 'Transportation', 'Other living expenses'] as const) {
-      await accountTick(debitSheet, 'Debit', account).check();
-    }
+    await accountTick(debitSheet, 'Debit', 'Food').check();
     await pressDone(debitSheet);
-    await lineAmount(form, 'Debit', 'Transportation').fill('100');
-    await lineAmount(form, 'Debit', 'Other living expenses').fill('100');
-    for (const account of ['Cash', 'Bank deposits', 'Credit card payable', 'Opening balance equity'] as const) {
+    await addLineOnPhone(form, { side: 'Debit', account: 'Transportation', amount: '100' });
+    await addLineOnPhone(form, { side: 'Debit', account: 'Other living expenses', amount: '100' });
+    for (const account of ['Cash', 'Bank deposits', 'Credit card payable', 'Opening balance equity', 'Salary'] as const) {
       await addLineOnPhone(form, { side: 'Credit', account, amount: '100' });
     }
     const filled = lineAmount(form, 'Debit', 'Food');
     await expect(filled).toHaveValue('');
-    await expect(difference(form)).toHaveText(amountShown('200'));
+    await expect(difference(form)).toHaveText(amountShown('-300'));
 
-    await fillButton(form).evaluate("(button) => button.scrollIntoView({ block: 'end' })");
+    await fillButton(form).scrollIntoViewIfNeeded();
     await waitFrames(page, 3);
     const filledBox = await filled.boundingBox();
     expect((filledBox?.y ?? Number.NaN) + (filledBox?.height ?? Number.NaN), 'the amount to fill is above the viewport').toBeLessThan(0);
@@ -121,7 +120,7 @@ test.describe('on a touch phone', () => {
 
     await fillButton(form).tap();
 
-    await expect(filled).toHaveValue('200');
+    await expect(filled).toHaveValue('300');
     await expect(difference(form)).toHaveText(amountShown('0'));
     await expect(filled).not.toBeFocused();
     await waitFrames(page, 3);
