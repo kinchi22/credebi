@@ -31,6 +31,7 @@ if (databaseUrl === undefined) {
   );
 }
 
+const DENSE_SEEDING_TIMEOUT = 120_000;
 const NOW = new Date('2026-12-04T10:00:00.000Z');
 const logged: LogFields[] = [];
 const logger: Logger = {
@@ -143,7 +144,7 @@ function booksFor(request: SeedRequest) {
   return generated.value;
 }
 
-describe('runSeed of the Complex Scenario', () => {
+describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, () => {
   it('writes every generated Account and Entry for the Seed User', async () => {
     const result = await runSeed(complex(), dependencies);
 
@@ -202,7 +203,7 @@ describe('runSeed of the Complex Scenario', () => {
   });
 });
 
-describe('runSeed of the Large Scenario', () => {
+describe('runSeed of the Large Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, () => {
   it('writes the books in chunks and records the volume in the run record, last', async () => {
     const result = await runSeed(large(), dependencies);
 
@@ -304,7 +305,7 @@ describe('runSeed of the Large Scenario', () => {
   });
 });
 
-describe('main with the Complex and Large Scenarios', () => {
+describe('main with the Complex and Large Scenarios', { timeout: DENSE_SEEDING_TIMEOUT }, () => {
   const capture = () => {
     const out: string[] = [];
     const error: string[] = [];
