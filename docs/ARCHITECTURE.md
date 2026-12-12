@@ -75,6 +75,7 @@ status in the ADR itself.
 | [ADR-0037: Use what is Baseline newly available](adr/0037-use-what-is-baseline-newly-available.md) | Accepted |
 | [ADR-0038: Review by risk](adr/0038-review-by-risk.md) | Accepted |
 | [ADR-0039: Check a migration against the books it upgrades](adr/0039-check-a-migration-against-the-books-it-upgrades.md) | Accepted |
+| [ADR-0040: Delete a User by one cascading delete](adr/0040-delete-a-user-by-one-cascading-delete.md) | Accepted |
 
 ## Package layout
 

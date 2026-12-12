@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   isErr,
   isOk,
+  ok,
   type AccountGroupId,
   type AccountId,
   type DomainError,
@@ -147,6 +148,15 @@ describe('createPostgresUserRepository', () => {
 
     expect(await found(GOOGLE_ADA)).toEqual(ADA);
     expect(logged).toEqual([]);
+  });
+
+  it('finds a User by id, as they were added, and nobody by an id nobody has', async () => {
+    await repository.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
+
+    expect(await repository.findById(ADA.id)).toEqual(ok(ADA));
+    expect(
+      await repository.findById('01920000-0000-7000-8000-000000000099' as UserId),
+    ).toEqual(ok(undefined));
   });
 
   it('keeps a User with no name', async () => {
@@ -391,27 +401,157 @@ describe('createPostgresUserRepository', () => {
 
   it('reports an unreachable database as a result on every path, never by throwing', async () => {
     const find = await dead.findByIdentity(GOOGLE_ADA);
+    const findById = await dead.findById(ADA.id);
     const add = await dead.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
     const update = await dead.updateProfile(ADA.id, {
       email: 'ada@example.com',
       name: null,
     });
+    const remove = await dead.remove(ADA.id);
 
-    const results: readonly Result<unknown, DomainError>[] = [find, add, update];
+    const results: readonly Result<unknown, DomainError>[] = [find, findById, add, update, remove];
     for (const result of results) {
       expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     }
     expect(logged.map((fields) => fields.event)).toEqual([
       'auth.find_user_failed',
+      'auth.find_user_failed',
       'auth.add_user_failed',
       'auth.update_profile_failed',
+      'auth.remove_user_failed',
     ]);
     expect(logged.map((fields) => fields['error'])).toEqual([
       expect.objectContaining({ code: 'ECONNREFUSED' }),
       expect.objectContaining({ code: 'ECONNREFUSED' }),
       expect.objectContaining({ code: 'ECONNREFUSED' }),
+      expect.objectContaining({ code: 'ECONNREFUSED' }),
+      expect.objectContaining({ code: 'ECONNREFUSED' }),
     ]);
     expect(JSON.stringify(logged)).not.toContain('ada@example.com');
+  });
+});
+
+const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<typeof sql>> = {
+  users: (n, user) =>
+    sql`insert into users (id, email, name, created_at)
+        values (${user}, ${`user-${n}@example.com`}, null, now())`,
+  identities: (n, user) =>
+    sql`insert into identities (provider, provider_subject, user_id)
+        values ('google', ${`subject-${n}`}, ${user})`,
+  sessions: (n, user) =>
+    sql`insert into sessions (token_hash, user_id, expires_at)
+        values (${`session-${n}`}, ${user}, now() + interval '1 day')`,
+  user_settings: (_n, user) =>
+    sql`insert into user_settings (user_id, entry_form_mode, language)
+        values (${user}, 'two-line', 'en')`,
+  user_chart_views: (_n, user) =>
+    sql`insert into user_chart_views (user_id, chart_id, shown_series_ids)
+        values (${user}, 'net-worth', array['assets'])`,
+  account_groups: (n, user) =>
+    sql`insert into account_groups (id, user_id, account_type, name, position)
+        values (${`01920000-0000-7000-8000-00000000a${n}01`}, ${user}, 'asset', 'Group', 0)`,
+  accounts: (n, user) =>
+    sql`insert into accounts (id, user_id, account_type, group_id, name, position, active_from)
+        values (${`01920000-0000-7000-8000-00000000a${n}02`}, ${user}, 'asset',
+                ${`01920000-0000-7000-8000-00000000a${n}01`}, 'Cash', 0, '2026-01-01')`,
+  entries: (n, user) =>
+    sql`insert into entries (id, entry_date, memo, created_at, user_id)
+        values (${`01920000-0000-7000-8000-00000000a${n}03`}, '2026-09-18', '', now(), ${user})`,
+  entry_lines: (n, user) =>
+    sql`insert into entry_lines (entry_id, line_number, account_id, side, amount, user_id)
+        values (${`01920000-0000-7000-8000-00000000a${n}03`}, 1,
+                ${`01920000-0000-7000-8000-00000000a${n}02`}, 'debit', 100, ${user})`,
+  connections: (n, user) =>
+    sql`insert into connections (id, user_id, client_id, client_name, redirect_uris,
+                                 approved_redirect_uri, scopes, created_at, last_used_at)
+        values (${`01920000-0000-7000-8000-00000000a${n}04`}, ${user}, 'client', 'Client',
+                array['https://client.test/cb'], 'https://client.test/cb', array['read'],
+                now(), now())`,
+  authorization_codes: (n, user) =>
+    sql`insert into authorization_codes (code_hash, user_id, client_id, client_name, redirect_uris,
+                                         scopes, code_challenge, redirect_uri, resource, expires_at)
+        values (${`code-${n}`}, ${user}, 'client', 'Client', array['https://client.test/cb'],
+                array['read'], 'challenge', 'https://client.test/cb', 'https://resource.test',
+                now() + interval '1 day')`,
+  access_tokens: (n) =>
+    sql`insert into access_tokens (token_hash, connection_id, expires_at)
+        values (${`access-${n}`}, ${`01920000-0000-7000-8000-00000000a${n}04`},
+                now() + interval '1 day')`,
+  refresh_tokens: (n) =>
+    sql`insert into refresh_tokens (token_hash, connection_id, expires_at)
+        values (${`refresh-${n}`}, ${`01920000-0000-7000-8000-00000000a${n}04`},
+                now() + interval '1 day')`,
+  request_keys: (n, user) =>
+    sql`insert into request_keys (user_id, key, entry_id, connection_id)
+        values (${user}, 'key', ${`01920000-0000-7000-8000-00000000a${n}03`},
+                ${`01920000-0000-7000-8000-00000000a${n}04`})`,
+};
+
+describe('removing a User', () => {
+  const OTHER = '01920000-0000-7000-8000-000000000002' as UserId;
+
+  async function schemaTables(): Promise<readonly string[]> {
+    const result = await database.execute<{ table_name: string }>(
+      sql`select table_name from information_schema.tables
+          where table_schema = 'public' and table_type = 'BASE TABLE'
+          order by table_name`,
+    );
+    return result.rows.map((row) => row.table_name);
+  }
+
+  async function seed(n: string, user: UserId): Promise<void> {
+    for (const insert of Object.values(SEEDED_TABLES)) {
+      await database.execute(insert(n, user));
+    }
+  }
+
+  async function rows(table: string): Promise<readonly unknown[]> {
+    return (await database.execute(sql`select * from ${sql.identifier(table)} order by 1, 2`))
+      .rows;
+  }
+
+  it('gives every table of the schema a seeded row', async () => {
+    const tables = await schemaTables();
+
+    expect(tables.filter((table) => SEEDED_TABLES[table] === undefined)).toEqual([]);
+    expect(Object.keys(SEEDED_TABLES).filter((table) => !tables.includes(table))).toEqual([]);
+  });
+
+  it('removes the User and everything of theirs in every table, and leaves another User whole', async () => {
+    const tables = await schemaTables();
+    await seed('2', OTHER);
+    const others = new Map<string, readonly unknown[]>();
+    for (const table of tables) {
+      others.set(table, await rows(table));
+    }
+    await seed('1', ADA.id);
+    for (const table of tables) {
+      expect(await rows(table)).toHaveLength(2);
+    }
+
+    const result = await repository.remove(ADA.id);
+
+    expect(isOk(result)).toBe(true);
+    for (const table of tables) {
+      expect(await rows(table)).toEqual(others.get(table));
+    }
+  });
+
+  it('removes a User who has nothing but the User, and no one else', async () => {
+    await repository.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
+    await repository.add({ ...ADA, id: OTHER }, { provider: 'google', subject: 'g' }, NO_CHART, DEFAULT_SETTINGS);
+
+    expect(isOk(await repository.remove(ADA.id))).toBe(true);
+
+    expect(await found(GOOGLE_ADA)).toBeUndefined();
+    expect(await countUsers()).toBe(1);
+  });
+
+  it('removes nothing and succeeds for a User who does not exist', async () => {
+    await repository.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
+
+    expect(isOk(await repository.remove(OTHER))).toBe(true);
+    expect(await countUsers()).toBe(1);
   });
 });
 

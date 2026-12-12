@@ -9,6 +9,7 @@ import {
   ConnectionsSection,
   type ConnectionsSectionProps,
 } from './connections-section';
+import { DeletionSection, type DeletionSectionProps } from './deletion-section';
 import { EntryFormModeChoice, type EntryFormModeChoiceProps } from './entry-form-mode-choice';
 import { LanguageChoice, type LanguageChoiceProps } from './language-choice';
 
@@ -48,4 +49,13 @@ export async function SettingsConnectionsSection({
   );
   const { mcpUrl } = authorizationServerAt(requestOrigin(await headers()));
   return <ConnectionsSection connections={connections} mcpUrl={mcpUrl} action={action} />;
+}
+
+export async function SettingsDeletionSection({
+  action,
+}: Pick<DeletionSectionProps, 'action'>): Promise<ReactNode> {
+  const email = await withSectionFault('settings.deletion', () =>
+    readSettings((caller) => caller.auth.email()),
+  );
+  return <DeletionSection email={email} action={action} />;
 }

@@ -125,6 +125,12 @@ export type {
 export { createResolveSession } from './application/resolve-session';
 export type { ResolveSession, ResolveSessionDependencies } from './application/resolve-session';
 
+export { createDeleteUser } from './application/delete-user';
+export type { DeleteUser, DeleteUserDependencies } from './application/delete-user';
+
+export { createGetUserEmail } from './application/get-user-email';
+export type { GetUserEmail, GetUserEmailDependencies } from './application/get-user-email';
+
 export { createSignOut } from './application/sign-out';
 export type { SignOut, SignOutDependencies } from './application/sign-out';
 

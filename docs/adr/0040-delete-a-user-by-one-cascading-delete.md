@@ -1,0 +1,54 @@
+# ADR-0040: Delete a User by one cascading delete
+
+**Status:** Accepted
+**Date:** 2026-12-12
+
+## Problem
+
+The Privacy policy (#761) says a User deletes their own data, so Credebi needs
+User deletion (#1327): the User and everything that is theirs, gone at once and
+for good. What is theirs is spread across features -- books, Settings, Chart
+views, Identity, Sessions, Connections and their tokens, Request keys -- and
+each new feature may add a table that holds more.
+
+Every table that holds a User's data already refers to `users`, directly or
+through a table that does, with `ON DELETE CASCADE`. The one exception,
+`request_keys_connection_fk`, sets only `connection_id` to null, and the row
+goes with its User anyway.
+
+ADR-0016 keeps a Reversal pair forever, for the audit trail. That trail is the
+User's own and goes with them.
+
+## Decision
+
+- User deletion is one `DELETE` of the User's `users` row, in one statement, so
+  it is atomic: it removes everything or nothing. The foreign keys remove the
+  rest. No feature deletes its own rows for it.
+- Every table that holds a User's data refers to `users`, directly or through
+  another such table, with `ON DELETE CASCADE`. A table that does not is a
+  defect.
+- An integration test deletes a User who has a row in every such table, and
+  asserts that no table of the schema still holds a row of theirs while another
+  User's rows remain. A new table outside the cascade fails it.
+- Nothing is kept for a grace period and nothing is restorable, except what a
+  database backup holds until its restore window passes, which the Privacy
+  policy states.
+- This overrides ADR-0016's "forever" for a deleted User's own Entries.
+
+## Consequences
+
+- A new table that holds a User's data must join the cascade, and its author
+  must extend the integration test's fixture to give the User a row in it.
+- A request in flight when its User is deleted fails on a foreign key or finds
+  nothing; it is not made to wait or retried.
+- Deleting one User with very large books is one statement holding locks for as
+  long as the cascade takes.
+
+## Rejected alternatives
+
+- **Each feature deletes its own rows, from a use case that calls every
+  repository.** Every new feature must remember to join it, nothing fails when
+  one forgets, and the deletes need a transaction across repositories that the
+  cascade gives for free.
+- **Mark the User deleted and purge later.** A grace period the issue rules
+  out, and every read would have to filter on the mark.

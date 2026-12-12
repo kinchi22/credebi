@@ -214,6 +214,17 @@ export const ko = {
     cancel: '취소',
     notRevoked: '지금은 연결을 해제하지 못해 연결이 그대로 유지됩니다. 다시 시도해 주세요.',
   },
+  deletionSection: {
+    title: '내 데이터 삭제',
+    description: '나와 내 모든 데이터를 즉시, 영구적으로 삭제합니다.',
+    open: '데이터 삭제',
+    dialogTitle: '데이터 모두 삭제',
+    consequence: '내 거래, 계정, 설정, 연결이 삭제되며 되돌릴 수 없습니다.',
+    confirm: '모두 삭제',
+    pending: '삭제 중...',
+    cancel: '취소',
+    notDeleted: '지금은 데이터를 삭제하지 못해 모두 그대로 남아 있습니다. 다시 시도해 주세요.',
+  },
   accountsSection: {
     title: '계정',
     showEnded: '종료된 계정 표시',

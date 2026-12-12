@@ -5,12 +5,14 @@ import { LoadingSection } from '../../../../components/loading-section';
 import {
   SettingsAccountsSection,
   SettingsConnectionsSection,
+  SettingsDeletionSection,
   SettingsEntryFormModeSection,
   SettingsLanguageSection,
 } from '../../../../components/settings-sections';
 import {
   AccountsSkeleton,
   ConnectionsSkeleton,
+  DeletionSkeleton,
   EntryFormModeSkeleton,
   LanguageSkeleton,
 } from '../../../../components/settings-skeletons';
@@ -22,6 +24,7 @@ import {
   changeLanguage,
   deleteAccount,
   deleteAccountGroup,
+  deleteUser,
   editAccount,
   editAccountGroup,
   moveChartNode,
@@ -62,6 +65,9 @@ export default async function SettingsPage(): Promise<ReactNode> {
       </LoadingSection>
       <LoadingSection name={t('connectionsSection.title')} skeleton={<ConnectionsSkeleton />}>
         <SettingsConnectionsSection action={revokeConnection} />
+      </LoadingSection>
+      <LoadingSection name={t('deletionSection.title')} skeleton={<DeletionSkeleton />}>
+        <SettingsDeletionSection action={deleteUser} />
       </LoadingSection>
     </>
   );

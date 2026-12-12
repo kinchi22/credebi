@@ -16,8 +16,10 @@ import {
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { type ChartChange } from '../../../../components/account-dialog';
 import { type ConnectionRevocation } from '../../../../components/connections-section';
+import { type UserDeletion } from '../../../../components/deletion-section';
 import { type ChartDeletionOutcome } from '../../../../components/delete-account-dialog';
 import { type SettingChange } from '../../../../components/use-saved-choice';
 import { createContext } from '../../../../server/context';
@@ -29,6 +31,7 @@ import {
   SIGNED_IN_HOME,
 } from '../../../../server/return-path';
 import { createCaller } from '../../../../server/root-router';
+import { SESSION_COOKIE } from '../../../../server/session-cookie';
 
 export async function changeEntryFormMode(entryFormMode: string): Promise<SettingChange> {
   const input = changeEntryFormModeInputSchema.safeParse({ entryFormMode });
@@ -156,6 +159,17 @@ export async function moveChartNode(move: unknown): Promise<ChartChange> {
 
   const code = await refusalOf((caller) => caller.accounts.move(input.data));
   return code === undefined ? { outcome: 'saved' } : { outcome: 'rejected', code };
+}
+
+export async function deleteUser(): Promise<UserDeletion> {
+  try {
+    await createCaller(await createContext()).auth.deleteUser();
+  } catch {
+    return { outcome: 'rejected' };
+  }
+
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect('/');
 }
 
 export async function revokeConnection(id: string): Promise<ConnectionRevocation> {

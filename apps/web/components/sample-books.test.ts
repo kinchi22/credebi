@@ -81,12 +81,14 @@ async function newUsersChart(): Promise<StartingChart> {
   const nextGroup = serials();
   const signIn = createTestSignIn({
     users: {
+      findById: () => Promise.resolve(ok(undefined)),
       findByIdentity: () => Promise.resolve(ok(undefined)),
       add: (_user, _identity, chart) => {
         added.push(chart);
         return Promise.resolve(ok(undefined));
       },
       updateProfile: () => Promise.resolve(err(unavailable)),
+      remove: () => Promise.resolve(ok(undefined)),
     },
     sessions: {
       add: () => Promise.resolve(ok(undefined)),

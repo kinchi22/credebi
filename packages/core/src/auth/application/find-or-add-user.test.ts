@@ -45,6 +45,7 @@ function world() {
   const stored = new Map<string, User>();
   const storedSettings = new Map<UserId, Settings>();
   const users: UserRepository = {
+    findById: () => Promise.resolve(ok(undefined)),
     findByIdentity: (identity) =>
       Promise.resolve(ok(stored.get(`${identity.provider}:${identity.subject}`))),
     add: (user, identity, chart, settings) => {
@@ -54,6 +55,7 @@ function world() {
       return Promise.resolve(ok(undefined));
     },
     updateProfile: () => Promise.resolve(err(domainError('CONFLICT', 'profile touched'))),
+    remove: () => Promise.resolve(ok(undefined)),
   };
   let n = 0;
   const next = (): string => String((n += 1)).padStart(4, '0');
