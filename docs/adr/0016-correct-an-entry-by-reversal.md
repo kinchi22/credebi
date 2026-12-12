@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-16
+**Amended:** 2026-12-12, PR #1338, an Entry is never deleted on its own, and User deletion (ADR-0040) removes a User's Entries together with the User
 **Adopted:** 2026-10-04, PR #240
 **Trigger:** A criterion asks to change or remove an entry that is already
 posted.

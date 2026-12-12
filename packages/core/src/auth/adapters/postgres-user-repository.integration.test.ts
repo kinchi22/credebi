@@ -475,7 +475,7 @@ const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<type
 };
 
 describe('removing a User', () => {
-  const GRACE = '01920000-0000-7000-8000-000000000002' as UserId;
+  const OTHER = '01920000-0000-7000-8000-000000000002' as UserId;
 
   async function schemaTables(): Promise<readonly string[]> {
     const result = await database.execute<{ table_name: string }>(
@@ -486,9 +486,9 @@ describe('removing a User', () => {
     return result.rows.map((row) => row.table_name);
   }
 
-  async function seed(order: readonly string[], n: string, user: UserId): Promise<void> {
-    for (const table of order) {
-      await database.execute(SEEDED_TABLES[table]?.(n, user) ?? sql`select 1`);
+  async function seed(n: string, user: UserId): Promise<void> {
+    for (const insert of Object.values(SEEDED_TABLES)) {
+      await database.execute(insert(n, user));
     }
   }
 
@@ -506,13 +506,12 @@ describe('removing a User', () => {
 
   it('removes the User and everything of theirs in every table, and leaves another User whole', async () => {
     const tables = await schemaTables();
-    const order = Object.keys(SEEDED_TABLES);
-    await seed(order, '2', GRACE);
-    const graces = new Map<string, readonly unknown[]>();
+    await seed('2', OTHER);
+    const others = new Map<string, readonly unknown[]>();
     for (const table of tables) {
-      graces.set(table, await rows(table));
+      others.set(table, await rows(table));
     }
-    await seed(order, '1', ADA.id);
+    await seed('1', ADA.id);
     for (const table of tables) {
       expect(await rows(table)).toHaveLength(2);
     }
@@ -521,13 +520,13 @@ describe('removing a User', () => {
 
     expect(isOk(result)).toBe(true);
     for (const table of tables) {
-      expect(await rows(table)).toEqual(graces.get(table));
+      expect(await rows(table)).toEqual(others.get(table));
     }
   });
 
   it('removes a User who has nothing but the User, and no one else', async () => {
     await repository.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
-    await repository.add({ ...ADA, id: GRACE }, { provider: 'google', subject: 'g' }, NO_CHART, DEFAULT_SETTINGS);
+    await repository.add({ ...ADA, id: OTHER }, { provider: 'google', subject: 'g' }, NO_CHART, DEFAULT_SETTINGS);
 
     expect(isOk(await repository.remove(ADA.id))).toBe(true);
 
@@ -538,7 +537,7 @@ describe('removing a User', () => {
   it('removes nothing and succeeds for a User who does not exist', async () => {
     await repository.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
 
-    expect(isOk(await repository.remove(GRACE))).toBe(true);
+    expect(isOk(await repository.remove(OTHER))).toBe(true);
     expect(await countUsers()).toBe(1);
   });
 });
