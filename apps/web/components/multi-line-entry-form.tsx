@@ -127,7 +127,7 @@ function DifferenceRow({ totals, fill, refusal, submitButton }: DifferenceRowPro
             type="button"
             aria-disabled={fill === undefined}
             onClick={fill}
-            className={`shrink-0 ${BUTTON} aria-disabled:opacity-50`}
+            className={`shrink-0 ${BUTTON}`}
           >
             {t('multiLineForm.fillDifference')}
           </button>
