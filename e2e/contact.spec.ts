@@ -11,6 +11,7 @@ test('lets a signed-in User follow the link at settings, send a message, see the
 
   await contactLink(page).click();
   await expect(page).toHaveURL(CONTACT_URL);
+  await expect(messageField(page)).toBeVisible();
   await expect(confirmation(page)).toHaveCount(0);
 
   await messageField(page).fill('A question about my books');
