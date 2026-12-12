@@ -24,6 +24,20 @@ export function createPostgresUserRepository(
 
 export function postgresUsersOn(database: PostgresExecutor, logger: Logger): UserRepository {
   return {
+    findById: async (userId: UserId): Promise<Result<User | undefined, DomainError>> => {
+      try {
+        const [row] = await database.select().from(schema.users).where(eq(schema.users.id, userId));
+        return ok(row === undefined ? undefined : { ...row, id: row.id as UserId });
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'auth.find_user_failed',
+          error,
+          'The User could not be read.',
+        );
+      }
+    },
+
     findByIdentity: async (identity: Identity): Promise<Result<User | undefined, DomainError>> => {
       try {
         const [row] = await database

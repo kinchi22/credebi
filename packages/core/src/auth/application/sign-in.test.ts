@@ -66,6 +66,7 @@ function inMemoryUsers(): UserStore {
     identities,
     charts,
     settings,
+    findById: (userId) => Promise.resolve(ok(users.get(userId))),
     findByIdentity: (identity) => {
       const userId = identities.get(identityKey(identity));
       return Promise.resolve(ok(userId === undefined ? undefined : users.get(userId)));

@@ -50,6 +50,19 @@ export function AccountsSkeleton(): ReactNode {
   );
 }
 
+export function DeletionSkeleton(): ReactNode {
+  const t = useTranslations();
+  return (
+    <SkeletonSection
+      message={t('sectionState.loading', { section: t('deletionSection.title') })}
+      className={SETTINGS_ROW}
+    >
+      <SkeletonLine className="w-48" />
+      <SkeletonBlock className="h-control w-40" />
+    </SkeletonSection>
+  );
+}
+
 export function ConnectionsSkeleton(): ReactNode {
   const t = useTranslations();
   return (

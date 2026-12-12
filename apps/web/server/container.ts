@@ -47,6 +47,8 @@ import {
   createGetEntryLog,
   createGetEntrySearch,
   createSearchEntries,
+  createDeleteUser,
+  createGetUserEmail,
   createSignOut,
   createTestSignIn,
   type AddAccount,
@@ -86,6 +88,8 @@ import {
   type GetEntryLog,
   type GetEntrySearch,
   type SearchEntries,
+  type DeleteUser,
+  type GetUserEmail,
   type SignOut,
   type TestSignIn,
 } from '@repo/core';
@@ -157,6 +161,8 @@ export type Container = {
   readonly testSignIn: TestSignIn;
   readonly sectionFaults: SectionFaults;
   readonly signOut: SignOut;
+  readonly deleteUser: DeleteUser;
+  readonly getUserEmail: GetUserEmail;
   readonly beginAuthorization: BeginAuthorization;
   readonly approveAuthorization: ApproveAuthorization;
   readonly denyAuthorization: DenyAuthorization;
@@ -195,8 +201,9 @@ export function createContainer({
   const chartViews = createPostgresChartViewRepository(databaseUrl, logger);
   const newAccountId = (): AccountId => accountIdSchema.parse(uuidv7());
   const newAccountGroupId = (): AccountGroupId => accountGroupIdSchema.parse(uuidv7());
+  const users = createPostgresUserRepository(databaseUrl, logger);
   const signIn = {
-    users: createPostgresUserRepository(databaseUrl, logger),
+    users,
     sessions,
     settings,
     startingChartCopy,
@@ -270,6 +277,8 @@ export function createContainer({
     testSignIn: testSignIn ? createTestSignIn(signIn) : noTestSignIn,
     sectionFaults: sectionFaults ? createSectionFaults(sharedLatches()) : noSectionFaults,
     signOut: createSignOut({ sessions, hashSessionToken }),
+    deleteUser: createDeleteUser({ users }),
+    getUserEmail: createGetUserEmail({ users }),
     beginAuthorization: createBeginAuthorization({ clientDocuments }),
     approveAuthorization: createApproveAuthorization({
       clientDocuments,

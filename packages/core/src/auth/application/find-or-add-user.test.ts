@@ -45,6 +45,7 @@ function world() {
   const stored = new Map<string, User>();
   const storedSettings = new Map<UserId, Settings>();
   const users: UserRepository = {
+    findById: () => Promise.resolve(ok(undefined)),
     findByIdentity: (identity) =>
       Promise.resolve(ok(stored.get(`${identity.provider}:${identity.subject}`))),
     add: (user, identity, chart, settings) => {

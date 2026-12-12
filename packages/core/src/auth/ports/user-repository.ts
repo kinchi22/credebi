@@ -4,6 +4,7 @@ import { type Settings } from '../../settings/domain/settings';
 import { type Identity, type Profile, type User } from '../domain/user';
 
 export type UserRepository = {
+  readonly findById: (userId: UserId) => Promise<Result<User | undefined, DomainError>>;
   readonly findByIdentity: (identity: Identity) => Promise<Result<User | undefined, DomainError>>;
   readonly add: (
     user: User,

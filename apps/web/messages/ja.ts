@@ -215,6 +215,17 @@ export const ja = {
     cancel: 'キャンセル',
     notRevoked: '接続を解除できなかったため、接続はそのままです。もう一度お試しください。',
   },
+  deletionSection: {
+    title: 'データの削除',
+    description: 'あなたとあなたのすべてのデータを、ただちに完全に削除します。',
+    open: 'すべてのデータを削除',
+    dialogTitle: 'すべてのデータを削除',
+    consequence: '仕訳、勘定科目、設定、接続が削除され、元に戻せません。',
+    confirm: 'すべて削除',
+    pending: '削除中...',
+    cancel: 'キャンセル',
+    notDeleted: 'データを削除できなかったため、すべてそのままです。もう一度お試しください。',
+  },
   accountsSection: {
     title: '勘定科目',
     showEnded: '終了した勘定科目を表示',

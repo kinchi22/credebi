@@ -128,6 +128,21 @@ export const authRouter = router({
       }
     }),
 
+  email: sessionProcedure.output(z.string()).query(async ({ ctx }) => {
+    const result = await ctx.container.getUserEmail(ctx.auth);
+    if (!result.ok) {
+      throw toTrpcError(result.error);
+    }
+    return result.value;
+  }),
+
+  deleteUser: sessionProcedure.mutation(async ({ ctx }) => {
+    const result = await ctx.container.deleteUser(ctx.auth);
+    if (!result.ok) {
+      throw toTrpcError(result.error);
+    }
+  }),
+
   signOut: publicProcedure.mutation(async ({ ctx }) => {
     const result = await ctx.container.signOut(ctx.sessionToken);
     if (!result.ok) {
