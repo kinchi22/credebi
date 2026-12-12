@@ -200,7 +200,7 @@ export const en = {
   deletionSection: {
     title: 'Delete your data',
     description: 'This deletes you and everything that is yours, at once and for good.',
-    open: 'Delete all my data',
+    open: 'Delete data',
     dialogTitle: 'Delete all your data',
     consequence: 'Your entries, accounts, settings and connections are deleted. This cannot be undone.',
     confirm: 'Delete everything',
