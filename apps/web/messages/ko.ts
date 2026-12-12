@@ -217,7 +217,7 @@ export const ko = {
   deletionSection: {
     title: '내 데이터 삭제',
     description: '나와 내 모든 데이터를 즉시, 영구적으로 삭제합니다.',
-    open: '내 데이터 모두 삭제',
+    open: '데이터 삭제',
     dialogTitle: '데이터 모두 삭제',
     consequence: '내 거래, 계정, 설정, 연결이 삭제되며 되돌릴 수 없습니다.',
     confirm: '모두 삭제',

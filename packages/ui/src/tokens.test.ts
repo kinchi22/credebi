@@ -121,6 +121,7 @@ describe('the declared pairs', () => {
       { foreground: 'mint', background: 'ink-raised' },
       { foreground: 'mint', background: 'ink-mid' },
       { foreground: 'pewter', background: 'white' },
+      { foreground: 'rust', background: 'white' },
       { foreground: 'mint-deep', background: 'mist-pale' },
       { foreground: 'mint-deep', background: 'mint-pale' },
     ]);

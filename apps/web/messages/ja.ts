@@ -218,7 +218,7 @@ export const ja = {
   deletionSection: {
     title: 'データの削除',
     description: 'あなたとあなたのすべてのデータを、ただちに完全に削除します。',
-    open: 'すべてのデータを削除',
+    open: 'データ削除',
     dialogTitle: 'すべてのデータを削除',
     consequence: '仕訳、勘定科目、設定、接続が削除され、元に戻せません。',
     confirm: 'すべて削除',

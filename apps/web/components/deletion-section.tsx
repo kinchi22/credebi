@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useId, useTransition, type ReactNode } from 'react';
 import { ConfirmationPanel } from './confirmation-panel';
-import { DANGER_BUTTON, LEGEND, SETTINGS_ROW } from './control-classes';
+import { DANGER_OUTLINE_BUTTON, LEGEND, SETTINGS_ROW } from './control-classes';
 import { PendingDialog } from './pending-dialog';
 import { MUTED_TEXT } from './text-classes';
 import { useModalDialog } from './use-modal-dialog';
@@ -38,7 +38,7 @@ export function DeletionSection({ email, action }: DeletionSectionProps): ReactN
         onClick={(event) => {
           dialog.show(event.currentTarget);
         }}
-        className={DANGER_BUTTON}
+        className={DANGER_OUTLINE_BUTTON}
       >
         {t('deletionSection.open')}
       </button>

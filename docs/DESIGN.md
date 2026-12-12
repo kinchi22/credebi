@@ -163,6 +163,11 @@ components:
     textColor: "{colors.surface}"
     rounded: "{rounded.control}"
     height: 36px
+  button-danger-outline:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.danger}"
+    rounded: "{rounded.control}"
+    height: 36px
   button-quiet-on-dark:
     textColor: "{colors.text-muted-on-dark}"
   button-quiet-on-dark-hover:
@@ -382,7 +387,7 @@ unit test checks every one:
 - **Control edges, 3:1.** `steel` and `mint-deep` on `white` and on `mist`;
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
-  `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1);
+  `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1); `rust`, the danger outline button's edge, on `white` (5.71:1);
   `mint-deep` on `mist-pale`, the `focus` ring on an Entry under the pointer
   (5.04:1), and on `mint-pale`, a chosen chip's `accent-text` edge on its fill
   (4.55:1).
@@ -565,7 +570,7 @@ variable and does not draw the corner the three radii do. The lint rule
 `rounded-full` included, anywhere in `apps/web` or `packages/ui`, because this
 section allows no other; it reads the radius names from the tokens module.
 
-Every input, select, secondary, primary and danger button and Icon button on a
+Every input, select, secondary, primary, danger and danger outline button and Icon button on a
 light ground is 36px tall, `controlHeight` in the tokens module and
 `h-control` from `--height-control` in the stylesheet, at every width. The one
 exception is the Landing page's Get started, a primary button 48px tall
@@ -582,7 +587,7 @@ numerals.
 `accent` fill with `text`. White on mint reads 2.0:1 and
 is never used. It is kept for a page's main action: the entry form's submit,
 Entry search's submit and the Landing page's Get started. Every other button on a light ground is
-secondary, except the Google sign-in button, the danger button and the bare
+secondary, except the Google sign-in button, the danger button, the danger outline button and the bare
 icon buttons named below. It is 36px tall, as an Input is, so it stands as
 tall as the Input it sits beside: Entry search's submit beside the memo
 field, and the entry form's submit beside the amount field in Two-line mode.
@@ -603,6 +608,15 @@ height side by side. It is kept for the action a confirmation dialog asks
 about when that action takes something away: `Delete` in `Delete entry`,
 `Delete account` and `Delete group`, `Revoke` in `Revoke connection`, and
 `Discard` in `Discard changes`.
+
+### Danger outline button
+
+`surface` fill, `danger` text and a `danger` edge as wide as a secondary
+button's, semibold, 36px tall. It is kept for a settings row that opens a
+destructive Confirmation dialog, so that the row does not stand out as the
+page's main action while it still reads as serious: the Deletion section's
+`Delete data`. The dialog's own button stays the Danger button. `danger` on
+`surface` meets the text and the control edge minimums of "Colors".
 
 ### Google sign-in button
 
@@ -780,7 +794,7 @@ data` heading, semibold in `body-sm`. It is a settings row: below `wide` the
 text over the button, from `wide` up the text at the left and the button at the
 right. The text is one sentence in `text-muted`, saying that it deletes the
 User and everything that is theirs, at once and for good. The button is a
-Danger button, `Delete all my data`, and it opens the `Delete all your data`
+Danger outline button, `Delete data`, and it opens the `Delete all your data`
 Confirmation dialog. It loads in a section of its own, with a skeleton of a
 line and a button.
 
@@ -1387,7 +1401,7 @@ It is also `Revoke connection`, opened by a Connection's
 Connections section, whose thing is the MCP client's name, semibold, over
 its redirect host in `text-muted`; its danger button is `Revoke`.
 It is also `Delete all your data`, with no question mark, opened by the
-Deletion section's `Delete all my data`, whose thing is the User's email,
+Deletion section's `Delete data`, whose thing is the User's email,
 semibold, over a line in `text-muted` saying that their Entries, Accounts,
 Settings and Connections are deleted and that this cannot be undone; its
 danger button is `Delete everything`. Confirming signs the browser out and

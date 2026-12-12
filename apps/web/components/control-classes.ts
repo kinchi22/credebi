@@ -18,6 +18,7 @@ export const TODAY_MARK = 'font-semibold text-accent-text underline decoration-a
 export const POPOVER_FRAME = 'rounded-control border border-border bg-surface p-2';
 export const LEGEND =`${typeClasses['body-sm']} font-semibold`;
 export const BUTTON = `h-control rounded-control border border-border-control bg-surface px-3 ${typeClasses['body-sm']} text-text disabled:opacity-50 aria-disabled:opacity-50`;
+export const DANGER_OUTLINE_BUTTON = `h-control rounded-control border border-danger bg-surface px-3 ${typeClasses['body-sm']} font-semibold text-danger disabled:opacity-50`;
 export const DANGER_BUTTON = `h-control rounded-control border border-transparent bg-danger px-3 ${typeClasses['body-sm']} font-semibold text-surface disabled:opacity-50`;
 export const ON_DARK_FOCUS = 'focus-visible:outline-focus-on-dark';
 export const QUIET_ON_DARK = 'text-text-muted-on-dark hover:bg-ground-dark-hover hover:text-text-on-dark';
