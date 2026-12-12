@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   isErr,
   isOk,
+  ok,
   type AccountGroupId,
   type AccountId,
   type DomainError,
@@ -147,6 +148,15 @@ describe('createPostgresUserRepository', () => {
 
     expect(await found(GOOGLE_ADA)).toEqual(ADA);
     expect(logged).toEqual([]);
+  });
+
+  it('finds a User by id, as they were added, and nobody by an id nobody has', async () => {
+    await repository.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
+
+    expect(await repository.findById(ADA.id)).toEqual(ok(ADA));
+    expect(
+      await repository.findById('01920000-0000-7000-8000-000000000099' as UserId),
+    ).toEqual(ok(undefined));
   });
 
   it('keeps a User with no name', async () => {
@@ -391,6 +401,7 @@ describe('createPostgresUserRepository', () => {
 
   it('reports an unreachable database as a result on every path, never by throwing', async () => {
     const find = await dead.findByIdentity(GOOGLE_ADA);
+    const findById = await dead.findById(ADA.id);
     const add = await dead.add(ADA, GOOGLE_ADA, NO_CHART, DEFAULT_SETTINGS);
     const update = await dead.updateProfile(ADA.id, {
       email: 'ada@example.com',
@@ -398,17 +409,19 @@ describe('createPostgresUserRepository', () => {
     });
     const remove = await dead.remove(ADA.id);
 
-    const results: readonly Result<unknown, DomainError>[] = [find, add, update, remove];
+    const results: readonly Result<unknown, DomainError>[] = [find, findById, add, update, remove];
     for (const result of results) {
       expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     }
     expect(logged.map((fields) => fields.event)).toEqual([
+      'auth.find_user_failed',
       'auth.find_user_failed',
       'auth.add_user_failed',
       'auth.update_profile_failed',
       'auth.remove_user_failed',
     ]);
     expect(logged.map((fields) => fields['error'])).toEqual([
+      expect.objectContaining({ code: 'ECONNREFUSED' }),
       expect.objectContaining({ code: 'ECONNREFUSED' }),
       expect.objectContaining({ code: 'ECONNREFUSED' }),
       expect.objectContaining({ code: 'ECONNREFUSED' }),

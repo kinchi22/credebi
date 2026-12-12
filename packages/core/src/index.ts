@@ -150,6 +150,8 @@ export {
   createBeginGoogleSignIn,
   createFinishGoogleSignIn,
   createResolveSession,
+  createDeleteUser,
+  createGetUserEmail,
   createSignOut,
   createTestSignIn,
   type BeginGoogleSignIn,
@@ -159,6 +161,8 @@ export {
   type ResolveSession,
   type SessionToken,
   type SessionTokenHash,
+  type DeleteUser,
+  type GetUserEmail,
   type SignOut,
   type TestSignIn,
 } from './auth/index';

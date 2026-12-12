@@ -81,6 +81,7 @@ async function newUsersChart(): Promise<StartingChart> {
   const nextGroup = serials();
   const signIn = createTestSignIn({
     users: {
+      findById: () => Promise.resolve(ok(undefined)),
       findByIdentity: () => Promise.resolve(ok(undefined)),
       add: (_user, _identity, chart) => {
         added.push(chart);

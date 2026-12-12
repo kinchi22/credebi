@@ -773,6 +773,17 @@ semibold line, one short sentence in `text-muted` saying that an AI
 application reads the books and posts Entries, and a primary
 `Start connecting`.
 
+### Deletion section
+
+The last section of Settings, below the Connections, under its `Delete your
+data` heading, semibold in `body-sm`. It is a settings row: below `wide` the
+text over the button, from `wide` up the text at the left and the button at the
+right. The text is one sentence in `text-muted`, saying that it deletes the
+User and everything that is theirs, at once and for good. The button is a
+Danger button, `Delete all my data`, and it opens the `Delete all your data`
+Confirmation dialog. It loads in a section of its own, with a skeleton of a
+line and a button.
+
 ### Connection dialog
 
 `Connect an AI application`, opened by
@@ -1375,6 +1386,12 @@ It is also `Revoke connection`, opened by a Connection's
 `Revoke <client name>` in the
 Connections section, whose thing is the MCP client's name, semibold, over
 its redirect host in `text-muted`; its danger button is `Revoke`.
+It is also `Delete all your data`, with no question mark, opened by the
+Deletion section's `Delete all my data`, whose thing is the User's email,
+semibold, over a line in `text-muted` saying that their Entries, Accounts,
+Settings and Connections are deleted and that this cannot be undone; its
+danger button is `Delete everything`. Confirming signs the browser out and
+leaves it on `/`.
 
 ### Edit entry dialog
 

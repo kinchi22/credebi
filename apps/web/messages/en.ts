@@ -197,6 +197,17 @@ export const en = {
     cancel: 'Cancel',
     notRevoked: 'The connection could not be revoked just now, so it still works. Try again.',
   },
+  deletionSection: {
+    title: 'Delete your data',
+    description: 'This deletes you and everything that is yours, at once and for good.',
+    open: 'Delete all my data',
+    dialogTitle: 'Delete all your data',
+    consequence: 'Your entries, accounts, settings and connections are deleted. This cannot be undone.',
+    confirm: 'Delete everything',
+    pending: 'Deleting...',
+    cancel: 'Cancel',
+    notDeleted: 'Your data could not be deleted just now, so it is all still here. Try again.',
+  },
   accountsSection: {
     title: 'Accounts',
     showEnded: 'Show ended accounts',
