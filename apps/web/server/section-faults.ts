@@ -5,6 +5,7 @@ export const SECTIONS = [
   'settings.accounts',
   'settings.language',
   'settings.connections',
+  'settings.deletion',
   'entries.form',
   'entries.list',
   'income-statement.report',

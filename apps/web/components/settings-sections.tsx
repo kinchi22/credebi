@@ -54,6 +54,8 @@ export async function SettingsConnectionsSection({
 export async function SettingsDeletionSection({
   action,
 }: Pick<DeletionSectionProps, 'action'>): Promise<ReactNode> {
-  const email = await readSettings((caller) => caller.auth.email());
+  const email = await withSectionFault('settings.deletion', () =>
+    readSettings((caller) => caller.auth.email()),
+  );
   return <DeletionSection email={email} action={action} />;
 }

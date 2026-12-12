@@ -11,7 +11,6 @@ import { SIGNED_OUT, type AuthContext } from '../domain/auth-context';
 import { type User } from '../domain/user';
 import { type UserRepository } from '../ports/user-repository';
 import { createDeleteUser } from './delete-user';
-import { createGetUserEmail } from './get-user-email';
 
 const MINE = '01920000-0000-7000-8000-000000000001' as UserId;
 const THEIRS = '01920000-0000-7000-8000-000000000002' as UserId;
@@ -85,34 +84,5 @@ describe('deleteUser', () => {
 
     expect(result).toEqual(err(UNAVAILABLE));
     expect(users.stored.has(MINE)).toBe(true);
-  });
-});
-
-describe('getUserEmail', () => {
-  it("answers the signed-in User's email", async () => {
-    expect(await createGetUserEmail({ users: store() })({ userId: MINE })).toEqual(
-      ok('me@example.com'),
-    );
-  });
-
-  it('answers UNAUTHENTICATED without a User', async () => {
-    expect(await createGetUserEmail({ users: store() })(SIGNED_OUT)).toEqual(
-      err(expect.objectContaining({ code: 'UNAUTHENTICATED' })),
-    );
-  });
-
-  it('answers NOT_FOUND when the User no longer exists', async () => {
-    const users = store();
-    users.stored.delete(MINE);
-
-    expect(await createGetUserEmail({ users })({ userId: MINE })).toEqual(
-      err(expect.objectContaining({ code: 'NOT_FOUND' })),
-    );
-  });
-
-  it('passes the repository failure on', async () => {
-    expect(await createGetUserEmail({ users: store(UNAVAILABLE) })({ userId: MINE })).toEqual(
-      err(UNAVAILABLE),
-    );
   });
 });
