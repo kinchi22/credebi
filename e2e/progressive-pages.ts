@@ -26,6 +26,7 @@ import { type FaultSection } from './section-faults';
 import { BOOKS_OPEN, signIn } from './session';
 import { connectionsSection, entryFormModes, startConnectingButton } from './settings';
 import { menu, sidebar } from './sidebar';
+import { deleteAllButton, deletionSection } from './user-deletion';
 import { viewportOf } from './viewport';
 
 export type Seeded = {
@@ -171,6 +172,12 @@ const SETTINGS_PAGE: PageView = {
       content: startConnectingButton,
       controls: startConnectingButton,
       empty: (page) => connectionsSection(page).getByText('An AI application reads your books and posts entries.'),
+    },
+    {
+      id: 'settings.deletion',
+      content: deleteAllButton,
+      controls: deleteAllButton,
+      frame: deletionSection,
     },
   ],
 };
