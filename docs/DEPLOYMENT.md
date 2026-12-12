@@ -427,13 +427,19 @@ failing on a schema that did not change: an incident in the deployment already
 serving, or in the smoke run's own configuration. The candidate is held back
 until it is resolved and the release re-run.
 
-**After an Instant Rollback.** Vercel stops assigning production domains to
-new Production deployments automatically, so the next release stays unpromoted
-whatever its checks say. Once its Deployment Checks pass, promote it by hand
-from the production tile's "Manage" menu in the Vercel dashboard, or with
-`vercel promote`; that restores automatic assignment. This is not Force
-Promote: its Deployment Checks passed. Promoting with any of them pending or
-red is Force Promote.
+### After an Instant Rollback
+
+Vercel stops assigning production domains to new Production deployments
+automatically, so the next release stays unpromoted whatever its checks say.
+Once its Deployment Checks pass, promote it by hand from the production tile's
+"Manage" menu in the Vercel dashboard, or with `vercel promote`; that restores
+automatic assignment. This is not Force Promote: its Deployment Checks passed.
+Promoting with any of them pending or red is Force Promote.
+
+After an in-place restore ([Restoring the production
+database](#restoring-the-production-database)) the release to promote by hand
+is not the next one. It is the first whose code runs on the restored schema,
+and until then the rolled-back deployment keeps serving.
 
 **Force Promote.** Vercel lets anyone with the dashboard promote a deployment
 past failed checks, and nothing here can remove that. It is prohibited while a
@@ -542,15 +548,17 @@ applied. The branch repair applies.
    to `main` until it merges, or a release would run against a record that
    disagrees with the database.
 4. That release asks for one more `Apply migrations` approval, which applies
-   nothing and records the revert commit. Approve it and leave the release
-   unpromoted: the revert reverts the migration alone, so the code on `main`
-   that reads the schema the migration made stays, and a release promoted now
-   could serve against a schema it does not expect. After an Instant Rollback
-   Vercel does not promote new Production deployments on its own, so the
-   rolled-back deployment keeps serving on the restored schema until a release
-   whose code runs on it is promoted by hand ([After an Instant
+   nothing and records the revert commit. Approve it and leave the revert
+   commit's Production deployment unpromoted: the revert reverts the migration
+   alone, so the code on `main` that reads the schema the migration made stays,
+   and a release promoted now could serve against a schema it does not expect.
+   The rolled-back deployment keeps serving on the restored schema until a
+   release whose code runs on it is promoted by hand ([After an Instant
    Rollback](#after-an-instant-rollback)). That code is a fix forward through
-   the normal route, with no deadline set by the restore.
+   the normal route, with no deadline set by the restore. The revert release's
+   `Candidate Production smoke` is expected to fail against the restored
+   schema; that is not the "Candidate smoke fails" incident under [Rollback and
+   incidents](#rollback-and-incidents).
 
 **The branch repair.** Not yet rehearsed as a whole. Nothing is restored in place and production keeps
 serving. The restore point is brought up as a separate branch, and the owner
