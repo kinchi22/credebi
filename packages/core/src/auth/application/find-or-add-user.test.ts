@@ -54,6 +54,7 @@ function world() {
       return Promise.resolve(ok(undefined));
     },
     updateProfile: () => Promise.resolve(err(domainError('CONFLICT', 'profile touched'))),
+    remove: () => Promise.resolve(ok(undefined)),
   };
   let n = 0;
   const next = (): string => String((n += 1)).padStart(4, '0');

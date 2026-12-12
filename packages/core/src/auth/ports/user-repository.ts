@@ -12,4 +12,5 @@ export type UserRepository = {
     settings: Settings,
   ) => Promise<Result<void, DomainError>>;
   readonly updateProfile: (userId: UserId, profile: Profile) => Promise<Result<void, DomainError>>;
+  readonly remove: (userId: UserId) => Promise<Result<void, DomainError>>;
 };
