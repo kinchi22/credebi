@@ -387,7 +387,7 @@ unit test checks every one:
 - **Control edges, 3:1.** `steel` and `mint-deep` on `white` and on `mist`;
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
-  `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1);
+  `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1); `rust`, the danger outline button's edge, on `white` (5.71:1);
   `mint-deep` on `mist-pale`, the `focus` ring on an Entry under the pointer
   (5.04:1), and on `mint-pale`, a chosen chip's `accent-text` edge on its fill
   (4.55:1).
@@ -587,7 +587,7 @@ numerals.
 `accent` fill with `text`. White on mint reads 2.0:1 and
 is never used. It is kept for a page's main action: the entry form's submit,
 Entry search's submit and the Landing page's Get started. Every other button on a light ground is
-secondary, except the Google sign-in button, the danger button and the bare
+secondary, except the Google sign-in button, the danger button, the danger outline button and the bare
 icon buttons named below. It is 36px tall, as an Input is, so it stands as
 tall as the Input it sits beside: Entry search's submit beside the memo
 field, and the entry form's submit beside the amount field in Two-line mode.
