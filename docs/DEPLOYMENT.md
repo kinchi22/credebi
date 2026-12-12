@@ -542,9 +542,15 @@ applied. The branch repair applies.
    to `main` until it merges, or a release would run against a record that
    disagrees with the database.
 4. That release asks for one more `Apply migrations` approval, which applies
-   nothing and records the revert commit. Once its Deployment Checks pass,
-   promote its Production deployment by hand ([After an Instant
-   Rollback](#after-an-instant-rollback)).
+   nothing and records the revert commit. Approve it and leave the release
+   unpromoted: the revert reverts the migration alone, so the code on `main`
+   that reads the schema the migration made stays, and a release promoted now
+   could serve against a schema it does not expect. After an Instant Rollback
+   Vercel does not promote new Production deployments on its own, so the
+   rolled-back deployment keeps serving on the restored schema until a release
+   whose code runs on it is promoted by hand ([After an Instant
+   Rollback](#after-an-instant-rollback)). That code is a fix forward through
+   the normal route, with no deadline set by the restore.
 
 **The branch repair.** Not yet rehearsed as a whole. Nothing is restored in place and production keeps
 serving. The restore point is brought up as a separate branch, and the owner
