@@ -75,9 +75,9 @@ only the immediately previous Production deployment, so once a later
 deployment has been promoted, the deployment that was Current Production before
 the damaging migration's release is out of Instant Rollback's reach. The
 dashboard does offer Promote on a Production deployment two or more back on
-Hobby, with a confirmation dialog and no upgrade prompt; the promotion itself
-was not observed, and this guide marks where it matters. On Pro, Instant Rollback reaches any earlier Production
-deployment.
+Hobby, with a confirmation dialog and no upgrade prompt. The owner stopped at
+the dialog, so the promotion itself is not observed. On Pro, Instant Rollback
+reaches any earlier Production deployment.
 
 Production's data is disposable until the MVP ships. Wipe the production
 database before its first real use.
@@ -440,7 +440,7 @@ Promoting with any of them pending or red is Force Promote.
 After an in-place restore ([Restoring the production
 database](#restoring-the-production-database)) the release to promote by hand
 is not the next one. It is the first whose code runs on the restored schema,
-and until then the rolled-back deployment keeps serving.
+and until then the deployment step 1 put in place keeps serving.
 
 **Force Promote.** Vercel lets anyone with the dashboard promote a deployment
 past failed checks, and nothing here can remove that. It is prohibited while a
@@ -526,7 +526,7 @@ The same rule holds inside the restore window and on the snapshot path.
 that was Current Production before the damaging migration's release can still
 be promoted. On Hobby, Instant Rollback cannot reach it (see
 [Vercel project](#vercel-project)), so step 1 promotes it from the dashboard
-instead (the promotion itself is not observed). On Pro, Instant Rollback
+instead. On Pro, Instant Rollback
 reaches it and step 1 applies as written.
 
 **A later migration.** An in-place restore is forbidden: it would also discard
@@ -553,15 +553,16 @@ applied. The branch repair applies.
 4. That release asks for one more `Apply migrations` approval, which applies
    nothing and records the revert commit. Approve it and leave the revert
    commit's Production deployment unpromoted, and any later Production
-   deployment too (Vercel was observed to leave later deployments unpromoted
-   after an Instant Rollback, not after a promotion; if a later Production
+   deployment too. Vercel was observed to leave later deployments unpromoted
+   after an Instant Rollback, not after a promotion, so if a later Production
    deployment is promoted on its own after the promotion in step 1, promote the
-   restored-schema deployment again at once): the revert reverts the migration
+   deployment step 1 promoted again at once. The revert reverts the migration
    alone, so the code on `main` that reads the schema the migration made stays,
    and a release promoted now could serve against a schema it does not expect.
-   The rolled-back deployment keeps serving on the restored schema until a
-   release whose code runs on it is promoted by hand ([After an Instant
-   Rollback](#after-an-instant-rollback)). That code is a fix forward through
+   The deployment step 1 put in place keeps serving on the restored schema
+   until a release whose code runs on it is promoted by hand ([After an Instant
+   Rollback](#after-an-instant-rollback), whose premise holds on Hobby only as
+   far as Vercel leaves later deployments unpromoted after a promotion). That code is a fix forward through
    the normal route, with no deadline set by the restore. The revert release's
    `Candidate Production smoke` is expected to fail against the restored
    schema; that is not the "Candidate smoke fails" incident under [Rollback and
@@ -609,18 +610,19 @@ it either way, so assume no instant restore is available afterwards. Taking a
 new manual snapshot stays possible.
 
 **Rehearsal.** Last rehearsed on 2026-12-12 against `credebi-preview`: the
-branch repair from a multi-step snapshot restore left unfinalized and from a
-branch inside the restore window, with every reference value matching and the
-later writes kept; the record is on
+branch repair from a multi-step snapshot restore left unfinalized, with every
+reference value matching and the later writes kept. A branch at a point inside
+the restore window was created too, and matched the baseline, but no repair ran
+from it. The record is on
 [#1170](https://github.com/kinchi22/credebi/issues/1170#issuecomment-7650557417).
 The in-place restore, instant and snapshot, was last rehearsed on 2026-12-06,
 recorded on
 [#1113](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451049487)
 and its
 [follow-up](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451057251).
-The one point not observed is promoting an older Production deployment on
-Hobby: the dashboard offers it, but the owner stopped at the confirmation
-dialog. It is rehearsed again whenever the Neon plan or the procedure changes.
+Promoting an older Production deployment on Hobby is not observed
+([Vercel project](#vercel-project)), nor is whether instant restore survives a
+snapshot restore (see "After a snapshot restore"). It is rehearsed again whenever the Neon plan or the procedure changes.
 
 ## Local development database
 
