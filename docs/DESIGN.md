@@ -1123,7 +1123,9 @@ leaving the Remove button's column empty. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
 right after it the secondary button `Fill difference`, on the left, and
 `Add entry` on the right, with a refusal below them. `Fill difference` is
-shown at every width and disabled unless there is a Difference fill. The
+shown at every width and disabled unless there is a Difference fill. It is
+unavailable through `aria-disabled`, so it keeps focus after a fill, and a fill
+moves focus nowhere. The
 amount is in `warning` and medium while it is not 0, and in `text`, plain and
 with no word beside it, at 0. When the amounts add up to more than an amount can hold, the
 `danger` message takes the Difference's place, `Fill difference` after it,

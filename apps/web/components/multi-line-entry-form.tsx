@@ -125,9 +125,9 @@ function DifferenceRow({ totals, fill, refusal, submitButton }: DifferenceRowPro
           )}
           <button
             type="button"
-            disabled={fill === undefined}
+            aria-disabled={fill === undefined}
             onClick={fill}
-            className={`shrink-0 ${BUTTON}`}
+            className={`shrink-0 ${BUTTON} aria-disabled:opacity-50`}
           >
             {t('multiLineForm.fillDifference')}
           </button>
@@ -287,7 +287,6 @@ function MultiLineFields({
   const totals = draftTotals(lines.counted);
   const fillFrom = ({ line, amount }: DifferenceFill<ChosenLine>) => (): void => {
     changeAmount(line.side, line.account, String(moneyToMinorUnits(amount)));
-    document.getElementById(amountFieldId(id, line))?.focus();
   };
   const fill = differenceFill(lines.counted);
   const isActive = (line: ChosenLine): boolean => !lines.notActive.includes(line);
