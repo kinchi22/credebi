@@ -67,7 +67,7 @@ describe('the global stylesheet', () => {
     const pointerRule = /([^{}]+)\{\s*cursor:\s*pointer;\s*\}/u.exec(stylesheet);
     const selectors = (pointerRule?.[1] ?? '').split(/,\s*(?![^()]*\))/u).map((selector) => selector.trim());
     expect(selectors).toEqual([
-      'button:enabled',
+      'button:enabled:not([aria-disabled="true"])',
       '[role="tab"]:not(:disabled, [aria-disabled="true"])',
       '[role="option"]:not([aria-disabled="true"])',
       'input:is([type="radio"], [type="checkbox"]):enabled',

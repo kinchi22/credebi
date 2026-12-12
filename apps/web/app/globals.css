@@ -122,7 +122,7 @@
     outline-offset: 2px;
   }
 
-  button:enabled,
+  button:enabled:not([aria-disabled="true"]),
   [role="tab"]:not(:disabled, [aria-disabled="true"]),
   [role="option"]:not([aria-disabled="true"]),
   input:is([type="radio"], [type="checkbox"]):enabled,
