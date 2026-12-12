@@ -9,7 +9,7 @@ export const deletionSection = (page: Page): Locator =>
   page.getByRole('region', { name: 'Delete your data', exact: true });
 
 export const deleteAllButton = (page: Page): Locator =>
-  deletionSection(page).getByRole('button', { name: 'Delete all my data', exact: true });
+  deletionSection(page).getByRole('button', { name: 'Delete data', exact: true });
 
 export const deletionDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Delete all your data', exact: true });
