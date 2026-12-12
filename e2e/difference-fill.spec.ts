@@ -23,14 +23,8 @@ import {
 } from './entries';
 import { addOldWallet, BOOKS_OPEN, OLD_WALLET, WALLET_ENDED, WALLET_IN_USE } from './accounts';
 import { CATALOGUE, expectSettingsPageIn, languageChoice, type Language } from './language';
+import { fillButton, LARGEST_AMOUNT } from './difference-fill';
 import { signIn } from './session';
-
-const FILL_DIFFERENCE = CATALOGUE.en.multiLineForm.fillDifference;
-
-const LARGEST_AMOUNT = String(Number.MAX_SAFE_INTEGER);
-
-const fillButton = (scope: Locator | Page, name = FILL_DIFFERENCE): Locator =>
-  scope.getByRole('button', { name, exact: true });
 
 async function addLines(form: Locator, lines: readonly Line[]): Promise<void> {
   for (const line of lines) {
@@ -58,7 +52,7 @@ async function fillAndExpect(
   await fillButton(form).click();
   const field = lineAmount(form, side, account);
   await expect(field).toHaveValue(amount);
-  await expect(field).toBeFocused();
+  await expect(field).not.toBeFocused();
   await expect(form.getByTestId('difference')).toHaveText(amountShown('0'));
   await expectFillDisabled(form);
 }
