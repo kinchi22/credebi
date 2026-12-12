@@ -4,6 +4,7 @@ import { authRouter } from './routers/auth';
 import { chartsRouter } from './routers/charts';
 import { entriesRouter } from './routers/entries';
 import { healthRouter } from './routers/health';
+import { messageToTheOwnerRouter } from './routers/message-to-the-owner';
 import { settingsRouter } from './routers/settings';
 
 export const appRouter = router({
@@ -13,6 +14,7 @@ export const appRouter = router({
   entries: entriesRouter,
   settings: settingsRouter,
   charts: chartsRouter,
+  messageToTheOwner: messageToTheOwnerRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -15,6 +15,7 @@ const EXPECTED_STATUS: Record<DomainErrorCode, TRPCError['code']> = {
   IN_USE: 'CONFLICT',
   TITLE_TOO_LONG: 'BAD_REQUEST',
   MEMO_TOO_LONG: 'BAD_REQUEST',
+  MESSAGE_TOO_LONG: 'BAD_REQUEST',
 };
 
 describe('toTrpcError', () => {

@@ -30,6 +30,7 @@ function chartRefusals(
     IN_USE: inUse,
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
+    MESSAGE_TOO_LONG: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -48,6 +49,7 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     IN_USE: inUse,
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
+    MESSAGE_TOO_LONG: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -150,6 +152,8 @@ export const ja = {
   },
   settingsPage: {
     title: '設定',
+    contactLink: '運営者に連絡する',
+    contactDescription: '質問や提案を送れます。',
     entryFormMode: '仕訳の入力方式',
     entryFormModes: {
       'two-line': '2行方式',
@@ -215,6 +219,17 @@ export const ja = {
     cancel: 'キャンセル',
     notRevoked: '接続を解除できなかったため、接続はそのままです。もう一度お試しください。',
   },
+  contactPage: {
+    title: '運営者に連絡する',
+    description: '質問や提案を送れます。運営者はあなたのメールアドレスに返信し、Credebi はメッセージを保管しません。',
+    label: 'メッセージ',
+    send: '送信',
+    sending: '送信中...',
+    sent: 'メッセージを送信しました。',
+    empty: '送信する前にメッセージを入力してください。',
+    tooLong: 'メッセージは5000文字以内です。短くしてからもう一度送信してください。',
+    failed: '今はメッセージを送信できませんでした。内容はそのまま残っています。もう一度お試しください。',
+  },
   deletionSection: {
     title: 'データの削除',
     description: 'あなたとあなたのすべてのデータを、ただちに完全に削除します。',
@@ -243,6 +258,7 @@ export const ja = {
       IN_USE: notMoved,
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
+      MESSAGE_TOO_LONG: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND:
         '勘定科目またはグループがもうないため、移動を元に戻しました。ページを再読み込みしてください。',
@@ -549,6 +565,7 @@ export const ja = {
       IN_USE: entryNotSavedCheck,
       TITLE_TOO_LONG: '仕訳の保存に失敗しました。タイトルは40文字以内です。',
       MEMO_TOO_LONG: '仕訳の保存に失敗しました。メモは200文字以内です。',
+      MESSAGE_TOO_LONG: entryNotSavedCheck,
     },
   },
   discardChanges: {
@@ -576,6 +593,7 @@ export const ja = {
       IN_USE: entryNotDeleted,
       TITLE_TOO_LONG: entryNotDeleted,
       MEMO_TOO_LONG: entryNotDeleted,
+      MESSAGE_TOO_LONG: entryNotDeleted,
     },
   },
   startingChart: {

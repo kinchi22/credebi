@@ -194,3 +194,11 @@ export {
   type GetChartView,
   type GetChartViewDependencies,
 } from './charts/index';
+
+export {
+  createSendMessageToTheOwner,
+  type Email,
+  type Mailer,
+  type SendMessageToTheOwner,
+  type SendMessageToTheOwnerDependencies,
+} from './message-to-the-owner/index';
