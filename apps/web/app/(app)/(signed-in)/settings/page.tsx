@@ -1,6 +1,5 @@
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { type ReactNode } from 'react';
 import { LoadingSection } from '../../../../components/loading-section';
 import {
@@ -17,9 +16,8 @@ import {
   EntryFormModeSkeleton,
   LanguageSkeleton,
 } from '../../../../components/settings-skeletons';
-import { LEGEND, SETTINGS_ROW } from '../../../../components/control-classes';
-import { LINK, MUTED_TEXT, PAGE_HEADING } from '../../../../components/text-classes';
-import { CONTACT_PATH } from '../../../../server/return-path';
+import { ContactSection } from '../../../../components/contact-section';
+import { PAGE_HEADING } from '../../../../components/text-classes';
 import {
   addAccount,
   addAccountGroup,
@@ -72,17 +70,7 @@ export default async function SettingsPage(): Promise<ReactNode> {
       <LoadingSection name={t('deletionSection.title')} skeleton={<DeletionSkeleton />}>
         <SettingsDeletionSection action={deleteUser} />
       </LoadingSection>
-      <section aria-labelledby="contact-title" className={SETTINGS_ROW}>
-        <div className="flex flex-col gap-1">
-          <h3 id="contact-title" className={LEGEND}>
-            {t('settingsPage.contactLink')}
-          </h3>
-          <p className={MUTED_TEXT}>{t('settingsPage.contactDescription')}</p>
-        </div>
-        <Link href={CONTACT_PATH} className={LINK}>
-          {t('settingsPage.contactLink')}
-        </Link>
-      </section>
+      <ContactSection />
     </>
   );
 }

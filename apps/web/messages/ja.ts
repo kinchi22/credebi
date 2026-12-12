@@ -152,7 +152,8 @@ export const ja = {
   },
   settingsPage: {
     title: '設定',
-    contactLink: '運営者に連絡する',
+    contactTitle: '運営者にメッセージを送る',
+    contactLink: 'メッセージを送る',
     contactDescription: '質問や提案を送れます。',
     entryFormMode: '仕訳の入力方式',
     entryFormModes: {
@@ -220,7 +221,7 @@ export const ja = {
     notRevoked: '接続を解除できなかったため、接続はそのままです。もう一度お試しください。',
   },
   contactPage: {
-    title: '運営者に連絡する',
+    title: '運営者にメッセージを送る',
     description: '質問や提案を送れます。運営者はあなたのメールアドレスに返信し、Credebi はメッセージを保管しません。',
     label: 'メッセージ',
     send: '送信',

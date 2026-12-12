@@ -151,7 +151,8 @@ export const ko = {
   },
   settingsPage: {
     title: '설정',
-    contactLink: '운영자에게 문의하기',
+    contactTitle: '운영자에게 메시지 보내기',
+    contactLink: '메시지 보내기',
     contactDescription: '질문이나 제안을 보내세요.',
     entryFormMode: '거래 입력 방식',
     entryFormModes: {
@@ -219,7 +220,7 @@ export const ko = {
     notRevoked: '지금은 연결을 해제하지 못해 연결이 그대로 유지됩니다. 다시 시도해 주세요.',
   },
   contactPage: {
-    title: '운영자에게 문의하기',
+    title: '운영자에게 메시지 보내기',
     description: '질문이나 제안을 보내세요. 운영자가 회원님의 이메일 주소로 답장하며, Credebi는 메시지를 보관하지 않습니다.',
     label: '메시지',
     send: '보내기',

@@ -134,6 +134,7 @@ export const en = {
   },
   settingsPage: {
     title: 'Settings',
+    contactTitle: 'Message to the owner',
     contactLink: 'Write to the owner',
     contactDescription: 'Ask a question or make a suggestion.',
     entryFormMode: 'Entry form mode',
