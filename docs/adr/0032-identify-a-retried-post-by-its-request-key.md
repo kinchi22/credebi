@@ -2,7 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-11-04
-**Amended:** 2026-12-12, PR #1338, a key is never freed while its User exists, and User deletion (ADR-0040) frees it with the User
+**Amended:** 2026-12-12, PR #1338, a key is never freed while its User exists,
+and User deletion (ADR-0040) frees it with the User
 
 ## Problem
 
