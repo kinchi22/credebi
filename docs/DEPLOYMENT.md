@@ -73,9 +73,10 @@ range starts below 2.1.3, and prints a warning.
 **Plan.** The project is on the Hobby plan. Instant Rollback there reaches
 only the immediately previous Production deployment, so once a later
 deployment has been promoted, the deployment that was Current Production before
-the damaging migration's release is out of Instant Rollback's reach. Whether
-Hobby can instead promote an older Production deployment is not yet known; the
-rehearsal settles it. On Pro, Instant Rollback reaches any earlier Production
+the damaging migration's release is out of Instant Rollback's reach. The
+dashboard does offer Promote on a Production deployment two or more back on
+Hobby, with a confirmation dialog and no upgrade prompt; the promotion itself
+was not observed, and this guide marks where it matters. On Pro, Instant Rollback reaches any earlier Production
 deployment.
 
 Production's data is disposable until the MVP ships. Wipe the production
@@ -523,10 +524,10 @@ The same rule holds inside the restore window and on the snapshot path.
 
 **A later deployment only.** The order below applies only when the deployment
 that was Current Production before the damaging migration's release can still
-be reached. On Hobby, Instant Rollback cannot reach it (see
-[Vercel project](#vercel-project)), and whether it can be promoted is an open
-point for the rehearsal, not yet rehearsed. Until it is settled, this case takes
-the branch repair. On Pro it can be reached.
+be promoted. On Hobby, Instant Rollback cannot reach it (see
+[Vercel project](#vercel-project)), so step 1 promotes it from the dashboard
+instead (the promotion itself is not observed). On Pro, Instant Rollback
+reaches it and step 1 applies as written.
 
 **A later migration.** An in-place restore is forbidden: it would also discard
 every later migration, while `main` and the migration record still say they are
@@ -537,7 +538,9 @@ applied. The branch repair applies.
 1. Instant Rollback in Vercel to the deployment that was Current Production
    before the damaging migration's release, not the release that carried it,
    since that release's deployment may need the damaging schema. Nothing then
-   serves against the wrong schema during the restore.
+   serves against the wrong schema during the restore. For a later deployment
+   only on Hobby, promote that deployment from the dashboard instead, since
+   Instant Rollback cannot reach it.
 2. Restore the production database to the point above.
 3. Open a pull request on `main` reverting the damaging migration. This is
    the one exception to "A migration is carried by its milestone" under
@@ -549,7 +552,11 @@ applied. The branch repair applies.
    disagrees with the database.
 4. That release asks for one more `Apply migrations` approval, which applies
    nothing and records the revert commit. Approve it and leave the revert
-   commit's Production deployment unpromoted: the revert reverts the migration
+   commit's Production deployment unpromoted, and any later Production
+   deployment too (Vercel was observed to leave later deployments unpromoted
+   after an Instant Rollback, not after a promotion; if a later Production
+   deployment is promoted on its own after the promotion in step 1, promote the
+   restored-schema deployment again at once): the revert reverts the migration
    alone, so the code on `main` that reads the schema the migration made stays,
    and a release promoted now could serve against a schema it does not expect.
    The rolled-back deployment keeps serving on the restored schema until a
@@ -560,24 +567,27 @@ applied. The branch repair applies.
    schema; that is not the "Candidate smoke fails" incident under [Rollback and
    incidents](#rollback-and-incidents).
 
-**The branch repair.** Not yet rehearsed as a whole. Nothing is restored in place and production keeps
+**The branch repair.** Nothing is restored in place and production keeps
 serving. The restore point is brought up as a separate branch, and the owner
 repairs the damaged rows in production from it.
 
 1. If a deployment is still producing damage, stop it first with an urgent Bug
    fix forward, or the repair is undone while it runs.
 2. Bring the restore point up as a separate Neon branch: for the snapshot, a
-   multi-step snapshot restore left unfinalized (not yet rehearsed: whether the
-   Neon Free plan allows it); inside the restore window, a branch at the point
-   (not yet rehearsed). It is a read-only source, and is kept until the repair
+   multi-step snapshot restore left unfinalized, which the Neon Free plan allows;
+   inside the restore window, a branch at the point. A branch made in time stays
+   usable after the window closes. It is a read-only source, and is kept until the repair
    is verified.
-3. Sort the affected rows. Rows a User changed or deleted after the damage are
-   excluded from the bulk repair and decided one by one. Rows untouched since
-   the damage are repaired in bulk.
+3. Sort the affected rows. An edit in this app is a Correction: a Reversal that
+   copies the damaged amounts, plus a replacement Entry. So the Entries
+   reversed after the damage are excluded from the bulk repair and decided one
+   by one with their Reversals, repairing the original's lines and its
+   Reversal's together, and the replacement Entries are left as they are. Rows
+   untouched since the damage are repaired in bulk.
 4. The owner repairs by hand: export the affected rows from the branch, load
    them into a temporary schema in production, update or insert from it, then
-   drop the temporary schema (not yet rehearsed: whether the owner's access
-   allows the export and the load). An agent only proposes the repair and drafts its
+   drop the temporary schema. The export and the load run with the owner's role
+   over a direct, unpooled connection. An agent only proposes the repair and drafts its
    SQL. It is not a migration, since a migration cannot read another branch.
 5. Verify the repair, then delete the restore-point branch.
 
@@ -598,20 +608,19 @@ snapshot no longer supports instant restore. The rehearsal could not confirm
 it either way, so assume no instant restore is available afterwards. Taking a
 new manual snapshot stays possible.
 
-**Rehearsal.** Last rehearsed on 2026-12-06 against `credebi-preview`, both
-instant restore and snapshot restore, with every reference value matching
-afterwards; the record is on
+**Rehearsal.** Last rehearsed on 2026-12-12 against `credebi-preview`: the
+branch repair from a multi-step snapshot restore left unfinalized and from a
+branch inside the restore window, with every reference value matching and the
+later writes kept; the record is on
+[#1170](https://github.com/kinchi22/credebi/issues/1170#issuecomment-7650557417).
+The in-place restore, instant and snapshot, was last rehearsed on 2026-12-06,
+recorded on
 [#1113](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451049487)
 and its
 [follow-up](https://github.com/kinchi22/credebi/issues/1113#issuecomment-7451057251).
-The procedure has since changed, and the new rehearsal against
-`credebi-preview` is pending. Not yet rehearsed, and each marked where the
-procedure uses it: whether a multi-step snapshot restore can be left
-unfinalized on the Neon Free plan; whether a branch at a point inside the
-restore window can be created; whether export, load into a temporary schema,
-then update or insert works with the owner's access; and whether Vercel Hobby
-allows promoting an older Production deployment. It is rehearsed again whenever
-the Neon plan or the procedure changes.
+The one point not observed is promoting an older Production deployment on
+Hobby: the dashboard offers it, but the owner stopped at the confirmation
+dialog. It is rehearsed again whenever the Neon plan or the procedure changes.
 
 ## Local development database
 
