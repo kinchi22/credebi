@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-09-16
+**Amended:** 2026-12-12, PR #1338, an Entry is never deleted on its own, and
+User deletion (ADR-0040) removes a User's Entries together with the User
 **Adopted:** 2026-10-04, PR #240
 **Trigger:** A criterion asks to change or remove an entry that is already
 posted.
@@ -22,7 +24,9 @@ and the two stand side by side.
 When the trigger holds, correction is by reversal. None of it is in force before
 then.
 
-- Entries stay append-only. No update path, no delete path, no soft-delete flag.
+- Entries stay append-only. No update path, no delete path for an Entry on its
+  own, no soft-delete flag. User deletion (ADR-0040) removes all of a User's
+  Entries together with the User.
 - `entries` gains `reverses_entry_id`, nullable, referencing another entry. A
   reversal is an ordinary entry whose lines are the original's with `debit` and
   `credit` swapped, so the pair sums to nothing on every account.

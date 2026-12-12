@@ -87,6 +87,7 @@ function inMemoryUsers(): UserStore {
       }
       return Promise.resolve(ok(undefined));
     },
+    remove: () => Promise.resolve(ok(undefined)),
   };
 }
 

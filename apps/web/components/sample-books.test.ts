@@ -87,6 +87,7 @@ async function newUsersChart(): Promise<StartingChart> {
         return Promise.resolve(ok(undefined));
       },
       updateProfile: () => Promise.resolve(err(unavailable)),
+      remove: () => Promise.resolve(ok(undefined)),
     },
     sessions: {
       add: () => Promise.resolve(ok(undefined)),

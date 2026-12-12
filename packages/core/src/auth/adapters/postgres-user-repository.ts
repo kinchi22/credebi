@@ -103,5 +103,19 @@ export function postgresUsersOn(database: PostgresExecutor, logger: Logger): Use
         );
       }
     },
+
+    remove: async (userId: UserId): Promise<Result<void, DomainError>> => {
+      try {
+        await database.delete(schema.users).where(eq(schema.users.id, userId));
+        return ok(undefined);
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'auth.remove_user_failed',
+          error,
+          'The User could not be removed.',
+        );
+      }
+    },
   };
 }

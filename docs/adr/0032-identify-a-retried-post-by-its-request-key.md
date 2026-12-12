@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-11-04
+**Amended:** 2026-12-12, PR #1338, a key is never freed while its User exists,
+and User deletion (ADR-0040) frees it with the User
 
 ## Problem
 
@@ -23,7 +25,7 @@ post without one always posts.
   posts nothing and answers that Entry, as the first post did.
 - A post whose key names an Entry with other content, or one since reversed,
   answers `CONFLICT`.
-- A key is never freed.
+- A key is never freed while its User exists.
 
 The Connection that posted is recorded with the key. Nothing shows it yet.
 
