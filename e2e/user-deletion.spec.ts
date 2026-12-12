@@ -18,7 +18,7 @@ import {
   openDeletionDialog,
 } from './user-deletion';
 
-test('shows the Confirmation dialog with the User\'s email when `Delete all my data` is pressed, and changes nothing when it is cancelled', async ({ page }) => {
+test('shows the Confirmation dialog with the User\'s email when `Delete data` is pressed, and changes nothing when it is cancelled', async ({ page }) => {
   const identifier = freshIdentifier();
   await signIn(page, { identifier });
   await page.goto('/settings');
