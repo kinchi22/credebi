@@ -87,6 +87,22 @@ describe('createSendMessageToTheOwner', () => {
     expect(recording.sent()[0]?.subject).toContain('ada@example.com');
   });
 
+  it('collapses the spaces inside a name and trims it', async () => {
+    const { send, recording } = setup({ user: adaWith({ name: '  Ada   \n Lovelace  ' }) });
+
+    await send(ADA, 'Hello');
+
+    expect(recording.sent()[0]?.subject).toBe('Message from Ada Lovelace');
+  });
+
+  it('falls back to the email when the name is only spaces', async () => {
+    const { send, recording } = setup({ user: adaWith({ name: '   ' }) });
+
+    await send(ADA, 'Hello');
+
+    expect(recording.sent()[0]?.subject).toBe('Message from ada@example.com');
+  });
+
   it('keeps a name made of line breaks out of the subject', async () => {
     const { send, recording } = setup({ user: adaWith({ name: 'Ada\r\nBcc: x@example.com' }) });
 
@@ -137,6 +153,7 @@ describe('createSendMessageToTheOwner', () => {
     const result = await send(ADA, 'a'.repeat(5001));
 
     expect(isErr(result) && result.error.code).toBe('MESSAGE_TOO_LONG');
+    expect(isErr(result) && result.error.message).toContain('5000');
     expect(recording.sent()).toEqual([]);
   });
 
@@ -154,6 +171,7 @@ describe('createSendMessageToTheOwner', () => {
     const result = await send(ADA, message);
 
     expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(isErr(result) && result.error.message).toContain('at least one');
     expect(recording.sent()).toEqual([]);
   });
 
@@ -172,6 +190,37 @@ describe('createSendMessageToTheOwner', () => {
     const result = await send(ADA, 'Hello');
 
     expect(isErr(result) && result.error.code).toBe('NOT_FOUND');
+    expect(isErr(result) && result.error.message).toContain('no such User');
+    expect(recording.sent()).toEqual([]);
+  });
+
+  it('passes on a failure to read the User and sends nothing', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const recording = recordingMailer();
+    const send = createSendMessageToTheOwner({
+      users: { ...usersOf(adaWith()), findById: () => Promise.resolve(err(down)) },
+      settings: settingsIn('en'),
+      mailer: recording,
+    });
+
+    const result = await send(ADA, 'Hello');
+
+    expect(isErr(result) && result.error).toEqual(down);
+    expect(recording.sent()).toEqual([]);
+  });
+
+  it('passes on a failure to read their Language and sends nothing', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const recording = recordingMailer();
+    const send = createSendMessageToTheOwner({
+      users: usersOf(adaWith()),
+      settings: { ...settingsIn('en'), read: () => Promise.resolve(err(down)) },
+      mailer: recording,
+    });
+
+    const result = await send(ADA, 'Hello');
+
+    expect(isErr(result) && result.error).toEqual(down);
     expect(recording.sent()).toEqual([]);
   });
 

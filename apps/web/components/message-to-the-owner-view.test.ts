@@ -13,6 +13,12 @@ const copy: MessageCopy = {
 
 const view = (state: MessageState, pending = false) => messageView(state, pending, copy);
 
+describe('UNSENT', () => {
+  it('is an empty form with nothing sent yet', () => {
+    expect(UNSENT).toEqual({ outcome: 'idle', text: '', sends: 0 });
+  });
+});
+
 describe('messageView', () => {
   it('shows an error and keeps the text when delivery failed', () => {
     const shown = view({ outcome: 'failed', text: 'My question', sends: 0 });

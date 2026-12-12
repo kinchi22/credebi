@@ -1,6 +1,7 @@
 import { type AccountId } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  CONTACT_PATH,
   ENTRY_SEARCH_PATH,
   REQUESTED_PATH_HEADER,
   accountSearchPath,
@@ -34,6 +35,13 @@ describe('returnPath', () => {
     ['a value that is not text', ['/entries']],
   ])('lands on the entries page instead of %s', (_case, requested) => {
     expect(returnPath(requested)).toBe('/entries');
+  });
+});
+
+describe('CONTACT_PATH', () => {
+  it('is where a signed-out visitor returns to after signing in', () => {
+    expect(CONTACT_PATH).toBe('/contact');
+    expect(returnPath(CONTACT_PATH)).toBe('/contact');
   });
 });
 
