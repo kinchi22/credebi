@@ -440,7 +440,11 @@ Promoting with any of them pending or red is Force Promote.
 After an in-place restore ([Restoring the production
 database](#restoring-the-production-database)) the release to promote by hand
 is not the next one. It is the first whose code runs on the restored schema,
-and until then the deployment step 1 put in place keeps serving.
+and until then the deployment step 1 put in place keeps serving. Vercel
+stopping automatic assignment is observed only after an Instant Rollback. On
+Hobby, where step 1 is a promotion, it is not observed, so a later Production
+deployment promoted on its own takes over, and the deployment step 1 put in
+place is promoted again at once.
 
 **Force Promote.** Vercel lets anyone with the dashboard promote a deployment
 past failed checks, and nothing here can remove that. It is prohibited while a
@@ -556,13 +560,12 @@ applied. The branch repair applies.
    deployment too. Vercel was observed to leave later deployments unpromoted
    after an Instant Rollback, not after a promotion, so if a later Production
    deployment is promoted on its own after the promotion in step 1, promote the
-   deployment step 1 promoted again at once. The revert reverts the migration
+   deployment step 1 put in place again at once. The revert reverts the migration
    alone, so the code on `main` that reads the schema the migration made stays,
    and a release promoted now could serve against a schema it does not expect.
    The deployment step 1 put in place keeps serving on the restored schema
    until a release whose code runs on it is promoted by hand ([After an Instant
-   Rollback](#after-an-instant-rollback), whose premise holds on Hobby only as
-   far as Vercel leaves later deployments unpromoted after a promotion). That code is a fix forward through
+   Rollback](#after-an-instant-rollback)). That code is a fix forward through
    the normal route, with no deadline set by the restore. The revert release's
    `Candidate Production smoke` is expected to fail against the restored
    schema; that is not the "Candidate smoke fails" incident under [Rollback and
