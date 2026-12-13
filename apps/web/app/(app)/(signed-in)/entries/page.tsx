@@ -19,7 +19,7 @@ export default async function EntriesPage(): Promise<ReactNode> {
 
   return (
     <>
-      <h1 className={PAGE_HEADING}>{t('entriesPage.title')}</h1>
+      <h1 tabIndex={-1} className={PAGE_HEADING}>{t('entriesPage.title')}</h1>
       <LoadingSection name={t('entryForm.title')} skeleton={<EntriesFormSkeleton />}>
         <EntriesFormSection action={postEntry} />
       </LoadingSection>

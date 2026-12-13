@@ -43,7 +43,6 @@ export type EntryListProps = {
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
   readonly selection?: RowSelection;
-  readonly headingRef?: RefObject<HTMLHeadingElement | null>;
 };
 
 export type RowSelection = {
@@ -361,12 +360,11 @@ export function EntryList({
   standIn = false,
   footer,
   selection,
-  headingRef,
 }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
-    <Panel title={t('entryList.title')} titleHidden titleRef={headingRef}>
+    <Panel title={t('entryList.title')} titleHidden>
       {entries.length === 0 ? (
         <p className={MUTED_TEXT}>{t('entryList.empty')}</p>
       ) : (

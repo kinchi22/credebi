@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
@@ -21,6 +21,10 @@ const NETS_ID = 'selection-nets';
 
 const SHEET_CLEARANCE = 'h-28';
 
+const focusPageHeading = (): void => {
+  document.querySelector<HTMLElement>('h1')?.focus();
+};
+
 export type SelectableEntryListProps = Omit<EntryListProps, 'selection'> & {
   readonly deleteEntries: DeleteEntriesAction;
 };
@@ -32,7 +36,6 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
-  const heading = useRef<HTMLHeadingElement>(null);
   const [chosen, setChosen] = useState<ReadonlySet<EntryKey>>(new Set());
   const selected = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
   if (selected.size !== chosen.size) setChosen(selected);
@@ -54,7 +57,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
     if (result.outcome === 'deleted') {
       setOutcome(t('entryList.selection.deleted', { count }));
       setChosen(new Set());
-      heading.current?.focus();
+      focusPageHeading();
     } else if (result.outcome === 'refused') {
       setOutcome(
         t('entryList.selection.refused', {
@@ -66,7 +69,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
       );
       const remaining = [...selected].filter((id) => !result.refused.has(id));
       setChosen(new Set(remaining));
-      if (remaining.length === 0) heading.current?.focus();
+      if (remaining.length === 0) focusPageHeading();
     } else {
       setOutcome(t('entryList.selection.failed'));
     }
@@ -87,7 +90,6 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
     <>
       <EntryList
         {...props}
-        headingRef={heading}
         selection={{
           selected,
           toggle: (id) => {
