@@ -40,9 +40,6 @@ export function createDeleteEntries({
       return userId;
     }
     const distinct = [...new Set(ids)];
-    if (distinct.length === 0) {
-      return ok(undefined);
-    }
 
     return unitOfWork.run(async (transactional): Promise<Result<void, DomainError>> => {
       const reversible = [];

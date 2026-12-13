@@ -5,6 +5,7 @@ import {
   calendarMonthSchema,
   deleteEntriesInputSchema,
   deleteEntryInputSchema,
+  refusedEntriesSchema,
   editEntryInputSchema,
   entryDateSchema,
   entryIdSchema,
@@ -122,6 +123,19 @@ describe('deleteEntriesInputSchema', () => {
     expect(deleteEntriesInputSchema.safeParse({ ids: [] }).success).toBe(false);
     expect(deleteEntriesInputSchema.safeParse({ ids: ['not-an-id'] }).success).toBe(false);
     expect(deleteEntriesInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('refusedEntriesSchema', () => {
+  it('carries each refused Entry id with its error code', () => {
+    const refused = { refused: [{ id: ENTRY_ID, code: 'CONFLICT' }] };
+
+    expect(refusedEntriesSchema.parse(refused)).toEqual(refused);
+  });
+
+  it('refuses an id that is not an Entry id and a code that is not a domain error code', () => {
+    expect(refusedEntriesSchema.safeParse({ refused: [{ id: 'x', code: 'CONFLICT' }] }).success).toBe(false);
+    expect(refusedEntriesSchema.safeParse({ refused: [{ id: ENTRY_ID, code: 'NOPE' }] }).success).toBe(false);
   });
 });
 

@@ -184,6 +184,17 @@ describe('createDeleteEntries', () => {
     expect(await memos(ADA)).toEqual(['Second', 'First']);
   });
 
+  it('answers a conflict whose message counts the refused Entries', async () => {
+    const { deleteEntries } = books();
+
+    const deleted = await deleteEntries(ADA, [UNKNOWN_ID]);
+
+    expect(isErr(deleted) && deleted.error).toMatchObject({
+      code: 'CONFLICT',
+      message: '1 of the entries cannot be deleted.',
+    });
+  });
+
   it('names every refused Entry with its own error, in the order given', async () => {
     const { post, deleteEntries, deleteEntry, memos } = books();
     const kept = await post(ADA, 'Kept');
