@@ -97,4 +97,25 @@ describe('selectionSummary', () => {
     const summary = selectionSummary([entry(['food', 'debit', 1], ['cash', 'credit', 1]), { total: big, lines: [] }], chart);
     expect(summary.ok).toBe(false);
   });
+
+  it('refuses lines on one Side that add beyond the safe integer range', () => {
+    const lines = [
+      { account: id('cash'), side: 'debit' as const, amount: money(Number.MAX_SAFE_INTEGER) },
+      { account: id('cash'), side: 'debit' as const, amount: money(1) },
+    ];
+    expect(selectionSummary([{ total: money(0), lines }], chart).ok).toBe(false);
+  });
+
+  it('names the missing Account in its refusal', () => {
+    const summary = selectionSummary([entry(['ghost', 'debit', 100])], chart);
+    expect(!summary.ok && summary.error.message).toContain('ghost');
+  });
+
+  it('refuses a net beyond the safe integer range', () => {
+    const lines = [
+      { account: id('cash'), side: 'debit' as const, amount: money(Number.MAX_SAFE_INTEGER) },
+      { account: id('cash'), side: 'credit' as const, amount: money(-Number.MAX_SAFE_INTEGER) },
+    ];
+    expect(selectionSummary([{ total: money(0), lines }], chart).ok).toBe(false);
+  });
 });
