@@ -1,6 +1,8 @@
 export const palette = {
   mint: '#2FD0A2',
   'mint-pale': '#DBF3EB',
+  'mint-wash': '#E6F9F4',
+  'mint-wash-hover': '#E0F8F1',
   'mint-deep': '#0B7A5E',
   'mint-deeper': '#09644D',
   ink: '#0B2B2A',
@@ -50,6 +52,8 @@ export const semanticColors = {
   'ground-dark-hover': 'ink-mid',
   'surface-hover': 'mist-pale',
   'surface-chosen': 'mint-pale',
+  'surface-selected': 'mint-wash',
+  'surface-selected-hover': 'mint-wash-hover',
   accent: 'mint',
   'accent-text': 'mint-deep',
   'accent-text-hover': 'mint-deeper',
@@ -143,6 +147,14 @@ export const textPairs: readonly ColorPair[] = [
   { foreground: 'cobalt', background: 'mist-pale' },
   { foreground: 'gold', background: 'mist-pale' },
   { foreground: 'ink', background: 'mint-pale' },
+  { foreground: 'ink', background: 'mint-wash' },
+  { foreground: 'slate', background: 'mint-wash' },
+  { foreground: 'cobalt', background: 'mint-wash' },
+  { foreground: 'gold', background: 'mint-wash' },
+  { foreground: 'ink', background: 'mint-wash-hover' },
+  { foreground: 'slate', background: 'mint-wash-hover' },
+  { foreground: 'cobalt', background: 'mint-wash-hover' },
+  { foreground: 'gold', background: 'mint-wash-hover' },
   ...Object.values(typeHues).flatMap(({ tint }): ColorPair[] => [
     { foreground: 'ink', background: tint },
     { foreground: 'slate', background: tint },
@@ -162,6 +174,8 @@ export const controlEdgePairs: readonly ColorPair[] = [
   { foreground: 'rust', background: 'white' },
   { foreground: 'mint-deep', background: 'mist-pale' },
   { foreground: 'mint-deep', background: 'mint-pale' },
+  { foreground: 'mint-deep', background: 'mint-wash' },
+  { foreground: 'mint-deep', background: 'mint-wash-hover' },
 ];
 
 export const iconPairs: readonly ColorPair[] = Object.values(typeHues).flatMap(

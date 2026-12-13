@@ -522,6 +522,7 @@ export const ja = {
     total: '合計',
     line: '{account}、{type}、{direction}',
     expand: '{date} {entry}を展開',
+    select: '{date} {entry} を選択',
     showMore: 'さらに表示',
     loading: '仕訳を読み込み中...',
     retry: 'もう一度試す',
@@ -530,6 +531,12 @@ export const ja = {
     failed: '仕訳を読み込めませんでした。',
     limitReached: '最新の仕訳{limit}件を表示しました。',
     limitMessage: '最新の仕訳{limit}件です。これより前の仕訳は<search>仕訳検索</search>で探せます。',
+    selection: {
+      title: '選択',
+      count: '{count}件を選択中',
+      selectAll: '{count}件をすべて選択',
+      clear: '選択を解除',
+    },
   },
   editEntry: {
     open: '編集',
