@@ -11,7 +11,7 @@ import {
   type OfferedTitle,
   type PostedLine,
 } from '@repo/contracts';
-import { ChevronIcon, Panel, PANEL_BLEED } from '@repo/ui';
+import { CheckIcon, ChevronIcon, Panel, PANEL_BLEED } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
@@ -19,7 +19,7 @@ import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
-import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
+import { BARE_ICON_BUTTON, ENTRY_LIST_ROW, ROW_ICON_BUTTON } from './control-classes';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -42,6 +42,8 @@ export type EntryListProps = {
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
   readonly selection?: RowSelection | undefined;
+  readonly toolbar?: ReactNode;
+  readonly startWith?: ((id: string) => void) | undefined;
 };
 
 export type RowSelection = {
@@ -219,7 +221,9 @@ function ListedEntry({
   marked,
   accountHref,
   selection,
+  startWith,
 }: {
+  readonly startWith: ((id: string) => void) | undefined;
   readonly selection: RowSelection | undefined;
   readonly entry: PostedEntry;
   readonly headsColumns: boolean;
@@ -261,6 +265,18 @@ function ListedEntry({
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
+      onPointerDown={
+        selection === undefined && startWith !== undefined
+          ? (event) => {
+              if (event.pointerType !== 'touch') return;
+              const timer = window.setTimeout(() => { startWith(entry.id); }, 500);
+              const stop = (): void => { window.clearTimeout(timer); };
+              event.currentTarget.addEventListener('pointerup', stop, { once: true });
+              event.currentTarget.addEventListener('pointermove', stop, { once: true });
+              event.currentTarget.addEventListener('pointercancel', stop, { once: true });
+            }
+          : undefined
+      }
       onClick={
         selection === undefined
           ? undefined
@@ -311,6 +327,18 @@ function ListedEntry({
           <div className="col-start-2 row-start-1 flex items-start gap-x-2 justify-self-end">
             {selection === undefined ? (
               <>
+                {startWith === undefined ? null : (
+                  <button
+                    type="button"
+                    aria-label={selectLabel}
+                    onClick={() => { startWith(entry.id); }}
+                    className={ROW_ICON_BUTTON}
+                  >
+                    <span className="inline-flex size-4 items-center justify-center rounded-full ring-[1.5px] ring-current">
+                      <span className="flex scale-75"><CheckIcon /></span>
+                    </span>
+                  </button>
+                )}
                 <EditEntry
                   entry={entry}
                   chart={controls.chart}
@@ -361,11 +389,12 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer, selection }: EntryListProps): ReactNode {
+export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer, selection, toolbar, startWith }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
     <Panel title={t('entryList.title')} titleHidden>
+      {toolbar}
       {entries.length === 0 ? (
         <p className={MUTED_TEXT}>{t('entryList.empty')}</p>
       ) : (
@@ -381,6 +410,7 @@ export function EntryList({ entries, controls, heldOpen, accountHref, standIn = 
               marked={!standIn}
               accountHref={selection === undefined ? accountHref : undefined}
               selection={selection}
+              startWith={startWith}
             />
           ))}
         </div>

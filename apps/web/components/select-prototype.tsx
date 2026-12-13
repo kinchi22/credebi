@@ -11,15 +11,15 @@ import { TypeTile } from './type-band';
 
 // PROTOTYPE (#1359): throwaway. Three layouts of selection mode and the selection sheet on /entries?variant=A|B|C.
 
-export type SelectVariant = 'A' | 'B' | 'C';
+export type SelectVariant = 'B1' | 'B2' | 'B3';
 
 export const SELECT_VARIANTS = [
-  { key: 'A', name: 'Slim bar, checkbox left' },
-  { key: 'B', name: 'Floating card, tinted rows' },
-  { key: 'C', name: 'Tabbed sheet, checkbox right' },
+  { key: 'B1', name: 'Select in a panel toolbar' },
+  { key: 'B2', name: 'Select as a row action, long-press on touch' },
+  { key: 'B3', name: 'Select beside the page heading' },
 ] as const;
 
-export const variantOf = (raw: string | null): SelectVariant => (raw === 'B' || raw === 'C' ? raw : 'A');
+export const variantOf = (raw: string | null): SelectVariant => (raw === 'B2' || raw === 'B3' ? raw : 'B1');
 
 const GROWS_ON_DEBIT: ReadonlySet<AccountType> = new Set<AccountType>(['asset', 'expense']);
 
@@ -273,7 +273,6 @@ export function SheetC({ summary, loaded, selectAll, clear, done, askDelete }: S
   );
 }
 
-const SHEETS: Readonly<Record<SelectVariant, (props: SheetProps) => ReactNode>> = { A: SheetA, B: SheetB, C: SheetC };
 
 export function useSelection(): {
   readonly selecting: boolean;
@@ -282,15 +281,23 @@ export function useSelection(): {
   readonly done: () => void;
   readonly toggle: (id: string) => void;
   readonly set: (ids: readonly string[]) => void;
+  readonly startWith: (id: string) => void;
 } {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const swallow = useRef(0);
   return {
+    startWith: (id) => {
+      swallow.current = Date.now() + 600;
+      setSelecting(true);
+      setSelected(new Set([id]));
+    },
     selecting,
     selected,
     start: () => { setSelecting(true); },
     done: () => { setSelecting(false); setSelected(new Set()); },
     toggle: (id) => {
+      if (Date.now() < swallow.current) return;
       setSelected((current) => {
         const next = new Set(current);
         if (next.has(id)) next.delete(id);
@@ -317,7 +324,7 @@ export function SelectionPrototype({
   const [note, setNote] = useState('');
   const chosen = loaded.filter((entry) => selection.selected.has(entry.id));
   const summary = summarize(chart, chosen);
-  const Sheet = SHEETS[variant];
+  const Sheet = SheetB;
   return (
     <>
       {selection.selecting ? (

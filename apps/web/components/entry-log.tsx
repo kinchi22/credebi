@@ -10,7 +10,24 @@ import Link from 'next/link';
 import { ENTRY_SEARCH_PATH, accountSearchPath } from '../server/return-path';
 import { LINK } from './text-classes';
 import { useSearchParams } from 'next/navigation';
-import { BUTTON } from './control-classes';
+import { CheckIcon } from '@repo/ui';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+function QuietSelect({ onClick }: { readonly onClick: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`-mr-2 inline-flex h-8 items-center gap-1.5 rounded-control px-2 ${typeClasses['body-sm']} font-medium text-text-muted hover:bg-surface-hover hover:text-text`}
+    >
+      <span className="inline-flex size-4 items-center justify-center rounded-full ring-[1.5px] ring-current">
+        <span className="flex scale-75"><CheckIcon /></span>
+      </span>
+      Select
+    </button>
+  );
+}
 import { SelectionPrototype, useSelection, variantOf } from './select-prototype';
 
 export type EntryLogLoad = PagedLoad<LoggedEntry>;
@@ -34,6 +51,10 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
   const t = useTranslations();
   const variant = variantOf(useSearchParams().get('variant'));
   const selection = useSelection();
+  const [heading, setHeading] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHeading(document.getElementById('entries-heading-actions'));
+  }, []);
   return (
     <PagedList
       entries={entries}
@@ -56,19 +77,26 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
       )}
       render={(shown, footer) => (
         <>
-          <div className="mb-2 flex justify-end">
-            {selection.selecting ? null : (
-              <button type="button" onClick={selection.start} className={BUTTON}>
-                Select
-              </button>
-            )}
-          </div>
+          {variant === 'B3' && !selection.selecting && heading !== null
+            ? createPortal(<QuietSelect onClick={selection.start} />, heading)
+            : null}
           <EntryList
             entries={shown}
             controls={controls}
             accountHref={accountSearchPath}
             footer={footer}
-            selection={selection.selecting ? { variant, selected: selection.selected, toggle: selection.toggle } : undefined}
+            selection={selection.selecting ? { variant: 'B', selected: selection.selected, toggle: selection.toggle } : undefined}
+            startWith={variant === 'B2' ? selection.startWith : undefined}
+            toolbar={
+              variant === 'B1' ? (
+                <div className={`mb-1 flex items-center justify-between border-b border-border pb-2 ${typeClasses['body-sm']} text-text-muted`}>
+                  <span>
+                    {selection.selecting ? `${String(selection.selected.size)} of ${String(shown.length)} selected` : `Latest ${String(shown.length)} entries`}
+                  </span>
+                  {selection.selecting ? null : <QuietSelect onClick={selection.start} />}
+                </div>
+              ) : undefined
+            }
           />
           <SelectionPrototype variant={variant} chart={controls.chart} loaded={shown} selection={selection} />
         </>
