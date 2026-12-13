@@ -80,6 +80,14 @@ export type { PostEntry, PostEntryDependencies } from './application/post-entry'
 export { createDeleteEntry } from './application/delete-entry';
 export type { DeleteEntry, DeleteEntryDependencies } from './application/delete-entry';
 
+export { createDeleteEntries, isEntriesRefusal } from './application/delete-entries';
+export type {
+  DeleteEntries,
+  DeleteEntriesDependencies,
+  DeleteEntriesError,
+  EntriesRefusal,
+} from './application/delete-entries';
+
 export { createEditEntry } from './application/edit-entry';
 export type { EditEntry, EditEntryDependencies } from './application/edit-entry';
 

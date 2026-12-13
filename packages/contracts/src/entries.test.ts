@@ -3,6 +3,7 @@ import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendSchema,
   calendarMonthSchema,
+  deleteEntriesInputSchema,
   deleteEntryInputSchema,
   editEntryInputSchema,
   entryDateSchema,
@@ -109,6 +110,18 @@ describe('deleteEntryInputSchema', () => {
   it('refuses an input whose id is missing or not an Entry id', () => {
     expect(deleteEntryInputSchema.safeParse({}).success).toBe(false);
     expect(deleteEntryInputSchema.safeParse({ id: 'not-an-id' }).success).toBe(false);
+  });
+});
+
+describe('deleteEntriesInputSchema', () => {
+  it('carries the ids of the Entries to delete', () => {
+    expect(deleteEntriesInputSchema.parse({ ids: [ENTRY_ID] })).toEqual({ ids: [ENTRY_ID] });
+  });
+
+  it('refuses an empty list, an id that is not an Entry id, and a missing list', () => {
+    expect(deleteEntriesInputSchema.safeParse({ ids: [] }).success).toBe(false);
+    expect(deleteEntriesInputSchema.safeParse({ ids: ['not-an-id'] }).success).toBe(false);
+    expect(deleteEntriesInputSchema.safeParse({}).success).toBe(false);
   });
 });
 

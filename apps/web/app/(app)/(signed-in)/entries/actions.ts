@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  deleteEntriesInputSchema,
   deleteEntryInputSchema,
   entryIdSchema,
   entryLogCursorSchema,
@@ -9,6 +10,7 @@ import {
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
 import { type EntryDeletion } from '../../../../components/delete-entry';
+import { type EntriesDeletion } from '../../../../components/delete-selected-entries';
 import { type EntryLogLoad } from '../../../../components/entry-log';
 import { type EntryFormState } from '../../../../components/entry-form';
 import { createContext } from '../../../../server/context';
@@ -72,6 +74,24 @@ export async function deleteEntry(id: string): Promise<EntryDeletion> {
   revalidatePath(SIGNED_IN_HOME);
   revalidatePath(ENTRY_SEARCH_PATH);
   return { outcome: 'deleted' };
+}
+
+export async function deleteEntries(ids: unknown): Promise<EntriesDeletion> {
+  const input = deleteEntriesInputSchema.safeParse({ ids });
+  if (!input.success) {
+    return { outcome: 'rejected', code: 'INVALID_INPUT' };
+  }
+
+  let refused;
+  try {
+    ({ refused } = await createCaller(await createContext()).entries.deleteMany(input.data));
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath(SIGNED_IN_HOME);
+  revalidatePath(ENTRY_SEARCH_PATH);
+  return refused.length === 0 ? { outcome: 'deleted' } : { outcome: 'refused', refused };
 }
 
 async function readEntryLog(

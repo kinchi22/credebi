@@ -7,6 +7,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
+import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
 import { allSelected, leavesOnEscape, selectionAfterToggle, selectionAmong, type EntryKey } from './entry-selection';
@@ -20,9 +21,17 @@ const NETS_ID = 'selection-nets';
 
 const SHEET_CLEARANCE = 'h-28';
 
-export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): ReactNode {
+export type SelectableEntryListProps = Omit<EntryListProps, 'selection'> & {
+  readonly deleteEntries: DeleteEntriesAction;
+};
+
+const nameOf = (entry: EntryListProps['entries'][number]): string =>
+  `${entry.entryDate} ${entry.title === '' ? entry.memo : entry.title}`;
+
+export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntryListProps): ReactNode {
   const t = useTranslations();
   const { entries } = props;
+  const [outcome, setOutcome] = useState('');
   const [chosen, setChosen] = useState<ReadonlySet<EntryKey>>(new Set());
   const selected = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
   if (selected.size !== chosen.size) setChosen(selected);
@@ -35,10 +44,34 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
     [entries, selected, props.controls.chart],
   );
 
+  const changeSelection = (next: ReadonlySet<EntryKey>): void => {
+    setOutcome('');
+    setChosen(next);
+  };
+
+  const deleted = (result: SelectionDeleted): void => {
+    if (result.outcome === 'deleted') {
+      setOutcome(t('entryList.selection.deleted', { count }));
+      setChosen(new Set());
+    } else if (result.outcome === 'refused') {
+      setOutcome(
+        t('entryList.selection.refused', {
+          entries: entries
+            .filter((entry) => result.refused.has(entry.id))
+            .map(nameOf)
+            .join(', '),
+        }),
+      );
+      setChosen(new Set([...selected].filter((id) => !result.refused.has(id))));
+    } else {
+      setOutcome(t('entryList.selection.failed'));
+    }
+  };
+
   useEffect(() => {
     if (!selecting) return undefined;
     const leave = (event: KeyboardEvent): void => {
-      if (leavesOnEscape(event, document.querySelector('dialog[open]') !== null)) setChosen(new Set());
+      if (leavesOnEscape(event, document.querySelector('dialog[open]') !== null)) changeSelection(new Set());
     };
     document.addEventListener('keydown', leave);
     return () => {
@@ -53,7 +86,7 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
         selection={{
           selected,
           toggle: (id) => {
-            setChosen(selectionAfterToggle(selected, id));
+            changeSelection(selectionAfterToggle(selected, id));
           },
         }}
       />
@@ -63,6 +96,9 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
             ? t('entryList.selection.announced', { count: String(count), total: formatAmount(summary.value.total) })
             : t('entryList.selection.announcedUnavailable', { count: String(count) })
           : ''}
+      </p>
+      <p role="status" className="sr-only">
+        {outcome}
       </p>
       {selecting ? (
         <>
@@ -105,11 +141,17 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
                 ) : null}
               </div>
             ) : null}
-            <div className="flex items-center gap-1 px-2 py-2">
+            {outcome === '' ? null : (
+              <p aria-hidden className={`px-4 pt-1 ${typeClasses['body-sm']}`}>
+                {outcome}
+              </p>
+            )}
+            <div className="flex items-center justify-between gap-1 px-2 py-2">
+              <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
-                  setChosen(allSelected(entries));
+                  changeSelection(allSelected(entries));
                 }}
                 className={SHEET_BUTTON}
               >
@@ -118,12 +160,19 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
               <button
                 type="button"
                 onClick={() => {
-                  setChosen(new Set());
+                  changeSelection(new Set());
                 }}
                 className={SHEET_BUTTON}
               >
                 {t('entryList.selection.clear')}
               </button>
+              </div>
+              <DeleteSelectedEntries
+                ids={[...selected]}
+                total={summary.ok ? summary.value.total : undefined}
+                action={deleteEntries}
+                onDeleted={deleted}
+              />
             </div>
           </section>
         </>

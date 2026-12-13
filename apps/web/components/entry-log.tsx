@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { type EntryLogCursorInput, type LoggedEntry, type PagedListEnd } from '@repo/contracts';
 import { type ReactNode } from 'react';
+import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
 import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
@@ -24,11 +25,12 @@ export type EntryLogProps = {
   readonly controls: EntryControls;
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
 const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entry.enteredAt, id: entry.id });
 
-export function EntryLog({ entries, end, limit, controls, loadMore, reread }: EntryLogProps): ReactNode {
+export function EntryLog({ entries, end, limit, controls, loadMore, reread, deleteEntries }: EntryLogProps): ReactNode {
   const t = useTranslations();
   return (
     <PagedList
@@ -51,7 +53,13 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
         </p>
       )}
       render={(shown, footer) => (
-        <SelectableEntryList entries={shown} controls={controls} accountHref={accountSearchPath} footer={footer} />
+        <SelectableEntryList
+          entries={shown}
+          controls={controls}
+          accountHref={accountSearchPath}
+          footer={footer}
+          deleteEntries={deleteEntries}
+        />
       )}
     />
   );

@@ -3,6 +3,7 @@ import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendQuerySchema,
   assetsAndLiabilitiesTrendSchema,
+  deleteEntriesInputSchema,
   deleteEntryInputSchema,
   editEntryInputSchema,
   entryLogInputSchema,
@@ -18,12 +19,14 @@ import {
   offeredTitleSchema,
   postEntryInputSchema,
   postedEntrySchema,
+  refusedEntriesSchema,
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
   toIncomeStatement,
   toLoggedEntry,
   toPostedEntry,
 } from '@repo/contracts';
+import { isEntriesRefusal } from '@repo/core/entries';
 import { z } from 'zod';
 import { toTrpcError } from '../domain-error';
 import { router, sessionProcedure } from '../trpc';
@@ -160,4 +163,20 @@ export const entriesRouter = router({
       throw toTrpcError(result.error);
     }
   }),
+
+  deleteMany: sessionProcedure
+    .input(deleteEntriesInputSchema)
+    .output(refusedEntriesSchema)
+    .mutation(async ({ ctx, input }) => {
+      const result = await ctx.container.deleteEntries(ctx.auth, input.ids);
+      if (result.ok) {
+        return { refused: [] };
+      }
+      if (isEntriesRefusal(result.error)) {
+        return {
+          refused: result.error.refused.map(({ id, error }) => ({ id, code: error.code })),
+        };
+      }
+      throw toTrpcError(result.error);
+    }),
 });
