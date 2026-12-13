@@ -19,7 +19,13 @@ import { resultFor, results, search } from './entry-search';
 import { ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
 import { showStatement, statementTable } from './income-statement';
 import { amountCell } from './report-tables';
-import { abortServerActions, ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH } from './routes';
+import {
+  abortServerActions,
+  ASSETS_AND_LIABILITIES_PATH,
+  ENTRY_SEARCH_PATH,
+  INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_WITHOUT_QUERY,
+} from './routes';
 import {
   accountsDisclosure,
   actions,
@@ -346,7 +352,8 @@ for (const surface of SURFACES) {
       await clickEmptySpace(surface.shown(page).first());
       await expect(countShown(page, 1)).toBeVisible();
       await linkTo(sidebar(page), INCOME_STATEMENT_PATH).click();
-      await expect(page).toHaveURL(new RegExp(`${INCOME_STATEMENT_PATH}$`));
+      await expect(page).toHaveURL(INCOME_STATEMENT_WITHOUT_QUERY);
+      await expect(page.getByRole('heading', { level: 1, name: 'Income statement', exact: true })).toBeVisible();
       await page.goBack();
       await expect(surface.shown(page).first()).toBeVisible();
       await expect(sheet(page)).toHaveCount(0);
