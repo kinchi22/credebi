@@ -37,6 +37,7 @@ import {
 } from './entry-density';
 import { resultFor, search } from './entry-search';
 import { ENTRY_SEARCH_PATH } from './routes';
+import { checkboxOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
 import { expectWithinPhone, PHONE, waitFrames, WIDE, WIDE_BELOW_SPLIT, WIDE_BESIDE_SIDEBAR } from './viewport';
 import { animationsSeen } from './animations';
@@ -204,12 +205,16 @@ test('never toggles an Entry at 390px for Edit, Delete, a click in their dialogs
   await expectCompact(entry, shownLines(PAYROLL));
 });
 
-test('does not expand an Entry of one line per Side at 390px when its body is clicked', async ({ page }) => {
+test('selects without expanding an Entry of one line per Side at 390px when its body is clicked', async ({ page }) => {
   await openEntriesWith(page, [LUNCH]);
   const entry = listedHeading(page, LUNCH);
 
   await entryMemo(entry, LUNCH).click();
+  await expect(checkboxOf(page, LUNCH)).toBeChecked();
+  await expect(entry.getByRole('button')).toHaveCount(0);
 
+  await entryMemo(entry, LUNCH).click();
+  await expect(checkboxOf(page, LUNCH)).not.toBeChecked();
   await expectNoChevron(entry);
   await expectCompact(entry, shownLines(LUNCH));
 });
