@@ -533,6 +533,8 @@ export const ko = {
       title: '선택',
       count: '{count}건 선택됨',
       selectAll: '{count}건 모두 선택',
+      accounts: '계정 {count}개',
+      total: '선택 합계',
       clear: '선택 해제',
     },
   },

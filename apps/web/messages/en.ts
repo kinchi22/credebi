@@ -518,6 +518,8 @@ export const en = {
       title: 'Selection',
       count: '{count} selected',
       selectAll: 'Select all {count}',
+      accounts: '{count} accounts',
+      total: 'Selection total',
       clear: 'Clear',
     },
   },

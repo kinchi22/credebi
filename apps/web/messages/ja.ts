@@ -535,6 +535,8 @@ export const ja = {
       title: '選択',
       count: '{count}件を選択中',
       selectAll: '{count}件をすべて選択',
+      accounts: '勘定科目{count}件',
+      total: '選択合計',
       clear: '選択を解除',
     },
   },
