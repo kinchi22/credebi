@@ -520,6 +520,7 @@ export const ko = {
     total: '합계',
     line: '{account}, {type}, {direction}',
     expand: '{date} {entry} 펼치기',
+    select: '{date} {entry} 선택',
     showMore: '더 보기',
     loading: '거래를 더 불러오는 중...',
     retry: '다시 시도',
@@ -528,6 +529,12 @@ export const ko = {
     failed: '거래를 더 불러오지 못했습니다.',
     limitReached: '최근 거래 {limit}건을 표시했습니다.',
     limitMessage: '최근 거래 {limit}건입니다. 이전 거래는 <search>거래 검색</search>에서 찾을 수 있습니다.',
+    selection: {
+      title: '선택',
+      count: '{count}건 선택됨',
+      selectAll: '{count}건 모두 선택',
+      clear: '선택 해제',
+    },
   },
   editEntry: {
     open: '수정',

@@ -531,7 +531,7 @@ two shadows tinted from `ink`, `shadows` in the tokens module and
 
 | Shadow      | Layers                                                  | On |
 | ----------- | ------------------------------------------------------- | -- |
-| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, the Account picker, the Segmented control's strip, a Help tip's panel and a Line chart's tooltip card |
+| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, the Account picker, the Segmented control's strip, a Help tip's panel, a Line chart's tooltip card and the Selection sheet |
 | `lift-card` | `0 1px 2px` at 5% and `0 12px 32px` at 8%               | the Sign in card |
 
 Nothing else casts a shadow: not a dialog, a menu, a chip or any other control.
@@ -1223,9 +1223,9 @@ equal columns, Debit left, each over its Side's 1.5px rule, Credit's behind a
 `border` hairline and 8px in from it, and each line shows its Tile, name and
 arrow but neither its amount nor the Side's name, both kept for assistive
 technology only. An Entry with more than one line on a Side expands to the
-detailed layout and collapses back, by its chevron alone: a click anywhere else
-on the Entry does nothing and the Entry shows no pointer cursor, though the
-`surface-hover` tint stays. The chevron, a button holding a 16px chevron in
+detailed layout and collapses back, by its chevron alone: a click or tap anywhere else
+on the Entry, outside its links and buttons, selects it (see Selection mode
+below), and the Entry shows the pointer cursor. The chevron, a button holding a 16px chevron in
 `text-muted`, `text` under the pointer, is 24px tall and 44px wide, centred in
 the Entry's bottom padding, which below 40rem is 24px for an Entry that
 expands, so it adds no height beyond that and overlaps no link; an Entry that
@@ -1263,6 +1263,32 @@ reaches Edit, Delete, the Debit links, the Credit links, then the chevron.
 There is no shared header row: the first Entry's Side names are
 the table's `Debit` and `Credit` column headers, visually hidden while it is
 compact, and every later Entry's are hidden from assistive technology.
+
+#### Selection mode
+
+On the Entry log a click or tap on an Entry outside its links and buttons
+starts selecting, with that Entry selected, and it shows the pointer cursor.
+Each Entry holds a Select checkbox named `Select 2026-09-25 Payroll`, by its
+date and its Title, or its memo when it has none. It is visually hidden at rest
+and drawn at the Entry's left, 16px square, while it has focus, so a keyboard
+User starts and keeps selecting with Space. While anything is selected, a click,
+a tap or Space toggles an Entry; a selected Entry is tinted `accent` at 12%,
+15% under the pointer, with a 4px `accent` edge at its left, and its checkbox
+tells assistive technology it is checked. An Entry that expands still expands by
+its chevron. Edit, Delete and the Account links are not offered, and the Account
+names show as plain text.
+
+The sheet, named `Selection`, floats at the foot of the page, 12px in from the
+edges below `wide` and 24px from the right and the foot, 22rem wide, from
+`wide`. It is a `ground-dark` panel with the `panel` radius and the `lift`
+shadow, over a clearance the height of the sheet so the last Entry is never
+covered. It shows `<n> selected` in `body-sm`, then `Select all <n>` and
+`Clear` as quiet text buttons in `text-muted-on-dark`, `text-on-dark` and
+`ground-dark-hover` under the pointer. A status region announces the count as
+it changes. Clear, Escape and deselecting the last Entry clear the selection,
+and the sheet goes with it. The selection is the loaded Entries' ids: loading
+another page keeps it, an Entry that is gone after a reread leaves it, and
+leaving or reloading the page clears it.
 
 ### Entry log control
 
