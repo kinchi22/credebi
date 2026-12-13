@@ -131,3 +131,6 @@ export type { GetTitles, GetTitlesDependencies } from './application/get-titles'
 
 export type { EntryRepository, FoundEntry } from './ports/entry-repository';
 export type { TransactionalWork, UnitOfWork } from './ports/unit-of-work';
+
+export { selectionSummary } from './domain/selection-summary';
+export type { SelectedEntry, SelectionSummary } from './domain/selection-summary';

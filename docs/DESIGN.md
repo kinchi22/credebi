@@ -1300,9 +1300,12 @@ The sheet, named `Selection`, floats at the foot of the page, 12px in from the
 edges below `wide` and 24px from the right and the foot, 22rem wide, from
 `wide`. It is a `ground-dark` panel with the `panel` radius and the `lift`
 shadow, over a clearance the height of the sheet so the last Entry is never
-covered. It shows `<n> selected` in `body-sm`, then `Select all <n>` and
-`Clear` as Quiet buttons on dark, with the `focus-on-dark` ring. A status region announces the count as
-it changes. Clear, Escape and deselecting the last Entry clear the selection,
+covered. It shows `<n> selected` at the left and the Selection total at the right in `body-sm`, then an
+`<n> accounts` disclosure that lists each Account a selected Entry line names, in Chart of accounts order, as its
+Account type's Tile, its name and its net, then `Select all <n>` and
+`Clear` as Quiet buttons on dark, with the `focus-on-dark` ring. When the total cannot be computed, the sheet shows
+`Selection total cannot be shown` in its place and without the disclosure, giving no reason. A status region
+announces the count and the Selection total as they change, or the count and that the total cannot be shown. Clear, Escape and deselecting the last Entry clear the selection,
 and the sheet goes with it. The selection is the loaded Entries' ids: loading
 another page keeps it, an Entry that is gone after a reread leaves it, and
 leaving or reloading the page clears it.
