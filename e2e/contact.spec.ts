@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { MESSAGE_LIMIT, confirmation, contactLink, messageField, refusal, sendButton } from './contact';
-import { CONTACT_PATH, CONTACT_URL, SETTINGS_PATH, SIGN_IN_URL } from './routes';
+import { CONTACT_PATH, CONTACT_URL, SIGN_IN_URL } from './routes';
 import { freshIdentifier, signIn, submitTestSignIn } from './session';
 
-test('lets a signed-in User follow the link at settings, send a message, see the confirmation and find the form empty', async ({
+test('lets a signed-in User follow the Contact link in the Sidebar, send a message, see the confirmation and find the form empty', async ({
   page,
 }) => {
   await signIn(page);
-  await page.goto(SETTINGS_PATH);
 
   await contactLink(page).click();
   await expect(page).toHaveURL(CONTACT_URL);
+  await expect(contactLink(page)).toHaveAttribute('aria-current', 'page');
   await expect(messageField(page)).toBeVisible();
   await expect(confirmation(page)).toHaveCount(0);
 

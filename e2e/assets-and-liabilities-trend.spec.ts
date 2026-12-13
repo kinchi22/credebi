@@ -53,6 +53,7 @@ const SIDEBAR_LINKS = [
   'Assets and liabilities',
   'Assets and liabilities trend',
   'Settings',
+  'Contact',
 ] as const;
 
 type Translation = {

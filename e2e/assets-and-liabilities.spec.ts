@@ -530,7 +530,7 @@ test('links to Assets and liabilities from the Sidebar of every signed-in page, 
       'Income statement',
       'Assets and liabilities',
     ]);
-    await expect.poll(async () => (await names()).at(-1)).toBe('Settings');
+    await expect.poll(async () => (await names()).slice(-2)).toEqual(['Settings', 'Contact']);
   }
 
   await page.goto('/entries');
