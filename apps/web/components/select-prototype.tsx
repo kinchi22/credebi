@@ -11,15 +11,16 @@ import { TypeTile } from './type-band';
 
 // PROTOTYPE (#1359): throwaway. Three layouts of selection mode and the selection sheet on /entries?variant=A|B|C.
 
-export type SelectVariant = 'B1' | 'B2' | 'B3';
+export type SelectVariant = 'B1' | 'B2' | 'B3' | 'B4';
 
 export const SELECT_VARIANTS = [
+  { key: 'B4', name: 'Click an Entry to start selecting' },
   { key: 'B1', name: 'Select in a panel toolbar' },
   { key: 'B2', name: 'Select as a row action, long-press on touch' },
   { key: 'B3', name: 'Select beside the page heading' },
 ] as const;
 
-export const variantOf = (raw: string | null): SelectVariant => (raw === 'B2' || raw === 'B3' ? raw : 'B1');
+export const variantOf = (raw: string | null): SelectVariant => (raw === 'B1' || raw === 'B2' || raw === 'B3' ? raw : 'B4');
 
 const GROWS_ON_DEBIT: ReadonlySet<AccountType> = new Set<AccountType>(['asset', 'expense']);
 
@@ -151,7 +152,7 @@ export function SheetA({ summary, loaded, selectAll, clear, done, askDelete }: S
   );
 }
 
-export function SheetB({ summary, loaded, selectAll, clear, done, askDelete }: SheetProps): ReactNode {
+export function SheetB({ summary, loaded, selectAll, done, askDelete }: SheetProps): ReactNode {
   const [open, setOpen] = useState(false);
   const none = summary.count === 0;
   return (
@@ -165,9 +166,6 @@ export function SheetB({ summary, loaded, selectAll, clear, done, askDelete }: S
           <p className={`${typeClasses['body-sm']} text-text-muted-on-dark`}>{summary.count} selected</p>
           <p className={`${typeClasses.h2} ${typeClasses.figure}`}>{none ? '—' : money(summary.total)}</p>
         </div>
-        <button type="button" onClick={done} className="rounded-control px-2 py-1 text-text-muted-on-dark hover:text-text-on-dark">
-          Done
-        </button>
       </div>
       <button
         type="button"
@@ -190,7 +188,7 @@ export function SheetB({ summary, loaded, selectAll, clear, done, askDelete }: S
         <button type="button" onClick={selectAll} className="rounded-control px-3 py-2 text-text-muted-on-dark hover:bg-text-muted-on-dark/10 hover:text-text-on-dark">
           Select all {loaded}
         </button>
-        <button type="button" onClick={clear} disabled={none} className="rounded-control px-3 py-2 text-text-muted-on-dark hover:bg-text-muted-on-dark/10 hover:text-text-on-dark disabled:opacity-40">
+        <button type="button" onClick={done} className="rounded-control px-3 py-2 text-text-muted-on-dark hover:bg-text-muted-on-dark/10 hover:text-text-on-dark disabled:opacity-40">
           Clear
         </button>
         <div role="group" aria-label="Actions" className="ml-auto flex items-center gap-1 border-l border-text-muted-on-dark/30 pl-2">
@@ -288,7 +286,7 @@ export function useSelection(): {
   const swallow = useRef(0);
   return {
     startWith: (id) => {
-      swallow.current = Date.now() + 600;
+      swallow.current = Date.now() + 350;
       setSelecting(true);
       setSelected(new Set([id]));
     },
@@ -298,12 +296,11 @@ export function useSelection(): {
     done: () => { setSelecting(false); setSelected(new Set()); },
     toggle: (id) => {
       if (Date.now() < swallow.current) return;
-      setSelected((current) => {
-        const next = new Set(current);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      });
+      const next = new Set(selected);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      setSelected(next);
+      if (next.size === 0) setSelecting(false);
     },
     set: (ids) => { setSelected(new Set(ids)); },
   };

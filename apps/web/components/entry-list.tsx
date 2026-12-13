@@ -44,6 +44,7 @@ export type EntryListProps = {
   readonly selection?: RowSelection | undefined;
   readonly toolbar?: ReactNode;
   readonly startWith?: ((id: string) => void) | undefined;
+  readonly startBy?: 'icon' | 'row';
 };
 
 export type RowSelection = {
@@ -222,7 +223,9 @@ function ListedEntry({
   accountHref,
   selection,
   startWith,
+  startBy,
 }: {
+  readonly startBy: 'icon' | 'row';
   readonly startWith: ((id: string) => void) | undefined;
   readonly selection: RowSelection | undefined;
   readonly entry: PostedEntry;
@@ -252,7 +255,9 @@ function ListedEntry({
   );
   const rowSelectClass =
     selection === undefined
-      ? ''
+      ? startWith !== undefined && startBy === 'row'
+        ? 'cursor-pointer'
+        : ''
       : `cursor-pointer select-none ${selection.variant === 'A' ? 'pl-12!' : ''} ${
           isSelected
             ? selection.variant === 'B'
@@ -279,7 +284,13 @@ function ListedEntry({
       }
       onClick={
         selection === undefined
-          ? undefined
+          ? startWith !== undefined && startBy === 'row'
+            ? (event) => {
+                if ((event.target as HTMLElement).closest('input, button, a')) return;
+                if ((window.getSelection()?.toString() ?? '') !== '') return;
+                startWith(entry.id);
+              }
+            : undefined
           : (event) => {
               if ((event.target as HTMLElement).closest('input, button, a')) return;
               selection.toggle(entry.id);
@@ -289,6 +300,15 @@ function ListedEntry({
     >
       {selection?.variant === 'A' ? checkbox('absolute top-4 left-4') : null}
       {selection?.variant === 'B' ? checkbox('sr-only') : null}
+      {selection === undefined && startWith !== undefined && startBy === 'row' ? (
+        <input
+          type="checkbox"
+          aria-label={selectLabel}
+          checked={false}
+          onChange={() => { startWith(entry.id); }}
+          className="sr-only"
+        />
+      ) : null}
       <div role="row" className="contents">
         <div
           role="cell"
@@ -327,7 +347,7 @@ function ListedEntry({
           <div className="col-start-2 row-start-1 flex items-start gap-x-2 justify-self-end">
             {selection === undefined ? (
               <>
-                {startWith === undefined ? null : (
+                {startWith === undefined || startBy === 'row' ? null : (
                   <button
                     type="button"
                     aria-label={selectLabel}
@@ -389,7 +409,7 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer, selection, toolbar, startWith }: EntryListProps): ReactNode {
+export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer, selection, toolbar, startWith, startBy = 'icon' }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
@@ -411,6 +431,7 @@ export function EntryList({ entries, controls, heldOpen, accountHref, standIn = 
               accountHref={selection === undefined ? accountHref : undefined}
               selection={selection}
               startWith={startWith}
+              startBy={startBy}
             />
           ))}
         </div>

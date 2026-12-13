@@ -86,7 +86,8 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
             accountHref={accountSearchPath}
             footer={footer}
             selection={selection.selecting ? { variant: 'B', selected: selection.selected, toggle: selection.toggle } : undefined}
-            startWith={variant === 'B2' ? selection.startWith : undefined}
+            startWith={variant === 'B2' || variant === 'B4' ? selection.startWith : undefined}
+            startBy={variant === 'B4' ? 'row' : 'icon'}
             toolbar={
               variant === 'B1' ? (
                 <div className={`mb-1 flex items-center justify-between border-b border-border pb-2 ${typeClasses['body-sm']} text-text-muted`}>
