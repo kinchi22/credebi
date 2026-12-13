@@ -1,36 +1,86 @@
+import { type PostedEntry } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { allSelected, selectionAfterToggle, selectionAmong } from './entry-selection';
+import { allSelected, leavesOnEscape, selectionAfterToggle, selectionAmong, startsSelection } from './entry-selection';
 
-const ids = (...values: string[]): ReadonlySet<string> => new Set(values);
+const entry = (id: string): PostedEntry => ({ id }) as PostedEntry;
+
+const key = (id: string): PostedEntry['id'] => entry(id).id;
+
+const ids = (...values: string[]): ReadonlySet<PostedEntry['id']> => new Set(values.map(key));
 
 describe('selectionAmong', () => {
   it('keeps the selected ids that are still loaded, in the loaded order', () => {
-    expect([...selectionAmong(ids('b', 'z', 'a'), [{ id: 'a' }, { id: 'b' }, { id: 'c' }])]).toEqual(['a', 'b']);
+    expect([...selectionAmong(ids('b', 'z', 'a'), [entry('a'), entry('b'), entry('c')])]).toEqual(['a', 'b']);
   });
 
   it('is empty when none of the selected ids is loaded any more', () => {
-    expect(selectionAmong(ids('z'), [{ id: 'a' }]).size).toBe(0);
+    expect(selectionAmong(ids('z'), [entry('a')]).size).toBe(0);
   });
 });
 
 describe('selectionAfterToggle', () => {
   it('adds an id that was not selected', () => {
-    expect([...selectionAfterToggle(ids('a'), 'b')]).toEqual(['a', 'b']);
+    expect([...selectionAfterToggle(ids('a'), key('b'))]).toEqual(['a', 'b']);
   });
 
   it('removes an id that was selected', () => {
-    expect([...selectionAfterToggle(ids('a', 'b'), 'a')]).toEqual(['b']);
+    expect([...selectionAfterToggle(ids('a', 'b'), key('a'))]).toEqual(['b']);
   });
 
   it('leaves the original untouched', () => {
     const before = ids('a');
-    selectionAfterToggle(before, 'b');
+    selectionAfterToggle(before, key('b'));
     expect([...before]).toEqual(['a']);
   });
 });
 
 describe('allSelected', () => {
   it('holds every loaded id', () => {
-    expect([...allSelected([{ id: 'a' }, { id: 'b' }])]).toEqual(['a', 'b']);
+    expect([...allSelected([entry('a'), entry('b')])]).toEqual(['a', 'b']);
+  });
+});
+
+const insideOnly =
+  (...ancestors: string[]) =>
+  ({
+    closest: (selector: string): unknown =>
+      selector
+        .split(',')
+        .map((part) => part.trim())
+        .find((part) => ancestors.includes(part)) ?? null,
+  });
+
+describe('startsSelection', () => {
+  it('starts on the row\'s own content', () => {
+    expect(startsSelection(insideOnly())).toBe(true);
+  });
+
+  it.each(['a', 'button', 'input', 'textarea', 'select', 'dialog'])('does not start inside a %s', (tag) => {
+    expect(startsSelection(insideOnly(tag))).toBe(false);
+  });
+});
+
+const escape = { key: 'Escape', keyCode: 27, isComposing: false, defaultPrevented: false };
+
+describe('leavesOnEscape', () => {
+  it('leaves on a plain Escape', () => {
+    expect(leavesOnEscape(escape, false)).toBe(true);
+  });
+
+  it('leaves nothing for another key', () => {
+    expect(leavesOnEscape({ ...escape, key: 'Enter' }, false)).toBe(false);
+  });
+
+  it('leaves the selection when Escape already closed a popover or picker', () => {
+    expect(leavesOnEscape({ ...escape, defaultPrevented: true }, false)).toBe(false);
+  });
+
+  it('leaves the selection while a dialog is open', () => {
+    expect(leavesOnEscape(escape, true)).toBe(false);
+  });
+
+  it('leaves the selection during an IME composition', () => {
+    expect(leavesOnEscape({ ...escape, isComposing: true }, false)).toBe(false);
+    expect(leavesOnEscape({ ...escape, keyCode: 229 }, false)).toBe(false);
   });
 });

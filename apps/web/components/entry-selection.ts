@@ -1,13 +1,28 @@
-export type Identified = { readonly id: string };
+import { type PostedEntry } from '@repo/contracts';
+import { duringComposition, type ComposingKey } from './composition';
 
-export const selectionAmong = (selected: ReadonlySet<string>, loaded: readonly Identified[]): ReadonlySet<string> =>
+export type EntryKey = PostedEntry['id'];
+
+export type SelectionKey = Pick<KeyboardEvent, 'defaultPrevented'> & ComposingKey;
+
+export type Clickable = { readonly closest: (selector: string) => unknown };
+
+const OWN_CONTROLS = 'a, button, input, textarea, select, dialog';
+
+export const selectionAmong = (selected: ReadonlySet<EntryKey>, loaded: readonly PostedEntry[]): ReadonlySet<EntryKey> =>
   new Set(loaded.filter((entry) => selected.has(entry.id)).map((entry) => entry.id));
 
-export function selectionAfterToggle(selected: ReadonlySet<string>, id: string): ReadonlySet<string> {
+export function selectionAfterToggle(selected: ReadonlySet<EntryKey>, id: EntryKey): ReadonlySet<EntryKey> {
   const next = new Set(selected);
   if (next.has(id)) next.delete(id);
   else next.add(id);
   return next;
 }
 
-export const allSelected = (loaded: readonly Identified[]): ReadonlySet<string> => new Set(loaded.map((entry) => entry.id));
+export const allSelected = (loaded: readonly PostedEntry[]): ReadonlySet<EntryKey> =>
+  new Set(loaded.map((entry) => entry.id));
+
+export const startsSelection = (target: Clickable): boolean => target.closest(OWN_CONTROLS) === null;
+
+export const leavesOnEscape = (event: SelectionKey, dialogOpen: boolean): boolean =>
+  event.key === 'Escape' && !event.defaultPrevented && !dialogOpen && duringComposition(event, false) === 'none';

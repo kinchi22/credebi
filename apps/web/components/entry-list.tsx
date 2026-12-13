@@ -20,6 +20,7 @@ import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
 import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
+import { startsSelection } from './entry-selection';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -45,8 +46,8 @@ export type EntryListProps = {
 };
 
 export type RowSelection = {
-  readonly selected: ReadonlySet<string>;
-  readonly toggle: (id: string) => void;
+  readonly selected: ReadonlySet<PostedEntry['id']>;
+  readonly toggle: (id: PostedEntry['id']) => void;
 };
 
 const CREDIT_DIVIDER = '@list:border-l @list:border-l-border';
@@ -77,10 +78,8 @@ const SIDE_HEADING = `${typeClasses.label} leading-5`;
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-const INTERACTIVE = 'a, button, input';
-
 const SELECTED_ENTRY =
-  'bg-accent/12 hover:bg-accent/15 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-accent';
+  'bg-surface-selected hover:bg-surface-selected-hover before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-accent';
 
 const SELECT_CHECKBOX =
   'pointer-events-none absolute top-4 left-1 size-4 opacity-0 accent-accent focus:opacity-100';
@@ -253,28 +252,28 @@ function ListedEntry({
         selection === undefined
           ? undefined
           : (event) => {
-              if (event.target instanceof Element && event.target.closest(INTERACTIVE) !== null) return;
+              if (!(event.target instanceof Element) || !startsSelection(event.target)) return;
               selection.toggle(entry.id);
             }
       }
       className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : 'hover:bg-surface-hover'} ${typeClasses['body-dense']}`}
     >
-      {selection === undefined ? null : (
-        <input
-          type="checkbox"
-          aria-label={t('entryList.select', { date: entry.entryDate, entry: heading })}
-          checked={isSelected}
-          onChange={() => {
-            selection.toggle(entry.id);
-          }}
-          className={SELECT_CHECKBOX}
-        />
-      )}
       <div role="row" className="contents">
         <div
           role="cell"
           className="col-span-full row-start-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 pb-2"
         >
+          {selection === undefined ? null : (
+            <input
+              type="checkbox"
+              aria-label={t('entryList.select', { date: entry.entryDate, entry: heading })}
+              checked={isSelected}
+              onChange={() => {
+                selection.toggle(entry.id);
+              }}
+              className={SELECT_CHECKBOX}
+            />
+          )}
           <p
             className={`contents @list:col-start-1 @list:row-start-1 @list:flex @list:min-w-0 @list:items-baseline @list:gap-x-3.5 ${typeClasses['body-sm']}`}
           >
@@ -339,10 +338,7 @@ function ListedEntry({
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={t('entryList.expand', {
-            date: entry.entryDate,
-            entry: entry.title === '' ? entry.memo : entry.title,
-          })}
+          aria-label={t('entryList.expand', { date: entry.entryDate, entry: heading })}
           onClick={toggle}
           className={`absolute bottom-0 left-1/2 h-6 w-11 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
         >

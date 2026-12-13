@@ -8,6 +8,8 @@ omitted:
 colors:
   mint: "#2FD0A2"
   mint-pale: "#DBF3EB"
+  mint-wash: "#E6F9F4"
+  mint-wash-hover: "#E0F8F1"
   mint-deep: "#0B7A5E"
   mint-deeper: "#09644D"
   ink: "#0B2B2A"
@@ -52,6 +54,8 @@ colors:
   ground-dark-hover: "{colors.ink-mid}"
   surface-hover: "{colors.mist-pale}"
   surface-chosen: "{colors.mint-pale}"
+  surface-selected: "{colors.mint-wash}"
+  surface-selected-hover: "{colors.mint-wash-hover}"
   accent: "{colors.mint}"
   accent-text: "{colors.mint-deep}"
   accent-text-hover: "{colors.mint-deeper}"
@@ -257,6 +261,8 @@ a palette colour.
 | ------------- | --------- | ------------------------------------------ |
 | `mint`        | `#2FD0A2` | the mark, the primary button fill           |
 | `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker        |
+| `mint-wash`   | `#E6F9F4` | a selected Entry                           |
+| `mint-wash-hover` | `#E0F8F1` | a selected Entry under the pointer     |
 | `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring |
 | `mint-deeper` | `#09644D` | link hover                                 |
 | `ink`         | `#0B2B2A` | text, the Sidebar                          |
@@ -308,14 +314,16 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `ground`             | `mist`      | the page background                   |
 | `text`               | `ink`       | body text, headings                   |
 | `text-muted`         | `slate`     | labels, hints, dates                  |
-| `text-on-dark`       | `frost`     | text in the Sidebar, the Landing page's header and hero |
-| `text-muted-on-dark` | `sage`      | links in the Sidebar, muted text and the Language switch on the Landing page's header and hero |
-| `ground-dark`        | `ink`       | the Sidebar's ground, the Landing page's header and hero |
+| `text-on-dark`       | `frost`     | text in the Sidebar, the Landing page's header and hero, and the Selection sheet |
+| `text-muted-on-dark` | `sage`      | links in the Sidebar, muted text and the Language switch on the Landing page's header and hero, and the Selection sheet's buttons |
+| `ground-dark`        | `ink`       | the Sidebar's ground, the Landing page's header and hero, and the Selection sheet |
 | `ground-dark-raised` | `ink-raised` | the active Sidebar item              |
-| `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item under the pointer |
+| `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
 | `surface-hover`      | `mist-pale`  | an Entry in the Entries list, and a Title suggestion, under the pointer or reached by the arrow keys |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
-| `accent`             | `mint`      | the primary button fill, the mark     |
+| `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log    |
+| `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
+| `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge |
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges                 |
@@ -383,7 +391,11 @@ unit test checks every one:
   `text` on a `band-suggested` (12.69:1); `ink`, `slate`, `cobalt` and `gold`
   on `mist-pale`, which is `text`, `text-muted`, `debit` and `credit` on
   `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ink` on `mint-pale`,
-  which is `text` on `surface-chosen` (12.94:1).
+  which is `text` on `surface-chosen` (12.94:1); `ink`, `slate`, `cobalt` and
+  `gold` on `mint-wash` and on `mint-wash-hover`, which is `text`,
+  `text-muted`, `debit` and `credit` on `surface-selected` (13.80:1, 5.85:1,
+  5.37:1 and 5.11:1) and on `surface-selected-hover` (13.54:1, 5.74:1, 5.27:1
+  and 5.01:1).
 - **Control edges, 3:1.** `steel` and `mint-deep` on `white` and on `mist`;
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
@@ -403,7 +415,9 @@ unit test checks every one:
 pointer reads between the idle ground and the active item. `mist-pale` is
 `mist` mixed 70% into `white`, so an Entry under the pointer reads between a
 panel and the page ground; `mint-pale` is `mint` mixed 12% into `mist`, the
-ground a chip sits on in the Account picker.
+ground a chip sits on in the Account picker; `mint-wash` and
+`mint-wash-hover` are `mint` mixed 12% and 15% into `white`, the ground of a
+selected Entry.
 
 The tokens module also holds every type colour ΔE76 20 from every text colour
 and from each other, and every tint as its colour mixed 16% into `white`; a unit
@@ -535,7 +549,8 @@ two shadows tinted from `ink`, `shadows` in the tokens module and
 | `lift-card` | `0 1px 2px` at 5% and `0 12px 32px` at 8%               | the Sign in card |
 
 Nothing else casts a shadow: not a dialog, a menu, a chip or any other control.
-A Help tip's panel lifts off the form it opens over, as the Account picker
+The Selection sheet floats at `z-10`, the popovers' layer, so the Top bar at
+`z-20` passes over it. A Help tip's panel lifts off the form it opens over, as the Account picker
 lifts off the page, and a Line chart's tooltip card lifts off the chart. The stylesheet resets `--shadow-*` to `initial`, so these two are the only shadow
 utilities, `shadow-lift` and `shadow-lift-card`. The lint rule
 `repo/no-raw-shape` rejects a bare `shadow`, Tailwind's own shadows and an
@@ -1193,7 +1208,7 @@ section.
 ### Entries list
 
 The same in Entries and in Entry
-search. Its panel shows no `Entries` heading, which is visually hidden, not
+search, except that selecting is offered in Entries alone for now. Its panel shows no `Entries` heading, which is visually hidden, not
 removed, so the region is still named `Entries`. A full-width `border`
 hairline parts each Entry from the one above; the first has none and starts
 4px below the panel's padding. Each Entry is padded 16px above and below, but
@@ -1259,7 +1274,8 @@ On the Entry log and in Entry search each line's Tile, name and arrow are one
 link to the Entry search for that Account alone, with no range, Title or memo
 even from a search that had them, set as the report tables' Account links are
 and named by that same message; the landing previews show plain names. Tab
-reaches Edit, Delete, the Debit links, the Credit links, then the chevron.
+reaches the Entry's Select checkbox, Edit, Delete, the Debit links, the Credit
+links, then the chevron; while selecting, the checkbox and the chevron alone.
 There is no shared header row: the first Entry's Side names are
 the table's `Debit` and `Credit` column headers, visually hidden while it is
 compact, and every later Entry's are hidden from assistive technology.
@@ -1272,8 +1288,8 @@ Each Entry holds a Select checkbox named `Select 2026-09-25 Payroll`, by its
 date and its Title, or its memo when it has none. It is visually hidden at rest
 and drawn at the Entry's left, 16px square, while it has focus, so a keyboard
 User starts and keeps selecting with Space. While anything is selected, a click,
-a tap or Space toggles an Entry; a selected Entry is tinted `accent` at 12%,
-15% under the pointer, with a 4px `accent` edge at its left, and its checkbox
+a tap or Space toggles an Entry; a selected Entry is tinted `surface-selected`,
+`surface-selected-hover` under the pointer, with a 4px `accent` edge at its left, and its checkbox
 tells assistive technology it is checked. An Entry that expands still expands by
 its chevron. Edit, Delete and the Account links are not offered, and the Account
 names show as plain text.
@@ -1283,8 +1299,7 @@ edges below `wide` and 24px from the right and the foot, 22rem wide, from
 `wide`. It is a `ground-dark` panel with the `panel` radius and the `lift`
 shadow, over a clearance the height of the sheet so the last Entry is never
 covered. It shows `<n> selected` in `body-sm`, then `Select all <n>` and
-`Clear` as quiet text buttons in `text-muted-on-dark`, `text-on-dark` and
-`ground-dark-hover` under the pointer. A status region announces the count as
+`Clear` as Quiet buttons on dark, with the `focus-on-dark` ring. A status region announces the count as
 it changes. Clear, Escape and deselecting the last Entry clear the selection,
 and the sheet goes with it. The selection is the loaded Entries' ids: loading
 another page keeps it, an Entry that is gone after a reread leaves it, and
@@ -1399,7 +1414,8 @@ button: a stroke icon in `text-muted`, `text` under the pointer, no fill and
 no border, a pencil for `Edit` and a trash can for `Delete`, each named by
 its action rather than by text. They are 32px square below `wide` and 28px
 from `wide` up, and they do not make the row taller than its text. They sit
-there at every width, in Entries and in Entry search.
+there at every width, in Entries and in Entry search, and are not offered
+on an Entry while any Entry is selected in Entries.
 
 ### Confirmation dialog
 
@@ -1552,7 +1568,9 @@ Every enabled control a click acts on shows the pointer cursor:
 a button, a tab, an option of a listbox, a radio or checkbox and the label
 that wraps one. One base
 rule in `apps/web/app/globals.css` gives it, so no component sets a cursor of
-its own. A disabled control keeps the default cursor. Links have the pointer
+its own, with one exception: an Entry in the Entry log, which is not a control
+but starts and toggles selecting wherever it is clicked, sets the pointer
+cursor on itself. A disabled control keeps the default cursor. Links have the pointer
 already.
 
 ### Icons
@@ -1701,7 +1719,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 - Don't round a corner by anything but the `control`, `panel` or `card`
   radius.
 - Don't cast a shadow but `lift` on a panel, the Account picker, the
-  Segmented control's strip and a Help tip's panel, and `lift-card` on the
+  Segmented control's strip, a Help tip's panel and the Selection sheet, and `lift-card` on the
   Sign in card.
 - Don't set text below 11.5px.
 - Don't add a dark mapping before the dark theme Feature.
@@ -1719,6 +1737,8 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Tree connector | A 1px `border-control` line from an Account group's folder icon to the Accounts in it, in the Accounts section and the Account sheet: `├` before each Account shown but the last, `└`, its corner rounded by the `control` radius, before the last shown. It is decoration, hidden from assistive technology. |
 | Skeleton       | A static stand-in for a section whose data has not arrived, drawn in that section's own frame from blocks filled `skeleton`, with the `control` radius. It never moves, and it is replaced by the section's content in the same place. |
 | Chip           | A choice drawn as a small inline box that sits beside others and wraps, rather than one per row; a chosen chip takes a fill and an edge. |
+| Selection mode | The state of the Entry log while at least one Entry is selected: a click, a tap or Space toggles an Entry, Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
+| Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
 | Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
 | Top bar        | The `ground-dark` bar across the top of the page below `wide`, holding `Menu` at its left and the logo after it. It is the only way to the Sidebar there, so it stays within reach as the page scrolls. |
