@@ -23,6 +23,7 @@ import {
   createChangeChartView,
   createChangeEntryFormMode,
   createChangeLanguage,
+  createDeleteEntries,
   createDeleteEntry,
   createEditAccount,
   createCollapseAccountGroup,
@@ -63,6 +64,7 @@ import {
   type ChangeChartView,
   type ChangeEntryFormMode,
   type ChangeLanguage,
+  type DeleteEntries,
   type DeleteEntry,
   type EditAccount,
   type CollapseAccountGroup,
@@ -140,6 +142,7 @@ export type Container = {
   readonly getTitles: GetTitles;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
+  readonly deleteEntries: DeleteEntries;
   readonly getChart: GetChart;
   readonly addAccount: AddAccount;
   readonly editAccount: EditAccount;
@@ -250,6 +253,11 @@ export function createContainer({
     }),
     deleteEntry: createDeleteEntry({
       entries,
+      newEntryId: () => entryIdSchema.parse(uuidv7()),
+      now: () => new Date(),
+    }),
+    deleteEntries: createDeleteEntries({
+      unitOfWork,
       newEntryId: () => entryIdSchema.parse(uuidv7()),
       now: () => new Date(),
     }),

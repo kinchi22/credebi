@@ -6,7 +6,7 @@ import {
   type AccountId,
 } from './accounts';
 import { type Brand } from './brand';
-import { domainError, type DomainError } from './errors';
+import { DOMAIN_ERROR_CODES, domainError, type DomainError } from './errors';
 import { uuidV7Schema } from './id';
 import { moneySchema, type Money } from './money';
 import { err, ok, type Result } from './result';
@@ -61,6 +61,23 @@ export const deleteEntryInputSchema = z.object({
 });
 
 export type DeleteEntryInput = z.infer<typeof deleteEntryInputSchema>;
+
+export const deleteEntriesInputSchema = z.object({
+  ids: z.array(entryIdSchema).min(1),
+});
+
+export type DeleteEntriesInput = z.infer<typeof deleteEntriesInputSchema>;
+
+export type RefusedEntry = {
+  readonly id: EntryId;
+  readonly error: DomainError;
+};
+
+export const refusedEntriesSchema = z.object({
+  refused: z.array(z.object({ id: entryIdSchema, code: z.enum(DOMAIN_ERROR_CODES) })),
+});
+
+export type RefusedEntries = z.infer<typeof refusedEntriesSchema>;
 
 export const editEntryInputSchema = postEntryInputSchema.extend({
   id: entryIdSchema,

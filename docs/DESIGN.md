@@ -407,7 +407,8 @@ unit test checks every one:
 - **Icons, 3:1.** Each type colour on its own tint and on `mist-pale`, its
   icon on its Band and on a row under the pointer: `brown` 4.65:1 and 5.50:1,
   `violet` 4.76:1 and 5.68:1, `teal` 4.06:1 and 4.79:1, `lime` 3.39:1 and
-  3.90:1, `magenta` 4.41:1 and 5.30:1.
+  3.90:1, `magenta` 4.41:1 and 5.30:1; and `white`, the Danger icon button on dark's
+  icon, on `rust` (5.71:1).
 - **Graphics, 3:1.** Each type colour on `white`, its line in a Line chart on
   the chart's panel: `brown` 5.79:1, `violet` 5.98:1, `teal` 5.04:1, `lime`
   4.10:1 and `magenta` 5.58:1.
@@ -622,8 +623,8 @@ tall.
 a transparent edge as wide as a secondary button's, so the two stand the same
 height side by side. It is kept for the action a confirmation dialog asks
 about when that action takes something away: `Delete` in `Delete entry`,
-`Delete account` and `Delete group`, `Revoke` in `Revoke connection`, and
-`Discard` in `Discard changes`.
+`Delete account` and `Delete group`, `Delete` in `Delete <n> entries?`,
+`Revoke` in `Revoke connection`, and `Discard` in `Discard changes`.
 
 ### Danger outline button
 
@@ -691,6 +692,15 @@ No fill and no border: a 40px square holding a
 stroke icon in `text-on-dark`, with the `focus-on-dark` ring and an accessible
 name in place of text. It is `Menu`, a hamburger icon, in the Top bar, where it
 opens the Sidebar drawer.
+
+### Danger icon button on dark
+
+A `danger` fill with a `surface` stroke icon, a 36px square
+with the `control` radius, the `focus-on-dark` ring and an accessible name in
+place of text, for an action on a dark ground that takes something away,
+kept off the confirmation it opens. It is `Delete <n> selected entries`, a
+trash icon, in the Selection sheet's Actions group. Its icon on `danger` is
+declared in the tokens module as an icon pair.
 
 ### Segmented control
 
@@ -1303,7 +1313,15 @@ shadow, over a clearance the height of the sheet so the last Entry is never
 covered. It shows `<n> selected` at the left and the Selection total at the right in `body-sm`, then an
 `<n> accounts` disclosure that lists each Account a selected Entry line names, in Chart of accounts order, as its
 Account type's Tile, its name and its net, then `Select all <n>` and
-`Clear` as Quiet buttons on dark, with the `focus-on-dark` ring. When the total cannot be computed, the sheet shows
+`Clear` as Quiet buttons on dark, with the `focus-on-dark` ring, and at the
+right of that row a group named `Actions` behind a 1px `ground-dark-raised`
+divider, holding `Delete <n> selected entries` as a Danger icon button on dark.
+It opens the confirmation dialog `Delete <n> entries?`, whose thing is the
+Selection total. After a delete, a status region announces the outcome, and
+the sheet shows the same text when the delete was refused or failed. Focus
+moves to the page's `h1`, `Entries`, which takes `tabIndex` -1, when the sheet goes
+with a successful delete or one that refused every selected Entry; the status
+region announces and does not take focus. When the total cannot be computed, the sheet shows
 `Selection total cannot be shown` in its place and without the disclosure, giving no reason. A status region
 announces the count and the Selection total as they change, or the count and that the total cannot be shown. Clear, Escape and deselecting the last Entry clear the selection,
 and the sheet goes with it. The selection is the loaded Entries' ids: loading
@@ -1431,7 +1449,9 @@ wide at most and as wide as the 16px page gutter allows below that, padded
 title, an `h2` element in the `h2` step, then the thing it asks about between
 `border` hairlines, then, when the action failed, the refusal in `danger`,
 then its buttons at the end of the last row: the secondary `Cancel` and the
-danger button after it. Focus starts on `Cancel`.
+danger button after it. Focus starts on `Cancel`. `Delete <n> entries?`
+is the exception to showing the refusal: it closes on every outcome, and the
+outcome is reported in the Selection sheet instead.
 Escape, `Cancel` or a click on the scrim closes it and changes nothing, and
 focus returns to the button that opened it; while the action runs both
 buttons are disabled and the dialog does not close. A picker, list or tip

@@ -178,12 +178,13 @@ export const controlEdgePairs: readonly ColorPair[] = [
   { foreground: 'mint-deep', background: 'mint-wash-hover' },
 ];
 
-export const iconPairs: readonly ColorPair[] = Object.values(typeHues).flatMap(
-  ({ color, tint }): ColorPair[] => [
+export const iconPairs: readonly ColorPair[] = [
+  ...Object.values(typeHues).flatMap(({ color, tint }): ColorPair[] => [
     { foreground: color, background: tint },
     { foreground: color, background: 'mist-pale' },
-  ],
-);
+  ]),
+  { foreground: 'white', background: 'rust' },
+];
 
 export const graphicPairs: readonly ColorPair[] = Object.values(typeHues).map(
   ({ color }): ColorPair => ({ foreground: color, background: 'white' }),
