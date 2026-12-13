@@ -9,6 +9,9 @@ import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
 import { ENTRY_SEARCH_PATH, accountSearchPath } from '../server/return-path';
 import { LINK } from './text-classes';
+import { useSearchParams } from 'next/navigation';
+import { BUTTON } from './control-classes';
+import { SelectionPrototype, useSelection, variantOf } from './select-prototype';
 
 export type EntryLogLoad = PagedLoad<LoggedEntry>;
 
@@ -29,6 +32,8 @@ const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entr
 
 export function EntryLog({ entries, end, limit, controls, loadMore, reread }: EntryLogProps): ReactNode {
   const t = useTranslations();
+  const variant = variantOf(useSearchParams().get('variant'));
+  const selection = useSelection();
   return (
     <PagedList
       entries={entries}
@@ -50,7 +55,23 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
         </p>
       )}
       render={(shown, footer) => (
-        <EntryList entries={shown} controls={controls} accountHref={accountSearchPath} footer={footer} />
+        <>
+          <div className="mb-2 flex justify-end">
+            {selection.selecting ? null : (
+              <button type="button" onClick={selection.start} className={BUTTON}>
+                Select
+              </button>
+            )}
+          </div>
+          <EntryList
+            entries={shown}
+            controls={controls}
+            accountHref={accountSearchPath}
+            footer={footer}
+            selection={selection.selecting ? { variant, selected: selection.selected, toggle: selection.toggle } : undefined}
+          />
+          <SelectionPrototype variant={variant} chart={controls.chart} loaded={shown} selection={selection} />
+        </>
       )}
     />
   );

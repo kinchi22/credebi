@@ -41,6 +41,13 @@ export type EntryListProps = {
   readonly accountHref?: (account: AccountId) => string;
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
+  readonly selection?: RowSelection | undefined;
+};
+
+export type RowSelection = {
+  readonly variant: 'A' | 'B' | 'C';
+  readonly selected: ReadonlySet<string>;
+  readonly toggle: (id: string) => void;
 };
 
 const CREDIT_DIVIDER = '@list:border-l @list:border-l-border';
@@ -211,7 +218,9 @@ function ListedEntry({
   held,
   marked,
   accountHref,
+  selection,
 }: {
+  readonly selection: RowSelection | undefined;
   readonly entry: PostedEntry;
   readonly headsColumns: boolean;
   readonly controls: EntryControls;
@@ -225,13 +234,45 @@ function ListedEntry({
   const { toggle, rowgroup } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
+  const isSelected = selection?.selected.has(entry.id) ?? false;
+  const selectLabel = `Select ${entry.entryDate} ${entry.title === '' ? entry.memo : entry.title}`;
+  const checkbox = (className: string): ReactNode => (
+    <input
+      type="checkbox"
+      data-select
+      aria-label={selectLabel}
+      checked={isSelected}
+      onChange={() => selection?.toggle(entry.id)}
+      className={`size-5 accent-accent ${className}`}
+    />
+  );
+  const rowSelectClass =
+    selection === undefined
+      ? ''
+      : `cursor-pointer select-none ${selection.variant === 'A' ? 'pl-12!' : ''} ${
+          isSelected
+            ? selection.variant === 'B'
+              ? 'bg-accent/12 shadow-[inset_4px_0_0_var(--color-accent)] hover:bg-accent/15'
+              : 'bg-accent/8'
+            : ''
+        }`;
   return (
     <div
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
-      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
+      onClick={
+        selection === undefined
+          ? undefined
+          : (event) => {
+              if ((event.target as HTMLElement).closest('input, button, a')) return;
+              selection.toggle(entry.id);
+            }
+      }
+      className={`${rowSelectClass} ${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
     >
+      {selection?.variant === 'A' ? checkbox('absolute top-4 left-4') : null}
+      {selection?.variant === 'B' ? checkbox('sr-only') : null}
       <div role="row" className="contents">
         <div
           role="cell"
@@ -268,14 +309,20 @@ function ListedEntry({
             </span>
           </p>
           <div className="col-start-2 row-start-1 flex items-start gap-x-2 justify-self-end">
-            <EditEntry
-              entry={entry}
-              chart={controls.chart}
-              titles={controls.titles}
-              entryFormMode={controls.entryFormMode}
-              action={controls.editEntry}
-            />
-            <DeleteEntry entry={entry} action={controls.deleteEntry} />
+            {selection === undefined ? (
+              <>
+                <EditEntry
+                  entry={entry}
+                  chart={controls.chart}
+                  titles={controls.titles}
+                  entryFormMode={controls.entryFormMode}
+                  action={controls.editEntry}
+                />
+                <DeleteEntry entry={entry} action={controls.deleteEntry} />
+              </>
+            ) : selection.variant === 'C' ? (
+              checkbox('')
+            ) : null}
           </div>
         </div>
       </div>
@@ -314,7 +361,7 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer }: EntryListProps): ReactNode {
+export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer, selection }: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
@@ -332,7 +379,8 @@ export function EntryList({ entries, controls, heldOpen, accountHref, standIn = 
               accountTypes={accountTypes}
               held={heldOpen?.get(entry.id)}
               marked={!standIn}
-              accountHref={accountHref}
+              accountHref={selection === undefined ? accountHref : undefined}
+              selection={selection}
             />
           ))}
         </div>
