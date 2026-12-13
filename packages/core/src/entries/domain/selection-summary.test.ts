@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { type AccountId, type Money, type Side } from '@repo/contracts';
-import { selectionSummary, type ChartedAccount, type SelectedEntry } from './selection-summary';
+import { selectionSummary, type SelectedEntry } from './selection-summary';
+import { type BalancedAccounts } from './account-balances';
 
 const money = (amount: number): Money => amount as Money;
 const id = (name: string): AccountId => name as AccountId;
 
-const chart: readonly ChartedAccount[] = [
+const accounts: BalancedAccounts['accounts'] = [
   { id: id('cash'), name: 'Cash', accountType: 'asset' },
   { id: id('card'), name: 'Card', accountType: 'liability' },
   { id: id('capital'), name: 'Capital', accountType: 'equity' },
@@ -13,15 +14,16 @@ const chart: readonly ChartedAccount[] = [
   { id: id('food'), name: 'Food', accountType: 'expense' },
   { id: id('unused'), name: 'Unused', accountType: 'expense' },
 ];
+const chart: BalancedAccounts = { accounts };
 
 const entry = (...lines: readonly (readonly [string, Side, number])[]): SelectedEntry => ({
   total: money(lines.filter(([, side]) => side === 'debit').reduce((sum, [, , amount]) => sum + amount, 0)),
   lines: lines.map(([account, side, amount]) => ({ account: id(account), side, amount: money(amount) })),
 });
 
-const netsOf = (selected: readonly SelectedEntry[], accounts = chart): readonly (readonly [string, number])[] => {
-  const summary = selectionSummary(selected, accounts);
-  return summary.ok ? summary.value.nets.map(({ name, net }) => [name, net]) : [];
+const netsOf = (selected: readonly SelectedEntry[]): readonly (readonly [string, number])[] => {
+  const summary = selectionSummary(selected, chart);
+  return summary.ok ? summary.value.balances.map(({ name, balance }) => [name, balance]) : [];
 };
 
 describe('selectionSummary', () => {
@@ -35,7 +37,7 @@ describe('selectionSummary', () => {
 
   it('is zero for nothing selected', () => {
     const summary = selectionSummary([], chart);
-    expect(summary.ok && summary.value).toEqual({ total: 0, nets: [] });
+    expect(summary.ok && summary.value).toEqual({ total: 0, balances: [] });
   });
 
   it('nets each Account type by its Balance direction', () => {
@@ -56,9 +58,9 @@ describe('selectionSummary', () => {
 
   it('carries each Account type with its net', () => {
     const summary = selectionSummary([entry(['food', 'debit', 200], ['cash', 'credit', 200])], chart);
-    expect(summary.ok && summary.value.nets).toEqual([
-      { account: 'cash', name: 'Cash', accountType: 'asset', net: -200 },
-      { account: 'food', name: 'Food', accountType: 'expense', net: 200 },
+    expect(summary.ok && summary.value.balances).toEqual([
+      { account: 'cash', name: 'Cash', accountType: 'asset', balance: -200 },
+      { account: 'food', name: 'Food', accountType: 'expense', balance: 200 },
     ]);
   });
 
@@ -95,7 +97,7 @@ describe('selectionSummary', () => {
   it('refuses a total beyond the safe integer range', () => {
     const big = money(Number.MAX_SAFE_INTEGER);
     const summary = selectionSummary([entry(['food', 'debit', 1], ['cash', 'credit', 1]), { total: big, lines: [] }], chart);
-    expect(summary.ok).toBe(false);
+    expect(!summary.ok && summary.error.code).toBe('INVALID_INPUT');
   });
 
   it('refuses lines on one Side that add beyond the safe integer range', () => {
@@ -103,7 +105,8 @@ describe('selectionSummary', () => {
       { account: id('cash'), side: 'debit' as const, amount: money(Number.MAX_SAFE_INTEGER) },
       { account: id('cash'), side: 'debit' as const, amount: money(1) },
     ];
-    expect(selectionSummary([{ total: money(0), lines }], chart).ok).toBe(false);
+    const summary = selectionSummary([{ total: money(0), lines }], chart);
+    expect(!summary.ok && summary.error.code).toBe('INVALID_INPUT');
   });
 
   it('names the missing Account in its refusal', () => {
@@ -116,6 +119,7 @@ describe('selectionSummary', () => {
       { account: id('cash'), side: 'debit' as const, amount: money(Number.MAX_SAFE_INTEGER) },
       { account: id('cash'), side: 'credit' as const, amount: money(-Number.MAX_SAFE_INTEGER) },
     ];
-    expect(selectionSummary([{ total: money(0), lines }], chart).ok).toBe(false);
+    const summary = selectionSummary([{ total: money(0), lines }], chart);
+    expect(!summary.ok && summary.error.code).toBe('INVALID_INPUT');
   });
 });

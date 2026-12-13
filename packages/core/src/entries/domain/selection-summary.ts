@@ -3,13 +3,13 @@ import {
   err,
   ok,
   type AccountId,
-  type AccountType,
   type DomainError,
   type Money,
   type Result,
   type Side,
 } from '@repo/contracts';
-import { accountBalanceOf, type AccountSums } from './statement';
+import { accountBalances, type AccountBalance, type BalancedAccounts } from './account-balances';
+import { type AccountSums } from './statement';
 import { MONEY_ZERO, addMoney, sumMoney } from '../../money/domain/money';
 
 export type SelectedEntry = {
@@ -21,27 +21,14 @@ export type SelectedEntry = {
   }[];
 };
 
-export type ChartedAccount = {
-  readonly id: AccountId;
-  readonly name: string;
-  readonly accountType: AccountType;
-};
-
-export type AccountNet = {
-  readonly account: AccountId;
-  readonly name: string;
-  readonly accountType: AccountType;
-  readonly net: Money;
-};
-
 export type SelectionSummary = {
   readonly total: Money;
-  readonly nets: readonly AccountNet[];
+  readonly balances: readonly AccountBalance[];
 };
 
 export function selectionSummary(
   selected: readonly SelectedEntry[],
-  chartInOrder: readonly ChartedAccount[],
+  chartInOrder: BalancedAccounts,
 ): Result<SelectionSummary, DomainError> {
   const total = sumMoney(selected.map((entry) => entry.total));
   if (!total.ok) {
@@ -58,23 +45,15 @@ export function selectionSummary(
       sums.set(line.account, { ...held, [line.side]: side.value });
     }
   }
-  const named = new Set(chartInOrder.map((account) => account.id));
+  const named = new Set(chartInOrder.accounts.map((account) => account.id));
   for (const account of sums.keys()) {
     if (!named.has(account)) {
       return err(domainError('NOT_FOUND', `Account ${account} is not in the User's chart of accounts.`));
     }
   }
-  const nets: AccountNet[] = [];
-  for (const { id, name, accountType } of chartInOrder) {
-    const held = sums.get(id);
-    if (held === undefined) {
-      continue;
-    }
-    const net = accountBalanceOf(accountType, held);
-    if (!net.ok) {
-      return net;
-    }
-    nets.push({ account: id, name, accountType, net: net.value });
-  }
-  return ok({ total: total.value, nets });
+  const balances = accountBalances(
+    { accounts: chartInOrder.accounts.filter((account) => sums.has(account.id)) },
+    [...sums.values()],
+  );
+  return balances.ok ? ok({ total: total.value, balances: balances.value }) : balances;
 }

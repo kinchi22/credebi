@@ -29,8 +29,9 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
+  if (!selecting && listed) setListed(false);
   const summary = useMemo(
-    () => selectionSummary(entries.filter((entry) => selected.has(entry.id)), accountsIn(props.controls.chart)),
+    () => selectionSummary(entries.filter((entry) => selected.has(entry.id)), { accounts: accountsIn(props.controls.chart) }),
     [entries, selected, props.controls.chart],
   );
 
@@ -57,7 +58,11 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
         }}
       />
       <p role="status" className="sr-only">
-        {selecting ? t('entryList.selection.count', { count: String(count) }) : ''}
+        {selecting
+          ? summary.ok
+            ? t('entryList.selection.announced', { count: String(count), total: formatAmount(summary.value.total) })
+            : t('entryList.selection.announcedUnavailable', { count: String(count) })
+          : ''}
       </p>
       {selecting ? (
         <>
@@ -70,7 +75,9 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
                   <span className="sr-only">{t('entryList.selection.total')} </span>
                   <span className={`${typeClasses.figure} font-medium`}>{formatAmount(summary.value.total)}</span>{' '}
                 </p>
-              ) : null}
+              ) : (
+                <p>{t('entryList.selection.tooLarge')}</p>
+              )}
             </div>
             {summary.ok ? (
               <div className="px-2 pt-1">
@@ -83,15 +90,15 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
                   }}
                   className={SHEET_BUTTON}
                 >
-                  {t('entryList.selection.accounts', { count: String(summary.value.nets.length) })}
+                  {t('entryList.selection.accounts', { count: summary.value.balances.length })}
                 </button>
                 {listed ? (
                   <ul id={NETS_ID} className={`flex max-h-48 flex-col gap-1 overflow-y-auto px-2 pb-1 ${typeClasses['body-sm']}`}>
-                    {summary.value.nets.map(({ account, name, accountType, net }) => (
+                    {summary.value.balances.map(({ account, name, accountType, balance }) => (
                       <li key={account} className="flex items-center gap-2">
                         <TypeTile accountType={accountType} />
                         <span className="min-w-0 flex-1 truncate">{name}</span>
-                        <span className={`${typeClasses.figure} shrink-0`}>{formatAmount(net)}</span>
+                        <span className={`${typeClasses.figure} shrink-0`}>{formatAmount(balance)}</span>
                       </li>
                     ))}
                   </ul>
