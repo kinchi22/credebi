@@ -505,6 +505,7 @@ export const en = {
     total: 'Total',
     line: '{account}, {type}, {direction}',
     expand: 'Expand {date} {entry}',
+    select: 'Select {date} {entry}',
     showMore: 'Show more',
     loading: 'Loading more entries...',
     retry: 'Try again',
@@ -513,6 +514,12 @@ export const en = {
     failed: 'More entries could not be loaded.',
     limitReached: 'Showing the {limit} most recent entries.',
     limitMessage: 'These are the {limit} most recent entries. To find older ones, use <search>Entry search</search>.',
+    selection: {
+      title: 'Selection',
+      count: '{count} selected',
+      selectAll: 'Select all {count}',
+      clear: 'Clear',
+    },
   },
   editEntry: {
     open: 'Edit',

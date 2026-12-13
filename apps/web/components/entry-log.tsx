@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { type EntryLogCursorInput, type LoggedEntry, type PagedListEnd } from '@repo/contracts';
 import { type ReactNode } from 'react';
-import { EntryList, type EntryControls } from './entry-list';
+import { type EntryControls } from './entry-list';
+import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
@@ -50,7 +51,7 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread }: En
         </p>
       )}
       render={(shown, footer) => (
-        <EntryList entries={shown} controls={controls} accountHref={accountSearchPath} footer={footer} />
+        <SelectableEntryList entries={shown} controls={controls} accountHref={accountSearchPath} footer={footer} />
       )}
     />
   );

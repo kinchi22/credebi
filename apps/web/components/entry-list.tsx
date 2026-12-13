@@ -20,6 +20,7 @@ import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
 import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
+import { startsSelection } from './entry-selection';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -41,6 +42,12 @@ export type EntryListProps = {
   readonly accountHref?: (account: AccountId) => string;
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
+  readonly selection?: RowSelection;
+};
+
+export type RowSelection = {
+  readonly selected: ReadonlySet<PostedEntry['id']>;
+  readonly toggle: (id: PostedEntry['id']) => void;
 };
 
 const CREDIT_DIVIDER = '@list:border-l @list:border-l-border';
@@ -70,6 +77,12 @@ const COMPACT_HIDDEN = '@max-list:sr-only';
 const SIDE_HEADING = `${typeClasses.label} leading-5`;
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+const SELECTED_ENTRY =
+  'bg-surface-selected hover:bg-surface-selected-hover before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-accent';
+
+const SELECT_CHECKBOX =
+  'pointer-events-none absolute top-4 left-1 size-4 opacity-0 accent-accent focus:opacity-100';
 
 const markedAs = (marked: boolean, testId: string): string | undefined => (marked ? testId : undefined);
 
@@ -211,7 +224,9 @@ function ListedEntry({
   held,
   marked,
   accountHref,
+  selection,
 }: {
+  readonly selection: RowSelection | undefined;
   readonly entry: PostedEntry;
   readonly headsColumns: boolean;
   readonly controls: EntryControls;
@@ -225,18 +240,40 @@ function ListedEntry({
   const { toggle, rowgroup } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
+  const selecting = selection !== undefined && selection.selected.size > 0;
+  const isSelected = selection?.selected.has(entry.id) ?? false;
+  const heading = entry.title === '' ? entry.memo : entry.title;
   return (
     <div
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
-      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} hover:bg-surface-hover ${typeClasses['body-dense']}`}
+      onClick={
+        selection === undefined
+          ? undefined
+          : (event) => {
+              if (!(event.target instanceof Element) || !startsSelection(event.target)) return;
+              selection.toggle(entry.id);
+            }
+      }
+      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : 'hover:bg-surface-hover'} ${typeClasses['body-dense']}`}
     >
       <div role="row" className="contents">
         <div
           role="cell"
           className="col-span-full row-start-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 pb-2"
         >
+          {selection === undefined ? null : (
+            <input
+              type="checkbox"
+              aria-label={t('entryList.select', { date: entry.entryDate, entry: heading })}
+              checked={isSelected}
+              onChange={() => {
+                selection.toggle(entry.id);
+              }}
+              className={SELECT_CHECKBOX}
+            />
+          )}
           <p
             className={`contents @list:col-start-1 @list:row-start-1 @list:flex @list:min-w-0 @list:items-baseline @list:gap-x-3.5 ${typeClasses['body-sm']}`}
           >
@@ -268,14 +305,18 @@ function ListedEntry({
             </span>
           </p>
           <div className="col-start-2 row-start-1 flex items-start gap-x-2 justify-self-end">
-            <EditEntry
-              entry={entry}
-              chart={controls.chart}
-              titles={controls.titles}
-              entryFormMode={controls.entryFormMode}
-              action={controls.editEntry}
-            />
-            <DeleteEntry entry={entry} action={controls.deleteEntry} />
+            {selecting ? null : (
+              <>
+                <EditEntry
+                  entry={entry}
+                  chart={controls.chart}
+                  titles={controls.titles}
+                  entryFormMode={controls.entryFormMode}
+                  action={controls.editEntry}
+                />
+                <DeleteEntry entry={entry} action={controls.deleteEntry} />
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -289,7 +330,7 @@ function ListedEntry({
             accountTypes={accountTypes}
             compact={compact}
             marked={marked}
-            accountHref={accountHref}
+            accountHref={selecting ? undefined : accountHref}
           />
         ))}
       </div>
@@ -297,10 +338,7 @@ function ListedEntry({
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={t('entryList.expand', {
-            date: entry.entryDate,
-            entry: entry.title === '' ? entry.memo : entry.title,
-          })}
+          aria-label={t('entryList.expand', { date: entry.entryDate, entry: heading })}
           onClick={toggle}
           className={`absolute bottom-0 left-1/2 h-6 w-11 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
         >
@@ -314,7 +352,15 @@ function ListedEntry({
 }
 
 
-export function EntryList({ entries, controls, heldOpen, accountHref, standIn = false, footer }: EntryListProps): ReactNode {
+export function EntryList({
+  entries,
+  controls,
+  heldOpen,
+  accountHref,
+  standIn = false,
+  footer,
+  selection,
+}: EntryListProps): ReactNode {
   const t = useTranslations();
   const accountTypes = accountTypesIn(controls.chart);
   return (
@@ -333,6 +379,7 @@ export function EntryList({ entries, controls, heldOpen, accountHref, standIn = 
               held={heldOpen?.get(entry.id)}
               marked={!standIn}
               accountHref={accountHref}
+              selection={selection}
             />
           ))}
         </div>
