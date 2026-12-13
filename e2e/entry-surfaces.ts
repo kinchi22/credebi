@@ -1,0 +1,51 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { entries, type Heading, listedHeading } from './entries';
+import { loadNext, LOG_PAGE, openLogWith, shownEntries } from './entry-log-pages';
+import { resultFor, results, search } from './entry-search';
+import { loadNextResults, openSearchWith, SEARCH_PAGE_SIZE, shownResults } from './entry-search-pages';
+import { ENTRIES_URL, ENTRY_SEARCH_PATH } from './routes';
+
+export type Surface = {
+  readonly name: string;
+  readonly open: (page: Page) => Promise<void>;
+  readonly openBulk: (page: Page, count: number) => Promise<void>;
+  readonly entry: (page: Page, heading: Heading) => Locator;
+  readonly shown: (page: Page) => Locator;
+  readonly loadNext: (page: Page, alreadyShown: number, expected: number) => Promise<void>;
+  readonly url: RegExp;
+  readonly path: string;
+  readonly pageSize: number;
+};
+
+export const ENTRY_LOG: Surface = {
+  name: 'the Entry log',
+  open: async (page) => {
+    await page.goto('/entries');
+    await expect(entries(page)).toBeVisible();
+  },
+  openBulk: openLogWith,
+  entry: listedHeading,
+  shown: shownEntries,
+  loadNext,
+  url: ENTRIES_URL,
+  path: '/entries',
+  pageSize: LOG_PAGE,
+};
+
+export const ENTRY_SEARCH: Surface = {
+  name: 'Entry search',
+  open: async (page) => {
+    await page.goto(ENTRY_SEARCH_PATH);
+    await search(page, {});
+    await expect(results(page)).toBeVisible();
+  },
+  openBulk: (page, count) => openSearchWith(page, count),
+  entry: (page, heading) => resultFor(page, heading.memo),
+  shown: shownResults,
+  loadNext: loadNextResults,
+  url: /\/entries\/search/,
+  path: ENTRY_SEARCH_PATH,
+  pageSize: SEARCH_PAGE_SIZE,
+};
+
+export const SURFACES: readonly Surface[] = [ENTRY_LOG, ENTRY_SEARCH];

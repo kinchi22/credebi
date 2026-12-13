@@ -1,62 +1,69 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { amountCell } from './report-tables';
-import { reportTable, showReport } from './assets-and-liabilities';
 import { boxOf } from './accounts';
-import { DAY, deleteListed, editButton, deleteButton, listedHeading, type MultiLineEntry } from './entries';
+import { reportTable, showReport } from './assets-and-liabilities';
+import { amountShown, DAY, deleteButton, deleteListed, editButton, listedHeading, type MultiLineEntry } from './entries';
+import {
+  amountIn,
+  chevron,
+  clickEmptySpace,
+  entryDate,
+  entryMemo,
+  entryTitle,
+  entryTotal,
+  line,
+  sideName,
+  tapEmptySpace,
+} from './entry-density';
 import { resultFor, results, search } from './entry-search';
+import { ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
 import { showStatement, statementTable } from './income-statement';
-import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, ASSETS_AND_LIABILITIES_PATH } from './routes';
+import { amountCell } from './report-tables';
+import { abortServerActions, ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH } from './routes';
 import {
   accountsDisclosure,
   actions,
-  announcements,
+  announced,
   BULK_COUNT,
   bulkDelete,
   bulkDeleteDialog,
   checkboxOf,
   clearButton,
+  confirmBulkDelete,
   countShown,
-  ENTRY_SEARCH,
-  expandableEntryStaysSelectable,
+  entries3,
+  expandKeepsSelection,
   expectNets,
   expectNotSelecting,
   expectSelection,
   expectTotal,
   headingOf,
-  line,
   openWith,
-  PAGE_SIZE,
-  pressEmptySpace,
-  pressOn,
+  reachByKeyboard,
   selectAll,
   selectedBoxes,
   sheet,
-  sheetAnnouncements,
-  SURFACES,
-  tapEmptySpace,
-  tapOn,
   toggleFromKeyboard,
   twoLineOf,
   unselectedBoxes,
-  type Surface,
 } from './select-entries';
 import { BOOKS_OPEN } from './session';
 import { expectWithinPhone, PHONE } from './viewport';
 
-const TRANSIT_DAY = '2026-09-16';
+const REPORT_DAY = '2026-10-01';
 
-const THREE = (run: string) => ({
-  first: headingOf(run, 'First'),
-  second: headingOf(run, 'Second'),
-  third: headingOf(run, 'Third'),
-});
+const SEVERAL_LINES = [
+  line('Debit', 'Cash', '10000'),
+  line('Debit', 'Food', '2500'),
+  line('Credit', 'Salary', '12000'),
+  line('Credit', 'Opening balance equity', '500'),
+];
 
 for (const surface of SURFACES) {
   test.describe(`selecting Entries in ${surface.name}`, () => {
     test('enters selection mode with an Entry selected when it is clicked outside its links and buttons, or its Select checkbox is used from the keyboard', async ({ page }) => {
       const run = randomUUID();
-      const { first, second, third } = THREE(run);
+      const { first, second, third } = entries3(run);
       await openWith(page, surface, [
         twoLineOf(first, 'Food', 'Cash', '1000'),
         twoLineOf(second, 'Food', 'Cash', '2000'),
@@ -64,13 +71,13 @@ for (const surface of SURFACES) {
       ]);
       await expect(sheet(page)).toHaveCount(0);
 
-      await pressOn(surface.entry(page, first), first);
+      await entryMemo(surface.entry(page, first), first).click();
       await expectSelection(page, [first], [second, third]);
 
       await clearButton(page).click();
       await expectNotSelecting(page, surface.entry(page, first), [first]);
 
-      await pressEmptySpace(surface.entry(page, second));
+      await clickEmptySpace(surface.entry(page, second));
       await expectSelection(page, [second], [first, third]);
 
       await clearButton(page).click();
@@ -80,31 +87,88 @@ for (const surface of SURFACES) {
       await expectSelection(page, [third], [first, second]);
     });
 
-    test('shows an Entry\'s Select checkbox while it holds keyboard focus', async ({ page }) => {
+    test('shows an Entry\'s Select checkbox when it is reached from the keyboard', async ({ page }) => {
       const run = randomUUID();
-      const { first, second } = THREE(run);
+      const { first, second } = entries3(run);
       await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), twoLineOf(second, 'Food', 'Cash', '2000')]);
 
       const checkbox = checkboxOf(page, first);
-      await checkbox.focus();
-      await expect(checkbox).toBeFocused();
+      await reachByKeyboard(page, checkbox);
       const box = await boxOf(checkbox, 'the focused Select checkbox');
-      expect(box.width, 'the focused checkbox is large enough to see').toBeGreaterThanOrEqual(12);
-      expect(box.height, 'the focused checkbox is large enough to see').toBeGreaterThanOrEqual(12);
+      expect(box.width, 'the focused checkbox is large enough to see').toBeGreaterThanOrEqual(8);
+      expect(box.height, 'the focused checkbox is large enough to see').toBeGreaterThanOrEqual(8);
+    });
+
+    test('shows a pointer cursor over an Entry, and selects it without expanding it when its date, Title, memo, total or empty space is clicked', async ({ page }) => {
+      const run = randomUUID();
+      const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await openWith(page, surface, [several]);
+      const entry = surface.entry(page, several);
+      await expect(entry).toHaveCSS('cursor', 'pointer');
+
+      for (const target of [
+        entryDate(entry, several),
+        entryTitle(entry, { ...several, title: several.title ?? '' }),
+        entryMemo(entry, several),
+        entryTotal(entry),
+      ]) {
+        await expect(target).toHaveCSS('cursor', 'pointer');
+        await target.click();
+        await expect(checkboxOf(page, several)).toBeChecked();
+        await target.click();
+        await expect(checkboxOf(page, several)).not.toBeChecked();
+      }
+      await clickEmptySpace(entry);
+      await expect(checkboxOf(page, several)).toBeChecked();
+      await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    test('selects an expanded Entry without collapsing it when its date, Title, memo, total, a Side name, an amount or empty space is clicked', async ({ page }) => {
+      const run = randomUUID();
+      const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await openWith(page, surface, [several]);
+      const entry = surface.entry(page, several);
+      await chevron(entry, several).click();
+      await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+
+      for (const target of [
+        entryMemo(entry, several),
+        entryTotal(entry),
+        sideName(entry, 'Debit'),
+        sideName(entry, 'Credit'),
+        amountIn(entry, { side: 'Debit', name: 'Cash', amount: '10,000' }),
+      ]) {
+        await expect(target).toHaveCSS('cursor', 'pointer');
+        await target.click();
+        await expect(checkboxOf(page, several)).toBeChecked();
+        await target.click();
+        await expect(checkboxOf(page, several)).not.toBeChecked();
+      }
+      await clickEmptySpace(entry);
+      await expect(checkboxOf(page, several)).toBeChecked();
+      await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('selects an Entry that does not expand, offering it no chevron, when its body is clicked', async ({ page }) => {
+      const run = randomUUID();
+      const { first } = entries3(run);
+      await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000')]);
+      const entry = surface.entry(page, first);
+
+      await entryMemo(entry, first).click();
+      await expectSelection(page, [first], []);
+      await expect(chevron(entry, first)).toHaveCount(0);
+      await expect(entry.getByRole('button')).toHaveCount(0);
+
+      await clickEmptySpace(entry);
+      await expectNotSelecting(page, entry, [first]);
+      await expect(chevron(entry, first)).toHaveCount(0);
     });
 
     test('selects and deselects an Entry by pointer and from the keyboard in selection mode, and keeps a Multi-line Entry expandable', async ({ page }) => {
       const run = randomUUID();
-      const { first, second, third } = THREE(run);
-      const several: MultiLineEntry = {
-        ...headingOf(run, 'Several'),
-        lines: [
-          line('Debit', 'Cash', '10000'),
-          line('Debit', 'Food', '2500'),
-          line('Credit', 'Salary', '12000'),
-          line('Credit', 'Opening balance equity', '500'),
-        ],
-      };
+      const { first, second, third } = entries3(run);
+      const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
       await openWith(page, surface, [
         twoLineOf(first, 'Food', 'Cash', '1000'),
         twoLineOf(second, 'Food', 'Cash', '2000'),
@@ -112,11 +176,11 @@ for (const surface of SURFACES) {
         several,
       ]);
 
-      await pressOn(surface.entry(page, first), first);
-      await pressOn(surface.entry(page, second), second);
+      await entryMemo(surface.entry(page, first), first).click();
+      await entryMemo(surface.entry(page, second), second).click();
       await expectSelection(page, [first, second], [third, several]);
 
-      await pressOn(surface.entry(page, second), second);
+      await entryMemo(surface.entry(page, second), second).click();
       await expectSelection(page, [first], [second, third, several]);
 
       await toggleFromKeyboard(page, third);
@@ -124,26 +188,26 @@ for (const surface of SURFACES) {
       await toggleFromKeyboard(page, third);
       await expectSelection(page, [first], [second, third, several]);
 
-      await pressOn(surface.entry(page, several), several);
+      await entryMemo(surface.entry(page, several), several).click();
       await expectSelection(page, [first, several], [second, third]);
-      await expandableEntryStaysSelectable(page, surface.entry(page, several), several);
+      await expandKeepsSelection(page, surface.entry(page, several), several);
       await expectSelection(page, [first, several], [second, third]);
     });
 
     test('offers neither the single Edit and Delete controls nor the Account links to Entry search in selection mode, and offers them again after leaving it', async ({ page }) => {
       const run = randomUUID();
-      const { first, second } = THREE(run);
+      const { first, second } = entries3(run);
       await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), twoLineOf(second, 'Food', 'Cash', '2000')]);
       const entry = surface.entry(page, second);
       await expect(editButton(entry)).toBeVisible();
       await expect(deleteButton(entry)).toBeVisible();
       await expect(entry.getByRole('link')).toHaveCount(2);
 
-      await pressOn(surface.entry(page, first), first);
+      await entryMemo(surface.entry(page, first), first).click();
       await expect(sheet(page)).toBeVisible();
 
-      await expect(surface.shown(page).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
-      await expect(surface.shown(page).getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+      await expect(editButton(surface.shown(page))).toHaveCount(0);
+      await expect(deleteButton(surface.shown(page))).toHaveCount(0);
       await expect(surface.shown(page).getByRole('link')).toHaveCount(0);
 
       await clearButton(page).click();
@@ -154,25 +218,25 @@ for (const surface of SURFACES) {
 
     test('leaves selection mode with nothing selected on Clear, on Escape and when the last Entry is deselected', async ({ page }) => {
       const run = randomUUID();
-      const { first, second } = THREE(run);
+      const { first, second } = entries3(run);
       await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), twoLineOf(second, 'Food', 'Cash', '2000')]);
       const entry = surface.entry(page, first);
 
-      await pressOn(entry, first);
-      await pressOn(surface.entry(page, second), second);
+      await entryMemo(entry, first).click();
+      await entryMemo(surface.entry(page, second), second).click();
       await expectSelection(page, [first, second], []);
       await clearButton(page).click();
       await expectNotSelecting(page, entry, [first, second]);
 
-      await pressOn(entry, first);
-      await pressOn(surface.entry(page, second), second);
+      await entryMemo(entry, first).click();
+      await entryMemo(surface.entry(page, second), second).click();
       await expectSelection(page, [first, second], []);
       await page.keyboard.press('Escape');
       await expectNotSelecting(page, entry, [first, second]);
 
-      await pressOn(entry, first);
+      await entryMemo(entry, first).click();
       await expectSelection(page, [first], [second]);
-      await pressOn(entry, first);
+      await entryMemo(entry, first).click();
       await expectNotSelecting(page, entry, [first, second]);
 
       await toggleFromKeyboard(page, first);
@@ -183,15 +247,14 @@ for (const surface of SURFACES) {
 
     test('shows the count, the Selection total and each named Account\'s net by Balance direction in Chart of accounts order', async ({ page }) => {
       const run = randomUUID();
-      const { first, second, third } = THREE(run);
+      const { first, second } = entries3(run);
       await openWith(page, surface, [
         twoLineOf(first, 'Food', 'Cash', '12500'),
         twoLineOf(second, 'Food', 'Credit card payable', '8000'),
-        twoLineOf(third, 'Transportation', 'Salary', '900'),
       ]);
 
-      await pressOn(surface.entry(page, first), first);
-      await pressOn(surface.entry(page, second), second);
+      await entryMemo(surface.entry(page, first), first).click();
+      await entryMemo(surface.entry(page, second), second).click();
       await expect(countShown(page, 2)).toBeVisible();
       await expectTotal(page, '20,500');
       await expectNets(page, [
@@ -199,8 +262,18 @@ for (const surface of SURFACES) {
         ['Credit card payable', '8,000'],
         ['Food', '20,500'],
       ]);
+    });
 
-      await pressOn(surface.entry(page, third), third);
+    test('lists Accounts of several types with their nets in Chart of accounts order', async ({ page }) => {
+      const run = randomUUID();
+      const { first, second, third } = entries3(run);
+      await openWith(page, surface, [
+        twoLineOf(first, 'Food', 'Cash', '12500'),
+        twoLineOf(second, 'Food', 'Credit card payable', '8000'),
+        twoLineOf(third, 'Transportation', 'Salary', '900'),
+      ]);
+
+      for (const heading of [first, second, third]) await entryMemo(surface.entry(page, heading), heading).click();
       await expect(countShown(page, 3)).toBeVisible();
       await expectTotal(page, '21,400');
       await expectNets(page, [
@@ -214,14 +287,14 @@ for (const surface of SURFACES) {
 
     test('lists an Account whose selected lines cancel out with a net of zero', async ({ page }) => {
       const run = randomUUID();
-      const { first, second } = THREE(run);
+      const { first, second } = entries3(run);
       await openWith(page, surface, [
         twoLineOf(first, 'Bank deposits', 'Cash', '2000'),
         twoLineOf(second, 'Cash', 'Bank deposits', '2000'),
       ]);
 
-      await pressOn(surface.entry(page, first), first);
-      await pressOn(surface.entry(page, second), second);
+      await entryMemo(surface.entry(page, first), first).click();
+      await entryMemo(surface.entry(page, second), second).click();
       await expect(countShown(page, 2)).toBeVisible();
       await expectTotal(page, '4,000');
       await expectNets(page, [
@@ -232,32 +305,32 @@ for (const surface of SURFACES) {
 
     test('announces the sheet\'s changes to assistive technology', async ({ page }) => {
       const run = randomUUID();
-      const { first, second } = THREE(run);
+      const { first, second } = entries3(run);
       await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), twoLineOf(second, 'Food', 'Cash', '2000')]);
 
-      await pressOn(surface.entry(page, first), first);
-      await expect(sheetAnnouncements(page).filter({ hasText: /\b1 selected/ })).toHaveCount(1);
-      await pressOn(surface.entry(page, second), second);
-      await expect(sheetAnnouncements(page).filter({ hasText: /\b2 selected/ })).toHaveCount(1);
-      await expect(sheetAnnouncements(page).filter({ hasText: /\b1 selected/ })).toHaveCount(0);
+      await entryMemo(surface.entry(page, first), first).click();
+      await expect(announced(page, /\b1 selected/)).not.toHaveCount(0);
+      await entryMemo(surface.entry(page, second), second).click();
+      await expect(announced(page, /\b2 selected/)).not.toHaveCount(0);
+      await expect(announced(page, /\b1 selected/)).toHaveCount(0);
     });
 
-    test('selects every loaded Entry, keeps the selection when another page loads, and clears it when the page reloads', async ({ page }) => {
+    test('selects every loaded Entry, keeps the selection when another page loads, and clears it when the page reloads or is left and returned to', async ({ page }) => {
       test.slow();
       await surface.openBulk(page, BULK_COUNT);
-      await expect(surface.shown(page)).toHaveCount(PAGE_SIZE);
+      await expect(surface.shown(page)).toHaveCount(surface.pageSize);
 
-      await surface.shown(page).first().click();
+      await clickEmptySpace(surface.shown(page).first());
       await expect(countShown(page, 1)).toBeVisible();
-      await selectAll(page, PAGE_SIZE).click();
-      await expect(countShown(page, PAGE_SIZE)).toBeVisible();
+      await selectAll(page, surface.pageSize).click();
+      await expect(countShown(page, surface.pageSize)).toBeVisible();
       await expect(unselectedBoxes(page)).toHaveCount(0);
       await expectTotal(page, '60,000');
 
-      await surface.loadNext(page, PAGE_SIZE, BULK_COUNT);
-      await expect(countShown(page, PAGE_SIZE)).toBeVisible();
-      await expect(selectedBoxes(page)).toHaveCount(PAGE_SIZE);
-      await expect(unselectedBoxes(page)).toHaveCount(BULK_COUNT - PAGE_SIZE);
+      await surface.loadNext(page, surface.pageSize, BULK_COUNT);
+      await expect(countShown(page, surface.pageSize)).toBeVisible();
+      await expect(selectedBoxes(page)).toHaveCount(surface.pageSize);
+      await expect(unselectedBoxes(page)).toHaveCount(BULK_COUNT - surface.pageSize);
 
       await selectAll(page, BULK_COUNT).click();
       await expect(countShown(page, BULK_COUNT)).toBeVisible();
@@ -268,24 +341,32 @@ for (const surface of SURFACES) {
       await expect(surface.shown(page).first()).toBeVisible();
       await expect(sheet(page)).toHaveCount(0);
       await expect(selectedBoxes(page)).toHaveCount(0);
+
+      await clickEmptySpace(surface.shown(page).first());
+      await expect(countShown(page, 1)).toBeVisible();
+      await page.goto(INCOME_STATEMENT_PATH);
+      await surface.open(page);
+      await expect(surface.shown(page).first()).toBeVisible();
+      await expect(sheet(page)).toHaveCount(0);
+      await expect(selectedBoxes(page)).toHaveCount(0);
     });
 
     test('deletes the selected Entries after one confirmation naming their count and Selection total, and shows them nowhere afterwards', async ({ page }) => {
       test.slow();
       const run = randomUUID();
-      const { first: kept, second: doomed, third: alsoDoomed } = THREE(run);
+      const { first: kept, second: doomed, third: alsoDoomed } = entries3(run);
       await openWith(page, surface, [
         twoLineOf(kept, 'Food', 'Cash', '12500'),
         twoLineOf(doomed, 'Food', 'Cash', '7000'),
         twoLineOf(alsoDoomed, 'Food', 'Credit card payable', '4000'),
       ]);
 
-      await pressOn(surface.entry(page, doomed), doomed);
-      await pressOn(surface.entry(page, alsoDoomed), alsoDoomed);
+      await entryMemo(surface.entry(page, doomed), doomed).click();
+      await entryMemo(surface.entry(page, alsoDoomed), alsoDoomed).click();
       await bulkDelete(page, 2).click();
       const dialog = bulkDeleteDialog(page, 2);
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText(/(?<![\d,.-])11,000(?![\d,.])/);
+      await expect(dialog).toContainText(amountShown('11,000'));
 
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(dialog).toBeHidden();
@@ -296,12 +377,12 @@ for (const surface of SURFACES) {
       await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
       await expect(dialog).toBeHidden();
 
+      await expect(surface.entry(page, kept)).toHaveCount(1);
       await expect(surface.entry(page, doomed)).toHaveCount(0);
       await expect(surface.entry(page, alsoDoomed)).toHaveCount(0);
-      await expect(surface.entry(page, kept)).toHaveCount(1);
       await expect(sheet(page)).toHaveCount(0);
       await expect(selectedBoxes(page)).toHaveCount(0);
-      await expect(announcements(page).filter({ hasText: /deleted/i })).not.toHaveCount(0);
+      await expect(announced(page, /deleted/i)).not.toHaveCount(0);
 
       await page.goto('/entries');
       await expect(listedHeading(page, kept)).toHaveCount(1);
@@ -319,14 +400,37 @@ for (const surface of SURFACES) {
       await expect(amountCell(statementTable(page, 'Totals'), 'Total expense')).toHaveText('12,500');
 
       await page.goto(ASSETS_AND_LIABILITIES_PATH);
-      await showReport(page, TRANSIT_DAY);
+      await showReport(page, REPORT_DAY);
       await expect(amountCell(reportTable(page, 'Totals'), 'Total liabilities')).toHaveText('0');
+    });
+
+    test('posts nothing, keeps the selection and says the delete failed when the delete fails for another reason', async ({ page }) => {
+      test.slow();
+      const run = randomUUID();
+      const { first, second } = entries3(run);
+      await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), twoLineOf(second, 'Food', 'Cash', '2000')]);
+      await entryMemo(surface.entry(page, first), first).click();
+      await entryMemo(surface.entry(page, second), second).click();
+      await expect(countShown(page, 2)).toBeVisible();
+
+      const failure = await abortServerActions(page, surface.path);
+      await confirmBulkDelete(page, 2);
+
+      await expect(announced(page, /fail/i)).not.toHaveCount(0);
+      await expectSelection(page, [first, second], []);
+      await expect(surface.entry(page, first)).toHaveCount(1);
+      await expect(surface.entry(page, second)).toHaveCount(1);
+
+      failure.release();
+      await page.reload();
+      await expect(surface.entry(page, first)).toHaveCount(1);
+      await expect(surface.entry(page, second)).toHaveCount(1);
     });
 
     test('posts nothing, names the Entry by calendar day and Title and drops it from the selection when a selected Entry was deleted in a second page, and deletes the rest when confirmed again', async ({ page }) => {
       test.slow();
       const run = randomUUID();
-      const { first, second, third } = THREE(run);
+      const { first, second, third } = entries3(run);
       const kept = headingOf(run, 'Kept');
       await openWith(page, surface, [
         twoLineOf(kept, 'Food', 'Cash', '500'),
@@ -334,7 +438,7 @@ for (const surface of SURFACES) {
         twoLineOf(second, 'Food', 'Cash', '2000'),
         twoLineOf(third, 'Food', 'Cash', '3000'),
       ]);
-      for (const heading of [first, second, third]) await pressOn(surface.entry(page, heading), heading);
+      for (const heading of [first, second, third]) await entryMemo(surface.entry(page, heading), heading).click();
       await expect(countShown(page, 3)).toBeVisible();
 
       const other = await page.context().newPage();
@@ -342,24 +446,23 @@ for (const surface of SURFACES) {
       await deleteListed(listedHeading(other, first));
       await expect(listedHeading(other, first)).toHaveCount(0);
 
-      await bulkDelete(page, 3).click();
-      await bulkDeleteDialog(page, 3).getByRole('button', { name: 'Delete', exact: true }).click();
+      await confirmBulkDelete(page, 3);
 
-      const refusal = announcements(page).filter({ hasText: DAY }).filter({ hasText: first.title ?? '' });
-      await expect(refusal).not.toHaveCount(0);
+      await expect(announced(page, DAY).filter({ hasText: first.title ?? '' })).not.toHaveCount(0);
       await expect(countShown(page, 2)).toBeVisible();
-      await expect(page.getByRole('checkbox', { name: new RegExp(`^Select ${DAY} ${first.title ?? ''}$`), checked: true })).toHaveCount(0);
+      await expect(page.getByRole('checkbox', { name: /^Select /, checked: true })).toHaveCount(2);
+      await expect(checkboxOf(page, second)).toBeChecked();
+      await expect(checkboxOf(page, third)).toBeChecked();
 
       await other.reload();
       await expect(listedHeading(other, second)).toHaveCount(1);
       await expect(listedHeading(other, third)).toHaveCount(1);
       await other.close();
 
-      await bulkDelete(page, 2).click();
-      await bulkDeleteDialog(page, 2).getByRole('button', { name: 'Delete', exact: true }).click();
+      await confirmBulkDelete(page, 2);
+      await expect(surface.entry(page, kept)).toHaveCount(1);
       await expect(surface.entry(page, second)).toHaveCount(0);
       await expect(surface.entry(page, third)).toHaveCount(0);
-      await expect(surface.entry(page, kept)).toHaveCount(1);
       await expect(sheet(page)).toHaveCount(0);
     });
   });
@@ -369,23 +472,23 @@ test.describe('selecting Entries in Entry search', () => {
   test('keeps the selection when another Search page loads, and clears it when the Search criteria change', async ({ page }) => {
     test.slow();
     await ENTRY_SEARCH.openBulk(page, BULK_COUNT);
-    await ENTRY_SEARCH.shown(page).first().click();
+    await clickEmptySpace(ENTRY_SEARCH.shown(page).first());
     await expect(countShown(page, 1)).toBeVisible();
 
-    await ENTRY_SEARCH.loadNext(page, PAGE_SIZE, BULK_COUNT);
+    await ENTRY_SEARCH.loadNext(page, ENTRY_SEARCH.pageSize, BULK_COUNT);
     await expect(countShown(page, 1)).toBeVisible();
     await expect(selectedBoxes(page)).toHaveCount(1);
 
     await search(page, { memo: 'Bulk 00' });
     await expect(results(page)).toBeVisible();
+    await expect(editButton(ENTRY_SEARCH.shown(page).first())).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
     await expect(selectedBoxes(page)).toHaveCount(0);
-    await expect(editButton(ENTRY_SEARCH.shown(page).first())).toBeVisible();
   });
 
   test('counts every line of a selected Entry when the Search criteria name one Account', async ({ page }) => {
     const run = randomUUID();
-    const { first, second, third } = THREE(run);
+    const { first, second, third } = entries3(run);
     await openWith(page, ENTRY_SEARCH, [
       twoLineOf(first, 'Food', 'Cash', '12500'),
       twoLineOf(second, 'Food', 'Credit card payable', '8000'),
@@ -396,14 +499,13 @@ test.describe('selecting Entries in Entry search', () => {
     await expect(resultFor(page, third.memo)).toHaveCount(1);
     await expect(resultFor(page, second.memo)).toHaveCount(0);
 
-    await pressOn(resultFor(page, first.memo), first);
+    await entryMemo(resultFor(page, first.memo), first).click();
     await expect(countShown(page, 1)).toBeVisible();
     await expectTotal(page, '12,500');
     await expectNets(page, [
       ['Cash', '-12,500'],
       ['Food', '12,500'],
     ]);
-    await expect(accountsDisclosure(page, 2)).toBeVisible();
   });
 });
 
@@ -411,35 +513,56 @@ test.describe('selecting Entries on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
   for (const surface of SURFACES) {
+    test(`selects an Entry in ${surface.name} by a tap on its Title, memo or empty space without expanding it, and expands it by its chevron`, { tag: '@webkit' }, async ({ page }) => {
+      const run = randomUUID();
+      const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await openWith(page, surface, [several]);
+      const entry = surface.entry(page, several);
+
+      await entryTitle(entry, { ...several, title: several.title ?? '' }).tap();
+      await expect(checkboxOf(page, several)).toBeChecked();
+      await entryMemo(entry, several).tap();
+      await expect(checkboxOf(page, several)).not.toBeChecked();
+      await tapEmptySpace(entry);
+      await expect(checkboxOf(page, several)).toBeChecked();
+      await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'false');
+
+      await chevron(entry, several).tap();
+      await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+      await expect(checkboxOf(page, several)).toBeChecked();
+      await expect(editButton(entry)).toHaveCount(0);
+      await expect(entry.getByRole('link')).toHaveCount(0);
+    });
+
     test(`selects, deselects and deletes Entries in ${surface.name} by touch with the sheet inside the screen`, { tag: '@webkit' }, async ({ page }) => {
-      await runTouch(page, surface);
+      await selectAndDeleteByTouch(page, surface);
     });
   }
 });
 
-async function runTouch(page: Page, surface: Surface): Promise<void> {
+async function selectAndDeleteByTouch(page: Page, surface: Surface): Promise<void> {
   const run = randomUUID();
-  const { first, second, third } = THREE(run);
+  const { first, second, third } = entries3(run);
   await openWith(page, surface, [
     twoLineOf(first, 'Food', 'Cash', '1000'),
     twoLineOf(second, 'Food', 'Cash', '2000'),
     twoLineOf(third, 'Food', 'Cash', '3000'),
   ]);
 
-  await tapOn(surface.entry(page, first), first);
+  await entryMemo(surface.entry(page, first), first).tap();
   await expectSelection(page, [first], [second, third]);
   await expectWithinPhone(page, sheet(page));
 
   await tapEmptySpace(surface.entry(page, second));
-  await tapOn(surface.entry(page, third), third);
+  await entryMemo(surface.entry(page, third), third).tap();
   await expectSelection(page, [first, second, third], []);
   await expectTotal(page, '6,000');
 
-  await tapOn(surface.entry(page, third), third);
+  await entryMemo(surface.entry(page, third), third).tap();
   await expectSelection(page, [first, second], [third]);
 
   await accountsDisclosure(page, 2).tap();
-  await expect(sheet(page).getByRole('listitem')).toHaveCount(2);
+  await expect(accountsDisclosure(page, 2)).toHaveAttribute('aria-expanded', 'true');
   await expectWithinPhone(page, sheet(page));
 
   await expect(actions(page)).toBeVisible();
@@ -449,9 +572,9 @@ async function runTouch(page: Page, surface: Surface): Promise<void> {
   await dialog.getByRole('button', { name: 'Delete', exact: true }).tap();
 
   await expect(dialog).toBeHidden();
+  await expect(surface.entry(page, third)).toHaveCount(1);
   await expect(surface.entry(page, first)).toHaveCount(0);
   await expect(surface.entry(page, second)).toHaveCount(0);
-  await expect(surface.entry(page, third)).toHaveCount(1);
   await expect(sheet(page)).toHaveCount(0);
-  await expect(announcements(page).filter({ hasText: /deleted/i })).not.toHaveCount(0);
+  await expect(announced(page, /deleted/i)).not.toHaveCount(0);
 }

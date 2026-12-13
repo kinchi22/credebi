@@ -1,56 +1,25 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { typeTile } from './account-type-cues';
 import { boxOf } from './accounts';
-import { amountShown, DAY, entries, type Heading, listedHeading, postEntries, type LineAccount, type MultiLineEntry, type TwoLineEntry } from './entries';
-import { chevron, line } from './entry-density';
-import { loadNext, openLogWith, shownEntries } from './entry-log-pages';
-import { resultFor, results, search } from './entry-search';
-import { loadNextResults, openSearchWith, shownResults } from './entry-search-pages';
-import { ENTRY_SEARCH_PATH } from './routes';
+import {
+  amountShown,
+  DAY,
+  deleteButton,
+  editButton,
+  entryOn,
+  escaped,
+  type Heading,
+  type LineAccount,
+  type MultiLineEntry,
+  postEntries,
+  type TwoLineEntry,
+} from './entries';
+import { chevron } from './entry-density';
+import { type Surface } from './entry-surfaces';
+import { liveRegions } from './settings';
 import { BOOKS_OPEN, signIn } from './session';
-import { tabTo } from './language';
-
-export { line };
-
-export const PAGE_SIZE = 50;
 
 export const BULK_COUNT = 60;
-
-export type Surface = {
-  readonly name: string;
-  readonly open: (page: Page) => Promise<void>;
-  readonly openBulk: (page: Page, count: number) => Promise<void>;
-  readonly entry: (page: Page, heading: Heading) => Locator;
-  readonly shown: (page: Page) => Locator;
-  readonly loadNext: (page: Page, alreadyShown: number, expected: number) => Promise<void>;
-};
-
-export const ENTRY_LOG: Surface = {
-  name: 'the Entry log',
-  open: async (page) => {
-    await page.goto('/entries');
-    await expect(entries(page)).toBeVisible();
-  },
-  openBulk: openLogWith,
-  entry: listedHeading,
-  shown: shownEntries,
-  loadNext,
-};
-
-export const ENTRY_SEARCH: Surface = {
-  name: 'Entry search',
-  open: async (page) => {
-    await page.goto(ENTRY_SEARCH_PATH);
-    await search(page, {});
-    await expect(results(page)).toBeVisible();
-  },
-  openBulk: (page, count) => openSearchWith(page, count),
-  entry: (page, heading) => resultFor(page, heading.memo),
-  shown: shownResults,
-  loadNext: loadNextResults,
-};
-
-export const SURFACES: readonly Surface[] = [ENTRY_LOG, ENTRY_SEARCH];
 
 export const headingOf = (run: string, label: string): Heading => ({
   day: DAY,
@@ -58,12 +27,18 @@ export const headingOf = (run: string, label: string): Heading => ({
   memo: `${label} memo ${run}`,
 });
 
+export const entries3 = (run: string): { readonly first: Heading; readonly second: Heading; readonly third: Heading } => ({
+  first: headingOf(run, 'First'),
+  second: headingOf(run, 'Second'),
+  third: headingOf(run, 'Third'),
+});
+
 export const twoLineOf = (
   heading: Heading,
   debitAccount: LineAccount,
   creditAccount: LineAccount,
   amount: string,
-): TwoLineEntry => ({ ...heading, debitAccount, creditAccount, amount });
+): TwoLineEntry => ({ ...entryOn(heading.day, heading.memo, debitAccount, creditAccount, amount), title: heading.title ?? '' });
 
 export async function openWith(
   page: Page,
@@ -111,34 +86,28 @@ export const bulkDelete = (page: Page, count: number): Locator =>
 export const bulkDeleteDialog = (page: Page, count: number): Locator =>
   page.getByRole('dialog', { name: `Delete ${String(count)} entries?`, exact: true });
 
-export const announcements = (page: Page): Locator => page.locator('[role="status"], [role="alert"]');
+export const announcements = (page: Page): Locator => liveRegions(page.locator('body'));
 
-export const sheetAnnouncements = (page: Page): Locator =>
-  sheet(page).locator('[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]');
+export const announced = (page: Page, text: string | RegExp): Locator =>
+  announcements(page).filter({ hasText: text });
 
-const memoOf = (entry: Locator, heading: Heading): Locator =>
-  entry.getByText(heading.memo, { exact: true }).filter({ visible: true }).first();
-
-export const pressOn = (entry: Locator, heading: Heading): Promise<void> => memoOf(entry, heading).click();
-
-export const tapOn = (entry: Locator, heading: Heading): Promise<void> => memoOf(entry, heading).tap();
-
-const emptySpace = async (entry: Locator): Promise<{ readonly x: number; readonly y: number }> => ({
-  x: 3,
-  y: (await boxOf(entry, 'the Entry')).height - 3,
-});
-
-export async function pressEmptySpace(entry: Locator): Promise<void> {
-  await entry.click({ position: await emptySpace(entry) });
+export async function confirmBulkDelete(page: Page, count: number): Promise<void> {
+  await bulkDelete(page, count).click();
+  await bulkDeleteDialog(page, count).getByRole('button', { name: 'Delete', exact: true }).click();
 }
 
-export async function tapEmptySpace(entry: Locator): Promise<void> {
-  await entry.tap({ position: await emptySpace(entry) });
+export async function reachByKeyboard(page: Page, checkbox: Locator): Promise<void> {
+  const focused = page.locator(':focus');
+  for (const [key, presses] of [['Tab', 80], ['Shift+Tab', 160]] as const) {
+    for (let press = 0; press < presses && (await checkbox.and(focused).count()) === 0; press += 1) {
+      await page.keyboard.press(key);
+    }
+  }
+  await expect(checkbox).toBeFocused();
 }
 
 export async function toggleFromKeyboard(page: Page, heading: Heading): Promise<void> {
-  const checkbox = checkboxOf(page, heading);
-  await tabTo(page, checkbox);
+  await reachByKeyboard(page, checkboxOf(page, heading));
   await page.keyboard.press('Space');
 }
 
@@ -154,10 +123,10 @@ export async function expectSelection(
 }
 
 export async function expectNotSelecting(page: Page, entry: Locator, others: readonly Heading[]): Promise<void> {
+  await expect(editButton(entry)).toBeVisible();
+  await expect(deleteButton(entry)).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
   await expect(selectedBoxes(page)).toHaveCount(0);
-  await expect(entry.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-  await expect(entry.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
   for (const heading of others) await expect(checkboxOf(page, heading)).not.toBeChecked();
 }
 
@@ -165,24 +134,31 @@ export async function expectTotal(page: Page, total: string): Promise<void> {
   await expect(sheet(page)).toContainText(amountShown(total));
 }
 
+const MINUS = '[-\\u2212]';
+
+const netShown = (net: string): RegExp =>
+  net.startsWith('-')
+    ? new RegExp(`(?<![\\d,.])${MINUS}${escaped(net.slice(1))}(?![\\d,.])`)
+    : amountShown(net);
+
 export type Net = readonly [account: string, net: string];
 
 export async function expectNets(page: Page, nets: readonly Net[]): Promise<void> {
   const disclosure = accountsDisclosure(page, nets.length);
-  await expect(disclosure).toBeVisible();
-  if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
+  await disclosure.click();
   await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-  const items = sheet(page).getByRole('listitem');
-  await expect(items).toHaveCount(nets.length);
-  for (const [index, [account, net]] of nets.entries()) {
-    const item = items.nth(index);
-    await expect(item).toContainText(account);
-    await expect(item).toContainText(amountShown(net));
+  let above = Number.NEGATIVE_INFINITY;
+  for (const [account, net] of nets) {
+    const item = sheet(page).getByRole('listitem').filter({ hasText: account }).first();
+    await expect(item).toContainText(netShown(net));
     await expect(typeTile(item)).toHaveCount(1);
+    const { y } = await boxOf(item, `${account}'s net`);
+    expect(y, `${account} is listed after the Account before it`).toBeGreaterThan(above);
+    above = y;
   }
 }
 
-export async function expandableEntryStaysSelectable(page: Page, entry: Locator, heading: Heading): Promise<void> {
+export async function expandKeepsSelection(page: Page, entry: Locator, heading: Heading): Promise<void> {
   const toggle = chevron(entry, heading);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();

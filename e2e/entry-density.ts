@@ -314,3 +314,16 @@ export async function tabToChevronPassingOver(page: Page, entry: Locator, target
   }
   await expect(target).toBeFocused();
 }
+
+export const bottomLeftCorner = async (entry: Locator): Promise<{ readonly x: number; readonly y: number }> => ({
+  x: 3,
+  y: (await boxOf(entry, 'the Entry')).height - 3,
+});
+
+export async function clickEmptySpace(entry: Locator): Promise<void> {
+  await entry.click({ position: await bottomLeftCorner(entry) });
+}
+
+export async function tapEmptySpace(entry: Locator): Promise<void> {
+  await entry.tap({ position: await bottomLeftCorner(entry) });
+}

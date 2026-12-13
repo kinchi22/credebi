@@ -11,13 +11,14 @@ import {
   editDialog,
   entrySearchForm,
   type Heading,
-  listedHeading,
   type MultiLineEntry,
   postEntries,
   titleField,
 } from './entries';
 import {
+  bottomLeftCorner,
   chevron,
+  clickEmptySpace,
   amountIn,
   entryDate,
   entryMemo,
@@ -31,11 +32,11 @@ import {
   shownLines,
   type Titled,
 } from './entry-density';
+import { ENTRY_LOG, ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
 import { accountField, fromField, resultFor, search, toField } from './entry-search';
 import { tabTo } from './language';
-import { checkboxOf } from './select-entries';
 import { sampleEntries } from './landing';
-import { ENTRIES_URL, ENTRY_SEARCH_PATH, UUID_V7 } from './routes';
+import { ENTRY_SEARCH_PATH, UUID_V7 } from './routes';
 import { signIn, BOOKS_OPEN } from './session';
 import { PHONE, waitFrames, WIDE } from './viewport';
 
@@ -83,34 +84,6 @@ function postedWith(run: string): Posted {
     },
   };
 }
-
-type Surface = {
-  readonly name: string;
-  readonly open: (page: Page) => Promise<void>;
-  readonly entry: (page: Page, heading: Heading) => Locator;
-  readonly url: RegExp;
-};
-
-const ENTRY_LOG: Surface = {
-  name: 'the Entry log',
-  open: async (page) => {
-    await page.goto('/entries');
-  },
-  entry: listedHeading,
-  url: ENTRIES_URL,
-};
-
-const ENTRY_SEARCH: Surface = {
-  name: 'Entry search',
-  open: async (page) => {
-    await page.goto(ENTRY_SEARCH_PATH);
-    await search(page, {});
-  },
-  entry: (page, heading) => resultFor(page, heading.memo),
-  url: /\/entries\/search/,
-};
-
-const SURFACES: readonly Surface[] = [ENTRY_LOG, ENTRY_SEARCH];
 
 async function openWith(page: Page, surface: Surface, width: ViewportSize): Promise<Posted> {
   const posted = postedWith(randomUUID());
@@ -192,15 +165,6 @@ type Coloured = {
 
 const colourOf = (element: Locator): Promise<string> =>
   element.evaluate((each: Coloured) => each.ownerDocument.defaultView?.getComputedStyle(each).color ?? '');
-
-const bottomLeftCorner = async (entry: Locator): Promise<{ readonly x: number; readonly y: number }> => ({
-  x: 3,
-  y: (await boxOf(entry, 'the Entry')).height - 3,
-});
-
-async function clickEmptySpace(entry: Locator): Promise<void> {
-  await entry.click({ position: await bottomLeftCorner(entry) });
-}
 
 type Vertex = { readonly x: number; readonly y: number };
 
@@ -353,7 +317,7 @@ for (const surface of SURFACES) {
       await expectExpanded(resultFor(page, posted.several.memo), posted.several, false);
     });
 
-    test('selects an Entry at 390px without expanding it when its date, Title, memo, total or empty space is clicked, and shows a pointer cursor over it', async ({ page }) => {
+    test('does not expand an Entry at 390px when its date, Title, memo, total or empty space is clicked', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.several);
       await expect(chevron(entry, posted.several)).toBeVisible();
@@ -364,22 +328,16 @@ for (const surface of SURFACES) {
         entryMemo(entry, posted.several),
         entryTotal(entry),
       ]) {
-        await expect(target).toHaveCSS('cursor', 'pointer');
         await target.click();
-        await expect(checkboxOf(page, posted.several)).toBeChecked();
-        await target.click();
-        await expect(checkboxOf(page, posted.several)).not.toBeChecked();
       }
       await clickEmptySpace(entry);
-      await expect(checkboxOf(page, posted.several)).toBeChecked();
 
       await waitFrames(page, 20);
       await expectExpanded(entry, posted.several, false);
-      await expect(entry).toHaveCSS('cursor', 'pointer');
       await expect(page).toHaveURL(surface.url);
     });
 
-    test('selects an expanded Entry at 390px without collapsing it when its date, Title, memo, total, a Side name, an amount or empty space is clicked, and collapses it by its chevron alone', async ({ page }) => {
+    test('does not collapse an expanded Entry at 390px when its date, Title, memo, total, a Side name, an amount or empty space is clicked, and collapses it by its chevron alone', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.several);
       await chevron(entry, posted.several).click();
@@ -396,23 +354,17 @@ for (const surface of SURFACES) {
         amountIn(entry, lineNamed(posted.several, 'Cash', 'Debit')),
         amountIn(entry, lineNamed(posted.several, 'Salary', 'Credit')),
       ]) {
-        await expect(target).toHaveCSS('cursor', 'pointer');
         await target.click();
-        await expect(checkboxOf(page, posted.several)).toBeChecked();
-        await target.click();
-        await expect(checkboxOf(page, posted.several)).not.toBeChecked();
       }
       await clickEmptySpace(entry);
-      await expect(checkboxOf(page, posted.several)).toBeChecked();
 
       await waitFrames(page, 20);
       await expectExpanded(entry, posted.several, true);
-      await expect(entry).toHaveCSS('cursor', 'pointer');
       await chevron(entry, posted.several).click();
       await expectExpanded(entry, posted.several, false);
     });
 
-    test('shows the surface-hover tint and a pointer cursor under the pointer on every Entry at 390px, one that expands and one that does not', async ({ page }) => {
+    test('shows the surface-hover tint under the pointer on every Entry at 390px, one that expands and one that does not', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
 
       for (const heading of [posted.several, posted.single]) {
@@ -420,22 +372,18 @@ for (const surface of SURFACES) {
         await expect(entry).toHaveCount(1);
         await entry.hover({ position: await bottomLeftCorner(entry) });
         await expect(entry).toHaveCSS('background-color', await surfaceHoverColour(entry));
-        await expect(entry).toHaveCSS('cursor', 'pointer');
       }
     });
 
-    test('keeps an Entry that does not expand collapsed with no chevron, and selects it, when its body is clicked at 390px', async ({ page }) => {
+    test('keeps an Entry that does not expand collapsed with no chevron when its body is clicked at 390px', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.single);
 
       await expectNoChevron(entry);
       await entryMemo(entry, posted.single).click();
-      await expect(checkboxOf(page, posted.single)).toBeChecked();
-      await expect(entry.getByRole('button')).toHaveCount(0);
       await clickEmptySpace(entry);
 
-      await expect(checkboxOf(page, posted.single)).not.toBeChecked();
-      await expectNoChevron(entry);
+      await expect(chevron(entry, posted.single)).toHaveCount(0);
       await expect(page).toHaveURL(surface.url);
     });
 
@@ -601,16 +549,13 @@ test.describe('by touch on a phone', () => {
     await expectListsOnly(page, [posted.several, posted.single, posted.early], [posted.other]);
   });
 
-  test('expands an Entry when its chevron is tapped and selects it without expanding it when its Title, memo or empty space is tapped at 390px', { tag: '@webkit' }, async ({ page }) => {
+  test('expands an Entry when its chevron is tapped and does not expand it when its Title, memo or empty space is tapped at 390px', { tag: '@webkit' }, async ({ page }) => {
     const posted = await openWith(page, ENTRY_LOG, PHONE);
     const entry = ENTRY_LOG.entry(page, posted.several);
 
     await entryTitle(entry, posted.several).tap();
-    await expect(checkboxOf(page, posted.several)).toBeChecked();
     await entryMemo(entry, posted.several).tap();
-    await expect(checkboxOf(page, posted.several)).not.toBeChecked();
     await entry.tap({ position: await bottomLeftCorner(entry) });
-    await expect(checkboxOf(page, posted.several)).toBeChecked();
     await waitFrames(page, 20);
     await expectExpanded(entry, posted.several, false);
 
