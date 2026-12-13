@@ -67,10 +67,10 @@ export default async function SettingsPage(): Promise<ReactNode> {
       <LoadingSection name={t('connectionsSection.title')} skeleton={<ConnectionsSkeleton />}>
         <SettingsConnectionsSection action={revokeConnection} />
       </LoadingSection>
+      <ContactSection />
       <LoadingSection name={t('deletionSection.title')} skeleton={<DeletionSkeleton />}>
         <SettingsDeletionSection action={deleteUser} />
       </LoadingSection>
-      <ContactSection />
     </>
   );
 }
