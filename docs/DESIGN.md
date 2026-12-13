@@ -1309,7 +1309,7 @@ names show as plain text.
 The sheet, named `Selection`, floats at the foot of the page, 12px in from the
 edges below `wide` and 24px from the right and the foot, 22rem wide, from
 `wide`. It is a `ground-dark` panel with the `panel` radius and the `lift`
-shadow, over a clearance the height of the sheet so the last Entry is never
+shadow, over a clearance measured from the sheet's top to the foot of the viewport, so it follows the sheet when the Accounts list opens and the last Entry is never
 covered. It shows `<n> selected` at the left and the Selection total at the right in `body-sm`, then an
 `<n> accounts` disclosure that lists each Account a selected Entry line names, in Chart of accounts order, as its
 Account type's Tile, its name and its net, then `Select all <n>` and

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
@@ -19,7 +19,25 @@ const SHEET_BUTTON = `rounded-control px-3 py-2 ${QUIET_ON_DARK} ${ON_DARK_FOCUS
 
 const NETS_ID = 'selection-nets';
 
-const SHEET_CLEARANCE = 'h-28';
+const useSheetClearance = (sheet: RefObject<HTMLElement | null>, active: boolean): number => {
+  const [clearance, setClearance] = useState(0);
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!active || element === null) return undefined;
+    const measure = (): void => {
+      setClearance(Math.ceil(window.innerHeight - element.getBoundingClientRect().top));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [sheet, active]);
+  return clearance;
+};
 
 const focusPageHeading = (): void => {
   document.querySelector<HTMLElement>('h1')?.focus();
@@ -42,6 +60,8 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
+  const sheet = useRef<HTMLElement>(null);
+  const clearance = useSheetClearance(sheet, selecting);
   if (!selecting && listed) setListed(false);
   const summary = useMemo(
     () => selectionSummary(entries.filter((entry) => selected.has(entry.id)), { accounts: accountsIn(props.controls.chart) }),
@@ -109,8 +129,8 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
       </p>
       {selecting ? (
         <>
-          <div aria-hidden className={SHEET_CLEARANCE} />
-          <section aria-label={t('entryList.selection.title')} className={SHEET}>
+          <div aria-hidden style={{ height: clearance }} />
+          <section ref={sheet} aria-label={t('entryList.selection.title')} className={SHEET}>
             <div className={`flex items-baseline justify-between gap-3 px-4 pt-4 ${typeClasses['body-sm']}`}>
               <p>{t('entryList.selection.count', { count: String(count) })}</p>
               {summary.ok ? (
