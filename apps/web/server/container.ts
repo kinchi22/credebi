@@ -109,6 +109,7 @@ import {
   createPostgresUnitOfWork,
   createPostgresUserRepository,
   createRecordingMailer,
+  createResendMailer,
   hashAccessToken,
   hashAuthorizationCode,
   hashRefreshToken,
@@ -192,6 +193,7 @@ function sharedLatches(): Map<string, Latch> {
 export function createContainer({
   databaseUrl,
   google,
+  resend,
   testSignIn,
   sectionFaults,
   deployment,
@@ -286,7 +288,15 @@ export function createContainer({
     sendMessageToTheOwner: createSendMessageToTheOwner({
       users,
       settings,
-      mailer: createRecordingMailer(),
+      mailer:
+        resend === null
+          ? createRecordingMailer()
+          : createResendMailer({
+              apiKey: resend.apiKey,
+              from: resend.contactFromEmail,
+              to: resend.contactEmail,
+              logger,
+            }),
     }),
     beginAuthorization: createBeginAuthorization({ clientDocuments }),
     approveAuthorization: createApproveAuthorization({
