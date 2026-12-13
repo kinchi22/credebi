@@ -174,6 +174,8 @@ export const controlEdgePairs: readonly ColorPair[] = [
   { foreground: 'rust', background: 'white' },
   { foreground: 'mint-deep', background: 'mist-pale' },
   { foreground: 'mint-deep', background: 'mint-pale' },
+  { foreground: 'mint-deep', background: 'mint-wash' },
+  { foreground: 'mint-deep', background: 'mint-wash-hover' },
 ];
 
 export const iconPairs: readonly ColorPair[] = Object.values(typeHues).flatMap(

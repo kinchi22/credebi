@@ -402,7 +402,8 @@ unit test checks every one:
   `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1); `rust`, the danger outline button's edge, on `white` (5.71:1);
   `mint-deep` on `mist-pale`, the `focus` ring on an Entry under the pointer
   (5.04:1), and on `mint-pale`, a chosen chip's `accent-text` edge on its fill
-  (4.55:1).
+  (4.55:1), and on `mint-wash` and `mint-wash-hover`, the `focus` ring on a
+  selected Entry and on one under the pointer (4.85:1 and 4.76:1).
 - **Icons, 3:1.** Each type colour on its own tint and on `mist-pale`, its
   icon on its Band and on a row under the pointer: `brown` 4.65:1 and 5.50:1,
   `violet` 4.76:1 and 5.68:1, `teal` 4.06:1 and 4.79:1, `lime` 3.39:1 and
@@ -1275,7 +1276,8 @@ link to the Entry search for that Account alone, with no range, Title or memo
 even from a search that had them, set as the report tables' Account links are
 and named by that same message; the landing previews show plain names. Tab
 reaches the Entry's Select checkbox, Edit, Delete, the Debit links, the Credit
-links, then the chevron; while selecting, the checkbox and the chevron alone.
+links, then the chevron; while selecting, the checkbox, and below 40rem the chevron of an Entry that
+expands, alone.
 There is no shared header row: the first Entry's Side names are
 the table's `Debit` and `Credit` column headers, visually hidden while it is
 compact, and every later Entry's are hidden from assistive technology.
