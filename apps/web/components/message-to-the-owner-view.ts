@@ -1,3 +1,14 @@
+import { MESSAGE_MAX_LENGTH } from '@repo/contracts';
+
+export type CharacterCount = {
+  readonly text: string;
+  readonly over: boolean;
+};
+
+export function characterCount(length: number): CharacterCount {
+  return { text: `${String(length)} / ${String(MESSAGE_MAX_LENGTH)}`, over: length > MESSAGE_MAX_LENGTH };
+}
+
 export type MessageState = {
   readonly outcome: 'idle' | 'sent' | 'empty' | 'too-long' | 'failed';
   readonly text: string;

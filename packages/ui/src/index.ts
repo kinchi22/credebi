@@ -29,6 +29,7 @@ export {
   RisingLineIcon,
   SearchIcon,
   SignOutIcon,
+  EnvelopeIcon,
   SlidersIcon,
   SparkleIcon,
   StatementIcon,

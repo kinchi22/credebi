@@ -145,6 +145,7 @@ export const ja = {
     assetsAndLiabilities: '資産・負債',
     assetsAndLiabilitiesTrend: '資産・負債推移',
     settings: '設定',
+    contact: 'お問い合わせ',
     signOut: 'ログアウト',
   },
   entriesPage: {
@@ -152,9 +153,6 @@ export const ja = {
   },
   settingsPage: {
     title: '設定',
-    contactTitle: '運営者にメッセージを送る',
-    contactLink: 'メッセージを送る',
-    contactDescription: '質問や提案を送れます。',
     entryFormMode: '仕訳の入力方式',
     entryFormModes: {
       'two-line': '2行方式',
@@ -221,15 +219,15 @@ export const ja = {
     notRevoked: '接続を解除できなかったため、接続はそのままです。もう一度お試しください。',
   },
   contactPage: {
-    title: '運営者にメッセージを送る',
-    description: '質問や提案を送れます。運営者はあなたのメールアドレスに返信し、Credebi はメッセージを保管しません。',
-    label: 'メッセージ',
+    title: 'お問い合わせ',
+    description: '返信はあなたのメールアドレスに届きます。',
+    label: '内容',
     send: '送信',
     sending: '送信中...',
-    sent: 'メッセージを送信しました。',
-    empty: '送信する前にメッセージを入力してください。',
-    tooLong: 'メッセージは5000文字以内です。短くしてからもう一度送信してください。',
-    failed: '今はメッセージを送信できませんでした。内容はそのまま残っています。もう一度お試しください。',
+    sent: '送信しました。',
+    empty: '内容を入力してください。',
+    tooLong: '5000文字以内で入力してください。',
+    failed: '送信できませんでした。内容はそのまま残っています。もう一度お試しください。',
   },
   deletionSection: {
     title: 'データの削除',

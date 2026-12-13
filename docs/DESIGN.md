@@ -787,19 +787,9 @@ semibold line, one short sentence in `text-muted` saying that an AI
 application reads the books and posts Entries, and a primary
 `Start connecting`.
 
-### Contact section
-
-The link to the Message to the owner in Settings, below the Connections, under
-its `Message to the owner` heading, semibold in `body-sm`. It is a settings row:
-below `wide` the text over the link, from `wide` up the text at the left and the
-link at the right. The text is one sentence in `text-muted`, inviting a question
-or a suggestion. The link is `Write to the owner`, in the `accent-text` link
-style, and it opens `/contact`. It needs no data, so it shows with the page and
-loads in no section of its own.
-
 ### Deletion section
 
-The last section of Settings, below the Contact section, under its `Delete your
+The last section of Settings, below the Connections, under its `Delete your
 data` heading, semibold in `body-sm`. It is a settings row: below `wide` the
 text over the button, from `wide` up the text at the left and the button at the
 right. The text is one sentence in `text-muted`, saying that it deletes the
@@ -807,6 +797,19 @@ User and everything that is theirs, at once and for good. The button is a
 Danger outline button, `Delete data`, and it opens the `Delete all your data`
 Confirmation dialog. It loads in a section of its own, with a skeleton of a
 line and a button.
+
+### Contact page
+
+`/contact`, reached from the Contact link in the Sidebar. The `Contact` heading
+is the page heading, and under it one line in `text-muted` says the reply comes
+to the User's email. The form sits in a panel card, at most 672px wide: a
+`Message` label over a textarea showing 8 lines, which the User resizes
+vertically, and below it, at the right, the character count as `n / 5000` in
+`text-muted` and `tabular-nums`, which turns `warning` past 5000. Below the
+field the primary `Send` button sits at the right, and the confirmation in
+`text-muted` or the refusal in `danger` sits at its left, taking the row's
+remaining width. Below `wide` the field, its count, the button and then the
+message stack inside the card, the button before the message.
 
 ### Connection dialog
 
@@ -1499,8 +1502,9 @@ sheet, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
-coloured edge. Sign out sits at the foot, below a `ground-dark-raised`
-hairline with 12px above it; from `wide` up the Sidebar is as
+coloured edge. `Contact`, with an envelope icon, and Sign out sit at the
+foot, below a `ground-dark-raised` hairline with 12px above it, Contact just
+above Sign out and styled as every other link, active on `/contact`; from `wide` up the Sidebar is as
 tall as the viewport and stays in place as the page scrolls. Below `wide` it is
 a drawer: the Top bar, 56px tall, holds `Menu` at its left and the logo after
 it, and `Menu` opens the Sidebar as a modal dialog on the page's left edge over
@@ -1552,7 +1556,7 @@ falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
 Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
-sheet, a wallet, sliders and an exit -- so each is named by its text alone; the
+sheet, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
 magnifier is the Account picker's search icon and the wallet, for Assets and
 liabilities, the Assets Band's icon, each at 18px rather than 16px.
 

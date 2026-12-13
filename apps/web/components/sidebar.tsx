@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  EnvelopeIcon,
   ListIcon,
   Logo,
   MenuIcon,
@@ -18,6 +19,7 @@ import { usePathname } from 'next/navigation';
 import { type MouseEvent, type ReactNode, type RefObject, useId, useRef } from 'react';
 import {
   ASSETS_AND_LIABILITIES_PATH,
+  CONTACT_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
   ENTRY_SEARCH_PATH,
   INCOME_STATEMENT_PATH,
@@ -38,6 +40,8 @@ type SidebarNavProps = SidebarProps & {
   readonly onFollow?: (event: MouseEvent) => void;
 };
 
+type SidebarLink = (typeof LINKS)[number] | typeof CONTACT_LINK;
+
 const LINKS = [
   { href: SIGNED_IN_HOME, label: 'sidebar.entries', icon: <ListIcon /> },
   { href: ENTRY_SEARCH_PATH, label: 'sidebar.entrySearch', icon: <SearchIcon size={18} /> },
@@ -50,6 +54,8 @@ const LINKS = [
   },
   { href: SETTINGS_PATH, label: 'sidebar.settings', icon: <SlidersIcon /> },
 ] as const;
+
+const CONTACT_LINK = { href: CONTACT_PATH, label: 'sidebar.contact', icon: <EnvelopeIcon /> } as const;
 
 const LOGO_HEIGHT = 40;
 const BAR_LOGO_HEIGHT = 32;
@@ -68,6 +74,23 @@ function SidebarNav({ signOut, className, focusTarget, onFollow }: SidebarNavPro
   const t = useTranslations();
   const pathname = usePathname();
 
+  const renderLink = (link: SidebarLink): ReactNode => {
+    const current = link.href === pathname;
+    return (
+      <Link
+        href={link.href}
+        aria-current={current ? 'page' : undefined}
+        className={current ? ACTIVE_LINK : IDLE_LINK}
+        onClick={(event) => {
+          onFollow?.(event);
+        }}
+      >
+        <span className={current ? 'flex text-accent' : 'flex'}>{link.icon}</span>
+        {t(link.label)}
+      </Link>
+    );
+  };
+
   return (
     <nav
       ref={focusTarget}
@@ -79,31 +102,19 @@ function SidebarNav({ signOut, className, focusTarget, onFollow }: SidebarNavPro
         <Logo variant="horizontal" tone="reverse" name={t('app.name')} height={LOGO_HEIGHT} />
       </span>
       <ul className={`flex flex-col gap-0.5 ${typeClasses['body-sm']}`}>
-        {LINKS.map((link) => {
-          const current = link.href === pathname;
-          return (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                aria-current={current ? 'page' : undefined}
-                className={current ? ACTIVE_LINK : IDLE_LINK}
-                onClick={(event) => {
-                  onFollow?.(event);
-                }}
-              >
-                <span className={current ? 'flex text-accent' : 'flex'}>{link.icon}</span>
-                {t(link.label)}
-              </Link>
-            </li>
-          );
-        })}
+        {LINKS.map((link) => (
+          <li key={link.href}>{renderLink(link)}</li>
+        ))}
       </ul>
-      <form action={signOut} className="mt-auto border-t border-ground-dark-raised pt-3">
-        <button type="submit" className={QUIET_BUTTON}>
-          <SignOutIcon />
-          {t('sidebar.signOut')}
-        </button>
-      </form>
+      <div className="mt-auto flex flex-col gap-0.5 border-t border-ground-dark-raised pt-3">
+        <div className={typeClasses['body-sm']}>{renderLink(CONTACT_LINK)}</div>
+        <form action={signOut}>
+          <button type="submit" className={QUIET_BUTTON}>
+            <SignOutIcon />
+            {t('sidebar.signOut')}
+          </button>
+        </form>
+      </div>
     </nav>
   );
 }

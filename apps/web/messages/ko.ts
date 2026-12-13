@@ -144,6 +144,7 @@ export const ko = {
     assetsAndLiabilities: '자산·부채',
     assetsAndLiabilitiesTrend: '자산·부채 추이',
     settings: '설정',
+    contact: '문의하기',
     signOut: '로그아웃',
   },
   entriesPage: {
@@ -151,9 +152,6 @@ export const ko = {
   },
   settingsPage: {
     title: '설정',
-    contactTitle: '운영자에게 메시지 보내기',
-    contactLink: '메시지 보내기',
-    contactDescription: '질문이나 제안을 보내세요.',
     entryFormMode: '거래 입력 방식',
     entryFormModes: {
       'two-line': '2행 방식',
@@ -220,15 +218,15 @@ export const ko = {
     notRevoked: '지금은 연결을 해제하지 못해 연결이 그대로 유지됩니다. 다시 시도해 주세요.',
   },
   contactPage: {
-    title: '운영자에게 메시지 보내기',
-    description: '질문이나 제안을 보내세요. 운영자가 회원님의 이메일 주소로 답장하며, Credebi는 메시지를 보관하지 않습니다.',
-    label: '메시지',
+    title: '문의하기',
+    description: '답장은 회원님의 이메일로 도착합니다.',
+    label: '내용',
     send: '보내기',
     sending: '보내는 중...',
-    sent: '메시지를 보냈습니다.',
-    empty: '보내기 전에 메시지를 작성하세요.',
-    tooLong: '메시지는 5000자 이내여야 합니다. 줄인 뒤 다시 보내세요.',
-    failed: '지금은 메시지를 보낼 수 없습니다. 내용은 그대로 남아 있습니다. 다시 시도해 주세요.',
+    sent: '보냈습니다.',
+    empty: '내용을 입력하세요.',
+    tooLong: '5000자 이내로 입력하세요.',
+    failed: '보내지 못했습니다. 내용은 그대로 남아 있습니다. 다시 시도해 주세요.',
   },
   deletionSection: {
     title: '내 데이터 삭제',
