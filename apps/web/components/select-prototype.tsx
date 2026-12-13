@@ -161,11 +161,9 @@ export function SheetB({ summary, loaded, selectAll, done, askDelete }: SheetPro
       className="fixed inset-x-3 bottom-3 z-40 flex max-h-[70vh] flex-col rounded-panel bg-ground-dark text-text-on-dark shadow-xl wide:inset-x-auto wide:right-6 wide:bottom-6 wide:w-88"
     >
       <Live summary={summary} />
-      <div className="flex items-start justify-between gap-3 px-4 pt-4">
-        <div>
-          <p className={`${typeClasses['body-sm']} text-text-muted-on-dark`}>{summary.count} selected</p>
-          <p className={`${typeClasses.h2} ${typeClasses.figure}`}>{none ? '—' : money(summary.total)}</p>
-        </div>
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-4">
+        <p className={`${typeClasses['body-sm']} text-text-muted-on-dark`}>{summary.count} selected</p>
+        <p className={`${typeClasses.h2} ${typeClasses.figure}`}>{none ? '—' : money(summary.total)}</p>
       </div>
       <button
         type="button"
