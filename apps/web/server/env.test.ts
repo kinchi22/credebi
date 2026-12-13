@@ -38,8 +38,23 @@ describe('parseEnv', () => {
 
   it('ignores every other variable, so the shape is what this app reads and nothing else', () => {
     expect(
-      parseEnv({ DATABASE_URL: VALID, ...GOOGLE, PATH: '/usr/bin', VERCEL_ENV: 'staging' }),
-    ).toEqual(parsed(VALID));
+      parseEnv({
+        DATABASE_URL: VALID,
+        ...GOOGLE,
+        RESEND_API_KEY: 're_secret',
+        CONTACT_EMAIL: 'owner@example.com',
+        CONTACT_FROM_EMAIL: 'contact@credebi.example',
+        PATH: '/usr/bin',
+        VERCEL_ENV: 'production',
+      }),
+    ).toEqual({
+      ...(parsed(VALID) as object),
+      resend: {
+        apiKey: 're_secret',
+        contactEmail: 'owner@example.com',
+        contactFromEmail: 'contact@credebi.example',
+      },
+    });
   });
 
   const NOT_SET = /^DATABASE_URL is not set\./;

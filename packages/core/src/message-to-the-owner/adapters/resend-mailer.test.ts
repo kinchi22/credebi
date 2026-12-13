@@ -51,7 +51,12 @@ beforeAll(async () => {
         url: request.url,
         body: Buffer.concat(chunks).toString('utf8'),
       });
-      response.writeHead(status, { 'content-type': 'application/json' }).end('{"message":"no"}');
+      response.writeHead(status, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          name: 'validation_error',
+          message: 'Invalid `to` field: owner@example.com, reply_to user@example.com',
+        }),
+      );
     });
   });
   origin = await listen(server);
@@ -100,6 +105,18 @@ describe('createResendMailer', () => {
     expect(logged).toHaveLength(1);
     expect(JSON.stringify(logged[0]?.fields)).toContain('422');
     expect(JSON.stringify(logged)).not.toContain('re_secret');
+    expect(logged[0]?.fields.event).toBe('message_to_the_owner.delivery_failed');
+  });
+
+  it('logs no address of the message, even when Resend echoes them back', async () => {
+    status = 422;
+
+    await mailer().send(email);
+
+    const log = JSON.stringify(logged);
+    expect(log).not.toContain('user@example.com');
+    expect(log).not.toContain('owner@example.com');
+    expect(log).not.toContain('contact@credebi.example');
   });
 
   it('answers a Domain error and logs it when Resend cannot be reached', async () => {
@@ -109,8 +126,12 @@ describe('createResendMailer', () => {
 
     const result = await mailer(url).send(email);
 
-    expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'The message could not be delivered.' },
+    });
     expect(logged).toHaveLength(1);
+    expect(logged[0]?.fields.event).toBe('message_to_the_owner.delivery_failed');
   });
 
   it('answers a Domain error when Resend does not answer in time', async () => {
@@ -121,7 +142,11 @@ describe('createResendMailer', () => {
     silent.closeAllConnections();
     await new Promise((resolve) => silent.close(resolve));
 
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'The message could not be delivered.' },
+    });
     expect(logged).toHaveLength(1);
+    expect(logged[0]?.fields.event).toBe('message_to_the_owner.delivery_failed');
   });
 });

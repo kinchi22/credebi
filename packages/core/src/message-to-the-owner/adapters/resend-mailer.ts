@@ -52,9 +52,7 @@ export function createResendMailer({
           signal: AbortSignal.timeout(timeoutMs),
         });
         if (!response.ok) {
-          return failed(
-            new Error(`Resend answered ${String(response.status)}: ${await response.text()}`),
-          );
+          return failed(new Error(`Resend answered ${String(response.status)}.`));
         }
         return ok(undefined);
       } catch (error) {

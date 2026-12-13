@@ -29,9 +29,6 @@ through the `Logger` port and the User is told sending failed.
 - A missing or wrong Resend key is not caught by the smoke run. `parseEnv`
   refuses a Production start without the key and both addresses, which catches
   absence but not a revoked key.
-- A later dependency judged the same way, one whose outage breaks one feature
-  and whose check costs a call, is left out too and recorded here or in an ADR
-  of its own.
 
 ## Rejected alternatives
 
