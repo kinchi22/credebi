@@ -26,6 +26,11 @@ export type DeleteEntries = (
   ids: readonly EntryId[],
 ) => Promise<Result<void, DeleteEntriesError>>;
 
+const refusalOf = (refused: readonly RefusedEntry[]): EntriesRefusal => ({
+  ...domainError('CONFLICT', `${String(refused.length)} of the entries cannot be deleted.`),
+  refused,
+});
+
 export const isEntriesRefusal = (error: DeleteEntriesError): error is EntriesRefusal =>
   'refused' in error;
 
@@ -61,11 +66,7 @@ export function createDeleteEntries({
         }
       }
       if (refused.length > 0) {
-        const refusal: EntriesRefusal = {
-          ...domainError('CONFLICT', `${String(refused.length)} of the entries cannot be deleted.`),
-          refused,
-        };
-        return err(refusal);
+        return err(refusalOf(refused));
       }
 
       const stamped = now();
@@ -75,7 +76,9 @@ export function createDeleteEntries({
           makeReversal(entry, { id: newEntryId(), createdAt: stamped, enteredAt: stamped }),
         );
         if (!saved.ok) {
-          return saved;
+          return saved.error.code === 'CONFLICT'
+            ? err(refusalOf([{ id: entry.id, error: saved.error }]))
+            : saved;
         }
       }
       return ok(undefined);

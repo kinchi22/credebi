@@ -255,6 +255,27 @@ describe('createDeleteEntries', () => {
     expect(await deleteEntries(ADA, [UNKNOWN_ID])).toEqual(err(down));
   });
 
+  it('names an Entry whose Reversal loses a race, and writes nothing', async () => {
+    let saved = 0;
+    const racing = domainError('CONFLICT', 'Reversed already.');
+    const { post, deleteEntries, memos } = books((entries) => ({
+      ...entries,
+      saveReversal: (userId, reversal) => {
+        saved += 1;
+        return saved === 2
+          ? Promise.resolve(err(racing))
+          : entries.saveReversal(userId, reversal);
+      },
+    }));
+    const first = await post(ADA, 'First');
+    const second = await post(ADA, 'Second');
+
+    const deleted = await deleteEntries(ADA, [first.id, second.id]);
+
+    expect(refusalOf(deleted)).toEqual([{ id: second.id, code: 'CONFLICT' }]);
+    expect(await memos(ADA)).toEqual(['Second', 'First']);
+  });
+
   it('writes nothing when a later Reversal cannot be saved', async () => {
     const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
     let saved = 0;

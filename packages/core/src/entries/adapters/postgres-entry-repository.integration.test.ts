@@ -1949,6 +1949,26 @@ describe('createPostgresUnitOfWork', () => {
     );
   });
 
+  it('reverses several Entries as one: when a later Reversal loses a race, the earlier ones are not written (ADR-0011)', async () => {
+    const first = entry({ memo: 'First' });
+    const second = entry({ memo: 'Second' });
+    const raced = entry({ memo: 'Raced' });
+    for (const saved of [first, second, raced]) await repository.save(ADA, saved);
+    await repository.saveReversal(ADA, reversalOf(raced));
+
+    const done = await unitOfWork.run(async (entries) => {
+      for (const original of [first, second, raced]) {
+        const reversed = await entries.saveReversal(ADA, reversalOf(original));
+        if (!reversed.ok) return reversed;
+      }
+      return ok(undefined);
+    });
+
+    expect(isErr(done) && done.error.code).toBe('CONFLICT');
+    expect(await countEntries()).toBe(4);
+    expect((await found()).map(({ memo }) => memo).toSorted()).toEqual(['First', 'Second']);
+  });
+
   it('reports an unreachable database to a unit of work as unavailable, never by throwing', async () => {
     const done = await deadUnitOfWork.run((entries) => entries.save(ADA, entry()));
 

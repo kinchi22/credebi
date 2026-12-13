@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
@@ -32,6 +32,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
+  const outcomeRegion = useRef<HTMLParagraphElement>(null);
   const [chosen, setChosen] = useState<ReadonlySet<EntryKey>>(new Set());
   const selected = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
   if (selected.size !== chosen.size) setChosen(selected);
@@ -53,6 +54,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
     if (result.outcome === 'deleted') {
       setOutcome(t('entryList.selection.deleted', { count }));
       setChosen(new Set());
+      outcomeRegion.current?.focus();
     } else if (result.outcome === 'refused') {
       setOutcome(
         t('entryList.selection.refused', {
@@ -97,7 +99,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
             : t('entryList.selection.announcedUnavailable', { count: String(count) })
           : ''}
       </p>
-      <p role="status" className="sr-only">
+      <p ref={outcomeRegion} role="status" tabIndex={-1} className="sr-only">
         {outcome}
       </p>
       {selecting ? (
@@ -148,24 +150,24 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
             )}
             <div className="flex items-center justify-between gap-1 px-2 py-2">
               <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  changeSelection(allSelected(entries));
-                }}
-                className={SHEET_BUTTON}
-              >
-                {t('entryList.selection.selectAll', { count: String(entries.length) })}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  changeSelection(new Set());
-                }}
-                className={SHEET_BUTTON}
-              >
-                {t('entryList.selection.clear')}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    changeSelection(allSelected(entries));
+                  }}
+                  className={SHEET_BUTTON}
+                >
+                  {t('entryList.selection.selectAll', { count: String(entries.length) })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    changeSelection(new Set());
+                  }}
+                  className={SHEET_BUTTON}
+                >
+                  {t('entryList.selection.clear')}
+                </button>
               </div>
               <DeleteSelectedEntries
                 ids={[...selected]}

@@ -104,13 +104,14 @@ describe('the declared pairs', () => {
     }
   });
 
-  it("draws each Account type's icon on its own tint and on a row under the pointer", () => {
-    expect(iconPairs).toEqual(
-      Object.values(typeHues).flatMap(({ color, tint }) => [
+  it("draws each Account type's icon on its own tint and on a row under the pointer, and the Danger icon button's on danger", () => {
+    expect(iconPairs).toEqual([
+      ...Object.values(typeHues).flatMap(({ color, tint }) => [
         { foreground: color, background: tint },
         { foreground: color, background: 'mist-pale' },
       ]),
-    );
+      { foreground: 'white', background: 'rust' },
+    ]);
   });
 
   it('checks the control edge and the focus ring on every ground', () => {

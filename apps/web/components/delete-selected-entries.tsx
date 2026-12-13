@@ -83,7 +83,7 @@ export function DeleteSelectedEntries({
           </h2>
           {total === undefined ? null : (
             <p className={`border-y border-border py-2 ${typeClasses['body-sm']}`}>
-              {t('entryList.selection.deleteTotal')}{' '}
+              {t('entryList.selection.total')}{' '}
               <span className={`${typeClasses.figure} font-medium`}>{formatAmount(total)}</span>
             </p>
           )}
@@ -97,10 +97,10 @@ export function DeleteSelectedEntries({
               disabled={pending}
               className={BUTTON}
             >
-              {t('entryList.selection.cancel')}
+              {t('deleteEntry.cancel')}
             </button>
             <button type="button" onClick={confirm} disabled={pending} className={DANGER_BUTTON}>
-              {pending ? t('entryList.selection.pending') : t('entryList.selection.confirm')}
+              {pending ? t('deleteEntry.pending') : t('deleteEntry.confirm')}
             </button>
           </div>
         </div>
