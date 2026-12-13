@@ -19,8 +19,8 @@ import { usePathname } from 'next/navigation';
 import { type MouseEvent, type ReactNode, type RefObject, useId, useRef } from 'react';
 import {
   ASSETS_AND_LIABILITIES_PATH,
-  CONTACT_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
+  CONTACT_PATH,
   ENTRY_SEARCH_PATH,
   INCOME_STATEMENT_PATH,
   SETTINGS_PATH,
@@ -106,8 +106,8 @@ function SidebarNav({ signOut, className, focusTarget, onFollow }: SidebarNavPro
           <li key={link.href}>{renderLink(link)}</li>
         ))}
       </ul>
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-ground-dark-raised pt-3">
-        <div className={typeClasses['body-sm']}>{renderLink(CONTACT_LINK)}</div>
+      <div className={`mt-auto flex flex-col gap-0.5 border-t border-ground-dark-raised pt-3 ${typeClasses['body-sm']}`}>
+        {renderLink(CONTACT_LINK)}
         <form action={signOut}>
           <button type="submit" className={QUIET_BUTTON}>
             <SignOutIcon />

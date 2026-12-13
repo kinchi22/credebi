@@ -2,9 +2,10 @@
 
 import { MESSAGE_FIELD } from '@repo/contracts';
 import { PANEL } from '@repo/ui';
+import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useActionState, useState, startTransition, type ReactNode, type SubmitEvent } from 'react';
-import { CONTROL, FIELD, FIELD_LABEL, PRIMARY_BUTTON } from './control-classes';
+import { useActionState, useId, useState, startTransition, type ReactNode, type SubmitEvent } from 'react';
+import { FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
 import { UNSENT, characterCount, messageView, type MessageState } from './message-to-the-owner-view';
 import { FORM_REFUSAL, MUTED_TEXT } from './text-classes';
 
@@ -21,22 +22,31 @@ type MessageFieldProps = {
 
 function MessageField({ label, initialText }: MessageFieldProps): ReactNode {
   const [length, setLength] = useState(initialText.length);
+  const countId = useId();
   const count = characterCount(length);
 
   return (
-    <label className={FIELD}>
-      <span className={FIELD_LABEL}>{label}</span>
-      <textarea
-        name={MESSAGE_FIELD}
-        rows={8}
-        defaultValue={initialText}
-        onChange={(event) => {
-          setLength(event.currentTarget.value.length);
-        }}
-        className={`${CONTROL} h-auto resize-y py-2`}
-      />
-      <span className={`self-end tabular-nums ${count.over ? 'text-warning' : 'text-text-muted'}`}>{count.text}</span>
-    </label>
+    <div className="flex flex-col gap-1">
+      <label className={FIELD}>
+        <span className={FIELD_LABEL}>{label}</span>
+        <textarea
+          name={MESSAGE_FIELD}
+          rows={8}
+          defaultValue={initialText}
+          aria-describedby={countId}
+          onChange={(event) => {
+            setLength(event.currentTarget.value.length);
+          }}
+          className={`${TEXTAREA_CONTROL} resize-y`}
+        />
+      </label>
+      <span
+        id={countId}
+        className={`self-end tabular-nums ${typeClasses['body-sm']} ${count.over ? 'text-warning' : 'text-text-muted'}`}
+      >
+        {count.text}
+      </span>
+    </div>
   );
 }
 

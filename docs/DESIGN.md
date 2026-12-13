@@ -805,7 +805,9 @@ is the page heading, and under it one line in `text-muted` says the reply comes
 to the User's email. The form sits in a panel card, at most 672px wide: a
 `Message` label over a textarea showing 8 lines, which the User resizes
 vertically, and below it, at the right, the character count as `n / 5000` in
-`text-muted` and `tabular-nums`, which turns `warning` past 5000. Below the
+`body-sm` and `tabular-nums`, `text-muted` and turning `warning` past 5000. The
+count is outside the label, so the field's name stays `Message`, and the field
+names it as its description. Below the
 field the primary `Send` button sits at the right, and the confirmation in
 `text-muted` or the refusal in `danger` sits at its left, taking the row's
 remaining width. Below `wide` the field, its count, the button and then the
@@ -1504,7 +1506,8 @@ idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
 coloured edge. `Contact`, with an envelope icon, and Sign out sit at the
 foot, below a `ground-dark-raised` hairline with 12px above it, Contact just
-above Sign out and styled as every other link, active on `/contact`; from `wide` up the Sidebar is as
+above Sign out and styled as every other link, active on `/contact`; from
+`wide` up the Sidebar is as
 tall as the viewport and stays in place as the page scrolls. Below `wide` it is
 a drawer: the Top bar, 56px tall, holds `Menu` at its left and the logo after
 it, and `Menu` opens the Sidebar as a modal dialog on the page's left edge over
