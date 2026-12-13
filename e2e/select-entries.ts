@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type ViewportSize } from '@playwright/test';
 import { typeTile } from './account-type-cues';
 import { boxOf } from './accounts';
 import {
@@ -45,7 +45,9 @@ export async function openWith(
   page: Page,
   surface: Surface,
   toPost: readonly (TwoLineEntry | MultiLineEntry)[],
+  width?: ViewportSize,
 ): Promise<void> {
+  if (width !== undefined) await page.setViewportSize(width);
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, toPost);
   await surface.open(page);

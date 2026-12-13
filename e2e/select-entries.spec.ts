@@ -55,7 +55,7 @@ import {
 } from './select-entries';
 import { BOOKS_OPEN } from './session';
 import { linkTo, sidebar } from './sidebar';
-import { expectWithinPhone, PHONE } from './viewport';
+import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
 const REPORT_DAY = '2026-10-01';
 
@@ -127,6 +127,7 @@ for (const surface of SURFACES) {
       }
       await clickEmptySpace(entry);
       await expect(checkboxOf(page, several)).toBeChecked();
+      await page.setViewportSize(PHONE);
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'false');
     });
 
@@ -135,8 +136,10 @@ for (const surface of SURFACES) {
       const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
       await openWith(page, surface, [several]);
       const entry = surface.entry(page, several);
+      await page.setViewportSize(PHONE);
       await chevron(entry, several).click();
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+      await page.setViewportSize(WIDE);
 
       for (const target of [
         entryMemo(entry, several),
@@ -153,14 +156,17 @@ for (const surface of SURFACES) {
       }
       await clickEmptySpace(entry);
       await expect(checkboxOf(page, several)).toBeChecked();
+      await page.setViewportSize(PHONE);
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
     });
 
     test('selects an Entry that does not expand, offering it no chevron, when its body is clicked', async ({ page }) => {
       const run = randomUUID();
       const { first } = entries3(run);
-      await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000')]);
+      const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), several], PHONE);
       const entry = surface.entry(page, first);
+      await expect(chevron(surface.entry(page, several), several)).toBeVisible();
 
       await entryMemo(entry, first).click();
       await expectSelection(page, [first], []);
@@ -197,6 +203,7 @@ for (const surface of SURFACES) {
 
       await entryMemo(surface.entry(page, several), several).click();
       await expectSelection(page, [first, several], [second, third]);
+      await page.setViewportSize(PHONE);
       await expandKeepsSelection(page, surface.entry(page, several), several);
       await expectSelection(page, [first, several], [second, third]);
     });
