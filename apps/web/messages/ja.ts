@@ -538,7 +538,7 @@ export const ja = {
       accounts: '勘定科目{count}件',
       announced: '{count}件を選択中、選択合計 {total}',
       announcedUnavailable: '{count}件を選択中、選択合計を表示できません',
-      tooLarge: '選択合計を表示できません。これらの金額の合計が、1つの金額で扱える上限を超えています。',
+      unavailable: '選択合計を表示できません',
       total: '選択合計',
       clear: '選択を解除',
     },

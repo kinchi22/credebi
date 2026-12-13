@@ -521,7 +521,7 @@ export const en = {
       accounts: '{count, plural, one {# account} other {# accounts}}',
       announced: '{count} selected, Selection total {total}',
       announcedUnavailable: '{count} selected, Selection total cannot be shown',
-      tooLarge: 'The Selection total cannot be shown: these amounts add up to more than an amount can hold.',
+      unavailable: 'Selection total cannot be shown',
       total: 'Selection total',
       clear: 'Clear',
     },

@@ -76,7 +76,7 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
                   <span className={`${typeClasses.figure} font-medium`}>{formatAmount(summary.value.total)}</span>{' '}
                 </p>
               ) : (
-                <p>{t('entryList.selection.tooLarge')}</p>
+                <p>{t('entryList.selection.unavailable')}</p>
               )}
             </div>
             {summary.ok ? (

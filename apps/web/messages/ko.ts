@@ -536,7 +536,7 @@ export const ko = {
       accounts: '계정 {count}개',
       announced: '{count}건 선택됨, 선택 합계 {total}',
       announcedUnavailable: '{count}건 선택됨, 선택 합계를 표시할 수 없음',
-      tooLarge: '선택 합계를 표시할 수 없습니다. 이 금액들의 합이 한 금액에 담을 수 있는 한도를 넘습니다.',
+      unavailable: '선택 합계를 표시할 수 없습니다',
       total: '선택 합계',
       clear: '선택 해제',
     },

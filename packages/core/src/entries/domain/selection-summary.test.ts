@@ -122,4 +122,13 @@ describe('selectionSummary', () => {
     const summary = selectionSummary([{ total: money(0), lines }], chart);
     expect(!summary.ok && summary.error.code).toBe('INVALID_INPUT');
   });
+
+  it('refuses the overflow before it names an Account outside the chart', () => {
+    const lines = [
+      { account: id('ghost'), side: 'debit' as const, amount: money(Number.MAX_SAFE_INTEGER) },
+      { account: id('ghost'), side: 'debit' as const, amount: money(1) },
+    ];
+    const summary = selectionSummary([{ total: money(0), lines }], chart);
+    expect(!summary.ok && summary.error.code).toBe('INVALID_INPUT');
+  });
 });
