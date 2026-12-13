@@ -383,7 +383,7 @@ for (const surface of SURFACES) {
       await entryMemo(entry, posted.single).click();
       await clickEmptySpace(entry);
 
-      await expect(chevron(entry, posted.single)).toHaveCount(0);
+      await expectNoChevron(entry);
       await expect(page).toHaveURL(surface.url);
     });
 

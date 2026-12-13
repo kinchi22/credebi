@@ -203,7 +203,7 @@ export async function expectSettingsPageIn(page: Page, language: Language): Prom
   await expect(languageChoice(page, language, language)).toBeChecked();
 }
 
-async function pressUntilFocused(
+export async function pressUntilFocused(
   page: Page,
   key: string,
   target: Locator,

@@ -48,6 +48,7 @@ import {
   unselectedBoxes,
 } from './select-entries';
 import { BOOKS_OPEN } from './session';
+import { linkTo, sidebar } from './sidebar';
 import { expectWithinPhone, PHONE } from './viewport';
 
 const REPORT_DAY = '2026-10-01';
@@ -344,8 +345,9 @@ for (const surface of SURFACES) {
 
       await clickEmptySpace(surface.shown(page).first());
       await expect(countShown(page, 1)).toBeVisible();
-      await page.goto(INCOME_STATEMENT_PATH);
-      await surface.open(page);
+      await linkTo(sidebar(page), INCOME_STATEMENT_PATH).click();
+      await expect(page).toHaveURL(new RegExp(`${INCOME_STATEMENT_PATH}$`));
+      await page.goBack();
       await expect(surface.shown(page).first()).toBeVisible();
       await expect(sheet(page)).toHaveCount(0);
       await expect(selectedBoxes(page)).toHaveCount(0);
@@ -450,7 +452,7 @@ for (const surface of SURFACES) {
 
       await expect(announced(page, DAY).filter({ hasText: first.title ?? '' })).not.toHaveCount(0);
       await expect(countShown(page, 2)).toBeVisible();
-      await expect(page.getByRole('checkbox', { name: /^Select /, checked: true })).toHaveCount(2);
+      await expect(selectedBoxes(page)).toHaveCount(2);
       await expect(checkboxOf(page, second)).toBeChecked();
       await expect(checkboxOf(page, third)).toBeChecked();
 

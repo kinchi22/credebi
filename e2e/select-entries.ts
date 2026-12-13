@@ -16,6 +16,7 @@ import {
 } from './entries';
 import { chevron } from './entry-density';
 import { type Surface } from './entry-surfaces';
+import { pressUntilFocused } from './language';
 import { liveRegions } from './settings';
 import { BOOKS_OPEN, signIn } from './session';
 
@@ -97,13 +98,9 @@ export async function confirmBulkDelete(page: Page, count: number): Promise<void
 }
 
 export async function reachByKeyboard(page: Page, checkbox: Locator): Promise<void> {
-  const focused = page.locator(':focus');
-  for (const [key, presses] of [['Tab', 80], ['Shift+Tab', 160]] as const) {
-    for (let press = 0; press < presses && (await checkbox.and(focused).count()) === 0; press += 1) {
-      await page.keyboard.press(key);
-    }
-  }
-  await expect(checkbox).toBeFocused();
+  await pressUntilFocused(page, 'Tab', checkbox, 80).catch(() =>
+    pressUntilFocused(page, 'Shift+Tab', checkbox, 160),
+  );
 }
 
 export async function toggleFromKeyboard(page: Page, heading: Heading): Promise<void> {
