@@ -238,3 +238,6 @@ export {
   toChartView,
   trendLineSchema,
 } from './charts';
+
+export type { MessageToTheOwnerInput } from './message-to-the-owner';
+export { MESSAGE_FIELD, MESSAGE_MAX_LENGTH, messageToTheOwnerInputSchema } from './message-to-the-owner';

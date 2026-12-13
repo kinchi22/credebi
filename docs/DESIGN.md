@@ -787,9 +787,19 @@ semibold line, one short sentence in `text-muted` saying that an AI
 application reads the books and posts Entries, and a primary
 `Start connecting`.
 
+### Contact section
+
+The link to the Message to the owner in Settings, below the Connections, under
+its `Message to the owner` heading, semibold in `body-sm`. It is a settings row:
+below `wide` the text over the link, from `wide` up the text at the left and the
+link at the right. The text is one sentence in `text-muted`, inviting a question
+or a suggestion. The link is `Write to the owner`, in the `accent-text` link
+style, and it opens `/contact`. It needs no data, so it shows with the page and
+loads in no section of its own.
+
 ### Deletion section
 
-The last section of Settings, below the Connections, under its `Delete your
+The last section of Settings, below the Contact section, under its `Delete your
 data` heading, semibold in `body-sm`. It is a settings row: below `wide` the
 text over the button, from `wide` up the text at the left and the button at the
 right. The text is one sentence in `text-muted`, saying that it deletes the

@@ -54,3 +54,6 @@ export { createPostgresAuthorizationCodeRepository } from './auth/adapters/postg
 export type { PostgresAuthorizationCodeRepository } from './auth/adapters/postgres-authorization-code-repository';
 export { createPostgresConnectionRepository } from './auth/adapters/postgres-connection-repository';
 export type { PostgresConnectionRepository } from './auth/adapters/postgres-connection-repository';
+
+export { createRecordingMailer } from './message-to-the-owner/adapters/recording-mailer';
+export type { RecordingMailer } from './message-to-the-owner/adapters/recording-mailer';

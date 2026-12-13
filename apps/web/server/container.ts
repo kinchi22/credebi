@@ -49,6 +49,7 @@ import {
   createSearchEntries,
   createDeleteUser,
   createGetUserEmail,
+  createSendMessageToTheOwner,
   createSignOut,
   createTestSignIn,
   type AddAccount,
@@ -90,6 +91,7 @@ import {
   type SearchEntries,
   type DeleteUser,
   type GetUserEmail,
+  type SendMessageToTheOwner,
   type SignOut,
   type TestSignIn,
 } from '@repo/core';
@@ -106,6 +108,7 @@ import {
   createPostgresSettingsRepository,
   createPostgresUnitOfWork,
   createPostgresUserRepository,
+  createRecordingMailer,
   hashAccessToken,
   hashAuthorizationCode,
   hashRefreshToken,
@@ -163,6 +166,7 @@ export type Container = {
   readonly signOut: SignOut;
   readonly deleteUser: DeleteUser;
   readonly getUserEmail: GetUserEmail;
+  readonly sendMessageToTheOwner: SendMessageToTheOwner;
   readonly beginAuthorization: BeginAuthorization;
   readonly approveAuthorization: ApproveAuthorization;
   readonly denyAuthorization: DenyAuthorization;
@@ -279,6 +283,11 @@ export function createContainer({
     signOut: createSignOut({ sessions, hashSessionToken }),
     deleteUser: createDeleteUser({ users }),
     getUserEmail: createGetUserEmail({ users }),
+    sendMessageToTheOwner: createSendMessageToTheOwner({
+      users,
+      settings,
+      mailer: createRecordingMailer(),
+    }),
     beginAuthorization: createBeginAuthorization({ clientDocuments }),
     approveAuthorization: createApproveAuthorization({
       clientDocuments,

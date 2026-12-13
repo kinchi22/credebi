@@ -21,6 +21,7 @@ function chartRefusals(
     IN_USE: inUse,
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
+    MESSAGE_TOO_LONG: notSaved,
     NOT_FOUND: `This ${node} is no longer here. Reload the page.`,
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -39,6 +40,7 @@ function deleteRefusals(node: 'account' | 'group', inUse: string) {
     IN_USE: inUse,
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
+    MESSAGE_TOO_LONG: reload,
     NOT_FOUND: `This ${node} is no longer here. Reload the page.`,
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -132,6 +134,9 @@ export const en = {
   },
   settingsPage: {
     title: 'Settings',
+    contactTitle: 'Message to the owner',
+    contactLink: 'Write to the owner',
+    contactDescription: 'Ask a question or make a suggestion.',
     entryFormMode: 'Entry form mode',
     entryFormModes: {
       'two-line': 'Two-line mode',
@@ -197,6 +202,17 @@ export const en = {
     cancel: 'Cancel',
     notRevoked: 'The connection could not be revoked just now, so it still works. Try again.',
   },
+  contactPage: {
+    title: 'Write to the owner',
+    description: 'Ask a question or make a suggestion. The owner replies to your email address, and Credebi keeps no copy of your message.',
+    label: 'Message',
+    send: 'Send',
+    sending: 'Sending...',
+    sent: 'Your message was sent.',
+    empty: 'Write a message before sending.',
+    tooLong: 'A message can be at most 5000 characters. Shorten it and send again.',
+    failed: 'Your message could not be sent just now. It is still here. Try again.',
+  },
   deletionSection: {
     title: 'Delete your data',
     description: 'This deletes you and everything that is yours, at once and for good.',
@@ -225,6 +241,7 @@ export const en = {
       IN_USE: notMoved,
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
+      MESSAGE_TOO_LONG: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND: 'That move was put back, because the account or group is no longer here. Reload the page.',
       CONFLICT: unmoved,
@@ -532,6 +549,7 @@ export const en = {
       IN_USE: 'The entry was not saved. Check the date, the Title, the memo, the accounts and the amounts.',
       TITLE_TOO_LONG: 'The entry was not saved. A Title can be at most 40 characters.',
       MEMO_TOO_LONG: 'The entry was not saved. A memo can be at most 200 characters.',
+      MESSAGE_TOO_LONG: 'The entry was not saved. Check the date, the Title, the memo, the accounts and the amounts.',
     },
   },
   discardChanges: {
@@ -559,6 +577,7 @@ export const en = {
       IN_USE: 'This entry could not be deleted. Reload the page and try again.',
       TITLE_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
       MEMO_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
+      MESSAGE_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
     },
   },
   startingChart: {

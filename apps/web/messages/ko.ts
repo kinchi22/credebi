@@ -30,6 +30,7 @@ function chartRefusals(
     IN_USE: inUse,
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
+    MESSAGE_TOO_LONG: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -48,6 +49,7 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     IN_USE: inUse,
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
+    MESSAGE_TOO_LONG: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -149,6 +151,9 @@ export const ko = {
   },
   settingsPage: {
     title: '설정',
+    contactTitle: '운영자에게 메시지 보내기',
+    contactLink: '메시지 보내기',
+    contactDescription: '질문이나 제안을 보내세요.',
     entryFormMode: '거래 입력 방식',
     entryFormModes: {
       'two-line': '2행 방식',
@@ -214,6 +219,17 @@ export const ko = {
     cancel: '취소',
     notRevoked: '지금은 연결을 해제하지 못해 연결이 그대로 유지됩니다. 다시 시도해 주세요.',
   },
+  contactPage: {
+    title: '운영자에게 메시지 보내기',
+    description: '질문이나 제안을 보내세요. 운영자가 회원님의 이메일 주소로 답장하며, Credebi는 메시지를 보관하지 않습니다.',
+    label: '메시지',
+    send: '보내기',
+    sending: '보내는 중...',
+    sent: '메시지를 보냈습니다.',
+    empty: '보내기 전에 메시지를 작성하세요.',
+    tooLong: '메시지는 5000자 이내여야 합니다. 줄인 뒤 다시 보내세요.',
+    failed: '지금은 메시지를 보낼 수 없습니다. 내용은 그대로 남아 있습니다. 다시 시도해 주세요.',
+  },
   deletionSection: {
     title: '내 데이터 삭제',
     description: '나와 내 모든 데이터를 즉시, 영구적으로 삭제합니다.',
@@ -242,6 +258,7 @@ export const ko = {
       IN_USE: notMoved,
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
+      MESSAGE_TOO_LONG: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND: '계정이나 그룹이 더 이상 없어 이동을 되돌렸습니다. 페이지를 새로 고쳐 주세요.',
       CONFLICT: unmoved,
@@ -547,6 +564,7 @@ export const ko = {
       IN_USE: entryNotSavedCheck,
       TITLE_TOO_LONG: '거래를 저장하지 못했습니다. 제목은 40자 이내여야 합니다.',
       MEMO_TOO_LONG: '거래를 저장하지 못했습니다. 메모는 200자 이내여야 합니다.',
+      MESSAGE_TOO_LONG: entryNotSavedCheck,
     },
   },
   discardChanges: {
@@ -574,6 +592,7 @@ export const ko = {
       IN_USE: entryNotDeleted,
       TITLE_TOO_LONG: entryNotDeleted,
       MEMO_TOO_LONG: entryNotDeleted,
+      MESSAGE_TOO_LONG: entryNotDeleted,
     },
   },
   startingChart: {
