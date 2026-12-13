@@ -1,11 +1,12 @@
 import { type Locator, type Page } from '@playwright/test';
 import { CONTACT_PATH } from './routes';
+import { linkTo, sidebar } from './sidebar';
 
 export const MESSAGE_LIMIT = 5000;
 
 const main = (page: Page): Locator => page.getByRole('main');
 
-export const contactLink = (page: Page): Locator => main(page).locator(`a[href="${CONTACT_PATH}"]`);
+export const contactLink = (page: Page): Locator => linkTo(sidebar(page), CONTACT_PATH);
 
 export const messageField = (page: Page): Locator => main(page).getByRole('textbox');
 
