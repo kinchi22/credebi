@@ -572,9 +572,11 @@ section allows no other; it reads the radius names from the tokens module.
 
 Every input, select, secondary, primary, danger and danger outline button and Icon button on a
 light ground is 36px tall, `controlHeight` in the tokens module and
-`h-control` from `--height-control` in the stylesheet, at every width. The one
-exception is the Landing page's Get started, a primary button 48px tall
-wherever it stands, on the hero's `ground-dark` as on the `ground`. Below
+`h-control` from `--height-control` in the stylesheet, at every width. The
+exceptions are the Landing page's Get started, a primary button 48px tall
+wherever it stands, on the hero's `ground-dark` as on the `ground`, and the
+Contact page's message field, a textarea with no fixed height, which its 8 rows
+set. Below
 `wide`, a typed control's text is 16px, `controlFontSize` in the tokens module
 and `text-control` from `--text-control` in the stylesheet, so a phone does not
 zoom in on focus; a date or an amount keeps IBM Plex Mono and its tabular
@@ -1486,7 +1488,8 @@ sets the same way.
 ### Input
 
 `surface` fill, `text`, a `border-control` edge, the `control`
-radius, 36px tall. The spec's component properties have no border colour, so
+radius, 36px tall, except the Contact page's message field, whose 8 rows set
+its height. The spec's component properties have no border colour, so
 the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Title, and Entry search's From and To. Focused,
