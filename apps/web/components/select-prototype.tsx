@@ -1,7 +1,7 @@
 'use client';
 
 import { accountsIn, type AccountType, type ChartOutput, type Money, type PostedEntry } from '@repo/contracts';
-import { ChevronIcon } from '@repo/ui';
+import { ChevronIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useRef, useState, type ReactNode } from 'react';
 import { formatAmount } from './amount';
@@ -174,7 +174,7 @@ export function SheetB({ summary, loaded, selectAll, clear, done, askDelete }: S
         aria-expanded={open}
         disabled={none}
         onClick={() => { setOpen(!open); }}
-        className={`mx-4 mt-2 flex items-center justify-between border-t border-white/15 py-2 ${typeClasses['body-sm']} disabled:opacity-40`}
+        className={`mx-4 mt-2 flex items-center justify-between border-t border-text-muted-on-dark/30 py-2 ${typeClasses['body-sm']} disabled:opacity-40`}
       >
         <span>{summary.accounts.length} accounts</span>
         <span className={`flex ${open ? '-rotate-90' : 'rotate-90'}`}>
@@ -186,10 +186,25 @@ export function SheetB({ summary, loaded, selectAll, clear, done, askDelete }: S
           <AccountRows accounts={summary.accounts} grouped={false} onDark />
         </div>
       ) : null}
-      <div className={`flex gap-1 border-t border-white/15 px-2 py-2 ${typeClasses['body-sm']}`}>
-        <button type="button" onClick={selectAll} className="flex-1 rounded-control py-2 hover:bg-white/10">All {loaded}</button>
-        <button type="button" onClick={clear} disabled={none} className="flex-1 rounded-control py-2 hover:bg-white/10 disabled:opacity-40">Clear</button>
-        <button type="button" onClick={askDelete} disabled={none} className="flex-1 rounded-control py-2 font-semibold text-[#ff8a80] hover:bg-white/10 disabled:opacity-40">Delete</button>
+      <div className={`flex items-center gap-1 border-t border-text-muted-on-dark/30 px-2 py-2 ${typeClasses['body-sm']}`}>
+        <button type="button" onClick={selectAll} className="rounded-control px-3 py-2 text-text-muted-on-dark hover:bg-text-muted-on-dark/10 hover:text-text-on-dark">
+          Select all {loaded}
+        </button>
+        <button type="button" onClick={clear} disabled={none} className="rounded-control px-3 py-2 text-text-muted-on-dark hover:bg-text-muted-on-dark/10 hover:text-text-on-dark disabled:opacity-40">
+          Clear
+        </button>
+        <div role="group" aria-label="Actions" className="ml-auto flex items-center gap-1 border-l border-text-muted-on-dark/30 pl-2">
+          <button
+            type="button"
+            onClick={askDelete}
+            disabled={none}
+            aria-label={`Delete ${String(summary.count)} selected entries`}
+            title="Delete"
+            className="inline-flex size-10 items-center justify-center rounded-control bg-text-muted-on-dark/8 text-[#ff8a80] hover:bg-[#ff8a80]/20 disabled:opacity-40"
+          >
+            <TrashIcon />
+          </button>
+        </div>
       </div>
     </section>
   );
