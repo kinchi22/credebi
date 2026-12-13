@@ -68,7 +68,7 @@ export function SelectableEntryList(props: Omit<EntryListProps, 'selection'>): R
               {summary.ok ? (
                 <p>
                   <span className="sr-only">{t('entryList.selection.total')} </span>
-                  <span className={`${typeClasses.figure} font-medium`}>{formatAmount(summary.value.total)}</span>
+                  <span className={`${typeClasses.figure} font-medium`}>{formatAmount(summary.value.total)}</span>{' '}
                 </p>
               ) : null}
             </div>
