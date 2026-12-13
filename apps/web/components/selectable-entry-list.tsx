@@ -32,7 +32,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
-  const outcomeRegion = useRef<HTMLParagraphElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [chosen, setChosen] = useState<ReadonlySet<EntryKey>>(new Set());
   const selected = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
   if (selected.size !== chosen.size) setChosen(selected);
@@ -54,7 +54,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
     if (result.outcome === 'deleted') {
       setOutcome(t('entryList.selection.deleted', { count }));
       setChosen(new Set());
-      outcomeRegion.current?.focus();
+      heading.current?.focus();
     } else if (result.outcome === 'refused') {
       setOutcome(
         t('entryList.selection.refused', {
@@ -64,7 +64,9 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
             .join(', '),
         }),
       );
-      setChosen(new Set([...selected].filter((id) => !result.refused.has(id))));
+      const remaining = [...selected].filter((id) => !result.refused.has(id));
+      setChosen(new Set(remaining));
+      if (remaining.length === 0) heading.current?.focus();
     } else {
       setOutcome(t('entryList.selection.failed'));
     }
@@ -85,6 +87,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
     <>
       <EntryList
         {...props}
+        headingRef={heading}
         selection={{
           selected,
           toggle: (id) => {
@@ -99,7 +102,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
             : t('entryList.selection.announcedUnavailable', { count: String(count) })
           : ''}
       </p>
-      <p ref={outcomeRegion} role="status" tabIndex={-1} className="sr-only">
+      <p role="status" className="sr-only">
         {outcome}
       </p>
       {selecting ? (

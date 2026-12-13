@@ -407,7 +407,8 @@ unit test checks every one:
 - **Icons, 3:1.** Each type colour on its own tint and on `mist-pale`, its
   icon on its Band and on a row under the pointer: `brown` 4.65:1 and 5.50:1,
   `violet` 4.76:1 and 5.68:1, `teal` 4.06:1 and 4.79:1, `lime` 3.39:1 and
-  3.90:1, `magenta` 4.41:1 and 5.30:1.
+  3.90:1, `magenta` 4.41:1 and 5.30:1; and `white`, the Danger icon button on dark's
+  icon, on `rust` (5.71:1).
 - **Graphics, 3:1.** Each type colour on `white`, its line in a Line chart on
   the chart's panel: `brown` 5.79:1, `violet` 5.98:1, `teal` 5.04:1, `lime`
   4.10:1 and `magenta` 5.58:1.
@@ -1318,7 +1319,9 @@ divider, holding `Delete <n> selected entries` as a Danger icon button on dark.
 It opens the confirmation dialog `Delete <n> entries?`, whose thing is the
 Selection total. After a delete, a status region announces the outcome, and
 the sheet shows the same text when the delete was refused or failed. Focus
-moves to that status region when the sheet goes with a successful delete. When the total cannot be computed, the sheet shows
+moves to the Entry list's heading, which takes `tabIndex` -1, when the sheet goes
+with a successful delete or one that refused every selected Entry; the status
+region announces and does not take focus. When the total cannot be computed, the sheet shows
 `Selection total cannot be shown` in its place and without the disclosure, giving no reason. A status region
 announces the count and the Selection total as they change, or the count and that the total cannot be shown. Clear, Escape and deselecting the last Entry clear the selection,
 and the sheet goes with it. The selection is the loaded Entries' ids: loading
