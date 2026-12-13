@@ -26,6 +26,10 @@ export const SETTINGS_PATH = '/settings';
 
 export const SETTINGS_URL = /\/settings$/;
 
+export const CONTACT_PATH = '/contact';
+
+export const CONTACT_URL = /\/contact$/;
+
 export const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const rangePath = (path: string, from: string, to: string): string => `${path}?from=${from}&to=${to}`;

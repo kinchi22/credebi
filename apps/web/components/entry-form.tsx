@@ -106,6 +106,7 @@ const ENTRY_FORM_REFUSAL: Readonly<Record<DomainErrorCode, EntryFormRefusal | un
   IN_USE: undefined,
   TITLE_TOO_LONG: 'titleTooLong',
   MEMO_TOO_LONG: 'memoTooLong',
+  MESSAGE_TOO_LONG: undefined,
 };
 
 const INVALID = {

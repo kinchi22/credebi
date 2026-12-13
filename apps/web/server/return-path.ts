@@ -16,6 +16,8 @@ export const ASSETS_AND_LIABILITIES_TREND_PATH = '/assets-and-liabilities/trend'
 
 export const SETTINGS_PATH = '/settings';
 
+export const CONTACT_PATH = '/contact';
+
 export const SIGN_IN_PATH = '/sign-in';
 
 const PROBE = 'http://return-path.invalid';

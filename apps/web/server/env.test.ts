@@ -13,6 +13,7 @@ const GOOGLE = {
 const parsed = (databaseUrl: string): unknown => ({
   databaseUrl,
   google: { clientId: GOOGLE.GOOGLE_CLIENT_ID, clientSecret: GOOGLE.GOOGLE_CLIENT_SECRET },
+  resend: null,
   testSignIn: false,
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },
@@ -37,8 +38,23 @@ describe('parseEnv', () => {
 
   it('ignores every other variable, so the shape is what this app reads and nothing else', () => {
     expect(
-      parseEnv({ DATABASE_URL: VALID, ...GOOGLE, PATH: '/usr/bin', VERCEL_ENV: 'production' }),
-    ).toEqual(parsed(VALID));
+      parseEnv({
+        DATABASE_URL: VALID,
+        ...GOOGLE,
+        RESEND_API_KEY: 're_secret',
+        CONTACT_EMAIL: 'owner@example.com',
+        CONTACT_FROM_EMAIL: 'contact@credebi.example',
+        PATH: '/usr/bin',
+        VERCEL_ENV: 'production',
+      }),
+    ).toEqual({
+      ...(parsed(VALID) as object),
+      resend: {
+        apiKey: 're_secret',
+        contactEmail: 'owner@example.com',
+        contactFromEmail: 'contact@credebi.example',
+      },
+    });
   });
 
   const NOT_SET = /^DATABASE_URL is not set\./;
@@ -128,6 +144,54 @@ describe('parseEnv, AUTH_TEST_LOGIN', () => {
       /^AUTH_TEST_LOGIN is set on Production, where the test sign-in must not exist\.$/,
     );
   });
+});
+
+describe('parseEnv, Resend', () => {
+  const env = { DATABASE_URL: VALID, ...GOOGLE };
+  const RESEND = {
+    RESEND_API_KEY: 're_secret',
+    CONTACT_EMAIL: 'owner@example.com',
+    CONTACT_FROM_EMAIL: 'contact@credebi.example',
+  };
+  const configured = {
+    apiKey: 're_secret',
+    contactEmail: 'owner@example.com',
+    contactFromEmail: 'contact@credebi.example',
+  };
+
+  it.each(['preview', 'development', undefined])(
+    'selects the recording adapter when the key is unset, on VERCEL_ENV %s',
+    (vercelEnv) => {
+      expect(parseEnv({ ...env, VERCEL_ENV: vercelEnv }).resend).toBeNull();
+      expect(parseEnv({ ...env, VERCEL_ENV: vercelEnv, RESEND_API_KEY: '  ' }).resend).toBeNull();
+    },
+  );
+
+  it('reads the key and both addresses when all are set', () => {
+    expect(parseEnv({ ...env, ...RESEND }).resend).toEqual(configured);
+    expect(parseEnv({ ...env, ...RESEND, VERCEL_ENV: 'production' }).resend).toEqual(configured);
+  });
+
+  it.each(['RESEND_API_KEY', 'CONTACT_EMAIL', 'CONTACT_FROM_EMAIL'] as const)(
+    'refuses to run on Production without %s',
+    (name) => {
+      expect(() =>
+        parseEnv({ ...env, ...RESEND, [name]: undefined, VERCEL_ENV: 'production' }),
+      ).toThrow(new RegExp(`^${name} is not set\\.$`));
+      expect(() => parseEnv({ ...env, ...RESEND, [name]: '', VERCEL_ENV: 'production' })).toThrow(
+        new RegExp(`^${name} is empty\\.$`),
+      );
+    },
+  );
+
+  it.each(['CONTACT_EMAIL', 'CONTACT_FROM_EMAIL'] as const)(
+    'refuses a key without %s outside Production, so no message is sent to nowhere',
+    (name) => {
+      expect(() => parseEnv({ ...env, ...RESEND, [name]: undefined })).toThrow(
+        new RegExp(`^${name} is not set\\.$`),
+      );
+    },
+  );
 });
 
 describe('parseEnv, E2E_SECTION_FAULTS', () => {

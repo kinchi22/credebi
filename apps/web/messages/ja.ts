@@ -30,6 +30,7 @@ function chartRefusals(
     IN_USE: inUse,
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
+    MESSAGE_TOO_LONG: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -48,6 +49,7 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     IN_USE: inUse,
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
+    MESSAGE_TOO_LONG: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -143,6 +145,7 @@ export const ja = {
     assetsAndLiabilities: '資産・負債',
     assetsAndLiabilitiesTrend: '資産・負債推移',
     settings: '設定',
+    contact: 'お問い合わせ',
     signOut: 'ログアウト',
   },
   entriesPage: {
@@ -215,6 +218,17 @@ export const ja = {
     cancel: 'キャンセル',
     notRevoked: '接続を解除できなかったため、接続はそのままです。もう一度お試しください。',
   },
+  contactPage: {
+    title: 'お問い合わせ',
+    description: '返信はあなたのメールアドレスに届きます。',
+    label: '内容',
+    send: '送信',
+    sending: '送信中...',
+    sent: '送信しました。',
+    empty: '内容を入力してください。',
+    tooLong: '5000文字以内で入力してください。',
+    failed: '送信できませんでした。内容はそのまま残っています。もう一度お試しください。',
+  },
   deletionSection: {
     title: 'データの削除',
     description: 'あなたとあなたのすべてのデータを、ただちに完全に削除します。',
@@ -243,6 +257,7 @@ export const ja = {
       IN_USE: notMoved,
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
+      MESSAGE_TOO_LONG: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND:
         '勘定科目またはグループがもうないため、移動を元に戻しました。ページを再読み込みしてください。',
@@ -549,6 +564,7 @@ export const ja = {
       IN_USE: entryNotSavedCheck,
       TITLE_TOO_LONG: '仕訳の保存に失敗しました。タイトルは40文字以内です。',
       MEMO_TOO_LONG: '仕訳の保存に失敗しました。メモは200文字以内です。',
+      MESSAGE_TOO_LONG: entryNotSavedCheck,
     },
   },
   discardChanges: {
@@ -576,6 +592,7 @@ export const ja = {
       IN_USE: entryNotDeleted,
       TITLE_TOO_LONG: entryNotDeleted,
       MEMO_TOO_LONG: entryNotDeleted,
+      MESSAGE_TOO_LONG: entryNotDeleted,
     },
   },
   startingChart: {

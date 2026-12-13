@@ -49,6 +49,7 @@ import {
   createSearchEntries,
   createDeleteUser,
   createGetUserEmail,
+  createSendMessageToTheOwner,
   createSignOut,
   createTestSignIn,
   type AddAccount,
@@ -90,6 +91,7 @@ import {
   type SearchEntries,
   type DeleteUser,
   type GetUserEmail,
+  type SendMessageToTheOwner,
   type SignOut,
   type TestSignIn,
 } from '@repo/core';
@@ -106,6 +108,8 @@ import {
   createPostgresSettingsRepository,
   createPostgresUnitOfWork,
   createPostgresUserRepository,
+  createRecordingMailer,
+  createResendMailer,
   hashAccessToken,
   hashAuthorizationCode,
   hashRefreshToken,
@@ -163,6 +167,7 @@ export type Container = {
   readonly signOut: SignOut;
   readonly deleteUser: DeleteUser;
   readonly getUserEmail: GetUserEmail;
+  readonly sendMessageToTheOwner: SendMessageToTheOwner;
   readonly beginAuthorization: BeginAuthorization;
   readonly approveAuthorization: ApproveAuthorization;
   readonly denyAuthorization: DenyAuthorization;
@@ -188,6 +193,7 @@ function sharedLatches(): Map<string, Latch> {
 export function createContainer({
   databaseUrl,
   google,
+  resend,
   testSignIn,
   sectionFaults,
   deployment,
@@ -279,6 +285,19 @@ export function createContainer({
     signOut: createSignOut({ sessions, hashSessionToken }),
     deleteUser: createDeleteUser({ users }),
     getUserEmail: createGetUserEmail({ users }),
+    sendMessageToTheOwner: createSendMessageToTheOwner({
+      users,
+      settings,
+      mailer:
+        resend === null
+          ? createRecordingMailer()
+          : createResendMailer({
+              apiKey: resend.apiKey,
+              from: resend.contactFromEmail,
+              to: resend.contactEmail,
+              logger,
+            }),
+    }),
     beginAuthorization: createBeginAuthorization({ clientDocuments }),
     approveAuthorization: createApproveAuthorization({
       clientDocuments,

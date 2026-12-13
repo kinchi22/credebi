@@ -31,12 +31,19 @@ function optional(record: Record<string, string | undefined>, name: string): str
   return value === '' ? null : value;
 }
 
+export type Resend = {
+  readonly apiKey: string;
+  readonly contactEmail: string;
+  readonly contactFromEmail: string;
+};
+
 export type Env = {
   readonly databaseUrl: string;
   readonly google: {
     readonly clientId: string;
     readonly clientSecret: string;
   };
+  readonly resend: Resend | null;
   readonly testSignIn: boolean;
   readonly sectionFaults: boolean;
   readonly deployment: DeploymentIdentity;
@@ -47,6 +54,17 @@ const SECTION_FAULTS_ON_PRODUCTION =
 
 const TEST_SIGN_IN_ON_PRODUCTION =
   'AUTH_TEST_LOGIN is set on Production, where the test sign-in must not exist.';
+
+function parseResend(record: Record<string, string | undefined>): Resend | null {
+  if (record['VERCEL_ENV'] !== 'production' && optional(record, 'RESEND_API_KEY') === null) {
+    return null;
+  }
+  return {
+    apiKey: required(record, 'RESEND_API_KEY'),
+    contactEmail: required(record, 'CONTACT_EMAIL'),
+    contactFromEmail: required(record, 'CONTACT_FROM_EMAIL'),
+  };
+}
 
 export function parseEnv(record: Record<string, string | undefined>): Env {
   const databaseUrl = record['DATABASE_URL'];
@@ -69,6 +87,8 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     throw new Error(SECTION_FAULTS_ON_PRODUCTION);
   }
 
+  const resend = parseResend(record);
+
   const host = optional(record, 'VERCEL_URL');
   const deployment = {
     id: optional(record, 'VERCEL_DEPLOYMENT_ID'),
@@ -76,5 +96,5 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     url: host === null ? null : `https://${host}`,
   };
 
-  return { databaseUrl, google, testSignIn, sectionFaults, deployment };
+  return { databaseUrl, google, resend, testSignIn, sectionFaults, deployment };
 }
