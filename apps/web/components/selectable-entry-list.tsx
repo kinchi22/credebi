@@ -5,6 +5,7 @@ import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { accountSearchPath } from '../server/return-path';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
@@ -32,7 +33,7 @@ export type SelectableEntryListProps = Omit<EntryListProps, 'selection'> & {
 const nameOf = (entry: EntryListProps['entries'][number]): string =>
   `${entry.entryDate} ${entry.title === '' ? entry.memo : entry.title}`;
 
-export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntryListProps): ReactNode {
+export function SelectableEntryList({ deleteEntries, accountHref = accountSearchPath, ...props }: SelectableEntryListProps): ReactNode {
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
@@ -90,6 +91,7 @@ export function SelectableEntryList({ deleteEntries, ...props }: SelectableEntry
     <>
       <EntryList
         {...props}
+        accountHref={accountHref}
         selection={{
           selected,
           toggle: (id) => {

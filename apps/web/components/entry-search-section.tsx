@@ -17,9 +17,7 @@ import { EntrySearchForm } from './entry-search-form';
 import { type SearchPaging } from './entry-search-pages';
 import { EntrySearchOutcome } from './entry-search-results';
 
-type SearchActions = Pick<EntryControls, 'editEntry' | 'deleteEntry'> & {
-  readonly deleteEntries: DeleteEntriesAction;
-};
+type SearchActions = Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
 
 export async function EntrySearchFormSection({ query }: { readonly query: SearchQuery }): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
@@ -31,10 +29,10 @@ export type EntrySearchSectionProps = {
   readonly query: SearchQuery;
   readonly controls: SearchActions;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
-export async function EntrySearchSection({ query, controls: actions, paging }: EntrySearchSectionProps): Promise<ReactNode> {
-  const { deleteEntries, ...controls } = actions;
+export async function EntrySearchSection({ query, controls, paging, deleteEntries }: EntrySearchSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
   const [settings, chart, titles, answer] = await withSectionFault('entry-search.results', () =>
     Promise.all([
@@ -58,14 +56,15 @@ export type EntrySearchColdVisitSectionProps = {
   readonly search: SearchDefaultRange;
   readonly controls: SearchActions;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
 export async function EntrySearchColdVisitSection({
   search,
-  controls: actions,
+  controls,
   paging,
+  deleteEntries,
 }: EntrySearchColdVisitSectionProps): Promise<ReactNode> {
-  const { deleteEntries, ...controls } = actions;
   const [settings, chart, titles] = await Promise.all([
     settingsOfRequest(ENTRY_SEARCH_PATH),
     chartOfRequest(ENTRY_SEARCH_PATH),

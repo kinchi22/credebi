@@ -14,7 +14,6 @@ import { type EntryControls } from './entry-list';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
 import { SelectableEntryList } from './selectable-entry-list';
-import { accountSearchPath } from '../server/return-path';
 
 export type SearchPageLoad = PagedLoad<PostedEntry>;
 
@@ -93,7 +92,6 @@ export function EntrySearchPages({
         <SelectableEntryList
           entries={shown}
           controls={controls}
-          accountHref={accountSearchPath}
           footer={footer}
           deleteEntries={deleteEntries}
         />

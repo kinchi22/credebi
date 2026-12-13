@@ -35,7 +35,7 @@ export default async function EntrySearchPage({
   const query = await searchParams;
   const t = await getTranslations();
   const heading = <h1 tabIndex={-1} className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
-  const controls = { editEntry, deleteEntry, deleteEntries };
+  const controls = { editEntry, deleteEntry };
   const paging = { loadMore: loadSearchPage, reread: rereadSearchPage };
 
   if (pathWithQuery(ENTRY_SEARCH_PATH, query) === ENTRY_SEARCH_PATH) {
@@ -54,7 +54,7 @@ export default async function EntrySearchPage({
             </>
           }
         >
-          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} />
+          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} deleteEntries={deleteEntries} />
         </LoadingSection>
       </>
     );
@@ -75,7 +75,7 @@ export default async function EntrySearchPage({
         name={t('entrySearch.results')}
         skeleton={<EntrySearchSkeleton />}
       >
-        <EntrySearchSection query={query} controls={controls} paging={paging} />
+        <EntrySearchSection query={query} controls={controls} paging={paging} deleteEntries={deleteEntries} />
       </LoadingSection>
     </>
   );
