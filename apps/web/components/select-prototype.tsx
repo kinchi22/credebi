@@ -7,6 +7,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { BUTTON, CONFIRMATION_DIALOG, CONFIRMATION_PANEL, DANGER_BUTTON, DANGER_OUTLINE_BUTTON } from './control-classes';
 import { PrototypeSwitcher } from './prototype-switcher';
+import { TypeTile } from './type-band';
 
 // PROTOTYPE (#1359): throwaway. Three layouts of selection mode and the selection sheet on /entries?variant=A|B|C.
 
@@ -80,7 +81,11 @@ function AccountRows({ accounts, grouped, onDark }: { readonly accounts: readonl
     <ul>
       {list.map((a) => (
         <li key={a.id} className="flex items-baseline justify-between gap-3 py-1">
-          <span className="min-w-0 wrap-anywhere">{a.name}</span>
+          <span className="flex min-w-0 items-center gap-x-2">
+            <TypeTile accountType={a.accountType} />
+            <span className="sr-only">{TYPE_LABEL[a.accountType]}: </span>
+            <span className="min-w-0 wrap-anywhere">{a.name}</span>
+          </span>
           <span className={`${typeClasses.figure} ${a.net === 0 ? muted : ''}`}>{money(a.net)}</span>
         </li>
       ))}
