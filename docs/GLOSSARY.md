@@ -73,7 +73,7 @@ no term is defined in more than one.
 | MCP client       | An AI application outside Credebi, such as ChatGPT or Claude, that reads or posts to a User's books through a Connection. Never called an agent: that word belongs to how this repository is worked on. ADR-0031. |
 | MCP URL          | The address a User gives an MCP client so that it reaches their books through Credebi: this deployment's origin followed by `/mcp`. |
 | Message catalogue | `apps/web/messages/{locale}.ts`: the copy for one locale, a plain object keyed in English, grouped by the part of the UI that renders it. `en.ts` is the default; `ko.ts` and `ja.ts` hold exactly its keys. ADR-0008. |
-| Message to the owner | A question or suggestion a signed-in User writes in the app for the Owner, delivered by email with the User's address to reply to, and kept nowhere in Credebi. "Feedback", "inquiry" and "contact" are not used for it. |
+| Message to the owner | A question or suggestion a signed-in User writes in the app for the Owner, delivered by email with the User's address to reply to, and kept nowhere in Credebi. |
 | Milestone branch | `milestone/<name>`, one per Feature that states an acceptance criterion the app does not yet meet. The specs of every criterion the Feature states land first, in one pull request, reviewed by the Driver; feature branches merge into it; it reaches `main` once they are green. |
 | Minor units      | The smallest denomination an amount is counted in. Scale 0 today, so one minor unit is one whole unit: no decimal places, no currency symbol, grouping applied only at display. |
 | Money            | A branded integer count of minor units. Built and combined only through `@repo/core/money`. |

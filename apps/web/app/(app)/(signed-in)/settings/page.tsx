@@ -16,7 +16,6 @@ import {
   EntryFormModeSkeleton,
   LanguageSkeleton,
 } from '../../../../components/settings-skeletons';
-import { ContactSection } from '../../../../components/contact-section';
 import { PAGE_HEADING } from '../../../../components/text-classes';
 import {
   addAccount,
@@ -67,7 +66,6 @@ export default async function SettingsPage(): Promise<ReactNode> {
       <LoadingSection name={t('connectionsSection.title')} skeleton={<ConnectionsSkeleton />}>
         <SettingsConnectionsSection action={revokeConnection} />
       </LoadingSection>
-      <ContactSection />
       <LoadingSection name={t('deletionSection.title')} skeleton={<DeletionSkeleton />}>
         <SettingsDeletionSection action={deleteUser} />
       </LoadingSection>

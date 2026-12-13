@@ -127,6 +127,7 @@ export const en = {
     assetsAndLiabilities: 'Assets and liabilities',
     assetsAndLiabilitiesTrend: 'Assets and liabilities trend',
     settings: 'Settings',
+    contact: 'Contact',
     signOut: 'Sign out',
   },
   entriesPage: {
@@ -134,9 +135,6 @@ export const en = {
   },
   settingsPage: {
     title: 'Settings',
-    contactTitle: 'Message to the owner',
-    contactLink: 'Write to the owner',
-    contactDescription: 'Ask a question or make a suggestion.',
     entryFormMode: 'Entry form mode',
     entryFormModes: {
       'two-line': 'Two-line mode',
@@ -203,15 +201,15 @@ export const en = {
     notRevoked: 'The connection could not be revoked just now, so it still works. Try again.',
   },
   contactPage: {
-    title: 'Write to the owner',
-    description: 'Ask a question or make a suggestion. The owner replies to your email address, and Credebi keeps no copy of your message.',
+    title: 'Contact',
+    description: 'The reply comes to your email.',
     label: 'Message',
     send: 'Send',
     sending: 'Sending...',
-    sent: 'Your message was sent.',
-    empty: 'Write a message before sending.',
-    tooLong: 'A message can be at most 5000 characters. Shorten it and send again.',
-    failed: 'Your message could not be sent just now. It is still here. Try again.',
+    sent: 'Sent.',
+    empty: 'Write a message first.',
+    tooLong: 'Keep it to 5000 characters.',
+    failed: 'Not sent. Your text is still here. Try again.',
   },
   deletionSection: {
     title: 'Delete your data',

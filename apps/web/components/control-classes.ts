@@ -4,12 +4,15 @@ const FIELD_LAYOUT = 'flex flex-col gap-1';
 
 export const FIELD = `${FIELD_LAYOUT} ${typeClasses['body-sm']}`;
 export const DENSE_FIELD = `${FIELD_LAYOUT} ${typeClasses['body-dense']}`;
-const CONTROL_SHAPE = 'h-control rounded-control border';
-const CONTROL_FRAME = `${CONTROL_SHAPE} border-border-control bg-surface text-text`;
+const CONTROL_EDGE = 'rounded-control border';
+const CONTROL_SHAPE = `h-control ${CONTROL_EDGE}`;
+const CONTROL_COLOURS = 'border-border-control bg-surface text-text';
+const CONTROL_FRAME = `${CONTROL_SHAPE} ${CONTROL_COLOURS}`;
 const FOCUS_HALO = 'focus-visible:ring-3 focus-visible:ring-accent/25';
 const TYPED_CONTROL = `px-2 max-wide:text-control ${FOCUS_HALO}`;
 
 export const CONTROL = `${CONTROL_FRAME} ${TYPED_CONTROL}`;
+export const TEXTAREA_CONTROL = `${CONTROL_EDGE} ${CONTROL_COLOURS} py-2 ${TYPED_CONTROL}`;
 export const SEARCH_ON_STRIP = `${CONTROL_SHAPE} border-transparent bg-ground text-text ${TYPED_CONTROL}`;
 export const FIELD_LABEL = 'font-medium text-text-muted';
 export const DATE_CONTROL = `${CONTROL} appearance-none ${typeClasses.date}`;

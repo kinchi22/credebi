@@ -14,6 +14,7 @@ export {
   CheckIcon,
   ChevronIcon,
   CloseIcon,
+  EnvelopeIcon,
   FallingLineIcon,
   FolderIcon,
   GlobeIcon,

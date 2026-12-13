@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNSENT, messageView, type MessageCopy, type MessageState } from './message-to-the-owner-view';
+import { UNSENT, characterCount, messageView, type MessageCopy, type MessageState } from './message-to-the-owner-view';
 
 const copy: MessageCopy = {
   label: 'Message',
@@ -16,6 +16,18 @@ const view = (state: MessageState, pending = false) => messageView(state, pendin
 describe('UNSENT', () => {
   it('is an empty form with nothing sent yet', () => {
     expect(UNSENT).toEqual({ outcome: 'idle', text: '', sends: 0 });
+  });
+});
+
+describe('characterCount', () => {
+  it('reads the length against the limit', () => {
+    expect(characterCount(0)).toEqual({ text: '0 / 5000', over: false });
+    expect(characterCount(1234)).toEqual({ text: '1234 / 5000', over: false });
+  });
+
+  it('is not over at the limit and is over one past it', () => {
+    expect(characterCount(5000).over).toBe(false);
+    expect(characterCount(5001)).toEqual({ text: '5001 / 5000', over: true });
   });
 });
 
