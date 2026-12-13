@@ -109,6 +109,7 @@ for (const surface of SURFACES) {
     test('shows a pointer cursor over an Entry, and selects it without expanding it when its date, Title, memo, total or empty space is clicked', async ({ page }) => {
       const run = randomUUID();
       const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await page.setViewportSize(PHONE);
       await openWith(page, surface, [several]);
       const entry = surface.entry(page, several);
       await expect(entry).toHaveCSS('cursor', 'pointer');
@@ -133,6 +134,7 @@ for (const surface of SURFACES) {
     test('selects an expanded Entry without collapsing it when its date, Title, memo, total, a Side name, an amount or empty space is clicked', async ({ page }) => {
       const run = randomUUID();
       const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await page.setViewportSize(PHONE);
       await openWith(page, surface, [several]);
       const entry = surface.entry(page, several);
       await chevron(entry, several).click();
@@ -176,6 +178,7 @@ for (const surface of SURFACES) {
       const run = randomUUID();
       const { first, second, third } = entries3(run);
       const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
+      await page.setViewportSize(PHONE);
       await openWith(page, surface, [
         twoLineOf(first, 'Food', 'Cash', '1000'),
         twoLineOf(second, 'Food', 'Cash', '2000'),
