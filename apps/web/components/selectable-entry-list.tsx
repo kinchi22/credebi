@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { createPortal } from 'react-dom';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -11,6 +12,7 @@ import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
+import { useHydrated } from './use-hydrated';
 import { allSelected, leavesOnEscape, selectionAfterToggle, selectionAmong, type EntryKey } from './entry-selection';
 
 const SHEET =
@@ -41,7 +43,17 @@ const useSheetClearance = (sheet: RefObject<HTMLElement | null>, active: boolean
 };
 
 const focusPageHeading = (): void => {
-  document.querySelector<HTMLElement>('h1')?.focus();
+  const heading = document.querySelector<HTMLElement>('h1');
+  if (heading === null) return;
+  heading.tabIndex = -1;
+  heading.addEventListener(
+    'blur',
+    () => {
+      heading.removeAttribute('tabindex');
+    },
+    { once: true },
+  );
+  heading.focus();
 };
 
 export type SelectableEntryListProps = Omit<EntryListProps, 'selection'> & {
@@ -61,6 +73,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
+  const hydrated = useHydrated();
   const sheet = useRef<HTMLElement>(null);
   const clearance = useSheetClearance(sheet, selecting);
   if (!selecting && listed) setListed(false);
@@ -119,16 +132,23 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
           },
         }}
       />
-      <p role="status" className="sr-only">
-        {selecting
-          ? summary.ok
-            ? t('entryList.selection.announced', { count: String(count), total: formatAmount(summary.value.total) })
-            : t('entryList.selection.announcedUnavailable', { count: String(count) })
-          : ''}
-      </p>
-      <p role="status" className="sr-only">
-        {outcome}
-      </p>
+      {hydrated
+        ? createPortal(
+            <>
+              <p role="status" className="sr-only">
+                {selecting
+                  ? summary.ok
+                    ? t('entryList.selection.announced', { count: String(count), total: formatAmount(summary.value.total) })
+                    : t('entryList.selection.announcedUnavailable', { count: String(count) })
+                  : ''}
+              </p>
+              <p role="status" className="sr-only">
+                {outcome}
+              </p>
+            </>,
+            document.body,
+          )
+        : null}
       {selecting ? (
         <>
           <div aria-hidden style={{ height: clearance }} />

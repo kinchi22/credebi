@@ -34,7 +34,7 @@ export default async function EntrySearchPage({
 }: EntrySearchPageProps): Promise<ReactNode> {
   const query = await searchParams;
   const t = await getTranslations();
-  const heading = <h1 tabIndex={-1} className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
+  const heading = <h1 className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
   const controls = { editEntry, deleteEntry };
   const paging = { loadMore: loadSearchPage, reread: rereadSearchPage };
 
