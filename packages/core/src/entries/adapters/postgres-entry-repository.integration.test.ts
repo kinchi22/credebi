@@ -305,12 +305,12 @@ describe('createPostgresEntryRepository', () => {
   });
 
   it('answers with the latest day first, and the latest entered first within a day', async () => {
-    const on = (entryDate: string, createdAt: string): Entry =>
-      entry({ entryDate, createdAt: new Date(createdAt) });
-    const earlyDayLate = on('2026-09-14', '2026-09-17T00:00:00Z');
-    const lateDayEarly = on('2026-09-15', '2026-09-15T00:00:00Z');
-    const lateDayLate = on('2026-09-15', '2026-09-16T00:00:00Z');
-    const future = on('2126-01-01', '2026-09-10T00:00:00Z');
+    const on = (entryDate: string, enteredAt: string, createdAt: string): Entry =>
+      entry({ entryDate, enteredAt: new Date(enteredAt), createdAt: new Date(createdAt) });
+    const earlyDayLate = on('2026-09-14', '2026-09-17T00:00:00Z', '2026-09-10T00:00:00Z');
+    const lateDayEarly = on('2026-09-15', '2026-09-15T00:00:00Z', '2026-09-18T00:00:00Z');
+    const lateDayLate = on('2026-09-15', '2026-09-16T00:00:00Z', '2026-09-12T00:00:00Z');
+    const future = on('2126-01-01', '2026-09-10T00:00:00Z', '2026-09-19T00:00:00Z');
 
     for (const saved of [earlyDayLate, lateDayEarly, lateDayLate, future]) {
       await repository.save(ADA, saved);
@@ -577,9 +577,18 @@ describe('createPostgresEntryRepository', () => {
     });
 
     it('breaks ties on the same day by Entered at and then id, latest first', async () => {
-      const early = entry({ createdAt: new Date('2026-09-15T01:00:00Z') });
-      const late = entry({ createdAt: new Date('2026-09-15T02:00:00Z') });
-      const sameInstant = entry({ createdAt: new Date('2026-09-15T02:00:00Z') });
+      const early = entry({
+        enteredAt: new Date('2026-09-15T01:00:00Z'),
+        createdAt: new Date('2026-09-15T05:00:00Z'),
+      });
+      const late = entry({
+        enteredAt: new Date('2026-09-15T02:00:00Z'),
+        createdAt: new Date('2026-09-15T03:00:00Z'),
+      });
+      const sameInstant = entry({
+        enteredAt: new Date('2026-09-15T02:00:00Z'),
+        createdAt: new Date('2026-09-15T04:00:00Z'),
+      });
       for (const saved of [early, late, sameInstant]) {
         await repository.save(ADA, saved);
       }
@@ -720,7 +729,12 @@ describe('createPostgresEntryRepository', () => {
     const newestFirst = async (): Promise<readonly Entry[]> => found();
 
     it('continues across Entries sharing a calendar day and an entered time by id, repeating and skipping none', async () => {
-      const tied = [1, 2, 3, 4, 5].map(() => entry({ createdAt: new Date('2026-09-15T02:00:00Z') }));
+      const tied = [1, 2, 3, 4, 5].map((index) =>
+        entry({
+          enteredAt: new Date('2026-09-15T02:00:00Z'),
+          createdAt: new Date(Date.UTC(2026, 8, 15, 12 - index)),
+        }),
+      );
       const later = entry({ entryDate: '2026-09-16' });
       const earlier = entry({ entryDate: '2026-09-14' });
       for (const saved of [...tied, later, earlier]) {
@@ -752,7 +766,12 @@ describe('createPostgresEntryRepository', () => {
     });
 
     it('reads from the newest down to and including the through cursor, then says whether more follow', async () => {
-      const tied = [1, 2, 3].map(() => entry({ createdAt: new Date('2026-09-15T02:00:00Z') }));
+      const tied = [1, 2, 3].map((index) =>
+        entry({
+          enteredAt: new Date('2026-09-15T02:00:00Z'),
+          createdAt: new Date(Date.UTC(2026, 8, 15, 12 - index)),
+        }),
+      );
       const older = entry({ entryDate: '2026-09-14' });
       for (const saved of [...tied, older]) {
         await repository.save(ADA, saved);

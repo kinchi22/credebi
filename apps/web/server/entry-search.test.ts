@@ -18,6 +18,7 @@ const ENTRY = {
   ],
   total: 12500,
   createdAt: '2026-06-15T00:30:00.000Z',
+  enteredAt: '2026-06-15T00:30:00.000Z',
 } as LoggedEntry;
 
 const holding = (entries: readonly LoggedEntry[]): SearchForEntries => () =>
