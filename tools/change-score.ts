@@ -175,7 +175,6 @@ export type ModuleChange =
 
 export type ModuleRow = {
   readonly module: string;
-  readonly mutants: number;
   readonly counts: Counts;
   readonly score: number | null;
   readonly tolerated: number;
@@ -206,6 +205,7 @@ export type ChangeReport =
       readonly change: Measure;
       readonly scope: ChangeScope;
       readonly measuresSurface: boolean;
+      readonly push: boolean;
       readonly surface?: Measure;
       readonly smallSample: boolean;
       readonly untriaged: number;
@@ -220,6 +220,7 @@ export type ChangeReport =
       readonly state: 'invalid';
       readonly scope: ChangeScope;
       readonly measuresSurface: boolean;
+      readonly push: boolean;
       readonly reason: string;
       readonly elapsedMs: number | undefined;
     }
@@ -227,6 +228,7 @@ export type ChangeReport =
       readonly state: 'incomplete';
       readonly scope: ChangeScope;
       readonly measuresSurface: boolean;
+      readonly push: boolean;
       readonly reason: string;
       readonly elapsedMs: number | undefined;
     };
@@ -242,7 +244,7 @@ export type ChangeReportInput = {
   readonly diff: string;
   readonly mutate: readonly string[];
   readonly baseline?: BaselineInput;
-  readonly listing?: ModuleListing;
+  readonly push?: boolean;
   readonly elapsedMs: number | undefined;
 };
 
@@ -666,20 +668,18 @@ function readBaseline(baseline: BaselineInput, mutate: readonly string[]): Usabl
   };
 }
 
+const whyUnusable = ({ reason, detail }: Extract<UsableBaseline, { usable: false }>) => ({
+  reason,
+  ...(detail === undefined ? {} : { detail }),
+});
+
 function compareWithBaseline(
   baseline: UsableBaseline,
   head: StrykerReport,
   tolerated: ReadonlyMap<Mutant, ToleratedEntry>,
 ): Regression {
-  if (!baseline.usable) {
-    return {
-      state: 'no-baseline',
-      reason: baseline.reason,
-      ...(baseline.detail === undefined ? {} : { detail: baseline.detail }),
-    };
-  }
-  const parsed = { value: baseline.report };
-  const before = groupByIdentity(parsed.value, baseline.renames);
+  if (!baseline.usable) return { state: 'no-baseline', ...whyUnusable(baseline) };
+  const before = groupByIdentity(baseline.report, baseline.renames);
   const groups: RegressedGroup[] = [];
   let matched = 0;
   let unmatched = 0;
@@ -711,7 +711,7 @@ function compareWithBaseline(
       baselineStatuses: [...new Set(detectedBefore.map(({ status }) => status))].sort(),
       killedBy: unique(
         detectedBefore.flatMap(({ killedBy }) =>
-          killedBy.map((id) => parsed.value.testNames.get(id) ?? id),
+          killedBy.map((id) => baseline.report.testNames.get(id) ?? id),
         ),
       ),
       locations: undetected
@@ -828,7 +828,6 @@ function buildModuleReport(input: {
       const toleratedHere = mutants.filter((mutant) => tolerated.has(mutant)).length;
       return {
         module,
-        mutants: mutants.length,
         counts,
         score,
         tolerated: toleratedHere,
@@ -846,11 +845,7 @@ function buildModuleReport(input: {
       ? { state: 'no-baseline', reason: 'not-compared' }
       : usable.usable
         ? { state: 'compared', commit: usable.commit, distance: usable.distance }
-        : {
-            state: 'no-baseline',
-            reason: usable.reason,
-            ...(usable.detail === undefined ? {} : { detail: usable.detail }),
-          };
+        : { state: 'no-baseline', ...whyUnusable(usable) };
   return { target: MODULE_TARGET, listing, baseline, modules };
 }
 
@@ -858,14 +853,15 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
   const { elapsedMs } = input;
   const scope = input.scope ?? 'change';
   const measuresSurface = input.measureSurface !== false;
+  const push = input.push === true;
   const parsed = parseStrykerReport(input.report);
   if (!parsed.ok) {
-    return { state: 'incomplete', scope, measuresSurface, reason: parsed.reason, elapsedMs };
+    return { state: 'incomplete', scope, measuresSurface, push, reason: parsed.reason, elapsedMs };
   }
 
   const register = parseRegister(input.register);
   if (!register.ok) {
-    return { state: 'invalid', scope, measuresSurface, reason: register.reason, elapsedMs };
+    return { state: 'invalid', scope, measuresSurface, push, reason: register.reason, elapsedMs };
   }
   const tolerating = judgeRegister(register.value, parsed.value.files, {
     runDay: input.runDay,
@@ -873,7 +869,7 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
     wholeSurface: measuresSurface,
   });
   if (!tolerating.ok) {
-    return { state: 'invalid', scope, measuresSurface, reason: tolerating.reason, elapsedMs };
+    return { state: 'invalid', scope, measuresSurface, push, reason: tolerating.reason, elapsedMs };
   }
 
   const files: ChangedFile[] = [];
@@ -941,6 +937,7 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
     change,
     scope,
     measuresSurface,
+    push,
     ...(measuresSurface ? { surface: measure([...parsed.value.files.values()].flat()) } : {}),
     smallSample: change.mutants > 0 && scoredOf(change.counts) < SMALL_SAMPLE,
     register: tolerating.value.summary,
@@ -957,7 +954,7 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
             mutate: input.mutate,
             diff: input.diff,
             usable,
-            listing: input.listing ?? 'whole',
+            listing: push ? 'whole' : 'changed',
           }),
         }
       : {}),
@@ -1188,15 +1185,15 @@ const renderModuleSection = (report: ChangeReport): readonly string[] => {
 };
 
 export function renderChangeReport(report: ChangeReport): string {
-  const name = SCORE_NAME[report.scope];
-  const heading = `## ${name}`;
+  const name = report.push ? 'whole-surface score' : SCORE_NAME[report.scope];
+  const heading = report.push ? '## Whole-surface score' : `## ${name}`;
   const elapsed = `Elapsed: ${formatElapsed(report.elapsedMs)}.`;
 
   if (report.state === 'invalid') {
     return [
       heading,
       '',
-      `**Invalid:** ${report.reason}. There is no ${name}${report.measuresSurface ? ' and no whole-surface score' : ''} for this run, and the step fails.`,
+      `**Invalid:** ${report.reason}. There is no ${name}${report.measuresSurface && !report.push ? ' and no whole-surface score' : ''} for this run, and the step fails.`,
       '',
       elapsed,
       '',
@@ -1208,7 +1205,7 @@ export function renderChangeReport(report: ChangeReport): string {
     return [
       heading,
       '',
-      `**Incomplete:** ${report.reason}. There is no ${name}${report.measuresSurface ? ' and no whole-surface score' : ''} for this run.`,
+      `**Incomplete:** ${report.reason}. There is no ${name}${report.measuresSurface && !report.push ? ' and no whole-surface score' : ''} for this run.`,
       '',
       elapsed,
       '',
@@ -1222,6 +1219,18 @@ export function renderChangeReport(report: ChangeReport): string {
     measured.score === null
       ? `**Whole-surface score:** not applicable: the surface holds no mutant.`
       : `**Whole-surface score:** ${percent(measured.score)} of ${String(measured.mutants)} mutants, the floor that fails below the break threshold.`;
+
+  if (report.push) {
+    return [
+      heading,
+      '',
+      ...(surface === undefined ? [] : [surfaceLine(surface), '']),
+      ...renderRegister(report.register),
+      elapsed,
+      '',
+      ...renderModuleSection(report),
+    ].join('\n');
+  }
 
   const lines = [
     heading,
@@ -1497,7 +1506,7 @@ if (import.meta.main) {
     runDay: new Date().toISOString().slice(0, 10),
     diff,
     mutate: stryker.mutate,
-    listing: isPullRequest ? 'changed' : 'whole',
+    push: !isPullRequest,
     ...(isPullRequest ? { baseline: await findBaseline() } : {}),
     elapsedMs: Number.isFinite(startedAt) && startedAt > 0 ? Date.now() - startedAt * 1000 : undefined,
   });

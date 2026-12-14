@@ -101,6 +101,7 @@ const measure = async (): Promise<{ readonly report: ChangeReport; readonly stry
           state: 'incomplete',
           scope: plan.scope,
           measuresSurface: false,
+          push: false,
           reason: `Stryker failed with exit status ${String(status)}`,
           elapsedMs: elapsedMs(),
         },

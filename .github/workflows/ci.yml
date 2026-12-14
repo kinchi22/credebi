@@ -186,12 +186,15 @@ jobs:
           name: mutation-report
           path: reports/mutation
           if-no-files-found: warn
-      # The baseline later comparisons read: main's Stryker JSON report alone.
+      # The baseline later comparisons read, main's Stryker JSON report, kept
+      # with the change report whose JSON holds the Module results.
       - uses: actions/upload-artifact@v7.0.2
         if: always() && github.event_name == 'push'
         with:
           name: mutation-json
-          path: reports/mutation/mutation.json
+          path: |
+            reports/mutation/mutation.json
+            reports/mutation/change-report.json
           retention-days: 90
           if-no-files-found: warn
 

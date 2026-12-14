@@ -2035,11 +2035,17 @@ describe('the regression against the Baseline', () => {
       compare(head, baselineOf({ [OLD]: [at('Killed', 5)] }), { diff: created(OLD, 6) }),
     );
 
-    expect({ ...withBaseline, regression: undefined, modules: undefined }).toEqual({
-      ...without,
+    const withoutBaselineFields = (report: typeof withBaseline) => ({
+      ...report,
       regression: undefined,
-      modules: undefined,
+      modules: report.modules && {
+        ...report.modules,
+        baseline: undefined,
+        modules: report.modules.modules.map((row) => ({ ...row, change: undefined })),
+      },
     });
+
+    expect(withoutBaselineFields(withBaseline)).toEqual(withoutBaselineFields(without));
   });
 });
 
@@ -2196,29 +2202,29 @@ describe('the Module score', () => {
   const SERVER = 'apps/web/server/session.ts';
   const COMPONENTS = 'apps/web/components/entry/amount.ts';
 
-  const modulesOf = (
-    files: Record<string, readonly Mutant[]>,
-    rest: {
-      readonly diff?: string;
-      readonly baseline?: BaselineInput;
-      readonly register?: string;
-      readonly listing?: 'changed' | 'whole';
-    } = {},
-  ) => {
-    const report = complete(
-      buildChangeReport({
-        register: rest.register ?? '[]',
-        runDay: RUN_DAY,
-        report: strykerReport(files),
-        diff: rest.diff ?? '',
-        mutate: MUTATE,
-        ...(rest.baseline === undefined ? {} : { baseline: rest.baseline }),
-        ...(rest.listing === undefined ? {} : { listing: rest.listing }),
-        elapsedMs: 1,
-      }),
-    );
-    if (report.modules === undefined) throw new Error('expected a Module report');
-    return report.modules;
+  type Rest = {
+    readonly diff?: string;
+    readonly baseline?: BaselineInput;
+    readonly register?: string;
+    readonly push?: boolean;
+  };
+
+  const reportOf = (files: Record<string, readonly Mutant[]>, rest: Rest = {}): ChangeReport =>
+    buildChangeReport({
+      register: rest.register ?? '[]',
+      runDay: RUN_DAY,
+      report: strykerReport(files),
+      diff: rest.diff ?? '',
+      mutate: MUTATE,
+      ...(rest.baseline === undefined ? {} : { baseline: rest.baseline }),
+      ...(rest.push === undefined ? {} : { push: rest.push }),
+      elapsedMs: 1,
+    });
+
+  const modulesOf = (files: Record<string, readonly Mutant[]>, rest: Rest = {}) => {
+    const { modules } = complete(reportOf(files, rest));
+    if (modules === undefined) throw new Error('expected a Module report');
+    return modules;
   };
 
   const row = (modules: ReturnType<typeof modulesOf>, name: string) => {
@@ -2230,19 +2236,8 @@ describe('the Module score', () => {
   const names = (modules: ReturnType<typeof modulesOf>): readonly string[] =>
     modules.modules.map(({ module }) => module);
 
-  const markdownOf = (...args: Parameters<typeof modulesOf>): string =>
-    renderChangeReport(
-      buildChangeReport({
-        register: args[1]?.register ?? '[]',
-        runDay: RUN_DAY,
-        report: strykerReport(args[0]),
-        diff: args[1]?.diff ?? '',
-        mutate: MUTATE,
-        ...(args[1]?.baseline === undefined ? {} : { baseline: args[1].baseline }),
-        ...(args[1]?.listing === undefined ? {} : { listing: args[1].listing }),
-        elapsedMs: 1,
-      }),
-    );
+  const markdownOf = (files: Record<string, readonly Mutant[]>, rest: Rest = {}): string =>
+    renderChangeReport(reportOf(files, rest));
 
   describe('grouping', () => {
     it('makes one Module of each layer of each feature of the core package', () => {
@@ -2258,7 +2253,7 @@ describe('the Module score', () => {
         'core/entries/domain',
         'core/settings/domain',
       ]);
-      expect(row(modules, 'core/entries/domain').mutants).toBe(2);
+      expect(row(modules, 'core/entries/domain').counts.killed).toBe(2);
     });
 
     it('makes one Module of each other root of the surface whole', () => {
@@ -2277,8 +2272,8 @@ describe('the Module score', () => {
         'packages/contracts/src',
         'packages/ui/src',
       ]);
-      expect(row(modules, 'packages/contracts/src').mutants).toBe(2);
-      expect(row(modules, 'apps/web/server').mutants).toBe(2);
+      expect(row(modules, 'packages/contracts/src').counts.killed).toBe(2);
+      expect(row(modules, 'apps/web/server').counts.killed).toBe(2);
     });
 
     it('turns a new feature directory into a Module with no configuration', () => {
@@ -2320,7 +2315,6 @@ describe('the Module score', () => {
 
       expect(row(modules, 'core/entries/domain')).toMatchObject({
         counts: { killed: 60, timeout: 10, survived: 4, noCoverage: 1, errors: 5, ignored: 7 },
-        mutants: 87,
         score: 93.33,
         smallSample: false,
         belowTarget: false,
@@ -2498,8 +2492,8 @@ describe('the Module score', () => {
       [UI]: many(1, 'Killed'),
     };
 
-    const changedOf = (diff: string, listing: 'changed' | 'whole' = 'changed'): readonly string[] =>
-      modulesOf(files, { diff, listing })
+    const changedOf = (diff: string, push = false): readonly string[] =>
+      modulesOf(files, { diff, push })
         .modules.filter(({ changed }) => changed)
         .map(({ module }) => module);
 
@@ -2529,7 +2523,7 @@ describe('the Module score', () => {
     });
 
     it('opens the changed Modules and collapses every other', () => {
-      const markdown = markdownOf(files, { diff: modified(SETTINGS_DOMAIN, [1, 1]), listing: 'changed' });
+      const markdown = markdownOf(files, { diff: modified(SETTINGS_DOMAIN, [1, 1]) });
       const changed = markdown.indexOf('### Changed Modules');
       const others = markdown.indexOf('<summary>Other Modules (2)</summary>');
 
@@ -2543,14 +2537,14 @@ describe('the Module score', () => {
     });
 
     it('says so when no changed Module holds a mutant', () => {
-      const markdown = markdownOf(files, { diff: modified('docs/GLOSSARY.md', [1, 1]), listing: 'changed' });
+      const markdown = markdownOf(files, { diff: modified('docs/GLOSSARY.md', [1, 1]) });
 
       expect(markdown).toContain('No Module this change touches holds a mutant.');
       expect(markdown).toContain('<summary>Other Modules (3)</summary>');
     });
 
     it('shows the whole table, collapsing nothing, on a push to main', () => {
-      const markdown = markdownOf(files, { diff: '', listing: 'whole' });
+      const markdown = markdownOf(files, { push: true });
 
       expect(markdown).toContain('### All Modules');
       expect(markdown).not.toContain('<details>');
@@ -2565,7 +2559,7 @@ describe('the Module score', () => {
         report: strykerReport(files),
         diff: '',
         mutate: MUTATE,
-        listing: 'whole',
+        push: true,
         elapsedMs: 1,
       });
 
@@ -2573,10 +2567,44 @@ describe('the Module score', () => {
         modules: {
           target: 90,
           modules: expect.arrayContaining([
-            expect.objectContaining({ module: 'core/entries/domain', mutants: 1 }),
+            expect.objectContaining({ module: 'core/entries/domain', counts: expect.objectContaining({ killed: 1 }) as unknown }),
           ]) as unknown,
         },
       });
+    });
+  });
+
+  describe('a push to main', () => {
+    const files = { [SETTINGS_DOMAIN]: [...many(10, 'Killed'), ...many(10, 'Survived')] };
+
+    it('speaks of no pull request and states no Change score', () => {
+      const markdown = markdownOf(files, { push: true });
+
+      expect(markdown).not.toMatch(/pull request/i);
+      expect(markdown).not.toContain('Change score');
+      expect(markdown).not.toContain('Regressed');
+      expect(markdown).toContain('**Whole-surface score:** 50.00% of 20 mutants');
+    });
+
+    it('still reports the register and the whole Module table', () => {
+      const markdown = markdownOf(files, { push: true });
+
+      expect(markdown).toContain('### Register of tolerated mutants');
+      expect(markdown).toContain('### All Modules');
+    });
+
+    it('names no Change score when the run is incomplete or invalid', () => {
+      const incomplete = renderChangeReport(buildChangeReport({ ...NO_TOLERANCE, report: undefined, diff: '', mutate: MUTATE, push: true, elapsedMs: 1 }));
+      const invalid = renderChangeReport(buildChangeReport({ register: '{', runDay: RUN_DAY, report: strykerReport(files), diff: '', mutate: MUTATE, push: true, elapsedMs: 1 }));
+
+      for (const markdown of [incomplete, invalid]) {
+        expect(markdown).not.toContain('Change score');
+        expect(markdown).toContain('There is no whole-surface score for this run');
+      }
+    });
+
+    it('leaves the pull request report with its Change score', () => {
+      expect(markdownOf(files)).toContain('**Change score:**');
     });
   });
 
