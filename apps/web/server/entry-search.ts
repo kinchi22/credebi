@@ -2,7 +2,7 @@ import {
   parseSearchQuery,
   searchCriteriaSchema,
   type PagedListEnd,
-  type PostedEntry,
+  type LoggedEntry,
   type SearchCriteriaInput,
   type SearchPageOutput,
   type SearchQuery,
@@ -16,7 +16,7 @@ export type EntrySearchAnswer =
   | {
       readonly outcome: 'answered';
       readonly criteria: SearchCriteriaInput;
-      readonly entries: readonly PostedEntry[];
+      readonly entries: readonly LoggedEntry[];
       readonly end: PagedListEnd;
     }
   | { readonly outcome: 'refused'; readonly criteria: SearchCriteriaInput };

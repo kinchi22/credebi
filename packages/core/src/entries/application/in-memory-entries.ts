@@ -146,7 +146,7 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
         .toSorted(
           (first, second) =>
             second.entryDate.localeCompare(first.entryDate) ||
-            second.createdAt.getTime() - first.createdAt.getTime() ||
+            second.enteredAt.getTime() - first.enteredAt.getTime() ||
             second.id.localeCompare(first.id),
         );
       if (window === undefined) {
@@ -156,7 +156,7 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
         ok(
           windowOf(newestFirst, window, (entry, cursor: SearchCursor) =>
             entry.entryDate.localeCompare(cursor.entryDate) ||
-            entry.createdAt.getTime() - cursor.createdAt.getTime() ||
+            entry.enteredAt.getTime() - cursor.enteredAt.getTime() ||
             entry.id.localeCompare(cursor.id),
           ),
         ),

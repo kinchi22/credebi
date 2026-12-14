@@ -67,6 +67,7 @@ const CASE_IDS = [
   'multilingual-text',
   'duplicate-titles-and-days',
   'ordering',
+  'corrected-entry-ordering',
   'sparse-time-series',
 ];
 
@@ -172,7 +173,7 @@ describe('the Edge Cases books', () => {
       const entries = entriesOf(undefined);
       const reversals = entries.filter(isReversal);
 
-      expect(reversals).toHaveLength(7);
+      expect(reversals).toHaveLength(9);
       for (const reversal of reversals) {
         const reversed = must(
           entries.find((entry) => entry.id === reversal.reverses),
@@ -187,7 +188,7 @@ describe('the Edge Cases books', () => {
         );
         expect(reversal.enteredAt.getTime()).toBeGreaterThan(reversed.enteredAt.getTime());
       }
-      expect(new Set(reversals.map((reversal) => reversal.reverses)).size).toBe(7);
+      expect(new Set(reversals.map((reversal) => reversal.reverses)).size).toBe(9);
     });
 
     it('record each Correction as the Reversal and the replacement that share its moment, the replacement keeping the Entered at of the first Entry', () => {
@@ -198,7 +199,7 @@ describe('the Edge Cases books', () => {
       const { entries } = shared.books;
       const byId = (id: EntryId): Entry => must(entries.find((entry) => entry.id === id), `the Entry ${id}`);
 
-      expect(shared.corrections).toHaveLength(5);
+      expect(shared.corrections).toHaveLength(7);
       for (const { reversal, replacement } of shared.corrections) {
         const reversing = byId(reversal);
         const replacing = byId(replacement);
@@ -264,9 +265,9 @@ describe('the Edge Cases books', () => {
     });
 
     it('print every Case with its Seed User, Accounts, Entries, days and expected results', () => {
-      const text = formatCatalog([['edge', 1]], [caseOf('leap-day')], 'Header');
+      const text = formatCatalog([['edge', 2]], [caseOf('leap-day')], 'Header');
 
-      expect(text).toContain('Scenarios\n  edge (version 1)\n\nHeader\n\nleap-day');
+      expect(text).toContain('Scenarios\n  edge (version 2)\n\nHeader\n\nleap-day');
       expect(text).toContain('Seed User: seed-edge-en');
       expect(text).toContain('Days: 2024-02-27, 2024-02-28, 2024-02-29, 2024-03-01');
       expect(text).toContain('2024-02-29 "Lunch on the leap day": debit Test spending 20, credit Test wallet 20');
