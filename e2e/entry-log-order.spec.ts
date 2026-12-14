@@ -30,6 +30,13 @@ async function changeDay(page: Page, memo: string, day: string): Promise<void> {
   await expect(listedEntry(page, memo)).toContainText(day);
 }
 
+async function changeMemo(page: Page, from: string, to: string): Promise<void> {
+  const dialog = await openEditEntry(listedEntry(page, from));
+  await dialog.getByLabel('Memo').fill(to);
+  await saveEdit(dialog);
+  await expect(listedEntry(page, to)).toHaveCount(1);
+}
+
 test('lists an Entry posted on a past calendar day above an Entry posted earlier on a later day in the Entry log', async ({ page }) => {
   const run = randomUUID();
   const onLaterDay = `Later day ${run}`;
@@ -119,4 +126,104 @@ test('orders Entry search results on the same calendar day with the later-posted
   await search(page, { memo: run });
 
   await expectResultOrder(page, [third, second, first]);
+});
+
+test('keeps an edited Entry below one entered later on the same calendar day in Entry search, after a reload too', async ({ page }) => {
+  test.slow();
+  const run = randomUUID();
+  const earlier = `Earlier ${run}`;
+  const later = `Later ${run}`;
+  const edited = `Earlier edited ${run}`;
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postEntries(page, [posted(earlier, LATER_DAY), posted(later, LATER_DAY)]);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+  await expectResultOrder(page, [later, earlier]);
+
+  await changeMemo(page, earlier, edited);
+
+  await expectResultOrder(page, [later, edited]);
+  await page.reload();
+  await expectResultOrder(page, [later, edited]);
+});
+
+test('keeps an Entry in place in Entry search when it is edited twice', async ({ page }) => {
+  test.slow();
+  const run = randomUUID();
+  const first = `First ${run}`;
+  const second = `Second ${run}`;
+  const third = `Third ${run}`;
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postEntries(page, [posted(first, LATER_DAY), posted(second, LATER_DAY), posted(third, LATER_DAY)]);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+
+  await changeMemo(page, second, `Second once ${run}`);
+  await expectResultOrder(page, [third, `Second once ${run}`, first]);
+  await changeMemo(page, `Second once ${run}`, `Second twice ${run}`);
+
+  await expectResultOrder(page, [third, `Second twice ${run}`, first]);
+  await page.reload();
+  await expectResultOrder(page, [third, `Second twice ${run}`, first]);
+});
+
+test('places an Entry whose calendar day changes among the new day\'s Entries by when it was entered in Entry search', async ({ page }) => {
+  test.slow();
+  const run = randomUUID();
+  const moved = `Moved ${run}`;
+  const sameDayFirst = `Same day first ${run}`;
+  const sameDaySecond = `Same day second ${run}`;
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postEntries(page, [posted(moved, EARLIER_DAY), posted(sameDayFirst, LATER_DAY), posted(sameDaySecond, LATER_DAY)]);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+
+  await changeDay(page, moved, LATER_DAY);
+
+  await expectResultOrder(page, [sameDaySecond, sameDayFirst, moved]);
+  await page.reload();
+  await expectResultOrder(page, [sameDaySecond, sameDayFirst, moved]);
+});
+
+test('lists a newly posted Entry above an edited one on the same calendar day in Entry search', async ({ page }) => {
+  test.slow();
+  const run = randomUUID();
+  const older = `Older ${run}`;
+  const edited = `Older edited ${run}`;
+  const newest = `Newest ${run}`;
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postEntries(page, [posted(older, LATER_DAY)]);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+  await changeMemo(page, older, edited);
+
+  await postEntries(page, [posted(newest, LATER_DAY)]);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+
+  await expectResultOrder(page, [newest, edited]);
+});
+
+test('removes an edited Entry from Entry search when it stops matching and lists it in its place when it matches again', async ({ page }) => {
+  test.slow();
+  const run = randomUUID();
+  const earlier = `Earlier ${run}`;
+  const later = `Later ${run}`;
+  const unmatched = `Unmatched ${randomUUID()}`;
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postEntries(page, [posted(earlier, LATER_DAY), posted(later, LATER_DAY)]);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+
+  const dialog = await openEditEntry(listedEntry(page, earlier));
+  await dialog.getByLabel('Memo').fill(unmatched);
+  await saveEdit(dialog);
+  await expectResultOrder(page, [later]);
+
+  await page.goto('/entries');
+  await changeMemo(page, unmatched, `Earlier again ${run}`);
+  await page.goto(SEARCH);
+  await search(page, { memo: run });
+
+  await expectResultOrder(page, [later, `Earlier again ${run}`]);
 });
