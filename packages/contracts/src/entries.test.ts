@@ -1180,7 +1180,7 @@ describe('entryLogSchema', () => {
 });
 
 describe('searchPageInputSchema', () => {
-  const cursor = { entryDate: '2026-09-14', createdAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+  const cursor = { entryDate: '2026-09-14', enteredAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
 
   it('accepts the Search criteria alone, with a cursor to continue after, or with one to reread through', () => {
     expect(searchPageInputSchema.parse({ memo: 'rent' })).toEqual({ memo: 'rent' });
@@ -1212,7 +1212,7 @@ describe('searchPageInputSchema', () => {
 });
 
 describe('searchCursorSchema', () => {
-  const cursor = { entryDate: '2026-09-14', createdAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
+  const cursor = { entryDate: '2026-09-14', enteredAt: '2026-09-14T00:00:00.000Z', id: ENTRY_ID };
 
   it('accepts a calendar day, an instant and an Entry id', () => {
     expect(searchCursorSchema.parse(cursor)).toEqual(cursor);
@@ -1220,9 +1220,9 @@ describe('searchCursorSchema', () => {
 
   it.each([
     ['a day that is not a calendar day', { ...cursor, entryDate: '2026-02-30' }],
-    ['an instant that is not one', { ...cursor, createdAt: 'yesterday' }],
+    ['an instant that is not one', { ...cursor, enteredAt: 'yesterday' }],
     ['an id that is not an Entry id', { ...cursor, id: 'x' }],
-    ['no day', { createdAt: cursor.createdAt, id: cursor.id }],
+    ['no day', { enteredAt: cursor.enteredAt, id: cursor.id }],
   ])('refuses %s', (_name, input) => {
     expect(searchCursorSchema.safeParse(input).success).toBe(false);
   });

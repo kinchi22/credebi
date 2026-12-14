@@ -65,7 +65,7 @@ function entry(n: number, entryDate: string, memo = ''): Entry {
 
 const cursorOf = (found: Entry | undefined): SearchCursor => ({
   entryDate: found?.entryDate ?? '',
-  createdAt: found?.createdAt ?? new Date(0),
+  enteredAt: found?.enteredAt ?? new Date(0),
   id: found?.id ?? ('' as EntryId),
 });
 

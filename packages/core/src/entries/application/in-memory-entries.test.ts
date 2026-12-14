@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isOk, type AccountId, type EntryId, type Money, type UserId } from '@repo/contracts';
 import { makeEntry, type Entry } from '../domain/entry';
 import { makeReversal } from '../domain/reversal';
+import { type SearchWindow } from '../domain/entry-log';
 import { type EntryRepository } from '../ports/entry-repository';
 import { inMemoryEntries } from './in-memory-entries';
 
@@ -207,5 +208,54 @@ describe('inMemoryEntries entryLog', () => {
     });
 
     expect(isOk(log) && log.value.entries).toEqual([]);
+  });
+});
+
+async function searched(
+  entries: EntryRepository,
+  userId: UserId,
+  window?: SearchWindow,
+): Promise<number[]> {
+  const found = await entries.search(userId, {}, window);
+  return isOk(found) ? found.value.entries.map((entry) => Number(entry.id.slice(-12))) : [];
+}
+
+describe('inMemoryEntries search', () => {
+  it('lists the latest day first, then by Entered at whatever the created time, then by larger id', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(1, '2026-10-01T10:00:00.000Z', '2026-06-15', '2026-10-05T00:00:00.000Z'));
+    await entries.save(ADA, stamped(2, '2026-10-01T12:00:00.000Z', '2026-06-15', '2026-10-02T00:00:00.000Z'));
+    await entries.save(ADA, stamped(3, '2026-10-01T12:00:00.000Z', '2026-06-15', '2026-10-02T00:00:00.000Z'));
+    await entries.save(ADA, stamped(4, '2026-09-01T00:00:00.000Z', '2026-06-16'));
+    await entries.save(GRACE, stamped(5, '2026-12-01T00:00:00.000Z', '2026-06-16'));
+
+    expect(await searched(entries, ADA)).toEqual([4, 3, 2, 1]);
+  });
+
+  it('continues after a cursor by Entered at, repeating and skipping none', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(1, '2026-10-01T10:00:00.000Z', '2026-06-15', '2026-10-05T00:00:00.000Z'));
+    await entries.save(ADA, stamped(2, '2026-10-01T12:00:00.000Z', '2026-06-15', '2026-10-02T00:00:00.000Z'));
+    await entries.save(ADA, stamped(3, '2026-10-01T11:00:00.000Z', '2026-06-15', '2026-10-03T00:00:00.000Z'));
+
+    const after = { entryDate: '2026-06-15', enteredAt: new Date('2026-10-01T12:00:00.000Z'), id: spent(2, 100).id };
+
+    expect(await searched(entries, ADA, { after, count: 10 })).toEqual([3, 1]);
+  });
+
+  it('continues through Entries tied on Entered at by larger id first, whatever their created times', async () => {
+    const { entries } = inMemoryEntries();
+    const at = '2026-10-01T12:00:00.000Z';
+    await entries.save(ADA, stamped(1, at, '2026-06-15', '2026-10-03T00:00:00.000Z'));
+    await entries.save(ADA, stamped(2, at, '2026-06-15', '2026-10-02T00:00:00.000Z'));
+    await entries.save(ADA, stamped(3, at, '2026-06-15', '2026-10-01T00:00:00.000Z'));
+
+    const after = { entryDate: '2026-06-15', enteredAt: new Date(at), id: spent(3, 100).id };
+    const next = await searched(entries, ADA, { after, count: 1 });
+
+    expect(next).toEqual([2]);
+    expect(
+      await searched(entries, ADA, { after: { ...after, id: spent(2, 100).id }, count: 10 }),
+    ).toEqual([1]);
   });
 });

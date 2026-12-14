@@ -304,13 +304,13 @@ describe('createPostgresEntryRepository', () => {
     expect((await found())[0]?.total).toBe(Number.MAX_SAFE_INTEGER);
   });
 
-  it('answers with the latest day first, and the latest created first within a day', async () => {
-    const on = (entryDate: string, createdAt: string): Entry =>
-      entry({ entryDate, createdAt: new Date(createdAt) });
-    const earlyDayLate = on('2026-09-14', '2026-09-17T00:00:00Z');
-    const lateDayEarly = on('2026-09-15', '2026-09-15T00:00:00Z');
-    const lateDayLate = on('2026-09-15', '2026-09-16T00:00:00Z');
-    const future = on('2126-01-01', '2026-09-10T00:00:00Z');
+  it('answers with the latest day first, and the latest entered first within a day', async () => {
+    const on = (entryDate: string, enteredAt: string, createdAt: string): Entry =>
+      entry({ entryDate, enteredAt: new Date(enteredAt), createdAt: new Date(createdAt) });
+    const earlyDayLate = on('2026-09-14', '2026-09-17T00:00:00Z', '2026-09-10T00:00:00Z');
+    const lateDayEarly = on('2026-09-15', '2026-09-15T00:00:00Z', '2026-09-18T00:00:00Z');
+    const lateDayLate = on('2026-09-15', '2026-09-16T00:00:00Z', '2026-09-12T00:00:00Z');
+    const future = on('2126-01-01', '2026-09-10T00:00:00Z', '2026-09-19T00:00:00Z');
 
     for (const saved of [earlyDayLate, lateDayEarly, lateDayLate, future]) {
       await repository.save(ADA, saved);
@@ -535,11 +535,11 @@ describe('createPostgresEntryRepository', () => {
     it('does not change the order of search', async () => {
       const backdatedLate = entry({
         entryDate: '2026-09-01',
-        createdAt: new Date('2026-09-20T00:00:00Z'),
+        enteredAt: new Date('2026-09-20T00:00:00Z'),
       });
       const recentEarly = entry({
         entryDate: '2026-09-15',
-        createdAt: new Date('2026-09-10T00:00:00Z'),
+        enteredAt: new Date('2026-09-10T00:00:00Z'),
       });
       await repository.save(ADA, backdatedLate);
       await repository.save(ADA, recentEarly);
@@ -576,16 +576,65 @@ describe('createPostgresEntryRepository', () => {
       expect(two.map((read) => read.entryDate)).toEqual(['2026-09-04', '2026-09-03']);
     });
 
-    it('breaks ties on the same day by created time and then id, latest first', async () => {
-      const early = entry({ createdAt: new Date('2026-09-15T01:00:00Z') });
-      const late = entry({ createdAt: new Date('2026-09-15T02:00:00Z') });
-      const sameInstant = entry({ createdAt: new Date('2026-09-15T02:00:00Z') });
+    it('breaks ties on the same day by Entered at and then id, latest first', async () => {
+      const early = entry({
+        enteredAt: new Date('2026-09-15T01:00:00Z'),
+        createdAt: new Date('2026-09-15T05:00:00Z'),
+      });
+      const late = entry({
+        enteredAt: new Date('2026-09-15T02:00:00Z'),
+        createdAt: new Date('2026-09-15T03:00:00Z'),
+      });
+      const sameInstant = entry({
+        enteredAt: new Date('2026-09-15T02:00:00Z'),
+        createdAt: new Date('2026-09-15T04:00:00Z'),
+      });
       for (const saved of [early, late, sameInstant]) {
         await repository.save(ADA, saved);
       }
 
       expect((await limited(3)).map((read) => read.id)).toEqual([sameInstant.id, late.id, early.id]);
       expect((await limited(2)).map((read) => read.id)).toEqual([sameInstant.id, late.id]);
+    });
+
+    it('keeps an edited Entry in its place among the same day, whatever its created time', async () => {
+      const earlier = entry({ enteredAt: new Date('2026-09-15T01:00:00Z'), createdAt: new Date('2026-09-15T01:00:00Z') });
+      const later = entry({ enteredAt: new Date('2026-09-15T02:00:00Z'), createdAt: new Date('2026-09-15T02:00:00Z') });
+      const replacement = entry({
+        memo: 'Corrected',
+        enteredAt: earlier.enteredAt,
+        createdAt: new Date('2026-09-15T09:00:00Z'),
+      });
+      await repository.save(ADA, earlier);
+      await repository.save(ADA, later);
+      await repository.saveReversal(ADA, reversalOf(earlier));
+      await repository.save(ADA, replacement);
+
+      expect((await limited(5)).map((read) => read.id)).toEqual([later.id, replacement.id]);
+    });
+
+    it('lands an Entry moved to another day by its Entered at among that day', async () => {
+      const resident = entry({ entryDate: '2026-09-16', enteredAt: new Date('2026-09-16T05:00:00Z'), createdAt: new Date('2026-09-16T05:00:00Z') });
+      const moved = entry({
+        entryDate: '2026-09-16',
+        enteredAt: new Date('2026-09-15T01:00:00Z'),
+        createdAt: new Date('2026-09-17T00:00:00Z'),
+      });
+      await repository.save(ADA, resident);
+      await repository.save(ADA, moved);
+
+      expect((await limited(5)).map((read) => read.id)).toEqual([resident.id, moved.id]);
+    });
+
+    it('cuts the limit at the Entries the Entered-at order puts last', async () => {
+      const first = entry({ enteredAt: new Date('2026-09-15T03:00:00Z'), createdAt: new Date('2026-09-15T01:00:00Z') });
+      const second = entry({ enteredAt: new Date('2026-09-15T02:00:00Z'), createdAt: new Date('2026-09-15T02:00:00Z') });
+      const third = entry({ enteredAt: new Date('2026-09-15T01:00:00Z'), createdAt: new Date('2026-09-15T03:00:00Z') });
+      for (const saved of [third, first, second]) {
+        await repository.save(ADA, saved);
+      }
+
+      expect((await limited(2)).map((read) => read.id)).toEqual([first.id, second.id]);
     });
 
     it('applies the User scope before the limit', async () => {
@@ -663,7 +712,7 @@ describe('createPostgresEntryRepository', () => {
   describe('search by cursor', () => {
     const cursorOf = (read: Entry) => ({
       entryDate: read.entryDate,
-      createdAt: read.createdAt,
+      enteredAt: read.enteredAt,
       id: read.id,
     });
     const searched = async (
@@ -679,8 +728,13 @@ describe('createPostgresEntryRepository', () => {
     };
     const newestFirst = async (): Promise<readonly Entry[]> => found();
 
-    it('continues across Entries sharing a calendar day and a created time by id, repeating and skipping none', async () => {
-      const tied = [1, 2, 3, 4, 5].map(() => entry({ createdAt: new Date('2026-09-15T02:00:00Z') }));
+    it('continues across Entries sharing a calendar day and an entered time by id, repeating and skipping none', async () => {
+      const tied = [1, 2, 3, 4, 5].map((index) =>
+        entry({
+          enteredAt: new Date('2026-09-15T02:00:00Z'),
+          createdAt: new Date(Date.UTC(2026, 8, 15, 12 - index)),
+        }),
+      );
       const later = entry({ entryDate: '2026-09-16' });
       const earlier = entry({ entryDate: '2026-09-14' });
       for (const saved of [...tied, later, earlier]) {
@@ -712,7 +766,12 @@ describe('createPostgresEntryRepository', () => {
     });
 
     it('reads from the newest down to and including the through cursor, then says whether more follow', async () => {
-      const tied = [1, 2, 3].map(() => entry({ createdAt: new Date('2026-09-15T02:00:00Z') }));
+      const tied = [1, 2, 3].map((index) =>
+        entry({
+          enteredAt: new Date('2026-09-15T02:00:00Z'),
+          createdAt: new Date(Date.UTC(2026, 8, 15, 12 - index)),
+        }),
+      );
       const older = entry({ entryDate: '2026-09-14' });
       for (const saved of [...tied, older]) {
         await repository.save(ADA, saved);

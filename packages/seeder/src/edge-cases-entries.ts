@@ -159,6 +159,40 @@ export const DUPLICATE_TITLES_AND_DAYS: SharedCase = {
   },
 };
 
+export const CORRECTED_ENTRY_ORDERING: SharedCase = {
+  id: 'corrected-entry-ordering',
+  purpose:
+    'Entry search orders a day by Entered at, so an Entry corrected on a day that holds a later-entered one stays below it, and an Entry corrected onto another day lands among that day by its Entered at, not at the top.',
+  build: ({ book, text, common: { wallet } }) => {
+    const spending = book.account('expense', text('correctedOrderSpending'));
+    const early = text('correctedOrderEarly');
+    const late = text('correctedOrderLate');
+    const moved = text('correctedOrderMoved');
+    const earlyEntry = book.move('2025-06-10', early, spending, wallet, 1, { enteredAt: instant('2025-06-10', '09:00') });
+    book.move('2025-06-10', late, spending, wallet, 2, { enteredAt: instant('2025-06-10', '15:00') });
+    const movedEntry = book.move('2025-06-09', moved, spending, wallet, 3, { enteredAt: instant('2025-06-09', '07:00') });
+    book.correct(earlyEntry, { lines: [debit(spending, 4), credit(wallet, 4)] }, instant('2025-06-12'));
+    book.correct(
+      movedEntry,
+      { date: '2025-06-10', lines: [debit(spending, 5), credit(wallet, 5)] },
+      instant('2025-06-13'),
+    );
+    return [
+      {
+        kind: 'search',
+        from: '2025-06-01',
+        to: '2025-06-30',
+        account: spending,
+        entries: [
+          { date: '2025-06-10', title: late, total: 2 },
+          { date: '2025-06-10', title: early, total: 4 },
+          { date: '2025-06-10', title: moved, total: 5 },
+        ],
+      },
+    ];
+  },
+};
+
 export const ORDERING: SharedCase = {
   id: 'ordering',
   purpose: 'Entry search lists the latest day first whatever order the Entries were entered in.',

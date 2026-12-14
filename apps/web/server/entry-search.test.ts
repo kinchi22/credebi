@@ -1,4 +1,4 @@
-import { domainError, type PostedEntry, type SearchCriteriaInput } from '@repo/contracts';
+import { domainError, type LoggedEntry, type SearchCriteriaInput } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { toTrpcError } from './domain-error';
 import { answerDefaultRangeSearch, answerEntrySearch, type SearchForEntries } from './entry-search';
@@ -18,9 +18,10 @@ const ENTRY = {
   ],
   total: 12500,
   createdAt: '2026-06-15T00:30:00.000Z',
-} as PostedEntry;
+  enteredAt: '2026-06-15T00:30:00.000Z',
+} as LoggedEntry;
 
-const holding = (entries: readonly PostedEntry[]): SearchForEntries => () =>
+const holding = (entries: readonly LoggedEntry[]): SearchForEntries => () =>
   Promise.resolve({ entries: [...entries], end: 'end' });
 
 const refusing = (code: Parameters<typeof domainError>[0]): SearchForEntries => () =>

@@ -338,7 +338,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       const readSearch = (after: SQL | undefined, limit?: number) =>
         readEntries(
           and(matches(userId, criteria), after),
-          [desc(schema.entries.entryDate), desc(schema.entries.createdAt), desc(schema.entries.id)],
+          [desc(schema.entries.entryDate), desc(schema.entries.enteredAt), desc(schema.entries.id)],
           'entries.search_failed',
           limit,
         );
@@ -351,8 +351,8 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
               and(
                 eq(schema.entries.entryDate, cursor.entryDate),
                 or(
-                  lt(schema.entries.createdAt, cursor.createdAt),
-                  and(eq(schema.entries.createdAt, cursor.createdAt), lt(schema.entries.id, cursor.id)),
+                  lt(schema.entries.enteredAt, cursor.enteredAt),
+                  and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
                 ),
               ),
             ),
@@ -362,9 +362,9 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
               and(
                 eq(schema.entries.entryDate, cursor.entryDate),
                 or(
-                  gt(schema.entries.createdAt, cursor.createdAt),
+                  gt(schema.entries.enteredAt, cursor.enteredAt),
                   and(
-                    eq(schema.entries.createdAt, cursor.createdAt),
+                    eq(schema.entries.enteredAt, cursor.enteredAt),
                     gte(schema.entries.id, cursor.id),
                   ),
                 ),

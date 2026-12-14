@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { type PagedListEnd, type PostedEntry, type SearchCriteriaInput } from '@repo/contracts';
+import { type PagedListEnd, type LoggedEntry, type SearchCriteriaInput } from '@repo/contracts';
 import { PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
@@ -31,7 +31,7 @@ function ResultsRegion({ children }: { readonly children: ReactNode }): ReactNod
 }
 
 export type EntrySearchResultsProps = {
-  readonly entries: readonly PostedEntry[];
+  readonly entries: readonly LoggedEntry[];
   readonly end: PagedListEnd;
   readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;

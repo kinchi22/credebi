@@ -2,7 +2,7 @@
 
 import {
   type PagedListEnd,
-  type PostedEntry,
+  type LoggedEntry,
   type SearchCriteriaInput,
   type SearchCursorInput,
 } from '@repo/contracts';
@@ -15,7 +15,7 @@ import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
 import { SelectableEntryList } from './selectable-entry-list';
 
-export type SearchPageLoad = PagedLoad<PostedEntry>;
+export type SearchPageLoad = PagedLoad<LoggedEntry>;
 
 export type LoadSearchPageAction = (
   criteria: SearchCriteriaInput,
@@ -34,7 +34,7 @@ export type SearchPaging = {
 };
 
 export type EntrySearchPagesProps = {
-  readonly entries: readonly PostedEntry[];
+  readonly entries: readonly LoggedEntry[];
   readonly end: PagedListEnd;
   readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;
@@ -42,15 +42,15 @@ export type EntrySearchPagesProps = {
   readonly deleteEntries: DeleteEntriesAction;
 };
 
-const cursorOf = (entry: PostedEntry): SearchCursorInput => ({
+const cursorOf = (entry: LoggedEntry): SearchCursorInput => ({
   entryDate: entry.entryDate,
-  createdAt: entry.createdAt,
+  enteredAt: entry.enteredAt,
   id: entry.id,
 });
 
 type DaysShown = { readonly newest: string; readonly oldest: string };
 
-const daysShown = (shown: readonly PostedEntry[]): DaysShown => ({
+const daysShown = (shown: readonly LoggedEntry[]): DaysShown => ({
   newest: shown[0]?.entryDate ?? '',
   oldest: shown.at(-1)?.entryDate ?? '',
 });
