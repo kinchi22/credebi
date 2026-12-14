@@ -19,16 +19,32 @@ export function applyWithinPatience({ start, apply, wait, done }: PatientTransit
     applied = true;
     apply();
   };
-  const transition = start(applyOnce);
+  let transition: RunningTransition | undefined;
   const stopWaiting = wait(() => {
     if (applied) return;
-    transition.skipTransition();
-    applyOnce();
+    try {
+      applyOnce();
+    } finally {
+      try {
+        transition?.skipTransition();
+      } catch {
+        done();
+      }
+    }
   }, TRANSITION_PATIENCE_MS);
+  try {
+    transition = start(applyOnce);
+  } catch {
+    stopWaiting();
+    applyOnce();
+    done();
+    return;
+  }
   transition.finished
     .catch(() => undefined)
     .finally(() => {
       stopWaiting();
+      applyOnce();
       done();
     });
 }

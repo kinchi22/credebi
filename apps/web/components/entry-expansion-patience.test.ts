@@ -53,7 +53,7 @@ describe('applyWithinPatience', () => {
     expect(run.log).toEqual([]);
     run.fireTimer();
     expect(run.waitedMs()).toBe(TRANSITION_PATIENCE_MS);
-    expect(run.log).toEqual(['skipped', 'applied']);
+    expect(run.log).toEqual(['applied', 'skipped']);
   });
 
   it('applies the change only once when the stalled transition runs its update afterwards', () => {
@@ -61,7 +61,7 @@ describe('applyWithinPatience', () => {
     run.fireTimer();
     run.runUpdate();
     run.runUpdate();
-    expect(run.log).toEqual(['skipped', 'applied']);
+    expect(run.log).toEqual(['applied', 'skipped']);
   });
 
   it('clears the names when the transition finishes even if it was skipped', async () => {
@@ -70,6 +70,48 @@ describe('applyWithinPatience', () => {
     run.finish();
     await Promise.resolve();
     await Promise.resolve();
-    expect(run.log).toEqual(['skipped', 'applied', 'done']);
+    expect(run.log).toEqual(['applied', 'skipped', 'done']);
+  });
+
+  it('still applies the change when skipping the stalled transition throws', () => {
+    const log: string[] = [];
+    let timer: (() => void) | undefined;
+    applyWithinPatience({
+      start: () => ({
+        finished: new Promise(() => undefined),
+        skipTransition: () => {
+          throw new Error('cannot skip');
+        },
+      }),
+      apply: () => log.push('applied'),
+      wait: (run) => {
+        timer = run;
+        return () => undefined;
+      },
+      done: () => log.push('done'),
+    });
+    expect(() => timer?.()).not.toThrow();
+    expect(log).toEqual(['applied', 'done']);
+  });
+
+  it('applies the change when a transition ends without ever running its update', async () => {
+    const run = harness();
+    run.finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(run.log).toEqual(['applied', 'done']);
+  });
+
+  it('applies the change when starting a transition throws', () => {
+    const log: string[] = [];
+    applyWithinPatience({
+      start: () => {
+        throw new Error('no transition');
+      },
+      apply: () => log.push('applied'),
+      wait: () => () => log.push('cancelled'),
+      done: () => log.push('done'),
+    });
+    expect(log).toEqual(['cancelled', 'applied', 'done']);
   });
 });
