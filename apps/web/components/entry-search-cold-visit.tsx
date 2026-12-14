@@ -2,9 +2,10 @@
 
 import { defaultSearchRange, type DayRange } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { type DeleteEntryAction } from './delete-entry';
+import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EditEntryAction } from './edit-entry';
 import { type EntryControls } from './entry-list';
 import { EntrySearchForm } from './entry-search-form';
@@ -20,34 +21,44 @@ export type EntrySearchColdVisitProps = {
   readonly search: SearchDefaultRange;
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
+
+function searchingAgainAfter<Args extends readonly unknown[], Result extends { readonly outcome: string }>(
+  action: (...args: Args) => Promise<Result>,
+  succeeded: Result['outcome'],
+  searchAgain: () => void,
+): (...args: Args) => Promise<Result> {
+  return async (...args) => {
+    const result = await action(...args);
+    if (result.outcome === succeeded) {
+      searchAgain();
+    }
+    return result;
+  };
+}
 
 type AttemptProps = EntrySearchColdVisitProps & { readonly retry: () => void };
 
-function ColdVisitAttempt({ search, controls, paging, retry }: AttemptProps): ReactNode {
+function ColdVisitAttempt({ search, controls, paging, deleteEntries, retry }: AttemptProps): ReactNode {
   const t = useTranslations();
   const [revision, setRevision] = useState(0);
   const { asked: range, todayKey, answer } = useDefaultAnswer(defaultSearchRange, search, revision);
   const { deleteEntry, editEntry } = controls;
-  const deleteAndSearchAgain = useCallback<DeleteEntryAction>(
-    async (id) => {
-      const deletion = await deleteEntry(id);
-      if (deletion.outcome === 'deleted') {
-        setRevision((current) => current + 1);
-      }
-      return deletion;
-    },
-    [deleteEntry],
+  const searchAgain = useCallback(() => {
+    setRevision((current) => current + 1);
+  }, []);
+  const deleteAndSearchAgain = useMemo<DeleteEntryAction>(
+    () => searchingAgainAfter(deleteEntry, 'deleted', searchAgain),
+    [deleteEntry, searchAgain],
   );
-  const editAndSearchAgain = useCallback<EditEntryAction>(
-    async (id, previous, form) => {
-      const edited = await editEntry(id, previous, form);
-      if (edited.outcome === 'saved') {
-        setRevision((current) => current + 1);
-      }
-      return edited;
-    },
-    [editEntry],
+  const deleteManyAndSearchAgain = useMemo<DeleteEntriesAction>(
+    () => searchingAgainAfter(deleteEntries, 'deleted', searchAgain),
+    [deleteEntries, searchAgain],
+  );
+  const editAndSearchAgain = useMemo<EditEntryAction>(
+    () => searchingAgainAfter(editEntry, 'saved', searchAgain),
+    [editEntry, searchAgain],
   );
 
   let results: ReactNode;
@@ -61,6 +72,7 @@ function ColdVisitAttempt({ search, controls, paging, retry }: AttemptProps): Re
         answer={answer}
         controls={{ ...controls, deleteEntry: deleteAndSearchAgain, editEntry: editAndSearchAgain }}
         paging={paging}
+        deleteEntries={deleteManyAndSearchAgain}
       />
     );
   }
@@ -78,10 +90,18 @@ function ColdVisitAttempt({ search, controls, paging, retry }: AttemptProps): Re
   );
 }
 
-export function EntrySearchColdVisit({ search, controls, paging }: EntrySearchColdVisitProps): ReactNode {
+export function EntrySearchColdVisit({ search, controls, paging, deleteEntries }: EntrySearchColdVisitProps): ReactNode {
   return (
     <RetryingColdVisit>
-      {(retry) => <ColdVisitAttempt search={search} controls={controls} paging={paging} retry={retry} />}
+      {(retry) => (
+        <ColdVisitAttempt
+          search={search}
+          controls={controls}
+          paging={paging}
+          deleteEntries={deleteEntries}
+          retry={retry}
+        />
+      )}
     </RetryingColdVisit>
   );
 }

@@ -321,7 +321,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
 | `surface-hover`      | `mist-pale`  | an Entry in the Entries list, and a Title suggestion, under the pointer or reached by the arrow keys |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
-| `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log    |
+| `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
 | `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge |
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
@@ -1219,7 +1219,7 @@ section.
 ### Entries list
 
 The same in Entries and in Entry
-search, except that selecting is offered in Entries alone for now. Its panel shows no `Entries` heading, which is visually hidden, not
+search, selecting included. Its panel shows no `Entries` heading, which is visually hidden, not
 removed, so the region is still named `Entries`. A full-width `border`
 hairline parts each Entry from the one above; the first has none and starts
 4px below the panel's padding. Each Entry is padded 16px above and below, but
@@ -1295,7 +1295,7 @@ compact, and every later Entry's are hidden from assistive technology.
 
 #### Selection mode
 
-On the Entry log a click or tap on an Entry outside its links and buttons
+On the Entry log and in Entry search a click or tap on an Entry outside its links and buttons
 starts selecting, with that Entry selected, and it shows the pointer cursor.
 Each Entry holds a Select checkbox named `Select 2026-09-25 Payroll`, by its
 date and its Title, or its memo when it has none. It is visually hidden at rest
@@ -1321,7 +1321,7 @@ divider, holding `Delete <n> selected entries` as a Danger icon button on dark.
 It opens the confirmation dialog `Delete <n> entries?`, whose thing is the
 Selection total. After a delete, a status region announces the outcome, and
 the sheet shows the same text when the delete was refused or failed. Focus
-moves to the page's `h1`, `Entries`, which takes `tabIndex` -1, when the sheet goes
+moves to the page's `h1`, `Entries` or `Entry search`, each of which takes `tabIndex` -1, when the sheet goes
 with a successful delete or one that refused every selected Entry; the status
 region announces and does not take focus. When the total cannot be computed, the sheet shows
 `Selection total cannot be shown` in its place and without the disclosure, giving no reason. A status region
@@ -1595,7 +1595,7 @@ Every enabled control a click acts on shows the pointer cursor:
 a button, a tab, an option of a listbox, a radio or checkbox and the label
 that wraps one. One base
 rule in `apps/web/app/globals.css` gives it, so no component sets a cursor of
-its own, with one exception: an Entry in the Entry log, which is not a control
+its own, with one exception: an Entry in the Entry log or Entry search, which is not a control
 but starts and toggles selecting wherever it is clicked, sets the pointer
 cursor on itself. A disabled control keeps the default cursor. Links have the pointer
 already.
@@ -1764,7 +1764,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Tree connector | A 1px `border-control` line from an Account group's folder icon to the Accounts in it, in the Accounts section and the Account sheet: `├` before each Account shown but the last, `└`, its corner rounded by the `control` radius, before the last shown. It is decoration, hidden from assistive technology. |
 | Skeleton       | A static stand-in for a section whose data has not arrived, drawn in that section's own frame from blocks filled `skeleton`, with the `control` radius. It never moves, and it is replaced by the section's content in the same place. |
 | Chip           | A choice drawn as a small inline box that sits beside others and wraps, rather than one per row; a chosen chip takes a fill and an edge. |
-| Selection mode | The state of the Entry log while at least one Entry is selected: a click, a tap or Space toggles an Entry, Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
+| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected: a click, a tap or Space toggles an Entry, Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
 | Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
 | Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |

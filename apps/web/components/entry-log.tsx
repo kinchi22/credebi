@@ -9,7 +9,7 @@ import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
-import { ENTRY_SEARCH_PATH, accountSearchPath } from '../server/return-path';
+import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { LINK } from './text-classes';
 
 export type EntryLogLoad = PagedLoad<LoggedEntry>;
@@ -56,7 +56,6 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread, dele
         <SelectableEntryList
           entries={shown}
           controls={controls}
-          accountHref={accountSearchPath}
           footer={footer}
           deleteEntries={deleteEntries}
         />
