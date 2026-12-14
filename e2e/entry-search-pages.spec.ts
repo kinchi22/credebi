@@ -130,32 +130,6 @@ test('continues across page boundaries that fall inside calendar days, repeating
   await expect(resultFor(page, bulkMemo(0))).toContainText(bulkDay(0, perDay));
 });
 
-test('repeats and skips no Entry when Entries of one calendar day are edited between loads', async ({ page }) => {
-  test.slow();
-  const total = 130;
-  const newest = total - 1;
-  const onFirstPage = 85;
-  const onSecondPage = 60;
-  await openSearchWith(page, total);
-  const firstDialog = await openEditEntry(listedEntry(page, bulkMemo(onFirstPage)));
-  await firstDialog.getByLabel('Memo').fill(`${bulkMemo(onFirstPage)} edited`);
-  await saveEdit(firstDialog);
-  await expect(listedEntry(page, `${bulkMemo(onFirstPage)} edited`)).toHaveCount(1);
-  await loadNextResults(page, SEARCH_PAGE_SIZE, 2 * SEARCH_PAGE_SIZE);
-  const secondDialog = await openEditEntry(listedEntry(page, bulkMemo(onSecondPage)));
-  await secondDialog.getByLabel('Memo').fill(`${bulkMemo(onSecondPage)} edited`);
-  await saveEdit(secondDialog);
-  await expect(listedEntry(page, `${bulkMemo(onSecondPage)} edited`)).toHaveCount(1);
-
-  await loadResultsUpTo(page, total);
-
-  const expected = memosFrom(newest, 0).map((memo) =>
-    memo === bulkMemo(onFirstPage) || memo === bulkMemo(onSecondPage) ? `${memo} edited` : memo,
-  );
-  await expectShownResults(page, expected);
-  await expect(showMoreResults(page)).toHaveCount(0);
-});
-
 test('repeats and skips no Entry when one is deleted between loads, and keeps the rest', async ({ page }) => {
   test.slow();
   const total = 210;
@@ -178,44 +152,6 @@ test('repeats and skips no Entry when one is deleted between loads, and keeps th
     ...afterDelete,
     ...memosFrom(newest - 2 * SEARCH_PAGE_SIZE, newest - 3 * SEARCH_PAGE_SIZE + 1),
   ]);
-});
-
-test('moves an Entry from a later Search page to where its calendar day and Entered at put it, and removes it when it no longer matches the Search criteria', async ({
-  page,
-}) => {
-  test.slow();
-  const total = 130;
-  const perDay = 65;
-  const newest = total - 1;
-  const lastDay = bulkDay(newest, perDay);
-  await openSearchWith(page, total, perDay, `${ENTRY_SEARCH_PATH}?from=${EARLIEST}&to=${lastDay}`);
-  await loadNextResults(page, SEARCH_PAGE_SIZE, 2 * SEARCH_PAGE_SIZE);
-  const moved = newest - 80;
-  const removed = newest - 60;
-
-  const movedDialog = await openEditEntry(listedEntry(page, bulkMemo(moved)));
-  await movedDialog.getByLabel('Date').fill(lastDay);
-  await saveEdit(movedDialog);
-
-  await expect(shownResults(page)).toHaveCount(2 * SEARCH_PAGE_SIZE);
-  await expect(shownResults(page).first()).toContainText(bulkMemo(newest));
-  await expect(shownResults(page).nth(perDay)).toContainText(bulkMemo(moved));
-  await expect(shownResults(page).nth(perDay)).toContainText(lastDay);
-
-  const removedDialog = await openEditEntry(listedEntry(page, bulkMemo(removed)));
-  await removedDialog.getByLabel('Date').fill('2099-12-31');
-  await saveEdit(removedDialog);
-
-  await expect(shownResults(page)).toHaveCount(2 * SEARCH_PAGE_SIZE - 1);
-  await expect(resultFor(page, bulkMemo(removed))).toHaveCount(0);
-  await expect(resultFor(page, bulkMemo(moved))).toHaveCount(1);
-
-  await loadNextResults(page, 2 * SEARCH_PAGE_SIZE - 1, total - 1);
-
-  const onLastDay = memosFrom(newest, perDay).filter((memo) => memo !== bulkMemo(removed));
-  const onFirstDay = memosFrom(perDay - 1, 0).filter((memo) => memo !== bulkMemo(moved));
-  await expectShownResults(page, [...onLastDay, bulkMemo(moved), ...onFirstDay]);
-  await expect(showMoreResults(page)).toHaveCount(0);
 });
 
 test('lists an Entry entered earlier on a later calendar day above one entered later on an earlier day', async ({

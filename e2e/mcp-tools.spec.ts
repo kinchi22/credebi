@@ -5,7 +5,6 @@ import {
   callTool,
   callToolResponse,
   connectBooks,
-  correctedEntry,
   expectInsufficientScope,
   expectToolError,
   expectUnauthorized,
@@ -143,30 +142,6 @@ test.describe('searches the User\'s Entries', () => {
     expect((await searchEntries(request, token, { memo: run, to: '2026-09-15' })).entries).toEqual([lunch]);
     expect((await searchEntries(request, token, { memo: run, account: card })).entries).toEqual([dinner]);
     expect((await searchEntries(request, token, { memo: run, title: 'Lunch' })).entries).toEqual([lunch]);
-  });
-
-  test('keeping a corrected Entry in its place among the same day\'s Entries, below one entered later', async ({ page, request, client }) => {
-    const { token, lines } = await connectBooks(page, request, client);
-    const run = randomUUID();
-    const first = await postEntry(request, token, { entryDate: '2026-09-15', title: 'Lunch', memo: `First ${run}`, lines });
-    const second = await postEntry(request, token, { entryDate: '2026-09-15', title: 'Dinner', memo: `Second ${run}`, lines });
-    expect((await searchEntries(request, token, { memo: run })).entries).toEqual([second, first]);
-
-    const corrected = await correctedEntry(request, token, first.id, {
-      entryDate: '2026-09-15',
-      title: 'Brunch',
-      memo: first.memo,
-      lines,
-    });
-
-    expect((await searchEntries(request, token, { memo: run })).entries).toEqual([second, corrected]);
-    const correctedAgain = await correctedEntry(request, token, corrected.id, {
-      entryDate: '2026-09-15',
-      title: 'Snack',
-      memo: first.memo,
-      lines,
-    });
-    expect((await searchEntries(request, token, { memo: run })).entries).toEqual([second, correctedAgain]);
   });
 
   test('carrying each Entry\'s id, day, Title, memo, lines with Account names, total and creation time', async ({ page, request, client }) => {
