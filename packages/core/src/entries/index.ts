@@ -80,6 +80,14 @@ export type { PostEntry, PostEntryDependencies } from './application/post-entry'
 export { createDeleteEntry } from './application/delete-entry';
 export type { DeleteEntry, DeleteEntryDependencies } from './application/delete-entry';
 
+export { createDeleteEntries, isEntriesRefusal } from './application/delete-entries';
+export type {
+  DeleteEntries,
+  DeleteEntriesDependencies,
+  DeleteEntriesError,
+  EntriesRefusal,
+} from './application/delete-entries';
+
 export { createEditEntry } from './application/edit-entry';
 export type { EditEntry, EditEntryDependencies } from './application/edit-entry';
 
@@ -131,3 +139,6 @@ export type { GetTitles, GetTitlesDependencies } from './application/get-titles'
 
 export type { EntryRepository, FoundEntry } from './ports/entry-repository';
 export type { TransactionalWork, UnitOfWork } from './ports/unit-of-work';
+
+export { selectionSummary } from './domain/selection-summary';
+export type { SelectedEntry, SelectionSummary } from './domain/selection-summary';

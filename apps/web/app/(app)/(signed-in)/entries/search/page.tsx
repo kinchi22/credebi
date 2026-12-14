@@ -15,7 +15,7 @@ import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
-import { deleteEntry, editEntry } from '../actions';
+import { deleteEntries, deleteEntry, editEntry } from '../actions';
 import { loadSearchPage, rereadSearchPage, searchDefaultRange } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -54,7 +54,7 @@ export default async function EntrySearchPage({
             </>
           }
         >
-          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} />
+          <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} deleteEntries={deleteEntries} />
         </LoadingSection>
       </>
     );
@@ -75,7 +75,7 @@ export default async function EntrySearchPage({
         name={t('entrySearch.results')}
         skeleton={<EntrySearchSkeleton />}
       >
-        <EntrySearchSection query={query} controls={controls} paging={paging} />
+        <EntrySearchSection query={query} controls={controls} paging={paging} deleteEntries={deleteEntries} />
       </LoadingSection>
     </>
   );

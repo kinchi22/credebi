@@ -304,13 +304,32 @@ const isFocused = async (locator: Locator): Promise<boolean> =>
 
 export async function tabToChevronPassingOver(page: Page, entry: Locator, target: Locator): Promise<void> {
   await expect(target).toBeVisible();
-  const stops = [editButton(entry), deleteButton(entry), target, ...(await entry.getByRole('link').all())];
+  const stops = [
+    editButton(entry),
+    deleteButton(entry),
+    target,
+    ...(await entry.getByRole('checkbox', { name: /^Select / }).all()),
+    ...(await entry.getByRole('link').all()),
+  ];
   for (let press = 0; press < 120 && !(await isFocused(target)); press += 1) {
     await page.keyboard.press('Tab');
     if ((await entry.locator(':focus').count()) > 0 || (await isFocused(entry))) {
       const focused = await Promise.all(stops.map(isFocused));
-      expect(focused.includes(true), 'focus inside an Entry lands only on Edit, Delete, an Account link or the chevron').toBe(true);
+      expect(focused.includes(true), 'focus inside an Entry lands only on Edit, Delete, the Select checkbox, an Account link or the chevron').toBe(true);
     }
   }
   await expect(target).toBeFocused();
+}
+
+export const bottomLeftCorner = async (entry: Locator): Promise<{ readonly x: number; readonly y: number }> => ({
+  x: 3,
+  y: (await boxOf(entry, 'the Entry')).height - 3,
+});
+
+export async function clickEmptySpace(entry: Locator): Promise<void> {
+  await entry.click({ position: await bottomLeftCorner(entry) });
+}
+
+export async function tapEmptySpace(entry: Locator): Promise<void> {
+  await entry.tap({ position: await bottomLeftCorner(entry) });
 }

@@ -11,8 +11,9 @@ import { useTranslations } from 'next-intl';
 import { SEARCH_RESULT_LIMIT } from '@repo/core/entries';
 import { useCallback, type ReactNode } from 'react';
 import { type EntryControls } from './entry-list';
-import { LinkedEntryList } from './linked-entry-list';
+import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
+import { SelectableEntryList } from './selectable-entry-list';
 
 export type SearchPageLoad = PagedLoad<PostedEntry>;
 
@@ -38,6 +39,7 @@ export type EntrySearchPagesProps = {
   readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
 const cursorOf = (entry: PostedEntry): SearchCursorInput => ({
@@ -59,6 +61,7 @@ export function EntrySearchPages({
   criteria,
   controls,
   paging,
+  deleteEntries,
 }: EntrySearchPagesProps): ReactNode {
   const t = useTranslations();
   const { loadMore, reread } = paging;
@@ -85,7 +88,14 @@ export function EntrySearchPages({
           {t('entrySearch.limitMessage', daysShown(shown))}
         </p>
       )}
-      render={(shown, footer) => <LinkedEntryList entries={shown} controls={controls} footer={footer} />}
+      render={(shown, footer) => (
+        <SelectableEntryList
+          entries={shown}
+          controls={controls}
+          footer={footer}
+          deleteEntries={deleteEntries}
+        />
+      )}
     />
   );
 }

@@ -208,9 +208,10 @@ test('does not expand an Entry of one line per Side at 390px when its body is cl
   await openEntriesWith(page, [LUNCH]);
   const entry = listedHeading(page, LUNCH);
 
+  await expectNoChevron(entry);
   await entryMemo(entry, LUNCH).click();
 
-  await expectNoChevron(entry);
+  await expect(chevron(entry, LUNCH)).toHaveCount(0);
   await expectCompact(entry, shownLines(LUNCH));
 });
 

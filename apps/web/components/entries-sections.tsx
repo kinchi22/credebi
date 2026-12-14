@@ -9,6 +9,7 @@ import {
   settingsOfRequest,
   titlesOfRequest,
 } from '../server/signed-in-read-request';
+import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryFormProps } from './entry-form';
 import { EntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
 import { type EntryControls } from './entry-list';
@@ -38,10 +39,12 @@ export async function EntriesListSection({
   controls,
   loadMore,
   reread,
+  deleteEntries,
 }: {
   readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
+  readonly deleteEntries: DeleteEntriesAction;
 }): Promise<ReactNode> {
   const [settings, chart, titles, log] = await withSectionFault('entries.list', () =>
     Promise.all([
@@ -59,6 +62,7 @@ export async function EntriesListSection({
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
       loadMore={loadMore}
       reread={reread}
+      deleteEntries={deleteEntries}
     />
   );
 }

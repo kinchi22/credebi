@@ -96,19 +96,22 @@ describe('the declared pairs', () => {
     expect(foregroundsOn('fog')).toEqual([]);
     expect(foregroundsOn('mint-fog')).toEqual(['ink']);
     expect(foregroundsOn('mist-pale')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
+    expect(foregroundsOn('mint-wash')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
+    expect(foregroundsOn('mint-wash-hover')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
     expect(foregroundsOn('mint-pale')).toEqual(['ink']);
     for (const { tint } of Object.values(typeHues)) {
       expect(foregroundsOn(tint)).toEqual(['ink', 'slate', 'mint-deeper']);
     }
   });
 
-  it("draws each Account type's icon on its own tint and on a row under the pointer", () => {
-    expect(iconPairs).toEqual(
-      Object.values(typeHues).flatMap(({ color, tint }) => [
+  it("draws each Account type's icon on its own tint and on a row under the pointer, and the Danger icon button's on danger", () => {
+    expect(iconPairs).toEqual([
+      ...Object.values(typeHues).flatMap(({ color, tint }) => [
         { foreground: color, background: tint },
         { foreground: color, background: 'mist-pale' },
       ]),
-    );
+      { foreground: 'white', background: 'rust' },
+    ]);
   });
 
   it('checks the control edge and the focus ring on every ground', () => {
@@ -124,6 +127,8 @@ describe('the declared pairs', () => {
       { foreground: 'rust', background: 'white' },
       { foreground: 'mint-deep', background: 'mist-pale' },
       { foreground: 'mint-deep', background: 'mint-pale' },
+      { foreground: 'mint-deep', background: 'mint-wash' },
+      { foreground: 'mint-deep', background: 'mint-wash-hover' },
     ]);
   });
 });
@@ -142,6 +147,8 @@ describe('the semantic tokens', () => {
       'ground-dark-hover': 'ink-mid',
       'surface-hover': 'mist-pale',
       'surface-chosen': 'mint-pale',
+      'surface-selected': 'mint-wash',
+      'surface-selected-hover': 'mint-wash-hover',
       accent: 'mint',
       'accent-text': 'mint-deep',
       'accent-text-hover': 'mint-deeper',
@@ -207,6 +214,11 @@ describe('the hover fill on dark', () => {
 });
 
 describe('the light fills', () => {
+  it('tints a selected Entry with 12% of mint mixed into white, and 15% under the pointer', () => {
+    expect(rgbChannels(palette['mint-wash'])).toEqual(mixedInto('white', 'mint', 0.12));
+    expect(rgbChannels(palette['mint-wash-hover'])).toEqual(mixedInto('white', 'mint', 0.15));
+  });
+
   it('tints a row under the pointer with 70% of mist mixed into white', () => {
     expect(rgbChannels(palette['mist-pale'])).toEqual(mixedInto('white', 'mist', 0.7));
   });

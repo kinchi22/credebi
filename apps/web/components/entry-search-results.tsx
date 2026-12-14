@@ -5,6 +5,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
+import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
 import { EntrySearchPages, type SearchPaging } from './entry-search-pages';
 import { SkeletonLine, SkeletonSection } from './skeleton';
@@ -35,6 +36,7 @@ export type EntrySearchResultsProps = {
   readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
 export function EntrySearchResults({
@@ -43,6 +45,7 @@ export function EntrySearchResults({
   criteria,
   controls,
   paging,
+  deleteEntries,
 }: EntrySearchResultsProps): ReactNode {
   const t = useTranslations();
   return (
@@ -50,7 +53,14 @@ export function EntrySearchResults({
       {entries.length === 0 ? (
         <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
       ) : (
-        <EntrySearchPages entries={entries} end={end} criteria={criteria} controls={controls} paging={paging} />
+        <EntrySearchPages
+          entries={entries}
+          end={end}
+          criteria={criteria}
+          controls={controls}
+          paging={paging}
+          deleteEntries={deleteEntries}
+        />
       )}
     </ResultsRegion>
   );
@@ -75,9 +85,10 @@ export type EntrySearchOutcomeProps = {
   readonly answer: EntrySearchAnswer;
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
-export function EntrySearchOutcome({ answer, controls, paging }: EntrySearchOutcomeProps): ReactNode {
+export function EntrySearchOutcome({ answer, controls, paging, deleteEntries }: EntrySearchOutcomeProps): ReactNode {
   const t = useTranslations();
   return answer.outcome === 'refused' ? (
     <p role="alert" className={DANGER_TEXT}>
@@ -90,6 +101,7 @@ export function EntrySearchOutcome({ answer, controls, paging }: EntrySearchOutc
       criteria={answer.criteria}
       controls={controls}
       paging={paging}
+      deleteEntries={deleteEntries}
     />
   );
 }

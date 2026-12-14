@@ -10,6 +10,7 @@ import {
   settingsOfRequest,
   titlesOfRequest,
 } from '../server/signed-in-read-request';
+import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
 import { EntrySearchColdVisit, type SearchDefaultRange } from './entry-search-cold-visit';
 import { EntrySearchForm } from './entry-search-form';
@@ -28,9 +29,10 @@ export type EntrySearchSectionProps = {
   readonly query: SearchQuery;
   readonly controls: SearchActions;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
-export async function EntrySearchSection({ query, controls, paging }: EntrySearchSectionProps): Promise<ReactNode> {
+export async function EntrySearchSection({ query, controls, paging, deleteEntries }: EntrySearchSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
   const [settings, chart, titles, answer] = await withSectionFault('entry-search.results', () =>
     Promise.all([
@@ -45,6 +47,7 @@ export async function EntrySearchSection({ query, controls, paging }: EntrySearc
       answer={answer}
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
       paging={paging}
+      deleteEntries={deleteEntries}
     />
   );
 }
@@ -53,12 +56,14 @@ export type EntrySearchColdVisitSectionProps = {
   readonly search: SearchDefaultRange;
   readonly controls: SearchActions;
   readonly paging: SearchPaging;
+  readonly deleteEntries: DeleteEntriesAction;
 };
 
 export async function EntrySearchColdVisitSection({
   search,
   controls,
   paging,
+  deleteEntries,
 }: EntrySearchColdVisitSectionProps): Promise<ReactNode> {
   const [settings, chart, titles] = await Promise.all([
     settingsOfRequest(ENTRY_SEARCH_PATH),
@@ -70,6 +75,7 @@ export async function EntrySearchColdVisitSection({
       search={search}
       controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
       paging={paging}
+      deleteEntries={deleteEntries}
     />
   );
 }

@@ -3,7 +3,9 @@ import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendSchema,
   calendarMonthSchema,
+  deleteEntriesInputSchema,
   deleteEntryInputSchema,
+  refusedEntriesSchema,
   editEntryInputSchema,
   entryDateSchema,
   entryIdSchema,
@@ -109,6 +111,31 @@ describe('deleteEntryInputSchema', () => {
   it('refuses an input whose id is missing or not an Entry id', () => {
     expect(deleteEntryInputSchema.safeParse({}).success).toBe(false);
     expect(deleteEntryInputSchema.safeParse({ id: 'not-an-id' }).success).toBe(false);
+  });
+});
+
+describe('deleteEntriesInputSchema', () => {
+  it('carries the ids of the Entries to delete', () => {
+    expect(deleteEntriesInputSchema.parse({ ids: [ENTRY_ID] })).toEqual({ ids: [ENTRY_ID] });
+  });
+
+  it('refuses an empty list, an id that is not an Entry id, and a missing list', () => {
+    expect(deleteEntriesInputSchema.safeParse({ ids: [] }).success).toBe(false);
+    expect(deleteEntriesInputSchema.safeParse({ ids: ['not-an-id'] }).success).toBe(false);
+    expect(deleteEntriesInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('refusedEntriesSchema', () => {
+  it('carries each refused Entry id with its error code', () => {
+    const refused = { refused: [{ id: ENTRY_ID, code: 'CONFLICT' }] };
+
+    expect(refusedEntriesSchema.parse(refused)).toEqual(refused);
+  });
+
+  it('refuses an id that is not an Entry id and a code that is not a domain error code', () => {
+    expect(refusedEntriesSchema.safeParse({ refused: [{ id: 'x', code: 'CONFLICT' }] }).success).toBe(false);
+    expect(refusedEntriesSchema.safeParse({ refused: [{ id: ENTRY_ID, code: 'NOPE' }] }).success).toBe(false);
   });
 });
 

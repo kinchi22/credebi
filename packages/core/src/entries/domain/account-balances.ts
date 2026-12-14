@@ -1,5 +1,5 @@
 import { ok, type AccountId, type AccountType, type DomainError, type Money, type Result } from '@repo/contracts';
-import { type Chart } from '../../accounts/domain/account';
+import { type Account } from '../../accounts/domain/account';
 import { MONEY_ZERO } from '../../money/domain/money';
 import { accountBalanceOf, sumsByAccount, type AccountSums } from './statement';
 
@@ -10,8 +10,12 @@ export type AccountBalance = {
   readonly balance: Money;
 };
 
+export type BalancedAccounts = {
+  readonly accounts: readonly Pick<Account, 'id' | 'name' | 'accountType'>[];
+};
+
 export function accountBalances(
-  chart: Chart,
+  chart: BalancedAccounts,
   sums: readonly AccountSums[],
 ): Result<readonly AccountBalance[], DomainError> {
   const named = sumsByAccount(sums);
