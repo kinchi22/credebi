@@ -385,7 +385,8 @@ It names every stop with its `## Needs owner` section, lists each pull request
 awaiting the owner, the integration pull request among them, with its
 `## Needs owner` section, and names every Agent worktree left in place with its
 path. A Feature with no milestone whose Tasks have all merged is reported done.
-The owner merges the pull requests, or resumes the loop with the same
-invocation.
+The owner approves the pull requests, and the Driver merges each one whose
+current head the owner has approved, as step 7 says, the integration pull
+request among them; or the owner resumes the loop with the same invocation.
 
 Resuming later is the same invocation. The state is on GitHub.
