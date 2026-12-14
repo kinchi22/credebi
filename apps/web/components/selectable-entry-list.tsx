@@ -5,13 +5,14 @@ import { createPortal } from 'react-dom';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { accountSearchPath } from '../server/return-path';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
+import { useHydrated } from './use-hydrated';
 import { allSelected, leavesOnEscape, selectionAfterToggle, selectionAmong, type EntryKey } from './entry-selection';
 
 const SHEET =
@@ -40,8 +41,6 @@ const useSheetClearance = (sheet: RefObject<HTMLElement | null>, active: boolean
   }, [sheet, active]);
   return clearance;
 };
-
-const noSubscription = (): (() => void) => () => undefined;
 
 const focusPageHeading = (): void => {
   const heading = document.querySelector<HTMLElement>('h1');
@@ -74,11 +73,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
-  const announcer = useSyncExternalStore(
-    noSubscription,
-    () => document.body,
-    () => null,
-  );
+  const hydrated = useHydrated();
   const sheet = useRef<HTMLElement>(null);
   const clearance = useSheetClearance(sheet, selecting);
   if (!selecting && listed) setListed(false);
@@ -137,9 +132,8 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
           },
         }}
       />
-      {announcer === null
-        ? null
-        : createPortal(
+      {hydrated
+        ? createPortal(
             <>
               <p role="status" className="sr-only">
                 {selecting
@@ -152,8 +146,9 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
                 {outcome}
               </p>
             </>,
-            announcer,
-          )}
+            document.body,
+          )
+        : null}
       {selecting ? (
         <>
           <div aria-hidden style={{ height: clearance }} />

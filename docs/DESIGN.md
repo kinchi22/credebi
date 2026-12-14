@@ -1321,7 +1321,7 @@ divider, holding `Delete <n> selected entries` as a Danger icon button on dark.
 It opens the confirmation dialog `Delete <n> entries?`, whose thing is the
 Selection total. After a delete, a status region announces the outcome, and
 the sheet shows the same text when the delete was refused or failed. Focus
-moves to the page's `h1`, `Entries` or `Entry search`, each of which takes `tabIndex` -1, when the sheet goes
+moves to the page's `h1`, `Entries` or `Entry search`, each of which takes `tabIndex` -1 only while focus is moved to it, when the sheet goes
 with a successful delete or one that refused every selected Entry; the status
 region announces and does not take focus. When the total cannot be computed, the sheet shows
 `Selection total cannot be shown` in its place and without the disclosure, giving no reason. A status region
