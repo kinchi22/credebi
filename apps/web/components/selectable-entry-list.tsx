@@ -1,10 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { createPortal } from 'react-dom';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { accountSearchPath } from '../server/return-path';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
@@ -40,8 +41,20 @@ const useSheetClearance = (sheet: RefObject<HTMLElement | null>, active: boolean
   return clearance;
 };
 
+const noSubscription = (): (() => void) => () => undefined;
+
 const focusPageHeading = (): void => {
-  document.querySelector<HTMLElement>('h1')?.focus();
+  const heading = document.querySelector<HTMLElement>('h1');
+  if (heading === null) return;
+  heading.tabIndex = -1;
+  heading.addEventListener(
+    'blur',
+    () => {
+      heading.removeAttribute('tabindex');
+    },
+    { once: true },
+  );
+  heading.focus();
 };
 
 export type SelectableEntryListProps = Omit<EntryListProps, 'selection'> & {
@@ -61,6 +74,11 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
+  const announcer = useSyncExternalStore(
+    noSubscription,
+    () => document.body,
+    () => null,
+  );
   const sheet = useRef<HTMLElement>(null);
   const clearance = useSheetClearance(sheet, selecting);
   if (!selecting && listed) setListed(false);
@@ -119,16 +137,23 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
           },
         }}
       />
-      <p role="status" className="sr-only">
-        {selecting
-          ? summary.ok
-            ? t('entryList.selection.announced', { count: String(count), total: formatAmount(summary.value.total) })
-            : t('entryList.selection.announcedUnavailable', { count: String(count) })
-          : ''}
-      </p>
-      <p role="status" className="sr-only">
-        {outcome}
-      </p>
+      {announcer === null
+        ? null
+        : createPortal(
+            <>
+              <p role="status" className="sr-only">
+                {selecting
+                  ? summary.ok
+                    ? t('entryList.selection.announced', { count: String(count), total: formatAmount(summary.value.total) })
+                    : t('entryList.selection.announcedUnavailable', { count: String(count) })
+                  : ''}
+              </p>
+              <p role="status" className="sr-only">
+                {outcome}
+              </p>
+            </>,
+            announcer,
+          )}
       {selecting ? (
         <>
           <div aria-hidden style={{ height: clearance }} />
