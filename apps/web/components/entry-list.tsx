@@ -21,6 +21,7 @@ import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
 import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
 import { startsSelection } from './entry-selection';
+import { applyWithinPatience } from './entry-expansion-patience';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -189,8 +190,6 @@ type SelfToggle = {
   readonly rowgroup: RefObject<HTMLDivElement | null>;
 };
 
-const TRANSITION_PATIENCE_MS = 300;
-
 function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
   const rowgroup = useRef<HTMLDivElement>(null);
@@ -206,24 +205,19 @@ function useSelfToggle(): SelfToggle {
       return;
     }
     const clear = rowgroup.current === null ? undefined : nameForExpansion(rowgroup.current, window.innerHeight, wasExpanded);
-    let applied = false;
-    const apply = (): void => {
-      if (applied) return;
-      applied = true;
-      flushSync(toggleAtOnce);
-    };
-    const transition = document.startViewTransition(apply);
-    const stalled = setTimeout(() => {
-      if (applied) return;
-      transition.skipTransition();
-      apply();
-    }, TRANSITION_PATIENCE_MS);
-    transition.finished
-      .catch(() => undefined)
-      .finally(() => {
-        clearTimeout(stalled);
-        clear?.();
-      });
+    applyWithinPatience({
+      start: (update) => document.startViewTransition(update),
+      apply: () => {
+        flushSync(toggleAtOnce);
+      },
+      wait: (run, ms) => {
+        const timer = setTimeout(run, ms);
+        return () => {
+          clearTimeout(timer);
+        };
+      },
+      done: () => clear?.(),
+    });
   };
   return {
     expanded,
