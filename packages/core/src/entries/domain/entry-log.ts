@@ -19,7 +19,7 @@ export type EntryLogWindow = PageWindow<EntryLogCursor>;
 
 export type SearchCursor = {
   readonly entryDate: string;
-  readonly createdAt: Date;
+  readonly enteredAt: Date;
   readonly id: EntryId;
 };
 

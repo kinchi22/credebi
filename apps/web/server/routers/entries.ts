@@ -46,8 +46,8 @@ function toLogInput(input: EntryLogInput) {
   return after === undefined ? undefined : { after: toCursor(after), shown };
 }
 
-function toSearchCursor({ entryDate, createdAt, id }: SearchCursorInput) {
-  return { entryDate, createdAt: new Date(createdAt), id };
+function toSearchCursor({ entryDate, enteredAt, id }: SearchCursorInput) {
+  return { entryDate, enteredAt: new Date(enteredAt), id };
 }
 
 function toSearchWindow(window: SearchWindowInput | undefined) {
@@ -71,7 +71,7 @@ export const entriesRouter = router({
         throw toTrpcError(result.error);
       }
       return {
-        entries: result.value.entries.map((entry) => toPostedEntry(entry)),
+        entries: result.value.entries.map((entry) => toLoggedEntry(entry)),
         end: result.value.end,
       };
     }),
