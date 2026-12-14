@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { entries, escaped, listedEntry, openEditEntry, postEntries, saveEdit, twoLine } from './entries';
+import { changeEntryDay, entries, escaped, postEntries, twoLine } from './entries';
 import { results, search } from './entry-search';
 import { ENTRY_SEARCH_PATH as SEARCH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
@@ -22,13 +22,6 @@ const expectLogOrder = (page: Page, memos: readonly string[]): Promise<void> =>
 
 const expectResultOrder = (page: Page, memos: readonly string[]): Promise<void> =>
   expectOrder(results(page), memos);
-
-async function changeDay(page: Page, memo: string, day: string): Promise<void> {
-  const dialog = await openEditEntry(listedEntry(page, memo));
-  await dialog.getByLabel('Date').fill(day);
-  await saveEdit(dialog);
-  await expect(listedEntry(page, memo)).toContainText(day);
-}
 
 test('lists an Entry posted on a past calendar day above an Entry posted earlier on a later day in the Entry log', async ({ page }) => {
   const run = randomUUID();
@@ -66,7 +59,7 @@ test('leaves the middle Entry in place in the Entry log when it is edited, its c
   await postEntries(page, [posted(first, '2026-09-12'), posted(middle, '2026-09-14'), posted(last, '2026-09-16')]);
 
   await page.goto('/entries');
-  await changeDay(page, middle, EDITED_DAY);
+  await changeEntryDay(page, middle, EDITED_DAY);
 
   await expectLogOrder(page, [last, middle, first]);
   await page.reload();
@@ -83,8 +76,8 @@ test('leaves an Entry in place in the Entry log when it is edited twice', async 
   await postEntries(page, [posted(first, '2026-09-12'), posted(middle, '2026-09-14'), posted(last, '2026-09-16')]);
 
   await page.goto('/entries');
-  await changeDay(page, middle, EDITED_DAY);
-  await changeDay(page, middle, EARLIER_DAY);
+  await changeEntryDay(page, middle, EDITED_DAY);
+  await changeEntryDay(page, middle, EARLIER_DAY);
 
   await expectLogOrder(page, [last, middle, first]);
   await page.reload();

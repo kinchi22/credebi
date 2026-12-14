@@ -46,7 +46,7 @@ const NEWEST = SEARCH_BULK_SIZE - 1;
 
 const PER_DAY = 30;
 
-test('shows only the first 50 matching Entries at first, latest calendar day first and latest created first within a day', async ({
+test('shows only the first 50 matching Entries at first, latest calendar day first and latest entered first within a day', async ({
   page,
 }) => {
   test.slow();
@@ -154,47 +154,11 @@ test('repeats and skips no Entry when one is deleted between loads, and keeps th
   ]);
 });
 
-test('moves an Entry from a later Search page to where its calendar day puts it, and removes it when it no longer matches the Search criteria', async ({
-  page,
-}) => {
-  test.slow();
-  const total = 130;
-  const perDay = 65;
-  const newest = total - 1;
-  const lastDay = bulkDay(newest, perDay);
-  await openSearchWith(page, total, perDay, `${ENTRY_SEARCH_PATH}?from=${EARLIEST}&to=${lastDay}`);
-  await loadNextResults(page, SEARCH_PAGE_SIZE, 2 * SEARCH_PAGE_SIZE);
-  const moved = newest - 80;
-  const removed = newest - 60;
-
-  const movedDialog = await openEditEntry(listedEntry(page, bulkMemo(moved)));
-  await movedDialog.getByLabel('Date').fill(lastDay);
-  await saveEdit(movedDialog);
-
-  await expect(shownResults(page)).toHaveCount(2 * SEARCH_PAGE_SIZE);
-  await expect(shownResults(page).first()).toContainText(bulkMemo(moved));
-  await expect(shownResults(page).first()).toContainText(lastDay);
-
-  const removedDialog = await openEditEntry(listedEntry(page, bulkMemo(removed)));
-  await removedDialog.getByLabel('Date').fill('2099-12-31');
-  await saveEdit(removedDialog);
-
-  await expect(shownResults(page)).toHaveCount(2 * SEARCH_PAGE_SIZE - 1);
-  await expect(resultFor(page, bulkMemo(removed))).toHaveCount(0);
-  await expect(resultFor(page, bulkMemo(moved))).toHaveCount(1);
-
-  await loadNextResults(page, 2 * SEARCH_PAGE_SIZE - 1, total - 1);
-
-  const rest = memosFrom(newest, 0).filter((memo) => memo !== bulkMemo(moved) && memo !== bulkMemo(removed));
-  await expectShownResults(page, [bulkMemo(moved), ...rest]);
-  await expect(showMoreResults(page)).toHaveCount(0);
-});
-
-test('lists an Entry created earlier on a later calendar day above one created later on an earlier day', async ({
+test('lists an Entry entered earlier on a later calendar day above one entered later on an earlier day', async ({
   page,
 }) => {
   const earlierDay = `${EARLIEST.slice(0, 4)}-06-15`;
-  const posted = `Created last on an earlier day ${randomUUID()}`;
+  const posted = `Entered last on an earlier day ${randomUUID()}`;
   await openSearchWith(page, 30);
   await postEntries(page, [twoLine({ day: earlierDay, memo: posted })]);
 

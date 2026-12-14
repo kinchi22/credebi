@@ -268,6 +268,20 @@ export async function saveEdit(dialog: Locator): Promise<void> {
   await expect(dialog).toBeHidden();
 }
 
+export async function editMemo(page: Page, from: string, to: string): Promise<void> {
+  const dialog = await openEditEntry(listedEntry(page, from));
+  await dialog.getByLabel('Memo').fill(to);
+  await saveEdit(dialog);
+  await expect(listedEntry(page, to)).toHaveCount(1);
+}
+
+export async function changeEntryDay(page: Page, memo: string, day: string): Promise<void> {
+  const dialog = await openEditEntry(listedEntry(page, memo));
+  await dialog.getByLabel('Date').fill(day);
+  await saveEdit(dialog);
+  await expect(listedEntry(page, memo)).toContainText(day);
+}
+
 export const deleteButton = (entry: Locator): Locator =>
   entry.getByRole('button', { name: 'Delete', exact: true });
 

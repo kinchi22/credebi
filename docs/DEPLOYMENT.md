@@ -779,8 +779,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   lines, Corrections, deletions by Reversal, Active period boundaries, empty
   Account groups and ungrouped Accounts, zero and negative balances, a zero
   denominator and Shares below 0% and above 100%, long and multilingual text,
-  duplicate Titles and days, and ordering. Three Cases cannot share it, and each
-  has a Seed User of its own, `seed-edge-<case-id>-<language>`:
+  duplicate Titles and days, ordering, and ordering after a Correction. Three
+  Cases cannot share it, and each has a Seed User of its own, `seed-edge-<case-id>-<language>`:
   `future-and-backdated`, whose days are counted from the reference date and so
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
   in every total after its day; and `sparse-time-series`, whose trend sums every

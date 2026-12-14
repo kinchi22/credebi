@@ -209,7 +209,7 @@ export type SearchCriteriaInput = z.infer<typeof searchCriteriaSchema>;
 
 export const searchCursorSchema = z.object({
   entryDate: entryDateSchema,
-  createdAt: z.iso.datetime(),
+  enteredAt: z.iso.datetime(),
   id: entryIdSchema,
 });
 
@@ -227,7 +227,7 @@ export const searchPageInputSchema = searchCriteriaSchema.extend({ window: searc
 export type SearchPageInput = z.infer<typeof searchPageInputSchema>;
 
 export const searchPageSchema = z.object({
-  entries: z.array(postedEntrySchema),
+  entries: z.array(loggedEntrySchema),
   end: pagedListEndSchema,
 });
 

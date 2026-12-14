@@ -267,7 +267,7 @@ describe('seeding the Edge Cases Scenario', () => {
       from entries e join entries o on o.id = e.reverses_entry_id
     `);
 
-    expect(result.rows).toEqual([{ reversals: 21, sameDay: 21 }]);
+    expect(result.rows).toEqual([{ reversals: 27, sameDay: 27 }]);
   });
 
   it('stores each Correction with its replacement created with its Reversal and keeping the Entered at of the Entry reversed', async () => {
@@ -290,7 +290,7 @@ describe('seeding the Edge Cases Scenario', () => {
         .where(eq(schema.entries.userId, await seededUser(identifier)));
       const row = (id: string) => must(rows.find((each) => each.id === id), `the stored Entry ${id}`);
 
-      expect(shared.corrections).toHaveLength(5);
+      expect(shared.corrections).toHaveLength(7);
       for (const { reversal, replacement } of shared.corrections) {
         const reversing = row(idOf(reversal));
         const replacing = row(idOf(replacement));
