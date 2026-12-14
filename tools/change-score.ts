@@ -941,7 +941,7 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
     ...(measuresSurface ? { surface: measure([...parsed.value.files.values()].flat()) } : {}),
     smallSample: change.mutants > 0 && scoredOf(change.counts) < SMALL_SAMPLE,
     register: tolerating.value.summary,
-    ...(usable === undefined
+    ...(usable === undefined || push
       ? {}
       : {
           regression: compareWithBaseline(usable, parsed.value, tolerating.value.tolerated),
@@ -1145,7 +1145,7 @@ const renderModuleReport = ({ listing, baseline, modules }: ModuleReport): reado
     `Advisory: a low Module score fails nothing. A Module below ${String(MODULE_TARGET)}% is marked. A Module with fewer than ${String(SMALL_SAMPLE)} counted mutants shows its raw counts against a target of zero untriaged survived or no-coverage mutants, not a verdict on its percentage. Tolerated survivors are counted as survived in the score.`,
     '',
     baseline.state === 'compared'
-      ? `Baseline: \`${baseline.commit}\` on \`main\`, ${plural(baseline.distance, 'commit', 'commits')} before the merge base.`
+      ? `Baseline: \`${baseline.commit}\` on \`main\`, ${plural(baseline.distance + (listing === 'whole' ? 1 : 0), 'commit', 'commits')} before ${listing === 'whole' ? 'this one' : 'the merge base'}.`
       : `**No baseline:** ${NO_MODULE_BASELINE_WHY[baseline.reason]}${baseline.detail === undefined ? '' : `: ${baseline.detail}`}. No change is shown, and that is never the same as no change.`,
     '',
     ...(listing === 'whole'
@@ -1437,7 +1437,7 @@ async function mutateAt(commit: string): Promise<readonly string[]> {
   return mutate;
 }
 
-async function findBaseline(): Promise<BaselineInput> {
+async function findBaseline(push: boolean): Promise<BaselineInput> {
   const repository = process.env['GITHUB_REPOSITORY'] ?? '';
   if (repository === '') throw new Error('GITHUB_REPOSITORY is not set');
   const found = findMergeBase(process.cwd(), 'origin/main');
@@ -1445,11 +1445,14 @@ async function findBaseline(): Promise<BaselineInput> {
   const listed = git(process.cwd(), [
     'rev-list',
     '--first-parent',
-    `--max-count=${String(BASELINE_WINDOW + 2)}`,
+    `--max-count=${String(BASELINE_WINDOW + 2 + (push ? 1 : 0))}`,
     found.mergeBase,
   ]);
   if (!listed.ok) throw new Error(listed.problem);
-  const ancestors = listed.stdout.split('\n').filter((commit) => commit !== '');
+  const ancestors = listed.stdout
+    .split('\n')
+    .filter((commit) => commit !== '')
+    .slice(push ? 1 : 0);
 
   const runs = new Map<string, number>();
   for (const commit of ancestors.slice(0, BASELINE_WINDOW + 1)) {
@@ -1507,7 +1510,7 @@ if (import.meta.main) {
     diff,
     mutate: stryker.mutate,
     push: !isPullRequest,
-    ...(isPullRequest ? { baseline: await findBaseline() } : {}),
+    baseline: await findBaseline(!isPullRequest),
     elapsedMs: Number.isFinite(startedAt) && startedAt > 0 ? Date.now() - startedAt * 1000 : undefined,
   });
   const markdown = renderChangeReport(report);

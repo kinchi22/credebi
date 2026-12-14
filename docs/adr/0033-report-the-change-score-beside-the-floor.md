@@ -82,9 +82,14 @@ it, reports no whole-surface score, which a narrowed run cannot know, and turns
 off the break threshold, so it exits non-zero only when the run is incomplete
 or fails, never on a score.
 
-On a push to `main`, the job keeps the Stryker JSON report alone as the
+On a push to `main`, the job keeps the Stryker JSON report and the change
+report's JSON, `change-report.json`, which holds the Module results, as the
 `mutation-json` artifact for 90 days, as a baseline to compare pull requests
-against.
+against. The `Change score` step runs on a push to `main` as well, with no diff
+to read: it reports the whole-surface score, the register summary and the Module
+table, with no Change score and no Regressed mutants. Its Module change column
+compares with the Baseline of the nearest first-parent commit before the push,
+found by the same lookup as a pull request's.
 
 Every pull request's change report also compares its mutant outcomes with a
 Baseline (`docs/GLOSSARY.md`), which finds what a change that touches no source

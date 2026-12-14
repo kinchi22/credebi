@@ -2603,6 +2603,39 @@ describe('the Module score', () => {
       }
     });
 
+    it('shows each Module change from the Baseline, and states the Baseline commit', () => {
+      const before = { [SETTINGS_DOMAIN]: [...many(8, 'Killed'), ...many(12, 'Survived')] };
+      const markdown = markdownOf(files, { push: true, baseline: baselineOf(before, { distance: 0 }) });
+      const modules = modulesOf(files, { push: true, baseline: baselineOf(before) });
+
+      expect(row(modules, 'core/settings/domain').change).toEqual({ state: 'delta', points: 10 });
+      expect(markdown).toContain('| +10.00 |');
+      expect(markdown).toContain(`Baseline: \`${BASE_COMMIT}\` on \`main\`, 1 commit before this one.`);
+    });
+
+    it('states that no earlier report exists, never reading it as no change', () => {
+      const markdown = markdownOf(files, { push: true, baseline: { found: false, reason: 'not-found' } });
+
+      expect(markdown).toContain('**No baseline:** the history of `main` ends before any commit with a report');
+      expect(markdown).toContain('| no Baseline |');
+    });
+
+    it('compares no mutant outcomes, so reports no Regressed mutants', () => {
+      const before = { [SETTINGS_DOMAIN]: many(20, 'Killed') };
+      const report = complete(reportOf(files, { push: true, baseline: baselineOf(before) }));
+
+      expect(report.regression).toBeUndefined();
+      expect(renderChangeReport(report)).not.toContain('Regressed');
+    });
+
+    it('leaves a pull request with its Regressed mutants and its Baseline wording', () => {
+      const before = { [SETTINGS_DOMAIN]: many(20, 'Killed') };
+      const report = complete(reportOf(files, { baseline: baselineOf(before) }));
+
+      expect(report.regression).toMatchObject({ state: 'regressed', regressed: 10 });
+      expect(renderChangeReport(report)).toContain('2 commits before the merge base.');
+    });
+
     it('leaves the pull request report with its Change score', () => {
       expect(markdownOf(files)).toContain('**Change score:**');
     });
