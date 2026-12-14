@@ -321,7 +321,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
 | `surface-hover`      | `mist-pale`  | an Entry in the Entries list, and a Title suggestion, under the pointer or reached by the arrow keys |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
-| `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log    |
+| `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
 | `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge |
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
@@ -1593,7 +1593,7 @@ Every enabled control a click acts on shows the pointer cursor:
 a button, a tab, an option of a listbox, a radio or checkbox and the label
 that wraps one. One base
 rule in `apps/web/app/globals.css` gives it, so no component sets a cursor of
-its own, with one exception: an Entry in the Entry log, which is not a control
+its own, with one exception: an Entry in the Entry log or Entry search, which is not a control
 but starts and toggles selecting wherever it is clicked, sets the pointer
 cursor on itself. A disabled control keeps the default cursor. Links have the pointer
 already.
