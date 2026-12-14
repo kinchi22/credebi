@@ -6,7 +6,6 @@ import { EARLIEST, resultFor, results, search } from './entry-search';
 import {
   expectShownResults,
   loadNextResults,
-  loadResultsUpTo,
   openSearchWith,
   SEARCH_PAGE_SIZE,
   shownResults,
@@ -139,7 +138,7 @@ test('repeats and skips no Entry when Entries of one calendar day are edited bet
   await loadNextResults(page, SEARCH_PAGE_SIZE, 2 * SEARCH_PAGE_SIZE);
   await editMemo(page, bulkMemo(onSecondPage), `${bulkMemo(onSecondPage)} edited`);
 
-  await loadResultsUpTo(page, total);
+  await loadNextResults(page, 2 * SEARCH_PAGE_SIZE, total);
 
   const expected = memosFrom(newest, 0).map((memo) =>
     memo === bulkMemo(onFirstPage) || memo === bulkMemo(onSecondPage) ? `${memo} edited` : memo,
