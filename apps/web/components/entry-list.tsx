@@ -21,6 +21,7 @@ import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
 import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
 import { startsSelection } from './entry-selection';
+import { applyWithinPatience } from './entry-expansion-patience';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -204,10 +205,19 @@ function useSelfToggle(): SelfToggle {
       return;
     }
     const clear = rowgroup.current === null ? undefined : nameForExpansion(rowgroup.current, window.innerHeight, wasExpanded);
-    const transition = document.startViewTransition(() => {
-      flushSync(toggleAtOnce);
+    applyWithinPatience({
+      start: (update) => document.startViewTransition(update),
+      apply: () => {
+        flushSync(toggleAtOnce);
+      },
+      wait: (run, ms) => {
+        const timer = setTimeout(run, ms);
+        return () => {
+          clearTimeout(timer);
+        };
+      },
+      done: () => clear?.(),
     });
-    transition.finished.catch(() => undefined).finally(() => clear?.());
   };
   return {
     expanded,
