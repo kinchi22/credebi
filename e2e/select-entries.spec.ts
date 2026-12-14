@@ -543,8 +543,10 @@ test.describe('selecting Entries on a phone', () => {
       await expect(checkboxOf(page, several)).toBeChecked();
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'false');
 
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await chevron(entry, several).tap();
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+      await page.emulateMedia({ reducedMotion: null });
       await expect(checkboxOf(page, several)).toBeChecked();
       await expect(editButton(entry)).toHaveCount(0);
       await expect(entry.getByRole('link')).toHaveCount(0);
