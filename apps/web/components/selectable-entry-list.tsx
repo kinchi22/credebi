@@ -25,7 +25,7 @@ const useSheetClearance = (sheet: RefObject<HTMLElement | null>, active: boolean
     const element = sheet.current;
     if (!active || element === null) return undefined;
     const measure = (): void => {
-      setClearance(Math.ceil(window.innerHeight - element.getBoundingClientRect().top));
+      setClearance(Math.ceil(element.offsetHeight + parseFloat(getComputedStyle(element).bottom)));
     };
     measure();
     const observer = new ResizeObserver(measure);

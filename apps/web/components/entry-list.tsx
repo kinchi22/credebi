@@ -189,6 +189,8 @@ type SelfToggle = {
   readonly rowgroup: RefObject<HTMLDivElement | null>;
 };
 
+const TRANSITION_PATIENCE_MS = 300;
+
 function useSelfToggle(): SelfToggle {
   const [expanded, setExpanded] = useState(false);
   const rowgroup = useRef<HTMLDivElement>(null);
@@ -204,10 +206,24 @@ function useSelfToggle(): SelfToggle {
       return;
     }
     const clear = rowgroup.current === null ? undefined : nameForExpansion(rowgroup.current, window.innerHeight, wasExpanded);
-    const transition = document.startViewTransition(() => {
+    let applied = false;
+    const apply = (): void => {
+      if (applied) return;
+      applied = true;
       flushSync(toggleAtOnce);
-    });
-    transition.finished.catch(() => undefined).finally(() => clear?.());
+    };
+    const transition = document.startViewTransition(apply);
+    const stalled = setTimeout(() => {
+      if (applied) return;
+      transition.skipTransition();
+      apply();
+    }, TRANSITION_PATIENCE_MS);
+    transition.finished
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(stalled);
+        clear?.();
+      });
   };
   return {
     expanded,
