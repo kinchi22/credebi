@@ -2035,7 +2035,11 @@ describe('the regression against the Baseline', () => {
       compare(head, baselineOf({ [OLD]: [at('Killed', 5)] }), { diff: created(OLD, 6) }),
     );
 
-    expect({ ...withBaseline, regression: undefined }).toEqual({ ...without, regression: undefined });
+    expect({ ...withBaseline, regression: undefined, modules: undefined }).toEqual({
+      ...without,
+      regression: undefined,
+      modules: undefined,
+    });
   });
 });
 
@@ -2178,5 +2182,488 @@ describe('selecting the Baseline', () => {
 
   it('reports not found for an empty history', () => {
     expect(selectBaseline([], new Set(['c0']))).toEqual({ found: false, reason: 'not-found' });
+  });
+});
+
+describe('the Module score', () => {
+  const ENTRIES_DOMAIN = 'packages/core/src/entries/domain/posting.ts';
+  const ENTRIES_DOMAIN_OTHER = 'packages/core/src/entries/domain/balance.ts';
+  const ENTRIES_APPLICATION = 'packages/core/src/entries/application/post-entry.ts';
+  const SETTINGS_DOMAIN = 'packages/core/src/settings/domain/language.ts';
+  const FUTURE_DOMAIN = 'packages/core/src/budgets/domain/limit.ts';
+  const CONTRACTS = 'packages/contracts/src/money.ts';
+  const UI = 'packages/ui/src/format.ts';
+  const SERVER = 'apps/web/server/session.ts';
+  const COMPONENTS = 'apps/web/components/entry/amount.ts';
+
+  const modulesOf = (
+    files: Record<string, readonly Mutant[]>,
+    rest: {
+      readonly diff?: string;
+      readonly baseline?: BaselineInput;
+      readonly register?: string;
+      readonly listing?: 'changed' | 'whole';
+    } = {},
+  ) => {
+    const report = complete(
+      buildChangeReport({
+        register: rest.register ?? '[]',
+        runDay: RUN_DAY,
+        report: strykerReport(files),
+        diff: rest.diff ?? '',
+        mutate: MUTATE,
+        ...(rest.baseline === undefined ? {} : { baseline: rest.baseline }),
+        ...(rest.listing === undefined ? {} : { listing: rest.listing }),
+        elapsedMs: 1,
+      }),
+    );
+    if (report.modules === undefined) throw new Error('expected a Module report');
+    return report.modules;
+  };
+
+  const row = (modules: ReturnType<typeof modulesOf>, name: string) => {
+    const found = modules.modules.find(({ module }) => module === name);
+    if (found === undefined) throw new Error(`no Module ${name}`);
+    return found;
+  };
+
+  const names = (modules: ReturnType<typeof modulesOf>): readonly string[] =>
+    modules.modules.map(({ module }) => module);
+
+  const markdownOf = (...args: Parameters<typeof modulesOf>): string =>
+    renderChangeReport(
+      buildChangeReport({
+        register: args[1]?.register ?? '[]',
+        runDay: RUN_DAY,
+        report: strykerReport(args[0]),
+        diff: args[1]?.diff ?? '',
+        mutate: MUTATE,
+        ...(args[1]?.baseline === undefined ? {} : { baseline: args[1].baseline }),
+        ...(args[1]?.listing === undefined ? {} : { listing: args[1].listing }),
+        elapsedMs: 1,
+      }),
+    );
+
+  describe('grouping', () => {
+    it('makes one Module of each layer of each feature of the core package', () => {
+      const modules = modulesOf({
+        [ENTRIES_DOMAIN]: many(1, 'Killed'),
+        [ENTRIES_DOMAIN_OTHER]: many(1, 'Killed'),
+        [ENTRIES_APPLICATION]: many(1, 'Killed'),
+        [SETTINGS_DOMAIN]: many(1, 'Killed'),
+      });
+
+      expect(names(modules)).toEqual([
+        'core/entries/application',
+        'core/entries/domain',
+        'core/settings/domain',
+      ]);
+      expect(row(modules, 'core/entries/domain').mutants).toBe(2);
+    });
+
+    it('makes one Module of each other root of the surface whole', () => {
+      const modules = modulesOf({
+        [CONTRACTS]: many(1, 'Killed'),
+        'packages/contracts/src/nested/deep/id.ts': many(1, 'Killed'),
+        [UI]: many(1, 'Killed'),
+        [SERVER]: many(1, 'Killed'),
+        'apps/web/server/nested/other.ts': many(1, 'Killed'),
+        [COMPONENTS]: many(1, 'Killed'),
+      });
+
+      expect(names(modules)).toEqual([
+        'apps/web/components',
+        'apps/web/server',
+        'packages/contracts/src',
+        'packages/ui/src',
+      ]);
+      expect(row(modules, 'packages/contracts/src').mutants).toBe(2);
+      expect(row(modules, 'apps/web/server').mutants).toBe(2);
+    });
+
+    it('turns a new feature directory into a Module with no configuration', () => {
+      const modules = modulesOf({ [FUTURE_DOMAIN]: many(1, 'Killed') });
+
+      expect(names(modules)).toEqual(['core/budgets/domain']);
+    });
+
+    it('leaves out a Module whose files hold no mutant', () => {
+      const modules = modulesOf({ [ENTRIES_DOMAIN]: [], [SETTINGS_DOMAIN]: many(1, 'Killed') });
+
+      expect(names(modules)).toEqual(['core/settings/domain']);
+    });
+
+    it('lists the Modules in name order', () => {
+      const modules = modulesOf({
+        [UI]: many(1, 'Killed'),
+        [SETTINGS_DOMAIN]: many(1, 'Killed'),
+        [ENTRIES_DOMAIN]: many(1, 'Killed'),
+      });
+
+      expect(names(modules)).toEqual(['core/entries/domain', 'core/settings/domain', 'packages/ui/src']);
+    });
+  });
+
+  describe('counts and score', () => {
+    it('counts every status, and scores as the Change score does with errors and ignored outside the denominator', () => {
+      const modules = modulesOf({
+        [ENTRIES_DOMAIN]: [
+          ...many(60, 'Killed'),
+          ...many(10, 'Timeout'),
+          ...many(4, 'Survived'),
+          ...many(1, 'NoCoverage'),
+          ...many(3, 'CompileError'),
+          ...many(2, 'RuntimeError'),
+          ...many(7, 'Ignored'),
+        ],
+      });
+
+      expect(row(modules, 'core/entries/domain')).toMatchObject({
+        counts: { killed: 60, timeout: 10, survived: 4, noCoverage: 1, errors: 5, ignored: 7 },
+        mutants: 87,
+        score: 93.33,
+        smallSample: false,
+        belowTarget: false,
+      });
+    });
+
+    it('scores the same as a Change score over the same mutants', () => {
+      const mutants = [...many(70, 'Killed'), ...many(14, 'Survived'), ...many(6, 'Ignored')];
+      const report = complete(
+        buildChangeReport({
+          ...NO_TOLERANCE,
+          report: strykerReport({ [SETTINGS_DOMAIN]: mutants }),
+          diff: created(SETTINGS_DOMAIN, 1),
+          mutate: MUTATE,
+          elapsedMs: 1,
+        }),
+      );
+
+      expect(report.modules?.modules.map(({ score }) => score)).toEqual([report.change.score]);
+    });
+
+    it('counts a tolerated survivor as survived in the score, and shows it apart', () => {
+      const mutants = [
+        ...many(18, 'Killed'),
+        at('Survived', 5, 'a > b'),
+        at('Survived', 6, 'c > d'),
+      ];
+      const modules = modulesOf(
+        { [SETTINGS_DOMAIN]: mutants },
+        { register: tolerating(SETTINGS_DOMAIN, 'a > b', 'true') },
+      );
+
+      expect(row(modules, 'core/settings/domain')).toMatchObject({
+        counts: { survived: 2 },
+        tolerated: 1,
+        untriaged: 1,
+        score: 90,
+      });
+    });
+  });
+
+  describe('the target', () => {
+    it('marks a Module below 90 with at least 20 counted mutants', () => {
+      const modules = modulesOf({
+        [SETTINGS_DOMAIN]: [...many(56, 'Killed'), ...many(14, 'Survived')],
+      });
+
+      expect(row(modules, 'core/settings/domain')).toMatchObject({
+        score: 80,
+        smallSample: false,
+        belowTarget: true,
+      });
+      expect(markdownOf({ [SETTINGS_DOMAIN]: [...many(56, 'Killed'), ...many(14, 'Survived')] })).toContain(
+        '**80.00%, below 90%**',
+      );
+    });
+
+    it('does not mark a Module at exactly 90', () => {
+      const modules = modulesOf({ [SETTINGS_DOMAIN]: [...many(18, 'Killed'), ...many(2, 'Survived')] });
+
+      expect(row(modules, 'core/settings/domain')).toMatchObject({ score: 90, belowTarget: false });
+    });
+
+    it('judges a Module with fewer than 20 counted mutants by raw counts, never by its percentage', () => {
+      const mutants = [...many(10, 'Killed'), ...many(9, 'Survived'), ...many(40, 'Ignored')];
+      const modules = modulesOf({ [SETTINGS_DOMAIN]: mutants });
+
+      expect(row(modules, 'core/settings/domain')).toMatchObject({
+        smallSample: true,
+        belowTarget: false,
+        untriaged: 9,
+      });
+      const markdown = markdownOf({ [SETTINGS_DOMAIN]: mutants });
+      expect(markdown).toContain('9 untriaged, fewer than 20 counted');
+      expect(markdown.slice(markdown.indexOf('## Module score'))).not.toContain('52.63%');
+    });
+
+    it('treats a Module with nothing counted as a small sample', () => {
+      const modules = modulesOf({ [SETTINGS_DOMAIN]: many(3, 'Ignored') });
+
+      expect(row(modules, 'core/settings/domain')).toMatchObject({
+        score: null,
+        smallSample: true,
+        untriaged: 0,
+      });
+    });
+  });
+
+  describe('the change from the Baseline', () => {
+    const head = { [SETTINGS_DOMAIN]: [...many(17, 'Killed'), ...many(3, 'Survived')] };
+    const before = { [SETTINGS_DOMAIN]: [...many(16, 'Killed'), ...many(4, 'Survived')] };
+
+    it('shows the change in points from the Baseline', () => {
+      const modules = modulesOf(head, { baseline: baselineOf(before) });
+
+      expect(modules.baseline).toMatchObject({ state: 'compared', commit: BASE_COMMIT, distance: 2 });
+      expect(row(modules, 'core/settings/domain').change).toEqual({ state: 'delta', points: 5 });
+    });
+
+    it('shows a worse Module as a negative change', () => {
+      const modules = modulesOf(before, { baseline: baselineOf(head) });
+
+      expect(row(modules, 'core/settings/domain').change).toEqual({ state: 'delta', points: -5 });
+      expect(markdownOf(before, { baseline: baselineOf(head) })).toContain('| -5.00 |');
+    });
+
+    it('shows no change as zero, never as an absence', () => {
+      const modules = modulesOf(head, { baseline: baselineOf(head) });
+
+      expect(row(modules, 'core/settings/domain').change).toEqual({ state: 'delta', points: 0 });
+    });
+
+    it('marks a Module the Baseline did not have as new', () => {
+      const modules = modulesOf(
+        { ...head, [FUTURE_DOMAIN]: many(20, 'Killed') },
+        { baseline: baselineOf(head) },
+      );
+
+      expect(row(modules, 'core/budgets/domain').change).toEqual({ state: 'new' });
+    });
+
+    it('shows no change for a Module with no score on either side', () => {
+      const modules = modulesOf(
+        { [SETTINGS_DOMAIN]: many(3, 'Ignored') },
+        { baseline: baselineOf(before) },
+      );
+
+      expect(row(modules, 'core/settings/domain').change).toEqual({ state: 'unscored' });
+    });
+
+    it('follows a renamed file into its new Module', () => {
+      const from = 'packages/core/src/settings/domain/lang.ts';
+      const modules = modulesOf(
+        { [SETTINGS_DOMAIN]: [...many(17, 'Killed'), ...many(3, 'Survived')] },
+        {
+          baseline: baselineOf({ [from]: [...many(16, 'Killed'), ...many(4, 'Survived')] }, {
+            renames: renamed(from, SETTINGS_DOMAIN),
+          }),
+          diff: renamed(from, SETTINGS_DOMAIN),
+        },
+      );
+
+      expect(row(modules, 'core/settings/domain').change).toEqual({ state: 'delta', points: 5 });
+    });
+
+    it('states that there is no Baseline, never reading it as no change', () => {
+      const modules = modulesOf(head);
+      const markdown = markdownOf(head);
+
+      expect(modules.baseline.state).toBe('no-baseline');
+      expect(row(modules, 'core/settings/domain').change).toBeUndefined();
+      expect(markdown).toContain('**No baseline:**');
+      expect(markdown).toContain('| no Baseline |');
+      expect(markdown).not.toContain('| 0.00 |');
+    });
+
+    it.each([
+      [{ found: false, reason: 'not-found' }, 'not-found'],
+      [{ found: false, reason: 'too-far-back' }, 'too-far-back'],
+      [{ found: true, report: undefined, commit: BASE_COMMIT, distance: 1, mutate: MUTATE, renames: '' }, 'artifact-missing'],
+      [{ found: true, report: '{', commit: BASE_COMMIT, distance: 1, mutate: MUTATE, renames: '' }, 'unusable'],
+      [{ found: true, report: strykerReport(before), commit: BASE_COMMIT, distance: 1, mutate: ['x'], renames: '' }, 'different-mutate'],
+    ] as const)('gives the reason when the Baseline is unusable: %#', (baseline, reason) => {
+      const modules = modulesOf(head, { baseline });
+
+      expect(modules.baseline).toMatchObject({ state: 'no-baseline', reason });
+      expect(row(modules, 'core/settings/domain').change).toBeUndefined();
+    });
+  });
+
+  describe('the Modules a pull request changes', () => {
+    const files = {
+      [ENTRIES_DOMAIN]: many(1, 'Killed'),
+      [SETTINGS_DOMAIN]: many(1, 'Killed'),
+      [UI]: many(1, 'Killed'),
+    };
+
+    const changedOf = (diff: string, listing: 'changed' | 'whole' = 'changed'): readonly string[] =>
+      modulesOf(files, { diff, listing })
+        .modules.filter(({ changed }) => changed)
+        .map(({ module }) => module);
+
+    it('marks the Module of a modified file', () => {
+      expect(changedOf(modified(SETTINGS_DOMAIN, [1, 1]))).toEqual(['core/settings/domain']);
+    });
+
+    it('marks the Module of a created file', () => {
+      expect(changedOf(created(UI, 3))).toEqual(['packages/ui/src']);
+    });
+
+    it('marks the Module a file was renamed from, and the one it moved to', () => {
+      expect(changedOf(renamed(ENTRIES_DOMAIN, SETTINGS_DOMAIN))).toEqual([
+        'core/entries/domain',
+        'core/settings/domain',
+      ]);
+    });
+
+    it('marks the Module of a deleted file, though no mutant of it remains', () => {
+      const gone = 'packages/core/src/entries/domain/old.ts';
+      expect(changedOf(deleted(gone, 4))).toEqual(['core/entries/domain']);
+    });
+
+    it('marks no Module for a file outside the surface', () => {
+      expect(changedOf(modified('packages/core/src/entries/domain/posting.test.ts', [1, 1]))).toEqual([]);
+      expect(changedOf(modified('docs/GLOSSARY.md', [1, 1]))).toEqual([]);
+    });
+
+    it('opens the changed Modules and collapses every other', () => {
+      const markdown = markdownOf(files, { diff: modified(SETTINGS_DOMAIN, [1, 1]), listing: 'changed' });
+      const changed = markdown.indexOf('### Changed Modules');
+      const others = markdown.indexOf('<summary>Other Modules (2)</summary>');
+
+      expect(changed).toBeGreaterThan(-1);
+      expect(others).toBeGreaterThan(changed);
+      expect(markdown.slice(changed, others)).toContain('`core/settings/domain`');
+      expect(markdown.slice(changed, others)).not.toContain('`core/entries/domain`');
+      expect(markdown.slice(others)).toContain('`core/entries/domain`');
+      expect(markdown.slice(others)).toContain('`packages/ui/src`');
+      expect(markdown).toContain('</details>');
+    });
+
+    it('says so when no changed Module holds a mutant', () => {
+      const markdown = markdownOf(files, { diff: modified('docs/GLOSSARY.md', [1, 1]), listing: 'changed' });
+
+      expect(markdown).toContain('No Module this change touches holds a mutant.');
+      expect(markdown).toContain('<summary>Other Modules (3)</summary>');
+    });
+
+    it('shows the whole table, collapsing nothing, on a push to main', () => {
+      const markdown = markdownOf(files, { diff: '', listing: 'whole' });
+
+      expect(markdown).toContain('### All Modules');
+      expect(markdown).not.toContain('<details>');
+      for (const name of ['core/entries/domain', 'core/settings/domain', 'packages/ui/src']) {
+        expect(markdown).toContain(`\`${name}\``);
+      }
+    });
+
+    it('keeps the Module results in the machine-readable report', () => {
+      const report = buildChangeReport({
+        ...NO_TOLERANCE,
+        report: strykerReport(files),
+        diff: '',
+        mutate: MUTATE,
+        listing: 'whole',
+        elapsedMs: 1,
+      });
+
+      expect(JSON.parse(JSON.stringify(report))).toMatchObject({
+        modules: {
+          target: 90,
+          modules: expect.arrayContaining([
+            expect.objectContaining({ module: 'core/entries/domain', mutants: 1 }),
+          ]) as unknown,
+        },
+      });
+    });
+  });
+
+  describe('a run without a whole-surface measure', () => {
+    const local = (files: Record<string, readonly Mutant[]>) =>
+      buildChangeReport({
+        ...NO_TOLERANCE,
+        measureSurface: false,
+        report: strykerReport(files),
+        diff: created(SETTINGS_DOMAIN, 1),
+        mutate: MUTATE,
+        elapsedMs: 1,
+      });
+
+    it('reports no Module score, only that it comes from a full run', () => {
+      const report = local({ [SETTINGS_DOMAIN]: many(25, 'Killed') });
+      const markdown = renderChangeReport(report);
+
+      expect(complete(report).modules).toBeUndefined();
+      expect(markdown).toContain('Module scores come only from a full run');
+      expect(markdown).not.toContain('## Module score');
+    });
+
+    it('says so for an incomplete local run too', () => {
+      const markdown = renderChangeReport(
+        buildChangeReport({
+          ...NO_TOLERANCE,
+          measureSurface: false,
+          report: undefined,
+          diff: '',
+          mutate: MUTATE,
+          elapsedMs: 1,
+        }),
+      );
+
+      expect(markdown).toContain('Module scores come only from a full run');
+    });
+
+    it('prints no such line for a full run', () => {
+      const markdown = markdownOf({ [SETTINGS_DOMAIN]: many(25, 'Killed') });
+
+      expect(markdown).not.toContain('come only from a full run');
+    });
+  });
+
+  describe('an incomplete run', () => {
+    it('reports the Module table as incomplete, never as scores', () => {
+      const markdown = renderChangeReport(
+        buildChangeReport({
+          ...NO_TOLERANCE,
+          report: undefined,
+          diff: '',
+          mutate: MUTATE,
+          elapsedMs: 1,
+        }),
+      );
+
+      expect(markdown).toContain('## Module score');
+      expect(markdown).toContain('There is no Module score for this run');
+      expect(markdown).not.toContain('| Module |');
+    });
+
+    it('reports the Module table as incomplete when a mutant was never run', () => {
+      const pending = strykerReport({ [SETTINGS_DOMAIN]: [mutant('Pending', 1)] });
+      const report = buildChangeReport({ ...NO_TOLERANCE, report: pending, diff: '', mutate: MUTATE, elapsedMs: 1 });
+
+      expect(report.state).toBe('incomplete');
+      expect(renderChangeReport(report)).toContain('There is no Module score for this run');
+    });
+  });
+
+  describe('advisory only', () => {
+    it('leaves the Change score, the whole-surface score and the state unchanged when a Module is low', () => {
+      const files = { [SETTINGS_DOMAIN]: [...many(10, 'Killed'), ...many(10, 'Survived')] };
+      const report = complete(
+        buildChangeReport({
+          ...NO_TOLERANCE,
+          report: strykerReport(files),
+          diff: created(SETTINGS_DOMAIN, 1),
+          mutate: MUTATE,
+          elapsedMs: 1,
+        }),
+      );
+
+      expect(report.change.score).toBe(50);
+      expect(report.surface?.score).toBe(50);
+      expect(markdownOf(files)).toContain('Advisory: a low Module score fails nothing');
+    });
   });
 });

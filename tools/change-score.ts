@@ -166,6 +166,39 @@ export type Regression =
       readonly groups: readonly RegressedGroup[];
     });
 
+export const MODULE_TARGET = 90;
+
+export type ModuleChange =
+  | { readonly state: 'delta'; readonly points: number }
+  | { readonly state: 'new' }
+  | { readonly state: 'unscored' };
+
+export type ModuleRow = {
+  readonly module: string;
+  readonly mutants: number;
+  readonly counts: Counts;
+  readonly score: number | null;
+  readonly tolerated: number;
+  readonly untriaged: number;
+  readonly smallSample: boolean;
+  readonly belowTarget: boolean;
+  readonly changed: boolean;
+  readonly change?: ModuleChange;
+};
+
+export type ModuleBaseline =
+  | { readonly state: 'no-baseline'; readonly reason: NoBaselineReason | 'not-compared'; readonly detail?: string }
+  | { readonly state: 'compared'; readonly commit: string; readonly distance: number };
+
+export type ModuleListing = 'changed' | 'whole';
+
+export type ModuleReport = {
+  readonly target: number;
+  readonly listing: ModuleListing;
+  readonly baseline: ModuleBaseline;
+  readonly modules: readonly ModuleRow[];
+};
+
 export type ChangeReport =
   | {
       readonly state: 'complete';
@@ -178,6 +211,7 @@ export type ChangeReport =
       readonly untriaged: number;
       readonly register: RegisterSummary;
       readonly regression?: Regression;
+      readonly modules?: ModuleReport;
       readonly files: readonly ChangedFile[];
       readonly unmeasured: readonly UnmeasuredFile[];
       readonly elapsedMs: number | undefined;
@@ -208,6 +242,7 @@ export type ChangeReportInput = {
   readonly diff: string;
   readonly mutate: readonly string[];
   readonly baseline?: BaselineInput;
+  readonly listing?: ModuleListing;
   readonly elapsedMs: number | undefined;
 };
 
@@ -612,19 +647,39 @@ const sameList = (a: readonly string[], b: readonly string[]): boolean =>
 const unique = (values: readonly string[]): readonly string[] =>
   [...new Set(values)].sort((a, b) => a.localeCompare(b));
 
+type UsableBaseline =
+  | { readonly usable: true; readonly report: StrykerReport; readonly commit: string; readonly distance: number; readonly renames: ReadonlyMap<string, string> }
+  | { readonly usable: false; readonly reason: NoBaselineReason; readonly detail?: string };
+
+function readBaseline(baseline: BaselineInput, mutate: readonly string[]): UsableBaseline {
+  if (!baseline.found) return { usable: false, reason: baseline.reason };
+  if (baseline.report === undefined) return { usable: false, reason: 'artifact-missing' };
+  const parsed = parseStrykerReport(baseline.report);
+  if (!parsed.ok) return { usable: false, reason: 'unusable', detail: parsed.reason };
+  if (!sameList(baseline.mutate, mutate)) return { usable: false, reason: 'different-mutate' };
+  return {
+    usable: true,
+    report: parsed.value,
+    commit: baseline.commit,
+    distance: baseline.distance,
+    renames: renamesOf(baseline.renames),
+  };
+}
+
 function compareWithBaseline(
-  baseline: BaselineInput,
+  baseline: UsableBaseline,
   head: StrykerReport,
   tolerated: ReadonlyMap<Mutant, ToleratedEntry>,
-  mutate: readonly string[],
 ): Regression {
-  if (!baseline.found) return { state: 'no-baseline', reason: baseline.reason };
-  if (baseline.report === undefined) return { state: 'no-baseline', reason: 'artifact-missing' };
-  const parsed = parseStrykerReport(baseline.report);
-  if (!parsed.ok) return { state: 'no-baseline', reason: 'unusable', detail: parsed.reason };
-  if (!sameList(baseline.mutate, mutate)) return { state: 'no-baseline', reason: 'different-mutate' };
-
-  const before = groupByIdentity(parsed.value, renamesOf(baseline.renames));
+  if (!baseline.usable) {
+    return {
+      state: 'no-baseline',
+      reason: baseline.reason,
+      ...(baseline.detail === undefined ? {} : { detail: baseline.detail }),
+    };
+  }
+  const parsed = { value: baseline.report };
+  const before = groupByIdentity(parsed.value, baseline.renames);
   const groups: RegressedGroup[] = [];
   let matched = 0;
   let unmatched = 0;
@@ -698,6 +753,105 @@ export function selectBaseline(
   const commit = ancestors[distance];
   if (distance >= 0 && commit !== undefined) return { found: true, commit, distance };
   return { found: false, reason: ancestors.length > BASELINE_WINDOW + 1 ? 'too-far-back' : 'not-found' };
+}
+
+const CORE_LAYER = /^packages\/core\/src\/([^/]+)\/([^/]+)\//;
+const GLOB_SEGMENT = /[*{?[]/;
+
+const staticPrefix = (pattern: string): string => {
+  const segments = pattern.split('/');
+  const glob = segments.findIndex((segment) => GLOB_SEGMENT.test(segment));
+  return segments.slice(0, glob === -1 ? segments.length - 1 : glob).join('/');
+};
+
+export function moduleOf(file: string, mutate: readonly string[]): string {
+  const layer = CORE_LAYER.exec(file);
+  if (layer !== null) return `core/${layer[1] ?? ''}/${layer[2] ?? ''}`;
+  const pattern = mutate.find(
+    (candidate) => !candidate.startsWith('!') && path.posix.matchesGlob(file, candidate),
+  );
+  return pattern === undefined ? path.posix.dirname(file) : staticPrefix(pattern);
+}
+
+const groupByModule = (
+  files: ReadonlyMap<string, readonly Mutant[]>,
+  mutate: readonly string[],
+  renames: ReadonlyMap<string, string> = new Map(),
+): ReadonlyMap<string, readonly Mutant[]> => {
+  const groups = new Map<string, Mutant[]>();
+  for (const [file, mutants] of files) {
+    if (mutants.length === 0) continue;
+    const module = moduleOf(renames.get(file) ?? file, mutate);
+    groups.set(module, [...(groups.get(module) ?? []), ...mutants]);
+  }
+  return groups;
+};
+
+const touchedModules = (diff: string, mutate: readonly string[]): ReadonlySet<string> =>
+  new Set(
+    parseDiff(diff)
+      .flatMap((changed) => (changed.from === undefined ? [changed.path] : [changed.path, changed.from]))
+      .filter((file) => inSurface(file, mutate))
+      .map((file) => moduleOf(file, mutate)),
+  );
+
+const changeOf = (now: number | null, was: number | null | undefined): ModuleChange => {
+  if (was === undefined) return { state: 'new' };
+  if (now === null || was === null) return { state: 'unscored' };
+  return { state: 'delta', points: Math.round((now - was) * 100) / 100 };
+};
+
+function buildModuleReport(input: {
+  readonly head: StrykerReport;
+  readonly tolerated: ReadonlyMap<Mutant, ToleratedEntry>;
+  readonly mutate: readonly string[];
+  readonly diff: string;
+  readonly usable: UsableBaseline | undefined;
+  readonly listing: ModuleListing;
+}): ModuleReport {
+  const { head, tolerated, mutate, usable, listing } = input;
+  const touched = touchedModules(input.diff, mutate);
+  const before =
+    usable?.usable === true
+      ? new Map(
+          [...groupByModule(usable.report.files, mutate, usable.renames)].map(
+            ([module, mutants]) => [module, scoreOf(count(mutants))] as const,
+          ),
+        )
+      : undefined;
+
+  const modules = [...groupByModule(head.files, mutate)]
+    .map(([module, mutants]): ModuleRow => {
+      const counts = count(mutants);
+      const score = scoreOf(counts);
+      const smallSample = scoredOf(counts) < SMALL_SAMPLE;
+      const toleratedHere = mutants.filter((mutant) => tolerated.has(mutant)).length;
+      return {
+        module,
+        mutants: mutants.length,
+        counts,
+        score,
+        tolerated: toleratedHere,
+        untriaged: counts.survived + counts.noCoverage - toleratedHere,
+        smallSample,
+        belowTarget: !smallSample && score !== null && score < MODULE_TARGET,
+        changed: touched.has(module),
+        ...(before === undefined ? {} : { change: changeOf(score, before.get(module)) }),
+      };
+    })
+    .sort((a, b) => a.module.localeCompare(b.module));
+
+  const baseline: ModuleBaseline =
+    usable === undefined
+      ? { state: 'no-baseline', reason: 'not-compared' }
+      : usable.usable
+        ? { state: 'compared', commit: usable.commit, distance: usable.distance }
+        : {
+            state: 'no-baseline',
+            reason: usable.reason,
+            ...(usable.detail === undefined ? {} : { detail: usable.detail }),
+          };
+  return { target: MODULE_TARGET, listing, baseline, modules };
 }
 
 export function buildChangeReport(input: ChangeReportInput): ChangeReport {
@@ -779,6 +933,7 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
   files.sort((a, b) => a.path.localeCompare(b.path));
   unmeasured.sort((a, b) => a.path.localeCompare(b.path));
 
+  const usable = input.baseline === undefined ? undefined : readBaseline(input.baseline, input.mutate);
   const change = measure(changedMutants);
   return {
     state: 'complete',
@@ -789,16 +944,23 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
     ...(measuresSurface ? { surface: measure([...parsed.value.files.values()].flat()) } : {}),
     smallSample: change.mutants > 0 && scoredOf(change.counts) < SMALL_SAMPLE,
     register: tolerating.value.summary,
-    ...(input.baseline === undefined
+    ...(usable === undefined
       ? {}
       : {
-          regression: compareWithBaseline(
-            input.baseline,
-            parsed.value,
-            tolerating.value.tolerated,
-            input.mutate,
-          ),
+          regression: compareWithBaseline(usable, parsed.value, tolerating.value.tolerated),
         }),
+    ...(measuresSurface
+      ? {
+          modules: buildModuleReport({
+            head: parsed.value,
+            tolerated: tolerating.value.tolerated,
+            mutate: input.mutate,
+            diff: input.diff,
+            usable,
+            listing: input.listing ?? 'whole',
+          }),
+        }
+      : {}),
     untriaged: files.reduce((total, file) => total + file.unkilled.length, 0),
     files,
     unmeasured,
@@ -943,6 +1105,88 @@ const renderRegression = (regression: Regression): readonly string[] => {
   ];
 };
 
+const NO_MODULE_BASELINE_WHY: Record<NoBaselineReason | 'not-compared', string> = {
+  ...NO_BASELINE_WHY,
+  'not-compared': 'this run does not look for one',
+};
+
+const signed = (points: number): string =>
+  points > 0 ? `+${points.toFixed(2)}` : points.toFixed(2);
+
+const moduleChangeCell = (row: ModuleRow): string => {
+  const { change } = row;
+  if (change === undefined) return 'no Baseline';
+  if (change.state === 'new') return 'new';
+  if (change.state === 'unscored') return 'n/a';
+  return signed(change.points);
+};
+
+const moduleScoreCell = (row: ModuleRow): string => {
+  if (row.smallSample) {
+    return `${String(row.untriaged)} untriaged, fewer than ${String(SMALL_SAMPLE)} counted`;
+  }
+  const text = row.score === null ? 'n/a' : percent(row.score);
+  return row.belowTarget ? `**${text}, below ${String(MODULE_TARGET)}%**` : text;
+};
+
+const moduleTable = (rows: readonly ModuleRow[]): readonly string[] => [
+  '| Module | Killed | Timeout | Survived | No coverage | Errors | Ignored | Tolerated | Score | Change |',
+  '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+  ...rows.map(
+    (row) =>
+      `| \`${row.module}\` | ${String(row.counts.killed)} | ${String(row.counts.timeout)} | ${String(row.counts.survived)} | ${String(row.counts.noCoverage)} | ${String(row.counts.errors)} | ${String(row.counts.ignored)} | ${String(row.tolerated)} | ${moduleScoreCell(row)} | ${moduleChangeCell(row)} |`,
+  ),
+  '',
+];
+
+const renderModuleReport = ({ listing, baseline, modules }: ModuleReport): readonly string[] => {
+  const changed = modules.filter((row) => row.changed);
+  const others = modules.filter((row) => !row.changed);
+  return [
+    '## Module score',
+    '',
+    `Advisory: a low Module score fails nothing. A Module below ${String(MODULE_TARGET)}% is marked. A Module with fewer than ${String(SMALL_SAMPLE)} counted mutants shows its raw counts against a target of zero untriaged survived or no-coverage mutants, not a verdict on its percentage. Tolerated survivors are counted as survived in the score.`,
+    '',
+    baseline.state === 'compared'
+      ? `Baseline: \`${baseline.commit}\` on \`main\`, ${plural(baseline.distance, 'commit', 'commits')} before the merge base.`
+      : `**No baseline:** ${NO_MODULE_BASELINE_WHY[baseline.reason]}${baseline.detail === undefined ? '' : `: ${baseline.detail}`}. No change is shown, and that is never the same as no change.`,
+    '',
+    ...(listing === 'whole'
+      ? ['### All Modules', '', ...moduleTable(modules)]
+      : [
+          '### Changed Modules',
+          '',
+          ...(changed.length === 0
+            ? ['No Module this change touches holds a mutant.', '']
+            : moduleTable(changed)),
+          '<details>',
+          `<summary>Other Modules (${String(others.length)})</summary>`,
+          '',
+          ...moduleTable(others),
+          '</details>',
+          '',
+        ]),
+  ];
+};
+
+const renderModuleSection = (report: ChangeReport): readonly string[] => {
+  if (!report.measuresSurface) {
+    return [
+      'Module scores come only from a full run, which CI makes on the whole mutation surface; this narrowed run reports none.',
+      '',
+    ];
+  }
+  if (report.state === 'complete') {
+    return report.modules === undefined ? [] : renderModuleReport(report.modules);
+  }
+  return [
+    '## Module score',
+    '',
+    `**${report.state === 'invalid' ? 'Invalid' : 'Incomplete'}:** ${report.reason}. There is no Module score for this run.`,
+    '',
+  ];
+};
+
 export function renderChangeReport(report: ChangeReport): string {
   const name = SCORE_NAME[report.scope];
   const heading = `## ${name}`;
@@ -956,6 +1200,7 @@ export function renderChangeReport(report: ChangeReport): string {
       '',
       elapsed,
       '',
+      ...renderModuleSection(report),
     ].join('\n');
   }
 
@@ -967,6 +1212,7 @@ export function renderChangeReport(report: ChangeReport): string {
       '',
       elapsed,
       '',
+      ...renderModuleSection(report),
     ].join('\n');
   }
 
@@ -1031,6 +1277,7 @@ export function renderChangeReport(report: ChangeReport): string {
     ...renderRegister(report.register),
     elapsed,
     '',
+    ...renderModuleSection(report),
   );
   return lines.join('\n');
 }
@@ -1228,28 +1475,30 @@ async function findBaseline(): Promise<BaselineInput> {
 }
 
 if (import.meta.main) {
+  const isPullRequest = process.env['GITHUB_EVENT_NAME'] === 'pull_request';
   const base = process.argv[2];
-  if (base === undefined || base === '') {
+  if (isPullRequest && (base === undefined || base === '')) {
     throw new Error('Usage: node tools/change-score.ts <base-ref>');
   }
 
-  const found = findMergeBase(process.cwd(), base);
-  if (!found.ok) throw new Error(found.problem);
-  const diff = git(process.cwd(), [
-    ...DIFF_ARGUMENTS,
-    found.mergeBase,
-    found.head,
-  ]);
-  if (!diff.ok) throw new Error(diff.problem);
+  let diff = '';
+  if (isPullRequest) {
+    const found = findMergeBase(process.cwd(), base ?? '');
+    if (!found.ok) throw new Error(found.problem);
+    const changes = git(process.cwd(), [...DIFF_ARGUMENTS, found.mergeBase, found.head]);
+    if (!changes.ok) throw new Error(changes.problem);
+    diff = changes.stdout;
+  }
   const startedAt = Number(process.env['MUTATION_STARTED_AT']);
 
   const report = buildChangeReport({
     report: existsSync(STRYKER_JSON) ? readFileSync(STRYKER_JSON, 'utf8') : undefined,
     register: existsSync(TOLERATED_REGISTER) ? readFileSync(TOLERATED_REGISTER, 'utf8') : undefined,
     runDay: new Date().toISOString().slice(0, 10),
-    diff: diff.stdout,
+    diff,
     mutate: stryker.mutate,
-    ...(process.env['GITHUB_EVENT_NAME'] === 'pull_request' ? { baseline: await findBaseline() } : {}),
+    listing: isPullRequest ? 'changed' : 'whole',
+    ...(isPullRequest ? { baseline: await findBaseline() } : {}),
     elapsedMs: Number.isFinite(startedAt) && startedAt > 0 ? Date.now() - startedAt * 1000 : undefined,
   });
   const markdown = renderChangeReport(report);
