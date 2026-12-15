@@ -137,7 +137,7 @@ export const ko = {
       heading: '외부 서비스 이용',
       intro: 'Credebi는 서비스 운영을 위해 다음 외부 서비스를 이용합니다. 각 서비스는 해당 기능을 제공하는 데 필요한 범위에서 이용자의 정보를 처리합니다.',
       items: {
-        google: 'Google: 사용자 인증',
+        google: 'Google: 이용자 인증',
         vercel: 'Vercel: 서비스 호스팅',
         neon: 'Neon: 데이터베이스 운영',
         resend: 'Resend: 문의 메시지의 이메일 전송',

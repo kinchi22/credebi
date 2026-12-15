@@ -136,7 +136,7 @@ export const en = {
       },
     },
     notSold: {
-      heading: 'Data Sales and Advertising',
+      heading: 'No Data Sales or Advertising',
       body: 'Credebi does not sell user information or use it for advertising purposes.',
     },
     deletion: {
