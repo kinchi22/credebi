@@ -1,0 +1,57 @@
+import { typeClasses } from '@repo/ui/type-classes';
+import { type Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+import { type ReactNode } from 'react';
+import { LegalPage, LegalSection } from '../../../components/legal-page';
+import { createContext } from '../../../server/context';
+import { createCaller } from '../../../server/root-router';
+import { chooseLanguage } from '../sign-in/actions';
+
+export const dynamic = 'force-dynamic';
+
+const EFFECTIVE_ON = '2026-12-15';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations();
+  return { title: t('privacyPage.title') };
+}
+
+export default async function PrivacyPage(): Promise<ReactNode> {
+  const t = await getTranslations('privacyPage');
+  const signedIn = await createCaller(await createContext()).auth.signedIn().catch(() => false);
+
+  return (
+    <LegalPage title={t('title')} effectiveOn={EFFECTIVE_ON} chooseLanguage={signedIn ? null : chooseLanguage}>
+      <p className={typeClasses.body}>{t('intro')}</p>
+      <LegalSection
+        heading={t('collected.heading')}
+        paragraphs={[t('collected.intro')]}
+        items={[t('collected.items.google'), t('collected.items.books'), t('collected.items.clients')]}
+      />
+      <LegalSection
+        heading={t('why.heading')}
+        items={[t('why.items.google'), t('why.items.books'), t('why.items.clients')]}
+      />
+      <LegalSection
+        heading={t('processors.heading')}
+        paragraphs={[t('processors.intro')]}
+        items={[
+          t('processors.items.google'),
+          t('processors.items.vercel'),
+          t('processors.items.neon'),
+          t('processors.items.resend'),
+        ]}
+      />
+      <LegalSection
+        heading={t('cookies.heading')}
+        paragraphs={[t('cookies.intro')]}
+        items={[t('cookies.items.session'), t('cookies.items.language')]}
+      />
+      <p className={typeClasses.body}>{t('cookies.body')}</p>
+      <LegalSection heading={t('notSold.heading')} paragraphs={[t('notSold.body')]} />
+      <LegalSection heading={t('deletion.heading')} paragraphs={[t('deletion.body')]} />
+      <LegalSection heading={t('backups.heading')} paragraphs={[t('backups.body')]} />
+      <LegalSection heading={t('contact.heading')} paragraphs={[t('contact.body')]} />
+    </LegalPage>
+  );
+}

@@ -68,6 +68,7 @@ export const en = {
   legalLinks: {
     label: 'Legal',
     terms: 'Terms of service',
+    privacy: 'Privacy policy',
   },
   legalPage: {
     effective: 'Effective {date}',
@@ -94,10 +95,68 @@ export const en = {
       },
     },
   },
+  privacyPage: {
+    title: 'Privacy policy',
+    intro: 'This explains what Credebi keeps about you and what happens to it. It is meant to be short and plain.',
+    collected: {
+      heading: 'What Credebi collects',
+      intro: 'Credebi keeps:',
+      items: {
+        google: 'the email address and name of the Google account you sign in with',
+        books: 'your books: the accounts and entries you record, and your settings',
+        clients: 'the MCP clients you connect, with the access you gave each',
+      },
+    },
+    why: {
+      heading: 'Why',
+      items: {
+        google: 'Your email address and name identify you and show who is signed in. Your email address is also where a reply to a message you send the owner goes.',
+        books: 'Your books are the product: they are kept so you can read them back and report on them.',
+        clients: 'A connection is kept so the MCP client you connected can act for you, and so you can see and remove it.',
+      },
+    },
+    processors: {
+      heading: 'Who processes it',
+      intro: 'These work on Credebi\'s behalf and handle your data only to do so:',
+      items: {
+        google: 'Google, to sign you in',
+        vercel: 'Vercel, which hosts Credebi',
+        neon: 'Neon, which holds the database',
+        resend: 'Resend, which delivers a message you send the owner as an email',
+      },
+    },
+    cookies: {
+      heading: 'Cookies',
+      intro: 'Credebi sets only the cookies it needs to work:',
+      items: {
+        session: 'one that keeps you signed in',
+        language: 'one that remembers your Language',
+      },
+      body: 'Credebi sets no cookie that tracks you.',
+    },
+    notSold: {
+      heading: 'Nothing is sold',
+      body: 'Your data is never sold, and never used for advertising.',
+    },
+    deletion: {
+      heading: 'Deleting your data',
+      body: 'You can delete yourself and everything that is yours from Settings. It is removed at once and permanently, and nothing is kept for you to restore.',
+    },
+    backups: {
+      heading: 'Backups',
+      body: 'The database keeps backups. Deleted data can stay in them until the database provider\'s restore window passes, which is a few hours, and is then gone.',
+    },
+    contact: {
+      heading: 'Questions',
+      body: 'Once you are signed in, send the owner a message from Contact. It comes to the owner by email with your address to reply to, and Credebi keeps no copy.',
+    },
+  },
   signInPage: {
     title: 'Sign in',
     google: 'Sign in with Google',
     failed: 'Signing in did not work. Try again.',
+    agreement:
+      'By signing in you agree to the <terms>Terms of service</terms> and the <privacy>Privacy policy</privacy>.',
   },
   landingPage: {
     headline: 'See where your money came from, and where it went.',

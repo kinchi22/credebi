@@ -86,6 +86,7 @@ export const ja = {
   legalLinks: {
     label: '法的情報',
     terms: '利用規約',
+    privacy: 'プライバシーポリシー',
   },
   legalPage: {
     effective: '施行日 {date}',
@@ -112,10 +113,68 @@ export const ja = {
       },
     },
   },
+  privacyPage: {
+    title: 'プライバシーポリシー',
+    intro: 'Credebiがあなたについて何を保存し、それがどう扱われるかを説明します。短く、わかりやすく書いています。',
+    collected: {
+      heading: 'Credebiが収集する情報',
+      intro: 'Credebiは次を保存します。',
+      items: {
+        google: 'ログインに使うGoogleアカウントのメールアドレスと名前',
+        books: 'あなたの帳簿：記録した勘定科目と取引、および設定',
+        clients: '接続したMCPクライアントと、それぞれに許可した権限',
+      },
+    },
+    why: {
+      heading: '収集する理由',
+      items: {
+        google: 'メールアドレスと名前は、あなたを識別し、誰がログインしているかを示すために使います。メールアドレスは、所有者に送ったメッセージへの返信先でもあります。',
+        books: '帳簿そのものがサービスです。読み返したりレポートを作ったりできるように保存します。',
+        clients: '接続したMCPクライアントがあなたに代わって動作し、あなたが接続を確認・解除できるように、接続情報を保存します。',
+      },
+    },
+    processors: {
+      heading: '処理を委託する先',
+      intro: '次の事業者はCredebiに代わって作業し、そのために必要な範囲でのみあなたの情報を扱います。',
+      items: {
+        google: 'Google：ログイン',
+        vercel: 'Vercel：Credebiのホスティング',
+        neon: 'Neon：データベースの保管',
+        resend: 'Resend：所有者に送ったメッセージのメール配信',
+      },
+    },
+    cookies: {
+      heading: 'Cookie',
+      intro: 'Credebiは、動作に必要なCookieだけを設定します。',
+      items: {
+        session: 'ログイン状態を保つCookie',
+        language: '言語を記憶するCookie',
+      },
+      body: 'Credebiは、あなたを追跡するCookieを設定しません。',
+    },
+    notSold: {
+      heading: '販売しません',
+      body: 'あなたの情報は販売されず、広告にも使われません。',
+    },
+    deletion: {
+      heading: '情報の削除',
+      body: '設定から、あなたとあなたのすべての情報を削除できます。削除はただちに永久に行われ、復元のために残されるものはありません。',
+    },
+    backups: {
+      heading: 'バックアップ',
+      body: 'データベースはバックアップを保持します。削除した情報は、データベース提供元の復元期間が過ぎるまでバックアップに残ることがあり、その期間は数時間で、その後は消えます。',
+    },
+    contact: {
+      heading: 'お問い合わせ',
+      body: 'ログイン後、お問い合わせから所有者にメッセージを送れます。返信先のあなたのアドレスとともにメールで所有者に届き、Credebiにコピーは残りません。',
+    },
+  },
   signInPage: {
     title: 'ログイン',
     google: 'Googleでログイン',
     failed: 'ログインできませんでした。もう一度お試しください。',
+    agreement:
+      'ログインすると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したものとみなされます。',
   },
   landingPage: {
     headline: 'お金がどこから来て、どこへ行ったのか、ひと目で。',

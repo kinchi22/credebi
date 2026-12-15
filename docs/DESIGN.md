@@ -660,13 +660,19 @@ centred, the Google sign-in button, and, where test sign-in is offered, the
 
 ### Legal links
 
-A row of the legal pages' links, named `Legal` in the page's Language as a
-navigation landmark: each a Link in `body-sm`, 16px apart and wrapping onto a
-new line 4px below. It is aligned to the start of its line, or centred; the
-Landing page footer, where it stands at the right of the GitHub mark, and
-`/settings`, where it ends the page 16px below the last section, align it to the
-start, and `/sign-in`, where it stands centred 16px below the Sign in card and
-16px above the Language switch, centres it.
+A row of the legal pages' links, the Privacy policy then the Terms of service,
+named `Legal` in the page's Language as a navigation landmark: each a Link in
+`body-sm`, 16px apart and wrapping onto a new line 4px below, aligned to the
+start of its line. The Landing page footer shows it at the right of the GitHub
+mark, and `/settings` ends the page with it, 16px below the last section.
+`/sign-in` has no such row: it carries the Agreement notice instead.
+
+### Agreement notice
+
+On `/sign-in`, a centred paragraph in `body-sm` and `text-muted`, at most 400px
+wide, 16px below the Sign in card and 16px above the Language switch. It says
+that signing in means agreeing to the Terms of service and the Privacy policy,
+each named by a Link, in the page's Language.
 
 ### Legal page
 
@@ -684,7 +690,7 @@ signed out. There is no Sidebar, signed in or not.
 
 ### Language switch
 
-On `/sign-in`, centred below the Legal links row, which
+On `/sign-in`, centred below the Agreement notice, which
 follows the Sign in card, on the Legal page when signed out, centred below its column, and
 in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
 pointer: a 16px globe icon, never a flag, 6px before `Language` in the
