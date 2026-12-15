@@ -91,3 +91,11 @@ export const failedServerAction = (page: Page): Promise<Request> =>
     'requestfailed',
     (request) => request.method() === 'POST' && request.headers()['next-action'] !== undefined,
   );
+
+export const PRIVACY_PATH = '/privacy';
+
+export const PRIVACY_URL = /\/privacy$/;
+
+export const TERMS_PATH = '/terms';
+
+export const TERMS_URL = /\/terms$/;
