@@ -484,16 +484,16 @@ the catalog to `#test` and to no other channel.
 
 ### Troubleshooting
 
-- **No message, and no annotation.** The event may not be in the catalog, or the
-  step's condition did not hold. Read the run on GitHub: it is the record.
+- **No message, and no annotation.** The step's condition did not hold, or the
+  step did not run. Read the run on GitHub: it is the record.
 - **A `::notice::` that a secret is not set.** Set the repository secret it
   names.
 - **A `::warning::` that Discord answered 401, 403 or 404.** The webhook was
   deleted or regenerated. Rotate it as above.
 - **A `::warning::` that Discord answered 429 or 5xx, or did not answer.** A
   Discord outage or rate limit. The message is lost; read the run on GitHub.
-- **A `::warning::` that a field is outside the allowed shape.** The caller
-  passed free text. Fix the caller; the notifier is right to refuse.
+- **A `::warning::` that an event or a field is outside the allowed shape.** The
+  caller named an event outside the catalog or passed free text. Fix the caller; the notifier is right to refuse.
 - **Messages in `#test` but not `#alerts`.** The test webhook works and the
   alerts secret does not. Compare the two webhooks' channels.
 

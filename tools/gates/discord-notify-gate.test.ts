@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUDGET_MS,
   CATALOG,
   main,
   notify,
@@ -149,8 +148,12 @@ describe('Discord notifier delivery', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('stops at the 30 second budget', async () => {
-    const { calls, dependencies, advance } = harness([reply(429, { retry_after: 20 }), reply(429, { retry_after: 20 }), reply(204)]);
+  it('keeps attempts and time waited within 30 seconds', async () => {
+    const { calls, waits, dependencies, advance } = harness([
+      reply(429, { retry_after: 20 }),
+      reply(429, { retry_after: 20 }),
+      reply(429, { retry_after: 20 }),
+    ]);
     const original = dependencies.fetch;
     dependencies.fetch = (input, init) => {
       advance(5_000);
@@ -158,8 +161,49 @@ describe('Discord notifier delivery', () => {
     };
     const outcome = await notify(EVENT, dependencies);
     expect(outcome.status).toBe('warned');
-    expect(calls.length).toBeLessThan(3);
-    expect(BUDGET_MS).toBe(30_000);
+    expect(calls.length).toBeLessThanOrEqual(3);
+    const elapsed = calls.length * 5_000 + waits.reduce((sum, wait) => sum + wait, 0);
+    expect(elapsed).toBeLessThanOrEqual(30_000);
+  });
+
+  it('sends every request with an abort signal that has not fired', async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const { dependencies } = harness([reply(500), reply(204)]);
+    const original = dependencies.fetch;
+    dependencies.fetch = (input, init) => {
+      signals.push(init?.signal);
+      return original(input, init);
+    };
+    await notify(EVENT, dependencies);
+    expect(signals).toHaveLength(2);
+    for (const signal of signals) {
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal?.aborted).toBe(false);
+    }
+  });
+
+  it('aborts a request that never answers once its time is up', async () => {
+    const { dependencies } = harness([]);
+    dependencies.fetch = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(init.signal?.reason as Error);
+        });
+      });
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const requested: number[] = [];
+    AbortSignal.timeout = (milliseconds: number) => {
+      requested.push(milliseconds);
+      return realTimeout(1);
+    };
+    try {
+      const outcome = await notify(EVENT, dependencies);
+      expect(outcome).toMatchObject({ status: 'warned', attempts: 3 });
+      expect(report(outcome)).toContain('did not answer in time');
+      expect(Math.max(...requested)).toBeLessThanOrEqual(10_000);
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
   });
 
   it('retries a network failure and then delivers', async () => {

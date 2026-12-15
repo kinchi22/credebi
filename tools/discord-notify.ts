@@ -11,8 +11,8 @@ export const CATALOG = {
 } as const;
 
 export type EventName = keyof typeof CATALOG;
-export type Severity = 'alert' | 'info';
-export type Destination = 'severity' | 'test';
+type Severity = 'alert' | 'info';
+type Destination = 'severity' | 'test';
 
 export type OperationalEvent = {
   event: string;
@@ -54,8 +54,8 @@ export type Dependencies = {
   now: () => number;
 };
 
-export const MAX_ATTEMPTS = 3;
-export const BUDGET_MS = 30_000;
+const MAX_ATTEMPTS = 3;
+const BUDGET_MS = 30_000;
 const ATTEMPT_TIMEOUT_MS = 10_000;
 const BACKOFF_MS = 1_000;
 
