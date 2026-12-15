@@ -1,10 +1,12 @@
 import { typeClasses } from '@repo/ui/type-classes';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import { type ReactNode } from 'react';
 import { LegalPage, LegalSection } from '../../../components/legal-page';
-import { createContext } from '../../../server/context';
-import { createCaller } from '../../../server/root-router';
+import { LINK } from '../../../components/text-classes';
+import { CONTACT_PATH } from '../../../server/return-path';
+import { isSignedIn } from '../../../server/signed-in';
 import { chooseLanguage } from '../sign-in/actions';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PrivacyPage(): Promise<ReactNode> {
   const t = await getTranslations('privacyPage');
-  const signedIn = await createCaller(await createContext()).auth.signedIn().catch(() => false);
+  const signedIn = await isSignedIn();
 
   return (
     <LegalPage title={t('title')} effectiveOn={EFFECTIVE_ON} chooseLanguage={signedIn ? null : chooseLanguage}>
@@ -45,13 +47,20 @@ export default async function PrivacyPage(): Promise<ReactNode> {
       <LegalSection
         heading={t('cookies.heading')}
         paragraphs={[t('cookies.intro')]}
-        items={[t('cookies.items.session'), t('cookies.items.language')]}
+        items={[t('cookies.items.session'), t('cookies.items.language'), t('cookies.items.signInPending')]}
       />
-      <p className={typeClasses.body}>{t('cookies.body')}</p>
       <LegalSection heading={t('notSold.heading')} paragraphs={[t('notSold.body')]} />
       <LegalSection heading={t('deletion.heading')} paragraphs={[t('deletion.body')]} />
       <LegalSection heading={t('backups.heading')} paragraphs={[t('backups.body')]} />
-      <LegalSection heading={t('contact.heading')} paragraphs={[t('contact.body')]} />
+      <LegalSection heading={t('contact.heading')} paragraphs={[
+          t.rich('contact.body', {
+            contact: (chunks) => (
+              <Link href={CONTACT_PATH} className={LINK}>
+                {chunks}
+              </Link>
+            ),
+          }),
+        ]} />
     </LegalPage>
   );
 }
