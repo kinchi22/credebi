@@ -82,10 +82,107 @@ export const ko = {
   notFoundPage: {
     title: '페이지를 찾을 수 없습니다',
   },
+  legalLinks: {
+    label: '법적 고지',
+    privacy: '개인정보 처리방침',
+    terms: '이용약관',
+  },
+  legalPage: {
+    effective: '시행일: {date}',
+  },
+  termsPage: {
+    title: '이용약관',
+    intro: 'Credebi는 개인이 개발하고 운영하는 복식부기 서비스입니다. 본 약관은 Credebi 이용에 관한 기본 사항을 정합니다.',
+    asIs: {
+      heading: '서비스 제공 및 면책',
+      body: 'Credebi는 별도의 보증 없이 현재 상태로 제공됩니다. 서비스 이용 중 오류가 발생할 수 있으며, 운영자는 잔액의 오류, 데이터 손실 등 서비스 이용으로 발생한 손해에 대해 책임을 지지 않습니다.',
+    },
+    changes: {
+      heading: '서비스 변경 및 중단',
+      body: '서비스의 전부 또는 일부는 사전 안내 없이 변경되거나 중단될 수 있습니다. 중요한 데이터는 별도로 보관하시기 바랍니다.',
+    },
+    conduct: {
+      heading: '금지행위',
+      intro: 'Credebi는 본인의 장부를 관리하기 위한 목적으로만 이용할 수 있으며, 다음 행위를 금지합니다.',
+      items: {
+        unlawful: '불법적인 목적으로 서비스를 이용하는 행위',
+        othersData: '다른 이용자의 데이터에 무단으로 접근하거나 변경하려는 행위',
+        disrupt: '서비스 운영을 방해하거나 과도한 부하를 유발하거나 보안 취약점을 탐색하는 행위',
+        automate: '이용자가 직접 연결한 MCP 클라이언트 이외의 자동화 도구를 사용하여 서비스에 접근하는 행위',
+      },
+    },
+  },
+  privacyPage: {
+    title: '개인정보 처리방침',
+    intro: '본 개인정보 처리방침은 Credebi가 수집하는 정보와 그 이용 및 관리 방법을 안내합니다.',
+    collected: {
+      heading: '수집하는 정보',
+      intro: 'Credebi는 서비스 제공을 위해 다음 정보를 수집하고 보관합니다.',
+      items: {
+        google: '로그인에 사용하는 Google 계정의 이메일 주소, 이름 및 고유 식별자(Google ID)',
+        books: '이용자가 등록한 계정과목과 거래 내역 및 서비스 설정',
+        clients: '이용자가 연결한 MCP 클라이언트 정보와 부여한 접근 권한',
+      },
+    },
+    why: {
+      heading: '정보의 이용 목적',
+      intro: '수집한 정보는 다음 목적으로 이용됩니다.',
+      items: {
+        google: '이용자 식별, 로그인 및 문의에 대한 답변',
+        books: '장부 기록의 저장·조회 및 재무 정보 제공',
+        clients: 'MCP 클라이언트를 통한 서비스 이용 및 연결 관리',
+      },
+    },
+    processors: {
+      heading: '외부 서비스 이용',
+      intro: 'Credebi는 서비스 운영을 위해 다음 외부 서비스를 이용합니다. 각 서비스는 해당 기능을 제공하는 데 필요한 범위에서 이용자의 정보를 처리합니다.',
+      items: {
+        google: 'Google: 이용자 인증',
+        vercel: 'Vercel: 서비스 호스팅',
+        neon: 'Neon: 데이터베이스 운영',
+        resend: 'Resend: 문의 메시지의 이메일 전송',
+      },
+    },
+    cookies: {
+      heading: '쿠키 사용',
+      intro: 'Credebi는 서비스 이용에 필요한 쿠키만 사용하며, 이용자의 활동을 추적하기 위한 쿠키는 사용하지 않습니다.',
+      items: {
+        session: 'session: 로그인 상태 유지',
+        language: 'locale: 언어 설정 저장',
+        signInPending: 'sign_in_pending: Google 로그인 과정에 필요한 정보를 10분간 유지하며, 로그인 완료 처리 과정에서만 사용',
+      },
+    },
+    notSold: {
+      heading: '개인정보 판매 및 광고 목적 이용',
+      body: 'Credebi는 이용자의 정보를 판매하거나 광고 목적으로 이용하지 않습니다.',
+    },
+    deletion: {
+      heading: '계정 및 정보 삭제',
+      body: '이용자는 설정에서 본인의 계정과 관련된 모든 정보를 삭제할 수 있습니다. 계정 삭제는 즉시 처리되며, 삭제된 계정과 데이터는 복원할 수 없습니다.',
+      backupsNote: '다만, 일부 데이터는 아래에 명시된 백업 보존 기간 동안 남아 있을 수 있습니다.',
+    },
+    backups: {
+      heading: '백업 및 데이터 보존',
+      body: '삭제된 데이터는 데이터베이스 제공업체의 백업 복원 가능 기간인 수 시간 동안 백업에 남아 있을 수 있습니다.',
+      longer: '또한 서비스 운영 과정에서 생성되는 다음 백업에는 데이터가 더 오래 보존될 수 있습니다.',
+      items: {
+        snapshot: '데이터베이스에 위험을 수반하는 변경 작업을 진행하기 전에 생성한 백업: 다음 백업으로 교체될 때까지',
+        recovery: '데이터 복구 작업을 위해 생성한 사본: 해당 복구 작업이 완료될 때까지',
+      },
+      closing: '해당 보존 기간이 종료되면 백업에 남아 있는 데이터도 삭제됩니다.',
+    },
+    contact: {
+      heading: '문의',
+      body: '개인정보 처리 및 서비스 이용에 관한 문의는 로그인 후 <contact>문의하기</contact> 페이지를 통해 운영자에게 전달할 수 있습니다.',
+      delivery: '문의 내용은 답변에 필요한 이메일 주소와 함께 운영자에게 이메일로 전송되며, Credebi 서비스 내에는 별도로 저장되지 않습니다.',
+    },
+  },
   signInPage: {
     title: '로그인',
     google: 'Google로 로그인',
     failed: '로그인하지 못했습니다. 다시 시도해 주세요.',
+    agreement:
+      '로그인 시 <terms>이용약관</terms> 및 <privacy>개인정보 처리방침</privacy>에 동의한 것으로 간주됩니다.',
   },
   landingPage: {
     headline: '내 돈이 어디서 와서 어디로 갔는지, 한눈에.',

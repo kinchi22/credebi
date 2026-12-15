@@ -65,10 +65,107 @@ export const en = {
   notFoundPage: {
     title: 'Page not found',
   },
+  legalLinks: {
+    label: 'Legal',
+    privacy: 'Privacy Policy',
+    terms: 'Terms of Service',
+  },
+  legalPage: {
+    effective: 'Effective date: {date}',
+  },
+  termsPage: {
+    title: 'Terms of Service',
+    intro: 'Credebi is an independently developed and operated double-entry bookkeeping service. These Terms set out the conditions governing its use.',
+    asIs: {
+      heading: 'Service Provision and Disclaimer',
+      body: 'Credebi is provided as is, without warranties of any kind. Errors may occur during use, and the service operator is not liable for losses arising from the use of the service, including inaccurate balances or loss of data.',
+    },
+    changes: {
+      heading: 'Service Changes and Discontinuation',
+      body: 'The service, in whole or in part, may be modified, suspended, or discontinued without prior notice. Users are encouraged to keep independent copies of important data.',
+    },
+    conduct: {
+      heading: 'Prohibited Activities',
+      intro: 'Credebi may only be used to manage your own financial records. The following activities are prohibited:',
+      items: {
+        unlawful: 'Using the service for unlawful purposes.',
+        othersData: 'Attempting to access or modify another user\'s data without authorization.',
+        disrupt: 'Disrupting the service, placing excessive load on it, or probing for security vulnerabilities.',
+        automate: 'Accessing the service through automated tools other than MCP clients you have connected yourself.',
+      },
+    },
+  },
+  privacyPage: {
+    title: 'Privacy Policy',
+    intro: 'This Privacy Policy explains what information Credebi collects and how that information is used and managed.',
+    collected: {
+      heading: 'Information We Collect',
+      intro: 'Credebi collects and stores the following information to provide its services:',
+      items: {
+        google: 'The email address, name, and unique identifier (Google ID) associated with the Google account used to sign in.',
+        books: 'Bookkeeping accounts, transaction records, and service settings.',
+        clients: 'Information about connected MCP clients and their granted access permissions.',
+      },
+    },
+    why: {
+      heading: 'How We Use Information',
+      intro: 'Collected information is used for the following purposes:',
+      items: {
+        google: 'User identification, authentication, and responding to inquiries.',
+        books: 'Storing and accessing bookkeeping records and providing financial reports.',
+        clients: 'Enabling access through MCP clients and managing their connections.',
+      },
+    },
+    processors: {
+      heading: 'Third-Party Services',
+      intro: 'Credebi uses the following third-party services. Each processes user information only as necessary to provide its respective functionality.',
+      items: {
+        google: 'Google: User authentication.',
+        vercel: 'Vercel: Application hosting.',
+        neon: 'Neon: Database hosting.',
+        resend: 'Resend: Email delivery for user inquiries.',
+      },
+    },
+    cookies: {
+      heading: 'Use of Cookies',
+      intro: 'Credebi uses only cookies necessary to provide the service. No cookies are used to track user activity.',
+      items: {
+        session: 'session: Maintains the user\'s signed-in session.',
+        language: 'locale: Stores language preferences.',
+        signInPending: 'sign_in_pending: Retains information required for Google sign-in for ten minutes and is used only when completing the sign-in process.',
+      },
+    },
+    notSold: {
+      heading: 'No Data Sales or Advertising',
+      body: 'Credebi does not sell user information or use it for advertising purposes.',
+    },
+    deletion: {
+      heading: 'Account and Data Deletion',
+      body: 'Users may delete their accounts and all associated information through Settings. Account deletion takes effect immediately, and deleted accounts and data cannot be restored.',
+      backupsNote: 'However, some data may remain in backups for the retention periods described below.',
+    },
+    backups: {
+      heading: 'Backups and Data Retention',
+      body: 'Deleted data may remain in database backups for the duration of the database provider\'s recovery window, which is a few hours.',
+      longer: 'Data may also remain for longer periods in the following operational backups:',
+      items: {
+        snapshot: 'Backups created before database changes involving operational risk: retained until replaced by the next backup.',
+        recovery: 'Copies created for data recovery: retained until the recovery process is complete.',
+      },
+      closing: 'Any remaining data in these backups is deleted once the applicable retention period ends.',
+    },
+    contact: {
+      heading: 'Contact',
+      body: 'For questions about data handling or the use of Credebi, users may contact the service operator through the <contact>Contact</contact> page after signing in.',
+      delivery: 'Messages are delivered to the operator by email together with the user\'s email address for correspondence. No separate copy is stored within the Credebi service.',
+    },
+  },
   signInPage: {
     title: 'Sign in',
     google: 'Sign in with Google',
     failed: 'Signing in did not work. Try again.',
+    agreement:
+      'By signing in, you agree to the <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.',
   },
   landingPage: {
     headline: 'See where your money came from, and where it went.',
