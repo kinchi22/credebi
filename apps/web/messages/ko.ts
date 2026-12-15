@@ -82,6 +82,35 @@ export const ko = {
   notFoundPage: {
     title: '페이지를 찾을 수 없습니다',
   },
+  legalLinks: {
+    label: '법적 고지',
+    terms: '이용약관',
+  },
+  legalPage: {
+    effective: '시행일 {date}',
+  },
+  termsPage: {
+    title: '이용약관',
+    intro: 'Credebi는 개인 프로젝트입니다. 이 약관은 짧고 쉽게 썼습니다.',
+    asIs: {
+      heading: '있는 그대로 제공',
+      body: 'Credebi는 어떠한 보증도 없이 있는 그대로 제공됩니다. 개인 프로젝트라서 오류가 있을 수 있으며, 잔액이 틀리거나 데이터가 사라지는 등 서비스를 이용하며 생긴 손해에 대해 소유자는 책임지지 않습니다.',
+    },
+    changes: {
+      heading: '서비스는 바뀌거나 중단될 수 있습니다',
+      body: 'Credebi는 언제든지, 예고 여부와 관계없이 바뀌거나, 기능이 사라지거나, 중단될 수 있습니다. 중요한 내용은 직접 따로 보관해 두세요.',
+    },
+    conduct: {
+      heading: '하지 말아야 할 일',
+      intro: 'Credebi는 본인의 장부를 기록하는 용도로만 사용하고, 다음은 하지 마세요.',
+      items: {
+        unlawful: '불법적인 목적으로 사용하기',
+        othersData: '다른 사람의 데이터를 읽거나 바꾸려고 시도하기',
+        disrupt: '서비스를 방해하거나, 과부하를 일으키거나, 취약점을 찾으려고 시도하기',
+        automate: '직접 연결한 MCP 클라이언트 외의 자동화 도구로 이용하기',
+      },
+    },
+  },
   signInPage: {
     title: '로그인',
     google: 'Google로 로그인',
