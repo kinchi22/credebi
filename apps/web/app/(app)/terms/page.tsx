@@ -3,7 +3,7 @@ import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
 import { LegalPage, LegalSection } from '../../../components/legal-page';
-import { isSignedIn } from '../../../server/signed-in';
+import { isSignedIn } from '../../../server/signed-in-read-request';
 import { chooseLanguage } from '../sign-in/actions';
 
 export const dynamic = 'force-dynamic';

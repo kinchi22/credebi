@@ -6,7 +6,7 @@ import { type ReactNode } from 'react';
 import { LegalPage, LegalSection } from '../../../components/legal-page';
 import { LINK } from '../../../components/text-classes';
 import { CONTACT_PATH } from '../../../server/return-path';
-import { isSignedIn } from '../../../server/signed-in';
+import { isSignedIn } from '../../../server/signed-in-read-request';
 import { chooseLanguage } from '../sign-in/actions';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +52,9 @@ export default async function PrivacyPage(): Promise<ReactNode> {
       <LegalSection heading={t('notSold.heading')} paragraphs={[t('notSold.body')]} />
       <LegalSection heading={t('deletion.heading')} paragraphs={[t('deletion.body')]} />
       <LegalSection heading={t('backups.heading')} paragraphs={[t('backups.body')]} />
-      <LegalSection heading={t('contact.heading')} paragraphs={[
+      <LegalSection
+        heading={t('contact.heading')}
+        paragraphs={[
           t.rich('contact.body', {
             contact: (chunks) => (
               <Link href={CONTACT_PATH} className={LINK}>
@@ -60,7 +62,8 @@ export default async function PrivacyPage(): Promise<ReactNode> {
               </Link>
             ),
           }),
-        ]} />
+        ]}
+      />
     </LegalPage>
   );
 }
