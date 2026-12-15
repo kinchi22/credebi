@@ -1107,6 +1107,11 @@ const NO_MODULE_BASELINE_WHY: Record<NoBaselineReason | 'not-compared', string> 
   'not-compared': 'this run does not look for one',
 };
 
+const PUSH_BASELINE_WHY = {
+  ...NO_MODULE_BASELINE_WHY,
+  'too-far-back': `no commit within ${String(BASELINE_WINDOW)} of the first parent has a report`,
+};
+
 const signed = (points: number): string =>
   points > 0 ? `+${points.toFixed(2)}` : points.toFixed(2);
 
@@ -1146,7 +1151,7 @@ const renderModuleReport = ({ listing, baseline, modules }: ModuleReport): reado
     '',
     baseline.state === 'compared'
       ? `Baseline: \`${baseline.commit}\` on \`main\`, ${plural(baseline.distance + (listing === 'whole' ? 1 : 0), 'commit', 'commits')} before ${listing === 'whole' ? 'this one' : 'the merge base'}.`
-      : `**No baseline:** ${NO_MODULE_BASELINE_WHY[baseline.reason]}${baseline.detail === undefined ? '' : `: ${baseline.detail}`}. No change is shown, and that is never the same as no change.`,
+      : `**No baseline:** ${(listing === 'whole' ? PUSH_BASELINE_WHY : NO_MODULE_BASELINE_WHY)[baseline.reason]}${baseline.detail === undefined ? '' : `: ${baseline.detail}`}. No change is shown, and that is never the same as no change.`,
     '',
     ...(listing === 'whole'
       ? ['### All Modules', '', ...moduleTable(modules)]

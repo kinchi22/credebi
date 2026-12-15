@@ -229,7 +229,8 @@ Change score, the score of its Changed mutants alone, against a target of 95,
 and a Module score for each Module of the surface: the changed Modules open,
 the rest collapsed. A push to `main` reports the whole-surface score and the
 whole Module table, with no Change score, since no pull request is there to
-measure, and each Module's change from the previous `main` report. Its `mutation-json` artifact keeps `mutation.json` and
+measure, and each Module's change from the report of the nearest earlier `main`
+commit. Its `mutation-json` artifact keeps `mutation.json` and
 `change-report.json`, which holds the Module results. Both are advisory: a low
 score fails nothing. ADR-0033.
 

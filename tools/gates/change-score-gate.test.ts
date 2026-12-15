@@ -2620,6 +2620,15 @@ describe('the Module score', () => {
       expect(markdown).toContain('| no Baseline |');
     });
 
+    it('words a Baseline that is too far back for the first parent, not the merge base', () => {
+      const push = markdownOf(files, { push: true, baseline: { found: false, reason: 'too-far-back' } });
+      const pullRequest = markdownOf(files, { baseline: { found: false, reason: 'too-far-back' } });
+
+      expect(push).toContain('no commit within 50 of the first parent has a report');
+      expect(push).not.toContain('merge base');
+      expect(pullRequest).toContain('no commit within 50 of the merge base has a report');
+    });
+
     it('compares no mutant outcomes, so reports no Regressed mutants', () => {
       const before = { [SETTINGS_DOMAIN]: many(20, 'Killed') };
       const report = complete(reportOf(files, { push: true, baseline: baselineOf(before) }));

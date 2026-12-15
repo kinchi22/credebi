@@ -6,6 +6,7 @@
 **Amended:** 2026-11-24, PR #888, amended rather than superseded by the owner's choice
 **Amended:** 2026-11-24, PR #889, amended rather than superseded by the owner's choice
 **Amended:** 2026-11-27, PR #931, amended rather than superseded by the owner's choice
+**Amended:** 2026-12-15, PR #1400, amended rather than superseded by the owner's choice
 
 ## Problem
 
