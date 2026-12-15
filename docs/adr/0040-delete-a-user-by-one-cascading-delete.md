@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-12
 **Amended:** 2026-12-15, PR #1420, user-facing copy may say account deletion, 계정 삭제 or
-アカウントの削除
+アカウントの削除, while the domain term stays User deletion
 
 ## Problem
 
