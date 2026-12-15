@@ -232,7 +232,8 @@ whole Module table, with no Change score, since no pull request is there to
 measure, and each Module's change from the report of the nearest earlier `main`
 commit. Its `mutation-json` artifact keeps `mutation.json` and
 `change-report.json`, which holds the Module results. Both are advisory: a low
-score fails nothing. ADR-0033.
+score fails nothing, and so does a failed Baseline lookup on a push, which is
+stated as no Baseline. ADR-0033.
 
 Which files those suites run is gated too. The unit project collects
 `{packages,apps}/**/*.test.ts` as one glob, and

@@ -2629,6 +2629,25 @@ describe('the Module score', () => {
       expect(pullRequest).toContain('no commit within 50 of the merge base has a report');
     });
 
+    it('states a failed Baseline lookup with its reason, and still reports the Modules', () => {
+      const lookup: BaselineInput = {
+        found: false,
+        reason: 'lookup-failed',
+        detail: 'GITHUB_REPOSITORY is not set',
+      };
+      const markdown = markdownOf(files, { push: true, baseline: lookup });
+
+      expect(markdown).toContain(
+        '**No baseline:** looking for the Baseline failed: GITHUB_REPOSITORY is not set. No change is shown',
+      );
+      expect(markdown).toContain('| no Baseline |');
+      expect(markdown).toContain('### All Modules');
+      expect(modulesOf(files, { push: true, baseline: lookup }).baseline).toMatchObject({
+        state: 'no-baseline',
+        reason: 'lookup-failed',
+      });
+    });
+
     it('compares no mutant outcomes, so reports no Regressed mutants', () => {
       const before = { [SETTINGS_DOMAIN]: many(20, 'Killed') };
       const report = complete(reportOf(files, { push: true, baseline: baselineOf(before) }));

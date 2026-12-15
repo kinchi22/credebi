@@ -169,11 +169,13 @@ jobs:
       # ADR-0033, ADR-0034. The Change score, beside the whole-surface score, in
       # the job summary and the artifact, then the Module score of every Module.
       # On a push to main it reports the whole table, with no diff to read.
-      # Advisory: a low score passes, and so does a stale or expired tolerated-mutant entry. Only the reporter itself
-      # failing, or an invalid tolerated-mutant register, fails this step, and
-      # so does failing to reach the API for the Baseline. It
-      # runs when Stryker failed too, so a broken or partial run reads as
-      # incomplete rather than as nothing.
+      # Advisory: a low score passes, and so does a stale or expired
+      # tolerated-mutant entry. Only the reporter itself failing, or an invalid
+      # tolerated-mutant register, fails this step, and so does failing to reach
+      # the API for the Baseline of a pull request. On a push to main that
+      # failure is stated as no Baseline and the step passes. It runs when
+      # Stryker failed too, so a broken or partial run reads as incomplete
+      # rather than as nothing.
       - name: Change score
         if: always()
         env:

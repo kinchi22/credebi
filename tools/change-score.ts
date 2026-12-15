@@ -120,7 +120,8 @@ export type NoBaselineReason =
   | 'too-far-back'
   | 'artifact-missing'
   | 'unusable'
-  | 'different-mutate';
+  | 'different-mutate'
+  | 'lookup-failed';
 
 export type BaselineInput =
   | {
@@ -131,7 +132,11 @@ export type BaselineInput =
       readonly mutate: readonly string[];
       readonly renames: string;
     }
-  | { readonly found: false; readonly reason: Extract<NoBaselineReason, 'not-found' | 'too-far-back' | 'artifact-missing'> };
+  | {
+      readonly found: false;
+      readonly reason: Extract<NoBaselineReason, 'not-found' | 'too-far-back' | 'artifact-missing' | 'lookup-failed'>;
+      readonly detail?: string;
+    };
 
 export type SelectedBaseline =
   | { readonly found: true; readonly commit: string; readonly distance: number }
@@ -654,7 +659,7 @@ type UsableBaseline =
   | { readonly usable: false; readonly reason: NoBaselineReason; readonly detail?: string };
 
 function readBaseline(baseline: BaselineInput, mutate: readonly string[]): UsableBaseline {
-  if (!baseline.found) return { usable: false, reason: baseline.reason };
+  if (!baseline.found) return { usable: false, ...whyUnusable(baseline) };
   if (baseline.report === undefined) return { usable: false, reason: 'artifact-missing' };
   const parsed = parseStrykerReport(baseline.report);
   if (!parsed.ok) return { usable: false, reason: 'unusable', detail: parsed.reason };
@@ -668,7 +673,7 @@ function readBaseline(baseline: BaselineInput, mutate: readonly string[]): Usabl
   };
 }
 
-const whyUnusable = ({ reason, detail }: Extract<UsableBaseline, { usable: false }>) => ({
+const whyUnusable = ({ reason, detail }: { readonly reason: NoBaselineReason; readonly detail?: string }) => ({
   reason,
   ...(detail === undefined ? {} : { detail }),
 });
@@ -1066,6 +1071,7 @@ const NO_BASELINE_WHY: Record<NoBaselineReason, string> = {
   'artifact-missing': 'the report of the Baseline commit has expired or is missing',
   unusable: 'the report of the Baseline commit is unusable',
   'different-mutate': 'the Baseline was measured under different `mutate` patterns',
+  'lookup-failed': 'looking for the Baseline failed',
 };
 
 const renderRegression = (regression: Regression): readonly string[] => {
@@ -1491,6 +1497,18 @@ async function findBaseline(push: boolean): Promise<BaselineInput> {
   };
 }
 
+async function findBaselineOrSay(): Promise<BaselineInput> {
+  try {
+    return await findBaseline(true);
+  } catch (error) {
+    return {
+      found: false,
+      reason: 'lookup-failed',
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 if (import.meta.main) {
   const isPullRequest = process.env['GITHUB_EVENT_NAME'] === 'pull_request';
   const base = process.argv[2];
@@ -1515,7 +1533,7 @@ if (import.meta.main) {
     diff,
     mutate: stryker.mutate,
     push: !isPullRequest,
-    baseline: await findBaseline(!isPullRequest),
+    baseline: isPullRequest ? await findBaseline(false) : await findBaselineOrSay(),
     elapsedMs: Number.isFinite(startedAt) && startedAt > 0 ? Date.now() - startedAt * 1000 : undefined,
   });
   const markdown = renderChangeReport(report);

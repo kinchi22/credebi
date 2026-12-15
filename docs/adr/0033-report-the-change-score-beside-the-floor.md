@@ -106,7 +106,10 @@ too far back when none lies within 50 commits, or not found when the history
 ends first. The command in the `Change score` step lists the ancestors, finds
 the `main` push runs of CI with a non-expired `mutation-json` artifact through
 `gh api`, downloads the chosen one and reads `mutate` at the Baseline commit.
-Failing to reach the API fails the step; an artifact that is not there does not.
+Failing to reach the API fails the step of a pull request; an artifact that is
+not there does not. On a push to `main` any failure of the lookup, the API, the
+download or a missing `GITHUB_REPOSITORY`, is stated as no Baseline with its
+reason, and the step passes and writes its report.
 The `Mutation testing` job is granted the token permission to read Actions
 artifacts for this.
 
