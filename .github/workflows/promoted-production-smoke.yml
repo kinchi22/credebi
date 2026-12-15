@@ -65,6 +65,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Save the notifier
+        run: cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
       # A mismatch is part of the incident, not a reason to skip the smoke run:
       # it is recorded, the smoke still runs, and the last step fails the job.
       - name: Check the production domain reports the promoted SHA
@@ -111,3 +113,29 @@ jobs:
         run: |
           echo 'The production domain did not report the promoted SHA; see the identity check above.' >&2
           exit 1
+      - name: Announce the completed Promotion
+        if: success()
+        continue-on-error: true
+        env:
+          DISCORD_EVENTS_WEBHOOK_URL: ${{ secrets.DISCORD_EVENTS_WEBHOOK_URL }}
+          PROMOTED_SHA: ${{ steps.promoted.outputs.sha }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          sha=${PROMOTED_SHA:0:7}
+          deployment=$(printf '%s' "$PRODUCTION_URL" | grep -Eo '^https://[^/]+' || true)
+          node "$RUNNER_TEMP/discord-notify.ts" --event 'Promotion completed' --severity info \
+            --summary 'The promoted deployment passed the Production smoke run' --environment production \
+            --deployment-url "$deployment" ${sha:+--sha "$sha"}
+      - name: Alert that the promoted smoke failed
+        if: failure()
+        continue-on-error: true
+        env:
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+          PROMOTED_SHA: ${{ steps.promoted.outputs.sha }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          sha=${PROMOTED_SHA:0:7}
+          deployment=$(printf '%s' "$PRODUCTION_URL" | grep -Eo '^https://[^/]+' || true)
+          node "$RUNNER_TEMP/discord-notify.ts" --event 'Promoted smoke failed' --severity alert \
+            --summary 'The promoted smoke run failed on Current Production' --environment production \
+            --deployment-url "$deployment" ${sha:+--sha "$sha"}

@@ -95,6 +95,14 @@ jobs:
           export MAIN_HEAD="$main_head"
           input=$(node -e 'console.log(JSON.stringify({commit:process.env.GITHUB_SHA,mainHead:process.env.MAIN_HEAD}))')
           node tools/production-release.ts current "$input"
+      - name: Announce the migration awaiting approval
+        if: steps.current.outputs.current == 'true' && steps.find.outputs.pending != 'false'
+        continue-on-error: true
+        env:
+          DISCORD_EVENTS_WEBHOOK_URL: ${{ secrets.DISCORD_EVENTS_WEBHOOK_URL }}
+        run: |
+          node tools/discord-notify.ts --event 'Production migration awaiting approval' --severity info \
+            --summary 'A Production migration is waiting for approval' --environment production
 
   migrate:
     name: Apply migrations
@@ -123,6 +131,22 @@ jobs:
             exit 1
           fi
           pnpm --filter @repo/db db:migrate
+      - name: Announce the applied migration
+        if: success()
+        continue-on-error: true
+        env:
+          DISCORD_EVENTS_WEBHOOK_URL: ${{ secrets.DISCORD_EVENTS_WEBHOOK_URL }}
+        run: |
+          node tools/discord-notify.ts --event 'Production migration applied' --severity info \
+            --summary 'The Production migration was applied' --environment production
+      - name: Alert that the migration failed
+        if: failure()
+        continue-on-error: true
+        env:
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+        run: |
+          node tools/discord-notify.ts --event 'Production migration failed' --severity alert \
+            --summary 'The Production migration failed' --environment production
 
   result:
     name: Report migration result
@@ -216,3 +240,31 @@ jobs:
               *) exit 1 ;;
             esac
           done
+
+  notify-failure:
+    name: Alert that the release failed
+    if: >-
+      always() &&
+      (needs.select.result == 'failure' ||
+       needs.preview.result == 'failure' ||
+       needs.pending.result == 'failure' ||
+       needs.result.result == 'failure' ||
+       needs.compatibility.result == 'failure')
+    needs: [select, preview, pending, result, compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Alert that the release workflow failed
+        continue-on-error: true
+        env:
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+        run: |
+          node tools/discord-notify.ts --event 'Release workflow failed' --severity alert \
+            --summary 'The Production release workflow failed' --environment production

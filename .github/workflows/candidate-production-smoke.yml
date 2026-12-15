@@ -31,6 +31,7 @@ jobs:
           cp tools/candidate-smoke-status.ts "$RUNNER_TEMP/candidate-smoke-status.ts"
           cp tools/production-release.ts "$RUNNER_TEMP/production-release.ts"
           cp tools/gh.ts "$RUNNER_TEMP/gh.ts"
+          cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
       - name: Publish pending status
         id: pending
         env:
@@ -96,3 +97,16 @@ jobs:
           else
             node "$RUNNER_TEMP/candidate-smoke-status.ts" failure
           fi
+      - name: Alert that the candidate smoke failed
+        if: failure()
+        continue-on-error: true
+        env:
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+          CANDIDATE_SHA: ${{ steps.pending.outputs.sha }}
+          CANDIDATE_URL: ${{ steps.pending.outputs.url }}
+        run: |
+          sha=${CANDIDATE_SHA:0:7}
+          deployment=$(printf '%s' "$CANDIDATE_URL" | grep -Eo '^https://[^/]+' || true)
+          node "$RUNNER_TEMP/discord-notify.ts" --event 'Candidate smoke failed' --severity alert \
+            --summary 'The candidate smoke run failed and blocks Promotion' --environment production \
+            --deployment-url "$deployment" ${sha:+--sha "$sha"}

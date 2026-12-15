@@ -1,0 +1,125 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CATALOG, type EventName } from '../discord-notify';
+import { REPO_ROOT } from './run-gate';
+import { field, jobBlock, required, stepNamed, stepsOf } from './workflow-shape';
+
+const WORKFLOWS = path.join(REPO_ROOT, '.github', 'workflows');
+const read = (name: string): string => readFileSync(path.join(WORKFLOWS, name), 'utf8');
+
+const release = read('production-release.yml');
+const candidate = read('candidate-production-smoke.yml');
+const promoted = read('promoted-production-smoke.yml');
+
+const WEBHOOK = { alert: 'DISCORD_ALERTS_WEBHOOK_URL', info: 'DISCORD_EVENTS_WEBHOOK_URL' } as const;
+
+type Sender = { workflow: string; job: string; step: string; event: EventName; condition: string };
+
+const SENDERS: readonly Sender[] = [
+  {
+    workflow: release,
+    job: 'pending',
+    step: 'Announce the migration awaiting approval',
+    event: 'Production migration awaiting approval',
+    condition: "steps.current.outputs.current == 'true' && steps.find.outputs.pending != 'false'",
+  },
+  { workflow: release, job: 'migrate', step: 'Announce the applied migration', event: 'Production migration applied', condition: 'success()' },
+  { workflow: release, job: 'migrate', step: 'Alert that the migration failed', event: 'Production migration failed', condition: 'failure()' },
+  {
+    workflow: release,
+    job: 'notify-failure',
+    step: 'Alert that the release workflow failed',
+    event: 'Release workflow failed',
+    condition: '',
+  },
+  { workflow: candidate, job: 'smoke', step: 'Alert that the candidate smoke failed', event: 'Candidate smoke failed', condition: 'failure()' },
+  { workflow: promoted, job: 'smoke', step: 'Alert that the promoted smoke failed', event: 'Promoted smoke failed', condition: 'failure()' },
+  { workflow: promoted, job: 'smoke', step: 'Announce the completed Promotion', event: 'Promotion completed', condition: 'success()' },
+];
+
+const sender = (entry: Sender): string => stepNamed(stepsOf(jobBlock(entry.workflow, entry.job)), entry.step);
+
+describe('the release workflows send Operational events', () => {
+  it('sends every event in the catalog exactly once', () => {
+    expect(SENDERS.map((entry) => entry.event).sort()).toEqual(Object.keys(CATALOG).sort());
+  });
+
+  it.each(SENDERS)('sends "$event" from $job under its condition', (entry) => {
+    const step = sender(entry);
+
+    expect(step).toContain(`--event '${entry.event}' --severity ${CATALOG[entry.event]}`);
+    expect(field(step, 'if') ?? '').toBe(entry.condition);
+    expect(field(step, 'continue-on-error')).toBe('true');
+  });
+
+  it.each(SENDERS)('gives "$event" only the webhook of its severity', (entry) => {
+    const step = sender(entry);
+    const own = WEBHOOK[CATALOG[entry.event]];
+    const other = Object.values(WEBHOOK).filter((name) => name !== own);
+
+    expect(step).toContain(`${own}: \${{ secrets.${own} }}`);
+    for (const name of other) expect(step).not.toContain(name);
+    expect(step).not.toContain('DISCORD_TEST_WEBHOOK_URL');
+  });
+
+  it('alerts that the release failed only when a job other than the migration failed', () => {
+    const job = jobBlock(release, 'notify-failure');
+    const condition = required(field(job, 'if'), 'the notify-failure condition');
+
+    expect(condition).toContain('always()');
+    for (const id of ['select', 'preview', 'pending', 'result', 'compatibility']) {
+      expect(condition).toContain(`needs.${id}.result == 'failure'`);
+    }
+    expect(condition).not.toContain('needs.migrate');
+  });
+
+  it('sends the run link, and the deployment and short SHA where the workflow knows them', () => {
+    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow !== release)) {
+      const step = sender(entry);
+
+      expect(step).toContain('--deployment-url "$deployment"');
+      expect(step).toContain('${sha:+--sha "$sha"}');
+      expect(step).toContain('sha=${');
+      expect(step).toContain(':0:7}');
+    }
+  });
+
+  it('sends from the smoke workflows only for a Production event', () => {
+    for (const workflow of [candidate, promoted]) {
+      const condition = required(field(jobBlock(workflow, 'smoke'), 'if'), 'the smoke job condition');
+
+      expect(condition).toContain("github.event.client_payload.environment == 'production'");
+    }
+    expect(jobBlock(release, 'preview')).not.toContain('discord-notify');
+  });
+
+  it('reaches the notifier from a copy saved before the checkout of another commit', () => {
+    expect(candidate).toContain('cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"');
+    expect(promoted).toContain('cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"');
+    expect(candidate.indexOf('cp tools/discord-notify.ts')).toBeLessThan(candidate.indexOf('ref: ${{ steps.pending.outputs.sha }}'));
+    expect(promoted.indexOf('cp tools/discord-notify.ts')).toBeLessThan(promoted.indexOf('ref: ${{ steps.promoted.outputs.sha }}'));
+  });
+
+  it('sends from no other workflow than the release, the smoke runs and the manual check', () => {
+    const senders = readdirSync(WORKFLOWS)
+      .filter((name) => /\.ya?ml$/.test(name) && read(name).includes('discord-notify'))
+      .sort();
+
+    expect(senders).toEqual([
+      'candidate-production-smoke.yml',
+      'discord-test.yml',
+      'production-release.yml',
+      'promoted-production-smoke.yml',
+    ]);
+  });
+
+  it('never lets a Discord step set the outcome of a job', () => {
+    for (const workflow of [release, candidate, promoted]) {
+      const notifying = workflow.split(/\n {6}- /).filter((step) => step.includes('--event'));
+
+      expect(notifying.length).toBeGreaterThan(0);
+      for (const step of notifying) expect(step).toContain('continue-on-error: true');
+    }
+  });
+});
