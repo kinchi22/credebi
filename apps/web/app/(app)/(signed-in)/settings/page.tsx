@@ -1,6 +1,7 @@
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
+import { LegalLinks } from '../../../../components/legal-links';
 import { LoadingSection } from '../../../../components/loading-section';
 import {
   SettingsAccountsSection,
@@ -69,6 +70,7 @@ export default async function SettingsPage(): Promise<ReactNode> {
       <LoadingSection name={t('deletionSection.title')} skeleton={<DeletionSkeleton />}>
         <SettingsDeletionSection action={deleteUser} />
       </LoadingSection>
+      <LegalLinks className="justify-start" />
     </>
   );
 }

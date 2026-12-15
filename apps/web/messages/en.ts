@@ -65,6 +65,34 @@ export const en = {
   notFoundPage: {
     title: 'Page not found',
   },
+  legalLinks: {
+    terms: 'Terms of service',
+  },
+  legalPage: {
+    effective: 'Effective {date}',
+  },
+  termsPage: {
+    title: 'Terms of service',
+    intro: 'Credebi is a personal project. By using it you accept these terms, which are meant to be short and plain.',
+    asIs: {
+      heading: 'Provided as is',
+      body: 'Credebi is provided as is, without warranty of any kind. It is a personal project, so it may contain mistakes, and the owner is not liable for any loss that comes from using it, including a wrong balance or lost data.',
+    },
+    changes: {
+      heading: 'The service may change or stop',
+      body: 'Credebi may change, lose features or stop at any time, with or without notice. Keep your own records of anything important.',
+    },
+    conduct: {
+      heading: 'What you must not do',
+      intro: 'Use Credebi only for keeping your own books, and do not:',
+      items: {
+        unlawful: 'use it for anything unlawful',
+        othersData: 'try to read or change anyone else\'s data',
+        disrupt: 'disrupt it, overload it or probe it for weaknesses',
+        automate: 'use automated tools on it other than the MCP clients you connect yourself',
+      },
+    },
+  },
   signInPage: {
     title: 'Sign in',
     google: 'Sign in with Google',

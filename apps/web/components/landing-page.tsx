@@ -7,6 +7,7 @@ import { type ReactNode } from 'react';
 import { BARE_ICON_BUTTON, BUTTON, LARGE_PRIMARY_BUTTON, ON_DARK_FOCUS } from './control-classes';
 import { EntriesPreview, IncomeStatementPreview, TrendPreview } from './landing-previews';
 import { LanguageSwitch } from './language-switch';
+import { LegalLinks } from './legal-links';
 import { SIGN_IN_PATH } from '../server/return-path';
 
 export type LandingPageProps = {
@@ -127,6 +128,7 @@ function Footer(): ReactNode {
       >
         <GitHubMark />
       </a>
+      <LegalLinks />
     </footer>
   );
 }
