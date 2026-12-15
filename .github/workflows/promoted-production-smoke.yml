@@ -40,6 +40,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The identity check comes from main, so a promoted commit older than it
+      # is still checked.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Save the notifier
+        run: cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
       # Without a SHA, checkout would fall back to the default branch, which
       # repository_dispatch runs on, and smoke specs the promoted deployment may
       # not carry.
@@ -58,15 +67,6 @@ jobs:
             exit 1
           fi
           echo "sha=$PROMOTED_SHA" >> "$GITHUB_OUTPUT"
-      # The identity check comes from main, so a promoted commit older than it
-      # is still checked.
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Save the notifier
-        run: cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
       # A mismatch is part of the incident, not a reason to skip the smoke run:
       # it is recorded, the smoke still runs, and the last step fails the job.
       - name: Check the production domain reports the promoted SHA

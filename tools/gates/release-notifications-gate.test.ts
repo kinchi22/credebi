@@ -8,6 +8,7 @@ import { field, jobBlock, required, stepNamed, stepsOf } from './workflow-shape'
 const WORKFLOWS = path.join(REPO_ROOT, '.github', 'workflows');
 const read = (name: string): string => readFileSync(path.join(WORKFLOWS, name), 'utf8');
 
+const ci = read('ci.yml');
 const release = read('production-release.yml');
 const candidate = read('candidate-production-smoke.yml');
 const promoted = read('promoted-production-smoke.yml');
@@ -74,23 +75,37 @@ describe('the release workflows send Operational events', () => {
     expect(condition).not.toContain('needs.migrate');
   });
 
-  it('sends the run link, and the deployment and short SHA where the workflow knows them', () => {
-    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow !== release)) {
+  it('names the commit the workflow knows, and for the candidate that commit or none', () => {
+    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow === promoted)) {
       const step = sender(entry);
 
       expect(step).toContain('--deployment-url "$deployment"');
       expect(step).toContain('${sha:+--sha "$sha"}');
-      expect(step).toContain('sha=${');
-      expect(step).toContain(':0:7}');
+      expect(step).toContain('sha=${PROMOTED_SHA:0:7}');
     }
+    const step = sender(SENDERS.find((entry) => entry.workflow === candidate) as Sender);
+
+    expect(step).toContain('sha=${CANDIDATE_SHA:0:7}');
+    expect(step).toContain('commit=(--sha "$sha"); else commit=(--no-sha)');
+    expect(step).toContain('"${commit[@]}"');
+    expect(step).not.toContain('${sha:+');
   });
 
-  it('sends from the smoke workflows only for a Production event', () => {
-    for (const workflow of [candidate, promoted]) {
-      const condition = required(field(jobBlock(workflow, 'smoke'), 'if'), 'the smoke job condition');
+  it('runs the release only for a push to main that passed its prerequisites', () => {
+    const job = jobBlock(ci, 'release');
 
-      expect(condition).toContain("github.event.client_payload.environment == 'production'");
-    }
+    expect(field(job, 'if')).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.gates.result == 'success' && needs.integration.result == 'success' && needs.mutation.result == 'success'",
+    );
+    expect(field(job, 'uses')).toBe('./.github/workflows/production-release.yml');
+  });
+
+  it('runs a smoke job only for a Production event', () => {
+    const production =
+      "github.event.client_payload.environment == 'production' || github.event.client_payload.environment == ''";
+
+    expect(field(jobBlock(candidate, 'smoke'), 'if')).toBe(production);
+    expect(field(jobBlock(promoted, 'smoke'), 'if')).toBe(production);
     expect(jobBlock(release, 'preview')).not.toContain('discord-notify');
   });
 
@@ -99,6 +114,14 @@ describe('the release workflows send Operational events', () => {
     expect(promoted).toContain('cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"');
     expect(candidate.indexOf('cp tools/discord-notify.ts')).toBeLessThan(candidate.indexOf('ref: ${{ steps.pending.outputs.sha }}'));
     expect(promoted.indexOf('cp tools/discord-notify.ts')).toBeLessThan(promoted.indexOf('ref: ${{ steps.promoted.outputs.sha }}'));
+  });
+
+  it('saves the promoted notifier before any step that can fail but the checkout', () => {
+    const names = stepsOf(jobBlock(promoted, 'smoke')).map((step) => /name: (.+)/.exec(step)?.[1] ?? step.split('\n')[0]);
+
+    expect(names.indexOf('Save the notifier')).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf('Save the notifier')).toBeLessThan(names.indexOf('Check the promoted event'));
+    expect(names.indexOf('Save the notifier')).toBeLessThan(names.indexOf('Check the production domain reports the promoted SHA'));
   });
 
   it('sends from no other workflow than the release, the smoke runs and the manual check', () => {
@@ -115,11 +138,9 @@ describe('the release workflows send Operational events', () => {
   });
 
   it('never lets a Discord step set the outcome of a job', () => {
-    for (const workflow of [release, candidate, promoted]) {
-      const notifying = workflow.split(/\n {6}- /).filter((step) => step.includes('--event'));
+    const notifying = SENDERS.map(sender).filter((step) => step.includes('--event'));
 
-      expect(notifying.length).toBeGreaterThan(0);
-      for (const step of notifying) expect(step).toContain('continue-on-error: true');
-    }
+    expect(notifying).toHaveLength(SENDERS.length);
+    for (const step of notifying) expect(step).toContain('continue-on-error: true');
   });
 });

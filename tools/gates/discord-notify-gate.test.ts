@@ -330,6 +330,20 @@ describe('Discord notifier command line', () => {
     expect(embed?.fields.map((field) => field.value)).toContain('[GitHub run](https://github.com/owner/repo/actions/runs/9)');
   });
 
+  it('names no commit when asked for none, and never the workflow commit', async () => {
+    const { calls, dependencies } = harness([reply(204)]);
+    const { webhooks: _unused, ...rest } = dependencies;
+    const lines = await main(
+      ['--event', 'Candidate smoke failed', '--severity', 'alert', '--summary', 'The candidate smoke run failed.', '--no-sha'],
+      env,
+      rest,
+    );
+    expect(lines).toEqual([]);
+    const embed = (calls[0]?.body as { embeds: { fields: { name: string; value: string }[] }[] }).embeds[0];
+    expect(embed?.fields.map((field) => field.name)).toEqual(['Severity', 'Environment', 'Run']);
+    expect(JSON.stringify(calls[0]?.body)).not.toContain('abcdef1');
+  });
+
   it('prints a notice for a missing secret and a warning for a refusal', async () => {
     const { dependencies } = harness([]);
     const { webhooks: _unused, ...rest } = dependencies;

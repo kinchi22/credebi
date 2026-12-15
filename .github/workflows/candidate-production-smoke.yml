@@ -107,6 +107,7 @@ jobs:
         run: |
           sha=${CANDIDATE_SHA:0:7}
           deployment=$(printf '%s' "$CANDIDATE_URL" | grep -Eo '^https://[^/]+' || true)
+          if [ -n "$sha" ]; then commit=(--sha "$sha"); else commit=(--no-sha); fi
           node "$RUNNER_TEMP/discord-notify.ts" --event 'Candidate smoke failed' --severity alert \
             --summary 'The candidate smoke run failed and blocks Promotion' --environment production \
-            --deployment-url "$deployment" ${sha:+--sha "$sha"}
+            --deployment-url "$deployment" "${commit[@]}"

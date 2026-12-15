@@ -20,7 +20,7 @@ export type OperationalEvent = {
   summary: string;
   runUrl: string;
   deploymentUrl?: string | undefined;
-  sha: string;
+  sha?: string | undefined;
   environment: string;
   destination?: Destination | undefined;
 };
@@ -82,7 +82,7 @@ export function refusal(input: OperationalEvent): string | undefined {
   if (input.deploymentUrl !== undefined && !DEPLOYMENT_SHAPE.test(input.deploymentUrl)) {
     return 'The deployment link is not a bare HTTPS origin.';
   }
-  if (!SHA_SHAPE.test(input.sha)) return 'The commit SHA is not a short lowercase hexadecimal SHA.';
+  if (input.sha !== undefined && !SHA_SHAPE.test(input.sha)) return 'The commit SHA is not a short lowercase hexadecimal SHA.';
   if (!ENVIRONMENT_SHAPE.test(input.environment)) return 'The environment is outside the allowed shape.';
   return undefined;
 }
@@ -92,9 +92,11 @@ export function buildPayload(input: OperationalEvent, at: Date): Payload {
   const fields: Embed['fields'] = [
     { name: 'Severity', value: severity, inline: true },
     { name: 'Environment', value: input.environment, inline: true },
-    { name: 'Commit', value: `\`${input.sha}\``, inline: true },
     { name: 'Run', value: `[GitHub run](${input.runUrl})` },
   ];
+  if (input.sha !== undefined) {
+    fields.splice(2, 0, { name: 'Commit', value: `\`${input.sha}\``, inline: true });
+  }
   if (input.deploymentUrl !== undefined) {
     fields.push({ name: 'Deployment', value: `[Deployment](${input.deploymentUrl})` });
   }
@@ -175,7 +177,7 @@ export function report(outcome: Outcome): string | undefined {
   return `::warning::Discord notification: ${outcome.message}`;
 }
 
-function sampleEvents(environment: string, runUrl: string, sha: string): OperationalEvent[] {
+function sampleEvents(environment: string, runUrl: string, sha: string | undefined): OperationalEvent[] {
   return (Object.keys(CATALOG) as EventName[]).map((event) => ({
     event,
     severity: CATALOG[event],
@@ -205,6 +207,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, dependencies:
       'deployment-url': { type: 'string' },
       sha: { type: 'string' },
       environment: { type: 'string' },
+      'no-sha': { type: 'boolean' },
       test: { type: 'boolean' },
       sample: { type: 'boolean' },
     },
@@ -215,7 +218,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, dependencies:
     test: env['DISCORD_TEST_WEBHOOK_URL'],
   };
   const runUrl = values['run-url'] ?? runUrlFromEnvironment(env);
-  const sha = values.sha ?? (env['GITHUB_SHA'] ?? '').slice(0, 7);
+  const sha = values['no-sha'] === true ? undefined : (values.sha ?? (env['GITHUB_SHA'] ?? '').slice(0, 7));
   const environment = values.environment ?? 'production';
   const events: OperationalEvent[] = values.sample === true
     ? sampleEvents(values.environment ?? 'test', runUrl, sha)
