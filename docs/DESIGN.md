@@ -685,7 +685,7 @@ heading's own margin and the header's 4px gap), the effective
 date in `body-sm` and `text-muted`, a `time` element in the page's Language,
 written long. Below the header, an introduction in `body`, then the sections. Each section, 8px apart inside, is an `h2` in the `h2` step, then
 its paragraphs in `body`, then, when it has them, a bulleted list in `body`
-indented 24px. The Language switch, centred below the column, shows only when
+indented 24px, then, when it has them, closing paragraphs in `body`. The Language switch, centred below the column, shows only when
 signed out. There is no Sidebar, signed in or not.
 
 ### Language switch

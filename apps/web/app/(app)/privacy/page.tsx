@@ -32,6 +32,7 @@ export default async function PrivacyPage(): Promise<ReactNode> {
       />
       <LegalSection
         heading={t('why.heading')}
+        paragraphs={[t('why.intro')]}
         items={[t('why.items.google'), t('why.items.books'), t('why.items.clients')]}
       />
       <LegalSection
@@ -50,8 +51,13 @@ export default async function PrivacyPage(): Promise<ReactNode> {
         items={[t('cookies.items.session'), t('cookies.items.language'), t('cookies.items.signInPending')]}
       />
       <LegalSection heading={t('notSold.heading')} paragraphs={[t('notSold.body')]} />
-      <LegalSection heading={t('deletion.heading')} paragraphs={[t('deletion.body')]} />
-      <LegalSection heading={t('backups.heading')} paragraphs={[t('backups.body')]} />
+      <LegalSection heading={t('deletion.heading')} paragraphs={[t('deletion.body'), t('deletion.backupsNote')]} />
+      <LegalSection
+        heading={t('backups.heading')}
+        paragraphs={[t('backups.body'), t('backups.longer')]}
+        items={[t('backups.items.snapshot'), t('backups.items.recovery')]}
+        closing={[t('backups.closing')]}
+      />
       <LegalSection
         heading={t('contact.heading')}
         paragraphs={[
@@ -62,6 +68,7 @@ export default async function PrivacyPage(): Promise<ReactNode> {
               </Link>
             ),
           }),
+          t('contact.delivery'),
         ]}
       />
     </LegalPage>

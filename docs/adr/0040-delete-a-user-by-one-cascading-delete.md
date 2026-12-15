@@ -33,6 +33,11 @@ User's own and goes with them.
 - Nothing is kept for a grace period and nothing is restorable, except what a
   database backup holds until its restore window passes, which the Privacy
   policy states.
+- In the domain model and in code an Account is a line in the books, so the
+  term stays User deletion and no name changes. User-facing copy -- the Terms
+  of service, the Privacy policy and general UI -- may use the natural word in
+  each Language: account deletion, 계정 삭제, アカウントの削除. That holds where
+  the context makes clear it means the account a person uses the service with.
 - This overrides ADR-0016's "forever" for a deleted User's own Entries.
 
 ## Consequences
