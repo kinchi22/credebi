@@ -16,17 +16,22 @@ export type LegalSectionProps = {
   readonly heading: string;
   readonly paragraphs?: readonly ReactNode[];
   readonly items?: readonly string[];
+  readonly closing?: readonly ReactNode[];
 };
 
-export function LegalSection({ heading, paragraphs = [], items = [] }: LegalSectionProps): ReactNode {
+function Paragraphs({ paragraphs }: { readonly paragraphs: readonly ReactNode[] }): ReactNode {
+  return paragraphs.map((paragraph, index) => (
+    <p key={index} className={typeClasses.body}>
+      {paragraph}
+    </p>
+  ));
+}
+
+export function LegalSection({ heading, paragraphs = [], items = [], closing = [] }: LegalSectionProps): ReactNode {
   return (
     <section className="flex flex-col gap-2">
       <h2 className={typeClasses.h2}>{heading}</h2>
-      {paragraphs.map((paragraph, index) => (
-        <p key={index} className={typeClasses.body}>
-          {paragraph}
-        </p>
-      ))}
+      <Paragraphs paragraphs={paragraphs} />
       {items.length === 0 ? null : (
         <ul className={`list-disc pl-6 ${typeClasses.body}`}>
           {items.map((item) => (
@@ -34,6 +39,7 @@ export function LegalSection({ heading, paragraphs = [], items = [] }: LegalSect
           ))}
         </ul>
       )}
+      <Paragraphs paragraphs={closing} />
     </section>
   );
 }
