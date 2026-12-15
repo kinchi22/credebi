@@ -119,7 +119,7 @@ function HighlightRow({ highlight, previewSide }: { readonly highlight: Highligh
 function Footer(): ReactNode {
   const t = useTranslations('landingPage');
   return (
-    <footer className={`${SECTION} border-t border-border py-6`}>
+    <footer className={`${SECTION} flex flex-wrap items-center justify-between gap-4 border-t border-border py-6`}>
       <a
         href={SOURCE_REPOSITORY}
         aria-label={t('source')}

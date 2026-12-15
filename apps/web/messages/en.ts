@@ -66,6 +66,7 @@ export const en = {
     title: 'Page not found',
   },
   legalLinks: {
+    label: 'Legal',
     terms: 'Terms of service',
   },
   legalPage: {
@@ -73,7 +74,7 @@ export const en = {
   },
   termsPage: {
     title: 'Terms of service',
-    intro: 'Credebi is a personal project. By using it you accept these terms, which are meant to be short and plain.',
+    intro: 'Credebi is a personal project. These terms are meant to be short and plain.',
     asIs: {
       heading: 'Provided as is',
       body: 'Credebi is provided as is, without warranty of any kind. It is a personal project, so it may contain mistakes, and the owner is not liable for any loss that comes from using it, including a wrong balance or lost data.',

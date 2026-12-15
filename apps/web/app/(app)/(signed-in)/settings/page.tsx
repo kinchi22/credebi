@@ -70,7 +70,7 @@ export default async function SettingsPage(): Promise<ReactNode> {
       <LoadingSection name={t('deletionSection.title')} skeleton={<DeletionSkeleton />}>
         <SettingsDeletionSection action={deleteUser} />
       </LoadingSection>
-      <LegalLinks className="justify-start" />
+      <LegalLinks />
     </>
   );
 }

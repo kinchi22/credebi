@@ -1,3 +1,4 @@
+import { typeClasses } from '@repo/ui/type-classes';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
@@ -21,7 +22,7 @@ export default async function TermsPage(): Promise<ReactNode> {
 
   return (
     <LegalPage title={t('title')} effectiveOn={EFFECTIVE_ON} chooseLanguage={signedIn ? null : chooseLanguage}>
-      <p>{t('intro')}</p>
+      <p className={typeClasses.body}>{t('intro')}</p>
       <LegalSection heading={t('asIs.heading')} paragraphs={[t('asIs.body')]} />
       <LegalSection heading={t('changes.heading')} paragraphs={[t('changes.body')]} />
       <LegalSection

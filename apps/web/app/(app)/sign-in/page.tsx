@@ -55,7 +55,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps): Pro
           </div>
         ) : null}
       </div>
-      <LegalLinks />
+      <LegalLinks centred />
       <LanguageSwitch action={chooseLanguage} />
     </main>
   );
