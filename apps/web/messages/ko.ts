@@ -84,6 +84,7 @@ export const ko = {
   },
   legalLinks: {
     label: '법적 고지',
+    privacy: '개인정보 처리방침',
     terms: '이용약관',
   },
   legalPage: {
@@ -111,10 +112,68 @@ export const ko = {
       },
     },
   },
+  privacyPage: {
+    title: '개인정보 처리방침',
+    intro: 'Credebi가 나에 관해 무엇을 보관하고 그것이 어떻게 다뤄지는지 설명합니다. 짧고 쉽게 썼습니다.',
+    collected: {
+      heading: 'Credebi가 수집하는 정보',
+      intro: 'Credebi는 다음을 보관합니다.',
+      items: {
+        google: '로그인에 쓴 Google 계정의 이메일 주소와 이름, 그리고 그 계정의 Google ID',
+        books: '내 장부: 기록한 계정과 거래, 그리고 설정',
+        clients: '연결한 MCP 클라이언트와 각각에 허용한 권한',
+      },
+    },
+    why: {
+      heading: '수집하는 이유',
+      items: {
+        google: '이메일 주소와 이름은 나를 식별하고 누가 로그인했는지 보여 주는 데 쓰이며, Google ID는 다시 로그인했을 때 같은 계정임을 알아보는 데 쓰입니다. 이메일 주소는 소유자에게 보낸 메시지의 답장을 받는 곳이기도 합니다.',
+        books: '장부가 곧 서비스입니다. 다시 읽고 보고서를 만들 수 있도록 보관합니다.',
+        clients: '연결한 MCP 클라이언트가 나를 대신해 동작하고, 내가 연결을 확인하고 해제할 수 있도록 연결 정보를 보관합니다.',
+      },
+    },
+    processors: {
+      heading: '처리를 맡는 곳',
+      intro: '다음은 Credebi를 대신해 일하며, 그 일에 필요한 만큼만 내 정보를 다룹니다.',
+      items: {
+        google: 'Google: 로그인',
+        vercel: 'Vercel: Credebi 호스팅',
+        neon: 'Neon: 데이터베이스 보관',
+        resend: 'Resend: 소유자에게 보낸 메시지를 이메일로 전달',
+      },
+    },
+    cookies: {
+      heading: '쿠키',
+      intro: 'Credebi는 동작에 꼭 필요한 쿠키만 설정하며, 어느 것도 나를 추적하지 않습니다.',
+      items: {
+        session: 'session: 로그인 상태를 유지합니다',
+        language: 'locale: 내 언어를 기억합니다',
+        signInPending: 'sign_in_pending: Google 로그인 진행 상태를 10분 동안 담으며, 로그인 콜백으로만 전송됩니다',
+      },
+    },
+    notSold: {
+      heading: '판매하지 않습니다',
+      body: '내 정보는 판매되지 않으며 광고에도 쓰이지 않습니다.',
+    },
+    deletion: {
+      heading: '내 정보 삭제',
+      body: '설정에서 나와 내 모든 정보를 삭제할 수 있습니다. 즉시 영구적으로 삭제되며, 복원할 수 있도록 남겨 두는 것은 없습니다.',
+    },
+    backups: {
+      heading: '백업',
+      body: '데이터베이스는 백업을 유지합니다. 삭제한 정보는 데이터베이스 제공업체의 복원 기간이 지날 때까지 백업에 남을 수 있으며, 몇 시간 정도입니다. 소유자가 만드는 두 종류의 사본에는 더 오래 남을 수 있습니다. 데이터베이스를 위험하게 바꾸기 전에 찍어 두는 스냅샷은 다음 스냅샷으로 교체될 때까지, 손상된 데이터를 고치는 동안 보관하는 사본은 복구가 끝날 때까지 남습니다. 그 뒤에는 사라집니다.',
+    },
+    contact: {
+      heading: '문의',
+      body: '로그인한 뒤 <contact>문의하기</contact>에서 소유자에게 메시지를 보내세요. 답장받을 내 주소와 함께 이메일로 소유자에게 전달되며, Credebi에는 사본이 남지 않습니다.',
+    },
+  },
   signInPage: {
     title: '로그인',
     google: 'Google로 로그인',
     failed: '로그인하지 못했습니다. 다시 시도해 주세요.',
+    agreement:
+      '로그인하면 <terms>이용약관</terms>과 <privacy>개인정보 처리방침</privacy>에 동의하는 것으로 봅니다.',
   },
   landingPage: {
     headline: '내 돈이 어디서 와서 어디로 갔는지, 한눈에.',

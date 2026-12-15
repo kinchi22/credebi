@@ -26,3 +26,7 @@ export const chartOfRequest = cache((returnPath: string) =>
 export const titlesOfRequest = cache((returnPath: string) =>
   readOfRequest(returnPath, (caller) => caller.entries.titles()),
 );
+
+export async function isSignedIn(): Promise<boolean> {
+  return (await callerOfRequest()).auth.signedIn().catch(() => false);
+}

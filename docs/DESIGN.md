@@ -660,13 +660,19 @@ centred, the Google sign-in button, and, where test sign-in is offered, the
 
 ### Legal links
 
-A row of the legal pages' links, named `Legal` in the page's Language as a
-navigation landmark: each a Link in `body-sm`, 16px apart and wrapping onto a
-new line 4px below. It is aligned to the start of its line, or centred; the
-Landing page footer, where it stands at the right of the GitHub mark, and
-`/settings`, where it ends the page 16px below the last section, align it to the
-start, and `/sign-in`, where it stands centred 16px below the Sign in card and
-16px above the Language switch, centres it.
+A row of the legal pages' links, the Privacy policy then the Terms of service,
+named `Legal` in the page's Language as a navigation landmark: each a Link in
+`body-sm`, 16px apart and wrapping onto a new line 4px below, aligned to the
+start of its line. The Landing page footer shows it at the right of the GitHub
+mark, and `/settings` ends the page with it, 16px below the last section.
+`/sign-in` has no such row: it carries the Agreement notice instead.
+
+### Agreement notice
+
+On `/sign-in`, a centred paragraph in `body-sm` and `text-muted`, at most 400px
+wide, 16px below the Sign in card and 16px above the Language switch. It says
+that signing in means agreeing to the Terms of service and the Privacy policy,
+each named by a Link, in the page's Language.
 
 ### Legal page
 
@@ -677,14 +683,14 @@ apart, a header and the sections. The header is the page's one `h1`, set as
 every page heading is (`PAGE_HEADING`), and below it, 8px apart below `wide` and 12px from `wide` up (the
 heading's own margin and the header's 4px gap), the effective
 date in `body-sm` and `text-muted`, a `time` element in the page's Language,
-written long. Each section, 8px apart inside, is an `h2` in the `h2` step, then
+written long. Below the header, an introduction in `body`, then the sections. Each section, 8px apart inside, is an `h2` in the `h2` step, then
 its paragraphs in `body`, then, when it has them, a bulleted list in `body`
 indented 24px. The Language switch, centred below the column, shows only when
 signed out. There is no Sidebar, signed in or not.
 
 ### Language switch
 
-On `/sign-in`, centred below the Legal links row, which
+On `/sign-in`, centred below the Agreement notice, which
 follows the Sign in card, on the Legal page when signed out, centred below its column, and
 in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
 pointer: a 16px globe icon, never a flag, 6px before `Language` in the

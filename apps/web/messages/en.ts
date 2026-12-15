@@ -67,6 +67,7 @@ export const en = {
   },
   legalLinks: {
     label: 'Legal',
+    privacy: 'Privacy policy',
     terms: 'Terms of service',
   },
   legalPage: {
@@ -94,10 +95,68 @@ export const en = {
       },
     },
   },
+  privacyPage: {
+    title: 'Privacy policy',
+    intro: 'This explains what Credebi keeps about you and what happens to it. It is meant to be short and plain.',
+    collected: {
+      heading: 'What Credebi collects',
+      intro: 'Credebi keeps:',
+      items: {
+        google: 'the email address and name of the Google account you sign in with, and the Google ID of that account',
+        books: 'your books: the accounts and entries you record, and your settings',
+        clients: 'the MCP clients you connect, with the access you gave each',
+      },
+    },
+    why: {
+      heading: 'Why',
+      items: {
+        google: 'Your email address and name identify you and show who is signed in, and the Google ID recognises the same account when you return. Your email address is also where a reply to a message you send the owner goes.',
+        books: 'Your books are the product: they are kept so you can read them back and report on them.',
+        clients: 'A connection is kept so the MCP client you connected can act for you, and so you can see and remove it.',
+      },
+    },
+    processors: {
+      heading: 'Who processes it',
+      intro: 'These work on Credebi\'s behalf and handle your data only to do so:',
+      items: {
+        google: 'Google, to sign you in',
+        vercel: 'Vercel, which hosts Credebi',
+        neon: 'Neon, which holds the database',
+        resend: 'Resend, which delivers a message you send the owner as an email',
+      },
+    },
+    cookies: {
+      heading: 'Cookies',
+      intro: 'Credebi sets only the cookies it needs to work, and none of them tracks you:',
+      items: {
+        session: 'session, which keeps you signed in',
+        language: 'locale, which remembers your Language',
+        signInPending: 'sign_in_pending, which holds the state of a sign-in with Google for ten minutes and is sent only to the sign-in callback',
+      },
+    },
+    notSold: {
+      heading: 'Nothing is sold',
+      body: 'Your data is never sold, and never used for advertising.',
+    },
+    deletion: {
+      heading: 'Deleting your data',
+      body: 'You can delete yourself and everything that is yours from Settings. It is removed at once and permanently, and nothing is kept for you to restore.',
+    },
+    backups: {
+      heading: 'Backups',
+      body: 'The database keeps backups. Deleted data can stay in them until the database provider\'s restore window passes, which is a few hours. It can stay longer in two kinds of copy the owner makes: a snapshot taken before a risky change to the database, until the next snapshot replaces it, and a copy kept while the owner repairs damaged data, until the repair is done. Then it is gone.',
+    },
+    contact: {
+      heading: 'Questions',
+      body: 'Once you are signed in, send the owner a message from <contact>Contact</contact>. It comes to the owner by email with your address to reply to, and Credebi keeps no copy.',
+    },
+  },
   signInPage: {
     title: 'Sign in',
     google: 'Sign in with Google',
     failed: 'Signing in did not work. Try again.',
+    agreement:
+      'By signing in you agree to the <terms>Terms of service</terms> and the <privacy>Privacy policy</privacy>.',
   },
   landingPage: {
     headline: 'See where your money came from, and where it went.',

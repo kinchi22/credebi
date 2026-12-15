@@ -2,10 +2,10 @@ import { GoogleMark, Logo, SIGN_IN_CARD } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import { type ReactNode } from 'react';
-import { LegalLinks } from '../../../components/legal-links';
 import { LanguageSwitch } from '../../../components/language-switch';
-import { DANGER_TEXT } from '../../../components/text-classes';
+import { DANGER_TEXT, LINK, MUTED_TEXT } from '../../../components/text-classes';
 import { TestSignInForm } from '../../../components/test-sign-in-form';
 import { createContext } from '../../../server/context';
 import { returnPath } from '../../../server/return-path';
@@ -55,7 +55,20 @@ export default async function SignInPage({ searchParams }: SignInPageProps): Pro
           </div>
         ) : null}
       </div>
-      <LegalLinks centred />
+      <p className={`max-w-100 text-center ${MUTED_TEXT}`}>
+        {t.rich('signInPage.agreement', {
+          terms: (chunks) => (
+            <Link href="/terms" className={LINK}>
+              {chunks}
+            </Link>
+          ),
+          privacy: (chunks) => (
+            <Link href="/privacy" className={LINK}>
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
       <LanguageSwitch action={chooseLanguage} />
     </main>
   );

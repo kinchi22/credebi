@@ -14,7 +14,7 @@ export type LegalPageProps = {
 
 export type LegalSectionProps = {
   readonly heading: string;
-  readonly paragraphs?: readonly string[];
+  readonly paragraphs?: readonly ReactNode[];
   readonly items?: readonly string[];
 };
 
@@ -22,8 +22,8 @@ export function LegalSection({ heading, paragraphs = [], items = [] }: LegalSect
   return (
     <section className="flex flex-col gap-2">
       <h2 className={typeClasses.h2}>{heading}</h2>
-      {paragraphs.map((paragraph) => (
-        <p key={paragraph} className={typeClasses.body}>
+      {paragraphs.map((paragraph, index) => (
+        <p key={index} className={typeClasses.body}>
           {paragraph}
         </p>
       ))}
