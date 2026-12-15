@@ -671,10 +671,11 @@ start, and `/sign-in`, where it stands centred 16px below the Sign in card and
 ### Legal page
 
 What `/terms` and `/privacy` show, to a signed-out visitor and a signed-in
-User alike, on `ground` with the page gutter, 16px below `wide` and 32px from
+User alike, on `ground`, padded 16px on every side below `wide` and 32px from
 `wide` up. One column at most 768px wide, `max-w-3xl`, centred, holds, 24px
 apart, a header and the sections. The header is the page's one `h1`, set as
-every page heading is (`PAGE_HEADING`), and below it, 4px apart, the effective
+every page heading is (`PAGE_HEADING`), and below it, 8px apart below `wide` and 12px from `wide` up (the
+heading's own margin and the header's 4px gap), the effective
 date in `body-sm` and `text-muted`, a `time` element in the page's Language,
 written long. Each section, 8px apart inside, is an `h2` in the `h2` step, then
 its paragraphs in `body`, then, when it has them, a bulleted list in `body`
@@ -684,7 +685,7 @@ signed out. There is no Sidebar, signed in or not.
 ### Language switch
 
 On `/sign-in`, centred below the Legal links row, which
-follows the Sign in card, and
+follows the Sign in card, on the Legal page when signed out, centred below its column, and
 in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
 pointer: a 16px globe icon, never a flag, 6px before `Language` in the
 page's Language, which is its accessible name. It opens a menu above it,
