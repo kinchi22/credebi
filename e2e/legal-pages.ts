@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { documentLanguage, languageSwitch, type Language } from './language';
+import { documentLanguage, type Language } from './language';
 import { PRIVACY_PATH, PRIVACY_URL, TERMS_PATH, TERMS_URL } from './routes';
 
 export type LegalPage = 'privacy' | 'terms';
@@ -51,8 +51,4 @@ export async function expectEffectiveDate(page: Page): Promise<void> {
   await expect(effectiveDate(page)).toBeVisible();
   await expect(effectiveDate(page)).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
   await expect(effectiveDate(page)).not.toBeEmpty();
-}
-
-export async function expectLanguageSwitchShown(page: Page, language: Language): Promise<void> {
-  await expect(languageSwitch(page, language)).toBeVisible();
 }

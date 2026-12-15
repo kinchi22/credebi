@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { sourceLink } from './landing';
-import { chooseWithSwitch, languageSwitch, signUpAfterChoosing, type Language } from './language';
+import { chooseWithSwitch, languageSwitch, signUpAfterChoosing, switchChoice, type Language } from './language';
 import {
   agreementNotice,
   effectiveDate,
   expectEffectiveDate,
-  expectLanguageSwitchShown,
   expectLegalPageIn,
   LEGAL_PAGES,
   LEGAL_PATH,
@@ -21,7 +19,7 @@ for (const which of LEGAL_PAGES) {
     await page.goto('/');
 
     const footer = page.getByRole('contentinfo');
-    await expect(sourceLink(page, 'en')).toBeVisible();
+    await expect(footer).toBeVisible();
     await legalLink(footer, 'en', which).click();
 
     await expectLegalPageIn(page, 'en', which);
@@ -30,7 +28,7 @@ for (const which of LEGAL_PAGES) {
   test(`opens the ${which} page from the sign-in page for a signed-out visitor`, async ({ page }) => {
     await page.goto('/sign-in');
 
-    await legalLink(page, 'en', which).first().click();
+    await legalLink(agreementNotice(page, 'en'), 'en', which).click();
 
     await expectLegalPageIn(page, 'en', which);
   });
@@ -68,7 +66,7 @@ for (const which of LEGAL_PAGES) {
   test(`shows the Language switch on the ${which} page to a signed-out visitor`, async ({ page }) => {
     await page.goto(LEGAL_PATH[which]);
 
-    await expectLanguageSwitchShown(page, 'en');
+    await expect(languageSwitch(page, 'en')).toBeVisible();
   });
 
   test(`shows no Language switch on the ${which} page to a signed-in User`, async ({ page }) => {
@@ -85,7 +83,7 @@ for (const which of LEGAL_PAGES) {
       await page.goto(LEGAL_PATH[which]);
       if (language !== 'en') {
         await languageSwitch(page, 'en').click();
-        await page.getByRole('menuitemradio', { name: { en: 'English', ko: '\uD55C\uAD6D\uC5B4', ja: '\u65E5\u672C\u8A9E' }[language], exact: true }).click();
+        await switchChoice(page, language).click();
       }
 
       await expectLegalPageIn(page, language, which);
