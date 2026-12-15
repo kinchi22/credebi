@@ -395,6 +395,121 @@ skipped as success:
 The last two are silent. After changing Vercel's settings, watch one release
 through to its post-Promotion run.
 
+## Discord notifications
+
+Release outcomes from CI reach the Owner in Discord as Operational events.
+Sending lives entirely in CI, in `tools/discord-notify.ts`: nothing in the app,
+its environment or the database takes part. Delivery is best-effort. GitHub
+Actions is the authoritative record, and Discord history replaces no log.
+
+### The Discord server
+
+Use a server only the Owner belongs to, or a private `Operations` category in a
+server that may later host a community. Create three text channels in it:
+
+- `#alerts`: Alerts, which need the Owner to act. Set it to notify for all
+  messages, so each one is a push notification.
+- `#events`: informational Operational events. Leave it on the default.
+- `#test`: the sample messages of the test workflow.
+
+Make the category private: deny `View Channel` to `@everyone` on it, and let
+only the Owner's role see it. Give no other role `View Channel`, `Read Message
+History`, `Manage Webhooks` or `Manage Channels` on it. Create each webhook
+under the channel's Integrations settings, one per channel, and copy its URL.
+
+Before any public invitation, repeat these checks:
+
+1. Open the server's role list and confirm no role other than the Owner's holds
+   `Administrator`, `Manage Webhooks` or `Manage Channels`.
+2. For each of the three channels, use "View Server As Role" with the lowest
+   role a new member gets, and confirm none of them is visible and none shows
+   message history.
+3. Confirm the category's permissions are not synced from a public category.
+4. Confirm the channel's Integrations list shows each webhook and only the
+   Owner can open it.
+5. Confirm no invite link or onboarding step grants a role that sees the
+   category.
+
+### Repository secrets
+
+| Secret                        | Receives                              |
+| ----------------------------- | ------------------------------------- |
+| `DISCORD_ALERTS_WEBHOOK_URL`  | Alerts, to `#alerts`                  |
+| `DISCORD_EVENTS_WEBHOOK_URL`  | informational events, to `#events`    |
+| `DISCORD_TEST_WEBHOOK_URL`    | the test workflow alone, to `#test`   |
+
+They are repository secrets, not bound to the `production-database`
+environment, because the smoke workflows run outside it. A webhook URL is a
+credential: anyone holding it can post to the channel. A secret that is not set
+makes the notifier skip with a notice, so a fork or an unconfigured repository
+runs cleanly.
+
+### Rotating a webhook
+
+1. In Discord, delete the webhook and create a new one on the same channel, or
+   regenerate its URL.
+2. Replace the repository secret with the new URL.
+3. Run the `Discord test` workflow and confirm the samples arrive in `#test`.
+   To rotate the alerts or events webhook, point the test webhook at the same
+   channel for the check, or wait for the next real event.
+
+### Catalog and severity
+
+| Event                                  | Severity | Channel   |
+| -------------------------------------- | -------- | --------- |
+| Production migration failed            | `alert`  | `#alerts` |
+| Candidate smoke failed                 | `alert`  | `#alerts` |
+| Promoted smoke failed                  | `alert`  | `#alerts` |
+| Release workflow failed                | `alert`  | `#alerts` |
+| Production migration awaiting approval | `info`   | `#events` |
+| Production migration applied           | `info`   | `#events` |
+| Promotion completed                    | `info`   | `#events` |
+
+Pull-request CI and Preview send nothing, and neither does the smoke token
+expiry, which stays a GitHub issue. Each message is one embed: the event as its
+title, a colour per severity, the severity, the environment, a timestamp Discord
+shows in the reader's own time zone, the short commit SHA, a one-line summary and
+links to the GitHub run and, where known, the deployment. It never carries a
+commit subject or a mention. The notifier refuses a summary or link outside that
+shape, so no token, URL query, credential or free text from a commit reaches
+Discord.
+
+The notifier tries at most 3 times within 30 seconds, waits for `retry_after`
+when Discord answers 429, and always exits zero: a failed delivery is a
+`::warning::` annotation on the run, and a missing secret is a `::notice::`.
+A release never depends on Discord.
+
+The `Discord test` workflow, started by hand, sends a sample of every event in
+the catalog to `#test` and to no other channel.
+
+### Troubleshooting
+
+- **No message, and no annotation.** The event may not be in the catalog, or the
+  step's condition did not hold. Read the run on GitHub: it is the record.
+- **A `::notice::` that a secret is not set.** Set the repository secret it
+  names.
+- **A `::warning::` that Discord answered 401, 403 or 404.** The webhook was
+  deleted or regenerated. Rotate it as above.
+- **A `::warning::` that Discord answered 429 or 5xx, or did not answer.** A
+  Discord outage or rate limit. The message is lost; read the run on GitHub.
+- **A `::warning::` that a field is outside the allowed shape.** The caller
+  passed free text. Fix the caller; the notifier is right to refuse.
+- **Messages in `#test` but not `#alerts`.** The test webhook works and the
+  alerts secret does not. Compare the two webhooks' channels.
+
+### The Owner's response to an Alert
+
+- **Production migration failed.** The migration may be half applied. Read the
+  run, then follow "Rollback and incidents"; do not approve another release
+  until the database state is understood.
+- **Candidate smoke failed.** Promotion is blocked and Current Production is
+  untouched. Read the smoke run, fix forward or revert, and push to `main`.
+- **Promoted smoke failed.** Current Production is failing. Roll back with an
+  Instant Rollback, as "Rollback and incidents" says, then investigate.
+- **Release workflow failed.** The pipeline itself broke, so a release may be
+  stuck or unverified. Read the failed job and re-run it once the cause is
+  fixed.
+
 ## Rollback and incidents
 
 **Candidate smoke fails, or `Production ready` fails before a migration.**
