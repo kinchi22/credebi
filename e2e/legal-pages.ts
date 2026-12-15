@@ -11,7 +11,7 @@ export const LEGAL_PATH: Readonly<Record<LegalPage, string>> = { privacy: PRIVAC
 export const LEGAL_URL: Readonly<Record<LegalPage, RegExp>> = { privacy: PRIVACY_URL, terms: TERMS_URL };
 
 export const LEGAL_TITLE: Readonly<Record<Language, Readonly<Record<LegalPage, string>>>> = {
-  en: { privacy: 'Privacy policy', terms: 'Terms of service' },
+  en: { privacy: 'Privacy Policy', terms: 'Terms of Service' },
   ko: { privacy: '\uAC1C\uC778\uC815\uBCF4 \uCC98\uB9AC\uBC29\uCE68', terms: '\uC774\uC6A9\uC57D\uAD00' },
   ja: {
     privacy: '\u30D7\u30E9\u30A4\u30D0\u30B7\u30FC\u30DD\u30EA\u30B7\u30FC',
