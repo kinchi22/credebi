@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CATALOG,
   main,
@@ -204,6 +204,31 @@ describe('Discord notifier delivery', () => {
     } finally {
       AbortSignal.timeout = realTimeout;
     }
+  });
+
+  it('bounds each request timeout by the time left in the budget', async () => {
+    const { dependencies, advance, waits } = harness([reply(500), reply(500), reply(204)]);
+    const original = dependencies.fetch;
+    let first = true;
+    dependencies.fetch = (input, init) => {
+      if (first) advance(24_000);
+      first = false;
+      return original(input, init);
+    };
+    const requested: number[] = [];
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds: number) => {
+      requested.push(milliseconds);
+      return new AbortController().signal;
+    });
+    try {
+      await notify(EVENT, dependencies);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(requested[0]).toBe(10_000);
+    const left = 30_000 - 24_000 - (waits[0] ?? 0);
+    expect(requested[1]).toBeLessThanOrEqual(left);
+    expect(requested[1]).toBeGreaterThan(0);
   });
 
   it('retries a network failure and then delivers', async () => {
