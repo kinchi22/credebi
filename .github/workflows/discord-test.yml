@@ -20,4 +20,4 @@ jobs:
       - name: Send the samples to the test webhook
         env:
           DISCORD_TEST_WEBHOOK_URL: ${{ secrets.DISCORD_TEST_WEBHOOK_URL }}
-        run: node tools/discord-notify.ts --sample
+        run: node tools/discord-notify.ts --sample --sha "${GITHUB_SHA:0:7}"

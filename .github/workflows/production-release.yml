@@ -102,7 +102,8 @@ jobs:
           DISCORD_EVENTS_WEBHOOK_URL: ${{ secrets.DISCORD_EVENTS_WEBHOOK_URL }}
         run: |
           node tools/discord-notify.ts --event 'Production migration awaiting approval' --severity info \
-            --summary 'A Production migration is waiting for approval' --environment production
+            --summary 'A Production migration is waiting for approval' --environment production \
+            --sha "${GITHUB_SHA:0:7}"
 
   migrate:
     name: Apply migrations
@@ -138,7 +139,8 @@ jobs:
           DISCORD_EVENTS_WEBHOOK_URL: ${{ secrets.DISCORD_EVENTS_WEBHOOK_URL }}
         run: |
           node tools/discord-notify.ts --event 'Production migration applied' --severity info \
-            --summary 'The Production migration was applied' --environment production
+            --summary 'The Production migration was applied' --environment production \
+            --sha "${GITHUB_SHA:0:7}"
       - name: Alert that the migration failed
         if: failure()
         continue-on-error: true
@@ -146,7 +148,8 @@ jobs:
           DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
         run: |
           node tools/discord-notify.ts --event 'Production migration failed' --severity alert \
-            --summary 'The Production migration failed' --environment production
+            --summary 'The Production migration failed' --environment production \
+            --sha "${GITHUB_SHA:0:7}"
 
   result:
     name: Report migration result
@@ -267,4 +270,5 @@ jobs:
           DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
         run: |
           node tools/discord-notify.ts --event 'Release workflow failed' --severity alert \
-            --summary 'The Production release workflow failed' --environment production
+            --summary 'The Production release workflow failed' --environment production \
+            --sha "${GITHUB_SHA:0:7}"

@@ -75,20 +75,26 @@ describe('the release workflows send Operational events', () => {
     expect(condition).not.toContain('needs.migrate');
   });
 
-  it('names the commit the workflow knows, and for the candidate that commit or none', () => {
-    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow === promoted)) {
+  it('names the release commit from the release workflow', () => {
+    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow === release)) {
+      expect(sender(entry)).toContain('--sha "${GITHUB_SHA:0:7}"');
+    }
+    expect(read('discord-test.yml')).toContain('--sample --sha "${GITHUB_SHA:0:7}"');
+  });
+
+  it('names the commit of the event in the smoke workflows, and none when it is unknown', () => {
+    const expected = new Map([
+      [promoted, 'sha=${PROMOTED_SHA:0:7}'],
+      [candidate, 'sha=${CANDIDATE_SHA:0:7}'],
+    ]);
+    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow !== release)) {
       const step = sender(entry);
 
       expect(step).toContain('--deployment-url "$deployment"');
       expect(step).toContain('${sha:+--sha "$sha"}');
-      expect(step).toContain('sha=${PROMOTED_SHA:0:7}');
+      expect(step).toContain(expected.get(entry.workflow) ?? '');
+      expect(step).not.toContain('GITHUB_SHA');
     }
-    const step = sender(SENDERS.find((entry) => entry.workflow === candidate) as Sender);
-
-    expect(step).toContain('sha=${CANDIDATE_SHA:0:7}');
-    expect(step).toContain('commit=(--sha "$sha"); else commit=(--no-sha)');
-    expect(step).toContain('"${commit[@]}"');
-    expect(step).not.toContain('${sha:+');
   });
 
   it('runs the release only for a push to main that passed its prerequisites', () => {

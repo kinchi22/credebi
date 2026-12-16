@@ -207,7 +207,6 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, dependencies:
       'deployment-url': { type: 'string' },
       sha: { type: 'string' },
       environment: { type: 'string' },
-      'no-sha': { type: 'boolean' },
       test: { type: 'boolean' },
       sample: { type: 'boolean' },
     },
@@ -218,7 +217,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, dependencies:
     test: env['DISCORD_TEST_WEBHOOK_URL'],
   };
   const runUrl = values['run-url'] ?? runUrlFromEnvironment(env);
-  const sha = values['no-sha'] === true ? undefined : (values.sha ?? (env['GITHUB_SHA'] ?? '').slice(0, 7));
+  const sha = values.sha === '' ? undefined : values.sha;
   const environment = values.environment ?? 'production';
   const events: OperationalEvent[] = values.sample === true
     ? sampleEvents(values.environment ?? 'test', runUrl, sha)
