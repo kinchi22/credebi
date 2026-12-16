@@ -92,7 +92,7 @@ describe('the release workflows send Operational events', () => {
 
       expect(step).toContain('--deployment-url "$deployment"');
       expect(step).toContain('${sha:+--sha "$sha"}');
-      expect(step).toContain(expected.get(entry.workflow) ?? '');
+      expect(step).toContain(required(expected.get(entry.workflow), 'the expected SHA reduction'));
       expect(step).not.toContain('GITHUB_SHA');
     }
   });
