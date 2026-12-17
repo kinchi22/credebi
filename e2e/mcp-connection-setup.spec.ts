@@ -65,7 +65,7 @@ const COPIED = /copied/i;
 
 const LONG_HOST = `credebi-${'preview-deployment-'.repeat(4)}of-the-books.example.test`;
 
-type Scrolled = { readonly scrollWidth: number; readonly clientWidth: number };
+type Scrolled = { readonly scrollWidth: number; readonly clientWidth: number; readonly scrollHeight: number; readonly clientHeight: number };
 
 type Selectable = {
   readonly value: string;
@@ -413,5 +413,7 @@ test.describe('on a phone', () => {
     await expectWithinPhone(page, field);
     const hidden = await field.evaluate((element: Scrolled) => element.scrollWidth - element.clientWidth);
     expect(hidden, 'the whole MCP URL shows without scrolling the field').toBeLessThanOrEqual(0);
+    const hiddenBelow = await field.evaluate((element: Scrolled) => element.scrollHeight - element.clientHeight);
+    expect(hiddenBelow, 'the whole MCP URL shows without scrolling the field vertically').toBeLessThanOrEqual(0);
   });
 });
