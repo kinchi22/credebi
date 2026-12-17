@@ -319,15 +319,30 @@ describe('Discord notifier command line', () => {
     const { calls, dependencies } = harness([reply(204)]);
     const { webhooks: _unused, ...rest } = dependencies;
     const lines = await main(
-      ['--event', 'Release workflow failed', '--severity', 'alert', '--summary', 'The release workflow failed.'],
+      ['--event', 'Release workflow failed', '--severity', 'alert', '--summary', 'The release workflow failed.', '--sha', '7654321'],
       env,
       rest,
     );
     expect(lines).toEqual([]);
     expect(calls[0]?.url).toBe(WEBHOOKS.alerts);
     const embed = (calls[0]?.body as { embeds: { fields: { value: string }[] }[] }).embeds[0];
-    expect(embed?.fields.map((field) => field.value)).toContain('`abcdef1`');
+    expect(embed?.fields.map((field) => field.value)).toContain('`7654321`');
     expect(embed?.fields.map((field) => field.value)).toContain('[GitHub run](https://github.com/owner/repo/actions/runs/9)');
+  });
+
+  it('names the commit it is given and never the workflow commit', async () => {
+    const { calls, dependencies } = harness([reply(204), reply(204), reply(204)]);
+    const { webhooks: _unused, ...rest } = dependencies;
+    const base = ['--event', 'Candidate smoke failed', '--severity', 'alert', '--summary', 'The candidate smoke run failed.'];
+    await main([...base, '--sha', '1234abc'], env, rest);
+    await main([...base, '--sha', ''], env, rest);
+    await main(base, env, rest);
+    const commits = calls.map((call) => {
+      const embed = (call.body as { embeds: { fields: { name: string; value: string }[] }[] }).embeds[0];
+      return embed?.fields.find((field) => field.name === 'Commit')?.value;
+    });
+    expect(commits).toEqual(['`1234abc`', undefined, undefined]);
+    expect(JSON.stringify(calls)).not.toContain('abcdef1');
   });
 
   it('prints a notice for a missing secret and a warning for a refusal', async () => {

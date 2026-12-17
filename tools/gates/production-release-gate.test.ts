@@ -492,7 +492,7 @@ describe('Post-Promotion smoke workflow', () => {
   const promoted = readFileSync(path.join(workflows, 'promoted-production-smoke.yml'), 'utf8');
 
   const checkEvent = (env: Record<string, string>) => {
-    const script = /- name: Check the promoted event\n[\s\S]*?run: \|\n([\s\S]*?)\n\s+- uses:/.exec(promoted)?.[1];
+    const script = /- name: Check the promoted event\n[\s\S]*?run: \|\n([\s\S]*?)\n\s+(?:#[^\n]*\n\s+)*- (?:uses|name):/.exec(promoted)?.[1];
     if (script === undefined) throw new Error('The promoted-event check step is missing.');
     const sandbox = mkdtempSync(path.join(tmpdir(), 'promoted-smoke-'));
     const output = path.join(sandbox, 'output');

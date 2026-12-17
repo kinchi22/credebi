@@ -468,9 +468,11 @@ runs cleanly.
 Pull-request CI and Preview send nothing, and neither does the smoke token
 expiry, which stays a GitHub issue. Each message is one embed: the event as its
 title, a colour per severity, the severity, the environment, a timestamp Discord
-shows in the reader's own time zone, the short commit SHA, a one-line summary and
-links to the GitHub run and, where known, the deployment. It never carries a
-commit subject or a mention. The notifier refuses a summary or link outside that
+shows in the reader's own time zone, the short commit SHA where the caller knows
+it, a one-line summary and links to the GitHub run and, where known, the
+deployment. The notifier takes the commit only from its caller and never reads
+the workflow's own commit, so a message names the commit it concerns or none. It
+never carries a commit subject or a mention. The notifier refuses a summary or link outside that
 shape, so no token, URL query, credential or free text from a commit reaches
 Discord.
 
