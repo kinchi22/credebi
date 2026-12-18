@@ -74,7 +74,7 @@ const TRANSLATIONS = {
   },
   ja: {
     script: JAPANESE,
-    pageName: '\u8CC7\u7523\u30FB\u8CA0\u50B5\u63A8\u79FB',
+    pageName: '\u8CC7\u7523\u30FB\u8CA0\u50B5\u306E\u63A8\u79FB',
     lines: ['\u7D14\u8CC7\u7523', '\u8CC7\u7523\u5408\u8A08', '\u8CA0\u50B5\u5408\u8A08'],
     choosePeriod: '\u671F\u9593\u3092\u9078\u629E',
     categories: ['\u5E74', '\u56DB\u534A\u671F', '\u6708', '\u76F8\u5BFE\u671F\u9593'],

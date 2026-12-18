@@ -131,7 +131,7 @@ const TWO_LINE: Kit = {
   },
   draftOf: (outcome, memo) =>
     outcome === 'refused'
-      ? { title: TOO_LONG_TITLE, memo, debit: NEW_AMOUNT, credit: NEW_AMOUNT, refusal: /title/i }
+      ? { title: TOO_LONG_TITLE, memo, debit: NEW_AMOUNT, credit: NEW_AMOUNT, refusal: /description/i }
       : { title: DRAFT_TITLE, memo, debit: NEW_AMOUNT, credit: NEW_AMOUNT },
   own: chooseOnSide,
   missing: leaveASideMissing,

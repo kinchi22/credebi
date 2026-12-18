@@ -55,7 +55,7 @@ test('sets each Share smaller than its amount, in the muted text colour, on a ro
     await page.goto(JUNE);
     for (const [table, labels, total] of [
       [statementTable(page, 'Revenue'), REVENUE, 'Total revenue'],
-      [statementTable(page, 'Expenses'), EXPENSES, 'Total expense'],
+      [statementTable(page, 'Expenses'), EXPENSES, 'Total expenses'],
     ] as const) {
       for (const label of labels) await expectQuietShare(table, label, total);
     }

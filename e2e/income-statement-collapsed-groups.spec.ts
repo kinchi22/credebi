@@ -130,7 +130,7 @@ test("keeps a User's Collapsed groups through a reload, leaving and returning an
 
   await linkTo(sidebar(page), STATEMENT).click();
   await expectGroups(page, { pay: true, livingExpenses: false });
-  await expectLabels(statementTable(page, 'Expenses'), ['Living expenses', 'Total expense']);
+  await expectLabels(statementTable(page, 'Expenses'), ['Living expenses', 'Total expenses']);
 
   const second = await browser.newContext();
   const again = await second.newPage();

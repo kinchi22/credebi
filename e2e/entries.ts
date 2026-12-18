@@ -308,7 +308,7 @@ export const listedHeading = (page: Page, heading: Heading): Locator =>
   listedEntry(page, heading.memo === '' ? (heading.title ?? '') : heading.memo);
 
 export const titleField = (form: Locator): Locator =>
-  form.getByRole('combobox', { name: 'Title', exact: true });
+  form.getByRole('combobox', { name: 'Description', exact: true });
 
 export const titleList = (page: Page): Locator => page.getByRole('listbox');
 
