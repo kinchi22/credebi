@@ -321,6 +321,8 @@ export const en = {
   },
   accountsSection: {
     title: 'Accounts',
+    ended: 'Ended, {name}',
+    endedPeriod: '<first>{start}</first> ~ <last>{end}</last>',
     showEnded: 'Show ended accounts',
     addAccount: 'Add account',
     addAccountText: '+ Account',

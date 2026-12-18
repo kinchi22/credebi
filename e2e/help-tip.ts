@@ -35,3 +35,50 @@ export async function followSettingsLink(button: Locator, text: string): Promise
   await settingsLink(shown).click();
   await expect(button.page()).toHaveURL(SETTINGS_URL);
 }
+
+export async function expectOpensByHover(tip: Locator, shown: Locator): Promise<void> {
+  const page = tip.page();
+  await tip.hover();
+  await expect(shown).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(shown).toBeHidden();
+
+  await tip.click();
+  await expect(shown).toBeVisible();
+  await expect(tip).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.move(1, 1);
+  await expect(shown).toBeVisible();
+
+  await tip.click();
+  await expect(shown).toBeHidden();
+  await expect(tip).toHaveAttribute('aria-expanded', 'false');
+}
+
+export async function expectTogglesByKeys(tip: Locator, shown: Locator, outside: Locator): Promise<void> {
+  const page = tip.page();
+  await tip.focus();
+  for (const key of ['Enter', 'Space']) {
+    await page.keyboard.press(key);
+    await expect(shown).toBeVisible();
+    await page.keyboard.press(key);
+    await expect(shown).toBeHidden();
+  }
+
+  await page.keyboard.press('Enter');
+  await expect(shown).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(shown).toBeHidden();
+  await expect(tip).toHaveAttribute('aria-expanded', 'false');
+
+  await tip.click();
+  await expect(shown).toBeVisible();
+  await outside.click();
+  await expect(shown).toBeHidden();
+}
+
+export async function expectTogglesByTap(tip: Locator, shown: Locator): Promise<void> {
+  await tip.tap();
+  await expect(shown).toBeVisible();
+  await tip.tap();
+  await expect(shown).toBeHidden();
+}

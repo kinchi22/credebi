@@ -1,16 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
+import { colourOf } from './colour';
 import { statementTable, type StatementTable } from './income-statement';
 import { tabTo } from './language';
 import { accountLink, reportRow } from './report-tables';
 import { INCOME_STATEMENT_PATH as STATEMENT } from './routes';
 import { signIn } from './session';
-
-type Coloured = {
-  readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle: (element: Coloured) => { readonly color: string } } | null;
-  };
-};
 
 type Case = readonly [table: StatementTable, account: string];
 
@@ -30,9 +25,6 @@ async function signInWithDirectAndGroupedAccounts(page: Page): Promise<void> {
 
 const headingOf = (page: Page, [table, account]: Case): Locator =>
   reportRow(statementTable(page, table), account).getByRole('rowheader');
-
-const colourOf = (heading: Locator): Promise<string> =>
-  heading.evaluate((each: Coloured) => each.ownerDocument.defaultView?.getComputedStyle(each).color ?? '');
 
 test('shows an Account link at rest in the colour of its row heading with no underline, for an Account directly under its Account type and one inside an Account group', async ({ page }) => {
   test.slow();
