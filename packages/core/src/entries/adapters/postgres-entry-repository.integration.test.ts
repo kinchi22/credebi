@@ -269,12 +269,36 @@ describe('createPostgresEntryRepository', () => {
   });
 
   it("refuses a line that names another User's Account", async () => {
-    const saved = entry();
+    const foreign = graceAccount(CASH);
+    const saved = entry({
+      lines: [
+        { account: EXPENSES, side: 'debit', amount: 100 as Money },
+        { account: foreign, side: 'credit', amount: 100 as Money },
+      ],
+    });
 
-    const result = await repository.save(GRACE, saved);
+    const result = await repository.save(ADA, saved);
 
-    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged).toHaveLength(1);
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(isErr(result) && result.error.message).toContain(foreign);
+    expect(logged).toHaveLength(0);
+    expect(await countEntries()).toBe(0);
+  });
+
+  it("names the other User's Account when the Entry also names the User's own", async () => {
+    const foreign = graceAccount(EXPENSES);
+    const saved = entry({
+      lines: [
+        { account: foreign, side: 'debit', amount: 100 as Money },
+        { account: CASH, side: 'credit', amount: 100 as Money },
+      ],
+    });
+
+    const result = await repository.save(ADA, saved);
+
+    expect(isErr(result) && result.error.message).toContain(foreign);
+    expect(isErr(result) && result.error.message).not.toContain(CASH);
+    expect(logged).toHaveLength(0);
     expect(await countEntries()).toBe(0);
   });
 
