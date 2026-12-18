@@ -124,6 +124,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
 
   const unheldAccount = async (
     transaction: PostgresExecutor,
+    userId: UserId,
     entry: Entry,
   ): Promise<AccountId | undefined> => {
     const named = [...new Set(entry.lines.map((line) => line.account))].toSorted();
@@ -133,6 +134,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       .where(
         and(
           inArray(schema.accounts.id, named),
+          eq(schema.accounts.userId, userId),
           isNull(schema.accounts.removedAt),
         ),
       )
@@ -257,7 +259,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     save: async (userId: UserId, entry: Entry): Promise<Result<void, DomainError>> => {
       try {
         const unheld = await database.transaction(async (transaction) => {
-          const account = await unheldAccount(transaction, entry);
+          const account = await unheldAccount(transaction, userId, entry);
           if (account === undefined) {
             await insert(transaction, userId, entry, null);
           }
