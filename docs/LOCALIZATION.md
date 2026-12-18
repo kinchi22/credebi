@@ -1,9 +1,9 @@
 # Localization
 
 How copy is written in English, Korean and Japanese, and the wording each
-Language uses for the accounting terms a User sees. Read it before writing or
-reviewing copy. It records wording and defines no domain term: a term's
-definition is in `docs/GLOSSARY.md`, and a reader who needs one goes there.
+Language uses for the accounting terms a User sees. It records wording and
+defines no domain term: a term's definition is in `docs/GLOSSARY.md`, and a
+reader who needs one goes there.
 
 The scope is the copy a User reads and what assistive technology announces:
 labels, messages, validation errors, help, navigation and accessible names.
@@ -44,23 +44,23 @@ Copy lives in the message catalogue (`apps/web/messages/{locale}.ts`), and
 
 ## Canonical terms
 
-Each row is the wording on screen for a glossary term. "Was" marks a wording
-that changed. The glossary holds the definitions.
+Each row is the wording on screen for a concept, usually a glossary term. The
+glossary holds the definitions.
 
-| Glossary term | English | Korean | Japanese |
+| Concept | English | Korean | Japanese |
 | ------------- | ------- | ------ | -------- |
-| Title | Description (was Title) | 내용 (was 제목) | 摘要 (was タイトル) |
+| Title | Description | 내용 | 摘要 |
 | Memo | Memo | 메모 | メモ |
 | Entry | Entry | 거래 | 仕訳 |
 | Account | Account | 계정 | 勘定科目 |
 | Equity | Equity | 자본 | 資本 |
 | Net worth | Net worth | 순자산 | 純資産 |
 | Net income | Net income | 순이익 | 純利益 |
-| Total expenses | Total expenses (was Total expense) | 비용 합계 | 費用合計 |
+| Total expenses | Total expenses | 비용 합계 | 費用合計 |
 | Share | Share of total ... | ... 합계 대비 비중 | ...合計に対する割合 |
 | Assets and liabilities | Assets and liabilities | 자산·부채 | 資産・負債 |
-| Assets and liabilities trend | Assets and liabilities trend | 자산·부채 추이 | 資産・負債の推移 (was 資産・負債推移) |
-| Entry form heading | New entry | 새 거래 | 仕訳入力 (was 新しい仕訳) |
+| Assets and liabilities trend | Assets and liabilities trend | 자산·부채 추이 | 資産・負債の推移 |
+| Entry form heading | New entry | 새 거래 | 仕訳入力 |
 
 The Japanese page that holds the entry form, and its Sidebar link, stay `仕訳`.
 
@@ -98,11 +98,14 @@ A domain term names a concept in the glossary, in code and in stored data, and
 keeps its name there. The words a User reads are chosen for the screen, and can
 differ from it or share a word with another term.
 
-- **User deletion.** The glossary term is User deletion. The page says `Delete
-  account` in English, `계정 삭제` in Korean and `アカウントの削除` in Japanese,
-  because a person says "my account". In the table above `계정` and `勘定科目`
-  name an Account of the books; the sign-in account is a different thing there,
-  and context separates them.
+- **User deletion.** The glossary term is User deletion. Settings words it as
+  its own action: `Delete your data`, `내 데이터 삭제` and `データの削除`, and its
+  dialog speaks of deleting everything. The Privacy policy says account
+  deletion: `Account deletion`, `계정 삭제` and `アカウントの削除`, in the user's
+  sense of a sign-in account. Neither is the domain term, and neither is the
+  Account of the books, which the dialog that deletes one titles `Delete
+  account`, `계정 삭제` and `勘定科目を削除`. In Korean `계정` names both the
+  sign-in account and an Account of the books, and context separates them.
 - **Title.** The domain term stays Title in the glossary, in code, in stored
   data and in the MCP tools. Only its label is Description, 내용 and 摘要. Message
   keys are not renamed for a change of label.
