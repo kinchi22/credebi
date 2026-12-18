@@ -431,7 +431,7 @@ export const en = {
     results: 'Results',
     nothingMatched: 'Nothing matched what you asked for.',
     refused:
-      'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Description and the Memo are no longer than they can be.',
+      'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Description is at most 40 characters and the Memo at most 200.',
   },
   incomeStatementPage: {
     title: 'Income statement',

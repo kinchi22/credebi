@@ -61,7 +61,7 @@ const entryNotDeleted = '이 거래를 삭제할 수 없습니다. 페이지를 
 const entryChangedElsewhere =
   '이 거래는 다른 곳에서 변경되었습니다. 페이지를 새로 고쳐 주세요.';
 const entryGone = '이 거래는 존재하지 않습니다. 페이지를 새로 고쳐 주세요.';
-const unbalanced = '차변과 대변의 합계가 같아야 합니다. 차변과 대변 각각의 금액을 확인하세요.';
+const unbalanced = '차변과 대변의 합계가 같아야 합니다. 각각의 금액을 확인하세요.';
 const entryNotSavedCheck =
   '거래를 저장하지 못했습니다. 날짜, 내용, 메모, 계정, 금액을 확인하세요.';
 

@@ -1129,7 +1129,7 @@ Their labels are medium, in `text-muted`.
 ### Title suggestions
 
 Title is a combobox, in the entry form, Edit entry
-and Entry search's Description criterion alike: clicked, typed in or opened with
+and Entry search's Title criterion alike: clicked, typed in or opened with
 the arrow keys, it lists the User's Titles containing the typed text, in
 `body-dense`, just below the field and exactly as wide. The list is a
 `surface` panel with a `border` edge, the `control` radius and no shadow,
