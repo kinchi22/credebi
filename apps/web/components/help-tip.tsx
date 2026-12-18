@@ -22,10 +22,11 @@ type PanelIconButtonProps = {
   readonly icon: ReactNode;
   readonly disabled?: boolean;
   readonly className?: string;
+  readonly fitsContent?: boolean;
   readonly children: ReactNode;
 };
 
-export function PanelIconButton({ label, icon, disabled = false, className = '', children }: PanelIconButtonProps): ReactNode {
+export function PanelIconButton({ label, icon, disabled = false, className = '', fitsContent = false, children }: PanelIconButtonProps): ReactNode {
   const [state, setState] = useState<HelpTipState>('closed');
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -111,7 +112,7 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
         {open ? (
           <span
             ref={panel}
-            className="absolute top-full left-0 z-10 block w-64 pt-1"
+            className={`absolute top-full left-0 z-10 block ${fitsContent ? 'w-max' : 'w-64'} pt-1`}
           >
             <span
               className={`block rounded-control border border-border bg-surface px-3 py-2 shadow-lift font-normal text-text ${typeClasses['body-dense']}`}

@@ -807,9 +807,11 @@ An ended Account, one whose end day is before the browser's day and that is
 shown by `Show ended accounts`, has its name in `text-muted` and, right after
 the name, an archive-box icon button drawn as a Help tip's button is: 24px
 square, no border or fill, `text-muted`, and `text` under the pointer. It opens
-and closes as a Help tip does, in the same panel, which holds the Active period
-alone as `<start day> ~ <end day>`, both in `YYYY-MM-DD`, each in `date`
-as the `Starts` day is, with no label. Its
+and closes as a Help tip does, in the same panel but as wide as its content,
+on one line rather than 256px, with the same padding, edge, radius, shadow,
+position and screen gutter. It holds the Active period alone as
+`<start day> ~ <end day>`, both in `YYYY-MM-DD`, each in `date` as the `Starts`
+day is, with no label. Its
 accessible name is `Ended, <Account>` in the Language shown, it is disabled
 while a move saves, and only the name changes colour, with no strikethrough
 and no reduced opacity. The copy that follows the pointer in a drag has no

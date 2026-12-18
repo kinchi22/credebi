@@ -134,6 +134,7 @@ function AccountRow({
                     icon={<ArchiveBoxIcon />}
                     disabled={actions.held}
                     className="-my-1 align-middle"
+                    fitsContent
                   >
                     {t.rich('accountsSection.endedPeriod', {
                       start: account.activeFrom,
