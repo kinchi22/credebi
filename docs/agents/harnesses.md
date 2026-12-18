@@ -41,7 +41,7 @@ column below.
 One canonical name per concept, the rule `docs/GLOSSARY.md` states for the
 domain. None of these is a bookkeeping term -- they name how the product is
 worked on rather than what it is built from -- so they are defined here instead,
-and no term is defined in both tables.
+and no term is defined in more than one table.
 
 | Term | Meaning |
 | ---- | ------- |

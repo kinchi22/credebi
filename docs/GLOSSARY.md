@@ -1,7 +1,7 @@
 # Glossary
 
 One canonical name per concept. No synonyms. If a new concept needs a name, add
-it here in the same commit that introduces it.
+it to the table its kind belongs to, in the same commit that introduces it.
 
 This table holds the product's domain and the terms for how it is tested and
 delivered. The words for deployment and operations -- Production, Preview,
