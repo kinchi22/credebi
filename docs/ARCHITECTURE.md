@@ -688,8 +688,8 @@ writes again. So a spec that writes finds what it wrote by a value no other run
 can have written, such as a memo carrying a fresh UUID, never by counting rows
 or by position in a list. Where order is the subject, it reads position only
 among the rows it wrote itself, after asserting how many there are. Which specs
-may run against Production is the Smoke tag's rule (`docs/GLOSSARY.md`).
-ADR-0012. Which specs also run in mobile WebKit is the WebKit tag's rule.
+may run against Production is the Smoke tag's rule (`docs/DEPLOYMENT.md`, `## Terms`).
+ADR-0012. Which specs also run in mobile WebKit is the WebKit tag's rule (`docs/GLOSSARY.md`).
 ADR-0029.
 
 A spec of a criterion a milestone does not yet meet goes in a spec file of its
@@ -718,7 +718,7 @@ evidence of every leg holds. ADR-0006.
 ## How a release reaches Production
 
 A Production deployment, its Promotion and Current Production are three
-different things, defined in `docs/GLOSSARY.md`: a deployment can exist, built
+different things, defined in `docs/DEPLOYMENT.md`, `## Terms`: a deployment can exist, built
 and green, without receiving traffic. ADR-0024.
 
 Vercel builds a Production deployment for every push to `main` through its Git

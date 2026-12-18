@@ -21,7 +21,8 @@ Before changing anything structural, read the sections of
 `docs/ARCHITECTURE.md` that the change touches. Before changing anything
 visual, read the sections of `docs/DESIGN.md` that it touches. List a
 document's sections with `grep -n '^#' <file>`, then read the ones you need.
-Look up a term in `docs/GLOSSARY.md` with `grep`; do not read the whole table.
+Look up a term in `docs/GLOSSARY.md`, or for a deployment or operations term in
+`docs/DEPLOYMENT.md`, with `grep`; do not read the whole table.
 
 ## Non-negotiable
 
@@ -83,10 +84,11 @@ The work lives in GitHub Issues and the project board, not in a session. Read
 issue; the `implement-issue` Skill builds a Task, or a whole Feature.
 
 The domain glossary is `docs/GLOSSARY.md`. A term resolved while designing,
-refinement with the `grill-with-docs` Skill included, goes into its table. Two
+refinement with the `grill-with-docs` Skill included, goes into its table. Three
 kinds of word live elsewhere: how this repository is worked on, in
-`docs/agents/harnesses.md`, and how the product looks, under `## Terms` in
-`docs/DESIGN.md`. Each term is defined in exactly one of the three.
+`docs/agents/harnesses.md`; how the product looks, under `## Terms` in
+`docs/DESIGN.md`; and deployment and operations, under `## Terms` in
+`docs/DEPLOYMENT.md`. Each term is defined in exactly one of the four.
 
 ## Where code goes
 
