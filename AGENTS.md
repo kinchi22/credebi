@@ -23,6 +23,7 @@ visual, read the sections of `docs/DESIGN.md` that it touches. List a
 document's sections with `grep -n '^#' <file>`, then read the ones you need.
 Look up a term in `docs/GLOSSARY.md`, or for a deployment or operations term in
 `docs/DEPLOYMENT.md`, with `grep`; do not read the whole table.
+Before writing or reviewing copy, in any Language, read `docs/LOCALIZATION.md`.
 
 ## Non-negotiable
 
