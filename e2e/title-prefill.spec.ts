@@ -53,6 +53,8 @@ import { backdateEntry, TWO_YEARS_AND_A_DAY, TWO_YEARS_LESS_A_DAY } from './back
 import {
   helpTipExplanation,
   followSettingsLink,
+  expectOpensByHover,
+  expectTogglesByKeys,
   helpTipButton,
   needsMultiLineExplanation,
   NEEDS_MULTI_LINE_MODE,
@@ -664,52 +666,14 @@ async function markedWalletTip(page: Page): Promise<{ readonly tip: Locator; rea
   return { tip, shown, form };
 }
 
-async function movePointerAway(page: Page): Promise<void> {
-  await page.mouse.move(1, 1);
-}
-
 test('opens a Help tip on hover and closes it when the pointer leaves, unless a click opened it', async ({ page }) => {
   const { tip, shown } = await markedWalletTip(page);
-
-  await tip.hover();
-  await expect(shown).toBeVisible();
-  await movePointerAway(page);
-  await expect(shown).toBeHidden();
-
-  await tip.click();
-  await expect(shown).toBeVisible();
-  await expect(tip).toHaveAttribute('aria-expanded', 'true');
-  await movePointerAway(page);
-  await expect(shown).toBeVisible();
-
-  await tip.click();
-  await expect(shown).toBeHidden();
-  await expect(tip).toHaveAttribute('aria-expanded', 'false');
+  await expectOpensByHover(tip, shown);
 });
 
 test('toggles a Help tip with Enter and Space, and closes it with Escape or a click outside', async ({ page }) => {
   const { tip, shown, form } = await markedWalletTip(page);
-
-  await tip.focus();
-  await page.keyboard.press('Enter');
-  await expect(shown).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(shown).toBeHidden();
-  await page.keyboard.press('Space');
-  await expect(shown).toBeVisible();
-  await page.keyboard.press('Space');
-  await expect(shown).toBeHidden();
-
-  await page.keyboard.press('Enter');
-  await expect(shown).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(shown).toBeHidden();
-  await expect(tip).toHaveAttribute('aria-expanded', 'false');
-
-  await tip.click();
-  await expect(shown).toBeVisible();
-  await form.getByLabel('Memo').click();
-  await expect(shown).toBeHidden();
+  await expectTogglesByKeys(tip, shown, form.getByLabel('Memo'));
 });
 
 test('toggles a Help tip with a tap, keeping it within the screen at 390px', async ({ browser }) => {

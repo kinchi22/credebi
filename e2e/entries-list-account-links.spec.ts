@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page, type ViewportSize } from '@playwright/test';
 import { directionArrow, entryLineName, typeTile } from './account-type-cues';
 import { type Box, boxOf } from './accounts';
+import { colourOf } from './colour';
 import {
   ACCOUNTS,
   DAY,
@@ -156,15 +157,6 @@ async function expectListsOnly(page: Page, listed: readonly Heading[], unlisted:
   for (const heading of listed) await expect(resultFor(page, heading.memo)).toHaveCount(1);
   for (const heading of unlisted) await expect(resultFor(page, heading.memo)).toHaveCount(0);
 }
-
-type Coloured = {
-  readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle: (element: Coloured) => { readonly color: string } } | null;
-  };
-};
-
-const colourOf = (element: Locator): Promise<string> =>
-  element.evaluate((each: Coloured) => each.ownerDocument.defaultView?.getComputedStyle(each).color ?? '');
 
 type Vertex = { readonly x: number; readonly y: number };
 

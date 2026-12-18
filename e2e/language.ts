@@ -22,6 +22,8 @@ export type AccountsText = {
   readonly description: string;
   readonly group: string;
   readonly noGroup: string;
+  readonly showEnded: string;
+  readonly ended: (name: string) => string;
 };
 
 export type MultiLineFormText = {
@@ -54,6 +56,8 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
       description: 'Description',
       group: 'Group',
       noGroup: 'No group',
+      showEnded: 'Show ended accounts',
+      ended: (name) => `Ended, ${name}`,
     },
     directions: { Increase: 'Increase', Decrease: 'Decrease' },
     multiLineForm: { debitAccounts: 'Debit accounts', fillDifference: 'Fill difference' },
@@ -76,6 +80,8 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
       description: '\uC124\uBA85',
       group: '\uADF8\uB8F9',
       noGroup: '\uADF8\uB8F9 \uC5C6\uC74C',
+      showEnded: '\uC885\uB8CC\uB41C \uACC4\uC815 \uD45C\uC2DC',
+      ended: (name) => `\uC885\uB8CC\uB41C \uACC4\uC815, ${name}`,
     },
     directions: { Increase: '\uC99D\uAC00', Decrease: '\uAC10\uC18C' },
     multiLineForm: { debitAccounts: '\uCC28\uBCC0 \uACC4\uC815', fillDifference: '\uCC28\uC561 \uCC44\uC6B0\uAE30' },
@@ -98,6 +104,8 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
       description: '\u8AAC\u660E',
       group: '\u30B0\u30EB\u30FC\u30D7',
       noGroup: '\u30B0\u30EB\u30FC\u30D7\u306A\u3057',
+      showEnded: '\u7D42\u4E86\u3057\u305F\u52D8\u5B9A\u79D1\u76EE\u3092\u8868\u793A',
+      ended: (name) => `\u7D42\u4E86\u3057\u305F\u52D8\u5B9A\u79D1\u76EE\u3001${name}`,
     },
     directions: { Increase: '\u5897\u52A0', Decrease: '\u6E1B\u5C11' },
     multiLineForm: { debitAccounts: '\u501F\u65B9\u306E\u52D8\u5B9A\u79D1\u76EE', fillDifference: '\u5DEE\u984D\u3092\u5165\u529B' },

@@ -40,8 +40,8 @@ export const accountsSection = (page: Page, shown: Language = 'en'): Locator =>
 export const accountType = (page: Page, type: AccountType, shown: Language = 'en'): Locator =>
   accountsSection(page, shown).getByRole('group', { name: textIn(shown).types[type], exact: true });
 
-export const showEndedAccounts = (page: Page): Locator =>
-  accountsSection(page).getByRole('checkbox', { name: 'Show ended accounts', exact: true });
+export const showEndedAccounts = (page: Page, shown: Language = 'en'): Locator =>
+  accountsSection(page, shown).getByRole('checkbox', { name: textIn(shown).showEnded, exact: true });
 
 export const grip = (scope: Locator | Page, name: string, shown: Language = 'en'): Locator =>
   scope.getByRole('button', { name: textIn(shown).move(name), exact: true });

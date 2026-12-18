@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
+import { colourOf } from './colour';
 import { shownDay } from './day-input';
 import { reportTable } from './assets-and-liabilities';
 import { added, entryOn, intoCash, postEntries } from './entries';
@@ -22,12 +23,6 @@ const LONG_BEFORE = '2026-01-10';
 const IN_JUNE = '2026-06-15';
 
 const IN_JULY = '2026-07-15';
-
-type Coloured = {
-  readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle: (element: Coloured) => { readonly color: string } } | null;
-  };
-};
 
 type Memos = Readonly<
   Record<
@@ -164,7 +159,7 @@ test('shows an Account link at rest in the colour of its row heading with no und
   for (const [table, name] of [['Assets', 'Savings'], ['Liabilities', 'Mortgage']] as const) {
     const link = accountLink(page, table, name);
     const heading = reportRow(reportTable(page, table), name).getByRole('rowheader');
-    const colour = await heading.evaluate((each: Coloured) => each.ownerDocument.defaultView?.getComputedStyle(each).color ?? '');
+    const colour = await colourOf(heading);
     await expect(link).toHaveCSS('color', colour);
     await expect(link).toHaveCSS('text-decoration-line', 'none');
   }
