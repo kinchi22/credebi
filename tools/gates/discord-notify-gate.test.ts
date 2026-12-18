@@ -330,6 +330,21 @@ describe('Discord notifier command line', () => {
     expect(embed?.fields.map((field) => field.value)).toContain('[GitHub run](https://github.com/owner/repo/actions/runs/9)');
   });
 
+  it('delivers a failed Deployment Check to the alerts webhook naming the check', async () => {
+    const { calls, dependencies } = harness([reply(204)]);
+    const { webhooks: _unused, ...rest } = dependencies;
+    const lines = await main(
+      ['--event', 'Deployment Check failed', '--severity', 'alert', '--summary', 'E2E build failed on main', '--environment', 'production', '--sha', '0123456'],
+      env,
+      rest,
+    );
+    expect(lines).toEqual([]);
+    expect(calls.map((call) => call.url)).toEqual([WEBHOOKS.alerts]);
+    const embed = (calls[0]?.body as { embeds: { title: string; description: string }[] }).embeds[0];
+    expect(embed?.title).toBe('Deployment Check failed');
+    expect(embed?.description).toContain('E2E build failed on main');
+  });
+
   it('names the commit it is given and never the workflow commit', async () => {
     const { calls, dependencies } = harness([reply(204), reply(204), reply(204)]);
     const { webhooks: _unused, ...rest } = dependencies;

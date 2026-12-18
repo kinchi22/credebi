@@ -461,9 +461,17 @@ runs cleanly.
 | Candidate smoke failed                 | `alert`  | `#alerts` |
 | Promoted smoke failed                  | `alert`  | `#alerts` |
 | Release workflow failed                | `alert`  | `#alerts` |
+| Deployment Check failed                | `alert`  | `#alerts` |
 | Production migration awaiting approval | `info`   | `#events` |
 | Production migration applied           | `info`   | `#events` |
 | Promotion completed                    | `info`   | `#events` |
+
+`Deployment Check failed` is sent by a job of its own in `e2e-build.yml` and in
+`ci.yml`, for a push to `main` only, when the check did not succeed and the run
+was not cancelled. A timed-out check counts as not succeeding. It is not sent
+for `Production ready` when the release sequence failed, because its own Alerts
+cover that, nor for a commit a newer push to `main` has superseded; when the
+head of `main` cannot be read, it is sent.
 
 Pull-request CI and Preview send nothing, and neither does the smoke token
 expiry, which stays a GitHub issue. Each message is one embed: the event as its
@@ -511,6 +519,11 @@ the catalog to `#test` and to no other channel.
 - **Release workflow failed.** The pipeline itself broke, so a release may be
   stuck or unverified. Read the failed job and re-run it once the cause is
   fixed.
+- **Deployment Check failed.** `E2E build` or `Production ready`, named in the
+  message, failed on the head of `main`, so Vercel holds Promotion. Open the
+  run. Rerun a transient failure, such as a package mirror answering 403;
+  otherwise fix forward with a new push to `main`. A rerun that fails again
+  sends another Alert, and `Promotion completed` is the only sign of recovery.
 
 ## Rollback and incidents
 

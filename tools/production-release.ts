@@ -70,6 +70,10 @@ export function selectReleaseCommit(commit: string, mainHead: string | undefined
   return { current: mainHead !== undefined && commit === mainHead };
 }
 
+export function selectSupersededCommit(commit: string, mainHead: string | undefined): { superseded: boolean } {
+  return { superseded: mainHead !== undefined && mainHead !== '' && commit !== mainHead };
+}
+
 export function coalesceProductionReleases(input: ReleaseQueueInput): ReleaseQueueDecision {
   const waitingCommit = input.waitingCommits.at(-1) ?? null;
   return {
@@ -379,7 +383,8 @@ function publish(
     | ReleaseQueueDecision
     | CompatibilityDecision
     | VerifiedDeployment
-    | { current: boolean },
+    | { current: boolean }
+    | { superseded: boolean },
 ): void {
   console.log(JSON.stringify(result));
   const output = process.env['GITHUB_OUTPUT'];
@@ -403,6 +408,8 @@ if (entryPoint !== undefined && pathToFileURL(path.resolve(entryPoint)).href ===
     publish(coalesceProductionReleases(input));
   } else if (command === 'current' && isCurrentInput(input)) {
     publish(selectReleaseCommit(input.commit, input.mainHead));
+  } else if (command === 'superseded' && isCurrentInput(input)) {
+    publish(selectSupersededCommit(input.commit, input.mainHead));
   } else if (command === 'compatibility' && isCompatibilityInput(input)) {
     publish(decideCompatibility(input));
   } else if (command === 'identify' && isIdentifyInput(input)) {
@@ -411,7 +418,7 @@ if (entryPoint !== undefined && pathToFileURL(path.resolve(entryPoint)).href ===
     publishDeployment(checkSelfReport(await fetchIdentity(input.url), input.commit));
   } else {
     throw new Error(
-      'Expected `decide`, `queue`, `current`, `compatibility`, `identify` or `verify` and an input matching that command.',
+      'Expected `decide`, `queue`, `current`, `superseded`, `compatibility`, `identify` or `verify` and an input matching that command.',
     );
   }
 }

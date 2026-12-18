@@ -26,6 +26,7 @@ import {
   readHealthDeployment,
   type RequiredPrerequisite,
   selectReleaseCommit,
+  selectSupersededCommit,
   type VerifiedDeployment,
 } from '../production-release';
 import { REPO_ROOT } from './run-gate';
@@ -203,6 +204,18 @@ describe('selectReleaseCommit', () => {
 
   it('fails closed when the main ref cannot be read', () => {
     expect(selectReleaseCommit('newest', undefined)).toEqual({ current: false });
+  });
+});
+
+describe('selectSupersededCommit', () => {
+  it('supersedes a commit only when the head of main is known and differs', () => {
+    expect(selectSupersededCommit('older', 'newest')).toEqual({ superseded: true });
+    expect(selectSupersededCommit('newest', 'newest')).toEqual({ superseded: false });
+  });
+
+  it('does not supersede a commit when the head of main cannot be read', () => {
+    expect(selectSupersededCommit('newest', undefined)).toEqual({ superseded: false });
+    expect(selectSupersededCommit('newest', '')).toEqual({ superseded: false });
   });
 });
 
@@ -610,6 +623,13 @@ describe('production-release.ts, run as CI runs it', () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ current: false });
+  });
+
+  it('exposes the superseded decision for a failed Deployment Check', () => {
+    const result = runCommand('superseded', { commit: 'older', mainHead: 'newest' });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ superseded: true });
   });
 
   it('writes scalar release outputs for a workflow step', () => {

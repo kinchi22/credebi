@@ -441,3 +441,39 @@ jobs:
         run: test "$LEGS" = success
         env:
           LEGS: ${{ needs.e2e-build.result }}
+
+  notify-failure:
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.e2e-build-result.result != 'success'
+    name: Alert that E2E build failed
+    needs: [e2e-build-result]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check whether main has moved on
+        id: superseded
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          main_head=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha || true)
+          export MAIN_HEAD="$main_head"
+          input=$(node -e 'console.log(JSON.stringify({commit:process.env.GITHUB_SHA,mainHead:process.env.MAIN_HEAD}))')
+          node tools/production-release.ts superseded "$input"
+      - name: Alert that the Deployment Check failed
+        if: steps.superseded.outputs.superseded != 'true'
+        continue-on-error: true
+        env:
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+        run: |
+          node tools/discord-notify.ts --event 'Deployment Check failed' --severity alert \
+            --summary 'E2E build failed on main' --environment production \
+            --sha "${GITHUB_SHA:0:7}"

@@ -5,6 +5,7 @@ export const CATALOG = {
   'Candidate smoke failed': 'alert',
   'Promoted smoke failed': 'alert',
   'Release workflow failed': 'alert',
+  'Deployment Check failed': 'alert',
   'Production migration awaiting approval': 'info',
   'Production migration applied': 'info',
   'Promotion completed': 'info',
