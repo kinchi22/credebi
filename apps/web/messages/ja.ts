@@ -64,7 +64,7 @@ const entryChangedElsewhere =
 const entryGone = 'この仕訳は存在しません。ページを再読み込みしてください。';
 const unbalanced = '借方と貸方の合計を一致させてください。それぞれの金額を確認してください。';
 const entryNotSavedCheck =
-  '仕訳の保存に失敗しました。日付、タイトル、メモ、勘定科目、金額を確認してください。';
+  '仕訳の保存に失敗しました。日付、摘要、メモ、勘定科目、金額を確認してください。';
 
 export const ja = {
   app: {
@@ -240,7 +240,7 @@ export const ja = {
     entrySearch: '仕訳検索',
     incomeStatement: '損益計算書',
     assetsAndLiabilities: '資産・負債',
-    assetsAndLiabilitiesTrend: '資産・負債推移',
+    assetsAndLiabilitiesTrend: '資産・負債の推移',
     settings: '設定',
     contact: 'お問い合わせ',
     signOut: 'ログアウト',
@@ -366,7 +366,7 @@ export const ja = {
     },
     drag: {
       instructions:
-        'ポインターでつまみをドラッグすると、勘定科目やグループを移動できます。勘定科目の編集のグループ欄でも勘定科目を移動できます。',
+        'ポインターでつまみをドラッグすると、勘定科目やグループを移動できます。「勘定科目を編集」の「グループ」欄でも勘定科目を移動できます。',
       pickedUp: '{name}をつかみました',
       wouldGo: '{name}は{place}入ります',
       went: '{name}を{place}移動しました',
@@ -441,7 +441,7 @@ export const ja = {
     noAccountMatches: '一致する勘定科目がありません',
     clearAccount: '勘定科目をクリア',
     accountNotChosen: '一覧から勘定科目を選ぶか、すべての勘定科目を検索するには欄を空にしてください。',
-    entryTitle: 'タイトル',
+    entryTitle: '摘要',
     memo: 'メモ',
     submit: '検索',
     limitReached: '{newest}から{oldest}までの仕訳{limit}件を表示しました。',
@@ -449,7 +449,7 @@ export const ja = {
     results: '結果',
     nothingMatched: '条件に合う仕訳はありません。',
     refused:
-      '日付の範囲の開始日を終了日より後にはできません。勘定科目が一覧にあるものか、タイトルとメモが上限の長さを超えていないかを確認してください。',
+      '日付の範囲の開始日を終了日より後にはできません。勘定科目が一覧にあるものか、摘要とメモが上限の長さを超えていないかを確認してください。',
   },
   incomeStatementPage: {
     title: '損益計算書',
@@ -470,7 +470,7 @@ export const ja = {
     refused: '資産・負債を表示しませんでした。日付を確認してください。暦の上の一日である必要があります。',
   },
   assetsAndLiabilitiesTrendPage: {
-    title: '資産・負債推移',
+    title: '資産・負債の推移',
   },
   assetsAndLiabilitiesTrend: {
     range: '推移の期間',
@@ -479,7 +479,7 @@ export const ja = {
     month: '月',
     nothingRecorded: 'この期間の最終月までに記録された内容はまだありません。',
     refused:
-      '資産・負債推移を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
+      '資産・負債の推移を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
   },
   incomeStatement: {
     period: '表示期間',
@@ -551,9 +551,9 @@ export const ja = {
     invalid: '月をYYYYMMの形式で入力してください',
   },
   entryForm: {
-    title: '新しい仕訳',
+    title: '仕訳入力',
     date: '日付',
-    entryTitle: 'タイトル',
+    entryTitle: '摘要',
     memo: 'メモ',
     chooseAccount: '勘定科目を選択してください',
     submit: '仕訳を追加',
@@ -561,20 +561,20 @@ export const ja = {
     unbalanced,
     unavailable: '今は仕訳を保存できませんでした。もう一度お試しください。',
     signedOut: 'ログアウトしています。仕訳を追加するには、もう一度ログインしてください。',
-    titleTooLong: '仕訳の追加に失敗しました。タイトルは40文字以内です。',
+    titleTooLong: '仕訳の追加に失敗しました。摘要は40文字以内です。',
     memoTooLong: '仕訳の追加に失敗しました。メモは200文字以内です。',
   },
   twoLineForm: {
     debitAccount: '借方の勘定科目',
     creditAccount: '貸方の勘定科目',
     amount: '金額',
-    invalid: '仕訳の追加に失敗しました。日付、タイトル、メモ、両方の勘定科目、金額を確認してください。',
+    invalid: '仕訳の追加に失敗しました。日付、摘要、メモ、両方の勘定科目、金額を確認してください。',
   },
   multiLineForm: {
     debitAccounts: '借方の勘定科目',
     creditAccounts: '貸方の勘定科目',
     amount: '金額',
-    invalid: '仕訳の追加に失敗しました。日付、タイトル、メモ、各行を確認してください。',
+    invalid: '仕訳の追加に失敗しました。日付、摘要、メモ、各行を確認してください。',
     remove: '削除',
     debitTotal: '借方合計',
     creditTotal: '貸方合計',
@@ -604,7 +604,7 @@ export const ja = {
   needsMultiLineMode: {
     mark: '複数行方式が必要',
     explanation:
-      'タイトルが{title}の直近の仕訳は、借方か貸方に2行以上あるため、何も入力できませんでした。借方と貸方の勘定科目を選んでこの仕訳を自分で書くか、<settings>設定</settings>で仕訳の入力方式を変えてすべての行を入力してください。',
+      '摘要が{title}の直近の仕訳は、借方か貸方に2行以上あるため、何も入力できませんでした。借方と貸方の勘定科目を選んでこの仕訳を自分で書くか、<settings>設定</settings>で仕訳の入力方式を変えてすべての行を入力してください。',
   },
   helpTip: {
     about: '{subject}について',
@@ -671,7 +671,7 @@ export const ja = {
     pending: '保存中...',
     refusals: {
       INVALID_INPUT:
-        '仕訳の保存に失敗しました。日付、タイトル、メモ、勘定科目（それぞれ仕訳の日に有効であること）、金額を確認してください。',
+        '仕訳の保存に失敗しました。日付、摘要、メモ、勘定科目（それぞれ仕訳の日に有効であること）、金額を確認してください。',
       UNBALANCED: unbalanced,
       NOT_FOUND: entryGone,
       CONFLICT: entryChangedElsewhere,
@@ -679,7 +679,7 @@ export const ja = {
       UNAUTHENTICATED: 'ログアウトしています。仕訳を編集するには、もう一度ログインしてください。',
       NAME_TAKEN: entryNotSavedCheck,
       IN_USE: entryNotSavedCheck,
-      TITLE_TOO_LONG: '仕訳の保存に失敗しました。タイトルは40文字以内です。',
+      TITLE_TOO_LONG: '仕訳の保存に失敗しました。摘要は40文字以内です。',
       MEMO_TOO_LONG: '仕訳の保存に失敗しました。メモは200文字以内です。',
       MESSAGE_TOO_LONG: entryNotSavedCheck,
     },
