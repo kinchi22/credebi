@@ -50,7 +50,7 @@ a Neon branch starts with its parent's data and its roles' passwords.
    only, the preview pooled URL for Preview only, nothing for Development. It is
    required, not optional: a deployment without it answers its first request
    with a 500 rather than rendering a degraded page. ADR-0005.
-3. Function region `sin1`, beside the databases. Node.js 24.x, which
+3. Function region `sin1`, beside the databases. Node.js 26.x, which
    `engines.node` in `package.json` resolves to as well.
 4. Deployment Protection stays at Vercel's Standard Protection. Generate a
    Protection Bypass for Automation secret and store it as the GitHub
