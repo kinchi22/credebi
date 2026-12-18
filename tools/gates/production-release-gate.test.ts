@@ -208,14 +208,21 @@ describe('selectReleaseCommit', () => {
 });
 
 describe('selectSupersededCommit', () => {
-  it('supersedes a commit only when the head of main is known and differs', () => {
-    expect(selectSupersededCommit('older', 'newest')).toEqual({ superseded: true });
-    expect(selectSupersededCommit('newest', 'newest')).toEqual({ superseded: false });
+  const OLDER = 'a'.repeat(40);
+  const NEWEST = 'b'.repeat(40);
+
+  it('supersedes a commit only when the head of main is a known commit that differs', () => {
+    expect(selectSupersededCommit(OLDER, NEWEST)).toEqual({ superseded: true });
+    expect(selectSupersededCommit(NEWEST, NEWEST)).toEqual({ superseded: false });
   });
 
-  it('does not supersede a commit when the head of main cannot be read', () => {
-    expect(selectSupersededCommit('newest', undefined)).toEqual({ superseded: false });
-    expect(selectSupersededCommit('newest', '')).toEqual({ superseded: false });
+  it.each([
+    ['undefined', undefined],
+    ['empty', ''],
+    ['an API error body', '{"message":"Not Found","status":"404"}'],
+    ['a short SHA', 'bbbbbbb'],
+  ])('does not supersede a commit when the head of main is %s', (_name, head) => {
+    expect(selectSupersededCommit(NEWEST, head)).toEqual({ superseded: false });
   });
 });
 
@@ -626,7 +633,7 @@ describe('production-release.ts, run as CI runs it', () => {
   });
 
   it('exposes the superseded decision for a failed Deployment Check', () => {
-    const result = runCommand('superseded', { commit: 'older', mainHead: 'newest' });
+    const result = runCommand('superseded', { commit: 'a'.repeat(40), mainHead: 'b'.repeat(40) });
 
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ superseded: true });

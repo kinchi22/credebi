@@ -70,8 +70,10 @@ export function selectReleaseCommit(commit: string, mainHead: string | undefined
   return { current: mainHead !== undefined && commit === mainHead };
 }
 
+const COMMIT_SHA = /^[0-9a-f]{40}$/i;
+
 export function selectSupersededCommit(commit: string, mainHead: string | undefined): { superseded: boolean } {
-  return { superseded: mainHead !== undefined && mainHead !== '' && commit !== mainHead };
+  return { superseded: mainHead !== undefined && COMMIT_SHA.test(mainHead) && commit !== mainHead };
 }
 
 export function coalesceProductionReleases(input: ReleaseQueueInput): ReleaseQueueDecision {

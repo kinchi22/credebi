@@ -54,11 +54,18 @@ const SENDERS: readonly Sender[] = [
   { workflow: promoted, job: 'smoke', step: 'Announce the completed Promotion', event: 'Promotion completed', condition: 'success()' },
 ];
 
+const senderIn = (workflow: string): Sender =>
+  required(SENDERS.find((entry) => entry.workflow === workflow && entry.event === 'Deployment Check failed'), 'the Deployment Check sender');
+
 const sender = (entry: Sender): string => stepNamed(stepsOf(jobBlock(entry.workflow, entry.job)), entry.step);
 
 describe('the release workflows send Operational events', () => {
-  it('sends every event in the catalog exactly once', () => {
-    expect([...new Set(SENDERS.map((entry) => entry.event))].sort()).toEqual(Object.keys(CATALOG).sort());
+  it('sends every event in the catalog from one sender, and a failed Deployment Check from exactly two', () => {
+    const counts = Object.fromEntries(Object.keys(CATALOG).map((event) => [event, SENDERS.filter((entry) => entry.event === event).length]));
+
+    expect(counts).toEqual(
+      Object.fromEntries(Object.keys(CATALOG).map((event) => [event, event === 'Deployment Check failed' ? 2 : 1])),
+    );
   });
 
   it.each(SENDERS)('sends "$event" from $job under its condition', (entry) => {
@@ -90,7 +97,7 @@ describe('the release workflows send Operational events', () => {
     expect(condition).not.toContain('needs.migrate');
   });
 
-  it('names the release commit from the release workflow', () => {
+  it('names the commit of the run from the workflows that act on it', () => {
     for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow !== candidate && candidateEntry.workflow !== promoted)) {
       expect(sender(entry)).toContain('--sha "${GITHUB_SHA:0:7}"');
     }
@@ -167,7 +174,7 @@ describe('the release workflows send Operational events', () => {
     expect(field(job, 'if')).toBe(
       "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.e2e-build-result.result != 'success'",
     );
-    expect(sender({ workflow: e2eBuild, job: 'notify-failure', step: 'Alert that the Deployment Check failed', event: 'Deployment Check failed', condition: '' })).toContain(
+    expect(sender(senderIn(e2eBuild))).toContain(
       "--summary 'E2E build failed on main'",
     );
   });
@@ -179,7 +186,7 @@ describe('the release workflows send Operational events', () => {
     expect(field(job, 'if')).toBe(
       "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.production-ready.result != 'success' && needs.release.result != 'failure'",
     );
-    expect(sender({ workflow: ci, job: 'notify-production-ready-failure', step: 'Alert that the Deployment Check failed', event: 'Deployment Check failed', condition: '' })).toContain(
+    expect(sender(senderIn(ci))).toContain(
       "--summary 'Production ready failed on main'",
     );
   });
@@ -191,6 +198,8 @@ describe('the release workflows send Operational events', () => {
 
       expect(decision).toContain('node tools/production-release.ts superseded "$input"');
       expect(field(decision, 'continue-on-error')).toBe('true');
+      expect(field(decision, 'id')).toBe('superseded');
+      expect(field(sender(senderIn(workflow)), 'if')).toContain('steps.superseded.outputs.superseded');
       expect(steps.indexOf(decision)).toBeLessThan(steps.findIndex((step) => step.includes('--event')));
     }
   });
