@@ -77,6 +77,7 @@ status in the ADR itself.
 | [ADR-0039: Check a migration against the books it upgrades](adr/0039-check-a-migration-against-the-books-it-upgrades.md) | Accepted |
 | [ADR-0040: Delete a User by one cascading delete](adr/0040-delete-a-user-by-one-cascading-delete.md) | Accepted |
 | [ADR-0041: Leave Resend out of the healthcheck](adr/0041-leave-resend-out-of-the-healthcheck.md) | Accepted |
+| [ADR-0042: Block a pull request on its Change score](adr/0042-block-a-pull-request-on-its-change-score.md) | Accepted |
 
 ## Package layout
 
@@ -231,9 +232,15 @@ the rest collapsed. A push to `main` reports the whole-surface score and the
 whole Module table, with no Change score, since no pull request is there to
 measure, and each Module's change from the report of the nearest earlier `main`
 commit. Its `mutation-json` artifact keeps `mutation.json` and
-`change-report.json`, which holds the Module results. Both are advisory: a low
-score fails nothing, and so does a failed Baseline lookup on a push, which is
-stated as no Baseline. ADR-0033.
+`change-report.json`, which holds the Module results. On a pull request the
+Change score carries a verdict: with 20 or more scored Changed mutants, the
+untriaged ones, survived or no-coverage that no live register entry tolerates,
+may be at most 5% of the scored, from raw counts; with fewer, none may be. A
+failed verdict, an incomplete report or an invalid register fails the required
+job, after the summary and the artifact are written. A push to `main` carries
+no verdict, and Regressed mutants and Module scores stay advisory, so does a
+failed Baseline lookup on a push, which is stated as no Baseline. ADR-0033,
+ADR-0042.
 
 Which files those suites run is gated too. The unit project collects
 `{packages,apps}/**/*.test.ts` as one glob, and

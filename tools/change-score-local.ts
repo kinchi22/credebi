@@ -4,6 +4,7 @@ import path from 'node:path';
 import stryker from '../stryker.config.ts';
 import {
   buildChangeReport,
+  exitCodeOf,
   DIFF_ARGUMENTS,
   LOCAL_CHANGE_REPORT_JSON,
   LOCAL_CHANGE_REPORT_MARKDOWN,
@@ -128,4 +129,4 @@ const markdown = strykerRan ? withLogPath(summary, LOCAL_STRYKER_LOG) : summary;
 writeFileSync(LOCAL_CHANGE_REPORT_MARKDOWN, markdown);
 writeFileSync(LOCAL_CHANGE_REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
 console.log(markdown);
-process.exit(report.state === 'complete' ? 0 : 1);
+process.exit(exitCodeOf(report, 'local'));

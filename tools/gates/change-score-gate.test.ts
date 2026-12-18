@@ -9,6 +9,8 @@ import { REPO_ROOT } from './run-gate';
 import {
   LOCAL_STRYKER_LOG,
   buildChangeReport,
+  exitCodeOf,
+  verdictOf,
   parseLocalArguments,
   planLocalRun,
   type DiffReader,
@@ -561,8 +563,9 @@ describe('the rendered report', () => {
     expect(markdown).toContain('**Whole-surface score:** 99.15% of 117 mutants');
   });
 
-  it('says the Change score fails nothing', () => {
-    expect(markdown).toMatch(/advisory/i);
+  it('states the verdict and no longer calls the Change score advisory', () => {
+    expect(markdown).toContain('**Verdict:** passed. 1 untriaged of 20 scored, against a limit of 1');
+    expect(markdown).not.toContain('The Change score is advisory');
   });
 
   it('lists each changed file with its counts and its unkilled mutants', () => {
@@ -2753,6 +2756,184 @@ describe('the Module score', () => {
       expect(report.change.score).toBe(50);
       expect(report.surface?.score).toBe(50);
       expect(markdownOf(files)).toContain('Advisory: a low Module score fails nothing');
+    });
+  });
+});
+
+describe('the verdict on a Change score', () => {
+  const FILE = OLD;
+  const diff = created(FILE, 30);
+  const killed = (count: number): readonly Mutant[] => many(count, 'Killed', 1);
+  const survivors = (count: number, status: Status = 'Survived'): readonly Mutant[] =>
+    Array.from({ length: count }, (_, i) => mutant(status, 2 + i));
+
+  const judged = (mutants: readonly Mutant[], extra: Partial<Parameters<typeof buildChangeReport>[0]> = {}) =>
+    toleranceReport({ [FILE]: mutants }, diff, [], extra);
+
+  const verdict = (report: ChangeReport) => {
+    const found = verdictOf(report);
+    if (found === undefined) throw new Error('expected a verdict');
+    return found;
+  };
+
+  it('passes 1 untriaged of 20 scored, which is 5% exactly', () => {
+    expect(verdict(judged([...killed(19), ...survivors(1)]))).toEqual({
+      passed: true,
+      untriaged: 1,
+      scored: 20,
+      limit: 1,
+    });
+  });
+
+  it('fails 2 untriaged of 21 scored, just over 5%', () => {
+    expect(verdict(judged([...killed(19), ...survivors(2)]))).toMatchObject({
+      passed: false,
+      untriaged: 2,
+      scored: 21,
+      limit: 1,
+    });
+  });
+
+  it('judges from raw counts, never from the rounded score', () => {
+    const report = judged([...killed(379), ...survivors(21)]);
+    expect(complete(report).change.score).toBe(94.75);
+    expect(verdict(report).passed).toBe(false);
+    const edge = judged([...killed(380), ...survivors(20)]);
+    expect(complete(edge).change.score).toBe(95);
+    expect(verdict(edge).passed).toBe(true);
+  });
+
+  it('fails one untriaged of 19 scored and passes one of 20 scored', () => {
+    expect(verdict(judged([...killed(18), ...survivors(1)]))).toMatchObject({ passed: false, limit: 0 });
+    expect(verdict(judged([...killed(19), ...survivors(1)])).passed).toBe(true);
+  });
+
+  it('counts a no-coverage mutant as untriaged', () => {
+    expect(verdict(judged([...killed(5), ...survivors(1, 'NoCoverage')])).passed).toBe(false);
+  });
+
+  it('passes when every mutant is killed', () => {
+    expect(verdict(judged(killed(3))).passed).toBe(true);
+  });
+
+  it('passes when nothing is scored because there is no Changed mutant', () => {
+    expect(verdict(judged([])).passed).toBe(true);
+    expect(exitCodeOf(judged([]), 'pull-request')).toBe(0);
+  });
+
+  it('passes when nothing is scored because every mutant is an error or ignored', () => {
+    const report = judged([mutant('CompileError', 2), mutant('RuntimeError', 3), mutant('Ignored', 4)]);
+    expect(verdict(report)).toMatchObject({ passed: true, scored: 0 });
+    expect(exitCodeOf(report, 'pull-request')).toBe(0);
+  });
+
+  describe('with a register', () => {
+    const one = [survivor(2)];
+    const failing = (entries: readonly Record<string, unknown>[], extra = {}) =>
+      toleranceReport({ [FILE]: [...one, mutant('Killed', 3)] }, diff, entries, extra);
+
+    it('fails the survivor of a small change with no entry', () => {
+      expect(verdict(failing([])).passed).toBe(false);
+    });
+
+    it('passes once a live entry tolerates the survivor, with the score unchanged', () => {
+      const bare = failing([]);
+      const tolerated = failing([entry()]);
+      expect(verdict(tolerated)).toMatchObject({ passed: true, untriaged: 0, scored: 2 });
+      expect(complete(tolerated).change).toEqual(complete(bare).change);
+      expect(complete(tolerated).change.score).toBe(50);
+    });
+
+    it('fails again when the entry has expired', () => {
+      const report = failing([entry({ revisitBy: '2026-11-24' })], { runDay: '2026-11-25' });
+      expect(verdict(report).passed).toBe(false);
+    });
+
+    it('fails when the entry is stale', () => {
+      expect(verdict(failing([entry({ original: "'other'" })])).passed).toBe(false);
+    });
+
+    it('excuses nothing for a no-coverage mutant', () => {
+      const report = toleranceReport(
+        { [FILE]: [mutant('NoCoverage', 2, { mutator: 'StringLiteral', original: TEXT, replacement: BLANK }), mutant('Killed', 3)] },
+        diff,
+        [entry()],
+      );
+      expect(verdict(report).passed).toBe(false);
+    });
+  });
+
+  it('carries no verdict for a File score', () => {
+    const named = buildChangeReport({
+      ...NO_TOLERANCE,
+      scope: 'file',
+      measureSurface: false,
+      report: strykerReport({ [FILE]: [...killed(1), ...survivors(5)] }),
+      diff: created(FILE, 30),
+      mutate: MUTATE,
+      elapsedMs: 1,
+    });
+    expect(verdictOf(named)).toBeUndefined();
+    expect(exitCodeOf(named, 'local')).toBe(0);
+    expect(renderChangeReport(named)).not.toContain('Verdict');
+  });
+
+  it('carries no verdict for a push to main', () => {
+    const pushed = judged([...killed(1), ...survivors(5)], { push: true, diff: '' });
+    expect(verdictOf(pushed)).toBeUndefined();
+    expect(exitCodeOf(pushed, 'push')).toBe(0);
+  });
+
+  it('renders the verdict, the untriaged count, the scored count and the limit', () => {
+    const markdown = renderChangeReport(judged([...killed(19), ...survivors(2)]));
+    expect(markdown).toContain('**Verdict:** failed. 2 untriaged of 21 scored, against a limit of 1 (5% of the scored');
+    const small = renderChangeReport(judged([...killed(4), ...survivors(1)]));
+    expect(small).toContain('**Verdict:** failed. 1 untriaged of 5 scored, against a limit of 0 (none allowed below 20 scored)');
+  });
+
+  it('keeps Regressed mutants and Module scores advisory', () => {
+    const markdown = renderChangeReport(judged([...killed(1)]));
+    expect(markdown).toContain('Advisory: a low Module score fails nothing');
+  });
+
+  describe('the exit code', () => {
+    const bad = judged([...killed(1), ...survivors(1)]);
+    const incomplete = buildChangeReport({ ...NO_TOLERANCE, report: 'not json', diff, mutate: MUTATE, elapsedMs: 1 });
+    const invalid = buildChangeReport({
+      report: strykerReport({ [FILE]: killed(1) }),
+      register: 'not json',
+      runDay: RUN_DAY,
+      diff,
+      mutate: MUTATE,
+      elapsedMs: 1,
+    });
+
+    it('fails a pull request and a local change on a failed verdict', () => {
+      expect(exitCodeOf(bad, 'pull-request')).toBe(1);
+      expect(exitCodeOf(bad, 'local')).toBe(1);
+    });
+
+    it('passes a passing verdict', () => {
+      const good = judged(killed(3));
+      expect(exitCodeOf(good, 'pull-request')).toBe(0);
+      expect(exitCodeOf(good, 'local')).toBe(0);
+    });
+
+    it('fails a pull request and a local run on an incomplete report', () => {
+      expect(incomplete.state).toBe('incomplete');
+      expect(exitCodeOf(incomplete, 'pull-request')).toBe(1);
+      expect(exitCodeOf(incomplete, 'local')).toBe(1);
+    });
+
+    it('leaves a push to main passing on an incomplete report', () => {
+      expect(exitCodeOf(incomplete, 'push')).toBe(0);
+    });
+
+    it('fails on an invalid register in every place', () => {
+      expect(invalid.state).toBe('invalid');
+      for (const place of ['pull-request', 'push', 'local'] as const) {
+        expect(exitCodeOf(invalid, place)).toBe(1);
+      }
     });
   });
 });

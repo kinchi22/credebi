@@ -8,6 +8,7 @@ import { findMergeBase, git } from './run-advisory-specs.ts';
 
 export const CHANGE_TARGET = 95;
 export const SMALL_SAMPLE = 20;
+export const UNTRIAGED_SHARE_PERCENT = 5;
 
 export const REPORT_DIR = 'reports/mutation';
 export const STRYKER_JSON = `${REPORT_DIR}/mutation.json`;
@@ -1006,6 +1007,33 @@ const remaining = (unkilled: number): string => {
   return unkilled === 1 ? '1 remains' : `${String(unkilled)} remain`;
 };
 
+export type Verdict = {
+  readonly passed: boolean;
+  readonly untriaged: number;
+  readonly scored: number;
+  readonly limit: number;
+};
+
+export function verdictOf(report: ChangeReport): Verdict | undefined {
+  if (report.state !== 'complete' || report.scope !== 'change' || report.push) return undefined;
+  const scored = scoredOf(report.change.counts);
+  const limit =
+    scored < SMALL_SAMPLE ? 0 : Math.floor((scored * UNTRIAGED_SHARE_PERCENT) / 100);
+  return { passed: report.untriaged <= limit, untriaged: report.untriaged, scored, limit };
+}
+
+export type RunPlace = 'pull-request' | 'push' | 'local';
+
+export function exitCodeOf(report: ChangeReport, place: RunPlace): 0 | 1 {
+  if (report.state === 'invalid') return 1;
+  if (place === 'push') return 0;
+  if (report.state === 'incomplete') return 1;
+  return verdictOf(report)?.passed === false ? 1 : 0;
+}
+
+const renderVerdict = ({ passed, untriaged, scored, limit }: Verdict): string =>
+  `**Verdict:** ${passed ? 'passed' : 'failed'}. ${String(untriaged)} untriaged of ${String(scored)} scored, against a limit of ${String(limit)} (${scored < SMALL_SAMPLE ? `none allowed below ${String(SMALL_SAMPLE)} scored` : `${String(UNTRIAGED_SHARE_PERCENT)}% of the scored, from raw counts`}). An untriaged mutant is a survived or no-coverage one that no live register entry tolerates.`;
+
 const SCORE_NAME: Record<ChangeScope, string> = { change: 'Change score', file: 'File score' };
 
 const changeScoreLine = (report: Extract<ChangeReport, { state: 'complete' }>): string => {
@@ -1243,14 +1271,16 @@ export function renderChangeReport(report: ChangeReport): string {
     ].join('\n');
   }
 
+  const verdict = verdictOf(report);
   const lines = [
     heading,
     '',
     changeLine,
     '',
     ...(report.measuresSurface && surface !== undefined ? [surfaceLine(surface), ''] : []),
-    `The ${name} is advisory: a low one fails nothing.`,
-    '',
+    ...(verdict === undefined
+      ? [`The ${name} is advisory: a low one fails nothing.`, '']
+      : [renderVerdict(verdict), '']),
   ];
 
   if (files.length > 0) {
@@ -1545,5 +1575,5 @@ if (import.meta.main) {
   const summary = process.env['GITHUB_STEP_SUMMARY'];
   if (summary !== undefined && summary !== '') appendFileSync(summary, markdown);
   console.log(markdown);
-  if (report.state === 'invalid') process.exitCode = 1;
+  process.exitCode = exitCodeOf(report, isPullRequest ? 'pull-request' : 'push');
 }

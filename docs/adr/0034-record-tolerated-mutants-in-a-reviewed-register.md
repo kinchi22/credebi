@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-25
 **Amended:** 2026-11-25, PR #897
+**Amended:** 2026-12-19, ADR-0042, amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -69,7 +70,8 @@ expired and never also as stale.
 Every complete report carries a register summary across the whole surface, not
 only the changed files: the count of entries that tolerate a mutant, and
 each stale and expired entry with why. A stale or expired entry is advisory and
-never fails the step; an invalid register still does. A narrowed local run,
+never fails the step, but it excuses nothing from the verdict of ADR-0042; an
+invalid register still fails the step. A narrowed local run,
 `pnpm test:mutation:changed` with or without `--file`, judges only the entries
 whose file its Stryker report holds. The others are counted as unjudged and are
 never stale or expired.
