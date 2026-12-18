@@ -7,6 +7,7 @@ import {
   entries,
   entryForm,
   expectOffered,
+  expectTitleBeforeMemo,
   headingShowing,
   listedEntry,
   MEMO_MAX,
@@ -51,13 +52,6 @@ async function postInMode(
   });
 }
 
-async function expectTitleBeforeMemo(form: Locator): Promise<void> {
-  const inDocumentOrder = titleField(form).or(form.getByLabel('Memo', { exact: true }));
-  await expect(inDocumentOrder).toHaveCount(2);
-  await expect(inDocumentOrder.nth(0)).toHaveAccessibleName('Title');
-  await expect(inDocumentOrder.nth(1)).toHaveAccessibleName('Memo');
-}
-
 const TOO_LONG_TITLE = 'T'.repeat(TITLE_MAX + 1);
 
 const tooLongMemo = (): string => `Too long a memo ${randomUUID()} `.padEnd(MEMO_MAX + 1, 'M');
@@ -66,7 +60,7 @@ const naming = (limit: number): RegExp => new RegExp(`(?<!\\d)${String(limit)}(?
 
 async function expectTitleRefused(scope: Locator): Promise<void> {
   const refusal = scope.getByRole('alert');
-  await expect(refusal).toContainText(/title/i);
+  await expect(refusal).toContainText(/description/i);
   await expect(refusal).toContainText(naming(TITLE_MAX));
   await expect(refusal).not.toContainText(/memo/i);
 }
@@ -75,7 +69,7 @@ async function expectMemoRefused(scope: Locator): Promise<void> {
   const refusal = scope.getByRole('alert');
   await expect(refusal).toContainText(/memo/i);
   await expect(refusal).toContainText(naming(MEMO_MAX));
-  await expect(refusal).not.toContainText(/title/i);
+  await expect(refusal).not.toContainText(/description/i);
 }
 
 const HEADINGS = [

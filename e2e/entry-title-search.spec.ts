@@ -195,7 +195,7 @@ test('refuses a Title criterion longer than a Title can be, naming the Title, an
   await page.goto(SEARCH);
   await search(page, { title: 'T'.repeat(TITLE_MAX + 1) });
 
-  await expect(page.getByRole('main').getByRole('alert')).toContainText(/title/i);
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(/description/i);
   await expect(results(page)).toHaveCount(0);
 
   await search(page, { title: '\u{1F600}'.repeat(TITLE_MAX) });

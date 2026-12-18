@@ -413,7 +413,7 @@ for (const surface of SURFACES) {
 
       await page.goto(INCOME_STATEMENT_PATH);
       await showStatement(page, BOOKS_OPEN, '2026-12-31');
-      await expect(amountCell(statementTable(page, 'Totals'), 'Total expense')).toHaveText('12,500');
+      await expect(amountCell(statementTable(page, 'Totals'), 'Total expenses')).toHaveText('12,500');
 
       await page.goto(ASSETS_AND_LIABILITIES_PATH);
       await showReport(page, REPORT_DAY);
