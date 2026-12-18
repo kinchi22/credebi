@@ -20,7 +20,7 @@ function runSet(heldStatus: string) {
     [
       '#!/bin/sh',
       'case "$*" in',
-      `  *projectItems*) echo "${heldStatus}" ;;`,
+      `  *graphql*) echo "${heldStatus}" ;;`,
       '  *item-add*) echo PVTI_item ;;',
       'esac',
       '',
