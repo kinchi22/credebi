@@ -12,6 +12,7 @@ const ci = read('ci.yml');
 const release = read('production-release.yml');
 const candidate = read('candidate-production-smoke.yml');
 const promoted = read('promoted-production-smoke.yml');
+const e2eBuild = read('e2e-build.yml');
 
 const WEBHOOK = { alert: 'DISCORD_ALERTS_WEBHOOK_URL', info: 'DISCORD_EVENTS_WEBHOOK_URL' } as const;
 
@@ -36,14 +37,44 @@ const SENDERS: readonly Sender[] = [
   },
   { workflow: candidate, job: 'smoke', step: 'Alert that the candidate smoke failed', event: 'Candidate smoke failed', condition: 'failure()' },
   { workflow: promoted, job: 'smoke', step: 'Alert that the promoted smoke failed', event: 'Promoted smoke failed', condition: 'failure()' },
+  {
+    workflow: e2eBuild,
+    job: 'notify-failure',
+    step: 'Alert that the Deployment Check failed',
+    event: 'Deployment Check failed',
+    condition: "steps.superseded.outputs.superseded != 'true'",
+  },
+  {
+    workflow: ci,
+    job: 'notify-production-ready-failure',
+    step: 'Alert that the Deployment Check failed',
+    event: 'Deployment Check failed',
+    condition: "steps.superseded.outputs.superseded != 'true'",
+  },
   { workflow: promoted, job: 'smoke', step: 'Announce the completed Promotion', event: 'Promotion completed', condition: 'success()' },
 ];
+
+const senderIn = (workflow: string): Sender => {
+  const found = SENDERS.find((entry) => entry.workflow === workflow && entry.event === 'Deployment Check failed');
+  if (found === undefined) throw new Error('the Deployment Check sender is missing');
+  return found;
+};
 
 const sender = (entry: Sender): string => stepNamed(stepsOf(jobBlock(entry.workflow, entry.job)), entry.step);
 
 describe('the release workflows send Operational events', () => {
-  it('sends every event in the catalog exactly once', () => {
-    expect(SENDERS.map((entry) => entry.event).sort()).toEqual(Object.keys(CATALOG).sort());
+  it('sends every event in the catalog from one step of the workflows, and a failed Deployment Check from exactly two', () => {
+    const files = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/.test(name));
+    const counts = Object.fromEntries(
+      Object.keys(CATALOG).map((event) => [
+        event,
+        files.reduce((total, name) => total + read(name).split(`--event '${event}'`).length - 1, 0),
+      ]),
+    );
+
+    expect(counts).toEqual(
+      Object.fromEntries(Object.keys(CATALOG).map((event) => [event, event === 'Deployment Check failed' ? 2 : 1])),
+    );
   });
 
   it.each(SENDERS)('sends "$event" from $job under its condition', (entry) => {
@@ -75,8 +106,8 @@ describe('the release workflows send Operational events', () => {
     expect(condition).not.toContain('needs.migrate');
   });
 
-  it('names the release commit from the release workflow', () => {
-    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow === release)) {
+  it('names the commit of the run from the workflows that act on it', () => {
+    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow !== candidate && candidateEntry.workflow !== promoted)) {
       expect(sender(entry)).toContain('--sha "${GITHUB_SHA:0:7}"');
     }
     expect(read('discord-test.yml')).toContain('--sample --sha "${GITHUB_SHA:0:7}"');
@@ -87,7 +118,7 @@ describe('the release workflows send Operational events', () => {
       [promoted, 'sha=${PROMOTED_SHA:0:7}'],
       [candidate, 'sha=${CANDIDATE_SHA:0:7}'],
     ]);
-    for (const entry of SENDERS.filter((candidateEntry) => candidateEntry.workflow !== release)) {
+    for (const entry of SENDERS.filter((candidateEntry) => expected.has(candidateEntry.workflow))) {
       const step = sender(entry);
 
       expect(step).toContain('--deployment-url "$deployment"');
@@ -137,10 +168,62 @@ describe('the release workflows send Operational events', () => {
 
     expect(senders).toEqual([
       'candidate-production-smoke.yml',
+      'ci.yml',
       'discord-test.yml',
+      'e2e-build.yml',
       'production-release.yml',
       'promoted-production-smoke.yml',
     ]);
+  });
+
+  it('alerts that E2E build failed on a push to main unless the run was cancelled or the check passed', () => {
+    const job = jobBlock(e2eBuild, 'notify-failure');
+
+    expect(field(job, 'needs')).toBe('[e2e-build-result]');
+    expect(field(job, 'if')).toBe(
+      "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.e2e-build-result.result != 'success'",
+    );
+    expect(sender(senderIn(e2eBuild))).toContain(
+      "--summary 'E2E build failed on main'",
+    );
+  });
+
+  it('alerts that Production ready failed on a push to main unless the run was cancelled or the release sequence failed', () => {
+    const job = jobBlock(ci, 'notify-production-ready-failure');
+
+    expect(field(job, 'needs')).toBe('[production-ready, release]');
+    expect(field(job, 'if')).toBe(
+      "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.production-ready.result != 'success' && needs.release.result != 'failure'",
+    );
+    expect(sender(senderIn(ci))).toContain(
+      "--summary 'Production ready failed on main'",
+    );
+  });
+
+  it('decides a superseded commit before alerting, and alerts when that decision cannot be made', () => {
+    for (const [workflow, id] of [[e2eBuild, 'notify-failure'], [ci, 'notify-production-ready-failure']] as const) {
+      const steps = stepsOf(jobBlock(workflow, id));
+      const decision = stepNamed(steps, 'Check whether main has moved on');
+
+      expect(decision).toContain('node tools/production-release.ts superseded "$input"');
+      expect(field(decision, 'continue-on-error')).toBe('true');
+      expect(field(decision, 'id')).toBe('superseded');
+      expect(steps.indexOf(decision)).toBeLessThan(steps.findIndex((step) => step.includes('--event')));
+    }
+  });
+
+  it('sends nothing from pull-request CI, Preview or a milestone push', () => {
+    const conditions = [
+      required(field(jobBlock(e2eBuild, 'notify-failure'), 'if'), 'the E2E build condition'),
+      required(field(jobBlock(ci, 'notify-production-ready-failure'), 'if'), 'the CI condition'),
+    ];
+
+    for (const condition of conditions) {
+      expect(condition).toContain("github.event_name == 'push'");
+      expect(condition).toContain("github.ref == 'refs/heads/main'");
+    }
+    expect(read('manual-preview.yml')).not.toContain('discord-notify');
+    expect(read('seed-preview.yml')).not.toContain('discord-notify');
   });
 
   it('never lets a Discord step set the outcome of a job', () => {
