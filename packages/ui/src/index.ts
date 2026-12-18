@@ -21,6 +21,7 @@ export {
   GitHubMark,
   GoogleMark,
   GripIcon,
+  ArchiveBoxIcon,
   HelpIcon,
   ListIcon,
   MenuIcon,

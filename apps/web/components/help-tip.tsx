@@ -17,13 +17,14 @@ import {
 
 const HELP_TIP_ROW = 'relative flex min-w-0 items-center gap-1';
 
-type HelpTipProps = {
-  readonly message: string;
+type TipProps = {
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly disabled?: boolean;
   readonly children: ReactNode;
 };
 
-export function HelpTip({ message, children }: HelpTipProps): ReactNode {
-  const t = useTranslations();
+export function Tip({ label, icon, disabled = false, children }: TipProps): ReactNode {
   const [state, setState] = useState<HelpTipState>('closed');
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -95,14 +96,15 @@ export function HelpTip({ message, children }: HelpTipProps): ReactNode {
       <button
         ref={button}
         type="button"
-        aria-label={t('helpTip.about', { subject: message })}
+        disabled={disabled}
+        aria-label={label}
         aria-expanded={open}
         onClick={() => {
           apply('toggle');
         }}
         className={`size-6 ${BARE_ICON_BUTTON}`}
       >
-        <HelpIcon />
+        {icon}
       </button>
       <span role="status">
         {open ? (
@@ -119,6 +121,20 @@ export function HelpTip({ message, children }: HelpTipProps): ReactNode {
         ) : null}
       </span>
     </span>
+  );
+}
+
+type HelpTipProps = {
+  readonly message: string;
+  readonly children: ReactNode;
+};
+
+export function HelpTip({ message, children }: HelpTipProps): ReactNode {
+  const t = useTranslations();
+  return (
+    <Tip label={t('helpTip.about', { subject: message })} icon={<HelpIcon />}>
+      {children}
+    </Tip>
   );
 }
 

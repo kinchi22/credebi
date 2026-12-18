@@ -802,6 +802,16 @@ Account is not shown, and the Account above it draws the `└`. An Account
 whose start day is still to come shows `Starts` and that day in `date` and
 `text-muted` after its name. Until the browser knows today, an Account with
 any end day counts as ended.
+An ended Account, one whose end day is before the browser's day and that is
+shown by `Show ended accounts`, has its name in `text-muted` and, right after
+the name, an archive-box icon button drawn as a Help tip's button is: 24px
+square, no border or fill, `text-muted`, and `text` under the pointer. It opens
+and closes as a Help tip does, in the same panel, which holds the Active period
+alone as `<start day> ~ <end day>`, both in `YYYY-MM-DD`, with no label. Its
+accessible name is `Ended, <Account>` in the Language shown, it is disabled
+while a move saves, and only the name changes colour, with no strikethrough
+and no reduced opacity. The copy that follows the pointer in a drag has no
+icon. An Account group is never marked.
 
 ### Accounts section drag
 
@@ -1656,7 +1666,9 @@ already.
 Stroke icons in `currentColor`, 2px strokes with round caps and
 joins on a 24px grid, from `packages/ui`. Each is hidden from assistive
 technology, so a control holding one is named by its text or its accessible
-name. The folder icon marks an Account group in the Accounts section and the
+name. The archive box, a 16px lidded box, marks an ended Account in the
+Accounts section and is the icon of the button that shows its Active period;
+that button is named `Ended` and the Account, not by the icon. The folder icon marks an Account group in the Accounts section and the
 Account sheet; it is decoration, and the group keeps its name alone. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a

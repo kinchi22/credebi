@@ -1,5 +1,6 @@
 'use client';
 
+import { hasEndedBy } from '@repo/core/accounts';
 import { useTranslations } from 'next-intl';
 import {
   accountTypeSchema,
@@ -15,7 +16,7 @@ import {
   type DomainErrorCode,
   type MoveChartNodeInput,
 } from '@repo/contracts';
-import { PANEL, PencilIcon, TrashIcon } from '@repo/ui';
+import { ArchiveBoxIcon, PANEL, PencilIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useOptimistic, useState, useTransition, type ReactNode } from 'react';
 import {
@@ -24,6 +25,7 @@ import {
   type ChartChange,
   type AccountDialogTarget,
 } from './account-dialog';
+import { Tip } from './help-tip';
 import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
 import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading } from './chart-drag';
 import { useBrowserToday } from './use-browser-today';
@@ -110,6 +112,7 @@ function AccountRow({
   readonly branch: Branch | undefined;
 }): ReactNode {
   const t = useTranslations();
+  const ended = today !== undefined && hasEndedBy(account, today);
   return (
     <ChartRow
       node={{ kind: 'account', id: account.id }}
@@ -122,8 +125,20 @@ function AccountRow({
           <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
             {grip}
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="wrap-anywhere">
-                {account.name}
+              <span className="relative wrap-anywhere">
+                <span className={ended ? 'text-text-muted' : undefined}>{account.name}</span>
+                {ended ? (
+                  <Tip
+                    label={t('accountsSection.ended', { name: account.name })}
+                    icon={<ArchiveBoxIcon />}
+                    disabled={actions.held}
+                  >
+                    {t('accountsSection.endedPeriod', {
+                      start: account.activeFrom,
+                      end: account.activeUntil ?? '',
+                    })}
+                  </Tip>
+                ) : null}
                 {startsLater(account, today) ? (
                   <span className={`ml-2 ${typeClasses.date} text-text-muted`}>
                     {t.rich('accountsSection.startsOn', {

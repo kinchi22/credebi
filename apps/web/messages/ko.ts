@@ -338,6 +338,8 @@ export const ko = {
   },
   accountsSection: {
     title: '계정',
+    ended: '종료된 계정, {name}',
+    endedPeriod: '{start} ~ {end}',
     showEnded: '종료된 계정 표시',
     addAccount: '계정 추가',
     addAccountText: '+ 계정',
