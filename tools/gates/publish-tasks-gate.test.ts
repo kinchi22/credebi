@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkManifest, publish, verify, type Manifest, type TaskPlan, type Tracker } from '../publish-tasks';
+import { boardTracker, checkManifest, publish, verify, type Manifest, type TaskPlan, type Tracker } from '../publish-tasks';
+import { fakeBoard } from './fake-board';
 
 type Issue = { readonly title: string; readonly body: string; readonly assignee: string | undefined };
 
@@ -208,19 +209,17 @@ describe('verify', () => {
 });
 
 describe('a Ready that does not hold', () => {
-  it('stops the run with the failure and leaves later Tasks unset', () => {
+  it('stops the run with the failure, through the real board tracker, leaving later Tasks unset', () => {
     const memory = memoryTracker(100, 200);
-    const holds = memory.tracker.setReady;
-    const failing: Tracker = {
-      ...memory.tracker,
-      setReady: (issue) => {
-        if (issue === 201) throw new Error('#201 was set to Ready, but the board shows Backlog.');
-        holds(issue);
-      },
-    };
+    const board = fakeBoard({
+      status: 'Backlog',
+      onEdit: () => undefined,
+    });
+    const real = boardTracker(board.deps);
+    const onBoard: Tracker = { ...memory.tracker, status: real.status, setReady: real.setReady };
 
-    expect(() => publish(CHAIN, failing)).toThrow('#201 was set to Ready, but the board shows Backlog.');
-    expect(memory.statuses.get(200)).toBe('Ready');
-    expect(memory.statuses.has(202)).toBe(false);
+    expect(() => publish(CHAIN, onBoard)).toThrow('#200 was set to Ready, but the board shows Backlog.');
+    expect(board.board.edits).toBe(1);
+    expect(memory.issues.size).toBe(1);
   });
 });

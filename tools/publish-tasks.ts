@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGh } from './gh.ts';
-import { processGh, readStatus, setType, setStatus } from './tracker.ts';
+import { processGh, readStatus, setType, setStatus, type StatusDeps } from './tracker.ts';
 
 export type Blocker = string | number;
 
@@ -124,6 +124,13 @@ const numberIn = (url: string): number => {
   return number;
 };
 
+export const boardTracker = (deps: StatusDeps): Pick<Tracker, 'status' | 'setReady'> => ({
+  status: (issue) => readStatus(issue, deps),
+  setReady: (issue) => {
+    setStatus(issue, 'Ready', deps);
+  },
+});
+
 export const githubTracker: Tracker = {
   subIssues: (feature) => {
     const listed = gh([
@@ -175,10 +182,7 @@ export const githubTracker: Tracker = {
       `issue_id=${databaseId(blocker)}`,
     ]);
   },
-  status: (issue) => readStatus(issue, processGh),
-  setReady: (issue) => {
-    setStatus(issue, 'Ready', processGh);
-  },
+  ...boardTracker(processGh),
 };
 
 type ManifestFile = {

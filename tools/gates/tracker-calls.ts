@@ -3,6 +3,7 @@ import type { DocFile } from './agents-shape';
 export const TRACKER_CALLS_ALLOWED_IN: readonly string[] = [
   'tools/tracker.ts',
   'tools/gates/tracker-gate.test.ts',
+  'tools/gates/fake-board.ts',
   'tools/gates/tracker-calls.ts',
   'tools/gates/tracker-calls-gate.test.ts',
 ];

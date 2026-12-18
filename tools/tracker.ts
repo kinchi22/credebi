@@ -75,7 +75,7 @@ export type StatusDeps = GhDeps & {
 
 const POLL_INTERVAL_MS = 500;
 const POLLS_AWAITING_AUTOMATION = 10;
-const POLLS_CONFIRMING_HOLD = 10;
+const POLLS_CONFIRMING_HOLD = 11;
 
 export function isStatusName(value: string): value is StatusName {
   return Object.hasOwn(STATUS_OPTIONS, value);
@@ -152,11 +152,19 @@ function awaitAutomatedStatus(issue: number, deps: StatusDeps): void {
 
 function confirmStatusHolds(issue: number, status: StatusName, deps: StatusDeps): void {
   for (let poll = 0; poll < POLLS_CONFIRMING_HOLD; poll++) {
-    const found = readStatus(issue, deps);
-    if (found !== status) {
-      throw new Error(`#${String(issue)} was set to ${status}, but the board shows ${found ?? 'not on the board'}.`);
+    if (poll > 0) deps.sleep(POLL_INTERVAL_MS);
+    let found: string | undefined;
+    try {
+      found = readStatus(issue, deps);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`#${String(issue)} was set to ${status}, but reading it back failed: ${reason}`, { cause: error });
     }
-    deps.sleep(POLL_INTERVAL_MS);
+    if (found !== status) {
+      throw new Error(
+        `#${String(issue)} was set to ${status}, but the board shows ${found ?? 'no Status for it'}.`,
+      );
+    }
   }
 }
 
