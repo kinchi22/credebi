@@ -97,8 +97,20 @@ jobs:
           else
             node "$RUNNER_TEMP/candidate-smoke-status.ts" failure
           fi
+      - name: Check whether main has moved on
+        id: superseded
+        if: failure() && steps.pending.outputs.sha != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_SHA: ${{ steps.pending.outputs.sha }}
+        run: |
+          main_head=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha || true)
+          export MAIN_HEAD="$main_head"
+          input=$(node -e 'console.log(JSON.stringify({commit:process.env.CANDIDATE_SHA,mainHead:process.env.MAIN_HEAD}))')
+          node "$RUNNER_TEMP/production-release.ts" superseded "$input"
       - name: Alert that the candidate smoke failed
-        if: failure()
+        if: failure() && steps.superseded.outputs.superseded != 'true'
         continue-on-error: true
         env:
           DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
