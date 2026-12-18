@@ -4,21 +4,25 @@ import {
   addAccount,
   addGroup,
   dayInBrowser,
+  drag,
+  grip,
   openDelete,
   openEdit,
   row,
   showEndedAccounts,
   showSettings,
 } from './accounts';
+import { closeDialog } from './dialog';
 import {
   colourOf,
   endedButton,
   endedButtons,
-  expectJustAfterName,
-  nameOfAccount,
-  period,
+  expectBesideName,
+  holdSaves,
+  periodPanel,
+  rowName,
 } from './ended-account-mark';
-import { closeDialog } from './dialog';
+import { expectOpensByHover, expectTogglesByKeys, expectTogglesByTap } from './help-tip';
 import { chooseLanguageAtSettings, type Language } from './language';
 import { signIn } from './session';
 import { expectNoSidewaysScroll, expectWithinPhone, PHONE } from './viewport';
@@ -41,23 +45,19 @@ async function showEnded(page: Page): Promise<Locator> {
   return accountType(page, 'Assets');
 }
 
-async function movePointerAway(page: Page): Promise<void> {
-  await page.mouse.move(1, 1);
-}
-
 async function endedWalletTip(page: Page): Promise<{ tip: Locator; shown: Locator }> {
   await signIn(page);
   const { start, end } = await addEnded(page, 'Old wallet');
   const assets = await showEnded(page);
   const tip = endedButton(assets, 'Old wallet');
-  const shown = period(page, start, end);
+  const shown = periodPanel(page, tip, start, end);
   await expect(tip).toBeVisible();
   await expect(tip).toHaveAttribute('aria-expanded', 'false');
   await expect(shown).toBeHidden();
   return { tip, shown };
 }
 
-test('marks an Account that ended yesterday with a button after its name and a name colour unlike an active Account\'s, and no other Account', async ({ page }) => {
+test('marks an Account that ended yesterday with a button beside its name and a name colour unlike an active Account\'s, and no other Account', async ({ page }) => {
   await signIn(page);
   await addEnded(page, 'Old wallet');
   await addAccount(page, 'Assets', {
@@ -75,14 +75,18 @@ test('marks an Account that ended yesterday with a button after its name and a n
   await addAccount(page, 'Assets', { name: 'Open ended', activeFrom: await dayInBrowser(page, -30) });
   const assets = await showEnded(page);
 
-  await expect(endedButtons(page)).toHaveCount(1);
   await expect(endedButton(assets, 'Old wallet')).toBeVisible();
-  await expectJustAfterName(endedButton(assets, 'Old wallet'), nameOfAccount(assets, 'Old wallet'));
+  await expect(endedButtons(page)).toHaveCount(1);
+  await expectBesideName(
+    endedButton(assets, 'Old wallet'),
+    rowName(assets, 'Old wallet'),
+    row(assets, 'Old wallet').getByRole('button', { name: 'Edit', exact: true }).first(),
+  );
 
-  const active = await colourOf(nameOfAccount(assets, 'Open ended'));
-  expect(await colourOf(nameOfAccount(assets, 'Old wallet'))).not.toBe(active);
+  const active = await colourOf(rowName(assets, 'Open ended'));
+  expect(await colourOf(rowName(assets, 'Old wallet'))).not.toBe(active);
   for (const name of ['Ends today', 'Ends later', 'Starts later']) {
-    expect(await colourOf(nameOfAccount(assets, name)), `${name} keeps the active colour`).toBe(active);
+    expect(await colourOf(rowName(assets, name)), `${name} keeps the active colour`).toBe(active);
   }
   await expect(row(assets, 'Starts later')).toContainText(startsOn);
 });
@@ -95,38 +99,47 @@ test('marks an ended Account in an Account group like one outside, and not the g
   await addAccount(page, 'Assets', { name: 'Checking', group: 'Bank', activeFrom: await dayInBrowser(page, -30) });
   const assets = await showEnded(page);
 
+  await expect(endedButton(assets, 'Old card')).toBeVisible();
   await expect(endedButtons(page)).toHaveCount(1);
-  await expectJustAfterName(endedButton(assets, 'Old card'), nameOfAccount(assets, 'Old card'));
+  await expectBesideName(
+    endedButton(assets, 'Old card'),
+    rowName(assets, 'Old card'),
+    row(assets, 'Old card').getByRole('button', { name: 'Edit', exact: true }).first(),
+  );
   await expect(endedButton(assets, 'Archive')).toHaveCount(0);
-  const active = await colourOf(nameOfAccount(assets, 'Checking'));
-  expect(await colourOf(nameOfAccount(assets, 'Old card'))).not.toBe(active);
-  expect(await colourOf(nameOfAccount(assets, 'Archive'))).toBe(await colourOf(nameOfAccount(assets, 'Bank')));
+  const active = await colourOf(rowName(assets, 'Checking'));
+  expect(await colourOf(rowName(assets, 'Old card'))).not.toBe(active);
+  expect(await colourOf(rowName(assets, 'Archive'))).toBe(await colourOf(rowName(assets, 'Bank')));
 });
 
 test('shows no ended Account and no mark while Show ended accounts is unchecked', async ({ page }) => {
   await signIn(page);
   await addEnded(page, 'Old wallet');
+  await addAccount(page, 'Assets', { name: 'Open ended', activeFrom: await dayInBrowser(page, -30) });
   await showSettings(page);
 
   await expect(showEndedAccounts(page)).not.toBeChecked();
+  await expect(row(accountType(page, 'Assets'), 'Open ended')).toBeVisible();
   await expect(row(accountType(page, 'Assets'), 'Old wallet')).toHaveCount(0);
   await expect(endedButtons(page)).toHaveCount(0);
 });
 
-test('shows the Active period as the start day and the end day, also when they are the same day', async ({ page }) => {
+test('shows the Active period as exactly the start day and the end day, also when they are the same day', async ({ page }) => {
   await signIn(page);
   const day = await dayInBrowser(page, -5);
   await addAccount(page, 'Assets', { name: 'One day', activeFrom: day, activeUntil: day });
   const { start, end } = await addEnded(page, 'Old wallet');
   const assets = await showEnded(page);
 
-  await endedButton(assets, 'Old wallet').click();
-  await expect(period(page, start, end)).toBeVisible();
+  const tip = endedButton(assets, 'Old wallet');
+  await tip.click();
+  await expect(periodPanel(page, tip, start, end)).toHaveText(`${start} ~ ${end}`);
   await page.keyboard.press('Escape');
-  await expect(period(page, start, end)).toBeHidden();
+  await expect(periodPanel(page, tip, start, end)).toBeHidden();
 
-  await endedButton(assets, 'One day').click();
-  await expect(period(page, day, day)).toBeVisible();
+  const oneDay = endedButton(assets, 'One day');
+  await oneDay.click();
+  await expect(periodPanel(page, oneDay, day, day)).toHaveText(`${day} ~ ${day}`);
 });
 
 for (const language of ['ja', 'ko'] as const satisfies readonly Language[]) {
@@ -139,53 +152,19 @@ for (const language of ['ja', 'ko'] as const satisfies readonly Language[]) {
 
     const tip = endedButton(assets, 'Old wallet', language);
     await tip.click();
-    await expect(period(page, start, end)).toBeVisible();
+    await expect(periodPanel(page, tip, start, end)).toHaveText(`${start} ~ ${end}`);
     await expect(endedButtons(page, language)).toHaveCount(1);
   });
 }
 
 test('opens the period on hover and closes it when the pointer leaves, unless a click opened it', async ({ page }) => {
   const { tip, shown } = await endedWalletTip(page);
-
-  await tip.hover();
-  await expect(shown).toBeVisible();
-  await movePointerAway(page);
-  await expect(shown).toBeHidden();
-
-  await tip.click();
-  await expect(shown).toBeVisible();
-  await expect(tip).toHaveAttribute('aria-expanded', 'true');
-  await movePointerAway(page);
-  await expect(shown).toBeVisible();
-
-  await tip.click();
-  await expect(shown).toBeHidden();
-  await expect(tip).toHaveAttribute('aria-expanded', 'false');
+  await expectOpensByHover(tip, shown);
 });
 
 test('toggles the period with Enter and Space, and closes it with Escape or a click outside', async ({ page }) => {
   const { tip, shown } = await endedWalletTip(page);
-
-  await tip.focus();
-  await page.keyboard.press('Enter');
-  await expect(shown).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(shown).toBeHidden();
-  await page.keyboard.press('Space');
-  await expect(shown).toBeVisible();
-  await page.keyboard.press('Space');
-  await expect(shown).toBeHidden();
-
-  await page.keyboard.press('Enter');
-  await expect(shown).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(shown).toBeHidden();
-  await expect(tip).toHaveAttribute('aria-expanded', 'false');
-
-  await tip.click();
-  await expect(shown).toBeVisible();
-  await page.getByRole('heading', { level: 1 }).click();
-  await expect(shown).toBeHidden();
+  await expectTogglesByKeys(tip, shown, page.getByRole('heading', { level: 1 }));
 });
 
 test('does not open the period on focus alone', async ({ page }) => {
@@ -202,11 +181,7 @@ test('toggles the period with a tap', async ({ browser }) => {
   try {
     const page = await context.newPage();
     const { tip, shown } = await endedWalletTip(page);
-
-    await tip.tap();
-    await expect(shown).toBeVisible();
-    await tip.tap();
-    await expect(shown).toBeHidden();
+    await expectTogglesByTap(tip, shown);
   } finally {
     await context.close();
   }
@@ -222,13 +197,34 @@ test('keeps the button and the open period within the screen at 390px, with a lo
   const tip = endedButton(assets, name);
   await expectWithinPhone(page, tip);
   await tip.click();
-  const shown = period(page, start, end);
+  const shown = periodPanel(page, tip, start, end);
   await expect(shown).toBeVisible();
   await expectWithinPhone(page, shown);
   await expectNoSidewaysScroll(page);
 });
 
-test('still opens the Edit and Delete dialogs of an ended Account', async ({ page }) => {
+test('disables the button while a move is being saved, and enables it once it is saved', async ({ page }) => {
+  await signIn(page);
+  await addAccount(page, 'Liabilities', { name: 'Wallet' });
+  await addEnded(page, 'Old wallet');
+  await showSettings(page);
+  await showEndedAccounts(page).check();
+  const liabilities = accountType(page, 'Liabilities');
+  const tip = endedButton(accountType(page, 'Assets'), 'Old wallet');
+  await expect(tip).toBeEnabled();
+
+  const saving = await holdSaves(page);
+  try {
+    await drag(page, grip(liabilities, 'Wallet'), grip(liabilities, 'Credit card payable'));
+    await expect.poll(saving.held).toBe(1);
+    await expect(tip).toBeDisabled();
+  } finally {
+    saving.release();
+  }
+  await expect(tip).toBeEnabled();
+});
+
+test('opens the Edit and Delete dialogs of an ended Account', async ({ page }) => {
   await signIn(page);
   await addEnded(page, 'Old wallet');
   await showEnded(page);
@@ -238,6 +234,6 @@ test('still opens the Edit and Delete dialogs of an ended Account', async ({ pag
   await expect(edit).toBeHidden();
 
   const remove = await openDelete(page, 'Assets', 'Old wallet');
-  await closeDialog(remove);
+  await remove.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(remove).toBeHidden();
 });

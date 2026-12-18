@@ -35,7 +35,6 @@ import {
   showEndedAccounts,
   showSettings,
 } from './accounts';
-import { endedButton } from './ended-account-mark';
 import { shownDay } from './day-input';
 import {
   clickScrim,
@@ -582,18 +581,10 @@ async function expectControls(section: Locator, enabled: boolean): Promise<void>
 test('marks the Accounts section busy and disables its controls while a move is being saved, and enables them with the new order once it is saved', async ({ page }) => {
   await signIn(page);
   await addAccount(page, 'Liabilities', { name: 'Wallet' });
-  await addAccount(page, 'Assets', {
-    name: 'Old wallet',
-    activeFrom: await dayInBrowser(page, -30),
-    activeUntil: await dayInBrowser(page, -1),
-  });
   await showSettings(page);
-  await showEndedAccounts(page).check();
   const liabilities = accountType(page, 'Liabilities');
   await expectOrder(liabilities, [CARD, 'Wallet']);
   const section = accountsSection(page);
-  const ended = endedButton(section, 'Old wallet');
-  await expect(ended).toBeEnabled();
   await expect(section).not.toHaveAttribute('aria-busy', 'true');
 
   const saving = await holdServerActions(page);
@@ -602,14 +593,12 @@ test('marks the Accounts section busy and disables its controls while a move is 
     await expect.poll(saving.held).toBe(1);
     await expect(section).toHaveAttribute('aria-busy', 'true');
     await expectControls(section, false);
-    await expect(ended).toBeDisabled();
   } finally {
     saving.release();
   }
 
   await expect(section).not.toHaveAttribute('aria-busy', 'true');
   await expectControls(section, true);
-  await expect(ended).toBeEnabled();
   await expectOrder(liabilities, ['Wallet', CARD]);
 
   await page.reload();
