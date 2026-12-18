@@ -51,13 +51,15 @@ remote branch.
    against the target of ADR-0033. The command exits 1 when its verdict
    fails, the same verdict CI's required `Mutation testing` job gives
    (ADR-0042): with 20 or more scored Changed mutants, untriaged ones above 5%
-   of the scored; with fewer, any. Below the limit, strengthen the tests first.
+   of the scored; with fewer, any. Past the limit, strengthen the tests first.
    Add a register entry in `tolerated-mutants.json`, in the same pull request,
    only for a survivor not worth killing; a no-coverage mutant cannot be
    tolerated. For a Task that changes only tests, run
    `pnpm test:mutation:changed --file <path>` for each source file those tests
-   cover, and read the File score, which carries no verdict. A survived or
-   no-coverage mutant left in a passing pull request still needs a reason: an
+   cover, and read the File score, which carries no verdict. Below the target,
+   add or strengthen tests until it is met, or give each survivor you leave a
+   reason. A survived or no-coverage mutant left in a passing pull request
+   still needs a reason: an
    equivalent mutant no test can kill, or behaviour outside the Task. Not
    applicable passes. When this step changes any file, run `pnpm gates:local`
    again before opening.

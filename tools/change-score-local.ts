@@ -129,4 +129,4 @@ const markdown = strykerRan ? withLogPath(summary, LOCAL_STRYKER_LOG) : summary;
 writeFileSync(LOCAL_CHANGE_REPORT_MARKDOWN, markdown);
 writeFileSync(LOCAL_CHANGE_REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
 console.log(markdown);
-process.exit(exitCodeOf(report, 'local'));
+process.exit(exitCodeOf(report));

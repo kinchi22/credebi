@@ -8,7 +8,7 @@ import { findMergeBase, git } from './run-advisory-specs.ts';
 
 export const CHANGE_TARGET = 95;
 export const SMALL_SAMPLE = 20;
-export const UNTRIAGED_SHARE_PERCENT = 5;
+const UNTRIAGED_SHARE_PERCENT = 100 - CHANGE_TARGET;
 
 export const REPORT_DIR = 'reports/mutation';
 export const STRYKER_JSON = `${REPORT_DIR}/mutation.json`;
@@ -1008,31 +1008,39 @@ const remaining = (unkilled: number): string => {
 };
 
 export type Verdict = {
-  readonly passed: boolean;
+  readonly state: 'passed' | 'failed' | 'not-applicable';
   readonly untriaged: number;
   readonly scored: number;
   readonly limit: number;
+  readonly smallSample: boolean;
 };
 
 export function verdictOf(report: ChangeReport): Verdict | undefined {
   if (report.state !== 'complete' || report.scope !== 'change' || report.push) return undefined;
   const scored = scoredOf(report.change.counts);
-  const limit =
-    scored < SMALL_SAMPLE ? 0 : Math.floor((scored * UNTRIAGED_SHARE_PERCENT) / 100);
-  return { passed: report.untriaged <= limit, untriaged: report.untriaged, scored, limit };
+  const smallSample = scored < SMALL_SAMPLE;
+  const limit = smallSample ? 0 : Math.floor((scored * UNTRIAGED_SHARE_PERCENT) / 100);
+  const { untriaged } = report;
+  const state = scored === 0 ? 'not-applicable' : untriaged <= limit ? 'passed' : 'failed';
+  return { state, untriaged, scored, limit, smallSample };
 }
 
-export type RunPlace = 'pull-request' | 'push' | 'local';
-
-export function exitCodeOf(report: ChangeReport, place: RunPlace): 0 | 1 {
+export function exitCodeOf(report: ChangeReport): 0 | 1 {
   if (report.state === 'invalid') return 1;
-  if (place === 'push') return 0;
+  if (report.push) return 0;
   if (report.state === 'incomplete') return 1;
-  return verdictOf(report)?.passed === false ? 1 : 0;
+  return verdictOf(report)?.state === 'failed' ? 1 : 0;
 }
 
-const renderVerdict = ({ passed, untriaged, scored, limit }: Verdict): string =>
-  `**Verdict:** ${passed ? 'passed' : 'failed'}. ${String(untriaged)} untriaged of ${String(scored)} scored, against a limit of ${String(limit)} (${scored < SMALL_SAMPLE ? `none allowed below ${String(SMALL_SAMPLE)} scored` : `${String(UNTRIAGED_SHARE_PERCENT)}% of the scored, from raw counts`}). An untriaged mutant is a survived or no-coverage one that no live register entry tolerates.`;
+const renderVerdict = ({ state, untriaged, scored, limit, smallSample }: Verdict): string => {
+  if (state === 'not-applicable') {
+    return '**Verdict:** not applicable: no Changed mutant is scored, so nothing is untriaged.';
+  }
+  const basis = smallSample
+    ? `none allowed below ${String(SMALL_SAMPLE)} scored`
+    : `${String(UNTRIAGED_SHARE_PERCENT)}% of the scored, from raw counts`;
+  return `**Verdict:** ${state}. ${String(untriaged)} untriaged of ${String(scored)} scored, against a limit of ${String(limit)} (${basis}). An untriaged mutant is a survived or no-coverage one that no live register entry tolerates.`;
+};
 
 const SCORE_NAME: Record<ChangeScope, string> = { change: 'Change score', file: 'File score' };
 
@@ -1066,10 +1074,13 @@ const describeEntry = (entry: RegisterEntry): string =>
 const plural = (amount: number, one: string, many: string): string =>
   `${String(amount)} ${amount === 1 ? one : many}`;
 
-const renderRegister = ({ tolerating, unjudged, stale, expired }: RegisterSummary): readonly string[] => [
+const renderRegister = (
+  { tolerating, unjudged, stale, expired }: RegisterSummary,
+  judged: boolean,
+): readonly string[] => [
   '### Register of tolerated mutants',
   '',
-  `${plural(tolerating, 'entry tolerates', 'entries tolerate')} a mutant. A stale or expired entry fails nothing.`,
+  `${plural(tolerating, 'entry tolerates', 'entries tolerate')} a mutant. A stale or expired entry ${judged ? 'excuses nothing from the verdict' : 'fails nothing'}.`,
   '',
   ...(unjudged > 0
     ? [
@@ -1264,7 +1275,7 @@ export function renderChangeReport(report: ChangeReport): string {
       heading,
       '',
       ...(surface === undefined ? [] : [surfaceLine(surface), '']),
-      ...renderRegister(report.register),
+      ...renderRegister(report.register, false),
       elapsed,
       '',
       ...renderModuleSection(report),
@@ -1324,7 +1335,7 @@ export function renderChangeReport(report: ChangeReport): string {
 
   lines.push(
     ...(report.regression === undefined ? [] : renderRegression(report.regression)),
-    ...renderRegister(report.register),
+    ...renderRegister(report.register, verdict !== undefined),
     elapsed,
     '',
     ...renderModuleSection(report),
@@ -1575,5 +1586,5 @@ if (import.meta.main) {
   const summary = process.env['GITHUB_STEP_SUMMARY'];
   if (summary !== undefined && summary !== '') appendFileSync(summary, markdown);
   console.log(markdown);
-  process.exitCode = exitCodeOf(report, isPullRequest ? 'pull-request' : 'push');
+  process.exitCode = exitCodeOf(report);
 }
