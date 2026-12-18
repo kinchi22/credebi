@@ -7,6 +7,7 @@ import {
   entries,
   entryForm,
   expectOffered,
+  expectTitleBeforeMemo,
   headingShowing,
   listedEntry,
   MEMO_MAX,
@@ -49,13 +50,6 @@ async function postInMode(
       { side: 'Credit', account: 'Cash', amount: AMOUNT },
     ],
   });
-}
-
-async function expectTitleBeforeMemo(form: Locator): Promise<void> {
-  const inDocumentOrder = titleField(form).or(form.getByLabel('Memo', { exact: true }));
-  await expect(inDocumentOrder).toHaveCount(2);
-  await expect(inDocumentOrder.nth(0)).toHaveAccessibleName('Description');
-  await expect(inDocumentOrder.nth(1)).toHaveAccessibleName('Memo');
 }
 
 const TOO_LONG_TITLE = 'T'.repeat(TITLE_MAX + 1);
