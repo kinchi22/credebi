@@ -344,6 +344,7 @@ export const ja = {
     showEnded: '終了した勘定科目を表示',
     addAccount: '勘定科目を追加',
     addAccountText: '+ 勘定科目',
+    addAccountTo: '{name}に勘定科目を追加',
     addGroup: 'グループを追加',
     addGroupText: '+ グループ',
     edit: '編集',

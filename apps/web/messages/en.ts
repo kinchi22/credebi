@@ -326,6 +326,7 @@ export const en = {
     showEnded: 'Show ended accounts',
     addAccount: 'Add account',
     addAccountText: '+ Account',
+    addAccountTo: 'Add account to {name}',
     addGroup: 'Add group',
     addGroupText: '+ Group',
     edit: 'Edit',

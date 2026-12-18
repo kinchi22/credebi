@@ -789,7 +789,11 @@ icon and name, then at the Band's right `+ Account` and `+ Group`, text
 buttons in `accent-text-hover`, since `accent-text` on a type tint falls
 short of 4.5:1, underlined under the pointer, named `Add account` and
 `Add group`. Every row starts with its grip and ends with `Edit` and then
-`Delete`, drawn as the Entry row actions are, and an optional description
+`Delete`, drawn as the Entry row actions are; an Account group's row has
+before them a bare icon button drawn as `Edit` is, always shown, holding the
+plus icon and named `Add account to <group>` in the Language shown, which
+opens `Add account` for the group's Account type with that group chosen, and
+is disabled while a move saves. An optional description
 sits under its name in `body-dense` and `text-muted`. An Account group's row holds the
 folder icon, 16px in `text-muted`, between its grip and its name, semibold.
 The Accounts in a group hang from it by tree connectors, a 20px column
@@ -1565,7 +1569,10 @@ section. Its first row holds the title and, below it, the Account type in
 `text-muted`, with a close icon named `Close` at the top right of the panel
 beside them; the form follows, then the status line, then the last row:
 `Save`, a primary button reading `Saving...` while it runs, at its end. It
-has no `Cancel`. Focus starts on Name. Description is a one-line field drawn
+has no `Cancel`. Focus starts on Name. Opened from an Account group's row, `Add account`
+has that group chosen in Group; the group is part of what the form opened
+with, so it is no change, and it can be changed or set to `No group`. The
+Band's `+ Account` opens it with `No group`. Description is a one-line field drawn
 as Name is, the same height, frame, padding and text position, and Enter in
 it saves the form as Enter in Name does. The status line is one `status` region
 in `text-muted` holding one message at a time: the refusal in `danger`, or
@@ -1673,7 +1680,8 @@ technology, so a control holding one is named by its text or its accessible
 name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
-decoration, and the group keeps its name alone. Each
+decoration, and the group keeps its name alone. The plus icon, a 16px cross, is
+on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
 falling line -- decoration too, so the Band is named by its type alone; the

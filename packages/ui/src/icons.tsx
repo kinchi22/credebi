@@ -67,6 +67,14 @@ export function PencilIcon(): ReactNode {
   );
 }
 
+export function PlusIcon(): ReactNode {
+  return (
+    <StrokeIcon size={16}>
+      <path d="M12 5v14M5 12h14" />
+    </StrokeIcon>
+  );
+}
+
 export function TrashIcon(): ReactNode {
   return (
     <StrokeIcon size={16}>

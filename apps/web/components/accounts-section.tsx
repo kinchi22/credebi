@@ -16,7 +16,7 @@ import {
   type DomainErrorCode,
   type MoveChartNodeInput,
 } from '@repo/contracts';
-import { ArchiveBoxIcon, PANEL, PencilIcon, TrashIcon } from '@repo/ui';
+import { ArchiveBoxIcon, PANEL, PencilIcon, PlusIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useOptimistic, useState, useTransition, type ReactNode } from 'react';
 import {
@@ -54,6 +54,8 @@ type OpenDelete = (target: DeleteAccountTarget, opener: HTMLElement) => void;
 
 type RowActions = {
   readonly held: boolean;
+  readonly groupName?: string;
+  readonly onAdd?: (opener: HTMLElement) => void;
   readonly onEdit: (opener: HTMLElement) => void;
   readonly onDelete: (opener: HTMLElement) => void;
 };
@@ -65,32 +67,51 @@ const BAND_BUTTON = 'text-accent-text-hover hover:underline';
 
 const UNMOVED: ChartChange = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
 
-function RowButtons({ held, onEdit, onDelete }: RowActions): ReactNode {
+function RowIconButton({
+  held,
+  label,
+  onPress,
+  children,
+}: {
+  readonly held: boolean;
+  readonly label: string;
+  readonly onPress: (opener: HTMLElement) => void;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      disabled={held}
+      aria-label={label}
+      onClick={(event) => {
+        onPress(event.currentTarget);
+      }}
+      className={ROW_ICON_BUTTON}
+    >
+      {children}
+    </button>
+  );
+}
+
+function RowButtons({ held, groupName, onAdd, onEdit, onDelete }: RowActions): ReactNode {
   const t = useTranslations();
   return (
     <>
-      <button
-        type="button"
-        disabled={held}
-        aria-label={t('accountsSection.edit')}
-        onClick={(event) => {
-          onEdit(event.currentTarget);
-        }}
-        className={ROW_ICON_BUTTON}
-      >
+      {onAdd === undefined || groupName === undefined ? null : (
+        <RowIconButton
+          held={held}
+          label={t('accountsSection.addAccountTo', { name: groupName })}
+          onPress={onAdd}
+        >
+          <PlusIcon />
+        </RowIconButton>
+      )}
+      <RowIconButton held={held} label={t('accountsSection.edit')} onPress={onEdit}>
         <PencilIcon />
-      </button>
-      <button
-        type="button"
-        disabled={held}
-        aria-label={t('accountsSection.delete')}
-        onClick={(event) => {
-          onDelete(event.currentTarget);
-        }}
-        className={ROW_ICON_BUTTON}
-      >
+      </RowIconButton>
+      <RowIconButton held={held} label={t('accountsSection.delete')} onPress={onDelete}>
         <TrashIcon />
-      </button>
+      </RowIconButton>
     </>
   );
 }
@@ -331,6 +352,18 @@ function TypeList({
             group={node.group}
             held={held}
             shownIds={shownAccounts(node.accounts, rows).map((account) => account.id)}
+            groupName={node.group.name}
+            onAdd={(opener) => {
+              open(
+                {
+                  kind: 'account',
+                  accountType,
+                  editing: undefined,
+                  initialGroupId: node.group.id,
+                },
+                opener,
+              );
+            }}
             onEdit={(opener) => {
               open({ kind: 'group', accountType, editing: node.group }, opener);
             }}
