@@ -62,8 +62,11 @@ async function findSeedUser(
 }
 
 class Refused extends Error {
-  constructor(readonly refusal: DomainError) {
+  readonly refusal: DomainError;
+
+  constructor(refusal: DomainError) {
     super(refusal.message);
+    this.refusal = refusal;
   }
 }
 

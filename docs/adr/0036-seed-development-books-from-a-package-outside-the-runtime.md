@@ -88,7 +88,7 @@ real one.
   same kind, so their exact paths are added to the ignores of the
   `repo/english-only` rule.
 - **The CLI runs TypeScript source directly.** `pnpm db:seed` is Node's own type
-  stripping and transform, a small resolve hook that finds `.ts` files behind
+  stripping, a small resolve hook that finds `.ts` files behind
   the extensionless imports the workspace uses, and the `react-server` condition
   that makes `server-only` empty. No new dependency.
 
