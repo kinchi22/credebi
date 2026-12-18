@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   accountType,
   addAccount,
+  accountsSection,
   addGroup,
   dayInBrowser,
   drag,
@@ -13,17 +14,11 @@ import {
   showSettings,
 } from './accounts';
 import { closeDialog } from './dialog';
-import {
-  colourOf,
-  endedButton,
-  endedButtons,
-  expectBesideName,
-  holdSaves,
-  periodPanel,
-  rowName,
-} from './ended-account-mark';
+import { colourOf } from './colour';
+import { endedButton, endedButtons, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
 import { expectOpensByHover, expectTogglesByKeys, expectTogglesByTap } from './help-tip';
 import { chooseLanguageAtSettings, type Language } from './language';
+import { holdServerActions } from './routes';
 import { signIn } from './session';
 import { expectNoSidewaysScroll, expectWithinPhone, PHONE } from './viewport';
 
@@ -50,7 +45,7 @@ async function endedWalletTip(page: Page): Promise<{ tip: Locator; shown: Locato
   const { start, end } = await addEnded(page, 'Old wallet');
   const assets = await showEnded(page);
   const tip = endedButton(assets, 'Old wallet');
-  const shown = periodPanel(page, tip, start, end);
+  const shown = periodPanel(page, 'Old wallet', start, end);
   await expect(tip).toBeVisible();
   await expect(tip).toHaveAttribute('aria-expanded', 'false');
   await expect(shown).toBeHidden();
@@ -77,11 +72,7 @@ test('marks an Account that ended yesterday with a button beside its name and a 
 
   await expect(endedButton(assets, 'Old wallet')).toBeVisible();
   await expect(endedButtons(page)).toHaveCount(1);
-  await expectBesideName(
-    endedButton(assets, 'Old wallet'),
-    rowName(assets, 'Old wallet'),
-    row(assets, 'Old wallet').getByRole('button', { name: 'Edit', exact: true }).first(),
-  );
+  await expectRightAfterName(endedButton(assets, 'Old wallet'), rowName(assets, 'Old wallet'));
 
   const active = await colourOf(rowName(assets, 'Open ended'));
   expect(await colourOf(rowName(assets, 'Old wallet'))).not.toBe(active);
@@ -101,11 +92,7 @@ test('marks an ended Account in an Account group like one outside, and not the g
 
   await expect(endedButton(assets, 'Old card')).toBeVisible();
   await expect(endedButtons(page)).toHaveCount(1);
-  await expectBesideName(
-    endedButton(assets, 'Old card'),
-    rowName(assets, 'Old card'),
-    row(assets, 'Old card').getByRole('button', { name: 'Edit', exact: true }).first(),
-  );
+  await expectRightAfterName(endedButton(assets, 'Old card'), rowName(assets, 'Old card'));
   await expect(endedButton(assets, 'Archive')).toHaveCount(0);
   const active = await colourOf(rowName(assets, 'Checking'));
   expect(await colourOf(rowName(assets, 'Old card'))).not.toBe(active);
@@ -133,13 +120,13 @@ test('shows the Active period as exactly the start day and the end day, also whe
 
   const tip = endedButton(assets, 'Old wallet');
   await tip.click();
-  await expect(periodPanel(page, tip, start, end)).toHaveText(`${start} ~ ${end}`);
+  await expect(periodPanel(page, 'Old wallet', start, end)).toHaveText(`${start} ~ ${end}`);
   await page.keyboard.press('Escape');
-  await expect(periodPanel(page, tip, start, end)).toBeHidden();
+  await expect(periodPanel(page, 'Old wallet', start, end)).toBeHidden();
 
   const oneDay = endedButton(assets, 'One day');
   await oneDay.click();
-  await expect(periodPanel(page, oneDay, day, day)).toHaveText(`${day} ~ ${day}`);
+  await expect(periodPanel(page, 'One day', day, day)).toHaveText(`${day} ~ ${day}`);
 });
 
 for (const language of ['ja', 'ko'] as const satisfies readonly Language[]) {
@@ -152,7 +139,7 @@ for (const language of ['ja', 'ko'] as const satisfies readonly Language[]) {
 
     const tip = endedButton(assets, 'Old wallet', language);
     await tip.click();
-    await expect(periodPanel(page, tip, start, end)).toHaveText(`${start} ~ ${end}`);
+    await expect(periodPanel(page, 'Old wallet', start, end, language)).toHaveText(`${start} ~ ${end}`);
     await expect(endedButtons(page, language)).toHaveCount(1);
   });
 }
@@ -197,7 +184,7 @@ test('keeps the button and the open period within the screen at 390px, with a lo
   const tip = endedButton(assets, name);
   await expectWithinPhone(page, tip);
   await tip.click();
-  const shown = periodPanel(page, tip, start, end);
+  const shown = periodPanel(page, name, start, end);
   await expect(shown).toBeVisible();
   await expectWithinPhone(page, shown);
   await expectNoSidewaysScroll(page);
@@ -213,10 +200,10 @@ test('disables the button while a move is being saved, and enables it once it is
   const tip = endedButton(accountType(page, 'Assets'), 'Old wallet');
   await expect(tip).toBeEnabled();
 
-  const saving = await holdSaves(page);
+  const saving = await holdServerActions(page, '/settings');
   try {
     await drag(page, grip(liabilities, 'Wallet'), grip(liabilities, 'Credit card payable'));
-    await expect.poll(saving.held).toBe(1);
+    await expect(accountsSection(page)).toHaveAttribute('aria-busy', 'true');
     await expect(tip).toBeDisabled();
   } finally {
     saving.release();
