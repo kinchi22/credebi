@@ -224,6 +224,7 @@ export type Glossaries = {
   readonly glossary: string;
   readonly harnesses: string;
   readonly design: string;
+  readonly deployment: string;
 };
 
 type TermTable = {
@@ -238,6 +239,7 @@ export function findSharedTermProblems({
   glossary,
   harnesses,
   design,
+  deployment,
 }: Glossaries): readonly string[] {
   const tables: readonly TermTable[] = [
     {
@@ -254,6 +256,11 @@ export function findSharedTermProblems({
       path: 'docs/DESIGN.md',
       terms: termsOf(section(design, '## Terms')),
       missing: `no term was found under \`## Terms\` in docs/DESIGN.md, ${brokenScan}`,
+    },
+    {
+      path: 'docs/DEPLOYMENT.md',
+      terms: termsOf(section(deployment, '## Terms')),
+      missing: `no term was found under \`## Terms\` in docs/DEPLOYMENT.md, ${brokenScan}`,
     },
   ];
 

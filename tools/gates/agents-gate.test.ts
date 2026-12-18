@@ -65,12 +65,13 @@ describe('the harness layout', () => {
     expect(findHarnessDirectoryProblems(sharedProse())).toEqual([]);
   });
 
-  it('defines no term in more than one glossary', () => {
+  it('defines no term in more than one table', () => {
     expect(
       findSharedTermProblems({
         glossary: read('docs', 'GLOSSARY.md'),
         harnesses: read('docs', 'agents', 'harnesses.md'),
         design: read('docs', 'DESIGN.md'),
+        deployment: read('docs', 'DEPLOYMENT.md'),
       }),
     ).toEqual([]);
   });
@@ -413,13 +414,33 @@ const designOf = (...terms: readonly string[]): string =>
     '',
   ].join('\n');
 
+const deploymentOf = (...terms: readonly string[]): string =>
+  [
+    '# Deployment',
+    '',
+    '## Terms',
+    '',
+    '| Term | Meaning |',
+    '| ---- | ------- |',
+    ...terms.map((term) => `| ${term} | What it means. |`),
+    '',
+    '## Connecting Vercel',
+    '',
+    '| Variable | Value |',
+    '| -------- | ----- |',
+    '| Ledger | set |',
+    '',
+  ].join('\n');
+
 const sharedTerms = ({
   glossary = glossaryOf('Entry'),
   harnesses = harnessesOf('Harness'),
   design = designOf('Mark'),
-}: Partial<Glossaries>): readonly string[] => findSharedTermProblems({ glossary, harnesses, design });
+  deployment = deploymentOf('Promotion'),
+}: Partial<Glossaries>): readonly string[] =>
+  findSharedTermProblems({ glossary, harnesses, design, deployment });
 
-describe('the three-glossary check', () => {
+describe('the four-table check', () => {
   it('passes tables that share no term', () => {
     expect(
       sharedTerms({
@@ -530,5 +551,33 @@ describe('the three-glossary check', () => {
       'no term was found under `## Terms` in docs/DESIGN.md, so nothing was compared. The ' +
         'scan is broken, not the repository empty.',
     ]);
+  });
+
+  it('rejects a term defined in both the domain glossary and the deployment terms', () => {
+    expect(
+      sharedTerms({
+        glossary: glossaryOf('Entry', 'Promotion'),
+        deployment: deploymentOf('Promotion'),
+      }),
+    ).toEqual([
+      "'Promotion' is defined in both docs/GLOSSARY.md and docs/DEPLOYMENT.md, and one " +
+        'canonical name per concept means one table per term',
+    ]);
+  });
+
+  it('reports a missing deployment Terms table as a broken scan', () => {
+    const renamed = deploymentOf('Promotion').replace('## Terms', '## Words');
+    expect(sharedTerms({ deployment: renamed })).toEqual([
+      'no term was found under `## Terms` in docs/DEPLOYMENT.md, so nothing was compared. ' +
+        'The scan is broken, not the repository empty.',
+    ]);
+    expect(sharedTerms({ deployment: deploymentOf() })).toEqual([
+      'no term was found under `## Terms` in docs/DEPLOYMENT.md, so nothing was compared. ' +
+        'The scan is broken, not the repository empty.',
+    ]);
+  });
+
+  it('does not read a table outside the deployment Terms', () => {
+    expect(sharedTerms({ glossary: glossaryOf('Entry', 'Ledger') })).toEqual([]);
   });
 });

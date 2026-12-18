@@ -134,7 +134,8 @@ commits go with it, without asking, as an Agent worktree is defined in
      axes, Standards and Spec, against those criteria. It reads
      `AGENTS.md`, the sections of `docs/ARCHITECTURE.md` and `docs/DESIGN.md`
      the delta touches (`grep -n '^#' <file>` lists them), and looks up each
-     `docs/GLOSSARY.md` term the delta uses. It changes no files.
+     `docs/GLOSSARY.md` term the delta uses, and each deployment or operations term
+     in `## Terms` of `docs/DEPLOYMENT.md`. It changes no files.
      The Driver finds each merge of the base since the recorded head with
      `git log --merges --first-parent <recorded>..origin/<branch>` and names
      every one in the prompt. The reviewer reviews the Task's own changes on

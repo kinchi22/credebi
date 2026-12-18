@@ -1,10 +1,28 @@
 # Deployment
 
 Production deployment, Promotion and Current Production mean what
-`docs/GLOSSARY.md` says, and are never used for one another. ADR-0024 records
+`## Terms` below says, and are never used for one another. ADR-0024 records
 why the release is built this way, and `docs/ARCHITECTURE.md`, "How a release
 reaches Production", describes the sequence and its checks; this file is how to
 set it up and operate it.
+
+## Terms
+
+| Term | Meaning |
+| ---- | ------- |
+| Production       | The Vercel environment `main` deploys to, against the production Neon project. Not "staging": there is none. Its data is disposable until the MVP ships. Never alone the name of a deployment: say Production deployment or Current Production. ADR-0024. |
+| Preview          | A Vercel deployment for checking a selected commit, including one on `main`, against the one shared preview Neon project, which only `main` migrates. Best effort: never smoke-run and read by no gate, so one that needs an unmerged migration may fail at runtime. ADR-0024. |
+| Production deployment | An artifact Vercel built for a `main` commit with the Production environment's configuration. It exists; it receives traffic only once promoted. ADR-0024. |
+| Current Production | The Production deployment the production domains route to, and so the one receiving production traffic. It changes only by Promotion or a rollback. ADR-0024. |
+| Promotion        | Assigning the production domains to a Production deployment, which makes it Current Production. Automatic once its Deployment Checks pass; after a rollback of Current Production it is done by hand. ADR-0024. |
+| Force Promote    | Vercel's control for promoting a Production deployment past pending or failed Deployment Checks. Prohibited while a migration is pending or failed; allowed only as the emergency roll-forward in `docs/DEPLOYMENT.md`. ADR-0024. |
+| Deployment Check | A check Vercel requires on a Production deployment's commit before Promotion. A Vercel setting, seen by no gate here; `docs/ARCHITECTURE.md`, "How a release reaches Production", lists them. ADR-0024. |
+| Deployment identity | Which Production deployment answers: its Vercel deployment id, the commit it was built from and its own fixed URL, as the deployment reports them itself. A Smoke run that cannot establish it fails rather than guessing. ADR-0024. |
+| Smoke run        | The Smoke-tagged specs against a deployed URL, at one of three seams: Current Production after a migration, a candidate Production deployment before Promotion, and Current Production after it. Each runs the specs of the commit the deployment it tests was built from, never a newer one, so a deployment is never held to a requirement it was not built to meet. Not a merge gate; that is `E2E build`. ADR-0006, ADR-0024. |
+| Smoke tag        | `{ tag: '@smoke' }` on a spec, the allowlist the Smoke run filters by. Only a read may carry it: an untagged spec never runs against Production. |
+| Smoke User       | The User the Smoke run reads Production as. It has no Identity, owns a fixed set of Entries, and its one Session is the `SMOKE_SESSION_TOKEN` secret. ADR-0021. |
+| Operational event | One outcome of a release in CI, such as a Production migration applied, a Promotion completed or a failed Deployment Check, sent to the Owner in Discord as one compact message with a link to the run. Best-effort: GitHub Actions stays the authoritative record. Never raised by the app. |
+| Alert            | An Operational event of severity `alert`: one that needs the Owner to act, such as a failed Production migration, a failed smoke run or a failed Deployment Check. Sent to `#alerts`; every other Operational event is informational. |
 
 ## Connecting Vercel
 
