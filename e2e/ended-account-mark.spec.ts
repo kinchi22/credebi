@@ -18,9 +18,9 @@ import { colourOf } from './colour';
 import { endedButton, endedButtons, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
 import { expectOpensByHover, expectTogglesByKeys, expectTogglesByTap } from './help-tip';
 import { chooseLanguageAtSettings, type Language } from './language';
-import { holdServerActions } from './routes';
+import { holdServerActions, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { expectNoSidewaysScroll, expectWithinPhone, PHONE } from './viewport';
+import { expectNoSidewaysScroll, expectWithinPhone, PHONE, waitFrames } from './viewport';
 
 async function addEnded(page: Page, name: string, group?: string): Promise<{ start: string; end: string }> {
   const start = await dayInBrowser(page, -30);
@@ -159,6 +159,7 @@ test('does not open the period on focus alone', async ({ page }) => {
 
   await tip.focus();
   await expect(tip).toBeFocused();
+  await waitFrames(page, 3);
   await expect(shown).toBeHidden();
   await expect(tip).toHaveAttribute('aria-expanded', 'false');
 });
@@ -200,7 +201,7 @@ test('disables the button while a move is being saved, and enables it once it is
   const tip = endedButton(accountType(page, 'Assets'), 'Old wallet');
   await expect(tip).toBeEnabled();
 
-  const saving = await holdServerActions(page, '/settings');
+  const saving = await holdServerActions(page, SETTINGS_PATH);
   try {
     await drag(page, grip(liabilities, 'Wallet'), grip(liabilities, 'Credit card payable'));
     await expect(accountsSection(page)).toHaveAttribute('aria-busy', 'true');

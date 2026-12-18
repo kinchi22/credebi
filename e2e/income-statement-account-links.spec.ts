@@ -26,7 +26,6 @@ async function signInWithDirectAndGroupedAccounts(page: Page): Promise<void> {
 const headingOf = (page: Page, [table, account]: Case): Locator =>
   reportRow(statementTable(page, table), account).getByRole('rowheader');
 
-
 test('shows an Account link at rest in the colour of its row heading with no underline, for an Account directly under its Account type and one inside an Account group', async ({ page }) => {
   test.slow();
   await signInWithDirectAndGroupedAccounts(page);
