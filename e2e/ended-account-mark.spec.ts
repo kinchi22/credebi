@@ -15,12 +15,12 @@ import {
 } from './accounts';
 import { closeDialog } from './dialog';
 import { colourOf } from './colour';
-import { endedButton, endedButtons, expectPeriodFillsPanel, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
+import { endedButton, endedButtons, expectEvenSpaceAroundDays, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
 import { expectOpensByHover, expectTogglesByKeys, expectTogglesByTap } from './help-tip';
 import { chooseLanguageAtSettings, type Language } from './language';
 import { holdServerActions, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { expectNoSidewaysScroll, expectWithinPhone, PHONE, waitFrames } from './viewport';
+import { expectNoSidewaysScroll, expectWithinPhone, PHONE, waitFrames, WIDE } from './viewport';
 
 async function addEnded(page: Page, name: string, group?: string): Promise<{ start: string; end: string }> {
   const start = await dayInBrowser(page, -30);
@@ -191,19 +191,13 @@ test('keeps the button and the open period within the screen at 390px, with a lo
   await expectNoSidewaysScroll(page);
 });
 
-for (const [width, size] of [
-  [1280, { width: 1280, height: 720 }],
-  [390, PHONE],
-] as const) {
-  test(`keeps the open period as wide as its days, on one line, at ${String(width)}px`, async ({ page }) => {
-    await signIn(page);
-    const { start, end } = await addEnded(page, 'Old wallet');
+for (const size of [WIDE, PHONE]) {
+  test(`keeps the open period as wide as its days, on one line, at ${String(size.width)}px`, async ({ page }) => {
     await page.setViewportSize(size);
-    const assets = await showEnded(page);
-    await endedButton(assets, 'Old wallet').click();
-    const shown = periodPanel(page, 'Old wallet', start, end);
+    const { tip, shown } = await endedWalletTip(page);
+    await tip.click();
     await expect(shown).toBeVisible();
-    await expectPeriodFillsPanel(shown);
+    await expectEvenSpaceAroundDays(shown);
   });
 }
 
