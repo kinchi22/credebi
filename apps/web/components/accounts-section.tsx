@@ -16,7 +16,7 @@ import {
   type DomainErrorCode,
   type MoveChartNodeInput,
 } from '@repo/contracts';
-import { ArchiveBoxIcon, PANEL, PencilIcon, TrashIcon } from '@repo/ui';
+import { ArchiveBoxIcon, PANEL, PencilIcon, PlusIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useOptimistic, useState, useTransition, type ReactNode } from 'react';
 import {
@@ -54,6 +54,7 @@ type OpenDelete = (target: DeleteAccountTarget, opener: HTMLElement) => void;
 
 type RowActions = {
   readonly held: boolean;
+  readonly onAdd?: { readonly groupName: string; readonly open: (opener: HTMLElement) => void };
   readonly onEdit: (opener: HTMLElement) => void;
   readonly onDelete: (opener: HTMLElement) => void;
 };
@@ -65,10 +66,23 @@ const BAND_BUTTON = 'text-accent-text-hover hover:underline';
 
 const UNMOVED: ChartChange = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
 
-function RowButtons({ held, onEdit, onDelete }: RowActions): ReactNode {
+function RowButtons({ held, onAdd, onEdit, onDelete }: RowActions): ReactNode {
   const t = useTranslations();
   return (
     <>
+      {onAdd === undefined ? null : (
+        <button
+          type="button"
+          disabled={held}
+          aria-label={t('accountsSection.addAccountTo', { name: onAdd.groupName })}
+          onClick={(event) => {
+            onAdd.open(event.currentTarget);
+          }}
+          className={ROW_ICON_BUTTON}
+        >
+          <PlusIcon />
+        </button>
+      )}
       <button
         type="button"
         disabled={held}
@@ -331,6 +345,20 @@ function TypeList({
             group={node.group}
             held={held}
             shownIds={shownAccounts(node.accounts, rows).map((account) => account.id)}
+            onAdd={{
+              groupName: node.group.name,
+              open: (opener) => {
+                open(
+                  {
+                    kind: 'account',
+                    accountType,
+                    editing: undefined,
+                    initialGroupId: node.group.id,
+                  },
+                  opener,
+                );
+              },
+            }}
             onEdit={(opener) => {
               open({ kind: 'group', accountType, editing: node.group }, opener);
             }}

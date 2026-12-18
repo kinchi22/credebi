@@ -53,6 +53,7 @@ export type AccountDialogTarget =
       readonly kind: 'account';
       readonly accountType: AccountType;
       readonly editing: AccountOutput | undefined;
+      readonly initialGroupId?: string;
     }
   | {
       readonly kind: 'group';
@@ -242,8 +243,9 @@ function AccountForm({
   };
 
   const account = target.kind === 'account' ? target.editing : undefined;
+  const initialGroupId = target.kind === 'account' ? target.initialGroupId : undefined;
   const accountDefaults: AccountDefaults = kept.fields ?? {
-    groupId: account?.groupId ?? '',
+    groupId: account?.groupId ?? initialGroupId ?? '',
     activeFrom: account?.activeFrom ?? today,
     activeUntil: account?.activeUntil ?? '',
   };

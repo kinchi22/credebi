@@ -343,6 +343,7 @@ export const ko = {
     showEnded: '종료된 계정 표시',
     addAccount: '계정 추가',
     addAccountText: '+ 계정',
+    addAccountTo: '{name}에 계정 추가',
     addGroup: '그룹 추가',
     addGroupText: '+ 그룹',
     edit: '수정',
