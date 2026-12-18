@@ -206,3 +206,21 @@ describe('verify', () => {
     ]);
   });
 });
+
+describe('a Ready that does not hold', () => {
+  it('stops the run with the failure and leaves later Tasks unset', () => {
+    const memory = memoryTracker(100, 200);
+    const holds = memory.tracker.setReady;
+    const failing: Tracker = {
+      ...memory.tracker,
+      setReady: (issue) => {
+        if (issue === 201) throw new Error('#201 was set to Ready, but the board shows Backlog.');
+        holds(issue);
+      },
+    };
+
+    expect(() => publish(CHAIN, failing)).toThrow('#201 was set to Ready, but the board shows Backlog.');
+    expect(memory.statuses.get(200)).toBe('Ready');
+    expect(memory.statuses.has(202)).toBe(false);
+  });
+});

@@ -69,6 +69,14 @@ export type GhDeps = {
   readonly gh: GhRunner;
 };
 
+export type StatusDeps = GhDeps & {
+  readonly sleep: (milliseconds: number) => void;
+};
+
+const POLL_INTERVAL_MS = 500;
+const POLLS_AWAITING_AUTOMATION = 10;
+const POLLS_CONFIRMING_HOLD = 10;
+
 export function isStatusName(value: string): value is StatusName {
   return Object.hasOwn(STATUS_OPTIONS, value);
 }
@@ -135,14 +143,33 @@ function requireReadyFields(issue: number, deps: GhDeps): void {
   }
 }
 
-export function setStatus(issue: number, status: StatusName, deps: GhDeps): void {
+function awaitAutomatedStatus(issue: number, deps: StatusDeps): void {
+  for (let poll = 0; poll < POLLS_AWAITING_AUTOMATION; poll++) {
+    if (readStatus(issue, deps) !== undefined) return;
+    deps.sleep(POLL_INTERVAL_MS);
+  }
+}
+
+function confirmStatusHolds(issue: number, status: StatusName, deps: StatusDeps): void {
+  for (let poll = 0; poll < POLLS_CONFIRMING_HOLD; poll++) {
+    const found = readStatus(issue, deps);
+    if (found !== status) {
+      throw new Error(`#${String(issue)} was set to ${status}, but the board shows ${found ?? 'not on the board'}.`);
+    }
+    deps.sleep(POLL_INTERVAL_MS);
+  }
+}
+
+export function setStatus(issue: number, status: StatusName, deps: StatusDeps): void {
   const env = boardEnv(deps.env);
   if (status === 'Ready') requireReadyFields(issue, deps);
+  const hadStatus = readStatus(issue, deps) !== undefined;
   const url = `https://github.com/${PROJECT.owner}/${PROJECT.repository}/issues/${String(issue)}`;
   const item = deps.gh(
     ['project', 'item-add', PROJECT.number, '--owner', PROJECT.owner, '--url', url, '--format', 'json', '--jq', '.id'],
     env,
   );
+  if (!hadStatus) awaitAutomatedStatus(issue, deps);
   deps.gh(
     [
       'project',
@@ -158,6 +185,7 @@ export function setStatus(issue: number, status: StatusName, deps: GhDeps): void
     ],
     env,
   );
+  confirmStatusHolds(issue, status, deps);
 }
 
 function issueNodeId(issue: number, deps: GhDeps): string {
@@ -261,7 +289,15 @@ export function setPriority(issue: number, priority: string, deps: GhDeps): void
   setField(issue, PRIORITY_FIELD, PRIORITY_OPTIONS[priority], deps);
 }
 
-export const processGh: GhDeps = { env: process.env, gh: runGh };
+const sleepSignal = new Int32Array(new SharedArrayBuffer(4));
+
+export const processGh: StatusDeps = {
+  env: process.env,
+  gh: runGh,
+  sleep: (milliseconds) => {
+    Atomics.wait(sleepSignal, 0, 0, milliseconds);
+  },
+};
 
 function usage(): never {
   console.error(`Usage: node tools/tracker.ts status <issue>\n       node tools/tracker.ts set <issue> <${STATUS_NAMES.join(' | ')}>\n       node tools/tracker.ts show <issue>\n       node tools/tracker.ts set-type <issue> <${ISSUE_TYPE_NAMES.join(' | ')}>\n       node tools/tracker.ts set-kind <issue> <${KIND_NAMES.join(' | ')}>\n       node tools/tracker.ts set-priority <issue> <${PRIORITY_NAMES.join(' | ')}>`);

@@ -26,6 +26,69 @@ function fakeGh(outputs: readonly string[] = []) {
   return { gh, calls };
 }
 
+const OPTION_NAMES: Readonly<Record<string, StatusName>> = {
+  f75ad846: 'Backlog',
+  '412e474e': 'Ready',
+  '47fc9ee4': 'In Progress',
+  '02ce40ea': 'In Review',
+  '98236657': 'Done',
+};
+
+type Board = {
+  status: string | undefined;
+  reads: number;
+  edits: number;
+  slept: number;
+  onAdd: (board: Board) => void;
+  onEdit: (board: Board, status: StatusName) => void;
+  onRead: (board: Board) => void;
+};
+
+const taskClassification = JSON.stringify({
+  data: { repository: { issue: { issueType: { name: 'Task' }, issueFieldValues: { nodes: [] } } } },
+});
+
+function fakeBoard(overrides: Partial<Board> = {}) {
+  const board: Board = {
+    status: undefined,
+    reads: 0,
+    edits: 0,
+    slept: 0,
+    onAdd: () => undefined,
+    onEdit: (state, status) => {
+      state.status = status;
+    },
+    onRead: () => undefined,
+    ...overrides,
+  };
+  const calls: Call[] = [];
+  const gh = (args: readonly string[], env: GhEnv): string => {
+    calls.push({ args, env });
+    if (args[0] === 'project' && args[1] === 'item-add') {
+      board.onAdd(board);
+      return 'PVTI_item';
+    }
+    if (args[0] === 'project' && args[1] === 'item-edit') {
+      board.edits += 1;
+      const option = args[args.indexOf('--single-select-option-id') + 1] ?? '';
+      board.onEdit(board, OPTION_NAMES[option] ?? 'Backlog');
+      return '';
+    }
+    if (queryOf(args).includes('projectItems')) {
+      board.reads += 1;
+      board.onRead(board);
+      return board.status ?? '';
+    }
+    return taskClassification;
+  };
+  const sleep = (): void => {
+    board.slept += 1;
+  };
+  return { board, calls, deps: { env: { BOARD_TOKEN: 'board' }, gh, sleep }, gh, sleep };
+}
+
+const noSleep = (): void => undefined;
+
 const missingMessage = /BOARD_TOKEN.*project.*read:org/;
 
 describe('board token', () => {
@@ -44,7 +107,7 @@ describe('board token', () => {
       expect(() => readStatus(7, { env: { ...env, GH_TOKEN: 'app' }, gh: read.gh })).toThrow(missingMessage);
       expect(read.calls).toEqual([]);
       const write = fakeGh();
-      expect(() => { setStatus(7, 'Ready', { env, gh: write.gh }); }).toThrow(missingMessage);
+      expect(() => { setStatus(7, 'Ready', { env, gh: write.gh, sleep: noSleep }); }).toThrow(missingMessage);
       expect(write.calls).toEqual([]);
     },
   );
@@ -53,7 +116,7 @@ describe('board token', () => {
     const gh = (): string => {
       throw new Error('unknown owner type');
     };
-    expect(() => { setStatus(7, 'Ready', { env: { BOARD_TOKEN: 'board' }, gh }); }).toThrow('unknown owner type');
+    expect(() => { setStatus(7, 'Ready', { env: { BOARD_TOKEN: 'board' }, gh, sleep: noSleep }); }).toThrow('unknown owner type');
   });
 });
 
@@ -71,22 +134,20 @@ describe('reading a Status', () => {
 });
 
 describe('setting a Status', () => {
-  const taskAnswer = JSON.stringify({ data: { repository: { issue: { issueType: { name: 'Task' }, issueFieldValues: { nodes: [] } } } } });
-  const outputsFor = (status: StatusName): readonly string[] => (status === 'Ready' ? [taskAnswer, 'PVTI_item'] : ['PVTI_item']);
   const optionOf = (status: StatusName): string | undefined => {
-    const { gh, calls } = fakeGh(outputsFor(status));
-    setStatus(7, status, { env: { BOARD_TOKEN: 'board' }, gh });
-    const edit = calls.at(-1)?.args ?? [];
+    const { deps, calls } = fakeBoard({ status: 'Backlog' });
+    setStatus(7, status, deps);
+    const edit = calls.find((call) => call.args[1] === 'item-edit')?.args ?? [];
     return edit[edit.indexOf('--single-select-option-id') + 1];
   };
 
   it('adds the issue to the board then edits the item it returned', () => {
-    const { gh, calls } = fakeGh(['PVTI_item']);
-    setStatus(7, 'Done', { env: { BOARD_TOKEN: 'board' }, gh });
-    expect(calls[0]?.args).toContain('https://github.com/kinchi22/credebi/issues/7');
-    expect(calls[0]?.args.slice(0, 2)).toEqual(['project', 'item-add']);
-    expect(calls[1]?.args.slice(0, 2)).toEqual(['project', 'item-edit']);
-    expect(calls[1]?.args[calls[1].args.indexOf('--id') + 1]).toBe('PVTI_item');
+    const { deps, calls } = fakeBoard({ status: 'Backlog' });
+    setStatus(7, 'Done', deps);
+    const add = calls.find((call) => call.args[1] === 'item-add');
+    const edit = calls.find((call) => call.args[1] === 'item-edit');
+    expect(add?.args).toContain('https://github.com/kinchi22/credebi/issues/7');
+    expect(edit?.args[edit.args.indexOf('--id') + 1]).toBe('PVTI_item');
     expect(calls.every((call) => call.env['GH_TOKEN'] === 'board')).toBe(true);
   });
 
@@ -96,6 +157,95 @@ describe('setting a Status', () => {
     expect(new Set(options).size).toBe(5);
     expect(optionOf('Ready')).toBe('412e474e');
     expect(optionOf('Done')).toBe('98236657');
+  });
+
+  it('keeps the Status of a card already on the board, without waiting for the automation', () => {
+    const { board, deps } = fakeBoard({ status: 'Backlog' });
+    setStatus(7, 'In Progress', deps);
+    expect(board.status).toBe('In Progress');
+    expect(board.edits).toBe(1);
+  });
+
+  it('waits for the automation to give a card with no Status its Backlog, then sets the Status asked for', () => {
+    const { board, deps } = fakeBoard({
+      onRead: (state) => {
+        if (state.reads === 4 && state.status === undefined) state.status = 'Backlog';
+      },
+    });
+    setStatus(7, 'In Progress', deps);
+    expect(board.status).toBe('In Progress');
+    expect(board.edits).toBe(1);
+  });
+
+  it('ends with the Status asked for on an issue the call adds to the board', () => {
+    const { board, deps } = fakeBoard({
+      onAdd: (state) => {
+        state.onRead = (inner) => {
+          if (inner.status === undefined) inner.status = 'Backlog';
+        };
+      },
+    });
+    setStatus(7, 'In Review', deps);
+    expect(board.status).toBe('In Review');
+  });
+
+  it('sets the Status anyway when none appears within the wait, and then confirms it', () => {
+    const { board, deps } = fakeBoard();
+    setStatus(7, 'Ready', deps);
+    expect(board.status).toBe('Ready');
+    expect(board.edits).toBe(1);
+    expect(board.slept).toBeGreaterThan(5);
+  });
+
+  it('stops waiting for a Status that never appears after a bounded number of reads', () => {
+    const { board, deps } = fakeBoard({ onEdit: () => undefined });
+    expect(() => { setStatus(7, 'Ready', deps); }).toThrow();
+    expect(board.slept).toBeLessThan(40);
+  });
+
+  it('confirms the Status over about five seconds of reads', () => {
+    const { board, deps } = fakeBoard({ status: 'Backlog' });
+    const sleeps: number[] = [];
+    setStatus(7, 'Done', { ...deps, sleep: (ms) => { sleeps.push(ms); } });
+    expect(board.status).toBe('Done');
+    expect(sleeps.reduce((sum, ms) => sum + ms, 0)).toBe(5000);
+    expect(board.reads).toBe(11);
+  });
+
+  it('fails naming the issue, the Status asked for and the one found when a read differs', () => {
+    const { deps } = fakeBoard({
+      status: 'Backlog',
+      onEdit: (state) => {
+        state.onRead = (inner) => {
+          if (inner.reads >= 4) inner.status = 'Backlog';
+        };
+        state.status = 'In Progress';
+      },
+    });
+    expect(() => { setStatus(7, 'In Progress', deps); }).toThrow(
+      '#7 was set to In Progress, but the board shows Backlog.',
+    );
+  });
+
+  it('fails when the card has left the board', () => {
+    const { deps } = fakeBoard({
+      status: 'Backlog',
+      onEdit: (state) => {
+        state.status = undefined;
+      },
+    });
+    expect(() => { setStatus(7, 'Done', deps); }).toThrow('#7 was set to Done, but the board shows not on the board.');
+  });
+
+  it('does not set a Status that did not hold a second time', () => {
+    const { board, deps } = fakeBoard({
+      status: 'Backlog',
+      onEdit: (state) => {
+        state.status = 'Backlog';
+      },
+    });
+    expect(() => { setStatus(7, 'In Progress', deps); }).toThrow();
+    expect(board.edits).toBe(1);
   });
 });
 
@@ -271,9 +421,16 @@ describe('setting a Priority', () => {
 
 describe('setting Ready', () => {
   const ready = (type: string | null, values: readonly (object | null)[]) => {
-    const fake = fakeGh([answer(type, values), 'PVTI_item']);
+    const fake = fakeBoard({ status: 'Backlog' });
+    const gh = (args: readonly string[], env: GhEnv): string => {
+      if (args[0] === 'api' && queryOf(args).includes('issueType')) {
+        fake.calls.push({ args, env });
+        return answer(type, values);
+      }
+      return fake.gh(args, env);
+    };
     const run = (): void => {
-      setStatus(7, 'Ready', { env: appEnv, gh: fake.gh });
+      setStatus(7, 'Ready', { env: appEnv, gh, sleep: noSleep });
     };
     return { ...fake, run };
   };
@@ -291,9 +448,9 @@ describe('setting Ready', () => {
   });
 
   it('sets a Feature that has Kind and Priority', () => {
-    const { run, calls } = ready('Feature', all);
+    const { run, board } = ready('Feature', all);
     run();
-    expect(calls.at(-1)?.args.slice(0, 2)).toEqual(['project', 'item-edit']);
+    expect(board.status).toBe('Ready');
   });
 
   it('refuses a Bug without a Priority and sets nothing', () => {
@@ -317,13 +474,12 @@ describe('setting Ready', () => {
   it('reads the issue with the environment token and writes the board with the board token', () => {
     const { run, calls } = ready('Task', []);
     run();
-    expect(calls.map((call) => [call.args[0], call.env['GH_TOKEN']])).toEqual([
-      ['api', 'app'],
-      ['project', 'board'],
-      ['project', 'board'],
+    const writes = calls.filter((call) => call.args[0] === 'project');
+    expect(calls[0]?.env['GH_TOKEN']).toBe('app');
+    expect(writes.map((call) => [call.args[1], call.env['GH_TOKEN']])).toEqual([
+      ['item-add', 'board'],
+      ['item-edit', 'board'],
     ]);
-    expect(calls[1]?.args[1]).toBe('item-add');
-    expect(calls[2]?.args[1]).toBe('item-edit');
   });
 
   it('refuses an issue with no Issue Type, naming the missing Type, and sets nothing', () => {
@@ -332,7 +488,7 @@ describe('setting Ready', () => {
     expect(added(calls)).toBe(false);
   });
 
-  it('refuses an Issue Type the tool does not know and sets nothing', () => {
+  it('refuses an issue type the tool does not know and sets nothing', () => {
     const { run, calls } = ready('Epic', []);
     expect(run).toThrow('#7 cannot be Ready: Issue Type Epic is not one of Task, Bug, Feature.');
     expect(added(calls)).toBe(false);
@@ -340,9 +496,9 @@ describe('setting Ready', () => {
 
   it('does not read the issue for any other Status', () => {
     for (const status of STATUS_NAMES.filter((name) => name !== 'Ready')) {
-      const { gh, calls } = fakeGh(['PVTI_item']);
-      setStatus(7, status, { env: appEnv, gh });
-      expect(calls.map((call) => call.args[0])).toEqual(['project', 'project']);
+      const { deps, calls } = fakeBoard({ status: 'Backlog' });
+      setStatus(7, status, { ...deps, env: appEnv });
+      expect(calls.some((call) => queryOf(call.args).includes('issueType'))).toBe(false);
     }
   });
 });

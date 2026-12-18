@@ -89,6 +89,23 @@ nothing. When a field is unset the tool names the issue and every missing field,
 and sets nothing. Other Status values are not checked. A card moved by hand on
 the board is not checked either.
 
+`node tools/tracker.ts set` reads the Status back for about 5 seconds after
+setting it. When a read differs it exits 1, naming the issue, the Status asked
+for and the one found, and it does not set it again: that cannot win against
+whatever moved it, and could overwrite a change made by someone else. A card
+with no Status yet, because it is not on the board or its Backlog has not
+landed, waits for a bounded time for the project's automation to give it one
+before the Status is set. `node tools/publish-tasks.ts` sets Ready through the
+same path, so it takes about 5 seconds more for each issue it sets Ready, and a
+Ready that does not hold stops the run; a rerun finishes it.
+
+The project's "Sync with issue status" setting stays off. With it on, a card
+moved to In Progress or In Review, which match a GitHub issue status, is moved
+back to the issue's own status, Backlog, within about two seconds; and
+assigning a person or linking a pull request can move a card too. The API does
+not expose the setting, so no gate can check it. The project's "on add"
+automation stays on: it is what puts a new issue in Backlog.
+
 An issue closes when the pull request carrying `Closes #<n>` merges. GitHub does
 that for a pull request into `main` alone; for one into `milestone/**`,
 `.github/workflows/close-milestone-issues.yml` does it.
