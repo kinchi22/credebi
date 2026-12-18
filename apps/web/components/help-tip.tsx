@@ -17,18 +17,21 @@ import {
 
 const HELP_TIP_ROW = 'relative flex min-w-0 items-center gap-1';
 
-type HelpTipProps = {
-  readonly message: string;
+type PanelIconButtonProps = {
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly disabled?: boolean;
+  readonly className?: string;
+  readonly fitsContent?: boolean;
   readonly children: ReactNode;
 };
 
-export function HelpTip({ message, children }: HelpTipProps): ReactNode {
-  const t = useTranslations();
+export function PanelIconButton({ label, icon, disabled = false, className = '', fitsContent = false, children }: PanelIconButtonProps): ReactNode {
   const [state, setState] = useState<HelpTipState>('closed');
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLSpanElement>(null);
-  const open = isHelpTipOpen(state);
+  const open = isHelpTipOpen(state) && !disabled;
 
   useLayoutEffect(() => {
     const shown = panel.current;
@@ -84,9 +87,9 @@ export function HelpTip({ message, children }: HelpTipProps): ReactNode {
   return (
     <span
       ref={root}
-      className="inline-flex shrink-0"
+      className={`inline-flex shrink-0 ${className}`}
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') apply('enter');
+        if (event.pointerType === 'mouse' && !disabled) apply('enter');
       }}
       onPointerLeave={(event) => {
         if (event.pointerType === 'mouse') apply('leave');
@@ -95,20 +98,21 @@ export function HelpTip({ message, children }: HelpTipProps): ReactNode {
       <button
         ref={button}
         type="button"
-        aria-label={t('helpTip.about', { subject: message })}
+        disabled={disabled}
+        aria-label={label}
         aria-expanded={open}
         onClick={() => {
           apply('toggle');
         }}
         className={`size-6 ${BARE_ICON_BUTTON}`}
       >
-        <HelpIcon />
+        {icon}
       </button>
       <span role="status">
         {open ? (
           <span
             ref={panel}
-            className="absolute top-full left-0 z-10 block w-64 pt-1"
+            className={`absolute top-full left-0 z-10 block ${fitsContent ? 'w-max' : 'w-64'} pt-1`}
           >
             <span
               className={`block rounded-control border border-border bg-surface px-3 py-2 shadow-lift font-normal text-text ${typeClasses['body-dense']}`}
@@ -119,6 +123,20 @@ export function HelpTip({ message, children }: HelpTipProps): ReactNode {
         ) : null}
       </span>
     </span>
+  );
+}
+
+type HelpTipProps = {
+  readonly message: string;
+  readonly children: ReactNode;
+};
+
+export function HelpTip({ message, children }: HelpTipProps): ReactNode {
+  const t = useTranslations();
+  return (
+    <PanelIconButton label={t('helpTip.about', { subject: message })} icon={<HelpIcon />}>
+      {children}
+    </PanelIconButton>
   );
 }
 
