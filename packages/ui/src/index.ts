@@ -27,6 +27,7 @@ export {
   MenuIcon,
   PencilIcon,
   PieIcon,
+  PlusIcon,
   ReceiptIcon,
   RisingLineIcon,
   SearchIcon,
