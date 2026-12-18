@@ -17,19 +17,20 @@ import {
 
 const HELP_TIP_ROW = 'relative flex min-w-0 items-center gap-1';
 
-type TipProps = {
+type PanelIconButtonProps = {
   readonly label: string;
   readonly icon: ReactNode;
   readonly disabled?: boolean;
+  readonly className?: string;
   readonly children: ReactNode;
 };
 
-export function Tip({ label, icon, disabled = false, children }: TipProps): ReactNode {
+export function PanelIconButton({ label, icon, disabled = false, className = '', children }: PanelIconButtonProps): ReactNode {
   const [state, setState] = useState<HelpTipState>('closed');
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLSpanElement>(null);
-  const open = isHelpTipOpen(state);
+  const open = isHelpTipOpen(state) && !disabled;
 
   useLayoutEffect(() => {
     const shown = panel.current;
@@ -85,9 +86,9 @@ export function Tip({ label, icon, disabled = false, children }: TipProps): Reac
   return (
     <span
       ref={root}
-      className="inline-flex shrink-0"
+      className={`inline-flex shrink-0 ${className}`}
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') apply('enter');
+        if (event.pointerType === 'mouse' && !disabled) apply('enter');
       }}
       onPointerLeave={(event) => {
         if (event.pointerType === 'mouse') apply('leave');
@@ -132,9 +133,9 @@ type HelpTipProps = {
 export function HelpTip({ message, children }: HelpTipProps): ReactNode {
   const t = useTranslations();
   return (
-    <Tip label={t('helpTip.about', { subject: message })} icon={<HelpIcon />}>
+    <PanelIconButton label={t('helpTip.about', { subject: message })} icon={<HelpIcon />}>
       {children}
-    </Tip>
+    </PanelIconButton>
   );
 }
 

@@ -25,7 +25,7 @@ import {
   type ChartChange,
   type AccountDialogTarget,
 } from './account-dialog';
-import { Tip } from './help-tip';
+import { PanelIconButton } from './help-tip';
 import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
 import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading } from './chart-drag';
 import { useBrowserToday } from './use-browser-today';
@@ -112,7 +112,8 @@ function AccountRow({
   readonly branch: Branch | undefined;
 }): ReactNode {
   const t = useTranslations();
-  const ended = today !== undefined && hasEndedBy(account, today);
+  const endDay = today !== undefined && hasEndedBy(account, today) ? account.activeUntil : null;
+  const ended = endDay !== null;
   return (
     <ChartRow
       node={{ kind: 'account', id: account.id }}
@@ -128,16 +129,27 @@ function AccountRow({
               <span className="relative wrap-anywhere">
                 <span className={ended ? 'text-text-muted' : undefined}>{account.name}</span>
                 {ended ? (
-                  <Tip
+                  <PanelIconButton
                     label={t('accountsSection.ended', { name: account.name })}
                     icon={<ArchiveBoxIcon />}
                     disabled={actions.held}
+                    className="-my-1 align-middle"
                   >
-                    {t('accountsSection.endedPeriod', {
+                    {t.rich('accountsSection.endedPeriod', {
                       start: account.activeFrom,
-                      end: account.activeUntil ?? '',
+                      end: endDay,
+                      first: (chunks) => (
+                        <time dateTime={account.activeFrom} className={typeClasses.date}>
+                          {chunks}
+                        </time>
+                      ),
+                      last: (chunks) => (
+                        <time dateTime={endDay} className={typeClasses.date}>
+                          {chunks}
+                        </time>
+                      ),
                     })}
-                  </Tip>
+                  </PanelIconButton>
                 ) : null}
                 {startsLater(account, today) ? (
                   <span className={`ml-2 ${typeClasses.date} text-text-muted`}>

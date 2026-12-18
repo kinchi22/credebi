@@ -340,7 +340,7 @@ export const ja = {
   accountsSection: {
     title: '勘定科目',
     ended: '終了した勘定科目、{name}',
-    endedPeriod: '{start} ~ {end}',
+    endedPeriod: '<first>{start}</first> ~ <last>{end}</last>',
     showEnded: '終了した勘定科目を表示',
     addAccount: '勘定科目を追加',
     addAccountText: '+ 勘定科目',
