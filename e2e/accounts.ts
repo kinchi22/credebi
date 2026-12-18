@@ -110,6 +110,45 @@ export async function openAdd(page: Page, type: AccountType, kind: Kind): Promis
   return dialog;
 }
 
+export const addToGroupButton = (
+  page: Page,
+  type: AccountType,
+  group: string,
+  shown: Language = 'en',
+): Locator => button(accountType(page, type, shown), textIn(shown).addTo(group));
+
+export async function openAddToGroup(page: Page, type: AccountType, group: string): Promise<Locator> {
+  await addToGroupButton(page, type, group).click();
+  const dialog = addDialog(page, 'account');
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export async function holdServerActions(page: Page): Promise<{
+  readonly held: () => number;
+  readonly release: () => void;
+}> {
+  let release: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route(
+    (url) => url.pathname === '/settings',
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST' || (await request.headerValue('next-action')) === null) {
+        await route.fallback();
+        return;
+      }
+      held += 1;
+      await released;
+      await route.continue();
+    },
+  );
+  return { held: () => held, release: () => release?.() };
+}
+
 export async function pressSave(dialog: Locator): Promise<void> {
   await button(dialog, 'Save').click();
 }
