@@ -15,7 +15,7 @@ import {
 } from './accounts';
 import { closeDialog } from './dialog';
 import { colourOf } from './colour';
-import { endedButton, endedButtons, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
+import { endedButton, endedButtons, expectPeriodFillsPanel, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
 import { expectOpensByHover, expectTogglesByKeys, expectTogglesByTap } from './help-tip';
 import { chooseLanguageAtSettings, type Language } from './language';
 import { holdServerActions, SETTINGS_PATH } from './routes';
@@ -190,6 +190,22 @@ test('keeps the button and the open period within the screen at 390px, with a lo
   await expectWithinPhone(page, shown);
   await expectNoSidewaysScroll(page);
 });
+
+for (const [width, size] of [
+  [1280, { width: 1280, height: 720 }],
+  [390, PHONE],
+] as const) {
+  test(`keeps the open period as wide as its days, on one line, at ${String(width)}px`, async ({ page }) => {
+    await signIn(page);
+    const { start, end } = await addEnded(page, 'Old wallet');
+    await page.setViewportSize(size);
+    const assets = await showEnded(page);
+    await endedButton(assets, 'Old wallet').click();
+    const shown = periodPanel(page, 'Old wallet', start, end);
+    await expect(shown).toBeVisible();
+    await expectPeriodFillsPanel(shown);
+  });
+}
 
 test('disables the button while a move is being saved, and enables it once it is saved', async ({ page }) => {
   await signIn(page);
