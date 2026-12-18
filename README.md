@@ -127,13 +127,14 @@ step's tail and the path of its full log; every step's output is under
 and `pnpm verify:gates:mutation`, which CI's required `Mutation testing` job
 still runs, except on a Markdown-only pull request (`docs/agents/harnesses.md`).
 
-`pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate and blocks nothing: it
-prints the advisory Change score of local work, committed or not, against the
+`pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate, but it gives
+the verdict CI's `Mutation testing` job gives (ADR-0042): it
+prints the Change score of local work, committed or not, against the
 merge base with `origin/main` (or `<ref>`), running Stryker over the changed
 files only and writing `reports/mutation-changed/`. Stryker's own output goes to
 `reports/mutation-changed/stryker.log`, not the console; the summary names that
-file when Stryker ran, and a failed run prints the log's tail. It exits non-zero only when
-the run is incomplete or fails, never on a score. `--file <path>`, repeatable
+file when Stryker ran, and a failed run prints the log's tail. It exits non-zero when
+the run is incomplete or fails, or the verdict fails; a low File score fails nothing. `--file <path>`, repeatable
 and never with `--base`, measures the named source files whole and prints their
 File score instead, for a change to tests alone. ADR-0033.
 

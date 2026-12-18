@@ -166,16 +166,18 @@ jobs:
       # the annotations go, never reaches the log anyway.
       - name: 5. test:mutation
         run: env -u GITHUB_STEP_SUMMARY pnpm test:mutation
-      # ADR-0033, ADR-0034. The Change score, beside the whole-surface score, in
-      # the job summary and the artifact, then the Module score of every Module.
-      # On a push to main it reports the whole table, with no diff to read.
-      # Advisory: a low score passes, and so does a stale or expired
-      # tolerated-mutant entry. Only the reporter itself failing, or an invalid
-      # tolerated-mutant register, fails this step, and so does failing to reach
-      # the API for the Baseline of a pull request. On a push to main that
-      # failure is stated as no Baseline and the step passes. It runs when
-      # Stryker failed too, so a broken or partial run reads as incomplete
-      # rather than as nothing.
+      # ADR-0033, ADR-0034, ADR-0042. The Change score, beside the whole-surface
+      # score, in the job summary and the artifact, then the Module score of
+      # every Module. On a push to main it reports the whole table, with no diff
+      # to read, and fails nothing but an invalid register. On a pull request
+      # the step fails when too many Changed mutants are untriaged: at most 5% of
+      # the scored from 20 scored, none below. A live register entry excuses its
+      # survivor; an expired or stale entry excuses nothing. An incomplete
+      # report fails a pull request too, so does an invalid register, and so
+      # does failing to reach the API for the Baseline of a pull request. Regressed
+      # mutants and Module scores stay advisory. The summary and the artifact are
+      # written before the step fails. It runs when Stryker failed too, so a
+      # broken or partial run reads as incomplete rather than as nothing.
       - name: Change score
         if: always()
         env:

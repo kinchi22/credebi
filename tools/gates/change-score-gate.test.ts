@@ -9,6 +9,8 @@ import { REPO_ROOT } from './run-gate';
 import {
   LOCAL_STRYKER_LOG,
   buildChangeReport,
+  exitCodeOf,
+  verdictOf,
   parseLocalArguments,
   planLocalRun,
   type DiffReader,
@@ -561,8 +563,9 @@ describe('the rendered report', () => {
     expect(markdown).toContain('**Whole-surface score:** 99.15% of 117 mutants');
   });
 
-  it('says the Change score fails nothing', () => {
-    expect(markdown).toMatch(/advisory/i);
+  it('states the verdict', () => {
+    expect(markdown).toContain('**Verdict:** passed. 1 untriaged of 20 scored, against a limit of 1');
+    expect(markdown).not.toContain('The Change score is advisory');
   });
 
   it('lists each changed file with its counts and its unkilled mutants', () => {
@@ -1401,7 +1404,7 @@ describe('the register summary', () => {
     const markdown = renderChangeReport(toleranceReport(files, diff, [entry()]));
 
     expect(markdown).toContain('### Register of tolerated mutants');
-    expect(markdown).toContain('1 entry tolerates a mutant. A stale or expired entry fails nothing.');
+    expect(markdown).toContain('1 entry tolerates a mutant. A stale or expired entry excuses nothing from the verdict.');
     expect(markdown).not.toContain('#### Stale');
     expect(markdown).not.toContain('#### Expired');
     expect(markdown).not.toContain('unjudged');
@@ -2753,6 +2756,223 @@ describe('the Module score', () => {
       expect(report.change.score).toBe(50);
       expect(report.surface?.score).toBe(50);
       expect(markdownOf(files)).toContain('Advisory: a low Module score fails nothing');
+    });
+  });
+});
+
+describe('the verdict on a Change score', () => {
+  const FILE = OLD;
+  const diff = created(FILE, 30);
+  const killed = (count: number): readonly Mutant[] => many(count, 'Killed', 1);
+  const survivors = (count: number, status: Status = 'Survived'): readonly Mutant[] =>
+    Array.from({ length: count }, (_, i) => mutant(status, 2 + i));
+
+  const judged = (mutants: readonly Mutant[], extra: Partial<Parameters<typeof buildChangeReport>[0]> = {}) =>
+    toleranceReport({ [FILE]: mutants }, diff, [], extra);
+
+  const verdict = (report: ChangeReport) => {
+    const found = verdictOf(report);
+    if (found === undefined) throw new Error('expected a verdict');
+    return found;
+  };
+
+  it('passes 1 untriaged of 20 scored, which is 5% exactly', () => {
+    expect(verdict(judged([...killed(19), ...survivors(1)]))).toEqual({
+      state: 'passed',
+      untriaged: 1,
+      scored: 20,
+      limit: 1,
+      smallSample: false,
+    });
+  });
+
+  it('fails 2 untriaged of 21 scored, just over 5%', () => {
+    expect(verdict(judged([...killed(19), ...survivors(2)]))).toMatchObject({
+      state: 'failed',
+      untriaged: 2,
+      scored: 21,
+      limit: 1,
+    });
+  });
+
+  it('judges from raw counts, never from the rounded score', () => {
+    const report = judged([...killed(379), ...survivors(21)]);
+    expect(complete(report).change.score).toBe(94.75);
+    expect(verdict(report).state).toBe('failed');
+    const edge = judged([...killed(380), ...survivors(20)]);
+    expect(complete(edge).change.score).toBe(95);
+    expect(verdict(edge).state).toBe('passed');
+  });
+
+  it('fails one untriaged of 19 scored and passes one of 20 scored', () => {
+    expect(verdict(judged([...killed(18), ...survivors(1)]))).toMatchObject({ state: 'failed', limit: 0 });
+    expect(verdict(judged([...killed(19), ...survivors(1)])).state).toBe('passed');
+  });
+
+  it('counts a no-coverage mutant as untriaged', () => {
+    expect(verdict(judged([...killed(5), ...survivors(1, 'NoCoverage')])).state).toBe('failed');
+  });
+
+  it('passes when every mutant is killed', () => {
+    expect(verdict(judged(killed(3))).state).toBe('passed');
+  });
+
+  it('passes when nothing is scored because there is no Changed mutant', () => {
+    expect(verdict(judged([])).state).toBe('not-applicable');
+    expect(exitCodeOf(judged([]))).toBe(0);
+  });
+
+  it('passes when nothing is scored because every mutant is an error or ignored', () => {
+    const report = judged([mutant('CompileError', 2), mutant('RuntimeError', 3), mutant('Ignored', 4)]);
+    expect(verdict(report)).toMatchObject({ state: 'not-applicable', scored: 0 });
+    expect(exitCodeOf(report)).toBe(0);
+  });
+
+  describe('with a register', () => {
+    const one = [survivor(2)];
+    const failing = (entries: readonly Record<string, unknown>[], extra = {}) =>
+      toleranceReport({ [FILE]: [...one, mutant('Killed', 3)] }, diff, entries, extra);
+
+    it('fails the survivor of a small change with no entry', () => {
+      expect(verdict(failing([])).state).toBe('failed');
+    });
+
+    it('passes once a live entry tolerates the survivor, with the score unchanged', () => {
+      const bare = failing([]);
+      const tolerated = failing([entry()]);
+      expect(verdict(tolerated)).toMatchObject({ state: 'passed', untriaged: 0, scored: 2 });
+      expect(complete(tolerated).change).toEqual(complete(bare).change);
+      expect(complete(tolerated).change.score).toBe(50);
+    });
+
+    it('fails again when the entry has expired', () => {
+      const report = failing([entry({ revisitBy: '2026-11-24' })], { runDay: '2026-11-25' });
+      expect(verdict(report).state).toBe('failed');
+    });
+
+    it('fails when the entry is stale', () => {
+      expect(verdict(failing([entry({ original: "'other'" })])).state).toBe('failed');
+    });
+
+    it('excuses nothing for a no-coverage mutant', () => {
+      const report = toleranceReport(
+        { [FILE]: [mutant('NoCoverage', 2, { mutator: 'StringLiteral', original: TEXT, replacement: BLANK }), mutant('Killed', 3)] },
+        diff,
+        [entry()],
+      );
+      expect(verdict(report).state).toBe('failed');
+    });
+  });
+
+  it('carries no verdict for a File score', () => {
+    const named = buildChangeReport({
+      ...NO_TOLERANCE,
+      scope: 'file',
+      measureSurface: false,
+      report: strykerReport({ [FILE]: [...killed(1), ...survivors(5)] }),
+      diff: created(FILE, 30),
+      mutate: MUTATE,
+      elapsedMs: 1,
+    });
+    expect(verdictOf(named)).toBeUndefined();
+    expect(exitCodeOf(named)).toBe(0);
+    const markdown = renderChangeReport(named);
+    expect(markdown).not.toContain('Verdict');
+    expect(markdown).toContain('A stale or expired entry fails nothing.');
+    expect(markdown).not.toContain('excuses nothing from the verdict');
+  });
+
+  it('carries no verdict for a push to main', () => {
+    const pushed = judged([...killed(1), ...survivors(5)], { push: true, diff: '' });
+    expect(verdictOf(pushed)).toBeUndefined();
+    expect(exitCodeOf(pushed)).toBe(0);
+    const markdown = renderChangeReport(pushed);
+    expect(markdown).toContain('A stale or expired entry fails nothing.');
+    expect(markdown).not.toContain('Verdict');
+    expect(markdown).not.toContain('excuses nothing from the verdict');
+  });
+
+  it('renders the verdict, the untriaged count, the scored count and the limit', () => {
+    const markdown = renderChangeReport(judged([...killed(19), ...survivors(2)]));
+    expect(markdown).toContain('**Verdict:** failed. 2 untriaged of 21 scored, against a limit of 1 (5% of the scored');
+    const small = renderChangeReport(judged([...killed(4), ...survivors(1)]));
+    expect(small).toContain('**Verdict:** failed. 1 untriaged of 5 scored, against a limit of 0 (none allowed below 20 scored)');
+  });
+
+  it('renders a not-applicable verdict when no Changed mutant is scored', () => {
+    const none = '**Verdict:** not applicable: no Changed mutant is scored, so nothing is untriaged.';
+    expect(renderChangeReport(judged([]))).toContain(none);
+    const unscored = judged([mutant('CompileError', 2), mutant('RuntimeError', 3), mutant('Ignored', 4)]);
+    expect(renderChangeReport(unscored)).toContain(none);
+  });
+
+  it('keeps Regressed mutants and Module scores advisory', () => {
+    const named = (status: Status): Record<string, readonly Mutant[]> => ({
+      [FILE]: [
+        ...Array.from({ length: 19 }, (_, i) => at('Killed', 1 + i, `a${String(i)} > b`)),
+        at(status, 25, 'x > y'),
+      ],
+    });
+    const report = buildChangeReport({
+      ...NO_TOLERANCE,
+      report: strykerReport(named('Survived')),
+      baseline: baselineOf(named('Killed')),
+      diff,
+      mutate: MUTATE,
+      elapsedMs: 1,
+    });
+    const markdown = renderChangeReport(report);
+    expect(verdict(report).state).toBe('passed');
+    expect(markdown).toContain('### Regressed mutants');
+    expect(markdown).toContain('A Regressed mutant is advisory');
+    expect(markdown).toContain('Advisory: a low Module score fails nothing');
+    expect(exitCodeOf(report)).toBe(0);
+  });
+
+  describe('the exit code', () => {
+    const bad = judged([...killed(1), ...survivors(1)]);
+    const incomplete = buildChangeReport({ ...NO_TOLERANCE, report: 'not json', diff, mutate: MUTATE, elapsedMs: 1 });
+    const invalid = buildChangeReport({
+      report: strykerReport({ [FILE]: killed(1) }),
+      register: 'not json',
+      runDay: RUN_DAY,
+      diff,
+      mutate: MUTATE,
+      elapsedMs: 1,
+    });
+
+    it('fails on a failed verdict', () => {
+      expect(exitCodeOf(bad)).toBe(1);
+    });
+
+    it('passes a passing verdict', () => {
+      const good = judged(killed(3));
+      expect(exitCodeOf(good)).toBe(0);
+    });
+
+    it('fails on an incomplete report', () => {
+      expect(incomplete.state).toBe('incomplete');
+      expect(exitCodeOf(incomplete)).toBe(1);
+    });
+
+    const onPush = (report: string | undefined, register: string): ChangeReport =>
+      buildChangeReport({ report, register, runDay: RUN_DAY, diff: '', mutate: MUTATE, push: true, elapsedMs: 1 });
+
+    it('leaves a push to main passing on an incomplete report', () => {
+      const pushed = onPush('not json', '[]');
+      expect(pushed.state).toBe('incomplete');
+      expect(exitCodeOf(pushed)).toBe(0);
+    });
+
+    it('fails on an invalid register', () => {
+      expect(invalid.state).toBe('invalid');
+      expect(exitCodeOf(invalid)).toBe(1);
+    });
+
+    it('fails a push to main on an invalid register', () => {
+      const pushed = onPush(strykerReport({ [FILE]: killed(1) }), 'not json');
+      expect(pushed.state).toBe('invalid');
+      expect(exitCodeOf(pushed)).toBe(1);
     });
   });
 });

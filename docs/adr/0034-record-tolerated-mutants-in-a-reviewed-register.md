@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-25
 **Amended:** 2026-11-25, PR #897
+**Amended:** 2026-12-19, PR #1469, amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -52,7 +53,8 @@ mutants" that ADR-0033 states.
 An invalid register fails the step. Missing, not JSON, not an array, an entry
 off the shape above, or two entries matching one mutant: `buildChangeReport`
 returns an `invalid` report with the reason, and the command exits non-zero, as
-it does for a crash. A low Change score still never fails it. `buildChangeReport`
+it does for a crash. A low Change score fails the step only through the verdict of ADR-0042, never
+through the register. `buildChangeReport`
 takes the register's raw text, or nothing when the file is absent, and
 `pnpm test:mutation:changed`, with or without `--file`, applies the register the
 same way. A Stryker report whose mutant has no replacement, or whose file has no
@@ -69,7 +71,8 @@ expired and never also as stale.
 Every complete report carries a register summary across the whole surface, not
 only the changed files: the count of entries that tolerate a mutant, and
 each stale and expired entry with why. A stale or expired entry is advisory and
-never fails the step; an invalid register still does. A narrowed local run,
+never fails the step, but it excuses nothing from the verdict of ADR-0042; an
+invalid register still fails the step. A narrowed local run,
 `pnpm test:mutation:changed` with or without `--file`, judges only the entries
 whose file its Stryker report holds. The others are counted as unjudged and are
 never stale or expired.

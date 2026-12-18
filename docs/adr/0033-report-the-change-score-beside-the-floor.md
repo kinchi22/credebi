@@ -7,6 +7,7 @@
 **Amended:** 2026-11-24, PR #889, amended rather than superseded by the owner's choice
 **Amended:** 2026-11-27, PR #931, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-15, PR #1400, amended rather than superseded by the owner's choice
+**Amended:** 2026-12-19, PR #1469, amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -53,8 +54,9 @@ a report, or holding a mutant that never ran is incomplete, never a score.
 Stryker writes its JSON report only once every mutant has run, so a run cut
 short leaves no report, and a missing report is how a partial run shows.
 
-The report is advisory. The target of 95 is shown beside the Change score and
-fails nothing; the reporter failing to run fails the step, because a report
+The target of 95 is shown beside the Change score and fails nothing itself;
+ADR-0042 adds a verdict on the untriaged Changed mutants, which fails a pull
+request. The reporter failing to run fails the step, because a report
 that silently stops being produced is the failure this exists to prevent. The
 step runs after Stryker under `if: always()` inside the existing job, so the
 required check keeps its name in both rulesets.
@@ -81,7 +83,7 @@ never the person's. A file only moved is not handed to Stryker, and a change
 with no measured file is not applicable without starting Stryker. The local run writes beside the CI report, never over
 it, reports no whole-surface score, which a narrowed run cannot know, and turns
 off the break threshold, so it exits non-zero only when the run is incomplete
-or fails, never on a score.
+or fails, or, for a change, its verdict of ADR-0042 fails; never on a File score.
 
 On a push to `main`, the job keeps the Stryker JSON report and the change
 report's JSON, `change-report.json`, which holds the Module results, as the
@@ -157,7 +159,8 @@ affects.
 A small change gives a score that one mutant swings. Below 20 scored Changed
 mutants, those killed, timed out, survived or not covered, the report shows the
 raw counts and the target of zero survived or no-coverage mutants in place of
-the percentage, and nothing acts on either automatically. Errors and ignored
+the percentage; the verdict of ADR-0042 judges the raw count of untriaged
+mutants. Errors and ignored
 mutants do not count toward the 20, so a change whose Changed mutants are all
 errors or ignored shows its counts, not N/A, which is kept for a change with no
 Changed mutant at all.
@@ -166,9 +169,9 @@ The checkout of the `Mutation testing` job fetches the full history, which
 costs seconds on a job that runs about eight minutes. Release waits that much
 longer on a push to `main`.
 
-Advisory means a pull request can merge with a low Change score. Blocking on it
-is later work, after the report has run on real pull requests and the target
-has been calibrated against them.
+Advisory meant a pull request could merge with a low Change score, until the
+calibration this paragraph waited for was done: ADR-0042 blocks a pull request
+on its untriaged Changed mutants.
 
 ## Rejected alternatives
 

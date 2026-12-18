@@ -48,13 +48,21 @@ remote branch.
    `pnpm verify:gates:e2e` too: every spec fails against an empty page.
 7. **Measure.** After the gates pass and before the pull request opens, run
    `pnpm test:mutation:changed --base origin/<base>` and read its Change score
-   against the target of ADR-0033. For a Task that changes only tests, run
+   against the target of ADR-0033. The command exits 1 when its verdict
+   fails, the same verdict CI's required `Mutation testing` job gives
+   (ADR-0042): with 20 or more scored Changed mutants, untriaged ones above 5%
+   of the scored; with fewer, any. Past the limit, strengthen the tests first.
+   Add a register entry in `tolerated-mutants.json`, in the same pull request,
+   only for a survivor not worth killing; a no-coverage mutant cannot be
+   tolerated. For a Task that changes only tests, run
    `pnpm test:mutation:changed --file <path>` for each source file those tests
-   cover, and read the File score. Below the target, add or strengthen tests
-   until it is met. A survived or no-coverage mutant you leave needs a reason:
-   an equivalent mutant no test can kill, or behaviour outside the Task. Not
-   applicable passes. Nothing blocks on the score. When this step changes any
-   file, run `pnpm gates:local` again before opening.
+   cover, and read the File score, which carries no verdict. Below the target,
+   add or strengthen tests until it is met, or give each survivor you leave a
+   reason. A survived or no-coverage mutant left in a passing pull request
+   still needs a reason: an
+   equivalent mutant no test can kill, or behaviour outside the Task. Not
+   applicable passes. When this step changes any file, run `pnpm gates:local`
+   again before opening.
 8. **Open.** Push and open the pull request into the base branch. The title is
    the change in the imperative, as the log reads. Write the body with the `pr`
    Skill, keeping its three sections; what this step adds goes in sections
