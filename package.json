@@ -4,17 +4,14 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.28.13",
-  "engines": {
-    "node": "^24.24.0"
-  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env node_modules/turbo/bin/turbo run dev --filter @repo/web",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "db:check": "pnpm --filter @repo/db db:check",
-    "db:seed": "node --env-file-if-exists=.env --conditions=react-server --experimental-transform-types --disable-warning=ExperimentalWarning --import ./packages/seeder/register.mjs packages/seeder/src/index.ts",
-    "db:summarize": "node --env-file-if-exists=.env --conditions=react-server --experimental-transform-types --disable-warning=ExperimentalWarning --import ./packages/seeder/register.mjs packages/seeder/src/summarize.ts",
+    "db:seed": "node --env-file-if-exists=.env --conditions=react-server --disable-warning=ExperimentalWarning --import ./packages/seeder/register.mjs packages/seeder/src/index.ts",
+    "db:summarize": "node --env-file-if-exists=.env --conditions=react-server --disable-warning=ExperimentalWarning --import ./packages/seeder/register.mjs packages/seeder/src/summarize.ts",
     "db:drift": "node tools/check-migration-drift.mjs",
     "db:constraints": "node tools/db-constraints.ts",
     "typecheck": "turbo run typecheck && tsc -p tsconfig.json && tsc -p tsconfig.node-scripts.json",

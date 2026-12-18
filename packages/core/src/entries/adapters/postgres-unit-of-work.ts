@@ -11,8 +11,11 @@ export type PostgresUnitOfWork = UnitOfWork & {
 };
 
 class RolledBack extends Error {
-  constructor(readonly refusal: Err<DomainError>) {
+  readonly refusal: Err<DomainError>;
+
+  constructor(refusal: Err<DomainError>) {
     super(refusal.error.message);
+    this.refusal = refusal;
   }
 }
 

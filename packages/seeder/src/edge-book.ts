@@ -23,8 +23,11 @@ import { createRandom } from './random';
 import { startingChartCopy } from './starting-copy';
 
 export class BuildFailure extends Error {
-  constructor(readonly failure: DomainError) {
+  readonly failure: DomainError;
+
+  constructor(failure: DomainError) {
     super(failure.message);
+    this.failure = failure;
   }
 }
 
