@@ -60,7 +60,14 @@ describe('startsSelection', () => {
   });
 });
 
-const escape = { key: 'Escape', keyCode: 27, isComposing: false, defaultPrevented: false };
+const escapeReportedAs = (keyCode: number) => ({
+  key: 'Escape',
+  keyCode,
+  isComposing: false,
+  defaultPrevented: false,
+});
+
+const escape = escapeReportedAs(27);
 
 describe('leavesOnEscape', () => {
   it('leaves on a plain Escape', () => {
@@ -81,6 +88,6 @@ describe('leavesOnEscape', () => {
 
   it('leaves the selection during an IME composition', () => {
     expect(leavesOnEscape({ ...escape, isComposing: true }, false)).toBe(false);
-    expect(leavesOnEscape({ ...escape, keyCode: 229 }, false)).toBe(false);
+    expect(leavesOnEscape(escapeReportedAs(229), false)).toBe(false);
   });
 });
