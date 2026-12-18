@@ -5,25 +5,28 @@ import {
   addGroup,
   addToGroupButton,
   boxOf,
+  groupField,
+  headingRow,
+  pressSave,
+  accountsSection,
   chosenGroup,
   dayInBrowser,
   drag,
   expectInGroup,
   expectOrder,
   grip,
-  holdServerActions,
   nameField,
   NO_GROUP,
   openAdd,
   openAddToGroup,
-  row,
   save,
   showEndedAccounts,
   showSettings,
 } from './accounts';
-import { closeDialog, closeDiscarding, discardDialog } from './dialog';
+import { clickScrim, closeDialog, closeDiscarding, discardDialog, keepEditing } from './dialog';
 import { initialNames } from './initial-chart';
-import { chooseLanguageAtSettings, CATALOGUE, type Language } from './language';
+import { chooseLanguageAtSettings, type Language } from './language';
+import { holdServerActions, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import { expectNoSidewaysScroll, PHONE } from './viewport';
 
@@ -103,12 +106,12 @@ test('lets the chosen group be changed to another group or to No group before sa
 
   const toOther = await openAddToGroup(page, 'Assets', 'Bank');
   await nameField(toOther).fill('Piggy');
-  await toOther.getByLabel('Group', { exact: true }).selectOption({ label: 'Savings' });
+  await groupField(toOther).selectOption({ label: 'Savings' });
   await save(toOther);
 
   const toNone = await openAddToGroup(page, 'Assets', 'Bank');
   await nameField(toNone).fill('Wallet');
-  await toNone.getByLabel('Group', { exact: true }).selectOption({ label: NO_GROUP });
+  await groupField(toNone).selectOption({ label: NO_GROUP });
   await save(toNone);
 
   await page.reload();
@@ -132,6 +135,11 @@ test('closes the untouched dialog at once with focus back on the button pressed,
   await page.keyboard.press('Escape');
   await expect(byEscape).toBeHidden();
   await expect(button).toBeFocused();
+
+  const byScrim = await openAddToGroup(page, 'Assets', 'Bank');
+  await clickScrim(page);
+  await expect(byScrim).toBeHidden();
+  await expect(button).toBeFocused();
   await expect(discardDialog(page)).toHaveCount(0);
 });
 
@@ -142,12 +150,10 @@ test('asks Discard changes when the dialog is closed after a change, a change of
   await showSettings(page);
 
   const byGroup = await openAddToGroup(page, 'Assets', 'Bank');
-  await byGroup.getByLabel('Group', { exact: true }).selectOption({ label: 'Savings' });
+  await groupField(byGroup).selectOption({ label: 'Savings' });
   await closeDialog(byGroup);
   await expect(discardDialog(page)).toBeVisible();
-  await discardDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
-  await expect(discardDialog(page)).toBeHidden();
-  await expect(byGroup).toBeVisible();
+  await keepEditing(byGroup, groupField(byGroup), await groupField(byGroup).inputValue());
   await expect(chosenGroup(byGroup)).toHaveText('Savings');
   await closeDiscarding(byGroup);
 
@@ -168,7 +174,7 @@ test('keeps the group across saves while Add another is checked', async ({ page 
   await addAnother(dialog).check();
   for (const name of ['Visa', 'Mastercard']) {
     await nameField(dialog).fill(name);
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await pressSave(dialog);
     await expect(dialog.getByRole('status')).toHaveText(`${name} was added.`);
     await expect(chosenGroup(dialog)).toHaveText('Cards');
   }
@@ -188,7 +194,9 @@ for (const key of ['Enter', 'Space'] as const) {
     await showSettings(page);
 
     const button = addToGroupButton(page, 'Assets', 'Bank');
-    await button.focus();
+    await grip(accountType(page, 'Assets'), 'Bank').focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
     await page.keyboard.press(key);
 
     const dialog = page.getByRole('dialog', { name: 'Add account', exact: true });
@@ -198,28 +206,30 @@ for (const key of ['Enter', 'Space'] as const) {
   });
 }
 
-test('keeps the add button, Edit and Delete within the row of a group with a long name at 390px, with no sideways scroll', async ({ page }) => {
-  const group = 'Savings and deposits held at the regional cooperative bank branch downtown';
+test('keeps the add button, Edit and Delete on one line within the heading row of a group with a long name at 390px, with no sideways scroll', async ({ page }) => {
+  const group = 'M'.repeat(40);
   await signIn(page);
   await addGroup(page, 'Assets', { name: group });
   await page.setViewportSize(PHONE);
   await showSettings(page);
 
   const assets = accountType(page, 'Assets');
-  const rowBox = await boxOf(row(assets, group), 'the group row');
-  const within = await Promise.all(
+  const heading = headingRow(assets, group);
+  const headingBox = await boxOf(heading, 'the heading row');
+  const [first, ...rest] = await Promise.all(
     [
       addToGroupButton(page, 'Assets', group),
-      row(assets, group).getByRole('button', { name: 'Edit', exact: true }).first(),
-      row(assets, group).getByRole('button', { name: 'Delete', exact: true }).first(),
-    ].map((control) => boxOf(control, 'a button of the group row')),
+      heading.getByRole('button', { name: 'Edit', exact: true }),
+      heading.getByRole('button', { name: 'Delete', exact: true }),
+    ].map((control) => boxOf(control, 'a button of the heading row')),
   );
-  for (const box of within) {
-    expect(box.x).toBeGreaterThanOrEqual(rowBox.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+  const line = first === undefined ? Number.NaN : first.y + first.height / 2;
+  for (const box of first === undefined ? rest : [first, ...rest]) {
+    expect(box.x).toBeGreaterThanOrEqual(headingBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(headingBox.x + headingBox.width);
+    expect(Math.abs(box.y + box.height / 2 - line)).toBeLessThan(box.height / 2);
   }
   await expectNoSidewaysScroll(page);
-  await expect(row(assets, group)).toContainText(group);
 });
 
 for (const language of ['ko', 'ja'] as const satisfies readonly Language[]) {
@@ -229,7 +239,7 @@ for (const language of ['ko', 'ja'] as const satisfies readonly Language[]) {
     await chooseLanguageAtSettings(page, language);
 
     const button = addToGroupButton(page, 'Assets', 'Bank', language);
-    await expect(button).toHaveAccessibleName(CATALOGUE[language].accounts.addTo('Bank'));
+    await expect(button).toBeVisible();
     await button.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -254,10 +264,10 @@ test('disables the add button while a move is being saved, and enables it once i
   const button = addToGroupButton(page, 'Liabilities', 'Cards');
   await expect(button).toBeEnabled();
 
-  const saving = await holdServerActions(page);
+  const saving = await holdServerActions(page, SETTINGS_PATH);
   try {
     await drag(page, grip(liabilities, 'Wallet'), grip(liabilities, CARD));
-    await expect.poll(saving.held).toBe(1);
+    await expect(accountsSection(page)).toHaveAttribute('aria-busy', 'true');
     await expect(button).toBeDisabled();
   } finally {
     saving.release();

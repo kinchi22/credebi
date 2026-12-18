@@ -61,13 +61,13 @@ const rowButton = (scope: Locator, name: string, action: 'Edit' | 'Delete'): Loc
 const dialogNamed = (page: Page, name: string): Locator =>
   page.getByRole('dialog', { name, exact: true });
 
-const addDialog = (page: Page, kind: Kind): Locator =>
+export const addDialog = (page: Page, kind: Kind): Locator =>
   dialogNamed(page, `Add ${kind}`);
 
 const deleteDialog = (page: Page, kind: Kind): Locator =>
   dialogNamed(page, `Delete ${kind}`);
 
-const groupField = (dialog: Locator, shown: Language = 'en'): Locator =>
+export const groupField = (dialog: Locator, shown: Language = 'en'): Locator =>
   dialog.getByLabel(textIn(shown).group, { exact: true });
 
 export const chosenGroup = (dialog: Locator, shown: Language = 'en'): Locator =>
@@ -122,31 +122,6 @@ export async function openAddToGroup(page: Page, type: AccountType, group: strin
   const dialog = addDialog(page, 'account');
   await expect(dialog).toBeVisible();
   return dialog;
-}
-
-export async function holdServerActions(page: Page): Promise<{
-  readonly held: () => number;
-  readonly release: () => void;
-}> {
-  let release: (() => void) | undefined;
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let held = 0;
-  await page.route(
-    (url) => url.pathname === '/settings',
-    async (route) => {
-      const request = route.request();
-      if (request.method() !== 'POST' || (await request.headerValue('next-action')) === null) {
-        await route.fallback();
-        return;
-      }
-      held += 1;
-      await released;
-      await route.continue();
-    },
-  );
-  return { held: () => held, release: () => release?.() };
 }
 
 export async function pressSave(dialog: Locator): Promise<void> {
@@ -360,7 +335,7 @@ export async function drag(page: Page, from: Locator, onto: Locator): Promise<vo
   await dragTo(page, from, { x: middle.x, y: middle.y + (direction * end.height) / 4 });
 }
 
-const headingRow = (scope: Locator, group: string): Locator =>
+export const headingRow = (scope: Locator, group: string): Locator =>
   row(scope, group)
     .locator('*')
     .filter({ has: grip(scope.page(), group) })

@@ -22,7 +22,6 @@ import {
   grips,
   headingRowMiddle,
   headingRowTopEdge,
-  holdServerActions,
   nameField,
   NO_GROUP,
   offeredType,
@@ -546,6 +545,31 @@ test('puts an Account dropped on the drop zone at the end of its Account type\'s
   await expectAfterReload(page, () => expectOrder(liabilities, ['Bank', 'Cards', 'Visa', 'ABC Bank', CARD]));
   await expectInGroup(page, 'Liabilities', CARD, NO_GROUP);
 });
+
+async function holdServerActions(page: Page): Promise<{
+  readonly held: () => number;
+  readonly release: () => void;
+}> {
+  let release: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route(
+    (url) => url.pathname === '/settings',
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST' || (await request.headerValue('next-action')) === null) {
+        await route.fallback();
+        return;
+      }
+      held += 1;
+      await released;
+      await route.continue();
+    },
+  );
+  return { held: () => held, release: () => release?.() };
+}
 
 async function expectControls(section: Locator, enabled: boolean): Promise<void> {
   await expect(section.getByRole('button').first()).toBeVisible();
