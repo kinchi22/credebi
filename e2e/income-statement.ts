@@ -52,11 +52,11 @@ export async function expectStatement(page: Page, statement: Statement): Promise
   ]);
   await expectRows(statementTable(page, 'Expenses'), [
     ...statement.expenses,
-    ['Total expense', statement.totalExpense],
+    ['Total expenses', statement.totalExpense],
   ]);
   await expectRows(statementTable(page, 'Totals'), [
     ['Total revenue', statement.totalRevenue],
-    ['Total expense', statement.totalExpense],
+    ['Total expenses', statement.totalExpense],
     ['Net income', statement.netIncome],
   ]);
 }

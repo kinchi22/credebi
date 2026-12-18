@@ -131,7 +131,7 @@ test("keeps a User's Collapsed groups through a reload, leaving and returning an
     'Food',
     'Transportation',
     'Other living expenses',
-    'Total expense',
+    'Total expenses',
   ]);
 
   await linkTo(sidebar(page), REPORT).click();

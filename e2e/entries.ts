@@ -307,8 +307,18 @@ export const listedEntry = (page: Page, text: string): Locator =>
 export const listedHeading = (page: Page, heading: Heading): Locator =>
   listedEntry(page, heading.memo === '' ? (heading.title ?? '') : heading.memo);
 
-export const titleField = (form: Locator): Locator =>
-  form.getByRole('combobox', { name: 'Title', exact: true });
+export const titleField = (form: Locator, label = 'Description'): Locator =>
+  form.getByRole('combobox', { name: label, exact: true });
+
+export async function expectTitleBeforeMemo(
+  form: Locator,
+  labels: { readonly title: string; readonly memo: string } = { title: 'Description', memo: 'Memo' },
+): Promise<void> {
+  const inDocumentOrder = titleField(form, labels.title).or(form.getByLabel(labels.memo, { exact: true }));
+  await expect(inDocumentOrder).toHaveCount(2);
+  await expect(inDocumentOrder.nth(0)).toHaveAccessibleName(labels.title);
+  await expect(inDocumentOrder.nth(1)).toHaveAccessibleName(labels.memo);
+}
 
 export const titleList = (page: Page): Locator => page.getByRole('listbox');
 

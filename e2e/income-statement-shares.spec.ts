@@ -62,8 +62,8 @@ test('shows each revenue and expense Account and Account group its Share of tota
   await expectShares(statementTable(page, 'Revenue'), REVENUE_SHARES);
   await expectShares(statementTable(page, 'Expenses'), EXPENSE_SHARES);
   await expectNoShares(statementTable(page, 'Revenue'), ['Total revenue']);
-  await expectNoShares(statementTable(page, 'Expenses'), ['Total expense']);
-  await expectNoShares(statementTable(page, 'Totals'), ['Total revenue', 'Total expense', 'Net income']);
+  await expectNoShares(statementTable(page, 'Expenses'), ['Total expenses']);
+  await expectNoShares(statementTable(page, 'Totals'), ['Total revenue', 'Total expenses', 'Net income']);
 });
 
 test('keeps the Share of a Collapsed group and every other Share unchanged when a group is collapsed or expanded', async ({ page }) => {
@@ -159,7 +159,7 @@ test('names the Share column of each table for assistive technology without show
   await signInWithMixedStatement(page);
   await page.goto(JUNE);
 
-  await expectColumnHeaders(statementTable(page, 'Expenses'), 'Share of total expense');
+  await expectColumnHeaders(statementTable(page, 'Expenses'), 'Share of total expenses');
   await expectColumnHeaders(statementTable(page, 'Revenue'), 'Share of total revenue');
 });
 

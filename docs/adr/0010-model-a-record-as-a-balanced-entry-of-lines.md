@@ -30,7 +30,7 @@ Two existing rules bound the model:
 
 ## Decision
 
-A record is an **entry**: a posting of two or more **entry lines** whose debits
+A record is an **entry**: a journal entry of two or more **entry lines** whose debits
 balance its credits. The brief's word "record" is retired; `docs/GLOSSARY.md`
 carries the names.
 

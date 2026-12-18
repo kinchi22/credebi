@@ -431,7 +431,7 @@ A new text colour or ground is added to these pairs in the same change.
 
 Text is set in **IBM Plex Sans**: SemiBold for headings, panel titles and
 labels, Regular for reading, and Medium, weight 500 (`font-medium`), for the
-active Sidebar link, the entry form's Date, Title and Memo labels, an Account
+active Sidebar link, the entry form's Date, Description and Memo labels, an Account
 group's caption and a chosen chip in the Account picker alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
@@ -935,13 +935,13 @@ press.
 
 ### Entry search form
 
-After From and To come Account, Title and Memo, in
+After From and To come Account, Description and Memo, in
 that order, then the submit. Account is as wide as a closed select of its
 choices would be, sized by the widest of `Any account` and the Account
-names, and never wider than the row. From `wide` up Title, Memo and the
+names, and never wider than the row. From `wide` up Description, Memo and the
 submit are one group, at least 320px wide, that wraps below the other
-fields as a whole, so the submit stays on Title's row and an open Title
-list does not cover it. Title and Memo share the group's spare width. Title
+fields as a whole, so the submit stays on Description's row and an open Title
+list does not cover it. Description and Memo share the group's spare width. Description
 is the search form's field size, `body-sm` with a plain label, as its
 neighbours are, and offers the same Title suggestions as the entry form.
 
@@ -1123,11 +1123,11 @@ sit side by side, 24px apart: as two equal columns below `split`, and from
 rest. Wherever the form names a Side, the name is in `label` and the Side's
 colour.
 
-### Date, Title and Memo
+### Date, Description and Memo
 
-From `wide` up Date and Title share one row: Date
-in a 148px column, Title filling the rest. Below `wide` they wrap, Date at its
-own width and Title growing beside it. Memo takes the next row at full width.
+From `wide` up Date and Description share one row: Date
+in a 148px column, Description filling the rest. Below `wide` they wrap, Date at its
+own width and Description growing beside it. Memo takes the next row at full width.
 Their labels are medium, in `text-muted`.
 
 ### Title suggestions
@@ -1224,12 +1224,12 @@ about it, in an edited Entry too.
 
 In Two-line mode, choosing a Title whose last
 Entry has more than one line on a Side while the lines are empty fills
-nothing, and under the Title field `Needs Multi-line mode` in `body-dense`
-and `warning`, with a Help tip: `The last Entry titled <Title> has more than
-one line on a Side, so nothing was filled in. Choose a debit and a credit
-account to write this Entry yourself, or change the Entry form mode in
+nothing, and under the Description field `Needs Multi-line mode` in `body-dense`
+and `warning`, with a Help tip: `The last entry with the description <Title> has more than
+one line on a side, so nothing was filled in. Choose a debit and a credit
+account to write this entry yourself, or change the Entry form mode in
 Settings to fill every line.`, its `Settings` linking there. Typing in the
-Title field or choosing another Title clears it.
+Description field or choosing another Title clears it.
 
 ### Multi-line totals
 
@@ -1436,7 +1436,7 @@ caption is the panel's title, `PANEL_TITLE`, on the left above the rows. In `bod
 a name on the left, Regular in `text`, and one amount on the right in
 `figure`, never wrapped; a long name wraps anywhere, so the row stays within
 the screen at 390px. A `border` hairline parts each row from the one above. A
-total row -- `Total revenue`, `Total expense`, and `Net income` in `Totals` --
+total row -- `Total revenue`, `Total expenses`, and `Net income` in `Totals` --
 is semibold above a 2px `border` rule. A negative amount keeps its minus sign
 and its colour.
 Each Account row, Account group row and grouped Account row of `Revenue`,
@@ -1613,7 +1613,7 @@ radius, 36px tall, except the Contact page's message field, whose 8 rows set
 its height. The spec's component properties have no border colour, so
 the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
-form's Date beside Title, and Entry search's From and To. Focused,
+form's Date beside Description, and Entry search's From and To. Focused,
 it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
 
 ### Sidebar

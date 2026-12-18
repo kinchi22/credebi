@@ -61,9 +61,9 @@ const entryNotDeleted = '이 거래를 삭제할 수 없습니다. 페이지를 
 const entryChangedElsewhere =
   '이 거래는 다른 곳에서 변경되었습니다. 페이지를 새로 고쳐 주세요.';
 const entryGone = '이 거래는 존재하지 않습니다. 페이지를 새로 고쳐 주세요.';
-const unbalanced = '차변과 대변의 합계가 같아야 합니다. 각 변의 금액을 확인하세요.';
+const unbalanced = '차변과 대변의 합계가 같아야 합니다. 각각의 금액을 확인하세요.';
 const entryNotSavedCheck =
-  '거래를 저장하지 못했습니다. 날짜, 제목, 메모, 계정, 금액을 확인하세요.';
+  '거래를 저장하지 못했습니다. 날짜, 내용, 메모, 계정, 금액을 확인하세요.';
 
 export const ko = {
   app: {
@@ -440,7 +440,7 @@ export const ko = {
     noAccountMatches: '일치하는 계정이 없습니다',
     clearAccount: '계정 지우기',
     accountNotChosen: '목록에서 계정을 선택하거나, 모든 계정을 검색하려면 입력란을 비우세요.',
-    entryTitle: '제목',
+    entryTitle: '내용',
     memo: '메모',
     submit: '검색',
     limitReached: '{newest}부터 {oldest}까지 거래 {limit}건을 표시했습니다.',
@@ -448,7 +448,7 @@ export const ko = {
     results: '결과',
     nothingMatched: '조건에 맞는 거래가 없습니다.',
     refused:
-      '날짜 범위의 시작일은 종료일보다 늦을 수 없습니다. 계정이 목록에 있는 것인지, 제목과 메모가 허용된 길이를 넘지 않는지 확인하세요.',
+      '날짜 범위의 시작일은 종료일보다 늦을 수 없습니다. 계정이 목록에 있는 것인지, 내용과 메모가 허용된 길이를 넘지 않는지 확인하세요.',
   },
   incomeStatementPage: {
     title: '손익계산서',
@@ -552,7 +552,7 @@ export const ko = {
   entryForm: {
     title: '새 거래',
     date: '날짜',
-    entryTitle: '제목',
+    entryTitle: '내용',
     memo: '메모',
     chooseAccount: '계정을 선택해주세요',
     submit: '거래 추가',
@@ -560,20 +560,20 @@ export const ko = {
     unbalanced,
     unavailable: '지금은 거래를 저장할 수 없습니다. 다시 시도해 주세요.',
     signedOut: '로그아웃되었습니다. 거래를 추가하려면 다시 로그인하세요.',
-    titleTooLong: '거래를 추가하지 못했습니다. 제목은 40자 이내여야 합니다.',
+    titleTooLong: '거래를 추가하지 못했습니다. 내용은 40자 이내여야 합니다.',
     memoTooLong: '거래를 추가하지 못했습니다. 메모는 200자 이내여야 합니다.',
   },
   twoLineForm: {
     debitAccount: '차변 계정',
     creditAccount: '대변 계정',
     amount: '금액',
-    invalid: '거래를 추가하지 못했습니다. 날짜, 제목, 메모, 두 계정, 금액을 확인하세요.',
+    invalid: '거래를 추가하지 못했습니다. 날짜, 내용, 메모, 두 계정, 금액을 확인하세요.',
   },
   multiLineForm: {
     debitAccounts: '차변 계정',
     creditAccounts: '대변 계정',
     amount: '금액',
-    invalid: '거래를 추가하지 못했습니다. 날짜, 제목, 메모, 각 행을 확인하세요.',
+    invalid: '거래를 추가하지 못했습니다. 날짜, 내용, 메모, 각 행을 확인하세요.',
     remove: '삭제',
     debitTotal: '차변 합계',
     creditTotal: '대변 합계',
@@ -603,7 +603,7 @@ export const ko = {
   needsMultiLineMode: {
     mark: '다행 방식 필요',
     explanation:
-      '제목이 {title}인 최근 거래는 한 변에 행이 둘 이상이라 아무것도 채우지 못했습니다. 차변 계정과 대변 계정을 골라 직접 작성하거나, <settings>설정</settings>에서 거래 입력 방식을 바꿔 모든 행을 채우세요.',
+      '내용이 {title}인 최근 거래는 차변이나 대변 한쪽에 행이 둘 이상이라 아무것도 채우지 못했습니다. 차변 계정과 대변 계정을 골라 직접 작성하거나, <settings>설정</settings>에서 거래 입력 방식을 바꿔 모든 행을 채우세요.',
   },
   helpTip: {
     about: '{subject} 설명',
@@ -670,7 +670,7 @@ export const ko = {
     pending: '저장 중...',
     refusals: {
       INVALID_INPUT:
-        '거래를 저장하지 못했습니다. 날짜, 제목, 메모, 계정(각각 거래 날짜에 활성화된 계정이어야 합니다), 금액을 확인하세요.',
+        '거래를 저장하지 못했습니다. 날짜, 내용, 메모, 계정(각각 거래 날짜에 활성화된 계정이어야 합니다), 금액을 확인하세요.',
       UNBALANCED: unbalanced,
       NOT_FOUND: entryGone,
       CONFLICT: entryChangedElsewhere,
@@ -678,7 +678,7 @@ export const ko = {
       UNAUTHENTICATED: '로그아웃되었습니다. 거래를 수정하려면 다시 로그인하세요.',
       NAME_TAKEN: entryNotSavedCheck,
       IN_USE: entryNotSavedCheck,
-      TITLE_TOO_LONG: '거래를 저장하지 못했습니다. 제목은 40자 이내여야 합니다.',
+      TITLE_TOO_LONG: '거래를 저장하지 못했습니다. 내용은 40자 이내여야 합니다.',
       MEMO_TOO_LONG: '거래를 저장하지 못했습니다. 메모는 200자 이내여야 합니다.',
       MESSAGE_TOO_LONG: entryNotSavedCheck,
     },
