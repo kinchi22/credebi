@@ -61,13 +61,13 @@ const rowButton = (scope: Locator, name: string, action: 'Edit' | 'Delete'): Loc
 const dialogNamed = (page: Page, name: string): Locator =>
   page.getByRole('dialog', { name, exact: true });
 
-const addDialog = (page: Page, kind: Kind): Locator =>
+export const addDialog = (page: Page, kind: Kind): Locator =>
   dialogNamed(page, `Add ${kind}`);
 
 const deleteDialog = (page: Page, kind: Kind): Locator =>
   dialogNamed(page, `Delete ${kind}`);
 
-const groupField = (dialog: Locator, shown: Language = 'en'): Locator =>
+export const groupField = (dialog: Locator, shown: Language = 'en'): Locator =>
   dialog.getByLabel(textIn(shown).group, { exact: true });
 
 export const chosenGroup = (dialog: Locator, shown: Language = 'en'): Locator =>
@@ -106,6 +106,20 @@ export async function openSettings(page: Page): Promise<void> {
 export async function openAdd(page: Page, type: AccountType, kind: Kind): Promise<Locator> {
   await button(accountType(page, type), `Add ${kind}`).click();
   const dialog = addDialog(page, kind);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export const addToGroupButton = (
+  page: Page,
+  type: AccountType,
+  group: string,
+  shown: Language = 'en',
+): Locator => button(accountType(page, type, shown), textIn(shown).addTo(group));
+
+export async function openAddToGroup(page: Page, type: AccountType, group: string): Promise<Locator> {
+  await addToGroupButton(page, type, group).click();
+  const dialog = addDialog(page, 'account');
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -321,7 +335,7 @@ export async function drag(page: Page, from: Locator, onto: Locator): Promise<vo
   await dragTo(page, from, { x: middle.x, y: middle.y + (direction * end.height) / 4 });
 }
 
-const headingRow = (scope: Locator, group: string): Locator =>
+export const headingRow = (scope: Locator, group: string): Locator =>
   row(scope, group)
     .locator('*')
     .filter({ has: grip(scope.page(), group) })

@@ -16,6 +16,7 @@ export type AccountsText = {
   readonly types: Readonly<Record<AccountType, string>>;
   readonly move: (name: string) => string;
   readonly anyMove: RegExp;
+  readonly addTo: (group: string) => string;
   readonly edit: string;
   readonly editTitle: Readonly<Record<'account' | 'group', string>>;
   readonly name: string;
@@ -50,6 +51,7 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
       types: { Assets: 'Assets', Liabilities: 'Liabilities', Equity: 'Equity', Revenue: 'Revenue', Expenses: 'Expenses' },
       move: (name) => `Move ${name}`,
       anyMove: /^Move /,
+      addTo: (group) => `Add account to ${group}`,
       edit: 'Edit',
       editTitle: { account: 'Edit account', group: 'Edit group' },
       name: 'Name',
@@ -74,6 +76,7 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
       types: { Assets: '\uC790\uC0B0', Liabilities: '\uBD80\uCC44', Equity: '\uC790\uBCF8', Revenue: '\uC218\uC775', Expenses: '\uBE44\uC6A9' },
       move: (name) => `${name} \uC774\uB3D9`,
       anyMove: / \uC774\uB3D9$/,
+      addTo: (group) => `${group}\uC5D0 \uACC4\uC815 \uCD94\uAC00`,
       edit: '\uC218\uC815',
       editTitle: { account: '\uACC4\uC815 \uC218\uC815', group: '\uADF8\uB8F9 \uC218\uC815' },
       name: '\uC774\uB984',
@@ -98,6 +101,7 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
       types: { Assets: '\u8CC7\u7523', Liabilities: '\u8CA0\u50B5', Equity: '\u8CC7\u672C', Revenue: '\u53CE\u76CA', Expenses: '\u8CBB\u7528' },
       move: (name) => `${name}\u3092\u79FB\u52D5`,
       anyMove: /\u3092\u79FB\u52D5$/,
+      addTo: (group) => `${group}\u306B\u52D8\u5B9A\u79D1\u76EE\u3092\u8FFD\u52A0`,
       edit: '\u7DE8\u96C6',
       editTitle: { account: '\u52D8\u5B9A\u79D1\u76EE\u3092\u7DE8\u96C6', group: '\u30B0\u30EB\u30FC\u30D7\u3092\u7DE8\u96C6' },
       name: '\u540D\u524D',
