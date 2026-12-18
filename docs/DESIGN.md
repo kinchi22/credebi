@@ -1569,15 +1569,15 @@ section. Its first row holds the title and, below it, the Account type in
 `text-muted`, with a close icon named `Close` at the top right of the panel
 beside them; the form follows, then the status line, then the last row:
 `Save`, a primary button reading `Saving...` while it runs, at its end. It
-has no `Cancel`. Focus starts on Name. Description is a one-line field drawn
+has no `Cancel`. Focus starts on Name. Opened from an Account group's row, `Add account`
+has that group chosen in Group; the group is part of what the form opened
+with, so it is no change, and it can be changed or set to `No group`. The
+Band's `+ Account` opens it with `No group`. Description is a one-line field drawn
 as Name is, the same height, frame, padding and text position, and Enter in
 it saves the form as Enter in Name does. The status line is one `status` region
 in `text-muted` holding one message at a time: the refusal in `danger`, or
 the confirmation `<name> was added.`. In `Add account` and `Add group` the
-last row starts with an `Add another` checkbox in `body-sm`. Opened from an Account group's row, `Add account` has that group chosen in
-Group, and the group is part of what it opened with, so it is no change; it can
-be changed or set to `No group`, and the Band's `+ Account` opens it with `No
-group`. It is unchecked
+last row starts with an `Add another` checkbox in `body-sm`. It is unchecked
 whenever the dialog opens. It is not part of the form, so toggling it alone
 is no change. `Save` with it checked keeps the dialog open on the same Account
 type: Name and Description clear, an Account keeps the Group, Active from and
@@ -1681,7 +1681,7 @@ name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
 decoration, and the group keeps its name alone. The plus icon, a 16px cross, is
-on the Account group row's add button there. Each
+on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
 falling line -- decoration too, so the Band is named by its type alone; the

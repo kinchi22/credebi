@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   ACCOUNT_FORM_FIELDS,
+  type AccountGroupId,
   type AccountGroupOutput,
   type AccountOutput,
   type AccountType,
@@ -53,7 +54,7 @@ export type AccountDialogTarget =
       readonly kind: 'account';
       readonly accountType: AccountType;
       readonly editing: AccountOutput | undefined;
-      readonly initialGroupId?: string;
+      readonly initialGroupId?: AccountGroupId;
     }
   | {
       readonly kind: 'group';
