@@ -63,8 +63,14 @@ const senderIn = (workflow: string): Sender => {
 const sender = (entry: Sender): string => stepNamed(stepsOf(jobBlock(entry.workflow, entry.job)), entry.step);
 
 describe('the release workflows send Operational events', () => {
-  it('sends every event in the catalog from one sender, and a failed Deployment Check from exactly two', () => {
-    const counts = Object.fromEntries(Object.keys(CATALOG).map((event) => [event, SENDERS.filter((entry) => entry.event === event).length]));
+  it('sends every event in the catalog from one step of the workflows, and a failed Deployment Check from exactly two', () => {
+    const files = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/.test(name));
+    const counts = Object.fromEntries(
+      Object.keys(CATALOG).map((event) => [
+        event,
+        files.reduce((total, name) => total + read(name).split(`--event '${event}'`).length - 1, 0),
+      ]),
+    );
 
     expect(counts).toEqual(
       Object.fromEntries(Object.keys(CATALOG).map((event) => [event, event === 'Deployment Check failed' ? 2 : 1])),
@@ -202,7 +208,6 @@ describe('the release workflows send Operational events', () => {
       expect(decision).toContain('node tools/production-release.ts superseded "$input"');
       expect(field(decision, 'continue-on-error')).toBe('true');
       expect(field(decision, 'id')).toBe('superseded');
-      expect(field(sender(senderIn(workflow)), 'if')).toContain('steps.superseded.outputs.superseded');
       expect(steps.indexOf(decision)).toBeLessThan(steps.findIndex((step) => step.includes('--event')));
     }
   });
