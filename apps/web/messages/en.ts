@@ -238,8 +238,8 @@ export const en = {
       'multi-line': 'Multi-line mode',
     },
     entryFormModeDescriptions: {
-      'two-line': 'One debit Account, one credit Account, one amount.',
-      'multi-line': 'Two or more Entry lines, each on its own Side.',
+      'two-line': 'One debit account, one credit account, one amount.',
+      'multi-line': 'Two or more entry lines, each on its own side.',
     },
     notSaved: 'Your choice was not saved, so your Entry form mode is unchanged. Try again.',
     languageNotSaved: 'Your choice was not saved, so your Language is unchanged. Try again.',
@@ -380,7 +380,7 @@ export const en = {
       'account',
       accountNotSaved,
       'The account was not saved. Another of your accounts has this name; choose another.',
-      'The account was not saved, because an entry names it on a day outside this Active period. Keep that day within Active from and Active until.',
+      'The account was not saved, because an entry names it on a day outside this active period. Keep that day within Active from and Active until.',
     ),
     groupRefusals: chartRefusals(
       'group',
@@ -422,7 +422,7 @@ export const en = {
     noAccountMatches: 'No account matches',
     clearAccount: 'Clear account',
     accountNotChosen: 'Choose an account from the list, or clear the field to search every account.',
-    entryTitle: 'Title',
+    entryTitle: 'Description',
     memo: 'Memo',
     submit: 'Search',
     limitReached: 'Showing {limit} entries, from {newest} back to {oldest}.',
@@ -431,7 +431,7 @@ export const en = {
     results: 'Results',
     nothingMatched: 'Nothing matched what you asked for.',
     refused:
-      'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Title and the memo are no longer than a Title and a memo can be.',
+      'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Description and the Memo are no longer than they can be.',
   },
   incomeStatementPage: {
     title: 'Income statement',
@@ -469,8 +469,8 @@ export const en = {
     totals: 'Totals',
     totalRevenue: 'Total revenue',
     shareOfTotalRevenue: 'Share of total revenue',
-    totalExpense: 'Total expense',
-    shareOfTotalExpense: 'Share of total expense',
+    totalExpense: 'Total expenses',
+    shareOfTotalExpense: 'Share of total expenses',
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',
@@ -536,7 +536,7 @@ export const en = {
   entryForm: {
     title: 'New entry',
     date: 'Date',
-    entryTitle: 'Title',
+    entryTitle: 'Description',
     memo: 'Memo',
     chooseAccount: 'Choose an account',
     submit: 'Add entry',
@@ -544,20 +544,20 @@ export const en = {
     unbalanced: 'Debits and credits must balance. Check the amount on each side.',
     unavailable: 'The entry could not be saved just now. Try again.',
     signedOut: 'You are signed out. Sign in again to add an entry.',
-    titleTooLong: 'The entry was not added. A Title can be at most 40 characters.',
-    memoTooLong: 'The entry was not added. A memo can be at most 200 characters.',
+    titleTooLong: 'The entry was not added. The Description can be at most 40 characters.',
+    memoTooLong: 'The entry was not added. The Memo can be at most 200 characters.',
   },
   twoLineForm: {
     debitAccount: 'Debit account',
     creditAccount: 'Credit account',
     amount: 'Amount',
-    invalid: 'The entry was not added. Check the date, the Title, the memo, both accounts and the amount.',
+    invalid: 'The entry was not added. Check the date, the Description, the Memo, both accounts and the amount.',
   },
   multiLineForm: {
     debitAccounts: 'Debit accounts',
     creditAccounts: 'Credit accounts',
     amount: 'Amount',
-    invalid: 'The entry was not added. Check the date, the Title, the memo and each line.',
+    invalid: 'The entry was not added. Check the date, the Description, the Memo and each line.',
     remove: 'Remove',
     debitTotal: 'Debit total',
     creditTotal: 'Credit total',
@@ -587,7 +587,7 @@ export const en = {
   needsMultiLineMode: {
     mark: 'Needs Multi-line mode',
     explanation:
-      'The last Entry titled {title} has more than one line on a Side, so nothing was filled in. Choose a debit and a credit account to write this Entry yourself, or change the Entry form mode in <settings>Settings</settings> to fill every line.',
+      'The last entry with the description {title} has more than one line on a side, so nothing was filled in. Choose a debit and a credit account to write this entry yourself, or change the Entry form mode in <settings>Settings</settings> to fill every line.',
   },
   helpTip: {
     about: 'About {subject}',
@@ -654,17 +654,17 @@ export const en = {
     pending: 'Saving...',
     refusals: {
       INVALID_INPUT:
-        'The entry was not saved. Check the date, the Title, the memo, the accounts -- each active on the entry\'s day -- and the amounts.',
+        'The entry was not saved. Check the date, the Description, the Memo, the accounts -- each active on the entry\'s day -- and the amounts.',
       UNBALANCED: 'Debits and credits must balance. Check the amount on each side.',
       NOT_FOUND: 'This entry is no longer here. Reload the page.',
       CONFLICT: 'This entry was changed elsewhere, perhaps in another tab. Reload the page.',
       DEPENDENCY_UNAVAILABLE: 'The entry could not be saved just now. Try again.',
       UNAUTHENTICATED: 'You are signed out. Sign in again to edit an entry.',
-      NAME_TAKEN: 'The entry was not saved. Check the date, the Title, the memo, the accounts and the amounts.',
-      IN_USE: 'The entry was not saved. Check the date, the Title, the memo, the accounts and the amounts.',
-      TITLE_TOO_LONG: 'The entry was not saved. A Title can be at most 40 characters.',
-      MEMO_TOO_LONG: 'The entry was not saved. A memo can be at most 200 characters.',
-      MESSAGE_TOO_LONG: 'The entry was not saved. Check the date, the Title, the memo, the accounts and the amounts.',
+      NAME_TAKEN: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
+      IN_USE: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
+      TITLE_TOO_LONG: 'The entry was not saved. The Description can be at most 40 characters.',
+      MEMO_TOO_LONG: 'The entry was not saved. The Memo can be at most 200 characters.',
+      MESSAGE_TOO_LONG: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
     },
   },
   discardChanges: {
