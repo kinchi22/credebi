@@ -35,7 +35,13 @@ const SENDERS: readonly Sender[] = [
     event: 'Release workflow failed',
     condition: '',
   },
-  { workflow: candidate, job: 'smoke', step: 'Alert that the candidate smoke failed', event: 'Candidate smoke failed', condition: 'failure()' },
+  {
+    workflow: candidate,
+    job: 'smoke',
+    step: 'Alert that the candidate smoke failed',
+    event: 'Candidate smoke failed',
+    condition: "failure() && steps.superseded.outputs.superseded != 'true'",
+  },
   { workflow: promoted, job: 'smoke', step: 'Alert that the promoted smoke failed', event: 'Promoted smoke failed', condition: 'failure()' },
   {
     workflow: e2eBuild,
@@ -210,6 +216,20 @@ describe('the release workflows send Operational events', () => {
       expect(field(decision, 'id')).toBe('superseded');
       expect(steps.indexOf(decision)).toBeLessThan(steps.findIndex((step) => step.includes('--event')));
     }
+  });
+
+  it('decides whether the candidate itself is superseded before alerting, and alerts when its commit is unknown', () => {
+    const steps = stepsOf(jobBlock(candidate, 'smoke'));
+    const decision = stepNamed(steps, 'Check whether main has moved on');
+
+    expect(decision).toContain('commit:process.env.CANDIDATE_SHA');
+    expect(decision).toContain('CANDIDATE_SHA: ${{ steps.pending.outputs.sha }}');
+    expect(decision).not.toContain('GITHUB_SHA');
+    expect(decision).toContain('node "$RUNNER_TEMP/production-release.ts" superseded "$input"');
+    expect(field(decision, 'if')).toBe("failure() && steps.pending.outputs.sha != ''");
+    expect(field(decision, 'continue-on-error')).toBe('true');
+    expect(field(decision, 'id')).toBe('superseded');
+    expect(steps.indexOf(decision)).toBeLessThan(steps.findIndex((step) => step.includes('--event')));
   });
 
   it('sends nothing from pull-request CI, Preview or a milestone push', () => {

@@ -491,6 +491,12 @@ for `Production ready` when the release sequence failed, because its own Alerts
 cover that, nor for a commit a newer push to `main` has superseded; when the
 head of `main` cannot be read, it is sent.
 
+`Candidate smoke failed` is not sent either for a candidate whose commit a newer
+push to `main` has superseded: the release sequence skips that commit, so its
+`Production ready` fails without a defect, and the newer candidate is smoked in
+its place. The commit status is still published as `failure`. When the
+candidate's commit or the head of `main` is unknown, the Alert is sent.
+
 Pull-request CI and Preview send nothing, and neither does the smoke token
 expiry, which stays a GitHub issue. Each message is one embed: the event as its
 title, a colour per severity, the severity, the environment, a timestamp Discord
