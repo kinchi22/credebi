@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           package-manager-cache: false
       - id: resolve
         env:
@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 26
+          node-version-file: tooling/.nvmrc
           package-manager-cache: false
       - name: Install reviewed Vercel CLI
         env:
@@ -101,7 +101,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           package-manager-cache: false
       - env:
           REQUESTED_TARGET: ${{ inputs.target }}

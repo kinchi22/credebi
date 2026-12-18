@@ -4,9 +4,6 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.28.13",
-  "engines": {
-    "node": "^26.15.1"
-  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env node_modules/turbo/bin/turbo run dev --filter @repo/web",
     "db:up": "docker compose up -d --wait",
