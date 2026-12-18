@@ -563,7 +563,7 @@ describe('the rendered report', () => {
     expect(markdown).toContain('**Whole-surface score:** 99.15% of 117 mutants');
   });
 
-  it('states the verdict in place of an advisory note', () => {
+  it('states the verdict', () => {
     expect(markdown).toContain('**Verdict:** passed. 1 untriaged of 20 scored, against a limit of 1');
     expect(markdown).not.toContain('The Change score is advisory');
   });
@@ -2876,13 +2876,20 @@ describe('the verdict on a Change score', () => {
     });
     expect(verdictOf(named)).toBeUndefined();
     expect(exitCodeOf(named)).toBe(0);
-    expect(renderChangeReport(named)).not.toContain('Verdict');
+    const markdown = renderChangeReport(named);
+    expect(markdown).not.toContain('Verdict');
+    expect(markdown).toContain('A stale or expired entry fails nothing.');
+    expect(markdown).not.toContain('excuses nothing from the verdict');
   });
 
   it('carries no verdict for a push to main', () => {
     const pushed = judged([...killed(1), ...survivors(5)], { push: true, diff: '' });
     expect(verdictOf(pushed)).toBeUndefined();
     expect(exitCodeOf(pushed)).toBe(0);
+    const markdown = renderChangeReport(pushed);
+    expect(markdown).toContain('A stale or expired entry fails nothing.');
+    expect(markdown).not.toContain('Verdict');
+    expect(markdown).not.toContain('excuses nothing from the verdict');
   });
 
   it('renders the verdict, the untriaged count, the scored count and the limit', () => {
@@ -2890,6 +2897,13 @@ describe('the verdict on a Change score', () => {
     expect(markdown).toContain('**Verdict:** failed. 2 untriaged of 21 scored, against a limit of 1 (5% of the scored');
     const small = renderChangeReport(judged([...killed(4), ...survivors(1)]));
     expect(small).toContain('**Verdict:** failed. 1 untriaged of 5 scored, against a limit of 0 (none allowed below 20 scored)');
+  });
+
+  it('renders a not-applicable verdict when no Changed mutant is scored', () => {
+    const none = '**Verdict:** not applicable: no Changed mutant is scored, so nothing is untriaged.';
+    expect(renderChangeReport(judged([]))).toContain(none);
+    const unscored = judged([mutant('CompileError', 2), mutant('RuntimeError', 3), mutant('Ignored', 4)]);
+    expect(renderChangeReport(unscored)).toContain(none);
   });
 
   it('keeps Regressed mutants and Module scores advisory', () => {

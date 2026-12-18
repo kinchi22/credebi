@@ -192,7 +192,8 @@ commits go with it, without asking, as an Agent worktree is defined in
    survived or no-coverage mutant left with its reason. A missing record, or a
    survivor without a reason, is a finding sent back in step 5. A register
    entry added, changed or removed in `tolerated-mutants.json` is named under
-   `## Needs owner`, with the survivor and why it is not worth killing.
+   `## Needs owner`: an added or changed one with its survivor and why it is not
+   worth killing, a removed one with why it goes.
    On a pull request into a milestone, read the comparison from the output
    summary of its `E2E build (advisory, Feature specs)` check run, headed
    "Comparison with the baseline report", with the one call in
