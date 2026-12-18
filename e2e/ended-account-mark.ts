@@ -24,7 +24,12 @@ export const periodPanel = (
 
 export const rowName = (scope: Locator, name: string): Locator => row(scope, name).getByText(name).first();
 
-type Line = { readonly right: number; readonly top: number; readonly bottom: number };
+type Rect = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+
+type Lines = {
+  readonly start: { readonly left: number; readonly top: number; readonly bottom: number };
+  readonly end: { readonly right: number; readonly top: number; readonly bottom: number };
+};
 
 type Textual = {
   readonly nodeType: number;
@@ -32,11 +37,11 @@ type Textual = {
   readonly textContent: string | null;
   readonly childNodes: ArrayLike<Textual>;
   readonly ownerDocument: {
-    createRange(): { selectNodeContents(node: Textual): void; getClientRects(): ArrayLike<Line> };
+    createRange(): { selectNodeContents(node: Textual): void; getClientRects(): ArrayLike<Rect> };
   };
 };
 
-function lastLineOfText(element: Textual): Line | null {
+function firstAndLastLineOfText(element: Textual): Lines | null {
   const TEXT_NODE = 3;
   const texts: Textual[] = [];
   const collect = (node: Textual): void => {
@@ -47,24 +52,45 @@ function lastLineOfText(element: Textual): Line | null {
     }
   };
   collect(element);
+  const first = texts.at(0);
   const last = texts.at(-1);
-  if (last === undefined) return null;
-  const range = element.ownerDocument.createRange();
-  range.selectNodeContents(last);
-  const rects = Array.from(range.getClientRects());
-  const end = rects.at(-1);
-  return end === undefined ? null : { right: end.right, top: end.top, bottom: end.bottom };
+  if (first === undefined || last === undefined) return null;
+  const rectsOf = (node: Textual): Rect[] => {
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    return Array.from(range.getClientRects());
+  };
+  const start = rectsOf(first).at(0);
+  const end = rectsOf(last).at(-1);
+  if (start === undefined || end === undefined) return null;
+  return {
+    start: { left: start.left, top: start.top, bottom: start.bottom },
+    end: { right: end.right, top: end.top, bottom: end.bottom },
+  };
 }
 
 const NAME_TO_BUTTON = 12;
 
 export async function expectRightAfterName(button: Locator, name: Locator): Promise<void> {
   const buttonBox = await boxOf(button, 'the ended button');
-  const line = await name.evaluate(lastLineOfText);
-  if (line === null) throw new Error('the name has no text on screen');
+  const lines = await name.evaluate(firstAndLastLineOfText);
+  if (lines === null) throw new Error('the name has no text on screen');
+  const line = lines.end;
   const gap = buttonBox.x - line.right;
   expect(gap, 'the button does not overlap the end of the name').toBeGreaterThanOrEqual(-1);
   expect(gap, 'the button comes right after the end of the name').toBeLessThanOrEqual(NAME_TO_BUTTON);
   expect(centre(buttonBox).y, 'the button shares the last line of the name').toBeGreaterThanOrEqual(line.top);
   expect(centre(buttonBox).y, 'the button shares the last line of the name').toBeLessThanOrEqual(line.bottom);
+}
+
+export async function expectEvenSpaceAroundDays(panel: Locator): Promise<void> {
+  await panel.page().evaluate('document.fonts.ready');
+  const box = await boxOf(panel, 'the period panel');
+  const lines = await panel.evaluate(firstAndLastLineOfText);
+  if (lines === null) throw new Error('the period has no text on screen');
+  expect(lines.start.top, 'the days are on one line').toBeCloseTo(lines.end.top, 0);
+  expect(lines.start.bottom, 'the days are on one line').toBeCloseTo(lines.end.bottom, 0);
+  const before = lines.start.left - box.x;
+  const after = box.x + box.width - lines.end.right;
+  expect(Math.abs(before - after), 'the space beside the days is the same on both sides').toBeLessThanOrEqual(1);
 }

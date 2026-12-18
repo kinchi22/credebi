@@ -15,12 +15,12 @@ import {
 } from './accounts';
 import { closeDialog } from './dialog';
 import { colourOf } from './colour';
-import { endedButton, endedButtons, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
+import { endedButton, endedButtons, expectEvenSpaceAroundDays, expectRightAfterName, periodPanel, rowName } from './ended-account-mark';
 import { expectOpensByHover, expectTogglesByKeys, expectTogglesByTap } from './help-tip';
 import { chooseLanguageAtSettings, type Language } from './language';
 import { holdServerActions, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { expectNoSidewaysScroll, expectWithinPhone, PHONE, waitFrames } from './viewport';
+import { expectNoSidewaysScroll, expectWithinPhone, PHONE, waitFrames, WIDE } from './viewport';
 
 async function addEnded(page: Page, name: string, group?: string): Promise<{ start: string; end: string }> {
   const start = await dayInBrowser(page, -30);
@@ -190,6 +190,16 @@ test('keeps the button and the open period within the screen at 390px, with a lo
   await expectWithinPhone(page, shown);
   await expectNoSidewaysScroll(page);
 });
+
+for (const size of [WIDE, PHONE]) {
+  test(`keeps the open period as wide as its days, on one line, at ${String(size.width)}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const { tip, shown } = await endedWalletTip(page);
+    await tip.click();
+    await expect(shown).toBeVisible();
+    await expectEvenSpaceAroundDays(shown);
+  });
+}
 
 test('disables the button while a move is being saved, and enables it once it is saved', async ({ page }) => {
   await signIn(page);
