@@ -54,8 +54,11 @@ const SENDERS: readonly Sender[] = [
   { workflow: promoted, job: 'smoke', step: 'Announce the completed Promotion', event: 'Promotion completed', condition: 'success()' },
 ];
 
-const senderIn = (workflow: string): Sender =>
-  required(SENDERS.find((entry) => entry.workflow === workflow && entry.event === 'Deployment Check failed'), 'the Deployment Check sender');
+const senderIn = (workflow: string): Sender => {
+  const found = SENDERS.find((entry) => entry.workflow === workflow && entry.event === 'Deployment Check failed');
+  if (found === undefined) throw new Error('the Deployment Check sender is missing');
+  return found;
+};
 
 const sender = (entry: Sender): string => stepNamed(stepsOf(jobBlock(entry.workflow, entry.job)), entry.step);
 
