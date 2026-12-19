@@ -129,21 +129,46 @@ function isRefusal(error: unknown): boolean {
 
 const CREDENTIALS_REFUSED = 'invalid_client';
 
-async function credentialsRefused(error: unknown): Promise<boolean> {
-  if (error instanceof client.ResponseBodyError) {
-    return error.status < SERVER_ERROR_STATUS && error.error === CREDENTIALS_REFUSED;
-  }
-  if (!(error instanceof client.WWWAuthenticateChallengeError)) return false;
-  if (error.status >= SERVER_ERROR_STATUS) return false;
-  if (error.cause.some((challenge) => challenge.parameters['error'] === CREDENTIALS_REFUSED)) {
-    return true;
-  }
+function unreadAnswer(error: unknown): Response | undefined {
+  const response =
+    error instanceof client.WWWAuthenticateChallengeError
+      ? error.response
+      : error instanceof client.ClientError && error.cause instanceof Response
+        ? error.cause
+        : undefined;
+  return response !== undefined && response.status < SERVER_ERROR_STATUS && !response.bodyUsed
+    ? response
+    : undefined;
+}
+
+async function readBody(response: Response): Promise<string | undefined> {
   try {
-    const answered: unknown = await error.response.clone().json();
-    return typeof answered === 'object' && answered !== null && Reflect.get(answered, 'error') === CREDENTIALS_REFUSED;
+    return await response.clone().text();
+  } catch {
+    return undefined;
+  }
+}
+
+function namesRefusedCredentials(text: string): boolean {
+  try {
+    const answered: unknown = JSON.parse(text);
+    return (
+      typeof answered === 'object' &&
+      answered !== null &&
+      Reflect.get(answered, 'error') === CREDENTIALS_REFUSED
+    );
   } catch {
     return false;
   }
+}
+
+function credentialsRefused(error: unknown, body: string | undefined): boolean {
+  if (error instanceof client.ResponseBodyError) return error.error === CREDENTIALS_REFUSED;
+  if (!(error instanceof client.WWWAuthenticateChallengeError)) return false;
+  if (error.cause.some((challenge) => challenge.parameters['error'] === CREDENTIALS_REFUSED)) {
+    return true;
+  }
+  return body !== undefined && namesRefusedCredentials(body);
 }
 
 function refusal(logger: Logger, error: unknown): Err<DomainError> {
@@ -175,7 +200,12 @@ async function failedExchange(
   exchange: { readonly requested: boolean },
 ): Promise<Err<DomainError>> {
   if (!exchange.requested) return refusal(logger, error);
-  if (await credentialsRefused(error)) return rejectedCredentials(logger, error);
+  const unread = unreadAnswer(error);
+  const body = unread === undefined ? undefined : await readBody(unread);
+  if (unread !== undefined && body === undefined) {
+    return unavailable(logger, 'auth.google_exchange_failed', error);
+  }
+  if (credentialsRefused(error, body)) return rejectedCredentials(logger, error);
   return isRefusal(error) ? refusal(logger, error) : unavailable(logger, 'auth.google_exchange_failed', error);
 }
 
