@@ -41,6 +41,7 @@ import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { accountTypesIn, SIDES } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, FORM_REFUSAL } from './text-classes';
+import { useFormLocked } from './form-lock';
 import { suggestedOn } from './suggested-accounts';
 import { prefillFrom } from './title-prefill';
 import { CuedAccount, useCuedAccountName } from './type-band';
@@ -102,6 +103,7 @@ type DifferenceRowProps = {
 
 function DifferenceRow({ totals, fill, refusal, submitButton }: DifferenceRowProps): ReactNode {
   const t = useTranslations();
+  const locked = useFormLocked();
   return (
     <div className="flex flex-col gap-2 border-t-3 border-double border-text pt-2.5">
       <div className="flex items-center gap-3">
@@ -125,7 +127,8 @@ function DifferenceRow({ totals, fill, refusal, submitButton }: DifferenceRowPro
           )}
           <button
             type="button"
-            aria-disabled={fill === undefined}
+            aria-disabled={fill === undefined || locked}
+            disabled={locked}
             onClick={fill}
             className={`shrink-0 ${BUTTON}`}
           >
@@ -160,6 +163,7 @@ function LineFields({
   onRemove,
 }: LineFieldsProps): ReactNode {
   const t = useTranslations();
+  const locked = useFormLocked();
   const cuedName = useCuedAccountName();
   const amountId = amountFieldId(id, line);
 
@@ -203,7 +207,8 @@ function LineFields({
           type="button"
           aria-label={t('multiLineForm.remove')}
           onClick={onRemove}
-          className={`${REMOVE_COLUMN} h-control ${BARE_ICON_BUTTON}`}
+          disabled={locked}
+          className={`${REMOVE_COLUMN} h-control ${BARE_ICON_BUTTON} disabled:opacity-50`}
         >
           <CloseIcon />
         </button>

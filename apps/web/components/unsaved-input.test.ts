@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdsUnsavedInput, startingEntries, type FormInput, type StartingField } from './unsaved-input';
+import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput, type StartingField } from './unsaved-input';
 
 const DAY = 'entryDate';
 
@@ -99,5 +99,31 @@ describe('startingEntries', () => {
 
   it('keeps a hidden field with its value', () => {
     expect(startingEntries([field({ type: 'hidden', defaultValue: 'two-line' })])).toEqual([['memo', 'two-line']]);
+  });
+});
+
+const current = (parts: Partial<CurrentField> = {}): CurrentField => ({
+  name: 'memo',
+  type: 'text',
+  value: '',
+  checked: false,
+  ...parts,
+});
+
+describe('currentEntries', () => {
+  it('takes a field as it stands now', () => {
+    expect(currentEntries([current({ value: 'typed' })])).toEqual([['memo', 'typed']]);
+  });
+
+  it('leaves out a field with no name', () => {
+    expect(currentEntries([current({ name: '' })])).toEqual([]);
+  });
+
+  it.each(['checkbox', 'radio'])('leaves out a %s that is not checked now', (type) => {
+    expect(currentEntries([current({ type, value: 'a' })])).toEqual([]);
+  });
+
+  it.each(['checkbox', 'radio'])('keeps a %s that is checked now', (type) => {
+    expect(currentEntries([current({ type, value: 'a', checked: true })])).toEqual([['memo', 'a']]);
   });
 });

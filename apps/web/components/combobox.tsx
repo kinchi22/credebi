@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { duringComposition } from './composition';
 import { CONTROL } from './control-classes';
+import { useFormLocked } from './form-lock';
 
 export type ComboboxProps<Option> = {
   readonly id: string;
@@ -57,13 +58,14 @@ export function Combobox<Option>({
   onEscapeClosed,
   onLeave,
 }: ComboboxProps<Option>): ReactNode {
+  const locked = useFormLocked();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string>();
   const composing = useRef(false);
   const list = useRef<HTMLUListElement>(null);
 
   const listId = `${id}-options`;
-  const shown = open && (offered.length > 0 || emptyMessage !== undefined);
+  const shown = !locked && open && (offered.length > 0 || emptyMessage !== undefined);
   const activeAt = shown && active !== undefined ? offered.findIndex((option) => keyOf(option) === active) : -1;
   const activeOption = activeAt === -1 ? undefined : offered[activeAt];
   const optionId = (index: number): string => `${listId}-${String(index)}`;
@@ -150,6 +152,7 @@ export function Combobox<Option>({
         aria-controls={listId}
         aria-activedescendant={activeAt === -1 ? undefined : optionId(activeAt)}
         value={value}
+        disabled={locked}
         placeholder={placeholder}
         onChange={(event) => {
           onType(event.target.value);
