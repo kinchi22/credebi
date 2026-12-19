@@ -136,6 +136,7 @@ export function DigitField({
           type="text"
           inputMode="numeric"
           value={typed.digits}
+          data-typed-digits=""
           onChange={change}
           readOnly={!hydrated}
           required={required}

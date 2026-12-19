@@ -671,6 +671,7 @@ export const en = {
   discardChanges: {
     title: 'Discard changes',
     entry: 'Your changes to this entry have not been saved and will be lost.',
+    newEntry: 'Your new entry has not been added and will be lost.',
     account: 'Your changes to this account have not been saved and will be lost.',
     group: 'Your changes to this group have not been saved and will be lost.',
     keep: 'Keep editing',

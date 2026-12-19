@@ -1599,6 +1599,15 @@ Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
 
+Over the Entries page it is also the question asked before leaving with
+unsaved input in the entry form: following a link or pressing `Sign out`. Its
+sentence reads `Your new entry has not been added and will be lost.` `Discard`
+closes it and goes on to where the User was going, or signs out. `Keep editing`,
+Escape or a click on its scrim closes it, keeps every input, and returns focus
+to the link or button that was pressed; when that was in the Sidebar drawer, the
+drawer is closed and focus returns to the menu button. With no unsaved input it
+is not shown.
+
 ### Link
 
 `accent-text`, underlined, and `accent-text-hover` under the

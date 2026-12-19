@@ -18,6 +18,7 @@ import {
   useActionState,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -37,6 +38,8 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { useUnsavedInput } from './leave-guard';
+import { inputOf } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -255,6 +258,23 @@ export function EntryFormShell({
       onSaved(form.current);
     }
   }, [state, onSaved]);
+
+  const fresh = useRef('');
+  const freshDay = variant.entryDate;
+  useEffect(() => {
+    fresh.current = inputOf(form.current);
+  }, [resetKey, freshDay]);
+
+  const addingEntry = editing === undefined;
+  const newEntrySentence = t('discardChanges.newEntry');
+  const unsaved = useMemo(
+    () =>
+      addingEntry
+        ? { sentence: newEntrySentence, dirty: () => inputOf(form.current) !== fresh.current }
+        : undefined,
+    [addingEntry, newEntrySentence],
+  );
+  useUnsavedInput(unsaved);
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();

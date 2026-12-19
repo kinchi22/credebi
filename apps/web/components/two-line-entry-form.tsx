@@ -13,7 +13,7 @@ import {
   type Side,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { useState, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import {
@@ -61,9 +61,9 @@ function NeedsMultiLineMark({ title }: NeedsMultiLineMarkProps): ReactNode {
       {t.rich('needsMultiLineMode.explanation', {
         title,
         settings: (chunks) => (
-          <Link href={SETTINGS_PATH} className={LINK}>
+          <GuardedLink href={SETTINGS_PATH} className={LINK}>
             {chunks}
-          </Link>
+          </GuardedLink>
         ),
       })}
     </WarningWithHelpTip>
