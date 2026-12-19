@@ -11,15 +11,15 @@ import {
   type OfferedTitle,
   type PostedLine,
 } from '@repo/contracts';
-import { ChevronIcon, Panel, PANEL_BLEED } from '@repo/ui';
+import { ChevronIcon, PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
-import { type ReactNode, type RefObject, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
-import { BARE_ICON_BUTTON, ENTRY_LIST_ROW } from './control-classes';
+import { BARE_ICON_BUTTON, ENTRY_BLEED, ENTRY_CARD, ENTRY_INSET, ENTRY_LIST_GAP, ENTRY_SIDE } from './control-classes';
 import { startsSelection } from './entry-selection';
 import { applyWithinPatience } from './entry-expansion-patience';
 import { nameForExpansion } from './entry-expansion-names';
@@ -80,10 +80,12 @@ const SIDE_HEADING = `${typeClasses.label} leading-5`;
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const SELECTED_ENTRY =
-  'bg-surface-selected hover:bg-surface-selected-hover before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-accent';
+  'bg-surface-selected hover:bg-surface-selected-hover before:absolute before:-inset-y-px before:-left-px before:w-4 before:rounded-l-panel before:bg-accent before:[clip-path:inset(0_0.75rem_0_0)]';
+
+const UNSELECTED_ENTRY = 'hover:bg-surface-hover';
 
 const SELECT_CHECKBOX =
-  'pointer-events-none absolute top-4 left-1 size-4 opacity-0 accent-accent focus:opacity-100';
+  'pointer-events-none absolute top-3 left-1 size-4 opacity-0 accent-accent focus:opacity-100';
 
 const markedAs = (marked: boolean, testId: string): string | undefined => (marked ? testId : undefined);
 
@@ -266,7 +268,7 @@ function ListedEntry({
               selection.toggle(entry.id);
             }
       }
-      className={`${PANEL_BLEED} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${ENTRY_LIST_ROW} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : 'hover:bg-surface-hover'} ${typeClasses['body-dense']}`}
+      className={`${ENTRY_CARD} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : UNSELECTED_ENTRY} ${typeClasses['body-dense']}`}
     >
       <div role="row" className="contents">
         <div
@@ -350,7 +352,7 @@ function ListedEntry({
           aria-expanded={expanded}
           aria-label={t('entryList.expand', { date: entry.entryDate, entry: heading })}
           onClick={toggle}
-          className={`absolute bottom-0 left-1/2 h-6 w-11 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
+          className={`absolute -bottom-px left-1/2 h-6 w-11 -translate-x-1/2 @list:hidden ${BARE_ICON_BUTTON}`}
         >
           <span className={`flex ${expanded ? '-rotate-90' : 'rotate-90'}`}>
             <ChevronIcon />
@@ -372,29 +374,35 @@ export function EntryList({
   selection,
 }: EntryListProps): ReactNode {
   const t = useTranslations();
+  const titleId = useId();
   const accountTypes = accountTypesIn(controls.chart);
   return (
-    <Panel title={t('entryList.title')} titleHidden>
+    <section aria-labelledby={titleId}>
+      <h2 id={titleId} className="sr-only">
+        {t('entryList.title')}
+      </h2>
       {entries.length === 0 ? (
-        <p className={MUTED_TEXT}>{t('entryList.empty')}</p>
+        <p className={`${PANEL} ${MUTED_TEXT}`}>{t('entryList.empty')}</p>
       ) : (
-        <div role="table" aria-label={t('entryList.title')} className="@container">
-          {entries.map((entry, index) => (
-            <ListedEntry
-              key={entry.id}
-              entry={entry}
-              headsColumns={index === 0}
-              controls={controls}
-              accountTypes={accountTypes}
-              held={heldOpen?.get(entry.id)}
-              marked={!standIn}
-              accountHref={accountHref}
-              selection={selection}
-            />
-          ))}
+        <div className={`@container ${ENTRY_SIDE} ${ENTRY_INSET}`}>
+          <div role="table" aria-label={t('entryList.title')} className={`${ENTRY_BLEED} ${ENTRY_LIST_GAP}`}>
+            {entries.map((entry, index) => (
+              <ListedEntry
+                key={entry.id}
+                entry={entry}
+                headsColumns={index === 0}
+                controls={controls}
+                accountTypes={accountTypes}
+                held={heldOpen?.get(entry.id)}
+                marked={!standIn}
+                accountHref={accountHref}
+                selection={selection}
+              />
+            ))}
+          </div>
         </div>
       )}
       {footer}
-    </Panel>
+    </section>
   );
 }
