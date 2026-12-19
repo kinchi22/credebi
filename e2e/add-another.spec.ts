@@ -227,7 +227,7 @@ test('closes Add account and Add group at once by Close, Escape or a click on th
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, ...names]);
 });
 
-test('asks Discard changes when a name is typed after a kept-open save, and not when only Add another is toggled', async ({ page }) => {
+test('asks Discard unsaved changes? when a name is typed after a kept-open save, and not when only Add another is toggled', async ({ page }) => {
   await openSettings(page);
 
   for (const kind of KINDS) {

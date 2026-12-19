@@ -397,7 +397,7 @@ for (const { name, open } of DAY_FIELDS_IN_DIALOGS) {
     await expect(discardDialog(page)).toBeHidden();
   });
 
-  test(`closes only the picker on Escape in ${name}, then asks Discard changes on the next Escape when the form changed`, async ({ page }) => {
+  test(`closes only the picker on Escape in ${name}, then asks Discard unsaved changes? on the next Escape when the form changed`, async ({ page }) => {
     const field = await open(page);
     await field.fill(CHANGED_DAY);
     await chooseDateOf(field).click();

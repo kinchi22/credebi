@@ -353,7 +353,7 @@ test('keeps the Search criteria in the URL when an Entry is edited or deleted fr
   await expect(listedEntry(page, renamed)).toHaveCount(1);
 });
 
-test('asks Discard changes when Edit entry is closed with changes, by Close, by clicking outside it or by Escape, and closes at once with none', async ({ page }) => {
+test('asks Discard unsaved changes? when Edit entry is closed with changes, by Close, by clicking outside it or by Escape, and closes at once with none', async ({ page }) => {
   const run = randomUUID();
   const memo = `Original ${run}`;
   const draft = `Draft ${run}`;
