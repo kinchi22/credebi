@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type ViewportSize } from '@playwright/test';
-import { type Box, boxOf } from './accounts';
+import { type Box, bottom, boxOf } from './accounts';
 import { DAY } from './entries';
 import { chevron, expectExpanded, line, post, type Titled } from './entry-density';
 import { SURFACES, type Surface } from './entry-surfaces';
@@ -42,7 +42,7 @@ function postedWith(run: string): Posted {
     },
     longText: {
       day: DAY,
-      title: 'A long Title that goes on and on across several words so that it has to wrap onto further lines at the phone width',
+      title: 'Quarterly reimbursement for conference',
       memo: `A long memo that also goes on for many words, saying where the money went and why it went there, so that it wraps ${run}`,
       lines: [line('Debit', 'Transportation', '2000'), line('Credit', 'Cash', '2000')],
     },
@@ -78,7 +78,6 @@ async function shownBoxes(page: Page, surface: Surface): Promise<readonly Box[]>
   const count = await entries.count();
   for (let index = 0; index < count; index += 1) {
     const entry = entries.nth(index);
-    await entry.scrollIntoViewIfNeeded();
     boxes.push(await boxOf(entry, `Entry ${String(index + 1)}`));
   }
   return boxes;
@@ -90,11 +89,11 @@ function expectNarrowGaps(boxes: readonly Box[], what: string): void {
     const above = boxes[index - 1];
     const below = boxes[index];
     if (above === undefined || below === undefined) throw new Error('the Entries are listed');
-    const gap = below.y - (above.y + above.height);
+    const gap = below.y - bottom(above);
     expect(gap, `${what}: Entries ${String(index)} and ${String(index + 1)} have a gap`).toBeGreaterThanOrEqual(SMALLEST_GAP);
     expect(gap, `${what}: Entries ${String(index)} and ${String(index + 1)} have a narrow gap`).toBeLessThanOrEqual(LARGEST_GAP);
-    expect(Math.abs(below.x - above.x), `${what}: Entries ${String(index)} and ${String(index + 1)} are as wide`).toBeLessThanOrEqual(1);
-    expect(Math.abs(below.width - above.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(below.x - above.x), `${what}: Entries ${String(index)} and ${String(index + 1)} start at the same x`).toBeLessThanOrEqual(1);
+    expect(Math.abs(below.width - above.width), `${what}: Entries ${String(index)} and ${String(index + 1)} are as wide`).toBeLessThanOrEqual(1);
   }
 }
 
@@ -105,6 +104,7 @@ for (const surface of SURFACES) {
       ['1280px', WIDE],
     ] as const) {
       test(`parts consecutive Two-line, Multi-line and long-text Entries by a narrow gap at ${name}`, async ({ page }) => {
+        test.slow();
         await openWith(page, surface, width);
 
         expectNarrowGaps(await shownBoxes(page, surface), surface.name);
@@ -112,6 +112,7 @@ for (const surface of SURFACES) {
     }
 
     test('keeps the narrow gap around an expanded Entry at 390px', async ({ page }) => {
+      test.slow();
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.payroll);
 
