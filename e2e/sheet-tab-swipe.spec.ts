@@ -23,7 +23,7 @@ import {
 } from './entries';
 import { signIn } from './session';
 import { LEFT, RIGHT, swipe, tap, type Swipe } from './swipe';
-import { tabOf, tabpanelOf } from './tabs';
+import { selectTab, tabOf, tabpanelOf } from './tabs';
 import { PHONE, WIDE, WIDE_BELOW_SPLIT, waitFrames } from './viewport';
 import {
   ORIGINAL_TITLE,
@@ -183,7 +183,7 @@ for (const mode of MODES) {
     await expect(chip).not.toBeChecked();
 
     await tap(chip, panel);
-    await tabOf(root, 'Debit').click();
+    await selectTab(root, 'Debit');
     await expect(chip).toBeChecked();
   });
 }

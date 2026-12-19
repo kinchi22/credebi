@@ -43,7 +43,7 @@ import {
   type McpClientName,
 } from './settings';
 import { expectWithinPhone, PHONE } from './viewport';
-import { expectTabSelected, tabOf, tabpanelOf } from './tabs';
+import { expectSettled, expectTabSelected, selectTab, tabOf, tabpanelOf } from './tabs';
 
 const OTHER_CLIENTS = /\b(?:Muse|Cursor|Gemini|Copilot|Perplexity|Windsurf|Mistral|Grok|DeepSeek)\b/i;
 
@@ -214,7 +214,7 @@ test('guides Claude and ChatGPT in tabs, each with a link to its vendor\'s own h
   await expectHelpLink(guidance, 'Claude');
   await expect(dialog).not.toContainText(OTHER_CLIENTS);
 
-  await tabOf(dialog, 'ChatGPT').click();
+  await selectTab(dialog, 'ChatGPT');
 
   await expectClientShown(dialog, 'ChatGPT');
   await expect(guidance).toHaveCount(1);
@@ -244,12 +244,14 @@ test('moves between the Claude and ChatGPT tabs with the arrow keys', async ({ p
 
   await expect(tabOf(dialog, 'ChatGPT')).toBeFocused();
   await expectClientShown(dialog, 'ChatGPT');
+  await expectSettled(dialog);
   await expect(guidance).toContainText('OAuth');
 
   await page.keyboard.press('ArrowLeft');
 
   await expect(tabOf(dialog, 'Claude')).toBeFocused();
   await expectClientShown(dialog, 'Claude');
+  await expectSettled(dialog);
   await expect(guidance).toContainText(CLAUDE_CODE_COMMAND);
 });
 

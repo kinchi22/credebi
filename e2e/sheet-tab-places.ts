@@ -33,7 +33,7 @@ import { ENTRY_SEARCH_PATH, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import { MCP_CLIENTS, openConnectionDialog, startConnectingButton, type EntryFormMode } from './settings';
 import { LEFT, RIGHT, swipe } from './swipe';
-import { expectTabSelected, tabOf, tabpanelOf } from './tabs';
+import { expectTabSelected, selectTab, tabOf, tabpanelOf } from './tabs';
 import { PHONE, WIDE_BELOW_SPLIT } from './viewport';
 
 export const MODES: readonly EntryFormMode[] = ['Two-line mode', 'Multi-line mode'];
@@ -95,7 +95,7 @@ export const chooseOnSide: Own = async (root, forward, round) => {
 export const leaveASideMissing: Missing = async (form, forward) => {
   await fillHeading(form, { day: DAY, memo: 'Swipe missing side' });
   await form.getByLabel('Amount').fill(AMOUNT);
-  if (!forward) await tabOf(form, 'Credit').click();
+  if (!forward) await selectTab(form, 'Credit');
   await accountChoice(form, forward ? 'Debit' : 'Credit', forward ? 'Food' : 'Cash').check();
 };
 
