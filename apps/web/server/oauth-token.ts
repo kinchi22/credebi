@@ -10,6 +10,7 @@ import {
   type ExchangeCode,
   type RefreshAccessToken,
 } from '@repo/core';
+import { readFromClient } from './reported-failures';
 
 export type TokenEndpointDependencies = {
   readonly exchangeCode: ExchangeCode;
@@ -27,7 +28,7 @@ function oauthError(error: string, description: string, status = 400): Response 
 async function formOf(request: Request): Promise<URLSearchParams | undefined> {
   const [type = ''] = (request.headers.get('content-type') ?? '').split(';');
   return type.trim().toLowerCase() === FORM_TYPE
-    ? new URLSearchParams(await request.text())
+    ? new URLSearchParams(await readFromClient(() => request.text()))
     : undefined;
 }
 

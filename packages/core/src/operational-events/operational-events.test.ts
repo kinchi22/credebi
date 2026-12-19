@@ -410,6 +410,31 @@ describe('the wrapped Logger', () => {
     expect(posted).toEqual([]);
   });
 
+  it('counts a connection error code from the database on a failed request, even where the client dropped it too', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 3; index += 1) {
+      watched.error({ event: 'oauth.token_failed', error: connectionError('ECONNRESET') }, 'failed');
+    }
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Database unreachable']);
+  });
+
+  it('counts nothing for a connection error the client caused, which the entry point marks as already handled', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 10; index += 1) {
+      watched.error(
+        { event: 'request.failed', alreadyLogged: true, error: connectionError('ECONNRESET') },
+        'failed',
+      );
+    }
+    await flush();
+
+    expect(posted).toEqual([]);
+  });
+
   it('names the route template of a failed request and never its real path', async () => {
     const { watched, posted, flush } = harness();
 

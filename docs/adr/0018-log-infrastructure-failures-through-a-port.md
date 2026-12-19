@@ -81,10 +81,11 @@ route, and Next's own. The first two share nothing but their time, until a
 request id exists to join them.
 
 `apps/web/instrumentation.ts` sits outside the folders
-`eslint-plugin-boundaries` classifies, like `next.config.ts`. It imports four
+`eslint-plugin-boundaries` classifies, like `next.config.ts`. It imports two
 files from `server/` and holds no logic, and the logic it wires is checked
-where it lives. It builds a logger of its own, because it cannot import the
-composition root.
+where it lives. It takes its logger from `getReportingLogger` in the composition
+root, which reads the environment on the first failure and never at import, so
+the build needs no `DATABASE_URL`.
 
 Synchronous writes to stderr cost a system call per line. Only failures are
 logged, so the cost lands on requests that are already failing.

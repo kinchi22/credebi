@@ -576,12 +576,20 @@ A refused display choice (`accounts.collapse_refused`, `charts.change_refused`),
 a sign-in Google refused (`auth.google_sign_in_refused`) and a failed Discord
 delivery are not counted either.
 
-The hook is bundled apart from the rest of the app, yet it sends through the
-same path and shares the counts and the suppression of the process. It reads the
-webhook and the deployment from the environment on their own, so a deployment
-whose other variables are missing or invalid can still report its failing
-requests. Where there is no request scope, it awaits the send, bounded by the
-3-second timeout, and an error there never replaces the original one.
+The hook is bundled apart from the rest of the app, yet it takes its logger from
+the same place as the entry points above and so shares the counts and the
+suppression of the process. That logger reads the webhook and the deployment on
+the first failure, never at import, and nothing else, so a deployment whose other
+variables are missing or invalid can still report its failing requests. Where
+there is no request scope, the hook awaits the send, bounded by the 3-second
+timeout, and an error there never replaces the original one.
+
+A connection the client drops while the app reads its request body (for example
+an upload to `/oauth/token` cut off part-way) counts towards no event, since an
+outsider could otherwise raise a `Database unreachable` Alert. It is told from a
+database connection error by where it arose, not by its code: a connection error
+from the database still counts, even during a request the client has also
+dropped.
 
 After an attempt to send, delivered or not, the event is suppressed for one
 hour in that function instance, so an outage does not flood the channel and a

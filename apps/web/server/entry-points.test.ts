@@ -111,6 +111,24 @@ describe('the token route', () => {
     expect(written.lines[0]).toMatchObject({ event: 'oauth.token_failed', routePath: '/oauth/token' });
   });
 
+  it('writes nothing when the client drops the upload, and still throws', async () => {
+    const dropped = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    const request = new Request('https://credebi.example/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new ReadableStream({
+        start: (controller) => {
+          controller.error(dropped);
+        },
+      }),
+      duplex: 'half',
+    } as RequestInit);
+
+    await expect(tokenPost(request)).rejects.toThrow();
+
+    expect(written.lines).toEqual([]);
+  });
+
   it('writes nothing for a request it refuses', async () => {
     const request = new Request('https://credebi.example/oauth/token', {
       method: 'POST',
