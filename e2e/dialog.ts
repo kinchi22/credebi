@@ -6,7 +6,18 @@ const button = (scope: Locator, name: string): Locator =>
   scope.getByRole('button', { name, exact: true });
 
 export const discardDialog = (page: Page): Locator =>
-  page.getByRole('dialog', { name: 'Discard changes', exact: true });
+  page.getByRole('dialog', { name: 'Discard unsaved changes?', exact: true });
+
+export const NEW_ACCOUNT_MESSAGE =
+  'You have an unsaved account. If you continue, it will be discarded.';
+
+export const CHANGED_ACCOUNT_MESSAGE =
+  'Your changes to this account have not been saved. If you continue, they will be lost.';
+
+export const NEW_GROUP_MESSAGE = 'You have an unsaved group. If you continue, it will be discarded.';
+
+export const CHANGED_GROUP_MESSAGE =
+  'Your changes to this group have not been saved. If you continue, they will be lost.';
 
 export async function closeDialog(dialog: Locator): Promise<void> {
   await button(dialog, 'Close').click();
