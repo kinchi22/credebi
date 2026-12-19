@@ -13,7 +13,7 @@ import { balanceDirection } from '@repo/core/accounts';
 import { ChevronIcon, SearchIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { BOTTOM_SHEET, CONTROL, PRIMARY_BUTTON, SEARCH_ON_STRIP } from './control-classes';
 import { useHydrated } from './use-hydrated';
@@ -612,8 +612,21 @@ function AccountSheetDialog({
   const tabs = useSheetTabs({ tabs: SIDES, shown: sheet.side, onShow: sheet.setSide, idBase: sheet.id });
   const titleId = `${sheet.id}-title`;
   const matches = nameContains(sheet.query);
+  const panels = useRef<Record<Side, HTMLDivElement | null>>({ debit: null, credit: null });
+  const scrolled = useRef<Record<Side, number>>({ debit: 0, credit: 0 });
   const hasAccount = (side: Side): boolean =>
     accountsIn(chart).some((account) => isChosen(side, account.id));
+
+  useLayoutEffect(() => {
+    if (!sheet.open) {
+      scrolled.current = { debit: 0, credit: 0 };
+      return;
+    }
+    const panel = panels.current[sheet.side];
+    if (panel !== null) {
+      panel.scrollTop = scrolled.current[sheet.side];
+    }
+  }, [sheet.open, sheet.side]);
 
   const pick = (side: Side, account: AccountOutput, chosen: boolean): void => {
     onPick(side, account, chosen);
@@ -655,13 +668,21 @@ function AccountSheetDialog({
         </div>
         <SheetPanels
           {...tabs.area}
-          className={`min-h-0 grow overflow-y-auto ${typeClasses['body-dense']}`}
+          className={`flex min-h-0 grow flex-col ${typeClasses['body-dense']}`}
         >
           {SIDES.map((side) => (
             <div
               key={side}
+              ref={(element) => {
+                panels.current[side] = element;
+              }}
               {...tabs.panel(side)}
-              className={sheet.side === side ? 'block' : 'hidden'}
+              onScroll={(event) => {
+                if (sheet.open && sheet.side === side) {
+                  scrolled.current[side] = event.currentTarget.scrollTop;
+                }
+              }}
+              className={sheet.side === side ? 'min-h-0 overflow-y-auto' : 'hidden'}
             >
               <SideChoices
                 side={side}
