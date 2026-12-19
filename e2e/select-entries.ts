@@ -169,18 +169,35 @@ export async function expandKeepsSelection(page: Page, entry: Locator, heading: 
   await expect(checkboxOf(page, heading)).toBeChecked();
 }
 
-export type Ranked = readonly [Heading, Heading, Heading, Heading, Heading, Heading];
+export type Placed = Heading & { readonly amount: number };
 
-export const rankedNewestFirst = (run: string): Ranked => {
-  const at = (index: number): Heading => ({
+export type Six = readonly [Placed, Placed, Placed, Placed, Placed, Placed];
+
+const POSTED_DAYS = [3, 5, 1, 4, 0, 2];
+
+export const postedOutOfDayOrder = (run: string): readonly Placed[] =>
+  POSTED_DAYS.map((offset, index) => ({
     ...headingOf(run, `Ranked ${String(index)}`),
-    day: `2026-09-${String(20 - index).padStart(2, '0')}`,
-  });
-  return [at(0), at(1), at(2), at(3), at(4), at(5)];
-};
+    day: `2026-09-${String(20 - offset).padStart(2, '0')}`,
+    amount: (index + 1) * 1000,
+  }));
 
-export const rankedEntries = (headings: Ranked): readonly TwoLineEntry[] =>
-  headings.map((heading, index) => twoLineOf(heading, 'Food', 'Cash', String((index + 1) * 1000)));
+export const postedEntries = (placed: readonly Placed[]): readonly TwoLineEntry[] =>
+  placed.map((each) => twoLineOf(each, 'Food', 'Cash', String(each.amount)));
+
+export async function inShownOrder(surface: Surface, page: Page, placed: readonly Placed[]): Promise<Six> {
+  await expect(surface.shown(page)).toHaveCount(placed.length);
+  const texts = await surface.shown(page).allTextContents();
+  const ordered = [...placed].sort(
+    (left, right) =>
+      texts.findIndex((text) => text.includes(left.memo)) - texts.findIndex((text) => text.includes(right.memo)),
+  );
+  const [a, b, c, d, e, f] = ordered;
+  if (a === undefined || b === undefined || c === undefined || d === undefined || e === undefined || f === undefined) {
+    throw new Error('six Entries are shown');
+  }
+  return [a, b, c, d, e, f];
+}
 
 export async function shiftClick(entry: Locator, heading: Heading): Promise<void> {
   await entryMemo(entry, heading).click({ modifiers: ['Shift'] });
