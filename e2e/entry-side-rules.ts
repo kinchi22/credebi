@@ -1,46 +1,11 @@
 import { expect, type Locator } from '@playwright/test';
 import { boxOf } from './accounts';
-import { type Heading, type Side } from './entries';
-import { firstOn, headerBottom, lineOf, type ShownLine } from './entry-density';
+import { colourOf } from './colour';
+import { type Heading, type Side, SIDES } from './entries';
+import { amountIn, firstOn, headerBottom, lineOf, type ShownLine } from './entry-density';
+import { parseRgb, pixelProbeSource, type Query, type Seen } from './pixel-rules';
 
-type Element = {
-  readonly parentElement: Element | null;
-  readonly getBoundingClientRect: () => { readonly top: number; readonly left: number };
-  readonly ownerDocument: {
-    readonly elementFromPoint: (x: number, y: number) => Element | null;
-    readonly defaultView: {
-      readonly getComputedStyle: (element: Element) => Readonly<Record<string, string>>;
-    } | null;
-  };
-};
-
-type Scan = {
-  readonly from: number;
-  readonly to: number;
-  readonly across: number;
-  readonly edge: 'Top' | 'Left';
-};
-
-async function colourDrawnAt(entry: Locator, scan: Scan): Promise<string | undefined> {
-  return entry.evaluate((root: Element, { from, to, across, edge }: Scan) => {
-    const style = root.ownerDocument.defaultView?.getComputedStyle.bind(root.ownerDocument.defaultView);
-    if (style === undefined) return undefined;
-    for (let along = from; along < to; along += 0.5) {
-      const x = edge === 'Top' ? across : along;
-      const y = edge === 'Top' ? along : across;
-      for (let each = root.ownerDocument.elementFromPoint(x, y); each !== null; each = each.parentElement) {
-        const computed = style(each);
-        const width = Number.parseFloat(computed[`border${edge}Width`] ?? '0');
-        const origin = each.getBoundingClientRect();
-        const inside = edge === 'Top' ? y - origin.top : x - origin.left;
-        if (width > 0 && inside >= 0 && inside < width && computed[`border${edge}Style`] !== 'none') {
-          return computed[`border${edge}Color`];
-        }
-      }
-    }
-    return undefined;
-  }, { ...scan });
-}
+const SAMPLE_WIDTH = 24;
 
 export async function expectSideRulesAndHairline(
   entry: Locator,
@@ -48,30 +13,40 @@ export async function expectSideRulesAndHairline(
   lines: readonly ShownLine[],
 ): Promise<void> {
   await entry.scrollIntoViewIfNeeded();
-  const rules: Partial<Record<Side, string | undefined>> = {};
-  const boxes = {
-    Debit: await boxOf(lineOf(entry, firstOn(lines, 'Debit')), 'the first Debit line'),
-    Credit: await boxOf(lineOf(entry, firstOn(lines, 'Credit')), 'the first Credit line'),
-  };
+  const page = entry.page();
+  const frame = await boxOf(entry, 'the Entry');
   const above = await headerBottom(entry, heading);
-  for (const side of ['Debit', 'Credit'] as const) {
-    const first = boxes[side];
-    rules[side] = await colourDrawnAt(entry, {
-      from: above,
-      to: first.y,
-      across: first.x + 8,
-      edge: 'Top',
-    });
-    expect(rules[side], `the ${side} lines sit under a Side-coloured rule`).toBeDefined();
-    expect(rules[side], `the ${side} rule is coloured`).not.toBe('rgba(0, 0, 0, 0)');
+  const first = { Debit: firstOn(lines, 'Debit'), Credit: firstOn(lines, 'Credit') } satisfies Record<Side, ShownLine>;
+  const boxes = {
+    Debit: await boxOf(lineOf(entry, first.Debit), 'the first Debit line'),
+    Credit: await boxOf(lineOf(entry, first.Credit), 'the first Credit line'),
+  };
+  const rules = await Promise.all(
+    SIDES.map(async (side) => {
+      const box = boxes[side];
+      const width = Math.min(SAMPLE_WIDTH, box.width - 8);
+      return {
+        x0: box.x - frame.x + 4,
+        x1: box.x - frame.x + 4 + width,
+        y0: above - frame.y,
+        y1: box.y - frame.y,
+        colour: parseRgb(await colourOf(amountIn(entry, first[side]))),
+      };
+    }),
+  );
+  const query: Query = {
+    rules,
+    hairline: {
+      x0: boxes.Debit.x + boxes.Debit.width - frame.x,
+      x1: boxes.Credit.x - frame.x,
+      y0: boxes.Credit.y - frame.y + 2,
+      y1: boxes.Credit.y - frame.y + boxes.Credit.height - 2,
+    },
+  };
+  const png = await page.screenshot({ clip: frame, scale: 'css' });
+  const seen = await page.evaluate<Seen>(pixelProbeSource(png.toString('base64'), query));
+  for (const [index, side] of SIDES.entries()) {
+    expect(seen.rules[index], `the ${side} lines sit under a rule in the ${side} colour`).toBe(true);
   }
-  expect(rules['Debit'], 'the Debit and Credit rules differ in colour').not.toBe(rules['Credit']);
-
-  const hairline = await colourDrawnAt(entry, {
-    from: boxes.Debit.x + boxes.Debit.width,
-    to: boxes.Credit.x,
-    across: boxes.Credit.y + boxes.Credit.height / 2,
-    edge: 'Left',
-  });
-  expect(hairline, 'a hairline runs between the Sides').toBeDefined();
+  expect(seen.hairline, 'a hairline runs between the Sides beside the first lines').toBe(true);
 }

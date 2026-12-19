@@ -1,5 +1,5 @@
 import { test, type Locator, type Page, type ViewportSize } from '@playwright/test';
-import { DAY, entries, listedHeading } from './entries';
+import { DAY, entries } from './entries';
 import {
   expectColumnHeadersForAssistiveTechnology,
   expectDetailed,
@@ -10,9 +10,9 @@ import {
   shownLines,
   type Titled,
 } from './entry-density';
-import { resultFor, results, search } from './entry-search';
+import { results } from './entry-search';
 import { expectSideRulesAndHairline } from './entry-side-rules';
-import { ENTRY_SEARCH_PATH } from './routes';
+import { ENTRY_LOG, ENTRY_SEARCH } from './entry-surfaces';
 import { BOOKS_OPEN, signIn } from './session';
 import { WIDE, WIDE_BELOW_SPLIT } from './viewport';
 
@@ -57,27 +57,22 @@ async function expectWithoutSideNames(entry: Locator, posted: Titled): Promise<v
   await expectSideRulesAndHairline(entry, posted, shownLines(posted));
 }
 
+const SURFACE_LISTS = [
+  { surface: ENTRY_LOG, list: entries },
+  { surface: ENTRY_SEARCH, list: results },
+] as const;
+
 for (const width of [WIDE_BELOW_SPLIT, WIDE]) {
-  test(`hides the Side names of every Entry in the Entry log at ${String(width.width)}px and takes their row away, keeping each Side's rule, the hairline between the Sides and the column headers`, async ({ page }) => {
-    test.slow();
-    await openWith(page, width);
-    await page.goto('/entries');
+  for (const { surface, list } of SURFACE_LISTS) {
+    test(`hides the Side names of every Entry in ${surface.name} at ${String(width.width)}px and takes their row away, keeping each Side's rule, the hairline between the Sides and the column headers`, async ({ page }) => {
+      test.slow();
+      await openWith(page, width);
+      await surface.open(page);
 
-    for (const posted of POSTED) {
-      await expectWithoutSideNames(listedHeading(page, posted), posted);
-    }
-    await expectColumnHeadersForAssistiveTechnology(entries(page));
-  });
-
-  test(`hides the Side names of every result of Entry search at ${String(width.width)}px and takes their row away, keeping each Side's rule, the hairline between the Sides and the column headers`, async ({ page }) => {
-    test.slow();
-    await openWith(page, width);
-    await page.goto(ENTRY_SEARCH_PATH);
-    await search(page, {});
-
-    for (const posted of POSTED) {
-      await expectWithoutSideNames(resultFor(page, posted.memo), posted);
-    }
-    await expectColumnHeadersForAssistiveTechnology(results(page));
-  });
+      for (const posted of POSTED) {
+        await expectWithoutSideNames(surface.entry(page, posted), posted);
+      }
+      await expectColumnHeadersForAssistiveTechnology(list(page));
+    });
+  }
 }
