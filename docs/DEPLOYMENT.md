@@ -461,21 +461,24 @@ Before any public invitation, repeat these checks:
 | `DISCORD_EVENTS_WEBHOOK_URL`  | informational events, to `#events`    |
 | `DISCORD_TEST_WEBHOOK_URL`    | the test workflow alone, to `#test`   |
 
-The app reads `DISCORD_ALERTS_WEBHOOK_URL` as an environment variable of
-Vercel's Production environment, marked Sensitive; see "Application-side
-events" below.
-
 They are repository secrets, not bound to the `production-database`
 environment, because the smoke workflows run outside it. A webhook URL is a
 credential: anyone holding it can post to the channel. A secret that is not set
 makes the notifier skip with a notice, so a fork or an unconfigured repository
 runs cleanly.
 
+The app reads `DISCORD_ALERTS_WEBHOOK_URL` as an environment variable of
+Vercel's Production environment, marked Sensitive; see "Application-side
+events" below.
+
 ### Rotating a webhook
 
 1. In Discord, delete the webhook and create a new one on the same channel, or
    regenerate its URL.
-2. Replace the repository secret with the new URL.
+2. Replace the repository secret with the new URL. For the alerts webhook,
+   also replace `DISCORD_ALERTS_WEBHOOK_URL` in Vercel's Production environment
+   and redeploy: until then the app posts to the deleted webhook, and every
+   application-side Alert fails with only a log line.
 3. Run the `Discord test` workflow and confirm the samples arrive in `#test`.
    To rotate the alerts or events webhook, point the test webhook at the same
    channel for the check, or wait for the next real event.
@@ -536,7 +539,10 @@ sliding window.
 | Database unreachable | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
 
 A connection error code in a log line, or a failed health probe, counts as
-`Database unreachable` whatever the log event name. A single transient error,
+`Database unreachable` whatever the log event name, except on a line that
+reports a call to Google (`auth.google_*`) or the delivery of a Message to the
+owner (`message_to_the_owner.delivery_failed`): those are never counted as the
+database. A single transient error,
 such as the database resuming from suspension, stays in the log. Lines of any
 other kind send nothing.
 

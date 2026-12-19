@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sampleMessage } from '../domain/message';
 import { createDiscordWebhook } from './discord-webhook';
 
@@ -54,5 +54,36 @@ describe('createDiscordWebhook', () => {
     });
 
     await expect(deliver(MESSAGE)).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+});
+
+describe('createDiscordWebhook timeout', () => {
+  const stalled = (): typeof fetch => () => Promise.resolve(new Response(null, { status: 204 }));
+
+  it('gives Discord three seconds by default', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const deliver = createDiscordWebhook({
+      url: 'https://discord.com/api/webhooks/1/token',
+      fetch: stalled(),
+    });
+
+    await deliver(MESSAGE);
+
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(3000);
+    timeout.mockRestore();
+  });
+
+  it('takes the timeout it is given', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const deliver = createDiscordWebhook({
+      url: 'https://discord.com/api/webhooks/1/token',
+      fetch: stalled(),
+      timeoutMs: 1234,
+    });
+
+    await deliver(MESSAGE);
+
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(1234);
+    timeout.mockRestore();
   });
 });

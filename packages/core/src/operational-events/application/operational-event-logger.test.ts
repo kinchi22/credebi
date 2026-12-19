@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { describeError } from '../../logging/domain/describe-error';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
+import { createTally } from '../domain/tally';
 import { type Delivery } from '../ports/delivery';
-import { createWatchLogger } from './watch-logger';
+import { createOperationalEventLogger } from './operational-event-logger';
 
 const RETENTION_NOTE = 'Logs are kept for one hour. Search for the log event now.';
 const WEBHOOK = 'https://discord.com/api/webhooks/1/token';
@@ -45,9 +46,10 @@ function harness(options: Options = {}) {
     posted.push({ url: WEBHOOK, body: JSON.parse(JSON.stringify(message)) as Body });
     return options.deliver?.(message) ?? Promise.resolve();
   };
-  const watched = createWatchLogger({
+  const watched = createOperationalEventLogger({
     logger,
     delivery,
+    tally: createTally(),
     schedule:
       options.schedule ??
       ((task) => {
@@ -219,6 +221,20 @@ describe('the wrapped Logger', () => {
       value: '`health.probe_unreachable`',
     });
   });
+
+  it.each(['auth.google_discovery_failed', 'message_to_the_owner.delivery_failed'])(
+    'does not count a connection error on the line %s as the database',
+    async (event) => {
+      const { watched, posted, flush } = harness();
+
+      for (let index = 0; index < 5; index += 1) {
+        watched.error({ event, error: connectionError('ENOTFOUND') }, 'failed');
+      }
+      await flush();
+
+      expect(posted).toEqual([]);
+    },
+  );
 
   it('sends nothing for lines of any other kind', async () => {
     const { watched, posted, flush } = harness();

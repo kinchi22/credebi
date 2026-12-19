@@ -2,29 +2,29 @@ import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
 import { classify } from '../domain/classify';
 import { buildMessage, type Source } from '../domain/message';
-import { createTally, type Tally } from '../domain/tally';
+import { type Tally } from '../domain/tally';
 import { type Delivery, type Scheduler } from '../ports/delivery';
 
-export type WatchLoggerDependencies = {
+export type OperationalEventLoggerDependencies = {
   readonly logger: Logger;
   readonly delivery: Delivery;
   readonly schedule: Scheduler;
   readonly now: () => Date;
   readonly source: Source;
-  readonly tally?: Tally;
+  readonly tally: Tally;
 };
 
 const DELIVERY_FAILED = 'operational_events.delivery_failed';
 const DELIVERY_MESSAGE = 'An Operational event could not be sent to Discord.';
 
-export function createWatchLogger({
+export function createOperationalEventLogger({
   logger,
   delivery,
   schedule,
   now,
   source,
-  tally = createTally(),
-}: WatchLoggerDependencies): Logger {
+  tally,
+}: OperationalEventLoggerDependencies): Logger {
   const reportFailure = (error: unknown): void => {
     logger.error({ event: DELIVERY_FAILED, error: describeError(error) }, DELIVERY_MESSAGE);
   };

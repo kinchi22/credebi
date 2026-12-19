@@ -1,6 +1,6 @@
 import { type ErrorDescription } from '../../logging/domain/describe-error';
 import { type LogLine } from './classify';
-import { CATALOG, type OperationalEventName, type Severity } from './catalog';
+import { CATALOG, MINUTE_MS, type OperationalEventName, type Severity } from './catalog';
 
 export type EmbedField = {
   readonly name: string;
@@ -49,7 +49,7 @@ const ERROR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const ERROR_CODE = /^[A-Za-z0-9_]{1,20}$/;
 
 function minutesOf(windowMs: number): string {
-  return `${String(windowMs / 60_000)} minutes`;
+  return `${String(windowMs / MINUTE_MS)} minutes`;
 }
 
 function shortCommit(commit: string | null): string | undefined {

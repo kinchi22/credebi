@@ -31,4 +31,24 @@ describe('classify', () => {
 
     expect(classify({ event: 'a.b', error })).toBe(counts ? 'Database unreachable' : undefined);
   });
+
+  it.each([
+    'auth.google_discovery_failed',
+    'auth.google_exchange_failed',
+    'auth.google_sign_in_refused',
+    'message_to_the_owner.delivery_failed',
+  ])('does not count a connection error code on the line %s as the database', (event) => {
+    const error = describeError(Object.assign(new Error('x'), { code: 'ENOTFOUND' }));
+
+    expect(classify({ event, error })).toBeUndefined();
+  });
+
+  it('still counts a connection error code on a line that merely resembles those', () => {
+    const error = describeError(Object.assign(new Error('x'), { code: 'ENOTFOUND' }));
+
+    expect(classify({ event: 'auth.session_lookup_failed', error })).toBe('Database unreachable');
+    expect(classify({ event: 'message_to_the_owner.lookup_failed', error })).toBe(
+      'Database unreachable',
+    );
+  });
 });

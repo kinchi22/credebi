@@ -1,8 +1,5 @@
-import {
-  OPERATIONAL_EVENT_NAMES,
-  createDiscordWebhook,
-  sampleMessage,
-} from '@repo/core/operational-events';
+import { OPERATIONAL_EVENT_NAMES, sampleMessage } from '@repo/core/operational-events';
+import { createDiscordWebhook } from '@repo/core/server';
 
 const url = process.env['DISCORD_TEST_WEBHOOK_URL'] ?? '';
 

@@ -54,7 +54,7 @@ describe('buildMessage', () => {
     expect(embeds[0].fields.map((field) => field.name)).toEqual(['Severity', 'Count', 'Logs']);
   });
 
-  it('writes a one-minute window in the singular', () => {
+  it('counts the occurrences against the window in minutes', () => {
     const { embeds } = buildMessage({
       ...base,
       count: 1,

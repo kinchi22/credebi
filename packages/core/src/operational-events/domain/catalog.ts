@@ -7,7 +7,7 @@ export type EventDefinition = {
   readonly summary: string;
 };
 
-const MINUTE_MS = 60_000;
+export const MINUTE_MS = 60_000;
 
 export const CATALOG = {
   'Database unreachable': {

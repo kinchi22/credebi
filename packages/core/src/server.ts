@@ -58,3 +58,6 @@ export type { PostgresConnectionRepository } from './auth/adapters/postgres-conn
 export { createRecordingMailer } from './message-to-the-owner/adapters/recording-mailer';
 export type { RecordingMailer } from './message-to-the-owner/adapters/recording-mailer';
 export { createResendMailer } from './message-to-the-owner/adapters/resend-mailer';
+
+export { createDiscordWebhook } from './operational-events/adapters/discord-webhook';
+export type { DiscordWebhookOptions } from './operational-events/adapters/discord-webhook';
