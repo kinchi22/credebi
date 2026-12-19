@@ -105,23 +105,42 @@ describe('selectionWithout', () => {
   });
 });
 
-describe('a cleared selection', () => {
-  it('has no range start, so a range after Select all starts at the Entry alone', () => {
-    const afterClear = selectionAfterAll(noSelection, loaded);
-    expect(afterClear.rangeStart).toBeUndefined();
-    expect(listed(selectionAfterRange(afterClear, loaded, key('d')))).toEqual(['a', 'b', 'c', 'd', 'e']);
-    expect(listed(selectionAfterRange(noSelection, loaded, key('d')))).toEqual(['d']);
+describe('a range after Clear and Select all', () => {
+  it('adds an Entry of a page loaded since alone, as no range start is kept', () => {
+    const firstPage = loaded.slice(0, 3);
+    const started = selectionAfterToggle(noSelection, key('a'));
+    expect(started.rangeStart).toBe(key('a'));
+    const everyEntry = selectionAfterAll(noSelection, firstPage);
+    const next = selectionAfterRange(everyEntry, loaded, key('e'));
+    expect(listed(next)).toEqual(['a', 'b', 'c', 'e']);
+  });
+
+  it('would reach back to the start when it were kept', () => {
+    const next = selectionAfterRange(selectionAfterAll(chosen('a', 'a'), loaded.slice(0, 3)), loaded, key('e'));
+    expect(listed(next)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
 
 describe('shiftOfSpace', () => {
-  it('reports Shift for Space pressed with and without it', () => {
-    expect(shiftOfSpace({ key: ' ', shiftKey: true })).toBe(true);
-    expect(shiftOfSpace({ key: ' ', shiftKey: false })).toBe(false);
+  const press = (shiftKey: boolean, repeat = false, key = ' ') => ({ key, shiftKey, repeat });
+
+  it('records Shift for Space pressed with and without it', () => {
+    expect(shiftOfSpace(press(true), null)).toBe(true);
+    expect(shiftOfSpace(press(false), null)).toBe(false);
   });
 
-  it('reports nothing for another key', () => {
-    expect(shiftOfSpace({ key: 'Enter', shiftKey: true })).toBeNull();
+  it('starts a new record on a fresh Space press', () => {
+    expect(shiftOfSpace(press(false), true)).toBe(false);
+  });
+
+  it('keeps what the first keydown recorded when the key repeats', () => {
+    expect(shiftOfSpace(press(false, true), true)).toBe(true);
+    expect(shiftOfSpace(press(true, true), false)).toBe(false);
+  });
+
+  it('keeps the record for another key', () => {
+    expect(shiftOfSpace(press(false, false, 'Enter'), true)).toBe(true);
+    expect(shiftOfSpace(press(true, false, 'Enter'), null)).toBeNull();
   });
 });
 
@@ -236,4 +255,3 @@ describe('selectionAfterRange', () => {
     expect([...before.selected]).toEqual(['b']);
   });
 });
-

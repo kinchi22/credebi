@@ -46,9 +46,10 @@ export function selectionWithout(selection: Selection, removed: ReadonlySet<Entr
   return { selected, rangeStart: [...selected].find((id) => id === selection.rangeStart) };
 }
 
-export type SpaceKey = Pick<KeyboardEvent, 'key' | 'shiftKey'>;
+export type SpaceKey = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat'>;
 
-export const shiftOfSpace = (event: SpaceKey): boolean | null => (event.key === ' ' ? event.shiftKey : null);
+export const shiftOfSpace = (event: SpaceKey, recorded: boolean | null): boolean | null =>
+  event.key === ' ' && !event.repeat ? event.shiftKey : recorded;
 
 export const rangeOfActivation = (shiftOfSpaceKeydown: boolean | null, click: object): boolean =>
   shiftOfSpaceKeydown ?? ('shiftKey' in click && click.shiftKey === true);

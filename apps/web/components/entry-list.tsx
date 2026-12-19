@@ -297,8 +297,7 @@ function ListedEntry({
               aria-label={t('entryList.select', { date: entry.entryDate, entry: heading })}
               checked={isSelected}
               onKeyDown={(event) => {
-                const shifted = shiftOfSpace(event);
-                if (shifted !== null) spaceShift.current = shifted;
+                spaceShift.current = shiftOfSpace(event, spaceShift.current);
               }}
               onBlur={() => {
                 spaceShift.current = null;
