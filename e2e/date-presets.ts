@@ -4,7 +4,7 @@ import { expectSearchRange, search } from './entry-search';
 import { expectPeriod, showStatement } from './income-statement';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath, TREND_PATH } from './routes';
 import { expectRange as expectTrendRange, showTrend, trendRangePath } from './assets-and-liabilities-trend';
-import { tabOf } from './tabs';
+import { selectTab } from './tabs';
 
 export const CATEGORIES = ['Year', 'Quarter', 'Month', 'Relative'] as const;
 
@@ -63,7 +63,7 @@ export async function reveal(dialog: Locator, within: Category, name: string): P
 
 export async function choosePreset(page: Page, within: Category, name: string): Promise<void> {
   const dialog = await openPicker(page);
-  await tabOf(dialog, within).click();
+  await selectTab(dialog, within);
   await reveal(dialog, within, name);
   await presetChoice(dialog, name).click();
   await expect(dialog).toBeHidden();
