@@ -8,7 +8,7 @@ export const LOCK_MOVE_PX = 10;
 
 export const EDGE_RESISTANCE = 0.25;
 
-export const SLOW_PX_PER_MS = 0.1;
+export const SLOW_PX_PER_MS = 0.2;
 
 export const ANY_PANEL = '[role="tabpanel"]';
 
@@ -48,7 +48,9 @@ export async function trackLefts(page: Page, ids: readonly string[], ms: number)
     const begin = performance.now();
     const look = () => {
       for (const id of wanted) {
-        const element = id.startsWith('[') ? document.querySelector(id) : document.getElementById(id);
+        const element = id.startsWith('[')
+          ? [...document.querySelectorAll(id)].find((each) => each.checkVisibility({ visibilityProperty: true })) ?? null
+          : document.getElementById(id);
         const visible = element !== null && element.getClientRects().length > 0;
         lefts[id].push(visible ? element.getBoundingClientRect().left : Number.NaN);
       }
@@ -114,7 +116,12 @@ const INSPECT = (element: Node, { question, top }: Inspection): number | Reach =
   const areaOf = (node: Node): Node | null =>
     upFrom(node, (found) => globals.getComputedStyle(found).touchAction === 'pan-y');
   const scrollerOf = (node: Node): Node | null =>
-    upFrom(node, (found) => ['auto', 'scroll'].includes(globals.getComputedStyle(found).overflowY));
+    upFrom(
+      node,
+      (found) =>
+        ['auto', 'scroll'].includes(globals.getComputedStyle(found).overflowY) &&
+        found.scrollHeight > found.clientHeight,
+    );
   const inArea = (panel: Node): boolean => {
     const area = areaOf(panel);
     if (area === null || !panel.checkVisibility({ visibilityProperty: true })) return false;

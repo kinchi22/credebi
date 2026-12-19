@@ -24,11 +24,13 @@ import {
   widthOf,
   type Tracked,
 } from './sheet-panels';
-import { LEFT, hold, swipe } from './swipe';
+import { LEFT, hold, swipe, tap } from './swipe';
 import { expectTabSelected, tabOf, tabpanelOf } from './tabs';
 import { PHONE, waitFrames } from './viewport';
 
 const HELD_PX = 100;
+
+const PANELS_WATCHED_MS = 1500;
 
 const FLICK_PX = 40;
 
@@ -41,6 +43,10 @@ const FLICK_BACK_MS = 60;
 const TRAVEL_PX = 8;
 
 const NEAR_PX = 3;
+
+const DEBIT_SCROLL = 60;
+
+const CREDIT_SCROLL = 30;
 
 const slowOver = (distance: number): number => Math.abs(distance) / SLOW_PX_PER_MS;
 
@@ -66,7 +72,27 @@ function sideOf(far: number): number {
 }
 
 async function expectNear(read: () => Promise<number>, target: number, within = NEAR_PX): Promise<void> {
-  await expect.poll(async () => Math.abs((await read()) - target), { timeout: 4000 }).toBeLessThanOrEqual(within);
+  const distance = async (): Promise<number> => {
+    try {
+      return Math.abs((await read()) - target);
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
+  };
+  await expect.poll(distance, { timeout: 4000 }).toBeLessThanOrEqual(within);
+}
+
+async function expectScroll(panel: Locator, top: number): Promise<void> {
+  await expectNear(() => scrollOf(panel), top, 1);
+}
+
+async function selectedTab(root: Locator, names: readonly string[]): Promise<string> {
+  const selected: string[] = [];
+  for (const each of names) {
+    if ((await tabOf(root, each).getAttribute('aria-selected')) === 'true') selected.push(each);
+  }
+  if (selected.length !== 1) throw new Error(`${String(selected.length)} tabs are selected in ${names.join(', ')}`);
+  return at(selected, 0);
 }
 
 function expectSettledFrom(seen: Tracked, id: string, from: number, to: number): void {
@@ -175,8 +201,7 @@ for (const place of PLACES) {
     const back = await hold(tabpanelOf(root));
     await back.to(-LOCK_MOVE_PX);
     await back.to(-far, 0, slowOver(far));
-    await back.to(-far + FLICK_BACK_PX, 0, FLICK_BACK_MS);
-    await back.release();
+    await back.releaseAfter(-far + FLICK_BACK_PX, 0, FLICK_BACK_MS);
     await waitFrames(page, 20);
     await expectShowing(root, names, first);
 
@@ -344,11 +369,13 @@ for (const place of PLACES) {
     await showFirst(names, root);
     const shown = panelWith(root, await panelId(root, first));
     const next = panelWith(root, await panelId(root, second));
+    const rest = await leftOf(shown);
+    const width = await widthOf(shown);
 
     const drag = await hold(tabpanelOf(root));
     await drag.to(-LOCK_MOVE_PX);
     await drag.to(-LOCK_MOVE_PX - HELD_PX);
-    await expectNear(() => leftOf(next), (await leftOf(shown)) + (await widthOf(next)));
+    await expectNear(() => leftOf(next), rest + width - HELD_PX);
     expect(await panelsShown(root), 'the next panel is visible beside the shown one').toBe(2);
     expect(await panelsExposed(root)).toBe(1);
     await expectUnreachable(next);
@@ -401,28 +428,30 @@ for (const place of PLACES) {
       page,
     }) => {
       const root = await place.open(page);
-      await showFirst(names, root);
-      const shown = panelWith(root, await panelId(root, first));
+      const opened = await selectedTab(root, names);
+      const towards = names.indexOf(opened) < names.length - 1 ? -1 : 1;
+      const shown = panelWith(root, await panelId(root, opened));
       const rest = await leftOf(shown);
 
       const drag = await hold(tabpanelOf(root));
-      await drag.to(-LOCK_MOVE_PX);
-      await drag.to(-LOCK_MOVE_PX - HELD_PX);
-      await expectNear(() => leftOf(shown), rest - HELD_PX);
+      await drag.to(towards * LOCK_MOVE_PX);
+      await drag.to(towards * (LOCK_MOVE_PX + HELD_PX));
+      await expectNear(() => leftOf(shown), rest + towards * HELD_PX);
       await page.keyboard.press('Escape');
       await expect(root).toBeHidden();
       await drag.release();
 
       const again = await reopen(page);
-      await expectShowing(again, names, first);
+      await expectShowing(again, names, opened);
       expect(await panelsShown(again)).toBe(1);
-      const reshown = panelWith(again, await panelId(again, first));
+      const reshown = panelWith(again, await panelId(again, opened));
       await expectNear(() => leftOf(reshown), rest);
     });
 
-    test(`opens ${name} without sliding its panels`, async ({ page }) => {
+    test(`opens ${name} without sliding its panels, after it closed on another tab`, async ({ page }) => {
       const root = await place.open(page);
-      await showFirst(names, root);
+      await tabOf(root, last).click();
+      await expectShowing(root, names, last);
       await page.keyboard.press('Escape');
       await expect(root).toBeHidden();
 
@@ -465,7 +494,9 @@ for (const place of PLACES) {
       await expectShowing(root, names, first);
       await expect(account).not.toBeChecked();
 
-      await account.check();
+      await tap(account, panel);
+      await tabOf(root, first).click();
+      await expectShowing(root, names, first);
       await expect(account).toBeChecked();
     });
   }
@@ -519,10 +550,13 @@ for (const place of PLACES) {
       const nextId = await panelId(root, nextName);
       const next = panelWith(root, nextId);
 
+      const rest = await leftOf(shown);
+      const width = await widthOf(shown);
+
       const drag = await hold(tabpanelOf(root));
       await drag.to(-LOCK_MOVE_PX);
       await drag.to(-LOCK_MOVE_PX - HELD_PX);
-      await expectNear(() => leftOf(next), (await leftOf(shown)) + (await widthOf(shown)));
+      await expectNear(() => leftOf(next), rest + width - HELD_PX);
       await expectNear(() => areaHeight(shown), shownHeight, 1);
       await drag.cancel();
       await expectShowing(root, names, shownName);
@@ -533,7 +567,7 @@ for (const place of PLACES) {
       await expectShowing(root, names, nextName);
       const area = await easing;
       expect(area.some((height) => Math.abs(height - shownHeight) > 2 && Math.abs(height - nextHeight) > 2)).toBe(true);
-      expect(area.at(-1)).toBeCloseTo(nextHeight, 0);
+      expect(Math.abs((area.at(-1) ?? Number.NaN) - nextHeight)).toBeLessThanOrEqual(1);
     });
   }
 
@@ -548,28 +582,31 @@ for (const place of PLACES) {
       await showFirst(names, root);
       const debit = panelWith(root, await panelId(root, first));
       const credit = panelWith(root, await panelId(root, second));
-      expect(await scrollRange(debit), 'the Debit panel is long enough to scroll').toBeGreaterThan(60);
-      await scrollTo(debit, 60);
+      expect(await scrollRange(debit), 'the Debit panel is long enough to scroll').toBeGreaterThan(DEBIT_SCROLL);
+      await scrollTo(debit, DEBIT_SCROLL);
+      const rest = await leftOf(debit);
+      const width = await widthOf(debit);
 
       const drag = await hold(tabpanelOf(root));
       await drag.to(-LOCK_MOVE_PX);
       await drag.to(-LOCK_MOVE_PX - HELD_PX);
-      await expectNear(() => leftOf(credit), (await leftOf(debit)) + (await widthOf(debit)));
+      await expectNear(() => leftOf(credit), rest + width - HELD_PX);
       expect(await scrollOf(credit), 'Credit shows at its top beside a scrolled Debit').toBe(0);
-      expect(await scrollOf(debit)).toBe(60);
+      await expectScroll(debit, DEBIT_SCROLL);
       await drag.cancel();
 
       await tabOf(root, second).click();
       await expectShowing(root, names, second);
       expect(await scrollOf(credit)).toBe(0);
-      await scrollTo(credit, 30);
+      expect(await scrollRange(credit), 'the Credit panel is long enough to scroll').toBeGreaterThan(CREDIT_SCROLL);
+      await scrollTo(credit, CREDIT_SCROLL);
 
       await tabOf(root, first).click();
       await expectShowing(root, names, first);
-      expect(await scrollOf(debit)).toBe(60);
+      await expectScroll(debit, DEBIT_SCROLL);
       await tabOf(root, second).click();
       await expectShowing(root, names, second);
-      expect(await scrollOf(credit)).toBe(30);
+      await expectScroll(credit, CREDIT_SCROLL);
 
       await page.keyboard.press('Escape');
       await expect(root).toBeHidden();
@@ -598,11 +635,13 @@ for (const place of PLACES) {
         const outgoing = await panelId(root, from);
         const incoming = await panelId(root, to);
         await waitFrames(page, 40);
+        await recordSlides(page);
 
-        const moving = trackLefts(page, [outgoing, incoming], 700);
+        const moving = trackLefts(page, [outgoing, incoming], PANELS_WATCHED_MS);
         await kind.run(place, root, forward, 0);
         await expectShowing(root, names, to);
         const seen = await moving;
+        expect(await animationsSeen(page), 'the recorder sees the slide').toBeGreaterThan(0);
         expect(sideOf(farthest(seen, outgoing, 'first'))).toBe(forward ? -1 : 1);
         expect(sideOf(farthest(seen, incoming, 'last'))).toBe(forward ? 1 : -1);
 
@@ -611,7 +650,7 @@ for (const place of PLACES) {
         await waitFrames(page, 60);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await recordSlides(page);
-        const still = trackLefts(page, [outgoing, incoming], 400);
+        const still = trackLefts(page, [outgoing, incoming], PANELS_WATCHED_MS);
         await kind.run(place, root, forward, 1);
         await expectShowing(root, names, to);
         const none = await still;

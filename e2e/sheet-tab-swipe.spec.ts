@@ -142,6 +142,35 @@ for (const place of PLACES) {
 for (const mode of MODES) {
   const kit = KIT_OF[mode];
 
+  test(`switches at the edges of the ratio and the screen edges of a swipe in the Account sheet at 390px in ${mode}, and not one step inside them`, async ({ page }) => {
+    const root = await accountSheetOnPhone(kit)(page);
+    const panel = tabpanelOf(root);
+    const right = PHONE.width - 25;
+    const inside = PHONE.width - 24;
+    const pairs: readonly (readonly [string, Swipe, Swipe])[] = [
+      ['1.5 times as far across as down', { dx: -72, dy: 48 }, { dx: -72, dy: 49 }],
+      ['25px from the right edge', { dx: LEFT, from: { x: right, y: 300 } }, { dx: LEFT, from: { x: inside, y: 300 } }],
+    ];
+
+    for (const [what, switches, stays] of pairs) {
+      await test.step(what, async () => {
+        await tabOf(root, 'Debit').click();
+        await expectShowing(root, SIDES, 'Debit');
+        await swipe(panel, stays);
+        await waitFrames(page, 10);
+        await expectShowing(root, SIDES, 'Debit');
+        await swipe(panel, switches);
+        await expectShowing(root, SIDES, 'Credit');
+      });
+    }
+
+    await swipe(panel, { dx: RIGHT, from: { x: 24, y: 300 } });
+    await waitFrames(page, 10);
+    await expectShowing(root, SIDES, 'Credit');
+    await swipe(panel, { dx: RIGHT, from: { x: 25, y: 300 } });
+    await expectShowing(root, SIDES, 'Debit');
+  });
+
   test(`lets a swipe that starts on an Account at 390px in ${mode} switch tabs without choosing it, and a tap still choose it`, async ({ page }) => {
     const root = await accountSheetOnPhone(kit)(page);
     const chip = kit.chip(root);
