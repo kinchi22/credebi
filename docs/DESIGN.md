@@ -1627,7 +1627,9 @@ speaks of the edit alone.
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form or an open `Edit entry`
 holds unsaved input. It is not raised once the input is put back, the Entry is
-added, or the edit is saved or discarded, nor after `Discard` in this dialog.
+added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
+leaving it chose, while the input stays as it was. Input changed after `Discard`, with
+the User still on the page, is guarded again.
 
 ### Link
 
