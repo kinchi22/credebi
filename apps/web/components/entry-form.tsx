@@ -18,6 +18,7 @@ import {
   useActionState,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -37,6 +38,10 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { FormLock, useFormLocked } from './use-form-lock';
+import { useLeaveGuard, useUnsavedInput } from './leave-guard';
+import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
+import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -90,6 +95,49 @@ type ShellState = {
 };
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
+
+export const CHOSEN_ACCOUNT_ATTRIBUTE = 'data-chosen-account';
+
+function startingInput(form: HTMLFormElement | null): FormInput {
+  if (form === null) {
+    return NOTHING_TYPED;
+  }
+  const inputs = [...form.elements].filter((element) => element instanceof HTMLInputElement);
+  return {
+    entries: startingEntries(inputs),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.defaultValue] as const,
+    ),
+    chosen: [],
+  };
+}
+
+const currentFieldOf = (element: Element): CurrentField | undefined =>
+  element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement
+    ? {
+        name: element.name,
+        type: element.type,
+        value: element.value,
+        checked: element instanceof HTMLInputElement && element.checked,
+      }
+    : undefined;
+
+export function inputOf(form: HTMLFormElement | null): FormInput {
+  if (form === null) {
+    return NOTHING_TYPED;
+  }
+  return {
+    entries: currentEntries([...form.elements].flatMap((element) => currentFieldOf(element) ?? [])),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.value] as const,
+    ),
+    chosen: [...form.querySelectorAll(`[${CHOSEN_ACCOUNT_ATTRIBUTE}]`)].map(
+      (mark) => mark.getAttribute(CHOSEN_ACCOUNT_ATTRIBUTE) ?? '',
+    ),
+  };
+}
 
 type Translate = ReturnType<typeof useTranslations<never>>;
 
@@ -183,6 +231,7 @@ export function AmountInput({
   value,
   onAmountChange,
 }: AmountInputProps): ReactNode {
+  const locked = useFormLocked();
   return (
     <input
       id={id}
@@ -200,6 +249,7 @@ export function AmountInput({
       inputMode="numeric"
       pattern="[0-9]+"
       required
+      disabled={locked}
       className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
     />
   );
@@ -250,15 +300,46 @@ export function EntryFormShell({
   const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
   const { onSaved } = variant;
+  const { settle } = useLeaveGuard();
   useEffect(() => {
     if (state.outcome === 'saved') {
       onSaved(form.current);
+      settle();
     }
-  }, [state, onSaved]);
+  }, [state, onSaved, settle]);
+
+  const fresh = useRef<FormInput>(NOTHING_TYPED);
+  useEffect(() => {
+    fresh.current = startingInput(form.current);
+  }, [resetKey]);
+  const filledDay = variant.entryDate ?? '';
+
+  const addingEntry = editing === undefined;
+  const unsaved = useMemo(
+    () =>
+      addingEntry
+        ? {
+            kind: 'newEntry' as const,
+            dirty: () =>
+              holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
+          }
+        : undefined,
+    [addingEntry, filledDay],
+  );
+  useUnsavedInput(unsaved);
+  const focusedBeforeSaving = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (state.outcome === 'rejected' && document.activeElement === document.body) {
+      focusedBeforeSaving.current?.focus();
+    }
+  }, [state]);
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    const focused = document.activeElement;
+    focusedBeforeSaving.current =
+      focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : null;
     startTransition(() => {
       submitAction(fields);
     });
@@ -316,6 +397,7 @@ export function EntryFormShell({
             name={ENTRY_FORM_FIELDS.memo}
             type="text"
             defaultValue={variant.entry?.memo}
+            disabled={pending}
             className={CONTROL}
           />
         </div>
@@ -350,9 +432,11 @@ export function EntryFormShell({
     >
       <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
-      <Fragment key={resetKey}>
-        {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
-      </Fragment>
+      <FormLock value={pending}>
+        <Fragment key={resetKey}>
+          {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
+        </Fragment>
+      </FormLock>
     </form>
   );
 }

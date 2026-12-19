@@ -625,7 +625,7 @@ a transparent edge as wide as a secondary button's, so the two stand the same
 height side by side. It is kept for the action a confirmation dialog asks
 about when that action takes something away: `Delete` in `Delete entry`,
 `Delete account` and `Delete group`, `Delete` in `Delete <n> entries?`,
-`Revoke` in `Revoke connection`, and `Discard` in `Discard changes`.
+`Revoke` in `Revoke connection`, and `Discard` in `Discard unsaved changes?`.
 
 ### Danger outline button
 
@@ -1124,6 +1124,19 @@ sit side by side, 24px apart: as two equal columns below `split`, and from
 rest. Wherever the form names a Side, the name is in `label` and the Side's
 colour.
 
+While the entry form saves, and its submit reads `Adding...`, its input is
+locked: Date, Description, Memo, the Account choices, amounts, and in
+Multi-line mode `Remove` and `Fill the difference`, each disabled at 50%
+opacity and showing the value it held when `Add` was pressed; the day cells of
+an open calendar are dimmed and do nothing, so focus stays inside it. What only
+looks, such as the Debit and Credit tabs, the Account picker's search, a Help
+tip, links, `Sign out` and the rest of the page, keeps working. The locked
+input still counts as unsaved until the save succeeds. A control that becomes
+disabled while focused loses focus; when the save is refused every control is
+enabled again with its value kept, and focus returns to the control that held
+it when `Add` was pressed, unless it is already on another element. A
+successful `Add` leaves a fresh form, enabled.
+
 ### Date, Description and Memo
 
 From `wide` up Date and Description share one row: Date
@@ -1265,7 +1278,10 @@ shifts left by as much, never past the left one. It is a `surface` panel with a 
 `control` radius and the `lift` shadow, its text `body-dense` in `text`.
 Escape closes every open Help tip wherever focus is, never the dialog
 around it, and returns focus to the button only when focus was inside the
-tip.
+tip. A Help tip under a dialog that another dialog has opened over it, such as
+`Discard unsaved changes?`, is left as it is by Escape, by a press and by the pointer
+moving inside that upper dialog, so that answering the question finds the tip
+as it was.
 
 ### Icon button
 
@@ -1567,11 +1583,17 @@ as the viewport less 64px, with the same bar on top and the form scrolling insid
 it, padded 24px, the form and the Account picker side by side as on Entries.
 The form has no `New entry` heading, since the dialog's title names it, and
 its submit is a primary button reading `Save`, and `Saving...` while it runs.
-A refusal shows in place, as the entry form's does, and the dialog stays open
-with the input. Focus starts on the dialog. Below `wide` the Account sheet opens
+While it saves, and its submit reads `Saving...`, its input is locked as the
+entry form's is, with its values shown; the `Settings` link and the Help tips
+inside it keep working. A refusal shows in place, as the entry form's does,
+the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
-it; when the form holds changes, they open `Discard changes` instead.
+it; when the form holds changes, or a date is half typed, they open `Discard unsaved
+changes?` instead. The `Settings` link inside it, in the explanation of an
+Account not active on the day, asks on the same rule before it is followed:
+`Discard` goes to Settings and leaves the Entry unchanged, and `Keep editing`
+returns to the edit.
 
 ### Account dialog
 
@@ -1597,19 +1619,66 @@ Active until it was saved with, focus returns to Name, and the confirmation
 replaces any refusal. `Edit account` and `Edit group` have no checkbox.
 `Close`, Escape or a click on the scrim closes it at once when the form holds
 what it opened with, and focus returns to the button that opened it; when
-the form holds changes, they open `Discard changes` instead. What it opened
+the form holds changes, they open `Discard unsaved changes?` instead. What it opened
 with is taken again from the cleared form after each kept-open save. While it
 saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 
-### Discard changes dialog
+### Discard unsaved changes dialog
 
-`Discard changes` is a confirmation dialog over
-`Edit entry` or an Account dialog, whose thing is a sentence saying the
-changes will be lost, in `body-sm`. `Keep editing` stands where `Cancel` does
-and takes focus first, and `Discard` is the danger button. `Keep editing`,
+`Discard unsaved changes?` is a confirmation dialog over
+`Edit entry` or an Account dialog, whose thing is a message saying that
+the input has not been saved and what continuing does to it, in `body-sm`.
+`Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
+
+Over the Entries page it is also the question asked before leaving with
+unsaved input in the entry form: following a link or pressing `Sign out`. Its
+message is the one for an unsaved new entry, below. `Discard`
+closes it and goes on to where the User was going, or signs out. `Keep editing`,
+Escape or a click on its scrim closes it, keeps every input, and returns focus
+to the link or button that was pressed; when that was in the Sidebar drawer, the
+drawer is closed and focus returns to the menu button. With no unsaved input it
+is not shown.
+
+Following the `Settings` link inside `Edit entry` asks the same way when
+leaving would lose input: the edit's changes, what the entry form behind it
+holds, or both. The question is asked once, and its body is one complete
+message for the case: `Your changes to this entry have not been saved. If you
+continue, they will be lost.` for the edit, `You have an unsaved entry. Leaving
+this page will discard it.` for the entry form, and `You have unsaved changes to
+an existing entry and an unfinished new entry. Leaving this page will discard
+both.` when both hold input. Each case has one message, written for its
+Language and never assembled from the others. Closing `Edit entry` speaks of the
+edit alone.
+
+The Account dialogs ask with a message of their own for each case: `Your changes
+to this account have not been saved. If you continue, they will be lost.` for
+`Edit account`, `You have an unsaved account. If you continue, it will be
+discarded.` for `Add account`, and the same for a group in `Edit group` and
+`Add group`. The title reads `Discard unsaved changes?` in English,
+`저장하지 않은 내용을 버릴까요?` in Korean and `保存していない内容を破棄しますか？`
+in Japanese, and the buttons `Keep editing` and `Discard`, `계속 작성` and
+`버리기`, `入力を続ける` and `破棄`, wording that suits new input and an edit alike.
+
+The question asked on leaving can be open while a save runs: the form reads
+`Adding...`, or `Edit entry` reads `Saving...`. A successful save settles it.
+When no input would still be lost, the dialog closes and the User arrives where
+they were going, or is signed out. When the other form still holds unsaved
+input, the dialog stays and names only that. A refused save leaves the dialog
+as it is, and `Keep editing` shows the refusal with the input kept. A save that
+finishes after `Keep editing` was chosen does not navigate. The input of the
+form being saved is locked meanwhile, so nothing can be typed that the save
+does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
+question that `Edit entry`'s own `Close` asks is not settled by a save.
+
+The dialog cannot see a reload or a closed tab, so the browser's own warning
+covers them, with its own words, while the entry form or an open `Edit entry`
+holds unsaved input. It is not raised once the input is put back, the Entry is
+added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
+leaving it chose, while the input stays as it was. Input changed after `Discard`, with
+the User still on the page, is guarded again.
 
 ### Link
 
@@ -1627,6 +1696,7 @@ the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
 it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
+Disabled, an Input is drawn at 50% opacity.
 
 ### Sidebar
 
@@ -1858,7 +1928,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Selection mode | The state of the Entry log or Entry search while at least one Entry is selected: a click, a tap or Space toggles an Entry, Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
 | Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
-| Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
+| Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, except a press, Escape or pointer movement inside a dialog opened over the one holding it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
 | Top bar        | The `ground-dark` bar across the top of the page below `wide`, holding `Menu` at its left and the logo after it. It is the only way to the Sidebar there, so it stays within reach as the page scrolls. |
 | Day input      | Every field that takes a day: the entry form's Date, an Account's start and end day, the Assets and liabilities day, Entry search's and the Income statement's From and To, and the test sign-in form. A text Input with a numeric keypad, 36px tall, in the `date` face, where the User types the day as eight digits, `YYYYMMDD`, and no separator. Every digit takes the same small gap, and a faint rule in `border`, hidden from assistive technology, is drawn inside the field between the 4th and 5th digits and between the 6th and 7th, always shown, and the placeholder is `YYYYMMDD` in every Language. Only digits are kept and at most eight; a pasted or set value keeps its first eight digits, and nothing is padded. The browser's own validation refuses a day that is incomplete or does not exist, from 0001-01-01 to 9999-12-31, saying `Enter a date as YYYYMMDD`, and a required day left entirely empty is refused with the same message; an optional day is accepted only when it is entirely empty. A calendar icon button, `Choose date`, sits inside the field's frame at its right edge and is the only thing that opens the day picker: focusing the field or arriving on the page opens nothing. The picker opens on the field's month, or today's when the field holds no complete day, focused on the chosen day or today. It shows the month as seven columns, Sunday first in every Language, under localised weekday names, the neighbouring months' cells blank. Today is set as the month grid sets today's month, with `aria-current="date"`, and the chosen day is on `surface-chosen`. The header is a `Previous month` chevron, a `YYYY/MM` heading button and a `Next month` chevron; the heading, named by the month it shows followed by `Choose month and year`, swaps in the month grid of the Month input, and picking a month there returns to the day grid on it. Arrows move a day and a week, crossing into the neighbouring month past the shown one's end or start, Home and End go to the week's start and end, PageUp and PageDown to the next and previous month, Shift with them to the next and previous year, and Enter or Space picks. Navigation stops at 0001/01 and 9999/12, and there is no Today or Clear button. Picking fills the field, closes the picker and returns focus to the button without submitting; Escape, a click outside and focus leaving close it with the field unchanged. From `wide` up it is a popover 6px under the field, as the month grid is, named `Calendar` for assistive technology, its left edge on the field's, its right edge on the field's instead when it would pass the viewport's right edge, and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose date` and the close icon, and it closes when the viewport crosses `wide`. The test sign-in form's day has no calendar button, so the form holds only its submit button. |
 | Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |

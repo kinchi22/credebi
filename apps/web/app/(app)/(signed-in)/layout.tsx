@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { type ReactNode } from 'react';
+import { LeaveGuardProvider } from '../../../components/leave-guard';
 import { Sidebar } from '../../../components/sidebar';
 import { createContext } from '../../../server/context';
 import { signInPathFor } from '../../../server/return-path';
@@ -17,10 +18,12 @@ export default async function SignedInLayout({
   }
   return (
     <div className="flex min-h-screen flex-col wide:flex-row">
-      <Sidebar signOut={signOut} />
-      <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 wide:px-14 wide:py-10">
-        {children}
-      </main>
+      <LeaveGuardProvider>
+        <Sidebar signOut={signOut} />
+        <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 wide:px-14 wide:py-10">
+          {children}
+        </main>
+      </LeaveGuardProvider>
     </div>
   );
 }

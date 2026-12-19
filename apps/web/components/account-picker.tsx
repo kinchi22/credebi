@@ -12,10 +12,11 @@ import {
 import { balanceDirection } from '@repo/core/accounts';
 import { ChevronIcon, SearchIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { BOTTOM_SHEET, CONTROL, PRIMARY_BUTTON, SEARCH_ON_STRIP } from './control-classes';
+import { useFormLocked } from './use-form-lock';
 import { useHydrated } from './use-hydrated';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 import {
@@ -321,14 +322,16 @@ function Choice({
   onInvalid,
   look,
 }: ChoiceProps): ReactNode {
+  const locked = useFormLocked();
   return (
-    <label className={shown ? look.account : 'hidden'}>
+    <label className={shown ? `${look.account} ${locked ? 'opacity-50' : ''}` : 'hidden'}>
       <input
         type={control.inputType}
         name={control.fieldName?.[side]}
         value={account.id}
         required={control.fieldName !== undefined}
         checked={chosen}
+        disabled={locked}
         onChange={(event) => {
           onPick(event.target.checked);
         }}
@@ -712,9 +715,9 @@ function NoActiveAccount(): ReactNode {
   return (
     <p className={`rounded-panel border border-border bg-ground px-4 py-3 ${typeClasses['body-dense']}`}>
       {t('accountSheet.noActiveAccount')}{' '}
-      <Link href={SETTINGS_PATH} className={LINK}>
+      <GuardedLink href={SETTINGS_PATH} className={LINK}>
         {t('accountSheet.settingsLink')}
-      </Link>
+      </GuardedLink>
     </p>
   );
 }

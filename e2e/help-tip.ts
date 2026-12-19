@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { discardDialog } from './dialog';
 import { SETTINGS_URL } from './routes';
 
 export const helpTipButton = (scope: Locator, message: string): Locator =>
@@ -30,10 +31,19 @@ export async function openHelpTip(button: Locator, text: string): Promise<Locato
   return shown;
 }
 
+export async function arriveAtSettings(page: Page): Promise<void> {
+  const asked = discardDialog(page);
+  await expect(asked.or(page.getByRole('heading', { level: 1, name: 'Settings', exact: true }))).toBeVisible();
+  if (await asked.isVisible()) {
+    await asked.getByRole('button', { name: 'Discard', exact: true }).click();
+  }
+  await expect(page).toHaveURL(SETTINGS_URL);
+}
+
 export async function followSettingsLink(button: Locator, text: string): Promise<void> {
   const shown = await openHelpTip(button, text);
   await settingsLink(shown).click();
-  await expect(button.page()).toHaveURL(SETTINGS_URL);
+  await arriveAtSettings(button.page());
 }
 
 export async function expectOpensByHover(tip: Locator, shown: Locator): Promise<void> {

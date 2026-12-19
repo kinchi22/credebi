@@ -63,8 +63,8 @@ import {
   openHelpTip,
   settingsLink,
   twoLineNotActiveExplanation,
+  arriveAtSettings,
 } from './help-tip';
-import { SETTINGS_URL } from './routes';
 import { signIn } from './session';
 import { entryFormModeChoice, setEntryFormMode } from './settings';
 import { expectWithinPhone, PHONE } from './viewport';
@@ -305,7 +305,7 @@ test('fills nothing in Two-line mode from an Entry with more than one line on a 
   const onPhone = await openHelpTip(helpTipButton(again, NEEDS_MULTI_LINE_MODE), needsMultiLineExplanation('Salary'));
   await expectWithinPhone(page, onPhone);
   await settingsLink(onPhone).click();
-  await expect(page).toHaveURL(SETTINGS_URL);
+  await arriveAtSettings(page);
   await expect(entryFormModeChoice(page, 'Two-line mode')).toBeChecked();
 });
 

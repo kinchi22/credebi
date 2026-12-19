@@ -13,7 +13,7 @@ import {
 } from '@repo/contracts';
 import { ChevronIcon, PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { type ReactNode, type RefObject, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
@@ -143,9 +143,9 @@ function SideLine({
       {href === undefined ? (
         account
       ) : (
-        <Link href={href} aria-label={message} className={`${ACCOUNT_LINK} min-w-0`}>
+        <GuardedLink href={href} aria-label={message} className={`${ACCOUNT_LINK} min-w-0`}>
           {account}
-        </Link>
+        </GuardedLink>
       )}{' '}
       <span className={`${LINE_AMOUNT} ${SIDE_TONE[line.side].text} ${compact ? COMPACT_HIDDEN : ''}`}>
         {formatAmount(line.amount)}
