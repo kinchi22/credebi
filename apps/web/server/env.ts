@@ -56,6 +56,23 @@ export function parseAlertsWebhook(record: Record<string, string | undefined>): 
   return isWebhook ? value : null;
 }
 
+export type OperationalEnv = {
+  readonly deployment: DeploymentIdentity;
+  readonly alertsWebhook: string | null;
+};
+
+export function parseOperationalEnv(record: Record<string, string | undefined>): OperationalEnv {
+  const host = optional(record, 'VERCEL_URL');
+  return {
+    deployment: {
+      id: optional(record, 'VERCEL_DEPLOYMENT_ID'),
+      commit: optional(record, 'VERCEL_GIT_COMMIT_SHA'),
+      url: host === null ? null : `https://${host}`,
+    },
+    alertsWebhook: parseAlertsWebhook(record),
+  };
+}
+
 export type Env = {
   readonly databaseUrl: string;
   readonly google: {
@@ -109,12 +126,7 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
 
   const resend = parseResend(record);
 
-  const host = optional(record, 'VERCEL_URL');
-  const deployment = {
-    id: optional(record, 'VERCEL_DEPLOYMENT_ID'),
-    commit: optional(record, 'VERCEL_GIT_COMMIT_SHA'),
-    url: host === null ? null : `https://${host}`,
-  };
+  const { deployment, alertsWebhook } = parseOperationalEnv(record);
 
   return {
     databaseUrl,
@@ -123,6 +135,6 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     testSignIn,
     sectionFaults,
     deployment,
-    alertsWebhook: parseAlertsWebhook(record),
+    alertsWebhook,
   };
 }

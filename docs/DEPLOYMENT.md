@@ -534,17 +534,66 @@ The Production app sends an Operational event when it sees a failure worth the
 Owner's attention. Counts are kept in memory, per function instance, over a
 sliding window.
 
-| Event                | Sent when                  | Severity | Channel   |
-| -------------------- | -------------------------- | -------- | --------- |
-| Database unreachable | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
+| Event                      | Sent when                  | Severity | Channel   |
+| -------------------------- | -------------------------- | -------- | --------- |
+| Database unreachable       | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
+| Stored data invalid        | the first occurrence       | `alert`  | `#alerts` |
+| Server errors              | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
+| Google sign-in unavailable | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
+| Message delivery failed    | the first occurrence       | `alert`  | `#alerts` |
 
-A connection error code in a log line, or a failed health probe, counts as
-`Database unreachable` whatever the log event name, except on a line that
-reports a call to Google (`auth.google_*`) or the delivery of a Message to the
-owner (`message_to_the_owner.delivery_failed`): those are never counted as the
-database. A single transient error,
-such as the database resuming from suspension, stays in the log. Lines of any
-other kind send nothing.
+Each `error` line the app writes is classified in this order, the first rule
+that applies deciding:
+
+1. Not counted: a line marked `alreadyLogged` (its error was logged before, by
+   an adapter or by an entry point below), a refused display choice
+   (`accounts.collapse_refused`, `charts.change_refused`), a sign-in Google
+   refused (`auth.google_sign_in_refused`) and a failed Discord delivery
+   (`operational_events.delivery_failed`).
+2. A failed health probe is `Database unreachable`.
+3. A failed call to Google (`auth.google_discovery_failed`,
+   `auth.google_exchange_failed`) is `Google sign-in unavailable`, and a failed
+   delivery of a Message to the owner (`message_to_the_owner.delivery_failed`)
+   is `Message delivery failed`, whatever error they carry.
+4. A connection error code is `Database unreachable` on an adapter line, and
+   counts towards no event on a request-level line (`request.failed`,
+   `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
+   `mcp.tool_failed`, `mcp.access_token_failed`, `oauth.token_failed`). Every
+   adapter catches and logs its own database failure, so a connection error on
+   a request-level line is a client dropping its own request, which an outsider
+   could otherwise use to raise an Alert. A database failure that escaped its
+   adapter would go uncounted; every database call in the adapters is inside a
+   `try` for that reason. A single transient error, such as the database
+   resuming from suspension, stays in the log.
+5. A stored record that broke a rule (a `*.stored_*` line) is `Stored data
+   invalid`.
+6. Every other line is `Server errors`, so a new adapter failure is covered
+   without registering it.
+
+A failed Google exchange counts only where the app asked Google and Google did
+not answer properly: a 5xx, no answer in time, or an answer that could not be
+read. A callback the app refuses before it asks, and a complete answer that
+says no or fails validation, are refusals and count nowhere.
+
+An unexpected exception is logged once, at the entry point that sees it, and
+counts once however many places it passes through: `trpc.procedure_failed` for
+every tRPC procedure (over HTTP, or from a Server Action or page),
+`context.failed` for a failed request context, `mcp.request_failed`,
+`mcp.tool_failed` and `mcp.access_token_failed` for the MCP endpoint, and
+`oauth.token_failed` for the token endpoint. An expected refusal (validation,
+`NOT_FOUND`, signed out, a token that is not live) logs nothing. A failed
+render, Server Action or route handler also reaches the request-error hook, which
+logs `request.failed` with the route template, such as `/entries/[id]`, and
+never the real path or query string.
+
+`trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
+`oauth.token_failed` and `request.failed` go through a logger built from the
+webhook and the deployment alone, read on the first failure and never at import,
+so a deployment whose other variables are missing or invalid still reports them;
+`mcp.tool_failed` and `mcp.access_token_failed` need a valid environment. The
+hook takes the same logger, so it shares the counts and the suppression of the
+process; where there is no request scope it awaits the send, bounded by the
+3-second timeout, and an error there never replaces the original one.
 
 After an attempt to send, delivered or not, the event is suppressed for one
 hour in that function instance, so an outage does not flood the channel and a
@@ -558,7 +607,8 @@ Sending runs after the response, through Next's `after()`: one attempt, a
 towards an event.
 
 Each message is one embed in the shape the CI notifier uses, with the count and
-window, the number suppressed, the log event name, the error's class name and
+window, the number suppressed, the log event name, the route template of a
+failed request (never a real path or query string), the error's class name and
 code, a note that logs are kept for one hour, the short commit SHA and the
 deployment link. It never carries an error message, a URL, a path, an id or any
 User data, and mentions are disabled.
@@ -587,6 +637,9 @@ application-side event to `#test` through the app's own delivery code.
   caller named an event outside the catalog or passed free text. Fix the caller; the notifier is right to refuse.
 - **Messages in `#test` but not `#alerts`.** The test webhook works and the
   alerts secret does not. Compare the two webhooks' channels.
+- **A request-failure Alert whose route is not named.** The message carries the
+  route template only when the failure came through a request; an adapter
+  failure names its log event instead.
 - **No application Alert during an outage.** One or two errors stay below the
   threshold and remain in the log alone. Otherwise check that Production has
   `DISCORD_ALERTS_WEBHOOK_URL` and was redeployed since, that the value is the
@@ -617,6 +670,35 @@ application-side event to `#test` through the app's own delivery code.
   the project's state, then `/api/trpc/health.get`. There is no recovery message:
   one instance cannot know that the others have recovered, so confirm it
   yourself.
+- **Stored data invalid.** A stored record broke a rule the app keeps, so a
+  User's books may be damaged. Open Vercel's logs at once and search for the log
+  event named in the message; it names the kind of record. Do not edit data
+  until the cause is understood, and follow "Rollback and incidents" if a recent
+  release wrote it.
+- **Server errors.** Three `error` lines in five minutes, for no cause that has
+  its own event. One request can write several, so the count is of lines, not of
+  requests. A burst of malformed requests from outside (a form with no boundary
+  sent to `/sign-in`, an unterminated body, a malformed header) can raise it
+  with nothing broken. Read the message: a form with no boundary shows the log
+  event `request.failed`, the error `TypeError` and a page route template such
+  as `/(app)/sign-in/page`, the same every time. A real failure more often names
+  an adapter or an entry-point event, or an error class and route that vary,
+  and the full line in Vercel's logs says which. The event is then suppressed for an hour in that
+  instance, so a real failure in that hour sends nothing there. Search the logs for the log event and the
+  route in the message. When the failures began with the latest release, roll
+  back with an Instant Rollback, then investigate.
+- **Google sign-in unavailable.** The app asked Google for something and Google
+  did not answer it properly, three times in five minutes, so Users cannot sign
+  in: discovery failed, or the token endpoint answered 5xx, or its answer could
+  not be read (no answer in time, a stalled or dropped connection). A callback
+  the app refuses before it asks Google for anything, and a complete answer from
+  Google that says no or fails validation, are refusals, not this Alert. Check
+  Google's status and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+  Vercel, then try signing in yourself.
+- **Message delivery failed.** A Message to the owner could not be delivered, so
+  a User tried to contact you and you did not receive it. Check Resend's status,
+  its API key and the verified sender in Vercel, and read the logs for the
+  reason. The Message is not kept.
 
 ## Rollback and incidents
 

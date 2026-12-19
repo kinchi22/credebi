@@ -124,9 +124,9 @@ import {
 } from '@repo/core/server';
 import { v7 as uuidv7 } from 'uuid';
 import { startingChartCopy } from './catalogues';
-import { type Env, parseEnv } from './env';
+import { type Env, parseEnv, parseOperationalEnv } from './env';
 import { createLogger, stderr } from './logger';
-import { withOperationalEvents } from './operational-events';
+import { afterOrAwaited, withOperationalEvents } from './operational-events';
 import {
   createSectionFaults,
   noSectionFaults,
@@ -345,6 +345,32 @@ export function createContainer({
     listConnections: createListConnections({ connections, now: () => new Date() }),
     revokeConnection: createRevokeConnection({ connections }),
   };
+}
+
+type Reporting = { readonly logger: Logger; readonly settled: () => Promise<void> };
+
+let reporting: Reporting | undefined;
+
+function reports(): Reporting {
+  if (reporting === undefined) {
+    const { schedule, settled } = afterOrAwaited();
+    reporting = {
+      logger: withOperationalEvents(createLogger(stderr()), {
+        ...parseOperationalEnv(process.env),
+        schedule,
+      }),
+      settled,
+    };
+  }
+  return reporting;
+}
+
+export function getReportingLogger(): Logger {
+  return reports().logger;
+}
+
+export function settleReports(): Promise<void> {
+  return reports().settled();
 }
 
 let cached: Container | undefined;

@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-17
+**Amended:** 2026-12-19, PR #1525
 
 ## Problem
 
@@ -45,7 +46,8 @@ included, copies all of it.
 - **A request that fails on the server is logged too**, through Next's
   `onRequestError` hook in `apps/web/instrumentation.ts`, as `request.failed`:
   the method, `routePath`, `routeType`, `renderSource`, the digest Next prints,
-  and the error as `describeError` describes it. The headers, which carry
+  `alreadyLogged` when the error was already logged by an adapter or an entry
+  point, and the error as `describeError` describes it. The headers, which carry
   cookies, and the path, which carries the query string, are left out.
   `apps/web/server/request-error.ts` builds the line, so it is unit tested and
   measured; `instrumentation.ts` only wires it.
@@ -81,8 +83,9 @@ request id exists to join them.
 `apps/web/instrumentation.ts` sits outside the folders
 `eslint-plugin-boundaries` classifies, like `next.config.ts`. It imports two
 files from `server/` and holds no logic, and the logic it wires is checked
-where it lives. It builds a logger of its own, because it cannot import the
-composition root.
+where it lives. It takes its logger from `getReportingLogger` in the composition
+root, which reads the environment on the first failure and never at import, so
+the build needs no `DATABASE_URL`.
 
 Synchronous writes to stderr cost a system call per line. Only failures are
 logged, so the cost lands on requests that are already failing.

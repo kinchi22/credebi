@@ -1,5 +1,6 @@
 import { type DomainError, type DomainErrorCode } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
+import { markReported } from './reported-failures';
 
 const STATUS_BY_CODE: Record<DomainErrorCode, TRPCError['code']> = {
   INVALID_INPUT: 'BAD_REQUEST',
@@ -25,10 +26,12 @@ class DomainFailure extends Error {
 }
 
 export function toTrpcError(error: DomainError): TRPCError {
+  const failure = new DomainFailure(error);
+  if (error.code === 'DEPENDENCY_UNAVAILABLE') markReported(failure);
   return new TRPCError({
     code: STATUS_BY_CODE[error.code],
     message: error.message,
-    cause: new DomainFailure(error),
+    cause: failure,
   });
 }
 
