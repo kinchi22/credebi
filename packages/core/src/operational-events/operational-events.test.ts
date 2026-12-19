@@ -8,6 +8,7 @@ import { createTally } from './domain/tally';
 const RETENTION_NOTE = 'Logs are kept for one hour. Search for the log event now.';
 
 const WEBHOOK = 'https://discord.com/api/webhooks/1/token';
+const EVENTS_WEBHOOK = 'https://discord.com/api/webhooks/2/events';
 const COMMIT = 'abcdef0123456789abcdef0123456789abcdef01';
 const MINUTE = 60_000;
 
@@ -31,6 +32,7 @@ function connectionError(code: string): ReturnType<typeof describeError> {
 }
 
 type Options = {
+  only?: 'alert' | 'warning';
   reply?: (signal: AbortSignal) => Promise<Response>;
   schedule?: (task: () => Promise<void>) => void;
   timeoutMs?: number;
@@ -45,6 +47,9 @@ function harness(options: Options = {}) {
     error: (fields, message) => {
       written.push({ fields, message });
     },
+    warn: (fields, message) => {
+      written.push({ fields, message });
+    },
   };
   const fakeFetch: typeof fetch = (input, init) => {
     posted.push({ url: input as string, body: parse(init?.body as string) });
@@ -54,11 +59,20 @@ function harness(options: Options = {}) {
   const watched = createOperationalEventLogger({
     logger,
     tally: createTally(),
-    delivery: createDiscordWebhook({
-      url: WEBHOOK,
-      fetch: fakeFetch,
-      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    }),
+    deliveries: {
+      ...(options.only === 'warning'
+        ? {}
+        : {
+            alert: createDiscordWebhook({
+              url: WEBHOOK,
+              fetch: fakeFetch,
+              ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+            }),
+          }),
+      ...(options.only === 'alert'
+        ? {}
+        : { warning: createDiscordWebhook({ url: EVENTS_WEBHOOK, fetch: fakeFetch }) }),
+    },
     schedule:
       options.schedule ??
       ((task) => {
@@ -397,7 +411,6 @@ describe('the wrapped Logger', () => {
   it.each([
     'accounts.collapse_refused',
     'charts.change_refused',
-    'auth.google_sign_in_refused',
     'operational_events.delivery_failed',
   ])('does not count the line %s', async (event) => {
     const { watched, posted, written, flush } = harness();
@@ -651,5 +664,174 @@ describe('the wrapped Logger', () => {
       'Logs',
       'Deployment',
     ]);
+  });
+});
+
+describe('authentication refusals', () => {
+  const refusal = { event: 'auth.google_sign_in_refused' };
+
+  it('sends one warning to the events webhook on the twentieth refusal within ten minutes, and nothing on the nineteenth', async () => {
+    const { watched, posted, advance, flush } = harness();
+
+    for (let index = 0; index < 19; index += 1) {
+      watched.warn(refusal, 'refused');
+      advance(20_000);
+    }
+    await flush();
+    expect(posted).toEqual([]);
+
+    watched.warn(refusal, 'refused');
+    await flush();
+
+    expect(posted.map(({ url }) => url)).toEqual([EVENTS_WEBHOOK]);
+    expect(posted[0]?.body.embeds[0]).toMatchObject({
+      title: 'Authentication refusals',
+      color: 0xf1c40f,
+    });
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Severity',
+      value: 'warning',
+      inline: true,
+    });
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Count',
+      value: '20 in 10 minutes',
+      inline: true,
+    });
+  });
+
+  it('counts the three kinds of refusal together', async () => {
+    const { watched, posted, flush } = harness();
+    const events = ['auth.google_sign_in_refused', 'mcp.access_token_not_live', 'oauth.token_invalid_grant'];
+
+    for (let index = 0; index < 20; index += 1) {
+      watched.warn({ event: events[index % events.length] ?? '' }, 'refused');
+    }
+    await flush();
+
+    expect(posted).toHaveLength(1);
+  });
+
+  it('forgets refusals older than ten minutes', async () => {
+    const { watched, posted, advance, flush } = harness();
+
+    for (let index = 0; index < 19; index += 1) watched.warn(refusal, 'refused');
+    advance(10 * MINUTE);
+    watched.warn(refusal, 'refused');
+    await flush();
+
+    expect(posted).toEqual([]);
+  });
+
+  it.each(['auth.google_sign_in_cancelled', 'anything.else'])(
+    'does not count the warn line %s',
+    async (event) => {
+      const { watched, posted, flush } = harness();
+
+      for (let index = 0; index < 30; index += 1) watched.warn({ event }, 'noted');
+      await flush();
+
+      expect(posted).toEqual([]);
+    },
+  );
+
+  it('does not count a refusal written as an error line', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 30; index += 1) watched.error(refusal, 'refused');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Server errors']);
+  });
+
+  it('writes a warn line to the inner Logger as it is', () => {
+    const { watched, written } = harness();
+
+    watched.warn({ event: 'mcp.access_token_not_live' }, 'not live');
+
+    expect(written).toEqual([{ fields: { event: 'mcp.access_token_not_live' }, message: 'not live' }]);
+  });
+
+  it('keeps refusals out of the Alert channel and Alerts out of the events channel', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 20; index += 1) watched.warn(refusal, 'refused');
+    watched.error({ event: 'entries.stored_entry_invalid' }, 'broken');
+    await flush();
+
+    expect(posted.map(({ url, body }) => [url, body.embeds[0]?.title])).toEqual([
+      [EVENTS_WEBHOOK, 'Authentication refusals'],
+      [WEBHOOK, 'Stored data invalid'],
+    ]);
+  });
+
+  it('sends nothing for a severity whose webhook is missing, and still sends the other', async () => {
+    const alertsOnly = harness({ only: 'alert' });
+    for (let index = 0; index < 20; index += 1) alertsOnly.watched.warn(refusal, 'refused');
+    alertsOnly.watched.error({ event: 'entries.stored_entry_invalid' }, 'broken');
+    await alertsOnly.flush();
+    expect(alertsOnly.posted.map(({ url }) => url)).toEqual([WEBHOOK]);
+    expect(alertsOnly.written.map(({ fields }) => fields.event)).not.toContain('operational_events.delivery_failed');
+
+    const eventsOnly = harness({ only: 'warning' });
+    for (let index = 0; index < 20; index += 1) eventsOnly.watched.warn(refusal, 'refused');
+    eventsOnly.watched.error({ event: 'entries.stored_entry_invalid' }, 'broken');
+    await eventsOnly.flush();
+    expect(eventsOnly.posted.map(({ url }) => url)).toEqual([EVENTS_WEBHOOK]);
+    expect(eventsOnly.written.map(({ fields }) => fields.event)).not.toContain('operational_events.delivery_failed');
+  });
+
+  it('suppresses a second warning for an hour and reports how many it held back', async () => {
+    const { watched, posted, advance, flush } = harness();
+
+    for (let index = 0; index < 25; index += 1) watched.warn(refusal, 'refused');
+    await flush();
+    advance(61 * MINUTE);
+    for (let index = 0; index < 20; index += 1) watched.warn(refusal, 'refused');
+    await flush();
+
+    expect(posted).toHaveLength(2);
+    expect(posted[1]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Suppressed',
+      value: '5',
+      inline: true,
+    });
+  });
+});
+
+describe('Google refusing the app credentials', () => {
+  const rejected = { event: 'auth.google_client_rejected', error: describeError(new Error('invalid_client')) };
+
+  it('sends Google sign-in unavailable on the first occurrence', async () => {
+    const { watched, posted, flush } = harness();
+
+    watched.error(rejected, 'Google refused the credentials.');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Google sign-in unavailable']);
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Log event',
+      value: '`auth.google_client_rejected`',
+    });
+  });
+
+  it('is not counted as an authentication refusal', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 20; index += 1) watched.error(rejected, 'refused');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Google sign-in unavailable']);
+  });
+
+  it('keeps three ordinary Google failures the threshold for the other events', async () => {
+    const { watched, posted, flush } = harness();
+    const failure = { event: 'auth.google_discovery_failed', error: describeError(new Error('x')) };
+
+    watched.error(failure, 'failed');
+    watched.error(failure, 'failed');
+    await flush();
+
+    expect(posted).toEqual([]);
   });
 });

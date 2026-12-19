@@ -40,6 +40,9 @@ export async function main(
     error: (fields, message) => {
       streams.error(`${message} ${JSON.stringify(fields)}`);
     },
+    warn: (fields, message) => {
+      streams.error(`${message} ${JSON.stringify(fields)}`);
+    },
   };
   let code = 0;
   for (const each of request.value) {

@@ -58,4 +58,21 @@ describe('createTally', () => {
     expect(tally.record(EVENT, 60 * MINUTE - 1)).toBeUndefined();
     expect(tally.record(EVENT, 60 * MINUTE)).toEqual({ event: EVENT, count: 3, suppressed: 2 });
   });
+
+  it('reports the first occurrence when the caller lowers the threshold to one', () => {
+    const tally = createTally();
+
+    expect(tally.record(EVENT, 0, 1)).toEqual({ event: EVENT, count: 1, suppressed: 0 });
+    expect(tally.record(EVENT, MINUTE, 1)).toBeUndefined();
+  });
+
+  it('waits for the twentieth refusal within ten minutes', () => {
+    const tally = createTally();
+    const refusals = 'Authentication refusals';
+
+    for (let index = 0; index < 19; index += 1) {
+      expect(tally.record(refusals, index * 1000)).toBeUndefined();
+    }
+    expect(tally.record(refusals, 19_000)).toEqual({ event: refusals, count: 20, suppressed: 0 });
+  });
 });

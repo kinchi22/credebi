@@ -34,6 +34,29 @@ afterEach(() => {
   delete (globalThis as { __credebiOperationalTally?: unknown }).__credebiOperationalTally;
 });
 
+describe('createContainer and refusals', () => {
+  it('schedules a warning after the response on the twentieth refusal with only the events webhook set', () => {
+    const container = createContainer(
+      parseEnv({
+        DATABASE_URL: UNREACHABLE,
+        GOOGLE_CLIENT_ID: 'id',
+        GOOGLE_CLIENT_SECRET: 'secret',
+        VERCEL_ENV: 'production',
+        RESEND_API_KEY: 'key',
+        CONTACT_EMAIL: 'owner@example.com',
+        CONTACT_FROM_EMAIL: 'noreply@example.com',
+        DISCORD_EVENTS_WEBHOOK_URL: 'https://discord.com/api/webhooks/2/events',
+      }),
+    );
+
+    for (let index = 0; index < 19; index += 1) container.logger.warn({ event: 'mcp.access_token_not_live' }, 'x');
+    expect(scheduled.tasks).toHaveLength(0);
+    container.logger.warn({ event: 'mcp.access_token_not_live' }, 'x');
+
+    expect(scheduled.tasks).toHaveLength(1);
+  });
+});
+
 describe('createContainer', () => {
   it('schedules an Alert after the response when the database stays unreachable on Production', async () => {
     const { getHealth } = containerWith('https://discord.com/api/webhooks/1/token');

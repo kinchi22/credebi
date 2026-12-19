@@ -1,4 +1,4 @@
-export type Severity = 'alert';
+export type Severity = 'alert' | 'warning';
 
 export type EventDefinition = {
   readonly severity: Severity;
@@ -32,13 +32,19 @@ export const CATALOG = {
     severity: 'alert',
     threshold: 3,
     windowMs: 5 * MINUTE_MS,
-    summary: 'The app could not reach Google to sign Users in.',
+    summary: 'Users cannot sign in with Google: the app could not reach it, or it refused the credentials of the app.',
   },
   'Message delivery failed': {
     severity: 'alert',
     threshold: 1,
     windowMs: 5 * MINUTE_MS,
     summary: 'A Message to the owner could not be delivered.',
+  },
+  'Authentication refusals': {
+    severity: 'warning',
+    threshold: 20,
+    windowMs: 10 * MINUTE_MS,
+    summary: 'Authentication keeps being refused.',
   },
 } as const satisfies Record<string, EventDefinition>;
 
