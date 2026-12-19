@@ -31,7 +31,7 @@ import { resultFor } from './entry-search';
 import { useLanguage } from './month-input';
 import { queryOf } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
-import { expectTabSelected, tabOf, tabpanelOf } from './tabs';
+import { expectSettled, expectTabSelected, selectTab, tabOf, tabpanelOf } from './tabs';
 import { HANGUL, JAPANESE } from './typed-text';
 import { expectWithinPhone, PHONE, waitFrames, WIDE } from './viewport';
 
@@ -112,7 +112,7 @@ async function expectFocusRing(control: Locator): Promise<void> {
 async function expectOutsideClosesWithoutChoosing(page: Page, screen: Screen, how: 'Escape' | 'outside'): Promise<void> {
   const url = page.url();
   const dialog = await openPicker(page);
-  await tabOf(dialog, 'Year').click();
+  await selectTab(dialog, 'Year');
   if (how === 'Escape') {
     await page.keyboard.press('Escape');
   } else {
@@ -214,7 +214,7 @@ for (const screen of SCREENS) {
       await startAt(page, screen, TODAY);
       const dialog = await openPicker(page);
 
-      await tabOf(dialog, 'Year').click();
+      await selectTab(dialog, 'Year');
       await expect(yearChoices(dialog)).toHaveCount(12);
       const first = await yearsShown(dialog);
       expect(first).toContain(2026);
@@ -234,7 +234,7 @@ for (const screen of SCREENS) {
         ['Quarter', 4, 'Q1'],
         ['Month', 12, 'Jan'],
       ] as const) {
-        await tabOf(dialog, within).click();
+        await selectTab(dialog, within);
         await expect(yearChoices(dialog)).toHaveCount(count);
         await expect(presetChoice(dialog, `${sample} 2026`)).toBeVisible();
         await dialog.getByRole('button', { name: 'Next year', exact: true }).click();
@@ -246,7 +246,7 @@ for (const screen of SCREENS) {
       }
 
       for (const name of CATEGORIES) {
-        await tabOf(dialog, name).click();
+        await selectTab(dialog, name);
         const scrolls = await dialog.evaluate((root: Scrollable) => {
           const { getComputedStyle } = globalThis as unknown as {
             readonly getComputedStyle: (element: Scrollable) => { readonly overflowY: string };
@@ -264,7 +264,7 @@ for (const screen of SCREENS) {
       await page.setViewportSize(WIDE);
       await startAt(page, screen, TODAY);
       let dialog = await openPicker(page);
-      await tabOf(dialog, 'Year').click();
+      await selectTab(dialog, 'Year');
       await reveal(dialog, 'Year', '0001');
       await expect(presetChoice(dialog, '0001')).toBeVisible();
       await presetChoice(dialog, '0001').click();
@@ -286,7 +286,7 @@ for (const screen of SCREENS) {
       await page.setViewportSize(WIDE);
       await startAt(page, screen, TODAY);
       const dialog = await openPicker(page);
-      await tabOf(dialog, 'Relative').click();
+      await selectTab(dialog, 'Relative');
 
       const cells = tabpanelOf(dialog).getByRole('button');
       await expect(cells).toHaveCount(screen.lengths.length * DIRECTIONS.length);
@@ -393,14 +393,14 @@ for (const screen of SCREENS) {
 
       const dialog = await openPicker(page);
       for (const name of CATEGORIES) {
-        await tabOf(dialog, name).click();
+        await selectTab(dialog, name);
       }
-      await tabOf(dialog, 'Year').click();
+      await selectTab(dialog, 'Year');
       await dialog.getByRole('button', { name: 'Next', exact: true }).click();
       await dialog.getByRole('button', { name: 'Previous', exact: true }).click();
-      await tabOf(dialog, 'Quarter').click();
+      await selectTab(dialog, 'Quarter');
       await dialog.getByRole('button', { name: 'Next year', exact: true }).click();
-      await tabOf(dialog, 'Month').click();
+      await selectTab(dialog, 'Month');
       await dialog.getByRole('button', { name: 'Previous year', exact: true }).click();
       await waitFrames(page, 30);
 
@@ -418,7 +418,7 @@ for (const screen of SCREENS) {
       await startAt(page, screen, TODAY);
       const dialog = await openPicker(page);
       for (const name of CATEGORIES) {
-        await tabOf(dialog, name).click();
+        await selectTab(dialog, name);
         await expect(pressedChoices(dialog)).toHaveCount(0);
       }
       await page.keyboard.press('Escape');
@@ -438,7 +438,7 @@ for (const screen of SCREENS) {
         await expect(pressedChoices(reopened)).toHaveCount(1);
         await expect(presetChoice(reopened, name)).toHaveAttribute('aria-pressed', 'true');
         for (const other of CATEGORIES.filter((category) => category !== within)) {
-          await tabOf(reopened, other).click();
+          await selectTab(reopened, other);
           await expect(pressedChoices(reopened)).toHaveCount(0);
         }
         await page.keyboard.press('Escape');
@@ -462,11 +462,11 @@ for (const screen of SCREENS) {
 
       let dialog = await openPicker(page);
       for (const { within, name, neighbour, current } of CURRENT) {
-        await tabOf(dialog, within).click();
+        await selectTab(dialog, within);
         await expect(presetChoice(dialog, name)).toHaveAccessibleName(current);
         await expect(presetChoice(dialog, neighbour)).not.toHaveAccessibleName(/current/i);
       }
-      await tabOf(dialog, 'Relative').click();
+      await selectTab(dialog, 'Relative');
       await expect(dialog.getByRole('button', { name: /current/i })).toHaveCount(0);
       await page.keyboard.press('Escape');
 
@@ -586,7 +586,7 @@ for (const screen of SCREENS) {
       await startAt(page, screen, TODAY);
       const remembered = await openPicker(page);
       await expectTabSelected(remembered, CATEGORIES, 'Quarter');
-      await tabOf(remembered, 'Year').click();
+      await selectTab(remembered, 'Year');
       await page.keyboard.press('Escape');
       await page.reload();
       const kept = await openPicker(page);
@@ -662,7 +662,7 @@ for (const screen of SCREENS) {
       }
 
       for (const { within, start, before, after } of ARROWS) {
-        await tabOf(dialog, within).click();
+        await selectTab(dialog, within);
         await presetChoice(dialog, start).focus();
         await expectFocusRing(presetChoice(dialog, start));
         await page.keyboard.press('ArrowLeft');
@@ -676,7 +676,7 @@ for (const screen of SCREENS) {
         }
       }
 
-      await tabOf(dialog, 'Relative').click();
+      await selectTab(dialog, 'Relative');
       await presetChoice(dialog, relativeName('Last', 6)).focus();
       await page.keyboard.press('ArrowDown');
       await expect(presetChoice(dialog, relativeName('Last', 12))).toBeFocused();
@@ -712,11 +712,13 @@ for (const screen of SCREENS) {
         await expect(tabs).toHaveCount(CATEGORIES.length);
         for (const index of [0, 1, 2, 3]) {
           await tabs.nth(index).click();
+          await expectSettled(dialog);
           await expect(dialog).not.toContainText(LATIN);
           await expect(dialog).toContainText(script);
           await expect(dialog.getByRole('button', { name: LATIN })).toHaveCount(0);
         }
         await tabs.nth(2).click();
+        await expectSettled(dialog);
         await dialog.getByRole('button', { name: new RegExp(`^${month}`) }).click();
 
         await expect(dialog).toBeHidden();
