@@ -1112,7 +1112,10 @@ ease-out, from the side its tab lies on, the left for an earlier tab and the
 right for a later one, with no finger tracking and the outgoing panel hiding
 at once, and with no motion under `prefers-reduced-motion: reduce`. Opening
 the sheet on a Side other than the one it was left on shows that tab with no
-slide. `Done` or the close icon, Escape or a click on the scrim closes it, and
+slide. Debit and Credit each scroll on their own and keep their own position
+while the sheet is open, each starting at its top, so returning to a Side, by
+any means of switching tabs, shows it where it was left; closing the sheet
+forgets both. `Done` or the close icon, Escape or a click on the scrim closes it, and
 focus returns to the button that opened it.
 
 ### Entry form grid
