@@ -320,6 +320,9 @@ export async function expectOneRowHeader(entry: Locator, heading: Titled): Promi
 export const recordViewTransitions = (page: Page): Promise<void> =>
   recordAnimations(page, VIEW_TRANSITION_ANIMATION);
 
+export const highlightedText = async (page: Page): Promise<string> =>
+  String(await page.evaluate('String(window.getSelection())'));
+
 export async function selectText(page: Page, text: Locator): Promise<void> {
   const box = await boxOf(text, 'the text to select');
   const y = box.y + box.height / 2;
@@ -327,7 +330,7 @@ export async function selectText(page: Page, text: Locator): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 2, y, { steps: 8 });
   await page.mouse.up();
-  expect(String(await page.evaluate('String(window.getSelection())')).length, 'some text is selected').toBeGreaterThan(0);
+  expect((await highlightedText(page)).length, 'some text is selected').toBeGreaterThan(0);
 }
 
 type Focusable = { readonly ownerDocument: { readonly activeElement: unknown } };
@@ -359,8 +362,8 @@ export const bottomLeftCorner = async (entry: Locator): Promise<{ readonly x: nu
   y: (await boxOf(entry, 'the Entry')).height - 3,
 });
 
-export async function clickEmptySpace(entry: Locator): Promise<void> {
-  await entry.click({ position: await bottomLeftCorner(entry) });
+export async function clickEmptySpace(entry: Locator, modifiers: readonly 'Shift'[] = []): Promise<void> {
+  await entry.click({ position: await bottomLeftCorner(entry), modifiers: [...modifiers] });
 }
 
 export async function tapEmptySpace(entry: Locator): Promise<void> {

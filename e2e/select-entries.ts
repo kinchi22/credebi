@@ -14,7 +14,7 @@ import {
   postEntries,
   type TwoLineEntry,
 } from './entries';
-import { bottomLeftCorner, chevron, entryMemo } from './entry-density';
+import { chevron, entryMemo } from './entry-density';
 import { type Surface } from './entry-surfaces';
 import { pressUntilFocused } from './language';
 import { liveRegions } from './settings';
@@ -105,9 +105,13 @@ export async function reachByKeyboard(page: Page, checkbox: Locator): Promise<vo
   );
 }
 
-export async function toggleFromKeyboard(page: Page, heading: Heading): Promise<void> {
+export async function toggleFromKeyboard(
+  page: Page,
+  heading: Heading,
+  key: 'Space' | 'Shift+Space' = 'Space',
+): Promise<void> {
   await reachByKeyboard(page, checkboxOf(page, heading));
-  await page.keyboard.press('Space');
+  await page.keyboard.press(key);
 }
 
 export async function expectSelection(
@@ -165,27 +169,19 @@ export async function expandKeepsSelection(page: Page, entry: Locator, heading: 
   await expect(checkboxOf(page, heading)).toBeChecked();
 }
 
-export const ranked = (run: string, count: number): readonly Heading[] =>
-  Array.from({ length: count }, (_, index) => ({
+export type Ranked = readonly [Heading, Heading, Heading, Heading, Heading, Heading];
+
+export const rankedNewestFirst = (run: string): Ranked => {
+  const at = (index: number): Heading => ({
     ...headingOf(run, `Ranked ${String(index)}`),
     day: `2026-09-${String(20 - index).padStart(2, '0')}`,
-  }));
+  });
+  return [at(0), at(1), at(2), at(3), at(4), at(5)];
+};
 
-export const rankedEntries = (headings: readonly Heading[]): readonly TwoLineEntry[] =>
+export const rankedEntries = (headings: Ranked): readonly TwoLineEntry[] =>
   headings.map((heading, index) => twoLineOf(heading, 'Food', 'Cash', String((index + 1) * 1000)));
 
 export async function shiftClick(entry: Locator, heading: Heading): Promise<void> {
   await entryMemo(entry, heading).click({ modifiers: ['Shift'] });
 }
-
-export async function shiftClickEmptySpace(entry: Locator): Promise<void> {
-  await entry.click({ position: await bottomLeftCorner(entry), modifiers: ['Shift'] });
-}
-
-export async function shiftSpace(page: Page, heading: Heading): Promise<void> {
-  await reachByKeyboard(page, checkboxOf(page, heading));
-  await page.keyboard.press('Shift+Space');
-}
-
-export const highlightedText = (page: Page): Promise<string> =>
-  page.evaluate<string>("(window.getSelection() ?? '').toString()");

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
-import { amountShown, DAY, deleteButton, deleteListed, editButton, type Heading, listedHeading, type MultiLineEntry } from './entries';
+import { amountShown, DAY, deleteButton, deleteListed, editButton, listedHeading, type MultiLineEntry } from './entries';
 import {
   amountIn,
   chevron,
@@ -44,17 +44,11 @@ import {
   expectSelection,
   expectTotal,
   headingOf,
-  highlightedText,
   openWith,
-  ranked,
-  rankedEntries,
   reachByKeyboard,
   selectAll,
   selectedBoxes,
   sheet,
-  shiftClick,
-  shiftClickEmptySpace,
-  shiftSpace,
   toggleFromKeyboard,
   twoLineOf,
   unselectedBoxes,
@@ -217,137 +211,6 @@ for (const surface of SURFACES) {
       await page.setViewportSize(PHONE);
       await expandKeepsSelection(page, surface.entry(page, several), several);
       await expectSelection(page, [first, several], [second, third]);
-    });
-
-    test.describe('selecting a range', () => {
-      const open = async (page: Page): Promise<readonly Heading[]> => {
-        const headings = ranked(randomUUID(), 6);
-        await openWith(page, surface, rankedEntries(headings));
-        return headings;
-      };
-
-      test('selects every Entry from the last selected to the one Shift+clicked, both included, downwards and upwards', async ({ page }) => {
-        const [e0, e1, e2, e3, e4, e5] = await open(page) as [Heading, Heading, Heading, Heading, Heading, Heading];
-        await entryMemo(surface.entry(page, e1), e1).click();
-        await shiftClick(surface.entry(page, e3), e3);
-        await expectSelection(page, [e1, e2, e3], [e0, e4, e5]);
-
-        await clearButton(page).click();
-        await entryMemo(surface.entry(page, e4), e4).click();
-        await shiftClick(surface.entry(page, e1), e1);
-        await expectSelection(page, [e1, e2, e3, e4], [e0, e5]);
-      });
-
-      test('selects the same range on Shift+Space on a Select checkbox, downwards and upwards', async ({ page }) => {
-        const [e0, e1, e2, e3, e4, e5] = await open(page) as [Heading, Heading, Heading, Heading, Heading, Heading];
-        await toggleFromKeyboard(page, e1);
-        await shiftSpace(page, e3);
-        await expectSelection(page, [e1, e2, e3], [e0, e4, e5]);
-
-        await clearButton(page).click();
-        await toggleFromKeyboard(page, e4);
-        await shiftSpace(page, e1);
-        await expectSelection(page, [e1, e2, e3, e4], [e0, e5]);
-      });
-
-      test('keeps Entries selected outside a range, keeps an earlier range when a later one ends nearer, and never deselects on Shift', async ({ page }) => {
-        const [e0, e1, e2, e3, e4, e5] = await open(page) as [Heading, Heading, Heading, Heading, Heading, Heading];
-        await entryMemo(surface.entry(page, e0), e0).click();
-        await shiftClick(surface.entry(page, e3), e3);
-        await expectSelection(page, [e0, e1, e2, e3], [e4, e5]);
-
-        await shiftClick(surface.entry(page, e1), e1);
-        await expectSelection(page, [e0, e1, e2, e3], [e4, e5]);
-
-        await shiftClick(surface.entry(page, e2), e2);
-        await expectSelection(page, [e0, e1, e2, e3], [e4, e5]);
-
-        await clearButton(page).click();
-        await entryMemo(surface.entry(page, e0), e0).click();
-        await entryMemo(surface.entry(page, e5), e5).click();
-        await shiftClick(surface.entry(page, e3), e3);
-        await expectSelection(page, [e0, e3, e4, e5], [e1, e2]);
-      });
-
-      test('selects the Shift+clicked Entry alone when nothing is selected, or when the last click deselected an Entry, and starts the next range there', async ({ page }) => {
-        const [e0, e1, e2, e3, e4, e5] = await open(page) as [Heading, Heading, Heading, Heading, Heading, Heading];
-        await shiftClick(surface.entry(page, e2), e2);
-        await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
-        await shiftClick(surface.entry(page, e4), e4);
-        await expectSelection(page, [e2, e3, e4], [e0, e1, e5]);
-
-        await clearButton(page).click();
-        await entryMemo(surface.entry(page, e0), e0).click();
-        await entryMemo(surface.entry(page, e1), e1).click();
-        await entryMemo(surface.entry(page, e1), e1).click();
-        await expectSelection(page, [e0], [e1, e2, e3, e4, e5]);
-        await shiftClick(surface.entry(page, e3), e3);
-        await expectSelection(page, [e0, e3], [e1, e2, e4, e5]);
-        await shiftClick(surface.entry(page, e5), e5);
-        await expectSelection(page, [e0, e3, e4, e5], [e1, e2]);
-      });
-
-      test('selects the Shift+Space Entry alone when nothing is selected, or when the last Space deselected an Entry', async ({ page }) => {
-        const [e0, e1, e2, e3, e4, e5] = await open(page) as [Heading, Heading, Heading, Heading, Heading, Heading];
-        await shiftSpace(page, e2);
-        await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
-
-        await toggleFromKeyboard(page, e0);
-        await toggleFromKeyboard(page, e0);
-        await shiftSpace(page, e4);
-        await expectSelection(page, [e2, e4], [e0, e1, e3, e5]);
-      });
-
-      test('follows a range in the count, the Selection total, the Account nets and the announcement', async ({ page }) => {
-        const [e0, e1, e2, e3] = await open(page) as [Heading, Heading, Heading, Heading];
-        await entryMemo(surface.entry(page, e0), e0).click();
-        await shiftClick(surface.entry(page, e2), e2);
-        await expect(countShown(page, 3)).toBeVisible();
-        await expectTotal(page, '6,000');
-        await expectNets(page, [
-          ['Cash', '-6,000'],
-          ['Food', '6,000'],
-        ]);
-        await expect(announced(page, /\b3 selected/)).not.toHaveCount(0);
-        await expect(checkboxOf(page, e1)).toBeChecked();
-        await expect(checkboxOf(page, e3)).not.toBeChecked();
-      });
-
-      test('leaves no text highlighted after Shift+click', async ({ page }) => {
-        const [e0, , , e3] = await open(page) as [Heading, Heading, Heading, Heading];
-        await entryMemo(surface.entry(page, e0), e0).click();
-        await shiftClick(surface.entry(page, e3), e3);
-        await expect(countShown(page, 4)).toBeVisible();
-        expect(await highlightedText(page)).toBe('');
-      });
-
-      test('toggles one Entry on a plain click and a plain Space after a range', async ({ page }) => {
-        const [e0, e1, e2, e3, e4, e5] = await open(page) as [Heading, Heading, Heading, Heading, Heading, Heading];
-        await entryMemo(surface.entry(page, e1), e1).click();
-        await shiftClick(surface.entry(page, e3), e3);
-        await expectSelection(page, [e1, e2, e3], [e0, e4, e5]);
-
-        await entryMemo(surface.entry(page, e2), e2).click();
-        await expectSelection(page, [e1, e3], [e0, e2, e4, e5]);
-
-        await toggleFromKeyboard(page, e5);
-        await expectSelection(page, [e1, e3, e5], [e0, e2, e4]);
-        await toggleFromKeyboard(page, e5);
-        await expectSelection(page, [e1, e3], [e0, e2, e4, e5]);
-      });
-
-      test('reaches into a page loaded after its first Entry was selected', async ({ page }) => {
-        test.slow();
-        await surface.openBulk(page, BULK_COUNT);
-        await expect(surface.shown(page)).toHaveCount(surface.pageSize);
-        await clickEmptySpace(surface.shown(page).nth(surface.pageSize - 3));
-        await expect(countShown(page, 1)).toBeVisible();
-
-        await surface.loadNext(page, surface.pageSize, BULK_COUNT);
-        await shiftClickEmptySpace(surface.shown(page).nth(surface.pageSize + 2));
-        await expect(countShown(page, 6)).toBeVisible();
-        await expect(selectedBoxes(page)).toHaveCount(6);
-      });
     });
 
     test('offers neither the single Edit and Delete controls nor the Account links to Entry search in selection mode, and offers them again after leaving it', async ({ page }) => {
