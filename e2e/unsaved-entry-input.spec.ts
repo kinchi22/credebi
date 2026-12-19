@@ -952,71 +952,99 @@ type SavingEntryForm = {
   readonly form: Locator;
   readonly memo: string;
   readonly probes: readonly Probe[];
+  readonly entered: readonly string[];
+  readonly shown: () => Promise<readonly string[]>;
   readonly saving: { readonly release: () => void };
 };
 
-type Refusal = 'unbalanced' | 'description';
+const countOf = (lines: Locator) => async (): Promise<string> => String(await lines.count());
+
+const checkedOf = (choice: Locator) => async (): Promise<string> => String(await choice.isChecked());
+
+const removing = (line: Locator): Probe => ({
+  attempt: () => line.getByRole('button', { name: 'Remove', exact: true }).click({ force: true }),
+  state: countOf(line),
+});
 
 async function addWhileHeld(
   page: Page,
   mode: EntryFormMode,
-  refusal?: Refusal,
+  tooLong = false,
 ): Promise<SavingEntryForm> {
   const { form } = await openBooks(page, mode);
   const memo = memoOf('Held');
   const saving = await holdServerActions(page, ENTRIES_PATH);
   if (mode === 'Multi-line mode') {
-    await fillBalancedEntry(form, memo, refusal === 'unbalanced' ? '5000' : '12500');
+    await fillBalancedEntry(form, memo, '12500');
   } else {
     await fillHeading(form, { day: DAY, memo });
     await accountChoice(form, 'Debit', 'Food').check();
     await accountChoice(form, 'Credit', 'Cash').check();
     await form.getByLabel('Amount').fill('12500');
   }
-  await titleField(form).fill(refusal === 'description' ? 'T'.repeat(TITLE_MAX + 1) : DESCRIPTION);
-  await submit(form);
-  await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
+  await titleField(form).fill(tooLong ? 'T'.repeat(TITLE_MAX + 1) : DESCRIPTION);
+  const common = [typing(titleField(form)), typing(memoField(form)), erasing(dateField(form))];
   const probes =
     mode === 'Multi-line mode'
       ? [
-          typing(titleField(form)),
-          typing(memoField(form)),
-          erasing(dateField(form)),
+          ...common,
           typing(lineAmount(form, 'Debit', 'Food')),
           choosing(accountTick(form, 'Debit', 'Transportation')),
+          removing(lineGroup(form, 'Credit', 'Cash')),
         ]
       : [
-          typing(titleField(form)),
-          typing(memoField(form)),
-          erasing(dateField(form)),
+          ...common,
           typing(form.getByLabel('Amount')),
           choosing(accountChoice(form, 'Debit', 'Transportation')),
         ];
-  return { form, memo, probes, saving };
+  const chosen =
+    mode === 'Multi-line mode'
+      ? [
+          countOf(lineGroup(form, 'Debit', 'Food')),
+          countOf(lineGroup(form, 'Credit', 'Cash')),
+          () => lineAmount(form, 'Credit', 'Cash').inputValue(),
+        ]
+      : [
+          checkedOf(accountChoice(form, 'Debit', 'Food')),
+          checkedOf(accountChoice(form, 'Credit', 'Cash')),
+        ];
+  const shown = async (): Promise<readonly string[]> => [
+    ...(await statesOf(probes)),
+    ...(await Promise.all(chosen.map((read) => read()))),
+  ];
+  const entered = await shown();
+  await submit(form);
+  await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
+  return { form, memo, probes, entered, shown, saving };
 }
 
-async function saveEditWhileHeld(page: Page, refusal?: Refusal): Promise<SavingEntryForm> {
+async function saveEditWhileHeld(page: Page, tooLong = false): Promise<SavingEntryForm> {
   const { memo } = await openWalletEdit(page);
   const dialog = await openEditEntry(listedEntry(page, memo));
   const edited = `${memo} ${EDITED_MEMO}`;
   await memoField(dialog).fill(edited);
   await dateField(dialog).fill(WALLET_STILL_IN_USE);
-  await titleField(dialog).fill(refusal === 'description' ? 'T'.repeat(TITLE_MAX + 1) : DESCRIPTION);
+  await titleField(dialog).fill(tooLong ? 'T'.repeat(TITLE_MAX + 1) : DESCRIPTION);
   const saving = await holdServerActions(page, ENTRIES_PATH);
+  const probes = [
+    typing(titleField(dialog)),
+    typing(memoField(dialog)),
+    erasing(dateField(dialog)),
+    typing(dialog.getByLabel('Amount')),
+    choosing(accountChoice(dialog, 'Debit', 'Transportation')),
+  ];
+  const chosen = [
+    checkedOf(accountChoice(dialog, 'Debit', 'Food')),
+    checkedOf(accountChoice(dialog, 'Credit', WALLET)),
+  ];
+  const shown = async (): Promise<readonly string[]> => [
+    ...(await statesOf(probes)),
+    ...(await Promise.all(chosen.map((read) => read()))),
+  ];
+  const entered = await shown();
   await submit(dialog, 'Save');
   await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-  return {
-    form: dialog,
-    memo: edited,
-    saving,
-    probes: [
-      typing(titleField(dialog)),
-      typing(memoField(dialog)),
-      erasing(dateField(dialog)),
-      typing(dialog.getByLabel('Amount')),
-      choosing(accountChoice(dialog, 'Debit', 'Transportation')),
-    ],
-  };
+  return { form: dialog, memo: edited, saving, probes, entered, shown };
 }
 
 const ENTRY_FORM_MODES: readonly EntryFormMode[] = ['Multi-line mode', 'Two-line mode'];
@@ -1024,10 +1052,12 @@ const ENTRY_FORM_MODES: readonly EntryFormMode[] = ['Multi-line mode', 'Two-line
 for (const mode of ENTRY_FORM_MODES) {
   test.describe(`the entry form in ${mode}`, () => {
     test('cannot be changed while it reads Adding..., and keeps showing its values', async ({ page }) => {
-      const { form, memo, probes, saving } = await addWhileHeld(page, mode);
+      const { form, memo, probes, entered, shown, saving } = await addWhileHeld(page, mode);
 
       await expectLocked(probes);
+      expect(await shown()).toEqual(entered);
       await expect(titleField(form)).toHaveValue(DESCRIPTION);
+      await expect(dateField(form)).toHaveValue(shownDay(DAY));
       await expect(memoField(form)).toHaveValue(memo);
       await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
 
@@ -1052,15 +1082,14 @@ for (const mode of ENTRY_FORM_MODES) {
     });
 
     test('can be changed again, with its values kept, once the save is refused', async ({ page }) => {
-      const { form, memo, probes, saving } = await addWhileHeld(page, mode, 'description');
-      const before = await statesOf(probes);
+      const { form, memo, probes, entered, shown, saving } = await addWhileHeld(page, mode, true);
 
       saving.release();
 
       await expect(form.locator('[role="alert"]')).toContainText(TITLE_ADD_REFUSAL);
       await expect(form.getByRole('button', { name: 'Add entry', exact: true })).toBeVisible();
       await expect(memoField(form)).toHaveValue(memo);
-      expect(await statesOf(probes)).toEqual(before);
+      expect(await shown()).toEqual(entered);
       await expectChangeable(probes);
     });
   });
@@ -1068,9 +1097,10 @@ for (const mode of ENTRY_FORM_MODES) {
 
 test.describe('Edit entry', () => {
   test('cannot be changed while it reads Saving..., and keeps showing its values', async ({ page }) => {
-    const { form, memo, probes, saving } = await saveEditWhileHeld(page);
+    const { form, memo, probes, entered, shown, saving } = await saveEditWhileHeld(page);
 
     await expectLocked(probes);
+    expect(await shown()).toEqual(entered);
     await expect(titleField(form)).toHaveValue(DESCRIPTION);
     await expect(memoField(form)).toHaveValue(memo);
     await expect(dateField(form)).toHaveValue(shownDay(WALLET_STILL_IN_USE));
@@ -1082,8 +1112,7 @@ test.describe('Edit entry', () => {
   });
 
   test('can be changed again, with its values kept, once the save is refused', async ({ page }) => {
-    const { form, memo, probes, saving } = await saveEditWhileHeld(page, 'description');
-    const before = await statesOf(probes);
+    const { form, memo, probes, entered, shown, saving } = await saveEditWhileHeld(page, true);
 
     saving.release();
 
@@ -1091,7 +1120,7 @@ test.describe('Edit entry', () => {
     await expect(form.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await expect(memoField(form)).toHaveValue(memo);
     await expect(dateField(form)).toHaveValue(shownDay(WALLET_STILL_IN_USE));
-    expect(await statesOf(probes)).toEqual(before);
+    expect(await shown()).toEqual(entered);
     await expectChangeable(probes);
   });
 });
@@ -1192,5 +1221,6 @@ test.describe('leaving while a save is in flight', () => {
 
     await expect(dialog.getByRole('alert')).toContainText(TITLE_REFUSAL);
     await expect(titleField(dialog)).toHaveValue(tooLong);
+    await expect(remove).toHaveCount(0);
   });
 });
