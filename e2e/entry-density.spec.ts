@@ -260,7 +260,7 @@ test('keeps the compact layout and the chevron at 800px, where the list beside t
 });
 
 for (const width of [WIDE_BELOW_SPLIT, WIDE]) {
-  test(`shows every Entry at ${String(width.width)}px on a one-row header with no chevron, its lines under their Side names with their amounts, and keeps a long memo and a large amount clear of the actions`, async ({ page }) => {
+  test(`shows every Entry at ${String(width.width)}px on a one-row header with no chevron, its lines side by side with their amounts and no Side names, and keeps a long memo and a large amount clear of the actions`, async ({ page }) => {
     test.slow();
     await openEntriesWith(page, [PAYROLL, LUNCH, RENT], width);
 
