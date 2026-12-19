@@ -22,6 +22,9 @@ let answer: {
   readonly status: number;
 };
 let challenge = '';
+let tokenEndpoint: { readonly kind: 'answers' | 'hangs'; readonly status?: number; readonly body?: string } = {
+  kind: 'answers',
+};
 
 const logged: LogFields[] = [];
 const logger: Logger = {
@@ -77,6 +80,14 @@ function provider(): Server {
       return;
     }
     if (request.url === '/token') {
+      if (tokenEndpoint.kind === 'hangs') return;
+      if (tokenEndpoint.status !== undefined) {
+        response.writeHead(tokenEndpoint.status, {
+          'content-type': tokenEndpoint.body?.startsWith('{') ? 'application/json' : 'text/html',
+        });
+        response.end(tokenEndpoint.body ?? '');
+        return;
+      }
       void body(request).then((form) => {
         const verifier = form.get('code_verifier') ?? '';
         const verified = createHash('sha256').update(verifier).digest('base64url') === challenge;
@@ -154,6 +165,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   answer = { key: signingKey.privateKey, claims: claims(), status: 200 };
+  tokenEndpoint = { kind: 'answers' };
   logged.length = 0;
 });
 
@@ -220,6 +232,55 @@ describe('createOpenIdGoogleSignIn', () => {
     const { pending, callbackUrl } = await beginAndReturn();
     callbackUrl.searchParams.delete('code');
     callbackUrl.searchParams.set('error', 'access_denied');
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+  });
+
+  it.each([
+    ['a 500', { kind: 'answers', status: 500, body: 'Internal error' }],
+    ['a 503', { kind: 'answers', status: 503, body: '<html>Unavailable</html>' }],
+    ['a 500 with an OAuth error body', { kind: 'answers', status: 500, body: '{"error":"server_error"}' }],
+    ['a 502 with no body', { kind: 'answers', status: 502 }],
+  ] as const)('reports %s from the token endpoint as Google being unavailable, not a refusal', async (_case, reply) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    tokenEndpoint = reply;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
+  });
+
+  it('reports a token endpoint that does not answer in time as Google being unavailable', async () => {
+    const adapter = createOpenIdGoogleSignIn(
+      {
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
+        issuer,
+        discovery: { ...OVER_HTTP, timeout: 0.3 },
+      },
+      logger,
+    );
+    const begun = await adapter.begin(REDIRECT_URI);
+    if (!isOk(begun)) throw new Error('unreachable');
+    challenge = begun.value.authorizationUrl.searchParams.get('code_challenge') ?? '';
+    const callbackUrl = new URL(REDIRECT_URI);
+    callbackUrl.searchParams.set('code', CODE);
+    callbackUrl.searchParams.set('state', begun.value.pending.state);
+    tokenEndpoint = { kind: 'hangs' };
+
+    const result = await adapter.complete(callbackUrl, begun.value.pending);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
+  });
+
+  it('still refuses a 400 that Google answers with an error of its own', async () => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    answer = { ...answer, status: 400 };
 
     const result = await googleSignIn().complete(callbackUrl, pending);
 

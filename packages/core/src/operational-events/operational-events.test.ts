@@ -381,7 +381,7 @@ describe('the wrapped Logger', () => {
 
     for (let index = 0; index < 10; index += 1) {
       watched.error(
-        { event: 'request.failed', domainFailure: true, error: describeError(new Error('x')) },
+        { event: 'request.failed', alreadyLogged: true, error: describeError(new Error('x')) },
         'failed',
       );
     }

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DOMAIN_ERROR_CODES, domainError, type DomainErrorCode } from '@repo/contracts';
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { fromTrpcError, isDomainFailure, toTrpcError } from './domain-error';
+import { fromTrpcError, toTrpcError } from './domain-error';
+import { wasReported } from './reported-failures';
 
 const EXPECTED_STATUS: Record<DomainErrorCode, TRPCError['code']> = {
   INVALID_INPUT: 'BAD_REQUEST',
@@ -87,43 +88,18 @@ describe('fromTrpcError', () => {
   });
 });
 
-describe('isDomainFailure', () => {
-  it('recognises the error a Domain failure becomes, however deeply it is wrapped', () => {
-    const thrown = toTrpcError(domainError('NOT_FOUND', 'missing'));
+describe('toTrpcError, what an adapter already logged', () => {
+  it('marks a failed dependency as reported, however deeply it is wrapped', () => {
+    const thrown = toTrpcError(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
 
-    expect(isDomainFailure(thrown)).toBe(true);
-    expect(isDomainFailure(new Error('wrapped', { cause: thrown }))).toBe(true);
+    expect(wasReported(thrown)).toBe(true);
+    expect(wasReported(new Error('wrapped', { cause: thrown }))).toBe(true);
   });
 
-  it('recognises it by a marker shared across bundles, not by class', () => {
-    const marked = { [Symbol.for('credebi.domain-failure')]: true };
-
-    expect(isDomainFailure(marked)).toBe(true);
-  });
-
-  it.each([
-    ['an ordinary error', new Error('boom')],
-    ['a string', 'boom'],
-    ['null', null],
-    ['an error with an unmarked cause', new Error('x', { cause: new Error('y') })],
-    ['a marker that is not true', { [Symbol.for('credebi.domain-failure')]: 'yes' }],
-  ])('does not recognise %s', (_, thrown) => {
-    expect(isDomainFailure(thrown)).toBe(false);
-  });
-
-  it('looks eight causes deep and no further', () => {
-    const marker = Symbol.for('credebi.domain-failure');
-    const chain = (depth: number): unknown =>
-      depth === 0 ? { [marker]: true } : { cause: chain(depth - 1) };
-
-    expect(isDomainFailure(chain(7))).toBe(true);
-    expect(isDomainFailure(chain(8))).toBe(false);
-  });
-
-  it('gives up on a cause chain that never ends', () => {
-    const loop: { cause?: unknown } = {};
-    loop.cause = loop;
-
-    expect(isDomainFailure(loop)).toBe(false);
-  });
+  it.each(['INVALID_INPUT', 'NOT_FOUND', 'UNAUTHENTICATED', 'CONFLICT'] as const)(
+    'does not mark %s, which no adapter logs',
+    (code) => {
+      expect(wasReported(toTrpcError(domainError(code, 'no')))).toBe(false);
+    },
+  );
 });

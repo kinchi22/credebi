@@ -20,6 +20,7 @@ import {
   type Entry,
   type EntryDraft,
   type IncomeStatement,
+  type LogFields,
 } from '@repo/core';
 import { SEARCH_LIMIT } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -171,6 +172,7 @@ const GRANTS: Readonly<Record<string, AccessGrant>> = {
 };
 
 type Fakes = McpDependencies & {
+  readonly logged: LogFields[];
   readonly charted: AuthContext[];
   readonly asked: { readonly auth: AuthContext; readonly query: unknown }[];
   readonly drafts: {
@@ -206,7 +208,14 @@ function fakes({
   const drafts: { auth: AuthContext; draft: EntryDraft; requestKey?: string | undefined }[] = [];
   const deleted: { auth: AuthContext; id: string }[] = [];
   const corrected: { auth: AuthContext; id: string; draft: EntryDraft }[] = [];
+  const logged: LogFields[] = [];
   return {
+    logged,
+    logger: {
+      error: (fields) => {
+        logged.push(fields);
+      },
+    },
     charted,
     deleted,
     corrected,
@@ -1191,6 +1200,35 @@ const listen = (token: string, signal?: AbortSignal) =>
   mcpCall(token, 'subscriptions/listen', { notifications: { toolsListChanged: true } }, signal);
 
 const chartNeverSettles = (): McpDependencies => ({ ...fakes(), getChart: () => new Promise(() => undefined) });
+
+describe('serveMcp, a tool that throws', () => {
+  it('writes one error line naming the tool, and answers a tool error', async () => {
+    const dependencies = fakes();
+    const failing: McpDependencies = {
+      ...dependencies,
+      searchEntries: () => Promise.reject(new Error('The search broke.')),
+    };
+
+    const response = await callTool('reader', 'search_entries', failing, { memo: 'Secret memo' });
+
+    expect((await resultOf(response))['isError']).toBe(true);
+    expect(dependencies.logged).toStrictEqual([
+      {
+        event: 'mcp.tool_failed',
+        procedure: 'search_entries',
+        error: { name: 'Error', message: 'The search broke.' },
+      },
+    ]);
+  });
+
+  it('writes nothing for a tool that answers a refusal', async () => {
+    const dependencies = fakes({ chart: err(domainError('INVALID_INPUT', 'No.')) });
+
+    await callTool('reader', 'list_accounts', dependencies);
+
+    expect(dependencies.logged).toEqual([]);
+  });
+});
 
 describe('serveMcp request lifetime', () => {
   beforeEach(() => {

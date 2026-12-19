@@ -27,8 +27,8 @@ describe('classify', () => {
   });
 
   it('leaves a request.failed with a Domain failure cause uncounted', () => {
-    expect(classify({ event: 'request.failed', domainFailure: true })).toBeUndefined();
-    expect(classify({ event: 'request.failed', domainFailure: false })).toBe('Server errors');
+    expect(classify({ event: 'request.failed', alreadyLogged: true })).toBeUndefined();
+    expect(classify({ event: 'request.failed', alreadyLogged: false })).toBe('Server errors');
   });
 
   it.each([

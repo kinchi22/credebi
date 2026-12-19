@@ -95,12 +95,25 @@ function googleClaims(claims: client.IDToken): GoogleClaims {
   };
 }
 
+const SERVER_ERROR_STATUS = 500;
+
+const NO_ANSWER_CODES: ReadonlySet<string | undefined> = new Set(['OAUTH_TIMEOUT', 'OAUTH_ABORT']);
+
+function failedOnGoogleSide(error: unknown): boolean {
+  if (error instanceof client.ResponseBodyError) {
+    return error.status >= SERVER_ERROR_STATUS;
+  }
+  if (!(error instanceof client.ClientError)) return false;
+  if (NO_ANSWER_CODES.has(error.code)) return true;
+  return error.cause instanceof Response && error.cause.status >= SERVER_ERROR_STATUS;
+}
+
 function refusedOrUnavailable(logger: Logger, error: unknown): Err<DomainError> {
   const said =
     error instanceof client.ClientError ||
     error instanceof client.ResponseBodyError ||
     error instanceof client.AuthorizationResponseError;
-  if (!said) {
+  if (!said || failedOnGoogleSide(error)) {
     return unavailable(logger, 'auth.google_exchange_failed', error);
   }
   logger.error(

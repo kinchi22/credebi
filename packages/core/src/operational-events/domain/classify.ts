@@ -5,7 +5,7 @@ export type LogLine = {
   readonly event: string;
   readonly error?: ErrorDescription | undefined;
   readonly routePath?: string | undefined;
-  readonly domainFailure?: boolean | undefined;
+  readonly alreadyLogged?: boolean | undefined;
 };
 
 const CONNECTION_CODES: ReadonlySet<string> = new Set([
@@ -33,8 +33,10 @@ const MESSAGE_DELIVERY_FAILED = 'message_to_the_owner.delivery_failed';
 const FAILED_HEALTH_PROBE = 'health.probe_unreachable';
 const STORED_DATA_INVALID = /^[a-z]+\.stored_[a-z_]+$/;
 
+export const DELIVERY_FAILED = 'operational_events.delivery_failed';
+
 const NOT_COUNTED: ReadonlySet<string> = new Set([
-  'operational_events.delivery_failed',
+  DELIVERY_FAILED,
   'auth.google_sign_in_refused',
   'accounts.collapse_refused',
   'charts.change_refused',
@@ -57,6 +59,6 @@ export function classify(line: LogLine): OperationalEventName | undefined {
   if (own !== undefined) return own;
   if (isConnectionCode(line.error?.code ?? '')) return 'Database unreachable';
   if (STORED_DATA_INVALID.test(line.event)) return 'Stored data invalid';
-  if (line.domainFailure === true) return undefined;
+  if (line.alreadyLogged === true) return undefined;
   return 'Server errors';
 }

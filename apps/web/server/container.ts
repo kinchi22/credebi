@@ -124,7 +124,7 @@ import {
 } from '@repo/core/server';
 import { v7 as uuidv7 } from 'uuid';
 import { startingChartCopy } from './catalogues';
-import { type Env, parseEnv } from './env';
+import { type Env, parseEnv, parseOperationalEnv } from './env';
 import { createLogger, stderr } from './logger';
 import { withOperationalEvents } from './operational-events';
 import {
@@ -345,6 +345,13 @@ export function createContainer({
     listConnections: createListConnections({ connections, now: () => new Date() }),
     revokeConnection: createRevokeConnection({ connections }),
   };
+}
+
+let reporting: Logger | undefined;
+
+export function getReportingLogger(): Logger {
+  reporting ??= withOperationalEvents(createLogger(stderr()), parseOperationalEnv(process.env));
+  return reporting;
 }
 
 let cached: Container | undefined;

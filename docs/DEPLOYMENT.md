@@ -554,14 +554,24 @@ suspension, stays in the log. A stored record that broke a rule (a
 `Server errors`, so a new adapter failure is covered without registering it;
 so is a connection failure the driver reports without a code.
 
-Failed renders, Server Actions and route handlers are covered through the
-request-error hook, which logs `request.failed` with the route template, such as
+An unexpected exception is logged once, at the entry point that sees it, and
+counts once however many places it passes through. Every tRPC procedure, called
+over HTTP or from a Server Action or page, logs `trpc.procedure_failed` for an
+unexpected exception; a failed request context logs `context.failed`; the MCP
+endpoint logs `mcp.request_failed` and a tool that throws logs `mcp.tool_failed`;
+the token endpoint logs `oauth.token_failed`. An expected refusal (validation,
+`NOT_FOUND`, signed out) logs nothing. These lines are written through a logger
+built from the webhook and the deployment alone, so a deployment whose other
+variables are missing or invalid still reports.
+
+A failed render, Server Action or route handler also reaches the request-error
+hook, which logs `request.failed` with the route template, such as
 `/entries/[id]`, and never the real path or query string. A `request.failed`
-line carries `domainFailure` when its cause is a Domain failure an adapter
-already logged; it is not counted. A refused display choice
-(`accounts.collapse_refused`, `charts.change_refused`), a sign-in Google refused
-(`auth.google_sign_in_refused`) and a failed Discord delivery are not counted
-either.
+line carries `alreadyLogged` when its error was already logged, by an adapter
+that answered a failed dependency or by an entry point above; it is not counted.
+A refused display choice (`accounts.collapse_refused`, `charts.change_refused`),
+a sign-in Google refused (`auth.google_sign_in_refused`) and a failed Discord
+delivery are not counted either.
 
 The hook is bundled apart from the rest of the app, yet it sends through the
 same path and shares the counts and the suppression of the process. It reads the
@@ -582,7 +592,8 @@ Sending runs after the response, through Next's `after()`: one attempt, a
 towards an event.
 
 Each message is one embed in the shape the CI notifier uses, with the count and
-window, the number suppressed, the log event name, the error's class name and
+window, the number suppressed, the log event name, the route template of a
+failed request (never a real path or query string), the error's class name and
 code, a note that logs are kept for one hour, the short commit SHA and the
 deployment link. It never carries an error message, a URL, a path, an id or any
 User data, and mentions are disabled.
@@ -649,12 +660,14 @@ application-side event to `#test` through the app's own delivery code.
   event named in the message; it names the kind of record. Do not edit data
   until the cause is understood, and follow "Rollback and incidents" if a recent
   release wrote it.
-- **Server errors.** Requests failed on the server three times in five minutes
-  for no cause that has its own event. Search the logs for the log event and the
+- **Server errors.** Three `error` lines in five minutes, for no cause that has
+  its own event. One request can write several, so the count is of lines, not of
+  requests. Search the logs for the log event and the
   route in the message. When the failures began with the latest release, roll
   back with an Instant Rollback, then investigate.
-- **Google sign-in unavailable.** The app could not reach Google, or exchange
-  Google's answer, three times in five minutes, so Users cannot sign in. Check
+- **Google sign-in unavailable.** The app could not reach Google, or Google's
+  token endpoint answered 5xx or not at all, three times in five minutes, so
+  Users cannot sign in. Check
   Google's status and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
   Vercel, then try signing in yourself.
 - **Message delivery failed.** A Message to the owner could not be delivered, so

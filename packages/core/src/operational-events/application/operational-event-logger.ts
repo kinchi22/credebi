@@ -1,6 +1,6 @@
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
-import { classify } from '../domain/classify';
+import { classify, DELIVERY_FAILED } from '../domain/classify';
 import { buildMessage, type Source } from '../domain/message';
 import { type Tally } from '../domain/tally';
 import { type Delivery, type Scheduler } from '../ports/delivery';
@@ -14,7 +14,6 @@ export type OperationalEventLoggerDependencies = {
   readonly tally: Tally;
 };
 
-const DELIVERY_FAILED = 'operational_events.delivery_failed';
 const DELIVERY_MESSAGE = 'An Operational event could not be sent to Discord.';
 
 export function createOperationalEventLogger({
@@ -39,7 +38,7 @@ export function createOperationalEventLogger({
           event: fields.event,
           ...(typeof error === 'object' ? { error } : {}),
           ...(typeof routePath === 'string' ? { routePath } : {}),
-          ...(fields['domainFailure'] === true ? { domainFailure: true } : {}),
+          ...(fields['alreadyLogged'] === true ? { alreadyLogged: true } : {}),
         };
         const event = classify(line);
         if (event === undefined) return;

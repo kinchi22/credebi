@@ -1,6 +1,7 @@
 import { type LogFields, type Logger } from '@repo/core';
 import { describe, expect, it } from 'vitest';
 import { toTrpcError } from './domain-error';
+import { markReported } from './reported-failures';
 import { domainError } from '@repo/contracts';
 import { createOnRequestError, requestErrorFields } from './request-error';
 
@@ -64,20 +65,27 @@ describe('requestErrorFields', () => {
   });
 });
 
-describe('requestErrorFields, Domain failures', () => {
-  it('says when the cause is a Domain failure an adapter already logged', () => {
+describe('requestErrorFields, failures already logged', () => {
+  it('says when the cause is a failure already logged', () => {
     const thrown = toTrpcError(domainError('DEPENDENCY_UNAVAILABLE', 'The entries could not be read.'));
 
-    expect(requestErrorFields(thrown, REQUEST, CONTEXT)).toHaveProperty('domainFailure', true);
+    expect(requestErrorFields(thrown, REQUEST, CONTEXT)).toHaveProperty('alreadyLogged', true);
+  });
+
+  it('says so for an unexpected error an entry point reported', () => {
+    const thrown = new Error('boom');
+    markReported(thrown);
+
+    expect(requestErrorFields(thrown, REQUEST, CONTEXT)).toHaveProperty('alreadyLogged', true);
   });
 
   it('says nothing about it for any other error', () => {
-    expect(requestErrorFields(failure(), REQUEST, CONTEXT)).not.toHaveProperty('domainFailure');
+    expect(requestErrorFields(failure(), REQUEST, CONTEXT)).not.toHaveProperty('alreadyLogged');
   });
 });
 
 describe('createOnRequestError', () => {
-  it('awaits the send before it returns, and never lets its failure replace the error', async () => {
+  it('awaits the send before it returns', async () => {
     const order: string[] = [];
     const logger: Logger = {
       error: () => {
@@ -91,9 +99,6 @@ describe('createOnRequestError', () => {
 
     await hook(failure(), REQUEST, CONTEXT);
     expect(order).toEqual(['logged', 'settled']);
-
-    const failing = createOnRequestError(logger, () => Promise.reject(new Error('send')));
-    await expect(failing(failure(), REQUEST, CONTEXT)).resolves.toBeUndefined();
   });
 
   it('logs one line per failed request, with a fixed message', async () => {
@@ -104,7 +109,7 @@ describe('createOnRequestError', () => {
       },
     };
 
-    await createOnRequestError(logger)(failure(), REQUEST, CONTEXT);
+    await createOnRequestError(logger, () => Promise.resolve())(failure(), REQUEST, CONTEXT);
 
     expect(logged).toStrictEqual([
       {

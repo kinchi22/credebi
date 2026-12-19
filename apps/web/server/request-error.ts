@@ -1,6 +1,6 @@
 import { describeError, type LogFields, type Logger } from '@repo/core';
 import { type Instrumentation } from 'next';
-import { isDomainFailure } from './domain-error';
+import { wasReported } from './reported-failures';
 
 export function requestErrorFields(
   ...[error, request, context]: Parameters<Instrumentation.onRequestError>
@@ -13,7 +13,7 @@ export function requestErrorFields(
     routeType: context.routeType,
     renderSource: context.renderSource,
     ...(digest === undefined ? {} : { digest }),
-    ...(isDomainFailure(error) ? { domainFailure: true } : {}),
+    ...(wasReported(error) ? { alreadyLogged: true } : {}),
     error: describeError(error),
   };
 }
@@ -26,14 +26,10 @@ function digestOf(error: unknown): string | undefined {
 
 export function createOnRequestError(
   logger: Logger,
-  settled: () => Promise<void> = () => Promise.resolve(),
+  settled: () => Promise<void>,
 ): Instrumentation.onRequestError {
   return async (...args) => {
     logger.error(requestErrorFields(...args), 'A request failed on the server.');
-    try {
-      await settled();
-    } catch {
-      return;
-    }
+    await settled();
   };
 }
