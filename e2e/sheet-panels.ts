@@ -4,11 +4,11 @@ import { tabOf } from './tabs';
 
 export const SETTLE_MS = 200;
 
-export const LOCK_PX = 12;
+export const LOCK_MOVE_PX = 10;
 
 export const EDGE_RESISTANCE = 0.25;
 
-export const SLOW_PX_PER_MS = 0.2;
+export const SLOW_PX_PER_MS = 0.1;
 
 export type Tracked = Readonly<Record<string, readonly number[]>>;
 
@@ -44,11 +44,27 @@ export async function heightOf(panel: Locator): Promise<number> {
   return (await boxOf(panel, 'a sheet panel')).height;
 }
 
-export async function renderedPanels(root: Locator): Promise<number> {
+const PANEL_IN_AREA = `(panel) => {
+  const area = (${AREA})(panel);
+  if (area === null || !panel.checkVisibility({ visibilityProperty: true })) return false;
+  const box = panel.getBoundingClientRect();
+  const frame = area.getBoundingClientRect();
+  return Math.min(box.right, frame.right) - Math.max(box.left, frame.left) > 1;
+}`;
+
+export async function panelsShown(root: Locator): Promise<number> {
+  return Number(
+    await root.locator('[role="tabpanel"]').evaluateAll(`(panels) => panels.filter(${PANEL_IN_AREA}).length`),
+  );
+}
+
+export async function panelsExposed(root: Locator): Promise<number> {
   return Number(
     await root
       .locator('[role="tabpanel"]')
-      .evaluateAll('(panels) => panels.filter((panel) => panel.getClientRects().length > 0).length'),
+      .evaluateAll(
+        `(panels) => panels.filter((panel) => (${PANEL_IN_AREA})(panel) && panel.closest('[inert], [aria-hidden="true"]') === null).length`,
+      ),
   );
 }
 
