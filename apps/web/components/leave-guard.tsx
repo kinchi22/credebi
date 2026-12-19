@@ -10,11 +10,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useTranslations } from 'next-intl';
 import { DiscardChanges } from './discard-changes';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
-  readonly sentence: string;
+  readonly kind: 'editedEntry' | 'newEntry';
   readonly dirty: () => boolean;
 };
 
@@ -47,6 +48,7 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const proceeding = useRef<(() => void) | undefined>(undefined);
   const discard = useModalDialog({ closesWhenWide: false });
   const [body, setBody] = useState('');
+  const t = useTranslations();
   const { show } = discard;
 
   const register = useCallback((source: UnsavedInput): (() => void) => {
@@ -60,17 +62,25 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     () => ({
       register,
       hold: (opener, proceed) => {
-        const sentences = [...sources.current].filter((source) => source.dirty()).map((source) => source.sentence);
-        if (sentences.length === 0) {
+        const kinds = new Set([...sources.current].filter((source) => source.dirty()).map((source) => source.kind));
+        if (kinds.size === 0) {
           return false;
         }
         proceeding.current = proceed;
-        setBody(sentences.join(' '));
+        const entry = t('discardChanges.entry');
+        const newEntry = t('discardChanges.newEntry');
+        setBody(
+          kinds.size === 2
+            ? t('discardChanges.both', { entry, newEntry })
+            : kinds.has('editedEntry')
+              ? entry
+              : newEntry,
+        );
         show(opener());
         return true;
       },
     }),
-    [register, show],
+    [register, show, t],
   );
 
   return (

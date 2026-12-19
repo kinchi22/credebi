@@ -8,12 +8,13 @@ import {
   type PostedEntry,
 } from '@repo/contracts';
 import { PencilIcon } from '@repo/ui';
-import { useId, type ReactNode } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 import { useChangeGuard } from './use-change-guard';
 import { CloseButton } from './close-button';
 import { ROW_ICON_BUTTON } from './control-classes';
 import { DiscardChanges } from './discard-changes';
-import { type EntryFormProps, type EntryFormState } from './entry-form';
+import { useUnsavedInput } from './leave-guard';
+import { inputOf, type EntryFormProps, type EntryFormState } from './entry-form';
 import { hasOneLinePerSide } from './entry-lines';
 import { useModalDialog } from './use-modal-dialog';
 import { MultiLineEntryForm } from './multi-line-entry-form';
@@ -46,7 +47,13 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditE
   const t = useTranslations();
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
-  const guard = useChangeGuard(dialog);
+  const guard = useChangeGuard(dialog, false, inputOf);
+  const { changed } = guard;
+  const unsaved = useMemo(
+    () => (dialog.open ? { kind: 'editedEntry' as const, dirty: changed } : undefined),
+    [dialog.open, changed],
+  );
+  useUnsavedInput(unsaved);
   const EntryForm = FORM_BY_MODE[modeFor(entry, entryFormMode)];
 
   return (

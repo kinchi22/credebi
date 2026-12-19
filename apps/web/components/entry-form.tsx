@@ -113,7 +113,7 @@ function startingInput(form: HTMLFormElement | null): FormInput {
   };
 }
 
-function inputOf(form: HTMLFormElement | null): FormInput {
+export function inputOf(form: HTMLFormElement | null): FormInput {
   if (form === null) {
     return NOTHING_TYPED;
   }
@@ -300,17 +300,16 @@ export function EntryFormShell({
   const filledDay = variant.entryDate ?? '';
 
   const addingEntry = editing === undefined;
-  const newEntrySentence = t('discardChanges.newEntry');
   const unsaved = useMemo(
     () =>
       addingEntry
         ? {
-            sentence: newEntrySentence,
+            kind: 'newEntry' as const,
             dirty: () =>
               holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
           }
         : undefined,
-    [addingEntry, newEntrySentence, filledDay],
+    [addingEntry, filledDay],
   );
   useUnsavedInput(unsaved);
 

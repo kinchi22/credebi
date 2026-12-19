@@ -674,6 +674,7 @@ export const en = {
     newEntry: 'Your new entry has not been added and will be lost.',
     account: 'Your changes to this account have not been saved and will be lost.',
     group: 'Your changes to this group have not been saved and will be lost.',
+    both: '{entry} {newEntry}',
     keep: 'Keep editing',
     confirm: 'Discard',
   },

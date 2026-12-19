@@ -689,6 +689,7 @@ export const ko = {
     newEntry: '새 거래를 아직 추가하지 않았으며, 버리면 사라집니다.',
     account: '이 계정의 변경 내용을 저장하지 않았으며, 버리면 사라집니다.',
     group: '이 그룹의 변경 내용을 저장하지 않았으며, 버리면 사라집니다.',
+    both: '{entry} {newEntry}',
     keep: '계속 수정',
     confirm: '버리기',
   },
