@@ -614,7 +614,7 @@ application-side event to `#test` through the app's own delivery code.
 - **Database unreachable.** Production could not reach its database three times
   in five minutes. Open Vercel's logs at once, since they are kept for one hour,
   and search for the log event named in the message. Check Neon's status and
-  the project's state, then `/api/health`. There is no recovery message:
+  the project's state, then `/api/trpc/health.get`. There is no recovery message:
   one instance cannot know that the others have recovered, so confirm it
   yourself.
 
