@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleMessage } from '../domain/message';
 import { createDiscordWebhook } from './discord-webhook';
 
@@ -58,32 +58,75 @@ describe('createDiscordWebhook', () => {
 });
 
 describe('createDiscordWebhook timeout', () => {
-  const stalled = (): typeof fetch => () => Promise.resolve(new Response(null, { status: 204 }));
-
-  it('gives Discord three seconds by default', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
-    const deliver = createDiscordWebhook({
-      url: 'https://discord.com/api/webhooks/1/token',
-      fetch: stalled(),
+  const unanswered: typeof fetch = (_, init) =>
+    new Promise<Response>((_resolve, reject) => {
+      (init?.signal as AbortSignal).addEventListener('abort', () => {
+        reject(init?.signal?.reason as Error);
+      });
     });
 
-    await deliver(MESSAGE);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-    expect(timeout).toHaveBeenCalledExactlyOnceWith(3000);
-    timeout.mockRestore();
+  function watch(promise: Promise<void>): { outcome: () => 'pending' | 'resolved' | Error } {
+    let state: 'pending' | 'resolved' | Error = 'pending';
+    promise.then(
+      () => {
+        state = 'resolved';
+      },
+      (error: unknown) => {
+        state = error as Error;
+      },
+    );
+    return { outcome: () => state };
+  }
+
+  it('is still waiting just before three seconds and gives up at three seconds', async () => {
+    vi.useFakeTimers();
+    const deliver = createDiscordWebhook({
+      url: 'https://discord.com/api/webhooks/1/token',
+      fetch: unanswered,
+    });
+    const result = watch(deliver(MESSAGE));
+
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(result.outcome()).toBe('pending');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result.outcome()).toMatchObject({ name: 'TimeoutError' });
   });
 
   it('takes the timeout it is given', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    vi.useFakeTimers();
     const deliver = createDiscordWebhook({
       url: 'https://discord.com/api/webhooks/1/token',
-      fetch: stalled(),
+      fetch: unanswered,
       timeoutMs: 1234,
+    });
+    const result = watch(deliver(MESSAGE));
+
+    await vi.advanceTimersByTimeAsync(1233);
+    expect(result.outcome()).toBe('pending');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result.outcome()).toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('does not abort a delivery that was answered in time', async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const deliver = createDiscordWebhook({
+      url: 'https://discord.com/api/webhooks/1/token',
+      fetch: (_, init) => {
+        signal = init?.signal as AbortSignal;
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
     });
 
     await deliver(MESSAGE);
+    await vi.advanceTimersByTimeAsync(10_000);
 
-    expect(timeout).toHaveBeenCalledExactlyOnceWith(1234);
-    timeout.mockRestore();
+    expect(signal?.aborted).toBe(false);
   });
 });

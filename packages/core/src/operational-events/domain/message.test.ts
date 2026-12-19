@@ -171,4 +171,15 @@ describe('buildMessage', () => {
 
     expect(named(embeds[0].fields, 'Error')).toBe(value);
   });
+
+  it.each([
+    ['rent-' + 'a'.repeat(40)],
+    ['a'.repeat(41)],
+    ['a'.repeat(39)],
+    ['g'.repeat(40)],
+  ])('leaves out the commit %j, which is not exactly 40 hexadecimal characters', (commit) => {
+    const { embeds } = buildMessage({ ...base, source: { ...SOURCE, commit } });
+
+    expect(named(embeds[0].fields, 'Commit')).toBeUndefined();
+  });
 });

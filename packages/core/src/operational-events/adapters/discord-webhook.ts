@@ -14,14 +14,22 @@ export function createDiscordWebhook({
   timeoutMs = TIMEOUT_MS,
 }: DiscordWebhookOptions): Delivery {
   return async (message) => {
-    const response = await send(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(message),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) {
-      throw new Error(`Discord answered ${String(response.status)}.`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort(new DOMException('Discord did not answer in time.', 'TimeoutError'));
+    }, timeoutMs);
+    try {
+      const response = await send(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(message),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Discord answered ${String(response.status)}.`);
+      }
+    } finally {
+      clearTimeout(timer);
     }
   };
 }

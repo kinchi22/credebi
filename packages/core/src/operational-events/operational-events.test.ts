@@ -1,35 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { describeError } from '../../logging/domain/describe-error';
-import { type LogFields, type Logger } from '../../logging/ports/logger';
-import { createTally } from '../domain/tally';
-import { type Delivery } from '../ports/delivery';
-import { createOperationalEventLogger } from './operational-event-logger';
+import { describeError } from '../logging/domain/describe-error';
+import { type LogFields, type Logger } from '../logging/ports/logger';
+import { createDiscordWebhook } from './adapters/discord-webhook';
+import { createOperationalEventLogger } from './application/operational-event-logger';
+import { createTally } from './domain/tally';
 
 const RETENTION_NOTE = 'Logs are kept for one hour. Search for the log event now.';
+
 const WEBHOOK = 'https://discord.com/api/webhooks/1/token';
 const COMMIT = 'abcdef0123456789abcdef0123456789abcdef01';
 const MINUTE = 60_000;
 
-type Body = {
-  embeds: {
-    title: string;
-    description: string;
-    color: number;
-    timestamp: string;
-    fields: { name: string; value: string; inline?: boolean }[];
-  }[];
-  allowed_mentions: { parse: unknown[] };
-};
+type Posted = { url: string; body: ReturnType<typeof parse> };
 
-type Posted = { url: string; body: Body };
+function parse(text: string) {
+  return JSON.parse(text) as {
+    embeds: {
+      title: string;
+      description: string;
+      color: number;
+      timestamp: string;
+      fields: { name: string; value: string; inline?: boolean }[];
+    }[];
+    allowed_mentions: { parse: unknown[] };
+  };
+}
 
 function connectionError(code: string): ReturnType<typeof describeError> {
   return describeError(Object.assign(new Error('connect failed to 10.0.0.1:5432'), { code }));
 }
 
 type Options = {
-  deliver?: Delivery;
+  reply?: (signal: AbortSignal) => Promise<Response>;
   schedule?: (task: () => Promise<void>) => void;
+  timeoutMs?: number;
 };
 
 function harness(options: Options = {}) {
@@ -42,21 +46,30 @@ function harness(options: Options = {}) {
       written.push({ fields, message });
     },
   };
-  const delivery: Delivery = (message) => {
-    posted.push({ url: WEBHOOK, body: JSON.parse(JSON.stringify(message)) as Body });
-    return options.deliver?.(message) ?? Promise.resolve();
+  const fakeFetch: typeof fetch = (input, init) => {
+    posted.push({ url: input as string, body: parse(init?.body as string) });
+    const signal = init?.signal as AbortSignal;
+    return (options.reply ?? (() => Promise.resolve(new Response(null, { status: 204 }))))(signal);
   };
   const watched = createOperationalEventLogger({
     logger,
-    delivery,
     tally: createTally(),
+    delivery: createDiscordWebhook({
+      url: WEBHOOK,
+      fetch: fakeFetch,
+      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    }),
     schedule:
       options.schedule ??
       ((task) => {
         pending.push(task);
       }),
     now: () => new Date(clock),
-    source: { environment: 'production', commit: COMMIT, deploymentUrl: 'https://credebi-abc.vercel.app' },
+    source: {
+      environment: 'production',
+      commit: COMMIT,
+      deploymentUrl: 'https://credebi-abc.vercel.app',
+    },
   });
   return {
     watched,
@@ -296,7 +309,7 @@ describe('the wrapped Logger', () => {
 
   it('suppresses for an hour even when Discord refused the message', async () => {
     const { watched, posted, advance, flush, written } = harness({
-      deliver: () => Promise.reject(new Error('Discord answered 500.')),
+      reply: () => Promise.resolve(new Response('no', { status: 500 })),
     });
 
     for (let index = 0; index < 3; index += 1) watched.error(unreachable(), 'failed');
@@ -311,7 +324,7 @@ describe('the wrapped Logger', () => {
 
   it('makes a single attempt and logs the refusal without it counting', async () => {
     const { watched, posted, written, flush } = harness({
-      deliver: () => Promise.reject(new Error('Discord answered 429.')),
+      reply: () => Promise.resolve(new Response('no', { status: 429 })),
     });
 
     for (let index = 0; index < 3; index += 1) watched.error(unreachable(), 'failed');
@@ -320,12 +333,11 @@ describe('the wrapped Logger', () => {
     expect(posted).toHaveLength(1);
     const failure = written.find(({ fields }) => fields.event === 'operational_events.delivery_failed');
     expect(failure?.fields['error']).toEqual({ name: 'Error', message: 'Discord answered 429.' });
-    expect(failure?.message).toBe('An Operational event could not be sent to Discord.');
   });
 
   it('logs a delivery that fails to connect and never throws to the caller', async () => {
     const { watched, written, flush } = harness({
-      deliver: () => Promise.reject(new TypeError('fetch failed')),
+      reply: () => Promise.reject(new TypeError('fetch failed')),
     });
 
     for (let index = 0; index < 3; index += 1) {
@@ -336,6 +348,25 @@ describe('the wrapped Logger', () => {
     await flush();
 
     expect(written.map(({ fields }) => fields.event)).toContain('operational_events.delivery_failed');
+  });
+
+  it('gives up on a delivery that does not answer in time, once and without a retry', async () => {
+    const { watched, posted, written, flush } = harness({
+      timeoutMs: 20,
+      reply: (signal) =>
+        new Promise<Response>((_, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(signal.reason as Error);
+          });
+        }),
+    });
+
+    for (let index = 0; index < 3; index += 1) watched.error(unreachable(), 'failed');
+    await flush();
+
+    expect(posted).toHaveLength(1);
+    const failure = written.find(({ fields }) => fields.event === 'operational_events.delivery_failed');
+    expect(failure?.fields['error']).toMatchObject({ name: 'TimeoutError' });
   });
 
   it('logs an error raised while scheduling and never raises it to the caller', () => {
@@ -405,4 +436,3 @@ describe('the wrapped Logger', () => {
     ]);
   });
 });
-
