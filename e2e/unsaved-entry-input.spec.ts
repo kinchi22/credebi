@@ -892,7 +892,12 @@ async function fillBalancedEntry(form: Locator, memo: string, credit: string): P
 
 const TITLE_REFUSAL = 'The entry was not saved. The Description can be at most 40 characters.';
 
-const LATER_INPUT = 'Typed after the save began';
+const LATER_INPUT = 'Typed after the save';
+
+async function tryTyping(field: Locator, text: string): Promise<void> {
+  await field.click({ force: true });
+  await field.page().keyboard.type(text);
+}
 
 test.describe('leaving while a save is in flight', () => {
   test('asks as usual while the entry form reads Adding... and arrives by itself once the Entry is added', async ({ page }) => {
@@ -939,27 +944,66 @@ test.describe('leaving while a save is in flight', () => {
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
-  test('keeps the question with the new entry sentence, and Keep editing returns to the Description typed after Add, once the entry is added', async ({ page }) => {
+  test('cannot be typed in while the entry form reads Adding..., and shows its values', async ({ page }) => {
     const { form } = await openBooks(page);
-    const memo = memoOf('Added');
+    const memo = memoOf('Locked add');
     const saving = await holdServerActions(page, ENTRIES_PATH);
     await fillBalancedEntry(form, memo, '12500');
+    await titleField(form).fill(LATER_INPUT);
     await submit(form);
     await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
-    await titleField(form).fill(LATER_INPUT);
-    await (await settingsLinkInSidebar(page)).click();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
+
+    await tryTyping(titleField(form), ' more');
+    await tryTyping(memoField(form), ' more');
+
+    await expect(titleField(form)).toHaveValue(LATER_INPUT);
+    await expect(memoField(form)).toHaveValue(memo);
+    await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
 
     saving.release();
 
     await expect(listedEntry(page, memo)).toHaveCount(1);
-    await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
-    await expect(page).toHaveURL(ENTRIES_URL);
+  });
 
-    await keepEditing(form, titleField(form), LATER_INPUT);
+  test('leaves a fresh form that can be typed in once the Entry is added', async ({ page }) => {
+    const { form } = await openBooks(page);
+    const memo = memoOf('Fresh after add');
+    const saving = await holdServerActions(page, ENTRIES_PATH);
+    await fillBalancedEntry(form, memo, '12500');
+    await titleField(form).fill(LATER_INPUT);
+    await submit(form);
+    await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
 
-    await expect(page).toHaveURL(ENTRIES_URL);
+    saving.release();
+
+    await expect(listedEntry(page, memo)).toHaveCount(1);
+    await expect(form.getByRole('button', { name: 'Add entry', exact: true })).toBeVisible();
+    await expect(titleField(form)).toHaveValue('');
+    await expect(memoField(form)).toHaveValue('');
+    await titleField(form).fill(LATER_INPUT);
+    await expect(titleField(form)).toHaveValue(LATER_INPUT);
+    await memoField(form).fill(TYPED_MEMO);
+    await expect(memoField(form)).toHaveValue(TYPED_MEMO);
+  });
+
+  test('unlocks the entry form with every value kept once the save is refused', async ({ page }) => {
+    const { form } = await openBooks(page);
+    const memo = memoOf('Refused unlock');
+    const saving = await holdServerActions(page, ENTRIES_PATH);
+    await fillBalancedEntry(form, memo, '5000');
+    await titleField(form).fill(LATER_INPUT);
+    await submit(form);
+    await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
+
+    saving.release();
+
+    await expect(form.locator('[role="alert"]')).toContainText(UNBALANCED);
+    await expect(titleField(form)).toHaveValue(LATER_INPUT);
+    await expect(memoField(form)).toHaveValue(memo);
+    await titleField(form).fill(`${LATER_INPUT} again`);
+    await memoField(form).fill(`${memo} again`);
+    await expect(titleField(form)).toHaveValue(`${LATER_INPUT} again`);
+    await expect(memoField(form)).toHaveValue(`${memo} again`);
   });
 
   test('keeps the question naming only the Edit entry sentence once the entry form is added while Edit entry holds a change', async ({ page }) => {
@@ -987,28 +1031,26 @@ test.describe('leaving while a save is in flight', () => {
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
-  test('keeps the question with the existing sentence, and Keep editing returns to Edit entry holding the later Date, once the save succeeds', async ({ page }) => {
+  test('cannot be changed while Edit entry reads Saving..., and shows its values', async ({ page }) => {
     const { memo } = await openWalletEdit(page);
     const dialog = await openEditEntry(listedEntry(page, memo));
     const edited = `${memo} ${EDITED_MEMO}`;
     await memoField(dialog).fill(edited);
+    await dateField(dialog).fill(WALLET_ENDED);
     const saving = await holdServerActions(page, ENTRIES_PATH);
     await submit(dialog, 'Save');
     await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-    await dateField(dialog).fill(WALLET_ENDED);
-    await (await settingsLinkInEdit(dialog)).click();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
+
+    await tryTyping(dateField(dialog), '1');
+    await tryTyping(memoField(dialog), ' more');
+
+    await expect(dateField(dialog)).toHaveValue(shownDay(WALLET_ENDED));
+    await expect(memoField(dialog)).toHaveValue(edited);
+    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
 
     saving.release();
 
     await expect(listedEntry(page, edited)).toHaveCount(1);
-    await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-    await expect(page).toHaveURL(ENTRIES_URL);
-
-    await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
-
-    await expect(page).toHaveURL(ENTRIES_URL);
   });
 
   test('keeps the question, and Keep editing shows the refusal with the input kept, once the save is refused', async ({ page }) => {
@@ -1016,10 +1058,10 @@ test.describe('leaving while a save is in flight', () => {
     const dialog = await openEditEntry(listedEntry(page, memo));
     const tooLong = 'T'.repeat(TITLE_MAX + 1);
     await titleField(dialog).fill(tooLong);
+    await dateField(dialog).fill(WALLET_ENDED);
     const saving = await holdServerActions(page, ENTRIES_PATH);
     await submit(dialog, 'Save');
     await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-    await dateField(dialog).fill(WALLET_ENDED);
     await (await settingsLinkInEdit(dialog)).click();
     await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
 
@@ -1033,5 +1075,24 @@ test.describe('leaving while a save is in flight', () => {
 
     await expect(dialog.getByRole('alert')).toContainText(TITLE_REFUSAL);
     await expect(titleField(dialog)).toHaveValue(tooLong);
+  });
+
+  test('unlocks Edit entry with every value kept once the save is refused', async ({ page }) => {
+    const { memo } = await openWalletEdit(page);
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    const tooLong = 'T'.repeat(TITLE_MAX + 1);
+    await titleField(dialog).fill(tooLong);
+    await dateField(dialog).fill(WALLET_ENDED);
+    const saving = await holdServerActions(page, ENTRIES_PATH);
+    await submit(dialog, 'Save');
+    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
+
+    saving.release();
+
+    await expect(dialog.locator('[role="alert"]')).toContainText(TITLE_REFUSAL);
+    await expect(titleField(dialog)).toHaveValue(tooLong);
+    await expect(dateField(dialog)).toHaveValue(shownDay(WALLET_ENDED));
+    await memoField(dialog).fill(`${memo} ${EDITED_MEMO}`);
+    await expect(memoField(dialog)).toHaveValue(`${memo} ${EDITED_MEMO}`);
   });
 });
