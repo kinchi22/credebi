@@ -284,7 +284,7 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(tokenRequests).toBe(0);
   });
 
-  it('judges each callback by its own exchange when a forged one arrives during a failing one', async () => {
+  it('judges each callback by its own exchange when a forged one and a failing one run together', async () => {
     const adapter = googleSignIn();
     const real = await beginAndReturn();
     const forged = await beginAndReturn();
@@ -295,9 +295,12 @@ describe('createOpenIdGoogleSignIn', () => {
     });
     tokenEndpoint = { kind: 'gated' };
 
+    tokenRequests = 0;
+
     const failing = adapter.complete(real.callbackUrl, real.pending);
+    const forging = adapter.complete(forged.callbackUrl, forged.pending);
+    const refused = await forging;
     while (tokenRequests === 0) await new Promise((resolve) => setTimeout(resolve, 5));
-    const refused = await adapter.complete(forged.callbackUrl, forged.pending);
     release();
     const unavailable = await failing;
 

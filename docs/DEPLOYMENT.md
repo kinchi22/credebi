@@ -586,12 +586,14 @@ render, Server Action or route handler also reaches the request-error hook, whic
 logs `request.failed` with the route template, such as `/entries/[id]`, and
 never the real path or query string.
 
-These lines go through a logger built from the webhook and the deployment alone,
-read on the first failure and never at import, so a deployment whose other
-variables are missing or invalid still reports. The hook takes the same logger,
-so it shares the counts and the suppression of the process; where there is no
-request scope it awaits the send, bounded by the 3-second timeout, and an error
-there never replaces the original one.
+`trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
+`oauth.token_failed` and `request.failed` go through a logger built from the
+webhook and the deployment alone, read on the first failure and never at import,
+so a deployment whose other variables are missing or invalid still reports them;
+`mcp.tool_failed` and `mcp.access_token_failed` need a valid environment. The
+hook takes the same logger, so it shares the counts and the suppression of the
+process; where there is no request scope it awaits the send, bounded by the
+3-second timeout, and an error there never replaces the original one.
 
 After an attempt to send, delivered or not, the event is suppressed for one
 hour in that function instance, so an outage does not flood the channel and a
