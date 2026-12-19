@@ -51,12 +51,53 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const t = useTranslations();
   const { show } = discard;
 
-  const register = useCallback((source: UnsavedInput): (() => void) => {
-    sources.current.add(source);
-    return () => {
-      sources.current.delete(source);
-    };
+  const released = useRef(false);
+  const warning = useRef<((event: BeforeUnloadEvent) => void) | undefined>(undefined);
+
+  const syncWarning = useCallback((): void => {
+    const holdsInput = !released.current && [...sources.current].some((source) => source.dirty());
+    if (holdsInput && warning.current === undefined) {
+      const warn = (event: BeforeUnloadEvent): void => {
+        if (!released.current && [...sources.current].some((source) => source.dirty())) {
+          event.preventDefault();
+        }
+      };
+      warning.current = warn;
+      window.addEventListener('beforeunload', warn);
+    } else if (!holdsInput && warning.current !== undefined) {
+      window.removeEventListener('beforeunload', warning.current);
+      warning.current = undefined;
+    }
   }, []);
+
+  useEffect(() => {
+    const events = ['input', 'change', 'click', 'keyup'] as const;
+    for (const name of events) {
+      document.addEventListener(name, syncWarning);
+    }
+    return () => {
+      for (const name of events) {
+        document.removeEventListener(name, syncWarning);
+      }
+      if (warning.current !== undefined) {
+        window.removeEventListener('beforeunload', warning.current);
+        warning.current = undefined;
+      }
+    };
+  }, [syncWarning]);
+
+  const register = useCallback(
+    (source: UnsavedInput): (() => void) => {
+      sources.current.add(source);
+      released.current = false;
+      syncWarning();
+      return () => {
+        sources.current.delete(source);
+        syncWarning();
+      };
+    },
+    [syncWarning],
+  );
 
   const guard = useMemo<LeaveGuard>(
     () => ({
@@ -92,6 +133,8 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         onDiscard={() => {
           const proceed = proceeding.current;
           proceeding.current = undefined;
+          released.current = true;
+          syncWarning();
           discard.close();
           proceed?.();
         }}

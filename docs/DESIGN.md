@@ -1624,6 +1624,11 @@ the entry form, and both when both hold input, the edit's first. Two sentences
 are separated by a space, except in Japanese, which puts none between them. Closing `Edit entry`
 speaks of the edit alone.
 
+The dialog cannot see a reload or a closed tab, so the browser's own warning
+covers them, with its own words, while the entry form or an open `Edit entry`
+holds unsaved input. It is not raised once the input is put back, the Entry is
+added, or the edit is saved or discarded, nor after `Discard` in this dialog.
+
 ### Link
 
 `accent-text`, underlined, and `accent-text-hover` under the
