@@ -720,7 +720,11 @@ judges the union of the shards against the collected inventory. In CI,
 `Gate liveness` is the aggregate job over a plan that sets the shard count
 (`LIVENESS_SHARDS`, four), a fixtures job and one leg per shard; it needs
 them all, never skips, and fails unless each succeeded and the union of the
-evidence of every leg holds. ADR-0006.
+evidence of every leg holds. ADR-0006. The Playwright config sets
+`captureGitInfo: { diff: false }`, because on a pull request Playwright otherwise runs
+`git fetch origin` whose timeout leaves child processes holding the pipes open, so a
+stalled network hangs a run; `tools/gates/e2e-liveness-command.browser.test.ts` fails
+when a run as on a pull request fetches.
 
 ## How a release reaches Production
 
