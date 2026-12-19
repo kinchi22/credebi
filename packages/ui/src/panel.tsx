@@ -11,8 +11,6 @@ export const SIGN_IN_CARD = `${PANEL_SURFACE} rounded-card shadow-lift-card`;
 
 export const PANEL_TITLE = `${typeClasses.title} text-text`;
 
-export const PANEL_BLEED = '-mx-2 px-2 wide:-mx-4 wide:px-4';
-
 export type PanelProps = {
   readonly title: string;
   readonly titleHidden?: boolean;
