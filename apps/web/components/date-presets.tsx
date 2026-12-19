@@ -27,7 +27,8 @@ import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-t
 import { CATEGORIES, rememberTab, rememberedTab, type Category } from './remembered-tab';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
-import { SheetPanels, SheetTabs } from './sheet';
+import { tabIdOf } from './sheet-tab-ids';
+import { SheetPanels, SheetTabs, useSheetTabs } from './sheet';
 import { YearStepper } from './year-stepper';
 
 const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
@@ -389,32 +390,35 @@ function PickerTabs({ granularity, screen, today, applied, onChoose }: PickerTab
   const id = useId();
   const [opened] = useState(() => tabOpenedOn(applied, screen));
   const [shown, setShown] = useState<Category>(opened);
-  const tabId = (category: Category): string => `${id}-${category}-tab`;
-  const panelId = `${id}-panel`;
+  const tabs = useSheetTabs({ tabs: CATEGORIES, shown, onShow: setShown, idBase: id });
 
   useEffect(() => {
-    document.getElementById(`${id}-${opened}-tab`)?.focus();
+    document.getElementById(tabIdOf(id, opened))?.focus();
   }, [id, opened]);
 
   return (
     <>
       <SheetTabs
-        tabs={CATEGORIES}
-        shown={shown}
-        onShow={setShown}
-        tabId={tabId}
-        panelId={() => panelId}
+        {...tabs.strip}
         label={(category) => t(`categories.${category}`)}
       />
-      <SheetPanels tabs={CATEGORIES} shown={shown} onShow={setShown} tabId={tabId}>
-        <div key={shown} id={panelId} role="tabpanel" aria-labelledby={tabId(shown)} className={PANEL}>
-          {shown === 'year' ? <YearPanel today={today} applied={applied} onChoose={onChoose} /> : null}
-          {shown === 'quarter' ? <QuarterPanel today={today} applied={applied} onChoose={onChoose} /> : null}
-          {shown === 'month' ? <MonthPanel today={today} applied={applied} onChoose={onChoose} /> : null}
-          {shown === 'relative' ? (
-            <RelativePanel granularity={granularity} today={today} applied={applied} onChoose={onChoose} />
-          ) : null}
-        </div>
+      <SheetPanels {...tabs.area}>
+        {CATEGORIES.map((category) => (
+          <div key={category} {...tabs.panel(category)} className={shown === category ? PANEL : 'hidden'}>
+            {category === 'year' && shown === 'year' ? (
+              <YearPanel today={today} applied={applied} onChoose={onChoose} />
+            ) : null}
+            {category === 'quarter' && shown === 'quarter' ? (
+              <QuarterPanel today={today} applied={applied} onChoose={onChoose} />
+            ) : null}
+            {category === 'month' && shown === 'month' ? (
+              <MonthPanel today={today} applied={applied} onChoose={onChoose} />
+            ) : null}
+            {category === 'relative' && shown === 'relative' ? (
+              <RelativePanel granularity={granularity} today={today} applied={applied} onChoose={onChoose} />
+            ) : null}
+          </div>
+        ))}
       </SheetPanels>
     </>
   );

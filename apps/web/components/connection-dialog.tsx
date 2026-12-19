@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CloseButton } from './close-button';
 import { BOTTOM_SHEET, BUTTON, CHOSEN_SEGMENT, CONTROL, SEGMENT, UNCHOSEN_SEGMENT } from './control-classes';
-import { SheetBar, SheetPanels, SheetTabs, type TabsLook } from './sheet';
+import { SheetBar, SheetPanels, SheetTabs, useSheetTabs, type TabsLook } from './sheet';
 import { LINK, MUTED_TEXT } from './text-classes';
 import { type ModalDialog } from './use-modal-dialog';
 
@@ -180,28 +180,21 @@ function ClientStep({ mcpUrl }: { readonly mcpUrl: string }): ReactNode {
   const t = useTranslations();
   const id = useId();
   const [shown, setShown] = useState<McpClient>('claude');
-  const tabId = (client: McpClient): string => `${id}-${client}-tab`;
-  const panelId = (client: McpClient): string => `${id}-${client}-panel`;
+  const tabs = useSheetTabs({ tabs: MCP_CLIENTS, shown, onShow: setShown, idBase: id });
 
   return (
     <li className={STEP}>
       <p className={STEP_TITLE}>{t('connectionsSection.clientStep')}</p>
       <SheetTabs
-        tabs={MCP_CLIENTS}
-        shown={shown}
-        onShow={setShown}
-        tabId={tabId}
-        panelId={panelId}
+        {...tabs.strip}
         label={(client) => t(`connectionsSection.clients.${client}`)}
         look={SEGMENT_TABS}
       />
-      <SheetPanels tabs={MCP_CLIENTS} shown={shown} onShow={setShown} tabId={tabId}>
+      <SheetPanels {...tabs.area}>
         {MCP_CLIENTS.map((client) => (
           <div
             key={client}
-            id={panelId(client)}
-            role="tabpanel"
-            aria-labelledby={tabId(client)}
+            {...tabs.panel(client)}
             className={shown === client ? 'block' : 'hidden'}
           >
             {client === 'claude' ? <ClaudeGuidance mcpUrl={mcpUrl} /> : <ChatGptGuidance />}

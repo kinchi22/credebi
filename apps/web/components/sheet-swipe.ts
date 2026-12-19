@@ -1,8 +1,8 @@
-export const SWIPE_MIN_DISTANCE = 48;
+const SWIPE_MIN_DISTANCE = 48;
 
-export const SWIPE_MIN_RATIO = 1.5;
+const SWIPE_MIN_RATIO = 1.5;
 
-export const SWIPE_EDGE = 24;
+const SWIPE_EDGE = 24;
 
 export type SwipePoint = {
   readonly x: number;
