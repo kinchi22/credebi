@@ -61,6 +61,10 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     };
   }, []);
 
+  const settle = useCallback((): void => {
+    setFinishedSaves((count) => count + 1);
+  }, []);
+
   const unsavedKinds = useCallback(
     (): ReadonlySet<UnsavedInput['kind']> =>
       new Set([...sources.current].filter((source) => source.dirty()).map((source) => source.kind)),
@@ -93,11 +97,9 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         show(opener());
         return true;
       },
-      settle: () => {
-        setFinishedSaves((count) => count + 1);
-      },
+      settle,
     }),
-    [register, show, unsavedKinds, bodyFor],
+    [register, show, settle, unsavedKinds, bodyFor],
   );
 
   useEffect(() => {
