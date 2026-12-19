@@ -195,6 +195,7 @@ type Press = {
 
 type Settle = {
   readonly end: (commit?: () => void) => void;
+  readonly hold: () => void;
 };
 
 type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
@@ -268,15 +269,17 @@ export function SheetPanels<Tab extends string>({
     const frames = slideFrames(from);
     const timing = { duration: SLIDE_MS, easing: SLIDE_EASING };
     const moving = outgoing.animate([...frames.outgoing], { ...timing, fill: 'forwards' });
-    const animations = [incoming.animate([...frames.incoming], timing), moving];
-    if (eases) {
-      animations.push(
-        area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing),
-      );
-    }
-    const scope = area.closest('dialog') ?? area;
-    const touchSettles = (): void => {
-      record.end(onSettled);
+    const slides = [incoming.animate([...frames.incoming], timing), moving];
+    const easing = eases
+      ? area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing)
+      : undefined;
+    const animations = easing === undefined ? slides : [...slides, easing];
+    const release = (): void => {
+      requestAnimationFrame(() => {
+        record.end(() => {
+          flushSync(onSettled);
+        });
+      });
     };
     const record: Settle = {
       end: (commit) => {
@@ -284,7 +287,8 @@ export function SheetPanels<Tab extends string>({
           return;
         }
         settle.current = undefined;
-        scope.removeEventListener('pointerdown', touchSettles, true);
+        window.removeEventListener('pointerup', release, true);
+        window.removeEventListener('pointercancel', release, true);
         commit?.();
         for (const animation of animations) {
           animation.cancel();
@@ -296,9 +300,17 @@ export function SheetPanels<Tab extends string>({
         area.style.removeProperty('overflow');
         area.style.removeProperty('overflow-x');
       },
+      hold: () => {
+        for (const animation of animations) {
+          const at = animation.currentTime;
+          animation.pause();
+          animation.currentTime = at;
+        }
+        window.addEventListener('pointerup', release, true);
+        window.addEventListener('pointercancel', release, true);
+      },
     };
     settle.current = record;
-    scope.addEventListener('pointerdown', touchSettles, true);
     moving.onfinish = () => {
       record.end(() => {
         flushSync(onSettled);
@@ -307,6 +319,7 @@ export function SheetPanels<Tab extends string>({
   });
 
   const begin = (event: PointerEvent<HTMLDivElement>): void => {
+    settle.current?.hold();
     swipedAt.current = undefined;
     const startsInTextEntry = event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null;
     press.current =
