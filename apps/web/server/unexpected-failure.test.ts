@@ -5,17 +5,19 @@ import { reportUnexpected, reporting } from './unexpected-failure';
 
 function recorder() {
   const lines: LogFields[] = [];
+  const messages: string[] = [];
   const logger: Logger = {
-    error: (fields) => {
+    error: (fields, message) => {
       lines.push(fields);
+      messages.push(message);
     },
   };
-  return { logger, lines };
+  return { logger, lines, messages };
 }
 
 describe('reportUnexpected', () => {
   it('writes one error line naming the event, where it happened and the error described', () => {
-    const { logger, lines } = recorder();
+    const { logger, lines, messages } = recorder();
 
     reportUnexpected(logger, 'trpc.procedure_failed', new Error('Secret memo'), {
       procedure: 'entries.post',
@@ -28,6 +30,7 @@ describe('reportUnexpected', () => {
         error: { name: 'Error', message: 'Secret memo' },
       },
     ]);
+    expect(messages).toEqual(['An unexpected error was thrown.']);
   });
 
   it('writes one line for one failure however many entry points see it', () => {
