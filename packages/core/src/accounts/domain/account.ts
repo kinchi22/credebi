@@ -1,5 +1,6 @@
 import {
   accountTypeSchema,
+  calendarDaySchema,
   domainError,
   err,
   ok,
@@ -81,8 +82,7 @@ export function dayOf(instant: Date): string {
 }
 
 export function parseDay(text: string): Result<string, DomainError> {
-  const midnight = new Date(`${text}T00:00:00.000Z`);
-  return !Number.isNaN(midnight.getTime()) && dayOf(midnight) === text
+  return calendarDaySchema.safeParse(text).success
     ? ok(text)
     : err(domainError('INVALID_INPUT', `"${text}" is not a day.`));
 }

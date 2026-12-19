@@ -6,6 +6,7 @@ import {
   type AccountId,
 } from './accounts';
 import { type Brand } from './brand';
+import { calendarDaySchema, calendarMonthSchema } from './calendar';
 import { DOMAIN_ERROR_CODES, domainError, type DomainError } from './errors';
 import { uuidV7Schema } from './id';
 import { moneySchema, type Money } from './money';
@@ -18,7 +19,7 @@ export const entryIdSchema = uuidV7Schema.transform((id): EntryId => id as Entry
 export const sideSchema = z.enum(['debit', 'credit']);
 export type Side = z.infer<typeof sideSchema>;
 
-export const entryDateSchema = z.iso.date();
+export const entryDateSchema = calendarDaySchema;
 
 export const entryLineSchema = z.object({
   account: z.string(),
@@ -301,8 +302,6 @@ export function parseAssetsAndLiabilitiesQuery(
     ? ok(parsed.data)
     : err(domainError('INVALID_INPUT', 'The report date is malformed.'));
 }
-
-export const calendarMonthSchema = z.string().regex(/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/);
 
 export const ASSETS_AND_LIABILITIES_TREND_FIELDS = {
   from: 'from',

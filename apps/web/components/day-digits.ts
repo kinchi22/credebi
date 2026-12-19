@@ -5,10 +5,8 @@ export const MONTH_DIGITS = 6;
 
 const YEAR_DIGITS = 4;
 const MONTH_END = 6;
-const NO_YEAR = '0000';
 const DIGIT = /\d/gu;
 const NOT_DIGIT = /\D/gu;
-const DAY_TEXT = /^\d{8}$/u;
 
 export const digitsOf = (text: string): string => text.replace(NOT_DIGIT, '');
 
@@ -38,9 +36,6 @@ export function editedDigits(
 }
 
 export function isoOfDayDigits(digits: string): string | undefined {
-  if (!DAY_TEXT.test(digits) || digits.startsWith(NO_YEAR)) {
-    return undefined;
-  }
   const iso = `${digits.slice(0, YEAR_DIGITS)}-${digits.slice(YEAR_DIGITS, MONTH_END)}-${digits.slice(MONTH_END)}`;
   return entryDateSchema.safeParse(iso).success ? iso : undefined;
 }

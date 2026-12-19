@@ -808,6 +808,7 @@ describe('serveMcp', () => {
     ['no lines', { entryDate: '2026-09-15' }],
     ['no day', { lines: COFFEE.lines }],
     ['a day that is not a calendar day', { ...COFFEE, entryDate: '15 September' }],
+    ['a day in the year 0000', { ...COFFEE, entryDate: '0000-06-15' }],
     ['an amount that is not a whole number', { ...COFFEE, lines: [{ ...COFFEE.lines[0], amount: 45.5 }, COFFEE.lines[1]] }],
     ['a side that is neither debit nor credit', { ...COFFEE, lines: [{ ...COFFEE.lines[0], side: 'left' }, COFFEE.lines[1]] }],
     ['a Title that is not text', { ...COFFEE, title: 7 }],
@@ -1047,6 +1048,8 @@ describe('serveMcp', () => {
     ['search_entries', { limit: '5' }],
     ['get_assets_and_liabilities', {}],
     ['get_assets_and_liabilities', { date: '16 September' }],
+    ['get_assets_and_liabilities', { date: '0000-09-16' }],
+    ['search_entries', { to: '0000-01-01' }],
     ['get_income_statement', { from: '2026-09-01' }],
   ])('refuses %s arguments %j that are malformed as INVALID_INPUT, reading nothing', async (name, args) => {
     const dependencies = fakes();
