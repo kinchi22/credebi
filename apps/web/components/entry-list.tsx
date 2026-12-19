@@ -20,7 +20,7 @@ import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
 import { BARE_ICON_BUTTON, ENTRY_BLEED, ENTRY_CARD, ENTRY_INSET, ENTRY_LIST_GAP, ENTRY_SIDE } from './control-classes';
-import { startsSelection } from './entry-selection';
+import { rangeOfActivation, shiftOfSpace, startsSelection } from './entry-selection';
 import { applyWithinPatience } from './entry-expansion-patience';
 import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
@@ -48,7 +48,8 @@ export type EntryListProps = {
 
 export type RowSelection = {
   readonly selected: ReadonlySet<PostedEntry['id']>;
-  readonly toggle: (id: PostedEntry['id'], range: boolean) => void;
+  readonly toggle: (id: PostedEntry['id']) => void;
+  readonly selectRange: (id: PostedEntry['id']) => void;
 };
 
 const CREDIT_DIVIDER = '@list:border-l @list:border-l-border';
@@ -253,6 +254,7 @@ function ListedEntry({
 }): ReactNode {
   const t = useTranslations();
   const selfToggle = useSelfToggle();
+  const spaceShift = useRef<boolean | null>(null);
   const { toggle, rowgroup } = selfToggle;
   const { open: expanded, toggles: expandable } = entryExpansion(entry, held, selfToggle.expanded);
   const compact = !expanded;
@@ -268,7 +270,9 @@ function ListedEntry({
         selection === undefined
           ? undefined
           : (event) => {
-              if (event.shiftKey && event.target instanceof Element && startsSelection(event.target)) event.preventDefault();
+              if (!event.shiftKey || !(event.target instanceof Element) || !startsSelection(event.target)) return;
+              event.preventDefault();
+              window.getSelection()?.removeAllRanges();
             }
       }
       onClick={
@@ -276,7 +280,8 @@ function ListedEntry({
           ? undefined
           : (event) => {
               if (!(event.target instanceof Element) || !startsSelection(event.target)) return;
-              selection.toggle(entry.id, event.shiftKey);
+              if (event.shiftKey) selection.selectRange(entry.id);
+              else selection.toggle(entry.id);
             }
       }
       className={`${ENTRY_CARD} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : UNSELECTED_ENTRY} ${typeClasses['body-dense']}`}
@@ -291,8 +296,18 @@ function ListedEntry({
               type="checkbox"
               aria-label={t('entryList.select', { date: entry.entryDate, entry: heading })}
               checked={isSelected}
+              onKeyDown={(event) => {
+                const shifted = shiftOfSpace(event);
+                if (shifted !== null) spaceShift.current = shifted;
+              }}
+              onBlur={() => {
+                spaceShift.current = null;
+              }}
               onChange={(event) => {
-                selection.toggle(entry.id, event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey);
+                const range = rangeOfActivation(spaceShift.current, event.nativeEvent);
+                spaceShift.current = null;
+                if (range) selection.selectRange(entry.id);
+                else selection.toggle(entry.id);
               }}
               className={SELECT_CHECKBOX}
             />

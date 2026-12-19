@@ -13,7 +13,16 @@ import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted 
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
 import { useHydrated } from './use-hydrated';
-import { allSelected, leavesOnEscape, selectionAfterRange, selectionAfterToggle, selectionAmong, type EntryKey } from './entry-selection';
+import {
+  leavesOnEscape,
+  noSelection,
+  selectionAfterAll,
+  selectionAfterRange,
+  selectionAfterToggle,
+  selectionAmong,
+  selectionWithout,
+  type Selection,
+} from './entry-selection';
 
 const SHEET =
   'fixed inset-x-3 bottom-3 z-10 flex flex-col rounded-panel bg-ground-dark text-text-on-dark shadow-lift wide:inset-x-auto wide:right-6 wide:bottom-6 wide:w-88';
@@ -67,10 +76,10 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
-  const [chosen, setChosen] = useState<ReadonlySet<EntryKey>>(new Set());
-  const [last, setLast] = useState<EntryKey | undefined>(undefined);
-  const selected = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
-  if (selected.size !== chosen.size) setChosen(selected);
+  const [chosen, setChosen] = useState<Selection>(noSelection);
+  const current = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
+  if (current !== chosen) setChosen(current);
+  const { selected } = current;
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
@@ -83,7 +92,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
     [entries, selected, props.controls.chart],
   );
 
-  const changeSelection = (next: ReadonlySet<EntryKey>): void => {
+  const changeSelection = (next: Selection): void => {
     setOutcome('');
     setChosen(next);
   };
@@ -91,7 +100,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   const deleted = (result: SelectionDeleted): void => {
     if (result.outcome === 'deleted') {
       setOutcome(t('entryList.selection.deleted', { count }));
-      setChosen(new Set());
+      setChosen(noSelection);
       focusPageHeading();
     } else if (result.outcome === 'refused') {
       setOutcome(
@@ -102,9 +111,9 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
             .join(', '),
         }),
       );
-      const remaining = [...selected].filter((id) => !result.refused.has(id));
-      setChosen(new Set(remaining));
-      if (remaining.length === 0) focusPageHeading();
+      const remaining = selectionWithout(current, result.refused);
+      setChosen(remaining);
+      if (remaining.selected.size === 0) focusPageHeading();
     } else {
       setOutcome(t('entryList.selection.failed'));
     }
@@ -113,7 +122,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   useEffect(() => {
     if (!selecting) return undefined;
     const leave = (event: KeyboardEvent): void => {
-      if (leavesOnEscape(event, document.querySelector('dialog[open]') !== null)) changeSelection(new Set());
+      if (leavesOnEscape(event, document.querySelector('dialog[open]') !== null)) changeSelection(noSelection);
     };
     document.addEventListener('keydown', leave);
     return () => {
@@ -128,16 +137,11 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
         accountHref={accountHref}
         selection={{
           selected,
-          toggle: (id, range) => {
-            const from = last !== undefined && selected.has(last) ? last : undefined;
-            if (range) {
-              changeSelection(selectionAfterRange(selected, entries, from, id));
-              setLast(id);
-              return;
-            }
-            const next = selectionAfterToggle(selected, id);
-            changeSelection(next);
-            setLast(next.has(id) ? id : undefined);
+          toggle: (id) => {
+            changeSelection(selectionAfterToggle(current, id));
+          },
+          selectRange: (id) => {
+            changeSelection(selectionAfterRange(current, entries, id));
           },
         }}
       />
@@ -209,7 +213,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
                 <button
                   type="button"
                   onClick={() => {
-                    changeSelection(allSelected(entries));
+                    changeSelection(selectionAfterAll(current, entries));
                   }}
                   className={SHEET_BUTTON}
                 >
@@ -218,7 +222,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
                 <button
                   type="button"
                   onClick={() => {
-                    changeSelection(new Set());
+                    changeSelection(noSelection);
                   }}
                   className={SHEET_BUTTON}
                 >
