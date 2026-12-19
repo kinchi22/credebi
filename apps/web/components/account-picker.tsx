@@ -575,7 +575,7 @@ function AccountColumns({
           <div
             key={side}
             {...tabs.panel(side)}
-            className={`min-w-0 ${shown === side ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
+            className={`min-w-0 ${tabs.visible(side) ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
           >
             <SideChoices
               side={side}
@@ -703,7 +703,7 @@ function AccountSheetDialog({
               ref={scroll.panelRef(side)}
               {...tabs.panel(side)}
               onScroll={scroll.onScroll(side)}
-              className={`min-h-0 overflow-y-auto ${sheet.side === side ? '' : 'hidden'}`}
+              className={`min-h-0 overflow-y-auto ${tabs.visible(side) ? '' : 'hidden'}`}
             >
               <div className="touch-pan-y">
                 <SideChoices
