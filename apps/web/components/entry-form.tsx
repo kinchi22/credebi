@@ -18,6 +18,7 @@ import {
   useActionState,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -37,6 +38,9 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { useUnsavedInput } from './leave-guard';
+import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
+import { holdsUnsavedInput, startingEntries, type FormInput } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -90,6 +94,39 @@ type ShellState = {
 };
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
+
+export const CHOSEN_ACCOUNT_ATTRIBUTE = 'data-chosen-account';
+
+function startingInput(form: HTMLFormElement | null): FormInput {
+  if (form === null) {
+    return NOTHING_TYPED;
+  }
+  const inputs = [...form.elements].filter((element) => element instanceof HTMLInputElement);
+  return {
+    entries: startingEntries(inputs),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.defaultValue] as const,
+    ),
+    chosen: [],
+  };
+}
+
+function inputOf(form: HTMLFormElement | null): FormInput {
+  if (form === null) {
+    return NOTHING_TYPED;
+  }
+  return {
+    entries: [...new FormData(form)].map(([name, value]) => [name, typeof value === 'string' ? value : value.name] as const),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.value] as const,
+    ),
+    chosen: [...form.querySelectorAll(`[${CHOSEN_ACCOUNT_ATTRIBUTE}]`)].map(
+      (mark) => mark.getAttribute(CHOSEN_ACCOUNT_ATTRIBUTE) ?? '',
+    ),
+  };
+}
 
 type Translate = ReturnType<typeof useTranslations<never>>;
 
@@ -255,6 +292,27 @@ export function EntryFormShell({
       onSaved(form.current);
     }
   }, [state, onSaved]);
+
+  const fresh = useRef<FormInput>(NOTHING_TYPED);
+  useEffect(() => {
+    fresh.current = startingInput(form.current);
+  }, [resetKey]);
+  const filledDay = variant.entryDate ?? '';
+
+  const addingEntry = editing === undefined;
+  const newEntrySentence = t('discardChanges.newEntry');
+  const unsaved = useMemo(
+    () =>
+      addingEntry
+        ? {
+            sentence: newEntrySentence,
+            dirty: () =>
+              holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
+          }
+        : undefined,
+    [addingEntry, newEntrySentence, filledDay],
+  );
+  useUnsavedInput(unsaved);
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();

@@ -1264,7 +1264,10 @@ shifts left by as much, never past the left one. It is a `surface` panel with a 
 `control` radius and the `lift` shadow, its text `body-dense` in `text`.
 Escape closes every open Help tip wherever focus is, never the dialog
 around it, and returns focus to the button only when focus was inside the
-tip.
+tip. A Help tip under a dialog that another dialog has opened over it, such as
+`Discard changes`, is left as it is by Escape, by a press and by the pointer
+moving inside that upper dialog, so that answering the question finds the tip
+as it was.
 
 ### Icon button
 
@@ -1599,6 +1602,15 @@ Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
 
+Over the Entries page it is also the question asked before leaving with
+unsaved input in the entry form: following a link or pressing `Sign out`. Its
+sentence reads `Your new entry has not been added and will be lost.` `Discard`
+closes it and goes on to where the User was going, or signs out. `Keep editing`,
+Escape or a click on its scrim closes it, keeps every input, and returns focus
+to the link or button that was pressed; when that was in the Sidebar drawer, the
+drawer is closed and focus returns to the menu button. With no unsaved input it
+is not shown.
+
 ### Link
 
 `accent-text`, underlined, and `accent-text-hover` under the
@@ -1844,7 +1856,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Selection mode | The state of the Entry log or Entry search while at least one Entry is selected: a click, a tap or Space toggles an Entry, Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
 | Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
-| Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
+| Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, except a press, Escape or pointer movement inside a dialog opened over the one holding it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
 | Top bar        | The `ground-dark` bar across the top of the page below `wide`, holding `Menu` at its left and the logo after it. It is the only way to the Sidebar there, so it stays within reach as the page scrolls. |
 | Day input      | Every field that takes a day: the entry form's Date, an Account's start and end day, the Assets and liabilities day, Entry search's and the Income statement's From and To, and the test sign-in form. A text Input with a numeric keypad, 36px tall, in the `date` face, where the User types the day as eight digits, `YYYYMMDD`, and no separator. Every digit takes the same small gap, and a faint rule in `border`, hidden from assistive technology, is drawn inside the field between the 4th and 5th digits and between the 6th and 7th, always shown, and the placeholder is `YYYYMMDD` in every Language. Only digits are kept and at most eight; a pasted or set value keeps its first eight digits, and nothing is padded. The browser's own validation refuses a day that is incomplete or does not exist, from 0001-01-01 to 9999-12-31, saying `Enter a date as YYYYMMDD`, and a required day left entirely empty is refused with the same message; an optional day is accepted only when it is entirely empty. A calendar icon button, `Choose date`, sits inside the field's frame at its right edge and is the only thing that opens the day picker: focusing the field or arriving on the page opens nothing. The picker opens on the field's month, or today's when the field holds no complete day, focused on the chosen day or today. It shows the month as seven columns, Sunday first in every Language, under localised weekday names, the neighbouring months' cells blank. Today is set as the month grid sets today's month, with `aria-current="date"`, and the chosen day is on `surface-chosen`. The header is a `Previous month` chevron, a `YYYY/MM` heading button and a `Next month` chevron; the heading, named by the month it shows followed by `Choose month and year`, swaps in the month grid of the Month input, and picking a month there returns to the day grid on it. Arrows move a day and a week, crossing into the neighbouring month past the shown one's end or start, Home and End go to the week's start and end, PageUp and PageDown to the next and previous month, Shift with them to the next and previous year, and Enter or Space picks. Navigation stops at 0001/01 and 9999/12, and there is no Today or Clear button. Picking fills the field, closes the picker and returns focus to the button without submitting; Escape, a click outside and focus leaving close it with the field unchanged. From `wide` up it is a popover 6px under the field, as the month grid is, named `Calendar` for assistive technology, its left edge on the field's, its right edge on the field's instead when it would pass the viewport's right edge, and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose date` and the close icon, and it closes when the viewport crosses `wide`. The test sign-in form's day has no calendar button, so the form holds only its submit button. |
 | Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |

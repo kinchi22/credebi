@@ -12,7 +12,7 @@ import {
 import { balanceDirection } from '@repo/core/accounts';
 import { ChevronIcon, SearchIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { BOTTOM_SHEET, CONTROL, PRIMARY_BUTTON, SEARCH_ON_STRIP } from './control-classes';
@@ -712,9 +712,9 @@ function NoActiveAccount(): ReactNode {
   return (
     <p className={`rounded-panel border border-border bg-ground px-4 py-3 ${typeClasses['body-dense']}`}>
       {t('accountSheet.noActiveAccount')}{' '}
-      <Link href={SETTINGS_PATH} className={LINK}>
+      <GuardedLink href={SETTINGS_PATH} className={LINK}>
         {t('accountSheet.settingsLink')}
-      </Link>
+      </GuardedLink>
     </p>
   );
 }
