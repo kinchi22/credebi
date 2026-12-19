@@ -22,11 +22,13 @@ export type UnsavedInput = {
 type LeaveGuard = {
   readonly register: (source: UnsavedInput) => () => void;
   readonly hold: (opener: () => HTMLElement | null, proceed: () => void) => boolean;
+  readonly settle: () => void;
 };
 
 const NO_GUARD: LeaveGuard = {
   register: () => () => undefined,
   hold: () => false,
+  settle: () => undefined,
 };
 
 const LeaveGuardContext = createContext<LeaveGuard>(NO_GUARD);
@@ -57,8 +59,9 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const proceeding = useRef<(() => void) | undefined>(undefined);
   const discard = useModalDialog({ closesWhenWide: false });
   const [body, setBody] = useState('');
+  const [finishedSaves, setFinishedSaves] = useState(0);
   const t = useTranslations();
-  const { show } = discard;
+  const { show, open, close } = discard;
 
   const inputWhenDiscarded = useRef<string | undefined>(undefined);
 
@@ -71,6 +74,29 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     }
     return [...sources.current].some((source) => source.dirty());
   }, []);
+
+  const settle = useCallback((): void => {
+    setFinishedSaves((count) => count + 1);
+  }, []);
+
+  const unsavedKinds = useCallback(
+    (): ReadonlySet<UnsavedInput['kind']> =>
+      new Set([...sources.current].filter((source) => source.dirty()).map((source) => source.kind)),
+    [],
+  );
+
+  const bodyFor = useCallback(
+    (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
+      const entry = t('discardChanges.entry');
+      const newEntry = t('discardChanges.newEntry');
+      return kinds.size === 2
+        ? t('discardChanges.both', { entry, newEntry })
+        : kinds.has('editedEntry')
+          ? entry
+          : newEntry;
+    },
+    [t],
+  );
 
   const warn = useCallback(
     (event: BeforeUnloadEvent): void => {
@@ -119,26 +145,41 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     () => ({
       register,
       hold: (opener, proceed) => {
-        const kinds = new Set([...sources.current].filter((source) => source.dirty()).map((source) => source.kind));
+        const kinds = unsavedKinds();
         if (kinds.size === 0) {
           return false;
         }
         proceeding.current = proceed;
-        const entry = t('discardChanges.entry');
-        const newEntry = t('discardChanges.newEntry');
-        setBody(
-          kinds.size === 2
-            ? t('discardChanges.both', { entry, newEntry })
-            : kinds.has('editedEntry')
-              ? entry
-              : newEntry,
-        );
+        setBody(bodyFor(kinds));
         show(opener());
         return true;
       },
+      settle,
     }),
-    [register, show, t],
+    [register, show, settle, unsavedKinds, bodyFor],
   );
+
+  useEffect(() => {
+    if (!open) {
+      proceeding.current = undefined;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const proceed = proceeding.current;
+    if (finishedSaves === 0 || proceed === undefined) {
+      return;
+    }
+    const kinds = unsavedKinds();
+    if (kinds.size === 0) {
+      proceeding.current = undefined;
+      close();
+      proceed();
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the open question is re-worded only after every form has re-rendered, which only an effect observes
+    setBody(bodyFor(kinds));
+  }, [finishedSaves, unsavedKinds, bodyFor, close]);
 
   return (
     <LeaveGuardContext value={guard}>

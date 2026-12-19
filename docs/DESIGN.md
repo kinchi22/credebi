@@ -1123,6 +1123,19 @@ sit side by side, 24px apart: as two equal columns below `split`, and from
 rest. Wherever the form names a Side, the name is in `label` and the Side's
 colour.
 
+While the entry form saves, and its submit reads `Adding...`, its input is
+locked: Date, Description, Memo, the Account choices, amounts, and in
+Multi-line mode `Remove` and `Fill the difference`, each disabled at 50%
+opacity and showing the value it held when `Add` was pressed; the day cells of
+an open calendar are dimmed and do nothing, so focus stays inside it. What only
+looks, such as the Debit and Credit tabs, the Account picker's search, a Help
+tip, links, `Sign out` and the rest of the page, keeps working. The locked
+input still counts as unsaved until the save succeeds. A control that becomes
+disabled while focused loses focus; when the save is refused every control is
+enabled again with its value kept, and focus returns to the control that held
+it when `Add` was pressed, unless it is already on another element. A
+successful `Add` leaves a fresh form, enabled.
+
 ### Date, Description and Memo
 
 From `wide` up Date and Description share one row: Date
@@ -1558,8 +1571,10 @@ as the viewport less 64px, with the same bar on top and the form scrolling insid
 it, padded 24px, the form and the Account picker side by side as on Entries.
 The form has no `New entry` heading, since the dialog's title names it, and
 its submit is a primary button reading `Save`, and `Saving...` while it runs.
-A refusal shows in place, as the entry form's does, and the dialog stays open
-with the input. Focus starts on the dialog. Below `wide` the Account sheet opens
+While it saves, and its submit reads `Saving...`, its input is locked as the
+entry form's is, with its values shown; the `Settings` link and the Help tips
+inside it keep working. A refusal shows in place, as the entry form's does,
+the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
 it; when the form holds changes, or a date is half typed, they open `Discard
@@ -1624,6 +1639,17 @@ the entry form, and both when both hold input, the edit's first. Two sentences
 are separated by a space, except in Japanese, which puts none between them. Closing `Edit entry`
 speaks of the edit alone.
 
+The question asked on leaving can be open while a save runs: the form reads
+`Adding...`, or `Edit entry` reads `Saving...`. A successful save settles it.
+When no input would still be lost, the dialog closes and the User arrives where
+they were going, or is signed out. When the other form still holds unsaved
+input, the dialog stays and names only that. A refused save leaves the dialog
+as it is, and `Keep editing` shows the refusal with the input kept. A save that
+finishes after `Keep editing` was chosen does not navigate. The input of the
+form being saved is locked meanwhile, so nothing can be typed that the save
+does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
+question that `Edit entry`'s own `Close` asks is not settled by a save.
+
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form or an open `Edit entry`
 holds unsaved input. It is not raised once the input is put back, the Entry is
@@ -1647,6 +1673,7 @@ the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
 it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
+Disabled, an Input is drawn at 50% opacity.
 
 ### Sidebar
 

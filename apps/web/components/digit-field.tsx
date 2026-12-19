@@ -7,6 +7,7 @@ import { BARE_ICON_BUTTON } from './control-classes';
 import { editedDigits } from './day-digits';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { useHydrated } from './use-hydrated';
+import { useFormLocked } from './use-form-lock';
 
 export const TYPED_DIGITS_ATTRIBUTE = 'data-typed-digits';
 
@@ -76,6 +77,7 @@ export function DigitField({
   picker,
 }: DigitFieldProps): ReactNode {
   const field = useRef<HTMLInputElement>(null);
+  const locked = useFormLocked();
   const hydrated = useHydrated();
   const surface = usePickerSurface();
   const { bindRoot, bindTrigger, rootProps } = surface;
@@ -141,6 +143,7 @@ export function DigitField({
           {...{ [TYPED_DIGITS_ATTRIBUTE]: name }}
           onChange={change}
           readOnly={!hydrated}
+          disabled={locked}
           required={required}
           autoComplete={autoComplete ?? 'off'}
           spellCheck={false}

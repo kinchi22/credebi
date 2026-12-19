@@ -9,7 +9,7 @@ const CONTROL_SHAPE = `h-control ${CONTROL_EDGE}`;
 const CONTROL_COLOURS = 'border-border-control bg-surface text-text';
 const CONTROL_FRAME = `${CONTROL_SHAPE} ${CONTROL_COLOURS}`;
 const FOCUS_HALO = 'focus-visible:ring-3 focus-visible:ring-accent/25';
-const TYPED_CONTROL = `px-2 max-wide:text-control ${FOCUS_HALO}`;
+const TYPED_CONTROL = `px-2 max-wide:text-control ${FOCUS_HALO} disabled:opacity-50`;
 
 export const CONTROL = `${CONTROL_FRAME} ${TYPED_CONTROL}`;
 export const TEXTAREA_CONTROL = `${CONTROL_EDGE} ${CONTROL_COLOURS} py-2 ${TYPED_CONTROL}`;
