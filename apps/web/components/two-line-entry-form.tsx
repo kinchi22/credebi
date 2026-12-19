@@ -188,7 +188,7 @@ function TwoLineFields({
           {submitButton(hold.holdSubmit)}
         </div>
         {entry !== undefined && hold.refused === undefined && lines.notActive.length > 0 ? (
-          <p>The Account is not active on this day.</p>
+          <p role="alert">The Account is not active on this day.</p>
         ) : null}
         {hold.refused === undefined ? (
           refusal
