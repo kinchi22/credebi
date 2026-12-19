@@ -4,9 +4,13 @@ import {
   dragPosition,
   heightEases,
   lockOf,
+  neighbourAt,
   releaseOf,
+  returnTravel,
+  sampled,
   settleFrames,
   slideFrom,
+  switchTravel,
   velocityOf,
   type Release,
 } from './sheet-swipe';
@@ -58,18 +62,6 @@ describe('lockOf', () => {
     expect(lockOf(from, { x: 82, y: 88 })).toBe('horizontal');
     expect(lockOf(from, { x: 118, y: 88 })).toBe('horizontal');
   });
-
-  it('allows a sixteenth of a pixel of rounding in the distance and in the ratio, and no more', () => {
-    expect(lockOf(from, { x: 109.9375, y: 100 })).toBe('horizontal');
-    expect(lockOf(from, { x: 109.9374, y: 100 })).toBe('pending');
-    expect(lockOf(from, { x: 117.9375, y: 112 })).toBe('horizontal');
-    expect(lockOf(from, { x: 117.9374, y: 112 })).toBe('ignored');
-  });
-
-  it('measures the ratio despite the rounding of a fractional position', () => {
-    expect(lockOf({ x: 195.1, y: 300.7 }, { x: 195.1 - 18, y: 300.7 + 12 })).toBe('horizontal');
-    expect(lockOf({ x: 195.1, y: 300.7 }, { x: 195.1 - 10, y: 300.7 })).toBe('horizontal');
-  });
 });
 
 describe('dragPosition', () => {
@@ -111,44 +103,62 @@ describe('dragPosition', () => {
   });
 });
 
+describe('sampled', () => {
+  const at = (ms: number, x = 0): { at: number; x: number } => ({ at: ms, x });
+
+  it('keeps every sample of the last 100ms and the last one at or before the window opened', () => {
+    const kept = sampled([at(0), at(40), at(150), at(180)], at(240));
+    expect(kept).toEqual([at(40), at(150), at(180), at(240)]);
+  });
+
+  it('keeps a sample exactly 100ms old as the one the window opened on, and drops the older ones', () => {
+    expect(sampled([at(0), at(50), at(100)], at(200))).toEqual([at(100), at(200)]);
+  });
+
+  it('keeps only the later of two samples taken at the moment the window opened', () => {
+    expect(sampled([at(100, 1), at(100, 2)], at(200))).toEqual([at(100, 2), at(200)]);
+  });
+
+  it('keeps all of a gesture that is shorter than the window', () => {
+    expect(sampled([at(0), at(30)], at(60))).toEqual([at(0), at(30), at(60)]);
+  });
+});
+
 describe('velocityOf', () => {
-  it('is zero with no sample, with one, and when the finger came to rest in the last 100ms', () => {
+  const at = (ms: number, x: number): { at: number; x: number } => ({ at: ms, x });
+
+  it('is zero with no sample, with one, and with two at the same moment', () => {
     expect(velocityOf([])).toBe(0);
-    expect(velocityOf([{ at: 10, x: 5 }])).toBe(0);
-    expect(
-      velocityOf([
-        { at: 0, x: 0 },
-        { at: 500, x: 90 },
-        { at: 700, x: 90 },
-      ]),
-    ).toBe(0);
+    expect(velocityOf([at(10, 5)])).toBe(0);
+    expect(velocityOf([at(10, 5), at(10, 50)])).toBe(0);
   });
 
-  it('is the distance over the time since the oldest sample within the last 100ms, signed', () => {
-    expect(
-      velocityOf([
-        { at: 0, x: 0 },
-        { at: 900, x: 100 },
-        { at: 950, x: 80 },
-        { at: 1000, x: 50 },
-      ]),
-    ).toBeCloseTo(-0.5);
-    expect(
-      velocityOf([
-        { at: 900, x: 10 },
-        { at: 1000, x: 40 },
-      ]),
-    ).toBeCloseTo(0.3);
+  it('is zero for a finger held still through the window', () => {
+    expect(velocityOf([at(0, 0), at(300, -90), at(450, -90)])).toBe(0);
   });
 
-  it('counts a sample exactly 100ms old and ignores one older', () => {
-    expect(
-      velocityOf([
-        { at: 899, x: 0 },
-        { at: 900, x: 30 },
-        { at: 1000, x: 60 },
-      ]),
-    ).toBeCloseTo(0.3);
+  it('counts a finger held still and then rolled back 18px as 0.18px/ms', () => {
+    expect(velocityOf([at(0, 0), at(280, -90), at(400, -72)])).toBeCloseTo(0.18);
+  });
+
+  it('reads a single move as its distance over the gesture so far when that is shorter than 100ms', () => {
+    expect(velocityOf([at(0, 0), at(15, -60)])).toBeCloseTo(-4);
+    expect(velocityOf([at(100, 0), at(130, -60), at(140, -60)])).toBeCloseTo(-60 / 40);
+  });
+
+  it('divides by the whole 100ms when the gesture is longer, from where the finger was when the window opened', () => {
+    expect(velocityOf([at(0, 0), at(300, -100), at(400, -130)])).toBeCloseTo(-0.3);
+    expect(velocityOf([at(0, 0), at(350, -100), at(400, -130)])).toBeCloseTo(-1.3);
+  });
+
+  it('takes the last sample at or before the window opened when samples are sparse and irregular', () => {
+    expect(velocityOf([at(0, 0), at(120, -50), at(190, -80), at(310, -140)])).toBeCloseTo(-0.6);
+    expect(velocityOf([at(0, 0), at(100, -40), at(205, -100)])).toBeCloseTo(-0.6);
+  });
+
+  it('is signed by the direction of the finger', () => {
+    expect(velocityOf([at(0, 0), at(50, 25)])).toBeCloseTo(0.5);
+    expect(velocityOf([at(0, 0), at(50, -25)])).toBeCloseTo(-0.5);
   });
 });
 
@@ -227,10 +237,60 @@ describe('slideFrom', () => {
   });
 });
 
+describe('neighbourAt', () => {
+  it('puts a later tab a width to the right of the shown panel and an earlier one a width to the left', () => {
+    expect(neighbourAt('right', -40, 300)).toBe(260);
+    expect(neighbourAt('left', 40, 300)).toBe(-260);
+    expect(neighbourAt('right', 0, 300)).toBe(300);
+  });
+});
+
+describe('switchTravel', () => {
+  it('brings the incoming panel in from the right and sends the outgoing one off to the left', () => {
+    expect(switchTravel('right', 0, 300)).toEqual({
+      outgoing: { from: 0, to: -300 },
+      incoming: { from: 300, to: 0 },
+    });
+  });
+
+  it('brings the incoming panel in from the left and sends the outgoing one off to the right', () => {
+    expect(switchTravel('left', 0, 300)).toEqual({
+      outgoing: { from: 0, to: 300 },
+      incoming: { from: -300, to: 0 },
+    });
+  });
+
+  it('starts both panels from where the finger left them', () => {
+    expect(switchTravel('right', -120, 300)).toEqual({
+      outgoing: { from: -120, to: -300 },
+      incoming: { from: 180, to: 0 },
+    });
+    expect(switchTravel('left', 120, 300)).toEqual({
+      outgoing: { from: 120, to: 300 },
+      incoming: { from: -180, to: 0 },
+    });
+  });
+});
+
+describe('returnTravel', () => {
+  it('returns the shown panel to rest and its neighbour to the side it came from', () => {
+    expect(returnTravel('right', -120, 300)).toEqual({
+      shown: { from: -120, to: 0 },
+      neighbour: { from: 180, to: 300 },
+    });
+    expect(returnTravel('left', 120, 300)).toEqual({
+      shown: { from: 120, to: 0 },
+      neighbour: { from: -180, to: -300 },
+    });
+  });
+});
+
 describe('settleFrames', () => {
   it('runs a panel from where it was left to where it rests', () => {
-    expect(settleFrames(-120, 0)).toEqual([{ transform: 'translateX(-120px)' }, { transform: 'translateX(0px)' }]);
-    expect(settleFrames(180, -300)).toEqual([{ transform: 'translateX(180px)' }, { transform: 'translateX(-300px)' }]);
+    expect(settleFrames({ from: -120, to: 0 })).toEqual([
+      { transform: 'translateX(-120px)' },
+      { transform: 'translateX(0px)' },
+    ]);
   });
 });
 

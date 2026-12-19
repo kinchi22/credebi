@@ -1109,13 +1109,15 @@ afterwards. It must start more than 24px from either edge of the screen, and
 start off the tab strip, the bar and any field that takes text, `Find an
 account` included. The panels move 1:1 with the finger counted from where the
 gesture locked, so they do not jump as it locks, and the panel area keeps the
-shown panel's height. On release the neighbouring tab is shown when the finger
+shown panel's height while the neighbour fills the area's. On release the neighbouring tab is shown when the finger
 has moved at least a third of the panel area's width from where it began, or on
-a flick: at least 24px in all, at 0.3px/ms or faster towards that tab over the
-last 100ms. A flick of that speed the other way returns, whatever the distance,
+a flick: at least 24px in all, at 0.3px/ms or faster towards that tab, the distance moved over the last 100ms
+divided by 100ms, or by the gesture's whole duration when that is shorter. A flick of that speed the other way returns, whatever the distance,
 and so does anything else. Past the first or last tab the panel moves a quarter
 as far as the finger and returns on release, and tabs never wrap. A cancelled
-gesture or a second finger returns, and closing the sheet during a drag
+gesture or a second finger anywhere on the screen returns, a mouse press during
+a touch drag changes nothing, a change of tab by key or by the form's own rules
+during a drag leaves two panels moving at most, and closing the sheet during a drag
 switches nothing and leaves the panels at rest. A drag that locks on an Account never
 chooses it, whether it switches or returns, and the click that follows any
 locked gesture, and only that touch's own, is dropped, so a keyboard or

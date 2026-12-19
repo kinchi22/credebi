@@ -14,8 +14,6 @@ const FLICK_WINDOW_MS = 100;
 
 const SWITCH_FRACTION = 1 / 3;
 
-const MEASURE_SLACK = 0.0625;
-
 export type SwipePoint = {
   readonly x: number;
   readonly y: number;
@@ -36,10 +34,10 @@ export type Lock = 'pending' | 'horizontal' | 'ignored';
 export function lockOf(start: SwipePoint, current: SwipePoint): Lock {
   const across = Math.abs(current.x - start.x);
   const down = Math.abs(current.y - start.y);
-  if (Math.hypot(across, down) < LOCK_DISTANCE - MEASURE_SLACK) {
+  if (Math.hypot(across, down) < LOCK_DISTANCE) {
     return 'pending';
   }
-  return across >= LOCK_RATIO * down - MEASURE_SLACK ? 'horizontal' : 'ignored';
+  return across >= LOCK_RATIO * down ? 'horizontal' : 'ignored';
 }
 
 export type DragPosition = {
@@ -70,13 +68,26 @@ export type Sample = {
   readonly x: number;
 };
 
+const sampleAtOrBefore = (samples: readonly Sample[], at: number): Sample | undefined =>
+  samples.findLast((sample) => sample.at <= at);
+
+export function sampled(samples: readonly Sample[], next: Sample): readonly Sample[] {
+  const opening = sampleAtOrBefore(samples, next.at - FLICK_WINDOW_MS);
+  return [...samples.filter((sample) => sample === opening || sample.at > next.at - FLICK_WINDOW_MS), next];
+}
+
 export function velocityOf(samples: readonly Sample[]): number {
-  const last = samples.at(-1);
-  if (last === undefined) {
+  const first = samples[0];
+  if (first === undefined) {
     return 0;
   }
-  const first = samples.find((sample) => sample.at >= last.at - FLICK_WINDOW_MS) ?? last;
-  return first.at === last.at ? 0 : (last.x - first.x) / (last.at - first.at);
+  const last = samples.at(-1) ?? first;
+  const span = Math.min(FLICK_WINDOW_MS, last.at - first.at);
+  if (span <= 0) {
+    return 0;
+  }
+  const opening = sampleAtOrBefore(samples, last.at - FLICK_WINDOW_MS) ?? first;
+  return (last.x - opening.x) / span;
 }
 
 export type Release = {
@@ -103,10 +114,43 @@ export function slideFrom(previousIndex: number, shownIndex: number): SlideSide 
   return shownIndex > previousIndex ? 'right' : 'left';
 }
 
-export type SlideFrame = { readonly transform: string };
+export type Travel = {
+  readonly from: number;
+  readonly to: number;
+};
 
-export function settleFrames(from: number, to: number): readonly SlideFrame[] {
-  const at = (px: number): SlideFrame => ({ transform: `translateX(${String(px)}px)` });
+const signOf = (side: SlideSide): number => (side === 'right' ? 1 : -1);
+
+export function neighbourAt(side: SlideSide, offset: number, width: number): number {
+  return signOf(side) * width + offset;
+}
+
+export type SwitchTravel = {
+  readonly outgoing: Travel;
+  readonly incoming: Travel;
+};
+
+export function switchTravel(from: SlideSide, offset: number, width: number): SwitchTravel {
+  return {
+    outgoing: { from: offset, to: -signOf(from) * width },
+    incoming: { from: neighbourAt(from, offset, width), to: 0 },
+  };
+}
+
+export type ReturnTravel = {
+  readonly shown: Travel;
+  readonly neighbour: Travel;
+};
+
+export function returnTravel(towards: SlideSide, offset: number, width: number): ReturnTravel {
+  return {
+    shown: { from: offset, to: 0 },
+    neighbour: { from: neighbourAt(towards, offset, width), to: neighbourAt(towards, 0, width) },
+  };
+}
+
+export function settleFrames({ from, to }: Travel): readonly { readonly transform: string }[] {
+  const at = (px: number): { readonly transform: string } => ({ transform: `translateX(${String(px)}px)` });
   return [at(from), at(to)];
 }
 

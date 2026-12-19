@@ -18,13 +18,19 @@ import {
   dragPosition,
   heightEases,
   lockOf,
+  neighbourAt,
   releaseOf,
+  returnTravel,
+  sampled,
   settleFrames,
   slideFrom,
+  switchTravel,
   velocityOf,
   type Lock,
   type Sample,
+  type SlideSide,
   type SwipePoint,
+  type Travel,
 } from './sheet-swipe';
 import { panelIdOf, tabIdOf } from './sheet-tab-ids';
 
@@ -106,7 +112,7 @@ export function useSheetTabs<Tab extends string>({
       'aria-labelledby': identity.tabId(tab),
       inert: leaving === tab || (revealed === tab && shown !== tab),
     }),
-    visible: (tab) => shown === tab || leaving === tab || revealed === tab,
+    visible: (tab) => shown === tab || leaving === tab || (revealed === tab && leaving === undefined),
     revealed,
   };
 }
@@ -211,8 +217,6 @@ const SLIDE_MS = 200;
 
 const SLIDE_EASING = 'ease-out';
 
-const SAMPLED_MS = 100;
-
 const NON_TEXT_INPUTS = ['radio', 'checkbox', 'button', 'submit', 'reset', 'image', 'file', 'range', 'color']
   .map((type) => `[type="${type}"]`)
   .join(', ');
@@ -232,13 +236,11 @@ type Dragged = {
   readonly shown: HTMLElement;
   neighbour: HTMLElement | undefined;
   offset: number;
-  side: number;
+  towards: SlideSide;
 };
 
-type Track = {
+type Track = Travel & {
   readonly element: HTMLElement;
-  readonly from: number;
-  readonly to: number;
 };
 
 type Settle = {
@@ -292,11 +294,17 @@ function swallowStrayClicks(pressed: Element | null): () => void {
 
 const SETTLING_STYLES = ['position', 'top', 'left', 'width', 'height'] as const;
 
+const dropPin = (element: HTMLElement): void => {
+  for (const property of SETTLING_STYLES) {
+    element.style.removeProperty(property);
+  }
+};
+
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const slide = (track: Track): Animation => {
   track.element.style.removeProperty('transform');
-  return track.element.animate([...settleFrames(track.from, track.to)], {
+  return track.element.animate([...settleFrames(track)], {
     duration: SLIDE_MS,
     easing: SLIDE_EASING,
     fill: 'forwards',
@@ -320,6 +328,8 @@ export function SheetPanels<Tab extends string>({
   const sheetWasOpen = useRef(false);
   const settle = useRef<Settle | undefined>(undefined);
   const gesture = useRef<Gesture | undefined>(undefined);
+  const releasing = useRef(false);
+  const secondTouch = useRef<((event: globalThis.PointerEvent) => void) | undefined>(undefined);
   const dragged = useRef<Dragged | undefined>(undefined);
   const draggedAt = useRef<number | undefined>(undefined);
   const keyedAt = useRef<number | undefined>(undefined);
@@ -333,9 +343,9 @@ export function SheetPanels<Tab extends string>({
   const areaWidth = (): number => panels.current?.getBoundingClientRect().width ?? 0;
 
   const letGoOfNeighbour = (drag: Dragged): void => {
-    drag.neighbour?.style.removeProperty('transform');
-    for (const property of SETTLING_STYLES) {
-      drag.neighbour?.style.removeProperty(property);
+    if (drag.neighbour !== undefined) {
+      drag.neighbour.style.removeProperty('transform');
+      dropPin(drag.neighbour);
     }
     drag.neighbour = undefined;
   };
@@ -357,7 +367,7 @@ export function SheetPanels<Tab extends string>({
     neighbour.style.top = `${String(drag.shown.offsetTop)}px`;
     neighbour.style.left = `${String(drag.shown.offsetLeft)}px`;
     neighbour.style.width = `${String(drag.shown.offsetWidth)}px`;
-    neighbour.style.height = `${String(drag.shown.offsetHeight)}px`;
+    neighbour.style.height = `${String(Math.max(drag.shown.offsetHeight, drag.area.clientHeight - drag.shown.offsetTop))}px`;
     drag.neighbour = neighbour;
   };
 
@@ -365,7 +375,7 @@ export function SheetPanels<Tab extends string>({
     const width = areaWidth();
     drag.shown.style.transform = `translateX(${String(drag.offset)}px)`;
     if (drag.neighbour !== undefined) {
-      drag.neighbour.style.transform = `translateX(${String(drag.side * width + drag.offset)}px)`;
+      drag.neighbour.style.transform = `translateX(${String(neighbourAt(drag.towards, drag.offset, width))}px)`;
     }
   };
 
@@ -396,6 +406,14 @@ export function SheetPanels<Tab extends string>({
     };
   };
 
+  const finishGesture = (): void => {
+    gesture.current = undefined;
+    if (secondTouch.current !== undefined) {
+      window.removeEventListener('pointerdown', secondTouch.current, true);
+      secondTouch.current = undefined;
+    }
+  };
+
   const dialogClosed = (): boolean => panels.current?.closest('dialog')?.open === false;
 
   const abandon = (): void => {
@@ -413,14 +431,10 @@ export function SheetPanels<Tab extends string>({
       abandon();
       return;
     }
-    const width = areaWidth();
-    const tracks: Track[] = [{ element: drag.shown, from: drag.offset, to: 0 }];
+    const travel = returnTravel(drag.towards, drag.offset, areaWidth());
+    const tracks: Track[] = [{ element: drag.shown, ...travel.shown }];
     if (drag.neighbour !== undefined) {
-      tracks.push({
-        element: drag.neighbour,
-        from: drag.side * width + drag.offset,
-        to: drag.side * width,
-      });
+      tracks.push({ element: drag.neighbour, ...travel.neighbour });
     }
     startSettle(tracks.map(slide), endDrag);
   };
@@ -445,7 +459,11 @@ export function SheetPanels<Tab extends string>({
     }
     handled.current = shown;
     settle.current?.end();
-    const offset = dragged.current?.offset ?? 0;
+    const offset = releasing.current ? (dragged.current?.offset ?? 0) : 0;
+    if (!releasing.current) {
+      finishGesture();
+    }
+    releasing.current = false;
     endDrag();
     const from = slideFrom(tabs.indexOf(leaving), tabs.indexOf(shown));
     const area = panels.current;
@@ -463,8 +481,7 @@ export function SheetPanels<Tab extends string>({
       onSettled();
       return;
     }
-    const width = areaWidth();
-    const towards = from === 'right' ? 1 : -1;
+    const travel = switchTravel(from, offset, areaWidth());
     incoming.style.display = 'none';
     const heightBefore = area.getBoundingClientRect().height;
     const outgoingHeight = outgoing.getBoundingClientRect().height;
@@ -480,8 +497,8 @@ export function SheetPanels<Tab extends string>({
     area.style.overflow = eases ? 'clip' : '';
     area.style.overflowX = 'clip';
     const animations = [
-      slide({ element: outgoing, from: offset, to: -towards * width }),
-      slide({ element: incoming, from: towards * width + offset, to: 0 }),
+      slide({ element: outgoing, ...travel.outgoing }),
+      slide({ element: incoming, ...travel.incoming }),
     ];
     if (eases) {
       animations.push(
@@ -493,14 +510,21 @@ export function SheetPanels<Tab extends string>({
       );
     }
     startSettle(animations, () => {
-      for (const property of SETTLING_STYLES) {
-        outgoing.style.removeProperty(property);
-      }
+      dropPin(outgoing);
       area.style.removeProperty('position');
       area.style.removeProperty('overflow');
       area.style.removeProperty('overflow-x');
     });
   });
+
+  useEffect(
+    () => () => {
+      if (secondTouch.current !== undefined) {
+        window.removeEventListener('pointerdown', secondTouch.current, true);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const dialog = panels.current?.closest('dialog');
@@ -508,7 +532,7 @@ export function SheetPanels<Tab extends string>({
       return;
     }
     const closed = (): void => {
-      gesture.current = undefined;
+      finishGesture();
       abandon();
     };
     dialog.addEventListener('close', closed);
@@ -518,11 +542,7 @@ export function SheetPanels<Tab extends string>({
   });
 
   const begin = (event: PointerEvent<HTMLDivElement>): void => {
-    if (!event.isPrimary) {
-      if (gesture.current !== undefined) {
-        gesture.current = undefined;
-        settleBack();
-      }
+    if (gesture.current !== undefined || !event.isPrimary) {
       return;
     }
     const finishing = settle.current !== undefined;
@@ -536,9 +556,18 @@ export function SheetPanels<Tab extends string>({
       !startsInTextEntry &&
       stripShown() &&
       dragMayStart({ start, screenWidth: window.innerWidth, pointerType: event.pointerType });
-    gesture.current = draggable
-      ? { pointerId: event.pointerId, start, lock: 'pending', origin: start, samples: [] }
-      : undefined;
+    if (!draggable) {
+      return;
+    }
+    const pointerId = event.pointerId;
+    gesture.current = { pointerId, start, lock: 'pending', origin: start, samples: [{ at: event.timeStamp, x: start.x }] };
+    secondTouch.current = (other) => {
+      if (other.pointerType === 'touch' && other.pointerId !== pointerId) {
+        finishGesture();
+        settleBack();
+      }
+    };
+    window.addEventListener('pointerdown', secondTouch.current, true);
   };
 
   const grab = (): void => {
@@ -549,7 +578,7 @@ export function SheetPanels<Tab extends string>({
     }
     area.style.position = 'relative';
     area.style.overflow = 'clip';
-    dragged.current = { area, shown: grabbed, neighbour: undefined, offset: 0, side: 0 };
+    dragged.current = { area, shown: grabbed, neighbour: undefined, offset: 0, towards: 'right' };
   };
 
   const follow = (raw: number): void => {
@@ -566,7 +595,7 @@ export function SheetPanels<Tab extends string>({
       });
     }
     drag.offset = offset;
-    drag.side = neighbour === undefined || neighbour < index ? -1 : 1;
+    drag.towards = neighbour === undefined || neighbour < index ? 'left' : 'right';
     paint(drag);
   };
 
@@ -579,8 +608,12 @@ export function SheetPanels<Tab extends string>({
     const pending = current.lock === 'pending';
     const lock = pending ? lockOf(current.start, point) : current.lock;
     const origin = pending && lock === 'horizontal' ? point : current.origin;
-    const recent = current.samples.filter((sample) => sample.at >= event.timeStamp - SAMPLED_MS);
-    gesture.current = { ...current, lock, origin, samples: [...recent, { at: event.timeStamp, x: point.x }] };
+    gesture.current = {
+      ...current,
+      lock,
+      origin,
+      samples: sampled(current.samples, { at: event.timeStamp, x: point.x }),
+    };
     if (lock !== 'horizontal') {
       return;
     }
@@ -595,7 +628,7 @@ export function SheetPanels<Tab extends string>({
     if (current?.pointerId !== event.pointerId) {
       return;
     }
-    gesture.current = undefined;
+    finishGesture();
     if (current.lock !== 'horizontal') {
       return;
     }
@@ -605,7 +638,7 @@ export function SheetPanels<Tab extends string>({
       index,
       count: tabs.length,
       dx: event.clientX - current.start.x,
-      velocity: velocityOf([...current.samples, { at: event.timeStamp, x: event.clientX }]),
+      velocity: velocityOf(sampled(current.samples, { at: event.timeStamp, x: event.clientX })),
       width: areaWidth(),
     });
     const next = tabs[target];
@@ -613,6 +646,7 @@ export function SheetPanels<Tab extends string>({
       settleBack();
       return;
     }
+    releasing.current = true;
     onShow(next);
   };
 
@@ -620,7 +654,7 @@ export function SheetPanels<Tab extends string>({
     if (gesture.current?.pointerId !== event.pointerId) {
       return;
     }
-    gesture.current = undefined;
+    finishGesture();
     settleBack();
   };
 
