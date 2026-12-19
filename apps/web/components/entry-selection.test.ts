@@ -1,6 +1,6 @@
 import { type PostedEntry } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { allSelected, leavesOnEscape, selectionAfterToggle, selectionAmong, startsSelection } from './entry-selection';
+import { allSelected, leavesOnEscape, selectionAfterRange, selectionAfterToggle, selectionAmong, startsSelection } from './entry-selection';
 
 const entry = (id: string): PostedEntry => ({ id }) as PostedEntry;
 
@@ -89,5 +89,43 @@ describe('leavesOnEscape', () => {
   it('leaves the selection during an IME composition', () => {
     expect(leavesOnEscape({ ...escape, isComposing: true }, false)).toBe(false);
     expect(leavesOnEscape(escapeReportedAs(229), false)).toBe(false);
+  });
+});
+
+describe('selectionAfterRange', () => {
+  const loaded = ['a', 'b', 'c', 'd', 'e'].map(entry);
+
+  it('adds every Entry from the start down to the end, both included', () => {
+    expect([...selectionAfterRange(ids('b'), loaded, key('b'), key('d'))]).toEqual(['b', 'c', 'd']);
+  });
+
+  it('adds every Entry from the start up to the end, both included', () => {
+    expect([...selectionAfterRange(ids('d'), loaded, key('d'), key('b'))].sort()).toEqual(['b', 'c', 'd']);
+  });
+
+  it('selects the end alone when there is no start', () => {
+    expect([...selectionAfterRange(ids(), loaded, undefined, key('c'))]).toEqual(['c']);
+  });
+
+  it('selects the end alone when the start is no longer loaded', () => {
+    expect([...selectionAfterRange(ids('a'), loaded, key('z'), key('c'))]).toEqual(['a', 'c']);
+  });
+
+  it('selects the end alone when the end is not loaded', () => {
+    expect([...selectionAfterRange(ids('b'), loaded, key('b'), key('z'))]).toEqual(['b', 'z']);
+  });
+
+  it('keeps Entries selected outside the range', () => {
+    expect([...selectionAfterRange(ids('a', 'c'), loaded, key('c'), key('d'))].sort()).toEqual(['a', 'c', 'd']);
+  });
+
+  it('never deselects an end that is already selected', () => {
+    expect([...selectionAfterRange(ids('b', 'd', 'c'), loaded, key('b'), key('d'))].sort()).toEqual(['b', 'c', 'd']);
+  });
+
+  it('leaves the original untouched', () => {
+    const before = ids('b');
+    selectionAfterRange(before, loaded, key('b'), key('d'));
+    expect([...before]).toEqual(['b']);
   });
 });

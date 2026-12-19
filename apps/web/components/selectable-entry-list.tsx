@@ -13,7 +13,7 @@ import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted 
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
 import { useHydrated } from './use-hydrated';
-import { allSelected, leavesOnEscape, selectionAfterToggle, selectionAmong, type EntryKey } from './entry-selection';
+import { allSelected, leavesOnEscape, selectionAfterRange, selectionAfterToggle, selectionAmong, type EntryKey } from './entry-selection';
 
 const SHEET =
   'fixed inset-x-3 bottom-3 z-10 flex flex-col rounded-panel bg-ground-dark text-text-on-dark shadow-lift wide:inset-x-auto wide:right-6 wide:bottom-6 wide:w-88';
@@ -68,6 +68,7 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
   const [chosen, setChosen] = useState<ReadonlySet<EntryKey>>(new Set());
+  const [last, setLast] = useState<EntryKey | undefined>(undefined);
   const selected = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
   if (selected.size !== chosen.size) setChosen(selected);
   const count = selected.size;
@@ -127,8 +128,16 @@ export function SelectableEntryList({ deleteEntries, accountHref = accountSearch
         accountHref={accountHref}
         selection={{
           selected,
-          toggle: (id) => {
-            changeSelection(selectionAfterToggle(selected, id));
+          toggle: (id, range) => {
+            const from = last !== undefined && selected.has(last) ? last : undefined;
+            if (range) {
+              changeSelection(selectionAfterRange(selected, entries, from, id));
+              setLast(id);
+              return;
+            }
+            const next = selectionAfterToggle(selected, id);
+            changeSelection(next);
+            setLast(next.has(id) ? id : undefined);
           },
         }}
       />

@@ -48,7 +48,7 @@ export type EntryListProps = {
 
 export type RowSelection = {
   readonly selected: ReadonlySet<PostedEntry['id']>;
-  readonly toggle: (id: PostedEntry['id']) => void;
+  readonly toggle: (id: PostedEntry['id'], range: boolean) => void;
 };
 
 const CREDIT_DIVIDER = '@list:border-l @list:border-l-border';
@@ -264,12 +264,19 @@ function ListedEntry({
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
+      onMouseDown={
+        selection === undefined
+          ? undefined
+          : (event) => {
+              if (event.shiftKey && event.target instanceof Element && startsSelection(event.target)) event.preventDefault();
+            }
+      }
       onClick={
         selection === undefined
           ? undefined
           : (event) => {
               if (!(event.target instanceof Element) || !startsSelection(event.target)) return;
-              selection.toggle(entry.id);
+              selection.toggle(entry.id, event.shiftKey);
             }
       }
       className={`${ENTRY_CARD} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : UNSELECTED_ENTRY} ${typeClasses['body-dense']}`}
@@ -284,8 +291,8 @@ function ListedEntry({
               type="checkbox"
               aria-label={t('entryList.select', { date: entry.entryDate, entry: heading })}
               checked={isSelected}
-              onChange={() => {
-                selection.toggle(entry.id);
+              onChange={(event) => {
+                selection.toggle(entry.id, event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey);
               }}
               className={SELECT_CHECKBOX}
             />

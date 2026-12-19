@@ -19,6 +19,20 @@ export function selectionAfterToggle(selected: ReadonlySet<EntryKey>, id: EntryK
   return next;
 }
 
+export function selectionAfterRange(
+  selected: ReadonlySet<EntryKey>,
+  loaded: readonly PostedEntry[],
+  from: EntryKey | undefined,
+  to: EntryKey,
+): ReadonlySet<EntryKey> {
+  const start = loaded.findIndex((entry) => entry.id === from);
+  const end = loaded.findIndex((entry) => entry.id === to);
+  if (start === -1 || end === -1) return new Set(selected).add(to);
+  const next = new Set(selected);
+  for (const entry of loaded.slice(Math.min(start, end), Math.max(start, end) + 1)) next.add(entry.id);
+  return next;
+}
+
 export const allSelected = (loaded: readonly PostedEntry[]): ReadonlySet<EntryKey> =>
   new Set(loaded.map((entry) => entry.id));
 
