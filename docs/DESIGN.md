@@ -1586,8 +1586,8 @@ inside it keep working. A refusal shows in place, as the entry form's does,
 the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
-it; when the form holds changes, or a date is half typed, they open `Discard
-changes` instead. The `Settings` link inside it, in the explanation of an
+it; when the form holds changes, or a date is half typed, they open `Discard unsaved
+changes?` instead. The `Settings` link inside it, in the explanation of an
 Account not active on the day, asks on the same rule before it is followed:
 `Discard` goes to Settings and leaves the Entry unchanged, and `Keep editing`
 returns to the edit.
@@ -1623,16 +1623,16 @@ saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry` or an Account dialog, whose thing is a sentence saying the
-changes will be lost, in `body-sm`. `Keep editing` stands where `Cancel` does
-and takes focus first, and `Discard` is the danger button. `Keep editing`,
+`Edit entry` or an Account dialog, whose thing is a message saying that
+the input has not been saved and what continuing does to it, in `body-sm`.
+`Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
 
 Over the Entries page it is also the question asked before leaving with
 unsaved input in the entry form: following a link or pressing `Sign out`. Its
-sentence reads `You have an unsaved entry. Leaving this page will discard it.` `Discard`
+message is the one for an unsaved new entry, below. `Discard`
 closes it and goes on to where the User was going, or signs out. `Keep editing`,
 Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
