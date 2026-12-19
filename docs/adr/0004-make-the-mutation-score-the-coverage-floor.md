@@ -174,11 +174,7 @@ the gap that the widening does not close:
 - the hook shells and class-string modules of `apps/web/components`
 - the request shells of `apps/web/server`: `i18n-request.ts`, whose
   `Accept-Language` read `e2e/language.spec.ts` judges and whose prerendered
-  app copy `e2e/brand.spec.ts` judges through the manifest's name;
-  `section-fault-request.ts`, whose held and failed sections the
-  `e2e/progressive-*.spec.ts` specs judge, `e2e/progressive-held-section.spec.ts`
-  among them; and `signed-in-read-request.ts`, whose redirect of a signed-out
-  request `e2e/progressive-signed-out.spec.ts` judges
+  app copy `e2e/brand.spec.ts` judges through the manifest's name
 - `packages/db`, which is a schema
 
 `tools/**` is outside too, and for a different reason: the gates' own tests run
