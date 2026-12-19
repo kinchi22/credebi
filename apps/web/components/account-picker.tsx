@@ -607,7 +607,7 @@ type SideScroll = {
 
 const AT_TOP: Record<Side, number> = { debit: 0, credit: 0 };
 
-function useSideScroll(sheet: AccountSheet): SideScroll {
+function useSideScroll(sheet: AccountSheet, revealed: Side | undefined): SideScroll {
   const panels = useRef<Record<Side, HTMLDivElement | null>>({ debit: null, credit: null });
   const scrollTops = useRef<Record<Side, number>>({ ...AT_TOP });
 
@@ -625,7 +625,7 @@ function useSideScroll(sheet: AccountSheet): SideScroll {
         panel.style.display = display;
       }
     }
-  }, [sheet.open, sheet.side]);
+  }, [sheet.open, sheet.side, revealed]);
 
   return {
     panelRef: (side) => (element) => {
@@ -651,7 +651,7 @@ function AccountSheetDialog({
   const tabs = useSheetTabs({ tabs: SIDES, shown: sheet.side, onShow: sheet.setSide, idBase: sheet.id });
   const titleId = `${sheet.id}-title`;
   const matches = nameContains(sheet.query);
-  const scroll = useSideScroll(sheet);
+  const scroll = useSideScroll(sheet, tabs.revealed);
   const hasAccount = (side: Side): boolean =>
     accountsIn(chart).some((account) => isChosen(side, account.id));
 
@@ -705,7 +705,7 @@ function AccountSheetDialog({
               onScroll={scroll.onScroll(side)}
               className={`min-h-0 overflow-y-auto ${tabs.visible(side) ? '' : 'hidden'}`}
             >
-              <div className="touch-pan-y">
+              <div className="min-h-full touch-pan-y">
                 <SideChoices
                   side={side}
                   chart={chart}
