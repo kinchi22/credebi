@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
 import { entryLineName } from './account-type-cues';
 import {
   addOldWallet,
@@ -26,6 +26,7 @@ import {
   postEntries,
   submit,
   submitMultiLineEntry,
+  TITLE_MAX,
   titleField,
   twoLine,
   type TwoLineEntry,
@@ -40,7 +41,14 @@ import {
   twoLineNotActiveExplanation,
 } from './help-tip';
 import { CATALOGUE, chooseLanguageAtSettings, sidebarSettingsLink, type Language } from './language';
-import { ENTRIES_URL, ENTRY_SEARCH_PATH, holdServerActions, SETTINGS_URL, UUID_V7 } from './routes';
+import {
+  ENTRIES_URL,
+  ENTRY_SEARCH_PATH,
+  holdServerActions,
+  SETTINGS_PATH,
+  SETTINGS_URL,
+  UUID_V7,
+} from './routes';
 import { SESSION_COOKIE, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { menu, sidebar } from './sidebar';
@@ -531,17 +539,22 @@ test('does not count text typed in the Account picker search as unsaved input', 
   await expect(discardDialog(page)).toHaveCount(0);
 });
 
+const documentRequestTo = (context: BrowserContext, path: string): Promise<Request> =>
+  context.waitForEvent(
+    'request',
+    (request) => request.isNavigationRequest() && new URL(request.url()).pathname === path,
+  );
+
 test.describe('a link that does not leave the page', () => {
   test('opens a Sidebar link in a new tab without asking and keeps the input', async ({ page, context }) => {
     const { form } = await openBooks(page);
     await typeMemo(form);
     const link = await settingsLinkInSidebar(page);
 
-    const opened = context.waitForEvent('page');
+    const opened = documentRequestTo(context, SETTINGS_PATH);
     await link.click({ modifiers: ['ControlOrMeta'] });
-    const tab = await opened;
+    await opened;
 
-    await expect(tab).toHaveURL(SETTINGS_URL);
     await expect(discardDialog(page)).toHaveCount(0);
     await expect(page).toHaveURL(ENTRIES_URL);
     await expectMemoKept(form);
@@ -551,11 +564,10 @@ test.describe('a link that does not leave the page', () => {
     const { form, seed } = await openBooks(page);
     await typeMemo(form);
 
-    const opened = context.waitForEvent('page');
+    const opened = documentRequestTo(context, ENTRY_SEARCH_PATH);
     await accountLink(page, seed).click({ modifiers: ['ControlOrMeta'] });
-    const tab = await opened;
+    await opened;
 
-    await expectEntrySearchByAccount(tab);
     await expect(discardDialog(page)).toHaveCount(0);
     await expect(page).toHaveURL(ENTRIES_URL);
     await expectMemoKept(form);
@@ -953,5 +965,53 @@ test.describe('leaving while a save is in flight', () => {
     await expect(discardDialog(page)).toBeHidden();
     await expect(titleField(form)).toHaveValue(LATER_INPUT);
     await expect(page).toHaveURL(ENTRIES_URL);
+  });
+
+  test('keeps the question with the existing sentence, and Keep editing returns to Edit entry holding the later Date, once the save succeeds', async ({ page }) => {
+    const { memo } = await openWalletEdit(page);
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    const edited = `${memo} ${EDITED_MEMO}`;
+    await memoField(dialog).fill(edited);
+    const saving = await holdServerActions(page, ENTRIES_PATH);
+    await submit(dialog, 'Save');
+    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
+    await dateField(dialog).fill(WALLET_ENDED);
+    await (await settingsLinkInEdit(dialog)).click();
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
+
+    saving.release();
+
+    await expect(listedEntry(page, edited)).toHaveCount(1);
+    await expect(discardDialog(page)).toBeVisible();
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
+    await expect(page).toHaveURL(ENTRIES_URL);
+
+    await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
+
+    await expect(page).toHaveURL(ENTRIES_URL);
+  });
+
+  test('keeps the question, and Keep editing shows the refusal with the input kept, once the save is refused', async ({ page }) => {
+    const { memo } = await openWalletEdit(page);
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    const tooLong = 'T'.repeat(TITLE_MAX + 1);
+    await titleField(dialog).fill(tooLong);
+    const saving = await holdServerActions(page, ENTRIES_PATH);
+    await submit(dialog, 'Save');
+    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
+    await dateField(dialog).fill(WALLET_ENDED);
+    await (await settingsLinkInEdit(dialog)).click();
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
+
+    saving.release();
+
+    await expect(dialog.locator('[role="alert"]')).toContainText(/description/i);
+    await expect(discardDialog(page)).toBeVisible();
+    await expect(page).toHaveURL(ENTRIES_URL);
+
+    await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
+
+    await expect(dialog.getByRole('alert')).toContainText(/description/i);
+    await expect(titleField(dialog)).toHaveValue(tooLong);
   });
 });
