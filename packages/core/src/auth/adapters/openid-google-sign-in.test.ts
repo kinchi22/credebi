@@ -23,7 +23,8 @@ let answer: {
 };
 let challenge = '';
 let tokenRequests = 0;
-let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops'; readonly status?: number; readonly body?: string } = {
+let gate: Promise<void> = Promise.resolve();
+let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | 'gated'; readonly status?: number; readonly body?: string } = {
   kind: 'answers',
 };
 
@@ -83,6 +84,13 @@ function provider(): Server {
     if (request.url === '/token') {
       tokenRequests += 1;
       if (tokenEndpoint.kind === 'hangs') return;
+      if (tokenEndpoint.kind === 'gated') {
+        void gate.then(() => {
+          response.writeHead(500, { 'content-type': 'text/html' });
+          response.end('Unavailable');
+        });
+        return;
+      }
       if (tokenEndpoint.kind === 'stalls' || tokenEndpoint.kind === 'drops') {
         response.writeHead(200, { 'content-type': 'application/json', 'content-length': '1000' });
         response.write('{"access_token":');
@@ -251,9 +259,13 @@ describe('createOpenIdGoogleSignIn', () => {
     },
   );
 
-  it('refuses a callback with no code, or none of what it was sent with, without asking Google', async () => {
+  it.each([
+    ['no code', (url: URL) => url.searchParams.delete('code')],
+    ['another state', (url: URL) => url.searchParams.set('state', 'forged')],
+    ['no state', (url: URL) => url.searchParams.delete('state')],
+  ])('refuses a callback that carries %s, without asking Google', async (_case, change) => {
     const { pending, callbackUrl } = await beginAndReturn();
-    callbackUrl.searchParams.delete('code');
+    change(callbackUrl);
     tokenRequests = 0;
 
     const result = await googleSignIn().complete(callbackUrl, pending);
@@ -261,6 +273,31 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
     expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
     expect(tokenRequests).toBe(0);
+  });
+
+  it('judges each callback by its own exchange when a forged one arrives during a failing one', async () => {
+    const adapter = googleSignIn();
+    const real = await beginAndReturn();
+    const forged = await beginAndReturn();
+    forged.callbackUrl.searchParams.set('id_token', 'forged');
+    let release: () => void = () => undefined;
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    tokenEndpoint = { kind: 'gated' };
+
+    const failing = adapter.complete(real.callbackUrl, real.pending);
+    while (tokenRequests === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+    const refused = await adapter.complete(forged.callbackUrl, forged.pending);
+    release();
+    const unavailable = await failing;
+
+    expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(isErr(unavailable) && unavailable.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event).toSorted()).toEqual([
+      'auth.google_exchange_failed',
+      'auth.google_sign_in_refused',
+    ]);
   });
 
   it('refuses a callback that says the person declined', async () => {
