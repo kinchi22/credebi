@@ -1,10 +1,37 @@
 'use client';
 
 import { typeClasses } from '@repo/ui/type-classes';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { ACROSS_STEPS } from './roving-focus';
-import { heightEases, slideFrames, slideFrom, swipeTarget, type SwipePoint } from './sheet-swipe';
+import {
+  dragMayStart,
+  dragPosition,
+  heightEases,
+  lockOf,
+  neighbourAt,
+  releaseOf,
+  returnTravel,
+  sampled,
+  settleFrames,
+  slideFrom,
+  switchTravel,
+  velocityOf,
+  type Lock,
+  type Sample,
+  type SlideSide,
+  type SwipePoint,
+  type Travel,
+} from './sheet-swipe';
 import { panelIdOf, tabIdOf } from './sheet-tab-ids';
 
 type SheetTabsIdentity<Tab extends string> = {
@@ -17,6 +44,8 @@ type SheetTabsIdentity<Tab extends string> = {
 
 type SheetAreaIdentity<Tab extends string> = Omit<SheetTabsIdentity<Tab>, 'panelId'> & {
   readonly leaving: Tab | undefined;
+  readonly revealed: Tab | undefined;
+  readonly onReveal: (tab: Tab | undefined) => void;
   readonly onSettled: () => void;
 };
 
@@ -32,6 +61,7 @@ type SheetTabsKit<Tab extends string> = {
   readonly area: SheetAreaIdentity<Tab>;
   readonly panel: (tab: Tab) => SheetPanelProps;
   readonly visible: (tab: Tab) => boolean;
+  readonly revealed: Tab | undefined;
 };
 
 type SheetTabsConfig<Tab extends string> = {
@@ -49,6 +79,7 @@ export function useSheetTabs<Tab extends string>({
 }: SheetTabsConfig<Tab>): SheetTabsKit<Tab> {
   const [after, setAfter] = useState(shown);
   const [leaving, setLeaving] = useState<Tab | undefined>(undefined);
+  const [revealed, setRevealed] = useState<Tab | undefined>(undefined);
   if (after !== shown) {
     setAfter(shown);
     setLeaving(after);
@@ -68,17 +99,21 @@ export function useSheetTabs<Tab extends string>({
       onShow,
       tabId: identity.tabId,
       leaving,
+      revealed,
+      onReveal: setRevealed,
       onSettled: () => {
         setLeaving(undefined);
+        setRevealed(undefined);
       },
     },
     panel: (tab) => ({
       id: identity.panelId(tab),
       role: 'tabpanel',
       'aria-labelledby': identity.tabId(tab),
-      inert: leaving === tab,
+      inert: leaving === tab || (revealed === tab && shown !== tab),
     }),
-    visible: (tab) => shown === tab || leaving === tab,
+    visible: (tab) => shown === tab || leaving === tab || (revealed === tab && leaving === undefined),
+    revealed,
   };
 }
 
@@ -175,6 +210,7 @@ export function SheetTabs<Tab extends string>({
   );
 }
 
+
 const CLICK_AFTER_SWIPE_MS = 500;
 
 const SLIDE_MS = 200;
@@ -187,10 +223,24 @@ const NON_TEXT_INPUTS = ['radio', 'checkbox', 'button', 'submit', 'reset', 'imag
 
 const TEXT_ENTRY = `textarea, [contenteditable], input:not(${NON_TEXT_INPUTS})`;
 
-type Press = {
+type Gesture = {
   readonly pointerId: number;
-  readonly pointerType: string;
   readonly start: SwipePoint;
+  readonly lock: Lock;
+  readonly origin: SwipePoint;
+  readonly samples: readonly Sample[];
+};
+
+type Dragged = {
+  readonly area: HTMLElement;
+  readonly shown: HTMLElement;
+  neighbour: HTMLElement | undefined;
+  offset: number;
+  towards: SlideSide;
+};
+
+type Track = Travel & {
+  readonly element: HTMLElement;
 };
 
 type Settle = {
@@ -207,13 +257,21 @@ const CONTROLS = 'button, a, input, select, textarea, label, summary, [role="tab
 const controlAt = (target: EventTarget): Element | null =>
   target instanceof Element ? target.closest(CONTROLS) : null;
 
+const touchOwns = (event: Event, keyedSince: boolean): boolean =>
+  event instanceof PointerEvent ? event.pointerType === 'touch' : !keyedSince;
+
 function swallowStrayClicks(pressed: Element | null): () => void {
   let timer: number | undefined;
+  let keyed = false;
   const swallow = (event: Event): void => {
-    if (!(event.target instanceof Node) || pressed === null || !pressed.contains(event.target)) {
+    const elsewhere = !(event.target instanceof Node) || pressed === null || !pressed.contains(event.target);
+    if (elsewhere && touchOwns(event, keyed)) {
       event.preventDefault();
       event.stopPropagation();
     }
+  };
+  const key = (): void => {
+    keyed = true;
   };
   const expire = (): void => {
     timer = window.setTimeout(dispose, CLICK_AFTER_SWIPE_MS);
@@ -221,11 +279,13 @@ function swallowStrayClicks(pressed: Element | null): () => void {
   function dispose(): void {
     window.clearTimeout(timer);
     window.removeEventListener('click', swallow, true);
+    window.removeEventListener('keydown', key, true);
     window.removeEventListener('pointerdown', dispose, true);
     window.removeEventListener('pointercancel', dispose, true);
     window.removeEventListener('pointerup', expire, true);
   }
   window.addEventListener('click', swallow, true);
+  window.addEventListener('keydown', key, true);
   window.addEventListener('pointerdown', dispose, true);
   window.addEventListener('pointercancel', dispose, true);
   window.addEventListener('pointerup', expire, true);
@@ -234,12 +294,31 @@ function swallowStrayClicks(pressed: Element | null): () => void {
 
 const SETTLING_STYLES = ['position', 'top', 'left', 'width', 'height'] as const;
 
+const dropPin = (element: HTMLElement): void => {
+  for (const property of SETTLING_STYLES) {
+    element.style.removeProperty(property);
+  }
+};
+
+const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const slide = (track: Track): Animation => {
+  track.element.style.removeProperty('transform');
+  return track.element.animate([...settleFrames(track)], {
+    duration: SLIDE_MS,
+    easing: SLIDE_EASING,
+    fill: 'forwards',
+  });
+};
+
 export function SheetPanels<Tab extends string>({
   tabs,
   shown,
   onShow,
   tabId,
   leaving,
+  revealed,
+  onReveal,
   onSettled,
   className,
   children,
@@ -248,8 +327,12 @@ export function SheetPanels<Tab extends string>({
   const handled = useRef<Tab | undefined>(undefined);
   const sheetWasOpen = useRef(false);
   const settle = useRef<Settle | undefined>(undefined);
-  const press = useRef<Press | undefined>(undefined);
-  const swipedAt = useRef<number | undefined>(undefined);
+  const gesture = useRef<Gesture | undefined>(undefined);
+  const releasing = useRef(false);
+  const secondTouch = useRef<((event: globalThis.PointerEvent) => void) | undefined>(undefined);
+  const dragged = useRef<Dragged | undefined>(undefined);
+  const draggedAt = useRef<number | undefined>(undefined);
+  const keyedAt = useRef<number | undefined>(undefined);
   const strayClicks = useRef<(() => void) | undefined>(undefined);
 
   const stripShown = (): boolean => document.getElementById(tabId(shown))?.checkVisibility() === true;
@@ -257,15 +340,131 @@ export function SheetPanels<Tab extends string>({
   const panelOf = (tab: Tab): HTMLElement | null =>
     panels.current?.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${tabId(tab)}"]`) ?? null;
 
+  const areaWidth = (): number => panels.current?.getBoundingClientRect().width ?? 0;
+
+  const letGoOfNeighbour = (drag: Dragged): void => {
+    if (drag.neighbour !== undefined) {
+      drag.neighbour.style.removeProperty('transform');
+      dropPin(drag.neighbour);
+    }
+    drag.neighbour = undefined;
+  };
+
+  const endDrag = (): void => {
+    const drag = dragged.current;
+    dragged.current = undefined;
+    if (drag === undefined) {
+      return;
+    }
+    letGoOfNeighbour(drag);
+    drag.shown.style.removeProperty('transform');
+    drag.area.style.removeProperty('position');
+    drag.area.style.removeProperty('overflow');
+  };
+
+  const pinNeighbour = (drag: Dragged, neighbour: HTMLElement): void => {
+    neighbour.style.position = 'absolute';
+    neighbour.style.top = `${String(drag.shown.offsetTop)}px`;
+    neighbour.style.left = `${String(drag.shown.offsetLeft)}px`;
+    neighbour.style.width = `${String(drag.shown.offsetWidth)}px`;
+    neighbour.style.height = `${String(Math.max(drag.shown.offsetHeight, drag.area.clientHeight - drag.shown.offsetTop))}px`;
+    drag.neighbour = neighbour;
+  };
+
+  const paint = (drag: Dragged): void => {
+    const width = areaWidth();
+    drag.shown.style.transform = `translateX(${String(drag.offset)}px)`;
+    if (drag.neighbour !== undefined) {
+      drag.neighbour.style.transform = `translateX(${String(neighbourAt(drag.towards, drag.offset, width))}px)`;
+    }
+  };
+
+  const startSettle = (animations: readonly Animation[], cleanup: () => void): void => {
+    const [moving] = animations;
+    const record: Settle = {
+      end: (commit) => {
+        if (settle.current !== record) {
+          return;
+        }
+        settle.current = undefined;
+        commit?.();
+        for (const animation of animations) {
+          animation.cancel();
+        }
+        cleanup();
+      },
+    };
+    settle.current = record;
+    if (moving === undefined) {
+      record.end(onSettled);
+      return;
+    }
+    moving.onfinish = () => {
+      record.end(() => {
+        flushSync(onSettled);
+      });
+    };
+  };
+
+  const finishGesture = (): void => {
+    gesture.current = undefined;
+    if (secondTouch.current !== undefined) {
+      window.removeEventListener('pointerdown', secondTouch.current, true);
+      secondTouch.current = undefined;
+    }
+  };
+
+  const dialogClosed = (): boolean => panels.current?.closest('dialog')?.open === false;
+
+  const abandon = (): void => {
+    settle.current?.end(onSettled);
+    endDrag();
+    onSettled();
+  };
+
+  const settleBack = (): void => {
+    const drag = dragged.current;
+    if (drag === undefined) {
+      return;
+    }
+    if (dialogClosed() || (drag.offset === 0 && drag.neighbour === undefined)) {
+      abandon();
+      return;
+    }
+    const travel = returnTravel(drag.towards, drag.offset, areaWidth());
+    const tracks: Track[] = [{ element: drag.shown, ...travel.shown }];
+    if (drag.neighbour !== undefined) {
+      tracks.push({ element: drag.neighbour, ...travel.neighbour });
+    }
+    startSettle(tracks.map(slide), endDrag);
+  };
+
   useLayoutEffect(() => {
     const wasOpen = sheetWasOpen.current;
     const sheet = panels.current?.closest('dialog');
     sheetWasOpen.current = sheet === null || sheet === undefined || sheet.open;
-    if (leaving === undefined || handled.current === shown) {
+    const switching = leaving !== undefined && handled.current !== shown;
+    const drag = dragged.current;
+    if (!switching && drag !== undefined) {
+      const wanted = revealed === undefined || revealed === shown ? null : panelOf(revealed);
+      if (wanted !== (drag.neighbour ?? null)) {
+        letGoOfNeighbour(drag);
+        if (wanted !== null) {
+          pinNeighbour(drag, wanted);
+        }
+      }
+    }
+    if (!switching) {
       return;
     }
     handled.current = shown;
     settle.current?.end();
+    const offset = releasing.current ? (dragged.current?.offset ?? 0) : 0;
+    if (!releasing.current) {
+      finishGesture();
+    }
+    releasing.current = false;
+    endDrag();
     const from = slideFrom(tabs.indexOf(leaving), tabs.indexOf(shown));
     const area = panels.current;
     const incoming = panelOf(shown);
@@ -274,7 +473,7 @@ export function SheetPanels<Tab extends string>({
       from === undefined ||
       !wasOpen ||
       !stripShown() ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      reducedMotion() ||
       area === null ||
       incoming === null ||
       outgoing === null
@@ -282,6 +481,7 @@ export function SheetPanels<Tab extends string>({
       onSettled();
       return;
     }
+    const travel = switchTravel(from, offset, areaWidth());
     incoming.style.display = 'none';
     const heightBefore = area.getBoundingClientRect().height;
     const outgoingHeight = outgoing.getBoundingClientRect().height;
@@ -296,83 +496,176 @@ export function SheetPanels<Tab extends string>({
     const eases = heightEases(heightBefore, heightAfter);
     area.style.overflow = eases ? 'clip' : '';
     area.style.overflowX = 'clip';
-    const frames = slideFrames(from);
-    const timing = { duration: SLIDE_MS, easing: SLIDE_EASING };
-    const moving = outgoing.animate([...frames.outgoing], { ...timing, fill: 'forwards' });
-    const animations = [incoming.animate([...frames.incoming], timing), moving];
+    const animations = [
+      slide({ element: outgoing, ...travel.outgoing }),
+      slide({ element: incoming, ...travel.incoming }),
+    ];
     if (eases) {
       animations.push(
-        area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing),
+        area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], {
+          duration: SLIDE_MS,
+          easing: SLIDE_EASING,
+          fill: 'forwards',
+        }),
       );
     }
-    const record: Settle = {
-      end: (commit) => {
-        if (settle.current !== record) {
-          return;
-        }
-        settle.current = undefined;
-        commit?.();
-        for (const animation of animations) {
-          animation.cancel();
-        }
-        for (const property of SETTLING_STYLES) {
-          outgoing.style.removeProperty(property);
-        }
-        area.style.removeProperty('position');
-        area.style.removeProperty('overflow');
-        area.style.removeProperty('overflow-x');
-      },
+    startSettle(animations, () => {
+      dropPin(outgoing);
+      area.style.removeProperty('position');
+      area.style.removeProperty('overflow');
+      area.style.removeProperty('overflow-x');
+    });
+  });
+
+  useEffect(
+    () => () => {
+      if (secondTouch.current !== undefined) {
+        window.removeEventListener('pointerdown', secondTouch.current, true);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const dialog = panels.current?.closest('dialog');
+    if (dialog === null || dialog === undefined) {
+      return;
+    }
+    const closed = (): void => {
+      finishGesture();
+      abandon();
     };
-    settle.current = record;
-    moving.onfinish = () => {
-      record.end(() => {
-        flushSync(onSettled);
-      });
+    dialog.addEventListener('close', closed);
+    return () => {
+      dialog.removeEventListener('close', closed);
     };
   });
 
   const begin = (event: PointerEvent<HTMLDivElement>): void => {
+    if (gesture.current !== undefined || !event.isPrimary) {
+      return;
+    }
     const finishing = settle.current !== undefined;
     settle.current?.end(onSettled);
     strayClicks.current?.();
     strayClicks.current = finishing ? swallowStrayClicks(controlAt(event.target)) : undefined;
-    swipedAt.current = undefined;
+    draggedAt.current = undefined;
+    const start = { x: event.clientX, y: event.clientY };
     const startsInTextEntry = event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null;
-    press.current =
-      startsInTextEntry || !event.isPrimary || !stripShown()
-        ? undefined
-        : {
-            pointerId: event.pointerId,
-            pointerType: event.pointerType,
-            start: { x: event.clientX, y: event.clientY },
-          };
+    const draggable =
+      !startsInTextEntry &&
+      stripShown() &&
+      dragMayStart({ start, screenWidth: window.innerWidth, pointerType: event.pointerType });
+    if (!draggable) {
+      return;
+    }
+    const pointerId = event.pointerId;
+    gesture.current = { pointerId, start, lock: 'pending', origin: start, samples: [{ at: event.timeStamp, x: start.x }] };
+    secondTouch.current = (other) => {
+      if (other.pointerType === 'touch' && other.pointerId !== pointerId) {
+        finishGesture();
+        settleBack();
+      }
+    };
+    window.addEventListener('pointerdown', secondTouch.current, true);
   };
 
-  const end = (event: PointerEvent<HTMLDivElement>): void => {
-    const current = press.current;
-    press.current = undefined;
+  const grab = (): void => {
+    const area = panels.current;
+    const grabbed = panelOf(shown);
+    if (area === null || grabbed === null || reducedMotion()) {
+      return;
+    }
+    area.style.position = 'relative';
+    area.style.overflow = 'clip';
+    dragged.current = { area, shown: grabbed, neighbour: undefined, offset: 0, towards: 'right' };
+  };
+
+  const follow = (raw: number): void => {
+    const drag = dragged.current;
+    if (drag === undefined) {
+      return;
+    }
+    const index = tabs.indexOf(shown);
+    const { offset, neighbour } = dragPosition({ raw, index, count: tabs.length, width: areaWidth() });
+    const next = neighbour === undefined ? undefined : tabs[neighbour];
+    if (next !== revealed) {
+      flushSync(() => {
+        onReveal(next);
+      });
+    }
+    drag.offset = offset;
+    drag.towards = neighbour === undefined || neighbour < index ? 'left' : 'right';
+    paint(drag);
+  };
+
+  const move = (event: PointerEvent<HTMLDivElement>): void => {
+    const current = gesture.current;
     if (current?.pointerId !== event.pointerId) {
       return;
     }
-    const target = swipeTarget({
-      start: current.start,
-      end: { x: event.clientX, y: event.clientY },
-      screenWidth: window.innerWidth,
-      pointerType: current.pointerType,
-      tabCount: tabs.length,
-      shownIndex: tabs.indexOf(shown),
-    });
-    const next = target === undefined ? undefined : tabs[target];
-    if (next !== undefined) {
-      swipedAt.current = event.timeStamp;
-      onShow(next);
+    const point = { x: event.clientX, y: event.clientY };
+    const pending = current.lock === 'pending';
+    const lock = pending ? lockOf(current.start, point) : current.lock;
+    const origin = pending && lock === 'horizontal' ? point : current.origin;
+    gesture.current = {
+      ...current,
+      lock,
+      origin,
+      samples: sampled(current.samples, { at: event.timeStamp, x: point.x }),
+    };
+    if (lock !== 'horizontal') {
+      return;
     }
+    if (pending) {
+      grab();
+    }
+    follow(point.x - origin.x);
+  };
+
+  const end = (event: PointerEvent<HTMLDivElement>): void => {
+    const current = gesture.current;
+    if (current?.pointerId !== event.pointerId) {
+      return;
+    }
+    finishGesture();
+    if (current.lock !== 'horizontal') {
+      return;
+    }
+    draggedAt.current = event.timeStamp;
+    const index = tabs.indexOf(shown);
+    const target = releaseOf({
+      index,
+      count: tabs.length,
+      dx: event.clientX - current.start.x,
+      velocity: velocityOf(sampled(current.samples, { at: event.timeStamp, x: event.clientX })),
+      width: areaWidth(),
+    });
+    const next = tabs[target];
+    if (target === index || next === undefined || dialogClosed()) {
+      settleBack();
+      return;
+    }
+    releasing.current = true;
+    onShow(next);
+  };
+
+  const cancel = (event: PointerEvent<HTMLDivElement>): void => {
+    if (gesture.current?.pointerId !== event.pointerId) {
+      return;
+    }
+    finishGesture();
+    settleBack();
   };
 
   const swallowClick = (event: MouseEvent<HTMLDivElement>): void => {
-    const at = swipedAt.current;
-    swipedAt.current = undefined;
-    if (at !== undefined && event.timeStamp - at < CLICK_AFTER_SWIPE_MS) {
+    const at = draggedAt.current;
+    if (at === undefined || event.timeStamp - at >= CLICK_AFTER_SWIPE_MS) {
+      return;
+    }
+    const keyed = keyedAt.current !== undefined && keyedAt.current > at;
+    if (touchOwns(event.nativeEvent, keyed)) {
+      draggedAt.current = undefined;
       event.preventDefault();
       event.stopPropagation();
     }
@@ -382,9 +675,11 @@ export function SheetPanels<Tab extends string>({
     <div
       ref={panels}
       onPointerDown={begin}
+      onPointerMove={move}
       onPointerUp={end}
-      onPointerCancel={() => {
-        press.current = undefined;
+      onPointerCancel={cancel}
+      onKeyDownCapture={(event) => {
+        keyedAt.current = event.timeStamp;
       }}
       onClickCapture={swallowClick}
       className={`touch-pan-y ${className ?? ''}`}

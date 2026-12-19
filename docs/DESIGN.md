@@ -906,8 +906,8 @@ Settings choices: the shown tab semibold in the chosen segment's tint and
 ring, the other in `text-muted`. It opens on `Claude` every time, the left
 and right arrow keys move between the tabs, a touch swipe across the panel
 moves between them as the Account sheet's does, both panels moving together
-as the Account sheet's do, while a mouse drag, selecting a command
-included, never does, and the panel below the strip holds the shown client's
+as the Account sheet's do and following the finger, while a mouse drag,
+selecting a command included, never does, and the panel below the strip holds the shown client's
 guidance in short groups 16px apart, each ending in a link to that vendor's
 own help, opening in a new tab. `Claude` has two: add the MCP URL as a custom
 connector in claude.ai or the desktop app; and in Claude Code, run `claude mcp
@@ -969,9 +969,8 @@ with no Applied preset it opens on the tab of the last preset chosen on that
 screen, which the browser's local storage keeps under one key per screen
 holding only the category, written when a preset is chosen and never on
 browsing or dismissal; with nothing remembered, an unknown value or storage
-unavailable it opens on `Month` without an error. A touch swipe across the choices moves one tab, as a swipe
-does in the Account sheet, both panels moving together as the Account
-sheet's do, and never wraps from `Relative` to `Year` or back. Nothing
+unavailable it opens on `Month` without an error. A touch drag across the choices follows the finger and moves one tab, as
+in the Account sheet, both panels moving together as the Account sheet's do, and never wraps from `Relative` to `Year` or back. Nothing
 scrolls. `Year` shows twelve years in rows of four, between a `Previous` and
 a `Next` chevron, paging by twelve years from 0001 to 9999. `Quarter` and
 `Month` follow the Month input's grid: one year between a `Previous year` and
@@ -1013,10 +1012,10 @@ but with the shown tab underlined and set in its Side's colour. In Two-line
 mode, choosing an Account on one Side while the other has none shows the
 other Side's tab, as the Account sheet does; a choice that leaves both Sides
 with an Account keeps the tab, and in Multi-line mode ticking an Account keeps
-it too. A touch swipe across the Accounts switches the tab as the Account
-sheet's does, and every change of shown tab moves both panels together as
-the Account sheet's do, while from `split` up, where the tab strip is not
-shown, a swipe changes nothing and nothing slides. When a submit
+it too. A touch drag across the Accounts follows the finger and switches the tab as
+the Account sheet's does, and every change of shown tab moves both panels
+together as the Account sheet's do, while from `split` up, where the tab strip
+is not shown, a drag changes nothing and nothing slides. When a submit
 finds a Side missing its required Account, the first such Side's tab is
 shown, so the browser's message is visible. From `split`
 up there are no tabs and the two Sides sit side by side, Credit's column
@@ -1100,18 +1099,35 @@ The tab names the Side, so no Side heading is shown above the Accounts, though
 each column from `wide` up keeps one. In Two-line mode, choosing an Account
 on one Side while the other has none shows the other Side's tab, and a choice
 that leaves both Sides with an Account closes the sheet; in Multi-line mode
-ticking an Account keeps the tab. A touch swipe across the Accounts shows
-the neighbouring tab, left for the next and right for the previous, as a tap
-on it does: it must move at least 48px across and at least 1.5 times as far
-across as down, start more than 24px from either edge of the screen, and
+ticking an Account keeps the tab. A touch drag across the Accounts moves the
+shown panel with the finger and its neighbour beside it, the next tab's to the
+right and the previous one's to the left, the selected tab unchanged until the
+finger lifts. A gesture is judged once, when it has moved 10px: it locks as
+horizontal when it has moved at least 1.5 times as far across as down, and
+otherwise is ignored to its end, and a locked one stays locked however it moves
+afterwards. It must start more than 24px from either edge of the screen, and
 start off the tab strip, the bar and any field that takes text, `Find an
-account` included. A swipe that starts on an Account switches without
-choosing it, and nothing happens past either end or where the tab strip is
-hidden. Every change of shown tab while the panels are showing, by swipe, tap,
-arrow key or the form's own rules, moves both panels together over 200ms,
-ease-out, clipped to the panel area: the outgoing panel leaves as the incoming
-one enters from the side its tab lies on, the left for an earlier tab and the
-right for a later one, with no finger tracking. Between tabs that are not
+account` included. The panels move 1:1 with the finger counted from where the
+gesture locked, so they do not jump as it locks, and the panel area keeps the
+shown panel's height while the neighbour fills the area's. On release the neighbouring tab is shown when the finger
+has moved at least a third of the panel area's width from where it began, or on
+a flick: at least 24px in all, at 0.3px/ms or faster towards that tab, the distance moved over the last 100ms
+divided by 100ms, or by the gesture's whole duration when that is shorter. A flick of that speed the other way returns, whatever the distance,
+and so does anything else. Past the first or last tab the panel moves a quarter
+as far as the finger and returns on release, and tabs never wrap. A cancelled
+gesture or a second finger anywhere on the screen returns, a mouse press during
+a touch drag changes nothing, a change of tab by key or by the form's own rules
+during a drag leaves two panels moving at most, and closing the sheet during a drag
+switches nothing and leaves the panels at rest. A drag that locks on an Account never
+chooses it, whether it switches or returns, and the click that follows any
+locked gesture, and only that touch's own, is dropped, so a keyboard or
+programmatic click still works; nothing drags where the tab strip is hidden.
+Every change of shown tab while the panels are showing, by drag, tap, arrow key
+or the form's own rules, moves both panels together over 200ms, ease-out,
+clipped to the panel area: the outgoing panel leaves as the incoming one enters
+from the side its tab lies on, the left for an earlier tab and the right for a
+later one, and after a drag they settle from where the finger left them,
+whether they switch or return. Between tabs that are not
 neighbours only those two panels move. Where the two differ in height, the
 panel area eases to the new height with the same timing. The outgoing panel is
 inert while it is still visible and hidden once the switch settles, another
@@ -1121,8 +1137,9 @@ click that follows that same touch is dropped wherever it lands, the tab strip
 and the bar included, unless it is on the control that was under the finger
 when the touch began, so that a tap never acts on a control the finish has moved
 under it; a touch on the tab strip, the bar or `Find an account` leaves the
-settle running. Under `prefers-reduced-motion: reduce` a switch is
-immediate, height included. Opening the sheet on a Side other than the one it
+settle running. Under `prefers-reduced-motion: reduce` nothing follows the
+finger, the same rules decide on release and a switch is immediate, height
+included. Opening the sheet on a Side other than the one it
 was left on shows that tab with no slide. Debit and Credit each scroll on their
 own and keep their own position while the sheet is open, each starting
 at its top, so returning to a Side, by any means of switching tabs, shows it
@@ -1663,7 +1680,7 @@ iOS overscroll bounce reports, changes nothing. Focus reaching `Menu`, or
 anything else in the Top bar, shows it at once. It hides and shows by sliding
 vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
-slide of both panels, the Entry expansion in the Entries list, the Landing page's opening
+slide and finger-following drag of both panels, the Entry expansion in the Entries list, the Landing page's opening
 Entry and the Line chart's dot pop are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing; the Top
 bar, the sheet tabs' slide of both panels and the dot pop each state their own. Focus starts
