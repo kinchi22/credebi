@@ -3,6 +3,7 @@ import { DOMAIN_ERROR_CODES, domainError, type DomainErrorCode } from '@repo/con
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { fromTrpcError, toTrpcError } from './domain-error';
+import { wasReported } from './reported-failures';
 
 const EXPECTED_STATUS: Record<DomainErrorCode, TRPCError['code']> = {
   INVALID_INPUT: 'BAD_REQUEST',
@@ -85,4 +86,20 @@ describe('fromTrpcError', () => {
 
     expect(await thrownBy(() => Promise.resolve(fromTrpcError(defect)))).toBe(defect);
   });
+});
+
+describe('toTrpcError, what an adapter already logged', () => {
+  it('marks a failed dependency as reported, however deeply it is wrapped', () => {
+    const thrown = toTrpcError(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
+
+    expect(wasReported(thrown)).toBe(true);
+    expect(wasReported(new Error('wrapped', { cause: thrown }))).toBe(true);
+  });
+
+  it.each(['INVALID_INPUT', 'NOT_FOUND', 'UNAUTHENTICATED', 'CONFLICT'] as const)(
+    'does not mark %s, which no adapter logs',
+    (code) => {
+      expect(wasReported(toTrpcError(domainError(code, 'no')))).toBe(false);
+    },
+  );
 });

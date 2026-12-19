@@ -1,14 +1,18 @@
 import { describeError, type LogFields, type Logger } from '@repo/core';
 import { createTally } from '@repo/core/operational-events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { withOperationalEvents } from './operational-events';
+import { afterOrAwaited, withOperationalEvents } from './operational-events';
 
 vi.mock('server-only', () => ({}));
 
-const scheduled = vi.hoisted(() => ({ tasks: [] as (() => Promise<void>)[] }));
+const scheduled = vi.hoisted(() => ({
+  tasks: [] as (() => Promise<void>)[],
+  outsideRequest: false,
+}));
 
 vi.mock('next/server', () => ({
   after: (task: () => Promise<void>) => {
+    if (scheduled.outsideRequest) throw new Error('`after` was called outside a request scope.');
     scheduled.tasks.push(task);
   },
 }));
@@ -48,6 +52,7 @@ function setup(alertsWebhook: string | null, tally = createTally()) {
 
 afterEach(() => {
   scheduled.tasks.length = 0;
+  scheduled.outsideRequest = false;
   vi.useRealTimers();
 });
 
@@ -98,5 +103,62 @@ describe('withOperationalEvents', () => {
 
     expect(posted).toHaveLength(1);
     expect(posted[0]).toContain('2031-05-06T07:08:09.000Z');
+  });
+});
+
+describe('afterOrAwaited', () => {
+  const failure = { event: 'health.probe_unreachable' };
+
+  function wired() {
+    const posted: string[] = [];
+    const { schedule, settled } = afterOrAwaited();
+    const logger = withOperationalEvents(
+      { error: () => undefined },
+      {
+        alertsWebhook: WEBHOOK,
+        deployment: DEPLOYMENT,
+        tally: createTally(),
+        schedule,
+        fetch: async (_, init) => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          posted.push(init?.body as string);
+          return new Response(null, { status: 204 });
+        },
+      },
+    );
+    return { logger, settled, posted };
+  }
+
+  it('hands the send to after() inside a request scope and awaits nothing', async () => {
+    const { logger, settled, posted } = wired();
+
+    for (let index = 0; index < 3; index += 1) logger.error(failure, 'down');
+    await settled();
+
+    expect(scheduled.tasks).toHaveLength(1);
+    expect(posted).toEqual([]);
+  });
+
+  it('lets the caller await the send where there is no request scope', async () => {
+    scheduled.outsideRequest = true;
+    const { logger, settled, posted } = wired();
+
+    for (let index = 0; index < 3; index += 1) logger.error(failure, 'down');
+    expect(posted).toEqual([]);
+    await settled();
+
+    expect(posted).toHaveLength(1);
+    expect(scheduled.tasks).toEqual([]);
+  });
+
+  it('waits for no send twice', async () => {
+    scheduled.outsideRequest = true;
+    const { logger, settled, posted } = wired();
+
+    for (let index = 0; index < 3; index += 1) logger.error(failure, 'down');
+    await settled();
+    await settled();
+
+    expect(posted).toHaveLength(1);
   });
 });

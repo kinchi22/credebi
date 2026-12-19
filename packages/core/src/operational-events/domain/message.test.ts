@@ -183,3 +183,38 @@ describe('buildMessage', () => {
     expect(named(embeds[0].fields, 'Commit')).toBeUndefined();
   });
 });
+
+describe('buildMessage, route', () => {
+  const input = { event: 'Server errors', count: 3, suppressed: 0, at: AT } as const;
+  const routeOf = (routePath: string | undefined) =>
+    buildMessage({ ...input, source: { environment: 'production', commit: null, deploymentUrl: null }, log: { event: 'request.failed', routePath } }).embeds[0].fields.find(
+      (field) => field.name === 'Route',
+    )?.value;
+
+  it.each(['/', '/entries', '/entries/[id]', '/[locale]/(app)/entries/[...rest]', '/api/trpc/[trpc]', '/.well-known/x'])(
+    'names the route template %s',
+    (route) => {
+      expect(routeOf(route)).toBe(`\`${route}\``);
+    },
+  );
+
+  it.each([
+    '/entries?memo=secret',
+    '/entries/a b',
+    'entries',
+    '',
+    '//x',
+    '/entries/',
+    `/${'a'.repeat(100)}`,
+    'https://example.com/entries',
+    undefined,
+  ])('leaves out the route %j', (route) => {
+    expect(routeOf(route)).toBeUndefined();
+  });
+
+  it('keeps a route of exactly the longest length', () => {
+    const route = `/${'a'.repeat(99)}`;
+
+    expect(routeOf(route)).toBe(`\`${route}\``);
+  });
+});

@@ -1,5 +1,6 @@
 import { describeError, type LogFields, type Logger } from '@repo/core';
 import { type Instrumentation } from 'next';
+import { wasReported } from './reported-failures';
 
 export function requestErrorFields(
   ...[error, request, context]: Parameters<Instrumentation.onRequestError>
@@ -12,6 +13,7 @@ export function requestErrorFields(
     routeType: context.routeType,
     renderSource: context.renderSource,
     ...(digest === undefined ? {} : { digest }),
+    ...(wasReported(error) ? { alreadyLogged: true } : {}),
     error: describeError(error),
   };
 }
@@ -22,8 +24,12 @@ function digestOf(error: unknown): string | undefined {
   return typeof digest === 'string' ? digest : undefined;
 }
 
-export function createOnRequestError(logger: Logger): Instrumentation.onRequestError {
-  return (...args) => {
+export function createOnRequestError(
+  logger: Logger,
+  settled: () => Promise<void>,
+): Instrumentation.onRequestError {
+  return async (...args) => {
     logger.error(requestErrorFields(...args), 'A request failed on the server.');
+    await settled();
   };
 }

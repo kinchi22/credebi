@@ -204,7 +204,7 @@ describe('the wrapped Logger', () => {
   });
 
   it.each(['23505', '42P01', 'ENOENT', '0800', '080000', '09000', ''])(
-    'does not count the error code %j',
+    'does not count the error code %j as the database',
     async (code) => {
       const { watched, posted, flush } = harness();
 
@@ -213,7 +213,7 @@ describe('the wrapped Logger', () => {
       }
       await flush();
 
-      expect(posted).toEqual([]);
+      expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Server errors']);
     },
   );
 
@@ -235,30 +235,246 @@ describe('the wrapped Logger', () => {
     });
   });
 
-  it.each(['auth.google_discovery_failed', 'message_to_the_owner.delivery_failed'])(
-    'does not count a connection error on the line %s as the database',
-    async (event) => {
-      const { watched, posted, flush } = harness();
-
-      for (let index = 0; index < 5; index += 1) {
-        watched.error({ event, error: connectionError('ENOTFOUND') }, 'failed');
-      }
-      await flush();
-
-      expect(posted).toEqual([]);
-    },
-  );
-
-  it('sends nothing for lines of any other kind', async () => {
+  it.each([
+    ['auth.google_discovery_failed', 'Google sign-in unavailable', 3],
+    ['auth.google_exchange_failed', 'Google sign-in unavailable', 3],
+    ['message_to_the_owner.delivery_failed', 'Message delivery failed', 1],
+  ])('counts a connection error on the line %s as %s alone', async (event, title, threshold) => {
     const { watched, posted, flush } = harness();
 
-    for (let index = 0; index < 30; index += 1) {
-      watched.error({ event: 'request.failed', error: describeError(new Error('boom')) }, 'failed');
-      watched.error({ event: 'plain.line' }, 'plain');
+    for (let index = 0; index < threshold; index += 1) {
+      watched.error({ event, error: connectionError('ENOTFOUND') }, 'failed');
+    }
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual([title]);
+  });
+
+  it('sends Stored data invalid on the first stored record that breaks a rule', async () => {
+    const { watched, posted, flush } = harness();
+
+    watched.error(
+      { event: 'entries.stored_entry_invalid', entryId: 'abc', error: describeError(new Error('memo')) },
+      'A stored Entry broke a rule.',
+    );
+    await flush();
+
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.body.embeds[0]?.title).toBe('Stored data invalid');
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Log event',
+      value: '`entries.stored_entry_invalid`',
+    });
+  });
+
+  it.each([
+    'accounts.stored_account_invalid',
+    'accounts.stored_account_unplaced',
+    'accounts.stored_group_invalid',
+    'charts.stored_chart_view_invalid',
+    'settings.stored_settings_invalid',
+  ])('classifies the line %s as Stored data invalid', async (event) => {
+    const { watched, posted, flush } = harness();
+
+    watched.error({ event }, 'broken');
+    await flush();
+
+    expect(posted[0]?.body.embeds[0]?.title).toBe('Stored data invalid');
+  });
+
+  it('sends Message delivery failed on the first failed Message to the owner', async () => {
+    const { watched, posted, flush } = harness();
+
+    watched.error(
+      { event: 'message_to_the_owner.delivery_failed', error: describeError(new Error('x')) },
+      'The message could not be delivered.',
+    );
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Message delivery failed']);
+  });
+
+  it('sends Google sign-in unavailable on the third failure within five minutes, not the second', async () => {
+    const { watched, posted, advance, flush } = harness();
+    const failure = { event: 'auth.google_discovery_failed', error: describeError(new Error('x')) };
+
+    watched.error(failure, 'Google could not be reached.');
+    advance(MINUTE);
+    watched.error({ ...failure, event: 'auth.google_exchange_failed' }, 'Google could not be reached.');
+    await flush();
+    expect(posted).toEqual([]);
+
+    advance(MINUTE);
+    watched.error(failure, 'Google could not be reached.');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Google sign-in unavailable']);
+  });
+
+  it('sends Server errors on the third other error line within five minutes, not the second', async () => {
+    const { watched, posted, advance, flush } = harness();
+
+    watched.error({ event: 'brand.new_adapter_failed', error: describeError(new Error('x')) }, 'failed');
+    advance(MINUTE);
+    watched.error({ event: 'request.failed', error: describeError(new Error('x')) }, 'failed');
+    await flush();
+    expect(posted).toEqual([]);
+
+    advance(MINUTE);
+    watched.error({ event: 'entries.save_failed', error: describeError(new Error('x')) }, 'failed');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Server errors']);
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Count',
+      value: '3 in 5 minutes',
+      inline: true,
+    });
+  });
+
+  it('does not count three server errors spread over more than five minutes', async () => {
+    const { watched, posted, advance, flush } = harness();
+
+    for (let index = 0; index < 3; index += 1) {
+      watched.error({ event: 'x.failed' }, 'failed');
+      advance(3 * MINUTE);
     }
     await flush();
 
     expect(posted).toEqual([]);
+  });
+
+  it('counts a connection failure without a code as a server error', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 3; index += 1) {
+      watched.error({ event: 'x.failed', error: describeError(new Error('fetch failed')) }, 'failed');
+    }
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Server errors']);
+  });
+
+  it('keeps each event on its own count and suppression', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 2; index += 1) {
+      watched.error({ event: 'x.failed' }, 'failed');
+      watched.error({ event: 'auth.google_discovery_failed' }, 'failed');
+      watched.error({ event: 'health.probe_unreachable' }, 'failed');
+    }
+    await flush();
+    expect(posted).toEqual([]);
+
+    watched.error({ event: 'x.failed' }, 'failed');
+    watched.error({ event: 'message_to_the_owner.delivery_failed' }, 'failed');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual([
+      'Server errors',
+      'Message delivery failed',
+    ]);
+  });
+
+  it('does not count a request.failed whose error was already logged, even one with a connection code', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 10; index += 1) {
+      watched.error(
+        { event: 'request.failed', alreadyLogged: true, error: describeError(new Error('x')) },
+        'failed',
+      );
+      watched.error(
+        { event: 'request.failed', alreadyLogged: true, error: connectionError('ECONNRESET') },
+        'failed',
+      );
+    }
+    await flush();
+
+    expect(posted).toEqual([]);
+  });
+
+  it.each([
+    'accounts.collapse_refused',
+    'charts.change_refused',
+    'auth.google_sign_in_refused',
+    'operational_events.delivery_failed',
+  ])('does not count the line %s', async (event) => {
+    const { watched, posted, written, flush } = harness();
+
+    for (let index = 0; index < 10; index += 1) {
+      watched.error({ event, error: connectionError('ECONNREFUSED') }, 'failed');
+    }
+    await flush();
+
+    expect(posted).toEqual([]);
+    expect(written).toHaveLength(10);
+  });
+
+  it('counts a database connection error as Database unreachable, whatever else the request did', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 3; index += 1) {
+      watched.error({ event: 'entries.find_failed', error: connectionError('ECONNRESET') }, 'failed');
+      watched.error({ event: 'request.failed', alreadyLogged: true, error: connectionError('ECONNRESET') }, 'failed');
+    }
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Database unreachable']);
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Count',
+      value: '3 in 5 minutes',
+      inline: true,
+    });
+  });
+
+  it.each(['request.failed', 'trpc.procedure_failed', 'oauth.token_failed', 'mcp.request_failed'])(
+    'counts nothing for a connection a client dropped, as the line %s reports it',
+    async (event) => {
+      const { watched, posted, written, flush } = harness();
+
+      for (let index = 0; index < 10; index += 1) {
+        watched.error({ event, error: connectionError('ECONNRESET') }, 'failed');
+      }
+      await flush();
+
+      expect(posted).toEqual([]);
+      expect(written).toHaveLength(10);
+    },
+  );
+
+  it('still counts a failure of a request that is not a connection error as Server errors', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 3; index += 1) {
+      watched.error({ event: 'request.failed', error: describeError(new Error('boom')) }, 'failed');
+    }
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Server errors']);
+  });
+
+  it('names the route template of a failed request and never its real path', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 3; index += 1) {
+      watched.error(
+        {
+          event: 'request.failed',
+          routePath: '/entries/[id]',
+          path: '/entries/abc?memo=secret',
+          error: describeError(new Error('secret memo')),
+        },
+        'failed',
+      );
+    }
+    await flush();
+
+    const fields = posted[0]?.body.embeds[0]?.fields;
+    expect(fields).toContainEqual({ name: 'Route', value: '`/entries/[id]`' });
+    const text = JSON.stringify(posted[0]?.body);
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain('entries/abc');
   });
 
   it('suppresses the event for an hour after sending and reports how many were suppressed', async () => {

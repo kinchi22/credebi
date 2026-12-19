@@ -45,6 +45,9 @@ const SHA = /^[0-9a-f]{40}$/;
 const DEPLOYMENT = /^https:\/\/[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
 const ENVIRONMENT = /^[a-z][a-z0-9-]{0,29}$/;
 const LOG_EVENT = /^[a-z][a-z0-9_]{0,39}(?:\.[a-z][a-z0-9_]{0,39}){0,3}$/;
+const ROUTE_SEGMENT = String.raw`(?:[A-Za-z0-9_.()@-]+|\[{1,2}(?:\.{3})?[A-Za-z0-9_-]+\]{1,2})`;
+const ROUTE = new RegExp(`^(?:/|(?:/${ROUTE_SEGMENT})+)$`);
+const MAX_ROUTE_LENGTH = 100;
 const ERROR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const ERROR_CODE = /^[A-Za-z0-9_]{1,20}$/;
 
@@ -81,6 +84,10 @@ export function buildMessage({ event, count, suppressed, at, source, log }: Mess
   const logEvent = log?.event;
   if (logEvent !== undefined && LOG_EVENT.test(logEvent)) {
     fields.push({ name: 'Log event', value: `\`${logEvent}\`` });
+  }
+  const route = log?.routePath;
+  if (route !== undefined && route.length <= MAX_ROUTE_LENGTH && ROUTE.test(route)) {
+    fields.push({ name: 'Route', value: `\`${route}\`` });
   }
   const error = log?.error;
   const described = error === undefined ? undefined : errorValue(error);

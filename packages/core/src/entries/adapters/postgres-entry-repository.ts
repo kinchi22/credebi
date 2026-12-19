@@ -165,6 +165,15 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     return entry;
   };
 
+  const storedInvalid = (
+    event: string,
+    ids: { readonly accountId?: string; readonly entryId?: string },
+    message: string,
+  ): Err<DomainError> => {
+    logger.error({ event, ...ids }, 'A stored record breaks a rule, so the read did not answer.');
+    return unavailable(message);
+  };
+
   const readEntries = async (
     matching: SQL | undefined,
     order: readonly SQL[],
@@ -442,7 +451,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         const side = sideSchema.safeParse(row.side);
         const amount = money(Number(row.amount));
         if (!side.success || !amount.ok) {
-          return unavailable(`Account ${account} sums to no valid amount on a valid side.`);
+          return storedInvalid('entries.stored_totals_invalid', { accountId: account }, `Account ${account} sums to no valid amount on a valid side.`);
         }
         const held = totals.get(account) ?? { account, debit: MONEY_ZERO, credit: MONEY_ZERO };
         totals.set(account, { ...held, [side.data]: amount.value });
@@ -501,7 +510,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         const side = sideSchema.safeParse(row.side);
         const amount = money(Number(row.amount));
         if (!side.success || !amount.ok) {
-          return unavailable(`Account ${account} sums to no valid amount on a valid side in a month.`);
+          return storedInvalid('entries.stored_monthly_totals_invalid', { accountId: account }, `Account ${account} sums to no valid amount on a valid side in a month.`);
         }
         if (row.month === null) {
           const held = opening.get(account) ?? { account, debit: MONEY_ZERO, credit: MONEY_ZERO };
@@ -565,7 +574,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         const side = sideSchema.safeParse(line.side);
         const amount = money(line.amount);
         if (!side.success || !amount.ok) {
-          return unavailable(`Stored entry ${line.entryId} has a line with no valid side or amount.`);
+          return storedInvalid('entries.stored_title_line_invalid', { entryId: line.entryId }, `Stored entry ${line.entryId} has a line with no valid side or amount.`);
         }
         const lines = linesByEntry.get(line.entryId) ?? [];
         lines.push({ account: line.accountId as AccountId, side: side.data, amount: amount.value });
