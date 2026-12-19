@@ -333,6 +333,7 @@ describe('the wrapped Logger', () => {
     expect(posted).toHaveLength(1);
     const failure = written.find(({ fields }) => fields.event === 'operational_events.delivery_failed');
     expect(failure?.fields['error']).toEqual({ name: 'Error', message: 'Discord answered 429.' });
+    expect(failure?.message).toBe('An Operational event could not be sent to Discord.');
   });
 
   it('logs a delivery that fails to connect and never throws to the caller', async () => {
