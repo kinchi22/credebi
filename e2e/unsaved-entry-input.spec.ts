@@ -56,9 +56,13 @@ import { setEntryFormMode, type EntryFormMode } from './settings';
 import { menu, sidebar } from './sidebar';
 import { PHONE } from './viewport';
 
-const NEW_ENTRY_SENTENCE = 'Your new entry has not been added and will be lost.';
+const NEW_ENTRY_MESSAGE = 'You have an unsaved entry. Leaving this page will discard it.';
 
-const CHANGED_ENTRY_SENTENCE = 'Your changes to this entry have not been saved and will be lost.';
+const CHANGED_ENTRY_MESSAGE =
+  'Your changes to this entry have not been saved. If you continue, they will be lost.';
+
+const BOTH_MESSAGE =
+  'You have unsaved changes to an existing entry and an unfinished new entry. Leaving this page will discard both.';
 
 const ENTRIES_PATH = '/entries';
 
@@ -129,10 +133,15 @@ async function expectSignedOut(page: Page): Promise<void> {
   await expect.poll(() => hasSession(page)).toBe(false);
 }
 
-async function expectSentenceOnce(dialog: Locator, sentence: string): Promise<void> {
-  await expect(dialog).toContainText(sentence);
+async function expectBothMessageAlone(
+  dialog: Locator,
+  messages: { readonly both: string; readonly fresh: string; readonly changed: string },
+): Promise<void> {
+  await expect(dialog).toContainText(messages.both);
   const text = await dialog.innerText();
-  expect(text.split(sentence).length - 1, `"${sentence}" is named once`).toBe(1);
+  expect(text.split(messages.both).length - 1, `"${messages.both}" is shown once`).toBe(1);
+  await expect(dialog).not.toContainText(messages.fresh);
+  await expect(dialog).not.toContainText(messages.changed);
 }
 
 type Leaver = {
@@ -251,14 +260,14 @@ async function leaveWithInput(
 
 for (const leaver of LEAVERS) {
   test.describe(`leaving by ${leaver.name} with unsaved input`, () => {
-    test('opens Discard changes naming the new entry and does not leave the Entries page', async ({ page }) => {
+    test('opens Discard unsaved changes? naming the new entry and does not leave the Entries page', async ({ page }) => {
       const { form, seed } = await openBooks(page);
 
       await leaveWithInput(page, leaver, form, seed);
 
       const dialog = discardDialog(page);
-      await expect(dialog).toContainText(NEW_ENTRY_SENTENCE);
-      await expect(dialog).not.toContainText(CHANGED_ENTRY_SENTENCE);
+      await expect(dialog).toContainText(NEW_ENTRY_MESSAGE);
+      await expect(dialog).not.toContainText(CHANGED_ENTRY_MESSAGE);
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await expect(page).toHaveURL(ENTRIES_URL);
       expect(await hasSession(page)).toBe(true);
@@ -304,7 +313,7 @@ test.describe('leaving from the Sidebar drawer at 390px with unsaved input', () 
 
       await expect(sidebar(page)).toBeHidden();
       await expect(page).toHaveURL(ENTRIES_URL);
-      await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
+      await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
     });
 
     test(`goes on when Discard is chosen after ${leaver.name} from the drawer`, async ({ page }) => {
@@ -416,7 +425,7 @@ test.describe('the Settings link the form offers when no Account is active', () 
 
     await page.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true }).click();
 
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 });
@@ -487,7 +496,7 @@ for (const input of UNSAVED_INPUTS) {
     await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 }
@@ -579,7 +588,7 @@ test.describe('a link that does not leave the page', () => {
     await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await keepEditingButton(page).click();
     await expect(page).toHaveURL(ENTRIES_URL);
@@ -623,15 +632,15 @@ async function settingsLinkInEdit(dialog: Locator): Promise<Locator> {
 }
 
 test.describe('the Settings link inside Edit entry', () => {
-  test('asks on the same rule with the existing sentence alone and does not leave', async ({ page }) => {
+  test('asks on the same rule with the existing entry message alone and does not leave', async ({ page }) => {
     const { memo } = await openWalletEdit(page);
     const dialog = await changeWalletEdit(page, memo);
 
     await (await settingsLinkInEdit(dialog)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_MESSAGE);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
@@ -684,6 +693,7 @@ type Wording = {
   readonly explanation: string;
   readonly fresh: string;
   readonly changed: string;
+  readonly both: string;
 };
 
 const WORDING: Readonly<Record<Language, Wording>> = {
@@ -691,43 +701,46 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     form: 'New entry',
     memo: 'Memo',
     date: 'Date',
-    dialog: 'Discard changes',
+    dialog: 'Discard unsaved changes?',
     keep: 'Keep editing',
     discard: 'Discard',
     edit: 'Edit',
     editTitle: 'Edit entry',
     tip: `About ${NOT_ACTIVE_ON_THIS_DAY}`,
     explanation: twoLineNotActiveExplanation(WALLET),
-    fresh: NEW_ENTRY_SENTENCE,
-    changed: CHANGED_ENTRY_SENTENCE,
+    fresh: NEW_ENTRY_MESSAGE,
+    changed: CHANGED_ENTRY_MESSAGE,
+    both: BOTH_MESSAGE,
   },
   ko: {
     form: '\uC0C8 \uAC70\uB798',
     memo: '\uBA54\uBAA8',
     date: '\uB0A0\uC9DC',
-    dialog: '\uBCC0\uACBD \uB0B4\uC6A9 \uBC84\uB9AC\uAE30',
-    keep: '\uACC4\uC18D \uC218\uC815',
+    dialog: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
+    keep: '\uACC4\uC18D \uC791\uC131',
     discard: '\uBC84\uB9AC\uAE30',
     edit: '\uC218\uC815',
     editTitle: '\uAC70\uB798 \uC218\uC815',
     tip: '\uC774 \uB0A0\uC9DC\uC5D0 \uD65C\uC131\uD654\uB418\uC9C0 \uC54A\uC740 \uACC4\uC815 \uC124\uBA85',
     explanation: `${WALLET}\uC740(\uB294) \uC0AC\uC6A9 \uAE30\uAC04 \uC548\uC5D0\uC11C\uB9CC \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uB0A0\uC9DC\uB97C \uBC14\uAFB8\uAC70\uB098, \uB2E4\uB978 \uACC4\uC815\uC744 \uACE0\uB974\uAC70\uB098, \uC124\uC815\uC5D0\uC11C \uAE30\uAC04\uC744 \uBC14\uAFB8\uC138\uC694.`,
-    fresh: '\uC0C8 \uAC70\uB798\uB97C \uC544\uC9C1 \uCD94\uAC00\uD558\uC9C0 \uC54A\uC558\uC73C\uBA70, \uBC84\uB9AC\uBA74 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
-    changed: '\uC774 \uAC70\uB798\uC758 \uBCC0\uACBD \uB0B4\uC6A9\uC744 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC73C\uBA70, \uBC84\uB9AC\uBA74 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
+    fresh: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uAC70\uB798\uAC00 \uC788\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uB5A0\uB098\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
+    changed: '\uAC70\uB798\uC758 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
+    both: '\uC218\uC815 \uC911\uC778 \uAC70\uB798\uC640 \uC0C8\uB85C \uC791\uC131 \uC911\uC778 \uAC70\uB798\uAC00 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uB5A0\uB098\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uBAA8\uB450 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
   },
   ja: {
     form: '\u4ED5\u8A33\u5165\u529B',
     memo: '\u30E1\u30E2',
     date: '\u65E5\u4ED8',
-    dialog: '\u5909\u66F4\u3092\u7834\u68C4',
-    keep: '\u7DE8\u96C6\u3092\u7D9A\u3051\u308B',
+    dialog: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
+    keep: '\u5165\u529B\u3092\u7D9A\u3051\u308B',
     discard: '\u7834\u68C4',
     edit: '\u7DE8\u96C6',
     editTitle: '\u4ED5\u8A33\u3092\u7DE8\u96C6',
     tip: '\u3053\u306E\u65E5\u306B\u6709\u52B9\u3067\u306F\u306A\u3044\u52D8\u5B9A\u79D1\u76EE\u306B\u3064\u3044\u3066',
     explanation: `${WALLET}\u306F\u4F7F\u7528\u671F\u9593\u5185\u3067\u306E\u307F\u4F7F\u3048\u307E\u3059\u3002\u65E5\u4ED8\u3092\u5909\u3048\u308B\u304B\u3001\u5225\u306E\u52D8\u5B9A\u79D1\u76EE\u3092\u9078\u3076\u304B\u3001\u8A2D\u5B9A\u3067\u671F\u9593\u3092\u5909\u66F4\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
-    fresh: '\u65B0\u3057\u3044\u4ED5\u8A33\u306F\u307E\u3060\u8FFD\u52A0\u3055\u308C\u3066\u304A\u3089\u305A\u3001\u5931\u308F\u308C\u307E\u3059\u3002',
-    changed: '\u3053\u306E\u4ED5\u8A33\u3078\u306E\u5909\u66F4\u306F\u4FDD\u5B58\u3055\u308C\u3066\u304A\u3089\u305A\u3001\u5931\u308F\u308C\u307E\u3059\u3002',
+    fresh: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u4ED5\u8A33\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u30DA\u30FC\u30B8\u3092\u96E2\u308C\u308B\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
+    changed: '\u4ED5\u8A33\u306E\u5909\u66F4\u5185\u5BB9\u304C\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5909\u66F4\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
+    both: '\u7DE8\u96C6\u4E2D\u306E\u4ED5\u8A33\u3068\u65B0\u3057\u304F\u5165\u529B\u4E2D\u306E\u4ED5\u8A33\u304C\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u30DA\u30FC\u30B8\u3092\u96E2\u308C\u308B\u3068\u3001\u4E21\u65B9\u306E\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
   },
 };
 
@@ -780,7 +793,7 @@ for (const language of LANGUAGES) {
       await expect(page).toHaveURL(ENTRIES_URL);
     });
 
-    test('names each sentence once when the form and Edit entry both hold unsaved input', async ({ page }) => {
+    test('shows the one message for both when the form and Edit entry hold unsaved input', async ({ page }) => {
       const { memo } = await openBooksIn(page, language);
       const form = page.getByRole('form', { name: wording.form, exact: true });
       await form.getByLabel(wording.memo, { exact: true }).fill(TYPED_MEMO);
@@ -794,8 +807,7 @@ for (const language of LANGUAGES) {
 
       await expect(dialog(page)).toBeVisible();
       await expect(page.getByRole('dialog', { name: wording.dialog, exact: true })).toHaveCount(1);
-      await expectSentenceOnce(dialog(page), wording.fresh);
-      await expectSentenceOnce(dialog(page), wording.changed);
+      await expectBothMessageAlone(dialog(page), wording);
       await expect(page).toHaveURL(ENTRIES_URL);
 
       await dialog(page).getByRole('button', { name: wording.discard, exact: true }).click();
@@ -806,15 +818,18 @@ for (const language of LANGUAGES) {
   });
 }
 
-test('names each sentence once, and returns to both inputs after Keep editing', async ({ page }) => {
+test('shows the one message for both, and returns to both inputs after Keep editing', async ({ page }) => {
   const { form, memo } = await openWalletEdit(page);
   await typeMemo(form);
   const dialog = await changeWalletEdit(page, memo);
   await (await settingsLinkInEdit(dialog)).click();
 
   await expect(discardDialog(page)).toHaveCount(1);
-  await expectSentenceOnce(discardDialog(page), NEW_ENTRY_SENTENCE);
-  await expectSentenceOnce(discardDialog(page), CHANGED_ENTRY_SENTENCE);
+  await expectBothMessageAlone(discardDialog(page), {
+    both: BOTH_MESSAGE,
+    fresh: NEW_ENTRY_MESSAGE,
+    changed: CHANGED_ENTRY_MESSAGE,
+  });
 
   await keepEditing(dialog, memoField(dialog), `${memo} ${EDITED_MEMO}`);
 
@@ -1137,7 +1152,7 @@ test.describe('leaving while a save is in flight', () => {
     await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
     await expect(page).toHaveURL(ENTRIES_URL);
 
     saving.release();
@@ -1170,7 +1185,7 @@ test.describe('leaving while a save is in flight', () => {
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
-  test('keeps the question naming only the Edit entry sentence once the entry form is added while Edit entry holds a change', async ({ page }) => {
+  test('keeps the question with only the Edit entry message once the entry form is added while Edit entry holds a change', async ({ page }) => {
     const { form, memo } = await openWalletEdit(page);
     const added = memoOf('Added');
     const saving = await holdServerActions(page, ENTRIES_PATH);
@@ -1179,15 +1194,18 @@ test.describe('leaving while a save is in flight', () => {
     const dialog = await openEditEntry(listedEntry(page, memo));
     await dateField(dialog).fill(WALLET_ENDED);
     await (await settingsLinkInEdit(dialog)).click();
-    await expectSentenceOnce(discardDialog(page), NEW_ENTRY_SENTENCE);
-    await expectSentenceOnce(discardDialog(page), CHANGED_ENTRY_SENTENCE);
+    await expectBothMessageAlone(discardDialog(page), {
+      both: BOTH_MESSAGE,
+      fresh: NEW_ENTRY_MESSAGE,
+      changed: CHANGED_ENTRY_MESSAGE,
+    });
 
     saving.release();
 
     await expect(listedEntry(page, added)).toHaveCount(1);
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_MESSAGE);
     await expect(page).toHaveURL(ENTRIES_URL);
 
     await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
@@ -1209,7 +1227,7 @@ test.describe('leaving while a save is in flight', () => {
     await submit(dialog, 'Save');
     await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
     await dialog.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true }).click();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_MESSAGE);
 
     saving.release();
 

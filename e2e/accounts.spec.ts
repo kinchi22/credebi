@@ -37,12 +37,16 @@ import {
 } from './accounts';
 import { shownDay } from './day-input';
 import {
+  CHANGED_ACCOUNT_MESSAGE,
+  CHANGED_GROUP_MESSAGE,
   clickScrim,
   closeDialog,
   closeDiscarding,
   discardChanges,
   discardDialog,
   keepEditing,
+  NEW_ACCOUNT_MESSAGE,
+  NEW_GROUP_MESSAGE,
   selectByDraggingOntoScrim,
 } from './dialog';
 import {
@@ -405,13 +409,14 @@ type AccountDialog = {
   readonly title: string;
   readonly open: (page: Page) => Promise<Locator>;
   readonly savedName: string;
+  readonly message: string;
 };
 
 const ACCOUNT_DIALOGS: readonly AccountDialog[] = [
-  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '' },
-  { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash' },
-  { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '' },
-  { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank' },
+  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', message: NEW_ACCOUNT_MESSAGE },
+  { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', message: CHANGED_ACCOUNT_MESSAGE },
+  { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', message: NEW_GROUP_MESSAGE },
+  { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', message: CHANGED_GROUP_MESSAGE },
 ];
 
 test('closes Add account, Edit account, Add group and Edit group at once by Close, Escape or a click on the scrim when nothing was changed, and gives them no Cancel', async ({ page }) => {
@@ -438,18 +443,19 @@ test('closes Add account, Edit account, Add group and Edit group at once by Clos
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Bank']);
 });
 
-test('asks Discard changes when Add account, Edit account, Add group or Edit group is closed with a change, keeps the input on Keep editing, and saves nothing on Discard', async ({ page }) => {
+test('asks Discard unsaved changes? when Add account, Edit account, Add group or Edit group is closed with a change, keeps the input on Keep editing, and saves nothing on Discard', async ({ page }) => {
   test.slow();
   await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
   await showSettings(page);
 
-  for (const { title, open } of ACCOUNT_DIALOGS) {
+  for (const { title, open, message } of ACCOUNT_DIALOGS) {
     const draft = `Draft ${title}`;
     const dialog = await open(page);
     await nameField(dialog).fill(draft);
 
     await closeDialog(dialog);
+    await expect(discardDialog(page), title).toContainText(message);
     await keepEditing(dialog, nameField(dialog), draft);
 
     await clickScrim(page);
