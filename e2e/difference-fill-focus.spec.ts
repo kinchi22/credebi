@@ -4,7 +4,6 @@ import { fillButton, LARGEST_AMOUNT } from './difference-fill';
 import {
   accountTick,
   addLine,
-  addLineOnPhone,
   amountShown,
   lineAmount,
   openAccountSheet,
@@ -99,13 +98,23 @@ test.describe('on a touch phone', () => {
   test('fills the amount on a tap without focusing it or scrolling the page', { tag: '@webkit' }, async ({ page }) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     const form = await openEntryForm(page, 'Multi-line mode');
+    const debitAccounts = ['Food', 'Transportation', 'Other living expenses'] as const;
+    const creditAccounts = ['Cash', 'Bank deposits', 'Credit card payable', 'Opening balance equity', 'Salary'] as const;
     const debitSheet = await openAccountSheet(form, 'Debit');
-    await accountTick(debitSheet, 'Debit', 'Food').check();
+    for (const account of debitAccounts) {
+      await accountTick(debitSheet, 'Debit', account).check();
+    }
     await pressDone(debitSheet);
-    await addLineOnPhone(form, { side: 'Debit', account: 'Transportation', amount: '100' });
-    await addLineOnPhone(form, { side: 'Debit', account: 'Other living expenses', amount: '100' });
-    for (const account of ['Cash', 'Bank deposits', 'Credit card payable', 'Opening balance equity', 'Salary'] as const) {
-      await addLineOnPhone(form, { side: 'Credit', account, amount: '100' });
+    const creditSheet = await openAccountSheet(form, 'Credit');
+    for (const account of creditAccounts) {
+      await accountTick(creditSheet, 'Credit', account).check();
+    }
+    await pressDone(creditSheet);
+    for (const account of debitAccounts.slice(1)) {
+      await lineAmount(form, 'Debit', account).fill('100');
+    }
+    for (const account of creditAccounts) {
+      await lineAmount(form, 'Credit', account).fill('100');
     }
     const filled = lineAmount(form, 'Debit', 'Food');
     await expect(filled).toHaveValue('');
