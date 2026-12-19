@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { describeError, type LogFields, type Logger } from '@repo/core';
 import { createDiscordWebhook, createTally } from '@repo/core/operational-events';
 import { watchedLogger } from './watched-logger';
@@ -427,5 +427,39 @@ describe('watchedLogger when sending is off', () => {
     });
 
     expect(logger).toBe(inner);
+  });
+});
+
+describe('watchedLogger defaults', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shares its counts between instances and stamps the current time', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2031-05-06T07:08:09.000Z'));
+    const posted: unknown[] = [];
+    const tasks: (() => Promise<void>)[] = [];
+    const options = {
+      delivery: (message: unknown) => {
+        posted.push(message);
+        return Promise.resolve();
+      },
+      deployment: { id: null, commit: null, url: null },
+      schedule: (task: () => Promise<void>) => {
+        tasks.push(task);
+      },
+    };
+    const failure = { event: 'health.probe_unreachable' };
+    const first = watchedLogger({ error: () => undefined }, options);
+    const second = watchedLogger({ error: () => undefined }, options);
+
+    first.error(failure, 'down');
+    second.error(failure, 'down');
+    first.error(failure, 'down');
+    for (const task of tasks) await task();
+
+    expect(posted).toHaveLength(1);
+    expect(JSON.stringify(posted[0])).toContain('2031-05-06T07:08:09.000Z');
   });
 });

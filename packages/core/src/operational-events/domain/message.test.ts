@@ -76,4 +76,99 @@ describe('buildMessage', () => {
 
     expect(embeds[0].fields).toContainEqual({ name: 'Error', value: '`Error`' });
   });
+
+  const SOURCE = { environment: 'production', commit: null, deploymentUrl: null };
+  const named = (fields: readonly { name: string; value: string }[], name: string) =>
+    fields.find((field) => field.name === name)?.value;
+
+  it.each([
+    ['production', true],
+    ['p', true],
+    ['preview-2', true],
+    ['a'.repeat(30), true],
+    ['a'.repeat(31), false],
+    ['Production', false],
+    ['1abc', false],
+    ['-abc', false],
+    [' production', false],
+    ['production ', false],
+    ['prod_uction', false],
+    ['', false],
+  ])('treats the environment %j as allowed: %s', (environment, allowed) => {
+    const { embeds } = buildMessage({ ...base, source: { ...SOURCE, environment } });
+
+    expect(named(embeds[0].fields, 'Environment')).toBe(allowed ? environment : undefined);
+  });
+
+  it.each([
+    ['https://credebi-abc.vercel.app', true],
+    ['https://a', true],
+    ['https://a.b-c.d', true],
+    [`https://${'a'.repeat(253)}`, true],
+    [`https://${'a'.repeat(254)}`, false],
+    ['http://credebi.vercel.app', false],
+    ['xhttps://credebi.vercel.app', false],
+    ['https://credebi.vercel.app/', false],
+    ['https://credebi.vercel.app ', false],
+    ['https://-credebi.vercel.app', false],
+    ['https://credebi.vercel.app-', false],
+    ['https://Credebi.vercel.app', false],
+    ['https://', false],
+  ])('treats the deployment link %j as allowed: %s', (deploymentUrl, allowed) => {
+    const { embeds } = buildMessage({ ...base, source: { ...SOURCE, deploymentUrl } });
+
+    expect(named(embeds[0].fields, 'Deployment')).toBe(
+      allowed ? `[Deployment](${deploymentUrl})` : undefined,
+    );
+  });
+
+  it.each([
+    ['a', true],
+    ['entries.search_failed', true],
+    ['a.b.c.d', true],
+    ['a_1.b_2', true],
+    ['a'.repeat(40), true],
+    ['a'.repeat(41), false],
+    [`a.${'b'.repeat(41)}`, false],
+    ['a.b.c.d.e', false],
+    ['A.b', false],
+    ['a.B', false],
+    ['1a', false],
+    ['a.1b', false],
+    ['a b', false],
+    ['a.', false],
+    ['.a', false],
+    ['xa/b', false],
+    ['a/b', false],
+    ['', false],
+  ])('treats the log event %j as allowed: %s', (event, allowed) => {
+    const { embeds } = buildMessage({ ...base, source: SOURCE, log: { event } });
+
+    expect(named(embeds[0].fields, 'Log event')).toBe(allowed ? `\`${event}\`` : undefined);
+  });
+
+  it.each([
+    ['Error', 'ECONNREFUSED', '`Error` `ECONNREFUSED`'],
+    ['Error', undefined, '`Error`'],
+    ['E', 'a', '`E` `a`'],
+    ['A'.repeat(40), '_'.repeat(20), `\`${'A'.repeat(40)}\` \`${'_'.repeat(20)}\``],
+    ['A'.repeat(41), 'X', undefined],
+    ['Error', 'X'.repeat(21), '`Error`'],
+    ['Error', '', '`Error`'],
+    ['1Error', 'X', undefined],
+    ['_Error', 'X', undefined],
+    ['my error', 'X', undefined],
+    ['Error ', 'X', undefined],
+    ['Error', 'a-b', '`Error`'],
+    ['Error', ' X', '`Error`'],
+    ['Error', 'X ', '`Error`'],
+  ])('describes the error %j with the code %j as %j', (name, code, value) => {
+    const error = describeError(
+      Object.assign(new Error('m'), { name, ...(code === undefined ? {} : { code }) }),
+    );
+
+    const { embeds } = buildMessage({ ...base, source: SOURCE, log: { event: 'a.b', error } });
+
+    expect(named(embeds[0].fields, 'Error')).toBe(value);
+  });
 });

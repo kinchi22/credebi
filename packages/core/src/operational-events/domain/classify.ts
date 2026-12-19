@@ -31,7 +31,6 @@ function isConnectionCode(code: string): boolean {
 
 export function classify(line: LogLine): OperationalEventName | undefined {
   if (line.event === FAILED_HEALTH_PROBE) return 'Database unreachable';
-  const code = line.error?.code;
-  if (code !== undefined && isConnectionCode(code)) return 'Database unreachable';
+  if (isConnectionCode(line.error?.code ?? '')) return 'Database unreachable';
   return undefined;
 }

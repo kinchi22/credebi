@@ -49,8 +49,7 @@ const ERROR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const ERROR_CODE = /^[A-Za-z0-9_]{1,20}$/;
 
 function minutesOf(windowMs: number): string {
-  const minutes = windowMs / 60_000;
-  return `${String(minutes)} minute${minutes === 1 ? '' : 's'}`;
+  return `${String(windowMs / 60_000)} minutes`;
 }
 
 function shortCommit(commit: string | null): string | undefined {
@@ -87,8 +86,9 @@ export function buildMessage({ event, count, suppressed, at, source, log }: Mess
   const described = error === undefined ? undefined : errorValue(error);
   if (described !== undefined) fields.push({ name: 'Error', value: described });
   fields.push({ name: 'Logs', value: RETENTION_NOTE });
-  if (source.deploymentUrl !== null && DEPLOYMENT.test(source.deploymentUrl)) {
-    fields.push({ name: 'Deployment', value: `[Deployment](${source.deploymentUrl})` });
+  const deployment = source.deploymentUrl ?? '';
+  if (DEPLOYMENT.test(deployment)) {
+    fields.push({ name: 'Deployment', value: `[Deployment](${deployment})` });
   }
   return {
     embeds: [

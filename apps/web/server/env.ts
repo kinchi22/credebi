@@ -43,10 +43,9 @@ const DISCORD_WEBHOOK_PATH = '/api/webhooks/';
 export function parseAlertsWebhook(record: Record<string, string | undefined>): string | null {
   if (record['VERCEL_ENV'] !== 'production') return null;
   const value = optional(record, 'DISCORD_ALERTS_WEBHOOK_URL');
-  if (value === null) return null;
   let url: URL;
   try {
-    url = new URL(value);
+    url = new URL(value ?? '');
   } catch {
     return null;
   }

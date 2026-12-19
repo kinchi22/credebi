@@ -22,7 +22,11 @@ export function createTally(): Tally {
   return {
     record: (event, at) => {
       const { threshold, windowMs } = CATALOG[event];
-      const state = states.get(event) ?? { hits: [], suppressedUntil: 0, suppressed: 0 };
+      const state = states.get(event) ?? {
+        hits: new Array<number>(),
+        suppressedUntil: 0,
+        suppressed: 0,
+      };
       states.set(event, state);
 
       state.hits = [...state.hits.filter((hit) => at - hit < windowMs), at];
@@ -34,7 +38,7 @@ export function createTally(): Tally {
       if (state.hits.length < threshold) return undefined;
 
       const occurrence = { event, count: state.hits.length, suppressed: state.suppressed };
-      state.hits = [];
+      state.hits.length = 0;
       state.suppressed = 0;
       state.suppressedUntil = at + SUPPRESSION_MS;
       return occurrence;
