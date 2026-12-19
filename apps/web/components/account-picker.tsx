@@ -29,7 +29,7 @@ import {
   type Run,
 } from './chart-tree';
 import { CloseButton } from './close-button';
-import { SheetBar, SheetPanels, SheetTabs } from './sheet';
+import { SheetBar, SheetPanels, SheetTabs, useSheetTabs } from './sheet';
 import { SIDES } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { SIDE_ORDER } from './side-order';
@@ -535,8 +535,7 @@ function AccountColumns({
   const [shown, setShown] = useState<Side>('debit');
   const [query, setQuery] = useState('');
   const matches = nameContains(query);
-  const tabId = (side: Side): string => `${id}-${side}-tab`;
-  const panelId = (side: Side): string => `${id}-${side}-panel`;
+  const tabs = useSheetTabs({ tabs: SIDES, shown, onShow: setShown, idBase: id });
   const hasAccount = (side: Side): boolean =>
     accountsIn(chart).some((account) => isChosen(side, account.id));
 
@@ -563,28 +562,19 @@ function AccountColumns({
       </div>
       <div className="split:hidden">
         <SheetTabs
-          tabs={SIDES}
-          shown={shown}
-          onShow={setShown}
-          tabId={tabId}
-          panelId={panelId}
+          {...tabs.strip}
           label={(side) => t(`sides.${side}`)}
           shownTone={sideTone}
         />
       </div>
       <SheetPanels
-        tabs={SIDES}
-        shown={shown}
-        onShow={setShown}
-        tabId={tabId}
+        {...tabs.area}
         className="grid split:grid-cols-2"
       >
         {SIDES.map((side, index) => (
           <div
             key={side}
-            id={panelId(side)}
-            role="tabpanel"
-            aria-labelledby={tabId(side)}
+            {...tabs.panel(side)}
             className={`min-w-0 ${shown === side ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
           >
             <SideChoices
@@ -619,8 +609,7 @@ function AccountSheetDialog({
   sheet,
 }: AccountPickerProps): ReactNode {
   const t = useTranslations();
-  const tabId = (side: Side): string => `${sheet.id}-${side}-tab`;
-  const panelId = (side: Side): string => `${sheet.id}-${side}-panel`;
+  const tabs = useSheetTabs({ tabs: SIDES, shown: sheet.side, onShow: sheet.setSide, idBase: sheet.id });
   const titleId = `${sheet.id}-title`;
   const matches = nameContains(sheet.query);
   const hasAccount = (side: Side): boolean =>
@@ -658,29 +647,20 @@ function AccountSheetDialog({
           )}
         </SheetBar>
         <SheetTabs
-          tabs={SIDES}
-          shown={sheet.side}
-          onShow={sheet.setSide}
-          tabId={tabId}
-          panelId={panelId}
+          {...tabs.strip}
           label={(side) => t(`sides.${side}`)}
         />
         <div className="shrink-0 border-b border-border bg-surface px-4 py-3">
           <FindAnAccount query={sheet.query} setQuery={sheet.setQuery} className={CONTROL} />
         </div>
         <SheetPanels
-          tabs={SIDES}
-          shown={sheet.side}
-          onShow={sheet.setSide}
-          tabId={tabId}
+          {...tabs.area}
           className={`min-h-0 grow overflow-y-auto ${typeClasses['body-dense']}`}
         >
           {SIDES.map((side) => (
             <div
               key={side}
-              id={panelId(side)}
-              role="tabpanel"
-              aria-labelledby={tabId(side)}
+              {...tabs.panel(side)}
               className={sheet.side === side ? 'block' : 'hidden'}
             >
               <SideChoices

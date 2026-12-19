@@ -4,13 +4,62 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ACROSS_STEPS } from './roving-focus';
 import { slideFrom, swipeTarget, type SwipePoint } from './sheet-swipe';
+import { panelIdOf, tabIdOf } from './sheet-tab-ids';
 
-export type SheetTabsProps<Tab extends string> = {
+type SheetTabsIdentity<Tab extends string> = {
   readonly tabs: readonly Tab[];
   readonly shown: Tab;
   readonly onShow: (tab: Tab) => void;
   readonly tabId: (tab: Tab) => string;
   readonly panelId: (tab: Tab) => string;
+};
+
+type SheetAreaIdentity<Tab extends string> = Omit<SheetTabsIdentity<Tab>, 'panelId'>;
+
+type SheetPanelProps = {
+  readonly id: string;
+  readonly role: 'tabpanel';
+  readonly 'aria-labelledby': string;
+};
+
+type SheetTabsKit<Tab extends string> = {
+  readonly strip: SheetTabsIdentity<Tab>;
+  readonly area: SheetAreaIdentity<Tab>;
+  readonly panel: (tab: Tab) => SheetPanelProps;
+};
+
+type SheetTabsConfig<Tab extends string> = {
+  readonly tabs: readonly Tab[];
+  readonly shown: Tab;
+  readonly onShow: (tab: Tab) => void;
+  readonly idBase: string;
+};
+
+export function useSheetTabs<Tab extends string>({
+  tabs,
+  shown,
+  onShow,
+  idBase,
+}: SheetTabsConfig<Tab>): SheetTabsKit<Tab> {
+  const identity: SheetTabsIdentity<Tab> = {
+    tabs,
+    shown,
+    onShow,
+    tabId: (tab) => tabIdOf(idBase, tab),
+    panelId: (tab) => panelIdOf(idBase, tab),
+  };
+  return {
+    strip: identity,
+    area: { tabs, shown, onShow, tabId: identity.tabId },
+    panel: (tab) => ({
+      id: identity.panelId(tab),
+      role: 'tabpanel',
+      'aria-labelledby': identity.tabId(tab),
+    }),
+  };
+}
+
+type SheetTabsProps<Tab extends string> = SheetTabsIdentity<Tab> & {
   readonly label: (tab: Tab) => string;
 } & TabsLookProps<Tab>;
 
@@ -121,11 +170,7 @@ type Press = {
   readonly start: SwipePoint;
 };
 
-export type SheetPanelsProps<Tab extends string> = {
-  readonly tabs: readonly Tab[];
-  readonly shown: Tab;
-  readonly onShow: (tab: Tab) => void;
-  readonly tabId: (tab: Tab) => string;
+type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
   readonly className?: string;
   readonly children: ReactNode;
 };
