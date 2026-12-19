@@ -57,6 +57,7 @@ function ghostOf(entry: HTMLElement): HTMLElement {
   }
   const box = entry.getBoundingClientRect();
   const style = getComputedStyle(entry);
+  const edge = (side: 'Top' | 'Right' | 'Bottom' | 'Left'): number => Number.parseFloat(style[`border${side}Width`]);
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   Object.assign(ghost.style, {
@@ -64,10 +65,12 @@ function ghostOf(entry: HTMLElement): HTMLElement {
     top: '0',
     left: '0',
     margin: '0',
-    width: `${String(box.width)}px`,
-    height: `${String(box.height - Number.parseFloat(style.borderTopWidth))}px`,
+    width: `${String(box.width - edge('Left') - edge('Right'))}px`,
+    height: `${String(box.height - edge('Top') - edge('Bottom'))}px`,
     paddingTop: style.paddingTop,
-    borderTopWidth: '0',
+    borderWidth: '0',
+    borderRadius: '0',
+    boxShadow: 'none',
     background: 'transparent',
     pointerEvents: 'none',
   });

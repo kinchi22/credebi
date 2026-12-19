@@ -1,5 +1,4 @@
-export { PANEL, PANEL_FRAME, PANEL_TITLE, Panel, SIGN_IN_CARD } from './panel';
-export type { PanelProps } from './panel';
+export { PANEL, PANEL_FRAME, PANEL_TITLE, SIGN_IN_CARD } from './panel';
 
 
 export { Logo } from './logo';

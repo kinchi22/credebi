@@ -80,7 +80,7 @@ const SIDE_HEADING = `${typeClasses.label} leading-5`;
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const SELECTED_ENTRY =
-  'bg-surface-selected hover:bg-surface-selected-hover before:absolute before:-inset-y-px before:-left-px before:w-1 before:rounded-l-panel before:bg-accent';
+  'bg-surface-selected hover:bg-surface-selected-hover before:absolute before:-inset-y-px before:-left-px before:w-4 before:rounded-l-panel before:bg-accent before:[clip-path:inset(0_0.75rem_0_0)]';
 
 const UNSELECTED_ENTRY = 'hover:bg-surface-hover';
 
@@ -384,20 +384,22 @@ export function EntryList({
       {entries.length === 0 ? (
         <p className={`${PANEL} ${MUTED_TEXT}`}>{t('entryList.empty')}</p>
       ) : (
-        <div role="table" aria-label={t('entryList.title')} className={`@container ${ENTRY_LIST_GAP}`}>
-          {entries.map((entry, index) => (
-            <ListedEntry
-              key={entry.id}
-              entry={entry}
-              headsColumns={index === 0}
-              controls={controls}
-              accountTypes={accountTypes}
-              held={heldOpen?.get(entry.id)}
-              marked={!standIn}
-              accountHref={accountHref}
-              selection={selection}
-            />
-          ))}
+        <div className="@container px-[9px] wide:px-[17px]">
+          <div role="table" aria-label={t('entryList.title')} className={`-mx-[9px] wide:-mx-[17px] ${ENTRY_LIST_GAP}`}>
+            {entries.map((entry, index) => (
+              <ListedEntry
+                key={entry.id}
+                entry={entry}
+                headsColumns={index === 0}
+                controls={controls}
+                accountTypes={accountTypes}
+                held={heldOpen?.get(entry.id)}
+                marked={!standIn}
+                accountHref={accountHref}
+                selection={selection}
+              />
+            ))}
+          </div>
         </div>
       )}
       {footer}
