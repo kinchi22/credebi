@@ -11,6 +11,15 @@ export { moneySchema } from './money';
 
 export { uuidV7Schema } from './id';
 
+export {
+  FIRST_CALENDAR_DAY,
+  LAST_CALENDAR_DAY,
+  calendarDaySchema,
+  calendarMonthSchema,
+  calendarYearSchema,
+  yearText,
+} from './calendar';
+
 export type {
   AuthorizationInput,
   AuthorizationOutcomeOutput,
@@ -164,7 +173,6 @@ export {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendQuerySchema,
   assetsAndLiabilitiesTrendSchema,
-  calendarMonthSchema,
   deleteEntriesInputSchema,
   deleteEntryInputSchema,
   refusedEntriesSchema,

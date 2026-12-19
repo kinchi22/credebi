@@ -1,3 +1,4 @@
+import { calendarYearSchema } from '@repo/contracts';
 import {
   firstDayOfLastMonths,
   lastDayOfNextMonths,
@@ -158,8 +159,6 @@ export type PresetChoice =
   | { readonly kind: 'month'; readonly year: number; readonly month: number }
   | { readonly kind: 'relative'; readonly direction: RelativeDirection; readonly months: number };
 
-const FIRST_YEAR = 1;
-
 const RELATIVE_PRESETS: Readonly<
   Record<PresetGranularity, (today: string) => readonly RelativePreset[]>
 > = {
@@ -191,8 +190,6 @@ export function presetParam(choice: PresetChoice): string {
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
 
-const YEAR_DIGITS = /^[1-9]\d{0,3}$/;
-
 function numberUpTo(text: string | undefined, most: number): number | undefined {
   const value = POSITIVE_INTEGER.test(text ?? '') ? Number(text) : undefined;
   return value !== undefined && value <= most ? value : undefined;
@@ -212,8 +209,8 @@ export function presetChoiceOf(param: string | null | undefined): PresetChoice |
   if (kind === 'relative') {
     return relativeChoiceOf(first, second);
   }
-  const year = YEAR_DIGITS.test(first ?? '') ? Number(first) : undefined;
-  if (year === undefined) {
+  const year = POSITIVE_INTEGER.test(String(first)) ? Number(first) : 0;
+  if (!isYear(year)) {
     return undefined;
   }
   if (kind === 'year') {
@@ -232,7 +229,7 @@ function sameRange(first: DayRange, second: DayRange): boolean {
 }
 
 function isYear(year: number): boolean {
-  return year >= FIRST_YEAR;
+  return calendarYearSchema.safeParse(year).success;
 }
 
 function chosenRelativeRange(

@@ -37,6 +37,7 @@ const localServer: Pick<PlaywrightTestConfig, 'webServer'> =
 
 export default defineConfig({
   testDir: './e2e',
+  captureGitInfo: { diff: false },
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,

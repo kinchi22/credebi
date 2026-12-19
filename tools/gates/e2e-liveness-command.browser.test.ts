@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -86,6 +86,33 @@ describe('the E2E liveness command with Chromium', () => {
 
       expect(run.problems).not.toEqual([]);
       expect(JSON.parse(readFileSync(evidenceFile, 'utf8'))).toMatchObject({ requests: 0 });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('fetches nothing from origin when run as on a pull request', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'e2e-liveness-git-'));
+    const log = path.join(directory, 'git.log');
+    const event = path.join(directory, 'event.json');
+    writeFileSync(path.join(directory, 'git'), `#!/bin/sh\necho "$*" >> '${log}'\nexit 0\n`);
+    chmodSync(path.join(directory, 'git'), 0o755);
+    writeFileSync(
+      event,
+      JSON.stringify({ pull_request: { title: 'title', number: 1, base: { sha: 'abc123' } } }),
+    );
+    vi.stubEnv('E2E_LIVENESS_FIXTURE', 'no-assertions.spec.ts');
+    vi.stubEnv('PATH', `${directory}${path.delimiter}${process.env['PATH'] ?? ''}`);
+    vi.stubEnv('GITHUB_ACTIONS', 'true');
+    vi.stubEnv('GITHUB_EVENT_PATH', event);
+
+    try {
+      const run = await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG);
+
+      expect(run.report).toBeDefined();
+      const commands = existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [];
+      expect(commands.some((command) => command.startsWith('log '))).toBe(true);
+      expect(commands.filter((command) => command.startsWith('fetch'))).toEqual([]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

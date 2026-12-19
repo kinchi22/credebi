@@ -1,0 +1,49 @@
+export type Severity = 'alert';
+
+export type EventDefinition = {
+  readonly severity: Severity;
+  readonly threshold: number;
+  readonly windowMs: number;
+  readonly summary: string;
+};
+
+export const MINUTE_MS = 60_000;
+
+export const CATALOG = {
+  'Database unreachable': {
+    severity: 'alert',
+    threshold: 3,
+    windowMs: 5 * MINUTE_MS,
+    summary: 'The app could not reach its database.',
+  },
+  'Stored data invalid': {
+    severity: 'alert',
+    threshold: 1,
+    windowMs: 5 * MINUTE_MS,
+    summary: 'A stored record broke a rule the app keeps.',
+  },
+  'Server errors': {
+    severity: 'alert',
+    threshold: 3,
+    windowMs: 5 * MINUTE_MS,
+    summary: 'Requests keep failing on the server.',
+  },
+  'Google sign-in unavailable': {
+    severity: 'alert',
+    threshold: 3,
+    windowMs: 5 * MINUTE_MS,
+    summary: 'The app could not reach Google to sign Users in.',
+  },
+  'Message delivery failed': {
+    severity: 'alert',
+    threshold: 1,
+    windowMs: 5 * MINUTE_MS,
+    summary: 'A Message to the owner could not be delivered.',
+  },
+} as const satisfies Record<string, EventDefinition>;
+
+export type OperationalEventName = keyof typeof CATALOG;
+
+export const OPERATIONAL_EVENT_NAMES = Object.keys(CATALOG) as OperationalEventName[];
+
+export const SUPPRESSION_MS = 60 * MINUTE_MS;

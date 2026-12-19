@@ -1,7 +1,7 @@
-import { PANEL, PANEL_BLEED } from '@repo/ui';
+import { PANEL } from '@repo/ui';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
-import { DENSE_FIELD, ENTRY_FORM_FRAME, ENTRY_FORM_HEADING, ENTRY_LIST_ROW } from './control-classes';
+import { DENSE_FIELD, ENTRY_FORM_FRAME, ENTRY_FORM_HEADING, ENTRY_LIST_GAP, ENTRY_CARD, ENTRY_SIDE } from './control-classes';
 import { SkeletonBlock, SkeletonField, SkeletonLine, SkeletonRows, SkeletonSection } from './skeleton';
 
 export function EntriesFormSkeleton(): ReactNode {
@@ -35,7 +35,7 @@ export function EntriesFormSkeleton(): ReactNode {
 
 function EntryRowSkeleton(): ReactNode {
   return (
-    <div className={`${PANEL_BLEED} flex flex-col gap-2 ${ENTRY_LIST_ROW}`}>
+    <div className={`flex flex-col gap-2 ${ENTRY_CARD}`}>
       <div className="flex items-center justify-between gap-3 pb-2">
         <SkeletonLine className="w-2/5" />
         <SkeletonLine className="w-1/5" />
@@ -47,7 +47,11 @@ function EntryRowSkeleton(): ReactNode {
 }
 
 export function EntryRowsSkeleton(): ReactNode {
-  return <SkeletonRows row={EntryRowSkeleton} />;
+  return (
+    <div className={`${ENTRY_LIST_GAP} ${ENTRY_SIDE}`}>
+      <SkeletonRows row={EntryRowSkeleton} />
+    </div>
+  );
 }
 
 export function EntriesListSkeleton(): ReactNode {
@@ -55,7 +59,6 @@ export function EntriesListSkeleton(): ReactNode {
   return (
     <SkeletonSection
       message={t('sectionState.loading', { section: t('entryList.title') })}
-      className={PANEL}
     >
       <EntryRowsSkeleton />
     </SkeletonSection>

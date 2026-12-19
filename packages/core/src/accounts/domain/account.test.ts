@@ -51,6 +51,8 @@ describe('parseDay', () => {
   it('takes a calendar day written as year, month and day', () => {
     expect(parseDay('2000-01-01')).toEqual(ok('2000-01-01'));
     expect(parseDay('2024-02-29')).toEqual(ok('2024-02-29'));
+    expect(parseDay('0001-01-01')).toEqual(ok('0001-01-01'));
+    expect(parseDay('9999-12-31')).toEqual(ok('9999-12-31'));
   });
 
   it.each([
@@ -62,6 +64,8 @@ describe('parseDay', () => {
     '2026-13-01',
     '2026-02-30',
     '2025-02-29',
+    '0000-01-01',
+    '0000-12-31',
   ])('refuses %j as a day', (text) => {
     expect(parseDay(text)).toEqual(err(domainError('INVALID_INPUT', `"${text}" is not a day.`)));
   });
