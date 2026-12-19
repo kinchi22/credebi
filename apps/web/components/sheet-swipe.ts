@@ -43,3 +43,28 @@ export function slideFrom(previousIndex: number, shownIndex: number): SlideSide 
   }
   return shownIndex > previousIndex ? 'right' : 'left';
 }
+
+export type SlideFrame = { readonly transform: string };
+
+export type SlideFrames = {
+  readonly incoming: readonly SlideFrame[];
+  readonly outgoing: readonly SlideFrame[];
+};
+
+const AT_REST: SlideFrame = { transform: 'translateX(0)' };
+
+const offsetBy = (percent: number): SlideFrame => ({ transform: `translateX(${String(percent)}%)` });
+
+export function slideFrames(from: SlideSide): SlideFrames {
+  const towards = from === 'right' ? 100 : -100;
+  return {
+    incoming: [offsetBy(towards), AT_REST],
+    outgoing: [AT_REST, offsetBy(-towards)],
+  };
+}
+
+const HEIGHT_EASES_FROM_PX = 1;
+
+export function heightEases(before: number, after: number): boolean {
+  return Math.abs(after - before) >= HEIGHT_EASES_FROM_PX;
+}
