@@ -26,8 +26,11 @@ describe('classify', () => {
     expect(classify({ event: 'entries.stored_' })).toBe('Server errors');
   });
 
-  it('leaves a request.failed with a Domain failure cause uncounted', () => {
+  it('leaves a line already logged elsewhere uncounted, whatever its error code', () => {
     expect(classify({ event: 'request.failed', alreadyLogged: true })).toBeUndefined();
+    const reset = describeError(Object.assign(new Error('x'), { code: 'ECONNRESET' }));
+    expect(classify({ event: 'request.failed', alreadyLogged: true, error: reset })).toBeUndefined();
+    expect(classify({ event: 'health.probe_unreachable', alreadyLogged: true })).toBeUndefined();
     expect(classify({ event: 'request.failed', alreadyLogged: false })).toBe('Server errors');
   });
 

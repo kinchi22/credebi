@@ -97,23 +97,23 @@ function googleClaims(claims: client.IDToken): GoogleClaims {
 
 const SERVER_ERROR_STATUS = 500;
 
-const NO_ANSWER_CODES: ReadonlySet<string | undefined> = new Set(['OAUTH_TIMEOUT', 'OAUTH_ABORT']);
+const VALIDATION_FAILURES: ReadonlySet<string | undefined> = new Set([
+  'OAUTH_INVALID_RESPONSE',
+  'OAUTH_JWT_CLAIM_COMPARISON_FAILED',
+  'OAUTH_JWT_TIMESTAMP_CHECK_FAILED',
+  'OAUTH_JSON_ATTRIBUTE_COMPARISON_FAILED',
+]);
 
-function failedOnGoogleSide(error: unknown): boolean {
-  if (error instanceof client.ResponseBodyError) {
-    return error.status >= SERVER_ERROR_STATUS;
-  }
+function isRefusal(error: unknown): boolean {
+  if (error instanceof client.AuthorizationResponseError) return true;
+  if (error instanceof client.ResponseBodyError) return error.status < SERVER_ERROR_STATUS;
   if (!(error instanceof client.ClientError)) return false;
-  if (NO_ANSWER_CODES.has(error.code)) return true;
-  return error.cause instanceof Response && error.cause.status >= SERVER_ERROR_STATUS;
+  if (VALIDATION_FAILURES.has(error.code)) return true;
+  return error.cause instanceof Response && error.cause.status < SERVER_ERROR_STATUS;
 }
 
 function refusedOrUnavailable(logger: Logger, error: unknown): Err<DomainError> {
-  const said =
-    error instanceof client.ClientError ||
-    error instanceof client.ResponseBodyError ||
-    error instanceof client.AuthorizationResponseError;
-  if (!said || failedOnGoogleSide(error)) {
+  if (!isRefusal(error)) {
     return unavailable(logger, 'auth.google_exchange_failed', error);
   }
   logger.error(

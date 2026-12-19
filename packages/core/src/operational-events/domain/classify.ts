@@ -53,12 +53,11 @@ function ownEvent(event: string): OperationalEventName | undefined {
 }
 
 export function classify(line: LogLine): OperationalEventName | undefined {
-  if (NOT_COUNTED.has(line.event)) return undefined;
+  if (NOT_COUNTED.has(line.event) || line.alreadyLogged === true) return undefined;
   if (line.event === FAILED_HEALTH_PROBE) return 'Database unreachable';
   const own = ownEvent(line.event);
   if (own !== undefined) return own;
   if (isConnectionCode(line.error?.code ?? '')) return 'Database unreachable';
   if (STORED_DATA_INVALID.test(line.event)) return 'Stored data invalid';
-  if (line.alreadyLogged === true) return undefined;
   return 'Server errors';
 }

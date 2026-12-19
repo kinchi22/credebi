@@ -376,12 +376,16 @@ describe('the wrapped Logger', () => {
     ]);
   });
 
-  it('does not count a request.failed whose cause is a Domain failure an adapter already logged', async () => {
+  it('does not count a request.failed whose error was already logged, even one with a connection code', async () => {
     const { watched, posted, flush } = harness();
 
     for (let index = 0; index < 10; index += 1) {
       watched.error(
         { event: 'request.failed', alreadyLogged: true, error: describeError(new Error('x')) },
+        'failed',
+      );
+      watched.error(
+        { event: 'request.failed', alreadyLogged: true, error: connectionError('ECONNRESET') },
         'failed',
       );
     }

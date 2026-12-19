@@ -22,7 +22,7 @@ let answer: {
   readonly status: number;
 };
 let challenge = '';
-let tokenEndpoint: { readonly kind: 'answers' | 'hangs'; readonly status?: number; readonly body?: string } = {
+let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops'; readonly status?: number; readonly body?: string } = {
   kind: 'answers',
 };
 
@@ -81,6 +81,12 @@ function provider(): Server {
     }
     if (request.url === '/token') {
       if (tokenEndpoint.kind === 'hangs') return;
+      if (tokenEndpoint.kind === 'stalls' || tokenEndpoint.kind === 'drops') {
+        response.writeHead(200, { 'content-type': 'application/json', 'content-length': '1000' });
+        response.write('{"access_token":');
+        if (tokenEndpoint.kind === 'drops') setTimeout(() => request.socket.destroy(), 20);
+        return;
+      }
       if (tokenEndpoint.status !== undefined) {
         response.writeHead(tokenEndpoint.status, {
           'content-type': tokenEndpoint.body?.startsWith('{') ? 'application/json' : 'text/html',
@@ -254,7 +260,11 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
   });
 
-  it('reports a token endpoint that does not answer in time as Google being unavailable', async () => {
+  it.each([
+    ['does not answer in time', { kind: 'hangs' }],
+    ['stalls while its answer is read', { kind: 'stalls' }],
+    ['drops the connection part-way through its answer', { kind: 'drops' }],
+  ] as const)('reports a token endpoint that %s as Google being unavailable', async (_case, reply) => {
     const adapter = createOpenIdGoogleSignIn(
       {
         clientId: CLIENT_ID,
@@ -270,7 +280,7 @@ describe('createOpenIdGoogleSignIn', () => {
     const callbackUrl = new URL(REDIRECT_URI);
     callbackUrl.searchParams.set('code', CODE);
     callbackUrl.searchParams.set('state', begun.value.pending.state);
-    tokenEndpoint = { kind: 'hangs' };
+    tokenEndpoint = reply;
 
     const result = await adapter.complete(callbackUrl, begun.value.pending);
 

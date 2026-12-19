@@ -558,7 +558,9 @@ An unexpected exception is logged once, at the entry point that sees it, and
 counts once however many places it passes through. Every tRPC procedure, called
 over HTTP or from a Server Action or page, logs `trpc.procedure_failed` for an
 unexpected exception; a failed request context logs `context.failed`; the MCP
-endpoint logs `mcp.request_failed` and a tool that throws logs `mcp.tool_failed`;
+endpoint logs `mcp.request_failed`, a tool that throws logs `mcp.tool_failed` and
+an Access token lookup that throws logs `mcp.access_token_failed` (a token that
+is not live logs nothing here);
 the token endpoint logs `oauth.token_failed`. An expected refusal (validation,
 `NOT_FOUND`, signed out) logs nothing. These lines are written through a logger
 built from the webhook and the deployment alone, so a deployment whose other
@@ -568,7 +570,8 @@ A failed render, Server Action or route handler also reaches the request-error
 hook, which logs `request.failed` with the route template, such as
 `/entries/[id]`, and never the real path or query string. A `request.failed`
 line carries `alreadyLogged` when its error was already logged, by an adapter
-that answered a failed dependency or by an entry point above; it is not counted.
+that answered a failed dependency or by an entry point above; it is never
+counted, whatever its error code.
 A refused display choice (`accounts.collapse_refused`, `charts.change_refused`),
 a sign-in Google refused (`auth.google_sign_in_refused`) and a failed Discord
 delivery are not counted either.
@@ -666,7 +669,8 @@ application-side event to `#test` through the app's own delivery code.
   route in the message. When the failures began with the latest release, roll
   back with an Instant Rollback, then investigate.
 - **Google sign-in unavailable.** The app could not reach Google, or Google's
-  token endpoint answered 5xx or not at all, three times in five minutes, so
+  token endpoint answered 5xx, or its answer could not be read (no answer in
+  time, a stalled or dropped connection), three times in five minutes, so
   Users cannot sign in. Check
   Google's status and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
   Vercel, then try signing in yourself.
