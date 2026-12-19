@@ -1,7 +1,7 @@
 import { PANEL } from '@repo/ui';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
-import { DENSE_FIELD, ENTRY_FORM_FRAME, ENTRY_FORM_HEADING, ENTRY_LIST_GAP, ENTRY_CARD } from './control-classes';
+import { DENSE_FIELD, ENTRY_FORM_FRAME, ENTRY_FORM_HEADING, ENTRY_LIST_GAP, ENTRY_CARD, ENTRY_SIDE } from './control-classes';
 import { SkeletonBlock, SkeletonField, SkeletonLine, SkeletonRows, SkeletonSection } from './skeleton';
 
 export function EntriesFormSkeleton(): ReactNode {
@@ -48,7 +48,7 @@ function EntryRowSkeleton(): ReactNode {
 
 export function EntryRowsSkeleton(): ReactNode {
   return (
-    <div className={ENTRY_LIST_GAP}>
+    <div className={`${ENTRY_LIST_GAP} ${ENTRY_SIDE}`}>
       <SkeletonRows row={EntryRowSkeleton} />
     </div>
   );

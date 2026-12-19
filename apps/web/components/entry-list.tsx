@@ -19,7 +19,7 @@ import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
-import { BARE_ICON_BUTTON, ENTRY_CARD, ENTRY_LIST_GAP } from './control-classes';
+import { BARE_ICON_BUTTON, ENTRY_BLEED, ENTRY_CARD, ENTRY_INSET, ENTRY_LIST_GAP, ENTRY_SIDE } from './control-classes';
 import { startsSelection } from './entry-selection';
 import { applyWithinPatience } from './entry-expansion-patience';
 import { nameForExpansion } from './entry-expansion-names';
@@ -384,8 +384,8 @@ export function EntryList({
       {entries.length === 0 ? (
         <p className={`${PANEL} ${MUTED_TEXT}`}>{t('entryList.empty')}</p>
       ) : (
-        <div className="@container px-[9px] wide:px-[17px]">
-          <div role="table" aria-label={t('entryList.title')} className={`-mx-[9px] wide:-mx-[17px] ${ENTRY_LIST_GAP}`}>
+        <div className={`@container ${ENTRY_SIDE} ${ENTRY_INSET}`}>
+          <div role="table" aria-label={t('entryList.title')} className={`${ENTRY_BLEED} ${ENTRY_LIST_GAP}`}>
             {entries.map((entry, index) => (
               <ListedEntry
                 key={entry.id}
