@@ -22,6 +22,8 @@ describe('classify', () => {
     expect(classify({ event: 'entries.stored_entry_invalid' })).toBe('Stored data invalid');
     expect(classify({ event: 'entries.stored' })).toBe('Server errors');
     expect(classify({ event: 'Entries.stored_entry_invalid' })).toBe('Server errors');
+    expect(classify({ event: 'entries.stored_entry_invalid.again' })).toBe('Server errors');
+    expect(classify({ event: 'entries.stored_' })).toBe('Server errors');
   });
 
   it('leaves a request.failed with a Domain failure cause uncounted', () => {

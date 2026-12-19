@@ -120,7 +120,7 @@ describe('afterOrAwaited', () => {
         tally: createTally(),
         schedule,
         fetch: async (_, init) => {
-          await Promise.resolve();
+          await new Promise((resolve) => setTimeout(resolve, 10));
           posted.push(init?.body as string);
           return new Response(null, { status: 204 });
         },

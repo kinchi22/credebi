@@ -111,6 +111,15 @@ describe('isDomainFailure', () => {
     expect(isDomainFailure(thrown)).toBe(false);
   });
 
+  it('looks eight causes deep and no further', () => {
+    const marker = Symbol.for('credebi.domain-failure');
+    const chain = (depth: number): unknown =>
+      depth === 0 ? { [marker]: true } : { cause: chain(depth - 1) };
+
+    expect(isDomainFailure(chain(7))).toBe(true);
+    expect(isDomainFailure(chain(8))).toBe(false);
+  });
+
   it('gives up on a cause chain that never ends', () => {
     const loop: { cause?: unknown } = {};
     loop.cause = loop;
