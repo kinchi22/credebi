@@ -27,7 +27,6 @@ import { MONTHS_A_YEAR, isCalendarYear, steppedMonth, yearText } from './month-t
 import { CATEGORIES, rememberTab, rememberedTab, type Category } from './remembered-tab';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
-import { tabIdOf } from './sheet-tab-ids';
 import { SheetPanels, SheetTabs, useSheetTabs } from './sheet';
 import { YearStepper } from './year-stepper';
 
@@ -392,9 +391,11 @@ function PickerTabs({ granularity, screen, today, applied, onChoose }: PickerTab
   const [shown, setShown] = useState<Category>(opened);
   const tabs = useSheetTabs({ tabs: CATEGORIES, shown, onShow: setShown, idBase: id });
 
+  const openedTabId = tabs.strip.tabId(opened);
+
   useEffect(() => {
-    document.getElementById(tabIdOf(id, opened))?.focus();
-  }, [id, opened]);
+    document.getElementById(openedTabId)?.focus();
+  }, [openedTabId]);
 
   return (
     <>

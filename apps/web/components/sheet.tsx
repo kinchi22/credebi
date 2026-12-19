@@ -6,7 +6,7 @@ import { ACROSS_STEPS } from './roving-focus';
 import { slideFrom, swipeTarget, type SwipePoint } from './sheet-swipe';
 import { panelIdOf, tabIdOf } from './sheet-tab-ids';
 
-export type SheetTabsIdentity<Tab extends string> = {
+type SheetTabsIdentity<Tab extends string> = {
   readonly tabs: readonly Tab[];
   readonly shown: Tab;
   readonly onShow: (tab: Tab) => void;
@@ -14,21 +14,21 @@ export type SheetTabsIdentity<Tab extends string> = {
   readonly panelId: (tab: Tab) => string;
 };
 
-export type SheetAreaIdentity<Tab extends string> = Omit<SheetTabsIdentity<Tab>, 'panelId'>;
+type SheetAreaIdentity<Tab extends string> = Omit<SheetTabsIdentity<Tab>, 'panelId'>;
 
-export type SheetPanelProps = {
+type SheetPanelProps = {
   readonly id: string;
   readonly role: 'tabpanel';
   readonly 'aria-labelledby': string;
 };
 
-export type SheetTabsKit<Tab extends string> = {
+type SheetTabsKit<Tab extends string> = {
   readonly strip: SheetTabsIdentity<Tab>;
   readonly area: SheetAreaIdentity<Tab>;
   readonly panel: (tab: Tab) => SheetPanelProps;
 };
 
-export type SheetTabsConfig<Tab extends string> = {
+type SheetTabsConfig<Tab extends string> = {
   readonly tabs: readonly Tab[];
   readonly shown: Tab;
   readonly onShow: (tab: Tab) => void;
@@ -59,7 +59,7 @@ export function useSheetTabs<Tab extends string>({
   };
 }
 
-export type SheetTabsProps<Tab extends string> = SheetTabsIdentity<Tab> & {
+type SheetTabsProps<Tab extends string> = SheetTabsIdentity<Tab> & {
   readonly label: (tab: Tab) => string;
 } & TabsLookProps<Tab>;
 
@@ -170,7 +170,7 @@ type Press = {
   readonly start: SwipePoint;
 };
 
-export type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
+type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
   readonly className?: string;
   readonly children: ReactNode;
 };
