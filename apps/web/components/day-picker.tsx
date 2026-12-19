@@ -7,7 +7,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { TODAY_MARK } from './control-classes';
-import { useFormLocked } from './form-lock';
+import { useFormLocked } from './use-form-lock';
 import { DAY_STEPS, monthCells, sameDayIn, steppedDayByMonths, WEEKDAYS } from './day-grid';
 import { MonthGrid } from './month-grid';
 import { STEP_BUTTON } from './year-stepper';
@@ -124,12 +124,14 @@ function DayGrid({ start, chosen, today, onPick, onChooseMonth }: DayGridProps):
             }}
             type="button"
             aria-current={cell === today ? 'date' : undefined}
-            disabled={locked}
+            aria-disabled={locked}
             tabIndex={cell === active ? 0 : -1}
             onClick={() => {
-              onPick(cell);
+              if (!locked) {
+                onPick(cell);
+              }
             }}
-            className={`${dayClass(cell === today, cell === chosen)} disabled:opacity-50`}
+            className={`${dayClass(cell === today, cell === chosen)} aria-disabled:opacity-50`}
           >
             {dateOf(cell)}
           </button>

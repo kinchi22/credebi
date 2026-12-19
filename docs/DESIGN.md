@@ -1126,7 +1126,8 @@ colour.
 While the entry form saves, and its submit reads `Adding...`, its input is
 locked: Date, Description, Memo, the Account choices, amounts, and in
 Multi-line mode `Remove` and `Fill the difference`, each disabled at 50%
-opacity and showing the value it held when `Add` was pressed. What only
+opacity and showing the value it held when `Add` was pressed; the day cells of
+an open calendar are dimmed and do nothing, so focus stays inside it. What only
 looks, such as the Debit and Credit tabs, the Account picker's search, a Help
 tip, links, `Sign out` and the rest of the page, keeps working. The locked
 input still counts as unsaved until the save succeeds. A control that becomes
@@ -1672,7 +1673,7 @@ the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
 it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
-Disabled, an Input and every other control is drawn at 50% opacity.
+Disabled, an Input is drawn at 50% opacity.
 
 ### Sidebar
 

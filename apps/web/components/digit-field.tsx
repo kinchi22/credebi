@@ -7,7 +7,7 @@ import { BARE_ICON_BUTTON } from './control-classes';
 import { editedDigits } from './day-digits';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { useHydrated } from './use-hydrated';
-import { useFormLocked } from './form-lock';
+import { useFormLocked } from './use-form-lock';
 
 export const TYPED_DIGITS_ATTRIBUTE = 'data-typed-digits';
 

@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { duringComposition } from './composition';
 import { CONTROL } from './control-classes';
-import { useFormLocked } from './form-lock';
+import { useFormLocked } from './use-form-lock';
 
 export type ComboboxProps<Option> = {
   readonly id: string;
@@ -60,6 +60,9 @@ export function Combobox<Option>({
 }: ComboboxProps<Option>): ReactNode {
   const locked = useFormLocked();
   const [open, setOpen] = useState(false);
+  if (locked && open) {
+    setOpen(false);
+  }
   const [active, setActive] = useState<string>();
   const composing = useRef(false);
   const list = useRef<HTMLUListElement>(null);

@@ -41,7 +41,7 @@ import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { accountTypesIn, SIDES } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, FORM_REFUSAL } from './text-classes';
-import { useFormLocked } from './form-lock';
+import { useFormLocked } from './use-form-lock';
 import { suggestedOn } from './suggested-accounts';
 import { prefillFrom } from './title-prefill';
 import { CuedAccount, useCuedAccountName } from './type-band';
@@ -127,7 +127,7 @@ function DifferenceRow({ totals, fill, refusal, submitButton }: DifferenceRowPro
           )}
           <button
             type="button"
-            aria-disabled={fill === undefined || locked}
+            aria-disabled={fill === undefined}
             disabled={locked}
             onClick={fill}
             className={`shrink-0 ${BUTTON}`}

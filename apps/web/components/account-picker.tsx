@@ -16,7 +16,7 @@ import { GuardedLink } from './guarded-link';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { BOTTOM_SHEET, CONTROL, PRIMARY_BUTTON, SEARCH_ON_STRIP } from './control-classes';
-import { useFormLocked } from './form-lock';
+import { useFormLocked } from './use-form-lock';
 import { useHydrated } from './use-hydrated';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 import {
