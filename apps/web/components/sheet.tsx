@@ -1,9 +1,10 @@
 'use client';
 
 import { typeClasses } from '@repo/ui/type-classes';
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { ACROSS_STEPS } from './roving-focus';
-import { slideFrom, swipeTarget, type SwipePoint } from './sheet-swipe';
+import { heightEases, slideFrames, slideFrom, swipeTarget, type SwipePoint } from './sheet-swipe';
 import { panelIdOf, tabIdOf } from './sheet-tab-ids';
 
 type SheetTabsIdentity<Tab extends string> = {
@@ -14,18 +15,23 @@ type SheetTabsIdentity<Tab extends string> = {
   readonly panelId: (tab: Tab) => string;
 };
 
-type SheetAreaIdentity<Tab extends string> = Omit<SheetTabsIdentity<Tab>, 'panelId'>;
+type SheetAreaIdentity<Tab extends string> = Omit<SheetTabsIdentity<Tab>, 'panelId'> & {
+  readonly leaving: Tab | undefined;
+  readonly onSettled: () => void;
+};
 
 type SheetPanelProps = {
   readonly id: string;
   readonly role: 'tabpanel';
   readonly 'aria-labelledby': string;
+  readonly inert: boolean;
 };
 
 type SheetTabsKit<Tab extends string> = {
   readonly strip: SheetTabsIdentity<Tab>;
   readonly area: SheetAreaIdentity<Tab>;
   readonly panel: (tab: Tab) => SheetPanelProps;
+  readonly visible: (tab: Tab) => boolean;
 };
 
 type SheetTabsConfig<Tab extends string> = {
@@ -41,6 +47,12 @@ export function useSheetTabs<Tab extends string>({
   onShow,
   idBase,
 }: SheetTabsConfig<Tab>): SheetTabsKit<Tab> {
+  const [after, setAfter] = useState(shown);
+  const [leaving, setLeaving] = useState<Tab | undefined>(undefined);
+  if (after !== shown) {
+    setAfter(shown);
+    setLeaving(after);
+  }
   const identity: SheetTabsIdentity<Tab> = {
     tabs,
     shown,
@@ -50,12 +62,23 @@ export function useSheetTabs<Tab extends string>({
   };
   return {
     strip: identity,
-    area: { tabs, shown, onShow, tabId: identity.tabId },
+    area: {
+      tabs,
+      shown,
+      onShow,
+      tabId: identity.tabId,
+      leaving,
+      onSettled: () => {
+        setLeaving(undefined);
+      },
+    },
     panel: (tab) => ({
       id: identity.panelId(tab),
       role: 'tabpanel',
       'aria-labelledby': identity.tabId(tab),
+      inert: leaving === tab,
     }),
+    visible: (tab) => shown === tab || leaving === tab,
   };
 }
 
@@ -170,67 +193,113 @@ type Press = {
   readonly start: SwipePoint;
 };
 
+type Settle = {
+  readonly end: (commit?: () => void) => void;
+};
+
 type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
   readonly className?: string;
   readonly children: ReactNode;
 };
+
+const SETTLING_STYLES = ['position', 'top', 'left', 'width'] as const;
 
 export function SheetPanels<Tab extends string>({
   tabs,
   shown,
   onShow,
   tabId,
+  leaving,
+  onSettled,
   className,
   children,
 }: SheetPanelsProps<Tab>): ReactNode {
   const panels = useRef<HTMLDivElement>(null);
-  const previous = useRef<Tab>(shown);
+  const handled = useRef<Tab | undefined>(undefined);
   const sheetWasOpen = useRef(false);
-  const sliding = useRef<Animation | undefined>(undefined);
+  const settle = useRef<Settle | undefined>(undefined);
   const press = useRef<Press | undefined>(undefined);
   const swipedAt = useRef<number | undefined>(undefined);
 
   const stripShown = (): boolean => document.getElementById(tabId(shown))?.checkVisibility() === true;
 
+  const panelOf = (tab: Tab): HTMLElement | null =>
+    panels.current?.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${tabId(tab)}"]`) ?? null;
+
   useLayoutEffect(() => {
-    const from = slideFrom(tabs.indexOf(previous.current), tabs.indexOf(shown));
     const wasOpen = sheetWasOpen.current;
     const sheet = panels.current?.closest('dialog');
     sheetWasOpen.current = sheet === null || sheet === undefined || sheet.open;
-    previous.current = shown;
+    if (leaving === undefined || handled.current === shown) {
+      return;
+    }
+    handled.current = shown;
+    settle.current?.end();
+    const from = slideFrom(tabs.indexOf(leaving), tabs.indexOf(shown));
+    const area = panels.current;
+    const incoming = panelOf(shown);
+    const outgoing = panelOf(leaving);
     if (
       from === undefined ||
       !wasOpen ||
       !stripShown() ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      area === null ||
+      incoming === null ||
+      outgoing === null
     ) {
+      onSettled();
       return;
     }
-    const incoming = panels.current?.querySelector<HTMLElement>(
-      `[role="tabpanel"][aria-labelledby="${tabId(shown)}"]`,
-    );
-    if (incoming === null || incoming === undefined || panels.current === null) {
-      return;
+    incoming.style.display = 'none';
+    const heightBefore = area.getBoundingClientRect().height;
+    incoming.style.display = '';
+    area.style.position = 'relative';
+    outgoing.style.position = 'absolute';
+    outgoing.style.top = '0';
+    outgoing.style.left = '0';
+    outgoing.style.width = '100%';
+    const heightAfter = area.getBoundingClientRect().height;
+    const eases = heightEases(heightBefore, heightAfter);
+    area.style.overflow = eases ? 'clip' : '';
+    area.style.overflowX = 'clip';
+    const frames = slideFrames(from);
+    const timing = { duration: SLIDE_MS, easing: SLIDE_EASING };
+    const moving = outgoing.animate([...frames.outgoing], { ...timing, fill: 'forwards' });
+    const animations = [incoming.animate([...frames.incoming], timing), moving];
+    if (eases) {
+      animations.push(
+        area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing),
+      );
     }
-    const clipped = panels.current;
-    sliding.current?.cancel();
-    clipped.style.overflowX = 'clip';
-    const slide = incoming.animate(
-      [{ transform: `translateX(${from === 'right' ? '100%' : '-100%'})` }, { transform: 'translateX(0)' }],
-      { duration: SLIDE_MS, easing: SLIDE_EASING },
-    );
-    sliding.current = slide;
-    const unclip = (): void => {
-      if (sliding.current === slide) {
-        clipped.style.overflowX = '';
-        sliding.current = undefined;
-      }
+    const record: Settle = {
+      end: (commit) => {
+        if (settle.current !== record) {
+          return;
+        }
+        settle.current = undefined;
+        commit?.();
+        for (const animation of animations) {
+          animation.cancel();
+        }
+        for (const property of SETTLING_STYLES) {
+          outgoing.style.removeProperty(property);
+        }
+        area.style.removeProperty('position');
+        area.style.removeProperty('overflow');
+        area.style.removeProperty('overflow-x');
+      },
     };
-    slide.onfinish = unclip;
-    slide.oncancel = unclip;
+    settle.current = record;
+    moving.onfinish = () => {
+      record.end(() => {
+        flushSync(onSettled);
+      });
+    };
   });
 
   const begin = (event: PointerEvent<HTMLDivElement>): void => {
+    settle.current?.end(onSettled);
     swipedAt.current = undefined;
     const startsInTextEntry = event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null;
     press.current =

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slideFrom, swipeTarget, type Swipe } from './sheet-swipe';
+import { heightEases, slideFrames, slideFrom, swipeTarget, type Swipe } from './sheet-swipe';
 
 const swipe = (over: {
   readonly dx?: number;
@@ -89,5 +89,34 @@ describe('slideFrom', () => {
 
   it('does not slide to a tab that is not shown', () => {
     expect(slideFrom(1, -1)).toBeUndefined();
+  });
+});
+
+describe('slideFrames', () => {
+  it('brings the incoming panel in from the right and sends the outgoing one off to the left', () => {
+    expect(slideFrames('right')).toEqual({
+      incoming: [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }],
+      outgoing: [{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }],
+    });
+  });
+
+  it('brings the incoming panel in from the left and sends the outgoing one off to the right', () => {
+    expect(slideFrames('left')).toEqual({
+      incoming: [{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)' }],
+      outgoing: [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }],
+    });
+  });
+});
+
+describe('heightEases', () => {
+  it('eases when the heights differ by a pixel or more', () => {
+    expect(heightEases(100, 101)).toBe(true);
+    expect(heightEases(101, 100)).toBe(true);
+  });
+
+  it('does not ease when the heights agree to less than a pixel', () => {
+    expect(heightEases(100, 100.5)).toBe(false);
+    expect(heightEases(100.5, 100)).toBe(false);
+    expect(heightEases(100, 100)).toBe(false);
   });
 });

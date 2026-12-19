@@ -405,17 +405,17 @@ function PickerTabs({ granularity, screen, today, applied, onChoose }: PickerTab
       />
       <SheetPanels {...tabs.area}>
         {CATEGORIES.map((category) => (
-          <div key={category} {...tabs.panel(category)} className={shown === category ? PANEL : 'hidden'}>
-            {category === 'year' && shown === 'year' ? (
+          <div key={category} {...tabs.panel(category)} className={tabs.visible(category) ? PANEL : 'hidden'}>
+            {category === 'year' && tabs.visible('year') ? (
               <YearPanel today={today} applied={applied} onChoose={onChoose} />
             ) : null}
-            {category === 'quarter' && shown === 'quarter' ? (
+            {category === 'quarter' && tabs.visible('quarter') ? (
               <QuarterPanel today={today} applied={applied} onChoose={onChoose} />
             ) : null}
-            {category === 'month' && shown === 'month' ? (
+            {category === 'month' && tabs.visible('month') ? (
               <MonthPanel today={today} applied={applied} onChoose={onChoose} />
             ) : null}
-            {category === 'relative' && shown === 'relative' ? (
+            {category === 'relative' && tabs.visible('relative') ? (
               <RelativePanel granularity={granularity} today={today} applied={applied} onChoose={onChoose} />
             ) : null}
           </div>

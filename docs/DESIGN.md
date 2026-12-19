@@ -905,8 +905,8 @@ a tab strip, `Claude` and `ChatGPT`, drawn as the segment strip of the
 Settings choices: the shown tab semibold in the chosen segment's tint and
 ring, the other in `text-muted`. It opens on `Claude` every time, the left
 and right arrow keys move between the tabs, a touch swipe across the panel
-moves between them as the Account sheet's does, the incoming panel sliding in
-as the Account picker's does, while a mouse drag, selecting a command
+moves between them as the Account sheet's does, both panels moving together
+as the Account sheet's do, while a mouse drag, selecting a command
 included, never does, and the panel below the strip holds the shown client's
 guidance in short groups 16px apart, each ending in a link to that vendor's
 own help, opening in a new tab. `Claude` has two: add the MCP URL as a custom
@@ -970,8 +970,8 @@ screen, which the browser's local storage keeps under one key per screen
 holding only the category, written when a preset is chosen and never on
 browsing or dismissal; with nothing remembered, an unknown value or storage
 unavailable it opens on `Month` without an error. A touch swipe across the choices moves one tab, as a swipe
-does in the Account sheet, the incoming panel sliding in as the Account
-picker's does, and never wraps from `Relative` to `Year` or back. Nothing
+does in the Account sheet, both panels moving together as the Account
+sheet's do, and never wraps from `Relative` to `Year` or back. Nothing
 scrolls. `Year` shows twelve years in rows of four, between a `Previous` and
 a `Next` chevron, paging by twelve years from 0001 to 9999. `Quarter` and
 `Month` follow the Month input's grid: one year between a `Previous year` and
@@ -1014,8 +1014,9 @@ mode, choosing an Account on one Side while the other has none shows the
 other Side's tab, as the Account sheet does; a choice that leaves both Sides
 with an Account keeps the tab, and in Multi-line mode ticking an Account keeps
 it too. A touch swipe across the Accounts switches the tab as the Account
-sheet's does, and from `split` up, where the tab strip is not shown, it
-changes nothing and slides nothing. When a submit
+sheet's does, and every change of shown tab moves both panels together as
+the Account sheet's do, while from `split` up, where the tab strip is not
+shown, a swipe changes nothing and nothing slides. When a submit
 finds a Side missing its required Account, the first such Side's tab is
 shown, so the browser's message is visible. From `split`
 up there are no tabs and the two Sides sit side by side, Credit's column
@@ -1107,12 +1108,17 @@ start off the tab strip, the bar and any field that takes text, `Find an
 account` included. A swipe that starts on an Account switches without
 choosing it, and nothing happens past either end or where the tab strip is
 hidden. Every change of shown tab while the panels are showing, by swipe, tap,
-arrow key or the form's own rules, slides the incoming panel in over 200ms,
-ease-out, from the side its tab lies on, the left for an earlier tab and the
-right for a later one, with no finger tracking and the outgoing panel hiding
-at once, and with no motion under `prefers-reduced-motion: reduce`. Opening
-the sheet on a Side other than the one it was left on shows that tab with no
-slide. `Done` or the close icon, Escape or a click on the scrim closes it, and
+arrow key or the form's own rules, moves both panels together over 200ms,
+ease-out, clipped to the panel area: the outgoing panel leaves as the incoming
+one enters from the side its tab lies on, the left for an earlier tab and the
+right for a later one, with no finger tracking yet. Between tabs that are not
+neighbours only those two panels move. Where the two differ in height, the
+panel area eases to the new height with the same timing. The outgoing panel is
+inert while it is still visible and hidden once the switch settles, another
+switch or a new touch during a settle finishes it at once and starts from rest,
+and under `prefers-reduced-motion: reduce` a switch is immediate, height
+included. Opening the sheet on a Side other than the one it was left on shows
+that tab with no slide. `Done` or the close icon, Escape or a click on the scrim closes it, and
 focus returns to the button that opened it.
 
 ### Entry form grid
@@ -1646,10 +1652,10 @@ iOS overscroll bounce reports, changes nothing. Focus reaching `Menu`, or
 anything else in the Top bar, shows it at once. It hides and shows by sliding
 vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
-slide, the Entry expansion in the Entries list, the Landing page's opening
+slide of both panels, the Entry expansion in the Entries list, the Landing page's opening
 Entry and the Line chart's dot pop are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing; the Top
-bar, the sheet tabs' slide and the dot pop each state their own. Focus starts
+bar, the sheet tabs' slide of both panels and the dot pop each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.
 

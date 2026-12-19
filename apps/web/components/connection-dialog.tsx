@@ -195,7 +195,7 @@ function ClientStep({ mcpUrl }: { readonly mcpUrl: string }): ReactNode {
           <div
             key={client}
             {...tabs.panel(client)}
-            className={shown === client ? 'block' : 'hidden'}
+            className={tabs.visible(client) ? 'block' : 'hidden'}
           >
             {client === 'claude' ? <ClaudeGuidance mcpUrl={mcpUrl} /> : <ChatGptGuidance />}
           </div>

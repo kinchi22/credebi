@@ -575,7 +575,7 @@ function AccountColumns({
           <div
             key={side}
             {...tabs.panel(side)}
-            className={`min-w-0 ${shown === side ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
+            className={`min-w-0 ${tabs.visible(side) ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
           >
             <SideChoices
               side={side}
@@ -661,7 +661,7 @@ function AccountSheetDialog({
             <div
               key={side}
               {...tabs.panel(side)}
-              className={sheet.side === side ? 'block' : 'hidden'}
+              className={tabs.visible(side) ? 'block' : 'hidden'}
             >
               <SideChoices
                 side={side}
