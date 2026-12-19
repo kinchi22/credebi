@@ -22,6 +22,7 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type RefObject,
   type ReactNode,
   type SubmitEvent,
 } from 'react';
@@ -38,7 +39,7 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
-import { useUnsavedInput } from './leave-guard';
+import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
 import { holdsUnsavedInput, startingEntries, type FormInput } from './unsaved-input';
 
@@ -91,9 +92,10 @@ type ShellState = {
   readonly result: EntryFormState;
   readonly resetKey: number;
   readonly keptDay: string | undefined;
+  readonly laterInput: boolean;
 };
 
-const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined, laterInput: false };
 
 const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
 
@@ -255,6 +257,24 @@ function useUntilReset<Value>(
   ];
 }
 
+type SubmittedInput = {
+  readonly remember: (form: HTMLFormElement) => void;
+  readonly changedSince: () => boolean;
+};
+
+function useSubmittedInput(form: RefObject<HTMLFormElement | null>): SubmittedInput {
+  const submitted = useRef('');
+  return useMemo(
+    () => ({
+      remember: (read) => {
+        submitted.current = JSON.stringify(inputOf(read));
+      },
+      changedSince: () => form.current !== null && JSON.stringify(inputOf(form.current)) !== submitted.current,
+    }),
+    [form],
+  );
+}
+
 export function EntryFormShell({
   action,
   titles,
@@ -263,22 +283,27 @@ export function EntryFormShell({
   children,
 }: EntryFormShellProps): ReactNode {
   const t = useTranslations();
-  const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
+  const form = useRef<HTMLFormElement>(null);
+  const { remember, changedSince } = useSubmittedInput(form);
+  const [{ result: state, resetKey, keptDay, laterInput }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
       const result = await action(previous.result, fields);
       if (result.outcome !== 'saved') {
-        return { ...previous, result };
+        return { ...previous, result, laterInput: false };
+      }
+      if (changedSince()) {
+        return { ...previous, result, laterInput: true };
       }
       const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
       return {
         result,
         resetKey: previous.resetKey + 1,
         keptDay: typeof savedDay === 'string' ? savedDay : previous.keptDay,
+        laterInput: false,
       };
     },
     IDLE,
   );
-  const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const today = useBrowserToday();
 
@@ -287,11 +312,12 @@ export function EntryFormShell({
   const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
   const { onSaved } = variant;
+  const { settle } = useLeaveGuard();
   useEffect(() => {
-    if (state.outcome === 'saved') {
+    if (state.outcome === 'saved' && !laterInput) {
       onSaved(form.current);
     }
-  }, [state, onSaved]);
+  }, [state, laterInput, onSaved]);
 
   const fresh = useRef<FormInput>(NOTHING_TYPED);
   useEffect(() => {
@@ -300,22 +326,24 @@ export function EntryFormShell({
   const filledDay = variant.entryDate ?? '';
 
   const addingEntry = editing === undefined;
-  const unsaved = useMemo(
-    () =>
-      addingEntry
-        ? {
-            kind: 'newEntry' as const,
-            dirty: () =>
-              holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
-          }
-        : undefined,
-    [addingEntry, filledDay],
-  );
+  const unsaved = addingEntry
+    ? {
+        kind: 'newEntry' as const,
+        dirty: () =>
+          holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
+      }
+    : undefined;
   useUnsavedInput(unsaved);
+  useEffect(() => {
+    if (state.outcome === 'saved') {
+      settle();
+    }
+  }, [state, settle]);
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    remember(event.currentTarget);
     startTransition(() => {
       submitAction(fields);
     });

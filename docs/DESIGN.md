@@ -1624,6 +1624,16 @@ the entry form, and both when both hold input, the edit's first. Two sentences
 are separated by a space, except in Japanese, which puts none between them. Closing `Edit entry`
 speaks of the edit alone.
 
+The question can be open while a save runs: the form reads `Adding...`, or
+`Edit entry` reads `Saving...`. The save's outcome then settles it. When the
+save succeeds and no input would still be lost, the dialog closes and the User
+arrives where they were going, or is signed out. When input would still be
+lost, the dialog stays and names only that; input typed after `Add` or `Save`
+was pressed is not in the save, so it counts, and the form or `Edit entry`
+keeps it instead of resetting or closing. When the save is refused, the dialog
+stays and `Keep editing` shows the refusal with the input kept. A save that
+finishes after `Keep editing` was chosen does not navigate.
+
 ### Link
 
 `accent-text`, underlined, and `accent-text-hover` under the
