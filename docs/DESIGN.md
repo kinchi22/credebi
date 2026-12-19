@@ -1287,8 +1287,10 @@ The same in Entries and in Entry
 search, selecting included, and in the Landing page's Entries preview. No panel
 encloses the Entries, and the list shows no `Entries` heading, which is visually
 hidden, not removed, so the region is still named `Entries`. Each Entry is a
-compact card on the `ground`, as `PANEL_FRAME` draws it: a `surface` fill, a
+compact card on the `ground`, as `PANEL_SHELL` draws it: a `surface` fill, a
 `border` edge, the `panel` radius and the `lift` shadow, 6px from the next card.
+The edge is 1px wide, from one `--entry-edge` that the list's width is also
+measured by.
 A card is padded 12px above, the first's included, and 16px below, but 24px
 below when it can expand and the list is under 40rem, and 8px at the sides,
 16px from `wide` up, so the content keeps the width a panel's padding gave it.

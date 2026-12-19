@@ -1,4 +1,4 @@
-import { PANEL_FRAME } from '@repo/ui';
+import { PANEL_SHELL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 
 const FIELD_LAYOUT = 'flex flex-col gap-1';
@@ -45,8 +45,8 @@ export const SETTINGS_SECTION = 'flex flex-col gap-2 border-b border-border py-5
 export const CONNECTIONS_SECTION = 'flex flex-col gap-3 border-b border-border py-5';
 export const ENTRY_FORM_FRAME = 'flex flex-col gap-3';
 export const ENTRY_FORM_HEADING = 'flex flex-wrap gap-3 wide:grid wide:grid-cols-[9.25rem_minmax(0,1fr)]';
-export const ENTRY_SIDE = '[--entry-side:0.5rem] wide:[--entry-side:1rem]';
-export const ENTRY_CARD = `${PANEL_FRAME} px-(--entry-side) pt-3 pb-4`;
-export const ENTRY_INSET = 'px-[calc(var(--entry-side)+1px)]';
-export const ENTRY_BLEED = '-mx-[calc(var(--entry-side)+1px)]';
+export const ENTRY_SIDE = '[--entry-side:0.5rem] wide:[--entry-side:1rem] [--entry-edge:1px]';
+export const ENTRY_CARD = `${PANEL_SHELL} border-(length:--entry-edge) px-(--entry-side) pt-3 pb-4`;
+export const ENTRY_INSET = 'px-[calc(var(--entry-side)+var(--entry-edge))]';
+export const ENTRY_BLEED = '-mx-[calc(var(--entry-side)+var(--entry-edge))]';
 export const ENTRY_LIST_GAP = 'flex flex-col gap-1.5';
