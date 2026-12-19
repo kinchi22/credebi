@@ -32,7 +32,7 @@ export const CATALOG = {
     severity: 'alert',
     threshold: 3,
     windowMs: 5 * MINUTE_MS,
-    summary: 'Users cannot sign in with Google: the app could not reach it, or it refused the app's credentials.',
+    summary: 'Users cannot sign in with Google: the app could not reach it, or it refused the credentials of the app.',
   },
   'Message delivery failed': {
     severity: 'alert',
