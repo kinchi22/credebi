@@ -195,6 +195,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `domain/**`                  | Unit tests, pure. Measured.                            |
 | `application/**`             | Unit tests against stub ports, never spies. Measured.  |
 | `ports/**`                   | Nothing. An interface has no behaviour to test.        |
+| a feature root, such as `operational-events/*.test.ts` | A suite that drives a feature through its own adapter. It sits beside the feature's `index.ts` because the boundaries rule bars an `application` or `adapters` test from importing the other layer, and a suite there is measured like any other. |
 | `adapters/**`                | `*.integration.test.ts` against a real Postgres. Unmeasured: the mutation runner does not run that suite. |
 | `packages/contracts`         | Unit tests, pure. Measured since ADR-0004.             |
 | `packages/ui`                | Its pure `.ts` modules, such as the design tokens: unit tests, measured. Its `.tsx` components: Playwright, where the app renders them. |
@@ -206,7 +207,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `tools/entry-lines-user-backfill.integration.test.ts` | A migration's backfill: for each migration it cuts at, it migrates a Postgres of its own to that migration, inserts the rows, applies the rest and reads them back, through the helpers in `tools/integration/postgres-container.ts`. Run by `pnpm test:integration` and unmeasured. |
 | `apps/web/components`        | Its `.ts` modules: unit tests, measured, except hook shells (`use-*.ts`) and class-string modules (`*-classes.ts`). Those and its `.tsx` components: Playwright. |
 | `apps/web/server`            | The half a unit test can import -- `assets-and-liabilities-trend.ts`, `assets-and-liabilities.ts`, `catalogues.ts`, `domain-error.ts`, `entry-search.ts`, `env.ts`, `income-statement.ts`, `logger.ts`, `operational-events.ts`, `report-outcome.ts`, `request-error.ts`, `return-path.ts`, `section-fault-release.ts`, `section-faults.ts`, `session-cookie.ts` and `sign-in-redirect.ts` today -- unit tested and measured. `container.ts` is unmeasured, but `container.test.ts` pins that it wraps the `Logger` for Operational events, with `server-only` and `next/server` mocked. |
-| the composition root, `routers/**`, `app/**` | Playwright, against a production build in CI (`E2E build`), on a Postgres service container migrated before the suite. Nothing else reaches them. |
+| the composition root, `routers/**`, `app/**` | Playwright, against a production build in CI (`E2E build`), on a Postgres service container migrated before the suite. The only other test that reaches them is a wiring test of the composition root that mocks `server-only` and a framework boundary and asserts the behaviour of the real wiring, never the mock (ADR-0003). |
 
 "Measured" means the mutation score, which is the only coverage floor here:
 there is no line-coverage gate and no `@vitest/coverage-v8`. `stryker.config.ts`
@@ -217,7 +218,9 @@ rather than a percentage. Measured today: 136 files, 5,304 mutants, score 97.83.
 
 The exclusions in that config name files no unit test can usefully run, not files
 whose tests are missing: under `apps/web/server` each reaches the composition
-root, and that imports `server-only`; under `apps/web/components` they are hook
+root, and that imports `server-only`, which a test may mock only as ADR-0003
+says; `container.ts` stays out because it opens real connections and builds
+every use case; under `apps/web/components` they are hook
 shells and class-string modules, named by pattern. So the rows above that say
 Playwright are outside every automated coverage gate, and `tools/**` is outside
 too, for a different reason -- its tests run under `vitest.gates.config.ts`,
@@ -382,9 +385,11 @@ over HTTP the client is handed a string while the type promises an object, and
 nothing notices until the first `.getTime()`.
 
 The conversion sat inline in the router until ADR-0003. Nothing in
-`apps/web/server` that reaches the composition root can be unit tested -- it
-imports `server-only`, which throws outside a React server runtime -- so the one
+`apps/web/server` that reaches the composition root could be unit tested without
+mocking `server-only`, which throws outside a React server runtime -- so the one
 piece of logic in the router was reachable by the E2E suite and by nothing else.
+A test may mock it today only when it asserts the behaviour of the real wiring
+(ADR-0003, amended); the router's logic still belongs where no mock is needed.
 
 The alternative -- a superjson transformer that reconstructs `Date` on the other
 side -- was rejected because it makes the contract type mean "correct for a

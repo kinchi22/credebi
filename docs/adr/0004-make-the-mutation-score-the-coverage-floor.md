@@ -7,6 +7,8 @@
 `apps/web/components`; amended rather than superseded by the owner's choice
 **Amended:** 2026-10-17, PR #483, which excludes request shells under
 `apps/web/server`; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-19, PR #1498, which gives the reason `container.ts` stays excluded
+once a test of its wiring exists; amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -70,9 +72,14 @@ would leave the same silent gap for the next contract that carries behaviour.
 Every exclusion is a file no unit test can usefully run, rather than a file whose
 tests are missing, and each is one of four kinds:
 
-- A file no unit test can import. Each reaches `apps/web/server/container.ts`,
-  which imports `server-only`, whose `exports` resolve outside the
-  `react-server` condition to a module whose entire body is a `throw`.
+- A file no unit test can import without a mock. Each reaches
+  `apps/web/server/container.ts`, which imports `server-only`, whose `exports`
+  resolve outside the `react-server` condition to a module whose entire body is
+  a `throw`. Amended 2026-12-19: `container.ts` itself stays excluded because
+  it opens real connections and builds every use case, so a mutant in it is
+  judged by the specs, not by a unit test; a wiring test that mocks
+  `server-only` and asserts the behaviour of the real wiring, such as
+  `apps/web/server/container.test.ts`, is allowed (ADR-0003) and is not measured.
 - A hook shell, `use-*.ts` under `apps/web/components`, whose whole body runs
   inside a React render. A hook in a `.ts` module of `apps/web/components`
   lives in a `use-*.ts` module holding no logic a `node` unit test could run;
