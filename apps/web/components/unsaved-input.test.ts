@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdsUnsavedInput, type FormInput } from './unsaved-input';
+import { holdsUnsavedInput, startingEntries, type FormInput, type StartingField } from './unsaved-input';
 
 const DAY = 'entryDate';
 
@@ -69,5 +69,35 @@ describe('holdsUnsavedInput', () => {
   it('is false for a form with no date yet before the browser fills one in', () => {
     const empty = input({ entries: [[DAY, ''], ['memo', '']], typed: [[DAY, '']] });
     expect(holds(empty, empty, '')).toBe(false);
+  });
+});
+
+const field = (parts: Partial<StartingField>): StartingField => ({
+  name: 'memo',
+  type: 'text',
+  defaultValue: '',
+  defaultChecked: false,
+  ...parts,
+});
+
+describe('startingEntries', () => {
+  it('takes a text field as its default, never as typed', () => {
+    expect(startingEntries([field({ defaultValue: 'kept' })])).toEqual([['memo', 'kept']]);
+  });
+
+  it('leaves out a field with no name', () => {
+    expect(startingEntries([field({ name: '' })])).toEqual([]);
+  });
+
+  it.each(['checkbox', 'radio'])('leaves out a %s that does not start checked', (type) => {
+    expect(startingEntries([field({ type })])).toEqual([]);
+  });
+
+  it.each(['checkbox', 'radio'])('keeps a %s that starts checked', (type) => {
+    expect(startingEntries([field({ type, defaultValue: 'a', defaultChecked: true })])).toEqual([['memo', 'a']]);
+  });
+
+  it('keeps a hidden field with its value', () => {
+    expect(startingEntries([field({ type: 'hidden', defaultValue: 'two-line' })])).toEqual([['memo', 'two-line']]);
   });
 });

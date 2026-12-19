@@ -40,7 +40,7 @@ import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
 import { useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
-import { holdsUnsavedInput, type FormInput } from './unsaved-input';
+import { holdsUnsavedInput, startingEntries, type FormInput } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -98,6 +98,20 @@ const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: un
 const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
 
 export const CHOSEN_ACCOUNT_ATTRIBUTE = 'data-chosen-account';
+
+function startingInput(form: HTMLFormElement | null): FormInput {
+  if (form === null) {
+    return NOTHING_TYPED;
+  }
+  const inputs = [...form.elements].filter((element) => element instanceof HTMLInputElement);
+  return {
+    entries: startingEntries(inputs),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.defaultValue] as const,
+    ),
+    chosen: [],
+  };
+}
 
 function inputOf(form: HTMLFormElement | null): FormInput {
   if (form === null) {
@@ -281,7 +295,7 @@ export function EntryFormShell({
 
   const fresh = useRef<FormInput>(NOTHING_TYPED);
   useEffect(() => {
-    fresh.current = inputOf(form.current);
+    fresh.current = startingInput(form.current);
   }, [resetKey]);
   const filledDay = variant.entryDate ?? '';
 

@@ -6,6 +6,20 @@ export type FormInput = {
   readonly chosen: readonly string[];
 };
 
+export type StartingField = {
+  readonly name: string;
+  readonly type: string;
+  readonly defaultValue: string;
+  readonly defaultChecked: boolean;
+};
+
+const CHOICE_TYPES: readonly string[] = ['checkbox', 'radio'];
+
+export const startingEntries = (fields: readonly StartingField[]): FormInput['entries'] =>
+  fields
+    .filter(({ name, type, defaultChecked }) => name !== '' && (!CHOICE_TYPES.includes(type) || defaultChecked))
+    .map(({ name, defaultValue }) => [name, defaultValue] as const);
+
 const withoutDay = (input: FormInput, dayName: string): string =>
   JSON.stringify([
     input.entries.filter(([name]) => name !== dayName),

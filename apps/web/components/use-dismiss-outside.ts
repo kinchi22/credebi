@@ -18,7 +18,7 @@ export function useDismissOutside(
       return undefined;
     }
     const dismissOutside = (event: PointerEvent): void => {
-      if (isInDialogAbove(closestOf(event.target), root.current)) {
+      if (isInDialogAbove(closestOf(event.target), root.current instanceof Node ? root.current : null)) {
         return;
       }
       if (event.target instanceof Node && root.current?.contains(event.target) !== true) {

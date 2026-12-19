@@ -6,7 +6,7 @@ import { useRef, type ComponentProps, type ReactNode } from 'react';
 import { useLeaveGuard } from './leave-guard';
 import { leavesTo } from './link-click';
 
-export type GuardedLinkProps = Omit<ComponentProps<typeof Link>, 'href' | 'replace' | 'scroll' | 'ref'> & {
+export type GuardedLinkProps = Omit<ComponentProps<typeof Link>, 'href' | 'replace' | 'scroll' | 'ref' | 'onNavigate'> & {
   readonly href: string;
   readonly opener?: (() => HTMLElement | null) | undefined;
 };
