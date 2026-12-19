@@ -20,6 +20,8 @@ import {
   type Entry,
   type EntryDraft,
   type IncomeStatement,
+  type LogFields,
+  type Logger,
 } from '@repo/core';
 import { SEARCH_LIMIT } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -171,6 +173,9 @@ const GRANTS: Readonly<Record<string, AccessGrant>> = {
 };
 
 type Fakes = McpDependencies & {
+  readonly logged: LogFields[];
+  readonly warned: LogFields[];
+  readonly warnings: string[];
   readonly charted: AuthContext[];
   readonly asked: { readonly auth: AuthContext; readonly query: unknown }[];
   readonly drafts: {
@@ -206,7 +211,22 @@ function fakes({
   const drafts: { auth: AuthContext; draft: EntryDraft; requestKey?: string | undefined }[] = [];
   const deleted: { auth: AuthContext; id: string }[] = [];
   const corrected: { auth: AuthContext; id: string; draft: EntryDraft }[] = [];
+  const logged: LogFields[] = [];
+  const warned: LogFields[] = [];
+  const warnings: string[] = [];
   return {
+    logged,
+    logger: {
+      error: (fields) => {
+        logged.push(fields);
+      },
+      warn: (fields, message) => {
+        warned.push(fields);
+        warnings.push(message);
+      },
+    },
+    warned,
+    warnings,
     charted,
     deleted,
     corrected,
@@ -1192,6 +1212,75 @@ const listen = (token: string, signal?: AbortSignal) =>
 
 const chartNeverSettles = (): McpDependencies => ({ ...fakes(), getChart: () => new Promise(() => undefined) });
 
+const SILENT: Logger = { error: () => undefined, warn: () => undefined };
+
+describe('serveMcp, an Access token lookup that throws', () => {
+  it('writes one line and answers as it did before', async () => {
+    const dependencies = fakes();
+    const failing: McpDependencies = {
+      ...dependencies,
+      resolveAccessToken: () => Promise.reject(new Error('lookup broke')),
+    };
+
+    const response = await serving(failing)(mcpCall('reader', 'tools/list'));
+
+    expect(response.status).toBe(500);
+    expect(dependencies.logged.map((line) => line['event'])).toEqual(['mcp.access_token_failed']);
+  });
+
+  it('writes one warn line naming no token for a token that is not live, and still answers 401', async () => {
+    const dependencies = fakes({ resolved: ok(undefined) });
+
+    const response = await serving(dependencies)(mcpCall('nobody-secret', 'tools/list'));
+
+    expect(response.status).toBe(401);
+    expect(dependencies.warned).toStrictEqual([{ event: 'mcp.access_token_not_live' }]);
+    expect(dependencies.warnings).toEqual(['A presented Access token is not live.']);
+    expect(dependencies.logged).toEqual([]);
+  });
+
+  it('writes nothing for a request that presents no token', async () => {
+    const dependencies = fakes();
+
+    const response = await serving(dependencies)(
+      new Request('https://books.example/mcp', { method: 'POST' }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(dependencies.warned).toEqual([]);
+    expect(dependencies.logged).toEqual([]);
+  });
+});
+
+describe('serveMcp, a tool that throws', () => {
+  it('writes one error line naming the tool, and answers a tool error', async () => {
+    const dependencies = fakes();
+    const failing: McpDependencies = {
+      ...dependencies,
+      searchEntries: () => Promise.reject(new Error('The search broke.')),
+    };
+
+    const response = await callTool('reader', 'search_entries', failing, { memo: 'Secret memo' });
+
+    expect((await resultOf(response))['isError']).toBe(true);
+    expect(dependencies.logged).toStrictEqual([
+      {
+        event: 'mcp.tool_failed',
+        procedure: 'search_entries',
+        error: { name: 'Error', message: 'The search broke.' },
+      },
+    ]);
+  });
+
+  it('writes nothing for a tool that answers a refusal', async () => {
+    const dependencies = fakes({ chart: err(domainError('INVALID_INPUT', 'No.')) });
+
+    await callTool('reader', 'list_accounts', dependencies);
+
+    expect(dependencies.logged).toEqual([]);
+  });
+});
+
 describe('serveMcp request lifetime', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -1282,6 +1371,7 @@ describe('accessTokenVerifier', () => {
     const expiresAt = new Date('2026-11-07T01:00:00.900Z');
     const verifier = accessTokenVerifier(() =>
       Promise.resolve(ok({ ...grantFor(['read', 'write']), expiresAt })),
+      SILENT,
     );
 
     expect(await verifier.verifyAccessToken('the-token')).toEqual({
@@ -1294,7 +1384,7 @@ describe('accessTokenVerifier', () => {
   });
 
   it('answers the Connection the Access token was issued to', async () => {
-    const verifier = accessTokenVerifier(() => Promise.resolve(ok(GRANTS['connected'])));
+    const verifier = accessTokenVerifier(() => Promise.resolve(ok(GRANTS['connected'])), SILENT);
 
     expect(await verifier.verifyAccessToken('the-token')).toMatchObject({
       extra: { userId: USER_ID, connectionId: CONNECTION_ID },
@@ -1304,13 +1394,14 @@ describe('accessTokenVerifier', () => {
   it('answers no scope for an Auth context that carries none', async () => {
     const verifier = accessTokenVerifier(() =>
       Promise.resolve(ok({ ...grantFor([]), auth: { userId: USER_ID } })),
+      SILENT,
     );
 
     expect(await verifier.verifyAccessToken('the-token')).toMatchObject({ scopes: [] });
   });
 
   it('refuses a token that is not live as an invalid token', async () => {
-    const verifier = accessTokenVerifier(() => Promise.resolve(ok(undefined)));
+    const verifier = accessTokenVerifier(() => Promise.resolve(ok(undefined)), SILENT);
 
     await expect(verifier.verifyAccessToken('the-token')).rejects.toMatchObject({
       code: 'invalid_token',
@@ -1319,14 +1410,44 @@ describe('accessTokenVerifier', () => {
   });
 
   it('reports a failure to look the token up as a server error', async () => {
-    const verifier = accessTokenVerifier(() => Promise.resolve(err(UNAVAILABLE)));
+    const verifier = accessTokenVerifier(() => Promise.resolve(err(UNAVAILABLE)), SILENT);
 
     await expect(verifier.verifyAccessToken('the-token')).rejects.toMatchObject({
       code: 'server_error',
       message: 'The database is down.',
     });
   });
+
+  it('writes one line for an exception the lookup throws, and throws it on unchanged', async () => {
+    const dependencies = fakes();
+    const boom = new Error('lookup broke');
+    const verifier = accessTokenVerifier(() => Promise.reject(boom), dependencies.logger);
+
+    await expect(verifier.verifyAccessToken('the-token')).rejects.toBe(boom);
+
+    expect(dependencies.logged).toStrictEqual([
+      {
+        event: 'mcp.access_token_failed',
+        error: { name: 'Error', message: 'lookup broke' },
+      },
+    ]);
+  });
+
+  it('writes no error line for a token that is not live, or a lookup that answered a failure', async () => {
+    const dependencies = fakes();
+
+    await expect(
+      accessTokenVerifier(() => Promise.resolve(ok(undefined)), dependencies.logger).verifyAccessToken('t'),
+    ).rejects.toBeDefined();
+    await expect(
+      accessTokenVerifier(() => Promise.resolve(err(UNAVAILABLE)), dependencies.logger).verifyAccessToken('t'),
+    ).rejects.toBeDefined();
+
+    expect(dependencies.logged).toEqual([]);
+    expect(dependencies.warned).toStrictEqual([{ event: 'mcp.access_token_not_live' }]);
+  });
 });
+
 
 describe('authContextOf', () => {
   it('is the User and the scopes the verified Access token carries', () => {

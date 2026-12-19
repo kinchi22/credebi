@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { WarningWithHelpTip } from './help-tip';
@@ -22,9 +22,9 @@ export function NotActiveMark({ accountName, lineRemovable }: NotActiveMarkProps
         {
           account: accountName,
           settings: (chunks) => (
-            <Link href={SETTINGS_PATH} className={LINK}>
+            <GuardedLink href={SETTINGS_PATH} className={LINK}>
               {chunks}
-            </Link>
+            </GuardedLink>
           ),
         },
       )}

@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { allowInsecureRequests } from 'openid-client';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isErr, isOk } from '@repo/contracts';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { type PendingSignIn } from '../ports/google-sign-in';
@@ -22,10 +22,21 @@ let answer: {
   readonly status: number;
 };
 let challenge = '';
+let tokenRequests = 0;
+let gate: Promise<void> = Promise.resolve();
+let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | 'gated'; readonly status?: number; readonly body?: string; readonly challenge?: string; readonly contentType?: string } = {
+  kind: 'answers',
+};
 
 const logged: LogFields[] = [];
+const levels: string[] = [];
 const logger: Logger = {
   error: (fields) => {
+    levels.push('error');
+    logged.push(fields);
+  },
+  warn: (fields) => {
+    levels.push('warn');
     logged.push(fields);
   },
 };
@@ -77,6 +88,33 @@ function provider(): Server {
       return;
     }
     if (request.url === '/token') {
+      tokenRequests += 1;
+      if (tokenEndpoint.kind === 'hangs') return;
+      if (tokenEndpoint.kind === 'gated') {
+        void gate.then(() => {
+          response.writeHead(500, { 'content-type': 'text/html' });
+          response.end('Unavailable');
+        });
+        return;
+      }
+      if (tokenEndpoint.kind === 'stalls' || tokenEndpoint.kind === 'drops') {
+        response.writeHead(tokenEndpoint.status ?? 200, {
+          'content-type': tokenEndpoint.contentType ?? 'application/json',
+          'content-length': '1000',
+          ...(tokenEndpoint.challenge === undefined ? {} : { 'www-authenticate': tokenEndpoint.challenge }),
+        });
+        response.write('{"access_token":');
+        if (tokenEndpoint.kind === 'drops') setTimeout(() => request.socket.destroy(), 20);
+        return;
+      }
+      if (tokenEndpoint.status !== undefined) {
+        response.writeHead(tokenEndpoint.status, {
+          'content-type': tokenEndpoint.body?.startsWith('{') ? 'application/json' : 'text/html',
+          ...(tokenEndpoint.challenge === undefined ? {} : { 'www-authenticate': tokenEndpoint.challenge }),
+        });
+        response.end(tokenEndpoint.body ?? '');
+        return;
+      }
       void body(request).then((form) => {
         const verifier = form.get('code_verifier') ?? '';
         const verified = createHash('sha256').update(verifier).digest('base64url') === challenge;
@@ -154,7 +192,9 @@ afterAll(async () => {
 
 beforeEach(() => {
   answer = { key: signingKey.privateKey, claims: claims(), status: 200 };
+  tokenEndpoint = { kind: 'answers' };
   logged.length = 0;
+  levels.length = 0;
 });
 
 describe('createOpenIdGoogleSignIn', () => {
@@ -216,10 +256,186 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
   });
 
+  it.each(['id_token', 'token'])(
+    'refuses a callback that carries %s, without asking Google for anything',
+    async (parameter) => {
+      const { pending, callbackUrl } = await beginAndReturn();
+      callbackUrl.searchParams.set(parameter, 'forged');
+      tokenRequests = 0;
+
+      const result = await googleSignIn().complete(callbackUrl, pending);
+
+      expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+      expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+      expect(tokenRequests).toBe(0);
+    },
+  );
+
+  it.each([
+    ['no code', (url: URL) => {
+        url.searchParams.delete('code');
+      },
+    ],
+    ['another state', (url: URL) => {
+        url.searchParams.set('state', 'forged');
+      },
+    ],
+    ['no state', (url: URL) => {
+        url.searchParams.delete('state');
+      },
+    ],
+  ])('refuses a callback that carries %s, without asking Google', async (_case, change) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    change(callbackUrl);
+    tokenRequests = 0;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+    expect(tokenRequests).toBe(0);
+  });
+
+  it('judges each callback by its own exchange when a forged one and a failing one run together', async () => {
+    const adapter = googleSignIn();
+    const real = await beginAndReturn();
+    const forged = await beginAndReturn();
+    forged.callbackUrl.searchParams.set('id_token', 'forged');
+    let release: () => void = () => undefined;
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    tokenEndpoint = { kind: 'gated' };
+
+    tokenRequests = 0;
+
+    const failing = adapter.complete(real.callbackUrl, real.pending);
+    const forging = adapter.complete(forged.callbackUrl, forged.pending);
+    const refused = await forging;
+    while (tokenRequests === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+    release();
+    const unavailable = await failing;
+
+    expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(isErr(unavailable) && unavailable.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event).toSorted()).toEqual([
+      'auth.google_exchange_failed',
+      'auth.google_sign_in_refused',
+    ]);
+  });
+
   it('refuses a callback that says the person declined', async () => {
     const { pending, callbackUrl } = await beginAndReturn();
     callbackUrl.searchParams.delete('code');
     callbackUrl.searchParams.set('error', 'access_denied');
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_cancelled']);
+    expect(levels).toEqual(['warn']);
+  });
+
+  it('logs a refusal from Google as a warning, carrying no token', async () => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    answer = { ...answer, status: 400 };
+
+    await googleSignIn().complete(callbackUrl, pending);
+
+    expect(levels).toEqual(['warn']);
+    expect(JSON.stringify(logged)).not.toContain(CODE);
+    expect(JSON.stringify(logged)).not.toContain(pending.state);
+  });
+
+  it.each([
+    ['invalid_client', true],
+    ['invalid_client', false],
+    ['invalid_request', true],
+    ['unauthorized_client', true],
+    ['server_error', true],
+    ['temporarily_unavailable', false],
+    ['anything_else', true],
+  ] as const)('writes no error line for a callback carrying error=%s (right state: %s), and asks Google for nothing', async (error, rightState) => {
+    const { pending, callbackUrl } = await beginAndReturn(rightState ? undefined : 'someone-elses-state');
+    callbackUrl.searchParams.delete('code');
+    callbackUrl.searchParams.set('error', error);
+    callbackUrl.searchParams.set('error_description', 'invalid_client');
+    tokenRequests = 0;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(tokenRequests).toBe(0);
+    expect(levels).not.toContain('error');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+  });
+
+  it.each([
+    ['a forged code', { code: 'forged' }, 1],
+    ['a missing code', { code: null }, 0],
+    ['a forged id_token', { id_token: 'forged' }, 0],
+    ['an issuer that is not Google', { iss: 'https://evil.example' }, 0],
+  ] as const)('writes no error line for a callback with %s, and makes the expected token requests', async (_case, changes, requests) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    for (const [name, value] of Object.entries(changes)) {
+      if (value === null) callbackUrl.searchParams.delete(name);
+      else callbackUrl.searchParams.set(name, value);
+    }
+    tokenRequests = 0;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(tokenRequests).toBe(requests);
+    expect(levels).not.toContain('error');
+  });
+
+  it.each([
+    ['a 500', { kind: 'answers', status: 500, body: 'Internal error' }],
+    ['a 503', { kind: 'answers', status: 503, body: '<html>Unavailable</html>' }],
+    ['a 500 with an OAuth error body', { kind: 'answers', status: 500, body: '{"error":"server_error"}' }],
+    ['a 502 with no body', { kind: 'answers', status: 502 }],
+  ] as const)('reports %s from the token endpoint as Google being unavailable, not a refusal', async (_case, reply) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    tokenEndpoint = reply;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
+  });
+
+  it.each([
+    ['does not answer in time', { kind: 'hangs' }],
+    ['stalls while its answer is read', { kind: 'stalls' }],
+    ['drops the connection part-way through its answer', { kind: 'drops' }],
+  ] as const)('reports a token endpoint that %s as Google being unavailable', async (_case, reply) => {
+    const adapter = createOpenIdGoogleSignIn(
+      {
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
+        issuer,
+        discovery: { ...OVER_HTTP, timeout: 0.3 },
+      },
+      logger,
+    );
+    const begun = await adapter.begin(REDIRECT_URI);
+    if (!isOk(begun)) throw new Error('unreachable');
+    challenge = begun.value.authorizationUrl.searchParams.get('code_challenge') ?? '';
+    const callbackUrl = new URL(REDIRECT_URI);
+    callbackUrl.searchParams.set('code', CODE);
+    callbackUrl.searchParams.set('state', begun.value.pending.state);
+    tokenEndpoint = reply;
+
+    const result = await adapter.complete(callbackUrl, begun.value.pending);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
+  });
+
+  it('still refuses a 400 that Google answers with an error of its own', async () => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    answer = { ...answer, status: 400 };
 
     const result = await googleSignIn().complete(callbackUrl, pending);
 
@@ -285,4 +501,122 @@ describe('createOpenIdGoogleSignIn', () => {
       'auth.google_discovery_failed',
     ]);
   });
+});
+
+const CHALLENGES = {
+  none: undefined,
+  basic: 'Basic realm="google"',
+  bearer: 'Bearer error="invalid_client"',
+} as const;
+
+type Body = 'invalid_client' | 'other' | 'text' | 'stalled' | 'dropped' | 'html-stalled' | 'html-dropped';
+
+const STALLED_LIMIT_MS = 300;
+
+async function exchangeAnswering(status: number, shape: keyof typeof CHALLENGES, body: Body) {
+  const adapter = createOpenIdGoogleSignIn(
+    {
+      clientId: CLIENT_ID,
+      clientSecret: CLIENT_SECRET,
+      issuer,
+      discovery: OVER_HTTP,
+    },
+    logger,
+  );
+  const begun = await adapter.begin(REDIRECT_URI);
+  if (!isOk(begun)) throw new Error('discovery did not complete');
+  challenge = begun.value.authorizationUrl.searchParams.get('code_challenge') ?? '';
+  const callbackUrl = new URL(REDIRECT_URI);
+  callbackUrl.searchParams.set('code', CODE);
+  callbackUrl.searchParams.set('state', begun.value.pending.state);
+  const www = CHALLENGES[shape];
+  const header = www === undefined ? {} : { challenge: www };
+  tokenEndpoint =
+    body === 'stalled' || body === 'dropped'
+      ? { kind: body === 'stalled' ? 'stalls' : 'drops', status, ...header }
+      : body === 'html-stalled' || body === 'html-dropped'
+        ? { kind: body === 'html-stalled' ? 'stalls' : 'drops', status, contentType: 'text/html', ...header }
+        : {
+          kind: 'answers',
+          status,
+          body:
+            body === 'invalid_client'
+              ? '{"error":"invalid_client"}'
+              : body === 'other'
+                ? '{"error":"invalid_grant"}'
+                : 'Unauthorized',
+          ...header,
+        };
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  const limited = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(STALLED_LIMIT_MS));
+  try {
+    return await adapter.complete(callbackUrl, begun.value.pending);
+  } finally {
+    limited.mockRestore();
+  }
+}
+
+describe('the token endpoint answering a sign-in', () => {
+  it.each([
+  [400, 'none', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'none', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'none', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'none', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'basic', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'basic', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'basic', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'bearer', 'other', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'bearer', 'text', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'none', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'none', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'none', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'none', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'basic', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'basic', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'basic', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'bearer', 'other', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'bearer', 'text', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'none', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'basic', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'bearer', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'none', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'basic', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'bearer', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [200, 'none', 'html-stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [200, 'none', 'html-dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [200, 'none', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  ] as const)(
+    'answers %s with challenge %s and body %s with one %s line, %s, and the code %s',
+    async (status, shape, body, level, event, code) => {
+      const result = await exchangeAnswering(status, shape, body);
+
+      expect(isErr(result) && result.error.code).toBe(code);
+      expect(levels).toEqual([level]);
+      expect(logged.map((fields) => fields.event)).toEqual([event]);
+    },
+  );
 });

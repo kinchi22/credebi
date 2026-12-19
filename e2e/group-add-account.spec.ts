@@ -23,7 +23,14 @@ import {
   showEndedAccounts,
   showSettings,
 } from './accounts';
-import { clickScrim, closeDialog, closeDiscarding, discardDialog, keepEditing } from './dialog';
+import {
+  clickScrim,
+  closeDialog,
+  closeDiscarding,
+  discardDialog,
+  keepEditing,
+  NEW_ACCOUNT_MESSAGE,
+} from './dialog';
 import { initialNames } from './initial-chart';
 import { chooseLanguageAtSettings, type Language } from './language';
 import { holdServerActions, SETTINGS_PATH } from './routes';
@@ -143,7 +150,7 @@ test('closes the untouched dialog at once with focus back on the button pressed,
   await expect(discardDialog(page)).toHaveCount(0);
 });
 
-test('asks Discard changes when the dialog is closed after a change, a change of group alone included, and saves nothing on Discard', async ({ page }) => {
+test('asks Discard unsaved changes? when the dialog is closed after a change, a change of group alone included, and saves nothing on Discard', async ({ page }) => {
   await signIn(page);
   await addGroup(page, 'Assets', { name: 'Bank' });
   await addGroup(page, 'Assets', { name: 'Savings' });
@@ -153,6 +160,7 @@ test('asks Discard changes when the dialog is closed after a change, a change of
   await groupField(byGroup).selectOption({ label: 'Savings' });
   await closeDialog(byGroup);
   await expect(discardDialog(page)).toBeVisible();
+  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_MESSAGE);
   await keepEditing(byGroup, groupField(byGroup), await groupField(byGroup).inputValue());
   await expect(chosenGroup(byGroup)).toHaveText('Savings');
   await closeDiscarding(byGroup);

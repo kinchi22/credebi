@@ -29,6 +29,7 @@ import {
 import {
   type AuthContext,
   type DeleteEntry,
+  type Logger,
   type EditEntry,
   type GetAssetsAndLiabilities,
   type GetChart,
@@ -38,8 +39,10 @@ import {
 } from '@repo/core';
 import { SEARCH_LIMIT } from '@repo/core/entries';
 import { z } from 'zod';
+import { reportUnexpected } from './unexpected-failure';
 
 export type ToolDependencies = {
+  readonly logger: Logger;
   readonly getChart: GetChart;
   readonly searchEntries: SearchEntries;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
@@ -129,9 +132,13 @@ function tool<Contract extends z.ZodType>(definition: {
         { description, inputSchema: advertised(inputSchema), annotations },
         async (args) => {
           const input = parse(args);
-          return input.ok
-            ? handle(auth, dependencies, input.value)
-            : toolResult(input, () => ({}));
+          if (!input.ok) return toolResult(input, () => ({}));
+          try {
+            return await handle(auth, dependencies, input.value);
+          } catch (thrown) {
+            reportUnexpected(dependencies.logger, 'mcp.tool_failed', thrown, { procedure: name });
+            throw thrown;
+          }
         },
       );
     },

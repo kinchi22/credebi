@@ -115,7 +115,7 @@ test.describe('on a touch phone', () => {
     await expect(sidebar(page)).toBeVisible();
   });
 
-  test('keeps the page locked under Add account once Discard changes is closed with Keep editing, and lets it scroll from where it was once the last dialog closes', async ({ page }) => {
+  test('keeps the page locked under Add account once Discard unsaved changes? is closed with Keep editing, and lets it scroll from where it was once the last dialog closes', async ({ page }) => {
     await openSettings(page);
     const dialog = await openAdd(page, 'Assets', 'account');
     const draft = `Draft ${randomUUID()}`;

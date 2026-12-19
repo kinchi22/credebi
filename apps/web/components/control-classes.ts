@@ -1,3 +1,4 @@
+import { PANEL_SHELL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 
 const FIELD_LAYOUT = 'flex flex-col gap-1';
@@ -9,7 +10,7 @@ const CONTROL_SHAPE = `h-control ${CONTROL_EDGE}`;
 const CONTROL_COLOURS = 'border-border-control bg-surface text-text';
 const CONTROL_FRAME = `${CONTROL_SHAPE} ${CONTROL_COLOURS}`;
 const FOCUS_HALO = 'focus-visible:ring-3 focus-visible:ring-accent/25';
-const TYPED_CONTROL = `px-2 max-wide:text-control ${FOCUS_HALO}`;
+const TYPED_CONTROL = `px-2 max-wide:text-control ${FOCUS_HALO} disabled:opacity-50`;
 
 export const CONTROL = `${CONTROL_FRAME} ${TYPED_CONTROL}`;
 export const TEXTAREA_CONTROL = `${CONTROL_EDGE} ${CONTROL_COLOURS} py-2 ${TYPED_CONTROL}`;
@@ -44,4 +45,8 @@ export const SETTINGS_SECTION = 'flex flex-col gap-2 border-b border-border py-5
 export const CONNECTIONS_SECTION = 'flex flex-col gap-3 border-b border-border py-5';
 export const ENTRY_FORM_FRAME = 'flex flex-col gap-3';
 export const ENTRY_FORM_HEADING = 'flex flex-wrap gap-3 wide:grid wide:grid-cols-[9.25rem_minmax(0,1fr)]';
-export const ENTRY_LIST_ROW = 'border-t border-border py-4 first:border-t-0 first:pt-1';
+export const ENTRY_SIDE = '[--entry-side:0.5rem] wide:[--entry-side:1rem] [--entry-edge:1px]';
+export const ENTRY_CARD = `${PANEL_SHELL} border-(length:--entry-edge) px-(--entry-side) pt-3 pb-4`;
+export const ENTRY_INSET = 'px-[calc(var(--entry-side)+var(--entry-edge))]';
+export const ENTRY_BLEED = '-mx-[calc(var(--entry-side)+var(--entry-edge))]';
+export const ENTRY_LIST_GAP = 'flex flex-col gap-1.5';

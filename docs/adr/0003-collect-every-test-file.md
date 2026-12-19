@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-09-13
+**Amended:** 2026-12-19, PR #1498, which lets a unit test mock `server-only` and a framework
+boundary when it asserts the behaviour of the real wiring; amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -20,7 +22,8 @@ Nothing under `apps/` was collected at all. No test lived there, so nothing
 failed, and the glob could not say whether that was a decision or an oversight.
 
 It was partly a decision. The routers under `apps/web/server` cannot be unit
-tested: a test that imports the health router reaches `./trpc` -> `./context` ->
+tested without a mock of `server-only` (see the 2026-12-19 amendment below):
+a test that imports the health router reaches `./trpc` -> `./context` ->
 `./container`, and the composition root imports `server-only`, whose `exports`
 field resolves to `index.js` outside the `react-server` condition -- a file whose
 entire body is a `throw`. Verified in `node_modules/.pnpm/server-only@0.0.1`.
@@ -152,7 +155,13 @@ entry point would be one more thing to keep wired into the workflow.
 **Leaving the mapping in the router and unit testing the router.** It cannot be
 imported outside a React server runtime, and the way around that is to mock
 `server-only` -- at which point the test asserts the mock, which the mutation
-threshold rejects and `AGENTS.md` forbids.
+threshold rejects and `AGENTS.md` forbids. Amended 2026-12-19: that holds when
+the test asserts the mock. A test may mock `server-only`, and a framework
+boundary such as `next/server`, when it asserts the behaviour of the real
+wiring and never the mock: `apps/web/server/container.test.ts` and
+`apps/web/server/operational-events.test.ts` do, creating the real container or
+wrapper and asserting what it schedules and posts. It does not invite unit tests
+of routers, whose logic still belongs where it can be tested without a mock.
 
 **A `toWire` function in `packages/core/src/health/domain`.** Legal, since core
 may import contracts. But it puts the definition of the wire form one package

@@ -103,11 +103,15 @@ const KINDS = {
   account: {
     addTitle: 'accountDialog.addTitle',
     editTitle: 'accountDialog.editTitle',
+    addDiscard: 'discardChanges.newAccount',
+    editDiscard: 'discardChanges.account',
     refusals: 'accountDialog.refusals',
   },
   group: {
     addTitle: 'accountDialog.addGroupTitle',
     editTitle: 'accountDialog.editGroupTitle',
+    addDiscard: 'discardChanges.newGroup',
+    editDiscard: 'discardChanges.group',
     refusals: 'accountDialog.groupRefusals',
   },
 } as const;
@@ -358,7 +362,7 @@ export function AccountDialog({
       {target === undefined ? null : (
         <DiscardChanges
           dialog={guard.discard}
-          body={t(`discardChanges.${target.kind}`)}
+          body={t(KINDS[target.kind][target.editing === undefined ? 'addDiscard' : 'editDiscard'])}
           onDiscard={guard.discardChanges}
         />
       )}

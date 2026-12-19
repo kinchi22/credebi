@@ -13,7 +13,7 @@ import {
   type Side,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { useState, type ReactNode } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import {
@@ -27,6 +27,7 @@ import {
 import {
   AmountInput,
   ENTRY_FORM_GRID,
+  CHOSEN_ACCOUNT_ATTRIBUTE,
   EntryFormShell,
   type EntryFormParts,
   type EntryFormProps,
@@ -61,9 +62,9 @@ function NeedsMultiLineMark({ title }: NeedsMultiLineMarkProps): ReactNode {
       {t.rich('needsMultiLineMode.explanation', {
         title,
         settings: (chunks) => (
-          <Link href={SETTINGS_PATH} className={LINK}>
+          <GuardedLink href={SETTINGS_PATH} className={LINK}>
             {chunks}
-          </Link>
+          </GuardedLink>
         ),
       })}
     </WarningWithHelpTip>
@@ -153,6 +154,7 @@ function TwoLineFields({
             return (
               <div
                 key={side}
+                {...(chosen === undefined ? {} : { [CHOSEN_ACCOUNT_ATTRIBUTE]: `${side}:${chosen.id}` })}
                 role={chosen === undefined ? undefined : 'group'}
                 aria-label={
                   chosen === undefined

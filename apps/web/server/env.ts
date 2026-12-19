@@ -37,6 +37,52 @@ export type Resend = {
   readonly contactFromEmail: string;
 };
 
+const DISCORD_HOSTS: readonly string[] = ['discord.com', 'discordapp.com'];
+const DISCORD_WEBHOOK_PATH = '/api/webhooks/';
+
+function parseWebhook(record: Record<string, string | undefined>, name: string): string | null {
+  if (record['VERCEL_ENV'] !== 'production') return null;
+  const value = optional(record, name);
+  let url: URL;
+  try {
+    url = new URL(value ?? '');
+  } catch {
+    return null;
+  }
+  const isWebhook =
+    url.protocol === 'https:' &&
+    DISCORD_HOSTS.includes(url.hostname) &&
+    url.pathname.startsWith(DISCORD_WEBHOOK_PATH);
+  return isWebhook ? value : null;
+}
+
+export function parseAlertsWebhook(record: Record<string, string | undefined>): string | null {
+  return parseWebhook(record, 'DISCORD_ALERTS_WEBHOOK_URL');
+}
+
+export function parseEventsWebhook(record: Record<string, string | undefined>): string | null {
+  return parseWebhook(record, 'DISCORD_EVENTS_WEBHOOK_URL');
+}
+
+export type OperationalEnv = {
+  readonly deployment: DeploymentIdentity;
+  readonly alertsWebhook: string | null;
+  readonly eventsWebhook: string | null;
+};
+
+export function parseOperationalEnv(record: Record<string, string | undefined>): OperationalEnv {
+  const host = optional(record, 'VERCEL_URL');
+  return {
+    deployment: {
+      id: optional(record, 'VERCEL_DEPLOYMENT_ID'),
+      commit: optional(record, 'VERCEL_GIT_COMMIT_SHA'),
+      url: host === null ? null : `https://${host}`,
+    },
+    alertsWebhook: parseAlertsWebhook(record),
+    eventsWebhook: parseEventsWebhook(record),
+  };
+}
+
 export type Env = {
   readonly databaseUrl: string;
   readonly google: {
@@ -47,6 +93,8 @@ export type Env = {
   readonly testSignIn: boolean;
   readonly sectionFaults: boolean;
   readonly deployment: DeploymentIdentity;
+  readonly alertsWebhook: string | null;
+  readonly eventsWebhook: string | null;
 };
 
 const SECTION_FAULTS_ON_PRODUCTION =
@@ -89,12 +137,16 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
 
   const resend = parseResend(record);
 
-  const host = optional(record, 'VERCEL_URL');
-  const deployment = {
-    id: optional(record, 'VERCEL_DEPLOYMENT_ID'),
-    commit: optional(record, 'VERCEL_GIT_COMMIT_SHA'),
-    url: host === null ? null : `https://${host}`,
-  };
+  const { deployment, alertsWebhook, eventsWebhook } = parseOperationalEnv(record);
 
-  return { databaseUrl, google, resend, testSignIn, sectionFaults, deployment };
+  return {
+    databaseUrl,
+    google,
+    resend,
+    testSignIn,
+    sectionFaults,
+    deployment,
+    alertsWebhook,
+    eventsWebhook,
+  };
 }

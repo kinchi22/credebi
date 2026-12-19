@@ -36,6 +36,9 @@ const logger: Logger = {
   error: (fields) => {
     logged.push(fields);
   },
+  warn: (fields) => {
+    logged.push(fields);
+  },
 };
 
 const repository = createPostgresEntryRepository(databaseUrl, logger);
@@ -1605,6 +1608,7 @@ describe('createPostgresEntryRepository', () => {
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(isErr(result) && result.error.message).toContain(saved.id);
+    expect(logged).toEqual([{ event: 'entries.stored_title_line_invalid', entryId: saved.id }]);
   });
 
   it('refuses an Entry whose line names a removed Account, as one the chart does not hold, and writes nothing', async () => {
@@ -1777,6 +1781,20 @@ describe('accountTotals', () => {
     const result = await repository.accountTotals(ADA, JUNE);
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged).toEqual([{ event: 'entries.stored_totals_invalid', accountId: CASH }]);
+  });
+
+  it('reports a stored line with a side that is not debit or credit when summing', async () => {
+    const saved = entry({ entryDate: '2026-06-15' });
+    await repository.save(ADA, saved);
+    await database.execute(
+      sql`update entry_lines set side = 'minus' where entry_id = ${saved.id} and line_number = 1`,
+    );
+
+    const result = await repository.accountTotals(ADA, JUNE);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.stored_totals_invalid']);
   });
 
   it('reports an unreachable database as a result, never by throwing', async () => {
@@ -1933,6 +1951,20 @@ describe('monthlyAccountTotals', () => {
     const result = await repository.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged).toEqual([{ event: 'entries.stored_monthly_totals_invalid', accountId: CASH }]);
+  });
+
+  it('reports a stored line with a side that is not debit or credit when summing by month', async () => {
+    const saved = entry({ entryDate: '2026-06-15' });
+    await repository.save(ADA, saved);
+    await database.execute(
+      sql`update entry_lines set side = 'minus' where entry_id = ${saved.id} and line_number = 1`,
+    );
+
+    const result = await repository.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.stored_monthly_totals_invalid']);
   });
 
   it('reports an unreachable database as a result, never by throwing', async () => {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { directionArrow, expectBelow, expectLeftOf, expectOnOneRow, typeTile } from './account-type-cues';
-import { addAccount, boxOf } from './accounts';
+import { addAccount, bottom, boxOf } from './accounts';
 import { recordAnimations, VIEW_TRANSITION_ANIMATION } from './animations';
 import {
   added,
@@ -215,19 +215,26 @@ export async function expectDetailed(
   arrangement: Arrangement,
 ): Promise<void> {
   await expect(entry).toHaveCount(1);
+  const stacked = arrangement === 'stacked';
   for (const side of SIDES) {
-    await expectShown(firstShown(sideName(entry, side)), `the ${side} name`);
+    if (stacked) {
+      await expectShown(firstShown(sideName(entry, side)), `the ${side} name`);
+    } else {
+      await expectNotShown(sideName(entry, side), `the ${side} name in the side-by-side Entry`);
+    }
   }
   for (const shown of lines) {
     await expectCuedLine(entry, shown);
     const amount = amountIn(entry, shown);
     await expectShown(amount, `${shown.name}'s amount`);
     await expectOnOneRow(nameIn(entry, shown), amount, `${shown.name}'s name and amount`);
-    await expectBelow(firstShown(sideName(entry, shown.side)), lineOf(entry, shown), `the ${shown.side} name and ${shown.name}`);
+    if (stacked) {
+      await expectBelow(firstShown(sideName(entry, shown.side)), lineOf(entry, shown), `the ${shown.side} name and ${shown.name}`);
+    }
   }
   const debits = onSide(lines, 'Debit');
   const credits = onSide(lines, 'Credit');
-  if (arrangement === 'stacked') {
+  if (stacked) {
     for (const debit of debits) {
       await expectBelow(lineOf(entry, debit), firstShown(sideName(entry, 'Credit')), `${debit.name} and the Credit name`);
       for (const credit of credits) {
@@ -236,11 +243,37 @@ export async function expectDetailed(
     }
     return;
   }
-  await expectOnOneRow(firstShown(sideName(entry, 'Debit')), firstShown(sideName(entry, 'Credit')), 'the Debit and Credit names');
+  await expectOnOneRow(nameIn(entry, firstOn(lines, 'Debit')), nameIn(entry, firstOn(lines, 'Credit')), 'the first line of each Side');
   for (const debit of debits) {
     for (const credit of credits) {
       await expectLeftOf(lineOf(entry, debit), lineOf(entry, credit), `${debit.name} on Debit and ${credit.name} on Credit`);
     }
+  }
+}
+
+const SIDE_NAME_ROW_CEILING = 22;
+
+export async function headerBottom(entry: Locator, heading: Heading): Promise<number> {
+  const header = [entryDate(entry, heading), entryMemo(entry, heading), entryTotal(entry), editButton(entry), deleteButton(entry)];
+  const boxes = await Promise.all(header.map((part) => boxOf(part, 'a part of the Entry header')));
+  return Math.max(...boxes.map(bottom));
+}
+
+export async function expectNoSideNameRow(entry: Locator, heading: Heading, lines: readonly ShownLine[]): Promise<void> {
+  const above = await headerBottom(entry, heading);
+  for (const side of SIDES) {
+    const first = await boxOf(lineOf(entry, firstOn(lines, side)), `the first line on ${side}`);
+    const gap = first.y - above;
+    expect(gap, `the first line on ${side} starts below the header`).toBeGreaterThanOrEqual(0);
+    expect(gap, `the first line on ${side} sits directly under the header and its Side rule, with no row for the Side name`).toBeLessThan(
+      SIDE_NAME_ROW_CEILING,
+    );
+  }
+}
+
+export async function expectColumnHeadersForAssistiveTechnology(list: Locator): Promise<void> {
+  for (const side of SIDES) {
+    await expect(list.getByRole('columnheader', { name: side, exact: true })).toHaveCount(1);
   }
 }
 

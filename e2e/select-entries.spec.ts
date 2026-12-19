@@ -139,13 +139,18 @@ for (const surface of SURFACES) {
       await page.setViewportSize(PHONE);
       await chevron(entry, several).click();
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+      for (const target of [sideName(entry, 'Debit'), sideName(entry, 'Credit')]) {
+        await expect(target).toHaveCSS('cursor', 'pointer');
+        await target.click();
+        await expect(checkboxOf(page, several)).toBeChecked();
+        await target.click();
+        await expect(checkboxOf(page, several)).not.toBeChecked();
+      }
       await page.setViewportSize(WIDE);
 
       for (const target of [
         entryMemo(entry, several),
         entryTotal(entry),
-        sideName(entry, 'Debit'),
-        sideName(entry, 'Credit'),
         amountIn(entry, { side: 'Debit', name: 'Cash', amount: '10,000' }),
       ]) {
         await expect(target).toHaveCSS('cursor', 'pointer');
