@@ -14,7 +14,7 @@ import { CloseButton } from './close-button';
 import { ROW_ICON_BUTTON } from './control-classes';
 import { DiscardChanges } from './discard-changes';
 import { useUnsavedInput } from './leave-guard';
-import { type EntryFormProps, type EntryFormState } from './entry-form';
+import { inputOf, type EntryFormProps, type EntryFormState } from './entry-form';
 import { hasOneLinePerSide } from './entry-lines';
 import { useModalDialog } from './use-modal-dialog';
 import { MultiLineEntryForm } from './multi-line-entry-form';
@@ -47,12 +47,11 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditE
   const t = useTranslations();
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
-  const guard = useChangeGuard(dialog);
+  const guard = useChangeGuard(dialog, false, inputOf);
   const { changed } = guard;
-  const changedEntrySentence = t('discardChanges.entry');
   const unsaved = useMemo(
-    () => (dialog.open ? { sentence: changedEntrySentence, dirty: changed } : undefined),
-    [dialog.open, changedEntrySentence, changed],
+    () => (dialog.open ? { kind: 'editedEntry' as const, dirty: changed } : undefined),
+    [dialog.open, changed],
   );
   useUnsavedInput(unsaved);
   const EntryForm = FORM_BY_MODE[modeFor(entry, entryFormMode)];
@@ -93,7 +92,7 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditE
       </dialog>
       <DiscardChanges
         dialog={guard.discard}
-        body={changedEntrySentence}
+        body={t('discardChanges.entry')}
         onDiscard={guard.discardChanges}
       />
     </>

@@ -1620,8 +1620,8 @@ leaving would lose input: the edit's changes, what the entry form behind it
 holds, or both. The question is asked once, and its body gives one sentence for
 each thing lost: `Your changes to this entry have not been saved and will be
 lost.` for the edit, `Your new entry has not been added and will be lost.` for
-the entry form, and both when both hold input. Two sentences are separated by a
-space, except in Japanese, which puts none between them. Closing `Edit entry`
+the entry form, and both when both hold input, the edit's first. Two sentences
+are separated by a space, except in Japanese, which puts none between them. Closing `Edit entry`
 speaks of the edit alone.
 
 ### Link

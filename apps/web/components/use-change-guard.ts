@@ -6,7 +6,6 @@ import {
   type MouseEvent,
   type SyntheticEvent,
 } from 'react';
-import { inputOf } from './entry-form';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 
 export type ChangeGuard = {
@@ -22,23 +21,34 @@ export type ChangeGuard = {
   };
 };
 
-const fieldsIn = (dialog: HTMLDialogElement | null): string => {
-  const form = dialog?.querySelector('form');
-  return form ? JSON.stringify(inputOf(form)) : '';
-};
+export type InputReader = (form: HTMLFormElement) => unknown;
 
-export function useChangeGuard(dialog: ModalDialog, locked = false): ChangeGuard {
+const submittedFields: InputReader = (form) => [...new FormData(form)];
+
+export function useChangeGuard(
+  dialog: ModalDialog,
+  locked = false,
+  readInput: InputReader = submittedFields,
+): ChangeGuard {
   const discard = useModalDialog({ closesWhenWide: false });
   const opened = useRef('');
   const element = dialog.dialogProps.ref;
+
+  const fieldsIn = useCallback(
+    (container: HTMLDialogElement | null): string => {
+      const form = container?.querySelector('form');
+      return form ? JSON.stringify(readInput(form)) : '';
+    },
+    [readInput],
+  );
 
   useEffect(() => {
     if (dialog.open) {
       opened.current = fieldsIn(element.current);
     }
-  }, [dialog.open, element]);
+  }, [dialog.open, element, fieldsIn]);
 
-  const changed = useCallback((): boolean => fieldsIn(element.current) !== opened.current, [element]);
+  const changed = useCallback((): boolean => fieldsIn(element.current) !== opened.current, [element, fieldsIn]);
 
   const requestClose = (): void => {
     if (locked) {

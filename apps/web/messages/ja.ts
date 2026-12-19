@@ -691,6 +691,7 @@ export const ja = {
     newEntry: '新しい仕訳はまだ追加されておらず、失われます。',
     account: 'この勘定科目への変更は保存されておらず、失われます。',
     group: 'このグループへの変更は保存されておらず、失われます。',
+    both: '{entry}{newEntry}',
     keep: '編集を続ける',
     confirm: '破棄',
   },
