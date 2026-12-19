@@ -263,6 +263,7 @@ for (const place of PLACES) {
     await short.to(-LOCK_MOVE_PX);
     await short.to(-returning, 0, slowOver(returning));
     await expectNear(() => leftOf(shown), rest - (returning - LOCK_MOVE_PX));
+    await waitFrames(page, 10);
     const released = await leftOf(shown);
     const settling = trackLefts(page, [outgoingId], SETTLE_MS * 3);
     await short.release();
@@ -276,6 +277,7 @@ for (const place of PLACES) {
     await long.to(-switching, 0, slowOver(switching));
     await expectNear(() => leftOf(shown), rest - (switching - LOCK_MOVE_PX));
     await expectNear(() => leftOf(incoming), rest + width - (switching - LOCK_MOVE_PX));
+    await waitFrames(page, 10);
     const incomingLetGo = await leftOf(incoming);
     const outgoingLetGo = await leftOf(shown);
     const settled = trackLefts(page, [outgoingId, incomingId], SETTLE_MS * 3);
