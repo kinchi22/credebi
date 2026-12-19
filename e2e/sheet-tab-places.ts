@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { } from './day-input';
 import { CATEGORIES, trigger, fixToday, picker } from './date-presets';
 import {
   AMOUNT,

@@ -21,7 +21,7 @@ export type Drag = {
   readonly to: (dx: number, dy?: number, over?: number) => Promise<void>;
   readonly secondFinger: () => Promise<void>;
   readonly releaseAfter: (dx: number, dy?: number, over?: number) => Promise<void>;
-  readonly release: (options?: { readonly click?: boolean }) => Promise<void>;
+  readonly release: () => Promise<void>;
   readonly cancel: () => Promise<void>;
 };
 
@@ -131,9 +131,7 @@ export async function hold(target: Locator, gesture: Hold = {}, origin: Locator 
       at = { x: start.x + dx, y: start.y + dy };
     },
     secondFinger: () => run([{ phase: 'down', from: { x: start.x + 40, y: start.y }, pointerId: 8, primary: false }]),
-    release: async (options) => {
-      await run(options?.click === true ? [{ phase: 'up' }, { phase: 'click' }] : [{ phase: 'up' }]);
-    },
+    release: () => run([{ phase: 'up' }]),
     cancel: () => run([{ phase: 'cancel' }]),
   };
 }
