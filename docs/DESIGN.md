@@ -809,7 +809,9 @@ nothing is marked.
 An ended Account, one whose end day is before the browser's day and that is
 shown by `Show ended accounts`, has its name in `text-muted` and, right after
 the name, an archive-box icon button drawn as a Help tip's button is: 24px
-square, no border or fill, `text-muted`, and `text` under the pointer. It opens
+square, no border or fill, `text-muted`, and `text` under the pointer. It sits
+1px above the middle of the name's x-height, so it looks centred beside Hangul
+and capitals. It opens
 and closes as a Help tip does, in the same panel but as wide as its content,
 on one line rather than 256px, with the same padding, edge, radius, shadow,
 position and screen gutter. It holds the Active period alone as
