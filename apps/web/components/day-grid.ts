@@ -1,4 +1,4 @@
-import { FIRST_CALENDAR_DAY, LAST_CALENDAR_DAY } from '@repo/contracts';
+import { calendarDaySchema } from '@repo/contracts';
 import { daysAfter, lastDateOfMonth, monthOf, monthsAfter, yearOf } from '@repo/core/entries';
 import { MONTHS_A_YEAR } from './month-text';
 
@@ -7,7 +7,7 @@ export type DayCell = string | undefined;
 const WEEK = 7;
 const TWO_DIGITS = 2;
 
-const withinCalendar = (day: string): string | undefined => (day >= FIRST_CALENDAR_DAY && day <= LAST_CALENDAR_DAY ? day : undefined);
+const withinCalendar = (day: string): string | undefined => (calendarDaySchema.safeParse(day).success ? day : undefined);
 
 export function weekdayOf(day: string): number {
   return new Date(day).getUTCDay();
