@@ -6,8 +6,6 @@ export type FormInput = {
   readonly chosen: readonly string[];
 };
 
-export const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
-
 const withoutDay = (input: FormInput, dayName: string): string =>
   JSON.stringify([
     input.entries.filter(([name]) => name !== dayName),

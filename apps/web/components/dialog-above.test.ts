@@ -4,7 +4,7 @@ import { isInDialogAbove } from './dialog-above';
 const root = { name: 'root' };
 
 const inside = (dialog: { contains: (node: never) => boolean } | null) => ({
-  closest: () => dialog,
+  closest: (selector: string) => (selector === 'dialog' ? dialog : null),
 });
 
 describe('isInDialogAbove', () => {

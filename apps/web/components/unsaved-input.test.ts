@@ -34,6 +34,24 @@ describe('holdsUnsavedInput', () => {
     expect(holds(input({ entries: [[DAY, '2026-12-01'], ['memo', '']], typed: [[DAY, '20261201']] }))).toBe(true);
   });
 
+  it('is true when only the entry date differs', () => {
+    expect(holds(input({ entries: [[DAY, '2026-12-01'], ['memo', '']] }))).toBe(true);
+  });
+
+  it('is true when only a typed digit field other than the date differs', () => {
+    expect(holds(input({ typed: [[DAY, '20261219'], ['other', '1']] }))).toBe(true);
+  });
+
+  it('is true for a half-typed date beside another typed digit field', () => {
+    const fresh = input({ typed: [[DAY, '20261219'], ['other', '1']] });
+    expect(holds(input({ typed: [[DAY, '2026121'], ['other', '1']] }), fresh)).toBe(true);
+  });
+
+  it('is false for another typed digit field that has not changed', () => {
+    const same = input({ typed: [[DAY, '20261219'], ['other', '1']] });
+    expect(holds(same, same)).toBe(false);
+  });
+
   it('is true for a half-typed date', () => {
     expect(holds(input({ typed: [[DAY, '2026121']] }))).toBe(true);
   });

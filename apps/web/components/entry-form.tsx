@@ -40,7 +40,7 @@ import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
 import { useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
-import { holdsUnsavedInput, NOTHING_TYPED, type FormInput } from './unsaved-input';
+import { holdsUnsavedInput, type FormInput } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -94,6 +94,8 @@ type ShellState = {
 };
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
 
 export const CHOSEN_ACCOUNT_ATTRIBUTE = 'data-chosen-account';
 
