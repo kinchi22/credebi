@@ -624,7 +624,8 @@ test('marks a Two-line mode Account not active on the day in its slot in Edit en
   const dialog = await openEditEntry(listedEntry(page, memo));
   await dialog.getByLabel('Date').fill(WALLET_ENDED);
   const slot = await expectWalletSlotMarked(dialog);
-  await expect(dialog.getByText(/outside the Active period/)).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByText(/active/i)).toHaveCount(1);
 
   await submit(dialog, 'Save');
   await expect(dialog.getByRole('alert')).toBeVisible();
