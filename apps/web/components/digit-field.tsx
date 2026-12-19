@@ -8,6 +8,8 @@ import { editedDigits } from './day-digits';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { useHydrated } from './use-hydrated';
 
+export const TYPED_DIGITS_ATTRIBUTE = 'data-typed-digits';
+
 export type DigitUnit = {
   readonly limit: number;
   readonly rules: readonly number[];
@@ -136,7 +138,7 @@ export function DigitField({
           type="text"
           inputMode="numeric"
           value={typed.digits}
-          data-typed-digits=""
+          {...{ [TYPED_DIGITS_ATTRIBUTE]: '' }}
           onChange={change}
           readOnly={!hydrated}
           required={required}

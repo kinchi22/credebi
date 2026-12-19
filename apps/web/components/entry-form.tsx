@@ -39,7 +39,8 @@ import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
 import { useUnsavedInput } from './leave-guard';
-import { inputOf } from './unsaved-input';
+import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
+import { unsavedInput } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -93,6 +94,16 @@ type ShellState = {
 };
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+function inputOf(form: HTMLFormElement | null): string {
+  if (form === null) {
+    return '';
+  }
+  const typed = [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+    (field) => field.value,
+  );
+  return unsavedInput(new FormData(form), typed);
+}
 
 type Translate = ReturnType<typeof useTranslations<never>>;
 
