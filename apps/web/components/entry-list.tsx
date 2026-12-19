@@ -75,6 +75,10 @@ const COMPACT_LINES: Readonly<Record<Side, string>> = {
 
 const COMPACT_HIDDEN = '@max-list:sr-only';
 
+const WIDE_HIDDEN = '@list:sr-only';
+
+const WIDE_RULE = '@list:border-t-[1.5px] @list:pt-1';
+
 const SIDE_HEADING = `${typeClasses.label} leading-5`;
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -97,7 +101,7 @@ function SideHeadings({ named, compact }: { readonly named: boolean; readonly co
         <span
           key={side}
           role={named ? 'columnheader' : undefined}
-          className={`${SIDE_HEADING_GRID[side]} ${SIDE_HEADING} ${SIDE_TONE[side].edge} ${SIDE_TONE[side].text} ${compact ? COMPACT_HIDDEN : ''}`}
+          className={`${SIDE_HEADING_GRID[side]} ${SIDE_HEADING} ${SIDE_TONE[side].edge} ${SIDE_TONE[side].text} ${WIDE_HIDDEN} ${compact ? COMPACT_HIDDEN : ''}`}
         >
           {t(`sides.${side}`)}
         </span>
@@ -168,7 +172,7 @@ function SideLines({
   return (
     <div
       role="cell"
-      className={`min-w-0 ${SIDE_LINES_GRID[side]} ${SIDE_TONE[side].edge} ${compact ? COMPACT_LINES[side] : ''}`}
+      className={`min-w-0 ${SIDE_LINES_GRID[side]} ${SIDE_TONE[side].edge} ${WIDE_RULE} ${compact ? COMPACT_LINES[side] : ''}`}
     >
       <ul>
         {linesOn(entry, side).map((line, index) => (

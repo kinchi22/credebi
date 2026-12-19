@@ -1313,12 +1313,15 @@ Below 40rem they take three rows: the date with the actions at the right; the
 Title with the total at the right, or the total alone at the right when there
 is no Title; and the memo across the full width, a row that is absent when
 there is no memo. Below them an Entry's lines are laid out detailed or
-compact. Detailed, every Entry alike whatever its line count, each Side is
-headed by the Side in `label` and the Side's colour over a 1.5px rule in that
-colour. From 40rem every Entry is detailed and the two Sides are two equal
-columns, Debit and Credit, Credit's behind a `border` hairline. Below 40rem a
-detailed Entry stacks them, full width, Credit 8px below Debit with no
-hairline, so an Account name never shares a narrow column with an amount.
+compact. From 40rem every Entry is detailed and the two Sides are two equal
+columns, Debit and Credit, Credit's behind a `border` hairline, each over a
+1.5px rule in the Side's colour with its lines directly under it, and the Side
+names are visually hidden and take no height, since position and colour tell
+the Sides apart. Below 40rem a detailed Entry, one expanded, stacks the Sides,
+full width, Credit 8px below Debit with no hairline, so an Account name never
+shares a narrow column with an amount, and there each Side is headed by the
+Side in `label` and the Side's colour over its 1.5px rule, because stacked
+Sides have no left or right to tell them apart.
 Below 40rem every Entry starts compact: Debit and Credit side by side in two
 equal columns, Debit left, each over its Side's 1.5px rule, Credit's behind a
 `border` hairline and 8px in from it, and each line shows its Tile, name and
@@ -1365,8 +1368,8 @@ reaches the Entry's Select checkbox, Edit, Delete, the Debit links, the Credit
 links, then the chevron; while selecting, the checkbox, and below 40rem the chevron of an Entry that
 expands, alone.
 There is no shared header row: the first Entry's Side names are
-the table's `Debit` and `Credit` column headers, visually hidden while it is
-compact, and every later Entry's are hidden from assistive technology.
+the table's `Debit` and `Credit` column headers, visually hidden from 40rem and
+while it is compact, and every later Entry's are hidden from assistive technology.
 
 #### Selection mode
 
