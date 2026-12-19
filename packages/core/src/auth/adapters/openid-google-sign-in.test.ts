@@ -260,9 +260,18 @@ describe('createOpenIdGoogleSignIn', () => {
   );
 
   it.each([
-    ['no code', (url: URL) => url.searchParams.delete('code')],
-    ['another state', (url: URL) => url.searchParams.set('state', 'forged')],
-    ['no state', (url: URL) => url.searchParams.delete('state')],
+    ['no code', (url: URL) => {
+        url.searchParams.delete('code');
+      },
+    ],
+    ['another state', (url: URL) => {
+        url.searchParams.set('state', 'forged');
+      },
+    ],
+    ['no state', (url: URL) => {
+        url.searchParams.delete('state');
+      },
+    ],
   ])('refuses a callback that carries %s, without asking Google', async (_case, change) => {
     const { pending, callbackUrl } = await beginAndReturn();
     change(callbackUrl);
