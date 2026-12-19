@@ -13,7 +13,7 @@ import { balanceDirection } from '@repo/core/accounts';
 import { ChevronIcon, SearchIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { BOTTOM_SHEET, CONTROL, PRIMARY_BUTTON, SEARCH_ON_STRIP } from './control-classes';
 import { useHydrated } from './use-hydrated';
@@ -600,6 +600,45 @@ function AccountColumns({
   );
 }
 
+type SideScroll = {
+  readonly panelRef: (side: Side) => (element: HTMLDivElement | null) => void;
+  readonly onScroll: (side: Side) => (event: UIEvent<HTMLDivElement>) => void;
+};
+
+const AT_TOP: Record<Side, number> = { debit: 0, credit: 0 };
+
+function useSideScroll(sheet: AccountSheet): SideScroll {
+  const panels = useRef<Record<Side, HTMLDivElement | null>>({ debit: null, credit: null });
+  const scrollTops = useRef<Record<Side, number>>({ ...AT_TOP });
+
+  useLayoutEffect(() => {
+    if (!sheet.open) {
+      scrollTops.current = { ...AT_TOP };
+      return;
+    }
+    for (const side of SIDES) {
+      const panel = panels.current[side];
+      if (panel !== null) {
+        const display = panel.style.display;
+        panel.style.display = 'block';
+        panel.scrollTop = scrollTops.current[side];
+        panel.style.display = display;
+      }
+    }
+  }, [sheet.open, sheet.side]);
+
+  return {
+    panelRef: (side) => (element) => {
+      panels.current[side] = element;
+    },
+    onScroll: (side) => (event) => {
+      if (sheet.open && sheet.side === side) {
+        scrollTops.current[side] = event.currentTarget.scrollTop;
+      }
+    },
+  };
+}
+
 function AccountSheetDialog({
   chart,
   multiple = false,
@@ -612,6 +651,7 @@ function AccountSheetDialog({
   const tabs = useSheetTabs({ tabs: SIDES, shown: sheet.side, onShow: sheet.setSide, idBase: sheet.id });
   const titleId = `${sheet.id}-title`;
   const matches = nameContains(sheet.query);
+  const scroll = useSideScroll(sheet);
   const hasAccount = (side: Side): boolean =>
     accountsIn(chart).some((account) => isChosen(side, account.id));
 
@@ -655,29 +695,33 @@ function AccountSheetDialog({
         </div>
         <SheetPanels
           {...tabs.area}
-          className={`min-h-0 grow overflow-y-auto ${typeClasses['body-dense']}`}
+          className={`flex min-h-0 grow flex-col ${typeClasses['body-dense']}`}
         >
           {SIDES.map((side) => (
             <div
               key={side}
+              ref={scroll.panelRef(side)}
               {...tabs.panel(side)}
-              className={tabs.visible(side) ? 'block' : 'hidden'}
+              onScroll={scroll.onScroll(side)}
+              className={`min-h-0 overflow-y-auto ${tabs.visible(side) ? '' : 'hidden'}`}
             >
-              <SideChoices
-                side={side}
-                chart={chart}
-                control={multiple ? PICK_MANY : PICK_ONE}
-                matches={matches}
-                suggested={suggestedFor(sheet.query, suggested)[side]}
-                look={SHEET_LOOK}
-                isChosen={(account) => isChosen(side, account)}
-                onPick={(account, chosen) => {
-                  pick(side, account, chosen);
-                }}
-                onInvalid={() => {
-                  sheet.openOn(side, null);
-                }}
-              />
+              <div className="touch-pan-y">
+                <SideChoices
+                  side={side}
+                  chart={chart}
+                  control={multiple ? PICK_MANY : PICK_ONE}
+                  matches={matches}
+                  suggested={suggestedFor(sheet.query, suggested)[side]}
+                  look={SHEET_LOOK}
+                  isChosen={(account) => isChosen(side, account)}
+                  onPick={(account, chosen) => {
+                    pick(side, account, chosen);
+                  }}
+                  onInvalid={() => {
+                    sheet.openOn(side, null);
+                  }}
+                />
+              </div>
             </div>
           ))}
           <NoMatch query={sheet.query} chart={chart} matches={matches} />

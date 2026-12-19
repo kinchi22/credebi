@@ -202,7 +202,7 @@ type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
   readonly children: ReactNode;
 };
 
-const SETTLING_STYLES = ['position', 'top', 'left', 'width'] as const;
+const SETTLING_STYLES = ['position', 'top', 'left', 'width', 'height'] as const;
 
 export function SheetPanels<Tab extends string>({
   tabs,
@@ -253,8 +253,10 @@ export function SheetPanels<Tab extends string>({
     }
     incoming.style.display = 'none';
     const heightBefore = area.getBoundingClientRect().height;
+    const outgoingHeight = outgoing.getBoundingClientRect().height;
     incoming.style.display = '';
     area.style.position = 'relative';
+    outgoing.style.height = `${String(outgoingHeight)}px`;
     outgoing.style.position = 'absolute';
     outgoing.style.top = '0';
     outgoing.style.left = '0';
@@ -272,12 +274,17 @@ export function SheetPanels<Tab extends string>({
         area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing),
       );
     }
+    const scope = area.closest('dialog') ?? area;
+    const touchSettles = (): void => {
+      record.end(onSettled);
+    };
     const record: Settle = {
       end: (commit) => {
         if (settle.current !== record) {
           return;
         }
         settle.current = undefined;
+        scope.removeEventListener('pointerdown', touchSettles, true);
         commit?.();
         for (const animation of animations) {
           animation.cancel();
@@ -291,6 +298,7 @@ export function SheetPanels<Tab extends string>({
       },
     };
     settle.current = record;
+    scope.addEventListener('pointerdown', touchSettles, true);
     moving.onfinish = () => {
       record.end(() => {
         flushSync(onSettled);
@@ -299,7 +307,6 @@ export function SheetPanels<Tab extends string>({
   });
 
   const begin = (event: PointerEvent<HTMLDivElement>): void => {
-    settle.current?.end(onSettled);
     swipedAt.current = undefined;
     const startsInTextEntry = event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null;
     press.current =

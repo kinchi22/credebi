@@ -1111,14 +1111,20 @@ hidden. Every change of shown tab while the panels are showing, by swipe, tap,
 arrow key or the form's own rules, moves both panels together over 200ms,
 ease-out, clipped to the panel area: the outgoing panel leaves as the incoming
 one enters from the side its tab lies on, the left for an earlier tab and the
-right for a later one, with no finger tracking yet. Between tabs that are not
+right for a later one, with no finger tracking. Between tabs that are not
 neighbours only those two panels move. Where the two differ in height, the
 panel area eases to the new height with the same timing. The outgoing panel is
 inert while it is still visible and hidden once the switch settles, another
-switch or a new touch during a settle finishes it at once and starts from rest,
-and under `prefers-reduced-motion: reduce` a switch is immediate, height
-included. Opening the sheet on a Side other than the one it was left on shows
-that tab with no slide. `Done` or the close icon, Escape or a click on the scrim closes it, and
+switch or a new touch anywhere in the sheet during a settle finishes it at
+once and starts from rest, and under `prefers-reduced-motion: reduce` a switch
+is immediate, height included. Opening the sheet on a Side other than the one
+it was left on shows that tab with no slide. Debit and Credit each scroll on
+their own and keep their own position while the sheet is open, each starting
+at its top, so returning to a Side, by any means of switching tabs, shows it
+where it was left; during a settle the outgoing panel keeps the height and
+scroll position it had and the incoming one shows at its own saved position
+from the first frame, and closing the sheet forgets both. `Done` or the close
+icon, Escape or a click on the scrim closes it, and
 focus returns to the button that opened it.
 
 ### Entry form grid
