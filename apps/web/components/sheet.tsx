@@ -195,13 +195,42 @@ type Press = {
 
 type Settle = {
   readonly end: (commit?: () => void) => void;
-  readonly hold: () => void;
 };
 
 type SheetPanelsProps<Tab extends string> = SheetAreaIdentity<Tab> & {
   readonly className?: string;
   readonly children: ReactNode;
 };
+
+const CONTROLS = 'button, a, input, select, textarea, label, summary, [role="tab"], [role="button"]';
+
+const controlAt = (target: EventTarget): Element | null =>
+  target instanceof Element ? target.closest(CONTROLS) : null;
+
+function swallowStrayClicks(pressed: Element | null): () => void {
+  let timer: number | undefined;
+  const swallow = (event: Event): void => {
+    if (!(event.target instanceof Node) || pressed === null || !pressed.contains(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const expire = (): void => {
+    timer = window.setTimeout(dispose, CLICK_AFTER_SWIPE_MS);
+  };
+  function dispose(): void {
+    window.clearTimeout(timer);
+    window.removeEventListener('click', swallow, true);
+    window.removeEventListener('pointerdown', dispose, true);
+    window.removeEventListener('pointercancel', dispose, true);
+    window.removeEventListener('pointerup', expire, true);
+  }
+  window.addEventListener('click', swallow, true);
+  window.addEventListener('pointerdown', dispose, true);
+  window.addEventListener('pointercancel', dispose, true);
+  window.addEventListener('pointerup', expire, true);
+  return dispose;
+}
 
 const SETTLING_STYLES = ['position', 'top', 'left', 'width', 'height'] as const;
 
@@ -221,6 +250,7 @@ export function SheetPanels<Tab extends string>({
   const settle = useRef<Settle | undefined>(undefined);
   const press = useRef<Press | undefined>(undefined);
   const swipedAt = useRef<number | undefined>(undefined);
+  const strayClicks = useRef<(() => void) | undefined>(undefined);
 
   const stripShown = (): boolean => document.getElementById(tabId(shown))?.checkVisibility() === true;
 
@@ -269,26 +299,18 @@ export function SheetPanels<Tab extends string>({
     const frames = slideFrames(from);
     const timing = { duration: SLIDE_MS, easing: SLIDE_EASING };
     const moving = outgoing.animate([...frames.outgoing], { ...timing, fill: 'forwards' });
-    const slides = [incoming.animate([...frames.incoming], timing), moving];
-    const easing = eases
-      ? area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing)
-      : undefined;
-    const animations = easing === undefined ? slides : [...slides, easing];
-    const release = (): void => {
-      requestAnimationFrame(() => {
-        record.end(() => {
-          flushSync(onSettled);
-        });
-      });
-    };
+    const animations = [incoming.animate([...frames.incoming], timing), moving];
+    if (eases) {
+      animations.push(
+        area.animate([{ height: `${String(heightBefore)}px` }, { height: `${String(heightAfter)}px` }], timing),
+      );
+    }
     const record: Settle = {
       end: (commit) => {
         if (settle.current !== record) {
           return;
         }
         settle.current = undefined;
-        window.removeEventListener('pointerup', release, true);
-        window.removeEventListener('pointercancel', release, true);
         commit?.();
         for (const animation of animations) {
           animation.cancel();
@@ -300,15 +322,6 @@ export function SheetPanels<Tab extends string>({
         area.style.removeProperty('overflow');
         area.style.removeProperty('overflow-x');
       },
-      hold: () => {
-        for (const animation of animations) {
-          const at = animation.currentTime;
-          animation.pause();
-          animation.currentTime = at;
-        }
-        window.addEventListener('pointerup', release, true);
-        window.addEventListener('pointercancel', release, true);
-      },
     };
     settle.current = record;
     moving.onfinish = () => {
@@ -319,7 +332,10 @@ export function SheetPanels<Tab extends string>({
   });
 
   const begin = (event: PointerEvent<HTMLDivElement>): void => {
-    settle.current?.hold();
+    const finishing = settle.current !== undefined;
+    settle.current?.end(onSettled);
+    strayClicks.current?.();
+    strayClicks.current = finishing ? swallowStrayClicks(controlAt(event.target)) : undefined;
     swipedAt.current = undefined;
     const startsInTextEntry = event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null;
     press.current =

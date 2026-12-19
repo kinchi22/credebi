@@ -1115,14 +1115,16 @@ right for a later one, with no finger tracking. Between tabs that are not
 neighbours only those two panels move. Where the two differ in height, the
 panel area eases to the new height with the same timing. The outgoing panel is
 inert while it is still visible and hidden once the switch settles, another
-switch during a settle finishes it at once and starts from rest, and a new
-touch in the panel area holds the settle where it is until the touch ends and
-then finishes it at once, so that a tap acts on the control that was under the
-finger when it was pressed, or on nothing; a touch on the tab strip, the bar
-or `Find an account` leaves the settle running. Under
-`prefers-reduced-motion: reduce` a switch is immediate, height included. Opening the sheet on a Side other than the one
-it was left on shows that tab with no slide. Debit and Credit each scroll on
-their own and keep their own position while the sheet is open, each starting
+switch or a new touch in the panel area during a settle finishes it at once and
+starts from rest, a swipe that begins with that touch is still taken, and the
+click that follows that same touch is dropped wherever it lands, the tab strip
+and the bar included, unless it is on the control that was under the finger
+when the touch began, so that a tap never acts on a control the finish has moved
+under it; a touch on the tab strip, the bar or `Find an account` leaves the
+settle running. Under `prefers-reduced-motion: reduce` a switch is
+immediate, height included. Opening the sheet on a Side other than the one it
+was left on shows that tab with no slide. Debit and Credit each scroll on their
+own and keep their own position while the sheet is open, each starting
 at its top, so returning to a Side, by any means of switching tabs, shows it
 where it was left; during a settle the outgoing panel keeps the height and
 scroll position it had and the incoming one shows at its own saved position
