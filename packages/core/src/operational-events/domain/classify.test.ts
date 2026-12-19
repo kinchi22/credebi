@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeError } from '../../logging/domain/describe-error';
-import { classify } from './classify';
+import { classify, classifyRefusal, thresholdOf } from './classify';
 
 describe('classify', () => {
   it('names a connection error code Database unreachable whatever the event', () => {
@@ -80,7 +80,6 @@ describe('classify', () => {
   });
 
   it.each([
-    'auth.google_sign_in_refused',
     'accounts.collapse_refused',
     'charts.change_refused',
     'operational_events.delivery_failed',
@@ -97,5 +96,32 @@ describe('classify', () => {
     expect(classify({ event: 'message_to_the_owner.lookup_failed', error })).toBe(
       'Database unreachable',
     );
+  });
+});
+
+describe('classifyRefusal', () => {
+  it.each(['auth.google_sign_in_refused', 'mcp.access_token_not_live', 'oauth.token_invalid_grant'])(
+    'counts the line %s as an authentication refusal',
+    (event) => {
+      expect(classifyRefusal({ event })).toBe('Authentication refusals');
+    },
+  );
+
+  it.each(['auth.google_sign_in_cancelled', 'auth.google_client_rejected', 'request.failed'])(
+    'counts nothing on the line %s',
+    (event) => {
+      expect(classifyRefusal({ event })).toBeUndefined();
+    },
+  );
+});
+
+describe('thresholdOf', () => {
+  it('asks for one occurrence when Google refuses the credentials of the app, and for no override otherwise', () => {
+    expect(thresholdOf({ event: 'auth.google_client_rejected' })).toBe(1);
+    expect(thresholdOf({ event: 'auth.google_discovery_failed' })).toBeUndefined();
+  });
+
+  it('names Google refusing the credentials of the app Google sign-in unavailable', () => {
+    expect(classify({ event: 'auth.google_client_rejected' })).toBe('Google sign-in unavailable');
   });
 });

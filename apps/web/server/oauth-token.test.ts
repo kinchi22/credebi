@@ -4,6 +4,7 @@ import {
   type CodeExchange,
   type TokenOutcome,
   type GrantedTokens,
+  type LogFields,
   type RefreshGrant,
   type RefreshToken,
 } from '@repo/core';
@@ -41,7 +42,16 @@ function exchanging(
 ) {
   const exchanges: CodeExchange[] = [];
   const refreshes: RefreshGrant[] = [];
+  const lines: { level: string; fields: LogFields; message?: string }[] = [];
   const serve = serveToken(() => ({
+    logger: {
+      error: (fields) => {
+        lines.push({ level: 'error', fields });
+      },
+      warn: (fields, message) => {
+        lines.push({ level: 'warn', fields, message });
+      },
+    },
     exchangeCode: (exchange) => {
       exchanges.push(exchange);
       return Promise.resolve(answer);
@@ -51,7 +61,7 @@ function exchanging(
       return Promise.resolve(refreshAnswer);
     },
   }));
-  return { serve, exchanges, refreshes };
+  return { serve, exchanges, refreshes, lines };
 }
 
 const REFRESH_FORM: Readonly<Record<string, string>> = {
@@ -142,6 +152,46 @@ describe('serveToken', () => {
       await exchanging(ok({ kind: 'refused' })).serve(post(form())),
       'invalid_grant',
     );
+  });
+
+  it('writes one warn line, carrying nothing of the request, for a code the exchange refuses', async () => {
+    const { serve, lines } = exchanging(ok({ kind: 'refused' }));
+
+    await serve(post(form()));
+
+    expect(lines).toStrictEqual([
+      {
+        level: 'warn',
+        fields: { event: 'oauth.token_invalid_grant' },
+        message: 'The token endpoint answered invalid_grant.',
+      },
+    ]);
+  });
+
+  it('writes one warn line for a refresh token the refresh refuses', async () => {
+    const { serve, lines } = exchanging(undefined, ok({ kind: 'refused' }));
+
+    await serve(post(refreshForm()));
+
+    expect(lines).toStrictEqual([
+      {
+        level: 'warn',
+        fields: { event: 'oauth.token_invalid_grant' },
+        message: 'The token endpoint answered invalid_grant.',
+      },
+    ]);
+  });
+
+  it('writes nothing for a grant it gives, a failure of its own, or a malformed request', async () => {
+    const granted = exchanging();
+    await granted.serve(post(form()));
+    await granted.serve(post(refreshForm()));
+    const failing = exchanging(err(domainError('DEPENDENCY_UNAVAILABLE', 'It went wrong.')));
+    await failing.serve(post(form()));
+    await failing.serve(post('grant_type=authorization_code'));
+
+    expect(granted.lines).toEqual([]);
+    expect(failing.lines).toEqual([]);
   });
 
   it.each([

@@ -29,8 +29,14 @@ let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | '
 };
 
 const logged: LogFields[] = [];
+const levels: string[] = [];
 const logger: Logger = {
   error: (fields) => {
+    levels.push('error');
+    logged.push(fields);
+  },
+  warn: (fields) => {
+    levels.push('warn');
     logged.push(fields);
   },
 };
@@ -183,6 +189,7 @@ beforeEach(() => {
   answer = { key: signingKey.privateKey, claims: claims(), status: 200 };
   tokenEndpoint = { kind: 'answers' };
   logged.length = 0;
+  levels.length = 0;
 });
 
 describe('createOpenIdGoogleSignIn', () => {
@@ -320,7 +327,34 @@ describe('createOpenIdGoogleSignIn', () => {
     const result = await googleSignIn().complete(callbackUrl, pending);
 
     expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_cancelled']);
+    expect(levels).toEqual(['warn']);
+  });
+
+  it('logs a refusal from Google as a warning, carrying no token', async () => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    answer = { ...answer, status: 400 };
+
+    await googleSignIn().complete(callbackUrl, pending);
+
+    expect(levels).toEqual(['warn']);
+    expect(JSON.stringify(logged)).not.toContain(CODE);
+    expect(JSON.stringify(logged)).not.toContain(pending.state);
+  });
+
+  it('answers a refusal of its own credentials as a refused sign-in, logged as an error of its own', async () => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    tokenEndpoint = {
+      kind: 'answers',
+      status: 401,
+      body: '{"error":"invalid_client","error_description":"Unauthorized"}',
+    };
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_client_rejected']);
+    expect(levels).toEqual(['error']);
   });
 
   it.each([

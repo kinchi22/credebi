@@ -21,5 +21,8 @@ export function createLogger(destination: DestinationStream): Logger {
     error: (fields, message) => {
       logger.error(fields, message);
     },
+    warn: (fields, message) => {
+      logger.warn(fields, message);
+    },
   };
 }

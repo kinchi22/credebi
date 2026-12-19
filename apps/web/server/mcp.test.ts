@@ -174,6 +174,8 @@ const GRANTS: Readonly<Record<string, AccessGrant>> = {
 
 type Fakes = McpDependencies & {
   readonly logged: LogFields[];
+  readonly warned: LogFields[];
+  readonly warnings: string[];
   readonly charted: AuthContext[];
   readonly asked: { readonly auth: AuthContext; readonly query: unknown }[];
   readonly drafts: {
@@ -210,13 +212,21 @@ function fakes({
   const deleted: { auth: AuthContext; id: string }[] = [];
   const corrected: { auth: AuthContext; id: string; draft: EntryDraft }[] = [];
   const logged: LogFields[] = [];
+  const warned: LogFields[] = [];
+  const warnings: string[] = [];
   return {
     logged,
     logger: {
       error: (fields) => {
         logged.push(fields);
       },
+      warn: (fields, message) => {
+        warned.push(fields);
+        warnings.push(message);
+      },
     },
+    warned,
+    warnings,
     charted,
     deleted,
     corrected,
@@ -1202,7 +1212,7 @@ const listen = (token: string, signal?: AbortSignal) =>
 
 const chartNeverSettles = (): McpDependencies => ({ ...fakes(), getChart: () => new Promise(() => undefined) });
 
-const SILENT: Logger = { error: () => undefined };
+const SILENT: Logger = { error: () => undefined, warn: () => undefined };
 
 describe('serveMcp, an Access token lookup that throws', () => {
   it('writes one line and answers as it did before', async () => {
@@ -1218,12 +1228,26 @@ describe('serveMcp, an Access token lookup that throws', () => {
     expect(dependencies.logged.map((line) => line['event'])).toEqual(['mcp.access_token_failed']);
   });
 
-  it('writes nothing for a token that is not live', async () => {
+  it('writes one warn line naming no token for a token that is not live, and still answers 401', async () => {
     const dependencies = fakes({ resolved: ok(undefined) });
 
-    const response = await serving(dependencies)(mcpCall('nobody', 'tools/list'));
+    const response = await serving(dependencies)(mcpCall('nobody-secret', 'tools/list'));
 
     expect(response.status).toBe(401);
+    expect(dependencies.warned).toStrictEqual([{ event: 'mcp.access_token_not_live' }]);
+    expect(dependencies.warnings).toEqual(['A presented Access token is not live.']);
+    expect(dependencies.logged).toEqual([]);
+  });
+
+  it('writes nothing for a request that presents no token', async () => {
+    const dependencies = fakes();
+
+    const response = await serving(dependencies)(
+      new Request('https://books.example/mcp', { method: 'POST' }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(dependencies.warned).toEqual([]);
     expect(dependencies.logged).toEqual([]);
   });
 });
@@ -1409,7 +1433,7 @@ describe('accessTokenVerifier', () => {
     ]);
   });
 
-  it('writes nothing for a token that is not live, or a lookup that answered a failure', async () => {
+  it('writes no error line for a token that is not live, or a lookup that answered a failure', async () => {
     const dependencies = fakes();
 
     await expect(
@@ -1420,6 +1444,7 @@ describe('accessTokenVerifier', () => {
     ).rejects.toBeDefined();
 
     expect(dependencies.logged).toEqual([]);
+    expect(dependencies.warned).toStrictEqual([{ event: 'mcp.access_token_not_live' }]);
   });
 });
 

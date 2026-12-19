@@ -45,9 +45,16 @@ const REQUEST_LEVEL: ReadonlySet<string> = new Set([
   'oauth.token_failed',
 ]);
 
+export const GOOGLE_CLIENT_REJECTED = 'auth.google_client_rejected';
+
+const REFUSALS: ReadonlySet<string> = new Set([
+  'auth.google_sign_in_refused',
+  'mcp.access_token_not_live',
+  'oauth.token_invalid_grant',
+]);
+
 const NOT_COUNTED: ReadonlySet<string> = new Set([
   DELIVERY_FAILED,
-  'auth.google_sign_in_refused',
   'accounts.collapse_refused',
   'charts.change_refused',
 ]);
@@ -58,6 +65,7 @@ function isConnectionCode(code: string): boolean {
 
 function ownEvent(event: string): OperationalEventName | undefined {
   if (GOOGLE_UNAVAILABLE.has(event)) return 'Google sign-in unavailable';
+  if (event === GOOGLE_CLIENT_REJECTED) return 'Google sign-in unavailable';
   if (event === MESSAGE_DELIVERY_FAILED) return 'Message delivery failed';
   return undefined;
 }
@@ -72,4 +80,12 @@ export function classify(line: LogLine): OperationalEventName | undefined {
   }
   if (STORED_DATA_INVALID.test(line.event)) return 'Stored data invalid';
   return 'Server errors';
+}
+
+export function thresholdOf(line: LogLine): number | undefined {
+  return line.event === GOOGLE_CLIENT_REJECTED ? 1 : undefined;
+}
+
+export function classifyRefusal(line: LogLine): OperationalEventName | undefined {
+  return REFUSALS.has(line.event) ? 'Authentication refusals' : undefined;
 }

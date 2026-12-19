@@ -36,7 +36,7 @@ export type MessageInput = {
   readonly log?: LogLine | undefined;
 };
 
-export const COLORS: Record<Severity, number> = { alert: 0xe74c3c };
+export const COLORS: Record<Severity, number> = { alert: 0xe74c3c, warning: 0xf1c40f };
 
 export const RETENTION_NOTE = 'Logs are kept for one hour. Search for the log event now.';
 

@@ -1,13 +1,14 @@
 import { describeError } from '../../logging/domain/describe-error';
-import { type Logger } from '../../logging/ports/logger';
-import { classify, DELIVERY_FAILED } from '../domain/classify';
+import { type LogFields, type Logger } from '../../logging/ports/logger';
+import { type OperationalEventName, CATALOG, type Severity } from '../domain/catalog';
+import { classify, classifyRefusal, DELIVERY_FAILED, thresholdOf, type LogLine } from '../domain/classify';
 import { buildMessage, type Source } from '../domain/message';
 import { type Tally } from '../domain/tally';
 import { type Delivery, type Scheduler } from '../ports/delivery';
 
 export type OperationalEventLoggerDependencies = {
   readonly logger: Logger;
-  readonly delivery: Delivery;
+  readonly deliveries: Readonly<Partial<Record<Severity, Delivery>>>;
   readonly schedule: Scheduler;
   readonly now: () => Date;
   readonly source: Source;
@@ -16,9 +17,20 @@ export type OperationalEventLoggerDependencies = {
 
 const DELIVERY_MESSAGE = 'An Operational event could not be sent to Discord.';
 
+function lineOf(fields: LogFields): LogLine {
+  const error = fields['error'];
+  const routePath = fields['routePath'];
+  return {
+    event: fields.event,
+    ...(typeof error === 'object' ? { error } : {}),
+    ...(typeof routePath === 'string' ? { routePath } : {}),
+    ...(fields['alreadyLogged'] === true ? { alreadyLogged: true } : {}),
+  };
+}
+
 export function createOperationalEventLogger({
   logger,
-  delivery,
+  deliveries,
   schedule,
   now,
   source,
@@ -28,34 +40,40 @@ export function createOperationalEventLogger({
     logger.error({ event: DELIVERY_FAILED, error: describeError(error) }, DELIVERY_MESSAGE);
   };
 
+  const watch = (
+    fields: LogFields,
+    classifyLine: (line: LogLine) => OperationalEventName | undefined,
+  ): void => {
+    try {
+      const line = lineOf(fields);
+      const event = classifyLine(line);
+      if (event === undefined) return;
+      const delivery = deliveries[CATALOG[event].severity];
+      if (delivery === undefined) return;
+      const at = now();
+      const occurrence = tally.record(event, at.getTime(), thresholdOf(line));
+      if (occurrence === undefined) return;
+      const payload = buildMessage({ ...occurrence, at, source, log: line });
+      schedule(async () => {
+        try {
+          await delivery(payload);
+        } catch (error) {
+          reportFailure(error);
+        }
+      });
+    } catch (error) {
+      reportFailure(error);
+    }
+  };
+
   return {
     error: (fields, message) => {
       logger.error(fields, message);
-      try {
-        const error = fields['error'];
-        const routePath = fields['routePath'];
-        const line = {
-          event: fields.event,
-          ...(typeof error === 'object' ? { error } : {}),
-          ...(typeof routePath === 'string' ? { routePath } : {}),
-          ...(fields['alreadyLogged'] === true ? { alreadyLogged: true } : {}),
-        };
-        const event = classify(line);
-        if (event === undefined) return;
-        const at = now();
-        const occurrence = tally.record(event, at.getTime());
-        if (occurrence === undefined) return;
-        const payload = buildMessage({ ...occurrence, at, source, log: line });
-        schedule(async () => {
-          try {
-            await delivery(payload);
-          } catch (error) {
-            reportFailure(error);
-          }
-        });
-      } catch (error) {
-        reportFailure(error);
-      }
+      watch(fields, classify);
+    },
+    warn: (fields, message) => {
+      logger.warn(fields, message);
+      watch(fields, classifyRefusal);
     },
   };
 }

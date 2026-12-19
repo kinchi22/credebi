@@ -1,4 +1,4 @@
-import { OPERATIONAL_EVENT_NAMES, sampleMessage } from '@repo/core/operational-events';
+import { CATALOG, OPERATIONAL_EVENT_NAMES, sampleMessage } from '@repo/core/operational-events';
 import { createDiscordWebhook } from '@repo/core/server';
 
 const url = process.env['DISCORD_TEST_WEBHOOK_URL'] ?? '';
@@ -14,7 +14,7 @@ let failed = 0;
 for (const event of OPERATIONAL_EVENT_NAMES) {
   try {
     await deliver(sampleMessage(event, new Date(), 'test'));
-    console.log(`Sent a sample of "${event}" to #test.`);
+    console.log(`Sent a sample of "${event}" (${CATALOG[event].severity}) to #test.`);
   } catch (error) {
     failed += 1;
     console.log(`Could not send a sample of "${event}": ${error instanceof Error ? error.message : 'unknown failure'}`);

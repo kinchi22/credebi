@@ -7,7 +7,7 @@ export type Occurrence = {
 };
 
 export type Tally = {
-  readonly record: (event: OperationalEventName, at: number) => Occurrence | undefined;
+  readonly record: (event: OperationalEventName, at: number, threshold?: number) => Occurrence | undefined;
 };
 
 type State = {
@@ -20,8 +20,9 @@ export function createTally(): Tally {
   const states = new Map<OperationalEventName, State>();
 
   return {
-    record: (event, at) => {
-      const { threshold, windowMs } = CATALOG[event];
+    record: (event, at, override) => {
+      const { threshold: cataloged, windowMs } = CATALOG[event];
+      const threshold = override ?? cataloged;
       const state = states.get(event) ?? {
         hits: new Array<number>(),
         suppressedUntil: 0,

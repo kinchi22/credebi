@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-17
-**Amended:** 2026-12-19, PR #1525
+**Amended:** 2026-12-19, PR #1525 and #1488
 
 ## Problem
 
@@ -25,9 +25,11 @@ included, copies all of it.
 
 ## Decision
 
-- **A `Logger` port** in `packages/core/src/logging/ports`, with one method,
-  `error(fields, message)`. `fields` carries an `event`, a stable dotted name
-  such as `entries.search_failed`. Adapters take a logger as an argument, as
+- **A `Logger` port** in `packages/core/src/logging/ports`, with two methods,
+  `error(fields, message)` and `warn(fields, message)`, the second added by
+  #1488. A `warn` line takes the same fields under the same rules as an `error`
+  line, and is written at level `warn`. `fields` carries an `event`, a stable
+  dotted name such as `entries.search_failed`. Adapters take a logger as an argument, as
   they take a connection string.
 - **The compiler keeps raw errors out.** A field holds a string, a number, a
   boolean or an `ErrorDescription`, and `ErrorDescription` is branded, so only
@@ -42,7 +44,14 @@ included, copies all of it.
   measures it.
 - **What is logged:** a failed read or write in the entry repository, a stored
   entry that breaks a rule, and a health probe that could not reach Postgres.
-  Each is an `error`.
+  Each is an `error`. An authentication refusal is a `warn`: a sign-in Google
+  refused (`auth.google_sign_in_refused`), a presented Access token that is not
+  live (`mcp.access_token_not_live`) and an `invalid_grant` answer from the token
+  endpoint (`oauth.token_invalid_grant`). A User cancelling at Google is a `warn`
+  with its own event, `auth.google_sign_in_cancelled`. Google refusing the
+  credentials of the app is an `error`, `auth.google_client_rejected`. No
+  refusal line carries a token, an IP address or a User id, and the responses
+  to clients do not change.
 - **A request that fails on the server is logged too**, through Next's
   `onRequestError` hook in `apps/web/instrumentation.ts`, as `request.failed`:
   the method, `routePath`, `routeType`, `renderSource`, the digest Next prints,
@@ -100,7 +109,7 @@ A field cannot hold a nested object. When one is needed, the value type grows
 by a named, branded shape, as `ErrorDescription` did.
 
 Adding a logged event means naming it and choosing its fields in the adapter;
-the port does not grow a method until a second level is needed.
+the port does not grow a method until a third level is needed.
 
 ## Rejected alternatives
 

@@ -91,6 +91,9 @@ describe('createOnRequestError', () => {
       error: () => {
         order.push('logged');
       },
+      warn: () => {
+        order.push('logged');
+      },
     };
     const hook = createOnRequestError(logger, async () => {
       await Promise.resolve();
@@ -105,6 +108,9 @@ describe('createOnRequestError', () => {
     const logged: { fields: LogFields; message: string }[] = [];
     const logger: Logger = {
       error: (fields, message) => {
+        logged.push({ fields, message });
+      },
+      warn: (fields, message) => {
         logged.push({ fields, message });
       },
     };

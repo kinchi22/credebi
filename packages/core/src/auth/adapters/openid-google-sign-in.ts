@@ -124,11 +124,27 @@ function isRefusal(error: unknown): boolean {
   return error.cause instanceof Response && error.cause.status < SERVER_ERROR_STATUS;
 }
 
+function oauthErrorOf(error: unknown): string | undefined {
+  const named =
+    error instanceof client.AuthorizationResponseError || error instanceof client.ResponseBodyError;
+  return named ? error.error : undefined;
+}
+
 function refusal(logger: Logger, error: unknown): Err<DomainError> {
-  logger.error(
-    { event: 'auth.google_sign_in_refused', error: describeError(error) },
-    'A sign-in with Google was refused.',
-  );
+  const reason = oauthErrorOf(error);
+  if (reason === 'invalid_client') {
+    logger.error(
+      { event: 'auth.google_client_rejected', error: describeError(error) },
+      'Google refused the credentials of this app.',
+    );
+  } else if (reason === 'access_denied') {
+    logger.warn({ event: 'auth.google_sign_in_cancelled' }, 'A User cancelled the sign-in with Google.');
+  } else {
+    logger.warn(
+      { event: 'auth.google_sign_in_refused', error: describeError(error) },
+      'A sign-in with Google was refused.',
+    );
+  }
   return err(domainError('INVALID_INPUT', 'The sign-in with Google was refused.'));
 }
 
@@ -143,7 +159,7 @@ function failedExchange(
 }
 
 function refused(logger: Logger, message: string): Err<DomainError> {
-  logger.error({ event: 'auth.google_sign_in_refused' }, message);
+  logger.warn({ event: 'auth.google_sign_in_refused' }, message);
   return err(domainError('INVALID_INPUT', message));
 }
 

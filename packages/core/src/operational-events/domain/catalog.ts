@@ -1,4 +1,4 @@
-export type Severity = 'alert';
+export type Severity = 'alert' | 'warning';
 
 export type EventDefinition = {
   readonly severity: Severity;
@@ -39,6 +39,12 @@ export const CATALOG = {
     threshold: 1,
     windowMs: 5 * MINUTE_MS,
     summary: 'A Message to the owner could not be delivered.',
+  },
+  'Authentication refusals': {
+    severity: 'warning',
+    threshold: 20,
+    windowMs: 10 * MINUTE_MS,
+    summary: 'Authentication keeps being refused.',
   },
 } as const satisfies Record<string, EventDefinition>;
 

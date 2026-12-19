@@ -22,7 +22,7 @@ set it up and operate it.
 | Smoke tag        | `{ tag: '@smoke' }` on a spec, the allowlist the Smoke run filters by. Only a read may carry it: an untagged spec never runs against Production. |
 | Smoke User       | The User the Smoke run reads Production as. It has no Identity, owns a fixed set of Entries, and its one Session is the `SMOKE_SESSION_TOKEN` secret. ADR-0021. |
 | Operational event | Something that happened in a release in CI or in the Production app that the Owner should know about, sent to the Owner in Discord as one compact message. Best-effort: the authoritative record is GitHub Actions for CI and Vercel's logs for the app. |
-| Alert            | An Operational event of severity `alert`: one that needs the Owner to act, such as a failed Production migration, a failed smoke run, a failed Deployment Check or a Production app that cannot reach its database. Sent to `#alerts`; every other Operational event is informational. |
+| Alert            | An Operational event of severity `alert`: one that needs the Owner to act, such as a failed Production migration, a failed smoke run, a failed Deployment Check or a Production app that cannot reach its database. Sent to `#alerts`. A `warning` is an application-side event that is a record, not a call to act, such as a burst of refused authentication, sent to `#events`; every other Operational event is informational. |
 
 ## Connecting Vercel
 
@@ -467,18 +467,19 @@ credential: anyone holding it can post to the channel. A secret that is not set
 makes the notifier skip with a notice, so a fork or an unconfigured repository
 runs cleanly.
 
-The app reads `DISCORD_ALERTS_WEBHOOK_URL` as an environment variable of
-Vercel's Production environment, marked Sensitive; see "Application-side
-events" below.
+The app reads `DISCORD_ALERTS_WEBHOOK_URL` and `DISCORD_EVENTS_WEBHOOK_URL` as
+environment variables of Vercel's Production environment, both marked
+Sensitive; see "Application-side events" below.
 
 ### Rotating a webhook
 
 1. In Discord, delete the webhook and create a new one on the same channel, or
    regenerate its URL.
-2. Replace the repository secret with the new URL. For the alerts webhook,
-   also replace `DISCORD_ALERTS_WEBHOOK_URL` in Vercel's Production environment
-   and redeploy: until then the app posts to the deleted webhook, and every
-   application-side Alert fails with only a log line.
+2. Replace the repository secret with the new URL. For the alerts or events
+   webhook, also replace `DISCORD_ALERTS_WEBHOOK_URL` or
+   `DISCORD_EVENTS_WEBHOOK_URL` in Vercel's Production environment and
+   redeploy: until then the app posts to the deleted webhook, and every
+   application-side message of that severity fails with only a log line.
 3. Run the `Discord test` workflow and confirm the samples arrive in `#test`.
    To rotate the alerts or events webhook, point the test webhook at the same
    channel for the check, or wait for the next real event.
@@ -541,20 +542,31 @@ sliding window.
 | Server errors              | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
 | Google sign-in unavailable | 3 occurrences in 5 minutes | `alert`  | `#alerts` |
 | Message delivery failed    | the first occurrence       | `alert`  | `#alerts` |
+| Authentication refusals    | 20 occurrences in 10 minutes | `warning` | `#events` |
+
+A `warning` is a record, not a push notification: it goes to `#events`, left on
+the default, because an outsider can provoke refusals and must not be able to
+page the Owner. Its embed has a colour of its own. The CI notifier's
+catalog keeps `alert` and `info`.
+
+Google sign-in unavailable is also sent on the first occurrence of Google
+refusing the credentials of the app (`auth.google_client_rejected`, an `error`
+line), which counts as no refusal.
 
 Each `error` line the app writes is classified in this order, the first rule
 that applies deciding:
 
 1. Not counted: a line marked `alreadyLogged` (its error was logged before, by
    an adapter or by an entry point below), a refused display choice
-   (`accounts.collapse_refused`, `charts.change_refused`), a sign-in Google
-   refused (`auth.google_sign_in_refused`) and a failed Discord delivery
-   (`operational_events.delivery_failed`).
+   (`accounts.collapse_refused`, `charts.change_refused`) and a failed Discord
+   delivery (`operational_events.delivery_failed`).
 2. A failed health probe is `Database unreachable`.
 3. A failed call to Google (`auth.google_discovery_failed`,
    `auth.google_exchange_failed`) is `Google sign-in unavailable`, and a failed
    delivery of a Message to the owner (`message_to_the_owner.delivery_failed`)
-   is `Message delivery failed`, whatever error they carry.
+   is `Message delivery failed`, whatever error they carry. Google refusing the
+   credentials of the app (`auth.google_client_rejected`) is `Google sign-in
+   unavailable` too, but on its first occurrence.
 4. A connection error code is `Database unreachable` on an adapter line, and
    counts towards no event on a request-level line (`request.failed`,
    `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
@@ -574,6 +586,15 @@ A failed Google exchange counts only where the app asked Google and Google did
 not answer properly: a 5xx, no answer in time, or an answer that could not be
 read. A callback the app refuses before it asks, and a complete answer that
 says no or fails validation, are refusals and count nowhere.
+
+Each `warn` line is classified apart, and only three events count, as
+`Authentication refusals`: a sign-in Google refused
+(`auth.google_sign_in_refused`), a presented Access token that is not live
+(`mcp.access_token_not_live`) and an `invalid_grant` answer from the token
+endpoint (`oauth.token_invalid_grant`). Not counted: a User cancelling at Google
+(`auth.google_sign_in_cancelled`), an MCP request with no token, which is logged
+nowhere, and an expired Session. No refusal line carries a token, an IP address
+or a User id.
 
 An unexpected exception is logged once, at the entry point that sees it, and
 counts once however many places it passes through: `trpc.procedure_failed` for
@@ -613,15 +634,18 @@ code, a note that logs are kept for one hour, the short commit SHA and the
 deployment link. It never carries an error message, a URL, a path, an id or any
 User data, and mentions are disabled.
 
-Only Production sends. Set `DISCORD_ALERTS_WEBHOOK_URL` in Vercel's Production
-environment, marked Sensitive, and redeploy: sending is on. Remove it and
+Only Production sends. Set `DISCORD_ALERTS_WEBHOOK_URL`, for Alerts, and
+`DISCORD_EVENTS_WEBHOOK_URL`, for warnings, in Vercel's Production environment,
+marked Sensitive, and redeploy: sending is on. Either works without the other;
+with one missing, events of its severity are not sent. Remove them and
 redeploy: sending is off. An unset or malformed value (not an `https://`
-Discord webhook URL) turns sending off and fails no request. Preview, local
+Discord webhook URL) turns off its own channel and fails no request. Preview, local
 development and E2E runs send nothing even when it is set.
 
 To check delivery without causing a failure, run `pnpm alerts:sample` with
 `DISCORD_TEST_WEBHOOK_URL` set in `.env`. It sends a sample of every
-application-side event to `#test` through the app's own delivery code.
+application-side event, `warning` ones included, to `#test` through the app's
+own delivery code, and prints the severity of each.
 
 ### Troubleshooting
 
@@ -640,6 +664,11 @@ application-side event to `#test` through the app's own delivery code.
 - **A request-failure Alert whose route is not named.** The message carries the
   route template only when the failure came through a request; an adapter
   failure names its log event instead.
+- **No `warning` in `#events` during a burst of refusals.** Fewer than twenty in
+  ten minutes stay in the log alone. Otherwise check that Production has
+  `DISCORD_EVENTS_WEBHOOK_URL` and was redeployed since, and that the value is
+  the webhook URL of `#events`. It is separate from the alerts webhook, so
+  either can be missing alone.
 - **No application Alert during an outage.** One or two errors stay below the
   threshold and remain in the log alone. Otherwise check that Production has
   `DISCORD_ALERTS_WEBHOOK_URL` and was redeployed since, that the value is the
@@ -695,6 +724,16 @@ application-side event to `#test` through the app's own delivery code.
   Google that says no or fails validation, are refusals, not this Alert. Check
   Google's status and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
   Vercel, then try signing in yourself.
+- **Authentication refusals.** A `warning` in `#events`: twenty refusals in ten
+  minutes, a record rather than a page. It may be someone probing, an MCP client
+  whose Access token or refresh token no longer works, or Users failing to sign
+  in. Search Vercel's logs for the log event named in the message and look at
+  how it varies. A client that retries an `invalid_grant` forever is broken, not
+  hostile; revoke its Connection if it is yours. Nothing needs undoing.
+- **Google sign-in unavailable, on the first occurrence.** When the log event is
+  `auth.google_client_rejected`, Google answered `invalid_client`: the
+  `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` in Vercel is wrong or was
+  rotated, so nobody can sign in. Replace it and redeploy.
 - **Message delivery failed.** A Message to the owner could not be delivered, so
   a User tried to contact you and you did not receive it. Check Resend's status,
   its API key and the verified sender in Vercel, and read the logs for the
@@ -984,6 +1023,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
 | `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL` | Vercel Production (the key marked Sensitive), and optionally local `.env` | Resend's API key, the Owner's mailbox and the verified sender address of a Message to the owner. All three are required on Production. Elsewhere an unset key selects the recording Mailer, which sends nothing. ADR-0041 |
 | `DISCORD_ALERTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#alerts`, to which the app sends its Alerts. Unset or malformed, sending is off and no request fails. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
+| `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` events. Unset or malformed, sending of warnings is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_TEST_WEBHOOK_URL` | Local `.env` for `pnpm alerts:sample`, and the `Discord test` workflow | The Discord webhook of `#test`, to which samples are sent |
 | `E2E_SECTION_FAULTS` | Local `.env` and the `test:e2e` step of `E2E build`; never Vercel | Set to anything non-empty, a request carrying the `credebi-faults` cookie has the sections it names held or failed, and `POST /api/e2e/faults/<token>/<section>/release` frees a hold. `parseEnv` refuses it when `VERCEL_ENV` is `production`. ADR-0035 |
 | `SMOKE_SESSION_TOKEN` | GitHub repository secret, read by the three smoke runs | The Smoke User's session token, presented as the `session` cookie. See [Authentication](#authentication) |

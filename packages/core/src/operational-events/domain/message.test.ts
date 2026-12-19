@@ -19,6 +19,16 @@ describe('sampleMessage', () => {
   });
 });
 
+describe('sampleMessage of Authentication refusals', () => {
+  it('is a warning with its own colour, at its threshold', () => {
+    const { embeds } = sampleMessage('Authentication refusals', AT, 'test');
+
+    expect(embeds[0].color).toBe(0xf1c40f);
+    expect(embeds[0].fields).toContainEqual({ name: 'Severity', value: 'warning', inline: true });
+    expect(embeds[0].fields).toContainEqual({ name: 'Count', value: '20 in 10 minutes', inline: true });
+  });
+});
+
 describe('buildMessage', () => {
   const base = {
     event: 'Database unreachable',
