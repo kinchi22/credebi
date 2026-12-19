@@ -233,6 +233,14 @@ test('refuses an empty, impossible, malformed or repeated date in the URL, expla
   }
 });
 
+test('refuses a date in the year 0000 opened from the URL, explains itself, and shows no report', async ({ page }) => {
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+
+  await page.goto(dated('0000-12-31'));
+
+  await expectRefused(page);
+});
+
 test("accumulates each balance from the start of the books through the selected day, inclusive, rather than showing that day's movement", async ({ page }) => {
   const run = randomUUID();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });

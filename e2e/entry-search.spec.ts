@@ -281,6 +281,20 @@ test('refuses a reversed day range, explains itself, and shows no list', async (
   await expect(results(page)).toHaveCount(0);
 });
 
+for (const [name, range] of [
+  ['From', 'from=0000-12-31&to=2026-06-30'],
+  ['To', 'from=0000-01-01&to=0000-12-31'],
+] as const) {
+  test(`refuses a ${name} in the year 0000 opened from the URL, explains itself, and shows no list`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+
+    await page.goto(`${SEARCH}?${range}`);
+
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(/range/i);
+    await expect(results(page)).toHaveCount(0);
+  });
+}
+
 test("never shows one User's Entry in another User's results", async ({ browser }) => {
   const memo = `Private ${randomUUID()}`;
 
