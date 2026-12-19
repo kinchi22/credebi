@@ -625,7 +625,7 @@ a transparent edge as wide as a secondary button's, so the two stand the same
 height side by side. It is kept for the action a confirmation dialog asks
 about when that action takes something away: `Delete` in `Delete entry`,
 `Delete account` and `Delete group`, `Delete` in `Delete <n> entries?`,
-`Revoke` in `Revoke connection`, and `Discard` in `Discard changes`.
+`Revoke` in `Revoke connection`, and `Discard` in `Discard unsaved changes?`.
 
 ### Danger outline button
 
@@ -1279,7 +1279,7 @@ shifts left by as much, never past the left one. It is a `surface` panel with a 
 Escape closes every open Help tip wherever focus is, never the dialog
 around it, and returns focus to the button only when focus was inside the
 tip. A Help tip under a dialog that another dialog has opened over it, such as
-`Discard changes`, is left as it is by Escape, by a press and by the pointer
+`Discard unsaved changes?`, is left as it is by Escape, by a press and by the pointer
 moving inside that upper dialog, so that answering the question finds the tip
 as it was.
 
@@ -1586,8 +1586,8 @@ inside it keep working. A refusal shows in place, as the entry form's does,
 the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
-it; when the form holds changes, or a date is half typed, they open `Discard
-changes` instead. The `Settings` link inside it, in the explanation of an
+it; when the form holds changes, or a date is half typed, they open `Discard unsaved
+changes?` instead. The `Settings` link inside it, in the explanation of an
 Account not active on the day, asks on the same rule before it is followed:
 `Discard` goes to Settings and leaves the Entry unchanged, and `Keep editing`
 returns to the edit.
@@ -1616,23 +1616,23 @@ Active until it was saved with, focus returns to Name, and the confirmation
 replaces any refusal. `Edit account` and `Edit group` have no checkbox.
 `Close`, Escape or a click on the scrim closes it at once when the form holds
 what it opened with, and focus returns to the button that opened it; when
-the form holds changes, they open `Discard changes` instead. What it opened
+the form holds changes, they open `Discard unsaved changes?` instead. What it opened
 with is taken again from the cleared form after each kept-open save. While it
 saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 
-### Discard changes dialog
+### Discard unsaved changes dialog
 
-`Discard changes` is a confirmation dialog over
-`Edit entry` or an Account dialog, whose thing is a sentence saying the
-changes will be lost, in `body-sm`. `Keep editing` stands where `Cancel` does
-and takes focus first, and `Discard` is the danger button. `Keep editing`,
+`Discard unsaved changes?` is a confirmation dialog over
+`Edit entry` or an Account dialog, whose thing is a message saying that
+the input has not been saved and what continuing does to it, in `body-sm`.
+`Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
 
 Over the Entries page it is also the question asked before leaving with
 unsaved input in the entry form: following a link or pressing `Sign out`. Its
-sentence reads `Your new entry has not been added and will be lost.` `Discard`
+message is the one for an unsaved new entry, below. `Discard`
 closes it and goes on to where the User was going, or signs out. `Keep editing`,
 Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
@@ -1641,12 +1641,23 @@ is not shown.
 
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it
-holds, or both. The question is asked once, and its body gives one sentence for
-each thing lost: `Your changes to this entry have not been saved and will be
-lost.` for the edit, `Your new entry has not been added and will be lost.` for
-the entry form, and both when both hold input, the edit's first. Two sentences
-are separated by a space, except in Japanese, which puts none between them. Closing `Edit entry`
-speaks of the edit alone.
+holds, or both. The question is asked once, and its body is one complete
+message for the case: `Your changes to this entry have not been saved. If you
+continue, they will be lost.` for the edit, `You have an unsaved entry. Leaving
+this page will discard it.` for the entry form, and `You have unsaved changes to
+an existing entry and an unfinished new entry. Leaving this page will discard
+both.` when both hold input. Each case has one message, written for its
+Language and never assembled from the others. Closing `Edit entry` speaks of the
+edit alone.
+
+The Account dialogs ask with a message of their own for each case: `Your changes
+to this account have not been saved. If you continue, they will be lost.` for
+`Edit account`, `You have an unsaved account. If you continue, it will be
+discarded.` for `Add account`, and the same for a group in `Edit group` and
+`Add group`. The title reads `Discard unsaved changes?` in English,
+`저장하지 않은 내용을 버릴까요?` in Korean and `保存していない内容を破棄しますか？`
+in Japanese, and the buttons `Keep editing` and `Discard`, `계속 작성` and
+`버리기`, `入力を続ける` and `破棄`, wording that suits new input and an edit alike.
 
 The question asked on leaving can be open while a save runs: the form reads
 `Adding...`, or `Edit entry` reads `Saving...`. A successful save settles it.

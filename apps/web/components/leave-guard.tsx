@@ -87,13 +87,11 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const bodyFor = useCallback(
     (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
-      const entry = t('discardChanges.entry');
-      const newEntry = t('discardChanges.newEntry');
       return kinds.size === 2
-        ? t('discardChanges.both', { entry, newEntry })
+        ? t('discardChanges.both')
         : kinds.has('editedEntry')
-          ? entry
-          : newEntry;
+          ? t('discardChanges.entry')
+          : t('discardChanges.newEntry');
     },
     [t],
   );
