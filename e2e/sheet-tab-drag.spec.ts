@@ -3,6 +3,7 @@ import { animationsSeen, recordSlides } from './animations';
 import { boxOf } from './accounts';
 import { CAUSE_KINDS, PLACES, at, expectShowing, firstOf, lastOf, secondOf, showFirst } from './sheet-tab-places';
 import {
+  ANY_PANEL,
   EDGE_RESISTANCE,
   LOCK_MOVE_PX,
   SETTLE_MS,
@@ -422,15 +423,14 @@ for (const place of PLACES) {
     test(`opens ${name} without sliding its panels`, async ({ page }) => {
       const root = await place.open(page);
       await showFirst(names, root);
-      const id = await panelId(root, first);
       await page.keyboard.press('Escape');
       await expect(root).toBeHidden();
 
-      const watching = trackLefts(page, [id], 600);
+      const watching = trackLefts(page, [ANY_PANEL], 600);
       await reopen(page);
       const seen = await watching;
-      expect(finite(seen, id).length, 'the panel was on screen while the sheet opened').toBeGreaterThan(0);
-      expect(Math.abs(farthest(seen, id, 'last'))).toBeLessThan(1);
+      expect(finite(seen, ANY_PANEL).length, 'the panel was on screen while the sheet opened').toBeGreaterThan(0);
+      expect(Math.abs(farthest(seen, ANY_PANEL, 'last'))).toBeLessThan(1);
     });
   }
 
