@@ -15,10 +15,12 @@ import {
   chevron,
   entryMemo,
   expectChevronNamesAnAction,
+  expectColumnHeadersForAssistiveTechnology,
   expectCompact,
   expectDetailed,
   expectExpanded,
   expectNoChevron,
+  expectNoSideNameRow,
   expectOneRowHeader,
   expectThreeRowHeader,
   expectTotalAloneOnItsRow,
@@ -35,7 +37,7 @@ import {
   tabToChevronPassingOver,
   type Titled,
 } from './entry-density';
-import { resultFor, search } from './entry-search';
+import { resultFor, results, search } from './entry-search';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { expectWithinPhone, PHONE, waitFrames, WIDE, WIDE_BELOW_SPLIT, WIDE_BESIDE_SIDEBAR } from './viewport';
@@ -260,7 +262,7 @@ test('keeps the compact layout and the chevron at 800px, where the list beside t
 });
 
 for (const width of [WIDE_BELOW_SPLIT, WIDE]) {
-  test(`shows every Entry at ${String(width.width)}px on a one-row header with no chevron, its lines under their Side names with their amounts, and keeps a long memo and a large amount clear of the actions`, async ({ page }) => {
+  test(`shows every Entry at ${String(width.width)}px on a one-row header with no chevron, its lines side by side with their amounts and no Side names, and keeps a long memo and a large amount clear of the actions`, async ({ page }) => {
     test.slow();
     await openEntriesWith(page, [PAYROLL, LUNCH, RENT], width);
 
@@ -269,7 +271,24 @@ for (const width of [WIDE_BELOW_SPLIT, WIDE]) {
       await expectNoChevron(entry);
       await expectOneRowHeader(entry, posted);
       await expectDetailed(entry, shownLines(posted), 'side by side');
+      await expectNoSideNameRow(entry, posted, shownLines(posted));
     }
+    await expectColumnHeadersForAssistiveTechnology(entries(page));
+  });
+
+  test(`shows every result of Entry search at ${String(width.width)}px with its lines side by side and no Side names, a Two-line and a Multi-line Entry alike`, async ({ page }) => {
+    test.slow();
+    await openEntriesWith(page, [PAYROLL, LUNCH, RENT], width);
+    await page.goto(ENTRY_SEARCH_PATH);
+    await search(page, {});
+
+    for (const posted of [PAYROLL, LUNCH, RENT]) {
+      const result = resultFor(page, posted.memo);
+      await expectNoChevron(result);
+      await expectDetailed(result, shownLines(posted), 'side by side');
+      await expectNoSideNameRow(result, posted, shownLines(posted));
+    }
+    await expectColumnHeadersForAssistiveTechnology(results(page));
   });
 }
 
