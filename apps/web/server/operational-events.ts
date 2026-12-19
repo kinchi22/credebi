@@ -28,15 +28,17 @@ const afterTheResponse: Scheduler = (task) => {
 
 export function withOperationalEvents(
   logger: Logger,
-  { alertsWebhook, deployment, fetch, tally, schedule = afterTheResponse }: OperationalEventsOptions,
+  { alertsWebhook, eventsWebhook, deployment, fetch, tally, schedule = afterTheResponse }: OperationalEventsOptions,
 ): Logger {
-  if (alertsWebhook === null) return logger;
+  if (alertsWebhook === null && eventsWebhook === null) return logger;
+  const deliver = (url: string) =>
+    createDiscordWebhook({ url, ...(fetch === undefined ? {} : { fetch }) });
   return createOperationalEventLogger({
     logger,
-    delivery: createDiscordWebhook({
-      url: alertsWebhook,
-      ...(fetch === undefined ? {} : { fetch }),
-    }),
+    deliveries: {
+      ...(alertsWebhook === null ? {} : { alert: deliver(alertsWebhook) }),
+      ...(eventsWebhook === null ? {} : { warning: deliver(eventsWebhook) }),
+    },
     schedule,
     now: () => new Date(),
     source: { environment: 'production', commit: deployment.commit, deploymentUrl: deployment.url },

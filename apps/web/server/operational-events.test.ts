@@ -24,16 +24,20 @@ const DEPLOYMENT = {
   url: 'https://credebi-abc.vercel.app',
 };
 
-function setup(alertsWebhook: string | null, tally = createTally()) {
+function setup(alertsWebhook: string | null, tally = createTally(), eventsWebhook: string | null = null) {
   const lines: LogFields[] = [];
   const posted: { url: string; body: string }[] = [];
   const inner: Logger = {
     error: (fields) => {
       lines.push(fields);
     },
+    warn: (fields) => {
+      lines.push(fields);
+    },
   };
   const logger = withOperationalEvents(inner, {
     alertsWebhook,
+    eventsWebhook,
     deployment: DEPLOYMENT,
     tally,
     fetch: (input, init) => {
@@ -86,14 +90,14 @@ describe('withOperationalEvents', () => {
   it('shares its counts between Loggers built apart and stamps the current time', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2031-05-06T07:08:09.000Z'));
-    const options = { alertsWebhook: WEBHOOK, deployment: DEPLOYMENT };
+    const options = { alertsWebhook: WEBHOOK, eventsWebhook: null, deployment: DEPLOYMENT };
     const posted: string[] = [];
     const fetchTo = (_: unknown, init?: RequestInit) => {
       posted.push(init?.body as string);
       return Promise.resolve(new Response(null, { status: 204 }));
     };
-    const first = withOperationalEvents({ error: () => undefined }, { ...options, fetch: fetchTo });
-    const second = withOperationalEvents({ error: () => undefined }, { ...options, fetch: fetchTo });
+    const first = withOperationalEvents({ error: () => undefined, warn: () => undefined }, { ...options, fetch: fetchTo });
+    const second = withOperationalEvents({ error: () => undefined, warn: () => undefined }, { ...options, fetch: fetchTo });
     const failure = { event: 'health.probe_unreachable' };
 
     first.error(failure, 'down');
@@ -106,6 +110,53 @@ describe('withOperationalEvents', () => {
   });
 });
 
+describe('withOperationalEvents and the events webhook', () => {
+  const EVENTS = 'https://discord.com/api/webhooks/2/events';
+
+  function refuse(logger: Logger, times: number) {
+    for (let index = 0; index < times; index += 1) {
+      logger.warn({ event: 'mcp.access_token_not_live' }, 'not live');
+    }
+  }
+
+  it('posts a warning to the events webhook when only that one is set', async () => {
+    const { logger, posted, flush, fail } = setup(null, createTally(), EVENTS);
+
+    refuse(logger, 20);
+    fail();
+    fail();
+    fail();
+    await flush();
+
+    expect(posted.map(({ url }) => url)).toEqual([EVENTS]);
+    expect(posted[0]?.body).toContain('Authentication refusals');
+  });
+
+  it('posts an Alert to the alerts webhook when only that one is set', async () => {
+    const { logger, posted, flush, fail } = setup(WEBHOOK);
+
+    refuse(logger, 20);
+    fail();
+    fail();
+    fail();
+    await flush();
+
+    expect(posted.map(({ url }) => url)).toEqual([WEBHOOK]);
+  });
+
+  it('routes each severity to its own webhook when both are set', async () => {
+    const { logger, posted, flush, fail } = setup(WEBHOOK, createTally(), EVENTS);
+
+    refuse(logger, 20);
+    fail();
+    fail();
+    fail();
+    await flush();
+
+    expect(posted.map(({ url }) => url).toSorted()).toEqual([EVENTS, WEBHOOK].toSorted());
+  });
+});
+
 describe('afterOrAwaited', () => {
   const failure = { event: 'health.probe_unreachable' };
 
@@ -113,9 +164,10 @@ describe('afterOrAwaited', () => {
     const posted: string[] = [];
     const { schedule, settled } = afterOrAwaited();
     const logger = withOperationalEvents(
-      { error: () => undefined },
+      { error: () => undefined, warn: () => undefined },
       {
         alertsWebhook: WEBHOOK,
+        eventsWebhook: null,
         deployment: DEPLOYMENT,
         tally: createTally(),
         schedule,

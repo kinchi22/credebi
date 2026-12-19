@@ -202,8 +202,13 @@ export function createContainer({
   sectionFaults,
   deployment,
   alertsWebhook,
+  eventsWebhook,
 }: Env): Container {
-  const logger = withOperationalEvents(createLogger(stderr()), { alertsWebhook, deployment });
+  const logger = withOperationalEvents(createLogger(stderr()), {
+    alertsWebhook,
+    eventsWebhook,
+    deployment,
+  });
   const postgres = createPostgresHealthProbe(databaseUrl, logger);
   const entries = createPostgresEntryRepository(databaseUrl, logger);
   const accounts = createPostgresAccountRepository(databaseUrl, logger);

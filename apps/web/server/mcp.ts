@@ -69,6 +69,7 @@ export function accessTokenVerifier(
         throw new OAuthError(OAuthErrorCode.ServerError, resolved.error.message);
       }
       if (resolved.value === undefined) {
+        logger.warn({ event: 'mcp.access_token_not_live' }, 'A presented Access token is not live.');
         throw new OAuthError(OAuthErrorCode.InvalidToken, 'This Access token is not live.');
       }
       const { auth, clientId, expiresAt } = resolved.value;

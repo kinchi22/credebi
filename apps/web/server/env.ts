@@ -40,9 +40,9 @@ export type Resend = {
 const DISCORD_HOSTS: readonly string[] = ['discord.com', 'discordapp.com'];
 const DISCORD_WEBHOOK_PATH = '/api/webhooks/';
 
-export function parseAlertsWebhook(record: Record<string, string | undefined>): string | null {
+function parseWebhook(record: Record<string, string | undefined>, name: string): string | null {
   if (record['VERCEL_ENV'] !== 'production') return null;
-  const value = optional(record, 'DISCORD_ALERTS_WEBHOOK_URL');
+  const value = optional(record, name);
   let url: URL;
   try {
     url = new URL(value ?? '');
@@ -56,9 +56,18 @@ export function parseAlertsWebhook(record: Record<string, string | undefined>): 
   return isWebhook ? value : null;
 }
 
+export function parseAlertsWebhook(record: Record<string, string | undefined>): string | null {
+  return parseWebhook(record, 'DISCORD_ALERTS_WEBHOOK_URL');
+}
+
+export function parseEventsWebhook(record: Record<string, string | undefined>): string | null {
+  return parseWebhook(record, 'DISCORD_EVENTS_WEBHOOK_URL');
+}
+
 export type OperationalEnv = {
   readonly deployment: DeploymentIdentity;
   readonly alertsWebhook: string | null;
+  readonly eventsWebhook: string | null;
 };
 
 export function parseOperationalEnv(record: Record<string, string | undefined>): OperationalEnv {
@@ -70,6 +79,7 @@ export function parseOperationalEnv(record: Record<string, string | undefined>):
       url: host === null ? null : `https://${host}`,
     },
     alertsWebhook: parseAlertsWebhook(record),
+    eventsWebhook: parseEventsWebhook(record),
   };
 }
 
@@ -84,6 +94,7 @@ export type Env = {
   readonly sectionFaults: boolean;
   readonly deployment: DeploymentIdentity;
   readonly alertsWebhook: string | null;
+  readonly eventsWebhook: string | null;
 };
 
 const SECTION_FAULTS_ON_PRODUCTION =
@@ -126,7 +137,7 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
 
   const resend = parseResend(record);
 
-  const { deployment, alertsWebhook } = parseOperationalEnv(record);
+  const { deployment, alertsWebhook, eventsWebhook } = parseOperationalEnv(record);
 
   return {
     databaseUrl,
@@ -136,5 +147,6 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     sectionFaults,
     deployment,
     alertsWebhook,
+    eventsWebhook,
   };
 }

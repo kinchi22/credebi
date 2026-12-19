@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAlertsWebhook, parseEnv, parseOperationalEnv } from './env';
+import { parseAlertsWebhook, parseEnv, parseEventsWebhook, parseOperationalEnv } from './env';
 
 const VALID = 'postgres://app:hunter2@db.internal:5432/ledger';
 
@@ -18,6 +18,7 @@ const parsed = (databaseUrl: string): unknown => ({
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },
   alertsWebhook: null,
+  eventsWebhook: null,
 });
 
 describe('parseEnv', () => {
@@ -304,20 +305,63 @@ describe('parseEnv alerts webhook', () => {
   }
 });
 
+describe('the events webhook', () => {
+  const ALERTS = 'https://discord.com/api/webhooks/1/token';
+  const EVENTS = 'https://discord.com/api/webhooks/2/events';
+  const production = { VERCEL_ENV: 'production' };
+
+  it('is read on Production alone, without the alerts webhook', () => {
+    expect(parseEventsWebhook({ ...production, DISCORD_EVENTS_WEBHOOK_URL: EVENTS })).toBe(EVENTS);
+    expect(
+      parseOperationalEnv({ ...production, DISCORD_EVENTS_WEBHOOK_URL: EVENTS }).alertsWebhook,
+    ).toBeNull();
+  });
+
+  it('leaves the alerts webhook working when it is unset or malformed', () => {
+    expect(parseAlertsWebhook({ ...production, DISCORD_ALERTS_WEBHOOK_URL: ALERTS })).toBe(ALERTS);
+    expect(
+      parseOperationalEnv({
+        ...production,
+        DISCORD_ALERTS_WEBHOOK_URL: ALERTS,
+        DISCORD_EVENTS_WEBHOOK_URL: 'nope',
+      }),
+    ).toMatchObject({ alertsWebhook: ALERTS, eventsWebhook: null });
+  });
+
+  it.each([undefined, 'preview', 'development'])('sends nothing when VERCEL_ENV is %s', (vercelEnv) => {
+    expect(parseEventsWebhook({ VERCEL_ENV: vercelEnv, DISCORD_EVENTS_WEBHOOK_URL: EVENTS })).toBeNull();
+  });
+
+  it.each([undefined, '', 'http://discord.com/api/webhooks/2/events', 'https://evil.example/api/webhooks/2/e'])(
+    'turns sending off for the value %j',
+    (value) => {
+      expect(parseEventsWebhook({ ...production, DISCORD_EVENTS_WEBHOOK_URL: value })).toBeNull();
+    },
+  );
+
+  it('does not depend on the rest of the environment being valid', () => {
+    expect(() => parseEnv({ ...production, DISCORD_EVENTS_WEBHOOK_URL: EVENTS })).toThrow();
+    expect(parseEventsWebhook({ ...production, DISCORD_EVENTS_WEBHOOK_URL: EVENTS })).toBe(EVENTS);
+  });
+});
+
 describe('parseOperationalEnv', () => {
   const WEBHOOK = 'https://discord.com/api/webhooks/1/token';
+  const EVENTS_WEBHOOK = 'https://discord.com/api/webhooks/2/events';
 
   it('reads the webhook and the deployment although every other variable is missing', () => {
     expect(
       parseOperationalEnv({
         VERCEL_ENV: 'production',
         DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK,
+        DISCORD_EVENTS_WEBHOOK_URL: EVENTS_WEBHOOK,
         VERCEL_DEPLOYMENT_ID: 'dpl_1',
         VERCEL_GIT_COMMIT_SHA: 'abc',
         VERCEL_URL: 'credebi.vercel.app',
       }),
     ).toStrictEqual({
       alertsWebhook: WEBHOOK,
+      eventsWebhook: EVENTS_WEBHOOK,
       deployment: { id: 'dpl_1', commit: 'abc', url: 'https://credebi.vercel.app' },
     });
   });
