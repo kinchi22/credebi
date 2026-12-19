@@ -24,7 +24,7 @@ let answer: {
 let challenge = '';
 let tokenRequests = 0;
 let gate: Promise<void> = Promise.resolve();
-let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | 'gated'; readonly status?: number; readonly body?: string } = {
+let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | 'gated'; readonly status?: number; readonly body?: string; readonly challenge?: string } = {
   kind: 'answers',
 };
 
@@ -106,6 +106,7 @@ function provider(): Server {
       if (tokenEndpoint.status !== undefined) {
         response.writeHead(tokenEndpoint.status, {
           'content-type': tokenEndpoint.body?.startsWith('{') ? 'application/json' : 'text/html',
+          ...(tokenEndpoint.challenge === undefined ? {} : { 'www-authenticate': tokenEndpoint.challenge }),
         });
         response.end(tokenEndpoint.body ?? '');
         return;
@@ -342,12 +343,18 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(JSON.stringify(logged)).not.toContain(pending.state);
   });
 
-  it('answers a refusal of its own credentials as a refused sign-in, logged as an error of its own', async () => {
+  it.each([
+    ['a 400 with no challenge', 400, undefined],
+    ['a 401 with no challenge', 401, undefined],
+    ['a 400 with a Basic challenge', 400, 'Basic realm="google"'],
+    ['a 401 with a Basic challenge', 401, 'Basic realm="google"'],
+  ] as const)('sends Google refusing the credentials of the app as one error line, from %s', async (_case, status, challenge) => {
     const { pending, callbackUrl } = await beginAndReturn();
     tokenEndpoint = {
       kind: 'answers',
-      status: 401,
+      status,
       body: '{"error":"invalid_client","error_description":"Unauthorized"}',
+      ...(challenge === undefined ? {} : { challenge }),
     };
 
     const result = await googleSignIn().complete(callbackUrl, pending);
@@ -355,6 +362,84 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
     expect(logged.map((fields) => fields.event)).toEqual(['auth.google_client_rejected']);
     expect(levels).toEqual(['error']);
+  });
+
+  it.each([
+    ['a 400', 400],
+    ['a 401', 401],
+  ] as const)('logs %s with a challenge and another error as a refusal, not as the credentials being refused', async (_case, status) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    tokenEndpoint = {
+      kind: 'answers',
+      status,
+      body: '{"error":"invalid_grant"}',
+      challenge: 'Basic realm="google"',
+    };
+
+    await googleSignIn().complete(callbackUrl, pending);
+
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+    expect(levels).toEqual(['warn']);
+  });
+
+  it.each([
+    ['a 500', 500, undefined],
+    ['a 503', 503, undefined],
+    ['a 500 with a challenge', 500, 'Basic realm="google"'],
+  ] as const)('keeps %s that says invalid_client an unavailable Google', async (_case, status, challenge) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    tokenEndpoint = {
+      kind: 'answers',
+      status,
+      body: '{"error":"invalid_client"}',
+      ...(challenge === undefined ? {} : { challenge }),
+    };
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
+  });
+
+  it.each([
+    ['invalid_client', true],
+    ['invalid_client', false],
+    ['invalid_request', true],
+    ['unauthorized_client', true],
+    ['server_error', true],
+    ['temporarily_unavailable', false],
+    ['anything_else', true],
+  ] as const)('writes no error line for a callback carrying error=%s (right state: %s), and asks Google for nothing', async (error, rightState) => {
+    const { pending, callbackUrl } = await beginAndReturn(rightState ? undefined : 'someone-elses-state');
+    callbackUrl.searchParams.delete('code');
+    callbackUrl.searchParams.set('error', error);
+    callbackUrl.searchParams.set('error_description', 'invalid_client');
+    tokenRequests = 0;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(tokenRequests).toBe(0);
+    expect(levels).not.toContain('error');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+  });
+
+  it.each([
+    ['a forged code', { code: 'forged' }],
+    ['a missing code', { code: null }],
+    ['a forged id_token', { id_token: 'forged' }],
+    ['an issuer that is not Google', { iss: 'https://evil.example' }],
+  ] as const)('writes no error line for a callback with %s', async (_case, changes) => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    for (const [name, value] of Object.entries(changes)) {
+      if (value === null) callbackUrl.searchParams.delete(name);
+      else callbackUrl.searchParams.set(name, value);
+    }
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(levels).not.toContain('error');
   });
 
   it.each([

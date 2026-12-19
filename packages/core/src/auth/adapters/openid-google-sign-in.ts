@@ -89,7 +89,7 @@ export function createOpenIdGoogleSignIn(
         );
         claims = tokens.claims();
       } catch (error) {
-        return failedExchange(logger, error, exchange);
+        return await failedExchange(logger, error, exchange);
       }
       if (claims === undefined) {
         return refused(logger, 'Google answered with no ID token.');
@@ -119,25 +119,38 @@ const VALIDATION_FAILURES: ReadonlySet<string | undefined> = new Set([
 function isRefusal(error: unknown): boolean {
   if (error instanceof client.AuthorizationResponseError) return true;
   if (error instanceof client.ResponseBodyError) return error.status < SERVER_ERROR_STATUS;
+  if (error instanceof client.WWWAuthenticateChallengeError) {
+    return error.status < SERVER_ERROR_STATUS;
+  }
   if (!(error instanceof client.ClientError)) return false;
   if (VALIDATION_FAILURES.has(error.code)) return true;
   return error.cause instanceof Response && error.cause.status < SERVER_ERROR_STATUS;
 }
 
-function oauthErrorOf(error: unknown): string | undefined {
-  const named =
-    error instanceof client.AuthorizationResponseError || error instanceof client.ResponseBodyError;
-  return named ? error.error : undefined;
+const CREDENTIALS_REFUSED = 'invalid_client';
+
+async function credentialsRefused(error: unknown): Promise<boolean> {
+  if (error instanceof client.ResponseBodyError) {
+    return error.status < SERVER_ERROR_STATUS && error.error === CREDENTIALS_REFUSED;
+  }
+  if (!(error instanceof client.WWWAuthenticateChallengeError)) return false;
+  if (error.status >= SERVER_ERROR_STATUS) return false;
+  if (error.cause.some((challenge) => challenge.parameters['error'] === CREDENTIALS_REFUSED)) {
+    return true;
+  }
+  try {
+    const answered: unknown = await error.response.clone().json();
+    return typeof answered === 'object' && answered !== null && Reflect.get(answered, 'error') === CREDENTIALS_REFUSED;
+  } catch {
+    return false;
+  }
 }
 
 function refusal(logger: Logger, error: unknown): Err<DomainError> {
-  const reason = oauthErrorOf(error);
-  if (reason === 'invalid_client') {
-    logger.error(
-      { event: 'auth.google_client_rejected', error: describeError(error) },
-      'Google refused the credentials of this app.',
-    );
-  } else if (reason === 'access_denied') {
+  if (
+    error instanceof client.AuthorizationResponseError &&
+    error.error === 'access_denied'
+  ) {
     logger.warn({ event: 'auth.google_sign_in_cancelled' }, 'A User cancelled the sign-in with Google.');
   } else {
     logger.warn(
@@ -148,14 +161,22 @@ function refusal(logger: Logger, error: unknown): Err<DomainError> {
   return err(domainError('INVALID_INPUT', 'The sign-in with Google was refused.'));
 }
 
-function failedExchange(
+function rejectedCredentials(logger: Logger, error: unknown): Err<DomainError> {
+  logger.error(
+    { event: 'auth.google_client_rejected', error: describeError(error) },
+    'Google refused the credentials of this app.',
+  );
+  return err(domainError('INVALID_INPUT', 'The sign-in with Google was refused.'));
+}
+
+async function failedExchange(
   logger: Logger,
   error: unknown,
   exchange: { readonly requested: boolean },
-): Err<DomainError> {
-  return exchange.requested && !isRefusal(error)
-    ? unavailable(logger, 'auth.google_exchange_failed', error)
-    : refusal(logger, error);
+): Promise<Err<DomainError>> {
+  if (!exchange.requested) return refusal(logger, error);
+  if (await credentialsRefused(error)) return rejectedCredentials(logger, error);
+  return isRefusal(error) ? refusal(logger, error) : unavailable(logger, 'auth.google_exchange_failed', error);
 }
 
 function refused(logger: Logger, message: string): Err<DomainError> {

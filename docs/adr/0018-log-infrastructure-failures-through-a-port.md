@@ -2,7 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-09-17
-**Amended:** 2026-12-19, PR #1525 and #1488
+**Amended:** 2026-12-19, PR #1525
+**Amended:** 2026-12-19, PR #1540
 
 ## Problem
 
@@ -49,7 +50,9 @@ included, copies all of it.
   live (`mcp.access_token_not_live`) and an `invalid_grant` answer from the token
   endpoint (`oauth.token_invalid_grant`). A User cancelling at Google is a `warn`
   with its own event, `auth.google_sign_in_cancelled`. Google refusing the
-  credentials of the app is an `error`, `auth.google_client_rejected`. No
+  credentials of the app is an `error`, `auth.google_client_rejected`, and only
+  Google's own answer at the token endpoint produces it, never anything a
+  callback URL carries. No
   refusal line carries a token, an IP address or a User id, and the responses
   to clients do not change.
 - **A request that fails on the server is logged too**, through Next's
@@ -96,8 +99,9 @@ where it lives. It takes its logger from `getReportingLogger` in the composition
 root, which reads the environment on the first failure and never at import, so
 the build needs no `DATABASE_URL`.
 
-Synchronous writes to stderr cost a system call per line. Only failures are
-logged, so the cost lands on requests that are already failing.
+Synchronous writes to stderr cost a system call per line. Only failures and
+authentication refusals are logged, so the cost lands on requests that are
+already failing or refused.
 
 The adapters' integration tests pass a recording logger and assert the event,
 the code and, for a refused write, that the memo is absent. The pino logger has
