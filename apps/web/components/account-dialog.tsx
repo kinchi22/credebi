@@ -358,7 +358,11 @@ export function AccountDialog({
       {target === undefined ? null : (
         <DiscardChanges
           dialog={guard.discard}
-          body={t(`discardChanges.${target.kind}`)}
+          body={t(
+            target.editing === undefined
+              ? `discardChanges.new${target.kind === 'account' ? 'Account' : 'Group'}`
+              : `discardChanges.${target.kind}`,
+          )}
           onDiscard={guard.discardChanges}
         />
       )}
