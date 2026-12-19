@@ -161,11 +161,12 @@ while being executed by every other suite in the repository.
 ## Consequences
 
 These are permanently outside every automated coverage gate, covered by the
-E2E suite and by nothing else. Stated plainly, because this is the gap that the
-widening does not close:
+E2E suite and, for `container.ts` alone, by the wiring test that ADR-0003 allows,
+which pins one behaviour and measures nothing. Stated plainly, because this is
+the gap that the widening does not close:
 
 - `apps/web/server/routers/**`
-- `apps/web/server/container.ts`, `context.ts`, `trpc.ts`, `root-router.ts`
+- `apps/web/server/container.ts` (with `container.test.ts` pinning its Operational events wiring), `context.ts`, `trpc.ts`, `root-router.ts`
 - `apps/web/app/**`, including Server Actions, which reach the composition root
   the same way
 - the `.tsx` components of `packages/ui` and `apps/web/components`, which are
