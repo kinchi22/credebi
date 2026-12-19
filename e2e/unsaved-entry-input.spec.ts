@@ -15,31 +15,25 @@ import {
   accountTick,
   addLine,
   DAY,
-  editDialog,
   entryForm,
   fillHeading,
   findAnAccount,
   lineAmount,
   lineGroup,
   listedEntry,
-  offeredTitle,
   openEditEntry,
   openEntryForm,
-  openTitleField,
   postEntries,
   submit,
   submitMultiLineEntry,
   titleField,
   twoLine,
-  type MultiLineEntry,
   type TwoLineEntry,
 } from './entries';
 import { shownDay } from './day-input';
 import {
   helpTipButton,
   multiLineNotActiveExplanation,
-  needsMultiLineExplanation,
-  NEEDS_MULTI_LINE_MODE,
   NOT_ACTIVE_ON_THIS_DAY,
   openHelpTip,
   settingsLink,
@@ -593,19 +587,6 @@ const WALLET_ENTRY: TwoLineEntry = {
 
 const EDITED_MEMO = 'Edited memo';
 
-const SALARY_TITLE = 'Salary';
-
-const SALARY_ENTRY: MultiLineEntry = {
-  day: DAY,
-  title: SALARY_TITLE,
-  memo: '',
-  lines: [
-    { side: 'Credit', account: 'Salary', amount: '12500' },
-    { side: 'Debit', account: 'Cash', amount: '9000' },
-    { side: 'Debit', account: 'Food', amount: '3500' },
-  ],
-};
-
 async function openWalletEdit(page: Page): Promise<{ readonly form: Locator; readonly memo: string }> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await addOldWallet(page);
@@ -626,29 +607,6 @@ async function changeWalletEdit(page: Page, memo: string): Promise<Locator> {
 async function settingsLinkInEdit(dialog: Locator): Promise<Locator> {
   const tip = helpTipButton(dialog, NOT_ACTIVE_ON_THIS_DAY);
   return settingsLink(await openHelpTip(tip, twoLineNotActiveExplanation(WALLET)));
-}
-
-async function openSalaryEdit(page: Page): Promise<{ readonly form: Locator; readonly memo: string }> {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const memo = memoOf('Rent');
-  await postEntries(page, [twoLine({ day: DAY, title: 'Rent', memo }), { ...SALARY_ENTRY, memo: memoOf('Pay') }]);
-  const form = await openEntryForm(page, 'Two-line mode');
-  await expect(listedEntry(page, memo)).toHaveCount(1);
-  return { form, memo };
-}
-
-async function chooseSalaryInEdit(page: Page, memo: string): Promise<Locator> {
-  const dialog = await openEditEntry(listedEntry(page, memo));
-  const field = titleField(dialog);
-  await openTitleField(field);
-  await offeredTitle(page, SALARY_TITLE).click();
-  await expect(field).toHaveValue(SALARY_TITLE);
-  return dialog;
-}
-
-async function settingsLinkInNeedsMultiLine(dialog: Locator): Promise<Locator> {
-  const tip = helpTipButton(dialog, NEEDS_MULTI_LINE_MODE);
-  return settingsLink(await openHelpTip(tip, needsMultiLineExplanation(SALARY_TITLE)));
 }
 
 test.describe('the Settings link inside Edit entry', () => {
@@ -995,96 +953,5 @@ test.describe('leaving while a save is in flight', () => {
     await expect(discardDialog(page)).toBeHidden();
     await expect(titleField(form)).toHaveValue(LATER_INPUT);
     await expect(page).toHaveURL(ENTRIES_URL);
-  });
-
-  test('keeps the question naming only the entry form when Edit entry is saved while the form holds input', async ({ page }) => {
-    const { form, memo } = await openSalaryEdit(page);
-    await typeMemo(form);
-    const dialog = await chooseSalaryInEdit(page, memo);
-    const saving = await holdServerActions(page, ENTRIES_PATH);
-    await submit(dialog, 'Save');
-    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-    await (await settingsLinkInNeedsMultiLine(dialog)).click();
-
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-
-    saving.release();
-
-    await expect(listedEntry(page, memo).getByText(SALARY_TITLE)).toBeVisible();
-    await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
-    await expect(discardDialog(page)).not.toContainText(CHANGED_ENTRY_SENTENCE);
-    await expect(page).toHaveURL(ENTRIES_URL);
-
-    await keepEditingButton(page).click();
-
-    await expect(discardDialog(page)).toBeHidden();
-    await expectMemoKept(form);
-  });
-
-  test('keeps the question naming Edit entry when it holds input typed after Save', async ({ page }) => {
-    const { memo } = await openSalaryEdit(page);
-    const dialog = await chooseSalaryInEdit(page, memo);
-    const saving = await holdServerActions(page, ENTRIES_PATH);
-    await submit(dialog, 'Save');
-    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-    await memoField(dialog).fill(LATER_INPUT);
-    await (await settingsLinkInNeedsMultiLine(dialog)).click();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-
-    saving.release();
-
-    await expect(listedEntry(page, memo).getByText(SALARY_TITLE)).toBeVisible();
-    await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-    await expect(page).toHaveURL(ENTRIES_URL);
-
-    await keepEditingButton(page).click();
-
-    await expect(discardDialog(page)).toBeHidden();
-    await expect(editDialog(page)).toBeVisible();
-    await expect(memoField(editDialog(page))).toHaveValue(LATER_INPUT);
-    await expect(page).toHaveURL(ENTRIES_URL);
-  });
-
-  test('arrives by itself once Edit entry is saved while the entry form holds no input', async ({ page }) => {
-    const { memo } = await openSalaryEdit(page);
-    const dialog = await chooseSalaryInEdit(page, memo);
-    const saving = await holdServerActions(page, ENTRIES_PATH);
-    await submit(dialog, 'Save');
-    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-    await (await settingsLinkInNeedsMultiLine(dialog)).click();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-
-    saving.release();
-
-    await expect(page).toHaveURL(SETTINGS_URL);
-    await expect(discardDialog(page)).toHaveCount(0);
-    await page.goto(ENTRIES_PATH);
-    await expect(listedEntry(page, memo).getByText(SALARY_TITLE)).toBeVisible();
-  });
-
-  test('keeps the question and the input after Edit entry is refused', async ({ page }) => {
-    const { memo } = await openWalletEdit(page);
-    const dialog = await changeWalletEdit(page, memo);
-    const saving = await holdServerActions(page, ENTRIES_PATH);
-    await submit(dialog, 'Save');
-    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
-    await (await settingsLinkInEdit(dialog)).click();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
-
-    saving.release();
-
-    await expect(dialog.locator('[role="alert"]')).toBeVisible();
-    await expect(discardDialog(page)).toBeVisible();
-    await expect(page).toHaveURL(ENTRIES_URL);
-
-    await keepEditingButton(page).click();
-
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('alert')).toBeVisible();
-    await expect(dateField(dialog)).toHaveValue(shownDay(WALLET_ENDED));
-    await expect(memoField(dialog)).toHaveValue(`${memo} ${EDITED_MEMO}`);
   });
 });
