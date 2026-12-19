@@ -159,7 +159,6 @@ export type PresetChoice =
   | { readonly kind: 'month'; readonly year: number; readonly month: number }
   | { readonly kind: 'relative'; readonly direction: RelativeDirection; readonly months: number };
 
-
 const RELATIVE_PRESETS: Readonly<
   Record<PresetGranularity, (today: string) => readonly RelativePreset[]>
 > = {

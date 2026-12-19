@@ -17,6 +17,7 @@ export {
   calendarDaySchema,
   calendarMonthSchema,
   calendarYearSchema,
+  yearText,
 } from './calendar';
 
 export type {

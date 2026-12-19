@@ -10,7 +10,7 @@ const yearOfText = (text: string): number => Number(text.slice(0, YEAR_WIDTH));
 
 const inCalendarYears = (text: string): boolean => calendarYearSchema.safeParse(yearOfText(text)).success;
 
-const yearText = (year: number): string => String(year).padStart(YEAR_WIDTH, '0');
+export const yearText = (year: number): string => String(year).padStart(YEAR_WIDTH, '0');
 
 export const FIRST_CALENDAR_DAY = `${yearText(FIRST_YEAR)}-01-01`;
 export const LAST_CALENDAR_DAY = `${yearText(LAST_YEAR)}-12-31`;
