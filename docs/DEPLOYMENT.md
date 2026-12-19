@@ -583,11 +583,12 @@ that applies deciding:
 
 A failed Google exchange (`auth.google_exchange_failed`) is logged only where
 the app asked Google and Google did not answer properly: a 5xx, whatever its
-body says, no answer in time, or an answer that could not be read. A callback
+body or headers say, no answer in time, or an answer whose body could not be
+read to the end, whatever its status. A callback
 the app refuses before it asks, and a complete answer from Google that says no
 or fails validation, are refusals, logged as `warn` lines below. One answer of
-that kind is the exception: the token endpoint answering `invalid_client`, with
-a status below 500 and with or without a `WWW-Authenticate` header, means
+that kind is the exception: a complete answer from the token endpoint, with a status below 500, that names
+`invalid_client` in its body or in its `WWW-Authenticate` challenge, means
 Google refused the credentials of the app, and is the `error` line
 `auth.google_client_rejected`. Only that answer produces it. Nothing in a
 callback URL does, so nobody outside can send the Alert, and the callback's own

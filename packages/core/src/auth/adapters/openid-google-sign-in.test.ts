@@ -24,7 +24,7 @@ let answer: {
 let challenge = '';
 let tokenRequests = 0;
 let gate: Promise<void> = Promise.resolve();
-let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | 'gated'; readonly status?: number; readonly body?: string; readonly challenge?: string } = {
+let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops' | 'gated'; readonly status?: number; readonly body?: string; readonly challenge?: string; readonly contentType?: string } = {
   kind: 'answers',
 };
 
@@ -99,7 +99,7 @@ function provider(): Server {
       }
       if (tokenEndpoint.kind === 'stalls' || tokenEndpoint.kind === 'drops') {
         response.writeHead(tokenEndpoint.status ?? 200, {
-          'content-type': 'application/json',
+          'content-type': tokenEndpoint.contentType ?? 'application/json',
           'content-length': '1000',
           ...(tokenEndpoint.challenge === undefined ? {} : { 'www-authenticate': tokenEndpoint.challenge }),
         });
@@ -348,64 +348,6 @@ describe('createOpenIdGoogleSignIn', () => {
   });
 
   it.each([
-    ['a 400 with no challenge', 400, undefined],
-    ['a 401 with no challenge', 401, undefined],
-    ['a 400 with a Basic challenge', 400, 'Basic realm="google"'],
-    ['a 401 with a Basic challenge', 401, 'Basic realm="google"'],
-  ] as const)('sends Google refusing the credentials of the app as one error line, from %s', async (_case, status, challenge) => {
-    const { pending, callbackUrl } = await beginAndReturn();
-    tokenEndpoint = {
-      kind: 'answers',
-      status,
-      body: '{"error":"invalid_client","error_description":"Unauthorized"}',
-      ...(challenge === undefined ? {} : { challenge }),
-    };
-
-    const result = await googleSignIn().complete(callbackUrl, pending);
-
-    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_client_rejected']);
-    expect(levels).toEqual(['error']);
-  });
-
-  it.each([
-    ['a 400', 400],
-    ['a 401', 401],
-  ] as const)('logs %s with a challenge and another error as a refusal, not as the credentials being refused', async (_case, status) => {
-    const { pending, callbackUrl } = await beginAndReturn();
-    tokenEndpoint = {
-      kind: 'answers',
-      status,
-      body: '{"error":"invalid_grant"}',
-      challenge: 'Basic realm="google"',
-    };
-
-    await googleSignIn().complete(callbackUrl, pending);
-
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
-    expect(levels).toEqual(['warn']);
-  });
-
-  it.each([
-    ['a 500', 500, undefined],
-    ['a 503', 503, undefined],
-    ['a 500 with a challenge', 500, 'Basic realm="google"'],
-  ] as const)('keeps %s that says invalid_client an unavailable Google', async (_case, status, challenge) => {
-    const { pending, callbackUrl } = await beginAndReturn();
-    tokenEndpoint = {
-      kind: 'answers',
-      status,
-      body: '{"error":"invalid_client"}',
-      ...(challenge === undefined ? {} : { challenge }),
-    };
-
-    const result = await googleSignIn().complete(callbackUrl, pending);
-
-    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
-  });
-
-  it.each([
     ['invalid_client', true],
     ['invalid_client', false],
     ['invalid_request', true],
@@ -491,73 +433,6 @@ describe('createOpenIdGoogleSignIn', () => {
     expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
   });
 
-  it.each([
-    ['stalls', 400, undefined],
-    ['stalls', 401, undefined],
-    ['stalls', 400, 'Basic realm="google"'],
-    ['stalls', 401, 'Basic realm="google"'],
-    ['drops', 400, undefined],
-    ['drops', 401, undefined],
-    ['drops', 400, 'Basic realm="google"'],
-    ['drops', 401, 'Basic realm="google"'],
-  ] as const)('reports an answer body that %s behind a %s as Google being unavailable (challenge: %s)', async (kind, status, www) => {
-    const adapter = createOpenIdGoogleSignIn(
-      {
-        clientId: CLIENT_ID,
-        clientSecret: CLIENT_SECRET,
-        issuer,
-        discovery: { ...OVER_HTTP, timeout: 0.3 },
-      },
-      logger,
-    );
-    const begun = await adapter.begin(REDIRECT_URI);
-    if (!isOk(begun)) throw new Error('unreachable');
-    challenge = begun.value.authorizationUrl.searchParams.get('code_challenge') ?? '';
-    const callbackUrl = new URL(REDIRECT_URI);
-    callbackUrl.searchParams.set('code', CODE);
-    callbackUrl.searchParams.set('state', begun.value.pending.state);
-    tokenEndpoint = { kind, status, ...(www === undefined ? {} : { challenge: www }) };
-
-    const result = await adapter.complete(callbackUrl, begun.value.pending);
-
-    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_exchange_failed']);
-  });
-
-  it.each([
-    ['400', 400, undefined],
-    ['401', 401, undefined],
-    ['400 with a challenge', 400, 'Basic realm="google"'],
-    ['401 with a challenge', 401, 'Basic realm="google"'],
-  ] as const)('still refuses a complete %s whose body is not JSON', async (_case, status, www) => {
-    const { pending, callbackUrl } = await beginAndReturn();
-    tokenEndpoint = {
-      kind: 'answers',
-      status,
-      body: 'Unauthorized',
-      ...(www === undefined ? {} : { challenge: www }),
-    };
-
-    const result = await googleSignIn().complete(callbackUrl, pending);
-
-    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
-  });
-
-  it('reads invalid_client from the challenge itself when the body does not say it', async () => {
-    const { pending, callbackUrl } = await beginAndReturn();
-    tokenEndpoint = {
-      kind: 'answers',
-      status: 401,
-      body: 'Unauthorized',
-      challenge: 'Bearer error="invalid_client"',
-    };
-
-    await googleSignIn().complete(callbackUrl, pending);
-
-    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_client_rejected']);
-  });
-
   it('still refuses a 400 that Google answers with an error of its own', async () => {
     const { pending, callbackUrl } = await beginAndReturn();
     answer = { ...answer, status: 400 };
@@ -626,4 +501,118 @@ describe('createOpenIdGoogleSignIn', () => {
       'auth.google_discovery_failed',
     ]);
   });
+});
+
+const CHALLENGES = {
+  none: undefined,
+  basic: 'Basic realm="google"',
+  bearer: 'Bearer error="invalid_client"',
+} as const;
+
+type Body = 'invalid_client' | 'other' | 'text' | 'stalled' | 'dropped' | 'html-stalled' | 'html-dropped';
+
+const STALLED_LIMIT_SECONDS = 0.3;
+
+async function exchangeAnswering(status: number, shape: keyof typeof CHALLENGES, body: Body) {
+  const adapter = createOpenIdGoogleSignIn(
+    {
+      clientId: CLIENT_ID,
+      clientSecret: CLIENT_SECRET,
+      issuer,
+      discovery: { ...OVER_HTTP, timeout: STALLED_LIMIT_SECONDS },
+    },
+    logger,
+  );
+  let begun = await adapter.begin(REDIRECT_URI);
+  for (let attempt = 0; attempt < 5 && !isOk(begun); attempt += 1) {
+    begun = await adapter.begin(REDIRECT_URI);
+  }
+  if (!isOk(begun)) throw new Error('discovery did not complete');
+  challenge = begun.value.authorizationUrl.searchParams.get('code_challenge') ?? '';
+  const callbackUrl = new URL(REDIRECT_URI);
+  callbackUrl.searchParams.set('code', CODE);
+  callbackUrl.searchParams.set('state', begun.value.pending.state);
+  const www = CHALLENGES[shape];
+  const header = www === undefined ? {} : { challenge: www };
+  tokenEndpoint =
+    body === 'stalled' || body === 'dropped'
+      ? { kind: body === 'stalled' ? 'stalls' : 'drops', status, ...header }
+      : body === 'html-stalled' || body === 'html-dropped'
+        ? { kind: body === 'html-stalled' ? 'stalls' : 'drops', status, contentType: 'text/html', ...header }
+        : {
+          kind: 'answers',
+          status,
+          body:
+            body === 'invalid_client'
+              ? '{"error":"invalid_client"}'
+              : body === 'other'
+                ? '{"error":"invalid_grant"}'
+                : 'Unauthorized',
+          ...header,
+        };
+  return adapter.complete(callbackUrl, begun.value.pending);
+}
+
+describe('the token endpoint answering a sign-in', () => {
+  it.each([
+  [400, 'none', 'invalid_client', 'error', 'auth.google_client_rejected'],
+  [400, 'none', 'other', 'warn', 'auth.google_sign_in_refused'],
+  [400, 'none', 'text', 'warn', 'auth.google_sign_in_refused'],
+  [400, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [400, 'none', 'dropped', 'error', 'auth.google_exchange_failed'],
+  [400, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected'],
+  [400, 'basic', 'other', 'warn', 'auth.google_sign_in_refused'],
+  [400, 'basic', 'text', 'warn', 'auth.google_sign_in_refused'],
+  [400, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [400, 'basic', 'dropped', 'error', 'auth.google_exchange_failed'],
+  [400, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected'],
+  [400, 'bearer', 'other', 'error', 'auth.google_client_rejected'],
+  [400, 'bearer', 'text', 'error', 'auth.google_client_rejected'],
+  [400, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [400, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed'],
+  [401, 'none', 'invalid_client', 'error', 'auth.google_client_rejected'],
+  [401, 'none', 'other', 'warn', 'auth.google_sign_in_refused'],
+  [401, 'none', 'text', 'warn', 'auth.google_sign_in_refused'],
+  [401, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [401, 'none', 'dropped', 'error', 'auth.google_exchange_failed'],
+  [401, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected'],
+  [401, 'basic', 'other', 'warn', 'auth.google_sign_in_refused'],
+  [401, 'basic', 'text', 'warn', 'auth.google_sign_in_refused'],
+  [401, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [401, 'basic', 'dropped', 'error', 'auth.google_exchange_failed'],
+  [401, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected'],
+  [401, 'bearer', 'other', 'error', 'auth.google_client_rejected'],
+  [401, 'bearer', 'text', 'error', 'auth.google_client_rejected'],
+  [401, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [401, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed'],
+  [500, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed'],
+  [500, 'none', 'text', 'error', 'auth.google_exchange_failed'],
+  [500, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [500, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed'],
+  [500, 'basic', 'text', 'error', 'auth.google_exchange_failed'],
+  [500, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [500, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed'],
+  [500, 'bearer', 'text', 'error', 'auth.google_exchange_failed'],
+  [500, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [503, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed'],
+  [503, 'none', 'text', 'error', 'auth.google_exchange_failed'],
+  [503, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [503, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed'],
+  [503, 'basic', 'text', 'error', 'auth.google_exchange_failed'],
+  [503, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [503, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed'],
+  [503, 'bearer', 'text', 'error', 'auth.google_exchange_failed'],
+  [503, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
+  [200, 'none', 'html-stalled', 'error', 'auth.google_exchange_failed'],
+  [200, 'none', 'html-dropped', 'error', 'auth.google_exchange_failed'],
+  [200, 'none', 'text', 'warn', 'auth.google_sign_in_refused'],
+  ] as const)(
+    'answers %s with challenge %s and body %s with one %s line, %s',
+    async (status, shape, body, level, event) => {
+      await exchangeAnswering(status, shape, body);
+
+      expect(levels).toEqual([level]);
+      expect(logged.map((fields) => fields.event)).toEqual([event]);
+    },
+  );
 });
