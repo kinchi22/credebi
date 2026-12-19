@@ -1,31 +1,55 @@
 import { describe, expect, it } from 'vitest';
-import { unsavedInput } from './unsaved-input';
+import { holdsUnsavedInput, type FormInput } from './unsaved-input';
 
-const fieldsOf = (entries: Record<string, string>): FormData => {
-  const fields = new FormData();
-  for (const [name, value] of Object.entries(entries)) {
-    fields.append(name, value);
-  }
-  return fields;
-};
+const DAY = 'entryDate';
 
-describe('unsavedInput', () => {
-  it('is the same for the same fields and digits', () => {
-    expect(unsavedInput(fieldsOf({ memo: 'a' }), ['2026'])).toBe(
-      unsavedInput(fieldsOf({ memo: 'a' }), ['2026']),
-    );
+const input = (parts: Partial<FormInput> = {}): FormInput => ({
+  entries: [[DAY, '2026-12-19'], ['memo', '']],
+  typed: [[DAY, '20261219']],
+  chosen: [],
+  ...parts,
+});
+
+const holds = (current: FormInput, fresh: FormInput = input(), filledDay = '2026-12-19'): boolean =>
+  holdsUnsavedInput(fresh, current, DAY, filledDay);
+
+describe('holdsUnsavedInput', () => {
+  it('is false for the form as it was taken', () => {
+    expect(holds(input())).toBe(false);
   });
 
-  it('differs when a field differs', () => {
-    expect(unsavedInput(fieldsOf({ memo: 'a' }), [])).not.toBe(unsavedInput(fieldsOf({ memo: 'b' }), []));
+  it('is true for a field that changed', () => {
+    expect(holds(input({ entries: [[DAY, '2026-12-19'], ['memo', 'lunch']] }))).toBe(true);
   });
 
-  it('differs when only the typed digits differ', () => {
-    const fields = fieldsOf({ entryDate: '2026-12-01' });
-    expect(unsavedInput(fields, ['2026'])).not.toBe(unsavedInput(fields, ['20261']));
+  it('is true for a field that was added', () => {
+    expect(holds(input({ entries: [[DAY, '2026-12-19'], ['memo', ''], ['amount', '1']] }))).toBe(true);
   });
 
-  it('differs when a field is added', () => {
-    expect(unsavedInput(fieldsOf({}), [])).not.toBe(unsavedInput(fieldsOf({ memo: 'a' }), []));
+  it('is true for a chosen Account the form no longer offers', () => {
+    expect(holds(input({ chosen: ['debit:wallet'] }))).toBe(true);
+  });
+
+  it('is true for a date other than the one the form filled in', () => {
+    expect(holds(input({ entries: [[DAY, '2026-12-01'], ['memo', '']], typed: [[DAY, '20261201']] }))).toBe(true);
+  });
+
+  it('is true for a half-typed date', () => {
+    expect(holds(input({ typed: [[DAY, '2026121']] }))).toBe(true);
+  });
+
+  it('is false when only the day the form filled in has moved on', () => {
+    const next = input({ entries: [[DAY, '2026-12-20'], ['memo', '']], typed: [[DAY, '20261220']] });
+    expect(holds(next, input(), '2026-12-20')).toBe(false);
+  });
+
+  it('stays true for a Memo typed when the filled-in day moves on', () => {
+    const next = input({ entries: [[DAY, '2026-12-20'], ['memo', 'lunch']], typed: [[DAY, '20261220']] });
+    expect(holds(next, input(), '2026-12-20')).toBe(true);
+  });
+
+  it('is false for a form with no date yet before the browser fills one in', () => {
+    const empty = input({ entries: [[DAY, ''], ['memo', '']], typed: [[DAY, '']] });
+    expect(holds(empty, empty, '')).toBe(false);
   });
 });

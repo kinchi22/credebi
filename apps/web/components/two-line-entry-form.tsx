@@ -27,6 +27,7 @@ import {
 import {
   AmountInput,
   ENTRY_FORM_GRID,
+  CHOSEN_ACCOUNT_ATTRIBUTE,
   EntryFormShell,
   type EntryFormParts,
   type EntryFormProps,
@@ -153,6 +154,7 @@ function TwoLineFields({
             return (
               <div
                 key={side}
+                {...(chosen === undefined ? {} : { [CHOSEN_ACCOUNT_ATTRIBUTE]: `${side}:${chosen.id}` })}
                 role={chosen === undefined ? undefined : 'group'}
                 aria-label={
                   chosen === undefined

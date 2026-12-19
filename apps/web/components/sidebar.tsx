@@ -19,7 +19,6 @@ import {
   type MouseEvent,
   type ReactNode,
   type RefObject,
-  startTransition,
   useId,
   useRef,
 } from 'react';
@@ -83,6 +82,8 @@ function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: Sideb
   const t = useTranslations();
   const guard = useLeaveGuard();
   const signOutButton = useRef<HTMLButtonElement>(null);
+  const signOutForm = useRef<HTMLFormElement>(null);
+  const confirmedSignOut = useRef(false);
   const pathname = usePathname();
 
   const renderLink = (link: SidebarLink): ReactNode => {
@@ -121,12 +122,16 @@ function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: Sideb
       <div className={`mt-auto flex flex-col gap-0.5 border-t border-ground-dark-raised pt-3 ${typeClasses['body-sm']}`}>
         {renderLink(CONTACT_LINK)}
         <form
+          ref={signOutForm}
           action={signOut}
           onSubmit={(event) => {
+            if (confirmedSignOut.current) {
+              confirmedSignOut.current = false;
+              return;
+            }
             const held = guard.hold(opener ?? (() => signOutButton.current), () => {
-              startTransition(async () => {
-                await signOut();
-              });
+              confirmedSignOut.current = true;
+              signOutForm.current?.requestSubmit();
             });
             if (held) {
               event.preventDefault();

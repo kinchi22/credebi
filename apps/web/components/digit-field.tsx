@@ -138,7 +138,7 @@ export function DigitField({
           type="text"
           inputMode="numeric"
           value={typed.digits}
-          {...{ [TYPED_DIGITS_ATTRIBUTE]: '' }}
+          {...{ [TYPED_DIGITS_ATTRIBUTE]: name }}
           onChange={change}
           readOnly={!hydrated}
           required={required}

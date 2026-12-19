@@ -1264,7 +1264,10 @@ shifts left by as much, never past the left one. It is a `surface` panel with a 
 `control` radius and the `lift` shadow, its text `body-dense` in `text`.
 Escape closes every open Help tip wherever focus is, never the dialog
 around it, and returns focus to the button only when focus was inside the
-tip.
+tip. A Help tip under a dialog that another dialog has opened over it, such as
+`Discard changes`, is left as it is by Escape, by a press and by the pointer
+moving inside that upper dialog, so that answering the question finds the tip
+as it was.
 
 ### Icon button
 

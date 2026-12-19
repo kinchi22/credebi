@@ -5,7 +5,8 @@ import { HelpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BARE_ICON_BUTTON } from './control-classes';
-import { isInDialogAbove, useDismissOutside } from './use-dismiss-outside';
+import { isInDialogAbove } from './dialog-above';
+import { closestOf, useDismissOutside } from './use-dismiss-outside';
 import {
   helpTipAfter,
   helpTipMaxWidth,
@@ -67,7 +68,7 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
       return undefined;
     }
     const dismissOnEscape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || isInDialogAbove(event.target, root.current)) {
+      if (event.key !== 'Escape' || isInDialogAbove(closestOf(event.target), root.current)) {
         return;
       }
       event.preventDefault();
@@ -92,7 +93,9 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
         if (event.pointerType === 'mouse' && !disabled) apply('enter');
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse') apply('leave');
+        if (event.pointerType === 'mouse' && !isInDialogAbove(closestOf(event.relatedTarget), root.current)) {
+          apply('leave');
+        }
       }}
     >
       <button

@@ -40,7 +40,7 @@ import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
 import { useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
-import { unsavedInput } from './unsaved-input';
+import { holdsUnsavedInput, NOTHING_TYPED, type FormInput } from './unsaved-input';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
@@ -95,14 +95,21 @@ type ShellState = {
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
 
-function inputOf(form: HTMLFormElement | null): string {
+export const CHOSEN_ACCOUNT_ATTRIBUTE = 'data-chosen-account';
+
+function inputOf(form: HTMLFormElement | null): FormInput {
   if (form === null) {
-    return '';
+    return NOTHING_TYPED;
   }
-  const typed = [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
-    (field) => field.value,
-  );
-  return unsavedInput(new FormData(form), typed);
+  return {
+    entries: [...new FormData(form)].map(([name, value]) => [name, typeof value === 'string' ? value : value.name] as const),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.value] as const,
+    ),
+    chosen: [...form.querySelectorAll(`[${CHOSEN_ACCOUNT_ATTRIBUTE}]`)].map(
+      (mark) => mark.getAttribute(CHOSEN_ACCOUNT_ATTRIBUTE) ?? '',
+    ),
+  };
 }
 
 type Translate = ReturnType<typeof useTranslations<never>>;
@@ -270,20 +277,24 @@ export function EntryFormShell({
     }
   }, [state, onSaved]);
 
-  const fresh = useRef('');
-  const freshDay = variant.entryDate;
+  const fresh = useRef<FormInput>(NOTHING_TYPED);
   useEffect(() => {
     fresh.current = inputOf(form.current);
-  }, [resetKey, freshDay]);
+  }, [resetKey]);
+  const filledDay = variant.entryDate ?? '';
 
   const addingEntry = editing === undefined;
   const newEntrySentence = t('discardChanges.newEntry');
   const unsaved = useMemo(
     () =>
       addingEntry
-        ? { sentence: newEntrySentence, dirty: () => inputOf(form.current) !== fresh.current }
+        ? {
+            sentence: newEntrySentence,
+            dirty: () =>
+              holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
+          }
         : undefined,
-    [addingEntry, newEntrySentence],
+    [addingEntry, newEntrySentence, filledDay],
   );
   useUnsavedInput(unsaved);
 
