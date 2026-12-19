@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdsUnsavedInput, startingEntries, type FormInput, type StartingField } from './unsaved-input';
+import { holdsUnsavedInput, joinSentences, startingEntries, type FormInput, type StartingField } from './unsaved-input';
 
 const DAY = 'entryDate';
 
@@ -99,5 +99,20 @@ describe('startingEntries', () => {
 
   it('keeps a hidden field with its value', () => {
     expect(startingEntries([field({ type: 'hidden', defaultValue: 'two-line' })])).toEqual([['memo', 'two-line']]);
+  });
+});
+
+describe('joinSentences', () => {
+  it('puts a space between sentences in English and Korean', () => {
+    expect(joinSentences(['A.', 'B.'], 'en')).toBe('A. B.');
+    expect(joinSentences(['A.', 'B.'], 'ko')).toBe('A. B.');
+  });
+
+  it('puts nothing between sentences in Japanese', () => {
+    expect(joinSentences(['A.', 'B.'], 'ja')).toBe('A.B.');
+  });
+
+  it('leaves one sentence as it is', () => {
+    expect(joinSentences(['A.'], 'en')).toBe('A.');
   });
 });

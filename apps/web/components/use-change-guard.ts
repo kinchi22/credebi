@@ -1,15 +1,18 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   type KeyboardEvent,
   type MouseEvent,
   type SyntheticEvent,
 } from 'react';
+import { inputOf } from './entry-form';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 
 export type ChangeGuard = {
   readonly discard: ModalDialog;
   readonly requestClose: () => void;
+  readonly changed: () => boolean;
   readonly discardChanges: () => void;
   readonly retakeSnapshot: () => void;
   readonly dialogProps: ModalDialog['dialogProps'] & {
@@ -21,7 +24,7 @@ export type ChangeGuard = {
 
 const fieldsIn = (dialog: HTMLDialogElement | null): string => {
   const form = dialog?.querySelector('form');
-  return form ? JSON.stringify([...new FormData(form)]) : '';
+  return form ? JSON.stringify(inputOf(form)) : '';
 };
 
 export function useChangeGuard(dialog: ModalDialog, locked = false): ChangeGuard {
@@ -35,12 +38,14 @@ export function useChangeGuard(dialog: ModalDialog, locked = false): ChangeGuard
     }
   }, [dialog.open, element]);
 
+  const changed = useCallback((): boolean => fieldsIn(element.current) !== opened.current, [element]);
+
   const requestClose = (): void => {
     if (locked) {
       return;
     }
     const edit = element.current;
-    if (fieldsIn(edit) === opened.current) {
+    if (!changed()) {
       dialog.close();
       return;
     }
@@ -51,6 +56,7 @@ export function useChangeGuard(dialog: ModalDialog, locked = false): ChangeGuard
   return {
     discard,
     requestClose,
+    changed,
     discardChanges: () => {
       discard.close();
       dialog.close();

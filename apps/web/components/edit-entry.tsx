@@ -8,11 +8,12 @@ import {
   type PostedEntry,
 } from '@repo/contracts';
 import { PencilIcon } from '@repo/ui';
-import { useId, type ReactNode } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 import { useChangeGuard } from './use-change-guard';
 import { CloseButton } from './close-button';
 import { ROW_ICON_BUTTON } from './control-classes';
 import { DiscardChanges } from './discard-changes';
+import { useUnsavedInput } from './leave-guard';
 import { type EntryFormProps, type EntryFormState } from './entry-form';
 import { hasOneLinePerSide } from './entry-lines';
 import { useModalDialog } from './use-modal-dialog';
@@ -47,6 +48,13 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditE
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
   const guard = useChangeGuard(dialog);
+  const { changed } = guard;
+  const changedEntrySentence = t('discardChanges.entry');
+  const unsaved = useMemo(
+    () => (dialog.open ? { sentence: changedEntrySentence, dirty: changed } : undefined),
+    [dialog.open, changedEntrySentence, changed],
+  );
+  useUnsavedInput(unsaved);
   const EntryForm = FORM_BY_MODE[modeFor(entry, entryFormMode)];
 
   return (
@@ -85,7 +93,7 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditE
       </dialog>
       <DiscardChanges
         dialog={guard.discard}
-        body={t('discardChanges.entry')}
+        body={changedEntrySentence}
         onDiscard={guard.discardChanges}
       />
     </>

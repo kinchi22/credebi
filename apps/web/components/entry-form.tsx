@@ -99,21 +99,7 @@ const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
 
 export const CHOSEN_ACCOUNT_ATTRIBUTE = 'data-chosen-account';
 
-function startingInput(form: HTMLFormElement | null): FormInput {
-  if (form === null) {
-    return NOTHING_TYPED;
-  }
-  const inputs = [...form.elements].filter((element) => element instanceof HTMLInputElement);
-  return {
-    entries: startingEntries(inputs),
-    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
-      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.defaultValue] as const,
-    ),
-    chosen: [],
-  };
-}
-
-function inputOf(form: HTMLFormElement | null): FormInput {
+export function inputOf(form: HTMLFormElement | null): FormInput {
   if (form === null) {
     return NOTHING_TYPED;
   }
@@ -125,6 +111,20 @@ function inputOf(form: HTMLFormElement | null): FormInput {
     chosen: [...form.querySelectorAll(`[${CHOSEN_ACCOUNT_ATTRIBUTE}]`)].map(
       (mark) => mark.getAttribute(CHOSEN_ACCOUNT_ATTRIBUTE) ?? '',
     ),
+  };
+}
+
+function startingInput(form: HTMLFormElement | null): FormInput {
+  if (form === null) {
+    return NOTHING_TYPED;
+  }
+  const inputs = [...form.elements].filter((element) => element instanceof HTMLInputElement);
+  return {
+    entries: startingEntries(inputs),
+    typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
+      (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.defaultValue] as const,
+    ),
+    chosen: [],
   };
 }
 

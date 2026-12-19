@@ -37,3 +37,6 @@ export const holdsUnsavedInput = (
   dayName: string,
   filledDay: string,
 ): boolean => withoutDay(fresh, dayName) !== withoutDay(current, dayName) || !holdsDay(current, dayName, filledDay);
+
+export const joinSentences = (sentences: readonly string[], locale: string): string =>
+  sentences.join(locale === 'ja' ? '' : ' ');

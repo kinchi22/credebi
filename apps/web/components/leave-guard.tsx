@@ -10,7 +10,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useLocale } from 'next-intl';
 import { DiscardChanges } from './discard-changes';
+import { joinSentences } from './unsaved-input';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
@@ -47,6 +49,7 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const proceeding = useRef<(() => void) | undefined>(undefined);
   const discard = useModalDialog({ closesWhenWide: false });
   const [body, setBody] = useState('');
+  const locale = useLocale();
   const { show } = discard;
 
   const register = useCallback((source: UnsavedInput): (() => void) => {
@@ -65,12 +68,12 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
           return false;
         }
         proceeding.current = proceed;
-        setBody(sentences.join(' '));
+        setBody(joinSentences(sentences, locale));
         show(opener());
         return true;
       },
     }),
-    [register, show],
+    [register, show, locale],
   );
 
   return (

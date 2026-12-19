@@ -1562,7 +1562,11 @@ A refusal shows in place, as the entry form's does, and the dialog stays open
 with the input. Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
-it; when the form holds changes, they open `Discard changes` instead.
+it; when the form holds changes, or a date is half typed, they open `Discard
+changes` instead. The `Settings` link inside it, in the explanation of an
+Account not active on the day, asks on the same rule before it is followed:
+`Discard` goes to Settings and leaves the Entry unchanged, and `Keep editing`
+returns to the edit.
 
 ### Account dialog
 
@@ -1610,6 +1614,15 @@ Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
 drawer is closed and focus returns to the menu button. With no unsaved input it
 is not shown.
+
+Following the `Settings` link inside `Edit entry` asks the same way when
+leaving would lose input: the edit's changes, what the entry form behind it
+holds, or both. The question is asked once, and its body gives one sentence for
+each thing lost: `Your changes to this entry have not been saved and will be
+lost.` for the edit, `Your new entry has not been added and will be lost.` for
+the entry form, and both when both hold input. Two sentences are separated by a
+space, except in Japanese, which puts none between them. Closing `Edit entry`
+speaks of the edit alone.
 
 ### Link
 
