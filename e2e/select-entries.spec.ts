@@ -12,6 +12,7 @@ import {
   entryTitle,
   entryTotal,
   line,
+  sideName,
   tapEmptySpace,
 } from './entry-density';
 import { resultFor, results, search } from './entry-search';
@@ -130,7 +131,7 @@ for (const surface of SURFACES) {
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'false');
     });
 
-    test('selects an expanded Entry without collapsing it when its date, Title, memo, total, an amount or empty space is clicked', async ({ page }) => {
+    test('selects an expanded Entry without collapsing it when its date, Title, memo, total, a Side name, an amount or empty space is clicked', async ({ page }) => {
       const run = randomUUID();
       const several: MultiLineEntry = { ...headingOf(run, 'Several'), lines: SEVERAL_LINES };
       await openWith(page, surface, [several]);
@@ -138,6 +139,13 @@ for (const surface of SURFACES) {
       await page.setViewportSize(PHONE);
       await chevron(entry, several).click();
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
+      for (const target of [sideName(entry, 'Debit'), sideName(entry, 'Credit')]) {
+        await expect(target).toHaveCSS('cursor', 'pointer');
+        await target.click();
+        await expect(checkboxOf(page, several)).toBeChecked();
+        await target.click();
+        await expect(checkboxOf(page, several)).not.toBeChecked();
+      }
       await page.setViewportSize(WIDE);
 
       for (const target of [

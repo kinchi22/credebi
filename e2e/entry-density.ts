@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { directionArrow, expectBelow, expectLeftOf, expectOnOneRow, typeTile } from './account-type-cues';
-import { addAccount, boxOf } from './accounts';
+import { addAccount, bottom, boxOf } from './accounts';
 import { recordAnimations, VIEW_TRANSITION_ANIMATION } from './animations';
 import {
   added,
@@ -251,18 +251,19 @@ export async function expectDetailed(
   }
 }
 
-const SIDE_NAME_ROW_CEILING = 30;
+const SIDE_NAME_ROW_CEILING = 22;
+
+export async function headerBottom(entry: Locator, heading: Heading): Promise<number> {
+  const header = [entryDate(entry, heading), entryMemo(entry, heading), entryTotal(entry), editButton(entry), deleteButton(entry)];
+  const boxes = await Promise.all(header.map((part) => boxOf(part, 'a part of the Entry header')));
+  return Math.max(...boxes.map(bottom));
+}
 
 export async function expectNoSideNameRow(entry: Locator, heading: Heading, lines: readonly ShownLine[]): Promise<void> {
-  const header = [entryDate(entry, heading), entryMemo(entry, heading), entryTotal(entry), editButton(entry), deleteButton(entry)];
-  let headerBottom = 0;
-  for (const part of header) {
-    const box = await boxOf(part, 'a part of the Entry header');
-    headerBottom = Math.max(headerBottom, box.y + box.height);
-  }
+  const above = await headerBottom(entry, heading);
   for (const side of SIDES) {
     const first = await boxOf(lineOf(entry, firstOn(lines, side)), `the first line on ${side}`);
-    const gap = first.y - headerBottom;
+    const gap = first.y - above;
     expect(gap, `the first line on ${side} starts below the header`).toBeGreaterThanOrEqual(0);
     expect(gap, `the first line on ${side} sits directly under the header and its Side rule, with no row for the Side name`).toBeLessThan(
       SIDE_NAME_ROW_CEILING,
