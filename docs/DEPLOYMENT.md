@@ -581,18 +581,18 @@ that applies deciding:
 6. Every other line is `Server errors`, so a new adapter failure is covered
    without registering it.
 
-A failed Google exchange (`auth.google_exchange_failed`) is logged only where
-the app asked Google and Google did not answer properly: a 5xx, whatever its
-body or headers say, no answer in time, or an answer whose body could not be
-read to the end, whatever its status. A callback
-the app refuses before it asks, and a complete answer from Google that says no
-or fails validation, are refusals, logged as `warn` lines below. One answer of
-that kind is the exception: a complete answer from the token endpoint, with a status below 500, that names
-`invalid_client` in its body or in its `WWW-Authenticate` challenge, means
-Google refused the credentials of the app, and is the `error` line
-`auth.google_client_rejected`. Only that answer produces it. Nothing in a
-callback URL does, so nobody outside can send the Alert, and the callback's own
-`error=invalid_client` is an ordinary refusal.
+Where the app asks Google, the log says which of three things happened.
+`auth.google_discovery_failed` and `auth.google_exchange_failed` mean an
+outage: the app asked and got no usable answer from Google, whether it could
+not be reached, did not answer in time, answered 5xx, or sent an answer that
+was cut off or cannot be used. `auth.google_sign_in_refused`, a `warn`, means
+Google answered and said no, or its answer failed validation: a refusal, as is
+a callback the app turns away before it asks Google at all.
+`auth.google_client_rejected`, an `error`, means Google itself refused the
+credentials of the app: a usable answer below 5xx that names `invalid_client`
+in its body or in its `WWW-Authenticate` challenge. It comes from that answer
+alone. Nothing in a callback URL produces it, so nobody outside can send the
+Alert, and a callback's own `error=invalid_client` is an ordinary refusal.
 
 Each `warn` line is classified apart, and only three events count, as
 `Authentication refusals`: a sign-in Google refused
@@ -733,8 +733,8 @@ own delivery code, and prints the severity of each.
 - **Google sign-in unavailable.** Users cannot sign in. The log event in the
   message says why. `auth.google_discovery_failed` or
   `auth.google_exchange_failed`, three times in five minutes: Google did not
-  answer properly (discovery failed, the token endpoint answered 5xx, or its
-  answer could not be read). Check Google's status, then try signing in
+  give a usable answer (discovery failed, the token endpoint answered 5xx, or
+  its answer was cut off or cannot be used). Check Google's status, then try signing in
   yourself. `auth.google_client_rejected`, the first time: Google answered
   `invalid_client`, so `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` in Vercel is
   wrong or was rotated. Replace it and redeploy. A callback the app refuses before it asks

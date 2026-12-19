@@ -17,21 +17,14 @@ const GOOGLE = new URL('https://accounts.google.com');
 
 const SCOPE = 'openid email profile';
 
-type Exchange = { requested: boolean; unreadable: boolean };
+type Exchange = { requested: boolean };
 
 const NO_BODY_STATUSES: ReadonlySet<number> = new Set([101, 204, 205, 304]);
 
-async function buffered(response: Response, exchange: Exchange): Promise<Response> {
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await response.arrayBuffer();
-  } catch (error) {
-    exchange.unreadable = true;
-    throw error;
-  }
+async function buffered(response: Response): Promise<Response> {
+  const bytes = await response.arrayBuffer();
   return new Response(NO_BODY_STATUSES.has(response.status) ? null : bytes, {
     status: response.status,
-    statusText: response.statusText,
     headers: response.headers,
   });
 }
@@ -60,7 +53,7 @@ export function createOpenIdGoogleSignIn(
           const exchange = exchanges.getStore();
           if (exchange === undefined) return send(url, init);
           exchange.requested = true;
-          return buffered(await send(url, init), exchange);
+          return buffered(await send(url, init));
         };
         return config;
       });
@@ -98,7 +91,7 @@ export function createOpenIdGoogleSignIn(
         return config;
       }
       let claims: client.IDToken | undefined;
-      const exchange: Exchange = { requested: false, unreadable: false };
+      const exchange: Exchange = { requested: false };
       try {
         const tokens = await exchanges.run(exchange, () =>
           client.authorizationCodeGrant(config.value, callbackUrl, {
@@ -174,7 +167,6 @@ async function namesRefusedCredentials(error: unknown): Promise<boolean> {
 }
 
 function saysNoOrFailsValidation(error: unknown): boolean {
-  if (error instanceof client.AuthorizationResponseError) return true;
   if (error instanceof client.ResponseBodyError) return true;
   if (error instanceof client.WWWAuthenticateChallengeError) return true;
   if (!(error instanceof client.ClientError)) return false;
@@ -211,7 +203,7 @@ async function failedExchange(
 ): Promise<Err<DomainError>> {
   if (!exchange.requested) return refusal(logger, error);
   const status = answerOf(error)?.status;
-  if (exchange.unreadable || (status !== undefined && status >= SERVER_ERROR_STATUS)) {
+  if (status !== undefined && status >= SERVER_ERROR_STATUS) {
     return unavailable(logger, EXCHANGE_FAILED, error);
   }
   if (await namesRefusedCredentials(error)) return rejectedCredentials(logger, error);

@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { allowInsecureRequests } from 'openid-client';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isErr, isOk } from '@repo/contracts';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { type PendingSignIn } from '../ports/google-sign-in';
@@ -511,7 +511,7 @@ const CHALLENGES = {
 
 type Body = 'invalid_client' | 'other' | 'text' | 'stalled' | 'dropped' | 'html-stalled' | 'html-dropped';
 
-const STALLED_LIMIT_SECONDS = 0.3;
+const STALLED_LIMIT_MS = 300;
 
 async function exchangeAnswering(status: number, shape: keyof typeof CHALLENGES, body: Body) {
   const adapter = createOpenIdGoogleSignIn(
@@ -519,14 +519,11 @@ async function exchangeAnswering(status: number, shape: keyof typeof CHALLENGES,
       clientId: CLIENT_ID,
       clientSecret: CLIENT_SECRET,
       issuer,
-      discovery: { ...OVER_HTTP, timeout: STALLED_LIMIT_SECONDS },
+      discovery: OVER_HTTP,
     },
     logger,
   );
-  let begun = await adapter.begin(REDIRECT_URI);
-  for (let attempt = 0; attempt < 5 && !isOk(begun); attempt += 1) {
-    begun = await adapter.begin(REDIRECT_URI);
-  }
+  const begun = await adapter.begin(REDIRECT_URI);
   if (!isOk(begun)) throw new Error('discovery did not complete');
   challenge = begun.value.authorizationUrl.searchParams.get('code_challenge') ?? '';
   const callbackUrl = new URL(REDIRECT_URI);
@@ -550,67 +547,74 @@ async function exchangeAnswering(status: number, shape: keyof typeof CHALLENGES,
                 : 'Unauthorized',
           ...header,
         };
-  return adapter.complete(callbackUrl, begun.value.pending);
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  const limited = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(STALLED_LIMIT_MS));
+  try {
+    return await adapter.complete(callbackUrl, begun.value.pending);
+  } finally {
+    limited.mockRestore();
+  }
 }
 
 describe('the token endpoint answering a sign-in', () => {
   it.each([
-  [400, 'none', 'invalid_client', 'error', 'auth.google_client_rejected'],
-  [400, 'none', 'other', 'warn', 'auth.google_sign_in_refused'],
-  [400, 'none', 'text', 'warn', 'auth.google_sign_in_refused'],
-  [400, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [400, 'none', 'dropped', 'error', 'auth.google_exchange_failed'],
-  [400, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected'],
-  [400, 'basic', 'other', 'warn', 'auth.google_sign_in_refused'],
-  [400, 'basic', 'text', 'warn', 'auth.google_sign_in_refused'],
-  [400, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [400, 'basic', 'dropped', 'error', 'auth.google_exchange_failed'],
-  [400, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected'],
-  [400, 'bearer', 'other', 'error', 'auth.google_client_rejected'],
-  [400, 'bearer', 'text', 'error', 'auth.google_client_rejected'],
-  [400, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [400, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed'],
-  [401, 'none', 'invalid_client', 'error', 'auth.google_client_rejected'],
-  [401, 'none', 'other', 'warn', 'auth.google_sign_in_refused'],
-  [401, 'none', 'text', 'warn', 'auth.google_sign_in_refused'],
-  [401, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [401, 'none', 'dropped', 'error', 'auth.google_exchange_failed'],
-  [401, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected'],
-  [401, 'basic', 'other', 'warn', 'auth.google_sign_in_refused'],
-  [401, 'basic', 'text', 'warn', 'auth.google_sign_in_refused'],
-  [401, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [401, 'basic', 'dropped', 'error', 'auth.google_exchange_failed'],
-  [401, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected'],
-  [401, 'bearer', 'other', 'error', 'auth.google_client_rejected'],
-  [401, 'bearer', 'text', 'error', 'auth.google_client_rejected'],
-  [401, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [401, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed'],
-  [500, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed'],
-  [500, 'none', 'text', 'error', 'auth.google_exchange_failed'],
-  [500, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [500, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed'],
-  [500, 'basic', 'text', 'error', 'auth.google_exchange_failed'],
-  [500, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [500, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed'],
-  [500, 'bearer', 'text', 'error', 'auth.google_exchange_failed'],
-  [500, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [503, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed'],
-  [503, 'none', 'text', 'error', 'auth.google_exchange_failed'],
-  [503, 'none', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [503, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed'],
-  [503, 'basic', 'text', 'error', 'auth.google_exchange_failed'],
-  [503, 'basic', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [503, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed'],
-  [503, 'bearer', 'text', 'error', 'auth.google_exchange_failed'],
-  [503, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed'],
-  [200, 'none', 'html-stalled', 'error', 'auth.google_exchange_failed'],
-  [200, 'none', 'html-dropped', 'error', 'auth.google_exchange_failed'],
-  [200, 'none', 'text', 'warn', 'auth.google_sign_in_refused'],
+  [400, 'none', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'none', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'none', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'none', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'basic', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'basic', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [400, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'basic', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'bearer', 'other', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'bearer', 'text', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [400, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [400, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'none', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'none', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'none', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'none', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'basic', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'basic', 'other', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'basic', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
+  [401, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'basic', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'bearer', 'invalid_client', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'bearer', 'other', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'bearer', 'text', 'error', 'auth.google_client_rejected', 'INVALID_INPUT'],
+  [401, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [401, 'bearer', 'dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'none', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'basic', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'bearer', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [500, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'none', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'none', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'none', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'basic', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'basic', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'basic', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'bearer', 'invalid_client', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'bearer', 'text', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [503, 'bearer', 'stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [200, 'none', 'html-stalled', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [200, 'none', 'html-dropped', 'error', 'auth.google_exchange_failed', 'DEPENDENCY_UNAVAILABLE'],
+  [200, 'none', 'text', 'warn', 'auth.google_sign_in_refused', 'INVALID_INPUT'],
   ] as const)(
-    'answers %s with challenge %s and body %s with one %s line, %s',
-    async (status, shape, body, level, event) => {
-      await exchangeAnswering(status, shape, body);
+    'answers %s with challenge %s and body %s with one %s line, %s, and the code %s',
+    async (status, shape, body, level, event, code) => {
+      const result = await exchangeAnswering(status, shape, body);
 
+      expect(isErr(result) && result.error.code).toBe(code);
       expect(levels).toEqual([level]);
       expect(logged.map((fields) => fields.event)).toEqual([event]);
     },
