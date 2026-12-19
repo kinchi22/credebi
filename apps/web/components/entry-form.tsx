@@ -22,7 +22,6 @@ import {
   useRef,
   useState,
   type MouseEvent,
-  type RefObject,
   type ReactNode,
   type SubmitEvent,
 } from 'react';
@@ -257,21 +256,25 @@ function useUntilReset<Value>(
   ];
 }
 
-type SubmittedInput = {
-  readonly remember: (form: HTMLFormElement) => void;
-  readonly changedSince: () => boolean;
+type TypedSinceSubmit = {
+  readonly begin: () => void;
+  readonly note: () => void;
+  readonly typed: () => boolean;
 };
 
-function useSubmittedInput(form: RefObject<HTMLFormElement | null>): SubmittedInput {
-  const submitted = useRef('');
+function useTypedSinceSubmit(): TypedSinceSubmit {
+  const touched = useRef(false);
   return useMemo(
     () => ({
-      remember: (read) => {
-        submitted.current = JSON.stringify(inputOf(read));
+      begin: () => {
+        touched.current = false;
       },
-      changedSince: () => form.current !== null && JSON.stringify(inputOf(form.current)) !== submitted.current,
+      note: () => {
+        touched.current = true;
+      },
+      typed: () => touched.current,
     }),
-    [form],
+    [],
   );
 }
 
@@ -284,14 +287,14 @@ export function EntryFormShell({
 }: EntryFormShellProps): ReactNode {
   const t = useTranslations();
   const form = useRef<HTMLFormElement>(null);
-  const { remember, changedSince } = useSubmittedInput(form);
+  const { begin, note, typed } = useTypedSinceSubmit();
   const [{ result: state, resetKey, keptDay, laterInput }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
       const result = await action(previous.result, fields);
       if (result.outcome !== 'saved') {
         return { ...previous, result, laterInput: false };
       }
-      if (changedSince()) {
+      if (typed()) {
         return { ...previous, result, laterInput: true };
       }
       const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
@@ -343,7 +346,7 @@ export function EntryFormShell({
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    remember(event.currentTarget);
+    begin();
     startTransition(() => {
       submitAction(fields);
     });
@@ -431,6 +434,7 @@ export function EntryFormShell({
       ref={form}
       aria-labelledby={variant.labelledBy ?? `${id}-title`}
       onSubmit={submit}
+      onInput={note}
       className={`${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
       <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
