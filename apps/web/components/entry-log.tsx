@@ -8,7 +8,7 @@ import { type EntryControls } from './entry-list';
 import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
+import { GuardedLink } from './guarded-link';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { LINK } from './text-classes';
 
@@ -45,9 +45,9 @@ export function EntryLog({ entries, end, limit, controls, loadMore, reread, dele
           {t.rich('entryList.limitMessage', {
             limit: String(limit),
             search: (chunks) => (
-              <Link href={ENTRY_SEARCH_PATH} className={LINK}>
+              <GuardedLink href={ENTRY_SEARCH_PATH} className={LINK}>
                 {chunks}
-              </Link>
+              </GuardedLink>
             ),
           })}
         </p>

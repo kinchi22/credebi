@@ -33,6 +33,9 @@ const logger: Logger = {
   error: (fields) => {
     logged.push(fields);
   },
+  warn: (fields) => {
+    logged.push(fields);
+  },
 };
 
 const { database, close } = createDatabase(databaseUrl);

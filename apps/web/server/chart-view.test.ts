@@ -14,6 +14,9 @@ function recording(): { readonly logger: Logger; readonly logged: LogFields[] } 
       error: (fields) => {
         logged.push(fields);
       },
+      warn: (fields) => {
+        logged.push(fields);
+      },
     },
   };
 }

@@ -1,6 +1,5 @@
 import { useTranslations } from 'next-intl';
 import { type PagedListEnd, type LoggedEntry, type SearchCriteriaInput } from '@repo/contracts';
-import { PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
@@ -74,9 +73,7 @@ export function EntrySearchSkeleton(): ReactNode {
       className={RESULTS_FRAME}
     >
       <SkeletonLine className="w-16" />
-      <div className={PANEL}>
-        <EntryRowsSkeleton />
-      </div>
+      <EntryRowsSkeleton />
     </SkeletonSection>
   );
 }

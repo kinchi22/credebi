@@ -154,7 +154,7 @@ function AccountRow({
                     label={t('accountsSection.ended', { name: account.name })}
                     icon={<ArchiveBoxIcon />}
                     disabled={actions.held}
-                    className="-my-1 align-middle"
+                    className="-mt-1.25 -mb-0.75 align-middle"
                     fitsContent
                   >
                     {t.rich('accountsSection.endedPeriod', {

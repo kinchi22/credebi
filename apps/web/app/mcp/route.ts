@@ -1,7 +1,10 @@
-import { getContainer } from '../../server/container';
+import { getContainer, getReportingLogger } from '../../server/container';
 import { serveMcp } from '../../server/mcp';
+import { reporting } from '../../server/unexpected-failure';
 
-const serve = serveMcp(getContainer);
+const serve = reporting(getReportingLogger, 'mcp.request_failed', serveMcp(getContainer), {
+  routePath: '/mcp',
+});
 
 export const GET = serve;
 

@@ -12,10 +12,11 @@ import {
   type OAuthTokenVerifier,
 } from '@modelcontextprotocol/server';
 import { SCOPES, connectionIdSchema, scopeSchema, userIdSchema } from '@repo/contracts';
-import { type AuthContext, type ResolveAccessToken } from '@repo/core';
+import { type AuthContext, type Logger, type ResolveAccessToken } from '@repo/core';
 import { z } from 'zod';
 import { registerTools, scopeGranted, toolScope, type ToolDependencies } from './mcp-tools';
 import { AUTHORIZE_PATH, MCP_PATH, TOKEN_PATH, requestOrigin } from './oauth';
+import { reportUnexpected } from './unexpected-failure';
 
 const SERVER_INFO = { name: 'credebi', version: '1.0.0' };
 
@@ -51,14 +52,24 @@ export function discoveryResponse(request: Request): Response {
   return oauthMetadataResponse(request, discovery(origin)) ?? new Response(null, { status: 404 });
 }
 
-export function accessTokenVerifier(resolveAccessToken: ResolveAccessToken): OAuthTokenVerifier {
+export function accessTokenVerifier(
+  resolveAccessToken: ResolveAccessToken,
+  logger: Logger,
+): OAuthTokenVerifier {
   return {
     verifyAccessToken: async (token) => {
-      const resolved = await resolveAccessToken(token);
+      let resolved: Awaited<ReturnType<ResolveAccessToken>>;
+      try {
+        resolved = await resolveAccessToken(token);
+      } catch (thrown) {
+        reportUnexpected(logger, 'mcp.access_token_failed', thrown);
+        throw thrown;
+      }
       if (!resolved.ok) {
         throw new OAuthError(OAuthErrorCode.ServerError, resolved.error.message);
       }
       if (resolved.value === undefined) {
+        logger.warn({ event: 'mcp.access_token_not_live' }, 'A presented Access token is not live.');
         throw new OAuthError(OAuthErrorCode.InvalidToken, 'This Access token is not live.');
       }
       const { auth, clientId, expiresAt } = resolved.value;
@@ -132,7 +143,7 @@ export function serveMcp(
       new URL(MCP_PATH, originOf(request)),
     );
     const access = await requireBearerAuth({
-      verifier: accessTokenVerifier(dependencies().resolveAccessToken),
+      verifier: accessTokenVerifier(dependencies().resolveAccessToken, dependencies().logger),
       resourceMetadataUrl,
     })(request);
     if (access instanceof Response) {

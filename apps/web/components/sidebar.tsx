@@ -14,9 +14,14 @@ import {
   WalletIcon,
 } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type MouseEvent, type ReactNode, type RefObject, useId, useRef } from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useRef,
+} from 'react';
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
@@ -27,6 +32,8 @@ import {
   SIGNED_IN_HOME,
 } from '../server/return-path';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
+import { GuardedLink } from './guarded-link';
+import { useLeaveGuard } from './leave-guard';
 import { useModalDialog } from './use-modal-dialog';
 import { useTopBarShown } from './use-top-bar-shown';
 
@@ -38,6 +45,7 @@ type SidebarNavProps = SidebarProps & {
   readonly className: string;
   readonly focusTarget?: RefObject<HTMLElement | null>;
   readonly onFollow?: (event: MouseEvent) => void;
+  readonly opener?: (() => HTMLElement | null) | undefined;
 };
 
 type SidebarLink = (typeof LINKS)[number] | typeof CONTACT_LINK;
@@ -70,15 +78,20 @@ const WIDE_SIDEBAR = `hidden ${SIDEBAR} wide:sticky wide:top-0 wide:flex wide:h-
 const TOP_BAR_HEIGHT = 'h-14';
 const TOP_BAR = `fixed inset-x-0 top-0 z-20 flex ${TOP_BAR_HEIGHT} items-center gap-2 bg-ground-dark px-4 transition-transform duration-200 ease-out motion-reduce:transition-none`;
 
-function SidebarNav({ signOut, className, focusTarget, onFollow }: SidebarNavProps): ReactNode {
+function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: SidebarNavProps): ReactNode {
   const t = useTranslations();
+  const guard = useLeaveGuard();
+  const signOutButton = useRef<HTMLButtonElement>(null);
+  const signOutForm = useRef<HTMLFormElement>(null);
+  const confirmedSignOut = useRef(false);
   const pathname = usePathname();
 
   const renderLink = (link: SidebarLink): ReactNode => {
     const current = link.href === pathname;
     return (
-      <Link
+      <GuardedLink
         href={link.href}
+        opener={opener}
         aria-current={current ? 'page' : undefined}
         className={current ? ACTIVE_LINK : IDLE_LINK}
         onClick={(event) => {
@@ -87,7 +100,7 @@ function SidebarNav({ signOut, className, focusTarget, onFollow }: SidebarNavPro
       >
         <span className={current ? 'flex text-accent' : 'flex'}>{link.icon}</span>
         {t(link.label)}
-      </Link>
+      </GuardedLink>
     );
   };
 
@@ -108,8 +121,24 @@ function SidebarNav({ signOut, className, focusTarget, onFollow }: SidebarNavPro
       </ul>
       <div className={`mt-auto flex flex-col gap-0.5 border-t border-ground-dark-raised pt-3 ${typeClasses['body-sm']}`}>
         {renderLink(CONTACT_LINK)}
-        <form action={signOut}>
-          <button type="submit" className={QUIET_BUTTON}>
+        <form
+          ref={signOutForm}
+          action={signOut}
+          onSubmit={(event) => {
+            if (confirmedSignOut.current) {
+              confirmedSignOut.current = false;
+              return;
+            }
+            const held = guard.hold(opener ?? (() => signOutButton.current), () => {
+              confirmedSignOut.current = true;
+              signOutForm.current?.requestSubmit();
+            });
+            if (held) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <button ref={signOutButton} type="submit" className={QUIET_BUTTON}>
             <SignOutIcon />
             {t('sidebar.signOut')}
           </button>
@@ -124,6 +153,7 @@ export function Sidebar({ signOut }: SidebarProps): ReactNode {
   const drawerId = useId();
   const drawer = useModalDialog();
   const drawerNav = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
   const topBar = useTopBarShown(topBarRef);
 
@@ -136,6 +166,7 @@ export function Sidebar({ signOut }: SidebarProps): ReactNode {
           className={`${TOP_BAR} ${topBar.shown ? 'translate-y-0' : '-translate-y-full'}`}
         >
           <button
+            ref={menuButton}
             type="button"
             aria-label={t('sidebar.menu')}
             aria-expanded={drawer.open}
@@ -165,6 +196,10 @@ export function Sidebar({ signOut }: SidebarProps): ReactNode {
           className={`flex h-full ${SIDEBAR} overflow-y-auto ${ON_DARK_FOCUS}`}
           focusTarget={drawerNav}
           onFollow={drawer.closeAfterClick}
+          opener={() => {
+            drawer.close();
+            return menuButton.current;
+          }}
         />
       </dialog>
     </>

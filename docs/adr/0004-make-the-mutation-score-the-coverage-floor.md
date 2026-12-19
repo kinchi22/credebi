@@ -7,6 +7,8 @@
 `apps/web/components`; amended rather than superseded by the owner's choice
 **Amended:** 2026-10-17, PR #483, which excludes request shells under
 `apps/web/server`; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-19, PR #1498, which gives the reason `container.ts` stays excluded
+once a test of its wiring exists; amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -70,9 +72,14 @@ would leave the same silent gap for the next contract that carries behaviour.
 Every exclusion is a file no unit test can usefully run, rather than a file whose
 tests are missing, and each is one of four kinds:
 
-- A file no unit test can import. Each reaches `apps/web/server/container.ts`,
-  which imports `server-only`, whose `exports` resolve outside the
-  `react-server` condition to a module whose entire body is a `throw`.
+- A file no unit test can import without a mock. Each reaches
+  `apps/web/server/container.ts`, which imports `server-only`, whose `exports`
+  resolve outside the `react-server` condition to a module whose entire body is
+  a `throw`. Amended 2026-12-19: `container.ts` itself stays excluded because
+  it opens real connections and builds every use case, so a mutant in it is
+  judged by the specs, not by a unit test; a wiring test that mocks
+  `server-only` and asserts the behaviour of the real wiring, such as
+  `apps/web/server/container.test.ts`, is allowed (ADR-0003) and is not measured.
 - A hook shell, `use-*.ts` under `apps/web/components`, whose whole body runs
   inside a React render. A hook in a `.ts` module of `apps/web/components`
   lives in a `use-*.ts` module holding no logic a `node` unit test could run;
@@ -154,11 +161,12 @@ while being executed by every other suite in the repository.
 ## Consequences
 
 These are permanently outside every automated coverage gate, covered by the
-E2E suite and by nothing else. Stated plainly, because this is the gap that the
-widening does not close:
+E2E suite and, for `container.ts` alone, by the wiring test that ADR-0003 allows,
+which pins one behaviour and measures nothing. Stated plainly, because this is
+the gap that the widening does not close:
 
 - `apps/web/server/routers/**`
-- `apps/web/server/container.ts`, `context.ts`, `trpc.ts`, `root-router.ts`
+- `apps/web/server/container.ts` (with `container.test.ts` pinning its Operational events wiring), `context.ts`, `trpc.ts`, `root-router.ts`
 - `apps/web/app/**`, including Server Actions, which reach the composition root
   the same way
 - the `.tsx` components of `packages/ui` and `apps/web/components`, which are

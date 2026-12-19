@@ -6,6 +6,7 @@ import {
   type Result,
 } from '@repo/contracts';
 import {
+  type Logger,
   type TokenOutcome,
   type ExchangeCode,
   type RefreshAccessToken,
@@ -14,6 +15,7 @@ import {
 export type TokenEndpointDependencies = {
   readonly exchangeCode: ExchangeCode;
   readonly refreshAccessToken: RefreshAccessToken;
+  readonly logger: Logger;
 };
 
 const FORM_TYPE = 'application/x-www-form-urlencoded';
@@ -38,18 +40,21 @@ function repeatsAParameter(form: URLSearchParams): boolean {
 function tokenResponse(
   answered: Result<TokenOutcome, DomainError>,
   refusal: string,
+  logger: Logger,
 ): Response {
   if (!answered.ok) {
     return oauthError('server_error', answered.error.message, 500);
   }
-  return answered.value.kind === 'granted'
-    ? Response.json(toTokenResponse(answered.value.tokens), { headers: NO_STORE })
-    : oauthError('invalid_grant', refusal);
+  if (answered.value.kind === 'granted') {
+    return Response.json(toTokenResponse(answered.value.tokens), { headers: NO_STORE });
+  }
+  logger.warn({ event: 'oauth.token_invalid_grant' }, 'The token endpoint answered invalid_grant.');
+  return oauthError('invalid_grant', refusal);
 }
 
 async function exchangeCode(
   form: URLSearchParams,
-  { exchangeCode: exchange }: TokenEndpointDependencies,
+  { exchangeCode: exchange, logger }: TokenEndpointDependencies,
 ): Promise<Response> {
   const parsed = codeExchangeSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
@@ -61,12 +66,13 @@ async function exchangeCode(
   return tokenResponse(
     await exchange(parsed.data),
     'This authorization code is unknown, used, expired, or was issued for another request.',
+    logger,
   );
 }
 
 async function refresh(
   form: URLSearchParams,
-  { refreshAccessToken }: TokenEndpointDependencies,
+  { refreshAccessToken, logger }: TokenEndpointDependencies,
 ): Promise<Response> {
   const parsed = refreshGrantSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
@@ -75,6 +81,7 @@ async function refresh(
   return tokenResponse(
     await refreshAccessToken(parsed.data),
     'This refresh token is unknown, expired, revoked, or was issued to another client.',
+    logger,
   );
 }
 
