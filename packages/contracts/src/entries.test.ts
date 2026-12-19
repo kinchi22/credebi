@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendSchema,
-  calendarMonthSchema,
   deleteEntriesInputSchema,
   deleteEntryInputSchema,
   refusedEntriesSchema,
@@ -873,25 +872,6 @@ describe('parseAssetsAndLiabilitiesQuery', () => {
       code: 'INVALID_INPUT',
       message: 'The report date is malformed.',
     });
-  });
-});
-
-describe('calendarMonthSchema', () => {
-  it.each(['2026-01', '2026-12', '0001-06', '9999-12'])('accepts %s as a calendar month', (month) => {
-    expect(calendarMonthSchema.safeParse(month).success).toBe(true);
-  });
-
-  it.each([
-    ['a month numbered 13', '2026-13'],
-    ['a month numbered 0', '2026-00'],
-    ['a month of one digit', '2026-6'],
-    ['a calendar day', '2026-06-01'],
-    ['the year 0000', '0000-06'],
-    ['a year of five digits', '12026-06'],
-    ['a month before its year', '06-2026'],
-    ['an empty text', ''],
-  ])('refuses %s', (_case, month) => {
-    expect(calendarMonthSchema.safeParse(month).success).toBe(false);
   });
 });
 

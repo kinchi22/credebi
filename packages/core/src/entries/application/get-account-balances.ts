@@ -1,4 +1,4 @@
-import { type DomainError, type Result } from '@repo/contracts';
+import { LAST_CALENDAR_DAY, type DomainError, type Result } from '@repo/contracts';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { accountBalances, type AccountBalance } from '../domain/account-balances';
@@ -12,8 +12,6 @@ export type GetAccountBalancesDependencies = {
 export type GetAccountBalances = (
   auth: AuthContext,
 ) => Promise<Result<readonly AccountBalance[], DomainError>>;
-
-const LAST_DAY = '9999-12-31';
 
 export function createGetAccountBalances({
   entries,
@@ -30,7 +28,7 @@ export function createGetAccountBalances({
       return chart;
     }
 
-    const sums = await entries.accountTotals(userId.value, { to: LAST_DAY });
+    const sums = await entries.accountTotals(userId.value, { to: LAST_CALENDAR_DAY });
     if (!sums.ok) {
       return sums;
     }

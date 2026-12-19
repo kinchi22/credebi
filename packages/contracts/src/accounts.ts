@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Brand } from './brand';
+import { calendarDaySchema } from './calendar';
 import { domainError, type DomainError } from './errors';
 import { uuidV7Schema } from './id';
 import { err, ok, type Result } from './result';
@@ -21,8 +22,8 @@ export const accountSchema = z.object({
   groupId: accountGroupIdSchema.nullable(),
   name: z.string(),
   description: z.string().nullable(),
-  activeFrom: z.iso.date(),
-  activeUntil: z.iso.date().nullable(),
+  activeFrom: calendarDaySchema,
+  activeUntil: calendarDaySchema.nullable(),
 });
 
 export type AccountOutput = z.infer<typeof accountSchema>;
@@ -166,8 +167,8 @@ const accountDetailsSchema = z.object({
   name: z.string(),
   description: z.string(),
   groupId: accountGroupIdSchema.nullable(),
-  activeFrom: z.iso.date(),
-  activeUntil: z.iso.date().nullable(),
+  activeFrom: calendarDaySchema,
+  activeUntil: calendarDaySchema.nullable(),
 });
 
 export type AccountDetailsInput = z.infer<typeof accountDetailsSchema>;
