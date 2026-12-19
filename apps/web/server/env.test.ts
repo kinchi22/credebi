@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from './env';
+import { parseAlertsWebhook, parseEnv } from './env';
 
 const VALID = 'postgres://app:hunter2@db.internal:5432/ledger';
 
@@ -17,6 +17,7 @@ const parsed = (databaseUrl: string): unknown => ({
   testSignIn: false,
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },
+  alertsWebhook: null,
 });
 
 describe('parseEnv', () => {
@@ -246,4 +247,59 @@ describe('parseEnv, deployment identity', () => {
       expect(Object.values(deployment).filter((value) => value === null)).toHaveLength(1);
     },
   );
+});
+
+describe('parseEnv alerts webhook', () => {
+  const env = { DATABASE_URL: VALID, ...GOOGLE };
+  const WEBHOOK = 'https://discord.com/api/webhooks/1/token';
+  const production = {
+    ...env,
+    VERCEL_ENV: 'production',
+    RESEND_API_KEY: 'key',
+    CONTACT_EMAIL: 'owner@example.com',
+    CONTACT_FROM_EMAIL: 'noreply@example.com',
+  };
+
+  it('reads the webhook on Production', () => {
+    expect(parseEnv({ ...production, DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK }).alertsWebhook).toBe(WEBHOOK);
+  });
+
+  it('accepts the discordapp.com host', () => {
+    const legacy = 'https://discordapp.com/api/webhooks/1/token';
+
+    expect(parseWebhook(legacy)).toBe(legacy);
+  });
+
+  it.each([undefined, 'preview', 'development'])(
+    'sends nothing when VERCEL_ENV is %s even with the webhook set',
+    (vercelEnv) => {
+      expect(
+        parseAlertsWebhook({ VERCEL_ENV: vercelEnv, DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK }),
+      ).toBeNull();
+    },
+  );
+
+  it.each([
+    undefined,
+    '',
+    '   ',
+    'not a url',
+    'http://discord.com/api/webhooks/1/token',
+    'https://evil.example/api/webhooks/1/token',
+    'https://discord.com.evil.example/api/webhooks/1/token',
+    'https://discord.com/other/1/token',
+  ])('turns sending off for the value %j', (value) => {
+    expect(parseWebhook(value)).toBeNull();
+  });
+
+  it('does not depend on the rest of the environment being valid', () => {
+    expect(parseAlertsWebhook({ VERCEL_ENV: 'production', DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK })).toBe(
+      WEBHOOK,
+    );
+    expect(() => parseEnv({ VERCEL_ENV: 'production', DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK })).toThrow();
+  });
+
+  function parseWebhook(value: string | undefined): string | null {
+    return parseAlertsWebhook({ VERCEL_ENV: 'production', DISCORD_ALERTS_WEBHOOK_URL: value });
+  }
 });

@@ -1,4 +1,4 @@
-import { calendarMonthSchema } from '@repo/contracts';
+import { calendarMonthSchema, calendarYearSchema, yearText } from '@repo/contracts';
 import { monthAfter, monthOf } from '@repo/core/entries';
 
 export const MONTHS_A_YEAR = 12;
@@ -7,9 +7,9 @@ const GRID_COLUMNS = 4;
 
 const isCalendarMonth = (month: string): boolean => calendarMonthSchema.safeParse(month).success;
 
-export const yearText = (year: number): string => String(year).padStart(4, '0');
+export { yearText };
 
-export const isCalendarYear = (year: number): boolean => isCalendarMonth(`${yearText(year)}-01`);
+export const isCalendarYear = (year: number): boolean => calendarYearSchema.safeParse(year).success;
 
 export const monthText = (month: string): string => month.replace('-', '/');
 

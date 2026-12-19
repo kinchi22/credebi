@@ -1,14 +1,14 @@
+import { FIRST_CALENDAR_DAY, LAST_CALENDAR_DAY } from '@repo/contracts';
 import { daysAfter, lastDateOfMonth, monthOf, monthsAfter, yearOf } from '@repo/core/entries';
 import { MONTHS_A_YEAR } from './month-text';
 
 export type DayCell = string | undefined;
 
-const FIRST_DAY = '0001-01-01';
-const LAST_DAY = '9999-12-31';
 const WEEK = 7;
 const TWO_DIGITS = 2;
 
-const withinCalendar = (day: string): string | undefined => (day >= FIRST_DAY && day <= LAST_DAY ? day : undefined);
+const withinCalendar = (day: string): string | undefined =>
+  day >= FIRST_CALENDAR_DAY && day <= LAST_CALENDAR_DAY ? day : undefined;
 
 export function weekdayOf(day: string): number {
   return new Date(day).getUTCDay();

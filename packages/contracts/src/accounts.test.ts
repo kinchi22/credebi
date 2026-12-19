@@ -587,3 +587,28 @@ describe('deleteAccountInputSchema and deleteAccountGroupInputSchema', () => {
     expect(deleteAccountGroupInputSchema.safeParse({ id: 'bank' }).success).toBe(false);
   });
 });
+
+describe('an Account whose Active period has a day in the year 0000', () => {
+  const NEW_ACCOUNT = {
+    accountType: 'asset',
+    name: 'Cash',
+    description: '',
+    groupId: null,
+    activeFrom: '2026-09-01',
+    activeUntil: null,
+  } as const;
+
+  it('is refused when it starts in the year 0000', () => {
+    expect(addAccountInputSchema.safeParse({ ...NEW_ACCOUNT, activeFrom: '0000-12-31' }).success).toBe(false);
+  });
+
+  it('is refused when it ends in the year 0000', () => {
+    expect(addAccountInputSchema.safeParse({ ...NEW_ACCOUNT, activeUntil: '0000-01-01' }).success).toBe(false);
+  });
+
+  it('is accepted from the first to the last calendar day', () => {
+    expect(
+      addAccountInputSchema.safeParse({ ...NEW_ACCOUNT, activeFrom: '0001-01-01', activeUntil: '9999-12-31' }).success,
+    ).toBe(true);
+  });
+});

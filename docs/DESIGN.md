@@ -310,7 +310,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 
 | Semantic token       | Palette     | Role                                  |
 | -------------------- | ----------- | ------------------------------------- |
-| `surface`            | `white`     | panels                                |
+| `surface`            | `white`     | panels and each Entry's card          |
 | `ground`             | `mist`      | the page background                   |
 | `text`               | `ink`       | body text, headings                   |
 | `text-muted`         | `slate`     | labels, hints, dates                  |
@@ -326,7 +326,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge |
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
-| `border`             | `fog`       | dividers, panel edges                 |
+| `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
 | `type-asset`         | `brown`     | the asset icon's stroke on its Band and Tile, and the total assets line |
 | `type-asset-tint`    | `brown-pale` | the Assets Band's and its Tiles' fill |
 | `type-liability`     | `violet`    | the liability icon's stroke on its Band and Tile, and the total liabilities line |
@@ -527,15 +527,14 @@ first in `main` above the page's content, so it sits below the Top bar under
 to the page. The page's content starts
 20px below it under `wide` and 24px below it from `wide` up, while the panels
 under it stay 16px apart. No other heading on a signed-in page is an `h1`: the
-Entries panel keeps its visually hidden `Entries` heading, which names its
+Entries list keeps its visually hidden `Entries` heading, which names its
 region.
 
 A panel, as `PANEL` in `packages/ui` draws it, is padded 8px below `wide` and
 16px from `wide` up. A panel's own title, `PANEL_TITLE` beside it, is in `title`
-and `text`: `Panel`'s visible title, `New entry` and `Search entries`. A heading
+and `text`: a panel's visible title, `New entry` and `Search entries`. A heading
 inside a panel that names a part of it, such as Entry search's results or the
-`Test sign-in` form, stays in `label` and `text-muted`. `PANEL_BLEED` follows that padding, so the Entries rows
-reach the panel's edges at every width.
+`Test sign-in` form, stays in `label` and `text-muted`.
 
 ## Elevation & Depth
 
@@ -547,7 +546,7 @@ two shadows tinted from `ink`, `shadows` in the tokens module and
 
 | Shadow      | Layers                                                  | On |
 | ----------- | ------------------------------------------------------- | -- |
-| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, the Account picker, the Segmented control's strip, a Help tip's panel, a Line chart's tooltip card and the Selection sheet |
+| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, each Entry's card in the Entries list, the Account picker, the Segmented control's strip, a Help tip's panel, a Line chart's tooltip card and the Selection sheet |
 | `lift-card` | `0 1px 2px` at 5% and `0 12px 32px` at 8%               | the Sign in card |
 
 Nothing else casts a shadow: not a dialog, a menu, a chip or any other control.
@@ -575,7 +574,7 @@ used:
 | Radius    | Size | Utility           | On |
 | --------- | ---- | ----------------- | -- |
 | `control` | 6px  | `rounded-control` | inputs, buttons, chips, segments, menus, Sidebar links, Bands, the drag copy and drop marks, and a tree connector's corner |
-| `panel`   | 8px  | `rounded-panel`   | panels, the Account picker, dialogs and the Segmented control's strip |
+| `panel`   | 8px  | `rounded-panel`   | panels, each Entry's card in the Entries list, the Account picker, dialogs and the Segmented control's strip |
 | `card`    | 12px | `rounded-card`    | the Sign in card and a Line chart's tooltip card |
 
 A surface fixed to a screen edge rounds only its free corners: the Account sheet
@@ -1301,13 +1300,21 @@ section.
 ### Entries list
 
 The same in Entries and in Entry
-search, selecting included. Its panel shows no `Entries` heading, which is visually hidden, not
-removed, so the region is still named `Entries`. A full-width `border`
-hairline parts each Entry from the one above; the first has none and starts
-4px below the panel's padding. Each Entry is padded 16px above and below, but
-24px below when it can expand and is under 40rem, and reaches the panel's
-edges, as `PANEL_BLEED` does, and under the pointer it is tinted
-`surface-hover`. The list lays itself out by its own width, not the window's:
+search, selecting included, and in the Landing page's Entries preview. No panel
+encloses the Entries, and the list shows no `Entries` heading, which is visually
+hidden, not removed, so the region is still named `Entries`. Each Entry is a
+compact card on the `ground`, as `PANEL_SHELL` draws it: a `surface` fill, a
+`border` edge, the `panel` radius and the `lift` shadow, 6px from the next card.
+The edge is 1px wide, from one `--entry-edge` that the list's width is also
+measured by.
+A card is padded 12px above, the first's included, and 16px below, but 24px
+below when it can expand and the list is under 40rem, and 8px at the sides,
+16px from `wide` up, so the content keeps the width a panel's padding gave it.
+Under the pointer a card is tinted `surface-hover`, and a selected one keeps its
+`surface-selected` tint and its 4px `accent` edge, which follows the card's
+`panel` radius at its two left corners. The card does not hide its overflow, so no focus ring is
+cut, and the chevron ends at the card's bottom edge, its border included. The
+empty message keeps a panel of its own. The list lays itself out by its own width, not the window's, measured inside a card's border and side padding:
 the `list` container width, 40rem of the list, decides how an Entry's top and
 its lines are laid out, and no viewport breakpoint does. Above
 its lines an Entry shows the date in `date` and `text-muted`, the Title, when
@@ -1415,7 +1422,7 @@ leaving or reloading the page clears it.
 ### Entry log control
 
 Below the last Entry of the Entries list, a secondary
-button reading `Show more`, 16px under the list. It loads the next Log page by
+button reading `Show more`, on the `ground` 16px under the last card. It loads the next Log page by
 itself when it scrolls into view, and by touch, pointer or keyboard when
 activated. While loading it is disabled and reads `Loading more entries...`.
 After a failure it reads `Try again` and loads the same Log page again, and the
@@ -1423,7 +1430,7 @@ failure is said below it in the Section error's way: `body-sm` in `danger`. A
 `role="status"` line, visually hidden except for the failure, announces
 loading, loaded and failed politely. At the end of the log the button is
 removed and nothing replaces it. At the Log limit the button is replaced by a
-message in `body-sm`, 16px under the list, that names the limit and carries a
+message in `body-sm`, on the `ground` 16px under the last card, that names the limit and carries a
 link to Entry search in the `link` style; the status line announces that the
 limit is reached. After a post, edit or delete the list keeps every Log page
 it has loaded and rereads them in place; while it does, the button is
@@ -1756,7 +1763,9 @@ liabilities, the Assets Band's icon, each at 18px rather than 16px.
 The stand-in a section shows until its data arrives. Its blocks
 are `skeleton` (`fog`) with the `control` radius, laid out in the section's
 own frame: the panel, the table header, the row height and the field layout
-it will have, so the content takes its place without the page moving. Where
+it will have, so the content takes its place without the page moving. The
+Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
+standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
 name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
 nothing to the motion list and has no reduced-motion variant. The section
@@ -1881,7 +1890,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
   else in it.
 - Don't round a corner by anything but the `control`, `panel` or `card`
   radius.
-- Don't cast a shadow but `lift` on a panel, the Account picker, the
+- Don't cast a shadow but `lift` on a panel, an Entry's card, the Account picker, the
   Segmented control's strip, a Help tip's panel and the Selection sheet, and `lift-card` on the
   Sign in card.
 - Don't set text below 11.5px.

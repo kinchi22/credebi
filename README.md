@@ -171,9 +171,10 @@ which is the same check that catches a test file any other glob has stopped
 matching. See ADR-0003.
 
 `apps/web/server` is a special case: the composition root imports `server-only`,
-which throws outside a React server runtime, so nothing that imports a router or
-the container can be unit tested. Logic that needs a unit test goes somewhere
-that has one.
+which throws outside a React server runtime, so a test that imports a router or
+the container needs a mock of it. Only a test that asserts the behaviour of the
+real wiring, never the mock, may do that (ADR-0003). Logic that needs a unit
+test goes somewhere that has one.
 
 ### Integration tests
 
