@@ -107,9 +107,11 @@ describe('the E2E liveness command with Chromium', () => {
     vi.stubEnv('GITHUB_EVENT_PATH', event);
 
     try {
-      await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG);
+      const run = await runAgainstEmptyPage(REPO_ROOT, FIXTURE_CONFIG);
 
+      expect(run.report).toBeDefined();
       const commands = existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [];
+      expect(commands.some((command) => command.startsWith('log '))).toBe(true);
       expect(commands.filter((command) => command.startsWith('fetch'))).toEqual([]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
