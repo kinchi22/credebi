@@ -26,6 +26,7 @@ import {
   postEntries,
   submit,
   submitMultiLineEntry,
+  submitTwoLineEntry,
   TITLE_MAX,
   titleField,
   twoLine,
@@ -390,14 +391,8 @@ for (const leaver of LEAVERS_WITHOUT_WALLET) {
   }
 }
 
-const thirtyDaysOn = (): string => {
-  const day = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  const two = (value: number): string => String(value).padStart(2, '0');
-  return `${String(day.getFullYear())}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
-};
-
 async function openFormWithNoActiveAccount(page: Page): Promise<Locator> {
-  await signIn(page, { accountsStartOn: thirtyDaysOn() });
+  await signIn(page, { accountsStartOn: await dayInBrowser(page, 30) });
   const form = entryForm(page);
   await expect(form).toBeVisible();
   await expect(page.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true })).toBeVisible();
@@ -566,7 +561,9 @@ test.describe('a link that does not leave the page', () => {
 
     const opened = documentRequestTo(context, ENTRY_SEARCH_PATH);
     await accountLink(page, seed).click({ modifiers: ['ControlOrMeta'] });
-    await opened;
+    const request = await opened;
+
+    expect(new URL(request.url()).searchParams.get('account') ?? '').toMatch(UUID_V7);
 
     await expect(discardDialog(page)).toHaveCount(0);
     await expect(page).toHaveURL(ENTRIES_URL);
@@ -788,9 +785,7 @@ for (const language of LANGUAGES) {
       await expect(edit).toBeVisible();
       await edit.getByLabel(wording.date, { exact: true }).fill(WALLET_ENDED);
       const tip = edit.getByRole('button', { name: wording.tip, exact: true });
-      await tip.click();
-      const shown = page.getByText(wording.explanation);
-      await expect(shown).toBeVisible();
+      const shown = await openHelpTip(tip, wording.explanation);
       await shown.getByRole('link', { name: CATALOGUE[language].settings, exact: true }).click();
 
       await expect(dialog(page)).toBeVisible();
@@ -895,6 +890,8 @@ async function fillBalancedEntry(form: Locator, memo: string, credit: string): P
   await addLine(form, { side: 'Credit', account: 'Cash', amount: credit });
 }
 
+const TITLE_REFUSAL = 'The entry was not saved. The Description can be at most 40 characters.';
+
 const LATER_INPUT = 'Typed after the save began';
 
 test.describe('leaving while a save is in flight', () => {
@@ -942,7 +939,7 @@ test.describe('leaving while a save is in flight', () => {
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
-  test('keeps the question naming only what is left when the entry form is added while it holds input typed after Add', async ({ page }) => {
+  test('keeps the question with the new entry sentence, and Keep editing returns to the Description typed after Add, once the entry is added', async ({ page }) => {
     const { form } = await openBooks(page);
     const memo = memoOf('Added');
     const saving = await holdServerActions(page, ENTRIES_PATH);
@@ -960,10 +957,33 @@ test.describe('leaving while a save is in flight', () => {
     await expect(discardDialog(page)).toContainText(NEW_ENTRY_SENTENCE);
     await expect(page).toHaveURL(ENTRIES_URL);
 
-    await keepEditingButton(page).click();
+    await keepEditing(form, titleField(form), LATER_INPUT);
 
-    await expect(discardDialog(page)).toBeHidden();
-    await expect(titleField(form)).toHaveValue(LATER_INPUT);
+    await expect(page).toHaveURL(ENTRIES_URL);
+  });
+
+  test('keeps the question naming only the Edit entry sentence once the entry form is added while Edit entry holds a change', async ({ page }) => {
+    const { form, memo } = await openWalletEdit(page);
+    const added = memoOf('Added');
+    const saving = await holdServerActions(page, ENTRIES_PATH);
+    await submitTwoLineEntry(form, twoLine({ day: DAY, memo: added }));
+    await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    await dateField(dialog).fill(WALLET_ENDED);
+    await (await settingsLinkInEdit(dialog)).click();
+    await expectSentenceOnce(discardDialog(page), NEW_ENTRY_SENTENCE);
+    await expectSentenceOnce(discardDialog(page), CHANGED_ENTRY_SENTENCE);
+
+    saving.release();
+
+    await expect(listedEntry(page, added)).toHaveCount(1);
+    await expect(discardDialog(page)).toBeVisible();
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_SENTENCE);
+    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_SENTENCE);
+    await expect(page).toHaveURL(ENTRIES_URL);
+
+    await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
+
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
@@ -1005,13 +1025,13 @@ test.describe('leaving while a save is in flight', () => {
 
     saving.release();
 
-    await expect(dialog.locator('[role="alert"]')).toContainText(/description/i);
+    await expect(dialog.locator('[role="alert"]')).toContainText(TITLE_REFUSAL);
     await expect(discardDialog(page)).toBeVisible();
     await expect(page).toHaveURL(ENTRIES_URL);
 
     await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
 
-    await expect(dialog.getByRole('alert')).toContainText(/description/i);
+    await expect(dialog.getByRole('alert')).toContainText(TITLE_REFUSAL);
     await expect(titleField(dialog)).toHaveValue(tooLong);
   });
 });
