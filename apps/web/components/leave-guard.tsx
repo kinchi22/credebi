@@ -45,6 +45,15 @@ export function useUnsavedInput(source: UnsavedInput | undefined): void {
   }, [register, source]);
 }
 
+const fieldsOnPage = (): string =>
+  JSON.stringify(
+    [...document.querySelectorAll<HTMLInputElement>('input, select, textarea')].map((field) => [
+      field.name,
+      field.value,
+      field.checked,
+    ]),
+  );
+
 export function LeaveGuardProvider({ children }: { readonly children: ReactNode }): ReactNode {
   const sources = useRef(new Set<UnsavedInput>());
   const proceeding = useRef<(() => void) | undefined>(undefined);
@@ -54,11 +63,16 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const t = useTranslations();
   const { show, open, close } = discard;
 
-  const register = useCallback((source: UnsavedInput): (() => void) => {
-    sources.current.add(source);
-    return () => {
-      sources.current.delete(source);
-    };
+  const inputWhenDiscarded = useRef<string | undefined>(undefined);
+
+  const holdsUnsavedInput = useCallback((): boolean => {
+    if (inputWhenDiscarded.current !== undefined) {
+      if (inputWhenDiscarded.current === fieldsOnPage()) {
+        return false;
+      }
+      inputWhenDiscarded.current = undefined;
+    }
+    return [...sources.current].some((source) => source.dirty());
   }, []);
 
   const settle = useCallback((): void => {
@@ -82,6 +96,49 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
           : newEntry;
     },
     [t],
+  );
+
+  const warn = useCallback(
+    (event: BeforeUnloadEvent): void => {
+      if (holdsUnsavedInput()) {
+        event.preventDefault();
+      }
+    },
+    [holdsUnsavedInput],
+  );
+
+  const syncWarning = useCallback((): void => {
+    if (holdsUnsavedInput()) {
+      window.addEventListener('beforeunload', warn);
+    } else {
+      window.removeEventListener('beforeunload', warn);
+    }
+  }, [holdsUnsavedInput, warn]);
+
+  useEffect(() => {
+    const events = ['input', 'change', 'click', 'keyup'] as const;
+    for (const name of events) {
+      document.addEventListener(name, syncWarning);
+    }
+    return () => {
+      for (const name of events) {
+        document.removeEventListener(name, syncWarning);
+      }
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [syncWarning, warn]);
+
+  const register = useCallback(
+    (source: UnsavedInput): (() => void) => {
+      sources.current.add(source);
+      inputWhenDiscarded.current = undefined;
+      syncWarning();
+      return () => {
+        sources.current.delete(source);
+        syncWarning();
+      };
+    },
+    [syncWarning],
   );
 
   const guard = useMemo<LeaveGuard>(
@@ -133,6 +190,8 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         onDiscard={() => {
           const proceed = proceeding.current;
           proceeding.current = undefined;
+          inputWhenDiscarded.current = fieldsOnPage();
+          syncWarning();
           discard.close();
           proceed?.();
         }}

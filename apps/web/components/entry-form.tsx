@@ -91,10 +91,11 @@ type ShellState = {
   readonly result: EntryFormState;
   readonly resetKey: number;
   readonly keptDay: string | undefined;
-  readonly laterInput: boolean;
 };
 
-const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined, laterInput: false };
+const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+const CHOICE_INPUT_TYPES: readonly string[] = ['checkbox', 'radio'];
 
 const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
 
@@ -114,12 +115,28 @@ function startingInput(form: HTMLFormElement | null): FormInput {
   };
 }
 
+const namedValue = (element: Element): readonly [string, string] | undefined => {
+  if (
+    !(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) ||
+    element.name === ''
+  ) {
+    return undefined;
+  }
+  if (element instanceof HTMLInputElement && CHOICE_INPUT_TYPES.includes(element.type) && !element.checked) {
+    return undefined;
+  }
+  return [element.name, element.value];
+};
+
 export function inputOf(form: HTMLFormElement | null): FormInput {
   if (form === null) {
     return NOTHING_TYPED;
   }
   return {
-    entries: [...new FormData(form)].map(([name, value]) => [name, typeof value === 'string' ? value : value.name] as const),
+    entries: [...form.elements].flatMap((element) => {
+      const named = namedValue(element);
+      return named === undefined ? [] : [named];
+    }),
     typed: [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)].map(
       (field) => [field.getAttribute(TYPED_DIGITS_ATTRIBUTE) ?? '', field.value] as const,
     ),
@@ -256,28 +273,6 @@ function useUntilReset<Value>(
   ];
 }
 
-type TypedSinceSubmit = {
-  readonly begin: () => void;
-  readonly note: () => void;
-  readonly typed: () => boolean;
-};
-
-function useTypedSinceSubmit(): TypedSinceSubmit {
-  const touched = useRef(false);
-  return useMemo(
-    () => ({
-      begin: () => {
-        touched.current = false;
-      },
-      note: () => {
-        touched.current = true;
-      },
-      typed: () => touched.current,
-    }),
-    [],
-  );
-}
-
 export function EntryFormShell({
   action,
   titles,
@@ -286,27 +281,22 @@ export function EntryFormShell({
   children,
 }: EntryFormShellProps): ReactNode {
   const t = useTranslations();
-  const form = useRef<HTMLFormElement>(null);
-  const { begin, note, typed } = useTypedSinceSubmit();
-  const [{ result: state, resetKey, keptDay, laterInput }, submitAction, pending] = useActionState(
+  const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
       const result = await action(previous.result, fields);
       if (result.outcome !== 'saved') {
-        return { ...previous, result, laterInput: false };
-      }
-      if (typed()) {
-        return { ...previous, result, laterInput: true };
+        return { ...previous, result };
       }
       const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
       return {
         result,
         resetKey: previous.resetKey + 1,
         keptDay: typeof savedDay === 'string' ? savedDay : previous.keptDay,
-        laterInput: false,
       };
     },
     IDLE,
   );
+  const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const today = useBrowserToday();
 
@@ -317,10 +307,10 @@ export function EntryFormShell({
   const { onSaved } = variant;
   const { settle } = useLeaveGuard();
   useEffect(() => {
-    if (state.outcome === 'saved' && !laterInput) {
+    if (state.outcome === 'saved') {
       onSaved(form.current);
     }
-  }, [state, laterInput, onSaved]);
+  }, [state, onSaved]);
 
   const fresh = useRef<FormInput>(NOTHING_TYPED);
   useEffect(() => {
@@ -329,13 +319,17 @@ export function EntryFormShell({
   const filledDay = variant.entryDate ?? '';
 
   const addingEntry = editing === undefined;
-  const unsaved = addingEntry
-    ? {
-        kind: 'newEntry' as const,
-        dirty: () =>
-          holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
-      }
-    : undefined;
+  const unsaved = useMemo(
+    () =>
+      addingEntry
+        ? {
+            kind: 'newEntry' as const,
+            dirty: () =>
+              holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, filledDay),
+          }
+        : undefined,
+    [addingEntry, filledDay],
+  );
   useUnsavedInput(unsaved);
   useEffect(() => {
     if (state.outcome === 'saved') {
@@ -343,10 +337,19 @@ export function EntryFormShell({
     }
   }, [state, settle]);
 
+  const focusedBeforeSaving = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (state.outcome === 'rejected') {
+      focusedBeforeSaving.current?.focus();
+    }
+  }, [state]);
+
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    begin();
+    const focused = document.activeElement;
+    focusedBeforeSaving.current =
+      focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : null;
     startTransition(() => {
       submitAction(fields);
     });
@@ -434,14 +437,15 @@ export function EntryFormShell({
       ref={form}
       aria-labelledby={variant.labelledBy ?? `${id}-title`}
       onSubmit={submit}
-      onInput={note}
       className={`${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
       <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
-      <Fragment key={resetKey}>
-        {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
-      </Fragment>
+      <fieldset disabled={pending} className="contents">
+        <Fragment key={resetKey}>
+          {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
+        </Fragment>
+      </fieldset>
     </form>
   );
 }

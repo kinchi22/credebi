@@ -1123,6 +1123,15 @@ sit side by side, 24px apart: as two equal columns below `split`, and from
 rest. Wherever the form names a Side, the name is in `label` and the Side's
 colour.
 
+While the entry form saves, and its submit reads `Adding...`, every control in
+it is disabled at 50% opacity and shows the values it held when `Add` was
+pressed: Date, Description, Memo, Accounts, amounts, lines and the Account
+picker. Links, `Sign out` and the rest of the page keep working, and
+the input still counts as unsaved until the save succeeds. Focus on a control
+that becomes disabled is lost; a refusal enables every control with its value
+kept and returns focus to the control that held it when `Add` was pressed. A
+successful `Add` leaves a fresh form, enabled.
+
 ### Date, Description and Memo
 
 From `wide` up Date and Description share one row: Date
@@ -1558,8 +1567,10 @@ as the viewport less 64px, with the same bar on top and the form scrolling insid
 it, padded 24px, the form and the Account picker side by side as on Entries.
 The form has no `New entry` heading, since the dialog's title names it, and
 its submit is a primary button reading `Save`, and `Saving...` while it runs.
-A refusal shows in place, as the entry form's does, and the dialog stays open
-with the input. Focus starts on the dialog. Below `wide` the Account sheet opens
+While it saves, and its submit reads `Saving...`, every control in it is
+disabled as in the entry form, with its values shown; the `Settings` link
+inside it keeps working. A refusal shows in place, as the entry form's does,
+the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
 it; when the form holds changes, or a date is half typed, they open `Discard
@@ -1627,12 +1638,20 @@ speaks of the edit alone.
 The question can be open while a save runs: the form reads `Adding...`, or
 `Edit entry` reads `Saving...`. The save's outcome then settles it. When the
 save succeeds and no input would still be lost, the dialog closes and the User
-arrives where they were going, or is signed out. When input would still be
-lost, the dialog stays and names only that; input typed after `Add` or `Save`
-was pressed is not in the save, so it counts, and the form or `Edit entry`
-keeps it instead of resetting or closing. When the save is refused, the dialog
-stays and `Keep editing` shows the refusal with the input kept. A save that
-finishes after `Keep editing` was chosen does not navigate.
+arrives where they were going, or is signed out. When the other form still
+holds unsaved input, the dialog stays and names only that. When the save is
+refused, the dialog stays and `Keep editing` shows the refusal with the input
+kept. A save that finishes after `Keep editing` was chosen does not navigate.
+The input of the form being saved is locked meanwhile, so nothing can be typed
+that the save does not hold: "Entry form" and "Edit entry dialog" describe the
+lock.
+
+The dialog cannot see a reload or a closed tab, so the browser's own warning
+covers them, with its own words, while the entry form or an open `Edit entry`
+holds unsaved input. It is not raised once the input is put back, the Entry is
+added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
+leaving it chose, while the input stays as it was. Input changed after `Discard`, with
+the User still on the page, is guarded again.
 
 ### Link
 
