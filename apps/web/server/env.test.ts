@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAlertsWebhook, parseEnv } from './env';
+import { parseAlertsWebhook, parseEnv, parseOperationalEnv } from './env';
 
 const VALID = 'postgres://app:hunter2@db.internal:5432/ledger';
 
@@ -302,4 +302,31 @@ describe('parseEnv alerts webhook', () => {
   function parseWebhook(value: string | undefined): string | null {
     return parseAlertsWebhook({ VERCEL_ENV: 'production', DISCORD_ALERTS_WEBHOOK_URL: value });
   }
+});
+
+describe('parseOperationalEnv', () => {
+  const WEBHOOK = 'https://discord.com/api/webhooks/1/token';
+
+  it('reads the webhook and the deployment although every other variable is missing', () => {
+    expect(
+      parseOperationalEnv({
+        VERCEL_ENV: 'production',
+        DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK,
+        VERCEL_DEPLOYMENT_ID: 'dpl_1',
+        VERCEL_GIT_COMMIT_SHA: 'abc',
+        VERCEL_URL: 'credebi.vercel.app',
+      }),
+    ).toStrictEqual({
+      alertsWebhook: WEBHOOK,
+      deployment: { id: 'dpl_1', commit: 'abc', url: 'https://credebi.vercel.app' },
+    });
+  });
+
+  it('turns sending off outside Production and for a malformed webhook', () => {
+    expect(parseOperationalEnv({ DISCORD_ALERTS_WEBHOOK_URL: WEBHOOK }).alertsWebhook).toBeNull();
+    expect(
+      parseOperationalEnv({ VERCEL_ENV: 'production', DISCORD_ALERTS_WEBHOOK_URL: 'nope' })
+        .alertsWebhook,
+    ).toBeNull();
+  });
 });

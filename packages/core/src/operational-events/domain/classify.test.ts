@@ -13,10 +13,21 @@ describe('classify', () => {
     expect(classify({ event: 'health.probe_unreachable' })).toBe('Database unreachable');
   });
 
-  it('leaves any other line unclassified', () => {
-    expect(classify({ event: 'entries.search_failed' })).toBeUndefined();
-    expect(classify({ event: 'x', error: describeError(new Error('boom')) })).toBeUndefined();
-      });
+  it('names any other error line Server errors', () => {
+    expect(classify({ event: 'entries.search_failed' })).toBe('Server errors');
+    expect(classify({ event: 'x', error: describeError(new Error('boom')) })).toBe('Server errors');
+  });
+
+  it('names a stored record that broke a rule Stored data invalid', () => {
+    expect(classify({ event: 'entries.stored_entry_invalid' })).toBe('Stored data invalid');
+    expect(classify({ event: 'entries.stored' })).toBe('Server errors');
+    expect(classify({ event: 'Entries.stored_entry_invalid' })).toBe('Server errors');
+  });
+
+  it('leaves a request.failed with a Domain failure cause uncounted', () => {
+    expect(classify({ event: 'request.failed', domainFailure: true })).toBeUndefined();
+    expect(classify({ event: 'request.failed', domainFailure: false })).toBe('Server errors');
+  });
 
   it.each([
     ['08P01', true],
@@ -29,15 +40,25 @@ describe('classify', () => {
   ])('treats the code %j as a connection failure: %s', (code, counts) => {
     const error = describeError(Object.assign(new Error('x'), { code }));
 
-    expect(classify({ event: 'a.b', error })).toBe(counts ? 'Database unreachable' : undefined);
+    expect(classify({ event: 'a.b', error })).toBe(counts ? 'Database unreachable' : 'Server errors');
   });
 
   it.each([
-    'auth.google_discovery_failed',
-    'auth.google_exchange_failed',
+    ['auth.google_discovery_failed', 'Google sign-in unavailable'],
+    ['auth.google_exchange_failed', 'Google sign-in unavailable'],
+    ['message_to_the_owner.delivery_failed', 'Message delivery failed'],
+  ])('counts a connection error code on the line %s as %s, not the database', (event, expected) => {
+    const error = describeError(Object.assign(new Error('x'), { code: 'ENOTFOUND' }));
+
+    expect(classify({ event, error })).toBe(expected);
+  });
+
+  it.each([
     'auth.google_sign_in_refused',
-    'message_to_the_owner.delivery_failed',
-  ])('does not count a connection error code on the line %s as the database', (event) => {
+    'accounts.collapse_refused',
+    'charts.change_refused',
+    'operational_events.delivery_failed',
+  ])('counts nothing on the line %s', (event) => {
     const error = describeError(Object.assign(new Error('x'), { code: 'ENOTFOUND' }));
 
     expect(classify({ event, error })).toBeUndefined();

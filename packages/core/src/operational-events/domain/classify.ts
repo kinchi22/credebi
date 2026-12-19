@@ -4,6 +4,8 @@ import { type OperationalEventName } from './catalog';
 export type LogLine = {
   readonly event: string;
   readonly error?: ErrorDescription | undefined;
+  readonly routePath?: string | undefined;
+  readonly domainFailure?: boolean | undefined;
 };
 
 const CONNECTION_CODES: ReadonlySet<string> = new Set([
@@ -23,20 +25,38 @@ const CONNECTION_CODES: ReadonlySet<string> = new Set([
 
 const CONNECTION_EXCEPTION_CLASS = /^08[0-9A-Z]{3}$/;
 
-const GOOGLE_EVENT_PREFIX = 'auth.google_';
+const GOOGLE_UNAVAILABLE: ReadonlySet<string> = new Set([
+  'auth.google_discovery_failed',
+  'auth.google_exchange_failed',
+]);
 const MESSAGE_DELIVERY_FAILED = 'message_to_the_owner.delivery_failed';
-
 const FAILED_HEALTH_PROBE = 'health.probe_unreachable';
+const STORED_DATA_INVALID = /^[a-z]+\.stored_[a-z_]+$/;
+
+const NOT_COUNTED: ReadonlySet<string> = new Set([
+  'operational_events.delivery_failed',
+  'auth.google_sign_in_refused',
+  'accounts.collapse_refused',
+  'charts.change_refused',
+]);
 
 function isConnectionCode(code: string): boolean {
   return CONNECTION_CODES.has(code) || CONNECTION_EXCEPTION_CLASS.test(code);
 }
 
-export function classify(line: LogLine): OperationalEventName | undefined {
-  if (line.event === FAILED_HEALTH_PROBE) return 'Database unreachable';
-  if (line.event.startsWith(GOOGLE_EVENT_PREFIX) || line.event === MESSAGE_DELIVERY_FAILED) {
-    return undefined;
-  }
-  if (isConnectionCode(line.error?.code ?? '')) return 'Database unreachable';
+function ownEvent(event: string): OperationalEventName | undefined {
+  if (GOOGLE_UNAVAILABLE.has(event)) return 'Google sign-in unavailable';
+  if (event === MESSAGE_DELIVERY_FAILED) return 'Message delivery failed';
   return undefined;
+}
+
+export function classify(line: LogLine): OperationalEventName | undefined {
+  if (NOT_COUNTED.has(line.event)) return undefined;
+  if (line.event === FAILED_HEALTH_PROBE) return 'Database unreachable';
+  const own = ownEvent(line.event);
+  if (own !== undefined) return own;
+  if (isConnectionCode(line.error?.code ?? '')) return 'Database unreachable';
+  if (STORED_DATA_INVALID.test(line.event)) return 'Stored data invalid';
+  if (line.domainFailure === true) return undefined;
+  return 'Server errors';
 }

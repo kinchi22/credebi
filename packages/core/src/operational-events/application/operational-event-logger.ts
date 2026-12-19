@@ -34,7 +34,13 @@ export function createOperationalEventLogger({
       logger.error(fields, message);
       try {
         const error = fields['error'];
-        const line = { event: fields.event, ...(typeof error === 'object' ? { error } : {}) };
+        const routePath = fields['routePath'];
+        const line = {
+          event: fields.event,
+          ...(typeof error === 'object' ? { error } : {}),
+          ...(typeof routePath === 'string' ? { routePath } : {}),
+          ...(fields['domainFailure'] === true ? { domainFailure: true } : {}),
+        };
         const event = classify(line);
         if (event === undefined) return;
         const at = now();
