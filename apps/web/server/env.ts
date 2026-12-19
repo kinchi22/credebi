@@ -37,6 +37,26 @@ export type Resend = {
   readonly contactFromEmail: string;
 };
 
+const DISCORD_HOSTS: readonly string[] = ['discord.com', 'discordapp.com'];
+const DISCORD_WEBHOOK_PATH = '/api/webhooks/';
+
+export function parseAlertsWebhook(record: Record<string, string | undefined>): string | null {
+  if (record['VERCEL_ENV'] !== 'production') return null;
+  const value = optional(record, 'DISCORD_ALERTS_WEBHOOK_URL');
+  if (value === null) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const isWebhook =
+    url.protocol === 'https:' &&
+    DISCORD_HOSTS.includes(url.hostname) &&
+    url.pathname.startsWith(DISCORD_WEBHOOK_PATH);
+  return isWebhook ? value : null;
+}
+
 export type Env = {
   readonly databaseUrl: string;
   readonly google: {
@@ -47,6 +67,7 @@ export type Env = {
   readonly testSignIn: boolean;
   readonly sectionFaults: boolean;
   readonly deployment: DeploymentIdentity;
+  readonly alertsWebhook: string | null;
 };
 
 const SECTION_FAULTS_ON_PRODUCTION =
@@ -96,5 +117,13 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     url: host === null ? null : `https://${host}`,
   };
 
-  return { databaseUrl, google, resend, testSignIn, sectionFaults, deployment };
+  return {
+    databaseUrl,
+    google,
+    resend,
+    testSignIn,
+    sectionFaults,
+    deployment,
+    alertsWebhook: parseAlertsWebhook(record),
+  };
 }

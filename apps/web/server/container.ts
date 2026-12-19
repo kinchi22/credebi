@@ -122,10 +122,13 @@ import {
   newSessionToken,
   pkceChallengeOf,
 } from '@repo/core/server';
+import { createDiscordWebhook } from '@repo/core/operational-events';
+import { after } from 'next/server';
 import { v7 as uuidv7 } from 'uuid';
 import { startingChartCopy } from './catalogues';
 import { type Env, parseEnv } from './env';
 import { createLogger, stderr } from './logger';
+import { watchedLogger } from './watched-logger';
 import {
   createSectionFaults,
   noSectionFaults,
@@ -200,8 +203,15 @@ export function createContainer({
   testSignIn,
   sectionFaults,
   deployment,
+  alertsWebhook,
 }: Env): Container {
-  const logger = createLogger(stderr());
+  const logger = watchedLogger(createLogger(stderr()), {
+    delivery: alertsWebhook === null ? null : createDiscordWebhook({ url: alertsWebhook }),
+    deployment,
+    schedule: (task) => {
+      after(task);
+    },
+  });
   const postgres = createPostgresHealthProbe(databaseUrl, logger);
   const entries = createPostgresEntryRepository(databaseUrl, logger);
   const accounts = createPostgresAccountRepository(databaseUrl, logger);
