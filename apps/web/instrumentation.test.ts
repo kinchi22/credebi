@@ -34,9 +34,10 @@ const posted: { url: string; body: string }[] = [];
 beforeEach(() => {
   lines.written.length = 0;
   posted.length = 0;
-  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
     posted.push({ url, body: init.body as string });
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return new Response(null, { status: 204 });
   });
   vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('DISCORD_ALERTS_WEBHOOK_URL', WEBHOOK);
@@ -49,7 +50,7 @@ afterEach(() => {
 });
 
 describe('onRequestError', () => {
-  it('reads the environment on the first failure, and with no request scope awaits the send, although the rest of the environment is invalid', async () => {
+  it('reads the environment on the first failure, and with no request scope returns only once the send has been answered, although the rest of the environment is invalid', async () => {
     for (let index = 0; index < 3; index += 1) {
       await onRequestError(new Error('Secret memo'), REQUEST, CONTEXT);
     }

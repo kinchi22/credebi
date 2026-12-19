@@ -35,6 +35,16 @@ const STORED_DATA_INVALID = /^[a-z]+\.stored_[a-z_]+$/;
 
 export const DELIVERY_FAILED = 'operational_events.delivery_failed';
 
+const REQUEST_LEVEL: ReadonlySet<string> = new Set([
+  'request.failed',
+  'trpc.procedure_failed',
+  'context.failed',
+  'mcp.request_failed',
+  'mcp.tool_failed',
+  'mcp.access_token_failed',
+  'oauth.token_failed',
+]);
+
 const NOT_COUNTED: ReadonlySet<string> = new Set([
   DELIVERY_FAILED,
   'auth.google_sign_in_refused',
@@ -57,7 +67,9 @@ export function classify(line: LogLine): OperationalEventName | undefined {
   if (line.event === FAILED_HEALTH_PROBE) return 'Database unreachable';
   const own = ownEvent(line.event);
   if (own !== undefined) return own;
-  if (isConnectionCode(line.error?.code ?? '')) return 'Database unreachable';
+  if (isConnectionCode(line.error?.code ?? '')) {
+    return REQUEST_LEVEL.has(line.event) ? undefined : 'Database unreachable';
+  }
   if (STORED_DATA_INVALID.test(line.event)) return 'Stored data invalid';
   return 'Server errors';
 }

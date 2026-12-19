@@ -1,6 +1,6 @@
 import { type LogFields, type Logger } from '@repo/core';
 import { describe, expect, it } from 'vitest';
-import { markReported, readFromClient } from './reported-failures';
+import { markReported } from './reported-failures';
 import { reportUnexpected, reporting } from './unexpected-failure';
 
 function recorder() {
@@ -50,33 +50,6 @@ describe('reportUnexpected', () => {
     markReported(thrown);
 
     reportUnexpected(logger, 'a.failed', thrown);
-
-    expect(lines).toEqual([]);
-  });
-});
-
-describe('reporting, a connection error', () => {
-  const reset = () => Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
-
-  it('is logged, with its code, when it arose anywhere but in the incoming request', async () => {
-    const { logger, lines } = recorder();
-    const handle = reporting(() => logger, 'x.failed', () => Promise.reject(reset()));
-
-    await expect(handle()).rejects.toThrow();
-
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.['error']).toMatchObject({ code: 'ECONNRESET' });
-  });
-
-  it('is not logged when it arose reading the incoming request', async () => {
-    const { logger, lines } = recorder();
-    const handle = reporting(
-      () => logger,
-      'x.failed',
-      () => readFromClient(() => Promise.reject(reset())),
-    );
-
-    await expect(handle()).rejects.toThrow();
 
     expect(lines).toEqual([]);
   });

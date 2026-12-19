@@ -400,7 +400,7 @@ describe('the wrapped Logger', () => {
     'auth.google_sign_in_refused',
     'operational_events.delivery_failed',
   ])('does not count the line %s', async (event) => {
-    const { watched, posted, flush } = harness();
+    const { watched, posted, written, flush } = harness();
 
     for (let index = 0; index < 10; index += 1) {
       watched.error({ event, error: connectionError('ECONNREFUSED') }, 'failed');
@@ -408,31 +408,50 @@ describe('the wrapped Logger', () => {
     await flush();
 
     expect(posted).toEqual([]);
+    expect(written).toHaveLength(10);
   });
 
-  it('counts a connection error code from the database on a failed request, even where the client dropped it too', async () => {
+  it('counts a database connection error as Database unreachable, whatever else the request did', async () => {
     const { watched, posted, flush } = harness();
 
     for (let index = 0; index < 3; index += 1) {
-      watched.error({ event: 'oauth.token_failed', error: connectionError('ECONNRESET') }, 'failed');
+      watched.error({ event: 'entries.find_failed', error: connectionError('ECONNRESET') }, 'failed');
+      watched.error({ event: 'request.failed', alreadyLogged: true, error: connectionError('ECONNRESET') }, 'failed');
     }
     await flush();
 
     expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Database unreachable']);
+    expect(posted[0]?.body.embeds[0]?.fields).toContainEqual({
+      name: 'Count',
+      value: '3 in 5 minutes',
+      inline: true,
+    });
   });
 
-  it('counts nothing for a connection error the client caused, which the entry point marks as already handled', async () => {
+  it.each(['request.failed', 'trpc.procedure_failed', 'oauth.token_failed', 'mcp.request_failed'])(
+    'counts nothing for a connection a client dropped, as the line %s reports it',
+    async (event) => {
+      const { watched, posted, written, flush } = harness();
+
+      for (let index = 0; index < 10; index += 1) {
+        watched.error({ event, error: connectionError('ECONNRESET') }, 'failed');
+      }
+      await flush();
+
+      expect(posted).toEqual([]);
+      expect(written).toHaveLength(10);
+    },
+  );
+
+  it('still counts a failure of a request that is not a connection error as Server errors', async () => {
     const { watched, posted, flush } = harness();
 
-    for (let index = 0; index < 10; index += 1) {
-      watched.error(
-        { event: 'request.failed', alreadyLogged: true, error: connectionError('ECONNRESET') },
-        'failed',
-      );
+    for (let index = 0; index < 3; index += 1) {
+      watched.error({ event: 'request.failed', error: describeError(new Error('boom')) }, 'failed');
     }
     await flush();
 
-    expect(posted).toEqual([]);
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).toEqual(['Server errors']);
   });
 
   it('names the route template of a failed request and never its real path', async () => {

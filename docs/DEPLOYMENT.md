@@ -584,12 +584,17 @@ variables are missing or invalid can still report its failing requests. Where
 there is no request scope, the hook awaits the send, bounded by the 3-second
 timeout, and an error there never replaces the original one.
 
-A connection the client drops while the app reads its request body (for example
-an upload to `/oauth/token` cut off part-way) counts towards no event, since an
-outsider could otherwise raise a `Database unreachable` Alert. It is told from a
-database connection error by where it arose, not by its code: a connection error
-from the database still counts, even during a request the client has also
-dropped.
+A connection the client drops while sending its request counts towards no event,
+since an outsider could otherwise raise a `Database unreachable` Alert. It is
+told from a database connection error by where the line was written: every
+adapter catches and logs its own database failure, so a connection error code on
+a request-level line (`request.failed`, `trpc.procedure_failed`,
+`context.failed`, `mcp.request_failed`, `mcp.tool_failed`,
+`mcp.access_token_failed`, `oauth.token_failed`) is the client's, and counts as
+nothing, while the same code on an adapter line counts as `Database
+unreachable`, even during a request the client has also dropped. A database
+failure that escaped its adapter would therefore not be counted; every database
+call in the adapters is inside a `try` for that reason.
 
 After an attempt to send, delivered or not, the event is suppressed for one
 hour in that function instance, so an outage does not flood the channel and a
@@ -676,10 +681,12 @@ application-side event to `#test` through the app's own delivery code.
   requests. Search the logs for the log event and the
   route in the message. When the failures began with the latest release, roll
   back with an Instant Rollback, then investigate.
-- **Google sign-in unavailable.** The app could not reach Google, or Google's
-  token endpoint answered 5xx, or its answer could not be read (no answer in
-  time, a stalled or dropped connection), three times in five minutes, so
-  Users cannot sign in. Check
+- **Google sign-in unavailable.** The app asked Google for something and Google
+  did not answer it properly, three times in five minutes, so Users cannot sign
+  in: discovery failed, or the token endpoint answered 5xx, or its answer could
+  not be read (no answer in time, a stalled or dropped connection). A callback
+  the app refuses before it asks Google for anything, and a complete answer from
+  Google that says no or fails validation, are refusals, not this Alert. Check
   Google's status and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
   Vercel, then try signing in yourself.
 - **Message delivery failed.** A Message to the owner could not be delivered, so

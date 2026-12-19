@@ -22,6 +22,7 @@ let answer: {
   readonly status: number;
 };
 let challenge = '';
+let tokenRequests = 0;
 let tokenEndpoint: { readonly kind: 'answers' | 'hangs' | 'stalls' | 'drops'; readonly status?: number; readonly body?: string } = {
   kind: 'answers',
 };
@@ -80,6 +81,7 @@ function provider(): Server {
       return;
     }
     if (request.url === '/token') {
+      tokenRequests += 1;
       if (tokenEndpoint.kind === 'hangs') return;
       if (tokenEndpoint.kind === 'stalls' || tokenEndpoint.kind === 'drops') {
         response.writeHead(200, { 'content-type': 'application/json', 'content-length': '1000' });
@@ -232,6 +234,33 @@ describe('createOpenIdGoogleSignIn', () => {
 
     expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
     expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+  });
+
+  it.each(['id_token', 'token'])(
+    'refuses a callback that carries %s, without asking Google for anything',
+    async (parameter) => {
+      const { pending, callbackUrl } = await beginAndReturn();
+      callbackUrl.searchParams.set(parameter, 'forged');
+      tokenRequests = 0;
+
+      const result = await googleSignIn().complete(callbackUrl, pending);
+
+      expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+      expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+      expect(tokenRequests).toBe(0);
+    },
+  );
+
+  it('refuses a callback with no code, or none of what it was sent with, without asking Google', async () => {
+    const { pending, callbackUrl } = await beginAndReturn();
+    callbackUrl.searchParams.delete('code');
+    tokenRequests = 0;
+
+    const result = await googleSignIn().complete(callbackUrl, pending);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged.map((fields) => fields.event)).toEqual(['auth.google_sign_in_refused']);
+    expect(tokenRequests).toBe(0);
   });
 
   it('refuses a callback that says the person declined', async () => {

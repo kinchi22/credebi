@@ -111,7 +111,7 @@ describe('the token route', () => {
     expect(written.lines[0]).toMatchObject({ event: 'oauth.token_failed', routePath: '/oauth/token' });
   });
 
-  it('writes nothing when the client drops the upload, and still throws', async () => {
+  it('writes one line carrying the connection code when the client drops the upload, and still throws', async () => {
     const dropped = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
     const request = new Request('https://credebi.example/oauth/token', {
       method: 'POST',
@@ -126,7 +126,11 @@ describe('the token route', () => {
 
     await expect(tokenPost(request)).rejects.toThrow();
 
-    expect(written.lines).toEqual([]);
+    expect(written.lines).toHaveLength(1);
+    expect(written.lines[0]).toMatchObject({
+      event: 'oauth.token_failed',
+      error: { code: 'ECONNRESET' },
+    });
   });
 
   it('writes nothing for a request it refuses', async () => {

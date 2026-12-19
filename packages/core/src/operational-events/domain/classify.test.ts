@@ -59,6 +59,27 @@ describe('classify', () => {
   });
 
   it.each([
+    'request.failed',
+    'trpc.procedure_failed',
+    'context.failed',
+    'mcp.request_failed',
+    'mcp.tool_failed',
+    'mcp.access_token_failed',
+    'oauth.token_failed',
+  ])('counts a connection error code on the request-level line %s as nothing', (event) => {
+    const error = describeError(Object.assign(new Error('aborted'), { code: 'ECONNRESET' }));
+
+    expect(classify({ event, error })).toBeUndefined();
+    expect(classify({ event, error: describeError(new Error('boom')) })).toBe('Server errors');
+  });
+
+  it('counts a connection error code on an adapter line as the database', () => {
+    const error = describeError(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }));
+
+    expect(classify({ event: 'entries.find_failed', error })).toBe('Database unreachable');
+  });
+
+  it.each([
     'auth.google_sign_in_refused',
     'accounts.collapse_refused',
     'charts.change_refused',

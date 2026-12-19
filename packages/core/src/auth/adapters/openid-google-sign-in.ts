@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import * as client from 'openid-client';
 import { domainError, err, ok, type DomainError, type Err, type Result } from '@repo/contracts';
 import { describeError } from '../../logging/domain/describe-error';
@@ -21,6 +22,7 @@ export function createOpenIdGoogleSignIn(
   logger: Logger,
 ): GoogleSignIn {
   let discovered: Promise<client.Configuration> | undefined;
+  const exchanges = new AsyncLocalStorage<{ requested: boolean }>();
 
   const configuration = async (): Promise<Result<client.Configuration, DomainError>> => {
     discovered ??= client
@@ -33,6 +35,13 @@ export function createOpenIdGoogleSignIn(
       )
       .then((config) => {
         client.enableNonRepudiationChecks(config);
+        const send: client.CustomFetch =
+          config[client.customFetch] ?? ((url, options) => fetch(url, options as RequestInit));
+        config[client.customFetch] = (url, init) => {
+          const exchange = exchanges.getStore();
+          if (exchange !== undefined) exchange.requested = true;
+          return send(url, init);
+        };
         return config;
       });
     try {
@@ -69,15 +78,18 @@ export function createOpenIdGoogleSignIn(
         return config;
       }
       let claims: client.IDToken | undefined;
+      const exchange = { requested: false };
       try {
-        const tokens = await client.authorizationCodeGrant(config.value, callbackUrl, {
-          pkceCodeVerifier: pending.codeVerifier,
-          expectedState: pending.state,
-          idTokenExpected: true,
-        });
+        const tokens = await exchanges.run(exchange, () =>
+          client.authorizationCodeGrant(config.value, callbackUrl, {
+            pkceCodeVerifier: pending.codeVerifier,
+            expectedState: pending.state,
+            idTokenExpected: true,
+          }),
+        );
         claims = tokens.claims();
       } catch (error) {
-        return refusedOrUnavailable(logger, error);
+        return failedExchange(logger, error, exchange);
       }
       if (claims === undefined) {
         return refused(logger, 'Google answered with no ID token.');
@@ -112,15 +124,22 @@ function isRefusal(error: unknown): boolean {
   return error.cause instanceof Response && error.cause.status < SERVER_ERROR_STATUS;
 }
 
-function refusedOrUnavailable(logger: Logger, error: unknown): Err<DomainError> {
-  if (!isRefusal(error)) {
-    return unavailable(logger, 'auth.google_exchange_failed', error);
-  }
+function refusal(logger: Logger, error: unknown): Err<DomainError> {
   logger.error(
     { event: 'auth.google_sign_in_refused', error: describeError(error) },
     'A sign-in with Google was refused.',
   );
   return err(domainError('INVALID_INPUT', 'The sign-in with Google was refused.'));
+}
+
+function failedExchange(
+  logger: Logger,
+  error: unknown,
+  exchange: { readonly requested: boolean },
+): Err<DomainError> {
+  return exchange.requested && !isRefusal(error)
+    ? unavailable(logger, 'auth.google_exchange_failed', error)
+    : refusal(logger, error);
 }
 
 function refused(logger: Logger, message: string): Err<DomainError> {

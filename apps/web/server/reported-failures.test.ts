@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markReported, readFromClient, wasReported } from './reported-failures';
+import { markReported, wasReported } from './reported-failures';
 
 describe('reported failures', () => {
   it('remembers an object it was told of, and an object that wraps it as a cause', () => {
@@ -36,23 +36,5 @@ describe('reported failures', () => {
     loop.cause = loop;
 
     expect(wasReported(loop)).toBe(false);
-  });
-});
-
-describe('readFromClient', () => {
-  it('answers what the read answers', async () => {
-    expect(await readFromClient(() => Promise.resolve('body'))).toBe('body');
-  });
-
-  it('throws the error of a failed read on, marked so that it counts towards no event', async () => {
-    const dropped = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
-
-    await expect(readFromClient(() => Promise.reject(dropped))).rejects.toBe(dropped);
-
-    expect(wasReported(dropped)).toBe(true);
-  });
-
-  it('leaves an error from anywhere else unmarked', () => {
-    expect(wasReported(Object.assign(new Error('x'), { code: 'ECONNRESET' }))).toBe(false);
   });
 });

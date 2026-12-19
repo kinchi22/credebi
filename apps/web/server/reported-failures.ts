@@ -20,12 +20,3 @@ export function wasReported(thrown: unknown): boolean {
   }
   return false;
 }
-
-export async function readFromClient<Body>(read: () => Promise<Body>): Promise<Body> {
-  try {
-    return await read();
-  } catch (thrown) {
-    markReported(thrown);
-    throw thrown;
-  }
-}
