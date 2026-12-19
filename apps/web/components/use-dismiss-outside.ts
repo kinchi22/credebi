@@ -4,6 +4,14 @@ export type Containing = {
   readonly contains: (node: Node) => boolean;
 };
 
+export function isInDialogAbove(target: EventTarget | null, root: Node | null): boolean {
+  if (!(target instanceof Element) || root === null) {
+    return false;
+  }
+  const dialog = target.closest('dialog');
+  return dialog !== null && !dialog.contains(root);
+}
+
 export function useDismissOutside(
   open: boolean,
   root: { readonly current: Containing | null },
@@ -14,6 +22,9 @@ export function useDismissOutside(
       return undefined;
     }
     const dismissOutside = (event: PointerEvent): void => {
+      if (isInDialogAbove(event.target, root.current instanceof Node ? root.current : null)) {
+        return;
+      }
       if (event.target instanceof Node && root.current?.contains(event.target) !== true) {
         dismiss();
       }

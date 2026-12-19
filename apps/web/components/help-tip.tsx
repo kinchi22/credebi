@@ -5,7 +5,7 @@ import { HelpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BARE_ICON_BUTTON } from './control-classes';
-import { useDismissOutside } from './use-dismiss-outside';
+import { isInDialogAbove, useDismissOutside } from './use-dismiss-outside';
 import {
   helpTipAfter,
   helpTipMaxWidth,
@@ -67,7 +67,7 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
       return undefined;
     }
     const dismissOnEscape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') {
+      if (event.key !== 'Escape' || isInDialogAbove(event.target, root.current)) {
         return;
       }
       event.preventDefault();
