@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { ASSETS_AND_LIABILITIES_PATH } from './routes';
 import { expectRows, namedTable, type ReportPanels, type ReportRow, reportTables } from './report-tables';
 
 const REPORT_DATE_NAMES = /^(Report date|\uAE30\uC900\uC77C|\u57FA\u6E96\u65E5)$/;
@@ -53,4 +54,12 @@ export async function expectReport(page: Page, report: Report): Promise<void> {
     ['Total liabilities', report.totalLiabilities],
     ['Net worth', report.netWorth],
   ]);
+}
+
+export const dated = (day: string): string => `${ASSETS_AND_LIABILITIES_PATH}?date=${day}`;
+
+export async function expectRefused(page: Page): Promise<void> {
+  await expect(reportDateForm(page)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(/date/i);
+  await expect(reportTables(page)).toHaveCount(0);
 }

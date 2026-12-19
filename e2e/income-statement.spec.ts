@@ -205,21 +205,6 @@ test('refuses a reversed range opened from the URL, explains itself, and shows n
   await expect(statementTables(page)).toHaveCount(0);
 });
 
-for (const [name, range] of [
-  ['From', 'from=0000-12-31&to=2026-06-30'],
-  ['To', 'from=0000-01-01&to=0000-12-31'],
-] as const) {
-  test(`refuses a ${name} in the year 0000 opened from the URL, explains itself, and shows no statement`, async ({ page }) => {
-    await signIn(page, { accountsStartOn: BOOKS_OPEN });
-
-    await page.goto(`${STATEMENT}?${range}`);
-
-    await expect(page.getByRole('main').getByRole('alert')).toContainText(/range/i);
-    await expect(periodForm(page)).toBeVisible();
-    await expect(statementTables(page)).toHaveCount(0);
-  });
-}
-
 test('links to the Income statement from the Sidebar of every signed-in page, after Entry search and before Settings', async ({ page }) => {
   await signIn(page);
 

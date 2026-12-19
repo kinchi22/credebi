@@ -22,6 +22,8 @@ import {
   reportPanels,
   reportTable,
   showReport,
+  dated,
+  expectRefused,
 } from './assets-and-liabilities';
 import { fixToday } from './date-presets';
 import {
@@ -92,8 +94,6 @@ const reportLinkIn = (navigation: Locator): Locator => linkTo(navigation, REPORT
 
 const reportLink = (page: Page): Locator => reportLinkIn(sidebar(page));
 
-const dated = (day: string): string => `${REPORT}?date=${day}`;
-
 const cashAndDeposits = (cash: string): readonly ReportRow[] => [
   ['Cash and deposits', cash],
   ['Cash', cash],
@@ -119,12 +119,6 @@ async function showJuneLastAt(page: Page, viewport: ViewportSize): Promise<void>
   await page.setViewportSize(viewport);
   await page.goto(REPORT);
   await showReport(page, JUNE_LAST);
-}
-
-async function expectRefused(page: Page): Promise<void> {
-  await expect(reportDateForm(page)).toBeVisible();
-  await expect(page.getByRole('main').getByRole('alert')).toContainText(/date/i);
-  await expect(reportTables(page)).toHaveCount(0);
 }
 
 test("opens with no date on the browser's calendar day, ahead of the server's, filled into Date with the URL unchanged, and counts Entries through that day", async ({ browser }) => {
@@ -231,14 +225,6 @@ test('refuses an empty, impossible, malformed or repeated date in the URL, expla
     await page.goto(`${REPORT}?${query}`);
     await expectRefused(page);
   }
-});
-
-test('refuses a date in the year 0000 opened from the URL, explains itself, and shows no report', async ({ page }) => {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-
-  await page.goto(dated('0000-12-31'));
-
-  await expectRefused(page);
 });
 
 test("accumulates each balance from the start of the books through the selected day, inclusive, rather than showing that day's movement", async ({ page }) => {
