@@ -136,6 +136,27 @@ export const abortServerActionsBeyondDeletion = async (
   };
 };
 
+export type HeldServerActions = ServerActionInterception & { readonly reached: () => boolean };
+
+export const holdServerActionsBeyondDeletion = async (
+  page: Page,
+  path: string,
+  alreadyCalled: ReadonlySet<string>,
+): Promise<HeldServerActions> => {
+  let deletion: string | undefined;
+  let reached = false;
+  const interception = await interceptServerActions(page, path, async (route, released) => {
+    const id = (await route.request().headerValue('next-action')) ?? '';
+    if (!alreadyCalled.has(id)) deletion ??= id;
+    if (!alreadyCalled.has(id) && id !== deletion) {
+      reached = true;
+      await released;
+    }
+    await route.fallback();
+  });
+  return { ...interception, reached: () => reached };
+};
+
 export const holdServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>
   interceptServerActions(page, path, async (route, released) => {
     await released;
