@@ -35,7 +35,13 @@ export async function signIn(
   page: Page,
   { identifier = freshIdentifier(), accountsStartOn }: SignInOptions = {},
 ): Promise<void> {
-  const issued = page.waitForResponse(async (response) => (await sessionSetBy(response)) !== undefined);
+  await page.context().clearCookies({ name: SESSION_COOKIE });
+  const issued = page.waitForResponse(
+    async (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/sign-in' &&
+      (await sessionSetBy(response)) !== undefined,
+  );
   await page.goto('/sign-in');
   await submitTestSignIn(page, identifier, accountsStartOn);
   await expect(page).toHaveURL(ENTRIES_URL);
