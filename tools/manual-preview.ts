@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { githubRunUrl } from './github-run-url.ts';
 
 function git(args: string[], directory: string): string {
   const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
@@ -69,7 +70,9 @@ async function postToGitHub(resource: string, body: Record<string, unknown>, env
 }
 
 function runUrl(environment: NodeJS.ProcessEnv): string {
-  return `${environment['GITHUB_SERVER_URL'] ?? 'https://github.com'}/${environment['GITHUB_REPOSITORY'] ?? ''}/actions/runs/${environment['GITHUB_RUN_ID'] ?? ''}`;
+  const url = githubRunUrl(environment);
+  if (url === undefined) throw new Error('The Actions run link needs GITHUB_REPOSITORY and GITHUB_RUN_ID.');
+  return url;
 }
 
 export async function createPreviewRecord(sha: string, environment = process.env): Promise<string> {

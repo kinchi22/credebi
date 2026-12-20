@@ -48,7 +48,9 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: Save the notifier
-        run: cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
+        run: |
+          cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
+          cp tools/github-run-url.ts "$RUNNER_TEMP/github-run-url.ts"
       # Without a SHA, checkout would fall back to the default branch, which
       # repository_dispatch runs on, and smoke specs the promoted deployment may
       # not carry.
