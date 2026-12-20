@@ -9,11 +9,38 @@ import {
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { SEARCH_RESULT_LIMIT } from '@repo/core/entries';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useId, type ReactNode } from 'react';
 import { type EntryControls } from './entry-list';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
+import { MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 import { SelectableEntryList } from './selectable-entry-list';
+
+export type ResultsRegionProps = {
+  readonly matchCount: number | undefined;
+  readonly children: ReactNode;
+};
+
+export function ResultsRegion({ matchCount, children }: ResultsRegionProps): ReactNode {
+  const t = useTranslations();
+  const titleId = useId();
+
+  return (
+    <section aria-labelledby={titleId} className={RESULTS_FRAME}>
+      <div className="flex items-baseline gap-2">
+        <h2 id={titleId} className={`${typeClasses.label} text-text-muted`}>
+          {t('entrySearch.results')}
+        </h2>
+        {matchCount === undefined ? null : (
+          <span className={MUTED_TEXT}>
+            {t('entrySearch.matchCount', { count: matchCount })}
+          </span>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export type SearchPageLoad = PagedLoad<LoggedEntry>;
 
@@ -36,6 +63,7 @@ export type SearchPaging = {
 export type EntrySearchPagesProps = {
   readonly entries: readonly LoggedEntry[];
   readonly end: PagedListEnd;
+  readonly matchCount?: number | undefined;
   readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
@@ -58,6 +86,7 @@ const daysShown = (shown: readonly LoggedEntry[]): DaysShown => ({
 export function EntrySearchPages({
   entries,
   end,
+  matchCount,
   criteria,
   controls,
   paging,
@@ -77,6 +106,7 @@ export function EntrySearchPages({
     <PagedList
       entries={entries}
       end={end}
+      matchCount={matchCount}
       cursorOf={cursorOf}
       loadMore={loadNext}
       reread={rereadThrough}
@@ -88,13 +118,15 @@ export function EntrySearchPages({
           {t('entrySearch.limitMessage', daysShown(shown))}
         </p>
       )}
-      render={(shown, footer) => (
-        <SelectableEntryList
-          entries={shown}
-          controls={controls}
-          footer={footer}
-          deleteEntries={deleteEntries}
-        />
+      render={(shown, footer, shownMatchCount) => (
+        <ResultsRegion matchCount={shownMatchCount}>
+          <SelectableEntryList
+            entries={shown}
+            controls={controls}
+            footer={footer}
+            deleteEntries={deleteEntries}
+          />
+        </ResultsRegion>
       )}
     />
   );

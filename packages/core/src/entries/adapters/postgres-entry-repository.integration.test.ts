@@ -2091,3 +2091,109 @@ describe('createPostgresUnitOfWork', () => {
     expect(logged.map((fields) => fields.event)).toEqual(['entries.unit_of_work_failed']);
   });
 });
+
+describe('countMatches', () => {
+  const counted = async (
+    criteria: SearchCriteria = NO_CRITERIA,
+    userId: UserId = ADA,
+  ): Promise<number | undefined> => {
+    const result = await repository.countMatches(userId, criteria);
+    expect(isOk(result)).toBe(true);
+    return isOk(result) ? result.value : undefined;
+  };
+
+  const onCash = [
+    { account: EXPENSES, side: 'debit', amount: 300 as Money },
+    { account: CASH, side: 'credit', amount: 300 as Money },
+  ] as const;
+
+  it('counts nothing for a User with no Entries', async () => {
+    expect(await counted()).toBe(0);
+  });
+
+  it('counts every shown Entry when no Search criterion narrows it', async () => {
+    await repository.save(ADA, entry());
+    await repository.save(ADA, entry());
+    await repository.save(ADA, entry());
+
+    expect(await counted()).toBe(3);
+  });
+
+  it('counts the same Entries a search reads, under each criterion alone and combined', async () => {
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', title: 'Rent', memo: 'June rent', lines: onCash }));
+    await repository.save(ADA, entry({ entryDate: '2026-07-15', title: 'Rent', memo: 'July rent', lines: onCash }));
+    await repository.save(ADA, entry({ entryDate: '2026-07-20', title: 'Coffee', memo: 'Beans' }));
+    await repository.save(
+      ADA,
+      entry({
+        entryDate: '2026-07-21',
+        title: 'Rent',
+        memo: 'Rent on account',
+        lines: [
+          { account: EXPENSES, side: 'debit', amount: 300 as Money },
+          { account: PAYABLE, side: 'credit', amount: 300 as Money },
+        ],
+      }),
+    );
+
+    const criteria: readonly SearchCriteria[] = [
+      NO_CRITERIA,
+      { from: '2026-07-01' },
+      { to: '2026-06-30' },
+      { from: '2026-07-01', to: '2026-07-20' },
+      { account: CASH },
+      { account: PAYABLE },
+      { title: 'RENT' },
+      { memo: 'rent' },
+      { from: '2026-07-01', account: CASH, title: 'rent', memo: 'JULY' },
+      { memo: 'nothing like this' },
+    ];
+    const counts = await Promise.all(criteria.map((each) => counted(each)));
+
+    expect(counts).toEqual((await Promise.all(criteria.map((each) => found(ADA, each)))).map((read) => read.length));
+    expect(counts).toEqual([4, 3, 1, 2, 3, 1, 3, 3, 1, 0]);
+  });
+
+  it('counts an Entry once though several of its lines name the Account', async () => {
+    await repository.save(
+      ADA,
+      entry({
+        lines: [
+          { account: CASH, side: 'debit', amount: 300 as Money },
+          { account: CASH, side: 'debit', amount: 200 as Money },
+          { account: SALES, side: 'credit', amount: 500 as Money },
+        ],
+      }),
+    );
+
+    expect(await counted({ account: CASH })).toBe(1);
+  });
+
+  it('counts a corrected Entry once and a deleted Entry not at all', async () => {
+    const original = entry({ memo: 'Original' });
+    const deleted = entry({ memo: 'Deleted' });
+    await repository.save(ADA, original);
+    await repository.save(ADA, deleted);
+    await repository.saveReversal(ADA, reversalOf(original));
+    await repository.save(ADA, entry({ memo: 'Corrected' }));
+    await repository.saveReversal(ADA, reversalOf(deleted));
+
+    expect(await counted()).toBe(1);
+  });
+
+  it("counts only one User's Entries", async () => {
+    await repository.save(ADA, entry());
+    await repository.save(GRACE, entry({ owner: GRACE }));
+    await repository.save(GRACE, entry({ owner: GRACE }));
+
+    expect(await counted(NO_CRITERIA, ADA)).toBe(1);
+    expect(await counted(NO_CRITERIA, GRACE)).toBe(2);
+  });
+
+  it('reports an unreachable database as a result, logging an event of its own', async () => {
+    const read = await dead.countMatches(ADA, NO_CRITERIA);
+
+    expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.count_matches_failed']);
+  });
+});

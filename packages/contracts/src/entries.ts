@@ -227,9 +227,12 @@ export const searchPageInputSchema = searchCriteriaSchema.extend({ window: searc
 
 export type SearchPageInput = z.infer<typeof searchPageInputSchema>;
 
+const matchCountSchema = z.number().int().nonnegative();
+
 export const searchPageSchema = z.object({
   entries: z.array(loggedEntrySchema),
   end: pagedListEndSchema,
+  matchCount: matchCountSchema.optional(),
 });
 
 export type SearchPageOutput = z.infer<typeof searchPageSchema>;

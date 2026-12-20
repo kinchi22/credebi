@@ -18,6 +18,7 @@ export type EntrySearchAnswer =
       readonly criteria: SearchCriteriaInput;
       readonly entries: readonly LoggedEntry[];
       readonly end: PagedListEnd;
+      readonly matchCount?: number;
     }
   | { readonly outcome: 'refused'; readonly criteria: SearchCriteriaInput };
 
@@ -38,7 +39,16 @@ export async function answerEntrySearch(
     throw thrown;
   }
 
-  return parsed.ok ? { outcome: 'answered', criteria, entries: page.entries, end: page.end } : { outcome: 'refused', criteria };
+  if (!parsed.ok) {
+    return { outcome: 'refused', criteria };
+  }
+  return {
+    outcome: 'answered',
+    criteria,
+    entries: page.entries,
+    end: page.end,
+    ...(page.matchCount === undefined ? {} : { matchCount: page.matchCount }),
+  };
 }
 
 const defaultRangeSchema = searchCriteriaSchema.pick({ from: true, to: true }).required();

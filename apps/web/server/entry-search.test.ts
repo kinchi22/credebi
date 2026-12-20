@@ -48,6 +48,14 @@ describe('answerEntrySearch', () => {
     });
   });
 
+  it('answers the Match count the search answered, and none when it answered none', async () => {
+    const counted: SearchForEntries = () =>
+      Promise.resolve({ entries: [ENTRY], end: 'more', matchCount: 1234 });
+
+    expect(await answerEntrySearch(counted, {})).toMatchObject({ matchCount: 1234 });
+    expect(await answerEntrySearch(holding([ENTRY]), {})).not.toHaveProperty('matchCount');
+  });
+
   it('reads a query with no parameters as a search for everything', async () => {
     const answer = await answerEntrySearch(inRange, {});
 

@@ -430,6 +430,7 @@ export const en = {
     limitMessage:
       'Showing {newest} back to {oldest}, and more entries match. To see older ones, search again with To on or before {oldest}.',
     results: 'Results',
+    matchCount: '{count, plural, one {# entry} other {# entries}}',
     nothingMatched: 'Nothing matched what you asked for.',
     refused:
       'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Description is at most 40 characters and the Memo at most 200.',

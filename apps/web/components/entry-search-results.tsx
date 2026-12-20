@@ -1,37 +1,18 @@
 import { useTranslations } from 'next-intl';
 import { type PagedListEnd, type LoggedEntry, type SearchCriteriaInput } from '@repo/contracts';
-import { typeClasses } from '@repo/ui/type-classes';
-import { useId, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
-import { EntrySearchPages, type SearchPaging } from './entry-search-pages';
+import { EntrySearchPages, ResultsRegion, type SearchPaging } from './entry-search-pages';
 import { SkeletonLine, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
-
-export const RESULTS_FRAME = 'flex flex-col gap-2';
-
-function ResultsRegion({ children }: { readonly children: ReactNode }): ReactNode {
-  const t = useTranslations();
-  const titleId = useId();
-
-  return (
-    <section aria-labelledby={titleId} className={RESULTS_FRAME}>
-      <h2
-        id={titleId}
-        className={`${typeClasses.label} text-text-muted`}
-      >
-        {t('entrySearch.results')}
-      </h2>
-      {children}
-    </section>
-  );
-}
+import { DANGER_TEXT, MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 
 export type EntrySearchResultsProps = {
   readonly entries: readonly LoggedEntry[];
   readonly end: PagedListEnd;
+  readonly matchCount?: number | undefined;
   readonly criteria: SearchCriteriaInput;
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
@@ -41,27 +22,27 @@ export type EntrySearchResultsProps = {
 export function EntrySearchResults({
   entries,
   end,
+  matchCount,
   criteria,
   controls,
   paging,
   deleteEntries,
 }: EntrySearchResultsProps): ReactNode {
   const t = useTranslations();
-  return (
-    <ResultsRegion>
-      {entries.length === 0 ? (
-        <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
-      ) : (
-        <EntrySearchPages
-          entries={entries}
-          end={end}
-          criteria={criteria}
-          controls={controls}
-          paging={paging}
-          deleteEntries={deleteEntries}
-        />
-      )}
+  return entries.length === 0 ? (
+    <ResultsRegion matchCount={matchCount}>
+      <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
     </ResultsRegion>
+  ) : (
+    <EntrySearchPages
+      entries={entries}
+      end={end}
+      matchCount={matchCount}
+      criteria={criteria}
+      controls={controls}
+      paging={paging}
+      deleteEntries={deleteEntries}
+    />
   );
 }
 
@@ -72,7 +53,9 @@ export function EntrySearchSkeleton(): ReactNode {
       message={t('sectionState.loading', { section: t('entrySearch.results') })}
       className={RESULTS_FRAME}
     >
-      <SkeletonLine className="w-16" />
+      <div className="flex h-5 items-center">
+        <SkeletonLine className="w-16" />
+      </div>
       <EntryRowsSkeleton />
     </SkeletonSection>
   );
@@ -95,6 +78,7 @@ export function EntrySearchOutcome({ answer, controls, paging, deleteEntries }: 
     <EntrySearchResults
       entries={answer.entries}
       end={answer.end}
+      matchCount={answer.matchCount}
       criteria={answer.criteria}
       controls={controls}
       paging={paging}

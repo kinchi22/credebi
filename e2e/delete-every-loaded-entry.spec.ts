@@ -1,28 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { memosFrom } from './bulk-entries';
-import { fixToday } from './date-presets';
 import { clickEmptySpace } from './entry-density';
-import { seedSearch } from './entry-search-pages';
-import { ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
-import { abortServerActionsBeyondDeletion, ENTRY_SEARCH_PATH, recordServerActionIds } from './routes';
+import { ENTRY_SEARCH_COLD_VISIT, SURFACES, type Surface } from './entry-surfaces';
+import { abortServerActionsBeyondDeletion, recordServerActionIds } from './routes';
 import { confirmBulkDelete, selectAll } from './select-entries';
 
 const REMAINING = 70;
 
 const NEWEST_REMAINING = REMAINING - 1;
-
-const COLD_VISIT_TODAY = '2026-01-15';
-
-const ENTRY_SEARCH_COLD_VISIT: Surface = {
-  ...ENTRY_SEARCH,
-  name: 'Entry search with no query',
-  openBulk: async (page, count) => {
-    await seedSearch(page, count);
-    await fixToday(page, COLD_VISIT_TODAY);
-    await page.goto(ENTRY_SEARCH_PATH);
-    await expect(ENTRY_SEARCH.shown(page).first()).toBeVisible();
-  },
-};
 
 const SURFACES_AND_COLD_VISIT: readonly Surface[] = [...SURFACES, ENTRY_SEARCH_COLD_VISIT];
 

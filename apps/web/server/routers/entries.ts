@@ -73,6 +73,7 @@ export const entriesRouter = router({
       return {
         entries: result.value.entries.map((entry) => toLoggedEntry(entry)),
         end: result.value.end,
+        ...(result.value.matchCount === undefined ? {} : { matchCount: result.value.matchCount }),
       };
     }),
 

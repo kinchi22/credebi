@@ -446,6 +446,7 @@ export const ko = {
     limitReached: '{newest}부터 {oldest}까지 거래 {limit}건을 표시했습니다.',
     limitMessage: '{newest}부터 {oldest}까지 표시했으며 일치하는 거래가 더 있습니다. 더 이전 거래를 보려면 종료일을 {oldest}까지로 하여 다시 검색하세요.',
     results: '결과',
+    matchCount: '{count, number}건',
     nothingMatched: '조건에 맞는 거래가 없습니다.',
     refused:
       '검색 조건을 확인해 주세요. 유효한 날짜를 입력하고, 시작일은 종료일 이전 또는 같은 날로 지정해 주세요. 계정은 목록에서 선택하고, 내용은 40자, 메모는 200자 이내로 입력해 주세요.',

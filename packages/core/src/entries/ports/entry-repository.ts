@@ -27,6 +27,10 @@ export type EntryRepository = {
     criteria: SearchCriteria,
     window?: SearchWindow,
   ) => Promise<Result<EntryRead, DomainError>>;
+  readonly countMatches: (
+    userId: UserId,
+    criteria: SearchCriteria,
+  ) => Promise<Result<number, DomainError>>;
   readonly entryLog: (
     userId: UserId,
     window: EntryLogWindow,
