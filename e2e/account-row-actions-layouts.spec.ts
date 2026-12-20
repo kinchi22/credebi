@@ -6,14 +6,14 @@ import {
   expectActionsHidden,
   expectEveryActionDrawn,
   expectIdle,
-  expectNamedWhileHidden,
+  expectNamed,
   expectOnlyRevealed,
   expectShownAtAllTimes,
-  expectUntinted,
+  expectRowUntinted,
   openActionRows,
   parkPointer,
   pointAt,
-  tabTo,
+  tabFromTop,
   TALL,
 } from './account-row-actions';
 import { PHONE, WIDE } from './viewport';
@@ -49,8 +49,8 @@ for (const { name, size, hasTouch } of ALWAYS_SHOWN) {
 
       for (const each of everyRow(rows)) {
         await expectActionsShown(each);
-        await expectUntinted(page, each);
-        await expectNamedWhileHidden(each);
+        await expectRowUntinted(page, each);
+        await expectNamed(each);
       }
       await expectEveryActionDrawn(page, 1);
     });
@@ -64,11 +64,11 @@ for (const { name, size, hasTouch } of ALWAYS_SHOWN) {
       } else {
         await pointAt(page, rows.outside);
       }
-      for (const each of everyRow(rows)) await expectUntinted(page, each);
+      for (const each of everyRow(rows)) await expectRowUntinted(page, each);
       await expectEveryActionDrawn(page, 1);
 
-      await tabTo(page, rows.group.edit);
-      for (const each of everyRow(rows)) await expectUntinted(page, each);
+      await tabFromTop(page, rows.group.edit);
+      for (const each of everyRow(rows)) await expectRowUntinted(page, each);
       await expectEveryActionDrawn(page, 1);
     });
 
@@ -98,9 +98,9 @@ for (const { name, size } of REVEALING) {
       const rows = await openActionRows(page, size);
       await parkPointer(page);
       await expectActionsHidden(rows.inGroup);
-      await expectNamedWhileHidden(rows.inGroup);
+      await expectNamed(rows.inGroup);
 
-      await tabTo(page, rows.inGroup.delete);
+      await tabFromTop(page, rows.inGroup.delete);
       await expectOnlyRevealed(page, rows, [rows.inGroup]);
     });
 
@@ -112,7 +112,7 @@ for (const { name, size } of REVEALING) {
       await pointAt(page, rows.emptyGroup);
       for (const each of everyRow(rows)) await expectShownAtAllTimes(each);
 
-      await tabTo(page, rows.outside.delete);
+      await tabFromTop(page, rows.outside.delete);
       for (const each of everyRow(rows)) await expectShownAtAllTimes(each);
     });
   });

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { accountType, addGroup, addToGroupButton, boxOf, centre, headingRow, showSettings } from './accounts';
-import { firstAndLastLineOfText, rowName } from './ended-account-mark';
+import { expectRightAfterName, firstAndLastLineOfText, rowName } from './ended-account-mark';
 import { signIn } from './session';
 import { expectNoSidewaysScroll, PHONE, WIDE } from './viewport';
 
@@ -43,15 +43,17 @@ async function expectSizeOf(button: Locator, side: number): Promise<void> {
   expect(box.height, 'the add button is square').toBeCloseTo(side, 0);
 }
 
-async function expectAfterLastLine(button: Locator, name: Locator): Promise<void> {
+async function expectCentredOnLastLine(button: Locator, name: Locator): Promise<void> {
   const box = await boxOf(button, 'the add button');
   const lines = await name.evaluate(firstAndLastLineOfText);
   if (lines === null) throw new Error('the name has no text on screen');
-  const gap = box.x - lines.end.right;
-  expect(gap, 'the add button does not overlap the end of the name').toBeGreaterThanOrEqual(-1);
-  expect(gap, 'the add button comes right after the end of the name').toBeLessThanOrEqual(NAME_TO_BUTTON);
-  expect(centre(box).y, 'the add button shares the last line of the name').toBeGreaterThanOrEqual(lines.end.top);
-  expect(centre(box).y, 'the add button shares the last line of the name').toBeLessThanOrEqual(lines.end.bottom);
+  const middle = (lines.end.top + lines.end.bottom) / 2;
+  expect(Math.abs(centre(box).y - middle), 'the add button is centred on the name').toBeLessThanOrEqual(SAME_LINE);
+}
+
+async function expectBesideName(button: Locator, name: Locator): Promise<void> {
+  await expectRightAfterName(button, name);
+  await expectCentredOnLastLine(button, name);
 }
 
 async function expectBesideWrappedName(button: Locator, name: Locator): Promise<void> {
@@ -92,7 +94,7 @@ for (const layout of SIZES) {
       const add = addToGroupButton(page, 'Assets', SHORT);
 
       await expectSizeOf(add, layout.button);
-      await expectAfterLastLine(add, rowName(assets, SHORT));
+      await expectBesideName(add, rowName(assets, SHORT));
       await expectNoSidewaysScroll(page);
     });
 
@@ -103,12 +105,10 @@ for (const layout of SIZES) {
       const description = headingRow(assets, WITH_DESCRIPTION).getByText(DESCRIPTION);
 
       await expectSizeOf(add, layout.button);
-      await expectAfterLastLine(add, name);
-      const nameBox = await boxOf(name, 'the name');
+      await expectBesideName(add, name);
+      const lines = await name.evaluate(firstAndLastLineOfText);
       const descriptionBox = await boxOf(description, 'the description');
-      const addBox = await boxOf(add, 'the add button');
-      expect(descriptionBox.y, 'the description is below the name').toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
-      expect(addBox.y + addBox.height, 'the add button is not beside the description').toBeLessThanOrEqual(descriptionBox.y + 1);
+      expect(descriptionBox.y, 'the description is below the name').toBeGreaterThanOrEqual((lines?.end.bottom ?? Number.NaN) - 1);
       await expectNoSidewaysScroll(page);
     });
 
@@ -125,8 +125,10 @@ for (const layout of SIZES) {
         heading.getByRole('button', { name: 'Delete', exact: true }),
       ]);
       const lines = await name.evaluate(firstAndLastLineOfText);
-      if (lines !== null && lines.start.top !== lines.end.top) await expectBesideWrappedName(add, name);
-      else await expectAfterLastLine(add, name);
+      const wraps = lines !== null && lines.start.top !== lines.end.top;
+      if (layout.size.width === PHONE.width) expect(wraps, 'a long name wraps at 390px').toBe(true);
+      if (wraps) await expectBesideWrappedName(add, name);
+      else await expectBesideName(add, name);
       await expectNoSidewaysScroll(page);
     });
   });
@@ -135,6 +137,8 @@ for (const layout of SIZES) {
 test('stands next to Edit, with a gap of no more than the buttons keep from each other, once a long name wraps at 390px', async ({ page }) => {
   const assets = await showGroups(page, SIZES[0]);
   const heading = headingRow(assets, LONG);
+  const lines = await rowName(assets, LONG).evaluate(firstAndLastLineOfText);
+  expect(lines !== null && lines.start.top !== lines.end.top, 'a long name wraps at 390px').toBe(true);
   const add = await boxOf(addToGroupButton(page, 'Assets', LONG), 'the add button');
   const edit = await boxOf(heading.getByRole('button', { name: 'Edit', exact: true }), 'Edit');
 

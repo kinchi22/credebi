@@ -17,13 +17,14 @@ import {
   type Point,
 } from './accounts';
 import { endedButton, rowName } from './ended-account-mark';
+import { pressUntilFocused } from './language';
+import { type Rgb } from './pixel-rules';
 import { signIn } from './session';
 import { viewportOf } from './viewport';
 
-export type RowKind = 'outside' | 'inGroup' | 'group';
+type RowKind = 'outside' | 'inGroup' | 'group';
 
 export type ActionRow = {
-  readonly kind: RowKind;
   readonly name: string;
   readonly element: Locator;
   readonly label: Locator;
@@ -45,9 +46,9 @@ export type ActionRows = {
 
 export const WALLET = 'Wallet';
 export const BANK = 'Bank';
-export const CHECKING = 'Checking';
+const CHECKING = 'Checking';
 export const SAVINGS = 'Savings';
-export const OLD_PURSE = 'Old purse';
+const OLD_PURSE = 'Old purse';
 
 const DESCRIPTIONS = {
   [WALLET]: 'Pocket money',
@@ -57,17 +58,15 @@ const DESCRIPTIONS = {
 
 export const TALL = 2400;
 
-export const MIST_PALE = [246, 250, 248] as const;
+const MIST_PALE = [246, 250, 248] as const;
 
-const TINT_REACH = 4;
-
-const PROBE_INSIDE = 2;
+const PROBE_INSIDE = 1;
 
 const PROBE_OUTSIDE = 6;
 
 const PROBE_BELOW_TOP = 5;
 
-const TAB_LIMIT = 300;
+const TAB_LIMIT = 120;
 
 const PARKED: Point = { x: 2, y: 2 };
 
@@ -83,8 +82,6 @@ type Positioned = {
   readonly ownerDocument: { readonly defaultView: { readonly scrollX: number; readonly scrollY: number } | null };
 };
 
-type Focusable = { readonly ownerDocument: { readonly activeElement: unknown } };
-
 function actionRow(
   page: Page,
   kind: RowKind,
@@ -95,7 +92,6 @@ function actionRow(
   const assets = accountType(page, 'Assets');
   const element = kind === 'group' ? headingRow(assets, name) : row(assets, name);
   return {
-    kind,
     name,
     element,
     label: rowName(assets, name),
@@ -108,7 +104,7 @@ function actionRow(
   };
 }
 
-export function actionRows(page: Page): ActionRows {
+function actionRows(page: Page): ActionRows {
   return {
     outside: actionRow(page, 'outside', WALLET, DESCRIPTIONS[WALLET]),
     inGroup: actionRow(page, 'inGroup', CHECKING, DESCRIPTIONS[CHECKING]),
@@ -126,7 +122,7 @@ export const everyRow = (rows: ActionRows): readonly ActionRow[] => [
   rows.endedAccount,
 ];
 
-export async function seedActionRows(page: Page): Promise<void> {
+async function seedActionRows(page: Page): Promise<void> {
   await signIn(page);
   await addGroup(page, 'Assets', { name: BANK, description: DESCRIPTIONS[BANK] });
   await addGroup(page, 'Assets', { name: SAVINGS });
@@ -139,7 +135,7 @@ export async function seedActionRows(page: Page): Promise<void> {
   });
 }
 
-export async function showActionRows(page: Page): Promise<ActionRows> {
+async function showActionRows(page: Page): Promise<ActionRows> {
   await showSettings(page);
   await showEndedAccounts(page).check();
   const rows = actionRows(page);
@@ -176,7 +172,7 @@ export async function pointLeftOfGrip(page: Page, target: ActionRow, distance: n
   await page.mouse.move(box.x - distance, centre(box).y, { steps: 4 });
 }
 
-export async function drawnOpacity(element: Locator): Promise<number> {
+async function drawnOpacity(element: Locator): Promise<number> {
   return element.evaluate((each: Opaque) => {
     let product = 1;
     for (let node: Opaque | null = each; node !== null; node = node.parentElement) {
@@ -200,14 +196,12 @@ export async function expectActionsShown(target: ActionRow): Promise<void> {
   await expectDrawnOpacity(target.delete, 1, `Delete of ${target.name} is drawn`);
 }
 
-export async function expectNamedWhileHidden(target: ActionRow): Promise<void> {
+export async function expectNamed(target: ActionRow): Promise<void> {
   await expect(target.edit).toHaveCount(1);
   await expect(target.delete).toHaveCount(1);
   await expect(target.edit).toHaveAccessibleName('Edit');
   await expect(target.delete).toHaveAccessibleName('Delete');
 }
-
-type Rgb = readonly [number, number, number];
 
 const paintSource = (png: string, points: readonly Point[]): string => `(async () => {
   const points = ${JSON.stringify(points)};
@@ -252,13 +246,13 @@ async function tintOf(page: Page, target: ActionRow): Promise<Tint> {
   };
 }
 
-export async function expectTinted(page: Page, target: ActionRow): Promise<void> {
+export async function expectRowTinted(page: Page, target: ActionRow): Promise<void> {
   await expect
-    .poll(() => tintOf(page, target), { message: `${target.name} is tinted from its grip to Delete, ${String(TINT_REACH)}px past each` })
+    .poll(() => tintOf(page, target), { message: `${target.name} is tinted from its grip to Delete, reaching past each` })
     .toEqual({ leftInside: true, rightInside: true, leftOutside: false, rightOutside: false });
 }
 
-export async function expectUntinted(page: Page, target: ActionRow): Promise<void> {
+export async function expectRowUntinted(page: Page, target: ActionRow): Promise<void> {
   await expect
     .poll(() => tintOf(page, target), { message: `${target.name} is not tinted` })
     .toEqual({ leftInside: false, rightInside: false, leftOutside: false, rightOutside: false });
@@ -266,12 +260,12 @@ export async function expectUntinted(page: Page, target: ActionRow): Promise<voi
 
 export async function expectRevealed(page: Page, target: ActionRow): Promise<void> {
   await expectActionsShown(target);
-  await expectTinted(page, target);
+  await expectRowTinted(page, target);
 }
 
 export async function expectIdle(page: Page, target: ActionRow): Promise<void> {
   await expectActionsHidden(target);
-  await expectUntinted(page, target);
+  await expectRowUntinted(page, target);
 }
 
 export async function expectOnlyRevealed(
@@ -302,17 +296,10 @@ export async function expectShownAtAllTimes(target: ActionRow): Promise<void> {
   }
 }
 
-export const isFocused = (element: Locator): Promise<boolean> =>
-  element.evaluate((each: Focusable) => each === each.ownerDocument.activeElement);
-
-export async function tabTo(page: Page, target: Locator): Promise<void> {
+export async function tabFromTop(page: Page, target: Locator): Promise<void> {
   await parkPointer(page);
   await showEndedAccounts(page).focus();
-  for (let pressed = 0; pressed < TAB_LIMIT; pressed += 1) {
-    await page.keyboard.press('Tab');
-    if (await isFocused(target)) return;
-  }
-  throw new Error(`Tab did not reach the control within ${String(TAB_LIMIT)} presses`);
+  await pressUntilFocused(page, 'Tab', target, TAB_LIMIT);
 }
 
 export async function pageBox(element: Locator): Promise<Box> {
@@ -340,4 +327,27 @@ export async function layoutOf(page: Page, rows: readonly ActionRow[]): Promise<
   const texts = rows.flatMap((each) => [each.element, each.label, ...(each.description === null ? [] : [each.description])]);
   const boxes = await Promise.all([accountsSection(page), ...buttons, ...texts].map(pageBox));
   return boxes.map(round);
+}
+
+const sameColour = (one: Rgb | undefined, other: Rgb | undefined): boolean =>
+  one !== undefined && other !== undefined && one.every((channel, index) => Math.abs(channel - (other[index] ?? 0)) <= 1);
+
+async function shadeOf(page: Page, target: ActionRow): Promise<boolean> {
+  const first = await boxOf(target.grip, `the grip of ${target.name}`);
+  const last = await boxOf(target.delete, `Delete of ${target.name}`);
+  const y = first.y + PROBE_BELOW_TOP;
+  const right = last.x + last.width;
+  const [leftInside, rightInside, leftOutside, rightOutside] = await paintedAt(page, [
+    { x: first.x - PROBE_INSIDE, y },
+    { x: right + PROBE_INSIDE, y },
+    { x: first.x - PROBE_OUTSIDE, y },
+    { x: right + PROBE_OUTSIDE, y },
+  ]);
+  return !sameColour(leftInside, leftOutside) && !sameColour(rightInside, rightOutside);
+}
+
+export async function expectRowShaded(page: Page, target: ActionRow, shaded: boolean): Promise<void> {
+  await expect
+    .poll(() => shadeOf(page, target), { message: `${target.name} is ${shaded ? '' : 'not '}shaded against its surroundings` })
+    .toBe(shaded);
 }

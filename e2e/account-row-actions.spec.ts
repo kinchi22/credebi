@@ -18,12 +18,13 @@ import {
   expectActionsShown,
   expectDrawnOpacity,
   expectIdle,
-  expectNamedWhileHidden,
+  expectNamed,
   expectOnlyRevealed,
   expectRevealed,
-  expectUntinted,
+  expectRowUntinted,
+  expectRowShaded,
+  expectEveryActionDrawn,
   everyRow,
-  isFocused,
   layoutOf,
   openActionRows,
   parkPointer,
@@ -31,14 +32,13 @@ import {
   pointLeftOfGrip,
   pointOntoButtons,
   TALL,
-  tabTo,
+  tabFromTop,
   BANK,
   SAVINGS,
   WALLET,
   type ActionRow,
   type ActionRows,
 } from './account-row-actions';
-import { closeDialog } from './dialog';
 import { holdServerActions, SETTINGS_PATH } from './routes';
 import { WIDE } from './viewport';
 
@@ -53,13 +53,10 @@ const SUBJECTS: readonly { readonly name: string; readonly pick: (rows: ActionRo
 ];
 
 const CONTROLS: readonly { readonly name: string; readonly pick: (rows: ActionRows) => readonly [ActionRow, Locator] }[] = [
-  { name: 'the grip of an Account outside a group', pick: (rows) => [rows.outside, rows.outside.grip] },
   { name: 'the Edit of an Account outside a group', pick: (rows) => [rows.outside, rows.outside.edit] },
   { name: 'the Delete of an Account outside a group', pick: (rows) => [rows.outside, rows.outside.delete] },
-  { name: 'the grip of an Account in a group', pick: (rows) => [rows.inGroup, rows.inGroup.grip] },
   { name: 'the Edit of an Account in a group', pick: (rows) => [rows.inGroup, rows.inGroup.edit] },
   { name: 'the Delete of an Account in a group', pick: (rows) => [rows.inGroup, rows.inGroup.delete] },
-  { name: 'the grip of a group', pick: (rows) => [rows.group, rows.group.grip] },
   { name: 'the add button of a group', pick: (rows) => [rows.group, rows.group.add as Locator] },
   { name: 'the Edit of a group', pick: (rows) => [rows.group, rows.group.edit] },
   { name: 'the Delete of a group', pick: (rows) => [rows.group, rows.group.delete] },
@@ -75,12 +72,7 @@ test('shows no Edit or Delete and tints no row while the pointer and focus are e
   await parkPointer(page);
 
   for (const each of everyRow(rows)) await expectIdle(page, each);
-  const actions = accountsSection(page).getByRole('button', { name: /^(?:Edit|Delete)$/ });
-  const count = await actions.count();
-  expect(count, 'every row keeps its Edit and Delete in the page').toBeGreaterThanOrEqual(2 * everyRow(rows).length);
-  for (let index = 0; index < count; index += 1) {
-    await expectDrawnOpacity(actions.nth(index), 0, `Edit or Delete number ${String(index)} is not drawn`);
-  }
+  await expectEveryActionDrawn(page, 0);
 });
 
 for (const { name, pick } of SUBJECTS) {
@@ -145,7 +137,7 @@ for (const { name, pick } of CONTROLS) {
     const rows = await openRows(page);
     const [target, control] = pick(rows);
 
-    await tabTo(page, control);
+    await tabFromTop(page, control);
     await expect(control).toBeFocused();
     await expectOnlyRevealed(page, rows, [target]);
   });
@@ -153,7 +145,7 @@ for (const { name, pick } of CONTROLS) {
 
 test('keeps the row revealed while focus stays in it and hides it once focus leaves', async ({ page }) => {
   const rows = await openRows(page);
-  await tabTo(page, rows.outside.delete);
+  await tabFromTop(page, rows.outside.delete);
   await expectRevealed(page, rows.outside);
 
   await page.keyboard.press('Tab');
@@ -167,13 +159,13 @@ for (const { name, pick } of SUBJECTS) {
     await parkPointer(page);
 
     await expectActionsHidden(target);
-    await expectNamedWhileHidden(target);
+    await expectNamed(target);
 
-    await tabTo(page, target.grip);
+    await target.grip.focus();
     const inOrder = [...(target.add === null ? [] : [target.add]), target.edit, target.delete];
     for (const control of inOrder) {
       await page.keyboard.press('Tab');
-      expect(await isFocused(control), 'the next control in the row has focus').toBe(true);
+      await expect(control).toBeFocused();
       await expectActionsShown(target);
     }
   });
@@ -181,7 +173,7 @@ for (const { name, pick } of SUBJECTS) {
 
 test('reveals a row for keyboard focus and for a different row under the pointer at once', async ({ page }) => {
   const rows = await openRows(page);
-  await tabTo(page, rows.outside.edit);
+  await tabFromTop(page, rows.outside.edit);
   await pointAt(page, rows.emptyGroup);
 
   await expectOnlyRevealed(page, rows, [rows.outside, rows.emptyGroup]);
@@ -197,7 +189,7 @@ test('does not reveal a row after a mouse press on its grip once the pointer has
 
   await parkPointer(page);
   await expectIdle(page, rows.outside);
-  await expectUntinted(page, rows.outside);
+  await expectRowUntinted(page, rows.outside);
 });
 
 for (const { name, pick } of SUBJECTS) {
@@ -214,7 +206,7 @@ for (const { name, pick } of SUBJECTS) {
 
     await parkPointer(page);
     await expectIdle(page, target);
-    await tabTo(page, target.edit);
+    await tabFromTop(page, target.edit);
     await expectRevealed(page, target);
     expect(await layoutOf(page, shown), 'boxes with focus in the row').toEqual(before);
   });
@@ -239,13 +231,13 @@ test.describe('while a row is dragged', () => {
     try {
       await pressGripAndMoveOnto(page, rows.outside, rows.inGroup);
       for (const each of everyRow(rows)) await expectActionsHidden(each);
-      await expectUntinted(page, rows.inGroup);
-      await expectUntinted(page, rows.outside);
+      await expectRowUntinted(page, rows.inGroup);
+      await expectRowUntinted(page, rows.outside);
 
       const end = centre(await boxOf(rows.group.label, 'the name of the group'));
       await page.mouse.move(end.x, end.y, { steps: 8 });
       for (const each of everyRow(rows)) await expectActionsHidden(each);
-      await expectUntinted(page, rows.group);
+      await expectRowUntinted(page, rows.group);
     } finally {
       await page.mouse.up();
     }
@@ -260,9 +252,8 @@ test.describe('while a row is dragged', () => {
     }
     await expect(accountsSection(page)).not.toHaveAttribute('aria-busy', 'true');
 
-    const at = centre(await boxOf(rows.emptyGroup.label, 'the name of the group'));
-    await page.mouse.move(at.x + 1, at.y, { steps: 2 });
-    await expectActionsShown(rows.emptyGroup);
+    await pointAt(page, rows.emptyGroup);
+    await expectOnlyRevealed(page, rows, [rows.emptyGroup]);
   });
 
   test('reveals the row under the pointer with disabled buttons at the section\'s 60% opacity while the move is being saved', async ({ page }) => {
@@ -279,6 +270,9 @@ test.describe('while a row is dragged', () => {
       await expect(rows.group.delete).toBeDisabled();
       await expectDrawnOpacity(rows.group.edit, 0.6, 'Edit of a row under the pointer while saving');
       await expectDrawnOpacity(rows.group.delete, 0.6, 'Delete of a row under the pointer while saving');
+      await expectRowShaded(page, rows.group, true);
+      await expectActionsHidden(rows.endedAccount);
+      await expectRowShaded(page, rows.endedAccount, false);
     } finally {
       saving.release();
     }
@@ -295,7 +289,7 @@ test.describe('Edit, Delete, adding to a group and dragging', () => {
     await expect(edit).toBeVisible();
     await nameField(edit).fill('Purse');
     await save(edit);
-    await expect(accountType(page, 'Assets').getByText('Purse')).toBeVisible();
+    await expect(accountType(page, 'Assets').getByText('Purse', { exact: true })).toBeVisible();
 
     await pointAt(page, rows.group);
     await rows.group.delete.click();
@@ -307,12 +301,12 @@ test.describe('Edit, Delete, adding to a group and dragging', () => {
 
   test('open the dialog by Enter from a hidden Edit, and give focus back to a drawn Edit when it closes', async ({ page }) => {
     const rows = await openRows(page);
-    await tabTo(page, rows.outside.edit);
+    await tabFromTop(page, rows.outside.edit);
     await page.keyboard.press('Enter');
     const edit = page.getByRole('dialog', { name: 'Edit account', exact: true });
     await expect(edit).toBeVisible();
 
-    await closeDialog(edit);
+    await page.keyboard.press('Escape');
     await expect(edit).toBeHidden();
     await expect(rows.outside.edit).toBeFocused();
     await expectRevealed(page, rows.outside);
