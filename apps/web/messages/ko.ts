@@ -549,6 +549,9 @@ export const ko = {
     close: '닫기',
     invalid: '월을 YYYYMM 형식으로 입력하세요',
   },
+  heldForm: {
+    loading: '불러오는 중…',
+  },
   entryForm: {
     title: '새 거래',
     date: '날짜',

@@ -534,6 +534,9 @@ export const en = {
     close: 'Close',
     invalid: 'Enter a month as YYYYMM',
   },
+  heldForm: {
+    loading: 'Loading\u2026',
+  },
   entryForm: {
     title: 'New entry',
     date: 'Date',

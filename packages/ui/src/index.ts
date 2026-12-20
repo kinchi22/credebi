@@ -10,6 +10,7 @@ export {
   ArrowUpIcon,
   BoltIcon,
   CalendarIcon,
+  LoaderIcon,
   CheckIcon,
   ChevronIcon,
   CloseIcon,

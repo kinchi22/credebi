@@ -114,6 +114,13 @@ describe('the global stylesheet', () => {
     );
   });
 
+  it('keeps the loading indicator hidden until 300ms have passed, by the stylesheet alone', () => {
+    expect(ruleFor('.loading-indicator')).toEqual({
+      visibility: 'hidden',
+      animation: 'loading-indicator-appear 1ms 300ms forwards',
+    });
+  });
+
   it('anchors every Entry and line snapshot of the Entry expansion at its top left, never stretched', () => {
     for (const snapshot of [
       '::view-transition-old(.entry-expansion)',
