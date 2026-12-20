@@ -27,7 +27,7 @@ import {
 } from './account-dialog';
 import { PanelIconButton } from './help-tip';
 import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
-import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading } from './chart-drag';
+import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading, useRowReveal } from './chart-drag';
 import { useBrowserToday } from './use-browser-today';
 import {
   DeleteAccountDialog,
@@ -108,8 +108,9 @@ function AddToGroupButton({ held, groupName, onAdd }: RowActions): ReactNode {
 
 function RowButtons({ held, onEdit, onDelete }: RowActions): ReactNode {
   const t = useTranslations();
+  const { actions } = useRowReveal();
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-2">
+    <span className={`ml-auto flex shrink-0 items-center gap-2 ${actions}`}>
       <RowIconButton held={held} label={t('accountsSection.edit')} onPress={onEdit}>
         <PencilIcon />
       </RowIconButton>
@@ -139,6 +140,7 @@ function AccountRow({
   const t = useTranslations();
   const endDay = today !== undefined && hasEndedBy(account, today) ? account.activeUntil : null;
   const ended = endDay !== null;
+  const { frame } = useRowReveal();
   return (
     <ChartRow
       node={{ kind: 'account', id: account.id }}
@@ -148,7 +150,7 @@ function AccountRow({
       {(grip) => (
         <>
           {branch === undefined ? null : <TreeBranch branch={branch} />}
-          <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
+          <span className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
             {grip}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="relative wrap-anywhere">

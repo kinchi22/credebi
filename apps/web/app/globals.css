@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source "../../../packages/ui/src";
+@custom-variant reveal (@media (min-width: 45rem) and (hover: hover) and (pointer: fine));
 
 @theme {
   --color-*: initial;
