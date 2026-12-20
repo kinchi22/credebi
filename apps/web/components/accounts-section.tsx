@@ -27,7 +27,7 @@ import {
 } from './account-dialog';
 import { PanelIconButton } from './help-tip';
 import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
-import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading } from './chart-drag';
+import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading, useRowReveal } from './chart-drag';
 import { useBrowserToday } from './use-browser-today';
 import {
   DeleteAccountDialog,
@@ -93,26 +93,31 @@ function RowIconButton({
   );
 }
 
-function RowButtons({ held, groupName, onAdd, onEdit, onDelete }: RowActions): ReactNode {
+function AddToGroupButton({ held, groupName, onAdd }: RowActions): ReactNode {
   const t = useTranslations();
+  return onAdd === undefined || groupName === undefined ? null : (
+    <RowIconButton
+      held={held}
+      label={t('accountsSection.addAccountTo', { name: groupName })}
+      onPress={onAdd}
+    >
+      <PlusIcon />
+    </RowIconButton>
+  );
+}
+
+function RowButtons({ held, onEdit, onDelete }: RowActions): ReactNode {
+  const t = useTranslations();
+  const { actions } = useRowReveal();
   return (
-    <>
-      {onAdd === undefined || groupName === undefined ? null : (
-        <RowIconButton
-          held={held}
-          label={t('accountsSection.addAccountTo', { name: groupName })}
-          onPress={onAdd}
-        >
-          <PlusIcon />
-        </RowIconButton>
-      )}
+    <span className={`ml-auto flex shrink-0 items-center gap-2 ${actions}`}>
       <RowIconButton held={held} label={t('accountsSection.edit')} onPress={onEdit}>
         <PencilIcon />
       </RowIconButton>
       <RowIconButton held={held} label={t('accountsSection.delete')} onPress={onDelete}>
         <TrashIcon />
       </RowIconButton>
-    </>
+    </span>
   );
 }
 
@@ -135,6 +140,7 @@ function AccountRow({
   const t = useTranslations();
   const endDay = today !== undefined && hasEndedBy(account, today) ? account.activeUntil : null;
   const ended = endDay !== null;
+  const { frame } = useRowReveal();
   return (
     <ChartRow
       node={{ kind: 'account', id: account.id }}
@@ -144,7 +150,7 @@ function AccountRow({
       {(grip) => (
         <>
           {branch === undefined ? null : <TreeBranch branch={branch} />}
-          <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
+          <span className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
             {grip}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="relative wrap-anywhere">
@@ -252,8 +258,11 @@ function GroupRow({
           <GroupHeading accountType={group.accountType} groupId={group.id}>
             {grip}
             <GroupFolder size={16} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-semibold wrap-anywhere">{group.name}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex items-center gap-1">
+                <span className="min-w-0 font-semibold wrap-anywhere">{group.name}</span>
+                <AddToGroupButton {...actions} />
+              </span>
               <Description text={group.description} />
             </span>
             <RowButtons {...actions} />
