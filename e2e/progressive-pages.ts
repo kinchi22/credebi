@@ -140,7 +140,7 @@ const ENTRIES_PAGE: PageView = {
     {
       id: 'entries.list',
       content: (page, seeded) => listedEntry(page, seeded.memoB),
-      controls: (page) => entries(page).getByRole('button', { name: 'Edit', exact: true }).first(),
+      controls: (page) => entries(page).getByRole('button', { name: 'Entry actions', exact: true }).first(),
       empty: ENTRY_LOG.empty,
     },
   ],

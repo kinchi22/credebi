@@ -6,9 +6,9 @@ import { colourOf } from './colour';
 import {
   ACCOUNTS,
   DAY,
-  deleteButton,
   deleteDialog,
-  editButton,
+  entryMenuButton,
+  entryMenuItem,
   editDialog,
   entrySearchForm,
   type Heading,
@@ -421,7 +421,7 @@ for (const surface of SURFACES) {
       await expectExpanded(surface.entry(page, posted.several), posted.several, false);
     });
 
-    test('opens the Edit and Delete dialogs at 390px without expanding or collapsing the Entry and without navigating', async ({ page }) => {
+    test('opens the Edit and Delete dialogs from the menu at 390px without expanding or collapsing the Entry and without navigating', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.several);
       const url = page.url();
@@ -430,12 +430,14 @@ for (const surface of SURFACES) {
         if (expanded) await chevron(entry, posted.several).click();
         await expectExpanded(entry, posted.several, expanded);
 
-        await editButton(entry).click();
+        await entryMenuButton(entry).click();
+        await entryMenuItem(page, 'Edit').click();
         await expect(editDialog(page)).toBeVisible();
         await editDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
         await expect(editDialog(page)).toBeHidden();
 
-        await deleteButton(entry).click();
+        await entryMenuButton(entry).click();
+        await entryMenuItem(page, 'Delete').click();
         await expect(deleteDialog(page)).toBeVisible();
         await deleteDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
         await expect(deleteDialog(page)).toBeHidden();
@@ -446,18 +448,17 @@ for (const surface of SURFACES) {
       }
     });
 
-    test('reaches Edit, Delete, the Debit links, the Credit links and then the chevron with Tab in that order, collapsed and expanded at 390px', async ({ page }) => {
+    test('reaches the menu button, the Debit links, the Credit links and then the chevron with Tab in that order, collapsed and expanded at 390px', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.several);
 
       for (const expanded of [false, true]) {
         if (expanded) await chevron(entry, posted.several).click();
         await expectExpanded(entry, posted.several, expanded);
-        await editButton(entry).focus();
-        await expect(editButton(entry)).toBeFocused();
+        await entryMenuButton(entry).focus();
+        await expect(entryMenuButton(entry)).toBeFocused();
 
         const order = [
-          deleteButton(entry),
           ...onSide(posted.several, 'Debit').map((shown) => linkOf(entry, shown)),
           ...onSide(posted.several, 'Credit').map((shown) => linkOf(entry, shown)),
           chevron(entry, posted.several),

@@ -3,7 +3,7 @@ import { expectOnOneLine } from './account-type-cues';
 import { boxOf } from './accounts';
 import {
   DAY,
-  deleteButton,
+  entryMenuButton,
   editDialog,
   entries,
   listedHeading,
@@ -196,7 +196,7 @@ test('never toggles an Entry at 390px for Edit, Delete, a click in their dialogs
   await deletion.getByRole('heading', { name: 'Delete entry', exact: true }).click();
   await deletion.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(deletion).toBeHidden();
-  await expect(deleteButton(entry)).toBeVisible();
+  await expect(entryMenuButton(entry)).toBeVisible();
   await expectExpanded(entry, PAYROLL, false);
 
   await selectText(page, entryMemo(entry, PAYROLL));
