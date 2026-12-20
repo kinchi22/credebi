@@ -9,13 +9,16 @@ describe('monthCells', () => {
   it('leads with one blank per weekday before the first, Sunday first', () => {
     const cells = monthCells('2026-09');
     expect(cells.slice(0, 3)).toEqual([undefined, undefined, '2026-09-01']);
-    expect(cells).toHaveLength(2 + 30);
-    expect(cells.at(-1)).toBe('2026-09-30');
+    expect(cells).toHaveLength(42);
+    expect(cells[31]).toBe('2026-09-30');
+    expect(cells.slice(32)).toEqual(Array.from({ length: 10 }, () => undefined));
   });
 
   it('starts a month that begins on Sunday with no blanks', () => {
     expect(monthCells('2026-02')[0]).toBe('2026-02-01');
-    expect(monthCells('2026-02')).toHaveLength(28);
+    expect(monthCells('2026-02')).toHaveLength(42);
+    expect(monthCells('2026-02')[27]).toBe('2026-02-28');
+    expect(monthCells('2026-02')[28]).toBeUndefined();
   });
 
   it('counts a leap February as 29 days and a common one as 28', () => {
@@ -23,6 +26,12 @@ describe('monthCells', () => {
     expect(own('2025-02')).toHaveLength(28);
     expect(own('1900-02')).toHaveLength(28);
     expect(own('2000-02')).toHaveLength(29);
+  });
+
+  it('always holds six weeks, whether the month needs four, five or six', () => {
+    expect(monthCells('2026-02')).toHaveLength(42);
+    expect(monthCells('2026-01')).toHaveLength(42);
+    expect(monthCells('2026-08')).toHaveLength(42);
   });
 
   it('places the first days of the earliest and latest months on their weekdays', () => {

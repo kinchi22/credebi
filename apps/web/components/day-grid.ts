@@ -6,6 +6,7 @@ export type DayCell = string | undefined;
 
 const WEEK = 7;
 const TWO_DIGITS = 2;
+const WEEKS_SHOWN = 6;
 
 const withinCalendar = (day: string): string | undefined =>
   day >= FIRST_CALENDAR_DAY && day <= LAST_CALENDAR_DAY ? day : undefined;
@@ -20,7 +21,8 @@ export function monthCells(month: string): readonly DayCell[] {
     { length: lastDateOfMonth(yearOf(month), monthOf(month) - 1) },
     (_, offset) => `${month}-${String(offset + 1).padStart(TWO_DIGITS, '0')}`,
   );
-  return [...blanks, ...days];
+  const trailing = Array.from<DayCell>({ length: WEEKS_SHOWN * WEEK - blanks.length - days.length });
+  return [...blanks, ...days, ...trailing];
 }
 
 export const steppedDay = (day: string, days: number): string | undefined => withinCalendar(daysAfter(day, days));
