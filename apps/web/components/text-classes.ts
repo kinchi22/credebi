@@ -9,3 +9,5 @@ export const ACCOUNT_LINK = 'text-inherit no-underline cursor-pointer';
 export const PAGE_HEADING = `${typeClasses.h1} mb-1 wide:mb-2`;
 export const TREND_PANEL = `${PANEL} min-w-0`;
 export const TREND_CHART_FRAME = 'h-80 min-w-0 wide:h-96';
+
+export const RESULTS_FRAME = 'flex flex-col gap-2';

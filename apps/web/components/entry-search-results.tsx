@@ -1,45 +1,13 @@
 import { useTranslations } from 'next-intl';
 import { type PagedListEnd, type LoggedEntry, type SearchCriteriaInput } from '@repo/contracts';
-import { typeClasses } from '@repo/ui/type-classes';
-import { useId, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
-import { EntrySearchPages, type SearchPaging } from './entry-search-pages';
+import { EntrySearchPages, ResultsRegion, type SearchPaging } from './entry-search-pages';
 import { SkeletonLine, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
-
-export const RESULTS_FRAME = 'flex flex-col gap-2';
-
-type ResultsRegionProps = {
-  readonly matchCount: number | undefined;
-  readonly children: ReactNode;
-};
-
-function ResultsRegion({ matchCount, children }: ResultsRegionProps): ReactNode {
-  const t = useTranslations();
-  const titleId = useId();
-
-  return (
-    <section aria-labelledby={titleId} className={RESULTS_FRAME}>
-      <div className="flex items-baseline gap-2">
-        <h2
-          id={titleId}
-          className={`${typeClasses.label} text-text-muted`}
-        >
-          {t('entrySearch.results')}
-        </h2>
-        {matchCount === undefined ? null : (
-          <span className={`${typeClasses['body-sm']} text-text-muted`}>
-            {t('entrySearch.matchCount', { count: matchCount })}
-          </span>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
+import { DANGER_TEXT, MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 
 export type EntrySearchResultsProps = {
   readonly entries: readonly LoggedEntry[];
@@ -61,21 +29,20 @@ export function EntrySearchResults({
   deleteEntries,
 }: EntrySearchResultsProps): ReactNode {
   const t = useTranslations();
-  return (
+  return entries.length === 0 ? (
     <ResultsRegion matchCount={matchCount}>
-      {entries.length === 0 ? (
-        <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
-      ) : (
-        <EntrySearchPages
-          entries={entries}
-          end={end}
-          criteria={criteria}
-          controls={controls}
-          paging={paging}
-          deleteEntries={deleteEntries}
-        />
-      )}
+      <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
     </ResultsRegion>
+  ) : (
+    <EntrySearchPages
+      entries={entries}
+      end={end}
+      matchCount={matchCount}
+      criteria={criteria}
+      controls={controls}
+      paging={paging}
+      deleteEntries={deleteEntries}
+    />
   );
 }
 
