@@ -93,26 +93,30 @@ function RowIconButton({
   );
 }
 
-function RowButtons({ held, groupName, onAdd, onEdit, onDelete }: RowActions): ReactNode {
+function AddToGroupButton({ held, groupName, onAdd }: RowActions): ReactNode {
+  const t = useTranslations();
+  return onAdd === undefined || groupName === undefined ? null : (
+    <RowIconButton
+      held={held}
+      label={t('accountsSection.addAccountTo', { name: groupName })}
+      onPress={onAdd}
+    >
+      <PlusIcon />
+    </RowIconButton>
+  );
+}
+
+function RowButtons({ held, onEdit, onDelete }: RowActions): ReactNode {
   const t = useTranslations();
   return (
-    <>
-      {onAdd === undefined || groupName === undefined ? null : (
-        <RowIconButton
-          held={held}
-          label={t('accountsSection.addAccountTo', { name: groupName })}
-          onPress={onAdd}
-        >
-          <PlusIcon />
-        </RowIconButton>
-      )}
+    <span className="ml-auto flex shrink-0 items-center gap-2">
       <RowIconButton held={held} label={t('accountsSection.edit')} onPress={onEdit}>
         <PencilIcon />
       </RowIconButton>
       <RowIconButton held={held} label={t('accountsSection.delete')} onPress={onDelete}>
         <TrashIcon />
       </RowIconButton>
-    </>
+    </span>
   );
 }
 
@@ -252,8 +256,11 @@ function GroupRow({
           <GroupHeading accountType={group.accountType} groupId={group.id}>
             {grip}
             <GroupFolder size={16} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-semibold wrap-anywhere">{group.name}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex items-center gap-1">
+                <span className="min-w-0 font-semibold wrap-anywhere">{group.name}</span>
+                <AddToGroupButton {...actions} />
+              </span>
               <Description text={group.description} />
             </span>
             <RowButtons {...actions} />

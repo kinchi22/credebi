@@ -788,12 +788,16 @@ icon and name, then at the Band's right `+ Account` and `+ Group`, text
 buttons in `accent-text-hover`, since `accent-text` on a type tint falls
 short of 4.5:1, underlined under the pointer, named `Add account` and
 `Add group`. Every row starts with its grip and ends with `Edit` and then
-`Delete`, drawn as the Entry row actions are; an Account group's row has
-before them a bare icon button drawn as `Edit` is, always shown, holding the
-plus icon and named `Add account to <group>` in the Language shown, which
-opens `Add account` for the group's Account type with that group chosen, and
-is disabled while a move saves. An optional description
-sits under its name in `body-dense` and `text-muted`. An Account group's row holds the
+`Delete`, drawn as the Entry row actions are, at the row's right edge; an
+Account group's row has, right beside its name and centred on it, a bare icon
+button drawn as `Edit` is, always shown, holding the plus icon and named
+`Add account to <group>` in the Language shown, which opens `Add account` for
+the group's Account type with that group chosen, and is disabled while a move
+saves. It is 32px square below `wide` and 28px from `wide` up, and does not
+make the row taller. A long name wraps in full and takes the room left, so the
+button stands next to `Edit`; the DOM and focus order are add, `Edit`,
+`Delete`. An optional description sits below the name and the button, in
+`body-dense` and `text-muted`. An Account group's row holds the
 folder icon, 16px in `text-muted`, between its grip and its name, semibold.
 The Accounts in a group hang from it by tree connectors, a 20px column
 before each Account's grip: `├` before each Account shown but the last, and
