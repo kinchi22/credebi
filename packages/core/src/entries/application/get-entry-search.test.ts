@@ -303,6 +303,17 @@ describe('createGetEntrySearch', () => {
       expect(nothing.ok && nothing.value.matchCount).toBe(0);
     });
 
+    it('counts under the Search criteria when more than a Search page matches', async () => {
+      const { entries } = inMemoryEntries();
+      for (let n = 1; n <= 65; n += 1) {
+        await entries.save(ADA, entry(n, '2026-09-01', n <= 60 ? 'rent' : 'food'));
+      }
+
+      const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, { memo: 'rent' });
+
+      expect(page.ok && page.value.matchCount).toBe(60);
+    });
+
     it('answers a count on a reread, counting past the entries it reread', async () => {
       const { entries } = inMemoryEntries();
       const newestFirst = await saveMany(entries, 120);

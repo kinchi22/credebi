@@ -57,7 +57,7 @@ export function createGetEntrySearch({
       shown: shown + read.value.entries.length,
       limit: SEARCH_RESULT_LIMIT,
     });
-    const continuing = !('through' in page) && page.after !== undefined;
+    const continuing = 'after' in page;
     if (continuing) {
       return ok({ entries: read.value.entries, end });
     }
