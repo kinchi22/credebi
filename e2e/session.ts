@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type BrowserContext, type Page, type Response } from '@playwright/test';
-import { ENTRIES_URL } from './routes';
+import { ENTRIES_URL, SIGN_IN_PATH } from './routes';
 
 export const SESSION_COOKIE = 'session';
 
@@ -35,21 +35,22 @@ export async function signIn(
   page: Page,
   { identifier = freshIdentifier(), accountsStartOn }: SignInOptions = {},
 ): Promise<void> {
-  await page.context().clearCookies({ name: SESSION_COOKIE });
+  const context = page.context();
+  await page.goto('about:blank');
+  await context.clearCookies({ name: SESSION_COOKIE });
   const issued = page.waitForResponse(
     async (response) =>
       response.request().method() === 'POST' &&
-      new URL(response.url()).pathname === '/sign-in' &&
+      new URL(response.url()).pathname === SIGN_IN_PATH &&
       (await sessionSetBy(response)) !== undefined,
   );
-  await page.goto('/sign-in');
+  await page.goto(SIGN_IN_PATH);
   await submitTestSignIn(page, identifier, accountsStartOn);
   await expect(page).toHaveURL(ENTRIES_URL);
   const { origin, protocol } = new URL(page.url());
   if (protocol === 'https:') return;
   const token = await sessionSetBy(await issued);
   expect(token, 'signing in sets a session cookie').toBeDefined();
-  const context = page.context();
   await context.clearCookies({ name: SESSION_COOKIE });
   await context.addCookies([{ name: SESSION_COOKIE, value: token ?? '', url: origin, httpOnly: true, sameSite: 'Lax' }]);
 }
