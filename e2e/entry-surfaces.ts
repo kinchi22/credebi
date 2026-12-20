@@ -20,7 +20,6 @@ export type Surface = {
   readonly shown: (page: Page) => Locator;
   readonly showMore: (page: Page) => Locator;
   readonly expectShown: (page: Page, memos: readonly string[]) => Promise<void>;
-  readonly emptyText: string;
   readonly empty: (page: Page) => Locator;
   readonly loadNext: (page: Page, alreadyShown: number, expected: number) => Promise<void>;
   readonly url: RegExp;
@@ -39,7 +38,6 @@ export const ENTRY_LOG: Surface = {
   shown: shownEntries,
   showMore: showMoreControl,
   expectShown,
-  emptyText: 'No entries yet.',
   empty: (page) => page.getByText('No entries yet.', { exact: true }),
   loadNext,
   url: ENTRIES_URL,
@@ -59,7 +57,6 @@ export const ENTRY_SEARCH: Surface = {
   shown: shownResults,
   showMore: showMoreResults,
   expectShown: expectShownResults,
-  emptyText: 'Nothing matched what you asked for.',
   empty: (page) => results(page).getByText('Nothing matched what you asked for.', { exact: true }),
   loadNext: loadNextResults,
   url: /\/entries\/search/,

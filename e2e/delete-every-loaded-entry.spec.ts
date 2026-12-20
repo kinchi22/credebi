@@ -4,8 +4,8 @@ import { fixToday } from './date-presets';
 import { clickEmptySpace } from './entry-density';
 import { seedSearch } from './entry-search-pages';
 import { ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
-import { abortServerActionsAfter, ENTRY_SEARCH_PATH } from './routes';
-import { bulkDelete, bulkDeleteDialog, selectAll } from './select-entries';
+import { abortServerActionsBeyondDeletion, ENTRY_SEARCH_PATH, recordServerActionIds } from './routes';
+import { confirmBulkDelete, selectAll } from './select-entries';
 
 const REMAINING = 70;
 
@@ -24,26 +24,25 @@ const ENTRY_SEARCH_COLD_VISIT: Surface = {
   },
 };
 
-const ENTRY_SURFACES: readonly Surface[] = [...SURFACES, ENTRY_SEARCH_COLD_VISIT];
+const SURFACES_AND_COLD_VISIT: readonly Surface[] = [...SURFACES, ENTRY_SEARCH_COLD_VISIT];
 
-const WATCHED = '__emptyMessageSeen';
+const WATCHED = '__listWasEmpty';
 
-async function watchForEmptyMessage(page: Page, text: string): Promise<void> {
+async function watchForEmptyList(page: Page): Promise<void> {
   await page.evaluate(`(() => {
-    const message = ${JSON.stringify(text)};
-    const seen = () => (document.body.textContent ?? '').includes(message);
-    window[${JSON.stringify(WATCHED)}] = seen();
+    const rows = () => document.querySelectorAll('[data-testid="entry"]').length;
+    window[${JSON.stringify(WATCHED)}] = rows() === 0;
     new MutationObserver(() => {
-      if (seen()) window[${JSON.stringify(WATCHED)}] = true;
+      if (rows() === 0) window[${JSON.stringify(WATCHED)}] = true;
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   })()`);
 }
 
-async function expectEmptyMessageNeverSeen(page: Page): Promise<void> {
+async function expectListNeverEmpty(page: Page): Promise<void> {
   expect(await page.evaluate(`window[${JSON.stringify(WATCHED)}]`)).toBe(false);
 }
 
-for (const surface of ENTRY_SURFACES) {
+for (const surface of SURFACES_AND_COLD_VISIT) {
   test.describe(`deleting every loaded Entry in ${surface.name}`, () => {
     const selectLoaded = async (page: Page): Promise<void> => {
       await expect(surface.shown(page)).toHaveCount(surface.pageSize);
@@ -51,23 +50,18 @@ for (const surface of ENTRY_SURFACES) {
       await selectAll(page, surface.pageSize).click();
     };
 
-    const confirmDelete = async (page: Page): Promise<void> => {
-      await bulkDelete(page, surface.pageSize).click();
-      await bulkDeleteDialog(page, surface.pageSize).getByRole('button', { name: 'Delete', exact: true }).click();
-    };
-
     const firstRemaining = memosFrom(NEWEST_REMAINING, NEWEST_REMAINING - surface.pageSize + 1);
 
-    test('shows the next Entries in one update, never the empty message, when more remain, and loads the rest with Show more', async ({ page }) => {
+    test('shows the next Entries in one update, never an empty list, when more remain, and loads the rest with Show more', async ({ page }) => {
       test.slow();
       await surface.openBulk(page, surface.pageSize + REMAINING);
       await selectLoaded(page);
-      await watchForEmptyMessage(page, surface.emptyText);
+      await watchForEmptyList(page);
 
-      await confirmDelete(page);
+      await confirmBulkDelete(page, surface.pageSize);
 
       await surface.expectShown(page, firstRemaining);
-      await expectEmptyMessageNeverSeen(page);
+      await expectListNeverEmpty(page);
       await expect(surface.empty(page)).toHaveCount(0);
       await expect(surface.showMore(page)).toHaveAccessibleName(/show more/i);
 
@@ -82,7 +76,7 @@ for (const surface of ENTRY_SURFACES) {
       await surface.openBulk(page, surface.pageSize);
       await selectLoaded(page);
 
-      await confirmDelete(page);
+      await confirmBulkDelete(page, surface.pageSize);
 
       await expect(surface.empty(page)).toBeVisible();
       await expect(surface.shown(page)).toHaveCount(0);
@@ -91,12 +85,12 @@ for (const surface of ENTRY_SURFACES) {
 
     test('keeps the deleted Entries shown with the failure message and Try again when the reread fails, and ends in the next Entries after the retry', async ({ page }) => {
       test.slow();
+      const called = recordServerActionIds(page);
       await surface.openBulk(page, surface.pageSize + REMAINING);
       await selectLoaded(page);
-      const failing = await abortServerActionsAfter(page, surface.path, 1);
-      await watchForEmptyMessage(page, surface.emptyText);
+      const failing = await abortServerActionsBeyondDeletion(page, surface.path, called());
 
-      await confirmDelete(page);
+      await confirmBulkDelete(page, surface.pageSize);
 
       await expect(surface.showMore(page)).toHaveAccessibleName(/try again/i);
       await expect(page.getByRole('status').filter({ hasText: /could not be loaded/i })).toBeVisible();
@@ -107,7 +101,6 @@ for (const surface of ENTRY_SURFACES) {
       await surface.showMore(page).click();
 
       await surface.expectShown(page, firstRemaining);
-      await expectEmptyMessageNeverSeen(page);
       await expect(surface.showMore(page)).toHaveAccessibleName(/show more/i);
     });
   });

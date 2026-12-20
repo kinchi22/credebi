@@ -80,15 +80,25 @@ export const abortServerActions = (page: Page, path: string): Promise<ServerActi
     await (isReleased() ? route.fallback() : route.abort());
   });
 
-export const abortServerActionsAfter = (
+export const recordServerActionIds = (page: Page): (() => ReadonlySet<string>) => {
+  const ids = new Set<string>();
+  page.on('request', (request) => {
+    const id = request.headers()['next-action'];
+    if (request.method() === 'POST' && id !== undefined) ids.add(id);
+  });
+  return () => new Set(ids);
+};
+
+export const abortServerActionsBeyondDeletion = (
   page: Page,
   path: string,
-  allowed: number,
+  alreadyCalled: ReadonlySet<string>,
 ): Promise<ServerActionInterception> => {
-  let seen = 0;
+  let deletion: string | undefined;
   return interceptServerActions(page, path, async (route, _released, isReleased) => {
-    seen += 1;
-    await (isReleased() || seen <= allowed ? route.fallback() : route.abort());
+    const id = (await route.request().headerValue('next-action')) ?? '';
+    if (!alreadyCalled.has(id)) deletion ??= id;
+    await (isReleased() || alreadyCalled.has(id) || id === deletion ? route.fallback() : route.abort());
   });
 };
 
