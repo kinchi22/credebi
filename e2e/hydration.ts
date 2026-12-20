@@ -54,8 +54,7 @@ export async function watchFrames(page: Page, formName: string): Promise<void> {
         .map((id) => document.getElementById(id)?.textContent ?? '')
         .join(' ')
         .trim();
-    const look = () => {
-      const now = performance.now();
+    const look = (now) => {
       const form = [...document.querySelectorAll('form')].find((each) => nameOf(each) === ${JSON.stringify(formName)});
       if (times.formShown === null && form !== undefined && form.getClientRects().length > 0) times.formShown = now;
       const indicator = document.querySelector('[data-testid="loading-indicator"]');
