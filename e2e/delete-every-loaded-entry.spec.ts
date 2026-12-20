@@ -61,7 +61,6 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       await confirmBulkDelete(page, surface.pageSize);
 
       await surface.expectShown(page, firstRemaining);
-      await expectListNeverEmpty(page);
       await expect(surface.empty(page)).toHaveCount(0);
       await expect(surface.showMore(page)).toHaveAccessibleName(/show more/i);
 
@@ -69,6 +68,7 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       await surface.expectShown(page, memosFrom(NEWEST_REMAINING, 0));
       await expect(surface.showMore(page)).toHaveCount(0);
       await expect(surface.empty(page)).toHaveCount(0);
+      await expectListNeverEmpty(page);
     });
 
     test('shows the empty message and no Show more when none remain', async ({ page }) => {
@@ -98,6 +98,7 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       await surface.expectShown(page, memosFrom(surface.pageSize + REMAINING - 1, REMAINING));
       await expect(surface.empty(page)).toHaveCount(0);
 
+      await expect.poll(failing.settled).toBe(true);
       failing.release();
       await surface.showMore(page).click();
 
