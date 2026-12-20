@@ -14,7 +14,7 @@ import {
   postEntries,
   type TwoLineEntry,
 } from './entries';
-import { chevron } from './entry-density';
+import { chevron, entryMemo } from './entry-density';
 import { type Surface } from './entry-surfaces';
 import { pressUntilFocused } from './language';
 import { liveRegions } from './settings';
@@ -105,9 +105,13 @@ export async function reachByKeyboard(page: Page, checkbox: Locator): Promise<vo
   );
 }
 
-export async function toggleFromKeyboard(page: Page, heading: Heading): Promise<void> {
+export async function toggleFromKeyboard(
+  page: Page,
+  heading: Heading,
+  key: 'Space' | 'Shift+Space' = 'Space',
+): Promise<void> {
   await reachByKeyboard(page, checkboxOf(page, heading));
-  await page.keyboard.press('Space');
+  await page.keyboard.press(key);
 }
 
 export async function expectSelection(
@@ -163,4 +167,38 @@ export async function expandKeepsSelection(page: Page, entry: Locator, heading: 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(checkboxOf(page, heading)).toBeChecked();
+}
+
+export type Placed = Heading & { readonly amount: number };
+
+export type Six = readonly [Placed, Placed, Placed, Placed, Placed, Placed];
+
+const POSTED_DAYS = [3, 5, 1, 4, 0, 2];
+
+export const postedOutOfDayOrder = (run: string): readonly Placed[] =>
+  POSTED_DAYS.map((offset, index) => ({
+    ...headingOf(run, `Ranked ${String(index)}`),
+    day: `2026-09-${String(20 - offset).padStart(2, '0')}`,
+    amount: (index + 1) * 1000,
+  }));
+
+export const postedEntries = (placed: readonly Placed[]): readonly TwoLineEntry[] =>
+  placed.map((each) => twoLineOf(each, 'Food', 'Cash', String(each.amount)));
+
+export async function inShownOrder(surface: Surface, page: Page, placed: readonly Placed[]): Promise<Six> {
+  await expect(surface.shown(page)).toHaveCount(placed.length);
+  const texts = await surface.shown(page).allTextContents();
+  const ordered = [...placed].sort(
+    (left, right) =>
+      texts.findIndex((text) => text.includes(left.memo)) - texts.findIndex((text) => text.includes(right.memo)),
+  );
+  const [a, b, c, d, e, f] = ordered;
+  if (a === undefined || b === undefined || c === undefined || d === undefined || e === undefined || f === undefined) {
+    throw new Error('six Entries are shown');
+  }
+  return [a, b, c, d, e, f];
+}
+
+export async function shiftClick(entry: Locator, heading: Heading): Promise<void> {
+  await entryMemo(entry, heading).click({ modifiers: ['Shift'] });
 }
