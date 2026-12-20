@@ -29,20 +29,18 @@ const ENTRY_SURFACES: readonly Surface[] = [...SURFACES, ENTRY_SEARCH_COLD_VISIT
 const WATCHED = '__emptyMessageSeen';
 
 async function watchForEmptyMessage(page: Page, text: string): Promise<void> {
-  await page.evaluate(
-    ([flag, message]) => {
-      const seen = (): boolean => (document.body.textContent ?? '').includes(message ?? '');
-      Reflect.set(window, flag ?? '', seen());
-      new MutationObserver(() => {
-        if (seen()) Reflect.set(window, flag ?? '', true);
-      }).observe(document.body, { subtree: true, childList: true, characterData: true });
-    },
-    [WATCHED, text],
-  );
+  await page.evaluate(`(() => {
+    const message = ${JSON.stringify(text)};
+    const seen = () => (document.body.textContent ?? '').includes(message);
+    window[${JSON.stringify(WATCHED)}] = seen();
+    new MutationObserver(() => {
+      if (seen()) window[${JSON.stringify(WATCHED)}] = true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  })()`);
 }
 
 async function expectEmptyMessageNeverSeen(page: Page): Promise<void> {
-  expect(await page.evaluate((flag) => Reflect.get(window, flag) as boolean, WATCHED)).toBe(false);
+  expect(await page.evaluate(`window[${JSON.stringify(WATCHED)}]`)).toBe(false);
 }
 
 for (const surface of ENTRY_SURFACES) {
