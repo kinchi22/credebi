@@ -9,7 +9,7 @@ export const FRAME_MS = 17;
 
 export const FRAMES_OF_SLACK = 2;
 
-export const INDICATOR_LATEST_MS = 3000;
+export const INDICATOR_LATEST_MS = 800;
 
 export const HELD_MESSAGE: Readonly<Record<Language, string>> = {
   en: 'Loading\u2026',
@@ -101,5 +101,17 @@ export const indicatorShowing = (page: Page): Promise<boolean> =>
       indicator.getClientRects().length > 0 &&
       indicator.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
       Number(getComputedStyle(indicator).opacity) > 0
+    );
+  })()`);
+
+export const iconShowing = (page: Page): Promise<boolean> =>
+  page.evaluate<boolean>(`(() => {
+    const indicator = document.querySelector('[data-testid="loading-indicator"]');
+    if (indicator === null) return false;
+    return [...indicator.querySelectorAll('*')].some(
+      (each) =>
+        each.getClientRects().length > 0 &&
+        each.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        Number(getComputedStyle(each).opacity) > 0,
     );
   })()`);

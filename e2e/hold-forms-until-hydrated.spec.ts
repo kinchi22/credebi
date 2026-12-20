@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
+import { shownDay } from './day-input';
 import { fixToday } from './date-presets';
 import { entryForm, entrySearchForm, findAnAccount, titleField } from './entries';
 import { accountField, fromField, searchButton, toField } from './entry-search';
@@ -42,9 +43,9 @@ const entryFormOf = (mode: EntryFormMode): FormUnderTest => ({
     findAnAccount(entryForm(page)),
   ],
   dates: (page) => [entryForm(page).getByLabel('Date', { exact: true })],
-  defaultDates: ['20260915'],
+  defaultDates: [shownDay(TODAY)],
   submit: (page) => entryForm(page).getByRole('button', { name: 'Add entry', exact: true }),
-  blocksNativeSubmit: mode === 'Multi-line mode',
+  requiredFieldBlocksSubmit: mode === 'Two-line mode',
 });
 
 const ENTRY_SEARCH: FormUnderTest = {
@@ -58,9 +59,9 @@ const ENTRY_SEARCH: FormUnderTest = {
     entrySearchForm(page).getByLabel('Memo', { exact: true }),
   ],
   dates: (page) => [fromField(page), toField(page)],
-  defaultDates: ['20260901', '20260915'],
+  defaultDates: [shownDay('2026-08-16'), shownDay(TODAY)],
   submit: searchButton,
-  blocksNativeSubmit: true,
+  requiredFieldBlocksSubmit: false,
 };
 
 const FORMS: readonly FormUnderTest[] = [entryFormOf('Two-line mode'), entryFormOf('Multi-line mode'), ENTRY_SEARCH];

@@ -5,6 +5,7 @@ import {
   frameTimes,
   INDICATOR_LATEST_MS,
   indicatorLooks,
+  iconShowing,
   indicatorShowing,
   loadingIndicator,
   loadingStatus,
@@ -21,7 +22,7 @@ export type HeldForm = {
   readonly dates: (page: Page) => readonly Locator[];
   readonly defaultDates: readonly string[];
   readonly submit: (page: Page) => Locator;
-  readonly blocksNativeSubmit: boolean;
+  readonly requiredFieldBlocksSubmit: boolean;
 };
 
 const EARLIEST_MS = SHOWN_AFTER_MS - FRAMES_OF_SLACK * FRAME_MS;
@@ -103,7 +104,7 @@ export async function expectNotSubmittedWhileHeld(
   page.on('request', (request) => {
     if (request.isNavigationRequest()) navigations.push(request.url());
   });
-  if (!held.blocksNativeSubmit) await page.evaluate("document.querySelectorAll('form').forEach((each) => { each.noValidate = true; })");
+  if (held.requiredFieldBlocksSubmit) await page.evaluate("document.querySelectorAll('form').forEach((each) => { each.noValidate = true; })");
 
   await held.submit(page).click({ force: true });
   await release();
@@ -133,8 +134,9 @@ export async function looksOver(page: Page): Promise<Set<string>> {
 
 export async function expectStillIconShowing(page: Page): Promise<void> {
   expect(await indicatorShowing(page)).toBe(true);
+  expect(await iconShowing(page)).toBe(true);
   expect((await looksOver(page)).size).toBe(1);
-  expect(await indicatorShowing(page)).toBe(true);
+  expect(await iconShowing(page)).toBe(true);
 }
 
 export function expectNoFlash(times: FrameTimes): void {
