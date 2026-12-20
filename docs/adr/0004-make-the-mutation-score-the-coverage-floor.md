@@ -11,6 +11,8 @@
 once a test of its wiring exists; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-20, PR #1564, which lists `packages/seeder` among what stays
 outside; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-20, PR #1572, which lists all three request shells and what
+a spec judges of each; amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -163,7 +165,8 @@ while being executed by every other suite in the repository.
 ## Consequences
 
 These are permanently outside every automated coverage gate, covered by the
-E2E suite and, for `container.ts` alone, by the wiring test that ADR-0003 allows,
+E2E suite except where an item says otherwise and, for `container.ts` alone, by
+the wiring test that ADR-0003 allows,
 which pins one behaviour and measures nothing. Stated plainly, because this is
 the gap that the widening does not close:
 
@@ -174,9 +177,19 @@ the gap that the widening does not close:
 - the `.tsx` components of `packages/ui` and `apps/web/components`, which are
   presentational; their `.ts` modules are measured
 - the hook shells and class-string modules of `apps/web/components`
-- the request shells of `apps/web/server`: `i18n-request.ts`, whose
-  `Accept-Language` read `e2e/language.spec.ts` judges and whose prerendered
-  app copy `e2e/brand.spec.ts` judges through the manifest's name
+- the request shells of `apps/web/server`:
+  - `i18n-request.ts`, whose `Accept-Language` read `e2e/language.spec.ts`
+    judges and whose prerendered app copy `e2e/brand.spec.ts` judges through the
+    manifest's name
+  - `section-fault-request.ts`, where `e2e/progressive-held-section.spec.ts`
+    judges a held section and `e2e/progressive-failed-section.spec.ts` a failed
+    one
+  - `signed-in-read-request.ts`, whose `isSignedIn` `e2e/auth.spec.ts`,
+    `e2e/landing.spec.ts` and `e2e/legal-pages.spec.ts` judge. No spec judges
+    the redirect to sign-in in `readOfRequest`: on a full page load the
+    signed-in layout redirects first, `e2e/progressive-signed-out.spec.ts`
+    included. The `orSignIn` it calls has a unit test. No spec judges that its
+    shared reads are made once per request through `cache`
 - `packages/db`, which is a schema
 - `packages/seeder`, a development tool, covered by its own unit and integration
   tests instead (ADR-0036)
