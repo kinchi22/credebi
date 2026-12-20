@@ -9,6 +9,8 @@
 `apps/web/server`; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-19, PR #1498, which gives the reason `container.ts` stays excluded
 once a test of its wiring exists; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-20, PR #1564, which lists `packages/seeder` among what stays
+outside; amended rather than superseded by the owner's choice
 
 ## Problem
 
