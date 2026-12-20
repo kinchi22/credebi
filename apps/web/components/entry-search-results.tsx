@@ -5,9 +5,9 @@ import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
-import { EntrySearchPages, RESULTS_FRAME, ResultsRegion, type SearchPaging } from './entry-search-pages';
+import { EntrySearchPages, ResultsRegion, type SearchPaging } from './entry-search-pages';
 import { SkeletonLine, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
+import { DANGER_TEXT, MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 
 export type EntrySearchResultsProps = {
   readonly entries: readonly LoggedEntry[];

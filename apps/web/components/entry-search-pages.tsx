@@ -13,10 +13,8 @@ import { useCallback, useId, type ReactNode } from 'react';
 import { type EntryControls } from './entry-list';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
-import { MUTED_TEXT } from './text-classes';
+import { MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 import { SelectableEntryList } from './selectable-entry-list';
-
-export const RESULTS_FRAME = 'flex flex-col gap-2';
 
 export type ResultsRegionProps = {
   readonly matchCount: number | undefined;

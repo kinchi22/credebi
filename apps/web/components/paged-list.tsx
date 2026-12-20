@@ -27,14 +27,18 @@ export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly render: (entries: readonly Item[], footer: ReactNode, matchCount: number | undefined) => ReactNode;
 };
 
-function countAfter(earlier: number | undefined, read: PagedLoad<unknown> & { outcome: 'loaded' }): number | undefined {
+function countAfter(
+  earlier: number | undefined,
+  read: { readonly end: PagedListEnd; readonly matchCount?: number | undefined },
+  shown: number,
+): number | undefined {
   if (earlier === undefined) {
     return undefined;
   }
-  if (read.matchCount !== undefined) {
-    return read.matchCount;
+  if (read.end === 'end') {
+    return shown;
   }
-  return read.end === 'end' ? read.entries.length : earlier;
+  return read.matchCount ?? earlier;
 }
 
 type Phase = 'idle' | 'loading' | 'failed' | 'rereading' | 'rereadFailed';
@@ -86,7 +90,10 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
       ) {
         return firstRead;
       }
-      return settle(() => loadMore(cursorOf(through), 0));
+      const next = await settle(() => loadMore(cursorOf(through), 0));
+      return next.outcome === 'loaded' && next.matchCount === undefined && firstRead.matchCount !== undefined
+        ? { ...next, matchCount: firstRead.matchCount }
+        : next;
     },
     [first, reread, loadMore, cursorOf],
   );
@@ -116,7 +123,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     }
     setEntries(result.entries);
     setEnd(result.end);
-    setMatchCount((earlier) => countAfter(earlier, result));
+    setMatchCount((earlier) => countAfter(earlier, result, result.entries.length));
     setPhase('idle');
   }, [first, firstEnd, firstMatchCount, answer]);
 
@@ -156,9 +163,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     const merged = [...entries, ...fetched.filter((entry) => !ids.has(entry.id))];
     setEntries(merged);
     setEnd(loaded.end);
-    setMatchCount((earlier) =>
-      earlier !== undefined && loaded.end === 'end' ? merged.length : earlier,
-    );
+    setMatchCount((earlier) => countAfter(earlier, { end: loaded.end }, merged.length));
     setPhase('idle');
     setAnnouncement(loaded.end === 'limit' ? 'limit' : 'loaded');
   }, [last, loadMore, entries, cursorOf]);
