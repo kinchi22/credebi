@@ -75,6 +75,16 @@ export function PencilIcon(): ReactNode {
   );
 }
 
+export function EllipsisIcon(): ReactNode {
+  return (
+    <StrokeIcon size={16}>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </StrokeIcon>
+  );
+}
+
 export function PlusIcon(): ReactNode {
   return (
     <StrokeIcon size={16}>

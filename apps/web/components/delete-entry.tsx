@@ -2,15 +2,13 @@
 
 import { useTranslations } from 'next-intl';
 import { type DomainErrorCode, type PostedEntry } from '@repo/contracts';
-import { TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useId, useState, useTransition, type ReactNode } from 'react';
+import { useId, useImperativeHandle, useState, useTransition, type ReactNode, type Ref } from 'react';
 import { formatAmount } from './amount';
 import {
   BUTTON,
   CONFIRMATION_PANEL,
   DANGER_BUTTON,
-  ROW_ICON_BUTTON,
 } from './control-classes';
 import { useModalDialog } from './use-modal-dialog';
 import { PendingDialog } from './pending-dialog';
@@ -22,17 +20,29 @@ export type EntryDeletion =
 
 export type DeleteEntryAction = (id: string) => Promise<EntryDeletion>;
 
+export type DeleteEntryHandle = {
+  readonly open: (opener: HTMLElement | null) => void;
+};
+
 export type DeleteEntryProps = {
   readonly entry: PostedEntry;
   readonly action: DeleteEntryAction;
+  readonly ref: Ref<DeleteEntryHandle>;
 };
 
-export function DeleteEntry({ entry, action }: DeleteEntryProps): ReactNode {
+export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
   const [refusal, setRefusal] = useState<DomainErrorCode>();
   const [pending, startTransition] = useTransition();
+
+  useImperativeHandle(ref, () => ({
+    open: (opener) => {
+      setRefusal(undefined);
+      dialog.show(opener);
+    },
+  }));
 
   const cancel = (): void => {
     if (!pending) {
@@ -53,17 +63,6 @@ export function DeleteEntry({ entry, action }: DeleteEntryProps): ReactNode {
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={t('deleteEntry.open')}
-        onClick={(event) => {
-          setRefusal(undefined);
-          dialog.show(event.currentTarget);
-        }}
-        className={ROW_ICON_BUTTON}
-      >
-        <TrashIcon />
-      </button>
       <PendingDialog dialog={dialog} titleId={titleId} pending={pending}>
         <div className={CONFIRMATION_PANEL}>
           <h2 id={titleId} className={typeClasses.h2}>
