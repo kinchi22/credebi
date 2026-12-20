@@ -75,3 +75,23 @@ export async function watchCountAgainstEntries(page: Page): Promise<void> {
 export async function expectCountAndEntriesNeverDisagreed(page: Page): Promise<void> {
   expect(await page.evaluate(`window[${JSON.stringify(DISAGREED)}]`)).toBe(false);
 }
+
+const FIRST_SHOWN = '__matchCountWhenFirstShown';
+
+export async function watchCountWhenFirstShown(page: Page, memo: string): Promise<void> {
+  await page.evaluate(`(() => {
+    window[${JSON.stringify(FIRST_SHOWN)}] = null;
+    new MutationObserver(() => {
+      if (window[${JSON.stringify(FIRST_SHOWN)}] !== null) return;
+      const rows = Array.from(document.querySelectorAll('[data-testid="entry"]'));
+      if (!rows.some((row) => (row.textContent ?? '').includes(${JSON.stringify(memo)}))) return;
+      const text = document.querySelector('main')?.textContent ?? '';
+      const count = /Results\\s*([\\d,]+\\s+entr(?:y|ies))/.exec(text);
+      window[${JSON.stringify(FIRST_SHOWN)}] = { count: count?.[1] ?? '', rows: rows.length };
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  })()`);
+}
+
+export async function expectCountWhenFirstShown(page: Page, count: string, rows: number): Promise<void> {
+  await expect.poll(() => page.evaluate(`window[${JSON.stringify(FIRST_SHOWN)}]`)).toEqual({ count, rows });
+}
