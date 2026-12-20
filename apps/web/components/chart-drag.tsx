@@ -96,7 +96,9 @@ const TINT_BY_FOCUS = 'reveal:has-[:focus-visible]:bg-surface-hover';
 
 const TINT_BY_POINTER = 'reveal:hover:bg-surface-hover';
 
-const ACTIONS_BY_FOCUS = 'reveal:opacity-0 reveal:group-has-[:focus-visible]/row:opacity-100';
+const ACTIONS_HIDDEN = 'reveal:opacity-0';
+
+const ACTIONS_BY_FOCUS = 'reveal:group-has-[:focus-visible]/row:opacity-100';
 
 const ACTIONS_BY_POINTER = 'reveal:group-hover/row:opacity-100';
 
@@ -104,7 +106,7 @@ export function useRowReveal(): { readonly frame: string; readonly actions: stri
   const moving = useContext(Moving);
   return {
     frame: `${ROW_FRAME} ${TINT_BY_FOCUS} ${moving ? '' : TINT_BY_POINTER}`,
-    actions: `${ACTIONS_BY_FOCUS} ${moving ? '' : ACTIONS_BY_POINTER}`,
+    actions: `${ACTIONS_HIDDEN} ${ACTIONS_BY_FOCUS} ${moving ? '' : ACTIONS_BY_POINTER}`,
   };
 }
 

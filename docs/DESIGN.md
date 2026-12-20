@@ -400,7 +400,7 @@ unit test checks every one:
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
   `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1); `rust`, the danger outline button's edge, on `white` (5.71:1);
-  `mint-deep` on `mist-pale`, the `focus` ring on an Entry under the pointer
+  `mint-deep` on `mist-pale`, the `focus` ring on an Entry, or a row of the Accounts section, under the pointer
   (5.04:1), and on `mint-pale`, a chosen chip's `accent-text` edge on its fill
   (4.55:1), and on `mint-wash` and `mint-wash-hover`, the `focus` ring on a
   selected Entry and on one under the pointer (4.85:1 and 4.76:1).
@@ -842,9 +842,7 @@ icon. An Account group is never marked.
 ### Accounts section drag
 
 A grip moves an Account or an Account group.
-While a row is dragged, the pointer reveals and tints no row; keyboard focus
-still does. While a move saves, pointing still reveals a row, its buttons
-disabled and at the section's 60% opacity. While it is dragged, a copy of its row, its grip, name and description on a
+While it is dragged, a copy of its row, its grip, name and description on a
 `surface` fill with an `accent` edge, follows the pointer, and the row itself stays in
 place at half opacity; nothing else in the list shifts. A 2px `accent` line
 marks where it will land: across the top of the row it will go before, or
@@ -856,12 +854,14 @@ before the group. A 24px drop zone after each Account type's list, not a
 row, takes an Account last at the top level. While the pointer is over no
 row, heading or drop zone of the dragged row's own Account type, nothing
 marks a landing place, nothing is announced as one, and a drop does nothing.
-A drop does not animate.
+A drop does not animate. While a row is dragged, the pointer reveals and
+tints no row; keyboard focus still does.
 Screen readers hear where it would land each time that changes: into a
 group, before a row, or last in an Account type. From the drop until the
 move is saved or refused, the section holds still: its rows, bands and
 `Show ended accounts` are at 60% opacity, every button, grip and the toggle
-is disabled, nothing can be dragged, and the section is `aria-busy`.
+is disabled, nothing can be dragged, and the section is `aria-busy`. Pointing
+at a row still reveals it then, its buttons disabled and drawn at that 60%.
 
 ### Connections section
 
