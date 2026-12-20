@@ -31,6 +31,7 @@ jobs:
           cp tools/candidate-smoke-status.ts "$RUNNER_TEMP/candidate-smoke-status.ts"
           cp tools/production-release.ts "$RUNNER_TEMP/production-release.ts"
           cp tools/gh.ts "$RUNNER_TEMP/gh.ts"
+          cp tools/read-json-records.ts "$RUNNER_TEMP/read-json-records.ts"
           cp tools/discord-notify.ts "$RUNNER_TEMP/discord-notify.ts"
       - name: Publish pending status
         id: pending
