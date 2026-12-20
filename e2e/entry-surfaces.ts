@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { fixToday } from './date-presets';
 import { entries, type Heading, listedHeading } from './entries';
 import { expectShown, loadNext, LOG_PAGE, openLogWith, showMoreControl, shownEntries } from './entry-log-pages';
 import { resultFor, results, search } from './entry-search';
@@ -7,6 +8,7 @@ import {
   loadNextResults,
   openSearchWith,
   SEARCH_PAGE_SIZE,
+  seedSearch,
   showMoreResults,
   shownResults,
 } from './entry-search-pages';
@@ -62,6 +64,19 @@ export const ENTRY_SEARCH: Surface = {
   url: /\/entries\/search/,
   path: ENTRY_SEARCH_PATH,
   pageSize: SEARCH_PAGE_SIZE,
+};
+
+const COLD_VISIT_TODAY = '2026-01-15';
+
+export const ENTRY_SEARCH_COLD_VISIT: Surface = {
+  ...ENTRY_SEARCH,
+  name: 'Entry search with no query',
+  openBulk: async (page, count) => {
+    await seedSearch(page, count);
+    await fixToday(page, COLD_VISIT_TODAY);
+    await page.goto(ENTRY_SEARCH_PATH);
+    await expect(shownResults(page).first()).toBeVisible();
+  },
 };
 
 export const SURFACES: readonly Surface[] = [ENTRY_LOG, ENTRY_SEARCH];

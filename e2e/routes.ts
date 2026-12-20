@@ -157,6 +157,21 @@ export const holdServerActionsBeyondDeletion = async (
   return { ...interception, reached: () => reached };
 };
 
+export const holdServerActionsAfterTheNext = async (page: Page, path: string): Promise<HeldServerActions> => {
+  let passed = false;
+  let reached = false;
+  const interception = await interceptServerActions(page, path, async (route, released) => {
+    if (!passed) {
+      passed = true;
+    } else {
+      reached = true;
+      await released;
+    }
+    await route.fallback();
+  });
+  return { ...interception, reached: () => reached };
+};
+
 export const holdServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>
   interceptServerActions(page, path, async (route, released) => {
     await released;
