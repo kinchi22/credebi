@@ -84,6 +84,7 @@ const holding = (
     const read = await searched(userId, criteria);
     return read.ok ? ok({ entries: read.value, more: false }) : read;
   },
+  countMatches: () => Promise.resolve(ok(0)),
   entryLog: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   accountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   monthlyAccountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),

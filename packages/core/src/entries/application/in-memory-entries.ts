@@ -162,6 +162,10 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
         ),
       );
     },
+    countMatches: (userId, criteria) =>
+      Promise.resolve(
+        ok(shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)).length),
+      ),
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted(
         (first, second) =>

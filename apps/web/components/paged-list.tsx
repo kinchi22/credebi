@@ -6,8 +6,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BUTTON } from './control-classes';
 import { DANGER_TEXT } from './text-classes';
 
-export type PagedLoad<Item> =
-  | { readonly outcome: 'loaded'; readonly entries: readonly Item[]; readonly end: PagedListEnd }
+export type PagedLoad<Item, Extra extends object = object> =
+  | ({ readonly outcome: 'loaded'; readonly entries: readonly Item[]; readonly end: PagedListEnd } & Extra)
   | { readonly outcome: 'failed' };
 
 export type PagedListProps<Item extends { readonly id: string }, Cursor> = {

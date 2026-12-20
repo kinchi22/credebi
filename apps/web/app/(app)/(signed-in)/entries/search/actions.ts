@@ -27,7 +27,12 @@ export async function searchDefaultRange(range: unknown): Promise<EntrySearchAns
 async function readSearchPage(input: SearchPageInput): Promise<SearchPageLoad> {
   try {
     const page = await createCaller(await createContext()).entries.search(input);
-    return { outcome: 'loaded', entries: page.entries, end: page.end };
+    return {
+      outcome: 'loaded',
+      entries: page.entries,
+      end: page.end,
+      ...(page.matchCount === undefined ? {} : { matchCount: page.matchCount }),
+    };
   } catch {
     return { outcome: 'failed' };
   }

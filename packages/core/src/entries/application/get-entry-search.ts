@@ -22,6 +22,7 @@ export type GetEntrySearchDependencies = {
 export type EntrySearchPage = {
   readonly entries: readonly Entry[];
   readonly end: PagedListEnd;
+  readonly matchCount?: number;
 };
 
 export type GetEntrySearch = (
@@ -56,6 +57,17 @@ export function createGetEntrySearch({
       shown: shown + read.value.entries.length,
       limit: SEARCH_RESULT_LIMIT,
     });
-    return ok({ entries: read.value.entries, end });
+    const continuing = !('through' in page) && page.after !== undefined;
+    if (continuing) {
+      return ok({ entries: read.value.entries, end });
+    }
+    if (!read.value.more) {
+      return ok({ entries: read.value.entries, end, matchCount: read.value.entries.length });
+    }
+    const matchCount = await entries.countMatches(userId.value, criteria.value);
+    if (!matchCount.ok) {
+      return matchCount;
+    }
+    return ok({ entries: read.value.entries, end, matchCount: matchCount.value });
   };
 }

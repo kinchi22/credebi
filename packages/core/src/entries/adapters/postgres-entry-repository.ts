@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   exists,
@@ -384,6 +385,25 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         },
         readSearch,
       );
+    },
+
+    countMatches: async (
+      userId: UserId,
+      criteria: SearchCriteria,
+    ): Promise<Result<number, DomainError>> => {
+      try {
+        const [row] = await database
+          .select({ found: count() })
+          .from(schema.entries)
+          .where(matches(userId, criteria));
+        return ok(row?.found ?? 0);
+      } catch (error) {
+        logger.error(
+          { event: 'entries.count_matches_failed', error: describeError(error) },
+          'The entries matching a search could not be counted.',
+        );
+        return unavailable('The entries matching a search could not be counted.');
+      }
     },
 
     entryLog: (

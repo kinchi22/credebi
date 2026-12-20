@@ -36,6 +36,7 @@ function inMemoryEntries(): EntryRepository {
     },
     saveReversal: () => Promise.resolve(err(domainError('CONFLICT', 'Not posted here.'))),
     find: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+    countMatches: () => Promise.resolve(ok(0)),
     entryLog: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
     search: (userId: UserId): Promise<Result<EntryRead, DomainError>> =>
       Promise.resolve(
@@ -86,6 +87,7 @@ const unavailableEntries: EntryRepository = {
   saveReversal: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   find: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   search: () => Promise.resolve(ok({ entries: [], more: false })),
+  countMatches: () => Promise.resolve(ok(0)),
   entryLog: () => Promise.resolve(ok({ entries: [], more: false })),
   accountTotals: () => Promise.resolve(ok([])),
   monthlyAccountTotals: () => Promise.resolve(ok({ opening: [], months: [] })),

@@ -15,7 +15,7 @@ import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
 import { SelectableEntryList } from './selectable-entry-list';
 
-export type SearchPageLoad = PagedLoad<LoggedEntry>;
+export type SearchPageLoad = PagedLoad<LoggedEntry, { readonly matchCount?: number }>;
 
 export type LoadSearchPageAction = (
   criteria: SearchCriteriaInput,

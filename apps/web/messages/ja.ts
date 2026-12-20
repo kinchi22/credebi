@@ -448,6 +448,7 @@ export const ja = {
     limitReached: '{newest}から{oldest}までの仕訳{limit}件を表示しました。',
     limitMessage: '{newest}から{oldest}まで表示しました。一致する仕訳はまだあります。これより前の仕訳を見るには、終了日を{oldest}以前にして再検索してください。',
     results: '結果',
+    matchCount: '{count, number}件',
     nothingMatched: '条件に合う仕訳はありません。',
     refused:
       '検索条件を確認してください。開始日と終了日には有効な日付を入力し、開始日が終了日より後にならないようにしてください。勘定科目は一覧から選択し、摘要は40文字以内、メモは200文字以内で入力してください。',
