@@ -1,4 +1,4 @@
-import { isRecord } from './verify-e2e-liveness.ts';
+import { isRecord } from './read-json-records.ts';
 
 export type Row = Readonly<Record<string, unknown>>;
 
