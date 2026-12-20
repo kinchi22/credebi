@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
-import { amountShown, DAY, deleteButton, deleteListed, editButton, listedHeading, type MultiLineEntry } from './entries';
+import { amountShown, DAY, deleteListed, entryMenuButton, listedHeading, type MultiLineEntry } from './entries';
 import {
   amountIn,
   chevron,
@@ -213,25 +213,22 @@ for (const surface of SURFACES) {
       await expectSelection(page, [first, several], [second, third]);
     });
 
-    test('offers neither the single Edit and Delete controls nor the Account links to Entry search in selection mode, and offers them again after leaving it', async ({ page }) => {
+    test('offers neither the Entry menu button nor the Account links to Entry search in selection mode, and offers them again after leaving it', async ({ page }) => {
       const run = randomUUID();
       const { first, second } = entries3(run);
       await openWith(page, surface, [twoLineOf(first, 'Food', 'Cash', '1000'), twoLineOf(second, 'Food', 'Cash', '2000')]);
       const entry = surface.entry(page, second);
-      await expect(editButton(entry)).toBeVisible();
-      await expect(deleteButton(entry)).toBeVisible();
+      await expect(entryMenuButton(entry)).toBeVisible();
       await expect(entry.getByRole('link')).toHaveCount(2);
 
       await entryMemo(surface.entry(page, first), first).click();
       await expect(sheet(page)).toBeVisible();
 
-      await expect(editButton(surface.shown(page))).toHaveCount(0);
-      await expect(deleteButton(surface.shown(page))).toHaveCount(0);
+      await expect(entryMenuButton(surface.shown(page))).toHaveCount(0);
       await expect(surface.shown(page).getByRole('link')).toHaveCount(0);
 
       await clearButton(page).click();
-      await expect(editButton(entry)).toBeVisible();
-      await expect(deleteButton(entry)).toBeVisible();
+      await expect(entryMenuButton(entry)).toBeVisible();
       await expect(entry.getByRole('link')).toHaveCount(2);
     });
 
@@ -502,7 +499,7 @@ test.describe('selecting Entries in Entry search', () => {
 
     await search(page, { memo: 'Bulk 00' });
     await expect(results(page)).toBeVisible();
-    await expect(editButton(ENTRY_SEARCH.shown(page).first())).toBeVisible();
+    await expect(entryMenuButton(ENTRY_SEARCH.shown(page).first())).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
     await expect(selectedBoxes(page)).toHaveCount(0);
   });
@@ -553,7 +550,7 @@ test.describe('selecting Entries on a phone', () => {
       await expect(chevron(entry, several)).toHaveAttribute('aria-expanded', 'true');
       await page.emulateMedia({ reducedMotion: null });
       await expect(checkboxOf(page, several)).toBeChecked();
-      await expect(editButton(entry)).toHaveCount(0);
+      await expect(entryMenuButton(entry)).toHaveCount(0);
       await expect(entry.getByRole('link')).toHaveCount(0);
     });
 

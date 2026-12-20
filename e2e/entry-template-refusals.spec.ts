@@ -2,15 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { closeDialog, discardChanges } from './dialog';
-import { accountChoice, addLine, openEntryForm, titleField, type Line } from './entries';
+import {
+  accountChoice,
+  addLine,
+  openEntryForm,
+  titleField,
+  type Line,
+  submit,
+} from './entries';
 import {
   addDialog,
   addTemplateButton,
-  editDialog,
+  editTemplateDialog,
   expectRefusedTemplate,
   fillTemplate,
   openManaging,
-  pressSaveTemplate,
   rowEdit,
   saveTemplates,
   TEMPLATE_LIMIT,
@@ -18,6 +24,7 @@ import {
   twoLineTemplate,
   uniqueTitle,
   type Template,
+  memoField,
 } from './entry-templates';
 import { signIn } from './session';
 
@@ -35,7 +42,7 @@ async function openAdd(page: Page): Promise<Locator> {
   return dialog;
 }
 
-async function expectNothingKept(page: Page, dialog: Locator, count: number): Promise<void> {
+async function closeDiscardingAndCount(page: Page, dialog: Locator, count: number): Promise<void> {
   await closeDialog(dialog);
   await discardChanges(dialog);
   await expect(titlesShown(await openManaging(page))).toHaveCount(count);
@@ -48,11 +55,11 @@ test('refuses a template with no Title and keeps the dialog and its input', asyn
   const memo = `memo ${randomUUID()}`;
   await fillTemplate(dialog, twoLineTemplate('', memo, 'Food', 'Cash', '500'), 'Two-line mode');
 
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
 
   await expectRefusedTemplate(dialog);
-  await expect(dialog.getByLabel('Memo', { exact: true })).toHaveValue(memo);
-  await expectNothingKept(page, dialog, 1);
+  await expect(memoField(dialog)).toHaveValue(memo);
+  await closeDiscardingAndCount(page, dialog, 1);
 });
 
 test('refuses a second template whose Title is taken, ignoring case and surrounding spaces, and does the same when editing one to a taken Title', async ({ page }) => {
@@ -64,16 +71,16 @@ test('refuses a second template whose Title is taken, ignoring case and surround
 
   const dialog = await openAdd(page);
   await fillTemplate(dialog, twoLineTemplate(`  ${taken.toUpperCase()} `, '', 'Food', 'Cash', '500'), 'Two-line mode');
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
   await expectRefusedTemplate(dialog);
-  await expectNothingKept(page, dialog, 2);
+  await closeDiscardingAndCount(page, dialog, 2);
 
   await rowEdit(await openManaging(page), other).click();
-  const edit = editDialog(page);
+  const edit = editTemplateDialog(page);
   await titleField(edit).fill(taken.toLowerCase());
-  await pressSaveTemplate(edit);
+  await submit(edit, 'Save');
   await expectRefusedTemplate(edit);
-  await expectNothingKept(page, edit, 2);
+  await closeDiscardingAndCount(page, edit, 2);
 });
 
 for (const missing of ['Credit', 'Debit'] as const) {
@@ -85,10 +92,10 @@ for (const missing of ['Credit', 'Debit'] as const) {
     const chosen = missing === 'Credit' ? 'Debit' : 'Credit';
     await accountChoice(dialog, chosen, chosen === 'Debit' ? 'Food' : 'Cash').check();
 
-    await pressSaveTemplate(dialog);
+    await submit(dialog, 'Save');
 
     await expectRefusedTemplate(dialog);
-    await expectNothingKept(page, dialog, 1);
+    await closeDiscardingAndCount(page, dialog, 1);
   });
 }
 
@@ -104,10 +111,10 @@ test('refuses a Multi-line mode template with debit lines only', async ({ page }
   await addLine(dialog, { side: 'Debit', account: 'Food', amount: '10' });
   await addLine(dialog, { side: 'Debit', account: 'Cash', amount: '20' });
 
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
 
   await expectRefusedTemplate(dialog);
-  await expectNothingKept(page, dialog, 1);
+  await closeDiscardingAndCount(page, dialog, 1);
 });
 
 test('refuses a template whose amounts are all given and differ, and keeps one with an amount left blank', async ({ page }) => {
@@ -125,15 +132,15 @@ test('refuses a template whose amounts are all given and differ, and keeps one w
   const first = await openAdd(page);
   await fillTemplate(first, { title: uniqueTitle('Off'), memo: '', lines: unbalanced }, 'Multi-line mode');
 
-  await pressSaveTemplate(first);
+  await submit(first, 'Save');
 
   await expectRefusedTemplate(first);
-  await expectNothingKept(page, first, 0);
+  await closeDiscardingAndCount(page, first, 0);
 
   const kept = uniqueTitle('Open');
   const second = await openAdd(page);
   await fillTemplate(second, { title: kept, memo: '', lines: blank }, 'Multi-line mode');
-  await pressSaveTemplate(second);
+  await submit(second, 'Save');
   await expect(second).toBeHidden();
   await expect((await openManaging(page)).getByText(kept, { exact: true })).toBeVisible();
 });
@@ -154,9 +161,9 @@ test('refuses a 51st template with a reason that names the limit, and keeps the 
   await addTemplateButton(list).click();
   const dialog = addDialog(page);
   await fillTemplate(dialog, twoLineTemplate(uniqueTitle('One too many'), '', 'Food', 'Cash', '100'), 'Two-line mode');
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
 
   await expectRefusedTemplate(dialog);
   await expect(dialog.getByRole('alert')).toContainText(String(TEMPLATE_LIMIT));
-  await expectNothingKept(page, dialog, TEMPLATE_LIMIT);
+  await closeDiscardingAndCount(page, dialog, TEMPLATE_LIMIT);
 });

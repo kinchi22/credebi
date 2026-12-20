@@ -31,20 +31,14 @@ import {
   twoLineTemplate,
   uniqueTitle,
   type Template,
+  memoField,
+  SALARY_LINES,
 } from './entry-templates';
 import { NEEDS_MULTI_LINE_MODE } from './help-tip';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 
 const LATER_DAY = '2026-09-25';
-
-const SALARY_LINES: readonly Line[] = [
-  { side: 'Debit', account: 'Cash', amount: '9000' },
-  { side: 'Debit', account: 'Food', amount: '3500' },
-  { side: 'Credit', account: 'Salary', amount: '12500' },
-];
-
-const memoField = (form: Locator): Locator => form.getByLabel('Memo', { exact: true });
 
 async function start(page: Page, mode: EntryFormMode, templates: readonly Template[]): Promise<Locator> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });

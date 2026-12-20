@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { boxOf, BOOKS_OPEN } from './accounts';
+import {
+  boxOf,
+  BOOKS_OPEN,
+  grip,
+} from './accounts';
 import { editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, postEntries, titleField, twoLine } from './entries';
 import {
   addTemplateButton,
@@ -13,7 +17,6 @@ import {
   manageButton,
   openList,
   saveTemplates,
-  templateGrip,
   templateTitle,
   titlesShown,
   twoLineTemplate,
@@ -75,8 +78,11 @@ test('explains the empty list: what it is for and how to save one', async ({ pag
   const list = await openList(page);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(list).toContainText('Save as frequent entry');
-  await expect(list).toContainText('Manage');
+  const explanation = list
+    .locator('p, span, div')
+    .filter({ hasNot: manageButton(list) })
+    .filter({ hasText: 'Save as frequent entry' });
+  await expect(explanation.first()).toBeVisible();
   await expect(manageButton(list)).toBeVisible();
 });
 
@@ -107,7 +113,9 @@ test('opens the list as a popover anchored to the button from the wide width up'
   const box = await boxOf(list, 'the list');
   expect(box.x).toBeLessThanOrEqual(button.x + button.width);
   expect(box.x + box.width).toBeGreaterThanOrEqual(button.x);
-  expect(box.height).toBeLessThan(WIDE.height);
+  expect(box.y, 'the popover starts under the button').toBeGreaterThanOrEqual(button.y + button.height);
+  expect(box.y - (button.y + button.height), 'and close under it').toBeLessThanOrEqual(24);
+  expect(box.y + box.height, 'not reaching the foot of the page like a sheet').toBeLessThan(WIDE.height);
 });
 
 test('opens the list as a sheet from the foot of the page below the wide width, not covering the page whole', async ({ page }) => {
@@ -134,7 +142,7 @@ test('shows Manage with grips, Edit and Delete on each row and Add at the foot, 
   await expect(manageButton(list)).toHaveCount(0);
   await expect(addTemplateButton(list)).toBeVisible();
   for (const title of [first, second]) {
-    await expect(templateGrip(list, title)).toBeVisible();
+    await expect(grip(list, title)).toBeVisible();
     await expect(rowEdit(list, title)).toBeVisible();
     await expect(rowDelete(list, title)).toBeVisible();
   }
@@ -142,7 +150,7 @@ test('shows Manage with grips, Edit and Delete on each row and Add at the foot, 
   await doneManaging(list).click();
   await expect(manageButton(list)).toBeVisible();
   await expect(addTemplateButton(list)).toHaveCount(0);
-  await expect(templateGrip(list, first)).toHaveCount(0);
+  await expect(grip(list, first)).toHaveCount(0);
 
   await manageButton(list).click();
   await expect(doneManaging(list)).toBeVisible();

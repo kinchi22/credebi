@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import {
   accountChoice,
@@ -12,8 +12,8 @@ import {
   titleField,
   titled,
   twoLine,
-  type Line,
   type MultiLineEntry,
+  submit,
 } from './entries';
 import { ENTRY_LOG, ENTRY_SEARCH, type Surface } from './entry-surfaces';
 import {
@@ -21,7 +21,6 @@ import {
   expectRefusedTemplate,
   fillFormFrom,
   openList,
-  pressSaveTemplate,
   saveAsDialog,
   SAVE_AS_FREQUENT_ENTRY,
   savedAnnouncement,
@@ -30,6 +29,8 @@ import {
   twoLineTemplate,
   uniqueTitle,
   expectTwoLineFilled,
+  memoField,
+  SALARY_LINES,
 } from './entry-templates';
 import { openWith } from './select-entries';
 import { signIn } from './session';
@@ -52,7 +53,7 @@ for (const surface of SURFACES) {
       const dialog = saveAsDialog(page);
       await expect(dialog).toBeVisible();
       await expect(titleField(dialog)).toHaveValue(title);
-      await expect(dialog.getByLabel('Memo', { exact: true })).toHaveValue(memo);
+      await expect(memoField(dialog)).toHaveValue(memo);
       await expect(accountChoice(dialog, 'Debit', 'Food')).toBeChecked();
       await expect(accountChoice(dialog, 'Credit', 'Cash')).toBeChecked();
       await expect(dialog.getByLabel('Amount')).toHaveValue('12500');
@@ -60,7 +61,7 @@ for (const surface of SURFACES) {
 
       const renamed = uniqueTitle('Weekday lunch');
       await titleField(dialog).fill(renamed);
-      await pressSaveTemplate(dialog);
+      await submit(dialog, 'Save');
 
       await expect(dialog).toBeHidden();
       await expect(savedAnnouncement(page)).toHaveCount(1);
@@ -79,12 +80,12 @@ for (const surface of SURFACES) {
       const dialog = saveAsDialog(page);
       await expect(dialog).toBeVisible();
       await expect(titleField(dialog)).toHaveValue('');
-      await pressSaveTemplate(dialog);
+      await submit(dialog, 'Save');
       await expectRefusedTemplate(dialog);
 
       const title = uniqueTitle('Named');
       await titleField(dialog).fill(title);
-      await pressSaveTemplate(dialog);
+      await submit(dialog, 'Save');
 
       await expect(dialog).toBeHidden();
       await expect(savedAnnouncement(page)).toHaveCount(1);
@@ -108,7 +109,7 @@ test('refuses to save an Entry as a frequent entry under a Title already taken, 
 
   await pressEntryMenuItem(entry, SAVE_AS_FREQUENT_ENTRY);
   const dialog = saveAsDialog(page);
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
 
   await expectRefusedTemplate(dialog);
   await expect(savedAnnouncement(page)).toHaveCount(0);
@@ -118,11 +119,7 @@ test('fills the Multi-line mode dialog with every line of the Entry, and saves a
   test.slow();
   const title = uniqueTitle('Pay');
   const memo = `Pay memo ${randomUUID()}`;
-  const lines: readonly Line[] = [
-    { side: 'Debit', account: 'Cash', amount: '9000' },
-    { side: 'Debit', account: 'Food', amount: '3500' },
-    { side: 'Credit', account: 'Salary', amount: '12500' },
-  ];
+  const lines = SALARY_LINES;
   const entry: MultiLineEntry = { day: DAY, title, memo, lines };
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [entry]);
@@ -134,7 +131,7 @@ test('fills the Multi-line mode dialog with every line of the Entry, and saves a
   const dialog = saveAsDialog(page);
   await expect(dialog).toBeVisible();
   await expectLinesFilled(dialog, lines);
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
   await expect(dialog).toBeHidden();
 
   await fillFormFrom(page, title);
@@ -145,11 +142,7 @@ test('opens Save as frequent entry in Multi-line mode for an Entry with several 
   test.slow();
   const title = uniqueTitle('Pay');
   const memo = `Pay memo ${randomUUID()}`;
-  const lines: readonly Line[] = [
-    { side: 'Debit', account: 'Cash', amount: '9000' },
-    { side: 'Debit', account: 'Food', amount: '3500' },
-    { side: 'Credit', account: 'Salary', amount: '12500' },
-  ];
+  const lines = SALARY_LINES;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [{ day: DAY, title, memo, lines }]);
   await setEntryFormMode(page, 'Two-line mode');
@@ -161,25 +154,21 @@ test('opens Save as frequent entry in Multi-line mode for an Entry with several 
   await expectLinesFilled(saveAsDialog(page), lines);
 });
 
-async function openTwoLineFormWith(page: Page): Promise<void> {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await openEntryForm(page, 'Two-line mode');
-}
-
 test('saves an Entry as a template whose Two-line mode fill matches the Entry', async ({ page }) => {
   test.slow();
   const title = uniqueTitle('Lunch');
   const memo = `Lunch memo ${randomUUID()}`;
-  await openTwoLineFormWith(page);
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await openEntryForm(page, 'Two-line mode');
   await postEntries(page, [{ ...titled(title, memo), title }]);
   await page.goto('/entries');
   await pressEntryMenuItem(listedEntry(page, memo), SAVE_AS_FREQUENT_ENTRY);
-  await pressSaveTemplate(saveAsDialog(page));
+  await submit(saveAsDialog(page), 'Save');
   await expect(saveAsDialog(page)).toBeHidden();
 
   await fillFormFrom(page, title);
 
   const form = entryForm(page);
-  await expect(form.getByLabel('Memo', { exact: true })).toHaveValue(memo);
+  await expect(memoField(form)).toHaveValue(memo);
   await expectTwoLineFilled(form, { debit: 'Food', credit: 'Cash', amount: '12500' });
 });

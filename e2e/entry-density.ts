@@ -6,8 +6,7 @@ import { recordAnimations, VIEW_TRANSITION_ANIMATION } from './animations';
 import {
   added,
   DAY,
-  deleteButton,
-  editButton,
+  entryMenuButton,
   escaped,
   type Heading,
   type Line,
@@ -139,9 +138,8 @@ export async function expectChevronNamesAnAction(entry: Locator, heading: Headin
 
 export async function expectNoChevron(entry: Locator): Promise<void> {
   await expect(entry).toHaveCount(1);
-  await expect(editButton(entry)).toBeVisible();
-  await expect(deleteButton(entry)).toBeVisible();
-  await expect(entry.getByRole('button'), 'an Entry with no chevron has only Edit and Delete').toHaveCount(2);
+  await expect(entryMenuButton(entry)).toBeVisible();
+  await expect(entry.getByRole('button'), 'an Entry with no chevron has only its menu button').toHaveCount(1);
 }
 
 export async function expectExpanded(entry: Locator, heading: Heading, expanded: boolean): Promise<void> {
@@ -254,7 +252,7 @@ export async function expectDetailed(
 const SIDE_NAME_ROW_CEILING = 22;
 
 export async function headerBottom(entry: Locator, heading: Heading): Promise<number> {
-  const header = [entryDate(entry, heading), entryMemo(entry, heading), entryTotal(entry), editButton(entry), deleteButton(entry)];
+  const header = [entryDate(entry, heading), entryMemo(entry, heading), entryTotal(entry), entryMenuButton(entry)];
   const boxes = await Promise.all(header.map((part) => boxOf(part, 'a part of the Entry header')));
   return Math.max(...boxes.map(bottom));
 }
@@ -282,10 +280,9 @@ export async function expectThreeRowHeader(entry: Locator, heading: Titled): Pro
   const title = entryTitle(entry, heading);
   const memo = entryMemo(entry, heading);
   const total = entryTotal(entry);
-  await expectOnOneRow(date, editButton(entry), 'the date and Edit');
-  await expectLeftOf(editButton(entry), deleteButton(entry), 'Edit and Delete');
+  await expectOnOneRow(date, entryMenuButton(entry), 'the date and the menu button');
   await expectBelow(date, title, 'the date and the Title');
-  await expectBelow(editButton(entry), total, 'Edit and the Entry total');
+  await expectBelow(entryMenuButton(entry), total, 'the menu button and the Entry total');
   await expectOnOneRow(title, total, 'the Title and the Entry total');
   await expectBelow(title, memo, 'the Title and the memo');
   await expectBelow(total, memo, 'the Entry total and the memo');
@@ -299,11 +296,11 @@ export async function expectThreeRowHeader(entry: Locator, heading: Titled): Pro
 export async function expectTotalAloneOnItsRow(entry: Locator, heading: Heading): Promise<void> {
   const total = entryTotal(entry);
   await expectBelow(entryDate(entry, heading), total, 'the date and the Entry total');
-  await expectBelow(deleteButton(entry), total, 'Delete and the Entry total');
+  await expectBelow(entryMenuButton(entry), total, 'the menu button and the Entry total');
   await expectBelow(total, entryMemo(entry, heading), 'the Entry total and the memo');
   const totalBox = await boxOf(total, 'the Entry total');
-  const deleteBox = await boxOf(deleteButton(entry), 'Delete');
-  expect(totalBox.x + totalBox.width, 'the Entry total ends at the right, under Delete').toBeGreaterThan(deleteBox.x);
+  const deleteBox = await boxOf(entryMenuButton(entry), 'the menu button');
+  expect(totalBox.x + totalBox.width, 'the Entry total ends at the right, under the menu button').toBeGreaterThan(deleteBox.x);
 }
 
 export async function expectOneRowHeader(entry: Locator, heading: Titled): Promise<void> {
@@ -311,8 +308,7 @@ export async function expectOneRowHeader(entry: Locator, heading: Titled): Promi
   const total = entryTotal(entry);
   await expectOnOneRow(date, entryTitle(entry, heading), 'the date and the Title');
   await expectOnOneRow(date, total, 'the date and the Entry total');
-  await expectOnOneRow(total, editButton(entry), 'the Entry total and Edit');
-  await expectOnOneRow(editButton(entry), deleteButton(entry), 'Edit and Delete');
+  await expectOnOneRow(total, entryMenuButton(entry), 'the Entry total and the menu button');
   await expectLeftOf(entryMemo(entry, heading), total, 'the memo and the Entry total');
   await expectLeftOf(entryTitle(entry, heading), total, 'the Title and the Entry total');
 }
@@ -341,8 +337,7 @@ const isFocused = async (locator: Locator): Promise<boolean> =>
 export async function tabToChevronPassingOver(page: Page, entry: Locator, target: Locator): Promise<void> {
   await expect(target).toBeVisible();
   const stops = [
-    editButton(entry),
-    deleteButton(entry),
+    entryMenuButton(entry),
     target,
     ...(await entry.getByRole('checkbox', { name: /^Select / }).all()),
     ...(await entry.getByRole('link').all()),
@@ -351,7 +346,7 @@ export async function tabToChevronPassingOver(page: Page, entry: Locator, target
     await page.keyboard.press('Tab');
     if ((await entry.locator(':focus').count()) > 0 || (await isFocused(entry))) {
       const focused = await Promise.all(stops.map(isFocused));
-      expect(focused.includes(true), 'focus inside an Entry lands only on Edit, Delete, the Select checkbox, an Account link or the chevron').toBe(true);
+      expect(focused.includes(true), 'focus inside an Entry lands only on the menu button, the Select checkbox, an Account link or the chevron').toBe(true);
     }
   }
   await expect(target).toBeFocused();

@@ -250,9 +250,6 @@ export async function expectPickerOnSide(
   }
 }
 
-export const editButton = (entry: Locator): Locator =>
-  entry.getByRole('button', { name: 'Edit', exact: true });
-
 export const editDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Edit entry', exact: true });
 

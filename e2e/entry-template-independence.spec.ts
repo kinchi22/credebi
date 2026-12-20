@@ -15,11 +15,10 @@ import {
 } from './entries';
 import {
   deleteTemplateDialog,
-  editDialog,
+  editTemplateDialog,
   fillFormFrom,
   fillTemplate,
   openManaging,
-  pressSaveTemplate,
   rowDelete,
   rowEdit,
   SAVE_AS_FREQUENT_ENTRY,
@@ -27,6 +26,7 @@ import {
   saveTemplates,
   twoLineTemplate,
   uniqueTitle,
+  memoField,
 } from './entry-templates';
 import { signIn } from './session';
 
@@ -47,27 +47,27 @@ test('changes no Entry when a template is edited or deleted, whether the Entry w
   await postEntries(page, [{ ...titled(title, memo), title }]);
   await page.goto('/entries');
   await pressEntryMenuItem(listedEntry(page, memo), SAVE_AS_FREQUENT_ENTRY);
-  await pressSaveTemplate(saveAsDialog(page));
+  await submit(saveAsDialog(page), 'Save');
   await expect(saveAsDialog(page)).toBeHidden();
   const fromTemplate = `From template ${randomUUID()}`;
   await fillFormFrom(page, title);
-  await entryForm(page).getByLabel('Memo', { exact: true }).fill(fromTemplate);
+  await memoField(entryForm(page)).fill(fromTemplate);
   await submit(entryForm(page));
   await expect(listedEntry(page, fromTemplate)).toHaveCount(1);
 
   const list = await openManaging(page);
   await rowEdit(list, title).click();
-  const dialog = editDialog(page);
-  await fillTemplate(dialog, twoLineTemplate(uniqueTitle('Changed'), 'changed memo', 'Transportation', 'Bank deposits', '99'), 'Two-line mode');
-  await pressSaveTemplate(dialog);
+  const dialog = editTemplateDialog(page);
+  const changed = uniqueTitle('Changed');
+  await fillTemplate(dialog, twoLineTemplate(changed, 'changed memo', 'Transportation', 'Bank deposits', '99'), 'Two-line mode');
+  await submit(dialog, 'Save');
   await expect(dialog).toBeHidden();
   await expectEntryAsPosted(page, memo);
   await expect(listedEntry(page, fromTemplate)).toHaveCount(1);
 
   await page.goto('/entries');
   const after = await openManaging(page);
-  const row = after.getByRole('listitem').first();
-  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await rowDelete(after, changed).click();
   await deleteTemplateDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(deleteTemplateDialog(page)).toBeHidden();
   await expectEntryAsPosted(page, memo);

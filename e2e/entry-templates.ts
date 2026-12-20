@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { grip, row } from './accounts';
+import { row } from './accounts';
 import {
   accountChoice,
   accountChoices,
@@ -24,6 +24,14 @@ export const FREQUENT_ENTRIES = 'Frequent entries';
 export const SAVE_AS_FREQUENT_ENTRY = 'Save as frequent entry';
 
 export const TEMPLATE_LIMIT = 50;
+
+export const SALARY_LINES: readonly Line[] = [
+  { side: 'Debit', account: 'Cash', amount: '9000' },
+  { side: 'Debit', account: 'Food', amount: '3500' },
+  { side: 'Credit', account: 'Salary', amount: '12500' },
+];
+
+export const memoField = (scope: Locator): Locator => scope.getByLabel('Memo', { exact: true });
 
 export type Template = {
   readonly title: string;
@@ -74,12 +82,10 @@ export const rowEdit = (list: Locator, title: string): Locator =>
 export const rowDelete = (list: Locator, title: string): Locator =>
   row(list, title).getByRole('button', { name: 'Delete', exact: true });
 
-export const templateGrip = (list: Locator, title: string): Locator => grip(list, title);
-
 export const addDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Add frequent entry', exact: true });
 
-export const editDialog = (page: Page): Locator =>
+export const editTemplateDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Edit frequent entry', exact: true });
 
 export const saveAsDialog = (page: Page): Locator =>
@@ -118,7 +124,7 @@ export async function openManaging(page: Page): Promise<Locator> {
 
 export async function fillTemplate(dialog: Locator, template: Template, mode: EntryFormMode): Promise<void> {
   await titleField(dialog).fill(template.title);
-  await dialog.getByLabel('Memo', { exact: true }).fill(template.memo);
+  await memoField(dialog).fill(template.memo);
   if (mode === 'Multi-line mode') {
     for (const line of template.lines) await addLine(dialog, line);
     return;
@@ -127,10 +133,6 @@ export async function fillTemplate(dialog: Locator, template: Template, mode: En
   if (debit !== undefined) await accountChoice(dialog, 'Debit', nameOf(debit.account)).check();
   if (credit !== undefined) await accountChoice(dialog, 'Credit', nameOf(credit.account)).check();
   await dialog.getByLabel('Amount').fill(debit?.amount ?? credit?.amount ?? '');
-}
-
-export async function pressSaveTemplate(dialog: Locator): Promise<void> {
-  await submit(dialog, 'Save');
 }
 
 export async function expectRefusedTemplate(dialog: Locator): Promise<void> {
@@ -144,7 +146,7 @@ export async function saveTemplate(page: Page, template: Template, mode: EntryFo
   const dialog = addDialog(page);
   await expect(dialog).toBeVisible();
   await fillTemplate(dialog, template, mode);
-  await pressSaveTemplate(dialog);
+  await submit(dialog, 'Save');
   await expect(dialog).toBeHidden();
 }
 

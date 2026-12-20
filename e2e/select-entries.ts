@@ -4,8 +4,7 @@ import { boxOf } from './accounts';
 import {
   amountShown,
   DAY,
-  deleteButton,
-  editButton,
+  entryMenuButton,
   entryOn,
   escaped,
   type Heading,
@@ -126,8 +125,7 @@ export async function expectSelection(
 }
 
 export async function expectNotSelecting(page: Page, entry: Locator, others: readonly Heading[]): Promise<void> {
-  await expect(editButton(entry)).toBeVisible();
-  await expect(deleteButton(entry)).toBeVisible();
+  await expect(entryMenuButton(entry)).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
   await expect(selectedBoxes(page)).toHaveCount(0);
   for (const heading of others) await expect(checkboxOf(page, heading)).not.toBeChecked();
