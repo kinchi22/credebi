@@ -80,6 +80,18 @@ export const abortServerActions = (page: Page, path: string): Promise<ServerActi
     await (isReleased() ? route.fallback() : route.abort());
   });
 
+export const abortServerActionsAfter = (
+  page: Page,
+  path: string,
+  allowed: number,
+): Promise<ServerActionInterception> => {
+  let seen = 0;
+  return interceptServerActions(page, path, async (route, _released, isReleased) => {
+    seen += 1;
+    await (isReleased() || seen <= allowed ? route.fallback() : route.abort());
+  });
+};
+
 export const holdServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>
   interceptServerActions(page, path, async (route, released) => {
     await released;
