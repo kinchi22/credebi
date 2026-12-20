@@ -161,6 +161,7 @@
 }
 
 .loading-indicator {
+  border-radius: inherit;
   visibility: hidden;
   animation: loading-indicator-appear 1ms 300ms forwards;
 }

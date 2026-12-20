@@ -1,15 +1,11 @@
-"use client";
+'use client';
 
-import { LoaderIcon } from "@repo/ui";
-import { useTranslations } from "next-intl";
-import { type ReactNode } from "react";
-import { useHydrated } from "./use-hydrated";
+import { LoaderIcon } from '@repo/ui';
+import { useTranslations } from 'next-intl';
+import { type ReactNode } from 'react';
+import { useHydrated } from './use-hydrated';
 
-export function HeldUntilHydrated({
-  children,
-}: {
-  readonly children: ReactNode;
-}): ReactNode {
+export function HeldUntilHydrated({ children }: { readonly children: ReactNode }): ReactNode {
   const t = useTranslations();
   const hydrated = useHydrated();
 
@@ -30,7 +26,7 @@ export function HeldUntilHydrated({
             </span>
           </div>
           <p role="status" className="sr-only">
-            {t("heldForm.loading")}
+            {t('heldForm.loading')}
           </p>
         </>
       )}
