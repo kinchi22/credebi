@@ -256,8 +256,28 @@ export const editButton = (entry: Locator): Locator =>
 export const editDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Edit entry', exact: true });
 
+export const entryMenuButton = (entry: Locator): Locator =>
+  entry.getByRole('button', { name: 'Entry actions', exact: true });
+
+export const entryMenu = (page: Page): Locator => page.getByRole('menu');
+
+export const entryMenuItem = (page: Page, name: string): Locator =>
+  entryMenu(page).getByRole('menuitem', { name, exact: true });
+
+export async function openEntryMenu(entry: Locator): Promise<Locator> {
+  await entryMenuButton(entry).click();
+  const menu = entryMenu(entry.page());
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+export async function pressEntryMenuItem(entry: Locator, name: string): Promise<void> {
+  await openEntryMenu(entry);
+  await entryMenuItem(entry.page(), name).click();
+}
+
 export async function openEditEntry(entry: Locator): Promise<Locator> {
-  await editButton(entry).click();
+  await pressEntryMenuItem(entry, 'Edit');
   const dialog = editDialog(entry.page());
   await expect(dialog).toBeVisible();
   return dialog;
@@ -289,7 +309,7 @@ export const deleteDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Delete entry', exact: true });
 
 export async function openDelete(entry: Locator): Promise<Locator> {
-  await deleteButton(entry).click();
+  await pressEntryMenuItem(entry, 'Delete');
   const dialog = deleteDialog(entry.page());
   await expect(dialog).toBeVisible();
   return dialog;
