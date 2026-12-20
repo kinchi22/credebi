@@ -45,6 +45,9 @@ export const withQuery =
 
 export const queryOf = (page: Page): URLSearchParams => new URL(page.url()).searchParams;
 
+const isServerAction = (request: Request): boolean =>
+  request.method() === 'POST' && request.headers()['next-action'] !== undefined;
+
 export type ServerActionInterception = { readonly release: () => void };
 
 async function interceptServerActions(
@@ -65,7 +68,7 @@ async function interceptServerActions(
     (url) => url.pathname === path,
     async (route) => {
       const request = route.request();
-      if (request.method() === 'POST' && (await request.headerValue('next-action')) !== null) {
+      if (isServerAction(request)) {
         await intercept(route, released, () => open);
         return;
       }
@@ -84,12 +87,14 @@ export const recordServerActionIds = (page: Page): (() => ReadonlySet<string>) =
   const ids = new Set<string>();
   page.on('request', (request) => {
     const id = request.headers()['next-action'];
-    if (request.method() === 'POST' && id !== undefined) ids.add(id);
+    if (id !== undefined && isServerAction(request)) ids.add(id);
   });
   return () => new Set(ids);
 };
 
 export type AbortedServerActions = ServerActionInterception & { readonly settled: () => boolean };
+
+const QUIET_MS = 500;
 
 export const abortServerActionsBeyondDeletion = async (
   page: Page,
@@ -98,28 +103,37 @@ export const abortServerActionsBeyondDeletion = async (
 ): Promise<AbortedServerActions> => {
   let deletion: string | undefined;
   let inFlight = 0;
-  let lastWasAbort = false;
-  const isAction = (request: Request): boolean =>
-    request.method() === 'POST' && request.headers()['next-action'] !== undefined && new URL(request.url()).pathname === path;
-  page.on('request', (request) => {
-    if (isAction(request)) inFlight += 1;
-  });
-  page.on('requestfinished', (request) => {
-    if (!isAction(request)) return;
+  let lastWasAborted = false;
+  let lastActivity = Date.now();
+  const touch = (): void => {
+    lastActivity = Date.now();
+  };
+  const onPath = (request: Request): boolean => isServerAction(request) && new URL(request.url()).pathname === path;
+  const started = (request: Request): void => {
+    if (!onPath(request)) return;
+    inFlight += 1;
+    touch();
+  };
+  const ended = (request: Request): void => {
+    if (!onPath(request)) return;
     inFlight -= 1;
-    lastWasAbort = false;
-  });
-  page.on('requestfailed', (request) => {
-    if (!isAction(request)) return;
-    inFlight -= 1;
-    lastWasAbort = true;
-  });
+    touch();
+  };
+  page.on('request', started);
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
   const interception = await interceptServerActions(page, path, async (route, _released, isReleased) => {
     const id = (await route.request().headerValue('next-action')) ?? '';
     if (!alreadyCalled.has(id)) deletion ??= id;
-    await (isReleased() || alreadyCalled.has(id) || id === deletion ? route.fallback() : route.abort());
+    const lets = isReleased() || alreadyCalled.has(id) || id === deletion;
+    lastWasAborted = !lets;
+    touch();
+    await (lets ? route.fallback() : route.abort());
   });
-  return { ...interception, settled: () => inFlight === 0 && lastWasAbort };
+  return {
+    ...interception,
+    settled: () => inFlight === 0 && lastWasAborted && Date.now() - lastActivity >= QUIET_MS,
+  };
 };
 
 export const holdServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>
@@ -131,7 +145,7 @@ export const holdServerActions = (page: Page, path: string): Promise<ServerActio
 export const failedServerAction = (page: Page): Promise<Request> =>
   page.waitForEvent(
     'requestfailed',
-    (request) => request.method() === 'POST' && request.headers()['next-action'] !== undefined,
+    isServerAction,
   );
 
 export const PRIVACY_PATH = '/privacy';
