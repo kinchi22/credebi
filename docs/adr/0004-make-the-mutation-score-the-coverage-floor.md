@@ -176,6 +176,8 @@ the gap that the widening does not close:
   `Accept-Language` read `e2e/language.spec.ts` judges and whose prerendered
   app copy `e2e/brand.spec.ts` judges through the manifest's name
 - `packages/db`, which is a schema
+- `packages/seeder`, a development tool, covered by its own unit and integration
+  tests instead (ADR-0036)
 
 `tools/**` is outside too, and for a different reason: the gates' own tests run
 under `vitest.gates.config.ts`, Stryker runs the unit config, so mutating
