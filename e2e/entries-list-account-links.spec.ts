@@ -542,6 +542,7 @@ test.describe('by touch on a phone', () => {
   });
 
   test('expands an Entry when its chevron is tapped and does not expand it when its Title, memo or empty space is tapped at 390px', { tag: '@webkit' }, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const posted = await openWith(page, ENTRY_LOG, PHONE);
     const entry = ENTRY_LOG.entry(page, posted.several);
 
