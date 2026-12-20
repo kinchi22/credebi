@@ -158,6 +158,49 @@ export const entryLines = pgTable(
   ],
 );
 
+export const entryTemplates = pgTable(
+  'entry_templates',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    memo: text('memo').notNull(),
+    position: integer('position').notNull(),
+  },
+  (table) => [
+    unique('entry_templates_id_user_id_unique').on(table.id, table.userId),
+    uniqueIndex('entry_templates_user_id_title_idx').on(table.userId, sql`lower(${table.title})`),
+  ],
+);
+
+export const entryTemplateLines = pgTable(
+  'entry_template_lines',
+  {
+    templateId: uuid('template_id').notNull(),
+    lineNumber: smallint('line_number').notNull(),
+    userId: uuid('user_id').notNull(),
+    side: text('side').notNull(),
+    amount: bigint('amount', { mode: 'number' }),
+    accountId: uuid('account_id'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.templateId, table.lineNumber] }),
+    index('entry_template_lines_account_id_idx').on(table.accountId),
+    foreignKey({
+      name: 'entry_template_lines_template_fk',
+      columns: [table.templateId, table.userId],
+      foreignColumns: [entryTemplates.id, entryTemplates.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entry_template_lines_account_fk',
+      columns: [table.accountId, table.userId],
+      foreignColumns: [accounts.id, accounts.userId],
+    }),
+  ],
+);
+
 export const userSettings = pgTable('user_settings', {
   userId: uuid('user_id')
     .primaryKey()
@@ -278,6 +321,8 @@ export const schema = {
   accountGroups,
   accounts,
   entryLines,
+  entryTemplates,
+  entryTemplateLines,
   userSettings,
   userChartViews,
   connections,
