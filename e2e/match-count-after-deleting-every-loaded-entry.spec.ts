@@ -1,13 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { memosFrom } from './bulk-entries';
+import { bulkMemo, memosFrom } from './bulk-entries';
 import { clickEmptySpace } from './entry-density';
 import { ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT } from './entry-surfaces';
-import { expectMatchCount } from './match-count';
-import {
-  abortServerActionsBeyondDeletion,
-  holdServerActionsAfterTheNext,
-  recordServerActionIds,
-} from './routes';
+import { expectCountWhenFirstShown, expectMatchCount, watchCountWhenFirstShown } from './match-count';
+import { abortServerActionsBeyondDeletion, recordServerActionIds } from './routes';
 import { confirmBulkDelete, selectAll } from './select-entries';
 
 const REMAINING = 70;
@@ -51,13 +47,11 @@ for (const surface of [ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT]) {
       await expect(surface.showMore(page)).toHaveAccessibleName(/try again/i);
       await expect.poll(failing.settled).toBe(true);
       failing.release();
-      const held = await holdServerActionsAfterTheNext(page, surface.path);
+      await watchCountWhenFirstShown(page, bulkMemo(NEWEST_REMAINING));
       await surface.showMore(page).click();
 
-      await surface.expectShown(page, nextEntries);
-      await expectMatchCount(page, `${String(REMAINING)} entries`);
-      await expect(surface.shown(page)).toHaveCount(surface.pageSize);
-      held.release();
+      await expectCountWhenFirstShown(page, `${String(REMAINING)} entries`, surface.pageSize);
+      await surface.expectShown(page, memosFrom(NEWEST_REMAINING, 0));
     });
   });
 }
