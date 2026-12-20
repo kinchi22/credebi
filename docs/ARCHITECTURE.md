@@ -364,6 +364,15 @@ same way.
   `chartOfRequest` and `titlesOfRequest` do in
   `apps/web/server/signed-in-read-request.ts`, so splitting a page into
   boundaries adds no database reads.
+- **Held until hydrated.** A form that would lose what a User types before
+  hydration, because React puts back the value it holds, is held whole until
+  then: `HeldUntilHydrated` marks its content `inert` in the server's HTML and
+  drops that, and its loading indicator, once the browser has hydrated it. The
+  indicator's 300ms delay is CSS, so it works before any JavaScript runs. The
+  entry form and the Entry search form are held. A form that keeps its text,
+  as the Contact page's does, and one whose only typed fields are dates, as the
+  report forms are, are not. If the JavaScript never loads, a held form stays
+  held.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
   streaming happens inside the one request the navigation already makes. The

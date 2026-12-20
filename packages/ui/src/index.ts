@@ -23,6 +23,7 @@ export {
   ArchiveBoxIcon,
   HelpIcon,
   ListIcon,
+  LoaderIcon,
   MenuIcon,
   PencilIcon,
   PieIcon,

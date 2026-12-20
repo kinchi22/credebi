@@ -151,6 +151,21 @@
   animation: chart-dot-pop 220ms ease-out;
 }
 
+@keyframes loading-indicator-appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+.loading-indicator {
+  border-radius: inherit;
+  visibility: hidden;
+  animation: loading-indicator-appear 1ms 300ms forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chart-active-dot {
     animation: none;

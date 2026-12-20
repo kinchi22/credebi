@@ -38,6 +38,7 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
@@ -428,15 +429,17 @@ export function EntryFormShell({
       ref={form}
       aria-labelledby={variant.labelledBy ?? `${id}-title`}
       onSubmit={submit}
-      className={`${ENTRY_FORM_FRAME} ${variant.frame}`}
+      className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
-      <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
+      <HeldUntilHydrated>
+        <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
-      <FormLock value={pending}>
-        <Fragment key={resetKey}>
-          {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
-        </Fragment>
-      </FormLock>
+        <FormLock value={pending}>
+          <Fragment key={resetKey}>
+            {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
+          </Fragment>
+        </FormLock>
+      </HeldUntilHydrated>
     </form>
   );
 }
