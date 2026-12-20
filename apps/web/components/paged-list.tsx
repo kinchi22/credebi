@@ -50,6 +50,29 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     shownRef.current = entries;
   }, [entries]);
 
+  const answer = useCallback(
+    async (through: Item): Promise<PagedLoad<Item>> => {
+      const settle = async (read: () => Promise<PagedLoad<Item>>): Promise<PagedLoad<Item>> => {
+        try {
+          return await read();
+        } catch {
+          return { outcome: 'failed' };
+        }
+      };
+      const firstRead = await settle(() => reread(cursorOf(through)));
+      if (
+        current.current !== first ||
+        firstRead.outcome === 'failed' ||
+        firstRead.entries.length > 0 ||
+        firstRead.end !== 'more'
+      ) {
+        return firstRead;
+      }
+      return settle(() => loadMore(cursorOf(through), 0));
+    },
+    [first, reread, loadMore, cursorOf],
+  );
+
   const reload = useCallback(async (): Promise<void> => {
     const through = shownRef.current.at(-1);
     if (through === undefined) {
@@ -63,12 +86,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     inFlight.current = true;
     setPhase('rereading');
     setAnnouncement('none');
-    let result: PagedLoad<Item>;
-    try {
-      result = await reread(cursorOf(through));
-    } catch {
-      result = { outcome: 'failed' };
-    }
+    const result = await answer(through);
     if (current.current !== first) {
       return;
     }
@@ -80,7 +98,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     setEntries(result.entries);
     setEnd(result.end);
     setPhase('idle');
-  }, [first, firstEnd, reread, cursorOf]);
+  }, [first, firstEnd, answer]);
 
   useEffect(() => {
     current.current = first;

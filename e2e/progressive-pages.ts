@@ -12,7 +12,8 @@ import {
 } from './assets-and-liabilities-trend';
 import { shownDay } from './day-input';
 import { entries, entryForm, entryOn, entrySearchForm, listedEntry, postEntries } from './entries';
-import { fromField, resultFor, results, search, toField } from './entry-search';
+import { ENTRY_LOG, ENTRY_SEARCH } from './entry-surfaces';
+import { fromField, resultFor, search, toField } from './entry-search';
 import { expectPeriod, periodForm, showStatement, statementTable } from './income-statement';
 import { languageChoices } from './language';
 import {
@@ -140,7 +141,7 @@ const ENTRIES_PAGE: PageView = {
       id: 'entries.list',
       content: (page, seeded) => listedEntry(page, seeded.memoB),
       controls: (page) => entries(page).getByRole('button', { name: 'Edit', exact: true }).first(),
-      empty: (page) => page.getByText('No entries yet.', { exact: true }),
+      empty: ENTRY_LOG.empty,
     },
   ],
 };
@@ -240,7 +241,7 @@ const TREND_PAGE: ReportPageView = {
 const ENTRY_SEARCH_RESULTS: SectionView = {
   id: 'entry-search.results',
   content: (page, seeded) => resultFor(page, seeded.memoB),
-  empty: (page) => results(page).getByText('Nothing matched what you asked for.', { exact: true }),
+  empty: ENTRY_SEARCH.empty,
 };
 
 const ENTRY_SEARCH_PAGE: ReportPageView = {
