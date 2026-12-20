@@ -34,7 +34,7 @@ async function watchForEmptyList(page: Page): Promise<void> {
     window[${JSON.stringify(WATCHED)}] = rows() === 0;
     new MutationObserver(() => {
       if (rows() === 0) window[${JSON.stringify(WATCHED)}] = true;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    }).observe(document.body, { subtree: true, childList: true });
   })()`);
 }
 
@@ -83,12 +83,13 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       await expect(surface.showMore(page)).toHaveCount(0);
     });
 
-    test('keeps the deleted Entries shown with the failure message and Try again when the reread fails, and ends in the next Entries after the retry', async ({ page }) => {
+    test('keeps the deleted Entries shown with the failure message and Try again when the reread fails, and ends in the remaining Entries after the retry', async ({ page }) => {
       test.slow();
       const called = recordServerActionIds(page);
       await surface.openBulk(page, surface.pageSize + REMAINING);
       await selectLoaded(page);
       const failing = await abortServerActionsBeyondDeletion(page, surface.path, called());
+      await watchForEmptyList(page);
 
       await confirmBulkDelete(page, surface.pageSize);
 
@@ -100,8 +101,10 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       failing.release();
       await surface.showMore(page).click();
 
-      await surface.expectShown(page, firstRemaining);
-      await expect(surface.showMore(page)).toHaveAccessibleName(/show more/i);
+      await surface.expectShown(page, memosFrom(NEWEST_REMAINING, 0));
+      await expect(surface.showMore(page)).toHaveCount(0);
+      await expect(surface.empty(page)).toHaveCount(0);
+      await expectListNeverEmpty(page);
     });
   });
 }
