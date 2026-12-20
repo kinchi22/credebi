@@ -86,7 +86,9 @@ export function EntrySearchSkeleton(): ReactNode {
       message={t('sectionState.loading', { section: t('entrySearch.results') })}
       className={RESULTS_FRAME}
     >
-      <SkeletonLine className="w-16" />
+      <div className="flex h-5 items-center">
+        <SkeletonLine className="w-16" />
+      </div>
       <EntryRowsSkeleton />
     </SkeletonSection>
   );

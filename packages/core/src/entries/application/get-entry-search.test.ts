@@ -337,6 +337,19 @@ describe('createGetEntrySearch', () => {
       expect(page.ok && page.value.matchCount).toBe(30);
     });
 
+    it('runs no count query on a reread that already holds every match', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 30);
+
+      const page = await createGetEntrySearch({ entries: { ...entries, countMatches: uncountable.countMatches }, accounts })(
+        { userId: ADA },
+        NO_CRITERIA,
+        { through: cursorOf(newestFirst[29]) },
+      );
+
+      expect(page.ok && page.value.matchCount).toBe(30);
+    });
+
     it('answers none when continuing to a further Search page, and asks for no count', async () => {
       const { entries } = inMemoryEntries();
       const newestFirst = await saveMany(entries, 120);
