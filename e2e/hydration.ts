@@ -9,6 +9,8 @@ export const FRAME_MS = 17;
 
 export const FRAMES_OF_SLACK = 2;
 
+export const INDICATOR_LATEST_MS = 3000;
+
 export const HELD_MESSAGE: Readonly<Record<Language, string>> = {
   en: 'Loading\u2026',
   ko: '\uBD88\uB7EC\uC624\uB294 \uC911\u2026',
@@ -19,14 +21,17 @@ export type HeldScripts = { readonly release: () => Promise<void> };
 
 export async function holdScripts(page: Page): Promise<HeldScripts> {
   const heldRoutes: Route[] = [];
-  const keep = (route: Route): void => {
-    heldRoutes.push(route);
+  let released = false;
+  const keep = async (route: Route): Promise<void> => {
+    if (released) await route.continue();
+    else heldRoutes.push(route);
   };
   await page.route(SCRIPTS, keep);
   return {
     release: async () => {
-      await page.unroute(SCRIPTS, keep);
+      released = true;
       await Promise.all(heldRoutes.splice(0).map((route) => route.continue()));
+      await page.unroute(SCRIPTS, keep);
     },
   };
 }
@@ -87,3 +92,14 @@ export const statusesInsideInert = (page: Page, language: Language = 'en'): Prom
   page.evaluate<number>(`[...document.querySelectorAll('[role="status"], output')]
     .filter((each) => (each.textContent ?? '').includes(${JSON.stringify(HELD_MESSAGE[language])}))
     .filter((each) => each.closest('[inert]') !== null).length`);
+
+export const indicatorShowing = (page: Page): Promise<boolean> =>
+  page.evaluate<boolean>(`(() => {
+    const indicator = document.querySelector('[data-testid="loading-indicator"]');
+    return (
+      indicator !== null &&
+      indicator.getClientRects().length > 0 &&
+      indicator.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      Number(getComputedStyle(indicator).opacity) > 0
+    );
+  })()`);
