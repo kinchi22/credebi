@@ -269,7 +269,7 @@ a palette colour.
 | `ink-raised`  | `#133F3C` | a raised dark surface, the active Sidebar item |
 | `ink-mid`     | `#103735` | a Sidebar item under the pointer           |
 | `mist`        | `#F2F8F5` | the page ground                            |
-| `mist-pale`   | `#F6FAF8` | an Entry under the pointer                 |
+| `mist-pale`   | `#F6FAF8` | an Entry, and a row of the Accounts section, under the pointer |
 | `frost`       | `#EAF7F2` | text on ink                                |
 | `white`       | `#FFFFFF` | panels                                     |
 | `slate`       | `#4A6461` | muted text                                 |
@@ -319,7 +319,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `ground-dark`        | `ink`       | the Sidebar's ground, the Landing page's header and hero, and the Selection sheet |
 | `ground-dark-raised` | `ink-raised` | the active Sidebar item              |
 | `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
-| `surface-hover`      | `mist-pale`  | an Entry in the Entries list, and a Title suggestion, under the pointer or reached by the arrow keys |
+| `surface-hover`      | `mist-pale`  | an Entry in the Entries list, a Title suggestion, and a row of the Accounts section, under the pointer or reached by the arrow keys or focus |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
 | `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
@@ -400,7 +400,7 @@ unit test checks every one:
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
   `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1); `rust`, the danger outline button's edge, on `white` (5.71:1);
-  `mint-deep` on `mist-pale`, the `focus` ring on an Entry under the pointer
+  `mint-deep` on `mist-pale`, the `focus` ring on an Entry, or a row of the Accounts section, under the pointer
   (5.04:1), and on `mint-pale`, a chosen chip's `accent-text` edge on its fill
   (4.55:1), and on `mint-wash` and `mint-wash-hover`, the `focus` ring on a
   selected Entry and on one under the pointer (4.85:1 and 4.76:1).
@@ -415,7 +415,7 @@ unit test checks every one:
 
 `ink-mid` is `ink-raised` mixed 60% into `ink`, so a Sidebar item under the
 pointer reads between the idle ground and the active item. `mist-pale` is
-`mist` mixed 70% into `white`, so an Entry under the pointer reads between a
+`mist` mixed 70% into `white`, so an Entry or a row of the Accounts section under the pointer reads between a
 panel and the page ground; `mint-pale` is `mint` mixed 12% into `mist`, the
 ground a chip sits on in the Account picker; `mint-wash` and
 `mint-wash-hover` are `mint` mixed 12% and 15% into `white`, the ground of a
@@ -788,8 +788,21 @@ icon and name, then at the Band's right `+ Account` and `+ Group`, text
 buttons in `accent-text-hover`, since `accent-text` on a type tint falls
 short of 4.5:1, underlined under the pointer, named `Add account` and
 `Add group`. Every row starts with its grip and ends with `Edit` and then
-`Delete`, drawn as the Entry row actions are, at the row's right edge; an
-Account group's row has, right beside its name and centred on it, a bare icon
+`Delete`, drawn as the Entry row actions are, at the row's right edge. From
+`wide` up, where the primary input can hover and is a fine pointer, a row
+shows `Edit` and `Delete` and is tinted `surface-hover` only while the pointer
+is on it or keyboard focus (`:focus-visible`) is in it, and otherwise they are
+drawn at zero opacity: they keep their place, tab order and accessible names, and
+revealing or hiding moves and resizes nothing. A row is an Account's row, or a
+group's heading without the Accounts under it, so pointing at one reveals
+neither the other's buttons. The tint has the `control` radius, runs from the
+grip to `Delete` and reaches 4px past the content at each side without moving
+it; an Account's tree connector is outside it and outside the area that
+reveals. A focused row and a different row under the pointer are both
+revealed. There is no transition. Below `wide`, and where the primary input
+is touch or cannot hover, `Edit` and `Delete` of every row are always shown and
+no row is tinted. The grip, a group's add button and an ended Account's
+archive-box button are always shown. An Account group's row has, right beside its name and centred on it, a bare icon
 button drawn as `Edit` is, always shown, holding the plus icon and named
 `Add account to <group>` in the Language shown, which opens `Add account` for
 the group's Account type with that group chosen, and is disabled while a move
@@ -841,12 +854,14 @@ before the group. A 24px drop zone after each Account type's list, not a
 row, takes an Account last at the top level. While the pointer is over no
 row, heading or drop zone of the dragged row's own Account type, nothing
 marks a landing place, nothing is announced as one, and a drop does nothing.
-A drop does not animate.
+A drop does not animate. While a row is dragged, the pointer reveals and
+tints no row; keyboard focus still does.
 Screen readers hear where it would land each time that changes: into a
 group, before a row, or last in an Account type. From the drop until the
 move is saved or refused, the section holds still: its rows, bands and
 `Show ended accounts` are at 60% opacity, every button, grip and the toggle
-is disabled, nothing can be dragged, and the section is `aria-busy`.
+is disabled, nothing can be dragged, and the section is `aria-busy`. Pointing
+at a row still reveals it then, its buttons disabled and drawn at that 60%.
 
 ### Connections section
 

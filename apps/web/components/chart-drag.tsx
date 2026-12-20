@@ -88,6 +88,28 @@ const ListIds = createContext<readonly string[]>([]);
 
 const Held = createContext(false);
 
+const Moving = createContext(false);
+
+const ROW_FRAME = 'group/row -mx-1 rounded-control px-1';
+
+const TINT_BY_FOCUS = 'reveal:has-[:focus-visible]:bg-surface-hover';
+
+const TINT_BY_POINTER = 'reveal:hover:bg-surface-hover';
+
+const ACTIONS_HIDDEN = 'reveal:opacity-0';
+
+const ACTIONS_BY_FOCUS = 'reveal:group-has-[:focus-visible]/row:opacity-100';
+
+const ACTIONS_BY_POINTER = 'reveal:group-hover/row:opacity-100';
+
+export function useRowReveal(): { readonly frame: string; readonly actions: string } {
+  const moving = useContext(Moving);
+  return {
+    frame: `${ROW_FRAME} ${TINT_BY_FOCUS} ${moving ? '' : TINT_BY_POINTER}`,
+    actions: `${ACTIONS_HIDDEN} ${ACTIONS_BY_FOCUS} ${moving ? '' : ACTIONS_BY_POINTER}`,
+  };
+}
+
 const LINE = 'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:-translate-y-1/2 before:rounded-control before:bg-accent';
 
 const LINE_AT_END = 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-control after:bg-accent';
@@ -221,7 +243,9 @@ export function ChartDrag({
     >
       <ChartRows.Provider value={rows}>
         <ShownLanding.Provider value={landing}>
-          <Held.Provider value={held}>{children}</Held.Provider>
+          <Held.Provider value={held}>
+            <Moving.Provider value={moving !== undefined}>{children}</Moving.Provider>
+          </Held.Provider>
         </ShownLanding.Provider>
       </ChartRows.Provider>
       {hydrated ? createPortal(overlay, document.body) : null}
@@ -286,8 +310,10 @@ export function GroupHeading({
     data: { target: { on: 'heading', accountType, groupId } } satisfies TargetData,
   });
 
+  const { frame } = useRowReveal();
+
   return (
-    <div ref={setNodeRef} className="flex items-center gap-2 py-1.5">
+    <div ref={setNodeRef} className={`flex items-center gap-2 py-1.5 ${frame}`}>
       {children}
     </div>
   );
