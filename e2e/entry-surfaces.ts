@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { entries, type Heading, listedHeading } from './entries';
-import { loadNext, LOG_PAGE, openLogWith, shownEntries } from './entry-log-pages';
+import { loadNext, LOG_PAGE, openLogWith, showMoreControl, shownEntries } from './entry-log-pages';
 import { resultFor, results, search } from './entry-search';
-import { loadNextResults, openSearchWith, SEARCH_PAGE_SIZE, shownResults } from './entry-search-pages';
+import { loadNextResults, openSearchWith, SEARCH_PAGE_SIZE, showMoreResults, shownResults } from './entry-search-pages';
 import { ENTRIES_URL, ENTRY_SEARCH_PATH } from './routes';
 
 export type Surface = {
@@ -11,6 +11,7 @@ export type Surface = {
   readonly openBulk: (page: Page, count: number) => Promise<void>;
   readonly entry: (page: Page, heading: Heading) => Locator;
   readonly shown: (page: Page) => Locator;
+  readonly showMore: (page: Page) => Locator;
   readonly loadNext: (page: Page, alreadyShown: number, expected: number) => Promise<void>;
   readonly url: RegExp;
   readonly path: string;
@@ -26,6 +27,7 @@ export const ENTRY_LOG: Surface = {
   openBulk: openLogWith,
   entry: listedHeading,
   shown: shownEntries,
+  showMore: showMoreControl,
   loadNext,
   url: ENTRIES_URL,
   path: '/entries',
@@ -42,6 +44,7 @@ export const ENTRY_SEARCH: Surface = {
   openBulk: (page, count) => openSearchWith(page, count),
   entry: (page, heading) => resultFor(page, heading.memo),
   shown: shownResults,
+  showMore: showMoreResults,
   loadNext: loadNextResults,
   url: /\/entries\/search/,
   path: ENTRY_SEARCH_PATH,
