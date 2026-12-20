@@ -28,7 +28,7 @@ import {
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
 import { PHONE } from './viewport';
-import { tabOf } from './tabs';
+import { selectTab } from './tabs';
 
 const SIDE_ORDER: Readonly<Record<Side, readonly AccountType[]>> = {
   Debit: ['Assets', 'Liabilities', 'Equity', 'Expenses', 'Revenue'],
@@ -156,7 +156,7 @@ for (const { mode, role, pickers, openSheet, chooseEach, chooseEachOnSheet } of 
     const sheet = await openSheet(form, 'Debit');
 
     for (const side of SIDES) {
-      await tabOf(sheet, side).click();
+      await selectTab(sheet, side);
       await expectSideOrder(pickers(sheet, side), side, role);
     }
   });

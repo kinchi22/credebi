@@ -13,7 +13,7 @@ import { balanceDirection } from '@repo/core/accounts';
 import { ChevronIcon, SearchIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { GuardedLink } from './guarded-link';
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { SETTINGS_PATH } from '../server/return-path';
 import { BOTTOM_SHEET, CONTROL, PRIMARY_BUTTON, SEARCH_ON_STRIP } from './control-classes';
 import { useFormLocked } from './use-form-lock';
@@ -30,7 +30,7 @@ import {
   type Run,
 } from './chart-tree';
 import { CloseButton } from './close-button';
-import { SheetBar, SheetPanels, SheetTabs } from './sheet';
+import { SheetBar, SheetPanels, SheetTabs, useSheetTabs } from './sheet';
 import { SIDES } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { SIDE_ORDER } from './side-order';
@@ -538,8 +538,7 @@ function AccountColumns({
   const [shown, setShown] = useState<Side>('debit');
   const [query, setQuery] = useState('');
   const matches = nameContains(query);
-  const tabId = (side: Side): string => `${id}-${side}-tab`;
-  const panelId = (side: Side): string => `${id}-${side}-panel`;
+  const tabs = useSheetTabs({ tabs: SIDES, shown, onShow: setShown, idBase: id });
   const hasAccount = (side: Side): boolean =>
     accountsIn(chart).some((account) => isChosen(side, account.id));
 
@@ -566,29 +565,20 @@ function AccountColumns({
       </div>
       <div className="split:hidden">
         <SheetTabs
-          tabs={SIDES}
-          shown={shown}
-          onShow={setShown}
-          tabId={tabId}
-          panelId={panelId}
+          {...tabs.strip}
           label={(side) => t(`sides.${side}`)}
           shownTone={sideTone}
         />
       </div>
       <SheetPanels
-        tabs={SIDES}
-        shown={shown}
-        onShow={setShown}
-        tabId={tabId}
+        {...tabs.area}
         className="grid split:grid-cols-2"
       >
         {SIDES.map((side, index) => (
           <div
             key={side}
-            id={panelId(side)}
-            role="tabpanel"
-            aria-labelledby={tabId(side)}
-            className={`min-w-0 ${shown === side ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
+            {...tabs.panel(side)}
+            className={`min-w-0 ${tabs.visible(side) ? 'block' : 'hidden'} split:block ${index > 0 ? 'split:border-l split:border-border' : ''}`}
           >
             <SideChoices
               side={side}
@@ -613,6 +603,45 @@ function AccountColumns({
   );
 }
 
+type SideScroll = {
+  readonly panelRef: (side: Side) => (element: HTMLDivElement | null) => void;
+  readonly onScroll: (side: Side) => (event: UIEvent<HTMLDivElement>) => void;
+};
+
+const AT_TOP: Record<Side, number> = { debit: 0, credit: 0 };
+
+function useSideScroll(sheet: AccountSheet, revealed: Side | undefined): SideScroll {
+  const panels = useRef<Record<Side, HTMLDivElement | null>>({ debit: null, credit: null });
+  const scrollTops = useRef<Record<Side, number>>({ ...AT_TOP });
+
+  useLayoutEffect(() => {
+    if (!sheet.open) {
+      scrollTops.current = { ...AT_TOP };
+      return;
+    }
+    for (const side of SIDES) {
+      const panel = panels.current[side];
+      if (panel !== null) {
+        const display = panel.style.display;
+        panel.style.display = 'block';
+        panel.scrollTop = scrollTops.current[side];
+        panel.style.display = display;
+      }
+    }
+  }, [sheet.open, sheet.side, revealed]);
+
+  return {
+    panelRef: (side) => (element) => {
+      panels.current[side] = element;
+    },
+    onScroll: (side) => (event) => {
+      if (sheet.open && sheet.side === side) {
+        scrollTops.current[side] = event.currentTarget.scrollTop;
+      }
+    },
+  };
+}
+
 function AccountSheetDialog({
   chart,
   multiple = false,
@@ -622,10 +651,10 @@ function AccountSheetDialog({
   sheet,
 }: AccountPickerProps): ReactNode {
   const t = useTranslations();
-  const tabId = (side: Side): string => `${sheet.id}-${side}-tab`;
-  const panelId = (side: Side): string => `${sheet.id}-${side}-panel`;
+  const tabs = useSheetTabs({ tabs: SIDES, shown: sheet.side, onShow: sheet.setSide, idBase: sheet.id });
   const titleId = `${sheet.id}-title`;
   const matches = nameContains(sheet.query);
+  const scroll = useSideScroll(sheet, tabs.revealed);
   const hasAccount = (side: Side): boolean =>
     accountsIn(chart).some((account) => isChosen(side, account.id));
 
@@ -661,46 +690,41 @@ function AccountSheetDialog({
           )}
         </SheetBar>
         <SheetTabs
-          tabs={SIDES}
-          shown={sheet.side}
-          onShow={sheet.setSide}
-          tabId={tabId}
-          panelId={panelId}
+          {...tabs.strip}
           label={(side) => t(`sides.${side}`)}
         />
         <div className="shrink-0 border-b border-border bg-surface px-4 py-3">
           <FindAnAccount query={sheet.query} setQuery={sheet.setQuery} className={CONTROL} />
         </div>
         <SheetPanels
-          tabs={SIDES}
-          shown={sheet.side}
-          onShow={sheet.setSide}
-          tabId={tabId}
-          className={`min-h-0 grow overflow-y-auto ${typeClasses['body-dense']}`}
+          {...tabs.area}
+          className={`flex min-h-0 grow flex-col ${typeClasses['body-dense']}`}
         >
           {SIDES.map((side) => (
             <div
               key={side}
-              id={panelId(side)}
-              role="tabpanel"
-              aria-labelledby={tabId(side)}
-              className={sheet.side === side ? 'block' : 'hidden'}
+              ref={scroll.panelRef(side)}
+              {...tabs.panel(side)}
+              onScroll={scroll.onScroll(side)}
+              className={`min-h-0 overflow-y-auto ${tabs.visible(side) ? '' : 'hidden'}`}
             >
-              <SideChoices
-                side={side}
-                chart={chart}
-                control={multiple ? PICK_MANY : PICK_ONE}
-                matches={matches}
-                suggested={suggestedFor(sheet.query, suggested)[side]}
-                look={SHEET_LOOK}
-                isChosen={(account) => isChosen(side, account)}
-                onPick={(account, chosen) => {
-                  pick(side, account, chosen);
-                }}
-                onInvalid={() => {
-                  sheet.openOn(side, null);
-                }}
-              />
+              <div className="min-h-full touch-pan-y">
+                <SideChoices
+                  side={side}
+                  chart={chart}
+                  control={multiple ? PICK_MANY : PICK_ONE}
+                  matches={matches}
+                  suggested={suggestedFor(sheet.query, suggested)[side]}
+                  look={SHEET_LOOK}
+                  isChosen={(account) => isChosen(side, account)}
+                  onPick={(account, chosen) => {
+                    pick(side, account, chosen);
+                  }}
+                  onInvalid={() => {
+                    sheet.openOn(side, null);
+                  }}
+                />
+              </div>
             </div>
           ))}
           <NoMatch query={sheet.query} chart={chart} matches={matches} />
