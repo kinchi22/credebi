@@ -114,6 +114,15 @@ describe('the global stylesheet', () => {
     );
   });
 
+  it('keeps the loading indicator hidden until 300ms have passed, by the stylesheet alone, and rounds it as the form it covers', () => {
+    expect(ruleFor('.loading-indicator')).toEqual({
+      // eslint-disable-next-line repo/no-raw-color -- a CSS property name, not a class
+      'border-radius': 'inherit',
+      visibility: 'hidden',
+      animation: 'loading-indicator-appear 1ms 300ms forwards',
+    });
+  });
+
   it('anchors every Entry and line snapshot of the Entry expansion at its top left, never stretched', () => {
     for (const snapshot of [
       '::view-transition-old(.entry-expansion)',

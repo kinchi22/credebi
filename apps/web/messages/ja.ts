@@ -551,6 +551,9 @@ export const ja = {
     close: '閉じる',
     invalid: '月をYYYYMMの形式で入力してください',
   },
+  heldForm: {
+    loading: '読み込み中…',
+  },
   entryForm: {
     title: '仕訳入力',
     date: '日付',

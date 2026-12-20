@@ -223,7 +223,7 @@ module, the stylesheet and here, in one pull request.
 Motion is not among those values, and the tokens module holds none of it. Each
 motion's timing lives in the code that runs it: the Top bar's in Tailwind's
 duration and easing utilities, the Line chart's dot pop's in the stylesheet's
-rule for it, the sheet tabs' slide's in the shared sheet tabs component that
+rule for it, the Loading indicator's delay in the stylesheet and its turn in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
 `--entry-expansion-duration` and `--entry-expansion-easing` on `:root`, and a
@@ -1773,9 +1773,9 @@ anything else in the Top bar, shows it at once. It hides and shows by sliding
 vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
 slide and finger-following drag of both panels, the Entry expansion in the Entries list, the Landing page's opening
-Entry and the Line chart's dot pop are the design's only motion. The Entry
+Entry, the Line chart's dot pop and the Loading indicator's turn are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing; the Top
-bar, the sheet tabs' slide of both panels and the dot pop each state their own. Focus starts
+bar, the sheet tabs' slide of both panels, the dot pop and the Loading indicator's turn each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.
 
@@ -1831,6 +1831,19 @@ name line, an amount line and a Share line, 40px wide, after them. It does not m
 nothing to the motion list and has no reduced-motion variant. The section
 carries `aria-busy` and holds one visually hidden `role="status"` message
 naming what is loading; every block is hidden from assistive technology.
+
+### Loading indicator
+
+What a form shows while it is held until hydrated, so that nothing typed is
+lost. The form stays visible under a translucent `surface` layer that covers
+all of it, with one 24px icon, an open ring in `text`, turning in the centre.
+The layer appears 300ms after the form is shown and not before, so an ordinary
+visit shows nothing; the delay is the stylesheet's alone, since it must run
+before any JavaScript. The icon turns once a second, linearly, and under
+`prefers-reduced-motion: reduce` it stays still and visible. The layer is
+hidden from assistive technology and the form holds one visually hidden
+`role="status"` message, `Loading…`, outside the inert content. Once the form
+has hydrated, both go.
 
 ### Section error
 

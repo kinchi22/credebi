@@ -33,6 +33,14 @@ export function SignOutIcon(): ReactNode {
   );
 }
 
+export function LoaderIcon(): ReactNode {
+  return (
+    <StrokeIcon size={24}>
+      <path d="M12 3a9 9 0 1 0 9 9" />
+    </StrokeIcon>
+  );
+}
+
 export function CalendarIcon(): ReactNode {
   return (
     <StrokeIcon size={20}>

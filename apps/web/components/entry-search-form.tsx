@@ -14,6 +14,7 @@ import { useId, type ReactNode } from 'react';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { useBrowserToday } from './use-browser-today';
 import { CONTROL, FIELD, PRIMARY_BUTTON } from './control-classes';
+import { HeldUntilHydrated } from './held-until-hydrated';
 import { RangeFields } from './range-fields';
 import { AccountCombobox } from './account-combobox';
 import { TitleCombobox } from './title-combobox';
@@ -39,55 +40,57 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
       aria-labelledby={`${id}-title`}
       action={ENTRY_SEARCH_PATH}
       method="get"
-      className={`flex flex-wrap items-end gap-3 ${PANEL}`}
+      className={`relative flex flex-wrap items-end gap-3 ${PANEL}`}
     >
-      <h2
-        id={`${id}-title`}
-        className={`w-full ${PANEL_TITLE}`}
-      >
-        {t('entrySearch.title')}
-      </h2>
+      <HeldUntilHydrated>
+        <h2
+          id={`${id}-title`}
+          className={`w-full ${PANEL_TITLE}`}
+        >
+          {t('entrySearch.title')}
+        </h2>
 
-      <RangeFields granularity="day" names={SEARCH_CRITERIA_FIELDS} from={criteria.from} to={criteria.to} today={today}>
-        <AccountCombobox
-          id={`${id}-account`}
-          name={SEARCH_CRITERIA_FIELDS.account}
-          label={t('entrySearch.account')}
-          accounts={accounts}
-          defaultValue={criteria.account}
-        />
-
-        <div className={TEXT_GROUP}>
-          <TitleCombobox
-            id={`${id}-title-criterion`}
-            name={SEARCH_CRITERIA_FIELDS.title}
-            label={t('entrySearch.entryTitle')}
-            defaultValue={criteria.title}
-            titles={titles.map(({ title }) => title)}
-            dense={false}
-            className={TEXT_FIELD}
-            inputClassName={TEXT_CONTROL}
+        <RangeFields granularity="day" names={SEARCH_CRITERIA_FIELDS} from={criteria.from} to={criteria.to} today={today}>
+          <AccountCombobox
+            id={`${id}-account`}
+            name={SEARCH_CRITERIA_FIELDS.account}
+            label={t('entrySearch.account')}
+            accounts={accounts}
+            defaultValue={criteria.account}
           />
 
-          <div className={`${FIELD} ${TEXT_FIELD}`}>
-            <label htmlFor={`${id}-memo`}>{t('entrySearch.memo')}</label>
-            <input
-              id={`${id}-memo`}
-              name={SEARCH_CRITERIA_FIELDS.memo}
-              type="text"
-              defaultValue={criteria.memo ?? ''}
-              className={`${CONTROL} ${TEXT_CONTROL}`}
+          <div className={TEXT_GROUP}>
+            <TitleCombobox
+              id={`${id}-title-criterion`}
+              name={SEARCH_CRITERIA_FIELDS.title}
+              label={t('entrySearch.entryTitle')}
+              defaultValue={criteria.title}
+              titles={titles.map(({ title }) => title)}
+              dense={false}
+              className={TEXT_FIELD}
+              inputClassName={TEXT_CONTROL}
             />
-          </div>
 
-          <button
-            type="submit"
-            className={PRIMARY_BUTTON}
-          >
-            {t('entrySearch.submit')}
-          </button>
-        </div>
-      </RangeFields>
+            <div className={`${FIELD} ${TEXT_FIELD}`}>
+              <label htmlFor={`${id}-memo`}>{t('entrySearch.memo')}</label>
+              <input
+                id={`${id}-memo`}
+                name={SEARCH_CRITERIA_FIELDS.memo}
+                type="text"
+                defaultValue={criteria.memo ?? ''}
+                className={`${CONTROL} ${TEXT_CONTROL}`}
+              />
+            </div>
+
+            <button
+              type="submit"
+              className={PRIMARY_BUTTON}
+            >
+              {t('entrySearch.submit')}
+            </button>
+          </div>
+        </RangeFields>
+      </HeldUntilHydrated>
     </form>
   );
 }
