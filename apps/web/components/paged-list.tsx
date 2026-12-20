@@ -72,15 +72,31 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     if (current.current !== first) {
       return;
     }
-    inFlight.current = false;
     if (result.outcome === 'failed') {
+      inFlight.current = false;
       setPhase('rereadFailed');
       return;
     }
+    if (result.entries.length === 0 && result.end === 'more') {
+      try {
+        result = await loadMore(cursorOf(through), 0);
+      } catch {
+        result = { outcome: 'failed' };
+      }
+      if (current.current !== first) {
+        return;
+      }
+      if (result.outcome === 'failed') {
+        inFlight.current = false;
+        setPhase('rereadFailed');
+        return;
+      }
+    }
+    inFlight.current = false;
     setEntries(result.entries);
     setEnd(result.end);
     setPhase('idle');
-  }, [first, firstEnd, reread, cursorOf]);
+  }, [first, firstEnd, reread, loadMore, cursorOf]);
 
   useEffect(() => {
     current.current = first;
