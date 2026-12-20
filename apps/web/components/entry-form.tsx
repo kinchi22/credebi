@@ -38,6 +38,8 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { hasOneLinePerSide } from './entry-lines';
+import { PrototypeEntryTemplates } from './prototype-entry-templates';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
@@ -83,7 +85,7 @@ export type SubmitButton = (
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void,
 ) => ReactNode;
 
-type EntryFormShellProps = Omit<EntryFormProps, 'chart'> & {
+type EntryFormShellProps = EntryFormProps & {
   readonly mode: EntryFormMode;
   readonly children: (parts: EntryFormParts) => ReactNode;
 };
@@ -270,6 +272,7 @@ function useUntilReset<Value>(
 
 export function EntryFormShell({
   action,
+  chart,
   titles,
   editing,
   mode,
@@ -295,7 +298,10 @@ export function EntryFormShell({
   const id = useId();
   const today = useBrowserToday();
 
-  const variant = variantFor(t, mode, editing, today, keptDay);
+  const [picked, setPicked] = useUntilReset<{ readonly entry: PostedEntry; readonly turn: number } | undefined>(resetKey, undefined);
+  const [tooManyLines, setTooManyLines] = useUntilReset(resetKey, false);
+  const base = variantFor(t, mode, editing, today, keptDay);
+  const variant = picked === undefined ? base : { ...base, entry: picked.entry };
   const [day, setDay] = useUntilReset(resetKey, variant.entryDate);
   const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
@@ -358,9 +364,30 @@ export function EntryFormShell({
   const heading = (choice: TitleChoice): ReactNode => (
     <>
       {variant.labelledBy === undefined ? (
-        <h2 id={`${id}-title`} className={PANEL_TITLE}>
-          {t('entryForm.title')}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={`${id}-title`} className={PANEL_TITLE}>
+            {t('entryForm.title')}
+          </h2>
+          <PrototypeEntryTemplates
+            chart={chart}
+            titles={titles}
+            onPick={(entry) => {
+              if (mode === 'two-line' && !hasOneLinePerSide(entry)) {
+                setTooManyLines(true);
+                return;
+              }
+              setTooManyLines(false);
+              setTypedTitle(entry.title);
+              setPicked({ entry, turn: (picked?.turn ?? 0) + 1 });
+              setTimeout(() => {
+                const amounts = [...(form.current?.querySelectorAll<HTMLInputElement>('input[name="amount"]') ?? [])];
+                const target = amounts.find((each) => each.value === '');
+                (target ?? form.current?.querySelector<HTMLButtonElement>('button[type="submit"]'))?.focus();
+              }, 50);
+            }}
+          />
+          {tooManyLines ? <p className={`basis-full text-warning ${typeClasses['body-dense']}`}>여러 줄 모드가 필요합니다</p> : null}
+        </div>
       ) : null}
 
       <div className={ENTRY_FORM_HEADING}>
@@ -433,7 +460,7 @@ export function EntryFormShell({
       <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
       <FormLock value={pending}>
-        <Fragment key={resetKey}>
+        <Fragment key={`${String(resetKey)}-${String(picked?.turn ?? 0)}`}>
           {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
         </Fragment>
       </FormLock>

@@ -215,6 +215,7 @@ export function TwoLineEntryForm({ action, chart, titles, editing }: EntryFormPr
   return (
     <EntryFormShell
       action={action}
+      chart={chart}
       titles={titles}
       editing={editing}
       mode={entryFormModeSchema.enum['two-line']}

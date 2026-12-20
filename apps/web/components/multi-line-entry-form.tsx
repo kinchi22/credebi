@@ -363,6 +363,7 @@ export function MultiLineEntryForm({ action, chart, titles, editing }: EntryForm
   return (
     <EntryFormShell
       action={action}
+      chart={chart}
       titles={titles}
       editing={editing}
       mode={entryFormModeSchema.enum['multi-line']}
