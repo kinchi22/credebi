@@ -11,7 +11,7 @@
 once a test of its wiring exists; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-20, PR #1564, which lists `packages/seeder` among what stays
 outside; amended rather than superseded by the owner's choice
-**Amended:** 2026-12-20, PR #1503, which lists all three request shells and what
+**Amended:** 2026-12-20, PR #1572, which lists all three request shells and what
 a spec judges of each; amended rather than superseded by the owner's choice
 
 ## Problem
