@@ -23,7 +23,7 @@ describe('the tools a workflow copies into the runner temporary directory', () =
     expect(workflows.flatMap(({ text }) => copiedTools(text)).length).toBeGreaterThan(0);
     expect(
       workflows.flatMap(({ name, text }) =>
-        missingCopies(text, readRepository).map((module) => `${name} does not copy ${module}`),
+        missingCopies(name, text, readRepository),
       ),
     ).toEqual([]);
   });
@@ -34,15 +34,18 @@ describe('the tools a workflow copies into the runner temporary directory', () =
   });
 
   it('pass when every module reached, directly or through another, is copied too', () => {
-    expect(missingCopies(copyStep('tools/a.ts', 'tools/b.ts', 'tools/c.ts'), readFixture)).toEqual([]);
+    expect(missingCopies('fixture.yml', copyStep('tools/a.ts', 'tools/b.ts', 'tools/c.ts'), readFixture)).toEqual([]);
   });
 
   it('fail naming the module a copy leaves out', () => {
-    expect(missingCopies(copyStep('tools/a.ts', 'tools/b.ts'), readFixture)).toEqual(['tools/c.ts']);
-    expect(missingCopies(copyStep('tools/a.ts'), readFixture)).toEqual(['tools/b.ts', 'tools/c.ts']);
+    expect(missingCopies('fixture.yml', copyStep('tools/a.ts', 'tools/b.ts'), readFixture)).toEqual([{ workflow: 'fixture.yml', module: 'tools/c.ts' }]);
+    expect(missingCopies('fixture.yml', copyStep('tools/a.ts'), readFixture)).toEqual([
+      { workflow: 'fixture.yml', module: 'tools/b.ts' },
+      { workflow: 'fixture.yml', module: 'tools/c.ts' },
+    ]);
   });
 
   it('ignore modules that are not relative imports', () => {
-    expect(missingCopies(copyStep('tools/c.ts'), readFixture)).toEqual([]);
+    expect(missingCopies('fixture.yml', copyStep('tools/c.ts'), readFixture)).toEqual([]);
   });
 });

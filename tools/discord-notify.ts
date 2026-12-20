@@ -191,10 +191,6 @@ function sampleEvents(environment: string, runUrl: string, sha: string | undefin
   }));
 }
 
-function runUrlFromEnvironment(env: NodeJS.ProcessEnv): string {
-  return githubRunUrl(env) ?? '';
-}
-
 export async function main(argv: string[], env: NodeJS.ProcessEnv, dependencies: Omit<Dependencies, 'webhooks'>): Promise<string[]> {
   const { values } = parseArgs({
     args: argv,
@@ -215,7 +211,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, dependencies:
     events: env['DISCORD_EVENTS_WEBHOOK_URL'],
     test: env['DISCORD_TEST_WEBHOOK_URL'],
   };
-  const runUrl = values['run-url'] ?? runUrlFromEnvironment(env);
+  const runUrl = values['run-url'] ?? githubRunUrl(env) ?? '';
   const sha = values.sha === '' ? undefined : values.sha;
   const environment = values.environment ?? 'production';
   const events: OperationalEvent[] = values.sample === true

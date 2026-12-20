@@ -4,7 +4,7 @@ import { githubRunUrl } from '../github-run-url';
 const base = { GITHUB_REPOSITORY: 'owner/repo', GITHUB_RUN_ID: '42' };
 
 describe('the Actions run link', () => {
-  it('uses the server GITHUB_SERVER_URL names', () => {
+  it('uses the server GITHUB_SERVER_URL sets', () => {
     expect(githubRunUrl({ ...base, GITHUB_SERVER_URL: 'https://github.com' })).toBe('https://github.com/owner/repo/actions/runs/42');
   });
 

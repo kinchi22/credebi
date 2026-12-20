@@ -7,11 +7,11 @@ export function copiedTools(workflow: string): readonly string[] {
   return [...workflow.matchAll(COPY)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
 }
 
-export function relativeImports(source: string): readonly string[] {
+function relativeImports(source: string): readonly string[] {
   return [...source.matchAll(RELATIVE_IMPORT)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
 }
 
-export function reachedModules(tool: string, read: (file: string) => string): readonly string[] {
+function reachedModules(tool: string, read: (file: string) => string): readonly string[] {
   const reached = new Set<string>();
   const pending = [tool];
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
@@ -25,7 +25,14 @@ export function reachedModules(tool: string, read: (file: string) => string): re
   return [...reached];
 }
 
-export function missingCopies(workflow: string, read: (file: string) => string): readonly string[] {
-  const copied = new Set(copiedTools(workflow));
-  return [...new Set(copiedTools(workflow).flatMap((tool) => reachedModules(tool, read)))].filter((module) => !copied.has(module));
+export interface MissingCopy {
+  readonly workflow: string;
+  readonly module: string;
+}
+
+export function missingCopies(workflow: string, text: string, read: (file: string) => string): readonly MissingCopy[] {
+  const copied = new Set(copiedTools(text));
+  return [...new Set([...copied].flatMap((tool) => reachedModules(tool, read)))]
+    .filter((module) => !copied.has(module))
+    .map((module) => ({ workflow, module }));
 }
