@@ -1484,10 +1484,12 @@ link to Entry search in the `link` style; the status line announces that the
 limit is reached. After a post, edit or delete the list keeps every Log page
 it has loaded and rereads them in place; while it does, the button is
 disabled and reads `Loading more entries...`, even when it would otherwise be
-absent, and no Log page loads. When the reread fails, the Entries already
-shown stay, the failure is said below the button as after a failed load, the
-button reads `Try again` and repeats the reread, and the status line
-announces the failure.
+absent, and no Log page loads, unless every Entry it has loaded is gone and
+more remain: it then loads the first Log page of those remaining, and shows it
+in one update, the deleted Entries staying until then. When the reread, or that
+load, fails, the Entries already shown stay, the failure is said below the
+button as after a failed load, the button reads `Try again` and repeats the
+reread, and the status line announces the failure.
 
 ### Income statement tables
 
