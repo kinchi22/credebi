@@ -1,5 +1,7 @@
 import { type Page, type Request, type Route } from '@playwright/test';
 
+export const SIGN_IN_PATH = '/sign-in';
+
 export const SIGN_IN_URL = /\/sign-in(\?.*)?$/;
 
 export const ENTRIES_URL = /\/entries$/;
