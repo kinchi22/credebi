@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { gridMonth } from './assets-and-liabilities-trend';
 import { type Language } from './language';
+import { waitFrames } from './viewport';
 
 export const SURFACE_CHOSEN = 'rgb(219, 243, 235)';
 
@@ -63,3 +64,42 @@ export const SUNDAY_FIRST: Readonly<Record<Language, readonly string[]>> = {
   ko: named([0xc77c, 0xc6d4, 0xd654, 0xc218, 0xbaa9, 0xae08, 0xd1a0]),
   ja: named([0x65e5, 0x6708, 0x706b, 0x6c34, 0x6728, 0x91d1, 0x571f]),
 };
+
+const STILL_TOLERANCE = 1;
+
+type Place = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
+async function buttonPlaces(page: Page): Promise<readonly Place[]> {
+  const places = await Promise.all(
+    [previousMonth(page), nextMonth(page)].map(async (button) => {
+      const box = await button.boundingBox();
+      if (box === null) throw new Error('the month button must be on screen');
+      return box;
+    }),
+  );
+  return places;
+}
+
+export async function expectMonthButtonsStayThroughMonths(page: Page, from: string, months: readonly string[]): Promise<void> {
+  await expect(monthHeading(page, from)).toBeVisible();
+  await waitFrames(page, 10);
+  const first = await buttonPlaces(page);
+  const steps = [
+    ...months.map((month) => ({ month, press: nextMonth })),
+    ...[...months.slice(0, -1).reverse(), from].map((month) => ({ month, press: previousMonth })),
+  ];
+  for (const { month, press } of steps) {
+    await press(page).click();
+    await expect(monthHeading(page, month)).toBeVisible();
+    await waitFrames(page, 10);
+    const now = await buttonPlaces(page);
+    for (const [index, name] of ['Previous month', 'Next month'].entries()) {
+      for (const edge of ['x', 'y', 'width', 'height'] as const) {
+        expect(
+          Math.abs((now[index]?.[edge] ?? Number.NaN) - (first[index]?.[edge] ?? Number.NaN)),
+          `the ${name} button's ${edge} on ${month} is where it was on ${from}`,
+        ).toBeLessThanOrEqual(STILL_TOLERANCE);
+      }
+    }
+  }
+}

@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BOOKS_OPEN } from './accounts';
+import { activeUntil, BOOKS_OPEN, openAdd } from './accounts';
 import { reportDate, reportDateForm, reportDatePickerButton } from './assets-and-liabilities';
 import { gridMonth } from './assets-and-liabilities-trend';
 import { fixToday } from './date-presets';
 import { DAY_FIELDS, DAY_FIELDS_IN_DIALOGS } from './day-fields';
-import { chooseDate, chooseDateOf } from './day-input';
+import { chooseDate, chooseDateOf, frameOf } from './day-input';
 import {
   SURFACE_CHOSEN,
   dayCell,
   dayCells,
+  dayPicker,
+  expectMonthButtonsStayThroughMonths,
   expectPickerClosed,
   expectPickerOn,
   monthHeading,
@@ -20,9 +22,9 @@ import {
 } from './day-picker';
 import { discardDialog } from './dialog';
 import { chooseLanguageAtSettings, documentLanguage } from './language';
-import { ASSETS_AND_LIABILITIES_PATH } from './routes';
+import { ASSETS_AND_LIABILITIES_PATH, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { expectWithinPhone, PHONE, WIDE } from './viewport';
+import { expectWithinPhone, PHONE, waitFrames, WIDE } from './viewport';
 
 const TODAY = '2026-09-15';
 
@@ -31,6 +33,8 @@ const LANGUAGES = ['en', 'ko', 'ja'] as const;
 const POPOVER_GAP = 24;
 
 const SHEET_TOLERANCE = 2;
+
+const MONTHS_OF_4_TO_6_WEEKS = ['2026/02', '2026/03', '2026/04', '2026/05'] as const;
 
 const REPORT_WITHOUT_QUERY = /\/assets-and-liabilities$/;
 
@@ -436,9 +440,31 @@ test('opens the picker as a popover starting just under its field on a wide wind
   await expect(pickerSheet(page)).toHaveCount(0);
 });
 
+test('keeps its month buttons where they are from month to month in a popover opened above its field', async ({ page }) => {
+  await page.goto(SETTINGS_PATH);
+  const field = activeUntil(await openAdd(page, 'Assets', 'account'));
+  await field.fill('20260115');
+  await chooseDateOf(field).click();
+  await expect(previousMonth(page)).toBeVisible();
+  await waitFrames(page, 10);
+  const picker = await frameOf(dayPicker(page));
+  const frame = await frameOf(field);
+  expect(picker.y + picker.height, 'the popover opened above its field').toBeLessThanOrEqual(frame.y);
+
+  await expectMonthButtonsStayThroughMonths(page, '2026/01', MONTHS_OF_4_TO_6_WEEKS);
+});
+
 test.describe('on a phone', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(PHONE);
+  });
+
+  test('keeps its month buttons where they are from month to month in the sheet', async ({ page }) => {
+    await openReport(page, '20260115');
+    await openPicker(page);
+    await expect(pickerSheet(page)).toBeVisible();
+
+    await expectMonthButtonsStayThroughMonths(page, '2026/01', MONTHS_OF_4_TO_6_WEEKS);
   });
 
   test('opens the picker at 390px as a modal sheet titled Choose date, within the screen and at the foot of the page', async ({ page }) => {
