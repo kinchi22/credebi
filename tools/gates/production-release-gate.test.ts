@@ -486,6 +486,14 @@ describe('Production release workflow invariants', () => {
     expect(check).toBeGreaterThan(candidate.indexOf('id: readiness'));
     expect(check).toBeLessThan(candidate.indexOf('id: candidate'));
   });
+
+  it('copies the status reporter into the runner temporary directory', () => {
+    const candidate = readFileSync(
+      path.join(REPO_ROOT, '.github/workflows/candidate-production-smoke.yml'), 'utf8',
+    );
+
+    expect(candidate).toContain('cp tools/candidate-smoke-status.ts "$RUNNER_TEMP/candidate-smoke-status.ts"');
+  });
 });
 
 describe('Post-Promotion smoke workflow', () => {
