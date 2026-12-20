@@ -197,7 +197,7 @@ export const entryTemplateLines = pgTable(
       name: 'entry_template_lines_account_fk',
       columns: [table.accountId, table.userId],
       foreignColumns: [accounts.id, accounts.userId],
-    }),
+    }).onDelete('set null'),
   ],
 );
 

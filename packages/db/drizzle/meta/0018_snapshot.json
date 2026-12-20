@@ -1,5 +1,5 @@
 {
-  "id": "a7a2e103-4f4c-4870-8447-c95d68429778",
+  "id": "fe19af35-954a-4619-9e3b-6ae90ff1e7b8",
   "prevId": "452b7057-b6c1-4621-a739-e4d25e9a535a",
   "version": "7",
   "dialect": "postgresql",
@@ -847,7 +847,7 @@
             "id",
             "user_id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

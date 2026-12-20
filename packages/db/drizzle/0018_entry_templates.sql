@@ -18,7 +18,7 @@ CREATE TABLE "entry_templates" (
 );
 --> statement-breakpoint
 ALTER TABLE "entry_template_lines" ADD CONSTRAINT "entry_template_lines_template_fk" FOREIGN KEY ("template_id","user_id") REFERENCES "public"."entry_templates"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "entry_template_lines" ADD CONSTRAINT "entry_template_lines_account_fk" FOREIGN KEY ("account_id","user_id") REFERENCES "public"."accounts"("id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entry_template_lines" ADD CONSTRAINT "entry_template_lines_account_fk" FOREIGN KEY ("account_id","user_id") REFERENCES "public"."accounts"("id","user_id") ON DELETE SET NULL ("account_id") ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entry_templates" ADD CONSTRAINT "entry_templates_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "entry_template_lines_account_id_idx" ON "entry_template_lines" USING btree ("account_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "entry_templates_user_id_title_idx" ON "entry_templates" USING btree ("user_id",lower("title"));
