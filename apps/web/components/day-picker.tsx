@@ -115,7 +115,7 @@ function DayGrid({ start, chosen, today, onPick, onChooseMonth }: DayGridProps):
       ))}
       {monthCells(month).map((cell, index) =>
         cell === undefined ? (
-          <span key={`blank-${String(index)}`} />
+          <span key={`blank-${String(index)}`} className="h-9" />
         ) : (
           <button
             key={cell}
