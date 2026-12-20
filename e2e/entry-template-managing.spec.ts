@@ -226,12 +226,18 @@ test('reorders from the keyboard on the grip with Space and the arrows, announce
 
   await grip(list, first).focus();
   await page.keyboard.press('Space');
-  const announced = async (): Promise<string> =>
-    (await liveRegions(page.locator('body')).allTextContents()).join('|').trim();
-  const pickedUp = await announced();
-  await page.keyboard.press('ArrowDown');
-  await expect.poll(announced, { message: 'moving announces where the template will land' }).not.toBe(pickedUp);
-  expect(await announced()).not.toBe('');
+  const regions = liveRegions(page.locator('body')).filter({ hasText: first });
+  const announced = async (): Promise<string> => (await regions.allTextContents()).join('|');
+  await expect.poll(() => regions.count(), { message: 'picking up announces the template' }).toBeGreaterThan(0);
+  let previous = await announced();
+  for (const move of [1, 2]) {
+    await page.keyboard.press('ArrowDown');
+    await expect
+      .poll(announced, { message: `move ${String(move)} announces where the template will land` })
+      .not.toBe(previous);
+    expect(await announced()).toContain(first);
+    previous = await announced();
+  }
   await page.keyboard.press('Escape');
   await expectOrder(list, [first, second, third]);
 
@@ -272,7 +278,9 @@ test('tells the User a delete failed and keeps the template listed', async ({ pa
 
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
 
-  await expect(page.getByRole('alert').first()).toBeVisible();
+  await expect(confirm.getByRole('alert').or(list.getByRole('alert'))).toBeVisible();
+  await expect(list.getByText(title, { exact: true })).toBeVisible();
+  await expect(list.getByText(second, { exact: true })).toBeVisible();
   await page.reload();
   const after = await openList(page);
   await expect(after.getByText(title, { exact: true })).toBeVisible();
@@ -287,7 +295,8 @@ test('tells the User a move failed and keeps the order the list held', async ({ 
 
   await drag(page, grip(list, third), grip(list, first));
 
-  await expect(page.getByRole('alert').first()).toBeVisible();
+  await expect(list.getByRole('alert')).toBeVisible();
+  await expectOrder(list, [first, second, third]);
   await page.reload();
   await expectListedInOrder(await openList(page), [first, second, third]);
 });

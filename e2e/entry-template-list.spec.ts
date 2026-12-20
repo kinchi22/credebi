@@ -78,11 +78,7 @@ test('explains the empty list: what it is for and how to save one', async ({ pag
   const list = await openList(page);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  const explanation = list
-    .locator('p, span, div')
-    .filter({ hasNot: manageButton(list) })
-    .filter({ hasText: 'Save as frequent entry' });
-  await expect(explanation.first()).toBeVisible();
+  await expect(list.getByText('Save as frequent entry')).toBeVisible();
   await expect(manageButton(list)).toBeVisible();
 });
 
