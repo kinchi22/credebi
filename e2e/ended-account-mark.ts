@@ -41,7 +41,7 @@ type Textual = {
   };
 };
 
-function firstAndLastLineOfText(element: Textual): Lines | null {
+export function firstAndLastLineOfText(element: Textual): Lines | null {
   const TEXT_NODE = 3;
   const texts: Textual[] = [];
   const collect = (node: Textual): void => {
