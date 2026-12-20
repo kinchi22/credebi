@@ -27,7 +27,7 @@ import {
   recordServerActionIds,
 } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
-import { checkboxOf, confirmBulkDelete, headingOf, openWith, twoLineOf } from './select-entries';
+import { confirmBulkDelete, headingOf, openWith, twoLineOf } from './select-entries';
 
 const ferryOne = (run: string): string => `Ferry one ${run}`;
 
@@ -52,7 +52,7 @@ const fivePosted = (run: string): readonly TwoLineEntry[] => {
 async function selectNewestTwoOfBulk(page: Page): Promise<void> {
   const second = { day: bulkDay(58), memo: bulkMemo(58) };
   await clickEmptySpace(shownResults(page).first());
-  await checkboxOf(page, second).check();
+  await clickEmptySpace(ENTRY_SEARCH.entry(page, second));
 }
 
 test('lowers the Match count when one Entry is deleted', async ({ page }) => {
@@ -74,7 +74,7 @@ test('lowers the Match count by the number of Entries deleted at once', async ({
   await openWith(page, ENTRY_SEARCH, fivePosted(run));
   await expectMatchCount(page, '5 entries');
   await clickEmptySpace(ENTRY_SEARCH.entry(page, a));
-  await checkboxOf(page, b).check();
+  await clickEmptySpace(ENTRY_SEARCH.entry(page, b));
   await watchCountAgainstEntries(page);
 
   await confirmBulkDelete(page, 2);
