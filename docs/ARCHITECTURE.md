@@ -214,7 +214,8 @@ there is no line-coverage gate and no `@vitest/coverage-v8`. `stryker.config.ts`
 states the measured surface as patterns rather than a list, so a new file in a
 measured directory is measured by existing. A file nobody tests scores 0, and the
 break threshold of 90 is over the whole surface, so what fails is a named file
-rather than a percentage. The current figures are in the job summary of the latest `Mutation testing` run on `main`.
+rather than a percentage. The current figures are in the job summary of the latest
+`Mutation testing` run on `main`.
 
 The exclusions in that config name files no unit test can usefully run, not files
 whose tests are missing: under `apps/web/server` each reaches the composition
