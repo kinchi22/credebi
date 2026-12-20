@@ -4,7 +4,7 @@ import { search } from './entry-search';
 import { SEARCH_EVERYTHING, seedSearch } from './entry-search-pages';
 import { chooseLanguageAtSettings, type Language } from './language';
 import { expectMatchCount, expectNoMatchCount, resultsIn } from './match-count';
-import { ENTRY_SEARCH_PATH } from './routes';
+import { ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { injectFaults } from './section-faults';
 import { busySections, sectionError, tryAgain } from './section-states';
 import { BOOKS_OPEN, signIn } from './session';
@@ -22,7 +22,7 @@ test('shows no Match count while a new search loads, and the new one when it lan
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [MAY, ...JUNE]);
   const faults = await injectFaults(page);
-  await page.goto(`${ENTRY_SEARCH_PATH}?from=2026-05-01&to=2026-05-31`);
+  await page.goto(rangePath(ENTRY_SEARCH_PATH, '2026-05-01', '2026-05-31'));
   await expectMatchCount(page, '1 entry');
 
   await faults.set({ [RESULTS]: 'hold' });
@@ -43,7 +43,7 @@ test('shows no Match count when a search cannot be read, and the Match count aft
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [MAY, ...JUNE]);
   const faults = await injectFaults(page);
-  await page.goto(`${ENTRY_SEARCH_PATH}?from=2026-05-01&to=2026-05-31`);
+  await page.goto(rangePath(ENTRY_SEARCH_PATH, '2026-05-01', '2026-05-31'));
   await expectMatchCount(page, '1 entry');
 
   await faults.set({ [RESULTS]: 'fail' });

@@ -19,11 +19,10 @@ const shownAs = (language: Language): RegExp => new RegExp(`^[\\d,]+${UNIT[langu
 export const resultsIn = (page: Page, language: Language = 'en'): Locator =>
   page.getByRole('region', { name: RESULTS_NAME[language], exact: true });
 
-export const matchCount = (page: Page, language: Language = 'en'): Locator =>
+const matchCount = (page: Page, language: Language = 'en'): Locator =>
   resultsIn(page, language).getByText(shownAs(language));
 
-export const anyMatchCount = (page: Page, language: Language = 'en'): Locator =>
-  page.getByRole('main').getByText(shownAs(language));
+export const anyMatchCount = (page: Page): Locator => page.getByRole('main').getByText(shownAs('en'));
 
 export async function expectMatchCount(page: Page, text: string, language: Language = 'en'): Promise<void> {
   await expect(matchCount(page, language)).toHaveText(text);
@@ -52,4 +51,28 @@ export async function expectPlainText(page: Page): Promise<void> {
     (element: { closest: (selector: string) => unknown }) => element.closest('[aria-live], [role="status"], [role="alert"], [role="log"]') !== null,
   );
   expect(live, 'the Match count is not announced as a live region').toBe(false);
+}
+
+const DISAGREED = '__matchCountDisagreed';
+
+export async function watchCountAgainstEntries(page: Page): Promise<void> {
+  await page.evaluate(`(() => {
+    window[${JSON.stringify(DISAGREED)}] = false;
+    const check = () => {
+      const rows = document.querySelectorAll('[data-testid="entry"]').length;
+      const counts = Array.from(document.querySelectorAll('main *')).filter(
+        (element) => element.children.length === 0 && /^[\\d,]+ entr(y|ies)$/.test(element.textContent ?? ''),
+      );
+      for (const count of counts) {
+        if (rows > 0 && Number.parseInt((count.textContent ?? '').replace(/,/g, ''), 10) !== rows) {
+          window[${JSON.stringify(DISAGREED)}] = true;
+        }
+      }
+    };
+    new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true });
+  })()`);
+}
+
+export async function expectCountAndEntriesNeverDisagreed(page: Page): Promise<void> {
+  expect(await page.evaluate(`window[${JSON.stringify(DISAGREED)}]`)).toBe(false);
 }
