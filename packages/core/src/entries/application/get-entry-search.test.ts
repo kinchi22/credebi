@@ -123,7 +123,7 @@ describe('createGetEntrySearch', () => {
 
     const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, { memo: 'rent' });
 
-    expect(page).toEqual(ok({ entries: [newer, older], end: 'end' }));
+    expect(page).toEqual(ok({ entries: [newer, older], end: 'end', matchCount: 2 }));
   });
 
   it('shows the first 50 entries and says that more exist', async () => {
@@ -132,7 +132,7 @@ describe('createGetEntrySearch', () => {
 
     const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, NO_CRITERIA);
 
-    expect(page).toEqual(ok({ entries: newestFirst.slice(0, 50), end: 'more' }));
+    expect(page).toEqual(ok({ entries: newestFirst.slice(0, 50), end: 'more', matchCount: 51 }));
   });
 
   it('ends the list when exactly 50 entries match', async () => {
@@ -141,7 +141,7 @@ describe('createGetEntrySearch', () => {
 
     const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, NO_CRITERIA);
 
-    expect(page).toEqual(ok({ entries: newestFirst, end: 'end' }));
+    expect(page).toEqual(ok({ entries: newestFirst, end: 'end', matchCount: 50 }));
   });
 
   it('continues after the cursor inside one calendar day, repeating and skipping none', async () => {
@@ -200,7 +200,7 @@ describe('createGetEntrySearch', () => {
       through: cursorOf(newestFirst[74]),
     });
 
-    expect(page).toEqual(ok({ entries: newestFirst.slice(0, 75), end: 'more' }));
+    expect(page).toEqual(ok({ entries: newestFirst.slice(0, 75), end: 'more', matchCount: 120 }));
   });
 
   it('rereads to the end when the cursor entry is the oldest match', async () => {
@@ -211,7 +211,7 @@ describe('createGetEntrySearch', () => {
       through: cursorOf(newestFirst[59]),
     });
 
-    expect(page).toEqual(ok({ entries: newestFirst, end: 'end' }));
+    expect(page).toEqual(ok({ entries: newestFirst, end: 'end', matchCount: 60 }));
   });
 
   describe('entries sharing a calendar day and a created time', () => {
@@ -240,12 +240,13 @@ describe('createGetEntrySearch', () => {
         ok({
           entries: [later, sameInstant[3], sameInstant[2], sameInstant[1], sameInstant[0], earlier],
           end: 'end',
+          matchCount: 6,
         }),
       );
       expect(afterSecond).toEqual(
         ok({ entries: [sameInstant[1], sameInstant[0], earlier], end: 'end' }),
       );
-      expect(throughSecond).toEqual(ok({ entries: [later, sameInstant[3], sameInstant[2]], end: 'more' }));
+      expect(throughSecond).toEqual(ok({ entries: [later, sameInstant[3], sameInstant[2]], end: 'more', matchCount: 6 }));
     });
 
     it('continue after a cursor on a later created time of the same day', async () => {
@@ -260,6 +261,119 @@ describe('createGetEntrySearch', () => {
       });
 
       expect(page).toEqual(ok({ entries: [early], end: 'end' }));
+    });
+  });
+
+  describe('the Match count', () => {
+    const uncountable: EntryRepository = {
+      ...inMemoryEntries().entries,
+      countMatches: () => Promise.reject(new Error('The count was asked for.')),
+    };
+
+    it('counts every match beyond the first Search page', async () => {
+      const { entries } = inMemoryEntries();
+      await saveMany(entries, 120);
+
+      const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, NO_CRITERIA);
+
+      expect(page.ok && page.value.matchCount).toBe(120);
+    });
+
+    it('counts every match beyond the Search result limit', async () => {
+      const { entries } = inMemoryEntries();
+      await saveMany(entries, 1020);
+
+      const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, NO_CRITERIA);
+
+      expect(page.ok && page.value.matchCount).toBe(1020);
+    });
+
+    it('counts only the entries the Search criteria match, and only the signed-in User\'s', async () => {
+      const { entries } = inMemoryEntries();
+      for (const saved of [entry(1, '2026-09-01', 'rent'), entry(2, '2026-09-02', 'food')]) {
+        await entries.save(ADA, saved);
+      }
+      await entries.save(GRACE, entry(3, '2026-09-03', 'rent'));
+      const search = createGetEntrySearch({ entries, accounts });
+
+      const rent = await search({ userId: ADA }, { memo: 'rent' });
+      const nothing = await search({ userId: ADA }, { memo: 'tea' });
+
+      expect(rent.ok && rent.value.matchCount).toBe(1);
+      expect(nothing.ok && nothing.value.matchCount).toBe(0);
+    });
+
+    it('counts under the Search criteria when more than a Search page matches', async () => {
+      const { entries } = inMemoryEntries();
+      for (let n = 1; n <= 65; n += 1) {
+        await entries.save(ADA, entry(n, '2026-09-01', n <= 60 ? 'rent' : 'food'));
+      }
+
+      const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, { memo: 'rent' });
+
+      expect(page.ok && page.value.matchCount).toBe(60);
+    });
+
+    it('answers a count on a reread, counting past the entries it reread', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+
+      const page = await createGetEntrySearch({ entries, accounts })({ userId: ADA }, NO_CRITERIA, {
+        through: cursorOf(newestFirst[74]),
+      });
+
+      expect(page.ok && page.value.matchCount).toBe(120);
+    });
+
+    it('runs no count query when the read already holds every match', async () => {
+      const { entries } = inMemoryEntries();
+      await saveMany(entries, 30);
+
+      const page = await createGetEntrySearch({ entries: { ...entries, countMatches: uncountable.countMatches }, accounts })(
+        { userId: ADA },
+        NO_CRITERIA,
+      );
+
+      expect(page.ok && page.value.matchCount).toBe(30);
+    });
+
+    it('runs no count query on a reread that already holds every match', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 30);
+
+      const page = await createGetEntrySearch({ entries: { ...entries, countMatches: uncountable.countMatches }, accounts })(
+        { userId: ADA },
+        NO_CRITERIA,
+        { through: cursorOf(newestFirst[29]) },
+      );
+
+      expect(page.ok && page.value.matchCount).toBe(30);
+    });
+
+    it('answers none when continuing to a further Search page, and asks for no count', async () => {
+      const { entries } = inMemoryEntries();
+      const newestFirst = await saveMany(entries, 120);
+
+      const page = await createGetEntrySearch({ entries: { ...entries, countMatches: uncountable.countMatches }, accounts })(
+        { userId: ADA },
+        NO_CRITERIA,
+        { after: cursorOf(newestFirst[49]), shown: 50 },
+      );
+
+      expect(page.ok && page.value).toEqual({ entries: newestFirst.slice(50, 100), end: 'more' });
+    });
+
+    it('fails the read when the count fails', async () => {
+      const { entries } = inMemoryEntries();
+      await saveMany(entries, 60);
+      const failure = domainError('DEPENDENCY_UNAVAILABLE', 'The count failed.');
+
+      const page = await createGetEntrySearch({
+        entries: { ...entries, countMatches: () => Promise.resolve(err(failure)) },
+        accounts,
+      })({ userId: ADA }, NO_CRITERIA);
+
+      expect(page).toEqual(err(failure));
     });
   });
 });

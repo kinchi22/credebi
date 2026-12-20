@@ -946,6 +946,15 @@ list does not cover it. Description and Memo share the group's spare width. Desc
 is the search form's field size, `body-sm` with a plain label, as its
 neighbours are, and offers the same Title suggestions as the entry form.
 
+### Match count
+
+Entry search shows the Match count beside its `Results` heading, on the
+heading's row, 8px after it and aligned to its baseline, in `body-sm` and
+`text-muted`. It is plain text outside the heading, so the region is still named
+`Results`, and it is not a live region. A refused search, the Skeleton and the
+Section error show none. It reads `1,234 entries` and `1 entry` in English,
+`1,234건` in Korean and `1,234件` in Japanese, the Language grouping the digits.
+
 ### Date presets
 
 One secondary button, holding a bolt icon, not a calendar,
