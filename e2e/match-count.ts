@@ -1,0 +1,55 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { boxOf } from './accounts';
+import { type Language } from './language';
+
+const RESULTS_NAME: Readonly<Record<Language, string>> = {
+  en: 'Results',
+  ko: '\uACB0\uACFC',
+  ja: '\u7D50\u679C',
+};
+
+const UNIT: Readonly<Record<Language, string>> = {
+  en: ' entr(?:y|ies)',
+  ko: '\uAC74',
+  ja: '\u4EF6',
+};
+
+const shownAs = (language: Language): RegExp => new RegExp(`^[\\d,]+${UNIT[language]}$`);
+
+export const resultsIn = (page: Page, language: Language = 'en'): Locator =>
+  page.getByRole('region', { name: RESULTS_NAME[language], exact: true });
+
+export const matchCount = (page: Page, language: Language = 'en'): Locator =>
+  resultsIn(page, language).getByText(shownAs(language));
+
+export const anyMatchCount = (page: Page, language: Language = 'en'): Locator =>
+  page.getByRole('main').getByText(shownAs(language));
+
+export async function expectMatchCount(page: Page, text: string, language: Language = 'en'): Promise<void> {
+  await expect(matchCount(page, language)).toHaveText(text);
+}
+
+export async function expectNoMatchCount(page: Page): Promise<void> {
+  await expect(anyMatchCount(page)).toHaveCount(0);
+}
+
+export async function expectBesideResultsHeading(page: Page): Promise<void> {
+  const heading = resultsIn(page).getByRole('heading', { name: 'Results', exact: true });
+  await expect(resultsIn(page)).toHaveAccessibleName('Results');
+  await expect(heading).toHaveCount(1);
+  await expect(heading).not.toContainText(/entr/i);
+  const title = await boxOf(heading, 'the Results heading');
+  const count = await boxOf(matchCount(page), 'the Match count');
+  const gap = count.x - (title.x + title.width);
+  expect(gap, 'the Match count follows the heading by about 8px').toBeGreaterThanOrEqual(6);
+  expect(gap, 'the Match count follows the heading by about 8px').toBeLessThanOrEqual(10);
+  const offset = Math.abs(title.y + title.height / 2 - (count.y + count.height / 2));
+  expect(offset, 'the Match count is on the heading row').toBeLessThanOrEqual(Math.max(title.height, count.height) / 2);
+}
+
+export async function expectPlainText(page: Page): Promise<void> {
+  const live = await matchCount(page).evaluate(
+    (element: { closest: (selector: string) => unknown }) => element.closest('[aria-live], [role="status"], [role="alert"], [role="log"]') !== null,
+  );
+  expect(live, 'the Match count is not announced as a live region').toBe(false);
+}
