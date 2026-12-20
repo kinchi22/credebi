@@ -66,10 +66,10 @@ const ENTRY_SEARCH: FormUnderTest = {
 
 const FORMS: readonly FormUnderTest[] = [entryFormOf('Two-line mode'), entryFormOf('Multi-line mode'), ENTRY_SEARCH];
 
-async function openHeld(page: Page, under: FormUnderTest): Promise<HeldScripts> {
+async function openHeld(page: Page, under: FormUnderTest, fixedToday = true): Promise<HeldScripts> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   if (under.mode !== undefined) await setEntryFormMode(page, under.mode);
-  await fixToday(page, TODAY);
+  if (fixedToday) await fixToday(page, TODAY);
   await watchFrames(page, under.formName);
   const scripts = await holdScripts(page);
   await page.goto(under.path, { waitUntil: 'commit' });
@@ -94,7 +94,7 @@ for (const under of FORMS) {
     });
 
     test('shows one loading indicator, after the delay from the form being shown, over the whole form, with the status outside the inert content', async ({ page }) => {
-      const scripts = await openHeld(page, under);
+      const scripts = await openHeld(page, under, false);
 
       await expectIndicatorAfterTheDelay(page);
       await expectOneIndicatorOverTheForm(page, under);
