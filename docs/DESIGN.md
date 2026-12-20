@@ -793,11 +793,11 @@ Account group's row has, right beside its name and centred on it, a bare icon
 button drawn as `Edit` is, always shown, holding the plus icon and named
 `Add account to <group>` in the Language shown, which opens `Add account` for
 the group's Account type with that group chosen, and is disabled while a move
-saves. It stays 32px below `wide` and 28px from `wide` up, and does not make
-the row taller. A long name wraps in full and takes the room left, so the
-button stands next to `Edit`; the DOM and focus order stay add, `Edit`,
-`Delete`. An optional description sits under its name, and under the button's
-row, in `body-dense` and `text-muted`. An Account group's row holds the
+saves. It is 32px square below `wide` and 28px from `wide` up, and does not
+make the row taller. A long name wraps in full and takes the room left, so the
+button stands next to `Edit`; the DOM and focus order are add, `Edit`,
+`Delete`. An optional description sits below the name and the button, in
+`body-dense` and `text-muted`. An Account group's row holds the
 folder icon, 16px in `text-muted`, between its grip and its name, semibold.
 The Accounts in a group hang from it by tree connectors, a 20px column
 before each Account's grip: `├` before each Account shown but the last, and
