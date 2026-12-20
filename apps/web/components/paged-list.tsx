@@ -6,20 +6,36 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BUTTON } from './control-classes';
 import { DANGER_TEXT } from './text-classes';
 
-export type PagedLoad<Item, Extra extends object = object> =
-  | ({ readonly outcome: 'loaded'; readonly entries: readonly Item[]; readonly end: PagedListEnd } & Extra)
+export type PagedLoad<Item> =
+  | {
+      readonly outcome: 'loaded';
+      readonly entries: readonly Item[];
+      readonly end: PagedListEnd;
+      readonly matchCount?: number;
+    }
   | { readonly outcome: 'failed' };
 
 export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly entries: readonly Item[];
   readonly end: PagedListEnd;
+  readonly matchCount?: number | undefined;
   readonly cursorOf: (item: Item) => Cursor;
   readonly loadMore: (after: Cursor, shown: number) => Promise<PagedLoad<Item>>;
   readonly reread: (through: Cursor) => Promise<PagedLoad<Item>>;
   readonly endMessage: (shown: readonly Item[]) => ReactNode;
   readonly limitAnnouncement: (shown: readonly Item[]) => string;
-  readonly render: (entries: readonly Item[], footer: ReactNode) => ReactNode;
+  readonly render: (entries: readonly Item[], footer: ReactNode, matchCount: number | undefined) => ReactNode;
 };
+
+function countAfter(earlier: number | undefined, read: PagedLoad<unknown> & { outcome: 'loaded' }): number | undefined {
+  if (earlier === undefined) {
+    return undefined;
+  }
+  if (read.matchCount !== undefined) {
+    return read.matchCount;
+  }
+  return read.end === 'end' ? read.entries.length : earlier;
+}
 
 type Phase = 'idle' | 'loading' | 'failed' | 'rereading' | 'rereadFailed';
 
@@ -28,6 +44,7 @@ type Announcement = 'none' | 'loaded' | 'limit';
 export function PagedList<Item extends { readonly id: string }, Cursor>({
   entries: first,
   end: firstEnd,
+  matchCount: firstMatchCount,
   cursorOf,
   loadMore,
   reread,
@@ -40,6 +57,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   const shownRef = useRef(first);
   const [entries, setEntries] = useState(first);
   const [end, setEnd] = useState(firstEnd);
+  const [matchCount, setMatchCount] = useState(firstMatchCount);
   const [phase, setPhase] = useState<Phase>('idle');
   const [announcement, setAnnouncement] = useState<Announcement>('none');
   const current = useRef(first);
@@ -79,6 +97,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
       inFlight.current = false;
       setEntries(first);
       setEnd(firstEnd);
+      setMatchCount(firstMatchCount);
       setPhase('idle');
       setAnnouncement('none');
       return;
@@ -97,8 +116,9 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     }
     setEntries(result.entries);
     setEnd(result.end);
+    setMatchCount((earlier) => countAfter(earlier, result));
     setPhase('idle');
-  }, [first, firstEnd, answer]);
+  }, [first, firstEnd, firstMatchCount, answer]);
 
   useEffect(() => {
     current.current = first;
@@ -132,14 +152,16 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
       return;
     }
     const fetched = loaded.entries;
-    setEntries((shown) => {
-      const ids = new Set(shown.map((entry) => entry.id));
-      return [...shown, ...fetched.filter((entry) => !ids.has(entry.id))];
-    });
+    const ids = new Set(entries.map((entry) => entry.id));
+    const merged = [...entries, ...fetched.filter((entry) => !ids.has(entry.id))];
+    setEntries(merged);
     setEnd(loaded.end);
+    setMatchCount((earlier) =>
+      earlier !== undefined && loaded.end === 'end' ? merged.length : earlier,
+    );
     setPhase('idle');
     setAnnouncement(loaded.end === 'limit' ? 'limit' : 'loaded');
-  }, [last, loadMore, entries.length, cursorOf]);
+  }, [last, loadMore, entries, cursorOf]);
 
   useEffect(() => {
     const control = button.current;
@@ -195,5 +217,6 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
         {status}
       </p>
     </>,
+    matchCount,
   );
 }
