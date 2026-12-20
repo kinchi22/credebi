@@ -17,7 +17,7 @@ const TOLERANCE = 1;
 
 const NARROW_WIDE: ViewportSize = { width: 720, height: WIDE.height };
 
-const TALL_WIDE: ViewportSize = { width: WIDE.width, height: 900 };
+const TALL_WIDE: ViewportSize = { width: WIDE.width, height: 1080 };
 
 type Place = {
   readonly name: string;
