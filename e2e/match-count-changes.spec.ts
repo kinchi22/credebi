@@ -75,11 +75,13 @@ test('lowers the Match count by the number of Entries deleted at once', async ({
   await expectMatchCount(page, '5 entries');
   await clickEmptySpace(ENTRY_SEARCH.entry(page, a));
   await checkboxOf(page, b).check();
+  await watchCountAgainstEntries(page);
 
   await confirmBulkDelete(page, 2);
 
   await expectMatchCount(page, '3 entries');
   await expect(shownResults(page)).toHaveCount(3);
+  await expectCountAndEntriesNeverDisagreed(page);
 });
 
 test('lowers the Match count when an Entry is edited out of the search, and keeps it when an Entry that still matches is edited', async ({
