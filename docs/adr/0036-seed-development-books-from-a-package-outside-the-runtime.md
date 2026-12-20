@@ -7,6 +7,7 @@
 **Amended:** 2026-12-04, PR #1069
 **Amended:** 2026-12-04, PR #1070
 **Amended:** 2026-12-07, PR #1253
+**Amended:** 2026-12-20, PR #1564
 
 ## Problem
 
@@ -94,8 +95,20 @@ real one.
 
 ## Consequences
 
-- The seeder is unmeasured by the mutation run: it is a command, tested against a
-  real Postgres, and its pure parts by unit tests.
+- The seeder is outside the mutation floor (ADR-0004), by decision and not because
+  no unit test can run it. It is a development tool: a wrong book costs a
+  developer a reseed, and no User sees it. Its pure parts are held by unit tests
+  alone, its run function and CLI by integration tests against a real Postgres.
+  Measured on 2026-12-20, its `src` scored 69.4 over 4,839 mutants, 79% of them
+  static, and took 32 minutes with six local workers, where the whole
+  `Mutation testing` job is limited to 30. Every pull request would pay that,
+  whatever it touched.
+- Nothing measures the target guard's tests either. In that run its only
+  survivors were message wording, but no gate reports it if those tests weaken
+  later, so a change to the guard is reviewed with that in mind.
+- The exclusion rests on the seeder being a development tool. It is decided again
+  if the seeder comes to write to a database other than a development or Preview
+  one, or if runtime code comes to import it.
 - A Seed User's `name` is not a display name. Nothing in the app shows it for a
   `test` User, and the Test sign-in no longer refreshes a `test` User's profile.
 - The Preview hosts, direct and pooled, are a committed constant, so the Preview
@@ -119,3 +132,9 @@ real one.
   data that exists only on development databases.
 - **A denylist of the Production host.** It fails open for every host it does not
   know of.
+- **The whole seeder in the mutation floor.** It would take the `Mutation testing`
+  job past its limit, and most of its survivors are literals of the generated
+  data, whose tests would restate them.
+- **Its safety modules alone in the floor**, the target guard, the command's
+  arguments and the run record. The guard's decisions are already killed in full,
+  and naming files in `mutate` is the list ADR-0004 refuses in favour of patterns.
