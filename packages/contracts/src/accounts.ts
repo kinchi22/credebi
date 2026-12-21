@@ -299,7 +299,7 @@ function without<Account extends PlacedAccount, Group extends PlacedGroup>(
   });
 }
 
-const insertedAt = <Item>(items: readonly Item[], index: number, item: Item): Item[] => [
+export const insertedAt = <Item>(items: readonly Item[], index: number, item: Item): Item[] => [
   ...items.slice(0, index),
   item,
   ...items.slice(index),

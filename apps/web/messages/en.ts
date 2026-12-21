@@ -6,6 +6,7 @@ const groupNotSaved =
 
 const notMoved =
   'That move was put back. An account moves only within its account type, and a group never into another group.';
+const templateNotMoved = 'That move was put back, and nothing changed.';
 const unmoved = 'That move could not be saved just now, so it was put back. Try again.';
 
 function chartRefusals(
@@ -704,6 +705,35 @@ export const en = {
     save: 'Save',
     pending: 'Saving...',
     limitReached: 'You can keep at most {limit} frequent entries. Delete one to save another.',
+    move: 'Move {name}',
+    moveRefusals: {
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
+      NOT_FOUND: 'That move was put back, because the frequent entry is no longer here. Reload the page.',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
+      UNAUTHENTICATED: 'You are signed out. Sign in again to reorder your frequent entries.',
+    },
+    drag: {
+      grip: 'draggable',
+      instructions:
+        'Press Space or Enter on a grip to pick a frequent entry up, the arrow keys to move it, Space or Enter to drop it and Escape to put it back. A grip can also be dragged with a pointer. Moving focus elsewhere puts it back too.',
+      pickedUp: 'Picked up {name}',
+      wouldGo: '{name} would go {place}',
+      went: '{name} was moved {place}',
+      before: 'before {sibling}',
+      last: 'last in the list',
+      stays: '{name} would stay where it is',
+      overNothing: '{name} is over no place it can be dropped',
+      putBack: '{name} was put back where it was',
+    },
     leftOut:
       '{count, plural, one {A line was left out because its account was removed. Choose an account to add it back.} other {# lines were left out because their accounts were removed. Choose an account for each to add them back.}}',
     lineHasNoAccount:

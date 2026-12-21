@@ -8,6 +8,7 @@ const groupNotSaved =
 
 const notMoved =
   '이동하지 못했습니다. 계정은 같은 계정 유형 안에서만 옮길 수 있고, 그룹은 다른 그룹 안으로 옮길 수 없습니다.';
+const templateNotMoved = '이동을 되돌렸습니다. 아무것도 바뀌지 않았습니다.';
 const unmoved = '이동에 실패했습니다. 잠시 후 다시 시도해 주세요.';
 const signedOutOfChart = '로그아웃되었습니다. 계정을 변경하려면 다시 로그인하세요.';
 
@@ -719,6 +720,35 @@ export const ko = {
     save: '저장',
     pending: '저장 중...',
     limitReached: '자주 쓰는 거래는 최대 {limit}개까지 둘 수 있습니다. 하나를 삭제한 뒤 저장하세요.',
+    move: '{name} 이동',
+    moveRefusals: {
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
+      NOT_FOUND: '자주 쓰는 거래가 더 이상 없어 이동을 되돌렸습니다. 페이지를 새로 고쳐 주세요.',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
+      UNAUTHENTICATED: '로그아웃되었습니다. 자주 쓰는 거래의 순서를 바꾸려면 다시 로그인하세요.',
+    },
+    drag: {
+      grip: '끌 수 있음',
+      instructions:
+        '손잡이에서 Space나 Enter를 누르면 자주 쓰는 거래를 집어 올리고, 화살표 키로 옮기고, Space나 Enter로 놓고, Escape로 되돌립니다. 포인터로 손잡이를 끌어도 됩니다. 다른 곳으로 포커스를 옮기면 되돌립니다.',
+      pickedUp: '{name}을(를) 집었습니다',
+      wouldGo: '{name}이(가) {place} 놓입니다',
+      went: '{name}을(를) {place} 옮겼습니다',
+      before: '{sibling} 앞에',
+      last: '목록 맨 끝에',
+      stays: '{name}은(는) 제자리에 있게 됩니다',
+      overNothing: '{name}을(를) 놓을 수 있는 곳이 아닙니다',
+      putBack: '{name}을(를) 원래 자리로 되돌렸습니다',
+    },
     leftOut:
       '{count, plural, other {계정이 삭제되어 행 #개를 채우지 못했습니다. 계정을 골라 행을 다시 추가하세요.}}',
     lineHasNoAccount:
