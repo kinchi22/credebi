@@ -691,6 +691,8 @@ export const en = {
       'Keep the entries you post often here. Press Manage, then Add, or choose Save as frequent entry from an entry\'s menu.',
     manage: 'Manage',
     done: 'Done',
+    saveAs: 'Save as frequent entry',
+    saved: 'Saved as a frequent entry.',
     add: 'Add',
     addTitle: 'Add frequent entry',
     save: 'Save',

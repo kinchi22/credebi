@@ -15,7 +15,7 @@ import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
-import { deleteEntries, deleteEntry, editEntry } from '../actions';
+import { addEntryTemplate, deleteEntries, deleteEntry, editEntry } from '../actions';
 import { loadSearchPage, rereadSearchPage, searchDefaultRange } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,7 @@ export default async function EntrySearchPage({
   const query = await searchParams;
   const t = await getTranslations();
   const heading = <h1 className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
-  const controls = { editEntry, deleteEntry };
+  const controls = { editEntry, deleteEntry, addEntryTemplate };
   const paging = { loadMore: loadSearchPage, reread: rereadSearchPage };
 
   if (pathWithQuery(ENTRY_SEARCH_PATH, query) === ENTRY_SEARCH_PATH) {

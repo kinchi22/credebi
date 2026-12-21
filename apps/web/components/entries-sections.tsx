@@ -15,7 +15,7 @@ import { FORM_BY_MODE } from './entry-form-by-mode';
 import { type AddEntryTemplateAction } from './entry-template-dialog';
 import { FrequentEntries } from './frequent-entries';
 import { EntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
-import { type EntryControls } from './entry-list';
+import { type EntryRowActions } from './entry-list';
 
 const logOfRequest = cache(() => readOfRequest(SIGNED_IN_HOME, (caller) => caller.entries.log()));
 
@@ -50,7 +50,7 @@ export async function EntriesListSection({
   reread,
   deleteEntries,
 }: {
-  readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
+  readonly controls: EntryRowActions;
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
   readonly deleteEntries: DeleteEntriesAction;

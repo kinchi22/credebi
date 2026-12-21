@@ -1682,14 +1682,29 @@ does not make the row taller than its text. It sits there at every width, in
 Entries and in Entry search, and is not offered on an Entry while any Entry is
 selected in Entries. The landing page's Entries preview draws the same row.
 
-Pressing it opens the Action menu, listing `Edit` and `Delete`, named `Entry actions`,
+Pressing it opens the Action menu, listing `Edit`, `Save as frequent entry` and `Delete`, named `Entry actions`,
 6px under the button with its right edge on the button's. It is drawn above the
 list outside any clipping, above the button instead when it would pass the
 viewport's foot, and with its left edge on the button's when it would pass the
 viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
 the button or an item, or the Action menu's own padding, never selects the Entry.
 `Edit` and `Delete` open the dialogs they always opened, and focus returns to
-the button when either closes without the Entry going.
+the button when either closes without the Entry going. Focus returns to it as well when
+`Save as frequent entry` is cancelled, closed, or discarded.
+
+`Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
+`Save as frequent entry`, filled with the Entry's Title, memo, lines and amounts and
+without its day. It names no day and never holds a line back for its Account not being active today: an
+Account the Entry names stays chosen, counts in the totals and saves, in both Entry form
+modes, while the Accounts offered to choose from are those active today and the ones the
+Entry names. It opens in Multi-line mode when the Entry has more than one line on
+a Side and the User's Entry form mode is Two-line, and otherwise in the User's mode.
+Everything can be changed before saving, an amount cleared included. An Entry with no
+Title opens with the Title empty, and saving needs one. A Title already taken and the
+limit of 50 are refused as they are when adding, with the input kept and the dialog
+open. A successful save closes the dialog, announces it politely to a screen reader
+in the Language shown, a second save from the same row included, returns focus to `Entry actions`, and adds the template last to
+the list on the entry form without a reload. The Entry is unchanged.
 
 The Tab order of an Entry's first row is its Select checkbox, then `Entry
 actions`, one stop where `Edit` and `Delete` were two; the items are reached
@@ -1785,7 +1800,7 @@ saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry`, the `Add frequent entry` dialog or an Account dialog, whose thing is a message saying that
+`Edit entry`, the `Add frequent entry` or `Save as frequent entry` dialog or an Account dialog, whose thing is a message saying that
 the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
@@ -1800,7 +1815,7 @@ Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
 drawer is closed and focus returns to the menu button. With no unsaved input it
 is not shown. Choosing a frequent entry over input of the User's own asks it too, with the message
-for a template filling the form. A changed `Add frequent entry` dialog counts as unsaved input in
+for a template filling the form. A changed `Add frequent entry` or `Save as frequent entry` dialog counts as unsaved input in
 the same way: leaving the page asks with its own message, and with unsaved input
 elsewhere on the page too, one message names unsaved changes in general.
 
@@ -1837,7 +1852,7 @@ question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or an
-open `Add frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
+open `Add frequent entry` or `Save as frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.
