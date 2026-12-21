@@ -84,7 +84,9 @@ describe('removing an Account from a book', () => {
     const { book, wallet, spending } = bookWithAccounts();
     book.move('2026-03-01', 'Lunch', spending, wallet, 10);
 
-    expect(() => book.remove(spending)).toThrow('holds Entries');
+    expect(() => {
+      book.remove(spending);
+    }).toThrow('holds Entries');
     expect(book.take().accounts).toContain(spending);
   });
 
