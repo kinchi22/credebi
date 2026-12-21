@@ -64,6 +64,7 @@ function setup() {
     held,
     hold,
     templates,
+    accounts,
   };
 }
 
@@ -307,8 +308,36 @@ describe('createEditEntryTemplate', () => {
         lines: [lineOf('debit', FOOD), lineOf('credit', CASH)],
       });
 
-      expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+      expect(refused).toEqual(
+        err(domainError('INVALID_INPUT', 'Every line of the frequent entry needs an Account.')),
+      );
       expect(held(ADA_ID)).toEqual([gapped()]);
+    });
+
+    it('judges the template being edited, not another one kept before it', async () => {
+      const { add, edit, templates } = setup();
+      await add(ADA, draft('Lunch'));
+      await templates.add(ADA_ID, { ...gapped(), id: idOf(7) }, ENTRY_TEMPLATE_LIMIT);
+
+      const refused = await edit(ADA, {
+        id: idOf(7),
+        title: 'Split',
+        memo: '',
+        lines: [lineOf('debit', FOOD), lineOf('credit', CASH)],
+      });
+
+      expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    });
+
+    it('answers the failure when the templates cannot be read', async () => {
+      const { accounts, templates } = setup();
+      const unreadable = domainError('DEPENDENCY_UNAVAILABLE', 'The frequent entries could not be read.');
+      const blind = createEditEntryTemplate({
+        templates: { ...templates, list: () => Promise.resolve(err(unreadable)) },
+        accounts,
+      });
+
+      expect(await blind(ADA, { ...draft('Lunch'), id: idOf(1) })).toEqual(err(unreadable));
     });
 
     it('accepts an edit that gives every line an Account', async () => {

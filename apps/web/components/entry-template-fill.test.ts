@@ -137,6 +137,7 @@ describe('fillFromTemplate in Multi-line mode', () => {
     );
     expect(result.lines.map((each) => each.accountName)).toEqual(['Food', 'Cash']);
     expect(result.leftOut).toBe(true);
+    expect(result.amount).toBe('');
   });
 
   it('says nothing was left out when every line has its Account', () => {
