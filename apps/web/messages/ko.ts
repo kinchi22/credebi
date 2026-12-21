@@ -69,6 +69,9 @@ const unbalanced = '차변과 대변의 합계가 같아야 합니다. 각각의
 const entryNotSavedCheck =
   '거래를 저장하지 못했습니다. 날짜, 내용, 메모, 계정, 금액을 확인하세요.';
 
+const templateNotDeleted =
+  '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.';
+
 export const ko = {
   app: {
     name: productName,
@@ -739,7 +742,7 @@ export const ko = {
     newAccount: '저장하지 않은 계정이 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     newGroup: '저장하지 않은 그룹이 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     newTemplate: '저장하지 않은 자주 쓰는 거래가 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
-    template: '이 자주 쓰는 거래의 변경 내용이 저장되지 않았습니다. 계속 진행하면 변경 내용이 사라집니다.',
+    template: '이 자주 쓰는 거래의 수정 내용이 저장되지 않았습니다. 계속 진행하면 수정 내용이 사라집니다.',
     several: '저장하지 않은 내용이 이 페이지에 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     keep: '계속 작성',
     confirm: '버리기',
@@ -754,15 +757,15 @@ export const ko = {
       CONFLICT: '지금은 자주 쓰는 거래를 삭제할 수 없습니다. 다시 시도해 주세요.',
       DEPENDENCY_UNAVAILABLE: '지금은 자주 쓰는 거래를 삭제할 수 없습니다. 다시 시도해 주세요.',
       UNAUTHENTICATED: '로그아웃되었습니다. 자주 쓰는 거래를 삭제하려면 다시 로그인하세요.',
-      INVALID_INPUT: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      UNBALANCED: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      NAME_TAKEN: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      IN_USE: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      TITLE_TOO_LONG: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      MEMO_TOO_LONG: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      MESSAGE_TOO_LONG: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      LIMIT_REACHED: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
-      INVALID_AMOUNT: '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
     },
   },
   deleteEntry: {

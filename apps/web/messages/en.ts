@@ -52,6 +52,9 @@ function deleteRefusals(node: 'account' | 'group', inUse: string) {
   } as const;
 }
 
+const templateNotDeleted =
+  'This frequent entry could not be deleted. Reload the page and try again.';
+
 export const en = {
   app: {
     name: productName,
@@ -739,15 +742,15 @@ export const en = {
       CONFLICT: 'The frequent entry could not be deleted just now. Try again.',
       DEPENDENCY_UNAVAILABLE: 'The frequent entry could not be deleted just now. Try again.',
       UNAUTHENTICATED: 'You are signed out. Sign in again to delete a frequent entry.',
-      INVALID_INPUT: 'This frequent entry could not be deleted. Reload the page and try again.',
-      UNBALANCED: 'This frequent entry could not be deleted. Reload the page and try again.',
-      NAME_TAKEN: 'This frequent entry could not be deleted. Reload the page and try again.',
-      IN_USE: 'This frequent entry could not be deleted. Reload the page and try again.',
-      TITLE_TOO_LONG: 'This frequent entry could not be deleted. Reload the page and try again.',
-      MEMO_TOO_LONG: 'This frequent entry could not be deleted. Reload the page and try again.',
-      MESSAGE_TOO_LONG: 'This frequent entry could not be deleted. Reload the page and try again.',
-      LIMIT_REACHED: 'This frequent entry could not be deleted. Reload the page and try again.',
-      INVALID_AMOUNT: 'This frequent entry could not be deleted. Reload the page and try again.',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
     },
   },
   deleteEntry: {

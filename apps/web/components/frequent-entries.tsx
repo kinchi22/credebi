@@ -10,7 +10,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { BUTTON, ROW_ICON_BUTTON } from './control-classes';
+import { BUTTON } from './control-classes';
+import { RowIconButton } from './row-icon-button';
 import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import {
   EntryTemplateDialog,
@@ -36,30 +37,9 @@ export type FrequentEntriesProps = {
 type TemplateListProps = {
   readonly templates: readonly EntryTemplateOutput[];
   readonly onAdd: (opener: HTMLButtonElement) => void;
-  readonly onEdit: (template: EntryTemplateOutput, opener: HTMLButtonElement) => void;
-  readonly onDelete: (template: EntryTemplateOutput, opener: HTMLButtonElement) => void;
+  readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
+  readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
 };
-
-type RowButtonProps = {
-  readonly label: string;
-  readonly onPress: (opener: HTMLButtonElement) => void;
-  readonly children: ReactNode;
-};
-
-function RowButton({ label, onPress, children }: RowButtonProps): ReactNode {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={(event) => {
-        onPress(event.currentTarget);
-      }}
-      className={ROW_ICON_BUTTON}
-    >
-      {children}
-    </button>
-  );
-}
 
 function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
@@ -93,22 +73,24 @@ function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps)
               <span className="min-w-0 grow wrap-anywhere">{template.title}</span>
               {managing ? (
                 <span className="flex shrink-0 items-center gap-2">
-                  <RowButton
+                  <RowIconButton
+                    held={false}
                     label={t('edit')}
                     onPress={(opener) => {
                       onEdit(template, opener);
                     }}
                   >
                     <PencilIcon />
-                  </RowButton>
-                  <RowButton
+                  </RowIconButton>
+                  <RowIconButton
+                    held={false}
                     label={t('delete')}
                     onPress={(opener) => {
                       onDelete(template, opener);
                     }}
                   >
                     <TrashIcon />
-                  </RowButton>
+                  </RowIconButton>
                 </span>
               ) : null}
             </li>

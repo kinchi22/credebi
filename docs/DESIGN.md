@@ -1717,6 +1717,8 @@ Regular in `text-muted`, and total in `figure`, as its row shows them.
 It is also `Delete account` and `Delete group`, opened by a row's `Delete`
 in the Accounts section, with the Account type in `text-muted` below the
 title and the Account's or group's name, semibold, as the thing.
+It is also `Delete frequent entry`, opened by a managing row's `Delete`
+in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's
 `Revoke <client name>` in the
 Connections section, whose thing is the MCP client's name, semibold, over
@@ -1784,7 +1786,7 @@ saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry`, the `Add frequent entry` dialog or an Account dialog, whose thing is a message saying that
+`Edit entry`, the `Add frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
 the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
@@ -1798,9 +1800,12 @@ closes it and goes on to where the User was going, or signs out. `Keep editing`,
 Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
 drawer is closed and focus returns to the menu button. With no unsaved input it
-is not shown. A changed `Add frequent entry` dialog counts as unsaved input in
-the same way: leaving the page asks with its own message, and with unsaved input
-elsewhere on the page too, one message names unsaved changes in general.
+is not shown. A changed `Add frequent entry` or `Edit frequent entry` dialog counts as unsaved input in
+the same way: leaving the page asks with a message of its own, `You have an unsaved
+frequent entry. If you continue, it will be discarded.` for the new one and `Your
+changes to this frequent entry have not been saved. If you continue, they will be
+lost.` for the edit, and with unsaved input elsewhere on the page too, one message
+names unsaved changes in general.
 
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it

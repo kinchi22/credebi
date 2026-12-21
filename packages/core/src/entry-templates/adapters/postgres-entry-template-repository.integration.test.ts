@@ -299,6 +299,48 @@ describe('createPostgresEntryTemplateRepository', () => {
     expect(await listed(GRACE)).toEqual([]);
   });
 
+  it('leaves one whole template, the last write winning, when two edits of it arrive at the same moment', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const longer: EntryTemplate = {
+      ...template(1, 'Brunch', 300),
+      lines: [
+        ...template(1, 'Brunch', 300).lines,
+        { account: ADA_FOOD, side: 'debit', amount: 100 as Money },
+        { account: ADA_CASH, side: 'credit', amount: 100 as Money },
+      ],
+    };
+
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, n) =>
+        repository.replace(ADA, n % 2 === 0 ? longer : template(1, 'Lunch', 500)),
+      ),
+    );
+
+    expect(results.every(isOk)).toBe(true);
+    const [stored] = await listed(ADA);
+    expect([longer, template(1, 'Lunch', 500)]).toContainEqual(stored);
+    const rows = await database.execute<{ lines: number }>(
+      sql`select count(*)::int as lines from entry_template_lines`,
+    );
+    expect(rows.rows[0]?.lines).toBe(stored?.lines.length);
+  });
+
+  it('refuses the edit as taken when another save of that Title arrives at the same moment', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+
+    const results = await Promise.all([
+      repository.replace(ADA, template(1, 'Supper')),
+      repository.replace(ADA, template(2, 'supper')),
+      repository.add(ADA, template(3, 'SUPPER'), ENTRY_TEMPLATE_LIMIT),
+    ]);
+
+    expect(results.filter(isOk)).toHaveLength(1);
+    expect(results.filter(isErr).map((result) => result.error.code)).toEqual(['NAME_TAKEN', 'NAME_TAKEN']);
+    const titles = (await listed(ADA)).map(({ title }) => title.toLowerCase());
+    expect(titles.filter((title) => title === 'supper')).toHaveLength(1);
+  });
+
   it('deletes a template with its lines and leaves the others in order', async () => {
     await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
     await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);

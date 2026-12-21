@@ -7,6 +7,7 @@ import {
   type AccountId,
   type DomainError,
   type EntryTemplateId,
+  type Err,
   type Money,
   type Result,
   type UserId,
@@ -23,6 +24,34 @@ export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
 };
 
 type Placed = 'added' | 'full';
+
+const lineRows = (userId: UserId, template: EntryTemplate) =>
+  template.lines.map((line, index) => ({
+    templateId: template.id,
+    lineNumber: index,
+    userId,
+    side: line.side,
+    amount: line.amount,
+    accountId: line.account,
+  }));
+
+function writeFailure(
+  logger: Logger,
+  event: string,
+  error: unknown,
+  template: EntryTemplate,
+): Err<DomainError> {
+  const { code } = describeError(error);
+  if (code === UNIQUE_VIOLATION) {
+    return err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`));
+  }
+  if (code === FOREIGN_KEY_VIOLATION) {
+    return err(
+      domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."),
+    );
+  }
+  return databaseFailure(logger, event, error, 'The frequent entry could not be saved.');
+}
 
 const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
@@ -117,34 +146,11 @@ export function createPostgresEntryTemplateRepository(
             memo: template.memo,
             position: (held?.last ?? -1) + 1,
           });
-          await transaction.insert(schema.entryTemplateLines).values(
-            template.lines.map((line, index) => ({
-              templateId: template.id,
-              lineNumber: index,
-              userId,
-              side: line.side,
-              amount: line.amount,
-              accountId: line.account,
-            })),
-          );
+          await transaction.insert(schema.entryTemplateLines).values(lineRows(userId, template));
           return 'added';
         });
       } catch (error) {
-        const { code } = describeError(error);
-        if (code === UNIQUE_VIOLATION) {
-          return err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`));
-        }
-        if (code === FOREIGN_KEY_VIOLATION) {
-          return err(
-            domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."),
-          );
-        }
-        return databaseFailure(
-          logger,
-          'entry_templates.add_failed',
-          error,
-          'The frequent entry could not be saved.',
-        );
+        return writeFailure(logger, 'entry_templates.add_failed', error, template);
       }
       return placed === 'full'
         ? err(domainError('LIMIT_REACHED', `At most ${String(limit)} frequent entries can be kept.`))
@@ -170,34 +176,11 @@ export function createPostgresEntryTemplateRepository(
           await transaction
             .delete(schema.entryTemplateLines)
             .where(eq(schema.entryTemplateLines.templateId, template.id));
-          await transaction.insert(schema.entryTemplateLines).values(
-            template.lines.map((line, index) => ({
-              templateId: template.id,
-              lineNumber: index,
-              userId,
-              side: line.side,
-              amount: line.amount,
-              accountId: line.account,
-            })),
-          );
+          await transaction.insert(schema.entryTemplateLines).values(lineRows(userId, template));
           return true;
         });
       } catch (error) {
-        const { code } = describeError(error);
-        if (code === UNIQUE_VIOLATION) {
-          return err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`));
-        }
-        if (code === FOREIGN_KEY_VIOLATION) {
-          return err(
-            domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."),
-          );
-        }
-        return databaseFailure(
-          logger,
-          'entry_templates.replace_failed',
-          error,
-          'The frequent entry could not be saved.',
-        );
+        return writeFailure(logger, 'entry_templates.replace_failed', error, template);
       }
       return found ? ok(undefined) : err(gone());
     },

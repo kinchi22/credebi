@@ -6,7 +6,8 @@ import { type ReactNode, type Ref } from 'react';
 import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
-import { formModeFor, startingTemplate } from './entry-template-start';
+import { formModeFor } from './entry-lines';
+import { startingTemplate } from './entry-template-start';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type AddEntryTemplateAction = EntryFormAction;
@@ -28,7 +29,17 @@ export type EntryTemplateDialogProps = {
 
 const NO_TITLES: readonly never[] = [];
 
-const TEMPLATE_INPUT = { kind: 'template' } as const;
+const ADDING = {
+  title: 'entryTemplates.addTitle',
+  discard: 'discardChanges.newTemplate',
+  unsaved: { kind: 'template' },
+} as const;
+
+const EDITING = {
+  title: 'entryTemplates.editTitle',
+  discard: 'discardChanges.template',
+  unsaved: { kind: 'editedTemplate' },
+} as const;
 
 export function EntryTemplateDialog({
   chart,
@@ -39,15 +50,16 @@ export function EntryTemplateDialog({
   ref,
 }: EntryTemplateDialogProps): ReactNode {
   const t = useTranslations();
+  const copy = template === undefined ? ADDING : EDITING;
   const EntryForm = FORM_BY_MODE[template === undefined ? entryFormMode : formModeFor(template, entryFormMode)];
 
   return (
     <EntryFormDialog
       ref={ref}
-      title={t(template === undefined ? 'entryTemplates.addTitle' : 'entryTemplates.editTitle')}
+      title={t(copy.title)}
       closeLabel={t('entryTemplates.close')}
-      discardBody={t(template === undefined ? 'discardChanges.newTemplate' : 'discardChanges.template')}
-      unsaved={TEMPLATE_INPUT}
+      discardBody={t(copy.discard)}
+      unsaved={copy.unsaved}
     >
       {(titleId, close) => (
         <EntryForm

@@ -1,6 +1,6 @@
 import type { AccountId, ChartOutput, EntryTemplateOutput, Money } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { formModeFor, startingTemplate, twoLineAmount } from './entry-template-start';
+import { startingTemplate, twoLineAmount } from './entry-template-start';
 
 const id = (tail: string): AccountId => `01920000-0000-7000-8000-${tail.padStart(12, '0')}` as AccountId;
 
@@ -53,11 +53,8 @@ describe('startingTemplate', () => {
     expect(start.lines.map((each) => each.accountName)).toEqual(['Old wallet', 'Cash']);
   });
 
-  it('leaves out a line with no Account and a line whose Account the chart does not hold', () => {
-    const start = startingTemplate(
-      template([line('debit', null, 5), line('debit', 'c999', 5), line('credit', 'c001', 5)]),
-      CHART,
-    );
+  it('leaves out a line with no Account', () => {
+    const start = startingTemplate(template([line('debit', null, 5), line('credit', 'c001', 5)]), CHART);
 
     expect(start.lines.map((each) => each.accountName)).toEqual(['Cash']);
   });
@@ -73,19 +70,5 @@ describe('twoLineAmount', () => {
     expect(twoLineAmount(lines('', '700'))).toBe('700');
     expect(twoLineAmount(lines('700', ''))).toBe('700');
     expect(twoLineAmount(lines('', ''))).toBe('');
-  });
-});
-
-describe('formModeFor', () => {
-  const pair = template([line('debit', 'c001', 1), line('credit', 'c002', 1)]);
-  const split = template([line('debit', 'c001', 1), line('debit', 'c002', 1), line('credit', 'c001', 2)]);
-
-  it('keeps Two-line mode for a template of one line a Side, whatever Two-line mode is chosen', () => {
-    expect(formModeFor(pair, 'two-line')).toBe('two-line');
-    expect(formModeFor(pair, 'multi-line')).toBe('multi-line');
-  });
-
-  it('opens a template Two-line mode cannot hold in Multi-line mode', () => {
-    expect(formModeFor(split, 'two-line')).toBe('multi-line');
   });
 });

@@ -1,7 +1,7 @@
 import { accountsIn, type AccountId, type ChartOutput, type TitleLine } from '@repo/contracts';
 import { draftLinesInOrder } from '@repo/core/entries';
 import { hasOneLinePerSide } from './entry-lines';
-import { type NamedLine } from './lines-on-day';
+import { type AccountLine, type NamedLine } from './lines-on-day';
 
 export type FormLines =
   | {
@@ -18,6 +18,19 @@ export type FormLines =
 export type PrefilledLine = NamedLine & {
   readonly amount: string;
 };
+
+export function prefilledLines(
+  chart: ChartOutput,
+  lines: readonly (AccountLine & { readonly amount: string })[],
+): readonly PrefilledLine[] {
+  const names = new Map(accountsIn(chart).map((account) => [account.id, account.name]));
+  return lines.map((line) => ({
+    side: line.side,
+    account: line.account,
+    accountName: names.get(line.account) ?? '',
+    amount: line.amount,
+  }));
+}
 
 export type Prefill =
   | { readonly outcome: 'kept' }
@@ -40,14 +53,11 @@ export function prefillFrom(
   if (form.mode === 'two-line' && !hasOneLinePerSide({ lines: source })) {
     return { outcome: 'needs-multi-line' };
   }
-  const names = new Map(accountsIn(chart).map((account) => [account.id, account.name]));
   return {
     outcome: 'filled',
-    lines: draftLinesInOrder(source).map((line) => ({
-      side: line.side,
-      account: line.account,
-      accountName: names.get(line.account) ?? '',
-      amount: String(line.amount),
-    })),
+    lines: prefilledLines(
+      chart,
+      draftLinesInOrder(source).map((line) => ({ ...line, amount: String(line.amount) })),
+    ),
   };
 }

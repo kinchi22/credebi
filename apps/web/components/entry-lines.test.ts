@@ -1,6 +1,6 @@
 import type { AccountGroupId, AccountId, AccountOutput, Side } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { accountTypesIn, entryExpansion, hasOneLinePerSide, linesOn } from './entry-lines';
+import { accountTypesIn, entryExpansion, formModeFor, hasOneLinePerSide, linesOn } from './entry-lines';
 
 const line = (side: Side, account: string) => ({ side, account });
 
@@ -17,6 +17,20 @@ describe('linesOn', () => {
 
   it('finds no line on a Side the entry has none on', () => {
     expect(linesOn({ lines: [CASH_DEBIT] }, 'credit')).toEqual([]);
+  });
+});
+
+describe('formModeFor', () => {
+  const pair = { lines: [SALES_CREDIT, CASH_DEBIT] };
+  const split = { lines: [SALES_CREDIT, CASH_DEBIT, EXPENSES_DEBIT] };
+
+  it('keeps Two-line mode for one line a Side when Two-line mode is chosen', () => {
+    expect(formModeFor(pair, 'two-line')).toBe('two-line');
+  });
+
+  it('uses Multi-line mode when it is chosen, or when Two-line mode cannot hold the lines', () => {
+    expect(formModeFor(pair, 'multi-line')).toBe('multi-line');
+    expect(formModeFor(split, 'two-line')).toBe('multi-line');
   });
 });
 

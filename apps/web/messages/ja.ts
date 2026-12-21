@@ -70,6 +70,9 @@ const unbalanced = '借方と貸方の合計を一致させてください。そ
 const entryNotSavedCheck =
   '仕訳の保存に失敗しました。日付、摘要、メモ、勘定科目、金額を確認してください。';
 
+const templateNotDeleted =
+  'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。';
+
 export const ja = {
   app: {
     name: productName,
@@ -755,16 +758,16 @@ export const ja = {
       NOT_FOUND: 'このよく使う仕訳はもうありません。ページを再読み込みしてください。',
       CONFLICT: '今はよく使う仕訳を削除できません。もう一度お試しください。',
       DEPENDENCY_UNAVAILABLE: '今はよく使う仕訳を削除できません。もう一度お試しください。',
-      UNAUTHENTICATED: 'サインアウトされました。よく使う仕訳を削除するには、もう一度サインインしてください。',
-      INVALID_INPUT: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      UNBALANCED: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      NAME_TAKEN: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      IN_USE: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      TITLE_TOO_LONG: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      MEMO_TOO_LONG: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      MESSAGE_TOO_LONG: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      LIMIT_REACHED: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
-      INVALID_AMOUNT: 'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。',
+      UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳を削除するには、もう一度ログインしてください。',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
     },
   },
   deleteEntry: {
