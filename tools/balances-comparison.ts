@@ -1,6 +1,6 @@
 import type { Judgement } from './books-comparison.ts';
 import { KNOWN_FORMAT_VERSION } from './entry-balance.ts';
-import { isRecord } from './verify-e2e-liveness.ts';
+import { isRecord } from './read-json-records.ts';
 
 type Day = { readonly day: string; readonly amount: number };
 
