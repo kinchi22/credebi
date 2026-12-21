@@ -2,11 +2,18 @@ import { z } from 'zod';
 import { accountIdSchema, type AccountId } from './accounts';
 import { type Brand } from './brand';
 import { domainError, type DomainError } from './errors';
-import { ENTRY_FORM_FIELDS, amountTextSchema, sideSchema, type Side, type SubmittedFields } from './entries';
+import {
+  ENTRY_FORM_FIELDS,
+  rawFormLines,
+  sideSchema,
+  typedAmountSchema,
+  type Side,
+  type SubmittedFields,
+} from './entries';
 import { uuidV7Schema } from './id';
 import { moneySchema, type Money } from './money';
 import { err, ok, type Result } from './result';
-import { entryFormModeSchema, type EntryFormMode } from './settings';
+import { entryFormModeSchema } from './settings';
 
 export type EntryTemplateId = Brand<string, 'EntryTemplateId'>;
 export const entryTemplateIdSchema = uuidV7Schema.transform((id): EntryTemplateId => id as EntryTemplateId);
@@ -68,83 +75,53 @@ export function toEntryTemplate(template: {
   };
 }
 
-const blankOrAmount = z.union([
-  z.literal('').transform((): null => null),
-  amountTextSchema.transform(Number).pipe(moneySchema),
-]);
-
-const multiLineTemplateFormSchema = z.object({
+const templateFormSchema = z.object({
   title: z.string(),
   memo: z.string(),
   lines: z.array(
     z.object({
       account: z.string(),
       side: sideSchema,
-      amount: blankOrAmount,
+      amount: z.unknown(),
     }),
   ),
-});
-
-const twoLineTemplateFormSchema = z.object({
-  title: z.string(),
-  memo: z.string(),
-  debitAccount: z.string(),
-  creditAccount: z.string(),
-  amount: blankOrAmount,
 });
 
 const refusedForm = (): Result<AddEntryTemplateInput, DomainError> =>
   err(domainError('INVALID_INPUT', 'The frequent entry form is incomplete or malformed.'));
 
-function parseMultiLineTemplateForm(form: SubmittedFields): Result<AddEntryTemplateInput, DomainError> {
-  const accounts = form.getAll(ENTRY_FORM_FIELDS.account);
-  const sides = form.getAll(ENTRY_FORM_FIELDS.side);
-  const amounts = form.getAll(ENTRY_FORM_FIELDS.amount);
-  const lineCount = Math.max(accounts.length, sides.length, amounts.length);
+const badAmount = (): Result<AddEntryTemplateInput, DomainError> =>
+  err(
+    domainError(
+      'INVALID_AMOUNT',
+      'An amount, when given, must be a whole number of digits greater than zero.',
+    ),
+  );
 
-  const parsed = multiLineTemplateFormSchema.safeParse({
-    title: form.get(ENTRY_FORM_FIELDS.title),
-    memo: form.get(ENTRY_FORM_FIELDS.memo),
-    lines: Array.from({ length: lineCount }, (_, index) => ({
-      account: accounts[index],
-      side: sides[index],
-      amount: amounts[index],
-    })),
-  });
-  return parsed.success ? ok(parsed.data) : refusedForm();
-}
-
-function parseTwoLineTemplateForm(form: SubmittedFields): Result<AddEntryTemplateInput, DomainError> {
-  const parsed = twoLineTemplateFormSchema.safeParse({
-    title: form.get(ENTRY_FORM_FIELDS.title),
-    memo: form.get(ENTRY_FORM_FIELDS.memo),
-    debitAccount: form.get(ENTRY_FORM_FIELDS.debitAccount),
-    creditAccount: form.get(ENTRY_FORM_FIELDS.creditAccount),
-    amount: form.get(ENTRY_FORM_FIELDS.amount),
-  });
-  if (!parsed.success) return refusedForm();
-
-  const { title, memo, debitAccount, creditAccount, amount } = parsed.data;
-  return ok({
-    title,
-    memo,
-    lines: [
-      { account: debitAccount, side: 'debit', amount },
-      { account: creditAccount, side: 'credit', amount },
-    ],
-  });
-}
-
-const PARSE_BY_MODE: Readonly<
-  Record<EntryFormMode, (form: SubmittedFields) => Result<AddEntryTemplateInput, DomainError>>
-> = {
-  'two-line': parseTwoLineTemplateForm,
-  'multi-line': parseMultiLineTemplateForm,
-};
+const blankOrTypedAmount = z.union([z.literal('').transform((): null => null), typedAmountSchema]);
 
 export function parseEntryTemplateForm(
   form: SubmittedFields,
 ): Result<AddEntryTemplateInput, DomainError> {
   const mode = entryFormModeSchema.safeParse(form.get(ENTRY_FORM_FIELDS.entryFormMode));
-  return mode.success ? PARSE_BY_MODE[mode.data](form) : refusedForm();
+  if (!mode.success) {
+    return refusedForm();
+  }
+  const parsed = templateFormSchema.safeParse({
+    title: form.get(ENTRY_FORM_FIELDS.title),
+    memo: form.get(ENTRY_FORM_FIELDS.memo),
+    lines: rawFormLines[mode.data](form),
+  });
+  if (!parsed.success) {
+    return refusedForm();
+  }
+  const lines: EntryTemplateLineInput[] = [];
+  for (const { account, side, amount } of parsed.data.lines) {
+    const typed = blankOrTypedAmount.safeParse(amount);
+    if (!typed.success) {
+      return badAmount();
+    }
+    lines.push({ account, side, amount: typed.data });
+  }
+  return ok({ title: parsed.data.title, memo: parsed.data.memo, lines });
 }

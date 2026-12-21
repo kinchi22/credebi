@@ -11,6 +11,7 @@ export const DOMAIN_ERROR_CODES = [
   'MEMO_TOO_LONG',
   'MESSAGE_TOO_LONG',
   'LIMIT_REACHED',
+  'INVALID_AMOUNT',
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

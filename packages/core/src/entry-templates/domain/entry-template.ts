@@ -13,11 +13,10 @@ import {
 } from '@repo/contracts';
 import { type AccountNames } from '../../accounts/domain/account';
 import {
-  MEMO_MAX_LENGTH,
-  TITLE_MAX_LENGTH,
   balanceOf,
+  checkedTitleAndMemo,
   notInChart,
-  textLength,
+  requireBothSides,
 } from '../../entries/domain/entry';
 import { moneyToMinorUnits } from '../../money/domain/money';
 
@@ -38,9 +37,6 @@ export type EntryTemplate = {
 
 const invalid = (message: string): Err<DomainError> => err(domainError('INVALID_INPUT', message));
 
-export const sameTitle = (first: string, second: string): boolean =>
-  first.trim().toLowerCase() === second.trim().toLowerCase();
-
 function checkLines(
   drafts: AddEntryTemplateInput['lines'],
   names: AccountNames,
@@ -52,7 +48,9 @@ function checkLines(
       return notInChart(draft.account);
     }
     if (draft.amount !== null && moneyToMinorUnits(draft.amount) <= 0) {
-      return invalid('An amount, when given, must be greater than zero.');
+      return err(
+        domainError('INVALID_AMOUNT', 'An amount, when given, must be a whole number greater than zero.'),
+      );
     }
     lines.push({ account: account.id, side: draft.side, amount: draft.amount });
   }
@@ -78,33 +76,18 @@ export function makeEntryTemplate(
   id: EntryTemplateId,
   names: AccountNames,
 ): Result<EntryTemplate, DomainError> {
-  const title = draft.title.trim();
+  const described = checkedTitleAndMemo(draft);
+  if (!described.ok) {
+    return described;
+  }
+  const { title, memo } = described.value;
   if (title === '') {
     return invalid('A frequent entry needs a Title.');
   }
-  if (textLength(title) > TITLE_MAX_LENGTH) {
-    return err(
-      domainError(
-        'TITLE_TOO_LONG',
-        `A Title can be at most ${String(TITLE_MAX_LENGTH)} characters once trimmed.`,
-      ),
-    );
-  }
 
-  const memo = draft.memo.trim();
-  if (textLength(memo) > MEMO_MAX_LENGTH) {
-    return err(
-      domainError(
-        'MEMO_TOO_LONG',
-        `A memo can be at most ${String(MEMO_MAX_LENGTH)} characters once trimmed.`,
-      ),
-    );
-  }
-
-  const hasBothSides =
-    draft.lines.some((line) => line.side === 'debit') && draft.lines.some((line) => line.side === 'credit');
-  if (!hasBothSides) {
-    return invalid('A frequent entry needs at least one debit and one credit.');
+  const sides = requireBothSides(draft.lines);
+  if (!sides.ok) {
+    return sides;
   }
 
   const lines = checkLines(draft.lines, names);

@@ -12,7 +12,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
-import { databaseFailure, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
 import { type EntryTemplate, type EntryTemplateLine } from '../domain/entry-template';
@@ -21,8 +21,6 @@ import { type EntryTemplateRepository } from '../ports/entry-template-repository
 export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
   readonly close: () => Promise<void>;
 };
-
-const FOREIGN_KEY_VIOLATION = '23503';
 
 type Placed = 'added' | 'full';
 
@@ -102,7 +100,7 @@ export function createPostgresEntryTemplateRepository(
             .select({ id: schema.users.id })
             .from(schema.users)
             .where(eq(schema.users.id, userId))
-            .for('update');
+            .for('no key update');
           const [held] = await transaction
             .select({ total: count(), last: max(schema.entryTemplates.position) })
             .from(schema.entryTemplates)

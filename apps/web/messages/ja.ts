@@ -32,6 +32,7 @@ function chartRefusals(
     MEMO_TOO_LONG: notSaved,
     MESSAGE_TOO_LONG: notSaved,
     LIMIT_REACHED: notSaved,
+    INVALID_AMOUNT: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -52,6 +53,7 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     MEMO_TOO_LONG: reload,
     MESSAGE_TOO_LONG: reload,
     LIMIT_REACHED: reload,
+    INVALID_AMOUNT: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -361,6 +363,7 @@ export const ja = {
       MEMO_TOO_LONG: notMoved,
       MESSAGE_TOO_LONG: notMoved,
       LIMIT_REACHED: notMoved,
+      INVALID_AMOUNT: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND:
         '勘定科目またはグループがもうないため、移動を元に戻しました。ページを再読み込みしてください。',
@@ -692,6 +695,7 @@ export const ja = {
       MEMO_TOO_LONG: '仕訳の保存に失敗しました。メモは200文字以内です。',
       MESSAGE_TOO_LONG: entryNotSavedCheck,
       LIMIT_REACHED: entryNotSavedCheck,
+      INVALID_AMOUNT: entryNotSavedCheck,
     },
   },
   entryTemplates: {
@@ -708,6 +712,8 @@ export const ja = {
     pending: '保存中...',
     limitReached: 'よく使う仕訳は最大{limit}件まで保存できます。1件削除してから保存してください。',
     refusals: {
+      INVALID_AMOUNT:
+        'よく使う仕訳の保存に失敗しました。金額は、小数点やカンマのない0より大きい整数（例：1000）にするか、空欄にしてください。',
       INVALID_INPUT:
         'よく使う仕訳の保存に失敗しました。摘要、借方と貸方それぞれ1行以上、すべての行の勘定科目が必要です。',
       UNBALANCED: 'すべての金額を入力した場合、借方と貸方は一致する必要があります。両側の金額を確認してください。',
@@ -732,6 +738,7 @@ export const ja = {
     newAccount: '保存されていない勘定科目があります。このまま進むと、入力内容が失われます。',
     newGroup: '保存されていないグループがあります。このまま進むと、入力内容が失われます。',
     newTemplate: '保存されていないよく使う仕訳があります。このまま進むと、入力内容が失われます。',
+    several: '保存されていない内容がこのページにあります。このまま進むと、入力内容が失われます。',
     keep: '入力を続ける',
     confirm: '破棄',
   },
@@ -754,6 +761,7 @@ export const ja = {
       MEMO_TOO_LONG: entryNotDeleted,
       MESSAGE_TOO_LONG: entryNotDeleted,
       LIMIT_REACHED: entryNotDeleted,
+      INVALID_AMOUNT: entryNotDeleted,
     },
   },
   startingChart: {

@@ -1,5 +1,6 @@
 import { domainError, err, ok, type UserId } from '@repo/contracts';
-import { sameTitle, type EntryTemplate } from '../domain/entry-template';
+import { titleKey } from '../../entries/domain/title-match';
+import { type EntryTemplate } from '../domain/entry-template';
 import { type EntryTemplateRepository } from '../ports/entry-template-repository';
 
 export type InMemoryEntryTemplates = {
@@ -21,7 +22,7 @@ export function inMemoryEntryTemplates(): InMemoryEntryTemplates {
             err(domainError('LIMIT_REACHED', `At most ${String(limit)} frequent entries can be kept.`)),
           );
         }
-        if (current.some((other) => sameTitle(other.title, template.title))) {
+        if (current.some((other) => titleKey(other.title) === titleKey(template.title))) {
           return Promise.resolve(
             err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`)),
           );

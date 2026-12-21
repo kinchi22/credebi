@@ -502,9 +502,37 @@ export type SubmittedFields = {
 
 export const amountTextSchema = z.string().regex(/^[0-9]+$/);
 
-const typedAmountSchema = amountTextSchema.transform(Number).pipe(moneySchema);
+export const typedAmountSchema = amountTextSchema.transform(Number).pipe(moneySchema);
 
-const multiLineFormSchema = z.object({
+export const rawFormLines: Readonly<
+  Record<EntryFormMode, (form: SubmittedFields) => readonly unknown[]>
+> = {
+  'multi-line': (form) => {
+    const accounts = form.getAll(ENTRY_FORM_FIELDS.account);
+    const sides = form.getAll(ENTRY_FORM_FIELDS.side);
+    const amounts = form.getAll(ENTRY_FORM_FIELDS.amount);
+    const lineCount = Math.max(accounts.length, sides.length, amounts.length);
+    return Array.from({ length: lineCount }, (_, index) => ({
+      account: accounts[index],
+      side: sides[index],
+      amount: amounts[index],
+    }));
+  },
+  'two-line': (form) => [
+    {
+      account: form.get(ENTRY_FORM_FIELDS.debitAccount),
+      side: 'debit',
+      amount: form.get(ENTRY_FORM_FIELDS.amount),
+    },
+    {
+      account: form.get(ENTRY_FORM_FIELDS.creditAccount),
+      side: 'credit',
+      amount: form.get(ENTRY_FORM_FIELDS.amount),
+    },
+  ],
+};
+
+const entryFormSchema = z.object({
   entryDate: entryDateSchema,
   title: z.string(),
   memo: z.string(),
@@ -520,59 +548,21 @@ const multiLineFormSchema = z.object({
 const refusedForm = (): Result<PostEntryInput, DomainError> =>
   err(domainError('INVALID_INPUT', 'The entry form is incomplete or malformed.'));
 
-export function parseMultiLineEntryForm(
-  form: SubmittedFields,
-): Result<PostEntryInput, DomainError> {
-  const accounts = form.getAll(ENTRY_FORM_FIELDS.account);
-  const sides = form.getAll(ENTRY_FORM_FIELDS.side);
-  const amounts = form.getAll(ENTRY_FORM_FIELDS.amount);
-  const lineCount = Math.max(accounts.length, sides.length, amounts.length);
+const parseEntryFormAs =
+  (mode: EntryFormMode) =>
+  (form: SubmittedFields): Result<PostEntryInput, DomainError> => {
+    const parsed = entryFormSchema.safeParse({
+      entryDate: form.get(ENTRY_FORM_FIELDS.entryDate),
+      title: form.get(ENTRY_FORM_FIELDS.title),
+      memo: form.get(ENTRY_FORM_FIELDS.memo),
+      lines: rawFormLines[mode](form),
+    });
+    return parsed.success ? ok(parsed.data) : refusedForm();
+  };
 
-  const parsed = multiLineFormSchema.safeParse({
-    entryDate: form.get(ENTRY_FORM_FIELDS.entryDate),
-    title: form.get(ENTRY_FORM_FIELDS.title),
-    memo: form.get(ENTRY_FORM_FIELDS.memo),
-    lines: Array.from({ length: lineCount }, (_, index) => ({
-      account: accounts[index],
-      side: sides[index],
-      amount: amounts[index],
-    })),
-  });
+export const parseMultiLineEntryForm = parseEntryFormAs('multi-line');
 
-  return parsed.success ? ok(parsed.data) : refusedForm();
-}
-
-const twoLineFormSchema = z.object({
-  entryDate: entryDateSchema,
-  title: z.string(),
-  memo: z.string(),
-  debitAccount: z.string(),
-  creditAccount: z.string(),
-  amount: typedAmountSchema,
-});
-
-export function parseTwoLineEntryForm(form: SubmittedFields): Result<PostEntryInput, DomainError> {
-  const parsed = twoLineFormSchema.safeParse({
-    entryDate: form.get(ENTRY_FORM_FIELDS.entryDate),
-    title: form.get(ENTRY_FORM_FIELDS.title),
-    memo: form.get(ENTRY_FORM_FIELDS.memo),
-    debitAccount: form.get(ENTRY_FORM_FIELDS.debitAccount),
-    creditAccount: form.get(ENTRY_FORM_FIELDS.creditAccount),
-    amount: form.get(ENTRY_FORM_FIELDS.amount),
-  });
-  if (!parsed.success) return refusedForm();
-
-  const { entryDate, title, memo, debitAccount, creditAccount, amount } = parsed.data;
-  return ok({
-    entryDate,
-    title,
-    memo,
-    lines: [
-      { account: debitAccount, side: 'debit', amount },
-      { account: creditAccount, side: 'credit', amount },
-    ],
-  });
-}
+export const parseTwoLineEntryForm = parseEntryFormAs('two-line');
 
 const PARSE_BY_MODE: Readonly<
   Record<EntryFormMode, (form: SubmittedFields) => Result<PostEntryInput, DomainError>>

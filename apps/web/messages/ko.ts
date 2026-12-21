@@ -32,6 +32,7 @@ function chartRefusals(
     MEMO_TOO_LONG: notSaved,
     MESSAGE_TOO_LONG: notSaved,
     LIMIT_REACHED: notSaved,
+    INVALID_AMOUNT: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -52,6 +53,7 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     MEMO_TOO_LONG: reload,
     MESSAGE_TOO_LONG: reload,
     LIMIT_REACHED: reload,
+    INVALID_AMOUNT: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -360,6 +362,7 @@ export const ko = {
       MEMO_TOO_LONG: notMoved,
       MESSAGE_TOO_LONG: notMoved,
       LIMIT_REACHED: notMoved,
+      INVALID_AMOUNT: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND: '계정이나 그룹이 더 이상 없어 이동을 되돌렸습니다. 페이지를 새로 고쳐 주세요.',
       CONFLICT: unmoved,
@@ -690,6 +693,7 @@ export const ko = {
       MEMO_TOO_LONG: '거래를 저장하지 못했습니다. 메모는 200자 이내여야 합니다.',
       MESSAGE_TOO_LONG: entryNotSavedCheck,
       LIMIT_REACHED: entryNotSavedCheck,
+      INVALID_AMOUNT: entryNotSavedCheck,
     },
   },
   entryTemplates: {
@@ -706,6 +710,8 @@ export const ko = {
     pending: '저장 중...',
     limitReached: '자주 쓰는 거래는 최대 {limit}개까지 둘 수 있습니다. 하나를 삭제한 뒤 저장하세요.',
     refusals: {
+      INVALID_AMOUNT:
+        '자주 쓰는 거래를 저장하지 못했습니다. 금액은 1000처럼 소수점이나 쉼표 없는 0보다 큰 정수여야 하며, 비워 둘 수도 있습니다.',
       INVALID_INPUT:
         '자주 쓰는 거래를 저장하지 못했습니다. 내용, 차변과 대변 각각 한 줄 이상, 모든 줄의 계정이 필요합니다.',
       UNBALANCED: '모든 금액을 입력했다면 차변과 대변이 같아야 합니다. 양쪽 금액을 확인하세요.',
@@ -730,6 +736,7 @@ export const ko = {
     newAccount: '저장하지 않은 계정이 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     newGroup: '저장하지 않은 그룹이 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     newTemplate: '저장하지 않은 자주 쓰는 거래가 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
+    several: '저장하지 않은 내용이 이 페이지에 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     keep: '계속 작성',
     confirm: '버리기',
   },
@@ -752,6 +759,7 @@ export const ko = {
       MEMO_TOO_LONG: entryNotDeleted,
       MESSAGE_TOO_LONG: entryNotDeleted,
       LIMIT_REACHED: entryNotDeleted,
+      INVALID_AMOUNT: entryNotDeleted,
     },
   },
   startingChart: {

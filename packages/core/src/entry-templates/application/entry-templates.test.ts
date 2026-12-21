@@ -84,18 +84,26 @@ describe('createAddEntryTemplate', () => {
     expect(held(ADA_ID)).toHaveLength(1);
   });
 
-  it('lets another User use the same Title', async () => {
-    const { add } = setup();
-    await add(ADA, draft('Lunch'));
+  it('lets two Users hold the same Title in one store, each seeing only their own', async () => {
     const { accounts, hold } = inMemoryAccounts();
+    hold(ADA_ID, [account(FOOD, 'Food'), account(CASH, 'Cash')]);
     hold(GRACE_ID, [account(FOOD, 'Food'), account(CASH, 'Cash')]);
-    const elsewhere = createAddEntryTemplate({
-      templates: inMemoryEntryTemplates().templates,
+    const { templates } = inMemoryEntryTemplates();
+    let issued = 0;
+    const add = createAddEntryTemplate({
+      templates,
       accounts,
-      newEntryTemplateId: () => '01920000-0000-7000-8000-0000000000f1' as EntryTemplateId,
+      newEntryTemplateId: () => `01920000-0000-7000-8000-${String(++issued).padStart(12, '0')}` as EntryTemplateId,
     });
+    const list = createGetEntryTemplates({ templates });
 
-    expect(isOk(await elsewhere(GRACE, draft('Lunch')))).toBe(true);
+    expect(isOk(await add(ADA, draft('Lunch')))).toBe(true);
+    expect(isOk(await add(GRACE, draft('lunch')))).toBe(true);
+
+    const adas = await list(ADA);
+    const graces = await list(GRACE);
+    expect(isOk(adas) && adas.value.map((template) => template.title)).toEqual(['Lunch']);
+    expect(isOk(graces) && graces.value.map((template) => template.title)).toEqual(['lunch']);
   });
 
   it('refuses the template after the limit with a reason of its own', async () => {
@@ -110,12 +118,14 @@ describe('createAddEntryTemplate', () => {
     expect(held(ADA_ID)).toHaveLength(ENTRY_TEMPLATE_LIMIT);
   });
 
-  it('refuses an Account that is not in the User\'s chart', async () => {
+  it('refuses a line naming an Account that was removed, since the chart no longer holds it', async () => {
     const { add, held } = setup();
 
     const refused = await add(GRACE, draft('Lunch'));
 
-    expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(refused).toEqual(
+      err(domainError('INVALID_INPUT', `Account "${FOOD}" is not in the User's chart of accounts.`)),
+    );
     expect(held(GRACE_ID)).toHaveLength(0);
   });
 

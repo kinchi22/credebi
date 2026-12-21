@@ -10,7 +10,7 @@ import {
 } from '@repo/contracts';
 import { accountNames, type Account } from '../../accounts/domain/account';
 import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../entries/domain/entry';
-import { makeEntryTemplate, sameTitle } from './entry-template';
+import { makeEntryTemplate } from './entry-template';
 
 const FOOD = '01920000-0000-7000-8000-000000000001' as AccountId;
 const CASH = '01920000-0000-7000-8000-000000000002' as AccountId;
@@ -94,7 +94,7 @@ describe('makeEntryTemplate', () => {
       { account: CASH, side: 'credit' as const, amount: null },
     ];
 
-    const message = 'A frequent entry needs at least one debit and one credit.';
+    const message = 'An entry needs at least one debit and one credit.';
 
     expect(refusal(made({ lines: debits }))).toEqual(domainError('INVALID_INPUT', message));
     expect(refusal(made({ lines: credits }))).toEqual(domainError('INVALID_INPUT', message));
@@ -125,10 +125,10 @@ describe('makeEntryTemplate', () => {
       { account: CASH, side: 'credit' as const, amount: amount(minorUnits) },
     ];
 
-    const message = 'An amount, when given, must be greater than zero.';
+    const message = 'An amount, when given, must be a whole number greater than zero.';
 
-    expect(refusal(made({ lines: line(0) }))).toEqual(domainError('INVALID_INPUT', message));
-    expect(refusal(made({ lines: line(-5) }))).toEqual(domainError('INVALID_INPUT', message));
+    expect(refusal(made({ lines: line(0) }))).toEqual(domainError('INVALID_AMOUNT', message));
+    expect(refusal(made({ lines: line(-5) }))).toEqual(domainError('INVALID_AMOUNT', message));
     expect(isOk(made({ lines: line(1) }))).toBe(true);
   });
 
@@ -170,12 +170,5 @@ describe('makeEntryTemplate', () => {
     ];
 
     expect(isOk(made({ lines }))).toBe(true);
-  });
-});
-
-describe('sameTitle', () => {
-  it('ignores case and surrounding spaces', () => {
-    expect(sameTitle(' Lunch', 'LUNCH ')).toBe(true);
-    expect(sameTitle('Lunch', 'Dinner')).toBe(false);
   });
 });

@@ -208,6 +208,7 @@ describe('createPostgresEntryTemplateRepository', () => {
     ]);
 
     expect(results.filter(isOk)).toHaveLength(1);
+    expect(results.filter(isErr).map((result) => result.error.code)).toEqual(['NAME_TAKEN']);
     expect(await listed(ADA)).toHaveLength(1);
   });
 

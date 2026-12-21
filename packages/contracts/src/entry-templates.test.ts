@@ -57,8 +57,19 @@ describe('parseEntryTemplateForm', () => {
     expect(isOk(result) && result.value.lines.map((line) => line.amount)).toEqual([null, null]);
   });
 
-  it('refuses an amount that is not digits', () => {
-    expect(isErr(parseEntryTemplateForm(submitted({ ...TWO_LINE, amount: '12.5' })))).toBe(true);
+  it('refuses an amount that is not digits with a reason that names the amount', () => {
+    for (const amount of ['12.5', '1,000', 'abc', '-5']) {
+      const result = parseEntryTemplateForm(submitted({ ...TWO_LINE, amount }));
+
+      expect(result).toEqual(
+        err(
+          domainError(
+            'INVALID_AMOUNT',
+            'An amount, when given, must be a whole number of digits greater than zero.',
+          ),
+        ),
+      );
+    }
   });
 
   it('refuses a Two-line mode form that names no credit Account', () => {
@@ -86,7 +97,7 @@ describe('parseEntryTemplateForm', () => {
   });
 
   it('refuses a malformed form with a reason that says so', () => {
-    expect(parseEntryTemplateForm(submitted({ ...TWO_LINE, amount: 'abc' }))).toEqual(
+    expect(parseEntryTemplateForm(submitted({ ...TWO_LINE, title: undefined as unknown as string }))).toEqual(
       err(domainError('INVALID_INPUT', 'The frequent entry form is incomplete or malformed.')),
     );
   });

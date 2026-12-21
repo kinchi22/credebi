@@ -23,6 +23,7 @@ function chartRefusals(
     MEMO_TOO_LONG: notSaved,
     MESSAGE_TOO_LONG: notSaved,
     LIMIT_REACHED: notSaved,
+    INVALID_AMOUNT: notSaved,
     NOT_FOUND: `This ${node} is no longer here. Reload the page.`,
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -43,6 +44,7 @@ function deleteRefusals(node: 'account' | 'group', inUse: string) {
     MEMO_TOO_LONG: reload,
     MESSAGE_TOO_LONG: reload,
     LIMIT_REACHED: reload,
+    INVALID_AMOUNT: reload,
     NOT_FOUND: `This ${node} is no longer here. Reload the page.`,
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -343,6 +345,7 @@ export const en = {
       MEMO_TOO_LONG: notMoved,
       MESSAGE_TOO_LONG: notMoved,
       LIMIT_REACHED: notMoved,
+      INVALID_AMOUNT: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND: 'That move was put back, because the account or group is no longer here. Reload the page.',
       CONFLICT: unmoved,
@@ -675,6 +678,7 @@ export const en = {
       MEMO_TOO_LONG: 'The entry was not saved. The Memo can be at most 200 characters.',
       MESSAGE_TOO_LONG: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
       LIMIT_REACHED: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
+      INVALID_AMOUNT: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
     },
   },
   entryTemplates: {
@@ -691,6 +695,8 @@ export const en = {
     pending: 'Saving...',
     limitReached: 'You can keep at most {limit} frequent entries. Delete one to save another.',
     refusals: {
+      INVALID_AMOUNT:
+        'The frequent entry was not saved. An amount must be a whole number above zero, such as 1000, with no decimal point or comma, or be left blank.',
       INVALID_INPUT:
         'The frequent entry was not saved. It needs a Description, at least one debit and one credit, and an account on every line.',
       UNBALANCED: 'Debits and credits must balance when every amount is filled in. Check the amount on each side.',
@@ -715,6 +721,7 @@ export const en = {
     newAccount: 'You have an unsaved account. If you continue, it will be discarded.',
     newGroup: 'You have an unsaved group. If you continue, it will be discarded.',
     newTemplate: 'You have an unsaved frequent entry. If you continue, it will be discarded.',
+    several: 'You have unsaved changes on this page. If you continue, they will be discarded.',
     keep: 'Keep editing',
     confirm: 'Discard',
   },
@@ -737,6 +744,7 @@ export const en = {
       MEMO_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
       MESSAGE_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
       LIMIT_REACHED: 'This entry could not be deleted. Reload the page and try again.',
+      INVALID_AMOUNT: 'This entry could not be deleted. Reload the page and try again.',
     },
   },
   startingChart: {

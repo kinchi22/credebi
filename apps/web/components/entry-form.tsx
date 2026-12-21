@@ -26,6 +26,7 @@ import {
   type ReactNode,
   type SubmitEvent,
 } from 'react';
+import { answerOf, type EntryFormAction, type EntryFormState } from './entry-form-answer';
 import { useBrowserToday } from './use-browser-today';
 import {
   CONTROL,
@@ -46,12 +47,7 @@ import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
 import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
-export type EntryFormState =
-  | { readonly outcome: 'idle' }
-  | { readonly outcome: 'saved' }
-  | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
-
-type EntryFormAction = (previous: EntryFormState, form: FormData) => Promise<EntryFormState>;
+export type { EntryFormAction, EntryFormState } from './entry-form-answer';
 
 export type EditedEntry = {
   readonly entry: PostedEntry;
@@ -59,10 +55,7 @@ export type EditedEntry = {
   readonly onSaved: (form: HTMLFormElement | null) => void;
 };
 
-export type TemplateBeingSaved = {
-  readonly titleId: string;
-  readonly onSaved: (form: HTMLFormElement | null) => void;
-};
+export type TemplateBeingSaved = Omit<EditedEntry, 'entry'>;
 
 export type EntryFormProps = {
   readonly action: EntryFormAction;
@@ -166,6 +159,7 @@ const ENTRY_FORM_REFUSAL: Readonly<Record<DomainErrorCode, EntryFormRefusal | un
   MEMO_TOO_LONG: 'memoTooLong',
   MESSAGE_TOO_LONG: undefined,
   LIMIT_REACHED: undefined,
+  INVALID_AMOUNT: undefined,
 };
 
 const INVALID = {
@@ -189,6 +183,11 @@ type FormVariant = {
   readonly refusal: (code: DomainErrorCode) => string;
   readonly entryDate: string | undefined;
   readonly onSaved: (form: HTMLFormElement | null) => void;
+  readonly adding: boolean;
+  readonly hasDay: boolean;
+  readonly heading: string;
+  readonly noValidate: boolean;
+  readonly amountsOptional: boolean;
 };
 
 const resetForm = (form: HTMLFormElement | null): void => {
@@ -220,6 +219,11 @@ function variantFor(
       refusal: templateRefusal(t),
       entryDate: today,
       onSaved: templating.onSaved,
+      adding: false,
+      hasDay: false,
+      heading: 'flex flex-col gap-3',
+      noValidate: true,
+      amountsOptional: true,
     };
   }
   if (editing === undefined) {
@@ -232,6 +236,11 @@ function variantFor(
       refusal: newEntryRefusal(t, mode),
       entryDate: keptDay ?? today,
       onSaved: resetForm,
+      adding: true,
+      hasDay: true,
+      heading: ENTRY_FORM_HEADING,
+      noValidate: false,
+      amountsOptional: false,
     };
   }
   return {
@@ -243,6 +252,11 @@ function variantFor(
     refusal: (code) => t(`editEntry.refusals.${code}`),
     entryDate: editing.entry.entryDate,
     onSaved: editing.onSaved,
+    adding: false,
+    hasDay: true,
+    heading: ENTRY_FORM_HEADING,
+    noValidate: false,
+    amountsOptional: false,
   };
 }
 
@@ -312,7 +326,7 @@ export function EntryFormShell({
   const t = useTranslations();
   const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
-      const result = await action(previous.result, fields);
+      const result = await answerOf(action, previous.result, fields);
       if (result.outcome !== 'saved') {
         return { ...previous, result };
       }
@@ -348,7 +362,7 @@ export function EntryFormShell({
   }, [resetKey]);
   const filledDay = variant.entryDate ?? '';
 
-  const addingEntry = editing === undefined && templating === undefined;
+  const addingEntry = variant.adding;
   const unsaved = useMemo(
     () =>
       addingEntry
@@ -400,8 +414,8 @@ export function EntryFormShell({
         </div>
       ) : null}
 
-      <div className={templating === undefined ? ENTRY_FORM_HEADING : 'flex flex-col gap-3'}>
-        {templating === undefined ? (
+      <div className={variant.heading}>
+        {variant.hasDay ? (
           <div className={DENSE_FIELD}>
             <label htmlFor={`${id}-date`} className={FIELD_LABEL}>{t('entryForm.date')}</label>
             <DayInput
@@ -467,7 +481,7 @@ export function EntryFormShell({
       ref={form}
       aria-labelledby={variant.labelledBy ?? `${id}-title`}
       onSubmit={submit}
-      noValidate={templating !== undefined}
+      noValidate={variant.noValidate}
       className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
       <HeldUntilHydrated>
@@ -483,7 +497,7 @@ export function EntryFormShell({
               heading,
               refusal,
               submitButton,
-              amountsOptional: templating !== undefined,
+              amountsOptional: variant.amountsOptional,
             })}
           </Fragment>
         </FormLock>
