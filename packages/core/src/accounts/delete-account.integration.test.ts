@@ -136,16 +136,19 @@ describe('createDeleteAccount against Postgres', () => {
     const cash = account('Cash', 0);
     const wallet = account('Wallet', 1);
     const ada = await newUser([cash, wallet]);
-    const grace = await newUser([account('Wallet', 0)]);
+    const graces = account('Wallet', 0);
+    const grace = await newUser([graces, account('Cash', 1)]);
     await saveTemplate(ada, 'Lunch', wallet, cash);
     await saveTemplate(ada, 'Dinner', cash, wallet);
-    const others = await templateAccounts(grace);
+    await saveTemplate(grace, 'Lunch', graces, graces);
 
     const removed = await deleteAccount({ userId: ada }, { id: wallet.id });
 
-    expect(isOk(removed)).toBe(true);
+    expect(isOk(removed) && removed.value.id).toBe(wallet.id);
     expect(await templateAccounts(ada)).toEqual([null, cash.id, cash.id, null]);
-    expect(await templateAccounts(grace)).toEqual(others);
+    expect(await templateAccounts(grace)).toEqual([graces.id, graces.id]);
+    const chart = await accounts.readChart(ada);
+    expect(isOk(chart) && chart.value.accounts.map((each) => each.id)).toEqual([cash.id]);
   });
 
   it('marks an Account removed when only a hidden pair names it, and clears it from the template lines', async () => {
@@ -158,7 +161,7 @@ describe('createDeleteAccount against Postgres', () => {
 
     const removed = await deleteAccount({ userId: ada }, { id: wallet.id });
 
-    expect(isOk(removed)).toBe(true);
+    expect(isOk(removed) && removed.value.id).toBe(wallet.id);
     expect(await templateAccounts(ada)).toEqual([null, sales.id]);
     const chart = await accounts.readChart(ada);
     expect(isOk(chart) && chart.value.accounts.map((each) => each.id)).toEqual([sales.id]);

@@ -134,7 +134,6 @@ async function templateAccounts(): Promise<readonly (string | null)[]> {
   return rows.rows.map((row) => row.account_id);
 }
 
-
 const MOMENT = new Date('2026-10-14T02:00:00.000Z');
 
 async function storedRemovals(): Promise<{ id: string; removedAt: Date | null }[]> {

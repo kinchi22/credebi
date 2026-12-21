@@ -597,7 +597,7 @@ export function EntryFormShell({
       >
         <HeldUntilHydrated>
           <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
-  
+
           <FormLock value={pending}>
             <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
               {children({
