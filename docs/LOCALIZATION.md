@@ -61,6 +61,7 @@ glossary holds the definitions.
 | Assets and liabilities | Assets and liabilities | 자산·부채 | 資産・負債 |
 | Assets and liabilities trend | Assets and liabilities trend | 자산·부채 추이 | 資産・負債の推移 |
 | Entry form heading | New entry | 새 거래 | 仕訳入力 |
+| Entry template | Frequent entries | 자주 쓰는 거래 | よく使う仕訳 |
 
 The Japanese page that holds the entry form, and its Sidebar link, stay `仕訳`.
 

@@ -10,6 +10,7 @@
     "./health": "./src/health/index.ts",
     "./entries": "./src/entries/index.ts",
     "./accounts": "./src/accounts/index.ts",
+    "./entry-templates": "./src/entry-templates/index.ts",
     "./money": "./src/money/index.ts",
     "./logging": "./src/logging/index.ts",
     "./auth": "./src/auth/index.ts",

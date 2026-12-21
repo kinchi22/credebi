@@ -12,12 +12,11 @@ import { useChangeGuard } from './use-change-guard';
 import { CloseButton } from './close-button';
 import { DiscardChanges } from './discard-changes';
 import { useUnsavedInput } from './leave-guard';
-import { inputOf, type EntryFormProps, type EntryFormState } from './entry-form';
+import { inputOf, type EntryFormState } from './entry-form';
+import { FORM_BY_MODE } from './entry-form-by-mode';
 import { hasOneLinePerSide } from './entry-lines';
 import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
-import { MultiLineEntryForm } from './multi-line-entry-form';
 import { SheetBar } from './sheet';
-import { TwoLineEntryForm } from './two-line-entry-form';
 
 export type EditEntryAction = (
   id: string,
@@ -32,11 +31,6 @@ export type EditEntryProps = {
   readonly entryFormMode: EntryFormMode;
   readonly action: EditEntryAction;
   readonly ref: Ref<OpenableDialog>;
-};
-
-const FORM_BY_MODE: Readonly<Record<EntryFormMode, (props: EntryFormProps) => ReactNode>> = {
-  'two-line': TwoLineEntryForm,
-  'multi-line': MultiLineEntryForm,
 };
 
 const modeFor = (entry: PostedEntry, chosen: EntryFormMode): EntryFormMode =>

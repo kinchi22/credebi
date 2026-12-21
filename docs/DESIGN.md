@@ -1037,6 +1037,42 @@ with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36
 counting the current month. Entry search and the Income statement have rows of
 1, 3, 6, 12, 24 and 36 months.
 
+### Frequent entries
+
+One secondary button named `Frequent entries`, at the right of the `New entry`
+heading's row on the entry form, always shown, whether or not the User has a
+template, and absent from `Edit entry`. It opens by click, tap, Enter or Space,
+never by hover. From `wide` up the list is a popover 6px under the button, 320px
+wide, a `surface` panel with a `border` edge and no shadow, named `Frequent
+entries`; below `wide` it is a compact sheet rising from the foot of the page on the
+`ground`, the surface the Date presets use, a `surface` bar holding `Frequent
+entries` and a close icon, with the page above it in view. Escape, a click or tap
+outside, or the close icon closes it, and focus returns to the button. Tab and
+Shift+Tab stay inside it. Focus starts on `Manage`.
+
+Each row is a Title alone in `body-dense`, `text`, with no Account, amount or
+warning, in the User's order, a long Title wrapping. The list scrolls past 320px,
+or past 45% of the viewport's height in the sheet. With no template the list says
+what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
+`Add` and `Save as frequent entry`.
+
+A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
+button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
+left. The list always opens unmanaged, and closing it discards the managing state.
+
+`Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
+list, which stays open behind it: a press inside the dialog does not dismiss the list.
+It is titled `Add frequent entry`, holds the entry form in the User's Entry form mode
+with no Date, an Account choice among the Accounts active today, and amounts that may
+be blank, and its submit is a primary button reading `Save`, `Saving...` while it
+runs. A refusal shows in place as the entry form's does, naming the reason: a missing
+Description, a Description already used, the limit of 50, a template that is not
+balanced when every amount is given, or a missing debit or credit. The input is kept
+and the dialog stays open. `Close`, Escape or a click on the scrim closes it at once
+when the form holds what it opened with; with changes it opens `Discard unsaved
+changes?` with the message for an unsaved frequent entry. A saved template closes the
+dialog, returns focus to `Add`, and appears last in the list.
+
 ### Account picker
 
 From `wide` up the Accounts to choose from sit right of

@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isErr,
+  isOk,
+  type AccountId,
+  type AddEntryTemplateInput,
+  type EntryTemplateId,
+  type Money,
+} from '@repo/contracts';
+import { accountNames, type Account } from '../../accounts/domain/account';
+import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../entries/domain/entry';
+import { makeEntryTemplate, sameTitle } from './entry-template';
+
+const FOOD = '01920000-0000-7000-8000-000000000001' as AccountId;
+const CASH = '01920000-0000-7000-8000-000000000002' as AccountId;
+const SALARY = '01920000-0000-7000-8000-000000000003' as AccountId;
+const ID = '01920000-0000-7000-8000-0000000000e1' as EntryTemplateId;
+
+const named = (id: AccountId, name: string): Account => ({
+  id,
+  accountType: 'asset',
+  groupId: null,
+  name,
+  description: null,
+  position: 0,
+  activeFrom: '2026-01-01',
+  activeUntil: '2026-01-31',
+});
+
+const NAMES = accountNames([named(FOOD, 'Food'), named(CASH, 'Cash'), named(SALARY, 'Salary')]);
+
+const amount = (minorUnits: number): Money => minorUnits as Money;
+
+const LUNCH: AddEntryTemplateInput = {
+  title: 'Lunch',
+  memo: '',
+  lines: [
+    { account: FOOD, side: 'debit', amount: amount(1000) },
+    { account: CASH, side: 'credit', amount: amount(1000) },
+  ],
+};
+
+const made = (draft: Partial<AddEntryTemplateInput>) => makeEntryTemplate({ ...LUNCH, ...draft }, ID, NAMES);
+
+const code = (result: ReturnType<typeof made>): string | undefined => (isErr(result) ? result.error.code : undefined);
+
+describe('makeEntryTemplate', () => {
+  it('keeps a balanced template whole, trimming its Title and memo', () => {
+    const result = made({ title: '  Lunch  ', memo: ' with colleagues ' });
+
+    expect(isOk(result) && result.value).toEqual({
+      id: ID,
+      title: 'Lunch',
+      memo: 'with colleagues',
+      lines: [
+        { account: FOOD, side: 'debit', amount: 1000 },
+        { account: CASH, side: 'credit', amount: 1000 },
+      ],
+    });
+  });
+
+  it('does not refuse an Account that is not active today, since a template has no day', () => {
+    expect(isOk(made({}))).toBe(true);
+  });
+
+  it('refuses a Title that is empty once trimmed', () => {
+    expect(code(made({ title: '   ' }))).toBe('INVALID_INPUT');
+  });
+
+  it('refuses a Title longer than an Entry Title, counting code points, and accepts one of exactly that length', () => {
+    expect(code(made({ title: '\u{AC00}'.repeat(TITLE_MAX_LENGTH + 1) }))).toBe('TITLE_TOO_LONG');
+    expect(isOk(made({ title: '\u{AC00}'.repeat(TITLE_MAX_LENGTH) }))).toBe(true);
+  });
+
+  it('refuses a memo longer than an Entry memo and accepts one of exactly that length', () => {
+    expect(code(made({ memo: 'a'.repeat(MEMO_MAX_LENGTH + 1) }))).toBe('MEMO_TOO_LONG');
+    expect(isOk(made({ memo: 'a'.repeat(MEMO_MAX_LENGTH) }))).toBe(true);
+  });
+
+  it('refuses lines with no credit, and lines with no debit', () => {
+    const debits = [
+      { account: FOOD, side: 'debit' as const, amount: null },
+      { account: CASH, side: 'debit' as const, amount: null },
+    ];
+    const credits = [
+      { account: FOOD, side: 'credit' as const, amount: null },
+      { account: CASH, side: 'credit' as const, amount: null },
+    ];
+
+    expect(code(made({ lines: debits }))).toBe('INVALID_INPUT');
+    expect(code(made({ lines: credits }))).toBe('INVALID_INPUT');
+    expect(code(made({ lines: [] }))).toBe('INVALID_INPUT');
+  });
+
+  it('refuses a line whose Account is not one of the User\'s', () => {
+    const lines = [
+      { account: FOOD, side: 'debit' as const, amount: amount(10) },
+      { account: 'elsewhere', side: 'credit' as const, amount: amount(10) },
+    ];
+
+    expect(code(made({ lines }))).toBe('INVALID_INPUT');
+  });
+
+  it('refuses a line whose Account is blank', () => {
+    const lines = [
+      { account: FOOD, side: 'debit' as const, amount: null },
+      { account: '', side: 'credit' as const, amount: null },
+    ];
+
+    expect(code(made({ lines }))).toBe('INVALID_INPUT');
+  });
+
+  it('refuses an amount of zero or less, and takes one of a single minor unit', () => {
+    const line = (minorUnits: number) => [
+      { account: FOOD, side: 'debit' as const, amount: amount(minorUnits) },
+      { account: CASH, side: 'credit' as const, amount: amount(minorUnits) },
+    ];
+
+    expect(code(made({ lines: line(0) }))).toBe('INVALID_INPUT');
+    expect(code(made({ lines: line(-5) }))).toBe('INVALID_INPUT');
+    expect(isOk(made({ lines: line(1) }))).toBe(true);
+  });
+
+  it('refuses amounts that are all given and differ', () => {
+    const lines = [
+      { account: FOOD, side: 'debit' as const, amount: amount(1000) },
+      { account: CASH, side: 'credit' as const, amount: amount(2000) },
+    ];
+
+    expect(code(made({ lines }))).toBe('UNBALANCED');
+  });
+
+  it('does not check balance while any amount is blank', () => {
+    const lines = [
+      { account: FOOD, side: 'debit' as const, amount: amount(1000) },
+      { account: CASH, side: 'credit' as const, amount: null },
+    ];
+
+    expect(isOk(made({ lines }))).toBe(true);
+  });
+
+  it('takes many lines on one side when the whole balances', () => {
+    const lines = [
+      { account: CASH, side: 'debit' as const, amount: amount(9000) },
+      { account: FOOD, side: 'debit' as const, amount: amount(3500) },
+      { account: SALARY, side: 'credit' as const, amount: amount(12500) },
+    ];
+
+    expect(isOk(made({ lines }))).toBe(true);
+  });
+});
+
+describe('sameTitle', () => {
+  it('ignores case and surrounding spaces', () => {
+    expect(sameTitle(' Lunch', 'LUNCH ')).toBe(true);
+    expect(sameTitle('Lunch', 'Dinner')).toBe(false);
+  });
+});

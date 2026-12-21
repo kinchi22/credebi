@@ -123,6 +123,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const [together] = useState<{ readonly current: Containing }>(() => ({
     current: {
       contains: (node) => root.current?.contains(node) === true || popover.current?.contains(node) === true,
+      anchor: () => trigger.current,
     },
   }));
 

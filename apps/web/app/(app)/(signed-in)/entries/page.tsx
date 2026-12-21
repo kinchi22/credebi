@@ -5,7 +5,15 @@ import { EntriesFormSection, EntriesListSection } from '../../../../components/e
 import { EntriesFormSkeleton, EntriesListSkeleton } from '../../../../components/entries-skeletons';
 import { LoadingSection } from '../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../components/text-classes';
-import { deleteEntries, deleteEntry, editEntry, loadEntryLog, postEntry, rereadEntryLog } from './actions';
+import {
+  addEntryTemplate,
+  deleteEntries,
+  deleteEntry,
+  editEntry,
+  loadEntryLog,
+  postEntry,
+  rereadEntryLog,
+} from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +29,7 @@ export default async function EntriesPage(): Promise<ReactNode> {
     <>
       <h1 className={PAGE_HEADING}>{t('entriesPage.title')}</h1>
       <LoadingSection name={t('entryForm.title')} skeleton={<EntriesFormSkeleton />}>
-        <EntriesFormSection action={postEntry} />
+        <EntriesFormSection action={postEntry} addTemplate={addEntryTemplate} />
       </LoadingSection>
       <LoadingSection name={t('entryList.title')} skeleton={<EntriesListSkeleton />}>
         <EntriesListSection

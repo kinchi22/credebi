@@ -150,6 +150,7 @@ type LineFieldsProps = {
   readonly line: ChosenLine;
   readonly accountType: AccountType | undefined;
   readonly active: boolean;
+  readonly amountOptional: boolean;
   readonly onAmountChange: (amount: string) => void;
   readonly onRemove: () => void;
 };
@@ -159,6 +160,7 @@ function LineFields({
   line,
   accountType,
   active,
+  amountOptional,
   onAmountChange,
   onRemove,
 }: LineFieldsProps): ReactNode {
@@ -200,6 +202,7 @@ function LineFields({
             id={amountId}
             label={t('multiLineForm.amount')}
             value={line.amount}
+            optional={amountOptional}
             onAmountChange={onAmountChange}
           />
         </div>
@@ -247,6 +250,7 @@ function MultiLineFields({
   heading,
   refusal,
   submitButton,
+  amountsOptional,
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<readonly ChosenLine[]>(() => linesOf(entry));
@@ -316,6 +320,7 @@ function MultiLineFields({
                       line={line}
                       accountType={accountTypes.get(line.account)}
                       active={isActive(line)}
+                      amountOptional={amountsOptional}
                       onAmountChange={(amount) => {
                         changeAmount(line.side, line.account, amount);
                       }}
@@ -359,12 +364,13 @@ function MultiLineFields({
   );
 }
 
-export function MultiLineEntryForm({ action, chart, titles, editing }: EntryFormProps): ReactNode {
+export function MultiLineEntryForm({ action, chart, titles, editing, templating }: EntryFormProps): ReactNode {
   return (
     <EntryFormShell
       action={action}
       titles={titles}
       editing={editing}
+      templating={templating}
       mode={entryFormModeSchema.enum['multi-line']}
     >
       {(parts) => <MultiLineFields {...parts} chart={chart} />}

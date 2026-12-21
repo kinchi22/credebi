@@ -1,0 +1,233 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  isErr,
+  isOk,
+  type AccountId,
+  type EntryTemplateId,
+  type Money,
+  type UserId,
+} from '@repo/contracts';
+import { createDatabase } from '@repo/db';
+import { type LogFields, type Logger } from '../../logging/ports/logger';
+import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '../domain/entry-template';
+import { createPostgresEntryTemplateRepository } from './postgres-entry-template-repository';
+
+const databaseUrl = process.env['TEST_DATABASE_URL'];
+if (databaseUrl === undefined) {
+  throw new Error(
+    'TEST_DATABASE_URL is not set. Run integration tests with `pnpm test:integration`, ' +
+      'which starts the Postgres container this suite needs.',
+  );
+}
+
+const UNREACHABLE_URL = 'postgresql://absent:absent@127.0.0.1:1/absent';
+
+const logged: LogFields[] = [];
+const logger: Logger = {
+  error: (fields) => {
+    logged.push(fields);
+  },
+  warn: (fields) => {
+    logged.push(fields);
+  },
+};
+
+const repository = createPostgresEntryTemplateRepository(databaseUrl, logger);
+const dead = createPostgresEntryTemplateRepository(UNREACHABLE_URL, logger);
+const { database, close } = createDatabase(databaseUrl);
+
+afterAll(async () => {
+  await Promise.all([repository.close(), dead.close(), close()]);
+});
+
+const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
+const GRACE = '01920000-0000-7000-8000-0000000000a2' as UserId;
+const ADA_FOOD = '01920000-0000-7000-8000-000000000001' as AccountId;
+const ADA_CASH = '01920000-0000-7000-8000-000000000002' as AccountId;
+const GRACE_FOOD = '01920000-0000-7000-8000-000000000003' as AccountId;
+
+const idOf = (n: number): EntryTemplateId =>
+  `01920000-0000-7000-8000-${String(n + 1000).padStart(12, '0')}` as EntryTemplateId;
+
+const template = (n: number, title: string, amount: number | null = 1000): EntryTemplate => ({
+  id: idOf(n),
+  title,
+  memo: `memo ${title}`,
+  lines: [
+    { account: ADA_FOOD, side: 'debit', amount: amount === null ? null : (amount as Money) },
+    { account: ADA_CASH, side: 'credit', amount: amount === null ? null : (amount as Money) },
+  ],
+});
+
+async function storeAccount(id: AccountId, userId: UserId, name: string): Promise<void> {
+  await database.execute(
+    sql`insert into accounts (id, user_id, account_type, group_id, name, description, position, active_from, active_until)
+        values (${id}, ${userId}, 'asset', null, ${name}, null, 0, '2026-01-01', null)`,
+  );
+}
+
+beforeEach(async () => {
+  await database.execute(sql`truncate table users cascade`);
+  for (const [id, email] of [
+    [ADA, 'ada@example.com'],
+    [GRACE, 'grace@example.com'],
+  ]) {
+    await database.execute(sql`insert into users (id, email, created_at) values (${id}, ${email}, now())`);
+  }
+  await storeAccount(ADA_FOOD, ADA, 'Food');
+  await storeAccount(ADA_CASH, ADA, 'Cash');
+  await storeAccount(GRACE_FOOD, GRACE, 'Food');
+  logged.length = 0;
+});
+
+async function listed(userId: UserId): Promise<readonly EntryTemplate[]> {
+  const result = await repository.list(userId);
+  if (!isOk(result)) throw new Error('the list was refused');
+  return result.value;
+}
+
+describe('createPostgresEntryTemplateRepository', () => {
+  it('lists a User with no template as an empty list', async () => {
+    expect(await listed(ADA)).toEqual([]);
+  });
+
+  it('adds a template and reads it back whole, its lines in order and a blank amount as none', async () => {
+    const added = template(1, 'Lunch', null);
+
+    expect(isOk(await repository.add(ADA, added, ENTRY_TEMPLATE_LIMIT))).toBe(true);
+
+    expect(await listed(ADA)).toEqual([added]);
+    expect(logged).toEqual([]);
+  });
+
+  it('keeps every line of a template, and the order they were given', async () => {
+    const lines: EntryTemplate['lines'] = [
+      { account: ADA_CASH, side: 'debit', amount: 9000 as Money },
+      { account: ADA_FOOD, side: 'debit', amount: 3500 as Money },
+      { account: ADA_CASH, side: 'credit', amount: 12500 as Money },
+    ];
+    const pay: EntryTemplate = { ...template(1, 'Pay'), lines };
+
+    await repository.add(ADA, pay, ENTRY_TEMPLATE_LIMIT);
+
+    expect(await listed(ADA)).toEqual([pay]);
+  });
+
+  it('puts each new template last, however the ids sort', async () => {
+    await repository.add(ADA, template(30, 'First'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(20, 'Second'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(10, 'Third'), ENTRY_TEMPLATE_LIMIT);
+
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['First', 'Second', 'Third']);
+  });
+
+  it('refuses a Title already used, ignoring case, and keeps what was there', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    const refused = await repository.add(ADA, template(2, 'LUNCH'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isErr(refused) && refused.error.code).toBe('NAME_TAKEN');
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Lunch']);
+  });
+
+  it('leaves no half-saved template behind when the Title is taken', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    const rows = await database.execute<{ lines: number }>(
+      sql`select count(*)::int as lines from entry_template_lines`,
+    );
+    expect(rows.rows[0]?.lines).toBe(2);
+  });
+
+  it('lets two Users keep the same Title', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const graces: EntryTemplate = {
+      ...template(2, 'Lunch'),
+      lines: [
+        { account: GRACE_FOOD, side: 'debit', amount: 1000 as Money },
+        { account: GRACE_FOOD, side: 'credit', amount: 1000 as Money },
+      ],
+    };
+
+    expect(isOk(await repository.add(GRACE, graces, ENTRY_TEMPLATE_LIMIT))).toBe(true);
+  });
+
+  it("never reads another User's templates", async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(await listed(GRACE)).toEqual([]);
+  });
+
+  it("refuses a line naming another User's Account and stores nothing", async () => {
+    const stolen: EntryTemplate = {
+      ...template(1, 'Lunch'),
+      lines: [
+        { account: GRACE_FOOD, side: 'debit', amount: 1000 as Money },
+        { account: ADA_CASH, side: 'credit', amount: 1000 as Money },
+      ],
+    };
+
+    const refused = await repository.add(ADA, stolen, ENTRY_TEMPLATE_LIMIT);
+
+    expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(await listed(ADA)).toEqual([]);
+  });
+
+  it('refuses the template past the limit, keeping the ones it has', async () => {
+    for (let n = 0; n < 3; n += 1) {
+      await repository.add(ADA, template(n, `Title ${String(n)}`), 3);
+    }
+
+    const refused = await repository.add(ADA, template(9, 'One too many'), 3);
+
+    expect(isErr(refused) && refused.error.code).toBe('LIMIT_REACHED');
+    expect(await listed(ADA)).toHaveLength(3);
+  });
+
+  it('lets only the saves that fit through when several arrive at the same moment', async () => {
+    const limit = ENTRY_TEMPLATE_LIMIT;
+    for (let n = 0; n < limit - 2; n += 1) {
+      await repository.add(ADA, template(n, `Title ${String(n)}`), limit);
+    }
+
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, n) => repository.add(ADA, template(100 + n, `Racing ${String(n)}`), limit)),
+    );
+
+    expect(results.filter(isOk)).toHaveLength(2);
+    expect(results.filter(isErr).map((result) => result.error.code)).toEqual(Array(6).fill('LIMIT_REACHED'));
+    expect(await listed(ADA)).toHaveLength(limit);
+  });
+
+  it('lets only one of two saves of the same Title through when they arrive at the same moment', async () => {
+    const results = await Promise.all([
+      repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT),
+      repository.add(ADA, template(2, 'lunch'), ENTRY_TEMPLATE_LIMIT),
+    ]);
+
+    expect(results.filter(isOk)).toHaveLength(1);
+    expect(await listed(ADA)).toHaveLength(1);
+  });
+
+  it('reads a line whose Account was deleted as having none', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    await database.execute(sql`delete from accounts where id = ${ADA_FOOD}`);
+
+    expect((await listed(ADA))[0]?.lines.map((line) => line.account)).toEqual([null, ADA_CASH]);
+  });
+
+  it('answers a dependency failure and logs it when the database cannot be reached', async () => {
+    const read = await dead.list(ADA);
+    const added = await dead.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(isErr(added) && added.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields['event'])).toEqual([
+      'entry_templates.read_failed',
+      'entry_templates.add_failed',
+    ]);
+  });
+});
