@@ -12,7 +12,7 @@ export function landingOf(
   if (id === undefined || to < 0 || from === to) {
     return undefined;
   }
-  return { id, before: to > from ? (ids[to + 1] ?? null) : (ids[to] ?? null) };
+  return { id, before: (to > from ? ids[to + 1] : ids[to]) ?? null };
 }
 
 export const stepBetweenRows: KeyboardCoordinateGetter = (
@@ -25,14 +25,8 @@ export const stepBetweenRows: KeyboardCoordinateGetter = (
   }
   const rows = [...droppableRects.values()].sort((first, second) => first.top - second.top);
   const middle = collisionRect.top + collisionRect.height / 2;
-  const nearest = rows.reduce(
-    (best, row, index) =>
-      Math.abs(row.top + row.height / 2 - middle) < Math.abs((rows[best]?.top ?? 0) + (rows[best]?.height ?? 0) / 2 - middle)
-        ? index
-        : best,
-    0,
-  );
-  const target = rows[nearest + step];
+  const held = rows.filter((row) => row.top <= middle).length - 1;
+  const target = rows[held + step];
   return target === undefined
     ? undefined
     : { x: currentCoordinates.x, y: target.top + target.height / 2 - collisionRect.height / 2 };

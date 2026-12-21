@@ -58,7 +58,7 @@ export function movedInTemplates<Template extends { readonly id: EntryTemplateId
   { id, before }: MoveEntryTemplateInput,
 ): Template[] {
   const taken = templates.find((template) => template.id === id);
-  if (taken === undefined || id === before) {
+  if (taken === undefined) {
     return [...templates];
   }
   const rest = templates.filter((template) => template.id !== id);

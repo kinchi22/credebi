@@ -39,7 +39,7 @@ const ROWS: readonly Rect[] = [
 ];
 
 function step(code: string, held: Rect): { x: number; y: number } | undefined {
-  const droppableRects = new Map(ROWS.map((row, index) => [String(index), row]));
+  const droppableRects = new Map([...ROWS].reverse().map((row, index) => [String(index), row]));
   const call = stepBetweenRows as unknown as (
     event: { code: string },
     args: { context: { droppableRects: Map<string, Rect>; collisionRect: Rect | null }; currentCoordinates: { x: number; y: number } },
@@ -61,13 +61,18 @@ describe('stepBetweenRows', () => {
     expect(step('ArrowDown', { top: 5, height: 30 })).toEqual({ x: 7, y: 45 });
   });
 
+  it('counts a held row whose middle is on the top edge of a row as over that row', () => {
+    expect(step('ArrowDown', { top: 20, height: 40 })).toEqual({ x: 7, y: 80 });
+  });
+
   it('does not step past the first or the last row', () => {
     expect(step('ArrowUp', { top: 0, height: 40 })).toBeUndefined();
     expect(step('ArrowDown', { top: 80, height: 40 })).toBeUndefined();
   });
 
   it('ignores every other key and a held row not measured yet', () => {
-    expect(step('ArrowLeft', { top: 0, height: 40 })).toBeUndefined();
+    expect(step('ArrowLeft', { top: 40, height: 40 })).toBeUndefined();
+    expect(step('ArrowRight', { top: 40, height: 40 })).toBeUndefined();
     const call = stepBetweenRows as unknown as (event: { code: string }, args: unknown) => unknown;
     expect(
       call({ code: 'ArrowDown' }, { context: { droppableRects: new Map(), collisionRect: null }, currentCoordinates: { x: 0, y: 0 } }),
