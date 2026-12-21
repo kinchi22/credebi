@@ -7,13 +7,13 @@ import {
   indicatorLooks,
   iconShowing,
   indicatorShowing,
-  loadingIndicator,
   loadingStatus,
   SHOWN_AFTER_MS,
   statusesInsideInert,
   typeWhereClicked,
   type FrameTimes,
 } from './hydration';
+import { loadingIndicator } from './loading-indicator';
 
 export type HeldForm = {
   readonly formName: string;
