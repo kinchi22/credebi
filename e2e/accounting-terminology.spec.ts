@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { expectTitleBeforeMemo, listedEntry, postEntries, titled } from './entries';
+import { expectTitleBeforeMemo, listedEntry, openEditEntry, postEntries, titled } from './entries';
 import { CATALOGUE, chooseLanguageAtSettings, documentLanguage, pageTitle, type Language } from './language';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { signIn } from './session';
@@ -12,6 +12,7 @@ type Wording = {
   readonly memo: string;
   readonly entryForm: string;
   readonly editEntry: string;
+  readonly entryActions: string;
   readonly searchEntries: string;
 };
 
@@ -21,6 +22,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     memo: 'Memo',
     entryForm: 'New entry',
     editEntry: 'Edit entry',
+    entryActions: 'Entry actions',
     searchEntries: 'Search entries',
   },
   ko: {
@@ -28,6 +30,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     memo: '\uBA54\uBAA8',
     entryForm: '\uC0C8 \uAC70\uB798',
     editEntry: '\uAC70\uB798 \uC218\uC815',
+    entryActions: '\uAC70\uB798 \uC791\uC5C5',
     searchEntries: '\uAC70\uB798 \uAC80\uC0C9',
   },
   ja: {
@@ -35,6 +38,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     memo: '\u30E1\u30E2',
     entryForm: '\u4ED5\u8A33\u5165\u529B',
     editEntry: '\u4ED5\u8A33\u3092\u7DE8\u96C6',
+    entryActions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     searchEntries: '\u4ED5\u8A33\u691C\u7D22',
   },
 };
@@ -54,9 +58,11 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     await expectTitleBeforeMemo(page.getByRole('form', { name: wording.entryForm, exact: true }), { title: wording.description, memo: wording.memo });
 
-    await listedEntry(page, memo).getByRole('button', { name: CATALOGUE[language].accounts.edit, exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: wording.editEntry, exact: true });
-    await expect(dialog).toBeVisible();
+    const dialog = await openEditEntry(listedEntry(page, memo), {
+      actions: wording.entryActions,
+      edit: CATALOGUE[language].accounts.edit,
+      editTitle: wording.editEntry,
+    });
     await expectTitleBeforeMemo(dialog, { title: wording.description, memo: wording.memo });
 
     await page.goto(ENTRY_SEARCH_PATH);
