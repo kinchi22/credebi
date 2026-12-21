@@ -1120,8 +1120,11 @@ and says so in an alert above the list, in the Language shown.
 
 From the keyboard, with focus on a grip, Space picks the row up, each Up or Down arrow
 moves it past one row, Space drops it, and Escape puts it back, with focus on the
-grip throughout, after a drop included. Escape while a row is picked up does not close
-the list; once nothing is picked up it does. Screen readers hear the row picked up,
+grip throughout, unless the User has moved focus elsewhere since the drop. Keys pressed at once after
+the pick-up count, however fast they come. Escape while a row is picked up does not close
+the list; once nothing is picked up it does. Closing the list, or `Done`, while a row is
+picked up puts it back, saves nothing and leaves no key held. The grip is described to assistive technology by the instructions for Space, the arrows and
+Escape, in the Language shown, heard when it takes focus. Screen readers hear the row picked up,
 each place it would land (`before <Title>` or `last in the list`, or that it stays), and
 the drop or the return, in each Language. The order is the same outside managing and
 after a reload, and a new template goes last.

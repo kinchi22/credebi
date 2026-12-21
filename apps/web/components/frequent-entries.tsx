@@ -4,7 +4,6 @@ import { useTranslations } from 'next-intl';
 import {
   movedInTemplates,
   type ChartOutput,
-  type DomainErrorCode,
   type EntryFormMode,
   type EntryTemplateOutput,
   type MoveEntryTemplateInput,
@@ -12,12 +11,11 @@ import {
 import { PencilIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
+  useCallback,
   useEffect,
   useId,
-  useOptimistic,
   useRef,
   useState,
-  useTransition,
   type ReactNode,
 } from 'react';
 import { BUTTON } from './control-classes';
@@ -35,11 +33,10 @@ import {
   type TemplateFiller,
 } from './frequent-entries-context';
 import { TemplateDrag, TemplateRow, type MoveEntryTemplateAction } from './entry-template-drag';
+import { useHeldMove } from './use-held-move';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { DANGER_TEXT } from './text-classes';
 import { type OpenableDialog } from './use-modal-dialog';
-
-const UNMOVED: DomainErrorCode = 'DEPENDENCY_UNAVAILABLE';
 
 const POPOVER_WIDTH = 'w-80';
 const TEMPLATE_ROW =
@@ -77,30 +74,17 @@ function TemplateList({
 }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const [managing, setManaging] = useState(false);
-  const [listed, showMove] = useOptimistic<readonly EntryTemplateOutput[], MoveEntryTemplateInput>(
-    templates,
-    movedInTemplates,
-  );
-  const [held, startMove] = useTransition();
-  const [moveRefusal, setMoveRefusal] = useState<DomainErrorCode>();
+  const {
+    shown: listed,
+    held,
+    refusal: moveRefusal,
+    move,
+    clearRefusal,
+  } = useHeldMove<readonly EntryTemplateOutput[], MoveEntryTemplateInput>(templates, movedInTemplates, onMove);
   const toggle = useRef<HTMLButtonElement>(null);
   const shown = useRef(templates.length);
   const titleIds = useId();
   const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
-
-  const move = (input: MoveEntryTemplateInput): void => {
-    setMoveRefusal(undefined);
-    startMove(async () => {
-      showMove(input);
-      const change = await onMove(input).then(
-        (moved) => moved,
-        () => ({ outcome: 'rejected', code: UNMOVED }) as const,
-      );
-      if (change.outcome === 'rejected') {
-        setMoveRefusal(change.code);
-      }
-    });
-  };
 
   const rowContent = (template: EntryTemplateOutput, grip: ReactNode): ReactNode => (
     <>
@@ -206,7 +190,7 @@ function TemplateList({
           ref={toggle}
           type="button"
           onClick={() => {
-            setMoveRefusal(undefined);
+            clearRefusal();
             setManaging(!managing);
           }}
           className={BUTTON}
@@ -236,6 +220,9 @@ export function FrequentEntries({
   const [deleting, setDeleting] = useState<EntryTemplateOutput>();
   const filler = useRef<TemplateFiller>(undefined);
   const pickedUp = useRef(false);
+  const onPickUp = useCallback((picked: boolean): void => {
+    pickedUp.current = picked;
+  }, []);
   const [register] = useState<RegisterTemplateFiller>(() => (next: TemplateFiller) => {
     filler.current = next;
     return () => {
@@ -263,9 +250,7 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
-              onPickUp={(picked) => {
-                pickedUp.current = picked;
-              }}
+              onPickUp={onPickUp}
               onMove={moveAction}
               onChoose={(template) => {
                 surface.finish();

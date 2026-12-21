@@ -16,7 +16,7 @@ import { revalidatePath } from 'next/cache';
 import { type EntryDeletion } from '../../../../components/delete-entry';
 import { type EntriesDeletion } from '../../../../components/delete-selected-entries';
 import { type EntryTemplateDeletion } from '../../../../components/delete-entry-template-dialog';
-import { type EntryTemplateMove } from '../../../../components/entry-template-drag';
+import { type MoveChange } from '../../../../components/use-held-move';
 import { type EntryLogLoad } from '../../../../components/entry-log';
 import { type EntryFormState } from '../../../../components/entry-form';
 import { createContext } from '../../../../server/context';
@@ -83,7 +83,7 @@ export async function editEntryTemplate(
   return { outcome: 'saved' };
 }
 
-export async function moveEntryTemplate(move: unknown): Promise<EntryTemplateMove> {
+export async function moveEntryTemplate(move: unknown): Promise<MoveChange> {
   const input = moveEntryTemplateInputSchema.safeParse(move);
   if (!input.success) {
     return { outcome: 'rejected', code: 'INVALID_INPUT' };

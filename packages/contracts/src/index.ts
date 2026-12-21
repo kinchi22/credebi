@@ -276,6 +276,7 @@ export {
   entryTemplatesSchema,
   moveEntryTemplateInputSchema,
   movedInTemplates,
+  placedInTemplates,
   parseEntryTemplateForm,
   toEntryTemplate,
 } from './entry-templates';

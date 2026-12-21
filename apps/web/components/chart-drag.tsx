@@ -5,12 +5,10 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
   type Active,
-  type Announcements,
   type Collision,
   type DragEndEvent,
   type Over,
@@ -27,13 +25,12 @@ import {
   type ChartPlace,
   type MoveChartNodeInput,
 } from '@repo/contracts';
-import { GripIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { collide, nodeData, targetOf, type NodeData, type TargetData } from './chart-collision';
 import { aimedAt, measuredOf, type ChartDrop } from './chart-drop';
-import { BARE_ICON_BUTTON } from './control-classes';
+import { BODY_SM, DragCopy, GripButton, LINE, LINE_AT_END, useDragAnnouncements, useDragRow } from './drag-parts';
 import { useHydrated } from './use-hydrated';
 
 const samePlace = (first: ChartPlace, second: ChartPlace): boolean =>
@@ -110,10 +107,6 @@ export function useRowReveal(): { readonly frame: string; readonly actions: stri
   };
 }
 
-export const LINE = 'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:-translate-y-1/2 before:rounded-control before:bg-accent';
-
-export const LINE_AT_END = 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-control after:bg-accent';
-
 const GROUP_HIGHLIGHT = 'rounded-control bg-accent/15 ring-1 ring-inset ring-accent';
 
 const keyOf = ({ landing, over }: Landed): string =>
@@ -126,19 +119,14 @@ function Overlay({ moving, rows }: { readonly moving: NodeData | undefined; read
   return (
     <DragOverlay dropAnimation={null}>
       {moving === undefined || row === undefined ? null : (
-        <div
-          className={`flex items-center gap-2 rounded-control border border-accent bg-surface px-2 py-1.5 ${typeClasses['body-sm']}`}
-        >
-          <span className={`${BARE_ICON_BUTTON} shrink-0 cursor-grabbing`}>
-            <GripIcon />
-          </span>
+        <DragCopy text={BODY_SM}>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={moving.node.kind === 'group' ? 'font-semibold wrap-anywhere' : 'wrap-anywhere'}>{row.name}</span>
             {row.description === null ? null : (
               <span className={`${typeClasses['body-dense']} wrap-anywhere text-text-muted`}>{row.description}</span>
             )}
           </span>
-        </div>
+        </DragCopy>
       )}
     </DragOverlay>
   );
@@ -161,7 +149,6 @@ export function ChartDrag({
   const [moving, setMoving] = useState<NodeData>();
   const [landing, setLanding] = useState<ChartLanding>();
   const landed = useRef<Landed>(UNLANDED);
-  const announced = useRef<string>(undefined);
   const rows = rowsIn(chart);
 
   const nameOf = (active: Active): string => rows.get(String(active.id))?.name ?? '';
@@ -187,27 +174,18 @@ export function ChartDrag({
     return t(over ? 'accountsSection.drag.stays' : 'accountsSection.drag.overNothing', { name: nameOf(active) });
   };
 
-  const announceChange = (active: Active): string | undefined => {
-    const key = keyOf(landed.current);
-    if (key === announced.current) {
-      return undefined;
-    }
-    announced.current = key;
-    return whereNow(active);
-  };
-
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => t('accountsSection.drag.pickedUp', { name: nameOf(active) }),
-    onDragMove: ({ active }) => announceChange(active),
-    onDragOver: ({ active }) => announceChange(active),
-    onDragEnd: ({ active }) => {
+  const { announcements, reset } = useDragAnnouncements({
+    key: () => keyOf(landed.current),
+    pickedUp: (active) => t('accountsSection.drag.pickedUp', { name: nameOf(active) }),
+    whereNow,
+    ended: (active) => {
       const { landing: now } = landed.current;
       return now === undefined
         ? t('accountsSection.drag.putBack', { name: nameOf(active) })
         : t('accountsSection.drag.went', { name: nameOf(active), place: placeText(now, rows, t) });
     },
-    onDragCancel: ({ active }) => t('accountsSection.drag.putBack', { name: nameOf(active) }),
-  };
+    cancelled: (active) => t('accountsSection.drag.putBack', { name: nameOf(active) }),
+  });
 
   const stop = (): void => {
     setMoving(undefined);
@@ -223,7 +201,7 @@ export function ChartDrag({
       accessibility={{ announcements, screenReaderInstructions: { draggable: t('accountsSection.drag.instructions') } }}
       onDragStart={({ active }) => {
         landed.current = UNLANDED;
-        announced.current = undefined;
+        reset();
         setMoving(nodeData(active));
       }}
       onDragMove={follow}
@@ -335,14 +313,11 @@ export function ChartRow({
   const name = useContext(ChartRows).get(node.id)?.name ?? '';
   const next = ids[ids.indexOf(node.id) + 1] ?? null;
   const held = useContext(Held);
-  const { setNodeRef, setActivatorNodeRef, listeners, isDragging } = useDraggable({
+  const { rowRef, activatorRef, listeners, isDragging } = useDragRow({
     id: node.id,
-    data: { node, place } satisfies NodeData,
+    drag: { node, place } satisfies NodeData,
+    drop: { target: { on: 'row', place, node, next } } satisfies TargetData,
     disabled: held,
-  });
-  const { setNodeRef: setDropRef } = useDroppable({
-    id: node.id,
-    data: { target: { on: 'row', place, node, next } } satisfies TargetData,
   });
   const landing = useLanding();
   const lineBefore = landing?.before === node.id && samePlace(landing.place, place);
@@ -350,10 +325,7 @@ export function ChartRow({
 
   return (
     <li
-      ref={(element) => {
-        setNodeRef(element);
-        setDropRef(element);
-      }}
+      ref={rowRef}
       className={[
         'relative',
         className,
@@ -363,17 +335,13 @@ export function ChartRow({
       ].join(' ')}
     >
       {children(
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
+        <GripButton
+          label={t('accountsSection.move', { name })}
+          activatorRef={activatorRef}
+          listeners={listeners}
           tabIndex={-1}
           disabled={held}
-          aria-label={t('accountsSection.move', { name })}
-          className={`${BARE_ICON_BUTTON} shrink-0 cursor-grab touch-none active:cursor-grabbing`}
-          {...listeners}
-        >
-          <GripIcon />
-        </button>,
+        />,
       )}
     </li>
   );

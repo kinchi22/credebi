@@ -456,6 +456,37 @@ describe('createPostgresEntryTemplateRepository', () => {
     expect(['Snack,Dinner,Lunch', 'Dinner,Snack,Lunch']).toContain(order.join(','));
   });
 
+  it('keeps a moved order whole when a move races an add', async () => {
+    for (const [n, title] of [[1, 'Lunch'], [2, 'Dinner'], [3, 'Snack']] as const) {
+      await repository.add(ADA, template(n, title), ENTRY_TEMPLATE_LIMIT);
+    }
+
+    const results = await Promise.all([
+      repository.move(ADA, { id: idOf(3), before: idOf(1) }),
+      repository.add(ADA, template(4, 'Tea'), ENTRY_TEMPLATE_LIMIT),
+    ]);
+
+    expect(results.every(isOk)).toBe(true);
+    const order = (await listed(ADA)).map(({ title }) => title);
+    expect(order).toHaveLength(4);
+    expect(order.indexOf('Snack')).toBeLessThan(order.indexOf('Lunch'));
+    expect(order.indexOf('Lunch')).toBeLessThan(order.indexOf('Dinner'));
+  });
+
+  it('keeps the others in their moved order when a move races the delete of one of them', async () => {
+    for (const [n, title] of [[1, 'Lunch'], [2, 'Dinner'], [3, 'Snack']] as const) {
+      await repository.add(ADA, template(n, title), ENTRY_TEMPLATE_LIMIT);
+    }
+
+    const results = await Promise.all([
+      repository.move(ADA, { id: idOf(3), before: idOf(1) }),
+      repository.remove(ADA, idOf(2)),
+    ]);
+
+    expect(results.every(isOk)).toBe(true);
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Snack', 'Lunch']);
+  });
+
   it('answers a dependency failure and logs it when the database cannot be reached', async () => {
     const read = await dead.list(ADA);
     const added = await dead.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);

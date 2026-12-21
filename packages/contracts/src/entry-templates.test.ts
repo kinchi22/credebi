@@ -7,6 +7,7 @@ import {
   entryTemplateSchema,
   moveEntryTemplateInputSchema,
   movedInTemplates,
+  placedInTemplates,
   parseEntryTemplateForm,
   toEntryTemplate,
 } from './entry-templates';
@@ -248,5 +249,25 @@ describe('moveEntryTemplateInputSchema', () => {
     expect(moveEntryTemplateInputSchema.safeParse({ id: 'x', before: null }).success).toBe(false);
     expect(moveEntryTemplateInputSchema.safeParse({ id, before: 'x' }).success).toBe(false);
     expect(moveEntryTemplateInputSchema.safeParse({ id }).success).toBe(false);
+  });
+});
+
+describe('placedInTemplates', () => {
+  const [A, B, C] = [1, 2, 3].map((n) => ({
+    id: entryTemplateIdSchema.parse(`01920000-0000-7000-8000-00000000000${String(n)}`),
+  })) as [{ id: EntryTemplateId }, { id: EntryTemplateId }, { id: EntryTemplateId }];
+  const gone = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000ff');
+
+  it('answers the new order of a move that can be made', () => {
+    expect(placedInTemplates([A, B, C], { id: C.id, before: A.id })).toEqual([C, A, B]);
+  });
+
+  it('answers the same order for a template put before itself', () => {
+    expect(placedInTemplates([A, B, C], { id: B.id, before: B.id })).toEqual([A, B, C]);
+  });
+
+  it('answers nothing when the template or the one it goes before is not in the list', () => {
+    expect(placedInTemplates([A, B, C], { id: gone, before: A.id })).toBeUndefined();
+    expect(placedInTemplates([A, B, C], { id: A.id, before: gone })).toBeUndefined();
   });
 });

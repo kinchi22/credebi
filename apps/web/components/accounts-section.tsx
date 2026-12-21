@@ -13,12 +13,11 @@ import {
   type ChartNodeOutput,
   type ChartOutput,
   type ChartPlace,
-  type DomainErrorCode,
   type MoveChartNodeInput,
 } from '@repo/contracts';
 import { ArchiveBoxIcon, PANEL, PencilIcon, PlusIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useId, useOptimistic, useState, useTransition, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   AccountDialog,
   type ChartActions,
@@ -28,6 +27,7 @@ import {
 import { PanelIconButton } from './help-tip';
 import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
 import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading, useRowReveal } from './chart-drag';
+import { useHeldMove } from './use-held-move';
 import { useBrowserToday } from './use-browser-today';
 import {
   DeleteAccountDialog,
@@ -65,8 +65,6 @@ const startsLater = (account: AccountOutput, today: string | undefined): boolean
   today !== undefined && account.activeFrom > today;
 
 const BAND_BUTTON = 'text-accent-text-hover hover:underline';
-
-const UNMOVED: ChartChange = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
 
 function AddToGroupButton({ held, groupName, onAdd }: RowActions): ReactNode {
   const t = useTranslations();
@@ -376,12 +374,12 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
   const [target, setTarget] = useState<AccountDialogTarget>();
   const [deleteTarget, setDeleteTarget] = useState<DeleteAccountTarget>();
   const [showEnded, setShowEnded] = useState(false);
-  const [shown, showMove] = useOptimistic<readonly ChartNodeOutput[], MoveChartNodeInput>(
-    chart,
-    movedInChart,
-  );
-  const [held, startMove] = useTransition();
-  const [moveRefusal, setMoveRefusal] = useState<DomainErrorCode>();
+  const {
+    shown,
+    held,
+    refusal: moveRefusal,
+    move,
+  } = useHeldMove<readonly ChartNodeOutput[], MoveChartNodeInput>(chart, movedInChart, actions.moveChartNode);
 
   const open: Open = (next, opener) => {
     setTarget(next);
@@ -391,20 +389,6 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
   const openDelete: OpenDelete = (next, opener) => {
     setDeleteTarget(next);
     deleteDialog.show(opener);
-  };
-
-  const move = (input: MoveChartNodeInput): void => {
-    setMoveRefusal(undefined);
-    startMove(async () => {
-      showMove(input);
-      const change = await actions.moveChartNode(input).then(
-        (moved) => moved,
-        () => UNMOVED,
-      );
-      if (change.outcome === 'rejected') {
-        setMoveRefusal(change.code);
-      }
-    });
   };
 
   const rows: Rows = { today, held, showEnded, open, openDelete };

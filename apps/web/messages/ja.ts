@@ -8,6 +8,7 @@ const groupNotSaved =
 
 const notMoved =
   '移動できませんでした。勘定科目は同じ勘定区分の中でのみ移動でき、グループを別のグループの中に入れることはできません。';
+const templateNotMoved = '移動を元に戻しました。何も変わっていません。';
 const unmoved = '移動に失敗しました。しばらくしてからもう一度お試しください。';
 const signedOutOfChart = 'ログアウトしています。勘定科目を変更するには、もう一度ログインしてください。';
 
@@ -723,21 +724,22 @@ export const ja = {
     limitReached: 'よく使う仕訳は最大{limit}件まで保存できます。1件削除してから保存してください。',
     move: '{name}を移動',
     moveRefusals: {
-      INVALID_INPUT: '移動を元に戻しました。何も変わっていません。',
-      NAME_TAKEN: '移動を元に戻しました。何も変わっていません。',
-      IN_USE: '移動を元に戻しました。何も変わっていません。',
-      TITLE_TOO_LONG: '移動を元に戻しました。何も変わっていません。',
-      MEMO_TOO_LONG: '移動を元に戻しました。何も変わっていません。',
-      MESSAGE_TOO_LONG: '移動を元に戻しました。何も変わっていません。',
-      LIMIT_REACHED: '移動を元に戻しました。何も変わっていません。',
-      INVALID_AMOUNT: '移動を元に戻しました。何も変わっていません。',
-      UNBALANCED: '移動を元に戻しました。何も変わっていません。',
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
       NOT_FOUND: 'よく使う仕訳がもうないため、移動を元に戻しました。ページを再読み込みしてください。',
-      CONFLICT: '今は移動を保存できなかったため、元に戻しました。もう一度お試しください。',
-      DEPENDENCY_UNAVAILABLE: '今は移動を保存できなかったため、元に戻しました。もう一度お試しください。',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
       UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳の順序を変えるには、もう一度ログインしてください。',
     },
     drag: {
+      grip: 'ドラッグ可能',
       instructions: 'つまみでスペースキーを押すとよく使う仕訳をつかみ、矢印キーで動かし、スペースキーで置き、Escapeキーで元に戻します。ポインターでつまみをドラッグすることもできます。',
       pickedUp: '{name}をつかみました',
       wouldGo: '{name}は{place}入ります',

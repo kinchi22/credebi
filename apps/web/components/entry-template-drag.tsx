@@ -2,46 +2,33 @@
 
 import { useTranslations } from 'next-intl';
 import {
-  closestCenter,
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   PointerSensor,
-  useDraggable,
-  useDroppable,
+  pointerWithin,
   useSensor,
   useSensors,
   type Active,
-  type Announcements,
   type DragEndEvent,
   type DragMoveEvent,
   type DragOverEvent,
 } from '@dnd-kit/core';
-import {
-  type DomainErrorCode,
-  type EntryTemplateId,
-  type EntryTemplateOutput,
-  type MoveEntryTemplateInput,
-} from '@repo/contracts';
-import { GripIcon } from '@repo/ui';
-import { typeClasses } from '@repo/ui/type-classes';
+import { type EntryTemplateId, type EntryTemplateOutput, type MoveEntryTemplateInput } from '@repo/contracts';
 import {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { LINE, LINE_AT_END } from './chart-drag';
-import { landingOf, stepBetweenRows } from './entry-template-landing';
-import { BARE_ICON_BUTTON } from './control-classes';
+import { BODY_SM, DragCopy, GripButton, LINE, LINE_AT_END, useDragAnnouncements, useDragRow } from './drag-parts';
+import { landingOf } from './entry-template-landing';
+import { RowStepSensor } from './entry-template-sensor';
+import { type MoveChange } from './use-held-move';
 
-export type EntryTemplateMove =
-  | { readonly outcome: 'saved' }
-  | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
-
-export type MoveEntryTemplateAction = (move: unknown) => Promise<EntryTemplateMove>;
+export type MoveEntryTemplateAction = (move: unknown) => Promise<MoveChange>;
 
 type Landing = { readonly before: EntryTemplateId | null };
 
@@ -49,25 +36,14 @@ const Shown = createContext<Landing | undefined>(undefined);
 
 const Held = createContext(false);
 
-const Titles = createContext<ReadonlyMap<string, string>>(new Map());
-
 const Last = createContext<string | undefined>(undefined);
 
 const gripOf = (id: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-template-grip="${CSS.escape(id)}"]`);
 
-function Copy({ title }: { readonly title: string }): ReactNode {
-  return (
-    <div
-      className={`flex items-center gap-2 rounded-control border border-accent bg-surface px-2 py-1.5 ${typeClasses['body-dense']}`}
-    >
-      <span className={`${BARE_ICON_BUTTON} shrink-0 cursor-grabbing`}>
-        <GripIcon />
-      </span>
-      <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
-    </div>
-  );
-}
+type Landed = { readonly move: MoveEntryTemplateInput | undefined; readonly over: boolean };
+
+const UNLANDED: Landed = { move: undefined, over: false };
 
 export function TemplateDrag({
   templates,
@@ -83,60 +59,100 @@ export function TemplateDrag({
   readonly children: ReactNode;
 }): ReactNode {
   const t = useTranslations('entryTemplates.drag');
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: stepBetweenRows }),
-  );
   const [moving, setMoving] = useState<string>();
   const [shown, setShown] = useState<Landing>();
-  const landed = useRef<{ move: MoveEntryTemplateInput | undefined; over: boolean }>({ move: undefined, over: false });
-  const announced = useRef<string>(undefined);
+  const landed = useRef<Landed>(UNLANDED);
+  const byKeyboard = useRef(false);
+  const picked = useRef<string>(undefined);
+  const detach = useRef<() => void>(undefined);
   const kept = useRef<string>(undefined);
   const ids = templates.map(({ id }) => id);
   const titles: ReadonlyMap<string, string> = new Map(templates.map(({ id, title }) => [id, title]));
   const titleOf = (active: Active): string => titles.get(String(active.id)) ?? '';
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(RowStepSensor, {
+      onStep: (index) => {
+        const id = ids[index];
+        const move = picked.current === undefined ? undefined : landingOf(ids, picked.current, id);
+        land({ move, over: true });
+      },
+      onAttach: (stop) => {
+        detach.current = stop;
+      },
+    }),
+  );
+
+  function land(next: Landed): void {
+    landed.current = next;
+    setShown(next.move === undefined ? undefined : { before: next.move.before });
+  }
+
+  useEffect(
+    () => () => {
+      detach.current?.();
+      onPickUp(false);
+    },
+    [onPickUp],
+  );
+
+  useEffect(() => {
+    const letGo = (event: Event): void => {
+      const id = kept.current;
+      if (id !== undefined && event.target !== gripOf(id)) {
+        kept.current = undefined;
+      }
+    };
+    const events = ['focusin', 'pointerdown', 'keydown'] as const;
+    for (const name of events) {
+      document.addEventListener(name, letGo);
+    }
+    return () => {
+      for (const name of events) {
+        document.removeEventListener(name, letGo);
+      }
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const id = kept.current;
     const grip = id === undefined ? null : gripOf(id);
-    if (grip !== null && document.activeElement !== grip) {
+    if (grip !== null && (document.activeElement === null || document.activeElement === document.body)) {
       grip.focus();
     }
   });
 
-  const follow = (event: DragMoveEvent | DragOverEvent | DragEndEvent): void => {
-    const over = event.over === null ? undefined : String(event.over.id);
-    const move = landingOf(ids, String(event.active.id), over);
-    landed.current = { move, over: over !== undefined };
-    setShown(move === undefined ? undefined : { before: move.before });
-  };
-
   const placeOf = (move: MoveEntryTemplateInput): string =>
     move.before === null ? t('last') : t('before', { sibling: titles.get(move.before) ?? '' });
 
-  const announceChange = (active: Active): string | undefined => {
-    const { move, over } = landed.current;
-    const key = move === undefined ? String(over) : String(move.before);
-    if (key === announced.current) {
-      return undefined;
-    }
-    announced.current = key;
-    return move === undefined
-      ? t(over ? 'stays' : 'overNothing', { name: titleOf(active) })
-      : t('wouldGo', { name: titleOf(active), place: placeOf(move) });
-  };
-
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => t('pickedUp', { name: titleOf(active) }),
-    onDragMove: ({ active }) => announceChange(active),
-    onDragOver: ({ active }) => announceChange(active),
-    onDragEnd: ({ active }) => {
+  const { announcements, reset } = useDragAnnouncements({
+    key: () => {
+      const { move, over } = landed.current;
+      return move === undefined ? String(over) : String(move.before);
+    },
+    pickedUp: (active) => t('pickedUp', { name: titleOf(active) }),
+    whereNow: (active) => {
+      const { move, over } = landed.current;
+      return move === undefined
+        ? t(over ? 'stays' : 'overNothing', { name: titleOf(active) })
+        : t('wouldGo', { name: titleOf(active), place: placeOf(move) });
+    },
+    ended: (active) => {
       const { move } = landed.current;
       return move === undefined
         ? t('putBack', { name: titleOf(active) })
         : t('went', { name: titleOf(active), place: placeOf(move) });
     },
-    onDragCancel: ({ active }) => t('putBack', { name: titleOf(active) }),
+    cancelled: (active) => t('putBack', { name: titleOf(active) }),
+  });
+
+  const follow = (event: DragMoveEvent | DragOverEvent | DragEndEvent): void => {
+    if (byKeyboard.current) {
+      return;
+    }
+    const over = event.over === null ? undefined : String(event.over.id);
+    land({ move: landingOf(ids, String(event.active.id), over), over: over !== undefined });
   };
 
   const stop = (): void => {
@@ -145,28 +161,35 @@ export function TemplateDrag({
     setShown(undefined);
   };
 
-  const copy = moving === undefined ? null : <Copy title={titles.get(moving) ?? ''} />;
+  const dragged = moving === undefined ? undefined : titles.get(moving);
 
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={pointerWithin}
       accessibility={{ announcements, screenReaderInstructions: { draggable: t('instructions') } }}
       onDragStart={({ active, activatorEvent }) => {
-        landed.current = { move: undefined, over: false };
-        announced.current = undefined;
-        kept.current = activatorEvent instanceof KeyboardEvent ? String(active.id) : undefined;
+        landed.current = UNLANDED;
+        reset();
+        byKeyboard.current = activatorEvent instanceof KeyboardEvent;
+        picked.current = String(active.id);
         onPickUp(true);
         setMoving(String(active.id));
       }}
       onDragMove={follow}
       onDragOver={follow}
       onDragCancel={() => {
-        landed.current = { move: undefined, over: false };
+        landed.current = UNLANDED;
+        if (byKeyboard.current) {
+          kept.current = moving;
+        }
         stop();
       }}
       onDragEnd={(event) => {
         follow(event);
+        if (byKeyboard.current) {
+          kept.current = moving;
+        }
         stop();
         const { move } = landed.current;
         if (move !== undefined) {
@@ -174,25 +197,18 @@ export function TemplateDrag({
         }
       }}
     >
-      <Titles.Provider value={titles}>
-        <Shown.Provider value={shown}>
-          <Held.Provider value={held}>
-            <Last.Provider value={ids.at(-1)}>
-              <div
-                className="contents"
-                onFocusCapture={(event) => {
-                  if (kept.current !== undefined && event.target !== gripOf(kept.current)) {
-                    kept.current = undefined;
-                  }
-                }}
-              >
-                {children}
-              </div>
-            </Last.Provider>
-          </Held.Provider>
-        </Shown.Provider>
-      </Titles.Provider>
-      <DragOverlay dropAnimation={null}>{copy}</DragOverlay>
+      <Shown.Provider value={shown}>
+        <Held.Provider value={held}>
+          <Last.Provider value={ids.at(-1)}>{children}</Last.Provider>
+        </Held.Provider>
+      </Shown.Provider>
+      <DragOverlay dropAnimation={null}>
+        {dragged === undefined ? null : (
+          <DragCopy text={BODY_SM}>
+            <span className="min-w-0 flex-1 wrap-anywhere">{dragged}</span>
+          </DragCopy>
+        )}
+      </DragOverlay>
     </DndContext>
   );
 }
@@ -210,20 +226,19 @@ export function TemplateRow({
   const held = useContext(Held);
   const shown = useContext(Shown);
   const last = useContext(Last);
-  const { setNodeRef, setActivatorNodeRef, listeners, isDragging } = useDraggable({
+  const { rowRef, activatorRef, listeners, attributes, isDragging } = useDragRow({
     id: template.id,
+    drag: {},
+    drop: {},
     disabled: held,
+    roleDescription: t('drag.grip'),
   });
-  const { setNodeRef: setDropRef } = useDroppable({ id: template.id });
   const lineBefore = shown !== undefined && shown.before === template.id;
   const lineAfter = shown !== undefined && shown.before === null && last === template.id;
 
   return (
     <li
-      ref={(element) => {
-        setNodeRef(element);
-        setDropRef(element);
-      }}
+      ref={rowRef}
       className={[
         'relative',
         className,
@@ -233,17 +248,13 @@ export function TemplateRow({
       ].join(' ')}
     >
       {children(
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
+        <GripButton
+          label={t('move', { name: template.title })}
+          activatorRef={activatorRef}
+          listeners={listeners}
           data-template-grip={template.id}
-          aria-disabled={held}
-          aria-label={t('move', { name: template.title })}
-          className={`${BARE_ICON_BUTTON} shrink-0 cursor-grab touch-none active:cursor-grabbing`}
-          {...listeners}
-        >
-          <GripIcon />
-        </button>,
+          {...attributes}
+        />,
       )}
     </li>
   );

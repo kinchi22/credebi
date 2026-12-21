@@ -6,6 +6,7 @@ const groupNotSaved =
 
 const notMoved =
   'That move was put back. An account moves only within its account type, and a group never into another group.';
+const templateNotMoved = 'That move was put back, and nothing changed.';
 const unmoved = 'That move could not be saved just now, so it was put back. Try again.';
 
 function chartRefusals(
@@ -706,21 +707,22 @@ export const en = {
     limitReached: 'You can keep at most {limit} frequent entries. Delete one to save another.',
     move: 'Move {name}',
     moveRefusals: {
-      INVALID_INPUT: 'That move was put back, and nothing changed.',
-      NAME_TAKEN: 'That move was put back, and nothing changed.',
-      IN_USE: 'That move was put back, and nothing changed.',
-      TITLE_TOO_LONG: 'That move was put back, and nothing changed.',
-      MEMO_TOO_LONG: 'That move was put back, and nothing changed.',
-      MESSAGE_TOO_LONG: 'That move was put back, and nothing changed.',
-      LIMIT_REACHED: 'That move was put back, and nothing changed.',
-      INVALID_AMOUNT: 'That move was put back, and nothing changed.',
-      UNBALANCED: 'That move was put back, and nothing changed.',
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
       NOT_FOUND: 'That move was put back, because the frequent entry is no longer here. Reload the page.',
-      CONFLICT: 'That move could not be saved just now, so it was put back. Try again.',
-      DEPENDENCY_UNAVAILABLE: 'That move could not be saved just now, so it was put back. Try again.',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
       UNAUTHENTICATED: 'You are signed out. Sign in again to reorder your frequent entries.',
     },
     drag: {
+      grip: 'draggable',
       instructions: 'Press Space on a grip to pick a frequent entry up, the arrow keys to move it, Space to drop it and Escape to put it back. A grip can also be dragged with a pointer.',
       pickedUp: 'Picked up {name}',
       wouldGo: '{name} would go {place}',

@@ -1,4 +1,3 @@
-import { type KeyboardCoordinateGetter } from '@dnd-kit/core';
 import { type EntryTemplateId, type MoveEntryTemplateInput } from '@repo/contracts';
 
 export function landingOf(
@@ -15,19 +14,27 @@ export function landingOf(
   return { id, before: (to > from ? ids[to + 1] : ids[to]) ?? null };
 }
 
-export const stepBetweenRows: KeyboardCoordinateGetter = (
-  event,
-  { context: { droppableRects, collisionRect }, currentCoordinates },
-) => {
-  const step = event.code === 'ArrowDown' ? 1 : event.code === 'ArrowUp' ? -1 : 0;
-  if (step === 0 || collisionRect === null) {
-    return undefined;
+export type RowKey =
+  | { readonly kind: 'step'; readonly by: 1 | -1 }
+  | { readonly kind: 'drop' }
+  | { readonly kind: 'cancel' };
+
+export function rowKeyOf(code: string): RowKey | undefined {
+  switch (code) {
+    case 'ArrowDown':
+      return { kind: 'step', by: 1 };
+    case 'ArrowUp':
+      return { kind: 'step', by: -1 };
+    case 'Space':
+    case 'Enter':
+    case 'Tab':
+      return { kind: 'drop' };
+    case 'Escape':
+      return { kind: 'cancel' };
+    default:
+      return undefined;
   }
-  const rows = [...droppableRects.values()].sort((first, second) => first.top - second.top);
-  const middle = collisionRect.top + collisionRect.height / 2;
-  const held = rows.filter((row) => row.top <= middle).length - 1;
-  const target = rows[held + step];
-  return target === undefined
-    ? undefined
-    : { x: currentCoordinates.x, y: target.top + target.height / 2 - collisionRect.height / 2 };
-};
+}
+
+export const steppedRow = (index: number, by: 1 | -1, count: number): number =>
+  Math.min(count - 1, Math.max(0, index + by));

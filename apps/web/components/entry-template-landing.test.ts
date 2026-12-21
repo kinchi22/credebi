@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { entryTemplateIdSchema, type EntryTemplateId } from '@repo/contracts';
-import { landingOf, stepBetweenRows } from './entry-template-landing';
+import { landingOf, rowKeyOf, steppedRow } from './entry-template-landing';
 
 const idOf = (n: number): EntryTemplateId =>
   entryTemplateIdSchema.parse(`01920000-0000-7000-8000-00000000000${String(n)}`);
@@ -30,52 +30,33 @@ describe('landingOf', () => {
   });
 });
 
-type Rect = { top: number; height: number };
-
-const ROWS: readonly Rect[] = [
-  { top: 0, height: 40 },
-  { top: 40, height: 40 },
-  { top: 80, height: 40 },
-];
-
-function step(code: string, held: Rect): { x: number; y: number } | undefined {
-  const droppableRects = new Map([...ROWS].reverse().map((row, index) => [String(index), row]));
-  const call = stepBetweenRows as unknown as (
-    event: { code: string },
-    args: { context: { droppableRects: Map<string, Rect>; collisionRect: Rect | null }; currentCoordinates: { x: number; y: number } },
-  ) => { x: number; y: number } | undefined;
-  return call({ code }, { context: { droppableRects, collisionRect: held }, currentCoordinates: { x: 7, y: held.top } });
-}
-
-describe('stepBetweenRows', () => {
-  it('centres a row held over the first one on the second when the down arrow is pressed', () => {
-    expect(step('ArrowDown', { top: 0, height: 40 })).toEqual({ x: 7, y: 40 });
+describe('rowKeyOf', () => {
+  it('steps down and up with the arrows', () => {
+    expect(rowKeyOf('ArrowDown')).toEqual({ kind: 'step', by: 1 });
+    expect(rowKeyOf('ArrowUp')).toEqual({ kind: 'step', by: -1 });
   });
 
-  it('steps from wherever the held row is, one row at a time', () => {
-    expect(step('ArrowDown', { top: 40, height: 40 })).toEqual({ x: 7, y: 80 });
-    expect(step('ArrowUp', { top: 80, height: 40 })).toEqual({ x: 7, y: 40 });
+  it('drops with Space, Enter and Tab and puts back with Escape', () => {
+    expect(rowKeyOf('Space')).toEqual({ kind: 'drop' });
+    expect(rowKeyOf('Enter')).toEqual({ kind: 'drop' });
+    expect(rowKeyOf('Tab')).toEqual({ kind: 'drop' });
+    expect(rowKeyOf('Escape')).toEqual({ kind: 'cancel' });
   });
 
-  it('allows for a held row of another height than the row it centres on', () => {
-    expect(step('ArrowDown', { top: 5, height: 30 })).toEqual({ x: 7, y: 45 });
+  it('ignores every other key', () => {
+    expect(rowKeyOf('ArrowLeft')).toBeUndefined();
+    expect(rowKeyOf('KeyA')).toBeUndefined();
+  });
+});
+
+describe('steppedRow', () => {
+  it('moves one row at a time', () => {
+    expect(steppedRow(1, 1, 4)).toBe(2);
+    expect(steppedRow(2, -1, 4)).toBe(1);
   });
 
-  it('counts a held row whose middle is on the top edge of a row as over that row', () => {
-    expect(step('ArrowDown', { top: 20, height: 40 })).toEqual({ x: 7, y: 80 });
-  });
-
-  it('does not step past the first or the last row', () => {
-    expect(step('ArrowUp', { top: 0, height: 40 })).toBeUndefined();
-    expect(step('ArrowDown', { top: 80, height: 40 })).toBeUndefined();
-  });
-
-  it('ignores every other key and a held row not measured yet', () => {
-    expect(step('ArrowLeft', { top: 40, height: 40 })).toBeUndefined();
-    expect(step('ArrowRight', { top: 40, height: 40 })).toBeUndefined();
-    const call = stepBetweenRows as unknown as (event: { code: string }, args: unknown) => unknown;
-    expect(
-      call({ code: 'ArrowDown' }, { context: { droppableRects: new Map(), collisionRect: null }, currentCoordinates: { x: 0, y: 0 } }),
-    ).toBeUndefined();
+  it('stops at the first and the last row', () => {
+    expect(steppedRow(0, -1, 4)).toBe(0);
+    expect(steppedRow(3, 1, 4)).toBe(3);
   });
 });
