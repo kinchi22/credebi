@@ -1118,7 +1118,7 @@ the drop until the move is saved or refused the list is at 60% opacity, `aria-bu
 every grip, `Edit` and `Delete` unavailable. A refused or failed move puts the row back
 and says so in an alert above the list, in the Language shown.
 
-From the keyboard, with focus on a grip, Space picks the row up, each Up or Down arrow
+From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
 moves it past one row, Space or Enter drops it, and Escape puts it back, with focus on the
 grip throughout, unless the User has moved focus elsewhere since the drop. Keys pressed at once after
 the pick-up count, however fast they come. Escape while a row is picked up does not close

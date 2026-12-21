@@ -289,6 +289,17 @@ describe('RowStepSensor', () => {
     expect(calls.end).toHaveBeenCalledTimes(1);
   });
 
+  it('waits while the translate is settled and no drag is active', () => {
+    const { calls, context, press } = setup({ ready: false });
+    context.current.scrollAdjustedTranslate = {};
+    press('Space');
+
+    frames.shift()?.();
+
+    expect(calls.end).not.toHaveBeenCalled();
+    expect(frames).toHaveLength(1);
+  });
+
   it('waits while only one of the two is settled', () => {
     const { calls, context, press } = setup({ ready: false });
     context.current.active = {};

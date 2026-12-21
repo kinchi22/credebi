@@ -100,7 +100,7 @@ export function TemplateDrag({
   useEffect(() => {
     const letGo = (event: Event): void => {
       const id = kept.current;
-      if (id !== undefined && event.target !== gripOf(id)) {
+      if (id !== undefined && (event.type === 'pointerdown' || event.target !== gripOf(id))) {
         kept.current = undefined;
       }
     };
