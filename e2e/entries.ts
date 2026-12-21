@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
+import { expectFormTakesInput } from './loading-indicator';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
@@ -253,29 +254,34 @@ export async function expectPickerOnSide(
 export const editDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Edit entry', exact: true });
 
-export const entryMenuButton = (entry: Locator): Locator =>
-  entry.getByRole('button', { name: 'Entry actions', exact: true });
+export const entryMenuButton = (entry: Locator, actions = 'Entry actions'): Locator =>
+  entry.getByRole('button', { name: actions, exact: true });
 
 export const entryMenu = (page: Page): Locator => page.getByRole('menu');
 
 export const entryMenuItem = (page: Page, name: string): Locator =>
   entryMenu(page).getByRole('menuitem', { name, exact: true });
 
-export async function openEntryMenu(entry: Locator): Promise<Locator> {
-  await entryMenuButton(entry).click();
+export async function openEntryMenu(entry: Locator, actions = 'Entry actions'): Promise<Locator> {
+  await entryMenuButton(entry, actions).click();
   const menu = entryMenu(entry.page());
   await expect(menu).toBeVisible();
   return menu;
 }
 
-export async function pressEntryMenuItem(entry: Locator, name: string): Promise<void> {
-  await openEntryMenu(entry);
+export async function pressEntryMenuItem(entry: Locator, name: string, actions = 'Entry actions'): Promise<void> {
+  await openEntryMenu(entry, actions);
   await entryMenuItem(entry.page(), name).click();
 }
 
-export async function openEditEntry(entry: Locator): Promise<Locator> {
-  await pressEntryMenuItem(entry, 'Edit');
-  const dialog = editDialog(entry.page());
+export type EntryMenuNames = { readonly actions: string; readonly edit: string; readonly editTitle: string };
+
+export async function openEditEntry(
+  entry: Locator,
+  names: EntryMenuNames = { actions: 'Entry actions', edit: 'Edit', editTitle: 'Edit entry' },
+): Promise<Locator> {
+  await pressEntryMenuItem(entry, names.edit, names.actions);
+  const dialog = entry.page().getByRole('dialog', { name: names.editTitle, exact: true });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -373,7 +379,7 @@ export async function openEntryForm(page: Page, mode: EntryFormMode): Promise<Lo
   await setEntryFormMode(page, mode);
   await page.goto('/entries');
   const form = entryForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   return form;
 }
 

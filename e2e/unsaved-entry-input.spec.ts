@@ -42,6 +42,7 @@ import {
   settingsLink,
   twoLineNotActiveExplanation,
 } from './help-tip';
+import { expectFormTakesInput } from './loading-indicator';
 import { CATALOGUE, chooseLanguageAtSettings, sidebarSettingsLink, type Language } from './language';
 import {
   ENTRIES_URL,
@@ -404,7 +405,7 @@ for (const leaver of LEAVERS_WITHOUT_WALLET) {
 async function openFormWithNoActiveAccount(page: Page): Promise<Locator> {
   await signIn(page, { accountsStartOn: await dayInBrowser(page, 30) });
   const form = entryForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   await expect(page.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true })).toBeVisible();
   return form;
 }
@@ -687,6 +688,7 @@ type Wording = {
   readonly dialog: string;
   readonly keep: string;
   readonly discard: string;
+  readonly entryActions: string;
   readonly edit: string;
   readonly editTitle: string;
   readonly tip: string;
@@ -704,6 +706,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     dialog: 'Discard unsaved changes?',
     keep: 'Keep editing',
     discard: 'Discard',
+    entryActions: 'Entry actions',
     edit: 'Edit',
     editTitle: 'Edit entry',
     tip: `About ${NOT_ACTIVE_ON_THIS_DAY}`,
@@ -719,6 +722,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     dialog: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
     keep: '\uACC4\uC18D \uC791\uC131',
     discard: '\uBC84\uB9AC\uAE30',
+    entryActions: '\uAC70\uB798 \uC791\uC5C5',
     edit: '\uC218\uC815',
     editTitle: '\uAC70\uB798 \uC218\uC815',
     tip: '\uC774 \uB0A0\uC9DC\uC5D0 \uD65C\uC131\uD654\uB418\uC9C0 \uC54A\uC740 \uACC4\uC815 \uC124\uBA85',
@@ -734,6 +738,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     dialog: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
     keep: '\u5165\u529B\u3092\u7D9A\u3051\u308B',
     discard: '\u7834\u68C4',
+    entryActions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     edit: '\u7DE8\u96C6',
     editTitle: '\u4ED5\u8A33\u3092\u7DE8\u96C6',
     tip: '\u3053\u306E\u65E5\u306B\u6709\u52B9\u3067\u306F\u306A\u3044\u52D8\u5B9A\u79D1\u76EE\u306B\u3064\u3044\u3066',
@@ -754,7 +759,7 @@ async function openBooksIn(page: Page, language: Language): Promise<{ readonly m
   await setEntryFormMode(page, 'Two-line mode');
   await chooseLanguageAtSettings(page, language);
   await page.goto(ENTRIES_PATH);
-  await expect(page.getByRole('form', { name: WORDING[language].form, exact: true })).toBeVisible();
+  await expectFormTakesInput(page.getByRole('form', { name: WORDING[language].form, exact: true }));
   return { memo };
 }
 
@@ -782,7 +787,9 @@ for (const language of LANGUAGES) {
     test('names the new entry in the question asked by Sign out', async ({ page }) => {
       await openBooksIn(page, language);
       const form = page.getByRole('form', { name: wording.form, exact: true });
-      await form.getByLabel(wording.memo, { exact: true }).fill(TYPED_MEMO);
+      const memo = form.getByLabel(wording.memo, { exact: true });
+      await memo.fill(TYPED_MEMO);
+      await expect(memo).toHaveValue(TYPED_MEMO);
 
       await page
         .getByRole('navigation')
@@ -797,9 +804,11 @@ for (const language of LANGUAGES) {
       const { memo } = await openBooksIn(page, language);
       const form = page.getByRole('form', { name: wording.form, exact: true });
       await form.getByLabel(wording.memo, { exact: true }).fill(TYPED_MEMO);
-      await listedEntry(page, memo).getByRole('button', { name: wording.edit, exact: true }).click();
-      const edit = page.getByRole('dialog', { name: wording.editTitle, exact: true });
-      await expect(edit).toBeVisible();
+      const edit = await openEditEntry(listedEntry(page, memo), {
+        actions: wording.entryActions,
+        edit: wording.edit,
+        editTitle: wording.editTitle,
+      });
       await edit.getByLabel(wording.date, { exact: true }).fill(WALLET_ENDED);
       const tip = edit.getByRole('button', { name: wording.tip, exact: true });
       const shown = await openHelpTip(tip, wording.explanation);

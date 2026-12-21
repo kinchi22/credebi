@@ -248,9 +248,13 @@ jobs:
 
       # The same server and environment as the strict step, through the command
       # that selects the group, runs it once per test and judges its report.
+      # Playwright stops the run at 15 minutes, this step at 17 and the job at
+      # 20, so a leg that runs out of time still writes its report, summary and
+      # artifact, and fails as incomplete.
       - name: 7. test:e2e:advisory
         id: advisory
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'feature' }}
+        timeout-minutes: 17
         run: pnpm test:e2e:advisory "$SUITE" --base origin/main ${BASELINE:+--baseline "$BASELINE"}
         env:
           SUITE: ${{ matrix.suite }}
@@ -299,8 +303,9 @@ jobs:
           path: blob-report
           if-no-files-found: warn
 
-      # Only after the group finished, passing or failing: a cancelled or
-      # timed-out run wrote no complete report, and a skipped one wrote none.
+      # Only after the step passed or failed, which a run Playwright stopped at
+      # its limit does too, with the tests that did not run listed as such: a
+      # run the job cancelled wrote no report, and a skipped step wrote none.
       # The HTML report carries the traces of failed tests; the JSON report and
       # the traces themselves are beside it.
       - uses: actions/upload-artifact@v7.0.2

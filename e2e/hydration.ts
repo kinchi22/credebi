@@ -39,8 +39,6 @@ export async function holdScripts(page: Page): Promise<HeldScripts> {
 export const loadingStatus = (page: Page, language: Language = 'en'): Locator =>
   page.getByRole('status').filter({ hasText: HELD_MESSAGE[language] });
 
-export const loadingIndicator = (page: Page): Locator => page.getByTestId('loading-indicator');
-
 export type FrameTimes = { readonly formShown: number | null; readonly indicatorVisible: number | null };
 
 export async function watchFrames(page: Page, formName: string): Promise<void> {

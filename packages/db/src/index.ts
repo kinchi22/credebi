@@ -1,4 +1,3 @@
 export { createDatabase } from './client';
-export type { Database } from './client';
-export { schema } from './schema';
-export type { Schema } from './schema';
+export type { Database, Schema } from './client';
+export * as schema from './schema';
