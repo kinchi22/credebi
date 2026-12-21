@@ -118,7 +118,7 @@ describe('createAddEntryTemplate', () => {
     expect(held(ADA_ID)).toHaveLength(ENTRY_TEMPLATE_LIMIT);
   });
 
-  it('refuses a line naming an Account that was removed, since the chart no longer holds it', async () => {
+  it('refuses a line naming an Account the User\'s chart does not hold, a removed one included', async () => {
     const { add, held } = setup();
 
     const refused = await add(GRACE, draft('Lunch'));

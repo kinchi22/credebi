@@ -1066,8 +1066,9 @@ It is titled `Add frequent entry`, holds the entry form in the User's Entry form
 with no Date, an Account choice among the Accounts active today, and amounts that may
 be blank, and its submit is a primary button reading `Save`, `Saving...` while it
 runs. A refusal shows in place as the entry form's does, naming the reason: a missing
-Description, a Description already used, the limit of 50, a template that is not
-balanced when every amount is given, or a missing debit or credit. The input is kept
+Description, a Description already used, the limit of 50, an amount that is not a whole
+number above zero, a template that is not balanced when every amount is given, or a
+missing debit or credit. The input is kept
 and the dialog stays open. `Close`, Escape or a click on the scrim closes it at once
 when the form holds what it opened with; with changes it opens `Discard unsaved
 changes?` with the message for an unsaved frequent entry. A saved template closes the
@@ -1809,8 +1810,8 @@ does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
 question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
-covers them, with its own words, while the entry form or an open `Edit entry`
-holds unsaved input. It is not raised once the input is put back, the Entry is
+covers them, with its own words, while the entry form, an open `Edit entry` or an
+open `Add frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.

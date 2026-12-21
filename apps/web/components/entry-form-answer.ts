@@ -8,7 +8,7 @@ export type EntryFormState =
 
 export type EntryFormAction = (previous: EntryFormState, form: FormData) => Promise<EntryFormState>;
 
-export const SAVE_FAILED: EntryFormState = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
+export const saveFailed = (): EntryFormState => ({ outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' });
 
 export async function answerOf(
   action: EntryFormAction,
@@ -19,6 +19,6 @@ export async function answerOf(
     return await action(previous, form);
   } catch (thrown) {
     unstable_rethrow(thrown);
-    return SAVE_FAILED;
+    return saveFailed();
   }
 }
