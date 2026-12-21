@@ -260,7 +260,7 @@ describe('compareWithBaseline, against JSON report fixtures', () => {
 
     it('says the baseline is incomplete when any of its tests did not run', () => {
       expect(unrunLines[0]).toBe(
-        'Comparison with the baseline report, which is incomplete: 2 of its tests did not run, and those are inconclusive:',
+        'Comparison with the baseline report, which is incomplete: 2 of its tests did not run, and are inconclusive where this run has them:',
       );
       expect(lines[0]).toBe('Comparison with the baseline report:');
     });
@@ -1120,7 +1120,7 @@ describe('a Feature group that runs out of time, run as the CI leg runs it', () 
     const lines = compareWithBaseline(reportPath, report);
 
     expect(lines[0]).toBe(
-      'Comparison with the baseline report, which is incomplete: 3 of its tests did not run, and those are inconclusive:',
+      'Comparison with the baseline report, which is incomplete: 3 of its tests did not run, and are inconclusive where this run has them:',
     );
     expect(groupOf(lines, 'Inconclusive')[0]).toBe('Inconclusive (3):');
     expect(groupOf(lines, 'Turned to passing')).toEqual(['Turned to passing (0):', '  none']);

@@ -291,7 +291,7 @@ export function compareWithBaseline(baselineFile: string, report: LivenessReport
   return [
     unrunInBaseline === 0
       ? 'Comparison with the baseline report:'
-      : `Comparison with the baseline report, which is incomplete: ${String(unrunInBaseline)} of its tests did not run, and those are inconclusive:`,
+      : `Comparison with the baseline report, which is incomplete: ${String(unrunInBaseline)} of its tests did not run, and are inconclusive where this run has them:`,
     ...[...grouped].flatMap(([group, changes]) => changeLines(group, changes.sort(byName))),
   ];
 }

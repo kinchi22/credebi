@@ -142,6 +142,6 @@ describe('the strict and advisory E2E configuration', () => {
     expect(advisory.workers).toBe(strict.workers);
     expect(advisory.timeout).toBe(strict.timeout);
     expect(advisory.expect).toEqual(strict.expect);
-        expect(advisory.webServer).toEqual(strict.webServer);
+    expect(advisory.webServer).toEqual(strict.webServer);
   });
 });

@@ -92,10 +92,10 @@ remote branch.
    either way, and neither does a test in its Inconclusive group, which was
    `not run` on one side or both: it is neither turned to passing nor turned to
    failing, so fix nothing from it. When the summary says the baseline is
-   incomplete, the tests the baseline did not run are in that group, and the
-   rest of the comparison still stands. A leg that ran out of time fails as
-   incomplete and lists "Not run tests"; return that to the Driver and fix
-   nothing from it.
+   incomplete, a test it did not run is in that group when this run has it, and
+   is gone when this run lacks it; the rest of the comparison still stands. A
+   leg that ran out of time fails as incomplete and lists "Not run tests":
+   fix nothing from those, and judge the specs it did run as above.
 10. **Return** the pull request number once its required checks finish:
     `gh pr checks <n> --watch --required` ends by itself. Every server,
     database and process you started is stopped first.
