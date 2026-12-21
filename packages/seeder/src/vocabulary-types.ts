@@ -179,6 +179,19 @@ export const EDGE_TEXT_KEYS = [
   'windfallFirst',
   'windfallSecond',
   'smallest',
+  'tplBlankTitle',
+  'tplBlankMemo',
+  'tplHalfTitle',
+  'tplEndedAccount',
+  'tplEndedBill',
+  'tplEndedTitle',
+  'tplRemovedAccount',
+  'tplRemovedTitle',
+  'tplSplitTitle',
+  'tplSplitMemo',
+  'tplSplitTips',
+  'tplSplitCard',
+  'tplLimitTitle',
 ] as const;
 
 export type EdgeTextKey = (typeof EDGE_TEXT_KEYS)[number];

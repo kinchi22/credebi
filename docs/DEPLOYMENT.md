@@ -1070,10 +1070,10 @@ pnpm db:seed all                                     # every Scenario but Large,
 
   | Scenario  | Seed User                  | Books |
   | --------- | -------------------------- | ----- |
-  | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else. |
-  | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
+  | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else, and no Entry template. |
+  | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups, 5 Entry templates and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
   | `edge`    | `seed-edge-<language>`, and `seed-edge-<case-id>-<language>` for each Case that cannot share it | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
-  | `complex` | `seed-complex-<language>`  | 70 Accounts and 8,000 Entries over 60 months, from the first of the month 59 months before the reference month to the reference date. Investments, property and loans, below. |
+  | `complex` | `seed-complex-<language>`  | 70 Accounts, 5 Entry templates and 8,000 Entries over 60 months, from the first of the month 59 months before the reference month to the reference date. Investments, property and loans, below. |
   | `large`   | `seed-large-<language>`    | The months, Accounts and Entries asked for, within the limits below, from the fewest the schedule allows to 600 months, 2,000 Accounts and 1,000,000 Entries. Local only. |
 
   Typical holds opening balances, a monthly salary and bonuses, recurring bills,
@@ -1083,6 +1083,20 @@ pnpm db:seed all                                     # every Scenario but Large,
   refunds. One card closes and one opens during the history, so Active periods
   start late and end early. Its amounts follow the Language: whole dollars in
   `en`, won in `ko` and yen in `ja`.
+
+  Typical and Complex each hold five Entry templates, listed under `Frequent
+  entries` in the order below, worded in the Language of the Seed User from the
+  Titles and memos its books already use, and naming Accounts of its own books.
+  Typical's are the salary, of three lines with every amount blank, the rent
+  with its amounts, the utility bills and the groceries with blank amounts, and
+  the transfer to savings with its amounts. Complex's are the mortgage payment,
+  of three lines with every amount blank, the internet and phone bills and the
+  monthly savings deposit with their amounts, and the groceries with blank
+  amounts. A template is made by the feature's own rules, `makeEntryTemplate`,
+  and written by its own repository inside the transaction that writes the
+  Seed User's Accounts, so a reset replaces the Seed User and its templates
+  together or not at all. Templates use no random number, so the same five
+  values give the same templates on any machine. Empty and Large hold none.
 
   Entries dated after the reference date are scheduled activity only: salary,
   bonuses, rent, utilities and interest (at a fixed forecast amount), phone,
@@ -1138,21 +1152,29 @@ pnpm db:seed all                                     # every Scenario but Large,
   lines, Corrections, deletions by Reversal, Active period boundaries, empty
   Account groups and ungrouped Accounts, zero and negative balances, a zero
   denominator and Shares below 0% and above 100%, long and multilingual text,
-  duplicate Titles and days, ordering, and ordering after a Correction. Three
+  duplicate Titles and days, ordering, and ordering after a Correction, and four
+  Cases of Entry templates in the shared Seed User's `Frequent entries`:
+  `blank-amount-template`, one with every amount blank and one with a debit given
+  and a credit blank; `ended-account-template`, which names an Account whose
+  Active period ended on 2025-12-31 and that holds an Entry;
+  `removed-account-template`, whose debit line has no Account because it was
+  removed; and `several-lines-template`, of two debit and two credit lines. Four
   Cases cannot share it, and each has a Seed User of its own, `seed-edge-<case-id>-<language>`:
   `future-and-backdated`, whose days are counted from the reference date and so
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
-  in every total after its day; and `sparse-time-series`, whose trend sums every
-  Account. The command seeds the shared Seed User and those three, so one `edge`
-  run touches four Seed Users, and `--reset` resets all four. The Case catalog is
+  in every total after its day; `sparse-time-series`, whose trend sums every
+  Account; and `entry-template-limit`, which holds the 50 Entry templates the
+  list allows and no Entry, so that adding another is refused. The command seeds
+  the shared Seed User and those four, so one `edge` run touches five Seed
+  Users, and `--reset` resets all five. The Case catalog is
   the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
   cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
   version: each Case's id, purpose, Seed User, Accounts, Entries, days and
   expected results, worded in the `--locale` and counted from the `--date` it
-  is given. The seed does not change a Case's Accounts or days, only the time of
+  is given, with the Entry templates a Case holds. The seed does not change a Case's Accounts or days, only the time of
   day of an Entry whose Entered at the Case leaves open. Each expected result is
-  a read through the Income statement, Assets and liabilities, its trend or
-  Entry search, and the integration tests assert every one of them, in `en`, `ko`
+  a read through the Income statement, Assets and liabilities, its trend, Entry
+  search or the list of Entry templates, and the integration tests assert every one of them, in `en`, `ko`
   and `ja`. No use case returns a Share, because the app derives it from a
   section's totals with `shareOfTotal`; the tests read the totals through the use
   case and apply that function. A feature
@@ -1204,7 +1226,7 @@ pnpm db:seed all                                     # every Scenario but Large,
 The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
 example `seed-empty-ko` or `seed-typical-en`; a Case of the Edge Cases that has
 a Seed User of its own is `seed-edge-<case-id>-<language>`, for example
-`seed-edge-large-amounts-en`. Start the app with
+`seed-edge-large-amounts-en` or `seed-edge-entry-template-limit-ko`. Start the app with
 `AUTH_TEST_LOGIN=1`, as the local `.env` does, and type the identifier into the
 Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
 and leaves the run record alone.

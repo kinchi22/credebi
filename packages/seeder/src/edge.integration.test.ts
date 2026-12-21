@@ -7,6 +7,11 @@ import {
   type UserId,
 } from '@repo/contracts';
 import {
+  createAddEntryTemplate,
+  createGetEntryTemplates,
+} from '@repo/core/entry-templates';
+import { money, moneyToMinorUnits } from '@repo/core/money';
+import {
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
@@ -20,6 +25,7 @@ import { type LogFields, type Logger } from '@repo/core/logging';
 import {
   createPostgresAccountRepository,
   createPostgresEntryRepository,
+  createPostgresEntryTemplateRepository,
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
 import { parseRequest } from './cli';
@@ -53,10 +59,22 @@ const logger: Logger = {
 const { database, close } = createDatabase(databaseUrl);
 const entries = createPostgresEntryRepository(databaseUrl, logger);
 const accounts = createPostgresAccountRepository(databaseUrl, logger);
+const templates = createPostgresEntryTemplateRepository(databaseUrl, logger);
+const getEntryTemplates = createGetEntryTemplates({ templates });
+const addEntryTemplate = createAddEntryTemplate({
+  templates,
+  accounts,
+  newEntryTemplateId: uuidIdentifiers.newEntryTemplateId,
+});
 const getIncomeStatement = createGetIncomeStatement({ entries, accounts });
 const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries, accounts });
 const getTrend = createGetAssetsAndLiabilitiesTrend({ entries, accounts });
 const searchEntries = createSearchEntries({ entries, accounts });
+
+function moneyOf(minorUnits: number) {
+  const made = money(minorUnits);
+  return made.ok ? made.value : undefined;
+}
 
 function must<Value>(value: Value | undefined, what: string): Value {
   if (value === undefined) {
@@ -121,7 +139,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await Promise.all([close(), entries.close(), accounts.close()]);
+  await Promise.all([close(), entries.close(), accounts.close(), templates.close()]);
 });
 
 type Row = StatementAccount | StatementGroup;
@@ -224,6 +242,58 @@ async function check(
           liabilities: found.totalLiabilities,
           netWorth: found.netWorth,
         }).toEqual(expected);
+      }
+      return;
+    }
+    case 'templates': {
+      const result = await getEntryTemplates(auth);
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        return;
+      }
+      const stored = result.value;
+      for (const expected of expectation.templates) {
+        const found = must(
+          stored.find((template) => template.title === expected.title),
+          `the frequent entry ${expected.title}`,
+        );
+        expect(
+          {
+            memo: found.memo,
+            lines: found.lines.map(({ account, side, amount }) => ({
+              account,
+              side,
+              amount: amount === null ? null : moneyToMinorUnits(amount),
+            })),
+          },
+          expected.title,
+        ).toEqual({
+          memo: expected.memo,
+          lines: expected.lines.map(({ account, side, amount }) => ({
+            account: account === null ? null : real(account),
+            side,
+            amount,
+          })),
+        });
+      }
+      if (expectation.listed !== undefined) {
+        expect(stored.map(({ title }) => title)).toEqual(expectation.templates.map(({ title }) => title));
+        expect(stored).toHaveLength(expectation.listed);
+      }
+      if (expectation.refusesAnother === true) {
+        const [first] = expectation.templates;
+        const refused = await addEntryTemplate(auth, {
+          title: 'One too many',
+          memo: '',
+          lines: must(first, 'a template').lines.map(({ account, side, amount }) => ({
+            account: real(must(account ?? undefined, 'an Account')),
+            side,
+            amount: amount === null ? null : must(moneyOf(amount), 'an amount'),
+          })),
+        });
+        expect(!refused.ok && refused.error.code).toBe('LIMIT_REACHED');
+        const after = await getEntryTemplates(auth);
+        expect(after.ok && after.value).toHaveLength(expectation.listed ?? stored.length);
       }
       return;
     }
@@ -345,7 +415,7 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists']);
+    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists']);
     expect((await database.execute(sql`select count(*)::int as entries from entries`)).rows).toEqual(before.rows);
   });
 
@@ -361,8 +431,8 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset']);
+    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset']);
     const users = await database.execute<{ count: number }>(sql`select count(*)::int as count from users`);
-    expect(users.rows).toEqual([{ count: 12 }]);
+    expect(users.rows).toEqual([{ count: 15 }]);
   });
 });

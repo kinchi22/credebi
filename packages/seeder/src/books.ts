@@ -1,6 +1,7 @@
 import { type Chart } from '@repo/core/accounts';
 import { type EntryId } from '@repo/contracts';
 import { type Entry, type Reversal } from '@repo/core/entries';
+import { type EntryTemplate } from '@repo/core/entry-templates';
 
 export type EntryCorrection = {
   readonly reversal: EntryId;
@@ -12,4 +13,5 @@ export type LogicalBooks = {
   readonly starting: Chart;
   readonly added: Chart;
   readonly entries: readonly (Entry | Reversal)[];
+  readonly templates: readonly EntryTemplate[];
 };

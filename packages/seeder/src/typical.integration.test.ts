@@ -10,6 +10,7 @@ import { type LogFields, type Logger } from '@repo/core/logging';
 import {
   createPostgresAccountRepository,
   createPostgresEntryRepository,
+  createPostgresEntryTemplateRepository,
 } from '@repo/core/server';
 import { createDatabase, schema } from '@repo/db';
 import { generateBooks } from './generate';
@@ -122,6 +123,89 @@ function booksFor(parameters: Partial<RunParameters> = {}) {
   return generated.value;
 }
 
+const templates = createPostgresEntryTemplateRepository(databaseUrl, logger);
+
+afterAll(async () => {
+  await templates.close();
+});
+
+async function storedTemplates(identifier: string) {
+  const listed = await templates.list(await seededUser(identifier));
+  if (!listed.ok) {
+    throw new Error(listed.error.message);
+  }
+  return listed.value;
+}
+
+describe('the frequent entries of the Typical Scenario', () => {
+  it('stores every template of the books in their order, naming the stored Accounts', async () => {
+    const result = await runSeed(typical(), dependencies);
+    const ids = result.ok && result.value.outcome === 'created' ? result.value.ids : undefined;
+
+    const books = booksFor();
+    const stored = await storedTemplates('seed-typical-en');
+    expect(books.templates.length).toBeGreaterThanOrEqual(3);
+    expect(
+      stored.map(({ title, memo, lines }) => ({ title, memo, lines })),
+    ).toEqual(
+      books.templates.map(({ title, memo, lines }) => ({
+        title,
+        memo,
+        lines: lines.map(({ account, side, amount }) => ({
+          account: account === null ? null : ids?.get(account),
+          side,
+          amount,
+        })),
+      })),
+    );
+    expect(stored.some((template) => template.lines.some((line) => line.amount === null))).toBe(true);
+    expect(stored.some((template) => template.lines.length > 2)).toBe(true);
+  });
+
+  it.each(['ko', 'ja'] as const)('words them in %s', async (language) => {
+    await runSeed(typical({ language }), dependencies);
+
+    const stored = await storedTemplates(`seed-typical-${language}`);
+    expect(stored.map(({ title }) => title)).toEqual(booksFor({ language }).templates.map(({ title }) => title));
+    expect(stored.map(({ title }) => title)).not.toEqual(booksFor().templates.map(({ title }) => title));
+  });
+
+  it('leaves the Seed User and its templates as they were when writing the templates fails after the delete', async () => {
+    await runSeed(typical(), dependencies);
+    const before = await storedTemplates('seed-typical-en');
+
+    const result = await runSeed(typical({ reset: true }), {
+      ...dependencies,
+      identifiers: {
+        ...uuidIdentifiers,
+        newEntryTemplateId: () => {
+          throw new Error('no more ids');
+        },
+      },
+    });
+
+    expect(!result.ok && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(await storedTemplates('seed-typical-en')).toEqual(before);
+    expect((await countsOf()).entries).toBe(booksFor().entries.length);
+  });
+
+  it('replaces them when the Seed User is reset, and leaves those of another Seed User', async () => {
+    await runSeed(typical(), dependencies);
+    await runSeed(typical({ language: 'ko' }), dependencies);
+    const before = await storedTemplates('seed-typical-en');
+    const korean = await storedTemplates('seed-typical-ko');
+
+    await runSeed(typical({ reset: true }), dependencies);
+
+    const after = await storedTemplates('seed-typical-en');
+    expect(after.map(({ title }) => title)).toEqual(before.map(({ title }) => title));
+    expect(after.some(({ id }) => before.some((old) => old.id === id))).toBe(false);
+    expect(await storedTemplates('seed-typical-ko')).toEqual(korean);
+    const [{ total }] = (await database.execute<{ total: number }>(sql`select count(*)::int as total from entry_templates`)).rows as [{ total: number }];
+    expect(total).toBe(after.length + korean.length);
+  });
+});
+
 describe('runSeed of the Typical Scenario', () => {
   it('writes the generated Accounts, Account groups and Entries for the Seed User in chunks', async () => {
     const result = await runSeed(typical(), dependencies);
@@ -130,7 +214,7 @@ describe('runSeed of the Typical Scenario', () => {
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-typical-en',
       outcome: 'created',
-      parameters: { scenario: 'typical', version: 3, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'typical', version: 4, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(books.entries.length).toBeGreaterThan(ENTRIES_PER_CHUNK * 5);
     expect(await countsOf()).toEqual({
@@ -332,7 +416,7 @@ describe('runSeed of the Typical Scenario', () => {
     );
 
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('Scenario: typical (version 3)');
+    expect(out.join('\n')).toContain('Scenario: typical (version 4)');
     expect(out.join('\n')).toContain('Created Seed User seed-typical-ko.');
     expect((await countsOf()).entries).toBe(booksFor({ seed: 3, language: 'ko' }).entries.length);
   });

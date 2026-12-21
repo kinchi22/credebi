@@ -1,5 +1,6 @@
 import { type DomainError, type Result } from '@repo/contracts';
 import { daysAfter, isReversal, type Entry } from '@repo/core/entries';
+import { moneyToMinorUnits } from '@repo/core/money';
 import { type EntryCorrection, type LogicalBooks } from './books';
 import {
   ACTIVE_PERIOD_BOUNDARIES,
@@ -26,9 +27,16 @@ import {
   MULTI_LINE_ENTRIES,
   ORDERING,
 } from './edge-cases-entries';
+import {
+  BLANK_AMOUNT_TEMPLATE,
+  ENDED_ACCOUNT_TEMPLATE,
+  ENTRY_TEMPLATE_LIMIT_CASE,
+  REMOVED_ACCOUNT_TEMPLATE,
+  SEVERAL_LINES_TEMPLATE,
+} from './edge-cases-templates';
 import { LONG_TEXT, MULTILINGUAL_TEXT } from './edge-cases-text';
-import { createBook, resultOf, type Book, type Taken } from './edge-book';
-import { EDGE_PARTS, type Case, type EdgePart, type Expectation } from './edge-catalog';
+import { createBook, resultOf, type Book, type Taken, type TakenTemplate } from './edge-book';
+import { describeTemplate, EDGE_PARTS, type Case, type ExpectedTemplate, type EdgePart, type Expectation } from './edge-catalog';
 import { type OwnCase, type OwnScope, type SharedCase } from './edge-spec';
 import { seedSubject, type RunParameters } from './scenario';
 import { VOCABULARY } from './vocabulary';
@@ -51,9 +59,18 @@ export const SHARED_CASES: readonly SharedCase[] = [
   CORRECTED_ENTRY_ORDERING,
   LONG_TEXT,
   MULTILINGUAL_TEXT,
+  BLANK_AMOUNT_TEMPLATE,
+  ENDED_ACCOUNT_TEMPLATE,
+  REMOVED_ACCOUNT_TEMPLATE,
+  SEVERAL_LINES_TEMPLATE,
 ];
 
-export const OWN_CASES: readonly OwnCase[] = [FUTURE_AND_BACKDATED, LARGE_AMOUNTS, SPARSE_TIME_SERIES];
+export const OWN_CASES: readonly OwnCase[] = [
+  FUTURE_AND_BACKDATED,
+  LARGE_AMOUNTS,
+  SPARSE_TIME_SERIES,
+  ENTRY_TEMPLATE_LIMIT_CASE,
+];
 
 const SHARED_STARTS_ON = '2024-01-01';
 
@@ -62,6 +79,7 @@ const startsOnOf = (part: EdgePart, referenceDate: string): string =>
     'future-and-backdated': daysAfter(referenceDate, -BACKDATE_SPAN_DAYS),
     'large-amounts': '2024-01-01',
     'sparse-time-series': '2020-01-01',
+    'entry-template-limit': '2024-01-01',
   })[part];
 
 export type EdgeBooks = {
@@ -77,13 +95,26 @@ function describeEntry(entry: Entry): string {
   return `${entry.entryDate} ${JSON.stringify(entry.title)}${reversal}: ${lines}`;
 }
 
+const templateOf = ({ title, memo, lines }: TakenTemplate): ExpectedTemplate => ({
+  title,
+  memo,
+  lines: lines.map(({ account, side, amount }) => ({
+    account,
+    side,
+    amount: amount === null ? null : moneyToMinorUnits(amount),
+  })),
+});
+
 function recorded(
   { id, purpose }: { readonly id: string; readonly purpose: string },
   seedUser: string,
   taken: Taken,
   expected: readonly Expectation[],
 ): Case {
-  const named = taken.entries.flatMap((entry) => entry.lines.map((line) => line.accountName));
+  const named = [
+    ...taken.entries.flatMap((entry) => entry.lines.map((line) => line.accountName)),
+    ...taken.templates.flatMap((template) => template.lines.flatMap(({ account }) => (account === null ? [] : [account.name]))),
+  ];
   return {
     id,
     purpose,
@@ -96,6 +127,7 @@ function recorded(
       ]),
     ],
     entries: taken.entries.map(describeEntry),
+    templates: taken.templates.map((template) => describeTemplate(templateOf(template))),
     days: [...new Set(taken.entries.map((entry) => entry.entryDate))].toSorted(),
     expected,
   };

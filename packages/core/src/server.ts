@@ -64,5 +64,8 @@ export { createResendMailer } from './message-to-the-owner/adapters/resend-maile
 export { createDiscordWebhook } from './operational-events/adapters/discord-webhook';
 export type { DiscordWebhookOptions } from './operational-events/adapters/discord-webhook';
 
-export { createPostgresEntryTemplateRepository } from './entry-templates/adapters/postgres-entry-template-repository';
+export {
+  createPostgresEntryTemplateRepository,
+  postgresEntryTemplatesOn,
+} from './entry-templates/adapters/postgres-entry-template-repository';
 export type { PostgresEntryTemplateRepository } from './entry-templates/adapters/postgres-entry-template-repository';

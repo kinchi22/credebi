@@ -129,6 +129,12 @@ describe('runSeed of the Empty Scenario', () => {
     ]);
   });
 
+  it('stores no frequent entry', async () => {
+    await runSeed(request(), dependencies);
+
+    expect((await everyRowCount())['templates']).toBe(0);
+  });
+
   it('takes today as the reference date when none is given, and starts the Accounts on it', async () => {
     const result = await runSeed(request(), dependencies);
 
@@ -253,6 +259,7 @@ async function everyRowCount(): Promise<Record<string, number>> {
     accounts: schema.accounts,
     entries: schema.entries,
     lines: schema.entryLines,
+    templates: schema.entryTemplates,
   };
   const counted = await Promise.all(
     Object.entries(tables).map(async ([name, table]) => {

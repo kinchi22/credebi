@@ -8,6 +8,7 @@
 **Amended:** 2026-12-04, PR #1070
 **Amended:** 2026-12-07, PR #1253
 **Amended:** 2026-12-20, PR #1564
+**Amended:** 2026-12-21, PR #1661
 
 ## Problem
 
@@ -44,7 +45,9 @@ real one.
   seeder builds books through the domain's own constructors, so Balanced, Active
   period, Reversal and Correction rules come from one place, and writes them in
   chunked inserts of its own, a Reversal row linked to the Entry it reverses. It calls no use case per Entry and changes no repository
-  port. The Seed User itself is created through the existing user repository's
+  port. Entry templates are built with `makeEntryTemplate` and written through
+  the Entry template repository's `add`, in the transaction that writes the
+  Accounts. The Seed User itself is created through the existing user repository's
   `add`, reached through the same use case the Test sign-in uses to find or add a
   User, which stores the User, its Identity, its starting Chart of accounts and its
   Settings atomically.
