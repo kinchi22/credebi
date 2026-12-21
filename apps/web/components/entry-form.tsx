@@ -46,11 +46,12 @@ import { fillFromTemplate, type TemplateFill } from './entry-template-fill';
 import { FrequentEntriesButton } from './frequent-entries-button';
 import { TemplateFillerContext } from './frequent-entries-context';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
+import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
-import { currentEntries, differsBesidesDay, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
+import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
 export type { EntryFormAction, EntryFormState } from './entry-form-answer';
 
@@ -404,6 +405,9 @@ export function EntryFormShell({
   useUnsavedInput(unsaved);
   const registerFiller = useContext(TemplateFillerContext);
   const fillFrom = (template: EntryTemplateOutput): void => {
+    if (pending) {
+      return;
+    }
     const result = fillFromTemplate(mode, template, chart);
     if (result.outcome === 'needs-multi-line') {
       setTemplateNotice(template.title);
@@ -414,8 +418,7 @@ export function EntryFormShell({
       setTypedTitle(result.title);
       setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
     };
-    const before = lastFilled.current ?? fresh.current;
-    if (differsBesidesDay(before, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate)) {
+    if (holdsOwnInput(fresh.current, lastFilled.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate)) {
       ask(
         () => (document.activeElement instanceof HTMLElement ? document.activeElement : null),
         t('discardChanges.replacedByTemplate'),
@@ -453,6 +456,7 @@ export function EntryFormShell({
     (choice: TitleChoice) =>
     (chosen: string): void => {
       setTypedTitle(chosen);
+      setTemplateNotice(undefined);
       const offered = titleMatching(titles, chosen);
       if (offered !== undefined) {
         choice.onChoose(offered);
