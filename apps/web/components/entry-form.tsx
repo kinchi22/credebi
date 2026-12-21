@@ -59,6 +59,7 @@ export type EditedEntry = {
 
 export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
   readonly template?: StartingTemplate | undefined;
+  readonly entry?: PostedEntry | undefined;
 };
 
 export type EntryFormProps = {
@@ -80,13 +81,13 @@ export type EntryFormParts = {
   readonly day: string | undefined;
   readonly entry: PostedEntry | undefined;
   readonly template: StartingTemplate | undefined;
-  readonly keptAccounts: readonly AccountId[];
   readonly hasDay: boolean;
   readonly matchedTitle: OfferedTitle | undefined;
   readonly heading: (title: TitleChoice) => ReactNode;
   readonly refusal: ReactNode;
   readonly submitButton: SubmitButton;
   readonly amountsOptional: boolean;
+  readonly keptAccounts: readonly AccountId[];
 };
 
 export type SubmitButton = (
@@ -221,7 +222,7 @@ function variantFor(
 ): FormVariant {
   if (templating !== undefined) {
     return {
-      entry: undefined,
+      entry: templating.entry,
       labelledBy: templating.titleId,
       frame: '',
       submit: t('entryTemplates.save'),
@@ -507,13 +508,13 @@ export function EntryFormShell({
               day,
               entry: variant.entry,
               template: variant.template,
-              keptAccounts: variant.template?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
               hasDay: variant.hasDay,
               matchedTitle,
               heading,
               refusal,
               submitButton,
               amountsOptional: variant.amountsOptional,
+              keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
             })}
           </Fragment>
         </FormLock>

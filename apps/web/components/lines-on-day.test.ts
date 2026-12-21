@@ -48,7 +48,28 @@ const DEBIT_WALLET = line('debit', OLD_WALLET, '500');
 const DEBIT_BANK = line('debit', NEW_BANK, '12000');
 const LINES = [CREDIT_CASH, DEBIT_WALLET, DEBIT_BANK];
 
+describe('linesWithoutDay', () => {
+  it('counts every line, an Account that ended included, and holds none back', () => {
+    const lines = linesWithoutDay([CREDIT_CASH, DEBIT_WALLET]);
+    expect(lines.counted).toEqual([DEBIT_WALLET, CREDIT_CASH]);
+    expect(lines.notActive).toEqual([]);
+    expect(lineHoldingSubmit(lines)).toBeUndefined();
+  });
+});
+
 describe('offeredOn', () => {
+  it('also offers an Account it is told to keep, though it is not active that day', () => {
+    const offered = offeredOn(CHART, '2026-10-05', [OLD_WALLET.id]);
+    expect(offered.ids).toEqual(new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]));
+    expect(lineHoldingSubmit(linesOnDay(offered, [DEBIT_WALLET, CREDIT_CASH]))).toBeUndefined();
+  });
+
+  it('keeps an Account inside its group, and offers no other Account that is not active', () => {
+    const offered = offeredOn(CHART, '2026-09-15', [NEW_BANK.id]);
+    expect(offered.ids).toEqual(new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]));
+    expect(offeredOn(CHART, '2026-10-05', [NEW_BANK.id]).ids).toEqual(new Set([CASH.id, NEW_BANK.id]));
+  });
+
   it('offers the whole chart while no day is chosen', () => {
     expect(offeredOn(CHART, undefined).chart).toEqual(CHART);
     expect(offeredOn(CHART, '').ids).toEqual(new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]));

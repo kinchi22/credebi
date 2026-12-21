@@ -110,13 +110,13 @@ function TwoLineFields({
   chart,
   entry,
   template,
-  keptAccounts,
   hasDay,
   matchedTitle,
   heading,
   refusal,
   submitButton,
   amountsOptional,
+  keptAccounts,
 }: TwoLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<AccountChoice>(() => choiceOf(chart, entry, template));

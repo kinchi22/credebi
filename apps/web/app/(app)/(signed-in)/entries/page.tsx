@@ -40,7 +40,7 @@ export default async function EntriesPage(): Promise<ReactNode> {
       </LoadingSection>
       <LoadingSection name={t('entryList.title')} skeleton={<EntriesListSkeleton />}>
         <EntriesListSection
-          controls={{ editEntry, deleteEntry }}
+          controls={{ editEntry, deleteEntry, addEntryTemplate }}
           loadMore={loadEntryLog} reread={rereadEntryLog}
           deleteEntries={deleteEntries}
         />

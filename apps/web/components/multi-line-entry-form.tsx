@@ -253,13 +253,13 @@ function MultiLineFields({
   chart,
   entry,
   template,
-  keptAccounts,
   hasDay,
   matchedTitle,
   heading,
   refusal,
   submitButton,
   amountsOptional,
+  keptAccounts,
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<readonly ChosenLine[]>(() => linesOf(entry, template));

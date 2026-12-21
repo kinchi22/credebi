@@ -15,8 +15,8 @@ function chartOn(
   if (day === undefined || day === '') {
     return chart;
   }
-  const offers = (account: AccountOutput): boolean => isActiveOn(account, day) || kept.has(account.id);
   return chart.flatMap((node): ChartOutput => {
+    const offers = (account: AccountOutput): boolean => isActiveOn(account, day) || kept.has(account.id);
     if (node.kind === 'account') {
       return offers(node.account) ? [node] : [];
     }
@@ -64,12 +64,12 @@ export function linesOnDay<Line extends AccountLine>(
   };
 }
 
-export const lineHoldingSubmit = <Line extends AccountLine>(
-  lines: LinesOnDay<Line>,
-): Line | undefined => lines.notActive[0];
-
-
 export const linesWithoutDay = <Line extends AccountLine>(lines: readonly Line[]): LinesOnDay<Line> => ({
   counted: draftLinesInOrder(lines),
   notActive: [],
 });
+
+export const lineHoldingSubmit = <Line extends AccountLine>(
+  lines: LinesOnDay<Line>,
+): Line | undefined => lines.notActive[0];
+

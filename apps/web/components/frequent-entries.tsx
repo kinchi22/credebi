@@ -144,8 +144,7 @@ export function FrequentEntries({
 }: FrequentEntriesProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const surface = usePickerSurface({ floating: true });
-  const adding = useRef<OpenableDialog>(null);
-  const editingDialog = useRef<OpenableDialog>(null);
+  const templateDialog = useRef<OpenableDialog>(null);
   const deletingDialog = useRef<OpenableDialog>(null);
   const [editing, setEditing] = useState<EntryTemplateOutput>();
   const [deleting, setDeleting] = useState<EntryTemplateOutput>();
@@ -164,11 +163,12 @@ export function FrequentEntries({
             <TemplateList
               templates={templates}
               onAdd={(opener) => {
-                adding.current?.open(opener);
+                setEditing(undefined);
+                templateDialog.current?.open(opener);
               }}
               onEdit={(template, opener) => {
                 setEditing(template);
-                editingDialog.current?.open(opener);
+                templateDialog.current?.open(opener);
               }}
               onDelete={(template, opener) => {
                 setDeleting(template);
@@ -179,19 +179,10 @@ export function FrequentEntries({
         </PickerPanel>
       </div>
       <EntryTemplateDialog
-        ref={adding}
+        ref={templateDialog}
         chart={chart}
         entryFormMode={entryFormMode}
-        action={addAction}
-        editAction={editAction}
-        template={undefined}
-      />
-      <EntryTemplateDialog
-        ref={editingDialog}
-        chart={chart}
-        entryFormMode={entryFormMode}
-        action={addAction}
-        editAction={editAction}
+        action={editing === undefined ? addAction : editAction.bind(null, editing.id)}
         template={editing}
       />
       <DeleteEntryTemplateDialog ref={deletingDialog} template={deleting} action={deleteAction} />

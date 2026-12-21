@@ -52,6 +52,23 @@ describe('hasOneLinePerSide', () => {
   });
 });
 
+describe('formModeFor', () => {
+  const oneLinePerSide = { lines: [SALES_CREDIT, CASH_DEBIT] };
+  const multiLine = { lines: [SALES_CREDIT, CASH_DEBIT, EXPENSES_DEBIT] };
+
+  it('keeps Two-line mode for an entry with one line per Side', () => {
+    expect(formModeFor(oneLinePerSide, 'two-line')).toBe('two-line');
+  });
+
+  it('uses Multi-line mode for an entry Two-line mode cannot hold', () => {
+    expect(formModeFor(multiLine, 'two-line')).toBe('multi-line');
+  });
+
+  it('keeps Multi-line mode whatever the entry holds', () => {
+    expect(formModeFor(oneLinePerSide, 'multi-line')).toBe('multi-line');
+  });
+});
+
 describe('entryExpansion', () => {
   const multiLine = { lines: [SALES_CREDIT, CASH_DEBIT, EXPENSES_DEBIT] };
   const oneLinePerSide = { lines: [SALES_CREDIT, CASH_DEBIT] };
