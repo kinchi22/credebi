@@ -178,13 +178,22 @@ function describeComparison(group: Group, baseRef: string, comparison: Compariso
 
 type TestState = 'passed' | 'failed' | 'flaky' | 'skipped' | 'not run';
 
-type ReportedStatus = { readonly status: string; readonly expectedStatus?: string | undefined };
+type ReportedStatus = {
+  readonly status: string;
+  readonly expectedStatus?: string | undefined;
+  readonly annotations?: readonly { readonly type: string }[] | undefined;
+};
 
-const stateOfStatus = ({ status, expectedStatus }: ReportedStatus): TestState => {
-  if (status === 'expected') return 'passed';
-  if (status === 'unexpected') return 'failed';
-  if (status === 'flaky') return 'flaky';
-  return expectedStatus === 'skipped' ? 'skipped' : 'not run';
+const DELIBERATE_SKIPS: readonly string[] = ['skip', 'fixme'];
+
+const isDeliberateSkip = ({ expectedStatus, annotations }: ReportedStatus): boolean =>
+  expectedStatus === 'skipped' || (annotations ?? []).some(({ type }) => DELIBERATE_SKIPS.includes(type));
+
+const stateOfStatus = (test: ReportedStatus): TestState => {
+  if (test.status === 'expected') return 'passed';
+  if (test.status === 'unexpected') return 'failed';
+  if (test.status === 'flaky') return 'flaky';
+  return isDeliberateSkip(test) ? 'skipped' : 'not run';
 };
 
 const WORST_FIRST: readonly TestState[] = ['failed', 'not run', 'flaky', 'skipped', 'passed'];
@@ -326,9 +335,18 @@ function judgeReport(
     ...(counts.notRun === 0 ? [] : [`${String(counts.notRun)} tests never ran or were interrupted when the run stopped`]),
   ];
   if (problems.length > 0) {
+    const unrun = [...testStatesIn(report.suites).values()]
+      .filter(({ state }) => state === 'not run')
+      .map(({ name }) => name)
+      .sort();
     return {
       status: exitStatus === 0 ? 1 : exitStatus,
-      lines: [...lines, `${LABEL[group]} are incomplete:`, ...problems.map((problem) => `  ${problem}`)],
+      lines: [
+        ...lines,
+        `${LABEL[group]} are incomplete:`,
+        ...problems.map((problem) => `  ${problem}`),
+        ...(unrun.length === 0 ? [] : [`Not run tests (${String(unrun.length)}):`, ...unrun.map((name) => `  ${name}`)]),
+      ],
     };
   }
   if (exitStatus !== 0 && counts.failed === 0) {

@@ -564,8 +564,9 @@ unchanged, other change, inconclusive, new (absent from the baseline) or gone,
 with its state on both sides. A test that never ran, or was interrupted when
 the run stopped, is `not run`: distinct from a deliberate skip and from a
 failure, in the tally and in the comparison. A test that is `not run` on either
-side is Inconclusive, and never counts as turned to passing or turned to
-failing. The report of a push run that ran out of time is still the baseline,
+side, and present on both, is Inconclusive and never counts as turned to
+passing or turned to failing; one absent from the other side is new or gone, and
+counts as neither. The report of a push run that ran out of time is still the baseline,
 and the summary says that baseline is incomplete; no older run stands in. A Task that builds a behaviour shows its specs turning to
 passing; none turned, or one turned to failing, is for the driver to read as a
 finding. When that run kept no report, the lookup failed or the report cannot be
@@ -610,7 +611,10 @@ whole suite; with no spec file added, every current spec runs as an existing
 spec. The Feature-specs leg keeps the order a shard follows, Playwright's own
 limit of 15 minutes below its step's 17 below its job's 20: a leg that runs out
 of time stops through Playwright, still writes its JSON report, summary and
-artifact, and fails as incomplete, naming the tests that did not run. Once it
+artifact, and fails as incomplete, naming the tests that did not run under
+"Not run tests"; the existing-specs aggregate names them the same way, and a
+deliberate `test.skip` or `test.fixme` stays skipped, by its annotation, even
+when the run stopped before it. Once it
 finished, passing, failing or incomplete, it uploads its HTML report, traces
 and JSON report as `playwright-report-advisory-feature`; a leg its job cancelled
 uploads none.

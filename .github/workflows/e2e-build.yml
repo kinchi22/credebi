@@ -303,8 +303,9 @@ jobs:
           path: blob-report
           if-no-files-found: warn
 
-      # Only after the group finished, passing or failing: a cancelled or
-      # timed-out run wrote no complete report, and a skipped one wrote none.
+      # Only after the step passed or failed, which a run Playwright stopped at
+      # its limit does too, with the tests that did not run listed as such: a
+      # run the job cancelled wrote no report, and a skipped step wrote none.
       # The HTML report carries the traces of failed tests; the JSON report and
       # the traces themselves are beside it.
       - uses: actions/upload-artifact@v7.0.2

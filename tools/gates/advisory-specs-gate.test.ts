@@ -1097,6 +1097,9 @@ describe('a Feature group that runs out of time, run as the CI leg runs it', () 
     expect(run.stderr).toContain('Feature specs: 1 passed, 0 failed, 0 flaky, 1 skipped, 3 not run, from 1 of 1 selected spec files.');
     expect(run.stderr).toContain('Feature specs are incomplete:');
     expect(run.stderr).toContain('3 tests never ran or were interrupted when the run stopped');
+    expect(run.stderr).toContain(
+      'Not run tests (3):\n  added.spec.ts > added comes after the hang [chromium]\n  added.spec.ts > added comes last [chromium]\n  added.spec.ts > added hangs [chromium]',
+    );
   });
 
   it('still writes the JSON report, the HTML report and both summaries', () => {
@@ -1161,6 +1164,8 @@ describe('an existing-specs shard that runs out of time, judged by the aggregate
         '',
         `test('inherited holds', () => { expect(1).toBe(1); });`,
         `test('inherited hangs', async () => { test.setTimeout(60000); await new Promise(() => {}); });`,
+        `test.skip('inherited parked after the hang', () => {});`,
+        `test.fixme('inherited deferred after the hang', () => {});`,
         `test('inherited comes after the hang', () => { expect(1).toBe(1); });`,
         '',
       ].join('\n'),
@@ -1176,7 +1181,10 @@ describe('an existing-specs shard that runs out of time, judged by the aggregate
   it('fails the aggregate as incomplete and counts the tests the shard never reached as not run', () => {
     expect(shard.status).not.toBe(0);
     expect(aggregate.status, aggregate.stdout + aggregate.stderr).toBe(1);
-    expect(aggregate.stderr).toContain('Existing specs: 1 passed, 0 failed, 0 flaky, 0 skipped, 2 not run, from 1 of 1 selected spec files.');
+    expect(aggregate.stderr).toContain('Existing specs: 1 passed, 0 failed, 0 flaky, 2 skipped, 2 not run, from 1 of 1 selected spec files.');
     expect(aggregate.stderr).toContain('2 tests never ran or were interrupted when the run stopped');
+    expect(aggregate.stderr).toContain(
+      'Not run tests (2):\n  inherited.spec.ts > inherited comes after the hang [chromium]\n  inherited.spec.ts > inherited hangs [chromium]',
+    );
   });
 });
