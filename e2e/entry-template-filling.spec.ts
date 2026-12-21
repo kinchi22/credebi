@@ -9,6 +9,7 @@ import {
   added,
   DAY,
   entryForm,
+  expectListed,
   fillHeading,
   lineAmount,
   lineGroup,
@@ -272,10 +273,15 @@ test('fills a template naming an Account not active on the form\'s day, marks it
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(listedEntry(page, memo)).toHaveCount(0);
 
-  await form.getByLabel('Date').fill(await dayInBrowser(page));
+  const today = await dayInBrowser(page);
+  await form.getByLabel('Date').fill(today);
   await expect(notActiveMark(lineGroup(form, 'Debit', wallet))).toHaveCount(0);
+  await expect(accountChoice(form, 'Debit', wallet.added)).toBeChecked();
   await submit(form);
-  await expect(listedEntry(page, memo)).toHaveCount(1);
+  await expectListed(page, memo, today, [
+    { account: wallet.added, amount: '600' },
+    { account: 'Cash', amount: '600' },
+  ]);
 });
 
 test('fills a template naming an Account not active on the form\'s day, marks that line, and posts nothing until the day changes, in Multi-line mode', async ({ page }) => {
@@ -302,10 +308,14 @@ test('fills a template naming an Account not active on the form\'s day, marks th
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(listedEntry(page, memo)).toHaveCount(0);
 
-  await form.getByLabel('Date').fill(await dayInBrowser(page));
+  const today = await dayInBrowser(page);
+  await form.getByLabel('Date').fill(today);
   await expect(notActiveMark(lineGroup(form, 'Debit', wallet))).toHaveCount(0);
   await submit(form);
-  await expect(listedEntry(page, memo)).toHaveCount(1);
+  await expectListed(page, memo, today, [
+    { account: wallet.added, amount: '600' },
+    { account: 'Cash', amount: '600' },
+  ]);
 });
 
 async function removeAccountNamedByTemplate(page: Page, name: string): Promise<void> {

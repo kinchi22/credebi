@@ -504,3 +504,22 @@ export async function expectDebitAndCreditColumns(list: Locator): Promise<void> 
   await expect(list.getByRole('columnheader', { name: 'Debit', exact: true })).toBeVisible();
   await expect(list.getByRole('columnheader', { name: 'Credit', exact: true })).toBeVisible();
 }
+
+export type Listed = { readonly account: string; readonly amount: string };
+
+export async function expectListed(
+  page: Page,
+  memo: string,
+  day: string,
+  lines: readonly Listed[],
+): Promise<void> {
+  const entry = listedEntry(page, memo);
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText(day);
+  const shown = entry.getByTestId('entry-line');
+  await expect(shown).toHaveCount(lines.length);
+  for (const [index, line] of lines.entries()) {
+    await expect(shown.nth(index)).toContainText(line.account);
+    await expect(shown.nth(index)).toContainText(amountShown(line.amount));
+  }
+}
