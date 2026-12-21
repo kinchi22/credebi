@@ -1056,7 +1056,7 @@ or past 45% of the viewport's height in the sheet. With no template the list say
 what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
 `Add` and `Save as frequent entry`.
 
-Each row is a button, which fills nothing while the list is managed. Choosing a Title closes the list, as Escape does, and fills the
+While the list is not managed each row is a button; managed, its Title is plain text and fills nothing. Choosing a Title closes the list, as Escape does, and fills the
 entry form: the Description, the memo and every line are replaced, the form's Date
 is kept, and nothing is posted. Focus goes to the first blank amount in the form's
 order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
@@ -1882,7 +1882,7 @@ question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or an
-open `Add frequent entry` or `Save as frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
+open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.
