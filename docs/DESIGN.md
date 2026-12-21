@@ -694,7 +694,8 @@ button that opens a panel of items, a `surface` fill, a `border` edge and the
 `control` radius, at least 160px wide, with no shadow, at the popovers' `z-10`
 layer. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
 the pointer or focus, and a chosen item is semibold behind a 16px check in
-`accent-text`, items that cannot be chosen showing none. Assistive technology
+`accent-text`, the other radio items keeping the check's space empty so the
+names line up, and items that cannot be chosen showing none. Assistive technology
 reads the panel as a menu of menu items, or of radio items when they show a
 check. ArrowDown or ArrowUp on the button opens it, the click toggles it, and
 opening focuses its starting item. Up, Down, Home and End move between the
@@ -1624,7 +1625,7 @@ Pressing it opens the Action menu, listing `Edit` and `Delete`, named `Entry act
 list outside any clipping, above the button instead when it would pass the
 viewport's foot, and with its left edge on the button's when it would pass the
 viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
-the button or an item, or the Menu's own padding, never selects the Entry.
+the button or an item, or the Action menu's own padding, never selects the Entry.
 `Edit` and `Delete` open the dialogs they always opened, and focus returns to
 the button when either closes without the Entry going.
 
