@@ -23,6 +23,7 @@ import {
   doneManaging,
   editTemplateDialog,
   expectLinesFilled,
+  expectMoveSaved,
   expectListedInOrder,
   expectTwoLineFilled,
   fillFormFrom,
@@ -206,6 +207,7 @@ test('reorders templates by dragging a grip, saves on each drop, keeps the order
 
   await drag(page, grip(list, third), grip(list, first));
   await expectOrder(list, [third, first, second]);
+  await expectMoveSaved(list);
 
   await page.reload();
   const reloaded = await openList(page);
@@ -247,6 +249,7 @@ test('reorders from the keyboard on the grip with Space and the arrows, announce
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await expectOrder(list, [second, third, first]);
+  await expectMoveSaved(list);
 
   await page.reload();
   await expectListedInOrder(await openList(page), [second, third, first]);
