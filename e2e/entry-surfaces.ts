@@ -16,6 +16,7 @@ import { ENTRIES_URL, ENTRY_SEARCH_PATH } from './routes';
 
 export type Surface = {
   readonly name: string;
+  readonly heading: string;
   readonly open: (page: Page) => Promise<void>;
   readonly openBulk: (page: Page, count: number) => Promise<void>;
   readonly entry: (page: Page, heading: Heading) => Locator;
@@ -31,6 +32,7 @@ export type Surface = {
 
 export const ENTRY_LOG: Surface = {
   name: 'the Entry log',
+  heading: 'Entries',
   open: async (page) => {
     await page.goto('/entries');
     await expect(entries(page)).toBeVisible();
@@ -49,6 +51,7 @@ export const ENTRY_LOG: Surface = {
 
 export const ENTRY_SEARCH: Surface = {
   name: 'Entry search',
+  heading: 'Entry search',
   open: async (page) => {
     await page.goto(ENTRY_SEARCH_PATH);
     await search(page, {});
