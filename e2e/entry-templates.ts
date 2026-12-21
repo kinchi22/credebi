@@ -122,6 +122,10 @@ export async function openManaging(page: Page): Promise<Locator> {
   return list;
 }
 
+export async function expectMoveSaved(list: Locator): Promise<void> {
+  await expect(list.getByRole('list')).not.toHaveAttribute('aria-busy', 'true');
+}
+
 export async function fillTemplate(dialog: Locator, template: Template, mode: EntryFormMode): Promise<void> {
   await titleField(dialog).fill(template.title);
   await memoField(dialog).fill(template.memo);
