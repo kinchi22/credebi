@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { bottom, boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
 import { amountShown, DAY, deleteButton, deleteListed, editButton, listedHeading, type MultiLineEntry } from './entries';
@@ -58,9 +58,6 @@ import { linkTo, sidebar } from './sidebar';
 import { expectWithinPhone, PHONE, scrollToEnd, WIDE } from './viewport';
 
 const REPORT_DAY = '2026-10-01';
-
-const pageHeading = (page: Page, surface: Surface): Locator =>
-  page.getByRole('heading', { level: 1, name: surface.heading, exact: true });
 
 const SEVERAL_LINES = [
   line('Debit', 'Cash', '10000'),
@@ -407,7 +404,7 @@ for (const surface of SURFACES) {
       await expect(sheet(page)).toHaveCount(0);
       await expect(selectedBoxes(page)).toHaveCount(0);
       await expect(announced(page, /deleted/i)).not.toHaveCount(0);
-      await expect(pageHeading(page, surface)).toBeFocused();
+      await expect(surface.heading(page)).toBeFocused();
 
       await page.goto('/entries');
       await expect(listedHeading(page, kept)).toHaveCount(1);
@@ -476,12 +473,16 @@ for (const surface of SURFACES) {
       await expect(announced(page, /Nothing was deleted/)).not.toHaveCount(0);
       await expect(sheet(page)).toHaveCount(0);
       await expect(selectedBoxes(page)).toHaveCount(0);
-      await expect(pageHeading(page, surface)).toBeFocused();
+      await expect(surface.heading(page)).toBeFocused();
       await expect(surface.entry(page, third)).toHaveCount(1);
 
       await other.reload();
       await expect(listedHeading(other, third)).toHaveCount(1);
       await other.close();
+
+      await page.goto(INCOME_STATEMENT_PATH);
+      await showStatement(page, BOOKS_OPEN, '2026-12-31');
+      await expect(amountCell(statementTable(page, 'Totals'), 'Total expenses')).toHaveText('3,000');
     });
 
     test('posts nothing, names the Entry by calendar day and Title and drops it from the selection when a selected Entry was deleted in a second page, and deletes the rest when confirmed again', async ({ page }) => {
@@ -606,10 +607,14 @@ test.describe('selecting Entries on a phone', () => {
 async function expectLastEntryClearOfOpenSheet(page: Page, surface: Surface): Promise<void> {
   const run = randomUUID();
   const { first, second } = entries3(run);
+  const filler = Array.from({ length: 8 }, (_, index) =>
+    twoLineOf(headingOf(run, `Filler ${String(index)}`), 'Food', 'Cash', '100'),
+  );
   const last: MultiLineEntry = { ...headingOf(run, 'Last'), day: '2026-09-01', lines: SEVERAL_LINES };
   await openWith(page, surface, [
     twoLineOf(first, 'Food', 'Cash', '1000'),
     twoLineOf(second, 'Food', 'Cash', '2000'),
+    ...filler,
     last,
   ]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -619,15 +624,19 @@ async function expectLastEntryClearOfOpenSheet(page: Page, surface: Surface): Pr
   await expectSelection(page, [first], [second, last]);
   await accountsDisclosure(page, 2).tap();
   await expect(accountsDisclosure(page, 2)).toHaveAttribute('aria-expanded', 'true');
-  await scrollToEnd(page);
 
   const entry = surface.entry(page, last);
+  const sheetTop = (await boxOf(sheet(page), 'the Selection sheet')).y;
+  expect(bottom(await boxOf(entry, 'the last Entry')), 'the last Entry starts out behind the sheet').toBeGreaterThan(sheetTop);
+  await scrollToEnd(page);
+
   const entryBox = await boxOf(entry, 'the last Entry');
   const sheetBox = await boxOf(sheet(page), 'the Selection sheet');
   expect(bottom(entryBox), 'the last Entry ends above the Selection sheet').toBeLessThanOrEqual(sheetBox.y);
 
   await chevron(entry, last).tap();
   await expect(chevron(entry, last)).toHaveAttribute('aria-expanded', 'true');
+  await page.emulateMedia({ reducedMotion: null });
 }
 
 async function selectAndDeleteByTouch(page: Page, surface: Surface): Promise<void> {
