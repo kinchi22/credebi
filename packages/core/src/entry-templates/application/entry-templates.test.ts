@@ -64,6 +64,7 @@ function setup() {
     held,
     hold,
     templates,
+    accounts,
   };
 }
 
@@ -281,6 +282,37 @@ describe('createEditEntryTemplate', () => {
     expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
     expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
     expect(held(ADA_ID)[0]?.title).toBe('Lunch');
+  });
+
+  it('saves an edit of a template holding a line with no Account, without that line', async () => {
+    const { edit, templates, held } = setup();
+    await templates.add(
+      ADA_ID,
+      {
+        id: idOf(1),
+        title: 'Split',
+        memo: '',
+        lines: [
+          { account: FOOD, side: 'debit', amount: null },
+          { account: null, side: 'debit', amount: null },
+          { account: CASH, side: 'credit', amount: null },
+        ],
+      },
+      ENTRY_TEMPLATE_LIMIT,
+    );
+
+    const edited = await edit(ADA, {
+      id: idOf(1),
+      title: 'Split',
+      memo: 'kept',
+      lines: [
+        { account: FOOD, side: 'debit', amount: null },
+        { account: CASH, side: 'credit', amount: null },
+      ],
+    });
+
+    expect(isOk(edited)).toBe(true);
+    expect(held(ADA_ID)[0]?.lines.map((line) => line.account)).toEqual([FOOD, CASH]);
   });
 
   it('saves a line naming an Account that has ended, as the chart still holds it', async () => {

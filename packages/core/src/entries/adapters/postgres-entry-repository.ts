@@ -76,6 +76,28 @@ const LINE_COLUMNS = {
   amount: schema.entryLines.amount,
 };
 
+export async function unheldAccount(
+  transaction: PostgresExecutor,
+  userId: UserId,
+  accounts: readonly AccountId[],
+): Promise<AccountId | undefined> {
+  const named = [...new Set(accounts)].toSorted();
+  const held = await transaction
+    .select({ id: schema.accounts.id })
+    .from(schema.accounts)
+    .where(
+      and(
+        inArray(schema.accounts.id, named),
+        eq(schema.accounts.userId, userId),
+        isNull(schema.accounts.removedAt),
+      ),
+    )
+    .orderBy(asc(schema.accounts.id))
+    .for('share');
+  const heldIds = new Set<string>(held.map((row) => row.id));
+  return named.find((account) => !heldIds.has(account));
+}
+
 export const entryRow = (
   userId: UserId,
   entry: Entry,
@@ -121,28 +143,6 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
   ): Promise<void> => {
     await transaction.insert(schema.entries).values(entryRow(userId, entry, reverses));
     await transaction.insert(schema.entryLines).values(entryLineRows(userId, entry));
-  };
-
-  const unheldAccount = async (
-    transaction: PostgresExecutor,
-    userId: UserId,
-    entry: Entry,
-  ): Promise<AccountId | undefined> => {
-    const named = [...new Set(entry.lines.map((line) => line.account))].toSorted();
-    const held = await transaction
-      .select({ id: schema.accounts.id })
-      .from(schema.accounts)
-      .where(
-        and(
-          inArray(schema.accounts.id, named),
-          eq(schema.accounts.userId, userId),
-          isNull(schema.accounts.removedAt),
-        ),
-      )
-      .orderBy(asc(schema.accounts.id))
-      .for('share');
-    const heldIds = new Set<string>(held.map((row) => row.id));
-    return named.find((account) => !heldIds.has(account));
   };
 
   const logSaveFailed = (entry: Entry, error: unknown, message: string): void => {
@@ -269,7 +269,11 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     save: async (userId: UserId, entry: Entry): Promise<Result<void, DomainError>> => {
       try {
         const unheld = await database.transaction(async (transaction) => {
-          const account = await unheldAccount(transaction, userId, entry);
+          const account = await unheldAccount(
+            transaction,
+            userId,
+            entry.lines.map((line) => line.account),
+          );
           if (account === undefined) {
             await insert(transaction, userId, entry, null);
           }

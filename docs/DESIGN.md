@@ -341,7 +341,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
-| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode |
+| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
 | `focus-on-dark`      | `mint`      | the 2px focus ring on a dark ground   |
 | `debit`              | `cobalt`    | a Debit amount or label               |
@@ -1064,7 +1064,16 @@ credit line, both lines taking the amount that either gives, or none; any other
 template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
 Description, whose explanation is worded for a template and links to `Settings`, and
 typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
-active on the form's Date is filled and marked as the form marks any such line. While
+active on the form's Date is filled and marked as the form marks any such line. A template line
+whose Account was removed has none: in Two-line mode its Side is left to choose and the amount is
+still filled; in Multi-line mode the line is left out, and under the Description field a notice in
+`body-dense` and `warning` says so: `A line was left out because its account was removed. Choose
+an account to add it back.`, or for several lines `<n> lines were left out because their
+accounts were removed. Choose an account for each to add them back.` The same text is also set
+in a visually hidden `status` region, rendered beside the form and not inside it and always
+mounted, so a screen reader announces the notice. At every fill the region is emptied and then
+set, so a second fill with the same text is announced too. Typing in the Description field,
+choosing a Title or choosing another template clears both. While
 `Add entry` is pending, choosing a template closes the list and fills nothing.
 
 Input of the User's own, other than the Date, is asked about first, in `Discard
@@ -1090,7 +1099,15 @@ Title, memo and lines, an amount left blank still blank. It opens in the User's 
 mode, and in Multi-line mode when the template has more than one line on a Side, whatever
 the User's mode. An Account the template holds that is not active today stays in the
 dialog and in the template, and does not stop the template being saved; the Accounts
-offered to choose from are those active today and the ones the template names. Saving follows the rules for `Add`, with the same
+offered to choose from are those active today and the ones the template names. A line whose
+Account was removed has none. Two-line mode leaves its Side to choose, and the save is refused
+until it has an Account. Multi-line mode leaves the line out, and under the Description field a
+notice in `body-dense` and `warning` says that saving leaves it out: `A line of this frequent
+entry has no account because it was removed. Saving leaves that line out.`, or for several lines
+`<n> lines of this frequent entry have no account because they were removed. Saving leaves
+those lines out.` The notice stays while the dialog is open, and the save is allowed. The dialog
+has no live region: its accessible description is the notice, so it is read when the dialog
+opens. Saving follows the rules for `Add`, with the same
 refusals; the template keeps its place in the list, and may keep its own Description or
 change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog

@@ -47,6 +47,7 @@ import { fillFromTemplate, type TemplateFill } from './entry-template-fill';
 import { FrequentEntriesButton } from './frequent-entries-button';
 import { TemplateFillerContext } from './frequent-entries-context';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
+import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
@@ -372,7 +373,7 @@ export function EntryFormShell({
   const [filling, setFilling] = useUntilReset<
     { readonly count: number; readonly fill: FilledByTemplate } | undefined
   >(resetKey, undefined);
-  const [templateNotice, setTemplateNotice] = useUntilReset<string | undefined>(resetKey, undefined);
+  const [templateNotice, setTemplateNotice] = useUntilReset<TemplateNotice | undefined>(resetKey, undefined);
   const filled = filling?.fill ?? variant.template;
   const { onSaved } = variant;
   const { settle, ask } = useLeaveGuard();
@@ -422,11 +423,11 @@ export function EntryFormShell({
     }
     const result = fillFromTemplate(mode, template, chart);
     if (result.outcome === 'needs-multi-line') {
-      setTemplateNotice(template.title);
+      setTemplateNotice(noticeOfFill(mode, template.title, result));
       return;
     }
     const apply = (): void => {
-      setTemplateNotice(undefined);
+      setTemplateNotice(noticeOfFill(mode, template.title, result));
       setTypedTitle(result.title);
       setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
     };
@@ -475,6 +476,32 @@ export function EntryFormShell({
       }
     };
 
+  const noLine = variant.template !== undefined && mode === 'multi-line' ? variant.template.leftOut : 0;
+  const leftOutCount = templateNotice?.kind === 'left-out' ? templateNotice.count : 0;
+  const noticeText =
+    leftOutCount > 0
+      ? t('entryTemplates.leftOut', { count: leftOutCount })
+      : noLine > 0
+        ? t('entryTemplates.lineHasNoAccount', { count: noLine })
+        : '';
+  const announcement = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const region = announcement.current;
+    if (region === null) {
+      return undefined;
+    }
+    region.textContent = '';
+    if (noticeText === '') {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => {
+      region.textContent = noticeText;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [filling, noticeText]);
+
   const heading = (choice: TitleChoice): ReactNode => (
     <>
       {variant.labelledBy === undefined ? (
@@ -515,9 +542,15 @@ export function EntryFormShell({
             }}
           />
           {templateNotice === undefined ? choice.notice : null}
-          {templateNotice === undefined ? null : (
-            <NeedsMultiLineMark title={templateNotice} forTemplate />
-          )}
+          {templateNotice?.kind === 'needs-multi-line' ? (
+            <NeedsMultiLineMark title={templateNotice.title} forTemplate />
+          ) : null}
+          <p
+            id={variant.labelledBy === undefined ? undefined : `${variant.labelledBy}-notice`}
+            className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}
+          >
+            {noticeText}
+          </p>
         </div>
         <div className={`${DENSE_FIELD} basis-full wide:col-span-full`}>
           <label htmlFor={`${id}-memo`} className={FIELD_LABEL}>{t('entryForm.memo')}</label>
@@ -553,34 +586,37 @@ export function EntryFormShell({
   );
 
   return (
-    <form
-      ref={form}
-      aria-labelledby={variant.labelledBy ?? `${id}-title`}
-      onSubmit={submit}
-      noValidate={variant.noValidate}
-      className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
-    >
-      <HeldUntilHydrated>
-        <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
+    <>
+      {variant.adding ? <p ref={announcement} role="status" className="sr-only" /> : null}
+      <form
+        ref={form}
+        aria-labelledby={variant.labelledBy ?? `${id}-title`}
+        onSubmit={submit}
+        noValidate={variant.noValidate}
+        className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
+      >
+        <HeldUntilHydrated>
+          <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
-        <FormLock value={pending}>
-          <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
-            {children({
-              id,
-              filled,
-              day,
-              entry: variant.entry,
-              hasDay: variant.hasDay,
-              matchedTitle,
-              heading,
-              refusal,
-              submitButton,
-              amountsOptional: variant.amountsOptional,
-              keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
-            })}
-          </Fragment>
-        </FormLock>
-      </HeldUntilHydrated>
-    </form>
+          <FormLock value={pending}>
+            <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
+              {children({
+                id,
+                filled,
+                day,
+                entry: variant.entry,
+                hasDay: variant.hasDay,
+                matchedTitle,
+                heading,
+                refusal,
+                submitButton,
+                amountsOptional: variant.amountsOptional,
+                keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
+              })}
+            </Fragment>
+          </FormLock>
+        </HeldUntilHydrated>
+      </form>
+    </>
   );
 }

@@ -721,6 +721,10 @@ export const ja = {
     save: '保存',
     pending: '保存中...',
     limitReached: 'よく使う仕訳は最大{limit}件まで保存できます。1件削除してから保存してください。',
+    leftOut:
+      '{count, plural, other {勘定科目が削除されたため、#行を入力できませんでした。勘定科目を選んで行を追加し直してください。}}',
+    lineHasNoAccount:
+      '{count, plural, other {このよく使う仕訳の#行は、勘定科目が削除されたため勘定科目がありません。保存すると、その行は除かれます。}}',
     refusals: {
       INVALID_AMOUNT:
         'よく使う仕訳の保存に失敗しました。金額は、小数点やカンマのない0より大きい整数（例：1000）にするか、空欄にしてください。',

@@ -719,6 +719,10 @@ export const ko = {
     save: '저장',
     pending: '저장 중...',
     limitReached: '자주 쓰는 거래는 최대 {limit}개까지 둘 수 있습니다. 하나를 삭제한 뒤 저장하세요.',
+    leftOut:
+      '{count, plural, other {계정이 삭제되어 행 #개를 채우지 못했습니다. 계정을 골라 행을 다시 추가하세요.}}',
+    lineHasNoAccount:
+      '{count, plural, other {이 자주 쓰는 거래의 행 #개는 계정이 삭제되어 계정이 없습니다. 저장하면 해당 행은 빠집니다.}}',
     refusals: {
       INVALID_AMOUNT:
         '자주 쓰는 거래를 저장하지 못했습니다. 금액은 1000처럼 소수점이나 쉼표 없는 0보다 큰 정수여야 하며, 비워 둘 수도 있습니다.',
