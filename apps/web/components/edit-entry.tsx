@@ -11,7 +11,7 @@ import { type ReactNode, type Ref } from 'react';
 import { type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
-import { hasOneLinePerSide } from './entry-lines';
+import { formModeFor } from './entry-lines';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type EditEntryAction = (
@@ -29,14 +29,11 @@ export type EditEntryProps = {
   readonly ref: Ref<OpenableDialog>;
 };
 
-const modeFor = (entry: PostedEntry, chosen: EntryFormMode): EntryFormMode =>
-  chosen === 'two-line' && hasOneLinePerSide(entry) ? 'two-line' : 'multi-line';
-
 const EDITED_INPUT = { kind: 'editedEntry' } as const;
 
 export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: EditEntryProps): ReactNode {
   const t = useTranslations();
-  const EntryForm = FORM_BY_MODE[modeFor(entry, entryFormMode)];
+  const EntryForm = FORM_BY_MODE[formModeFor(entry, entryFormMode)];
 
   return (
     <EntryFormDialog

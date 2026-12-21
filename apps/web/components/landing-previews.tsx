@@ -17,6 +17,8 @@ const keepNothing = (): Promise<void> => Promise.resolve();
 
 const editNothing = (_id: string, previous: EntryFormState): Promise<EntryFormState> => Promise.resolve(previous);
 
+const addNothing = (previous: EntryFormState): Promise<EntryFormState> => Promise.resolve(previous);
+
 const deleteNothing = (): Promise<EntryDeletion> => Promise.resolve({ outcome: 'deleted' });
 
 function useSampleBooks(): SampleBooks {
@@ -31,7 +33,7 @@ function useSampleBooks(): SampleBooks {
 export function EntriesPreview(): ReactNode {
   const { chart, entries } = useSampleBooks();
   const { list, heldOpen } = useUnfoldingEntry(entries);
-  const controls = { chart, titles: [], entryFormMode: 'two-line', editEntry: editNothing, deleteEntry: deleteNothing } as const;
+  const controls = { chart, titles: [], entryFormMode: 'two-line', editEntry: editNothing, deleteEntry: deleteNothing, addEntryTemplate: addNothing } as const;
   return (
     <div className="grid *:col-start-1 *:row-start-1">
       <div inert aria-hidden className="invisible">

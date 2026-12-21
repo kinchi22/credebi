@@ -50,7 +50,7 @@ export async function EntriesListSection({
   reread,
   deleteEntries,
 }: {
-  readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
+  readonly controls: Pick<EntryControls, 'editEntry' | 'deleteEntry' | 'addEntryTemplate'>;
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
   readonly deleteEntries: DeleteEntriesAction;

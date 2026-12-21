@@ -1657,7 +1657,7 @@ does not make the row taller than its text. It sits there at every width, in
 Entries and in Entry search, and is not offered on an Entry while any Entry is
 selected in Entries. The landing page's Entries preview draws the same row.
 
-Pressing it opens the Action menu, listing `Edit` and `Delete`, named `Entry actions`,
+Pressing it opens the Action menu, listing `Edit`, `Save as frequent entry` and `Delete`, named `Entry actions`,
 6px under the button with its right edge on the button's. It is drawn above the
 list outside any clipping, above the button instead when it would pass the
 viewport's foot, and with its left edge on the button's when it would pass the
@@ -1665,6 +1665,17 @@ viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
 the button or an item, or the Action menu's own padding, never selects the Entry.
 `Edit` and `Delete` open the dialogs they always opened, and focus returns to
 the button when either closes without the Entry going.
+
+`Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
+`Save as frequent entry`, filled with the Entry's Title, memo, lines and amounts and
+without its day. It opens in Multi-line mode when the Entry has more than one line on
+a Side and the User's Entry form mode is Two-line, and otherwise in the User's mode.
+Everything can be changed before saving, an amount cleared included. An Entry with no
+Title opens with the Title empty, and saving needs one. A Title already taken and the
+limit of 50 are refused as they are when adding, with the input kept and the dialog
+open. A successful save closes the dialog, announces it politely to a screen reader
+in the Language shown, returns focus to `Entry actions`, and adds the template last to
+the list on the entry form without a reload. The Entry is unchanged.
 
 The Tab order of an Entry's first row is its Select checkbox, then `Entry
 actions`, one stop where `Edit` and `Delete` were two; the items are reached

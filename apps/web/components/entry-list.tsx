@@ -20,6 +20,7 @@ import { formatAmount } from './amount';
 import { type DeleteEntryAction } from './delete-entry';
 import { type EditEntryAction } from './edit-entry';
 import { EntryActions } from './entry-actions';
+import { type AddEntryTemplateAction } from './entry-template-dialog';
 import { BARE_ICON_BUTTON, ENTRY_BLEED, ENTRY_CARD, ENTRY_INSET, ENTRY_LIST_GAP, ENTRY_SIDE } from './control-classes';
 import { rangeOfActivation, shiftOfSpace, startsSelection } from './entry-selection';
 import { applyWithinPatience } from './entry-expansion-patience';
@@ -35,6 +36,7 @@ export type EntryControls = {
   readonly entryFormMode: EntryFormMode;
   readonly editEntry: EditEntryAction;
   readonly deleteEntry: DeleteEntryAction;
+  readonly addEntryTemplate: AddEntryTemplateAction;
 };
 
 export type EntryListProps = {
@@ -351,6 +353,7 @@ function ListedEntry({
                 entryFormMode={controls.entryFormMode}
                 editEntry={controls.editEntry}
                 deleteEntry={controls.deleteEntry}
+                addEntryTemplate={controls.addEntryTemplate}
               />
             )}
           </div>

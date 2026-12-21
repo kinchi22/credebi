@@ -17,7 +17,7 @@ import { EntrySearchForm } from './entry-search-form';
 import { type SearchPaging } from './entry-search-pages';
 import { EntrySearchOutcome } from './entry-search-results';
 
-type SearchActions = Pick<EntryControls, 'editEntry' | 'deleteEntry'>;
+type SearchActions = Pick<EntryControls, 'editEntry' | 'deleteEntry' | 'addEntryTemplate'>;
 
 export async function EntrySearchFormSection({ query }: { readonly query: SearchQuery }): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);

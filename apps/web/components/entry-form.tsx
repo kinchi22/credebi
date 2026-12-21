@@ -55,7 +55,9 @@ export type EditedEntry = {
   readonly onSaved: (form: HTMLFormElement | null) => void;
 };
 
-export type TemplateBeingSaved = Omit<EditedEntry, 'entry'>;
+export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
+  readonly entry?: PostedEntry | undefined;
+};
 
 export type EntryFormProps = {
   readonly action: EntryFormAction;
@@ -211,7 +213,7 @@ function variantFor(
 ): FormVariant {
   if (templating !== undefined) {
     return {
-      entry: undefined,
+      entry: templating.entry,
       labelledBy: templating.titleId,
       frame: '',
       submit: t('entryTemplates.save'),
