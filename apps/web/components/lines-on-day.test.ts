@@ -1,6 +1,6 @@
 import type { AccountGroupId, AccountId, ChartOutput, Side } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { isLine, lineHoldingSubmit, linesOnDay, offeredOn } from './lines-on-day';
+import { isLine, lineHoldingSubmit, linesOnDay, linesWithoutDay, offeredOn } from './lines-on-day';
 
 const id = (tail: string): string => `01920000-0000-7000-8000-${tail.padStart(12, '0')}`;
 
@@ -129,5 +129,15 @@ describe('isLine', () => {
     expect(matches({ side: 'debit', account: CASH.id })).toBe(true);
     expect(matches({ side: 'credit', account: CASH.id })).toBe(false);
     expect(matches({ side: 'debit', account: OLD_WALLET.id })).toBe(false);
+  });
+});
+
+describe('linesWithoutDay', () => {
+  it('counts every line, debits first, and holds the submit by none, whatever its Account', () => {
+    const lines = linesWithoutDay([CREDIT_CASH, DEBIT_WALLET, DEBIT_BANK]);
+
+    expect(lines.counted).toEqual([DEBIT_WALLET, DEBIT_BANK, CREDIT_CASH]);
+    expect(lines.notActive).toEqual([]);
+    expect(lineHoldingSubmit(lines)).toBeUndefined();
   });
 });

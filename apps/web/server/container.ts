@@ -15,6 +15,8 @@ import {
   createAddAccount,
   createAddAccountGroup,
   createAddEntryTemplate,
+  createDeleteEntryTemplate,
+  createEditEntryTemplate,
   createApproveAuthorization,
   createBeginAuthorization,
   createDenyAuthorization,
@@ -59,6 +61,8 @@ import {
   type AddAccount,
   type AddAccountGroup,
   type AddEntryTemplate,
+  type DeleteEntryTemplate,
+  type EditEntryTemplate,
   type ApproveAuthorization,
   type BeginAuthorization,
   type DenyAuthorization,
@@ -153,6 +157,8 @@ export type Container = {
   readonly getTitles: GetTitles;
   readonly getEntryTemplates: GetEntryTemplates;
   readonly addEntryTemplate: AddEntryTemplate;
+  readonly editEntryTemplate: EditEntryTemplate;
+  readonly deleteEntryTemplate: DeleteEntryTemplate;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
   readonly deleteEntries: DeleteEntries;
@@ -272,6 +278,8 @@ export function createContainer({
       accounts,
       newEntryTemplateId: () => entryTemplateIdSchema.parse(uuidv7()),
     }),
+    editEntryTemplate: createEditEntryTemplate({ templates: entryTemplates, accounts }),
+    deleteEntryTemplate: createDeleteEntryTemplate({ templates: entryTemplates }),
     editEntry: createEditEntry({
       entries,
       accounts,

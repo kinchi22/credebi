@@ -45,6 +45,7 @@ import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
+import { type StartingTemplate } from './entry-template-start';
 import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
 export type { EntryFormAction, EntryFormState } from './entry-form-answer';
@@ -55,7 +56,9 @@ export type EditedEntry = {
   readonly onSaved: (form: HTMLFormElement | null) => void;
 };
 
-export type TemplateBeingSaved = Omit<EditedEntry, 'entry'>;
+export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
+  readonly template?: StartingTemplate | undefined;
+};
 
 export type EntryFormProps = {
   readonly action: EntryFormAction;
@@ -75,6 +78,8 @@ export type EntryFormParts = {
   readonly id: string;
   readonly day: string | undefined;
   readonly entry: PostedEntry | undefined;
+  readonly template: StartingTemplate | undefined;
+  readonly hasDay: boolean;
   readonly matchedTitle: OfferedTitle | undefined;
   readonly heading: (title: TitleChoice) => ReactNode;
   readonly refusal: ReactNode;
@@ -188,6 +193,7 @@ type FormVariant = {
   readonly heading: string;
   readonly noValidate: boolean;
   readonly amountsOptional: boolean;
+  readonly template: StartingTemplate | undefined;
 };
 
 const resetForm = (form: HTMLFormElement | null): void => {
@@ -224,6 +230,7 @@ function variantFor(
       heading: 'flex flex-col gap-3',
       noValidate: true,
       amountsOptional: true,
+      template: templating.template,
     };
   }
   if (editing === undefined) {
@@ -241,6 +248,7 @@ function variantFor(
       heading: ENTRY_FORM_HEADING,
       noValidate: false,
       amountsOptional: false,
+      template: undefined,
     };
   }
   return {
@@ -257,6 +265,7 @@ function variantFor(
     heading: ENTRY_FORM_HEADING,
     noValidate: false,
     amountsOptional: false,
+    template: undefined,
   };
 }
 
@@ -345,7 +354,7 @@ export function EntryFormShell({
 
   const variant = variantFor(t, mode, editing, templating, today, keptDay);
   const [day, setDay] = useUntilReset(resetKey, variant.entryDate);
-  const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
+  const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? variant.template?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
   const { onSaved } = variant;
   const { settle } = useLeaveGuard();
@@ -433,7 +442,7 @@ export function EntryFormShell({
             id={`${id}-entry-title`}
             name={ENTRY_FORM_FIELDS.title}
             label={t('entryForm.entryTitle')}
-            defaultValue={variant.entry?.title}
+            defaultValue={variant.entry?.title ?? variant.template?.title}
             titles={titles.map(({ title }) => title)}
             onChoose={chosenTitle(choice)}
             onType={(title) => {
@@ -449,7 +458,7 @@ export function EntryFormShell({
             id={`${id}-memo`}
             name={ENTRY_FORM_FIELDS.memo}
             type="text"
-            defaultValue={variant.entry?.memo}
+            defaultValue={variant.entry?.memo ?? variant.template?.memo}
             disabled={pending}
             className={CONTROL}
           />
@@ -493,6 +502,8 @@ export function EntryFormShell({
               id,
               day,
               entry: variant.entry,
+              template: variant.template,
+              hasDay: variant.hasDay,
               matchedTitle,
               heading,
               refusal,

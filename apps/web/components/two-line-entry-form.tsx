@@ -34,7 +34,8 @@ import {
 } from './entry-form';
 import { linesOn } from './entry-lines';
 import { WarningWithHelpTip } from './help-tip';
-import { isLine, linesOnDay, offeredOn, type NamedLine } from './lines-on-day';
+import { twoLineAmount, type StartingTemplate } from './entry-template-start';
+import { isLine, linesOnDay, linesWithoutDay, offeredOn, type NamedLine } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { FORM_REFUSAL, LINK } from './text-classes';
 import { suggestedOn } from './suggested-accounts';
@@ -73,7 +74,7 @@ function NeedsMultiLineMark({ title }: NeedsMultiLineMarkProps): ReactNode {
 
 const accountOn = (
   chart: ChartOutput,
-  entry: PostedEntry,
+  entry: { readonly lines: readonly { readonly side: Side; readonly account: AccountId }[] },
   side: Side,
 ): AccountOutput | undefined => accountById(chart, linesOn(entry, side)[0]?.account);
 
@@ -85,10 +86,19 @@ const namedLines = (choice: AccountChoice): readonly NamedLine[] =>
       : [{ side, account: account.id, accountName: account.name }];
   });
 
-const choiceOf = (chart: ChartOutput, entry: PostedEntry | undefined): AccountChoice =>
-  entry === undefined
+const choiceOf = (
+  chart: ChartOutput,
+  entry: PostedEntry | undefined,
+  template: StartingTemplate | undefined,
+): AccountChoice => {
+  const source = entry ?? template;
+  return source === undefined
     ? NOTHING_CHOSEN
-    : { debit: accountOn(chart, entry, 'debit'), credit: accountOn(chart, entry, 'credit') };
+    : { debit: accountOn(chart, source, 'debit'), credit: accountOn(chart, source, 'credit') };
+};
+
+const startingAmount = (entry: PostedEntry | undefined, template: StartingTemplate | undefined): string =>
+  entry === undefined ? (template === undefined ? '' : twoLineAmount(template.lines)) : String(entry.total);
 
 type TwoLineFieldsProps = EntryFormParts & {
   readonly chart: ChartOutput;
@@ -99,6 +109,8 @@ function TwoLineFields({
   day,
   chart,
   entry,
+  template,
+  hasDay,
   matchedTitle,
   heading,
   refusal,
@@ -106,14 +118,14 @@ function TwoLineFields({
   amountsOptional,
 }: TwoLineFieldsProps): ReactNode {
   const t = useTranslations();
-  const [picked, setPicked] = useState<AccountChoice>(() => choiceOf(chart, entry));
-  const [amount, setAmount] = useState(entry === undefined ? '' : String(entry.total));
+  const [picked, setPicked] = useState<AccountChoice>(() => choiceOf(chart, entry, template));
+  const [amount, setAmount] = useState(() => startingAmount(entry, template));
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();
   const cuedName = useCuedAccountName();
   const offered = offeredOn(chart, day);
   const named = namedLines(picked);
-  const lines = linesOnDay(offered, named);
+  const lines = hasDay ? linesOnDay(offered, named) : linesWithoutDay(named);
   const hold = useNotActiveHold(day, lines);
 
   const choose = (side: Side, account: AccountOutput): void => {

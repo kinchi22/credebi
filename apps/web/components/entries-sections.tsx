@@ -12,7 +12,8 @@ import {
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryFormProps } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
-import { type AddEntryTemplateAction } from './entry-template-dialog';
+import { type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
+import { type AddEntryTemplateAction, type EditEntryTemplateAction } from './entry-template-dialog';
 import { FrequentEntries } from './frequent-entries';
 import { EntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
 import { type EntryControls } from './entry-list';
@@ -22,7 +23,13 @@ const logOfRequest = cache(() => readOfRequest(SIGNED_IN_HOME, (caller) => calle
 export async function EntriesFormSection({
   action,
   addTemplate,
-}: Pick<EntryFormProps, 'action'> & { readonly addTemplate: AddEntryTemplateAction }): Promise<ReactNode> {
+  editTemplate,
+  deleteTemplate,
+}: Pick<EntryFormProps, 'action'> & {
+  readonly addTemplate: AddEntryTemplateAction;
+  readonly editTemplate: EditEntryTemplateAction;
+  readonly deleteTemplate: DeleteEntryTemplateAction;
+}): Promise<ReactNode> {
   const [settings, chart, titles, templates] = await withSectionFault('entries.form', () =>
     Promise.all([
       settingsOfRequest(SIGNED_IN_HOME),
@@ -38,6 +45,8 @@ export async function EntriesFormSection({
       chart={chart}
       entryFormMode={settings.entryFormMode}
       addAction={addTemplate}
+      editAction={editTemplate}
+      deleteAction={deleteTemplate}
     >
       <EntryForm action={action} chart={chart} titles={titles} />
     </FrequentEntries>

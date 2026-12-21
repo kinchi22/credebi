@@ -1060,6 +1060,30 @@ A rule in `border` sets the foot apart. `Manage` stands at its right as a second
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.
 
+While managing, each row holds its Title and, at its end, `Edit` and `Delete` drawn as
+the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
+named `Edit` or `Delete`. A row does not fill the form while managing, and shows no
+action when the list is not managing. `Edit` opens the template dialog titled `Edit
+frequent entry`, drawn as `Add` draws it and over the list, filled with the template: its
+Title, memo and lines, an amount left blank still blank. It opens in the User's Entry form
+mode, and in Multi-line mode when the template has more than one line on a Side, whatever
+the User's mode. An Account the template holds that is not active today stays in the
+dialog and in the template, and does not stop the template being saved; the Accounts to
+choose from are those active today. Saving follows the rules for `Add`, with the same
+refusals; the template keeps its place in the list, and may keep its own Description or
+change only its case. A template that is gone answers `This frequent entry is no longer
+here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
+with changes opens `Discard unsaved changes?` with the message for changes to a frequent
+entry; unchanged, it closes at once. Either way focus returns to the row's `Edit`, and
+the list stays in managing mode.
+
+`Delete` opens the Confirmation dialog titled `Delete frequent entry`, naming the
+template in semibold, with `Cancel` focused and `Delete` as a danger button reading
+`Deleting...` while it runs. A refusal shows in the dialog as the Accounts' do, a
+template that is gone included, and the template stays listed. A deleted template leaves
+the list, which stays in managing mode, and focus returns to `Done` when the row it
+came from has gone. Editing or deleting a template changes no Entry.
+
 `Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
 list, which stays open behind it: a press inside the dialog does not dismiss the list.
 It is titled `Add frequent entry`, holds the entry form in the User's Entry form mode

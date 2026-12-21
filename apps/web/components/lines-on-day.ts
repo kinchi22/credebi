@@ -59,3 +59,8 @@ export const lineHoldingSubmit = <Line extends AccountLine>(
   lines: LinesOnDay<Line>,
 ): Line | undefined => lines.notActive[0];
 
+
+export const linesWithoutDay = <Line extends AccountLine>(lines: readonly Line[]): LinesOnDay<Line> => ({
+  counted: draftLinesInOrder(lines),
+  notActive: [],
+});
