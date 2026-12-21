@@ -22,12 +22,16 @@ export type UnsavedInput = {
 type LeaveGuard = {
   readonly register: (source: UnsavedInput) => () => void;
   readonly hold: (opener: () => HTMLElement | null, proceed: () => void) => boolean;
+  readonly ask: (opener: () => HTMLElement | null, body: string, proceed: () => void) => void;
   readonly settle: () => void;
 };
 
 const NO_GUARD: LeaveGuard = {
   register: () => () => undefined,
   hold: () => false,
+  ask: (_opener, _body, proceed) => {
+    proceed();
+  },
   settle: () => undefined,
 };
 
@@ -154,6 +158,11 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         setBody(bodyFor(kinds));
         show(opener());
         return true;
+      },
+      ask: (opener, askedBody, proceed) => {
+        proceeding.current = proceed;
+        setBody(askedBody);
+        show(opener());
       },
       settle,
     }),

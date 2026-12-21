@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput, type StartingField } from './unsaved-input';
+import { currentEntries, differsBesidesDay, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput, type StartingField } from './unsaved-input';
 
 const DAY = 'entryDate';
 
@@ -125,5 +125,18 @@ describe('currentEntries', () => {
 
   it.each(['checkbox', 'radio'])('keeps a %s that is checked now', (type) => {
     expect(currentEntries([current({ type, value: 'a', checked: true })])).toEqual([['memo', 'a']]);
+  });
+});
+
+describe('differsBesidesDay', () => {
+  it('ignores a changed day', () => {
+    const moved = input({ entries: [[DAY, '2026-12-25'], ['memo', '']], typed: [[DAY, '20261225']] });
+    expect(differsBesidesDay(input(), moved, DAY)).toBe(false);
+  });
+
+  it('sees a changed field, a chosen Account and a typed digit run', () => {
+    expect(differsBesidesDay(input(), input({ entries: [[DAY, '2026-12-19'], ['memo', 'x']] }), DAY)).toBe(true);
+    expect(differsBesidesDay(input(), input({ chosen: ['debit:wallet'] }), DAY)).toBe(true);
+    expect(differsBesidesDay(input({ typed: [['amount', '1']] }), input({ typed: [['amount', '12']] }), DAY)).toBe(true);
   });
 });

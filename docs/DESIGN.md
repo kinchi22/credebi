@@ -1056,6 +1056,24 @@ or past 45% of the viewport's height in the sheet. With no template the list say
 what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
 `Add` and `Save as frequent entry`.
 
+Each row is a button. Choosing a Title closes the list, as Escape does, and fills the
+entry form: the Description, the memo and every line are replaced, the form's Date
+is kept, and nothing is posted. Focus goes to the first blank amount in the form's
+order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
+credit line, both lines taking the amount that either gives, or none; any other
+template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
+Description, whose explanation is worded for a template and links to `Settings`, and
+typing a Description clears it. Multi-line mode takes any template. An Account not
+active on the form's Date is filled and marked as the form marks any such line.
+
+Input of the User's own, other than the Date, is asked about first, in `Discard
+unsaved changes?` with a message of its own saying that filling in a frequent
+entry replaces what was typed. The list is closed already; `Keep editing` keeps
+everything and returns focus to the button, and `Discard` fills. No question is
+asked when the form is empty, holds only a changed Date, or holds exactly what a
+template filled. What a template filled counts as unsaved input in the entry form
+when leaving the page.
+
 A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.

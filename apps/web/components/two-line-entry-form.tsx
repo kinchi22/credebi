@@ -13,9 +13,7 @@ import {
   type Side,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
-import { GuardedLink } from './guarded-link';
 import { useState, type ReactNode } from 'react';
-import { SETTINGS_PATH } from '../server/return-path';
 import {
   AccountPicker,
   AccountRow,
@@ -33,10 +31,10 @@ import {
   type EntryFormProps,
 } from './entry-form';
 import { linesOn } from './entry-lines';
-import { WarningWithHelpTip } from './help-tip';
+import { NeedsMultiLineMark } from './needs-multi-line-mark';
 import { isLine, linesOnDay, offeredOn, type NamedLine } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
-import { FORM_REFUSAL, LINK } from './text-classes';
+import { FORM_REFUSAL } from './text-classes';
 import { suggestedOn } from './suggested-accounts';
 import { prefillFrom, type PrefilledLine } from './title-prefill';
 import { useCuedAccountName } from './type-band';
@@ -50,26 +48,6 @@ const prefilledChoice = (chart: ChartOutput, lines: readonly PrefilledLine[]): A
   debit: accountById(chart, lines.find((line) => line.side === 'debit')?.account),
   credit: accountById(chart, lines.find((line) => line.side === 'credit')?.account),
 });
-
-type NeedsMultiLineMarkProps = {
-  readonly title: string;
-};
-
-function NeedsMultiLineMark({ title }: NeedsMultiLineMarkProps): ReactNode {
-  const t = useTranslations();
-  return (
-    <WarningWithHelpTip message={t('needsMultiLineMode.mark')}>
-      {t.rich('needsMultiLineMode.explanation', {
-        title,
-        settings: (chunks) => (
-          <GuardedLink href={SETTINGS_PATH} className={LINK}>
-            {chunks}
-          </GuardedLink>
-        ),
-      })}
-    </WarningWithHelpTip>
-  );
-}
 
 const accountOn = (
   chart: ChartOutput,
@@ -96,6 +74,7 @@ type TwoLineFieldsProps = EntryFormParts & {
 
 function TwoLineFields({
   id,
+  filled,
   day,
   chart,
   entry,
@@ -106,8 +85,12 @@ function TwoLineFields({
   amountsOptional,
 }: TwoLineFieldsProps): ReactNode {
   const t = useTranslations();
-  const [picked, setPicked] = useState<AccountChoice>(() => choiceOf(chart, entry));
-  const [amount, setAmount] = useState(entry === undefined ? '' : String(entry.total));
+  const [picked, setPicked] = useState<AccountChoice>(() =>
+    filled === undefined ? choiceOf(chart, entry) : prefilledChoice(chart, filled.lines),
+  );
+  const [amount, setAmount] = useState(
+    filled !== undefined ? (filled.lines[0]?.amount ?? '') : entry === undefined ? '' : String(entry.total),
+  );
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();
   const cuedName = useCuedAccountName();
@@ -217,6 +200,7 @@ export function TwoLineEntryForm({ action, chart, titles, editing, templating }:
   return (
     <EntryFormShell
       action={action}
+      chart={chart}
       titles={titles}
       editing={editing}
       templating={templating}

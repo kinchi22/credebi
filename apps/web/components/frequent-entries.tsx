@@ -11,11 +11,18 @@ import {
 } from 'react';
 import { BUTTON } from './control-classes';
 import { EntryTemplateDialog, type AddEntryTemplateAction } from './entry-template-dialog';
-import { FrequentEntriesContext } from './frequent-entries-context';
+import {
+  FrequentEntriesContext,
+  TemplateFillerContext,
+  type RegisterTemplateFiller,
+  type TemplateFiller,
+} from './frequent-entries-context';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { type OpenableDialog } from './use-modal-dialog';
 
 const POPOVER_WIDTH = 'w-80';
+const TEMPLATE_ROW =
+  'w-full px-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
@@ -28,9 +35,10 @@ export type FrequentEntriesProps = {
 type TemplateListProps = {
   readonly templates: readonly EntryTemplateOutput[];
   readonly onAdd: (opener: HTMLButtonElement) => void;
+  readonly onChoose: (template: EntryTemplateOutput) => void;
 };
 
-function TemplateList({ templates, onAdd }: TemplateListProps): ReactNode {
+function TemplateList({ templates, onAdd, onChoose }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const [managing, setManaging] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -46,11 +54,16 @@ function TemplateList({ templates, onAdd }: TemplateListProps): ReactNode {
       ) : (
         <ul className="flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto">
           {templates.map((template) => (
-            <li
-              key={template.id}
-              className={`px-2 py-2 text-text wrap-anywhere ${typeClasses['body-dense']}`}
-            >
-              {template.title}
+            <li key={template.id} className={typeClasses['body-dense']}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChoose(template);
+                }}
+                className={TEMPLATE_ROW}
+              >
+                {template.title}
+              </button>
             </li>
           ))}
         </ul>
@@ -94,10 +107,17 @@ export function FrequentEntries({
   const t = useTranslations('entryTemplates');
   const surface = usePickerSurface({ floating: true });
   const adding = useRef<OpenableDialog>(null);
+  const filler = useRef<TemplateFiller>(undefined);
+  const [register] = useState<RegisterTemplateFiller>(() => (next: TemplateFiller) => {
+    filler.current = next;
+    return () => {
+      filler.current = undefined;
+    };
+  });
 
   return (
     <FrequentEntriesContext value={surface}>
-      {children}
+      <TemplateFillerContext value={register}>{children}</TemplateFillerContext>
       <div className="contents" onKeyDown={surface.rootProps.onKeyDown}>
         <PickerPanel
           surface={surface}
@@ -108,6 +128,10 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
+              onChoose={(template) => {
+                surface.finish();
+                filler.current?.(template);
+              }}
               onAdd={(opener) => {
                 adding.current?.open(opener);
               }}
