@@ -11,11 +11,14 @@ import {
 } from '@repo/contracts';
 import { type Account, type AccountGroup } from '@repo/core/accounts';
 import { isReversal, type Entry } from '@repo/core/entries';
+import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '@repo/core/entry-templates';
+import { type Logger } from '@repo/core/logging';
 import {
   accountGroupRow,
   accountRow,
   entryLineRows,
   entryRow,
+  postgresEntryTemplatesOn,
   type PostgresExecutor,
 } from '@repo/core/server';
 import { schema } from '@repo/db';
@@ -44,6 +47,7 @@ export async function writeBooks(
   books: LogicalBooks,
   identifiers: Identifiers,
   issued: IssuedIds,
+  logger: Logger,
 ): Promise<Result<StoredIds, DomainError>> {
   const starting = {
     groups: byLogicalId(books.starting.groups),
@@ -113,14 +117,38 @@ export async function writeBooks(
     entries.push({ entry: { ...logical, id, lines }, reverses });
   }
 
-  await scope(async (transaction) => {
+  const templates: EntryTemplate[] = [];
+  for (const logical of books.templates) {
+    const lines = [];
+    for (const line of logical.lines) {
+      const account = line.account === null ? null : accountIds.get(line.account);
+      if (account === undefined) {
+        return refused(`The template "${logical.title}" names an Account the books do not hold.`);
+      }
+      lines.push({ ...line, account });
+    }
+    templates.push({ ...logical, id: identifiers.newEntryTemplateId(), lines });
+  }
+
+  const structure = await scope(async (transaction) => {
     if (groups.length > 0) {
       await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
     }
     if (accounts.length > 0) {
       await transaction.insert(schema.accounts).values(accounts.map((account) => accountRow(userId, account)));
     }
+    const repository = postgresEntryTemplatesOn(transaction, logger);
+    for (const template of templates) {
+      const added = await repository.add(userId, template, ENTRY_TEMPLATE_LIMIT);
+      if (!added.ok) {
+        return added;
+      }
+    }
+    return ok(undefined);
   });
+  if (!structure.ok) {
+    return structure;
+  }
   for (const chunk of chunksOf(entries, ENTRIES_PER_CHUNK)) {
     await scope(async (transaction) => {
       await transaction

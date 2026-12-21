@@ -135,7 +135,7 @@ async function seedUser(
     return ok(opened.value.report);
   }
   const { outcome, parameters, userId, email, books, issued } = opened.value;
-  const written = await writeBooks(scope, userId, books, dependencies.identifiers, issued);
+  const written = await writeBooks(scope, userId, books, dependencies.identifiers, issued, dependencies.logger);
   if (!written.ok) {
     throw new Refused(written.error);
   }

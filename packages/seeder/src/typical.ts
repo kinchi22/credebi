@@ -8,6 +8,7 @@ import { createDenomination } from './denomination';
 import { createLedger } from './ledger';
 import { createMonthFrame, runInDayOrder, type Event } from './month-frame';
 import { createPhraser } from './phrasing';
+import { firstWording, templatesOf } from './templates';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
 import { chooseInstrument, spendingOf, type Instrument } from './spending';
@@ -345,10 +346,56 @@ export function generateTypical({
   if (!entries.ok) {
     return entries;
   }
+  const templates = templatesOf(
+    [
+      {
+        ...firstWording(vocabulary.fixed.salary),
+        lines: [
+          { account: account.bankDeposits, side: 'debit', amount: null },
+          { account: account.payrollDeductions, side: 'debit', amount: null },
+          { account: account.salary, side: 'credit', amount: null },
+        ],
+      },
+      {
+        ...firstWording(vocabulary.fixed.rent),
+        lines: [
+          { account: account.rent, side: 'debit', amount: amount(1200) },
+          { account: account.bankDeposits, side: 'credit', amount: amount(1200) },
+        ],
+      },
+      {
+        ...firstWording(vocabulary.fixed.utilities),
+        lines: [
+          { account: account.utilities, side: 'debit', amount: null },
+          { account: account.bankDeposits, side: 'credit', amount: null },
+        ],
+      },
+      {
+        ...firstWording(vocabulary.spending.groceries),
+        lines: [
+          { account: account.food, side: 'debit', amount: null },
+          { account: account.creditCardPayable, side: 'credit', amount: null },
+        ],
+      },
+      {
+        ...firstWording(vocabulary.fixed.savingsTransfer),
+        lines: [
+          { account: account.savings, side: 'debit', amount: amount(500) },
+          { account: account.bankDeposits, side: 'credit', amount: amount(500) },
+        ],
+      },
+    ],
+    chart.value.accounts,
+    ids,
+  );
+  if (!templates.ok) {
+    return templates;
+  }
   return ok({
     startsOn,
     starting: chart.value.starting,
     added: chart.value.added,
     entries: entries.value,
+    templates: templates.value,
   });
 }

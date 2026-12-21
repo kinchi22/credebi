@@ -1,5 +1,5 @@
 export type { Account, AccountGroup, Chart, ChartNode, StartingChartCopy } from './domain/account';
-export { startingChart, startingNodes } from './domain/account';
+export { accountNames, startingChart, startingNodes } from './domain/account';
 export type {
   StartingAccountNode,
   StartingGroupNode,
