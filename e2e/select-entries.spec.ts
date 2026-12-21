@@ -610,7 +610,7 @@ async function expectLastEntryClearOfOpenSheet(page: Page, surface: Surface): Pr
   const filler = Array.from({ length: 8 }, (_, index) =>
     twoLineOf(headingOf(run, `Filler ${String(index)}`), 'Food', 'Cash', '100'),
   );
-  const last: MultiLineEntry = { ...headingOf(run, 'Last'), day: '2026-09-01', lines: SEVERAL_LINES };
+  const last: MultiLineEntry = { ...headingOf(run, 'Last'), day: '2026-09-28', lines: SEVERAL_LINES };
   await openWith(page, surface, [
     twoLineOf(first, 'Food', 'Cash', '1000'),
     twoLineOf(second, 'Food', 'Cash', '2000'),
