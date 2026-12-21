@@ -9,7 +9,9 @@ import {
   addEntryTemplate,
   deleteEntries,
   deleteEntry,
+  deleteEntryTemplate,
   editEntry,
+  editEntryTemplate,
   loadEntryLog,
   postEntry,
   rereadEntryLog,
@@ -29,7 +31,12 @@ export default async function EntriesPage(): Promise<ReactNode> {
     <>
       <h1 className={PAGE_HEADING}>{t('entriesPage.title')}</h1>
       <LoadingSection name={t('entryForm.title')} skeleton={<EntriesFormSkeleton />}>
-        <EntriesFormSection action={postEntry} addTemplate={addEntryTemplate} />
+        <EntriesFormSection
+          action={postEntry}
+          addTemplate={addEntryTemplate}
+          editTemplate={editEntryTemplate}
+          deleteTemplate={deleteEntryTemplate}
+        />
       </LoadingSection>
       <LoadingSection name={t('entryList.title')} skeleton={<EntriesListSkeleton />}>
         <EntriesListSection

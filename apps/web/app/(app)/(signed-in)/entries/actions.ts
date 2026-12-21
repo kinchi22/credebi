@@ -2,8 +2,10 @@
 
 import {
   deleteEntriesInputSchema,
+  deleteEntryTemplateInputSchema,
   deleteEntryInputSchema,
   entryIdSchema,
+  entryTemplateIdSchema,
   entryLogCursorSchema,
   entryLogShownSchema,
   parseEntryForm,
@@ -12,6 +14,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { type EntryDeletion } from '../../../../components/delete-entry';
 import { type EntriesDeletion } from '../../../../components/delete-selected-entries';
+import { type EntryTemplateDeletion } from '../../../../components/delete-entry-template-dialog';
 import { type EntryLogLoad } from '../../../../components/entry-log';
 import { type EntryFormState } from '../../../../components/entry-form';
 import { createContext } from '../../../../server/context';
@@ -55,6 +58,43 @@ export async function addEntryTemplate(
 
   revalidatePath('/entries');
   return { outcome: 'saved' };
+}
+
+export async function editEntryTemplate(
+  id: string,
+  _previous: EntryFormState,
+  form: FormData,
+): Promise<EntryFormState> {
+  const templateId = entryTemplateIdSchema.safeParse(id);
+  const draft = parseEntryTemplateForm(form);
+  if (!templateId.success || !draft.ok) {
+    return { outcome: 'rejected', code: 'INVALID_INPUT' };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.edit({ ...draft.value, id: templateId.data });
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'saved' };
+}
+
+export async function deleteEntryTemplate(id: string): Promise<EntryTemplateDeletion> {
+  const input = deleteEntryTemplateInputSchema.safeParse({ id });
+  if (!input.success) {
+    return { outcome: 'rejected', code: 'INVALID_INPUT' };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.delete(input.data);
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'deleted' };
 }
 
 export async function editEntry(

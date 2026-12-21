@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addEntryTemplateInputSchema,
+  deleteEntryTemplateInputSchema,
+  editEntryTemplateInputSchema,
   entryTemplateIdSchema,
   entryTemplateSchema,
   parseEntryTemplateForm,
@@ -167,5 +169,22 @@ describe('addEntryTemplateInputSchema', () => {
     });
 
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe('editEntryTemplateInputSchema and deleteEntryTemplateInputSchema', () => {
+  const id = '01920000-0000-7000-8000-0000000000a1';
+  const lines = [{ account: FOOD, side: 'debit', amount: null }];
+
+  it('needs the id of the template beside what the add input holds', () => {
+    expect(editEntryTemplateInputSchema.safeParse({ id, title: 'Lunch', memo: '', lines }).success).toBe(true);
+    expect(editEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines }).success).toBe(false);
+    expect(editEntryTemplateInputSchema.safeParse({ id: 'nope', title: 'Lunch', memo: '', lines }).success).toBe(false);
+  });
+
+  it('needs only a well-formed id to delete', () => {
+    expect(deleteEntryTemplateInputSchema.safeParse({ id }).success).toBe(true);
+    expect(deleteEntryTemplateInputSchema.safeParse({ id: 'nope' }).success).toBe(false);
+    expect(deleteEntryTemplateInputSchema.safeParse({}).success).toBe(false);
   });
 });

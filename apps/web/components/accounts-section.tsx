@@ -34,7 +34,8 @@ import {
   type ChartDeletions,
   type DeleteAccountTarget,
 } from './delete-account-dialog';
-import { LEGEND, ROW_ICON_BUTTON, SETTINGS_SECTION } from './control-classes';
+import { LEGEND, SETTINGS_SECTION } from './control-classes';
+import { RowIconButton } from './row-icon-button';
 import { useModalDialog } from './use-modal-dialog';
 import { DANGER_TEXT } from './text-classes';
 import { GroupFolder, TreeBranch } from './tree-branch';
@@ -66,32 +67,6 @@ const startsLater = (account: AccountOutput, today: string | undefined): boolean
 const BAND_BUTTON = 'text-accent-text-hover hover:underline';
 
 const UNMOVED: ChartChange = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
-
-function RowIconButton({
-  held,
-  label,
-  onPress,
-  children,
-}: {
-  readonly held: boolean;
-  readonly label: string;
-  readonly onPress: (opener: HTMLElement) => void;
-  readonly children: ReactNode;
-}): ReactNode {
-  return (
-    <button
-      type="button"
-      disabled={held}
-      aria-label={label}
-      onClick={(event) => {
-        onPress(event.currentTarget);
-      }}
-      className={ROW_ICON_BUTTON}
-    >
-      {children}
-    </button>
-  );
-}
 
 function AddToGroupButton({ held, groupName, onAdd }: RowActions): ReactNode {
   const t = useTranslations();

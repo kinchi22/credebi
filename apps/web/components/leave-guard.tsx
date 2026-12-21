@@ -15,7 +15,7 @@ import { DiscardChanges } from './discard-changes';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
-  readonly kind: 'editedEntry' | 'newEntry' | 'template';
+  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate';
   readonly dirty: () => boolean;
 };
 
@@ -91,8 +91,11 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const bodyFor = useCallback(
     (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
-      if (kinds.has('template')) {
-        return kinds.size === 1 ? t('discardChanges.newTemplate') : t('discardChanges.several');
+      if (kinds.has('template') || kinds.has('editedTemplate')) {
+        if (kinds.size > 1) {
+          return t('discardChanges.several');
+        }
+        return t(kinds.has('template') ? 'discardChanges.newTemplate' : 'discardChanges.template');
       }
       return kinds.size === 2
         ? t('discardChanges.both')

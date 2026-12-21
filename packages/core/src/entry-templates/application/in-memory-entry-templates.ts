@@ -1,4 +1,4 @@
-import { domainError, err, ok, type UserId } from '@repo/contracts';
+import { domainError, err, ok, type DomainError, type UserId } from '@repo/contracts';
 import { titleKey } from '../../entries/domain/title-match';
 import { type EntryTemplate } from '../domain/entry-template';
 import { type EntryTemplateRepository } from '../ports/entry-template-repository';
@@ -7,6 +7,8 @@ export type InMemoryEntryTemplates = {
   readonly templates: EntryTemplateRepository;
   readonly held: (userId: UserId) => readonly EntryTemplate[];
 };
+
+const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
 export function inMemoryEntryTemplates(): InMemoryEntryTemplates {
   const lists = new Map<UserId, readonly EntryTemplate[]>();
@@ -28,6 +30,37 @@ export function inMemoryEntryTemplates(): InMemoryEntryTemplates {
           );
         }
         lists.set(userId, [...current, template]);
+        return Promise.resolve(ok(undefined));
+      },
+      replace: (userId, template) => {
+        const current = held(userId);
+        if (!current.some((other) => other.id === template.id)) {
+          return Promise.resolve(err(gone()));
+        }
+        if (
+          current.some(
+            (other) => other.id !== template.id && titleKey(other.title) === titleKey(template.title),
+          )
+        ) {
+          return Promise.resolve(
+            err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`)),
+          );
+        }
+        lists.set(
+          userId,
+          current.map((other) => (other.id === template.id ? template : other)),
+        );
+        return Promise.resolve(ok(undefined));
+      },
+      remove: (userId, id) => {
+        const current = held(userId);
+        if (!current.some((other) => other.id === id)) {
+          return Promise.resolve(err(gone()));
+        }
+        lists.set(
+          userId,
+          current.filter((other) => other.id !== id),
+        );
         return Promise.resolve(ok(undefined));
       },
     },
