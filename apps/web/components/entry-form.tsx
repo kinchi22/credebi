@@ -476,6 +476,27 @@ export function EntryFormShell({
       }
     };
 
+  const noLine = variant.template !== undefined && mode === 'multi-line' ? variant.template.leftOut : 0;
+  const leftOutCount = templateNotice?.kind === 'left-out' ? templateNotice.count : 0;
+  const noticeText =
+    leftOutCount > 0
+      ? t('entryTemplates.leftOut', { count: leftOutCount })
+      : noLine > 0
+        ? t('entryTemplates.lineHasNoAccount', { count: noLine })
+        : '';
+  const heardText =
+    leftOutCount > 0
+      ? t('entryTemplates.leftOutHeard', { count: leftOutCount })
+      : noLine > 0
+        ? t('entryTemplates.lineHasNoAccountHeard', { count: noLine })
+        : '';
+  const announcement = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (announcement.current !== null) {
+      announcement.current.textContent = heardText;
+    }
+  }, [heardText]);
+
   const heading = (choice: TitleChoice): ReactNode => (
     <>
       {variant.labelledBy === undefined ? (
@@ -519,13 +540,7 @@ export function EntryFormShell({
           {templateNotice?.kind === 'needs-multi-line' ? (
             <NeedsMultiLineMark title={templateNotice.title} forTemplate />
           ) : null}
-          <p role="status" className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}>
-            {templateNotice?.kind === 'left-out'
-              ? t('entryTemplates.leftOut', { count: templateNotice.count })
-              : variant.template !== undefined && mode === 'multi-line' && variant.template.leftOut > 0
-                ? t('entryTemplates.lineHasNoAccount', { count: variant.template.leftOut })
-                : ''}
-          </p>
+          <p className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}>{noticeText}</p>
         </div>
         <div className={`${DENSE_FIELD} basis-full wide:col-span-full`}>
           <label htmlFor={`${id}-memo`} className={FIELD_LABEL}>{t('entryForm.memo')}</label>
@@ -568,6 +583,7 @@ export function EntryFormShell({
       noValidate={variant.noValidate}
       className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
+      <p ref={announcement} role="status" className="sr-only" />
       <HeldUntilHydrated>
         <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 

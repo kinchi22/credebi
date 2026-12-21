@@ -1069,9 +1069,12 @@ whose Account was removed has none: in Two-line mode its Side is left to choose 
 still filled; in Multi-line mode the line is left out, and under the Description field a notice in
 `body-dense` and `warning` says so: `A line was left out because its account was removed. Choose
 an account to add it back.`, or for several lines `<n> lines were left out because their
-accounts were removed. Choose an account for each to add them back.` The notice sits in a live
-region that is mounted before its text, so a screen reader announces it, and typing in the
-Description field, choosing a Title or choosing another template clears it. While
+accounts were removed. Choose an account for each to add them back.` The notice is not itself a
+live region, which would be mounted anew with its text at every fill. A visually hidden live
+region, mounted with the form and kept through every fill, takes a shorter wording after the
+form has mounted (`1 line was not filled in, because its account was removed.`), so a screen
+reader announces it. Typing in the Description field, choosing a Title or choosing another
+template clears both. While
 `Add entry` is pending, choosing a template closes the list and fills nothing.
 
 Input of the User's own, other than the Date, is asked about first, in `Discard
@@ -1097,13 +1100,14 @@ Title, memo and lines, an amount left blank still blank. It opens in the User's 
 mode, and in Multi-line mode when the template has more than one line on a Side, whatever
 the User's mode. An Account the template holds that is not active today stays in the
 dialog and in the template, and does not stop the template being saved; the Accounts
-offered to choose from are those active today and the ones the template names. A line whose Account was removed has none. Two-line mode leaves its Side to choose, and the
-save is refused until it has an Account. Multi-line mode leaves the line out, and under the
-Description field a notice in `body-dense` and `warning`, in the same live region, says that saving
-leaves it out: `A line of this frequent entry has no account because it was removed. Saving leaves
+offered to choose from are those active today and the ones the template names. A line whose
+Account was removed has none. Two-line mode leaves its Side to choose, and the save is refused
+until it has an Account. Multi-line mode leaves the line out, and under the Description field a
+notice in `body-dense` and `warning` says that saving leaves it out: `A line of this frequent entry has no account because it was removed. Saving leaves
 that line out.`, or for several lines `<n> lines of this frequent entry have no account because
 they were removed. Saving leaves those lines out.` The notice stays while the dialog is open, and
-the save is allowed. Saving follows the rules for `Add`, with the same
+the save is allowed. The hidden live region of the entry form is filled after the dialog has
+opened with a shorter wording (`1 line has no account. Saving leaves it out.`). Saving follows the rules for `Add`, with the same
 refusals; the template keeps its place in the list, and may keep its own Description or
 change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
