@@ -10,7 +10,7 @@ import {
   CONFIRMATION_PANEL,
   DANGER_BUTTON,
 } from './control-classes';
-import { useModalDialog } from './use-modal-dialog';
+import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
 import { PendingDialog } from './pending-dialog';
 import { DANGER_TEXT } from './text-classes';
 
@@ -20,14 +20,10 @@ export type EntryDeletion =
 
 export type DeleteEntryAction = (id: string) => Promise<EntryDeletion>;
 
-export type DeleteEntryHandle = {
-  readonly open: (opener: HTMLElement | null) => void;
-};
-
 export type DeleteEntryProps = {
   readonly entry: PostedEntry;
   readonly action: DeleteEntryAction;
-  readonly ref: Ref<DeleteEntryHandle>;
+  readonly ref: Ref<OpenableDialog>;
 };
 
 export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode {

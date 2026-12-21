@@ -26,6 +26,10 @@ export type ModalDialog = {
   };
 };
 
+export type OpenableDialog = {
+  readonly open: (opener: HTMLElement | null) => void;
+};
+
 export type ModalDialogOptions = {
   readonly closesWhenWide: boolean;
   readonly modal?: boolean;

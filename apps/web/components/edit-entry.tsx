@@ -14,7 +14,7 @@ import { DiscardChanges } from './discard-changes';
 import { useUnsavedInput } from './leave-guard';
 import { inputOf, type EntryFormProps, type EntryFormState } from './entry-form';
 import { hasOneLinePerSide } from './entry-lines';
-import { useModalDialog } from './use-modal-dialog';
+import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
 import { MultiLineEntryForm } from './multi-line-entry-form';
 import { SheetBar } from './sheet';
 import { TwoLineEntryForm } from './two-line-entry-form';
@@ -25,17 +25,13 @@ export type EditEntryAction = (
   form: FormData,
 ) => Promise<EntryFormState>;
 
-export type EditEntryHandle = {
-  readonly open: (opener: HTMLElement | null) => void;
-};
-
 export type EditEntryProps = {
   readonly entry: PostedEntry;
   readonly chart: ChartOutput;
   readonly titles: readonly OfferedTitle[];
   readonly entryFormMode: EntryFormMode;
   readonly action: EditEntryAction;
-  readonly ref: Ref<EditEntryHandle>;
+  readonly ref: Ref<OpenableDialog>;
 };
 
 const FORM_BY_MODE: Readonly<Record<EntryFormMode, (props: EntryFormProps) => ReactNode>> = {

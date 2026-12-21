@@ -687,6 +687,21 @@ its paragraphs in `body`, then, when it has them, a bulleted list in `body`
 indented 24px, then, when it has them, closing paragraphs in `body`. The Language switch, centred below the column, shows only when
 signed out. There is no Sidebar, signed in or not.
 
+### Menu
+
+The one menu that the Language switch and the Entry row actions share: a bare
+button that opens a panel of items, a `surface` fill, a `border` edge and the
+`control` radius, at least 160px wide, with no shadow, at the popovers' `z-10`
+layer. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
+the pointer or focus, and a chosen item is semibold behind a 16px check in
+`accent-text`, items that cannot be chosen showing none. Assistive technology
+reads the panel as a menu of menu items, or of radio items when they show a
+check. ArrowDown or ArrowUp on the button opens it, the click toggles it, and
+opening focuses its starting item. Up, Down, Home and End move between the
+items, wrapping, Enter or Space or a click chooses one and returns focus to the
+button, and Escape returns focus to the button without choosing. A press
+outside, or Tab, closes it.
+
 ### Language switch
 
 On `/sign-in`, centred below the Agreement notice, which
@@ -1610,17 +1625,12 @@ does not make the row taller than its text. It sits there at every width, in
 Entries and in Entry search, and is not offered on an Entry while any Entry is
 selected in Entries. The landing page's Entries preview draws the same row.
 
-Pressing it, or ArrowDown or ArrowUp on it, opens a menu of `Edit` and
-`Delete`, named `Entry actions` for assistive technology as a menu of menu
-items, a `surface` panel with a `border` edge and no shadow at the popovers'
-`z-10` layer, 6px under the button with its right edge on the button's. It is
-drawn above the list outside any clipping, and it sits above the button instead
-when it would pass the viewport's foot, and its left edge on the button's when
-it would pass the viewport's left edge, so it is never cut off. Focus moves to
-`Edit` on opening. Up and Down move through the items and wrap, Home and End go
-to the first and last, and Enter or Space chooses one. Escape closes it and
-returns focus to the button, as does pressing the button again; a press outside
-or Tab closes it. Pressing the button or an item never selects the Entry.
+Pressing it opens the Menu, listing `Edit` and `Delete`, named `Entry actions`,
+6px under the button with its right edge on the button's. It is drawn above the
+list outside any clipping, above the button instead when it would pass the
+viewport's foot, and with its left edge on the button's when it would pass the
+viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
+the button or an item, or the Menu's own padding, never selects the Entry.
 `Edit` and `Delete` open the dialogs they always opened, and focus returns to
 the button when either closes without the Entry going.
 
