@@ -299,7 +299,7 @@ describe('createPostgresEntryTemplateRepository', () => {
     expect(await listed(GRACE)).toEqual([]);
   });
 
-  it('leaves one whole template, the last write winning, when two edits of it arrive at the same moment', async () => {
+  it('leaves one whole template, with no stray lines, when several edits of it arrive at the same moment', async () => {
     await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
     const longer: EntryTemplate = {
       ...template(1, 'Brunch', 300),

@@ -1,5 +1,6 @@
 import type { AccountId, ChartOutput, EntryTemplateOutput, Money } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
+import { offeredOn } from './lines-on-day';
 import { startingTemplate, twoLineAmount } from './entry-template-start';
 
 const id = (tail: string): AccountId => `01920000-0000-7000-8000-${tail.padStart(12, '0')}` as AccountId;
@@ -53,8 +54,11 @@ describe('startingTemplate', () => {
     expect(start.lines.map((each) => each.accountName)).toEqual(['Old wallet', 'Cash']);
   });
 
-  it('leaves out a line with no Account', () => {
-    const start = startingTemplate(template([line('debit', null, 5), line('credit', 'c001', 5)]), CHART);
+  it('leaves out a line with no Account and a line whose Account the chart does not hold', () => {
+    const start = startingTemplate(
+      template([line('debit', null, 5), line('debit', 'c999', 5), line('credit', 'c001', 5)]),
+      CHART,
+    );
 
     expect(start.lines.map((each) => each.accountName)).toEqual(['Cash']);
   });
@@ -70,5 +74,15 @@ describe('twoLineAmount', () => {
     expect(twoLineAmount(lines('', '700'))).toBe('700');
     expect(twoLineAmount(lines('700', ''))).toBe('700');
     expect(twoLineAmount(lines('', ''))).toBe('');
+  });
+});
+
+describe('the Accounts an edited template keeps', () => {
+  it('are offered on today although one of them is not active today', () => {
+    const start = startingTemplate(template([line('debit', 'c003', 5), line('credit', 'c001', 5)]), CHART);
+    const kept = start.lines.map((each) => each.account);
+
+    expect(offeredOn(CHART, '2026-12-21', []).ids.has(id('c003'))).toBe(false);
+    expect(offeredOn(CHART, '2026-12-21', kept).ids).toEqual(new Set([id('c001'), id('c002'), id('c003')]));
   });
 });

@@ -1069,8 +1069,8 @@ frequent entry`, drawn as `Add` draws it and over the list, filled with the temp
 Title, memo and lines, an amount left blank still blank. It opens in the User's Entry form
 mode, and in Multi-line mode when the template has more than one line on a Side, whatever
 the User's mode. An Account the template holds that is not active today stays in the
-dialog and in the template, and does not stop the template being saved; the Accounts to
-choose from are those active today. Saving follows the rules for `Add`, with the same
+dialog and in the template, and does not stop the template being saved; the Accounts
+offered to choose from are those active today and the ones the template names. Saving follows the rules for `Add`, with the same
 refusals; the template keeps its place in the list, and may keep its own Description or
 change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog

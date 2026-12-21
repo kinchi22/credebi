@@ -1,4 +1,4 @@
-import { type ChartOutput, type EntryTemplateOutput } from '@repo/contracts';
+import { accountsIn, type ChartOutput, type EntryTemplateOutput } from '@repo/contracts';
 import { prefilledLines, type PrefilledLine } from './title-prefill';
 
 export type StartingTemplate = {
@@ -8,13 +8,14 @@ export type StartingTemplate = {
 };
 
 export function startingTemplate(template: EntryTemplateOutput, chart: ChartOutput): StartingTemplate {
+  const held = new Set(accountsIn(chart).map((account) => account.id));
   return {
     title: template.title,
     memo: template.memo,
     lines: prefilledLines(
       chart,
       template.lines.flatMap((line) =>
-        line.account === null
+        line.account === null || !held.has(line.account)
           ? []
           : [{ side: line.side, account: line.account, amount: line.amount === null ? '' : String(line.amount) }],
       ),

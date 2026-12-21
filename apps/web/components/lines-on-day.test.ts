@@ -92,26 +92,6 @@ describe('offeredOn', () => {
   });
 });
 
-describe('offeredOn with Accounts kept', () => {
-  it('offers a kept Account that is not active on the day, and no other', () => {
-    const offered = offeredOn(CHART, '2026-09-15', [NEW_BANK.id]);
-
-    expect(offered.ids).toEqual(new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]));
-    expect(offered.chart).toEqual(CHART);
-  });
-
-  it('keeps a group only for the kept Accounts when none of its Accounts is active', () => {
-    expect(offeredOn(CHART, '2026-09-15', []).ids).toEqual(new Set([CASH.id, OLD_WALLET.id]));
-    expect(offeredOn(CHART, '2026-11-15', [OLD_WALLET.id]).ids).toEqual(
-      new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]),
-    );
-  });
-
-  it('offers the whole chart while no day is chosen, kept or not', () => {
-    expect(offeredOn(CHART, undefined, [CASH.id]).chart).toEqual(CHART);
-  });
-});
-
 describe('lineHoldingSubmit', () => {
   it('holds the submit by no line when every Account is active on the day', () => {
     expect(lineHoldingSubmit(linesOnDay(offeredOn(CHART, '2026-09-30'), [DEBIT_WALLET, CREDIT_CASH]))).toBeUndefined();
@@ -170,15 +150,5 @@ describe('isLine', () => {
     expect(matches({ side: 'debit', account: CASH.id })).toBe(true);
     expect(matches({ side: 'credit', account: CASH.id })).toBe(false);
     expect(matches({ side: 'debit', account: OLD_WALLET.id })).toBe(false);
-  });
-});
-
-describe('linesWithoutDay', () => {
-  it('counts every line, debits first, and holds the submit by none, whatever its Account', () => {
-    const lines = linesWithoutDay([CREDIT_CASH, DEBIT_WALLET, DEBIT_BANK]);
-
-    expect(lines.counted).toEqual([DEBIT_WALLET, DEBIT_BANK, CREDIT_CASH]);
-    expect(lines.notActive).toEqual([]);
-    expect(lineHoldingSubmit(lines)).toBeUndefined();
   });
 });

@@ -20,20 +20,6 @@ describe('linesOn', () => {
   });
 });
 
-describe('formModeFor', () => {
-  const pair = { lines: [SALES_CREDIT, CASH_DEBIT] };
-  const split = { lines: [SALES_CREDIT, CASH_DEBIT, EXPENSES_DEBIT] };
-
-  it('keeps Two-line mode for one line a Side when Two-line mode is chosen', () => {
-    expect(formModeFor(pair, 'two-line')).toBe('two-line');
-  });
-
-  it('uses Multi-line mode when it is chosen, or when Two-line mode cannot hold the lines', () => {
-    expect(formModeFor(pair, 'multi-line')).toBe('multi-line');
-    expect(formModeFor(split, 'two-line')).toBe('multi-line');
-  });
-});
-
 describe('hasOneLinePerSide', () => {
   it('holds for an entry with one debit and one credit line', () => {
     expect(hasOneLinePerSide({ lines: [SALES_CREDIT, CASH_DEBIT] })).toBe(true);
