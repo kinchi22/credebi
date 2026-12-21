@@ -11,7 +11,7 @@ import {
 import { createDatabase } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '../domain/entry-template';
-import { createPostgresEntryTemplateRepository } from './postgres-entry-template-repository';
+import { createPostgresEntryTemplateRepository, postgresEntryTemplatesOn } from './postgres-entry-template-repository';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 if (databaseUrl === undefined) {
@@ -492,6 +492,38 @@ describe('createPostgresEntryTemplateRepository', () => {
 
     expect(isOk(await repository.move(ADA, { id: idOf(3), before: idOf(2) }))).toBe(true);
     expect(await order()).toEqual(['Snack', 'Dinner', 'Lunch', 'Tea']);
+  });
+
+  it('moves a template whose line has no Account, keeping that line as it is', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    await database.execute(sql`delete from accounts where id = ${ADA_FOOD}`);
+
+    expect(isOk(await repository.move(ADA, { id: idOf(2), before: idOf(1) }))).toBe(true);
+
+    const [first, second] = await listed(ADA);
+    expect([first?.title, second?.title]).toEqual(['Dinner', 'Lunch']);
+    expect(first?.lines.map((line) => line.account)).toEqual([null, ADA_CASH]);
+    expect(second?.lines.map((line) => line.account)).toEqual([null, ADA_CASH]);
+  });
+
+  it('moves inside a transaction someone else opened, and leaves nothing if that transaction is undone', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    const outer = createDatabase(databaseUrl);
+    const moved: boolean[] = [];
+
+    await outer.database
+      .transaction(async (transaction) => {
+        const inside = postgresEntryTemplatesOn(transaction, logger);
+        moved.push(isOk(await inside.move(ADA, { id: idOf(2), before: idOf(1) })));
+        throw new Error('undo');
+      })
+      .catch(() => undefined);
+    await outer.close();
+
+    expect(moved).toEqual([true]);
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Lunch', 'Dinner']);
   });
 
   it('keeps a moved order, lines included, and puts the next added template after it', async () => {
