@@ -12,38 +12,53 @@ const OWN_CONTROLS = 'a, button, input, textarea, select, dialog';
 export type Selection = {
   readonly selected: ReadonlySet<EntryKey>;
   readonly rangeStart: EntryKey | undefined;
+  readonly rangeDeselects: boolean;
 };
 
-export const noSelection: Selection = { selected: new Set(), rangeStart: undefined };
+export const noSelection: Selection = { selected: new Set(), rangeStart: undefined, rangeDeselects: false };
+
+const selectionOf = (selected: ReadonlySet<EntryKey>, rangeStart: EntryKey, rangeDeselects: boolean): Selection =>
+  selected.size === 0 ? noSelection : { selected, rangeStart, rangeDeselects };
 
 export function selectionAmong(selection: Selection, loaded: readonly PostedEntry[]): Selection {
   const loadedIds = new Set(loaded.map((entry) => entry.id));
   const gone = new Set([...selection.selected].filter((id) => !loadedIds.has(id)));
-  return gone.size === 0 ? selection : selectionWithout(selection, gone);
+  const { rangeStart } = selection;
+  const startGone = rangeStart !== undefined && !loadedIds.has(rangeStart);
+  if (gone.size === 0 && !startGone) return selection;
+  const kept = selectionWithout(selection, gone);
+  return startGone ? { ...kept, rangeStart: undefined } : kept;
 }
 
 export function selectionAfterToggle(selection: Selection, id: EntryKey): Selection {
   const selected = new Set(selection.selected);
-  if (selected.delete(id)) return { selected, rangeStart: undefined };
-  return { selected: selected.add(id), rangeStart: id };
+  if (selected.delete(id)) return selectionOf(selected, id, true);
+  return selectionOf(selected.add(id), id, false);
 }
 
 export function selectionAfterRange(selection: Selection, loaded: readonly PostedEntry[], id: EntryKey): Selection {
-  const ends = [selection.rangeStart, id];
+  const { rangeStart } = selection;
+  const startLoaded = loaded.some((entry) => entry.id === rangeStart);
+  if (!startLoaded && selection.rangeDeselects) return selectionOf(new Set([...selection.selected, id]), id, false);
+  const ends = [rangeStart, id];
   const marked = loaded.map((entry) => ends.includes(entry.id));
-  const span = loaded.slice(marked.indexOf(true), marked.lastIndexOf(true) + 1);
-  const selected = new Set([...selection.selected, id, ...span.map((entry) => entry.id)]);
-  return { selected, rangeStart: id };
+  const span = new Set([id, ...loaded.slice(marked.indexOf(true), marked.lastIndexOf(true) + 1).map((entry) => entry.id)]);
+  if (selection.rangeDeselects) {
+    return selectionOf(new Set([...selection.selected].filter((selectedId) => !span.has(selectedId))), id, true);
+  }
+  return selectionOf(new Set([...selection.selected, ...span]), id, false);
 }
 
 export const selectionAfterAll = (selection: Selection, loaded: readonly PostedEntry[]): Selection => ({
+  ...selection,
   selected: new Set(loaded.map((entry) => entry.id)),
-  rangeStart: selection.rangeStart,
 });
 
 export function selectionWithout(selection: Selection, removed: ReadonlySet<EntryKey>): Selection {
   const selected = new Set([...selection.selected].filter((id) => !removed.has(id)));
-  return { selected, rangeStart: [...selected].find((id) => id === selection.rangeStart) };
+  if (selected.size === 0) return noSelection;
+  const keepsStart = selection.rangeDeselects || [...selected].some((id) => id === selection.rangeStart);
+  return { ...selection, selected, rangeStart: keepsStart ? selection.rangeStart : undefined };
 }
 
 export type SpaceKey = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat'>;
