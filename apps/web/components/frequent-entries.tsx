@@ -19,11 +19,18 @@ import {
   type AddEntryTemplateAction,
   type EditEntryTemplateAction,
 } from './entry-template-dialog';
-import { FrequentEntriesContext } from './frequent-entries-context';
+import {
+  FrequentEntriesContext,
+  TemplateFillerContext,
+  type RegisterTemplateFiller,
+  type TemplateFiller,
+} from './frequent-entries-context';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { type OpenableDialog } from './use-modal-dialog';
 
 const POPOVER_WIDTH = 'w-80';
+const TEMPLATE_ROW =
+  'w-full px-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
@@ -40,9 +47,10 @@ type TemplateListProps = {
   readonly onAdd: (opener: HTMLButtonElement) => void;
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
+  readonly onChoose: (template: EntryTemplateOutput) => void;
 };
 
-function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps): ReactNode {
+function TemplateList({ templates, onAdd, onEdit, onDelete, onChoose }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const [managing, setManaging] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -71,35 +79,47 @@ function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps)
           {templates.map((template) => (
             <li
               key={template.id}
-              className={`flex items-center gap-2 px-2 py-2 text-text ${typeClasses['body-dense']}`}
+              className={`flex items-center gap-2 ${typeClasses['body-dense']}`}
             >
-              <span id={titleIdOf(template)} className="min-w-0 grow wrap-anywhere">
-                {template.title}
-              </span>
               {managing ? (
-                <span className="flex shrink-0 items-center gap-2">
-                  <RowIconButton
-                    held={false}
-                    describedBy={titleIdOf(template)}
-                    label={t('edit')}
-                    onPress={(opener) => {
-                      onEdit(template, opener);
-                    }}
-                  >
-                    <PencilIcon />
-                  </RowIconButton>
-                  <RowIconButton
-                    held={false}
-                    describedBy={titleIdOf(template)}
-                    label={t('delete')}
-                    onPress={(opener) => {
-                      onDelete(template, opener);
-                    }}
-                  >
-                    <TrashIcon />
-                  </RowIconButton>
-                </span>
-              ) : null}
+                <>
+                  <span id={titleIdOf(template)} className="min-w-0 grow px-2 py-2 text-text wrap-anywhere">
+                    {template.title}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 pr-2">
+                    <RowIconButton
+                      held={false}
+                      describedBy={titleIdOf(template)}
+                      label={t('edit')}
+                      onPress={(opener) => {
+                        onEdit(template, opener);
+                      }}
+                    >
+                      <PencilIcon />
+                    </RowIconButton>
+                    <RowIconButton
+                      held={false}
+                      describedBy={titleIdOf(template)}
+                      label={t('delete')}
+                      onPress={(opener) => {
+                        onDelete(template, opener);
+                      }}
+                    >
+                      <TrashIcon />
+                    </RowIconButton>
+                  </span>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChoose(template);
+                  }}
+                  className={TEMPLATE_ROW}
+                >
+                  {template.title}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -148,10 +168,17 @@ export function FrequentEntries({
   const deletingDialog = useRef<OpenableDialog>(null);
   const [editing, setEditing] = useState<EntryTemplateOutput>();
   const [deleting, setDeleting] = useState<EntryTemplateOutput>();
+  const filler = useRef<TemplateFiller>(undefined);
+  const [register] = useState<RegisterTemplateFiller>(() => (next: TemplateFiller) => {
+    filler.current = next;
+    return () => {
+      filler.current = undefined;
+    };
+  });
 
   return (
     <FrequentEntriesContext value={surface}>
-      {children}
+      <TemplateFillerContext value={register}>{children}</TemplateFillerContext>
       <div className="contents" onKeyDown={surface.rootProps.onKeyDown}>
         <PickerPanel
           surface={surface}
@@ -162,6 +189,10 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
+              onChoose={(template) => {
+                surface.finish();
+                filler.current?.(template);
+              }}
               onAdd={(opener) => {
                 setEditing(undefined);
                 templateDialog.current?.open(opener);

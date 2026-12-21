@@ -8,6 +8,7 @@ import {
   type DomainErrorCode,
   type EntryFormMode,
   type PostedEntry,
+  type EntryTemplateOutput,
   type OfferedTitle,
 } from '@repo/contracts';
 import { titleMatching } from '@repo/core/entries';
@@ -21,6 +22,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useContext,
   useRef,
   useState,
   type MouseEvent,
@@ -41,7 +43,11 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { fillFromTemplate, type TemplateFill } from './entry-template-fill';
 import { FrequentEntriesButton } from './frequent-entries-button';
+import { TemplateFillerContext } from './frequent-entries-context';
+import { NeedsMultiLineMark } from './needs-multi-line-mark';
+import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
@@ -76,8 +82,11 @@ export type TitleChoice = {
   readonly notice?: ReactNode;
 };
 
+export type FilledByTemplate = Extract<TemplateFill, { readonly outcome: 'filled' }>;
+
 export type EntryFormParts = {
   readonly id: string;
+  readonly filled: FilledByTemplate | undefined;
   readonly day: string | undefined;
   readonly entry: PostedEntry | undefined;
   readonly template: StartingTemplate | undefined;
@@ -94,7 +103,7 @@ export type SubmitButton = (
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void,
 ) => ReactNode;
 
-type EntryFormShellProps = Omit<EntryFormProps, 'chart'> & {
+type EntryFormShellProps = EntryFormProps & {
   readonly mode: EntryFormMode;
   readonly children: (parts: EntryFormParts) => ReactNode;
 };
@@ -331,6 +340,7 @@ function useUntilReset<Value>(
 
 export function EntryFormShell({
   action,
+  chart,
   titles,
   editing,
   templating,
@@ -361,8 +371,13 @@ export function EntryFormShell({
   const [day, setDay] = useUntilReset(resetKey, variant.entryDate);
   const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? variant.template?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
+  const [filling, setFilling] = useUntilReset<
+    { readonly count: number; readonly fill: FilledByTemplate } | undefined
+  >(resetKey, undefined);
+  const [templateNotice, setTemplateNotice] = useUntilReset<string | undefined>(resetKey, undefined);
+  const filled = filling?.fill;
   const { onSaved } = variant;
-  const { settle } = useLeaveGuard();
+  const { settle, ask } = useLeaveGuard();
   useEffect(() => {
     if (state.outcome === 'saved') {
       onSaved(form.current);
@@ -374,6 +389,19 @@ export function EntryFormShell({
   useEffect(() => {
     fresh.current = startingInput(form.current);
   }, [resetKey]);
+  const lastFilled = useRef<FormInput | undefined>(undefined);
+  useEffect(() => {
+    lastFilled.current = filling === undefined ? undefined : inputOf(form.current);
+  }, [filling, resetKey]);
+  useEffect(() => {
+    if (filling === undefined) {
+      return;
+    }
+    const blank = [
+      ...(form.current?.querySelectorAll<HTMLInputElement>(`input[name="${ENTRY_FORM_FIELDS.amount}"]`) ?? []),
+    ].find((amount) => amount.value === '');
+    (blank ?? form.current?.querySelector<HTMLButtonElement>('button[type="submit"]'))?.focus();
+  }, [filling]);
   const filledDay = variant.entryDate ?? '';
 
   const addingEntry = variant.adding;
@@ -389,6 +417,37 @@ export function EntryFormShell({
     [addingEntry, filledDay],
   );
   useUnsavedInput(unsaved);
+  const registerFiller = useContext(TemplateFillerContext);
+  const fillFrom = (template: EntryTemplateOutput): void => {
+    if (pending) {
+      return;
+    }
+    const result = fillFromTemplate(mode, template, chart);
+    if (result.outcome === 'needs-multi-line') {
+      setTemplateNotice(template.title);
+      return;
+    }
+    const apply = (): void => {
+      setTemplateNotice(undefined);
+      setTypedTitle(result.title);
+      setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
+    };
+    if (holdsOwnInput(fresh.current, lastFilled.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate)) {
+      ask(
+        () => (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+        t('discardChanges.replacedByTemplate'),
+        apply,
+      );
+    } else {
+      apply();
+    }
+  };
+  useEffect(() => {
+    if (registerFiller === undefined || !addingEntry) {
+      return undefined;
+    }
+    return registerFiller(fillFrom);
+  });
   const focusedBeforeSaving = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (state.outcome === 'rejected' && document.activeElement === document.body) {
@@ -411,6 +470,7 @@ export function EntryFormShell({
     (choice: TitleChoice) =>
     (chosen: string): void => {
       setTypedTitle(chosen);
+      setTemplateNotice(undefined);
       const offered = titleMatching(titles, chosen);
       if (offered !== undefined) {
         choice.onChoose(offered);
@@ -447,15 +507,19 @@ export function EntryFormShell({
             id={`${id}-entry-title`}
             name={ENTRY_FORM_FIELDS.title}
             label={t('entryForm.entryTitle')}
-            defaultValue={variant.entry?.title ?? variant.template?.title}
+            defaultValue={filled?.title ?? variant.entry?.title ?? variant.template?.title}
             titles={titles.map(({ title }) => title)}
             onChoose={chosenTitle(choice)}
             onType={(title) => {
+              setTemplateNotice(undefined);
               setTypedTitle(title);
               choice.onType?.();
             }}
           />
-          {choice.notice}
+          {templateNotice === undefined ? choice.notice : null}
+          {templateNotice === undefined ? null : (
+            <NeedsMultiLineMark title={templateNotice} forTemplate />
+          )}
         </div>
         <div className={`${DENSE_FIELD} basis-full wide:col-span-full`}>
           <label htmlFor={`${id}-memo`} className={FIELD_LABEL}>{t('entryForm.memo')}</label>
@@ -463,7 +527,7 @@ export function EntryFormShell({
             id={`${id}-memo`}
             name={ENTRY_FORM_FIELDS.memo}
             type="text"
-            defaultValue={variant.entry?.memo ?? variant.template?.memo}
+            defaultValue={filled?.memo ?? variant.entry?.memo ?? variant.template?.memo}
             disabled={pending}
             className={CONTROL}
           />
@@ -502,9 +566,10 @@ export function EntryFormShell({
         <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
         <FormLock value={pending}>
-          <Fragment key={resetKey}>
+          <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
             {children({
               id,
+              filled,
               day,
               entry: variant.entry,
               template: variant.template,

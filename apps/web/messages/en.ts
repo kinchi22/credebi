@@ -602,6 +602,8 @@ export const en = {
     mark: 'Needs Multi-line mode',
     explanation:
       'The last entry with the description {title} has more than one line on a side, so nothing was filled in. Choose a debit and a credit account to write this entry yourself, or change the Entry form mode in <settings>Settings</settings> to fill every line.',
+    templateExplanation:
+      'The frequent entry {title} has more than one line on a side, so nothing was filled in. Change the Entry form mode in <settings>Settings</settings> to fill every line.',
   },
   helpTip: {
     about: 'About {subject}',
@@ -730,6 +732,7 @@ export const en = {
     newGroup: 'You have an unsaved group. If you continue, it will be discarded.',
     newTemplate: 'You have an unsaved frequent entry. If you continue, it will be discarded.',
     template: 'Your changes to this frequent entry have not been saved. If you continue, they will be lost.',
+    replacedByTemplate: 'Filling in a frequent entry replaces what you have typed. If you continue, it will be discarded.',
     several: 'You have unsaved changes on this page. If you continue, they will be discarded.',
     keep: 'Keep editing',
     confirm: 'Discard',
