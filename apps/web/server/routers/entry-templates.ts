@@ -4,6 +4,7 @@ import {
   editEntryTemplateInputSchema,
   entryTemplateSchema,
   entryTemplatesSchema,
+  moveEntryTemplateInputSchema,
   toEntryTemplate,
 } from '@repo/contracts';
 import { toTrpcError } from '../domain-error';
@@ -38,6 +39,15 @@ export const entryTemplatesRouter = router({
         throw toTrpcError(result.error);
       }
       return toEntryTemplate(result.value);
+    }),
+
+  move: sessionProcedure
+    .input(moveEntryTemplateInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const result = await ctx.container.moveEntryTemplate(ctx.auth, input);
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
     }),
 
   delete: sessionProcedure

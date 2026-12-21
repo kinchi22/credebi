@@ -215,6 +215,7 @@ export {
   createDeleteEntryTemplate,
   createEditEntryTemplate,
   createGetEntryTemplates,
+  createMoveEntryTemplate,
   type AddEntryTemplate,
   type AddEntryTemplateDependencies,
   type DeleteEntryTemplate,
@@ -225,4 +226,6 @@ export {
   type EntryTemplateLine,
   type GetEntryTemplates,
   type GetEntryTemplatesDependencies,
+  type MoveEntryTemplate,
+  type MoveEntryTemplateDependencies,
 } from './entry-templates/index';

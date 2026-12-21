@@ -1,14 +1,16 @@
-import { and, asc, count, eq, max } from 'drizzle-orm';
+import { and, asc, count, eq, max, sql } from 'drizzle-orm';
 import {
   domainError,
   err,
   ok,
+  placedInTemplates,
   sideSchema,
   type AccountId,
   type DomainError,
   type EntryTemplateId,
   type Err,
   type Money,
+  type MoveEntryTemplateInput,
   type Result,
   type UserId,
 } from '@repo/contracts';
@@ -54,6 +56,14 @@ function writeFailure(
   }
   return databaseFailure(logger, event, error, 'The frequent entry could not be saved.');
 }
+
+const lockUser = async (transaction: PostgresExecutor, userId: UserId): Promise<void> => {
+  await transaction
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .for('no key update');
+};
 
 const holdsEveryAccount = async (
   transaction: PostgresExecutor,
@@ -146,11 +156,7 @@ export function postgresEntryTemplatesOn(
       let placed: Placed;
       try {
         placed = await database.transaction(async (transaction): Promise<Placed> => {
-          await transaction
-            .select({ id: schema.users.id })
-            .from(schema.users)
-            .where(eq(schema.users.id, userId))
-            .for('no key update');
+          await lockUser(transaction, userId);
           const [held] = await transaction
             .select({ total: count(), last: max(schema.entryTemplates.position) })
             .from(schema.entryTemplates)
@@ -212,6 +218,45 @@ export function postgresEntryTemplatesOn(
       }
       if (found === 'unheld') {
         return unheld();
+      }
+      return found ? ok(undefined) : err(gone());
+    },
+
+    move: async (userId: UserId, input: MoveEntryTemplateInput): Promise<Result<void, DomainError>> => {
+      let found: boolean;
+      try {
+        found = await database.transaction(async (transaction): Promise<boolean> => {
+          await lockUser(transaction, userId);
+          const held = await transaction
+            .select({ id: schema.entryTemplates.id })
+            .from(schema.entryTemplates)
+            .where(eq(schema.entryTemplates.userId, userId))
+            .orderBy(asc(schema.entryTemplates.position), asc(schema.entryTemplates.id));
+          const placed = placedInTemplates(
+            held.map(({ id }) => ({ id: id as EntryTemplateId })),
+            input,
+          );
+          if (placed === undefined) {
+            return false;
+          }
+          const places = sql.join(
+            placed.map(({ id }, position) => sql`(${id}::uuid, ${position}::int)`),
+            sql`, `,
+          );
+          await transaction.execute(
+            sql`update entry_templates set position = placed.position
+                from (values ${places}) as placed(id, position)
+                where entry_templates.id = placed.id`,
+          );
+          return true;
+        });
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.move_failed',
+          error,
+          'The frequent entry could not be moved.',
+        );
       }
       return found ? ok(undefined) : err(gone());
     },

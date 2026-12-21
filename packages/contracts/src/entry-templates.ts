@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountIdSchema, type AccountId } from './accounts';
+import { accountIdSchema, insertedAt, type AccountId } from './accounts';
 import { type Brand } from './brand';
 import { domainError, type DomainError } from './errors';
 import {
@@ -45,6 +45,34 @@ export const deleteEntryTemplateInputSchema = z.object({
 });
 
 export type DeleteEntryTemplateInput = z.infer<typeof deleteEntryTemplateInputSchema>;
+
+export const moveEntryTemplateInputSchema = z.object({
+  id: entryTemplateIdSchema,
+  before: entryTemplateIdSchema.nullable(),
+});
+
+export type MoveEntryTemplateInput = z.infer<typeof moveEntryTemplateInputSchema>;
+
+export function placedInTemplates<Template extends { readonly id: EntryTemplateId }>(
+  templates: readonly Template[],
+  { id, before }: MoveEntryTemplateInput,
+): Template[] | undefined {
+  const taken = templates.find((template) => template.id === id);
+  if (taken === undefined) {
+    return undefined;
+  }
+  if (before === id) {
+    return [...templates];
+  }
+  const rest = templates.filter((template) => template.id !== id);
+  const at = before === null ? rest.length : rest.findIndex((template) => template.id === before);
+  return at < 0 ? undefined : insertedAt(rest, at, taken);
+}
+
+export const movedInTemplates = <Template extends { readonly id: EntryTemplateId }>(
+  templates: readonly Template[],
+  move: MoveEntryTemplateInput,
+): Template[] => placedInTemplates(templates, move) ?? [...templates];
 
 export const entryTemplateLineSchema = z.object({
   account: accountIdSchema.nullable(),

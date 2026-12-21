@@ -8,6 +8,7 @@ const groupNotSaved =
 
 const notMoved =
   '移動できませんでした。勘定科目は同じ勘定区分の中でのみ移動でき、グループを別のグループの中に入れることはできません。';
+const templateNotMoved = '移動を元に戻しました。何も変わっていません。';
 const unmoved = '移動に失敗しました。しばらくしてからもう一度お試しください。';
 const signedOutOfChart = 'ログアウトしています。勘定科目を変更するには、もう一度ログインしてください。';
 
@@ -721,6 +722,35 @@ export const ja = {
     save: '保存',
     pending: '保存中...',
     limitReached: 'よく使う仕訳は最大{limit}件まで保存できます。1件削除してから保存してください。',
+    move: '{name}を移動',
+    moveRefusals: {
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
+      NOT_FOUND: 'よく使う仕訳がもうないため、移動を元に戻しました。ページを再読み込みしてください。',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
+      UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳の順序を変えるには、もう一度ログインしてください。',
+    },
+    drag: {
+      grip: 'ドラッグ可能',
+      instructions:
+        'つまみでスペースキーまたはEnterキーを押すとよく使う仕訳をつかみ、矢印キーで動かし、スペースキーまたはEnterキーで置き、Escapeキーで元に戻します。ポインターでつまみをドラッグすることもできます。フォーカスを別の場所に移しても元に戻ります。',
+      pickedUp: '{name}をつかみました',
+      wouldGo: '{name}は{place}入ります',
+      went: '{name}を{place}移動しました',
+      before: '{sibling}の前に',
+      last: 'リストの最後に',
+      stays: '{name}は元の位置のままです',
+      overNothing: '{name}はドロップできない場所の上にあります',
+      putBack: '{name}を元の位置に戻しました',
+    },
     leftOut:
       '{count, plural, other {勘定科目が削除されたため、#行を入力できませんでした。勘定科目を選んで行を追加し直してください。}}',
     lineHasNoAccount:

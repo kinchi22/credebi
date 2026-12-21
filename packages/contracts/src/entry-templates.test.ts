@@ -5,12 +5,16 @@ import {
   editEntryTemplateInputSchema,
   entryTemplateIdSchema,
   entryTemplateSchema,
+  moveEntryTemplateInputSchema,
+  movedInTemplates,
+  placedInTemplates,
   parseEntryTemplateForm,
   toEntryTemplate,
 } from './entry-templates';
 import { type AccountId } from './accounts';
 import { domainError } from './errors';
 import { err, isErr, isOk } from './result';
+import { type EntryTemplateId } from './entry-templates';
 import { type SubmittedFields } from './entries';
 import { type Money } from './money';
 
@@ -186,5 +190,84 @@ describe('editEntryTemplateInputSchema and deleteEntryTemplateInputSchema', () =
     expect(deleteEntryTemplateInputSchema.safeParse({ id }).success).toBe(true);
     expect(deleteEntryTemplateInputSchema.safeParse({ id: 'nope' }).success).toBe(false);
     expect(deleteEntryTemplateInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('movedInTemplates', () => {
+  const template = (n: number): { readonly id: EntryTemplateId } => ({
+    id: entryTemplateIdSchema.parse(`01920000-0000-7000-8000-00000000000${String(n)}`),
+  });
+  const [A, B, C, D] = [template(1), template(2), template(3), template(4)] as const;
+  const list = [A, B, C, D];
+  const ids = (templates: readonly { id: string }[]): string[] => templates.map(({ id }) => id);
+
+  it('puts a template before another one further up', () => {
+    expect(ids(movedInTemplates(list, { id: D.id, before: B.id }))).toEqual(ids([A, D, B, C]));
+  });
+
+  it('puts a template before another one further down', () => {
+    expect(ids(movedInTemplates(list, { id: A.id, before: D.id }))).toEqual(ids([B, C, A, D]));
+  });
+
+  it('puts a template last when it goes before nothing', () => {
+    expect(ids(movedInTemplates(list, { id: A.id, before: null }))).toEqual(ids([B, C, D, A]));
+  });
+
+  it('puts a template first when it goes before the first one', () => {
+    expect(ids(movedInTemplates(list, { id: C.id, before: A.id }))).toEqual(ids([C, A, B, D]));
+  });
+
+  it('leaves the order alone when a template goes before itself', () => {
+    expect(ids(movedInTemplates(list, { id: B.id, before: B.id }))).toEqual(ids(list));
+  });
+
+  it('leaves the order alone when the template is not in the list', () => {
+    const gone = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000ff');
+    expect(ids(movedInTemplates(list, { id: gone, before: A.id }))).toEqual(ids(list));
+  });
+
+  it('leaves the order alone when the template to go before is not in the list', () => {
+    const gone = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000ff');
+    expect(ids(movedInTemplates(list, { id: A.id, before: gone }))).toEqual(ids(list));
+  });
+
+  it('does not change the list it is given', () => {
+    movedInTemplates(list, { id: D.id, before: A.id });
+    expect(ids(list)).toEqual(ids([A, B, C, D]));
+  });
+});
+
+describe('moveEntryTemplateInputSchema', () => {
+  const id = '01920000-0000-7000-8000-000000000001';
+
+  it('accepts a template and the one it goes before, or none', () => {
+    expect(moveEntryTemplateInputSchema.safeParse({ id, before: id }).success).toBe(true);
+    expect(moveEntryTemplateInputSchema.safeParse({ id, before: null }).success).toBe(true);
+  });
+
+  it('refuses an id that is not a template id', () => {
+    expect(moveEntryTemplateInputSchema.safeParse({ id: 'x', before: null }).success).toBe(false);
+    expect(moveEntryTemplateInputSchema.safeParse({ id, before: 'x' }).success).toBe(false);
+    expect(moveEntryTemplateInputSchema.safeParse({ id }).success).toBe(false);
+  });
+});
+
+describe('placedInTemplates', () => {
+  const [A, B, C] = [1, 2, 3].map((n) => ({
+    id: entryTemplateIdSchema.parse(`01920000-0000-7000-8000-00000000000${String(n)}`),
+  })) as [{ id: EntryTemplateId }, { id: EntryTemplateId }, { id: EntryTemplateId }];
+  const gone = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000ff');
+
+  it('answers the new order of a move that can be made', () => {
+    expect(placedInTemplates([A, B, C], { id: C.id, before: A.id })).toEqual([C, A, B]);
+  });
+
+  it('answers the same order for a template put before itself', () => {
+    expect(placedInTemplates([A, B, C], { id: B.id, before: B.id })).toEqual([A, B, C]);
+  });
+
+  it('answers nothing when the template or the one it goes before is not in the list', () => {
+    expect(placedInTemplates([A, B, C], { id: gone, before: A.id })).toBeUndefined();
+    expect(placedInTemplates([A, B, C], { id: A.id, before: gone })).toBeUndefined();
   });
 });

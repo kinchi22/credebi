@@ -14,6 +14,7 @@ import { type EntryFormProps } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import { type AddEntryTemplateAction, type EditEntryTemplateAction } from './entry-template-dialog';
+import { type MoveEntryTemplateAction } from './entry-template-drag';
 import { FrequentEntries } from './frequent-entries';
 import { EntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
 import { type EntryRowActions } from './entry-list';
@@ -25,10 +26,12 @@ export async function EntriesFormSection({
   addTemplate,
   editTemplate,
   deleteTemplate,
+  moveTemplate,
 }: Pick<EntryFormProps, 'action'> & {
   readonly addTemplate: AddEntryTemplateAction;
   readonly editTemplate: EditEntryTemplateAction;
   readonly deleteTemplate: DeleteEntryTemplateAction;
+  readonly moveTemplate: MoveEntryTemplateAction;
 }): Promise<ReactNode> {
   const [settings, chart, titles, templates] = await withSectionFault('entries.form', () =>
     Promise.all([
@@ -47,6 +50,7 @@ export async function EntriesFormSection({
       addAction={addTemplate}
       editAction={editTemplate}
       deleteAction={deleteTemplate}
+      moveAction={moveTemplate}
     >
       <EntryForm action={action} chart={chart} titles={titles} />
     </FrequentEntries>

@@ -1,4 +1,4 @@
-import { domainError, err, ok, type DomainError, type UserId } from '@repo/contracts';
+import { domainError, err, ok, placedInTemplates, type DomainError, type UserId } from '@repo/contracts';
 import { titleKey } from '../../entries/domain/title-match';
 import { type EntryTemplate } from '../domain/entry-template';
 import { type EntryTemplateRepository } from '../ports/entry-template-repository';
@@ -50,6 +50,14 @@ export function inMemoryEntryTemplates(): InMemoryEntryTemplates {
           userId,
           current.map((other) => (other.id === template.id ? template : other)),
         );
+        return Promise.resolve(ok(undefined));
+      },
+      move: (userId, input) => {
+        const placed = placedInTemplates(held(userId), input);
+        if (placed === undefined) {
+          return Promise.resolve(err(gone()));
+        }
+        lists.set(userId, placed);
         return Promise.resolve(ok(undefined));
       },
       clearAccount: (userId, account) => {
