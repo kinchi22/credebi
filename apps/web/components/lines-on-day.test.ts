@@ -71,6 +71,26 @@ describe('offeredOn', () => {
   });
 });
 
+describe('offeredOn with Accounts kept', () => {
+  it('offers a kept Account that is not active on the day, and no other', () => {
+    const offered = offeredOn(CHART, '2026-09-15', [NEW_BANK.id]);
+
+    expect(offered.ids).toEqual(new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]));
+    expect(offered.chart).toEqual(CHART);
+  });
+
+  it('keeps a group only for the kept Accounts when none of its Accounts is active', () => {
+    expect(offeredOn(CHART, '2026-09-15', []).ids).toEqual(new Set([CASH.id, OLD_WALLET.id]));
+    expect(offeredOn(CHART, '2026-11-15', [OLD_WALLET.id]).ids).toEqual(
+      new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]),
+    );
+  });
+
+  it('offers the whole chart while no day is chosen, kept or not', () => {
+    expect(offeredOn(CHART, undefined, [CASH.id]).chart).toEqual(CHART);
+  });
+});
+
 describe('lineHoldingSubmit', () => {
   it('holds the submit by no line when every Account is active on the day', () => {
     expect(lineHoldingSubmit(linesOnDay(offeredOn(CHART, '2026-09-30'), [DEBIT_WALLET, CREDIT_CASH]))).toBeUndefined();

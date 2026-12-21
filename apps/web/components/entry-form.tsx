@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   ENTRY_FORM_FIELDS,
+  type AccountId,
   type ChartOutput,
   type DomainErrorCode,
   type EntryFormMode,
@@ -79,6 +80,7 @@ export type EntryFormParts = {
   readonly day: string | undefined;
   readonly entry: PostedEntry | undefined;
   readonly template: StartingTemplate | undefined;
+  readonly keptAccounts: readonly AccountId[];
   readonly hasDay: boolean;
   readonly matchedTitle: OfferedTitle | undefined;
   readonly heading: (title: TitleChoice) => ReactNode;
@@ -103,6 +105,8 @@ type ShellState = {
 };
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+const NO_ACCOUNTS: readonly AccountId[] = [];
 
 const NOTHING_TYPED: FormInput = { entries: [], typed: [], chosen: [] };
 
@@ -503,6 +507,7 @@ export function EntryFormShell({
               day,
               entry: variant.entry,
               template: variant.template,
+              keptAccounts: variant.template?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
               hasDay: variant.hasDay,
               matchedTitle,
               heading,

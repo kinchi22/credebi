@@ -253,6 +253,7 @@ function MultiLineFields({
   chart,
   entry,
   template,
+  keptAccounts,
   hasDay,
   matchedTitle,
   heading,
@@ -264,7 +265,7 @@ function MultiLineFields({
   const [picked, setPicked] = useState<readonly ChosenLine[]>(() => linesOf(entry, template));
   const sheet = useAccountSheet();
   const accountTypes = accountTypesIn(chart);
-  const offered = offeredOn(chart, day);
+  const offered = offeredOn(chart, day, keptAccounts);
   const lines = hasDay ? linesOnDay(offered, picked) : linesWithoutDay(picked);
   const hold = useNotActiveHold(day, lines);
 

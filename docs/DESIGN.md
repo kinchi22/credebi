@@ -1062,7 +1062,8 @@ left. The list always opens unmanaged, and closing it discards the managing stat
 
 While managing, each row holds its Title and, at its end, `Edit` and `Delete` drawn as
 the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
-named `Edit` or `Delete`. A row does not fill the form while managing, and shows no
+named `Edit` or `Delete`, each described to assistive technology by the row's Title,
+which shows nothing more on screen. A row does not fill the form while managing, and shows no
 action when the list is not managing. `Edit` opens the template dialog titled `Edit
 frequent entry`, drawn as `Add` draws it and over the list, filled with the template: its
 Title, memo and lines, an amount left blank still blank. It opens in the User's Entry form

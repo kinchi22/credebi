@@ -6,6 +6,7 @@ import { PencilIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -46,6 +47,8 @@ function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps)
   const [managing, setManaging] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const shown = useRef(templates.length);
+  const titleIds = useId();
+  const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
 
   useEffect(() => {
     toggle.current?.focus();
@@ -70,11 +73,14 @@ function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps)
               key={template.id}
               className={`flex items-center gap-2 px-2 py-2 text-text ${typeClasses['body-dense']}`}
             >
-              <span className="min-w-0 grow wrap-anywhere">{template.title}</span>
+              <span id={titleIdOf(template)} className="min-w-0 grow wrap-anywhere">
+                {template.title}
+              </span>
               {managing ? (
                 <span className="flex shrink-0 items-center gap-2">
                   <RowIconButton
                     held={false}
+                    describedBy={titleIdOf(template)}
                     label={t('edit')}
                     onPress={(opener) => {
                       onEdit(template, opener);
@@ -84,6 +90,7 @@ function TemplateList({ templates, onAdd, onEdit, onDelete }: TemplateListProps)
                   </RowIconButton>
                   <RowIconButton
                     held={false}
+                    describedBy={titleIdOf(template)}
                     label={t('delete')}
                     onPress={(opener) => {
                       onDelete(template, opener);

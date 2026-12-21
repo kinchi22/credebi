@@ -110,6 +110,7 @@ function TwoLineFields({
   chart,
   entry,
   template,
+  keptAccounts,
   hasDay,
   matchedTitle,
   heading,
@@ -123,7 +124,7 @@ function TwoLineFields({
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();
   const cuedName = useCuedAccountName();
-  const offered = offeredOn(chart, day);
+  const offered = offeredOn(chart, day, keptAccounts);
   const named = namedLines(picked);
   const lines = hasDay ? linesOnDay(offered, named) : linesWithoutDay(named);
   const hold = useNotActiveHold(day, lines);
