@@ -11,8 +11,6 @@ import { EditEntry, type EditEntryAction } from './edit-entry';
 import { type OpenableDialog } from './use-modal-dialog';
 
 const WRAPPER = 'contents';
-const NO_PLACEMENT = '';
-const ANCHOR_EDGE = 'right';
 
 export type EntryActionsProps = {
   readonly entry: PostedEntry;
@@ -50,8 +48,7 @@ export function EntryActions({
         triggerLabel={t('entryList.actions')}
         triggerClassName={ROW_ICON_BUTTON}
         wrapperClassName={WRAPPER}
-        placement={NO_PLACEMENT}
-        anchorEdge={ANCHOR_EDGE}
+        placement={{ edge: 'right' }}
       >
         <EllipsisIcon />
       </ActionMenu>

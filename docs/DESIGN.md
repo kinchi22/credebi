@@ -687,9 +687,9 @@ its paragraphs in `body`, then, when it has them, a bulleted list in `body`
 indented 24px, then, when it has them, closing paragraphs in `body`. The Language switch, centred below the column, shows only when
 signed out. There is no Sidebar, signed in or not.
 
-### Menu
+### Action menu
 
-The one menu that the Language switch and the Entry row actions share: a bare
+The one menu, the Action menu, that the Language switch and the Entry row actions share: a bare
 button that opens a panel of items, a `surface` fill, a `border` edge and the
 `control` radius, at least 160px wide, with no shadow, at the popovers' `z-10`
 layer. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
@@ -708,16 +708,10 @@ On `/sign-in`, centred below the Agreement notice, which
 follows the Sign in card, on the Legal page when signed out, centred below its column, and
 in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
 pointer: a 16px globe icon, never a flag, 6px before `Language` in the
-page's Language, which is its accessible name. It opens a menu above it,
-except in the dark variant, whose menu opens below it: a
-`surface` fill, a `border` edge and the `control` radius, at least 160px wide,
-with no shadow. The menu lists each Language in itself -- English, 한국어,
-日本語 -- in that order whatever the page's Language, each a row 36px tall in
-`body-sm`, tinted `surface-hover` under the pointer or focus. The current one
-is semibold, with a 16px check in `accent-text` before it; the others keep
-the check's space empty, so the names line up. Opening the menu focuses the
-current Language; the arrow keys, Home and End move between them, Enter or a
-click chooses one, and Escape or a click outside closes it. Choosing writes
+page's Language, which is its accessible name. It opens an Action menu above it,
+except in the dark variant, whose menu opens below it. The menu lists each Language in itself -- English, 한국어,
+日本語 -- in that order whatever the page's Language, each a radio item, the current one
+chosen, and opening it focuses the current Language. Choosing writes
 the browser's Language and renders the page again in it. Its dark variant
 keeps the same button and menu, its text in `text-muted-on-dark`, and under
 the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
@@ -1625,7 +1619,7 @@ does not make the row taller than its text. It sits there at every width, in
 Entries and in Entry search, and is not offered on an Entry while any Entry is
 selected in Entries. The landing page's Entries preview draws the same row.
 
-Pressing it opens the Menu, listing `Edit` and `Delete`, named `Entry actions`,
+Pressing it opens the Action menu, listing `Edit` and `Delete`, named `Entry actions`,
 6px under the button with its right edge on the button's. It is drawn above the
 list outside any clipping, above the button instead when it would pass the
 viewport's foot, and with its left edge on the button's when it would pass the
@@ -2031,6 +2025,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 
 | Term           | Meaning |
 | -------------- | ------- |
+| Action menu    | The panel of items that opens from a bare button and is shared by the Language switch and the Entry row actions, described under `Action menu`. Not the Top bar's `Menu` button. |
 | Mark           | The Credebi symbol alone, the offset split coin, without any lettering. |
 | Wordmark       | The name "Credebi" drawn as outlined glyphs, as the Wordmark paragraph under `Logo` states, with C and d in the accent colour of its tone. |
 | Lockup         | A fixed arrangement of the Mark and the Wordmark: horizontal or stacked. The Mark alone is also a variant of the logo. |

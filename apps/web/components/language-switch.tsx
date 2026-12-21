@@ -46,7 +46,7 @@ export function LanguageSwitch({ action, onDark = false }: LanguageSwitchProps):
       menuLabel={t('label')}
       triggerClassName={`${TRIGGER} ${onDark ? ON_DARK_BUTTON : BARE_ICON_BUTTON}`}
       wrapperClassName={WRAPPER}
-      placement={onDark ? MENU_BELOW : MENU_ABOVE}
+      placement={{ className: onDark ? MENU_BELOW : MENU_ABOVE }}
     >
       <GlobeIcon />
       {t('label')}

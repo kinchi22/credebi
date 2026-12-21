@@ -23,8 +23,7 @@ export type ActionMenuProps<Id extends string> = {
   readonly triggerLabel?: string;
   readonly triggerClassName: string;
   readonly wrapperClassName: string;
-  readonly placement: string;
-  readonly anchorEdge?: AnchorEdge;
+  readonly placement: { readonly className: string } | { readonly edge: AnchorEdge };
   readonly children: ReactNode;
 };
 
@@ -42,7 +41,6 @@ export function ActionMenu<Id extends string>({
   triggerClassName,
   wrapperClassName,
   placement,
-  anchorEdge,
   children,
 }: ActionMenuProps<Id>): ReactNode {
   const [open, setOpen] = useState(false);
@@ -51,7 +49,7 @@ export function ActionMenu<Id extends string>({
   const choices = useRef<(HTMLButtonElement | null)[]>([]);
   const menuId = useId();
   const anchorName = anchorNameOf(menuId);
-  const anchored = anchorEdge !== undefined;
+  const anchored = 'edge' in placement;
 
   const [together] = useState<{ readonly current: Containing }>(() => ({
     current: {
@@ -109,8 +107,8 @@ export function ActionMenu<Id extends string>({
       onClick={(event) => {
         event.stopPropagation();
       }}
-      className={`${PANEL} ${anchored ? ANCHORED_PANEL : placement}`}
-      style={anchorEdge === undefined ? undefined : anchoredBelow(anchorName, anchorEdge, ANCHOR_FALLBACKS)}
+      className={`${PANEL} ${'edge' in placement ? ANCHORED_PANEL : placement.className}`}
+      style={'edge' in placement ? anchoredBelow(anchorName, placement.edge, ANCHOR_FALLBACKS) : undefined}
     >
       {items.map((item, index) => (
         <button
