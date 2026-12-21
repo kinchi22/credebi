@@ -4,6 +4,7 @@
 **Date:** 2026-12-12
 **Amended:** 2026-12-15, PR #1420, user-facing copy may say account deletion, 계정 삭제 or
 アカウントの削除, while the domain term stays User deletion
+**Amended:** 2026-12-21, #1625, the integration test covers every table `schema.ts` declares
 
 ## Problem
 
@@ -29,8 +30,8 @@ User's own and goes with them.
 - Every table that holds a User's data refers to `users`, directly or through
   another such table, with `ON DELETE CASCADE`. A table that does not is a
   defect.
-- An integration test deletes a User who has a row in every such table, and
-  asserts that no table of the schema still holds a row of theirs while another
+- An integration test deletes a User who has a row in every table `schema.ts` declares, and
+  asserts that no table `schema.ts` declares still holds a row of theirs while another
   User's rows remain. A new table outside the cascade fails it.
 - Nothing is kept for a grace period and nothing is restorable, except what a
   database backup holds until its restore window passes, which the Privacy

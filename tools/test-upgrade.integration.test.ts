@@ -44,7 +44,11 @@ describe('pnpm test:upgrade', () => {
     'applies a clean pending migration to books seeded by the base commit',
     () => {
       const clean = path.join(scratch, '9999_clean_column.sql');
-      writeFileSync(clean, 'ALTER TABLE "entries" ADD COLUMN "clean_probe" text;\n');
+      writeFileSync(
+        clean,
+        'CREATE TABLE "clean_probe" ("id" uuid PRIMARY KEY NOT NULL, "user_id" uuid NOT NULL);\n' +
+          'ALTER TABLE "clean_probe" ADD CONSTRAINT "clean_probe_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade;\n',
+      );
 
       const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean);
 
@@ -124,7 +128,7 @@ describe('pnpm test:upgrade', () => {
       const outcome = upgrade('--base', 'HEAD', '--extra-migration', clean, '--extra-migration', FIXTURE);
 
       expect(outcome.status).not.toBe(0);
-      expect(outcome.output).toContain('The head migration 0019_upgrade-not-null-column failed.');
+      expect(outcome.output).toMatch(/The head migration \d{4}_upgrade-not-null-column failed\./);
       expect(outcome.output).toContain('contains null values');
     },
     UPGRADE_TIMEOUT,
