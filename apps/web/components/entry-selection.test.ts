@@ -71,8 +71,15 @@ describe('selectionAmong', () => {
   it('drops a deselected start that is no longer loaded, keeping the rest selected', () => {
     const next = selectionAmong(deselecting('z', 'a', 'b'), loaded);
     expect(listed(next)).toEqual(['a', 'b']);
-    expect(next.rangeStart).toBeUndefined();
-    expect(next.rangeDeselects).toBe(false);
+    expect(listed(selectionAfterRange(next, loaded, key('d')))).toEqual(['a', 'b', 'd']);
+  });
+
+  it('drops a deselected start that Select all selected again and that has left the list', () => {
+    const afterAll = selectionAfterAll(selectionAfterToggle(chosen('a', 'a', 'b', 'c'), key('b')), loaded);
+    const without = loaded.filter((entry) => entry.id !== key('b'));
+    const next = selectionAmong(afterAll, without);
+    expect(listed(next)).toEqual(['a', 'c', 'd', 'e']);
+    expect(listed(selectionAfterRange(next, loaded, key('d')))).toEqual(['a', 'c', 'd', 'e']);
   });
 
   it('gives the state of Clear when nothing selected is loaded any more', () => {
@@ -93,16 +100,14 @@ describe('selectionAfterToggle', () => {
   });
 
   it('removes an id that was selected and starts a range that deselects there', () => {
-    const next = selectionAfterToggle(chosen('b', 'a', 'b'), key('a'));
-    expect(listed(next)).toEqual(['b']);
-    expect(next.rangeStart).toBe(key('a'));
-    expect(next.rangeDeselects).toBe(true);
+    const next = selectionAfterToggle(chosen('b', 'a', 'b', 'c'), key('a'));
+    expect(listed(next)).toEqual(['b', 'c']);
+    expect(listed(selectionAfterRange(next, loaded, key('c')))).toEqual([]);
   });
 
   it('starts a range that selects when an id is added after one that deselects', () => {
     const next = selectionAfterToggle(deselecting('a', 'b'), key('c'));
-    expect(next.rangeStart).toBe(key('c'));
-    expect(next.rangeDeselects).toBe(false);
+    expect(listed(selectionAfterRange(next, loaded, key('e')))).toEqual(['b', 'c', 'd', 'e']);
   });
 
   it('holds nothing and no start when the last id is deselected', () => {
@@ -146,10 +151,9 @@ describe('selectionWithout', () => {
   });
 
   it('keeps a deselected start and its direction when others are removed', () => {
-    const next = selectionWithout(deselecting('a', 'b', 'c'), ids('b'));
-    expect(listed(next)).toEqual(['c']);
-    expect(next.rangeStart).toBe(key('a'));
-    expect(next.rangeDeselects).toBe(true);
+    const next = selectionWithout(deselecting('a', 'b', 'c', 'd'), ids('b'));
+    expect(listed(next)).toEqual(['c', 'd']);
+    expect(listed(selectionAfterRange(next, loaded, key('c')))).toEqual(['d']);
   });
 
   it('gives the state of Clear when every Entry is removed', () => {
@@ -311,9 +315,8 @@ describe('selectionAfterRange', () => {
   });
 
   it('starts the next range that deselects at the end', () => {
-    const next = selectionAfterRange(deselecting('a', 'b', 'e'), loaded, key('c'));
-    expect(next.rangeStart).toBe(key('c'));
-    expect(next.rangeDeselects).toBe(true);
+    const next = selectionAfterRange(deselecting('a', 'b', 'c', 'e'), loaded, key('c'));
+    expect(listed(selectionAfterRange(next, loaded, key('e')))).toEqual([]);
   });
 
   it('gives the state of Clear when a range that deselects leaves nothing', () => {
@@ -323,20 +326,25 @@ describe('selectionAfterRange', () => {
   it('selects the end alone and selects from there when the deselected start is not loaded', () => {
     const next = selectionAfterRange(deselecting('z', 'a'), loaded, key('c'));
     expect(listed(next)).toEqual(['a', 'c']);
-    expect(next.rangeStart).toBe(key('c'));
-    expect(next.rangeDeselects).toBe(false);
+    expect(listed(selectionAfterRange(next, loaded, key('e')))).toEqual(['a', 'c', 'd', 'e']);
   });
 
   it('reaches into Entries loaded after the start was deselected', () => {
-    const next = selectionAfterRange(deselecting('a', 'b', 'c', 'e'), loaded, key('d'));
+    const firstPage = loaded.slice(0, 2);
+    const next = selectionAfterRange(selectionAfterToggle(chosen('a', 'a', 'b', 'e'), key('a')), loaded, key('d'));
     expect(listed(next)).toEqual(['e']);
+    expect(listed(selectionAfterRange(selectionAfterToggle(selectionAfterAll(noSelection, firstPage), key('a')), loaded, key('d')))).toEqual([]);
   });
 
-  it('selects from the end after a range that selected, once a range that deselected is followed by a plain click', () => {
+  it('selects from the end of a plain click that selected an Entry after a range that deselected', () => {
     const afterClick = selectionAfterToggle(deselecting('a', 'b', 'c'), key('d'));
     const next = selectionAfterRange(afterClick, loaded, key('e'));
     expect(listed(next)).toEqual(['b', 'c', 'd', 'e']);
-    expect(next.rangeDeselects).toBe(false);
+  });
+
+  it('selects the next range too after a range that selected', () => {
+    const first = selectionAfterRange(start('b', 'b'), loaded, key('d'));
+    expect(listed(selectionAfterRange(first, loaded, key('a')))).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('starts the next range at the end', () => {

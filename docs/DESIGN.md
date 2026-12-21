@@ -1465,19 +1465,25 @@ names show as plain text.
 
 Holding Shift while clicking an Entry outside its links and buttons, or while
 pressing Space on its Select checkbox, takes every loaded Entry from the range's
-start to that one, both included, above or below, in the order shown. The range
-does as the last plain click or Space did to its Entry: after one that selected
-an Entry it selects the range, adding to the selection, and after one that
-deselected an Entry it deselects the range, an Entry within it that was not
-selected staying so. Entries outside the range keep their state. The next range
-starts at the Entry activated with Shift and does the same, until a plain click
-or Space decides anew. A range that leaves nothing selected ends selection mode.
-The start is dropped, and then Shift selects the activated Entry alone and the
-next range starts there and selects, when nothing is selected (after Clear,
-Escape, a delete, or a click or range that emptied the selection), when a start
-that selected leaves the selection or the list, and when a start that
-deselected leaves the list. Select all leaves the start and what the range does
-alone. Shift+click leaves no text highlighted.
+start to that one, both included, above or below, in the order shown. After a
+plain click or Space the start is the Entry it last selected or deselected, and
+the range does as that click or Space did: after one that selected an Entry it
+selects the range, adding to the selection, and after one that deselected an
+Entry it deselects the range, an Entry within it that was not selected staying
+so. Entries outside the range keep their state. The next range starts at the
+Entry activated with Shift and does the same, until a plain click or Space
+decides anew. A range that leaves nothing selected ends selection mode.
+Select all leaves the start and what the range does alone.
+
+Shift selects the activated Entry alone, and the next range starts there and
+selects, when the start is dropped:
+
+- nothing is selected, after Clear, Escape, a delete, or a click or range that
+  emptied the selection;
+- a start that selected leaves the selection or the list;
+- a start that deselected leaves the list.
+
+Shift+click leaves no text highlighted.
 
 The sheet, named `Selection`, floats at the foot of the page, 12px in from the
 edges below `wide` and 24px from the right and the foot, 22rem wide, from

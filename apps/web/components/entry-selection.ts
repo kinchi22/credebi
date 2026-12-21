@@ -24,10 +24,10 @@ export function selectionAmong(selection: Selection, loaded: readonly PostedEntr
   const loadedIds = new Set(loaded.map((entry) => entry.id));
   const gone = new Set([...selection.selected].filter((id) => !loadedIds.has(id)));
   const { rangeStart } = selection;
-  const startGone = rangeStart !== undefined && !loadedIds.has(rangeStart) && !selection.selected.has(rangeStart);
+  const startGone = rangeStart !== undefined && !loadedIds.has(rangeStart);
   if (gone.size === 0 && !startGone) return selection;
   const kept = selectionWithout(selection, gone);
-  return startGone ? { selected: kept.selected, rangeStart: undefined, rangeDeselects: false } : kept;
+  return startGone ? { ...kept, rangeStart: undefined } : kept;
 }
 
 export function selectionAfterToggle(selection: Selection, id: EntryKey): Selection {
