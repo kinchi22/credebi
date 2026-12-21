@@ -1056,6 +1056,26 @@ or past 45% of the viewport's height in the sheet. With no template the list say
 what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
 `Add` and `Save as frequent entry`.
 
+Each row is a button, which fills nothing while the list is managed. Choosing a Title closes the list, as Escape does, and fills the
+entry form: the Description, the memo and every line are replaced, the form's Date
+is kept, and nothing is posted. Focus goes to the first blank amount in the form's
+order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
+credit line, both lines taking the amount that either gives, or none; any other
+template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
+Description, whose explanation is worded for a template and links to `Settings`, and
+typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
+active on the form's Date is filled and marked as the form marks any such line. While
+`Add entry` is pending, choosing a template closes the list and fills nothing.
+
+Input of the User's own, other than the Date, is asked about first, in `Discard
+unsaved changes?` with a message of its own saying that filling in a frequent
+entry replaces what was typed. The list is closed already; `Keep editing` keeps
+everything and returns focus to the button, and `Discard` fills. No question is
+asked when the form is empty or emptied again by hand, holds only a changed Date (an
+Account that stops being active on it included), or holds exactly what a template
+filled. What a template filled counts as unsaved input in the entry form
+when leaving the page.
+
 A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.
@@ -1353,6 +1373,11 @@ one line on a side, so nothing was filled in. Choose a debit and a credit
 account to write this entry yourself, or change the Entry form mode in
 Settings to fill every line.`, its `Settings` linking there. Typing in the
 Description field or choosing another Title clears it.
+
+Choosing a frequent entry that has more than one line on a Side shows the same mark, with
+`The frequent entry <Title> has more than one line on a side, so nothing was filled in.
+Change the Entry form mode in Settings to fill every line.` Typing in the Description
+field or choosing any Title clears it, so two marks never show together.
 
 ### Multi-line totals
 
@@ -1789,7 +1814,8 @@ closes it and goes on to where the User was going, or signs out. `Keep editing`,
 Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
 drawer is closed and focus returns to the menu button. With no unsaved input it
-is not shown. A changed `Add frequent entry` or `Save as frequent entry` dialog counts as unsaved input in
+is not shown. Choosing a frequent entry over input of the User's own asks it too, with the message
+for a template filling the form. A changed `Add frequent entry` or `Save as frequent entry` dialog counts as unsaved input in
 the same way: leaving the page asks with its own message, and with unsaved input
 elsewhere on the page too, one message names unsaved changes in general.
 

@@ -243,6 +243,7 @@ type MultiLineFieldsProps = EntryFormParts & {
 
 function MultiLineFields({
   id,
+  filled,
   day,
   chart,
   entry,
@@ -255,7 +256,9 @@ function MultiLineFields({
   keptAccounts,
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
-  const [picked, setPicked] = useState<readonly ChosenLine[]>(() => linesOf(entry));
+  const [picked, setPicked] = useState<readonly ChosenLine[]>(() =>
+    filled === undefined ? linesOf(entry) : filled.lines,
+  );
   const sheet = useAccountSheet();
   const accountTypes = accountTypesIn(chart);
   const offered = offeredOn(chart, day, keptAccounts);
@@ -370,6 +373,7 @@ export function MultiLineEntryForm({ action, chart, titles, editing, templating 
   return (
     <EntryFormShell
       action={action}
+      chart={chart}
       titles={titles}
       editing={editing}
       templating={templating}
