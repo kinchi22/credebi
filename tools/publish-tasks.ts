@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { runGh } from './gh.ts';
-import { processGh, readStatus, setType, setStatus } from './tracker.ts';
+import { processGh, readStatus, setType, setStatus, type GhDeps } from './tracker.ts';
 
 export type Blocker = string | number;
 
@@ -108,15 +107,15 @@ export function verify(manifest: Manifest, published: readonly Published[], trac
   return problems;
 }
 
-function gh(args: readonly string[]): string {
-  try {
-    return runGh(args, process.env);
-  } catch (error) {
-    throw new Error(`gh ${args.join(' ')}\n${error instanceof Error ? error.message : String(error)}`, { cause: error });
-  }
+function wrapped(deps: GhDeps): (args: readonly string[]) => string {
+  return (args) => {
+    try {
+      return deps.gh(args, deps.env);
+    } catch (error) {
+      throw new Error(`gh ${args.join(' ')}\n${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+  };
 }
-
-const databaseId = (issue: number): string => gh(['api', `repos/{owner}/{repo}/issues/${String(issue)}`, '--jq', '.id']);
 
 const numberIn = (url: string): number => {
   const number = Number(url.slice(url.lastIndexOf('/') + 1));
@@ -124,62 +123,66 @@ const numberIn = (url: string): number => {
   return number;
 };
 
-export const githubTracker: Tracker = {
-  subIssues: (feature) => {
-    const listed = gh([
-      'api',
-      '--paginate',
-      `repos/{owner}/{repo}/issues/${String(feature)}/sub_issues`,
-      '--jq',
-      '.[] | [.number, .title] | @tsv',
-    ]);
-    const map = new Map<string, number>();
-    for (const line of listed.split('\n').filter((l) => l !== '')) {
-      const tab = line.indexOf('\t');
-      map.set(line.slice(tab + 1), Number(line.slice(0, tab)));
-    }
-    return map;
-  },
-  create: (task) =>
-    numberIn(
+export function createGithubTracker(deps: GhDeps): Tracker {
+  const gh = wrapped(deps);
+  const databaseId = (issue: number): string => gh(['api', `repos/{owner}/{repo}/issues/${String(issue)}`, '--jq', '.id']);
+  return {
+    subIssues: (feature) => {
+      const listed = gh([
+        'api',
+        '--paginate',
+        `repos/{owner}/{repo}/issues/${String(feature)}/sub_issues`,
+        '--jq',
+        '.[] | [.number, .title] | @tsv',
+      ]);
+      const map = new Map<string, number>();
+      for (const line of listed.split('\n').filter((l) => l !== '')) {
+        const tab = line.indexOf('\t');
+        map.set(line.slice(tab + 1), Number(line.slice(0, tab)));
+      }
+      return map;
+    },
+    create: (task) =>
+      numberIn(
+        gh([
+          'issue',
+          'create',
+          '--title',
+          task.title,
+          '--body',
+          task.body,
+          ...(task.assignee === undefined ? [] : ['--assignee', task.assignee]),
+        ]),
+      ),
+    setTaskType: (issue) => {
+      setType(issue, 'Task', deps);
+    },
+    addSubIssue: (feature, task) => {
+      gh(['api', '-X', 'POST', `repos/{owner}/{repo}/issues/${String(feature)}/sub_issues`, '-F', `sub_issue_id=${databaseId(task)}`]);
+    },
+    blockers: (task) =>
+      new Set(
+        gh(['api', `repos/{owner}/{repo}/issues/${String(task)}/dependencies/blocked_by`, '--jq', '.[].number'])
+          .split('\n')
+          .filter((l) => l !== '')
+          .map(Number),
+      ),
+    addBlocker: (task, blocker) => {
       gh([
-        'issue',
-        'create',
-        '--title',
-        task.title,
-        '--body',
-        task.body,
-        ...(task.assignee === undefined ? [] : ['--assignee', task.assignee]),
-      ]),
-    ),
-  setTaskType: (issue) => {
-    setType(issue, 'Task', processGh);
-  },
-  addSubIssue: (feature, task) => {
-    gh(['api', '-X', 'POST', `repos/{owner}/{repo}/issues/${String(feature)}/sub_issues`, '-F', `sub_issue_id=${databaseId(task)}`]);
-  },
-  blockers: (task) =>
-    new Set(
-      gh(['api', `repos/{owner}/{repo}/issues/${String(task)}/dependencies/blocked_by`, '--jq', '.[].number'])
-        .split('\n')
-        .filter((l) => l !== '')
-        .map(Number),
-    ),
-  addBlocker: (task, blocker) => {
-    gh([
-      'api',
-      '-X',
-      'POST',
-      `repos/{owner}/{repo}/issues/${String(task)}/dependencies/blocked_by`,
-      '-F',
-      `issue_id=${databaseId(blocker)}`,
-    ]);
-  },
-  status: (issue) => readStatus(issue, processGh),
-  setReady: (issue) => {
-    setStatus(issue, 'Ready', processGh);
-  },
-};
+        'api',
+        '-X',
+        'POST',
+        `repos/{owner}/{repo}/issues/${String(task)}/dependencies/blocked_by`,
+        '-F',
+        `issue_id=${databaseId(blocker)}`,
+      ]);
+    },
+    status: (issue) => readStatus(issue, deps),
+    setReady: (issue) => {
+      setStatus(issue, 'Ready', deps);
+    },
+  };
+}
 
 type ManifestFile = {
   readonly feature: number;
@@ -212,9 +215,10 @@ if (import.meta.main) {
     process.exit(2);
   }
   const manifest = readManifest(file);
+  const tracker = createGithubTracker(processGh);
   let published: readonly Published[];
   try {
-    published = publish(manifest, githubTracker);
+    published = publish(manifest, tracker);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
@@ -225,7 +229,7 @@ if (import.meta.main) {
       `#${String(task.number)} ${task.created ? 'created' : 'kept'}  ${task.title}${blockers === '' ? '' : `  (blocked by ${blockers})`}`,
     );
   }
-  const problems = verify(manifest, published, githubTracker);
+  const problems = verify(manifest, published, tracker);
   if (problems.length > 0) {
     console.error(problems.join('\n'));
     process.exit(1);
