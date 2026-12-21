@@ -390,7 +390,6 @@ describe('the frequent entries of the Scenarios', () => {
       })),
     }));
   };
-  const volume: Volume = { months: 24, accounts: 60, entries: 2000 };
 
   it.each(LANGUAGES)('hold a few templates in %s in Typical and Complex, worded in that Language', (language) => {
     for (const scenario of ['typical', 'complex'] as const) {
@@ -421,9 +420,9 @@ describe('the frequent entries of the Scenarios', () => {
     expect(templates.some((template) => template.lines.length > 2)).toBe(true);
   });
 
-  it('name Accounts of their own books, which are Active on the reference date', () => {
+  it.each(LANGUAGES)('name Accounts of their own books, which are Active on the reference date, in %s', (language) => {
     for (const scenario of ['typical', 'complex'] as const) {
-      const books = booksOf(typical({ scenario, version: SCENARIOS[scenario].version }));
+      const books = booksOf(typical({ scenario, language, version: SCENARIOS[scenario].version }));
       const accounts = byId(books);
       for (const template of books.templates) {
         for (const line of template.lines) {
@@ -434,6 +433,28 @@ describe('the frequent entries of the Scenarios', () => {
     }
   });
 
+  it.each(['typical', 'complex'] as const)('give %s templates the amounts of the latest Entry of the same Accounts and Sides', (scenario) => {
+    const books = booksOf(typical({ scenario, version: SCENARIOS[scenario].version }));
+    const shape = (lines: readonly { readonly account: string | null; readonly side: string }[]): string =>
+      lines.map(({ account, side }) => `${side}:${String(account)}`).join('|');
+    let compared = 0;
+
+    for (const template of books.templates) {
+      if (template.lines.some((line) => line.amount === null)) {
+        continue;
+      }
+      const latest = books.entries
+        .filter((entry) => shape(entry.lines) === shape(template.lines))
+        .toSorted((first, second) => second.entryDate.localeCompare(first.entryDate))[0];
+      expect(latest, template.title).toBeDefined();
+      expect(latest?.lines.map((line) => line.amount), template.title).toEqual(
+        template.lines.map((line) => line.amount),
+      );
+      compared += 1;
+    }
+    expect(compared).toBeGreaterThan(0);
+  });
+
   it('give the same templates for the same parameters and others for another Language', () => {
     expect(held(typical())).toEqual(held(typical()));
     expect(held(typical({ language: 'ko' }))).not.toEqual(held(typical()));
@@ -441,7 +462,7 @@ describe('the frequent entries of the Scenarios', () => {
 
   it('hold none in Empty and Large', () => {
     expect(held(typical({ scenario: 'empty', version: 1 }))).toEqual([]);
-    expect(held(typical({ scenario: 'large', version: 1, volume }))).toEqual([]);
+    expect(held(typical({ scenario: 'large', version: 1, volume: PINNED_LARGE_VOLUME }))).toEqual([]);
   });
 });
 
@@ -456,9 +477,9 @@ describe('the digest of a Scenario', () => {
     },
     typical: {
       4: {
-        en: 'a9c0ecc8d2e36aec1c4bb936bcff9068610f5ffda0addb819bcb8c60e7f25dae',
-        ko: '3e6d570474460bb5bc0ca39bb55ffacd550d247fdc3cafa1b9a479c44779d365',
-        ja: '332686a5e0aa8f382e65e87d2377a98bd0cf56ce03ad14cee2b0d9ec5ad42c14',
+        en: '1b3224068cc453da82cfa53a151a41ac650684c05356c322b8d14914fb232086',
+        ko: 'd949de6498377885f1a9c83d21f61991c8537e021ca55270e118521539792d61',
+        ja: 'b39466611f23ba154cc25e02d07520cd1175530489efbdda44008b3ba5de226a',
       },
     },
     complex: {

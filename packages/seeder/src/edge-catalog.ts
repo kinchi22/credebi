@@ -143,13 +143,16 @@ function incomeLines(expectation: IncomeExpectation): readonly string[] {
   ];
 }
 
-export const describeTemplateLines = (lines: readonly ExpectedTemplateLine[]): string =>
+const describeTemplateLines = (lines: readonly ExpectedTemplateLine[]): string =>
   lines
     .map(
       ({ account, side, amount }) =>
         `${side} ${account === null ? 'no Account' : account.name} ${amount === null ? 'blank' : String(amount)}`,
     )
     .join(', ');
+
+export const describeTemplate = ({ title, memo, lines }: ExpectedTemplate): string =>
+  `${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}: ${describeTemplateLines(lines)}`;
 
 export function describeExpectation(expectation: Expectation): readonly string[] {
   switch (expectation.kind) {
@@ -175,10 +178,7 @@ export function describeExpectation(expectation: Expectation): readonly string[]
     case 'templates':
       return [
         `Frequent entries${expectation.listed === undefined ? '' : `, ${String(expectation.listed)} listed`}${expectation.refusesAnother === true ? ', another refused as over the limit' : ''}`,
-        ...expectation.templates.map(
-          ({ title, memo, lines }) =>
-            `  ${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}: ${describeTemplateLines(lines)}`,
-        ),
+        ...expectation.templates.map((template) => `  ${describeTemplate(template)}`),
       ];
     case 'search': {
       const criteria = [

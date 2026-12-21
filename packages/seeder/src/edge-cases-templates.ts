@@ -1,3 +1,4 @@
+import { ENTRY_TEMPLATE_LIMIT } from '@repo/core/entry-templates';
 import { total, type ExpectedTemplate } from './edge-catalog';
 import { type Book, type TemplateLine } from './edge-book';
 import { type OwnCase, type SharedCase } from './edge-spec';
@@ -107,8 +108,6 @@ export const SEVERAL_LINES_TEMPLATE: SharedCase = {
   },
 };
 
-const LIMIT = 50;
-
 export const ENTRY_TEMPLATE_LIMIT_CASE: OwnCase = {
   id: 'entry-template-limit',
   part: 'entry-template-limit',
@@ -117,12 +116,12 @@ export const ENTRY_TEMPLATE_LIMIT_CASE: OwnCase = {
   build: ({ book, text }) => {
     const wallet = book.account('asset', text('wallet'));
     const spending = book.account('expense', text('spending'));
-    const templates = Array.from({ length: LIMIT }, (_, index) =>
+    const templates = Array.from({ length: ENTRY_TEMPLATE_LIMIT }, (_, index) =>
       listing(book, `${text('tplLimitTitle')} ${String(index + 1).padStart(2, '0')}`, '', [
         { account: spending, side: 'debit', amount: (index + 1) * 10 },
         { account: wallet, side: 'credit', amount: (index + 1) * 10 },
       ]),
     );
-    return [{ kind: 'templates', templates, listed: LIMIT, refusesAnother: true }];
+    return [{ kind: 'templates', templates, listed: ENTRY_TEMPLATE_LIMIT, refusesAnother: true }];
   },
 };

@@ -359,8 +359,8 @@ export function generateTypical({
       {
         ...firstWording(vocabulary.fixed.rent),
         lines: [
-          { account: account.rent, side: 'debit', amount: amount(1150) },
-          { account: account.bankDeposits, side: 'credit', amount: amount(1150) },
+          { account: account.rent, side: 'debit', amount: amount(1200) },
+          { account: account.bankDeposits, side: 'credit', amount: amount(1200) },
         ],
       },
       {

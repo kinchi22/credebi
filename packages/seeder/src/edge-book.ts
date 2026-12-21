@@ -7,6 +7,7 @@ import {
   type Language,
   type Money,
   type Result,
+  type Side,
 } from '@repo/contracts';
 import {
   addedAccount,
@@ -59,7 +60,7 @@ export type Change = {
 
 export type TemplateLine = {
   readonly account: Account;
-  readonly side: 'debit' | 'credit';
+  readonly side: Side;
   readonly amount: number | null;
 };
 
@@ -68,7 +69,7 @@ export type TakenTemplate = {
   readonly memo: string;
   readonly lines: readonly {
     readonly account: Account | null;
-    readonly side: 'debit' | 'credit';
+    readonly side: Side;
     readonly amount: Money | null;
   }[];
 };

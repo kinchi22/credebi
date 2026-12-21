@@ -78,3 +78,27 @@ describe('reversing and correcting in a book', () => {
     expect(() => book.finish()).toThrow('reversed already');
   });
 });
+
+describe('removing an Account from a book', () => {
+  it('refuses an Account that holds an Entry and keeps it in the chart', () => {
+    const { book, wallet, spending } = bookWithAccounts();
+    book.move('2026-03-01', 'Lunch', spending, wallet, 10);
+
+    expect(() => book.remove(spending)).toThrow('holds Entries');
+    expect(book.take().accounts).toContain(spending);
+  });
+
+  it('takes an Account out of the chart and leaves its line in each template without an Account', () => {
+    const { book, wallet, spending } = bookWithAccounts();
+    book.template('Lunch', '', [
+      { account: spending, side: 'debit', amount: 10 },
+      { account: wallet, side: 'credit', amount: 10 },
+    ]);
+
+    book.remove(spending);
+
+    const taken = book.take();
+    expect(taken.accounts).not.toContain(spending);
+    expect(taken.templates[0]?.lines.map((line) => line.account?.name ?? null)).toEqual([null, 'Wallet']);
+  });
+});

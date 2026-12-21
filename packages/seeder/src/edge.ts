@@ -36,7 +36,7 @@ import {
 } from './edge-cases-templates';
 import { LONG_TEXT, MULTILINGUAL_TEXT } from './edge-cases-text';
 import { createBook, resultOf, type Book, type Taken, type TakenTemplate } from './edge-book';
-import { describeTemplateLines, EDGE_PARTS, type Case, type EdgePart, type Expectation } from './edge-catalog';
+import { describeTemplate, EDGE_PARTS, type Case, type ExpectedTemplate, type EdgePart, type Expectation } from './edge-catalog';
 import { type OwnCase, type OwnScope, type SharedCase } from './edge-spec';
 import { seedSubject, type RunParameters } from './scenario';
 import { VOCABULARY } from './vocabulary';
@@ -95,16 +95,15 @@ function describeEntry(entry: Entry): string {
   return `${entry.entryDate} ${JSON.stringify(entry.title)}${reversal}: ${lines}`;
 }
 
-function describeTemplate({ title, memo, lines }: TakenTemplate): string {
-  const text = describeTemplateLines(
-    lines.map(({ account, side, amount }) => ({
-      account,
-      side,
-      amount: amount === null ? null : moneyToMinorUnits(amount),
-    })),
-  );
-  return `${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}: ${text}`;
-}
+const templateOf = ({ title, memo, lines }: TakenTemplate): ExpectedTemplate => ({
+  title,
+  memo,
+  lines: lines.map(({ account, side, amount }) => ({
+    account,
+    side,
+    amount: amount === null ? null : moneyToMinorUnits(amount),
+  })),
+});
 
 function recorded(
   { id, purpose }: { readonly id: string; readonly purpose: string },
@@ -128,7 +127,7 @@ function recorded(
       ]),
     ],
     entries: taken.entries.map(describeEntry),
-    templates: taken.templates.map(describeTemplate),
+    templates: taken.templates.map((template) => describeTemplate(templateOf(template))),
     days: [...new Set(taken.entries.map((entry) => entry.entryDate))].toSorted(),
     expected,
   };
