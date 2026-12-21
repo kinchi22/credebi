@@ -17,6 +17,8 @@ export type TemplateFill =
       readonly title: string;
       readonly memo: string;
       readonly lines: readonly PrefilledLine[];
+      readonly amount: string;
+      readonly leftOut: boolean;
     };
 
 const amountText = (amount: EntryTemplateLineOutput['amount'] | undefined): string =>
@@ -34,16 +36,19 @@ export function fillFromTemplate(
   const names = new Map<AccountId | null, string>(
     accountsIn(chart).map((account) => [account.id, account.name]),
   );
-  const shared = amountText(template.lines.find((line) => line.amount !== null)?.amount);
+  const shared = twoLine ? amountText(template.lines.find((line) => line.amount !== null)?.amount) : '';
+  const lines = draftLinesInOrder(template.lines).flatMap(({ side, account, amount }) => {
+    const accountName = names.get(account);
+    return account === null || accountName === undefined
+      ? []
+      : [{ side, account, accountName, amount: twoLine ? shared : amountText(amount) }];
+  });
   return {
     outcome: 'filled',
     title: template.title,
     memo: template.memo,
-    lines: draftLinesInOrder(template.lines).flatMap(({ side, account, amount }) => {
-      const accountName = names.get(account);
-      return account === null || accountName === undefined
-        ? []
-        : [{ side, account, accountName, amount: twoLine ? shared : amountText(amount) }];
-    }),
+    lines,
+    amount: shared,
+    leftOut: lines.length < template.lines.length,
   };
 }

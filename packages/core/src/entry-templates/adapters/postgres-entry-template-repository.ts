@@ -1,4 +1,4 @@
-import { and, asc, count, eq, max } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -13,6 +13,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
+import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
@@ -23,7 +24,7 @@ export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
   readonly close: () => Promise<void>;
 };
 
-type Placed = 'added' | 'full';
+type Placed = 'added' | 'full' | 'unheld';
 
 const lineRows = (userId: UserId, template: EntryTemplate) =>
   template.lines.map((line, index) => ({
@@ -52,6 +53,32 @@ function writeFailure(
   }
   return databaseFailure(logger, event, error, 'The frequent entry could not be saved.');
 }
+
+const holdsEveryAccount = async (
+  transaction: PostgresExecutor,
+  userId: UserId,
+  template: EntryTemplate,
+): Promise<boolean> => {
+  const named = [
+    ...new Set(template.lines.flatMap((line) => (line.account === null ? [] : [line.account]))),
+  ].toSorted();
+  const held = await transaction
+    .select({ id: schema.accounts.id })
+    .from(schema.accounts)
+    .where(
+      and(
+        inArray(schema.accounts.id, named),
+        eq(schema.accounts.userId, userId),
+        isNull(schema.accounts.removedAt),
+      ),
+    )
+    .orderBy(asc(schema.accounts.id))
+    .for('share');
+  return held.length === named.length;
+};
+
+const unheld = (): Err<DomainError> =>
+  err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
 
 const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
@@ -139,6 +166,9 @@ export function createPostgresEntryTemplateRepository(
           if ((held?.total ?? 0) >= limit) {
             return 'full';
           }
+          if (!(await holdsEveryAccount(transaction, userId, template))) {
+            return 'unheld';
+          }
           await transaction.insert(schema.entryTemplates).values({
             id: template.id,
             userId,
@@ -152,15 +182,18 @@ export function createPostgresEntryTemplateRepository(
       } catch (error) {
         return writeFailure(logger, 'entry_templates.add_failed', error, template);
       }
+      if (placed === 'unheld') {
+        return unheld();
+      }
       return placed === 'full'
         ? err(domainError('LIMIT_REACHED', `At most ${String(limit)} frequent entries can be kept.`))
         : ok(undefined);
     },
 
     replace: async (userId: UserId, template: EntryTemplate): Promise<Result<void, DomainError>> => {
-      let found: boolean;
+      let found: boolean | 'unheld';
       try {
-        found = await database.transaction(async (transaction): Promise<boolean> => {
+        found = await database.transaction(async (transaction): Promise<boolean | 'unheld'> => {
           const [held] = await transaction
             .select({ id: schema.entryTemplates.id })
             .from(schema.entryTemplates)
@@ -168,6 +201,9 @@ export function createPostgresEntryTemplateRepository(
             .for('no key update');
           if (held === undefined) {
             return false;
+          }
+          if (!(await holdsEveryAccount(transaction, userId, template))) {
+            return 'unheld';
           }
           await transaction
             .update(schema.entryTemplates)
@@ -181,6 +217,9 @@ export function createPostgresEntryTemplateRepository(
         });
       } catch (error) {
         return writeFailure(logger, 'entry_templates.replace_failed', error, template);
+      }
+      if (found === 'unheld') {
+        return unheld();
       }
       return found ? ok(undefined) : err(gone());
     },

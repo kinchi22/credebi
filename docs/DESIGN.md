@@ -1064,7 +1064,12 @@ credit line, both lines taking the amount that either gives, or none; any other
 template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
 Description, whose explanation is worded for a template and links to `Settings`, and
 typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
-active on the form's Date is filled and marked as the form marks any such line. While
+active on the form's Date is filled and marked as the form marks any such line. A template line
+whose Account was removed has none: in Two-line mode its Side is left to choose and the amount is
+still filled; in Multi-line mode the line is left out, and under the Description field a notice in
+`body-dense` and `warning`, `A line was left out because its account was removed. Choose an
+account to add it back.`, says so. Typing in the Description field, choosing a Title or choosing
+another template clears it. While
 `Add entry` is pending, choosing a template closes the list and fills nothing.
 
 Input of the User's own, other than the Date, is asked about first, in `Discard
@@ -1090,7 +1095,11 @@ Title, memo and lines, an amount left blank still blank. It opens in the User's 
 mode, and in Multi-line mode when the template has more than one line on a Side, whatever
 the User's mode. An Account the template holds that is not active today stays in the
 dialog and in the template, and does not stop the template being saved; the Accounts
-offered to choose from are those active today and the ones the template names. Saving follows the rules for `Add`, with the same
+offered to choose from are those active today and the ones the template names. A line whose Account was removed has none: Two-line mode leaves its Side to choose,
+Multi-line mode leaves the line out, and under the Description field a notice in `body-dense` and
+`warning`, `A line of this frequent entry has no account because it was removed. Choose an
+account for it before saving.`, says so. The save is refused until every line has an Account,
+so no line is dropped without a word, a blank amount included. Saving follows the rules for `Add`, with the same
 refusals; the template keeps its place in the list, and may keep its own Description or
 change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog

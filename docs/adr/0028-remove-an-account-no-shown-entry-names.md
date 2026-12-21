@@ -36,6 +36,12 @@ ADR-0026 stands. None of this is in force before then.
   keeps its foreign key, and it is marked removed: `accounts.removed_at`, the
   moment of removal. Its Account group and position are cleared, so it sits
   nowhere in the chart. Removal is final; there is no restore.
+- **Entry templates.** A line of an Entry template never counts as use of an
+  Account. Removing an Account, whether its row is deleted or marked removed,
+  clears it from every template line of the User in the same transaction, and
+  each line keeps its place with no Account. A template save locks the Accounts
+  it names and refuses one that is removed, so a save racing the removal cannot
+  leave a template naming a removed Account.
 - **Reads.** The chart read omits removed Accounts, so every place that lists or
   checks Accounts -- Settings, the entry form, Suggested accounts, Entry search
   -- drops them with no rule of its own.

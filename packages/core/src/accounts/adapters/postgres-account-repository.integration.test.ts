@@ -106,6 +106,39 @@ async function storeEntry(
   return id;
 }
 
+async function storeTemplate(
+  userId: UserId,
+  n: number,
+  lines: readonly [Account, Account],
+): Promise<string> {
+  const id = `01920000-0000-7000-8000-${String(n + 5000).padStart(12, '0')}`;
+  await database.execute(
+    sql`insert into entry_templates (id, user_id, title, memo, position)
+        values (${id}, ${userId}, ${`Template ${String(n)}`}, '', ${n})`,
+  );
+  for (const [index, named] of lines.entries()) {
+    await database.execute(
+      sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
+          values (${id}, ${index}, ${userId}, ${index === 0 ? 'debit' : 'credit'}, null, ${named.id})`,
+    );
+  }
+  return id;
+}
+
+async function templateAccounts(): Promise<readonly (string | null)[]> {
+  const rows = await database.execute<{ account_id: string | null }>(
+    sql`select account_id from entry_template_lines order by template_id, line_number`,
+  );
+  return rows.rows.map((row) => row.account_id);
+}
+
+async function templateCount(): Promise<number> {
+  const rows = await database.execute<{ count: number }>(
+    sql`select count(*)::int as count from entry_templates`,
+  );
+  return rows.rows[0]?.count ?? 0;
+}
+
 const MOMENT = new Date('2026-10-14T02:00:00.000Z');
 
 async function storedRemovals(): Promise<{ id: string; removedAt: Date | null }[]> {
@@ -511,6 +544,91 @@ describe('createPostgresAccountRepository', () => {
       { id: float.id, removedAt: MOMENT },
     ]);
     expect(logged).toEqual([]);
+  });
+
+  it('removes an Account that only Entry templates name, clearing it from their lines and keeping each template', async () => {
+    const cash = account(1, 'asset', 0, 'Cash');
+    const wallet = account(2, 'asset', 1, 'Wallet');
+    await store(ADA, cash);
+    await store(ADA, wallet);
+    await storeTemplate(ADA, 1, [wallet, cash]);
+    await storeTemplate(ADA, 2, [cash, wallet]);
+
+    expect(await repository.removeAccount(ADA, wallet.id, MOMENT)).toEqual(ok('deleted'));
+
+    expect(await templateAccounts()).toEqual([null, cash.id, cash.id, null]);
+    expect(await templateCount()).toBe(2);
+    expect(await repository.readChart(ADA)).toEqual(ok(chartOf(cash)));
+  });
+
+  it('clears an Account from template lines when it is marked removed because only a hidden pair names it', async () => {
+    const sales = account(1, 'revenue', 0, 'Sales');
+    const float = account(2, 'asset', 1, 'Float');
+    await store(ADA, sales);
+    await store(ADA, float);
+    const deleted = await storeEntry(ADA, 100, [float, sales]);
+    await storeEntry(ADA, 101, [sales, float], deleted);
+    await storeTemplate(ADA, 1, [float, sales]);
+
+    expect(await repository.removeAccount(ADA, float.id, MOMENT)).toEqual(ok('marked'));
+
+    expect(await templateAccounts()).toEqual([null, sales.id]);
+    expect(await templateCount()).toBe(1);
+  });
+
+  it('refuses the removal and keeps template lines when a shown Entry names the Account too', async () => {
+    const cash = account(1, 'asset', 0, 'Cash');
+    const sales = account(2, 'revenue', 0, 'Sales');
+    await store(ADA, cash);
+    await store(ADA, sales);
+    await storeEntry(ADA, 100, [cash, sales]);
+    await storeTemplate(ADA, 1, [cash, sales]);
+
+    expect(await repository.removeAccount(ADA, cash.id, MOMENT)).toEqual(ok('refused'));
+
+    expect(await templateAccounts()).toEqual([cash.id, sales.id]);
+  });
+
+  it("clears template lines of the removed Account alone and leaves another User's templates", async () => {
+    const cash = account(1, 'asset', 0, 'Cash');
+    const wallet = account(2, 'asset', 1, 'Wallet');
+    const graces = account(3, 'asset', 0, 'Wallet');
+    await store(ADA, cash);
+    await store(ADA, wallet);
+    await store(GRACE, graces);
+    await storeTemplate(GRACE, 1, [graces, graces]);
+    await storeTemplate(ADA, 2, [wallet, cash]);
+
+    await repository.removeAccount(ADA, wallet.id, MOMENT);
+
+    expect(await templateAccounts()).toEqual([graces.id, graces.id, null, cash.id]);
+  });
+
+  it('clears the lines of a template saved while the removal waited on the Account', async () => {
+    const cash = account(1, 'asset', 0, 'Cash');
+    const wallet = account(2, 'asset', 1, 'Wallet');
+    await store(ADA, cash);
+    await store(ADA, wallet);
+    const saver = createDatabase(databaseUrl);
+    let removal: ReturnType<typeof repository.removeAccount> | undefined;
+
+    await saver.database.transaction(async (transaction) => {
+      await transaction.execute(
+        sql`insert into entry_templates (id, user_id, title, memo, position)
+            values ('01920000-0000-7000-8000-000000006001', ${ADA}, 'Racing', '', 0)`,
+      );
+      await transaction.execute(
+        sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
+            values ('01920000-0000-7000-8000-000000006001', 0, ${ADA}, 'debit', null, ${wallet.id}),
+                   ('01920000-0000-7000-8000-000000006001', 1, ${ADA}, 'credit', null, ${cash.id})`,
+      );
+      removal = repository.removeAccount(ADA, wallet.id, MOMENT);
+      await untilWaitingOnLock();
+    });
+    await saver.close();
+
+    expect(await removal).toEqual(ok('deleted'));
+    expect(await templateAccounts()).toEqual([null, cash.id]);
   });
 
   it('marks an Account removed once a Correction moved the only shown Entry naming it to another Account', async () => {

@@ -91,7 +91,7 @@ function TwoLineFields({
     filled === undefined ? choiceOf(chart, entry) : prefilledChoice(chart, filled.lines),
   );
   const [amount, setAmount] = useState(
-    filled !== undefined ? (filled.lines[0]?.amount ?? '') : entry === undefined ? '' : String(entry.total),
+    filled !== undefined ? filled.amount : entry === undefined ? '' : String(entry.total),
   );
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();

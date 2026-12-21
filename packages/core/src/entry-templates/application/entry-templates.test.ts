@@ -13,7 +13,7 @@ import {
 import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
 import { type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
-import { ENTRY_TEMPLATE_LIMIT } from '../domain/entry-template';
+import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '../domain/entry-template';
 import { createAddEntryTemplate } from './add-entry-template';
 import { createDeleteEntryTemplate } from './delete-entry-template';
 import { createEditEntryTemplate } from './edit-entry-template';
@@ -281,6 +281,62 @@ describe('createEditEntryTemplate', () => {
     expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
     expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
     expect(held(ADA_ID)[0]?.title).toBe('Lunch');
+  });
+
+  describe('a template that holds a line with no Account', () => {
+    const gapped = (): EntryTemplate => ({
+      id: idOf(1),
+      title: 'Split',
+      memo: '',
+      lines: [
+        { account: FOOD, side: 'debit', amount: null },
+        { account: null, side: 'debit', amount: null },
+        { account: CASH, side: 'credit', amount: null },
+      ],
+    });
+    const lineOf = (side: 'debit' | 'credit', owner: AccountId) => ({ account: owner, side, amount: null });
+
+    it('refuses an edit that holds fewer lines, so the line with no Account is never dropped silently', async () => {
+      const { edit, templates, held } = setup();
+      await templates.add(ADA_ID, gapped(), ENTRY_TEMPLATE_LIMIT);
+
+      const refused = await edit(ADA, {
+        id: idOf(1),
+        title: 'Split',
+        memo: '',
+        lines: [lineOf('debit', FOOD), lineOf('credit', CASH)],
+      });
+
+      expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+      expect(held(ADA_ID)).toEqual([gapped()]);
+    });
+
+    it('accepts an edit that gives every line an Account', async () => {
+      const { edit, templates, held } = setup();
+      await templates.add(ADA_ID, gapped(), ENTRY_TEMPLATE_LIMIT);
+
+      const edited = await edit(ADA, {
+        id: idOf(1),
+        title: 'Split',
+        memo: '',
+        lines: [lineOf('debit', FOOD), lineOf('debit', CASH), lineOf('credit', CASH)],
+      });
+
+      expect(isOk(edited)).toBe(true);
+      expect(held(ADA_ID)[0]?.lines.every((line) => line.account !== null)).toBe(true);
+    });
+
+    it('still lets a template with an Account on every line lose a line', async () => {
+      const { add, edit } = setup();
+      await add(ADA, {
+        ...draft('Lunch'),
+        lines: [...draft('Lunch').lines, lineOf('debit', CASH), lineOf('credit', FOOD)],
+      });
+
+      const edited = await edit(ADA, { ...draft('Lunch'), id: idOf(1) });
+
+      expect(isOk(edited)).toBe(true);
+    });
   });
 
   it('saves a line naming an Account that has ended, as the chart still holds it', async () => {

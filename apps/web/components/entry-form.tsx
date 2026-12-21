@@ -373,6 +373,7 @@ export function EntryFormShell({
     { readonly count: number; readonly fill: FilledByTemplate } | undefined
   >(resetKey, undefined);
   const [templateNotice, setTemplateNotice] = useUntilReset<string | undefined>(resetKey, undefined);
+  const [lineLeftOut, setLineLeftOut] = useUntilReset(resetKey, false);
   const filled = filling?.fill ?? variant.template;
   const { onSaved } = variant;
   const { settle, ask } = useLeaveGuard();
@@ -423,10 +424,12 @@ export function EntryFormShell({
     const result = fillFromTemplate(mode, template, chart);
     if (result.outcome === 'needs-multi-line') {
       setTemplateNotice(template.title);
+      setLineLeftOut(false);
       return;
     }
     const apply = (): void => {
       setTemplateNotice(undefined);
+      setLineLeftOut(mode === 'multi-line' && result.leftOut);
       setTypedTitle(result.title);
       setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
     };
@@ -469,6 +472,7 @@ export function EntryFormShell({
     (chosen: string): void => {
       setTypedTitle(chosen);
       setTemplateNotice(undefined);
+      setLineLeftOut(false);
       const offered = titleMatching(titles, chosen);
       if (offered !== undefined) {
         choice.onChoose(offered);
@@ -510,6 +514,7 @@ export function EntryFormShell({
             onChoose={chosenTitle(choice)}
             onType={(title) => {
               setTemplateNotice(undefined);
+              setLineLeftOut(false);
               setTypedTitle(title);
               choice.onType?.();
             }}
@@ -518,6 +523,14 @@ export function EntryFormShell({
           {templateNotice === undefined ? null : (
             <NeedsMultiLineMark title={templateNotice} forTemplate />
           )}
+          {lineLeftOut ? (
+            <p role="status" className={`${typeClasses['body-dense']} text-warning`}>
+              {t('entryTemplates.leftOut')}
+            </p>
+          ) : null}
+          {variant.template?.leftOut === true ? (
+            <p className={`${typeClasses['body-dense']} text-warning`}>{t('entryTemplates.lineHasNoAccount')}</p>
+          ) : null}
         </div>
         <div className={`${DENSE_FIELD} basis-full wide:col-span-full`}>
           <label htmlFor={`${id}-memo`} className={FIELD_LABEL}>{t('entryForm.memo')}</label>

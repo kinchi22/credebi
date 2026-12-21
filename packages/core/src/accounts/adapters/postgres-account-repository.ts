@@ -305,6 +305,10 @@ export function createPostgresAccountRepository(
           if ((await naming(true)).length > 0) {
             return 'refused';
           }
+          await transaction
+            .update(schema.entryTemplateLines)
+            .set({ accountId: null })
+            .where(and(eq(schema.entryTemplateLines.accountId, id), eq(schema.entryTemplateLines.userId, userId)));
           if ((await naming(false)).length > 0) {
             await transaction
               .update(schema.accounts)

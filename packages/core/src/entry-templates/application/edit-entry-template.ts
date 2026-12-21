@@ -1,4 +1,6 @@
 import {
+  domainError,
+  err,
   type DomainError,
   type EditEntryTemplateInput,
   type Result,
@@ -35,6 +37,18 @@ export function createEditEntryTemplate({
     const template = makeEntryTemplate(input, input.id, accountNames(chart.value.accounts));
     if (!template.ok) {
       return template;
+    }
+    const stored = await templates.list(userId.value);
+    if (!stored.ok) {
+      return stored;
+    }
+    const before = stored.value.find((other) => other.id === input.id);
+    if (
+      before !== undefined &&
+      before.lines.some((line) => line.account === null) &&
+      template.value.lines.length < before.lines.length
+    ) {
+      return err(domainError('INVALID_INPUT', 'Every line of the frequent entry needs an Account.'));
     }
     const replaced = await templates.replace(userId.value, template.value);
     return replaced.ok ? template : replaced;
