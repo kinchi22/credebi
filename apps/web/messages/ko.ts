@@ -738,7 +738,8 @@ export const ko = {
     },
     drag: {
       grip: '끌 수 있음',
-      instructions: '손잡이에서 Space를 누르면 자주 쓰는 거래를 집어 올리고, 화살표 키로 옮기고, Space로 놓고, Escape로 되돌립니다. 포인터로 손잡이를 끌어도 됩니다.',
+      instructions:
+        '손잡이에서 Space나 Enter를 누르면 자주 쓰는 거래를 집어 올리고, 화살표 키로 옮기고, Space나 Enter로 놓고, Escape로 되돌립니다. 포인터로 손잡이를 끌어도 됩니다. 다른 곳으로 포커스를 옮기면 되돌립니다.',
       pickedUp: '{name}을(를) 집었습니다',
       wouldGo: '{name}이(가) {place} 놓입니다',
       went: '{name}을(를) {place} 옮겼습니다',

@@ -27,7 +27,6 @@ export function rowKeyOf(code: string): RowKey | undefined {
       return { kind: 'step', by: -1 };
     case 'Space':
     case 'Enter':
-    case 'Tab':
       return { kind: 'drop' };
     case 'Escape':
       return { kind: 'cancel' };

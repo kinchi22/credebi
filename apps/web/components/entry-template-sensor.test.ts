@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type SensorProps } from '@dnd-kit/core';
 import { RowStepSensor, type RowStepOptions } from './entry-template-sensor';
 
-type Listener = (event: KeyboardEvent) => void;
+type Listener = (event: never) => void;
 
 type Row = {
   readonly getBoundingClientRect: () => { top: number; height: number };
@@ -16,26 +16,29 @@ const row = (top: number, height = 40): Row => ({
   parentElement: null,
 });
 
-const key = (code: string): KeyboardEvent & { prevented: boolean } => {
-  const event = { code, prevented: false, preventDefault: () => (event.prevented = true) };
+const key = (code: string, repeat = false): KeyboardEvent & { prevented: boolean } => {
+  const event = { code, repeat, prevented: false, preventDefault: () => (event.prevented = true) };
   return event as unknown as KeyboardEvent & { prevented: boolean };
 };
 
-let listeners: Listener[];
+let listeners: Map<string, Listener[]>;
 let added: string[];
 let frames: (() => void)[];
 
 beforeEach(() => {
-  listeners = [];
+  listeners = new Map();
   added = [];
   frames = [];
   vi.stubGlobal('document', {
     addEventListener: (name: string, listener: Listener) => {
       added.push(name);
-      listeners.push(listener);
+      listeners.set(name, [...(listeners.get(name) ?? []), listener]);
     },
-    removeEventListener: (_name: string, listener: Listener) => {
-      listeners = listeners.filter((held) => held !== listener);
+    removeEventListener: (name: string, listener: Listener) => {
+      listeners.set(
+        name,
+        (listeners.get(name) ?? []).filter((held) => held !== listener),
+      );
     },
   });
   vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
@@ -44,6 +47,11 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+const heldListeners = (): string[] =>
+  [...listeners.entries()].filter(([, held]) => held.length > 0).map(([name]) => name);
+
+const inner = { grip: true };
 
 function setup({ ready = true, start = 0, orphan = false }: { ready?: boolean; start?: number; orphan?: boolean } = {}) {
   const rows = [row(0, 40), row(40, 20), row(60, 60), row(120, 40)];
@@ -58,6 +66,7 @@ function setup({ ready = true, start = 0, orphan = false }: { ready?: boolean; s
   };
   const context = { current: { active: ready ? {} : null, scrollAdjustedTranslate: ready ? {} : null } };
   const activation = key('Space');
+  const activator = { contains: (target: unknown) => target === inner || target === activator };
   const options: RowStepOptions = {
     onStep: calls.step,
     onAttach: (detach) => {
@@ -66,7 +75,7 @@ function setup({ ready = true, start = 0, orphan = false }: { ready?: boolean; s
   };
   const sensor = new RowStepSensor({
     active: 'a',
-    activeNode: { node: { current: rows[start] } },
+    activeNode: { node: { current: rows[start] }, activatorNode: { current: activator } },
     event: activation,
     context,
     options,
@@ -77,12 +86,15 @@ function setup({ ready = true, start = 0, orphan = false }: { ready?: boolean; s
     onAbort: vi.fn(),
     onPending: vi.fn(),
   } as unknown as SensorProps<RowStepOptions>);
-  const press = (code: string) => {
-    const event = key(code);
-    for (const listener of [...listeners]) listener(event);
+  const fire = (name: string, event: unknown): void => {
+    for (const listener of [...(listeners.get(name) ?? [])]) listener(event as never);
+  };
+  const press = (code: string, repeat = false) => {
+    const event = key(code, repeat);
+    fire('keydown', event);
     return event;
   };
-  return { sensor, rows, calls, context, activation, press };
+  return { sensor, rows, calls, context, activation, press, fire, activator };
 }
 
 describe('RowStepSensor', () => {
@@ -90,15 +102,15 @@ describe('RowStepSensor', () => {
     const { calls } = setup();
 
     expect(calls.start).toHaveBeenCalledWith({ x: 0, y: 0 });
-    expect(added).toEqual(['keydown']);
-    expect(listeners).toHaveLength(1);
+    expect(added).toEqual(['keydown', 'focusin', 'pointerdown', 'visibilitychange']);
+    expect(heldListeners()).toEqual(['keydown', 'focusin', 'pointerdown', 'visibilitychange']);
     expect(calls.detach).toBeTypeOf('function');
   });
 
   it('does not take the key that picked the row up as one of its own', () => {
     const { activation } = setup();
 
-    for (const listener of listeners) listener(activation);
+    for (const listener of listeners.get('keydown') ?? []) listener(activation as never);
 
     expect(activation.prevented).toBe(false);
   });
@@ -163,16 +175,82 @@ describe('RowStepSensor', () => {
     expect(dropped.prevented).toBe(true);
     expect(calls.end).toHaveBeenCalledTimes(1);
     expect(calls.cancel).not.toHaveBeenCalled();
-    expect(listeners).toHaveLength(0);
+    expect(heldListeners()).toEqual([]);
   });
 
-  it('drops on Tab without swallowing it', () => {
+  it('leaves Tab to move focus, which puts the row back', () => {
     const { calls, press } = setup();
 
     const tabbed = press('Tab');
 
     expect(tabbed.prevented).toBe(false);
-    expect(calls.end).toHaveBeenCalledTimes(1);
+    expect(calls.end).not.toHaveBeenCalled();
+    expect(calls.cancel).not.toHaveBeenCalled();
+  });
+
+  it('ignores the repeats of a held Space or Enter, swallowing them', () => {
+    const { calls, press } = setup();
+
+    const repeated = press('Space', true);
+
+    expect(repeated.prevented).toBe(true);
+    expect(calls.end).not.toHaveBeenCalled();
+    expect(calls.cancel).not.toHaveBeenCalled();
+    expect(heldListeners()).toContain('keydown');
+  });
+
+  it('keeps stepping while an arrow is held', () => {
+    const { calls, press } = setup();
+
+    press('ArrowDown', true);
+    press('ArrowDown', true);
+
+    expect(calls.step.mock.calls).toEqual([[1], [2]]);
+  });
+
+  it('puts the row back when focus moves off the grip, and listens to nothing after', () => {
+    const { calls, fire } = setup();
+
+    fire('focusin', { target: {} });
+
+    expect(calls.cancel).toHaveBeenCalledTimes(1);
+    expect(calls.end).not.toHaveBeenCalled();
+    expect(heldListeners()).toEqual([]);
+  });
+
+  it('keeps the row when focus comes to the grip itself', () => {
+    const { calls, fire, activator } = setup();
+
+    fire('focusin', { target: activator });
+
+    expect(calls.cancel).not.toHaveBeenCalled();
+    expect(heldListeners()).toHaveLength(4);
+  });
+
+  it('puts the row back when a pointer presses anywhere but the grip, and listens to nothing after', () => {
+    const { calls, fire } = setup();
+
+    fire('pointerdown', { target: {} });
+
+    expect(calls.cancel).toHaveBeenCalledTimes(1);
+    expect(heldListeners()).toEqual([]);
+  });
+
+  it('keeps the row when a pointer presses the grip or something in it', () => {
+    const { calls, fire } = setup();
+
+    fire('pointerdown', { target: inner });
+
+    expect(calls.cancel).not.toHaveBeenCalled();
+  });
+
+  it('puts the row back when the tab is switched, and listens to nothing after', () => {
+    const { calls, fire } = setup();
+
+    fire('visibilitychange', {});
+
+    expect(calls.cancel).toHaveBeenCalledTimes(1);
+    expect(heldListeners()).toEqual([]);
   });
 
   it('puts back on Escape, swallowing it', () => {
@@ -183,7 +261,7 @@ describe('RowStepSensor', () => {
     expect(escaped.prevented).toBe(true);
     expect(calls.cancel).toHaveBeenCalledTimes(1);
     expect(calls.end).not.toHaveBeenCalled();
-    expect(listeners).toHaveLength(0);
+    expect(heldListeners()).toEqual([]);
   });
 
   it('leaves the next key alone once it has finished', () => {
@@ -253,7 +331,7 @@ describe('RowStepSensor', () => {
 
     calls.detach?.();
 
-    expect(listeners).toHaveLength(0);
+    expect(heldListeners()).toEqual([]);
     expect(press('Space').prevented).toBe(false);
     expect(calls.end).not.toHaveBeenCalled();
   });
@@ -275,8 +353,8 @@ describe('RowStepSensor', () => {
 
 describe('RowStepSensor activation', () => {
   const [activator] = RowStepSensor.activators;
-  const activate = (code: string, target: unknown, on: unknown = target) => {
-    const event = { nativeEvent: { code }, target, prevented: false, preventDefault: () => (event.prevented = true) };
+  const activate = (code: string, target: unknown, on: unknown = target, repeat = false) => {
+    const event = { nativeEvent: { code, repeat }, target, prevented: false, preventDefault: () => (event.prevented = true) };
     const taken = activator?.handler(event, {} as RowStepOptions, { active: { activatorNode: { current: on } } } as never);
     return { taken, prevented: event.prevented };
   };
@@ -291,6 +369,10 @@ describe('RowStepSensor activation', () => {
   it('is not taken by other keys, or by a key pressed elsewhere than on the grip', () => {
     expect(activate('ArrowDown', {})).toEqual({ taken: false, prevented: false });
     expect(activate('Space', {}, {})).toEqual({ taken: false, prevented: false });
+  });
+
+  it('is not taken by the repeats of a held key', () => {
+    expect(activate('Space', {}, undefined, true)).toEqual({ taken: false, prevented: false });
   });
 
   it('is taken when no grip is known', () => {

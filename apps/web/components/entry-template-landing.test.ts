@@ -36,16 +36,16 @@ describe('rowKeyOf', () => {
     expect(rowKeyOf('ArrowUp')).toEqual({ kind: 'step', by: -1 });
   });
 
-  it('drops with Space, Enter and Tab and puts back with Escape', () => {
+  it('drops with Space and Enter and puts back with Escape', () => {
     expect(rowKeyOf('Space')).toEqual({ kind: 'drop' });
     expect(rowKeyOf('Enter')).toEqual({ kind: 'drop' });
-    expect(rowKeyOf('Tab')).toEqual({ kind: 'drop' });
     expect(rowKeyOf('Escape')).toEqual({ kind: 'cancel' });
   });
 
   it('ignores every other key', () => {
     expect(rowKeyOf('ArrowLeft')).toBeUndefined();
     expect(rowKeyOf('KeyA')).toBeUndefined();
+    expect(rowKeyOf('Tab')).toBeUndefined();
   });
 });
 

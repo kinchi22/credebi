@@ -17,6 +17,7 @@ export class RowStepSensor implements SensorInstance {
   autoScrollEnabled = false;
   private readonly rows: readonly Element[];
   private readonly origin: number;
+  private readonly activator: Element | null;
   private index: number;
   private abandoned = false;
 
@@ -25,7 +26,10 @@ export class RowStepSensor implements SensorInstance {
     this.rows = [...(node?.parentElement?.children ?? [])];
     this.index = node === null ? 0 : this.rows.indexOf(node);
     this.origin = node === null ? 0 : centreOf(node);
-    document.addEventListener('keydown', this.handleKeyDown);
+    this.activator = props.activeNode.activatorNode.current;
+    for (const [name, listener] of this.listeners) {
+      document.addEventListener(name, listener);
+    }
     props.options.onAttach(() => {
       this.abandoned = true;
       this.detach();
@@ -43,18 +47,46 @@ export class RowStepSensor implements SensorInstance {
       this.step(key.by);
       return;
     }
-    if (event.code !== 'Tab') {
-      event.preventDefault();
+    event.preventDefault();
+    if (event.repeat) {
+      return;
     }
+    this.finish(key.kind === 'cancel');
+  };
+
+  private readonly handleFocusIn = (event: FocusEvent): void => {
+    if (event.target !== this.activator) {
+      this.finish(true);
+    }
+  };
+
+  private readonly handlePointerDown = (event: PointerEvent): void => {
+    if (this.activator?.contains(event.target as Node | null) !== true) {
+      this.finish(true);
+    }
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    this.finish(true);
+  };
+
+  private readonly listeners: readonly (readonly [string, EventListener])[] = [
+    ['keydown', this.handleKeyDown as EventListener],
+    ['focusin', this.handleFocusIn as EventListener],
+    ['pointerdown', this.handlePointerDown as EventListener],
+    ['visibilitychange', this.handleVisibilityChange],
+  ];
+
+  private finish(cancel: boolean): void {
     this.detach();
     this.whenReady(() => {
-      if (key.kind === 'cancel') {
+      if (cancel) {
         this.props.onCancel();
       } else {
         this.props.onEnd();
       }
     });
-  };
+  }
 
   private step(by: 1 | -1): void {
     const next = steppedRow(this.index, by, this.rows.length);
@@ -83,7 +115,9 @@ export class RowStepSensor implements SensorInstance {
   }
 
   private detach(): void {
-    document.removeEventListener('keydown', this.handleKeyDown);
+    for (const [name, listener] of this.listeners) {
+      document.removeEventListener(name, listener);
+    }
   }
 
   static activators: Activators<RowStepOptions> = [
@@ -94,8 +128,8 @@ export class RowStepSensor implements SensorInstance {
         _options: RowStepOptions,
         { active }: { readonly active: DraggableNode },
       ): boolean => {
-        const { code } = event.nativeEvent;
-        if (code !== 'Space' && code !== 'Enter') {
+        const { code, repeat } = event.nativeEvent;
+        if (repeat || (code !== 'Space' && code !== 'Enter')) {
           return false;
         }
         const activator = active.activatorNode.current;

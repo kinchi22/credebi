@@ -1,14 +1,8 @@
 'use client';
 
-
 import { type DomainErrorCode } from '@repo/contracts';
 import { useOptimistic, useState, useTransition } from 'react';
-
-export type MoveChange =
-  | { readonly outcome: 'saved' }
-  | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
-
-const UNMOVED: MoveChange = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
+import { refusalOf, settledMove, type MoveChange } from './held-move';
 
 export function useHeldMove<Shown, Move>(
   current: Shown,
@@ -33,13 +27,7 @@ export function useHeldMove<Shown, Move>(
       setRefusal(undefined);
       startMove(async () => {
         showMove(input);
-        const change = await save(input).then(
-          (moved) => moved,
-          () => UNMOVED,
-        );
-        if (change.outcome === 'rejected') {
-          setRefusal(change.code);
-        }
+        setRefusal(refusalOf(await settledMove(save, input)));
       });
     },
     clearRefusal: () => {

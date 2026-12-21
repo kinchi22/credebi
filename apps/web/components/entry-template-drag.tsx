@@ -5,7 +5,6 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  pointerWithin,
   useSensor,
   useSensors,
   type Active,
@@ -24,9 +23,10 @@ import {
   type ReactNode,
 } from 'react';
 import { BODY_SM, DragCopy, GripButton, LINE, LINE_AT_END, useDragAnnouncements, useDragRow } from './drag-parts';
+import { withinShownList } from './entry-template-collision';
 import { landingOf } from './entry-template-landing';
 import { RowStepSensor } from './entry-template-sensor';
-import { type MoveChange } from './use-held-move';
+import { type MoveChange } from './held-move';
 
 export type MoveEntryTemplateAction = (move: unknown) => Promise<MoveChange>;
 
@@ -155,6 +155,12 @@ export function TemplateDrag({
     land({ move: landingOf(ids, String(event.active.id), over), over: over !== undefined });
   };
 
+  const keepFocus = (): void => {
+    const focused = document.activeElement;
+    const resting = focused === null || focused === document.body || (moving !== undefined && focused === gripOf(moving));
+    kept.current = byKeyboard.current && resting ? moving : undefined;
+  };
+
   const stop = (): void => {
     onPickUp(false);
     setMoving(undefined);
@@ -166,8 +172,8 @@ export function TemplateDrag({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={pointerWithin}
-      accessibility={{ announcements, screenReaderInstructions: { draggable: t('instructions') } }}
+      collisionDetection={withinShownList}
+      accessibility={{ announcements, restoreFocus: false, screenReaderInstructions: { draggable: t('instructions') } }}
       onDragStart={({ active, activatorEvent }) => {
         landed.current = UNLANDED;
         reset();
@@ -180,16 +186,12 @@ export function TemplateDrag({
       onDragOver={follow}
       onDragCancel={() => {
         landed.current = UNLANDED;
-        if (byKeyboard.current) {
-          kept.current = moving;
-        }
+        keepFocus();
         stop();
       }}
       onDragEnd={(event) => {
         follow(event);
-        if (byKeyboard.current) {
-          kept.current = moving;
-        }
+        keepFocus();
         stop();
         const { move } = landed.current;
         if (move !== undefined) {

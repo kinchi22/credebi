@@ -723,7 +723,8 @@ export const en = {
     },
     drag: {
       grip: 'draggable',
-      instructions: 'Press Space on a grip to pick a frequent entry up, the arrow keys to move it, Space to drop it and Escape to put it back. A grip can also be dragged with a pointer.',
+      instructions:
+        'Press Space or Enter on a grip to pick a frequent entry up, the arrow keys to move it, Space or Enter to drop it and Escape to put it back. A grip can also be dragged with a pointer. Moving focus elsewhere puts it back too.',
       pickedUp: 'Picked up {name}',
       wouldGo: '{name} would go {place}',
       went: '{name} was moved {place}',
