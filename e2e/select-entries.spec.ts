@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { boxOf } from './accounts';
+import { bottom, boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
 import { amountShown, DAY, deleteButton, deleteListed, editButton, listedHeading, type MultiLineEntry } from './entries';
 import {
@@ -55,7 +55,7 @@ import {
 } from './select-entries';
 import { BOOKS_OPEN } from './session';
 import { linkTo, sidebar } from './sidebar';
-import { expectWithinPhone, PHONE, WIDE } from './viewport';
+import { expectWithinPhone, PHONE, scrollToEnd, WIDE } from './viewport';
 
 const REPORT_DAY = '2026-10-01';
 
@@ -404,6 +404,7 @@ for (const surface of SURFACES) {
       await expect(sheet(page)).toHaveCount(0);
       await expect(selectedBoxes(page)).toHaveCount(0);
       await expect(announced(page, /deleted/i)).not.toHaveCount(0);
+      await expect(surface.heading(page)).toBeFocused();
 
       await page.goto('/entries');
       await expect(listedHeading(page, kept)).toHaveCount(1);
@@ -446,6 +447,42 @@ for (const surface of SURFACES) {
       await page.reload();
       await expect(surface.entry(page, first)).toHaveCount(1);
       await expect(surface.entry(page, second)).toHaveCount(1);
+    });
+
+    test('posts nothing, announces the refusal, closes the Selection sheet and focuses the page heading when every selected Entry was deleted in a second page', async ({ page }) => {
+      test.slow();
+      const run = randomUUID();
+      const { first, second, third } = entries3(run);
+      await openWith(page, surface, [
+        twoLineOf(first, 'Food', 'Cash', '1000'),
+        twoLineOf(second, 'Food', 'Cash', '2000'),
+        twoLineOf(third, 'Food', 'Cash', '3000'),
+      ]);
+      for (const heading of [first, second]) await entryMemo(surface.entry(page, heading), heading).click();
+      await expect(countShown(page, 2)).toBeVisible();
+
+      const other = await page.context().newPage();
+      await other.goto('/entries');
+      for (const heading of [first, second]) {
+        await deleteListed(listedHeading(other, heading));
+        await expect(listedHeading(other, heading)).toHaveCount(0);
+      }
+
+      await confirmBulkDelete(page, 2);
+
+      await expect(announced(page, /Nothing was deleted/)).not.toHaveCount(0);
+      await expect(sheet(page)).toHaveCount(0);
+      await expect(selectedBoxes(page)).toHaveCount(0);
+      await expect(surface.heading(page)).toBeFocused();
+      await expect(surface.entry(page, third)).toHaveCount(1);
+
+      await other.reload();
+      await expect(listedHeading(other, third)).toHaveCount(1);
+      await other.close();
+
+      await page.goto(INCOME_STATEMENT_PATH);
+      await showStatement(page, BOOKS_OPEN, '2026-12-31');
+      await expect(amountCell(statementTable(page, 'Totals'), 'Total expenses')).toHaveText('3,000');
     });
 
     test('posts nothing, names the Entry by calendar day and Title and drops it from the selection when a selected Entry was deleted in a second page, and deletes the rest when confirmed again', async ({ page }) => {
@@ -557,11 +594,50 @@ test.describe('selecting Entries on a phone', () => {
       await expect(entry.getByRole('link')).toHaveCount(0);
     });
 
+    test(`scrolls the last Entry of ${surface.name} clear of the Selection sheet with its Accounts open, and expands it by its chevron`, { tag: '@webkit' }, async ({ page }) => {
+      await expectLastEntryClearOfOpenSheet(page, surface);
+    });
+
     test(`selects, deselects and deletes Entries in ${surface.name} by touch with the sheet inside the screen`, { tag: '@webkit' }, async ({ page }) => {
       await selectAndDeleteByTouch(page, surface);
     });
   }
 });
+
+async function expectLastEntryClearOfOpenSheet(page: Page, surface: Surface): Promise<void> {
+  const run = randomUUID();
+  const { first, second } = entries3(run);
+  const filler = Array.from({ length: 8 }, (_, index) =>
+    twoLineOf(headingOf(run, `Filler ${String(index)}`), 'Food', 'Cash', '100'),
+  );
+  const last: MultiLineEntry = { ...headingOf(run, 'Last'), lines: SEVERAL_LINES };
+  await openWith(page, surface, [
+    last,
+    twoLineOf(first, 'Food', 'Cash', '1000'),
+    twoLineOf(second, 'Food', 'Cash', '2000'),
+    ...filler,
+  ]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(surface.shown(page).last()).toContainText(last.memo);
+
+  await entryMemo(surface.entry(page, first), first).tap();
+  await expectSelection(page, [first], [second, last]);
+  await accountsDisclosure(page, 2).tap();
+  await expect(accountsDisclosure(page, 2)).toHaveAttribute('aria-expanded', 'true');
+
+  const entry = surface.entry(page, last);
+  const sheetTop = (await boxOf(sheet(page), 'the Selection sheet')).y;
+  expect(bottom(await boxOf(entry, 'the last Entry')), 'the last Entry starts out behind the sheet').toBeGreaterThan(sheetTop);
+  await scrollToEnd(page);
+
+  const entryBox = await boxOf(entry, 'the last Entry');
+  const sheetBox = await boxOf(sheet(page), 'the Selection sheet');
+  expect(bottom(entryBox), 'the last Entry ends above the Selection sheet').toBeLessThanOrEqual(sheetBox.y);
+
+  await chevron(entry, last).tap();
+  await expect(chevron(entry, last)).toHaveAttribute('aria-expanded', 'true');
+  await page.emulateMedia({ reducedMotion: null });
+}
 
 async function selectAndDeleteByTouch(page: Page, surface: Surface): Promise<void> {
   const run = randomUUID();
