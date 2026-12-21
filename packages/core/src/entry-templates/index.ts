@@ -7,6 +7,18 @@ export type {
   AddEntryTemplateDependencies,
 } from './application/add-entry-template';
 
+export { createEditEntryTemplate } from './application/edit-entry-template';
+export type {
+  EditEntryTemplate,
+  EditEntryTemplateDependencies,
+} from './application/edit-entry-template';
+
+export { createDeleteEntryTemplate } from './application/delete-entry-template';
+export type {
+  DeleteEntryTemplate,
+  DeleteEntryTemplateDependencies,
+} from './application/delete-entry-template';
+
 export { createGetEntryTemplates } from './application/get-entry-templates';
 export type {
   GetEntryTemplates,

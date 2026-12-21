@@ -70,6 +70,9 @@ const unbalanced = '借方と貸方の合計を一致させてください。そ
 const entryNotSavedCheck =
   '仕訳の保存に失敗しました。日付、摘要、メモ、勘定科目、金額を確認してください。';
 
+const templateNotDeleted =
+  'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。';
+
 export const ja = {
   app: {
     name: productName,
@@ -712,6 +715,9 @@ export const ja = {
     saved: 'よく使う仕訳として保存しました。',
     add: '追加',
     addTitle: 'よく使う仕訳を追加',
+    edit: '編集',
+    delete: '削除',
+    editTitle: 'よく使う仕訳を編集',
     save: '保存',
     pending: '保存中...',
     limitReached: 'よく使う仕訳は最大{limit}件まで保存できます。1件削除してから保存してください。',
@@ -742,10 +748,32 @@ export const ja = {
     newAccount: '保存されていない勘定科目があります。このまま進むと、入力内容が失われます。',
     newGroup: '保存されていないグループがあります。このまま進むと、入力内容が失われます。',
     newTemplate: '保存されていないよく使う仕訳があります。このまま進むと、入力内容が失われます。',
+    template: 'このよく使う仕訳への変更は保存されていません。このまま進むと、変更内容が失われます。',
     replacedByTemplate: 'よく使う仕訳を入力すると、入力中の内容が置き換わります。このまま進むと、入力内容が失われます。',
     several: '保存されていない内容がこのページにあります。このまま進むと、入力内容が失われます。',
     keep: '入力を続ける',
     confirm: '破棄',
+  },
+  deleteEntryTemplate: {
+    title: 'よく使う仕訳を削除',
+    confirm: '削除',
+    pending: '削除中...',
+    cancel: 'キャンセル',
+    refusals: {
+      NOT_FOUND: 'このよく使う仕訳はもうありません。ページを再読み込みしてください。',
+      CONFLICT: '今はよく使う仕訳を削除できません。もう一度お試しください。',
+      DEPENDENCY_UNAVAILABLE: '今はよく使う仕訳を削除できません。もう一度お試しください。',
+      UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳を削除するには、もう一度ログインしてください。',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
+    },
   },
   deleteEntry: {
     open: '削除',

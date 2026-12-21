@@ -34,6 +34,18 @@ export const addEntryTemplateInputSchema = z.object({
 
 export type AddEntryTemplateInput = z.infer<typeof addEntryTemplateInputSchema>;
 
+export const editEntryTemplateInputSchema = addEntryTemplateInputSchema.extend({
+  id: entryTemplateIdSchema,
+});
+
+export type EditEntryTemplateInput = z.infer<typeof editEntryTemplateInputSchema>;
+
+export const deleteEntryTemplateInputSchema = z.object({
+  id: entryTemplateIdSchema,
+});
+
+export type DeleteEntryTemplateInput = z.infer<typeof deleteEntryTemplateInputSchema>;
+
 export const entryTemplateLineSchema = z.object({
   account: accountIdSchema.nullable(),
   side: sideSchema,

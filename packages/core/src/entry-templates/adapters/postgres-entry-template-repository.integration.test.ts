@@ -220,15 +220,174 @@ describe('createPostgresEntryTemplateRepository', () => {
     expect((await listed(ADA))[0]?.lines.map((line) => line.account)).toEqual([null, ADA_CASH]);
   });
 
+  it('replaces a template whole in its place, its lines in the order given, a blank amount as none', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(3, 'Snack'), ENTRY_TEMPLATE_LIMIT);
+    const changed: EntryTemplate = {
+      id: idOf(2),
+      title: 'Supper',
+      memo: 'changed',
+      lines: [
+        { account: ADA_CASH, side: 'credit', amount: null },
+        { account: ADA_FOOD, side: 'debit', amount: null },
+        { account: ADA_CASH, side: 'debit', amount: null },
+      ],
+    };
+
+    expect(isOk(await repository.replace(ADA, changed))).toBe(true);
+
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch'), changed, template(3, 'Snack')]);
+  });
+
+  it('lets a template keep its Title or change its case, and refuses another template\'s Title', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isOk(await repository.replace(ADA, template(1, 'Lunch', 5)))).toBe(true);
+    expect(isOk(await repository.replace(ADA, template(1, 'LUNCH', 6)))).toBe(true);
+    const refused = await repository.replace(ADA, template(2, 'lunch'));
+
+    expect(isErr(refused) && refused.error.code).toBe('NAME_TAKEN');
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['LUNCH', 'Dinner']);
+  });
+
+  it('keeps the old lines when a replacement is refused', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    const stolen: EntryTemplate = {
+      ...template(1, 'Lunch'),
+      lines: [
+        { account: GRACE_FOOD, side: 'debit', amount: 1000 as Money },
+        { account: ADA_CASH, side: 'credit', amount: 1000 as Money },
+      ],
+    };
+
+    const foreign = await repository.replace(ADA, stolen);
+    const taken = await repository.replace(ADA, { ...template(1, 'dinner', 9) });
+
+    expect(isErr(foreign) && foreign.error.code).toBe('INVALID_INPUT');
+    expect(isErr(taken) && taken.error.code).toBe('NAME_TAKEN');
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch'), template(2, 'Dinner')]);
+  });
+
+  it('keeps a line whose Account has ended when the template is replaced', async () => {
+    await database.execute(sql`update accounts set active_until = '2026-02-01' where id = ${ADA_FOOD}`);
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    await repository.replace(ADA, template(1, 'Lunch', 42));
+
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch', 42)]);
+  });
+
+  it('answers NOT_FOUND when replacing a template that is gone, or another User\'s, and changes nothing', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const grace: EntryTemplate = {
+      ...template(1, 'Hijacked'),
+      lines: [
+        { account: GRACE_FOOD, side: 'debit', amount: 1000 as Money },
+        { account: GRACE_FOOD, side: 'credit', amount: 1000 as Money },
+      ],
+    };
+
+    const gone = await repository.replace(ADA, template(9, 'Nothing'));
+    const others = await repository.replace(GRACE, grace);
+
+    expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
+    expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+    expect(await listed(GRACE)).toEqual([]);
+  });
+
+  it('leaves one whole template, with no stray lines, when several edits of it arrive at the same moment', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const longer: EntryTemplate = {
+      ...template(1, 'Brunch', 300),
+      lines: [
+        ...template(1, 'Brunch', 300).lines,
+        { account: ADA_FOOD, side: 'debit', amount: 100 as Money },
+        { account: ADA_CASH, side: 'credit', amount: 100 as Money },
+      ],
+    };
+
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, n) =>
+        repository.replace(ADA, n % 2 === 0 ? longer : template(1, 'Lunch', 500)),
+      ),
+    );
+
+    expect(results.every(isOk)).toBe(true);
+    const [stored] = await listed(ADA);
+    expect([longer, template(1, 'Lunch', 500)]).toContainEqual(stored);
+    const rows = await database.execute<{ lines: number }>(
+      sql`select count(*)::int as lines from entry_template_lines`,
+    );
+    expect(rows.rows[0]?.lines).toBe(stored?.lines.length);
+  });
+
+  it('refuses the edit as taken when another save of that Title arrives at the same moment', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+
+    const results = await Promise.all([
+      repository.replace(ADA, template(1, 'Supper')),
+      repository.replace(ADA, template(2, 'supper')),
+      repository.add(ADA, template(3, 'SUPPER'), ENTRY_TEMPLATE_LIMIT),
+    ]);
+
+    expect(results.filter(isOk)).toHaveLength(1);
+    expect(results.filter(isErr).map((result) => result.error.code)).toEqual(['NAME_TAKEN', 'NAME_TAKEN']);
+    const titles = (await listed(ADA)).map(({ title }) => title.toLowerCase());
+    expect(titles.filter((title) => title === 'supper')).toHaveLength(1);
+  });
+
+  it('deletes a template with its lines and leaves the others in order', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(3, 'Snack'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isOk(await repository.remove(ADA, idOf(2)))).toBe(true);
+
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Lunch', 'Snack']);
+    const rows = await database.execute<{ lines: number }>(
+      sql`select count(*)::int as lines from entry_template_lines`,
+    );
+    expect(rows.rows[0]?.lines).toBe(4);
+  });
+
+  it('answers NOT_FOUND when deleting a template that is gone, and never deletes another User\'s', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    const gone = await repository.remove(ADA, idOf(9));
+    const others = await repository.remove(GRACE, idOf(1));
+
+    expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
+    expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+  });
+
+  it('frees a deleted template\'s Title and a place under the limit', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), 1);
+    await repository.remove(ADA, idOf(1));
+
+    expect(isOk(await repository.add(ADA, template(2, 'lunch'), 1))).toBe(true);
+  });
+
   it('answers a dependency failure and logs it when the database cannot be reached', async () => {
     const read = await dead.list(ADA);
     const added = await dead.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const replaced = await dead.replace(ADA, template(1, 'Lunch'));
+    const removed = await dead.remove(ADA, idOf(1));
 
     expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(isErr(added) && added.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(isErr(replaced) && replaced.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(isErr(removed) && removed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged.map((fields) => fields['event'])).toEqual([
       'entry_templates.read_failed',
       'entry_templates.add_failed',
+      'entry_templates.replace_failed',
+      'entry_templates.remove_failed',
     ]);
   });
 });

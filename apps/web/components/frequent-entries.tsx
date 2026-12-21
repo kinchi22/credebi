@@ -2,15 +2,23 @@
 
 import { useTranslations } from 'next-intl';
 import { type ChartOutput, type EntryFormMode, type EntryTemplateOutput } from '@repo/contracts';
+import { PencilIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { BUTTON } from './control-classes';
-import { EntryTemplateDialog, type AddEntryTemplateAction } from './entry-template-dialog';
+import { RowIconButton } from './row-icon-button';
+import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
+import {
+  EntryTemplateDialog,
+  type AddEntryTemplateAction,
+  type EditEntryTemplateAction,
+} from './entry-template-dialog';
 import {
   FrequentEntriesContext,
   TemplateFillerContext,
@@ -29,23 +37,38 @@ export type FrequentEntriesProps = {
   readonly chart: ChartOutput;
   readonly entryFormMode: EntryFormMode;
   readonly addAction: AddEntryTemplateAction;
+  readonly editAction: EditEntryTemplateAction;
+  readonly deleteAction: DeleteEntryTemplateAction;
   readonly children: ReactNode;
 };
 
 type TemplateListProps = {
   readonly templates: readonly EntryTemplateOutput[];
   readonly onAdd: (opener: HTMLButtonElement) => void;
+  readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
+  readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onChoose: (template: EntryTemplateOutput) => void;
 };
 
-function TemplateList({ templates, onAdd, onChoose }: TemplateListProps): ReactNode {
+function TemplateList({ templates, onAdd, onEdit, onDelete, onChoose }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const [managing, setManaging] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  const shown = useRef(templates.length);
+  const titleIds = useId();
+  const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
 
   useEffect(() => {
     toggle.current?.focus();
   }, []);
+
+  useEffect(() => {
+    const fewer = templates.length < shown.current;
+    shown.current = templates.length;
+    if (fewer && document.activeElement === document.body) {
+      toggle.current?.focus();
+    }
+  }, [templates.length]);
 
   return (
     <div className="flex flex-col gap-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
@@ -54,18 +77,49 @@ function TemplateList({ templates, onAdd, onChoose }: TemplateListProps): ReactN
       ) : (
         <ul className="flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto">
           {templates.map((template) => (
-            <li key={template.id} className={typeClasses['body-dense']}>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!managing) {
+            <li
+              key={template.id}
+              className={`flex items-center gap-2 ${typeClasses['body-dense']}`}
+            >
+              {managing ? (
+                <>
+                  <span id={titleIdOf(template)} className="min-w-0 grow px-2 py-2 text-text wrap-anywhere">
+                    {template.title}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 pr-2">
+                    <RowIconButton
+                      held={false}
+                      describedBy={titleIdOf(template)}
+                      label={t('edit')}
+                      onPress={(opener) => {
+                        onEdit(template, opener);
+                      }}
+                    >
+                      <PencilIcon />
+                    </RowIconButton>
+                    <RowIconButton
+                      held={false}
+                      describedBy={titleIdOf(template)}
+                      label={t('delete')}
+                      onPress={(opener) => {
+                        onDelete(template, opener);
+                      }}
+                    >
+                      <TrashIcon />
+                    </RowIconButton>
+                  </span>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
                     onChoose(template);
-                  }
-                }}
-                className={TEMPLATE_ROW}
-              >
-                {template.title}
-              </button>
+                  }}
+                  className={TEMPLATE_ROW}
+                >
+                  {template.title}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -104,11 +158,16 @@ export function FrequentEntries({
   chart,
   entryFormMode,
   addAction,
+  editAction,
+  deleteAction,
   children,
 }: FrequentEntriesProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const surface = usePickerSurface({ floating: true });
-  const adding = useRef<OpenableDialog>(null);
+  const templateDialog = useRef<OpenableDialog>(null);
+  const deletingDialog = useRef<OpenableDialog>(null);
+  const [editing, setEditing] = useState<EntryTemplateOutput>();
+  const [deleting, setDeleting] = useState<EntryTemplateOutput>();
   const filler = useRef<TemplateFiller>(undefined);
   const [register] = useState<RegisterTemplateFiller>(() => (next: TemplateFiller) => {
     filler.current = next;
@@ -135,18 +194,29 @@ export function FrequentEntries({
                 filler.current?.(template);
               }}
               onAdd={(opener) => {
-                adding.current?.open(opener);
+                setEditing(undefined);
+                templateDialog.current?.open(opener);
+              }}
+              onEdit={(template, opener) => {
+                setEditing(template);
+                templateDialog.current?.open(opener);
+              }}
+              onDelete={(template, opener) => {
+                setDeleting(template);
+                deletingDialog.current?.open(opener);
               }}
             />
           )}
         </PickerPanel>
       </div>
       <EntryTemplateDialog
-        ref={adding}
+        ref={templateDialog}
         chart={chart}
         entryFormMode={entryFormMode}
-        action={addAction}
+        action={editing === undefined ? addAction : editAction.bind(null, editing.id)}
+        template={editing}
       />
+      <DeleteEntryTemplateDialog ref={deletingDialog} template={deleting} action={deleteAction} />
     </FrequentEntriesContext>
   );
 }

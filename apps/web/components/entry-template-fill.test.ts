@@ -1,6 +1,7 @@
 import type { AccountId, ChartOutput, EntryTemplateId, EntryTemplateOutput, Money, Side } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { fillFromTemplate } from './entry-template-fill';
+import { offeredOn } from './lines-on-day';
 
 const id = (tail: string): string => `01920000-0000-7000-8000-${tail.padStart(12, '0')}`;
 
@@ -122,5 +123,18 @@ describe('fillFromTemplate in Multi-line mode', () => {
       template([line('debit', null, 700), line('debit', FOOD, 300), line('credit', CASH, 1000)]),
     );
     expect(result.lines.map((each) => each.accountName)).toEqual(['Food', 'Cash']);
+  });
+});
+
+describe('the Accounts an edited template keeps', () => {
+  it('are offered on today although one of them is not active today', () => {
+    const wallet = { ...account('c004', 'Old wallet'), activeUntil: '2026-01-31' };
+    const chart: ChartOutput = [CASH, wallet].map((each) => ({ kind: 'account', account: each }));
+    const source = template([line('debit', wallet, 5), line('credit', CASH, 5)]);
+    const result = fillFromTemplate('two-line', source, chart);
+    const kept = result.outcome === 'filled' ? result.lines.map((each) => each.account) : [];
+
+    expect(offeredOn(chart, '2026-12-21', []).ids.has(wallet.id)).toBe(false);
+    expect(offeredOn(chart, '2026-12-21', kept).ids).toEqual(new Set([CASH.id, wallet.id]));
   });
 });

@@ -63,6 +63,7 @@ export type EditedEntry = {
 };
 
 export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
+  readonly template?: FilledByTemplate | undefined;
   readonly entry?: PostedEntry | undefined;
 };
 
@@ -204,6 +205,7 @@ type FormVariant = {
   readonly heading: string;
   readonly noValidate: boolean;
   readonly amountsOptional: boolean;
+  readonly template: FilledByTemplate | undefined;
 };
 
 const resetForm = (form: HTMLFormElement | null): void => {
@@ -240,6 +242,7 @@ function variantFor(
       heading: 'flex flex-col gap-3',
       noValidate: true,
       amountsOptional: true,
+      template: templating.template,
     };
   }
   if (editing === undefined) {
@@ -257,6 +260,7 @@ function variantFor(
       heading: ENTRY_FORM_HEADING,
       noValidate: false,
       amountsOptional: false,
+      template: undefined,
     };
   }
   return {
@@ -273,6 +277,7 @@ function variantFor(
     heading: ENTRY_FORM_HEADING,
     noValidate: false,
     amountsOptional: false,
+    template: undefined,
   };
 }
 
@@ -362,13 +367,13 @@ export function EntryFormShell({
 
   const variant = variantFor(t, mode, editing, templating, today, keptDay);
   const [day, setDay] = useUntilReset(resetKey, variant.entryDate);
-  const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
+  const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? variant.template?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
   const [filling, setFilling] = useUntilReset<
     { readonly count: number; readonly fill: FilledByTemplate } | undefined
   >(resetKey, undefined);
   const [templateNotice, setTemplateNotice] = useUntilReset<string | undefined>(resetKey, undefined);
-  const filled = filling?.fill;
+  const filled = filling?.fill ?? variant.template;
   const { onSaved } = variant;
   const { settle, ask } = useLeaveGuard();
   useEffect(() => {
@@ -571,7 +576,7 @@ export function EntryFormShell({
               refusal,
               submitButton,
               amountsOptional: variant.amountsOptional,
-              keptAccounts: templating?.entry?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
+              keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
             })}
           </Fragment>
         </FormLock>

@@ -1056,7 +1056,7 @@ or past 45% of the viewport's height in the sheet. With no template the list say
 what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
 `Add` and `Save as frequent entry`.
 
-Each row is a button, which fills nothing while the list is managed. Choosing a Title closes the list, as Escape does, and fills the
+While the list is not managed each row is a button; managed, its Title is plain text and fills nothing. Choosing a Title closes the list, as Escape does, and fills the
 entry form: the Description, the memo and every line are replaced, the form's Date
 is kept, and nothing is posted. Focus goes to the first blank amount in the form's
 order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
@@ -1079,6 +1079,31 @@ when leaving the page.
 A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.
+
+While managing, each row holds its Title as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
+the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
+named `Edit` or `Delete`, each described to assistive technology by the row's Title,
+which shows nothing more on screen. A row does not fill the form while managing, and shows no
+action when the list is not managing. `Edit` opens the template dialog titled `Edit
+frequent entry`, drawn as `Add` draws it and over the list, filled with the template: its
+Title, memo and lines, an amount left blank still blank. It opens in the User's Entry form
+mode, and in Multi-line mode when the template has more than one line on a Side, whatever
+the User's mode. An Account the template holds that is not active today stays in the
+dialog and in the template, and does not stop the template being saved; the Accounts
+offered to choose from are those active today and the ones the template names. Saving follows the rules for `Add`, with the same
+refusals; the template keeps its place in the list, and may keep its own Description or
+change only its case. A template that is gone answers `This frequent entry is no longer
+here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
+with changes opens `Discard unsaved changes?` with the message for changes to a frequent
+entry; unchanged, it closes at once. Either way focus returns to the row's `Edit`, and
+the list stays in managing mode.
+
+`Delete` opens the Confirmation dialog titled `Delete frequent entry`, naming the
+template in semibold, with `Cancel` focused and `Delete` as a danger button reading
+`Deleting...` while it runs. A refusal shows in the dialog as the Accounts' do, a
+template that is gone included, and the template stays listed. A deleted template leaves
+the list, which stays in managing mode, and focus returns to `Done` when the row it
+came from has gone. Editing or deleting a template changes no Entry.
 
 `Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
 list, which stays open behind it: a press inside the dialog does not dismiss the list.
@@ -1733,6 +1758,8 @@ Regular in `text-muted`, and total in `figure`, as its row shows them.
 It is also `Delete account` and `Delete group`, opened by a row's `Delete`
 in the Accounts section, with the Account type in `text-muted` below the
 title and the Account's or group's name, semibold, as the thing.
+It is also `Delete frequent entry`, opened by a managing row's `Delete`
+in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's
 `Revoke <client name>` in the
 Connections section, whose thing is the MCP client's name, semibold, over
@@ -1800,7 +1827,7 @@ saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry`, the `Add frequent entry` or `Save as frequent entry` dialog or an Account dialog, whose thing is a message saying that
+`Edit entry`, the `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
 the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
@@ -1815,9 +1842,12 @@ Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
 drawer is closed and focus returns to the menu button. With no unsaved input it
 is not shown. Choosing a frequent entry over input of the User's own asks it too, with the message
-for a template filling the form. A changed `Add frequent entry` or `Save as frequent entry` dialog counts as unsaved input in
-the same way: leaving the page asks with its own message, and with unsaved input
-elsewhere on the page too, one message names unsaved changes in general.
+for a template filling the form. A changed `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog counts as unsaved input in
+the same way: leaving the page asks with a message of its own, `You have an unsaved
+frequent entry. If you continue, it will be discarded.` for the new one and `Your
+changes to this frequent entry have not been saved. If you continue, they will be
+lost.` for the edit, and with unsaved input elsewhere on the page too, one message
+names unsaved changes in general.
 
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it
@@ -1852,7 +1882,7 @@ question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or an
-open `Add frequent entry` or `Save as frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
+open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.

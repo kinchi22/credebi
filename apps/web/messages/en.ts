@@ -52,6 +52,9 @@ function deleteRefusals(node: 'account' | 'group', inUse: string) {
   } as const;
 }
 
+const templateNotDeleted =
+  'This frequent entry could not be deleted. Reload the page and try again.';
+
 export const en = {
   app: {
     name: productName,
@@ -695,6 +698,9 @@ export const en = {
     saved: 'Saved as a frequent entry.',
     add: 'Add',
     addTitle: 'Add frequent entry',
+    edit: 'Edit',
+    delete: 'Delete',
+    editTitle: 'Edit frequent entry',
     save: 'Save',
     pending: 'Saving...',
     limitReached: 'You can keep at most {limit} frequent entries. Delete one to save another.',
@@ -725,10 +731,32 @@ export const en = {
     newAccount: 'You have an unsaved account. If you continue, it will be discarded.',
     newGroup: 'You have an unsaved group. If you continue, it will be discarded.',
     newTemplate: 'You have an unsaved frequent entry. If you continue, it will be discarded.',
+    template: 'Your changes to this frequent entry have not been saved. If you continue, they will be lost.',
     replacedByTemplate: 'Filling in a frequent entry replaces what you have typed. If you continue, it will be discarded.',
     several: 'You have unsaved changes on this page. If you continue, they will be discarded.',
     keep: 'Keep editing',
     confirm: 'Discard',
+  },
+  deleteEntryTemplate: {
+    title: 'Delete frequent entry',
+    confirm: 'Delete',
+    pending: 'Deleting...',
+    cancel: 'Cancel',
+    refusals: {
+      NOT_FOUND: 'This frequent entry is no longer here. Reload the page.',
+      CONFLICT: 'The frequent entry could not be deleted just now. Try again.',
+      DEPENDENCY_UNAVAILABLE: 'The frequent entry could not be deleted just now. Try again.',
+      UNAUTHENTICATED: 'You are signed out. Sign in again to delete a frequent entry.',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
+    },
   },
   deleteEntry: {
     open: 'Delete',

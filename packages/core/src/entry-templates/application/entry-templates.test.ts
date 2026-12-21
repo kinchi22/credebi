@@ -15,6 +15,8 @@ import { type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
 import { ENTRY_TEMPLATE_LIMIT } from '../domain/entry-template';
 import { createAddEntryTemplate } from './add-entry-template';
+import { createDeleteEntryTemplate } from './delete-entry-template';
+import { createEditEntryTemplate } from './edit-entry-template';
 import { createGetEntryTemplates } from './get-entry-templates';
 import { inMemoryEntryTemplates } from './in-memory-entry-templates';
 
@@ -56,10 +58,17 @@ function setup() {
     `01920000-0000-7000-8000-${String(++issued).padStart(12, '0')}` as EntryTemplateId;
   return {
     add: createAddEntryTemplate({ templates, accounts, newEntryTemplateId }),
+    edit: createEditEntryTemplate({ templates, accounts }),
+    remove: createDeleteEntryTemplate({ templates }),
     list: createGetEntryTemplates({ templates }),
     held,
+    hold,
+    templates,
   };
 }
+
+const idOf = (n: number): EntryTemplateId =>
+  `01920000-0000-7000-8000-${String(n).padStart(12, '0')}` as EntryTemplateId;
 
 describe('createAddEntryTemplate', () => {
   it('adds a template last in the User\'s list, each with its own id', async () => {
@@ -185,6 +194,155 @@ describe('createGetEntryTemplates', () => {
     const { list } = setup();
 
     const refused = await list(SIGNED_OUT);
+
+    expect(isErr(refused) && refused.error.code).toBe('UNAUTHENTICATED');
+  });
+});
+
+describe('createEditEntryTemplate', () => {
+  it('replaces the template whole and keeps its place in the list', async () => {
+    const { add, edit, list } = setup();
+    await add(ADA, draft('Lunch'));
+    await add(ADA, draft('Dinner'));
+    await add(ADA, draft('Snack'));
+
+    const edited = await edit(ADA, { ...draft('Brunch', null), id: idOf(2), memo: 'weekend' });
+
+    expect(isOk(edited)).toBe(true);
+    const listed = await list(ADA);
+    expect(isOk(listed) && listed.value.map((template) => template.title)).toEqual(['Lunch', 'Brunch', 'Snack']);
+    expect(isOk(listed) && listed.value[1]).toEqual({
+      id: idOf(2),
+      title: 'Brunch',
+      memo: 'weekend',
+      lines: [
+        { account: FOOD, side: 'debit', amount: null },
+        { account: CASH, side: 'credit', amount: null },
+      ],
+    });
+  });
+
+  it('lets a template keep its own Title, or change only its case', async () => {
+    const { add, edit, list } = setup();
+    await add(ADA, draft('Lunch'));
+
+    expect(isOk(await edit(ADA, { ...draft('Lunch', 500), id: idOf(1) }))).toBe(true);
+    expect(isOk(await edit(ADA, { ...draft('LUNCH'), id: idOf(1) }))).toBe(true);
+
+    const listed = await list(ADA);
+    expect(isOk(listed) && listed.value.map((template) => template.title)).toEqual(['LUNCH']);
+  });
+
+  it('refuses a Title another template uses and changes nothing', async () => {
+    const { add, edit, list } = setup();
+    await add(ADA, draft('Lunch'));
+    await add(ADA, draft('Dinner'));
+
+    const refused = await edit(ADA, { ...draft(' lunch'), id: idOf(2) });
+
+    expect(isErr(refused) && refused.error.code).toBe('NAME_TAKEN');
+    const listed = await list(ADA);
+    expect(isOk(listed) && listed.value.map((template) => template.title)).toEqual(['Lunch', 'Dinner']);
+  });
+
+  it('applies the rules for adding: balance, both Sides and a Title', async () => {
+    const { add, edit } = setup();
+    await add(ADA, draft('Lunch'));
+    const unbalanced = {
+      ...draft('Lunch'),
+      id: idOf(1),
+      lines: [
+        { account: FOOD, side: 'debit' as const, amount: 1000 as Money },
+        { account: CASH, side: 'credit' as const, amount: 2000 as Money },
+      ],
+    };
+
+    const results = await Promise.all([
+      edit(ADA, unbalanced),
+      edit(ADA, { ...draft('  '), id: idOf(1) }),
+      edit(ADA, { ...draft('Lunch'), id: idOf(1), lines: [{ account: FOOD, side: 'debit', amount: null }] }),
+    ]);
+
+    expect(results.map((result) => isErr(result) && result.error.code)).toEqual([
+      'UNBALANCED',
+      'INVALID_INPUT',
+      'INVALID_INPUT',
+    ]);
+  });
+
+  it('answers NOT_FOUND for a template that is gone, and for another User\'s template', async () => {
+    const { add, edit, held, hold } = setup();
+    hold(GRACE_ID, [account(FOOD, 'Food'), account(CASH, 'Cash')]);
+    await add(ADA, draft('Lunch'));
+
+    const gone = await edit(ADA, { ...draft('Lunch'), id: idOf(9) });
+    const others = await edit(GRACE, { ...draft('Lunch'), id: idOf(1) });
+
+    expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
+    expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
+    expect(held(ADA_ID)[0]?.title).toBe('Lunch');
+  });
+
+  it('saves a line naming an Account that has ended, as the chart still holds it', async () => {
+    const { accounts, hold } = inMemoryAccounts();
+    hold(ADA_ID, [{ ...account(FOOD, 'Food'), activeUntil: '2026-02-01' }, account(CASH, 'Cash')]);
+    const { templates, held } = inMemoryEntryTemplates();
+    const add = createAddEntryTemplate({ templates, accounts, newEntryTemplateId: () => idOf(1) });
+    const edit = createEditEntryTemplate({ templates, accounts });
+    await add(ADA, draft('Lunch'));
+
+    const edited = await edit(ADA, { ...draft('Lunch', 700), id: idOf(1) });
+
+    expect(isOk(edited)).toBe(true);
+    expect(held(ADA_ID)[0]?.lines[0]).toEqual({ account: FOOD, side: 'debit', amount: 700 });
+  });
+
+  it('refuses a signed-out caller and an unreadable chart', async () => {
+    const { edit, templates } = setup();
+    const unreadable = domainError('DEPENDENCY_UNAVAILABLE', 'The chart of accounts could not be read.');
+    const { accounts } = inMemoryAccounts();
+    const blind = createEditEntryTemplate({
+      templates,
+      accounts: { ...accounts, readChart: () => Promise.resolve(err(unreadable)) },
+    });
+
+    const signedOut = await edit(SIGNED_OUT, { ...draft('Lunch'), id: idOf(1) });
+
+    expect(isErr(signedOut) && signedOut.error.code).toBe('UNAUTHENTICATED');
+    expect(await blind(ADA, { ...draft('Lunch'), id: idOf(1) })).toEqual(err(unreadable));
+  });
+});
+
+describe('createDeleteEntryTemplate', () => {
+  it('deletes the template and leaves the others in their order', async () => {
+    const { add, remove, list } = setup();
+    await add(ADA, draft('Lunch'));
+    await add(ADA, draft('Dinner'));
+    await add(ADA, draft('Snack'));
+
+    const removed = await remove(ADA, { id: idOf(2) });
+
+    expect(isOk(removed)).toBe(true);
+    const listed = await list(ADA);
+    expect(isOk(listed) && listed.value.map((template) => template.title)).toEqual(['Lunch', 'Snack']);
+  });
+
+  it('answers NOT_FOUND for a template that is gone, and never deletes another User\'s', async () => {
+    const { add, remove, held } = setup();
+    await add(ADA, draft('Lunch'));
+
+    const gone = await remove(ADA, { id: idOf(9) });
+    const others = await remove(GRACE, { id: idOf(1) });
+
+    expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
+    expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
+    expect(held(ADA_ID)).toHaveLength(1);
+  });
+
+  it('refuses a signed-out caller', async () => {
+    const { remove } = setup();
+
+    const refused = await remove(SIGNED_OUT, { id: idOf(1) });
 
     expect(isErr(refused) && refused.error.code).toBe('UNAUTHENTICATED');
   });

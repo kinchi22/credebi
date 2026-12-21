@@ -1,5 +1,7 @@
 import {
   addEntryTemplateInputSchema,
+  deleteEntryTemplateInputSchema,
+  editEntryTemplateInputSchema,
   entryTemplateSchema,
   entryTemplatesSchema,
   toEntryTemplate,
@@ -25,5 +27,25 @@ export const entryTemplatesRouter = router({
         throw toTrpcError(result.error);
       }
       return toEntryTemplate(result.value);
+    }),
+
+  edit: sessionProcedure
+    .input(editEntryTemplateInputSchema)
+    .output(entryTemplateSchema)
+    .mutation(async ({ ctx, input }) => {
+      const result = await ctx.container.editEntryTemplate(ctx.auth, input);
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
+      return toEntryTemplate(result.value);
+    }),
+
+  delete: sessionProcedure
+    .input(deleteEntryTemplateInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const result = await ctx.container.deleteEntryTemplate(ctx.auth, input);
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
     }),
 });

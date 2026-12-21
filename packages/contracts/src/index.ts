@@ -257,6 +257,8 @@ export { MESSAGE_FIELD, MESSAGE_MAX_LENGTH, messageToTheOwnerInputSchema } from 
 
 export type {
   AddEntryTemplateInput,
+  DeleteEntryTemplateInput,
+  EditEntryTemplateInput,
   EntryTemplateId,
   EntryTemplateLineInput,
   EntryTemplateLineOutput,
@@ -264,6 +266,8 @@ export type {
 } from './entry-templates';
 export {
   addEntryTemplateInputSchema,
+  deleteEntryTemplateInputSchema,
+  editEntryTemplateInputSchema,
   entryTemplateIdSchema,
   entryTemplateLineInputSchema,
   entryTemplateLineSchema,
