@@ -209,6 +209,14 @@ describe('manual Preview deployment record', () => {
     expect(github.requests.map((request) => request.body)).toEqual([{ state: 'failure', log_url: runUrl, auto_inactive: false }]);
   });
 
+  it.each(['GITHUB_REPOSITORY', 'GITHUB_RUN_ID'])('fails without %s and records no link', async (missing) => {
+    const github = await fakeGitHub();
+    const started = await runTool('record-start', recordEnvironment(github.url, scratchOutput(), { [missing]: undefined }));
+    expect(started.status).not.toBe(0);
+    expect(started.output).toContain('The Actions run link needs GITHUB_REPOSITORY and GITHUB_RUN_ID.');
+    expect(github.requests.every((request) => !JSON.stringify(request.body).includes('actions/runs'))).toBe(true);
+  });
+
   it('moves one record through in progress to its final state in order', async () => {
     const github = await fakeGitHub();
     const outputFile = scratchOutput();

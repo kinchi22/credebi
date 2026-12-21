@@ -6,8 +6,8 @@ import { parseArgs } from 'node:util';
 import { appendToSummaries } from './advisory-summary.ts';
 import { SPEC_ROOT } from './check-pr-isolation.ts';
 import { bin } from './gates/run-gate.ts';
+import { isRecord } from './read-json-records.ts';
 import {
-  isRecord,
   isWellFormedSuite,
   type LivenessReport,
   noReport,

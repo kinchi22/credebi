@@ -18,3 +18,7 @@ export const DOWN_STEPS: Readonly<Record<string, RovingStep>> = {
   Home: first,
   End: last,
 };
+
+export function downFrom(key: string, focused: number, start: number, count: number): number | undefined {
+  return DOWN_STEPS[key]?.(focused === -1 ? start : focused, count);
+}

@@ -1,6 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from './read-json-records.ts';
 
 export const REQUIRED_PREREQUISITES = ['Gates', 'Integration', 'Mutation testing'] as const;
 export type RequiredPrerequisite = (typeof REQUIRED_PREREQUISITES)[number];
@@ -170,9 +171,6 @@ export function decideProductionRelease(input: ReleaseInput): ReleaseDecision {
     reason: `The Production migration was ${input.migration.outcome}; Production is not ready.`,
   };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isOneOf = <T extends string>(value: unknown, choices: readonly T[]): value is T =>
   typeof value === 'string' && choices.includes(value as T);

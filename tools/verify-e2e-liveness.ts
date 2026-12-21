@@ -6,6 +6,7 @@ import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { parsePositiveInteger, positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
 import { bin } from './gates/run-gate.ts';
+import { isRecord } from './read-json-records.ts';
 
 export type ReportError = {
   readonly message: string;
@@ -199,9 +200,6 @@ export type EvidenceFile = {
   readonly name: string;
   readonly content: string | undefined;
 };
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const isWellFormedSuite = (value: unknown): value is ReportSuite =>
   isRecord(value) &&

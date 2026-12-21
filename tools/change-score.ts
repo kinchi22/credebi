@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import stryker from '../stryker.config.ts';
 import { runGh } from './gh.ts';
+import { isRecord } from './read-json-records.ts';
 import { findMergeBase, git } from './run-advisory-specs.ts';
 
 export const CHANGE_TARGET = 95;
@@ -263,9 +264,6 @@ type DiffFile = {
 };
 
 type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isPosition = (value: unknown): value is Position =>
   isRecord(value) && typeof value['line'] === 'number' && typeof value['column'] === 'number';
