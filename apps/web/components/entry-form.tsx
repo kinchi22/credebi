@@ -502,7 +502,7 @@ export function EntryFormShell({
               choice.onType?.();
             }}
           />
-          {choice.notice}
+          {templateNotice === undefined ? choice.notice : null}
           {templateNotice === undefined ? null : (
             <NeedsMultiLineMark title={templateNotice} forTemplate />
           )}

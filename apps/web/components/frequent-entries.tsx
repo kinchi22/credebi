@@ -57,7 +57,6 @@ function TemplateList({ templates, onAdd, onChoose }: TemplateListProps): ReactN
             <li key={template.id} className={typeClasses['body-dense']}>
               <button
                 type="button"
-                aria-disabled={managing}
                 onClick={() => {
                   if (!managing) {
                     onChoose(template);

@@ -1064,7 +1064,8 @@ credit line, both lines taking the amount that either gives, or none; any other
 template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
 Description, whose explanation is worded for a template and links to `Settings`, and
 typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
-active on the form's Date is filled and marked as the form marks any such line.
+active on the form's Date is filled and marked as the form marks any such line. While
+`Add entry` is pending, choosing a template closes the list and fills nothing.
 
 Input of the User's own, other than the Date, is asked about first, in `Discard
 unsaved changes?` with a message of its own saying that filling in a frequent
