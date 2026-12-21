@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkManifest, publish, verify, type Manifest, type TaskPlan, type Tracker } from '../publish-tasks';
+import { checkManifest, createGithubTracker, publish, verify, type Manifest, type TaskPlan, type Tracker } from '../publish-tasks';
+import type { GhRunner } from '../gh';
 
 type Issue = { readonly title: string; readonly body: string; readonly assignee: string | undefined };
 
@@ -204,5 +205,70 @@ describe('verify', () => {
       '#202 "Motion" is not a sub-issue of #100 under that title.',
       '#203 is not recorded as blocked by #202.',
     ]);
+  });
+});
+
+describe('github tracker opening a Task', () => {
+  const ISSUE_URL = 'https://github.com/owner/repo/issues/321';
+
+  function recordingGh(output: string) {
+    const calls: { args: readonly string[]; env: Readonly<Record<string, string | undefined>> }[] = [];
+    const gh: GhRunner = (args, env) => {
+      calls.push({ args, env });
+      return output;
+    };
+    return { calls, tracker: createGithubTracker({ env: { TOKEN: 'abc' }, gh }) };
+  }
+
+  it('sends only the title and body, so no label and no type', () => {
+    const { calls, tracker } = recordingGh(ISSUE_URL);
+    tracker.create(task('Layout'));
+
+    expect(calls.map((call) => call.args)).toEqual([['issue', 'create', '--title', 'Layout', '--body', 'Body of Layout']]);
+  });
+
+  it('runs through the injected environment', () => {
+    const { calls, tracker } = recordingGh(ISSUE_URL);
+    tracker.create(task('Layout'));
+
+    expect(calls[0]?.env).toEqual({ TOKEN: 'abc' });
+  });
+
+  it('sends the assignee login when the Task names one', () => {
+    const { calls, tracker } = recordingGh(ISSUE_URL);
+    tracker.create(task('UAT', [], 'owner'));
+
+    expect(calls[0]?.args).toEqual(['issue', 'create', '--title', 'UAT', '--body', 'Body of UAT', '--assignee', 'owner']);
+  });
+
+  it('sends no assignee when the Task names none', () => {
+    const { calls, tracker } = recordingGh(ISSUE_URL);
+    tracker.create(task('Layout'));
+
+    expect(calls[0]?.args).not.toContain('--assignee');
+  });
+
+  it('reads the number from the issue URL gh prints', () => {
+    const { tracker } = recordingGh(ISSUE_URL);
+
+    expect(tracker.create(task('Layout'))).toBe(321);
+  });
+
+  it.each(['Created something', '12', 'https://github.com/o/r/issues/', 'https://github.com/o/r/issues/0', 'https://github.com/o/r/pull/12'])(
+    'fails naming the output %s when it is not an issue URL',
+    (output) => {
+      const { tracker } = recordingGh(output);
+
+      expect(() => tracker.create(task('Layout'))).toThrow(`No issue number in ${output}`);
+    },
+  );
+
+  it('fails with a message starting with the gh command that was run when gh fails', () => {
+    const gh: GhRunner = () => {
+      throw new Error('boom');
+    };
+    const tracker = createGithubTracker({ env: {}, gh });
+
+    expect(() => tracker.create(task('Layout'))).toThrow(/^gh issue create --title Layout --body Body of Layout\nboom$/);
   });
 });
