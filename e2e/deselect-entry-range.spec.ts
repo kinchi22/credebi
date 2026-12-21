@@ -163,6 +163,44 @@ for (const surface of SURFACES) {
         await expectSelection(page, [e3, e4, e5], [e2]);
       });
 
+      test('selects the activated Entry alone and starts the next range there when Clear, Escape or a delete emptied a selection whose range start was deselected', async ({ page }) => {
+        const [e0, e1, e2, e3, e4, e5] = await open(page);
+        await plain(page, e0);
+        await plain(page, e1);
+        await plain(page, e1);
+        await expectSelection(page, [e0], [e1, e2, e3, e4, e5]);
+        await clearButton(page).click();
+        await expect(sheet(page)).toHaveCount(0);
+        await shift(page, e5);
+        await expectSelection(page, [e5], [e0, e1, e2, e3, e4]);
+        await shift(page, e4);
+        await expectSelection(page, [e4, e5], [e0, e1, e2, e3]);
+
+        await plain(page, e4);
+        await plain(page, e5);
+        await expect(sheet(page)).toHaveCount(0);
+        await plain(page, e0);
+        await plain(page, e1);
+        await plain(page, e1);
+        await expectSelection(page, [e0], [e1, e2, e3, e4, e5]);
+        await page.keyboard.press('Escape');
+        await expect(sheet(page)).toHaveCount(0);
+        await shift(page, e2);
+        await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
+        await shift(page, e3);
+        await expectSelection(page, [e2, e3], [e0, e1, e4, e5]);
+
+        await plain(page, e3);
+        await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
+        await confirmBulkDelete(page, 1);
+        await expect(surface.entry(page, e2)).toHaveCount(0);
+        await expect(sheet(page)).toHaveCount(0);
+        await shift(page, e4);
+        await expectSelection(page, [e4], [e0, e1, e3, e5]);
+        await shift(page, e5);
+        await expectSelection(page, [e4, e5], [e0, e1, e3]);
+      });
+
       test('deselects the range from an Entry deselected before Select all was used', async ({ page }) => {
         const [e0, e1, e2, e3, e4, e5] = await open(page);
         await plain(page, e1);
