@@ -11,13 +11,11 @@ import {
   titlesOfRequest,
 } from '../server/signed-in-read-request';
 import { type DeleteEntriesAction } from './delete-selected-entries';
-import { type EntryControls } from './entry-list';
+import { type EntryRowActions } from './entry-list';
 import { EntrySearchColdVisit, type SearchDefaultRange } from './entry-search-cold-visit';
 import { EntrySearchForm } from './entry-search-form';
 import { type SearchPaging } from './entry-search-pages';
 import { EntrySearchOutcome } from './entry-search-results';
-
-type SearchActions = Pick<EntryControls, 'editEntry' | 'deleteEntry' | 'addEntryTemplate'>;
 
 export async function EntrySearchFormSection({ query }: { readonly query: SearchQuery }): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
@@ -27,7 +25,7 @@ export async function EntrySearchFormSection({ query }: { readonly query: Search
 
 export type EntrySearchSectionProps = {
   readonly query: SearchQuery;
-  readonly controls: SearchActions;
+  readonly controls: EntryRowActions;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
 };
@@ -54,7 +52,7 @@ export async function EntrySearchSection({ query, controls, paging, deleteEntrie
 
 export type EntrySearchColdVisitSectionProps = {
   readonly search: SearchDefaultRange;
-  readonly controls: SearchActions;
+  readonly controls: EntryRowActions;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
 };

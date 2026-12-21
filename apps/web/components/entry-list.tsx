@@ -39,6 +39,8 @@ export type EntryControls = {
   readonly addEntryTemplate: AddEntryTemplateAction;
 };
 
+export type EntryRowActions = Pick<EntryControls, 'editEntry' | 'deleteEntry' | 'addEntryTemplate'>;
+
 export type EntryListProps = {
   readonly entries: readonly PostedEntry[];
   readonly controls: EntryControls;

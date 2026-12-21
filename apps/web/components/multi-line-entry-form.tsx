@@ -36,7 +36,7 @@ import {
   type EntryFormParts,
   type EntryFormProps,
 } from './entry-form';
-import { isLine, linesOnDay, offeredOn } from './lines-on-day';
+import { isLine, linesOnDay, linesWithoutDay, offeredOn } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { accountTypesIn, SIDES } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -246,18 +246,20 @@ function MultiLineFields({
   day,
   chart,
   entry,
+  hasDay,
   matchedTitle,
   heading,
   refusal,
   submitButton,
   amountsOptional,
+  keptAccounts,
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<readonly ChosenLine[]>(() => linesOf(entry));
   const sheet = useAccountSheet();
   const accountTypes = accountTypesIn(chart);
-  const offered = offeredOn(chart, day);
-  const lines = linesOnDay(offered, picked);
+  const offered = offeredOn(chart, day, keptAccounts);
+  const lines = hasDay ? linesOnDay(offered, picked) : linesWithoutDay(picked);
   const hold = useNotActiveHold(day, lines);
 
   const remove = (side: Side, account: AccountId): void => {

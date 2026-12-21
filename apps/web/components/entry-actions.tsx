@@ -8,8 +8,7 @@ import { ActionMenu } from './action-menu';
 import { ROW_ICON_BUTTON } from './control-classes';
 import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
 import { EditEntry, type EditEntryAction } from './edit-entry';
-import { SaveAsEntryTemplate } from './save-as-entry-template';
-import { type AddEntryTemplateAction } from './entry-template-dialog';
+import { EntryTemplateDialog, type AddEntryTemplateAction } from './entry-template-dialog';
 import { type OpenableDialog } from './use-modal-dialog';
 
 const WRAPPER = 'contents';
@@ -37,10 +36,11 @@ export function EntryActions({
   const editing = useRef<OpenableDialog>(null);
   const deleting = useRef<OpenableDialog>(null);
   const savingAsTemplate = useRef<OpenableDialog>(null);
-  const [saved, setSaved] = useState(false);
+  const [announcement, setAnnouncement] = useState<string>();
+  const savedText = t('entryTemplates.saved');
   const announceSaved = useCallback(() => {
-    setSaved(true);
-  }, []);
+    setAnnouncement(savedText);
+  }, [savedText]);
 
   return (
     <>
@@ -52,6 +52,9 @@ export function EntryActions({
         ]}
         start={0}
         onChoose={(id, trigger) => {
+          if (id === 'saveAsTemplate') {
+            setAnnouncement('');
+          }
           ({ edit: editing, saveAsTemplate: savingAsTemplate, delete: deleting })[id].current?.open(trigger);
         }}
         menuLabel={t('entryList.actions')}
@@ -70,7 +73,7 @@ export function EntryActions({
         entryFormMode={entryFormMode}
         action={editEntry}
       />
-      <SaveAsEntryTemplate
+      <EntryTemplateDialog
         ref={savingAsTemplate}
         entry={entry}
         chart={chart}
@@ -78,11 +81,11 @@ export function EntryActions({
         action={addEntryTemplate}
         onSaved={announceSaved}
       />
-      {saved ? (
+      {announcement === undefined ? null : (
         <p role="status" className="sr-only">
-          {t('entryTemplates.saved')}
+          {announcement}
         </p>
-      ) : null}
+      )}
       <DeleteEntry ref={deleting} entry={entry} action={deleteEntry} />
     </>
   );
