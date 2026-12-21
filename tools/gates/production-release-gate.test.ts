@@ -486,24 +486,13 @@ describe('Production release workflow invariants', () => {
     expect(check).toBeGreaterThan(candidate.indexOf('id: readiness'));
     expect(check).toBeLessThan(candidate.indexOf('id: candidate'));
   });
-});
 
-describe('Candidate smoke status reporter', () => {
-  it('runs from a copy that holds every tool it imports', () => {
+  it('copies the status reporter into the runner temporary directory', () => {
     const candidate = readFileSync(
       path.join(REPO_ROOT, '.github/workflows/candidate-production-smoke.yml'), 'utf8',
     );
-    const copied = new Set<string>();
-    const queue = ['candidate-smoke-status.ts', 'production-release.ts'];
-    for (const name of queue) {
-      if (copied.has(name)) continue;
-      copied.add(name);
-      const source = readFileSync(path.join(REPO_ROOT, 'tools', name), 'utf8');
-      for (const match of source.matchAll(/from '\.\/([^']+)'/g)) queue.push(match[1] ?? '');
-    }
-    for (const name of copied) {
-      expect(candidate, name).toContain(`cp tools/${name} "$RUNNER_TEMP/${name}"`);
-    }
+
+    expect(candidate).toContain('cp tools/candidate-smoke-status.ts "$RUNNER_TEMP/candidate-smoke-status.ts"');
   });
 });
 

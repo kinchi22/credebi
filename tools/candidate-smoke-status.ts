@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { runGh } from './gh.ts';
+import { githubRunUrl } from './github-run-url.ts';
 
 const CONTEXT = 'Candidate Production smoke';
 
@@ -20,12 +21,12 @@ function publish(sha: string, state: string, description: string): void {
   if (repository === undefined || !/^[^/]+\/[^/]+$/.test(repository)) {
     throw new Error('GITHUB_REPOSITORY is missing or invalid.');
   }
-  const runId = process.env['GITHUB_RUN_ID'];
+  const runUrl = githubRunUrl(process.env);
   const args = [
     'api', '-X', 'POST', `repos/${repository}/statuses/${sha}`,
     '-f', `state=${state}`, '-f', `context=${CONTEXT}`, '-f', `description=${description}`,
   ];
-  if (runId !== undefined) args.push('-f', `target_url=https://github.com/${repository}/actions/runs/${runId}`);
+  if (runUrl !== undefined) args.push('-f', `target_url=${runUrl}`);
   try {
     runGh(args, process.env);
   } catch (error) {
