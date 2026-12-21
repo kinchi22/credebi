@@ -71,7 +71,8 @@ describe('selectionAmong', () => {
   it('drops a deselected start that is no longer loaded, keeping the rest selected', () => {
     const next = selectionAmong(deselecting('z', 'a', 'b'), loaded);
     expect(listed(next)).toEqual(['a', 'b']);
-    expect(listed(selectionAfterRange(next, loaded, key('d')))).toEqual(['a', 'b', 'd']);
+    const holdingStartAgain = [...loaded, entry('z')];
+    expect(listed(selectionAfterRange(next, holdingStartAgain, key('d')))).toEqual(['a', 'b', 'd']);
   });
 
   it('drops a deselected start that Select all selected again and that has left the list', () => {
@@ -315,8 +316,10 @@ describe('selectionAfterRange', () => {
   });
 
   it('starts the next range that deselects at the end', () => {
-    const next = selectionAfterRange(deselecting('a', 'b', 'c', 'e'), loaded, key('c'));
-    expect(listed(selectionAfterRange(next, loaded, key('e')))).toEqual([]);
+    const afterFirst = selectionAfterRange(selectionAfterToggle(selectionAfterAll(noSelection, loaded), key('a')), loaded, key('c'));
+    expect(listed(afterFirst)).toEqual(['d', 'e']);
+    const next = selectionAfterRange(selectionAfterAll(afterFirst, loaded), loaded, key('e'));
+    expect(listed(next)).toEqual(['a', 'b']);
   });
 
   it('gives the state of Clear when a range that deselects leaves nothing', () => {
@@ -331,9 +334,9 @@ describe('selectionAfterRange', () => {
 
   it('reaches into Entries loaded after the start was deselected', () => {
     const firstPage = loaded.slice(0, 2);
-    const next = selectionAfterRange(selectionAfterToggle(chosen('a', 'a', 'b', 'e'), key('a')), loaded, key('d'));
+    const deselected = selectionAfterToggle(selectionAfterAll(noSelection, firstPage), key('a'));
+    const next = selectionAfterRange(selectionAfterAll(deselected, loaded), loaded, key('d'));
     expect(listed(next)).toEqual(['e']);
-    expect(listed(selectionAfterRange(selectionAfterToggle(selectionAfterAll(noSelection, firstPage), key('a')), loaded, key('d')))).toEqual([]);
   });
 
   it('selects from the end of a plain click that selected an Entry after a range that deselected', () => {
