@@ -14,6 +14,7 @@ export type EntryFormDialogProps = {
   readonly closeLabel: string;
   readonly discardBody: string;
   readonly unsaved: Pick<UnsavedInput, 'kind'>;
+  readonly described?: boolean;
   readonly ref: Ref<OpenableDialog>;
   readonly children: (titleId: string, close: () => void) => ReactNode;
 };
@@ -23,6 +24,7 @@ export function EntryFormDialog({
   closeLabel,
   discardBody,
   unsaved: unsavedInput,
+  described = false,
   ref,
   children,
 }: EntryFormDialogProps): ReactNode {
@@ -48,6 +50,7 @@ export function EntryFormDialog({
         {...guard.dialogProps}
         tabIndex={-1}
         aria-labelledby={titleId}
+        aria-describedby={described ? `${titleId}-notice` : undefined}
         className="m-0 h-full max-h-none w-full max-w-none border-0 outline-none bg-ground p-0 text-text backdrop:bg-ground-dark/60 wide:my-auto wide:mr-14 wide:ml-[17.5rem] wide:h-auto wide:max-h-[calc(100dvh-4rem)] wide:w-auto wide:rounded-panel wide:border wide:border-border wide:bg-surface"
       >
         {dialog.open ? (

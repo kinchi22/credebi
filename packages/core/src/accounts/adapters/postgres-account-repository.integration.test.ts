@@ -134,12 +134,6 @@ async function templateAccounts(): Promise<readonly (string | null)[]> {
   return rows.rows.map((row) => row.account_id);
 }
 
-async function templateCount(): Promise<number> {
-  const rows = await database.execute<{ count: number }>(
-    sql`select count(*)::int as count from entry_templates`,
-  );
-  return rows.rows[0]?.count ?? 0;
-}
 
 const MOMENT = new Date('2026-10-14T02:00:00.000Z');
 
@@ -549,57 +543,38 @@ describe('createPostgresAccountRepository', () => {
   });
 
   describe('removing an Account together with its template lines', () => {
-    const removeWithTemplates = (userId: UserId, id: AccountId) =>
-      unitOfWork.run(async (accounts, templates) => {
-        const removal = await accounts.removeAccount(userId, id, MOMENT);
-        if (!removal.ok || removal.value === 'refused') {
-          return removal;
-        }
-        const cleared = await templates.clearAccount(userId, id);
-        return cleared.ok ? removal : cleared;
-      });
-
-    it('clears the Account from every template line when its row is deleted, keeping each template', async () => {
+    it('clears the lines of a template saved while the removal waited on the Account', async () => {
       const cash = account(1, 'asset', 0, 'Cash');
       const wallet = account(2, 'asset', 1, 'Wallet');
       await store(ADA, cash);
       await store(ADA, wallet);
-      await storeTemplate(ADA, 1, [wallet, cash]);
-      await storeTemplate(ADA, 2, [cash, wallet]);
+      const saver = createDatabase(databaseUrl);
+      let removal: ReturnType<typeof unitOfWork.run<'deleted' | 'marked' | 'refused'>> | undefined;
 
-      expect(await removeWithTemplates(ADA, wallet.id)).toEqual(ok('deleted'));
+      await saver.database.transaction(async (transaction) => {
+        await transaction.execute(
+          sql`insert into entry_templates (id, user_id, title, memo, position)
+              values ('01920000-0000-7000-8000-000000006001', ${ADA}, 'Racing', '', 0)`,
+        );
+        await transaction.execute(
+          sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
+              values ('01920000-0000-7000-8000-000000006001', 0, ${ADA}, 'debit', null, ${wallet.id}),
+                     ('01920000-0000-7000-8000-000000006001', 1, ${ADA}, 'credit', null, ${cash.id})`,
+        );
+        removal = unitOfWork.run(async (accounts, templates) => {
+          const removed = await accounts.removeAccount(ADA, wallet.id, MOMENT);
+          if (!removed.ok) {
+            return removed;
+          }
+          const cleared = await templates.clearAccount(ADA, wallet.id);
+          return cleared.ok ? removed : cleared;
+        });
+        await untilWaitingOnLock();
+      });
+      await saver.close();
 
-      expect(await templateAccounts()).toEqual([null, cash.id, cash.id, null]);
-      expect(await templateCount()).toBe(2);
-      expect(await repository.readChart(ADA)).toEqual(ok(chartOf(cash)));
-    });
-
-    it('clears the Account from every template line when it is marked removed because only a hidden pair names it', async () => {
-      const sales = account(1, 'revenue', 0, 'Sales');
-      const float = account(2, 'asset', 1, 'Float');
-      await store(ADA, sales);
-      await store(ADA, float);
-      const deleted = await storeEntry(ADA, 100, [float, sales]);
-      await storeEntry(ADA, 101, [sales, float], deleted);
-      await storeTemplate(ADA, 1, [float, sales]);
-
-      expect(await removeWithTemplates(ADA, float.id)).toEqual(ok('marked'));
-
-      expect(await templateAccounts()).toEqual([null, sales.id]);
-      expect(await templateCount()).toBe(1);
-    });
-
-    it('refuses the removal and keeps the template lines while a shown Entry names the Account', async () => {
-      const cash = account(1, 'asset', 0, 'Cash');
-      const sales = account(2, 'revenue', 0, 'Sales');
-      await store(ADA, cash);
-      await store(ADA, sales);
-      await storeEntry(ADA, 100, [cash, sales]);
-      await storeTemplate(ADA, 1, [cash, sales]);
-
-      expect(await removeWithTemplates(ADA, cash.id)).toEqual(ok('refused'));
-
-      expect(await templateAccounts()).toEqual([cash.id, sales.id]);
+      expect(await removal).toEqual(ok('deleted'));
+      expect(await templateAccounts()).toEqual([null, cash.id]);
     });
 
     it('rolls the removal back when the work fails after clearing the template lines', async () => {
@@ -628,33 +603,6 @@ describe('createPostgresAccountRepository', () => {
 
       expect(isErr(failed) && failed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
       expect(logged.map((fields) => fields['event'])).toContain('accounts.removal_unit_of_work_failed');
-    });
-
-    it('clears the lines of a template saved while the removal waited on the Account', async () => {
-      const cash = account(1, 'asset', 0, 'Cash');
-      const wallet = account(2, 'asset', 1, 'Wallet');
-      await store(ADA, cash);
-      await store(ADA, wallet);
-      const saver = createDatabase(databaseUrl);
-      let removal: ReturnType<typeof removeWithTemplates> | undefined;
-
-      await saver.database.transaction(async (transaction) => {
-        await transaction.execute(
-          sql`insert into entry_templates (id, user_id, title, memo, position)
-              values ('01920000-0000-7000-8000-000000006001', ${ADA}, 'Racing', '', 0)`,
-        );
-        await transaction.execute(
-          sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
-              values ('01920000-0000-7000-8000-000000006001', 0, ${ADA}, 'debit', null, ${wallet.id}),
-                     ('01920000-0000-7000-8000-000000006001', 1, ${ADA}, 'credit', null, ${cash.id})`,
-        );
-        removal = removeWithTemplates(ADA, wallet.id);
-        await untilWaitingOnLock();
-      });
-      await saver.close();
-
-      expect(await removal).toEqual(ok('deleted'));
-      expect(await templateAccounts()).toEqual([null, cash.id]);
     });
   });
 

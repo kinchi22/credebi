@@ -110,6 +110,7 @@ export function EntryTemplateDialog({
       closeLabel={t('entryTemplates.close')}
       discardBody={t(copy.discard)}
       unsaved={copy.unsaved}
+      described
     >
       {(titleId, close) => (
         <TemplateForm

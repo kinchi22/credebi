@@ -484,18 +484,23 @@ export function EntryFormShell({
       : noLine > 0
         ? t('entryTemplates.lineHasNoAccount', { count: noLine })
         : '';
-  const heardText =
-    leftOutCount > 0
-      ? t('entryTemplates.leftOutHeard', { count: leftOutCount })
-      : noLine > 0
-        ? t('entryTemplates.lineHasNoAccountHeard', { count: noLine })
-        : '';
   const announcement = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (announcement.current !== null) {
-      announcement.current.textContent = heardText;
+    const region = announcement.current;
+    if (region === null) {
+      return undefined;
     }
-  }, [heardText]);
+    region.textContent = '';
+    if (noticeText === '') {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => {
+      region.textContent = noticeText;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [filling, noticeText]);
 
   const heading = (choice: TitleChoice): ReactNode => (
     <>
@@ -540,7 +545,12 @@ export function EntryFormShell({
           {templateNotice?.kind === 'needs-multi-line' ? (
             <NeedsMultiLineMark title={templateNotice.title} forTemplate />
           ) : null}
-          <p className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}>{noticeText}</p>
+          <p
+            id={variant.labelledBy === undefined ? undefined : `${variant.labelledBy}-notice`}
+            className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}
+          >
+            {noticeText}
+          </p>
         </div>
         <div className={`${DENSE_FIELD} basis-full wide:col-span-full`}>
           <label htmlFor={`${id}-memo`} className={FIELD_LABEL}>{t('entryForm.memo')}</label>
@@ -576,35 +586,37 @@ export function EntryFormShell({
   );
 
   return (
-    <form
-      ref={form}
-      aria-labelledby={variant.labelledBy ?? `${id}-title`}
-      onSubmit={submit}
-      noValidate={variant.noValidate}
-      className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
-    >
-      <p ref={announcement} role="status" className="sr-only" />
-      <HeldUntilHydrated>
-        <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
-
-        <FormLock value={pending}>
-          <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
-            {children({
-              id,
-              filled,
-              day,
-              entry: variant.entry,
-              hasDay: variant.hasDay,
-              matchedTitle,
-              heading,
-              refusal,
-              submitButton,
-              amountsOptional: variant.amountsOptional,
-              keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
-            })}
-          </Fragment>
-        </FormLock>
-      </HeldUntilHydrated>
-    </form>
+    <>
+      {variant.adding ? <p ref={announcement} role="status" className="sr-only" /> : null}
+      <form
+        ref={form}
+        aria-labelledby={variant.labelledBy ?? `${id}-title`}
+        onSubmit={submit}
+        noValidate={variant.noValidate}
+        className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
+      >
+        <HeldUntilHydrated>
+          <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
+  
+          <FormLock value={pending}>
+            <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
+              {children({
+                id,
+                filled,
+                day,
+                entry: variant.entry,
+                hasDay: variant.hasDay,
+                matchedTitle,
+                heading,
+                refusal,
+                submitButton,
+                amountsOptional: variant.amountsOptional,
+                keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
+              })}
+            </Fragment>
+          </FormLock>
+        </HeldUntilHydrated>
+      </form>
+    </>
   );
 }
