@@ -1464,14 +1464,20 @@ its chevron. Edit, Delete and the Account links are not offered, and the Account
 names show as plain text.
 
 Holding Shift while clicking an Entry outside its links and buttons, or while
-pressing Space on its Select checkbox, selects every loaded Entry from the one
-last selected to that one, both included, above or below, in the order shown.
-It only adds: Entries already selected stay selected, and Shift never
-deselects. The range starts at the Entry last selected; deselecting an Entry,
-clearing the selection (Clear, Escape or a delete), or that Entry leaving the
-selection or the list drops it, and then
-Shift selects that Entry alone and the next range starts there. Select all
-leaves it alone. Shift+click leaves no text highlighted.
+pressing Space on its Select checkbox, takes every loaded Entry from the range's
+start to that one, both included, above or below, in the order shown. The range
+does as the last plain click or Space did to its Entry: after one that selected
+an Entry it selects the range, adding to the selection, and after one that
+deselected an Entry it deselects the range, an Entry within it that was not
+selected staying so. Entries outside the range keep their state. The next range
+starts at the Entry activated with Shift and does the same, until a plain click
+or Space decides anew. A range that leaves nothing selected ends selection mode.
+The start is dropped, and then Shift selects the activated Entry alone and the
+next range starts there and selects, when nothing is selected (after Clear,
+Escape, a delete, or a click or range that emptied the selection), when a start
+that selected leaves the selection or the list, and when a start that
+deselected leaves the list. Select all leaves the start and what the range does
+alone. Shift+click leaves no text highlighted.
 
 The sheet, named `Selection`, floats at the foot of the page, 12px in from the
 edges below `wide` and 24px from the right and the foot, 22rem wide, from
@@ -2012,7 +2018,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Tree connector | A 1px `border-control` line from an Account group's folder icon to the Accounts in it, in the Accounts section and the Account sheet: `├` before each Account shown but the last, `└`, its corner rounded by the `control` radius, before the last shown. It is decoration, hidden from assistive technology. |
 | Skeleton       | A static stand-in for a section whose data has not arrived, drawn in that section's own frame from blocks filled `skeleton`, with the `control` radius. It never moves, and it is replaced by the section's content in the same place. |
 | Chip           | A choice drawn as a small inline box that sits beside others and wraps, rather than one per row; a chosen chip takes a fill and an edge. |
-| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected. A click, a tap or Space toggles an Entry, and Shift with a click or Space adds a range of Entries to the selection. Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
+| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected. A click, a tap or Space toggles an Entry, and Shift with a click or Space selects or deselects a range of Entries as the last plain click or Space did. Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
 | Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
 | Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, except a press, Escape or pointer movement inside a dialog opened over the one holding it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |
