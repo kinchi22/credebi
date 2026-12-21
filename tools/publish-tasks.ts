@@ -118,9 +118,9 @@ function wrapped(deps: GhDeps): (args: readonly string[]) => string {
 }
 
 const numberIn = (url: string): number => {
-  const number = Number(url.slice(url.lastIndexOf('/') + 1));
-  if (!Number.isInteger(number)) throw new Error(`No issue number in ${url}`);
-  return number;
+  const match = /\/issues\/([1-9]\d*)$/.exec(url);
+  if (match?.[1] === undefined) throw new Error(`No issue number in ${url}`);
+  return Number(match[1]);
 };
 
 export function createGithubTracker(deps: GhDeps): Tracker {

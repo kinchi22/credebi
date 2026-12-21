@@ -254,11 +254,14 @@ describe('github tracker opening a Task', () => {
     expect(tracker.create(task('Layout'))).toBe(321);
   });
 
-  it('fails naming the output when it is not an issue URL', () => {
-    const { tracker } = recordingGh('Created something');
+  it.each(['Created something', '12', 'https://github.com/o/r/issues/', 'https://github.com/o/r/issues/0', 'https://github.com/o/r/pull/12'])(
+    'fails naming the output %s when it is not an issue URL',
+    (output) => {
+      const { tracker } = recordingGh(output);
 
-    expect(() => tracker.create(task('Layout'))).toThrow('No issue number in Created something');
-  });
+      expect(() => tracker.create(task('Layout'))).toThrow(`No issue number in ${output}`);
+    },
+  );
 
   it('fails with a message starting with the gh command that was run when gh fails', () => {
     const gh: GhRunner = () => {
