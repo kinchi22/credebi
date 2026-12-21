@@ -110,9 +110,9 @@ export function useRowReveal(): { readonly frame: string; readonly actions: stri
   };
 }
 
-const LINE = 'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:-translate-y-1/2 before:rounded-control before:bg-accent';
+export const LINE = 'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:-translate-y-1/2 before:rounded-control before:bg-accent';
 
-const LINE_AT_END = 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-control after:bg-accent';
+export const LINE_AT_END = 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-control after:bg-accent';
 
 const GROUP_HIGHLIGHT = 'rounded-control bg-accent/15 ring-1 ring-inset ring-accent';
 

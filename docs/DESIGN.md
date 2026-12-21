@@ -1105,6 +1105,27 @@ template that is gone included, and the template stays listed. A deleted templat
 the list, which stays in managing mode, and focus returns to `Done` when the row it
 came from has gone. Editing or deleting a template changes no Entry.
 
+Each managing row starts with a grip, named `Move <Title>` in the Language shown, and no row
+shows one outside managing. A grip moves a template as it moves an Account in the
+Accounts section drag (see `Accounts section drag`): a copy of the row, its grip and
+Title on a `surface` fill with an `accent` edge, follows the pointer; the row itself
+stays in place at half opacity and nothing else shifts; a 2px `accent` line marks where
+it will land, across the top of the row it will go before or across the foot of the last
+row, and a drop does not animate. A template dropped on a row above it goes before that
+row, on a row below it goes after that row, and on itself or on no row it stays. A list
+longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
+the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
+every grip, `Edit` and `Delete` unavailable. A refused or failed move puts the row back
+and says so in an alert above the list, in the Language shown.
+
+From the keyboard, with focus on a grip, Space picks the row up, each Up or Down arrow
+moves it past one row, Space drops it, and Escape puts it back, with focus on the
+grip throughout, after a drop included. Escape while a row is picked up does not close
+the list; once nothing is picked up it does. Screen readers hear the row picked up,
+each place it would land (`before <Title>` or `last in the list`, or that it stays), and
+the drop or the return, in each Language. The order is the same outside managing and
+after a reload, and a new template goes last.
+
 `Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
 list, which stays open behind it: a press inside the dialog does not dismiss the list.
 It is titled `Add frequent entry`, holds the entry form in the User's Entry form mode

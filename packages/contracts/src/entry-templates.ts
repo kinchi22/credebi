@@ -46,6 +46,29 @@ export const deleteEntryTemplateInputSchema = z.object({
 
 export type DeleteEntryTemplateInput = z.infer<typeof deleteEntryTemplateInputSchema>;
 
+export const moveEntryTemplateInputSchema = z.object({
+  id: entryTemplateIdSchema,
+  before: entryTemplateIdSchema.nullable(),
+});
+
+export type MoveEntryTemplateInput = z.infer<typeof moveEntryTemplateInputSchema>;
+
+export function movedInTemplates<Template extends { readonly id: EntryTemplateId }>(
+  templates: readonly Template[],
+  { id, before }: MoveEntryTemplateInput,
+): Template[] {
+  const taken = templates.find((template) => template.id === id);
+  if (taken === undefined || id === before) {
+    return [...templates];
+  }
+  const rest = templates.filter((template) => template.id !== id);
+  const at = before === null ? rest.length : rest.findIndex((template) => template.id === before);
+  if (at < 0) {
+    return [...templates];
+  }
+  return [...rest.slice(0, at), taken, ...rest.slice(at)];
+}
+
 export const entryTemplateLineSchema = z.object({
   account: accountIdSchema.nullable(),
   side: sideSchema,

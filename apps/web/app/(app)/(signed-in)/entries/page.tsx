@@ -10,6 +10,7 @@ import {
   deleteEntries,
   deleteEntry,
   deleteEntryTemplate,
+  moveEntryTemplate,
   editEntry,
   editEntryTemplate,
   loadEntryLog,
@@ -36,6 +37,7 @@ export default async function EntriesPage(): Promise<ReactNode> {
           addTemplate={addEntryTemplate}
           editTemplate={editEntryTemplate}
           deleteTemplate={deleteEntryTemplate}
+          moveTemplate={moveEntryTemplate}
         />
       </LoadingSection>
       <LoadingSection name={t('entryList.title')} skeleton={<EntriesListSkeleton />}>

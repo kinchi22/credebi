@@ -373,20 +373,106 @@ describe('createPostgresEntryTemplateRepository', () => {
     expect(isOk(await repository.add(ADA, template(2, 'lunch'), 1))).toBe(true);
   });
 
+  it('moves a template before another, whichever way it travels, and stores the order', async () => {
+    for (const [n, title] of [[1, 'Lunch'], [2, 'Dinner'], [3, 'Snack'], [4, 'Tea']] as const) {
+      await repository.add(ADA, template(n, title), ENTRY_TEMPLATE_LIMIT);
+    }
+    const order = async (): Promise<string[]> => (await listed(ADA)).map(({ title }) => title);
+
+    expect(isOk(await repository.move(ADA, { id: idOf(4), before: idOf(2) }))).toBe(true);
+    expect(await order()).toEqual(['Lunch', 'Tea', 'Dinner', 'Snack']);
+
+    expect(isOk(await repository.move(ADA, { id: idOf(1), before: idOf(3) }))).toBe(true);
+    expect(await order()).toEqual(['Tea', 'Dinner', 'Lunch', 'Snack']);
+
+    expect(isOk(await repository.move(ADA, { id: idOf(4), before: null }))).toBe(true);
+    expect(await order()).toEqual(['Dinner', 'Lunch', 'Snack', 'Tea']);
+
+    expect(isOk(await repository.move(ADA, { id: idOf(3), before: idOf(2) }))).toBe(true);
+    expect(await order()).toEqual(['Snack', 'Dinner', 'Lunch', 'Tea']);
+  });
+
+  it('keeps a moved order, lines included, and puts the next added template after it', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner', null), ENTRY_TEMPLATE_LIMIT);
+    await repository.move(ADA, { id: idOf(2), before: idOf(1) });
+
+    await repository.add(ADA, template(3, 'Snack'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(await listed(ADA)).toEqual([template(2, 'Dinner', null), template(1, 'Lunch'), template(3, 'Snack')]);
+  });
+
+  it('leaves the order alone when a template goes before itself', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isOk(await repository.move(ADA, { id: idOf(2), before: idOf(2) }))).toBe(true);
+
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Lunch', 'Dinner']);
+  });
+
+  it('answers NOT_FOUND for a template that is gone or a neighbour that is gone, and changes nothing', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+
+    const gone = await repository.move(ADA, { id: idOf(9), before: idOf(1) });
+    const neighbour = await repository.move(ADA, { id: idOf(2), before: idOf(9) });
+
+    expect(isErr(gone) && gone.error.code).toBe('NOT_FOUND');
+    expect(isErr(neighbour) && neighbour.error.code).toBe('NOT_FOUND');
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Lunch', 'Dinner']);
+  });
+
+  it('never moves, or moves before, another User\'s template', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(GRACE, { ...template(3, 'Tea'), lines: [
+      { account: GRACE_FOOD, side: 'debit', amount: 1000 as Money },
+      { account: GRACE_FOOD, side: 'credit', amount: 1000 as Money },
+    ] }, ENTRY_TEMPLATE_LIMIT);
+
+    const others = await repository.move(GRACE, { id: idOf(1), before: null });
+    const across = await repository.move(ADA, { id: idOf(2), before: idOf(3) });
+
+    expect(isErr(others) && others.error.code).toBe('NOT_FOUND');
+    expect(isErr(across) && across.error.code).toBe('NOT_FOUND');
+    expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Lunch', 'Dinner']);
+    expect((await listed(GRACE)).map(({ title }) => title)).toEqual(['Tea']);
+  });
+
+  it('settles on one whole order when two moves race', async () => {
+    for (const [n, title] of [[1, 'Lunch'], [2, 'Dinner'], [3, 'Snack']] as const) {
+      await repository.add(ADA, template(n, title), ENTRY_TEMPLATE_LIMIT);
+    }
+
+    const results = await Promise.all([
+      repository.move(ADA, { id: idOf(3), before: idOf(1) }),
+      repository.move(ADA, { id: idOf(1), before: null }),
+    ]);
+
+    expect(results.every(isOk)).toBe(true);
+    const order = (await listed(ADA)).map(({ title }) => title);
+    expect([...order].sort()).toEqual(['Dinner', 'Lunch', 'Snack']);
+    expect(['Snack,Dinner,Lunch', 'Dinner,Snack,Lunch']).toContain(order.join(','));
+  });
+
   it('answers a dependency failure and logs it when the database cannot be reached', async () => {
     const read = await dead.list(ADA);
     const added = await dead.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
     const replaced = await dead.replace(ADA, template(1, 'Lunch'));
+    const moved = await dead.move(ADA, { id: idOf(1), before: null });
     const removed = await dead.remove(ADA, idOf(1));
 
     expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(isErr(added) && added.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(isErr(replaced) && replaced.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(isErr(moved) && moved.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(isErr(removed) && removed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged.map((fields) => fields['event'])).toEqual([
       'entry_templates.read_failed',
       'entry_templates.add_failed',
       'entry_templates.replace_failed',
+      'entry_templates.move_failed',
       'entry_templates.remove_failed',
     ]);
   });

@@ -1,14 +1,23 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type ChartOutput, type EntryFormMode, type EntryTemplateOutput } from '@repo/contracts';
+import {
+  movedInTemplates,
+  type ChartOutput,
+  type DomainErrorCode,
+  type EntryFormMode,
+  type EntryTemplateOutput,
+  type MoveEntryTemplateInput,
+} from '@repo/contracts';
 import { PencilIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   useEffect,
   useId,
+  useOptimistic,
   useRef,
   useState,
+  useTransition,
   type ReactNode,
 } from 'react';
 import { BUTTON } from './control-classes';
@@ -25,8 +34,12 @@ import {
   type RegisterTemplateFiller,
   type TemplateFiller,
 } from './frequent-entries-context';
+import { TemplateDrag, TemplateRow, type MoveEntryTemplateAction } from './entry-template-drag';
 import { PickerPanel, usePickerSurface } from './picker-surface';
+import { DANGER_TEXT } from './text-classes';
 import { type OpenableDialog } from './use-modal-dialog';
+
+const UNMOVED: DomainErrorCode = 'DEPENDENCY_UNAVAILABLE';
 
 const POPOVER_WIDTH = 'w-80';
 const TEMPLATE_ROW =
@@ -39,6 +52,7 @@ export type FrequentEntriesProps = {
   readonly addAction: AddEntryTemplateAction;
   readonly editAction: EditEntryTemplateAction;
   readonly deleteAction: DeleteEntryTemplateAction;
+  readonly moveAction: MoveEntryTemplateAction;
   readonly children: ReactNode;
 };
 
@@ -48,15 +62,76 @@ type TemplateListProps = {
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onChoose: (template: EntryTemplateOutput) => void;
+  readonly onMove: MoveEntryTemplateAction;
+  readonly onPickUp: (picked: boolean) => void;
 };
 
-function TemplateList({ templates, onAdd, onEdit, onDelete, onChoose }: TemplateListProps): ReactNode {
+function TemplateList({
+  templates,
+  onAdd,
+  onEdit,
+  onDelete,
+  onChoose,
+  onMove,
+  onPickUp,
+}: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const [managing, setManaging] = useState(false);
+  const [listed, showMove] = useOptimistic<readonly EntryTemplateOutput[], MoveEntryTemplateInput>(
+    templates,
+    movedInTemplates,
+  );
+  const [held, startMove] = useTransition();
+  const [moveRefusal, setMoveRefusal] = useState<DomainErrorCode>();
   const toggle = useRef<HTMLButtonElement>(null);
   const shown = useRef(templates.length);
   const titleIds = useId();
   const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
+
+  const move = (input: MoveEntryTemplateInput): void => {
+    setMoveRefusal(undefined);
+    startMove(async () => {
+      showMove(input);
+      const change = await onMove(input).then(
+        (moved) => moved,
+        () => ({ outcome: 'rejected', code: UNMOVED }) as const,
+      );
+      if (change.outcome === 'rejected') {
+        setMoveRefusal(change.code);
+      }
+    });
+  };
+
+  const rowContent = (template: EntryTemplateOutput, grip: ReactNode): ReactNode => (
+    <>
+      {grip}
+      <span id={titleIdOf(template)} className="min-w-0 grow py-2 text-text wrap-anywhere">
+        {template.title}
+      </span>
+      <span className="flex shrink-0 items-center gap-2 pr-2">
+        <RowIconButton
+          held={held}
+          describedBy={titleIdOf(template)}
+          label={t('edit')}
+          onPress={(opener) => {
+            onEdit(template, opener);
+          }}
+        >
+          <PencilIcon />
+        </RowIconButton>
+        <RowIconButton
+          held={held}
+          describedBy={titleIdOf(template)}
+          label={t('delete')}
+          onPress={(opener) => {
+            onDelete(template, opener);
+          }}
+        >
+          <TrashIcon />
+        </RowIconButton>
+      </span>
+    </>
+  );
 
   useEffect(() => {
     toggle.current?.focus();
@@ -72,54 +147,43 @@ function TemplateList({ templates, onAdd, onEdit, onDelete, onChoose }: Template
 
   return (
     <div className="flex flex-col gap-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
+      {moveRefusal === undefined ? null : (
+        <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
+          {t(`moveRefusals.${moveRefusal}`)}
+        </p>
+      )}
       {templates.length === 0 ? (
         <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
+      ) : managing ? (
+        <TemplateDrag templates={listed} held={held} onPickUp={onPickUp} onMove={move}>
+          <ul
+            aria-busy={held}
+            className={`flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto ${held ? 'opacity-60' : ''}`}
+          >
+            {listed.map((template) => (
+              <TemplateRow
+                key={template.id}
+                template={template}
+                className={`flex items-center gap-2 pl-2 ${typeClasses['body-dense']}`}
+              >
+                {(grip) => rowContent(template, grip)}
+              </TemplateRow>
+            ))}
+          </ul>
+        </TemplateDrag>
       ) : (
         <ul className="flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto">
-          {templates.map((template) => (
-            <li
-              key={template.id}
-              className={`flex items-center gap-2 ${typeClasses['body-dense']}`}
-            >
-              {managing ? (
-                <>
-                  <span id={titleIdOf(template)} className="min-w-0 grow px-2 py-2 text-text wrap-anywhere">
-                    {template.title}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2 pr-2">
-                    <RowIconButton
-                      held={false}
-                      describedBy={titleIdOf(template)}
-                      label={t('edit')}
-                      onPress={(opener) => {
-                        onEdit(template, opener);
-                      }}
-                    >
-                      <PencilIcon />
-                    </RowIconButton>
-                    <RowIconButton
-                      held={false}
-                      describedBy={titleIdOf(template)}
-                      label={t('delete')}
-                      onPress={(opener) => {
-                        onDelete(template, opener);
-                      }}
-                    >
-                      <TrashIcon />
-                    </RowIconButton>
-                  </span>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChoose(template);
-                  }}
-                  className={TEMPLATE_ROW}
-                >
-                  {template.title}
-                </button>
-              )}
+          {listed.map((template) => (
+            <li key={template.id} className={`flex items-center gap-2 ${typeClasses['body-dense']}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChoose(template);
+                }}
+                className={TEMPLATE_ROW}
+              >
+                {template.title}
+              </button>
             </li>
           ))}
         </ul>
@@ -142,6 +206,7 @@ function TemplateList({ templates, onAdd, onEdit, onDelete, onChoose }: Template
           ref={toggle}
           type="button"
           onClick={() => {
+            setMoveRefusal(undefined);
             setManaging(!managing);
           }}
           className={BUTTON}
@@ -160,6 +225,7 @@ export function FrequentEntries({
   addAction,
   editAction,
   deleteAction,
+  moveAction,
   children,
 }: FrequentEntriesProps): ReactNode {
   const t = useTranslations('entryTemplates');
@@ -169,6 +235,7 @@ export function FrequentEntries({
   const [editing, setEditing] = useState<EntryTemplateOutput>();
   const [deleting, setDeleting] = useState<EntryTemplateOutput>();
   const filler = useRef<TemplateFiller>(undefined);
+  const pickedUp = useRef(false);
   const [register] = useState<RegisterTemplateFiller>(() => (next: TemplateFiller) => {
     filler.current = next;
     return () => {
@@ -179,7 +246,14 @@ export function FrequentEntries({
   return (
     <FrequentEntriesContext value={surface}>
       <TemplateFillerContext value={register}>{children}</TemplateFillerContext>
-      <div className="contents" onKeyDown={surface.rootProps.onKeyDown}>
+      <div
+        className="contents"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !pickedUp.current) {
+            surface.rootProps.onKeyDown(event);
+          }
+        }}
+      >
         <PickerPanel
           surface={surface}
           label={t('title')}
@@ -189,6 +263,10 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
+              onPickUp={(picked) => {
+                pickedUp.current = picked;
+              }}
+              onMove={moveAction}
               onChoose={(template) => {
                 surface.finish();
                 filler.current?.(template);

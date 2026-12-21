@@ -2,6 +2,7 @@ import { and, asc, count, eq, max } from 'drizzle-orm';
 import {
   domainError,
   err,
+  movedInTemplates,
   ok,
   sideSchema,
   type AccountId,
@@ -9,6 +10,7 @@ import {
   type EntryTemplateId,
   type Err,
   type Money,
+  type MoveEntryTemplateInput,
   type Result,
   type UserId,
 } from '@repo/contracts';
@@ -181,6 +183,47 @@ export function createPostgresEntryTemplateRepository(
         });
       } catch (error) {
         return writeFailure(logger, 'entry_templates.replace_failed', error, template);
+      }
+      return found ? ok(undefined) : err(gone());
+    },
+
+    move: async (userId: UserId, input: MoveEntryTemplateInput): Promise<Result<void, DomainError>> => {
+      let found: boolean;
+      try {
+        found = await database.transaction(async (transaction): Promise<boolean> => {
+          await transaction
+            .select({ id: schema.users.id })
+            .from(schema.users)
+            .where(eq(schema.users.id, userId))
+            .for('no key update');
+          const held = await transaction
+            .select({ id: schema.entryTemplates.id })
+            .from(schema.entryTemplates)
+            .where(eq(schema.entryTemplates.userId, userId))
+            .orderBy(asc(schema.entryTemplates.position), asc(schema.entryTemplates.id));
+          const ids = held.map(({ id }) => id as EntryTemplateId);
+          if (!ids.includes(input.id) || (input.before !== null && !ids.includes(input.before))) {
+            return false;
+          }
+          const placed = movedInTemplates(
+            ids.map((id) => ({ id })),
+            input,
+          );
+          for (const [position, { id }] of placed.entries()) {
+            await transaction
+              .update(schema.entryTemplates)
+              .set({ position })
+              .where(eq(schema.entryTemplates.id, id));
+          }
+          return true;
+        });
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.move_failed',
+          error,
+          'The frequent entry could not be moved.',
+        );
       }
       return found ? ok(undefined) : err(gone());
     },

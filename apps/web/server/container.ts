@@ -42,6 +42,7 @@ import {
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
   createGetEntryTemplates,
+  createMoveEntryTemplate,
   createGetSettings,
   createGetTitles,
   createListConnections,
@@ -89,6 +90,7 @@ import {
   type GetIncomeStatement,
   type GetSettings,
   type GetEntryTemplates,
+  type MoveEntryTemplate,
   type GetTitles,
   type ListConnections,
   type Logger,
@@ -158,6 +160,7 @@ export type Container = {
   readonly getEntryTemplates: GetEntryTemplates;
   readonly addEntryTemplate: AddEntryTemplate;
   readonly editEntryTemplate: EditEntryTemplate;
+  readonly moveEntryTemplate: MoveEntryTemplate;
   readonly deleteEntryTemplate: DeleteEntryTemplate;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
@@ -279,6 +282,7 @@ export function createContainer({
       newEntryTemplateId: () => entryTemplateIdSchema.parse(uuidv7()),
     }),
     editEntryTemplate: createEditEntryTemplate({ templates: entryTemplates, accounts }),
+    moveEntryTemplate: createMoveEntryTemplate({ templates: entryTemplates }),
     deleteEntryTemplate: createDeleteEntryTemplate({ templates: entryTemplates }),
     editEntry: createEditEntry({
       entries,

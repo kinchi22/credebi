@@ -19,6 +19,12 @@ export type {
   DeleteEntryTemplateDependencies,
 } from './application/delete-entry-template';
 
+export { createMoveEntryTemplate } from './application/move-entry-template';
+export type {
+  MoveEntryTemplate,
+  MoveEntryTemplateDependencies,
+} from './application/move-entry-template';
+
 export { createGetEntryTemplates } from './application/get-entry-templates';
 export type {
   GetEntryTemplates,

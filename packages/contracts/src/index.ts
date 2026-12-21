@@ -263,6 +263,7 @@ export type {
   EntryTemplateLineInput,
   EntryTemplateLineOutput,
   EntryTemplateOutput,
+  MoveEntryTemplateInput,
 } from './entry-templates';
 export {
   addEntryTemplateInputSchema,
@@ -273,6 +274,8 @@ export {
   entryTemplateLineSchema,
   entryTemplateSchema,
   entryTemplatesSchema,
+  moveEntryTemplateInputSchema,
+  movedInTemplates,
   parseEntryTemplateForm,
   toEntryTemplate,
 } from './entry-templates';
