@@ -14,6 +14,7 @@ import {
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { shownEntry } from '../../entries/adapters/shown-entry';
 import { describeError } from '../../logging/domain/describe-error';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
@@ -42,7 +43,10 @@ export function createPostgresAccountRepository(
   logger: Logger,
 ): PostgresAccountRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresAccountsOn(database, logger), close };
+}
 
+export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): AccountRepository {
   return {
     readChart: async (userId: UserId): Promise<Result<Chart, DomainError>> => {
       let rows: { readonly accounts: AccountRow[]; readonly groups: GroupRow[] };
@@ -343,8 +347,6 @@ export function createPostgresAccountRepository(
         ? err(domainError('NOT_FOUND', `Account group ${id} is not in the User's chart of accounts.`))
         : ok(undefined);
     },
-
-    close,
   };
 }
 

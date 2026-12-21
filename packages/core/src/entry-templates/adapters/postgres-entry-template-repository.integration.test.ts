@@ -81,6 +81,26 @@ beforeEach(async () => {
   logged.length = 0;
 });
 
+async function markRemoved(id: AccountId): Promise<void> {
+  await database.execute(
+    sql`update accounts set removed_at = now(), group_id = null, position = null where id = ${id}`,
+  );
+}
+
+async function untilSaveWaitsOnAccount(): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const waiting = await database.execute<{ count: number }>(
+      sql`select count(*)::int as count from pg_stat_activity
+          where wait_event_type = 'Lock' and query ilike '%for share%'`,
+    );
+    if ((waiting.rows[0]?.count ?? 0) > 0) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('The save never waited on the Account row.');
+}
+
 async function listed(userId: UserId): Promise<readonly EntryTemplate[]> {
   const result = await repository.list(userId);
   if (!isOk(result)) throw new Error('the list was refused');
@@ -173,6 +193,88 @@ describe('createPostgresEntryTemplateRepository', () => {
 
     expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
     expect(await listed(ADA)).toEqual([]);
+  });
+
+  it('refuses a line naming an Account marked removed, on add and on replace, and stores nothing new', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await markRemoved(ADA_CASH);
+
+    const added = await repository.add(ADA, template(2, 'Dinner'), ENTRY_TEMPLATE_LIMIT);
+    const replaced = await repository.replace(ADA, template(1, 'Brunch'));
+
+    expect(isErr(added) && added.error.code).toBe('INVALID_INPUT');
+    expect(isErr(replaced) && replaced.error.code).toBe('INVALID_INPUT');
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+  });
+
+  it('refuses the save that waited on an Account being removed, so no template names it', async () => {
+    const writer = createDatabase(databaseUrl);
+    let saving: ReturnType<typeof repository.add> | undefined;
+
+    await writer.database.transaction(async (transaction) => {
+      await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
+      await transaction.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_CASH}`);
+      saving = repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+      await untilSaveWaitsOnAccount();
+    });
+    await writer.close();
+
+    const refused = await saving;
+    expect(refused !== undefined && isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(await listed(ADA)).toEqual([]);
+  });
+
+  it('refuses the save that waited on an Account being deleted', async () => {
+    const writer = createDatabase(databaseUrl);
+    let saving: ReturnType<typeof repository.add> | undefined;
+
+    await writer.database.transaction(async (transaction) => {
+      await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
+      await transaction.execute(sql`delete from accounts where id = ${ADA_CASH}`);
+      saving = repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+      await untilSaveWaitsOnAccount();
+    });
+    await writer.close();
+
+    const refused = await saving;
+    expect(refused !== undefined && isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(await listed(ADA)).toEqual([]);
+  });
+
+  it('refuses the replace that waited on an Account being removed, keeping the template as it was', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const writer = createDatabase(databaseUrl);
+    let saving: ReturnType<typeof repository.replace> | undefined;
+
+    await writer.database.transaction(async (transaction) => {
+      await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
+      await transaction.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_CASH}`);
+      saving = repository.replace(ADA, template(1, 'Brunch'));
+      await untilSaveWaitsOnAccount();
+    });
+    await writer.close();
+
+    const refused = await saving;
+    expect(refused !== undefined && isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+  });
+
+  it("clears an Account from the User's own template lines and no other User's", async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isOk(await repository.clearAccount(GRACE, ADA_CASH))).toBe(true);
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+
+    expect(isOk(await repository.clearAccount(ADA, ADA_CASH))).toBe(true);
+    const [kept] = await listed(ADA);
+    expect(kept?.lines.map((line) => line.account)).toEqual([ADA_FOOD, null]);
+  });
+
+  it('answers a dependency failure and logs it when clearing an Account cannot reach the database', async () => {
+    const failed = await dead.clearAccount(ADA, ADA_CASH);
+
+    expect(isErr(failed) && failed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields['event'])).toEqual(['entry_templates.clear_account_failed']);
   });
 
   it('refuses the template past the limit, keeping the ones it has', async () => {

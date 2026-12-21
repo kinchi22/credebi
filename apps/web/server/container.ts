@@ -120,6 +120,7 @@ import {
   createPostgresHealthProbe,
   createPostgresSessionRepository,
   createPostgresSettingsRepository,
+  createPostgresAccountRemovalUnitOfWork,
   createPostgresUnitOfWork,
   createPostgresUserRepository,
   createRecordingMailer,
@@ -253,6 +254,7 @@ export function createContainer({
   const codes = createPostgresAuthorizationCodeRepository(databaseUrl, logger);
   const connections = createPostgresConnectionRepository(databaseUrl, logger);
   const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
+  const accountRemoval = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
 
   return {
     logger,
@@ -310,7 +312,7 @@ export function createContainer({
     }),
     editAccountGroup: createEditAccountGroup({ accounts }),
     collapseAccountGroup: createCollapseAccountGroup({ accounts }),
-    deleteAccount: createDeleteAccount({ accounts, now: () => new Date() }),
+    deleteAccount: createDeleteAccount({ accounts, unitOfWork: accountRemoval, now: () => new Date() }),
     deleteAccountGroup: createDeleteAccountGroup({ accounts }),
     moveChartNode: createMoveChartNode({ accounts }),
     getSettings: createGetSettings({ settings }),

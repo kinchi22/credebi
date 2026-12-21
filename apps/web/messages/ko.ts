@@ -749,6 +749,10 @@ export const ko = {
       overNothing: '{name}을(를) 놓을 수 있는 곳이 아닙니다',
       putBack: '{name}을(를) 원래 자리로 되돌렸습니다',
     },
+    leftOut:
+      '{count, plural, other {계정이 삭제되어 행 #개를 채우지 못했습니다. 계정을 골라 행을 다시 추가하세요.}}',
+    lineHasNoAccount:
+      '{count, plural, other {이 자주 쓰는 거래의 행 #개는 계정이 삭제되어 계정이 없습니다. 저장하면 해당 행은 빠집니다.}}',
     refusals: {
       INVALID_AMOUNT:
         '자주 쓰는 거래를 저장하지 못했습니다. 금액은 1000처럼 소수점이나 쉼표 없는 0보다 큰 정수여야 하며, 비워 둘 수도 있습니다.',

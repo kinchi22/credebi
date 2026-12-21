@@ -15,6 +15,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
+import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
@@ -25,7 +26,7 @@ export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
   readonly close: () => Promise<void>;
 };
 
-type Placed = 'added' | 'full';
+type Placed = 'added' | 'full' | 'unheld';
 
 const lineRows = (userId: UserId, template: EntryTemplate) =>
   template.lines.map((line, index) => ({
@@ -36,6 +37,9 @@ const lineRows = (userId: UserId, template: EntryTemplate) =>
     amount: line.amount,
     accountId: line.account,
   }));
+
+const unheld = (): Err<DomainError> =>
+  err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
 
 function writeFailure(
   logger: Logger,
@@ -48,22 +52,29 @@ function writeFailure(
     return err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`));
   }
   if (code === FOREIGN_KEY_VIOLATION) {
-    return err(
-      domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."),
-    );
+    return unheld();
   }
   return databaseFailure(logger, event, error, 'The frequent entry could not be saved.');
 }
 
-type Transaction = Parameters<Parameters<ReturnType<typeof createDatabase>['database']['transaction']>[0]>[0];
-
-const lockUser = async (transaction: Transaction, userId: UserId): Promise<void> => {
+const lockUser = async (transaction: PostgresExecutor, userId: UserId): Promise<void> => {
   await transaction
     .select({ id: schema.users.id })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .for('no key update');
 };
+
+const holdsEveryAccount = async (
+  transaction: PostgresExecutor,
+  userId: UserId,
+  template: EntryTemplate,
+): Promise<boolean> =>
+  (await unheldAccount(
+    transaction,
+    userId,
+    template.lines.flatMap((line) => (line.account === null ? [] : [line.account])),
+  )) === undefined;
 
 const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
@@ -72,7 +83,13 @@ export function createPostgresEntryTemplateRepository(
   logger: Logger,
 ): PostgresEntryTemplateRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresEntryTemplatesOn(database, logger), close };
+}
 
+export function postgresEntryTemplatesOn(
+  database: PostgresExecutor,
+  logger: Logger,
+): EntryTemplateRepository {
   return {
     list: async (userId: UserId): Promise<Result<readonly EntryTemplate[], DomainError>> => {
       let rows;
@@ -147,6 +164,9 @@ export function createPostgresEntryTemplateRepository(
           if ((held?.total ?? 0) >= limit) {
             return 'full';
           }
+          if (!(await holdsEveryAccount(transaction, userId, template))) {
+            return 'unheld';
+          }
           await transaction.insert(schema.entryTemplates).values({
             id: template.id,
             userId,
@@ -160,15 +180,18 @@ export function createPostgresEntryTemplateRepository(
       } catch (error) {
         return writeFailure(logger, 'entry_templates.add_failed', error, template);
       }
+      if (placed === 'unheld') {
+        return unheld();
+      }
       return placed === 'full'
         ? err(domainError('LIMIT_REACHED', `At most ${String(limit)} frequent entries can be kept.`))
         : ok(undefined);
     },
 
     replace: async (userId: UserId, template: EntryTemplate): Promise<Result<void, DomainError>> => {
-      let found: boolean;
+      let found: boolean | 'unheld';
       try {
-        found = await database.transaction(async (transaction): Promise<boolean> => {
+        found = await database.transaction(async (transaction): Promise<boolean | 'unheld'> => {
           const [held] = await transaction
             .select({ id: schema.entryTemplates.id })
             .from(schema.entryTemplates)
@@ -176,6 +199,9 @@ export function createPostgresEntryTemplateRepository(
             .for('no key update');
           if (held === undefined) {
             return false;
+          }
+          if (!(await holdsEveryAccount(transaction, userId, template))) {
+            return 'unheld';
           }
           await transaction
             .update(schema.entryTemplates)
@@ -189,6 +215,9 @@ export function createPostgresEntryTemplateRepository(
         });
       } catch (error) {
         return writeFailure(logger, 'entry_templates.replace_failed', error, template);
+      }
+      if (found === 'unheld') {
+        return unheld();
       }
       return found ? ok(undefined) : err(gone());
     },
@@ -250,6 +279,23 @@ export function createPostgresEntryTemplateRepository(
       return removed.length === 0 ? err(gone()) : ok(undefined);
     },
 
-    close,
+    clearAccount: async (userId: UserId, account: AccountId): Promise<Result<void, DomainError>> => {
+      try {
+        await database
+          .update(schema.entryTemplateLines)
+          .set({ accountId: null })
+          .where(
+            and(eq(schema.entryTemplateLines.accountId, account), eq(schema.entryTemplateLines.userId, userId)),
+          );
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.clear_account_failed',
+          error,
+          'The frequent entries could not be cleared of the Account.',
+        );
+      }
+      return ok(undefined);
+    },
   };
 }
