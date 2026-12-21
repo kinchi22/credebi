@@ -15,8 +15,8 @@ older journal is regenerated before its integration pull request:
    only the schema's statements, and the sync discarded the old file, so the
    Task puts the hand-written SQL back where it ran:
    1. Compare the new `.sql` file with the replaced one, taken from the
-      milestone's history. Comments alone do not find every edit: a changed
-      order has none.
+      milestone's history. No comment need mark an edit, such as a changed
+      order, so a search for comments alone can miss one.
    2. Apply every hand-written difference again in its place, comment
       included. An edited statement is edited the same way, never left as
       generated and followed by a `DROP` and `ADD`. Added SQL goes back
