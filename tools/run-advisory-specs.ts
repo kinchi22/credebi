@@ -176,16 +176,27 @@ function describeComparison(group: Group, baseRef: string, comparison: Compariso
   ].join('\n');
 }
 
-type TestState = 'passed' | 'failed' | 'flaky' | 'skipped';
+type TestState = 'passed' | 'failed' | 'flaky' | 'skipped' | 'not run';
 
-const stateOfStatus = (status: string): TestState => {
-  if (status === 'expected') return 'passed';
-  if (status === 'unexpected') return 'failed';
-  if (status === 'flaky') return 'flaky';
-  return 'skipped';
+type ReportedStatus = {
+  readonly status: string;
+  readonly expectedStatus?: string | undefined;
+  readonly annotations?: readonly { readonly type: string }[] | undefined;
 };
 
-const WORST_FIRST: readonly TestState[] = ['failed', 'flaky', 'skipped', 'passed'];
+const DELIBERATE_SKIPS: readonly string[] = ['skip', 'fixme'];
+
+const isDeliberateSkip = ({ expectedStatus, annotations }: ReportedStatus): boolean =>
+  expectedStatus === 'skipped' || (annotations ?? []).some(({ type }) => DELIBERATE_SKIPS.includes(type));
+
+const stateOfStatus = (test: ReportedStatus): TestState => {
+  if (test.status === 'expected') return 'passed';
+  if (test.status === 'unexpected') return 'failed';
+  if (test.status === 'flaky') return 'flaky';
+  return isDeliberateSkip(test) ? 'skipped' : 'not run';
+};
+
+const WORST_FIRST: readonly TestState[] = ['failed', 'not run', 'flaky', 'skipped', 'passed'];
 
 type NamedState = { readonly name: string; readonly state: TestState };
 
@@ -199,7 +210,7 @@ function testStatesIn(suites: readonly ReportSuite[]): ReadonlyMap<string, Named
       name: `${path.join(' > ')}${project === '' ? '' : ` [${project}]`}`,
       states: [],
     };
-    entry.states.push(stateOfStatus(test.status));
+    entry.states.push(stateOfStatus(test));
     found.set(key, entry);
   }
   const states = new Map<string, NamedState>();
@@ -241,9 +252,12 @@ const changeLines = (heading: string, changes: readonly TestChange[]): readonly 
     : changes.map(({ test, baseline, run }) => `  ${test}: baseline ${baseline ?? 'none'}, this run ${run ?? 'none'}`)),
 ];
 
-const CHANGE_GROUPS = ['Turned to passing', 'Turned to failing', 'Unchanged', 'Other change'] as const;
+const INCONCLUSIVE_HEADING = 'Inconclusive';
+
+const CHANGE_GROUPS = ['Turned to passing', 'Turned to failing', 'Unchanged', 'Other change', INCONCLUSIVE_HEADING] as const;
 
 function changeGroup(was: TestState, run: TestState): (typeof CHANGE_GROUPS)[number] {
+  if (was === 'not run' || run === 'not run') return INCONCLUSIVE_HEADING;
   if (was === run) return 'Unchanged';
   if (run === 'passed') return 'Turned to passing';
   if (was === 'passed' && run === 'failed') return 'Turned to failing';
@@ -264,6 +278,7 @@ export function compareWithBaseline(baselineFile: string, report: LivenessReport
   }
 
   const before = testStatesIn(baseline.suites);
+  const unrunInBaseline = [...before.values()].filter(({ state }) => state === 'not run').length;
   const grouped = new Map<string, TestChange[]>([...CHANGE_GROUPS, NEW_HEADING, GONE_HEADING].map((group) => [group, []]));
   for (const [key, now] of current) {
     const was = before.get(key);
@@ -274,18 +289,23 @@ export function compareWithBaseline(baselineFile: string, report: LivenessReport
     if (!current.has(key)) grouped.get(GONE_HEADING)?.push({ test: was.name, baseline: was.state, run: undefined });
   }
   return [
-    'Comparison with the baseline report:',
+    unrunInBaseline === 0
+      ? 'Comparison with the baseline report:'
+      : `Comparison with the baseline report, which is incomplete: ${String(unrunInBaseline)} of its tests did not run, and are inconclusive where this run has them:`,
     ...[...grouped].flatMap(([group, changes]) => changeLines(group, changes.sort(byName))),
   ];
 }
 
 type Outcome = { readonly status: number; readonly lines: readonly string[] };
 
-type Tally = { passed: number; failed: number; flaky: number; skipped: number };
+type Tally = Record<Exclude<TestState, 'not run'> | 'notRun', number>;
 
 function tally(specs: readonly ReportSpec[]): Tally {
-  const counts: Tally = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
-  for (const test of specs.flatMap((spec) => spec.tests)) counts[stateOfStatus(test.status)] += 1;
+  const counts: Tally = { passed: 0, failed: 0, flaky: 0, skipped: 0, notRun: 0 };
+  for (const test of specs.flatMap((spec) => spec.tests)) {
+    const state = stateOfStatus(test);
+    counts[state === 'not run' ? 'notRun' : state] += 1;
+  }
   return counts;
 }
 
@@ -304,7 +324,7 @@ function judgeReport(
   const counts = tally(specs);
   const lines = [
     `${LABEL[group]}: ${String(counts.passed)} passed, ${String(counts.failed)} failed, ` +
-      `${String(counts.flaky)} flaky, ${String(counts.skipped)} skipped, ` +
+      `${String(counts.flaky)} flaky, ${String(counts.skipped)} skipped, ${String(counts.notRun)} not run, ` +
       `from ${String(executed.size)} of ${String(wanted.size)} selected spec files.`,
   ];
 
@@ -312,11 +332,21 @@ function judgeReport(
     ...report.errors.map((error) => `Playwright reported an error outside any test: ${error.message.split('\n')[0] ?? ''}`),
     ...[...wanted].filter((file) => !executed.has(file)).map((file) => `selected but never run: ${SPEC_ROOT}${file}`),
     ...[...executed].filter((file) => !wanted.has(file)).map((file) => `run but never selected: ${SPEC_ROOT}${file}`),
+    ...(counts.notRun === 0 ? [] : [`${String(counts.notRun)} tests never ran or were interrupted when the run stopped`]),
   ];
   if (problems.length > 0) {
+    const unrun = [...testStatesIn(report.suites).values()]
+      .filter(({ state }) => state === 'not run')
+      .map(({ name }) => name)
+      .sort();
     return {
       status: exitStatus === 0 ? 1 : exitStatus,
-      lines: [...lines, `${LABEL[group]} are incomplete:`, ...problems.map((problem) => `  ${problem}`)],
+      lines: [
+        ...lines,
+        `${LABEL[group]} are incomplete:`,
+        ...problems.map((problem) => `  ${problem}`),
+        ...(unrun.length === 0 ? [] : [`Not run tests (${String(unrun.length)}):`, ...unrun.map((name) => `  ${name}`)]),
+      ],
     };
   }
   if (exitStatus !== 0 && counts.failed === 0) {
