@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addAccount, BOOKS_OPEN, remove, showSettings } from './accounts';
+import { addAccount, BOOKS_OPEN, dayInBrowser, remove, showSettings } from './accounts';
+import { shownDay } from './day-input';
 import { discardDialog, keepEditing } from './dialog';
 import {
+  accountChoice,
   accountTick,
   added,
   DAY,
@@ -59,7 +61,7 @@ test('fills the Title, memo, Accounts and amount of the Two-line mode form from 
 
   await expect(titleField(form)).toHaveValue(title);
   await expect(memoField(form)).toHaveValue(memo);
-  await expect(form.getByLabel('Date')).toHaveValue(DAY);
+  await expect(form.getByLabel('Date')).toHaveValue(shownDay(DAY));
   await expectTwoLineFilled(form, { debit: 'Food', credit: 'Cash', amount: '8000' });
   await expect(frequentList(page)).toBeHidden();
   await expect(page.getByTestId('entry')).toHaveCount(0);
@@ -93,7 +95,7 @@ test('fills every line of a template into the Multi-line mode form, keeps the da
 
   await expect(titleField(form)).toHaveValue(title);
   await expect(memoField(form)).toHaveValue(memo);
-  await expect(form.getByLabel('Date')).toHaveValue(LATER_DAY);
+  await expect(form.getByLabel('Date')).toHaveValue(shownDay(LATER_DAY));
   await expectLinesFilled(form, SALARY_LINES);
   await expect(addEntryButton(form)).toBeFocused();
   await page.keyboard.press('Enter');
@@ -164,7 +166,7 @@ test('asks before replacing the User\'s own input, keeps it on Keep editing, and
   await chooseTemplate(page, title);
   const question = discardDialog(page);
   await expect(question).toBeVisible();
-  await keepEditing(question, memoField(form), own);
+  await keepEditing(form, memoField(form), own);
   await expect(titleField(form)).toHaveValue('');
 
   await chooseTemplate(page, title);
@@ -194,7 +196,7 @@ test('asks nothing before filling an empty form, a form holding only a changed d
   await form.getByLabel('Date').fill(LATER_DAY);
   await fillFormFrom(page, second);
   await expect(memoField(form)).toHaveValue(secondMemo);
-  await expect(form.getByLabel('Date')).toHaveValue(LATER_DAY);
+  await expect(form.getByLabel('Date')).toHaveValue(shownDay(LATER_DAY));
   await expectTwoLineFilled(form, { debit: 'Transportation', credit: 'Bank deposits', amount: '2000' });
 
   await fillFormFrom(page, first);
@@ -260,11 +262,20 @@ test('fills a template naming an Account not active on the form\'s day, marks it
 
   await fillFormFrom(page, title);
 
-  await expectTwoLineFilled(form, { debit: wallet, credit: 'Cash', amount: '600' });
-  await expect(notActiveMark(lineGroup(form, 'Debit', wallet))).toBeVisible();
+  const slot = lineGroup(form, 'Debit', wallet);
+  await expect(slot).toBeVisible();
+  await expect(slot).toContainText(wallet.added);
+  await expect(notActiveMark(slot)).toBeVisible();
+  await expect(accountChoice(form, 'Credit', 'Cash')).toBeChecked();
+  await expect(form.getByLabel('Amount')).toHaveValue('600');
   await submit(form);
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(listedEntry(page, memo)).toHaveCount(0);
+
+  await form.getByLabel('Date').fill(await dayInBrowser(page));
+  await expect(notActiveMark(lineGroup(form, 'Debit', wallet))).toHaveCount(0);
+  await submit(form);
+  await expect(listedEntry(page, memo)).toHaveCount(1);
 });
 
 test('fills a template naming an Account not active on the form\'s day, marks that line, and posts nothing until the day changes, in Multi-line mode', async ({ page }) => {
@@ -290,6 +301,11 @@ test('fills a template naming an Account not active on the form\'s day, marks th
   await submit(form);
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(listedEntry(page, memo)).toHaveCount(0);
+
+  await form.getByLabel('Date').fill(await dayInBrowser(page));
+  await expect(notActiveMark(lineGroup(form, 'Debit', wallet))).toHaveCount(0);
+  await submit(form);
+  await expect(listedEntry(page, memo)).toHaveCount(1);
 });
 
 async function removeAccountNamedByTemplate(page: Page, name: string): Promise<void> {
