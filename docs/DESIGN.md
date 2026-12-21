@@ -687,22 +687,32 @@ its paragraphs in `body`, then, when it has them, a bulleted list in `body`
 indented 24px, then, when it has them, closing paragraphs in `body`. The Language switch, centred below the column, shows only when
 signed out. There is no Sidebar, signed in or not.
 
+### Action menu
+
+The one menu, the Action menu, that the Language switch and the Entry row actions share: a bare
+button that opens a panel of items, a `surface` fill, a `border` edge and the
+`control` radius, at least 160px wide, with no shadow, at the popovers' `z-10`
+layer. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
+the pointer or focus, and a chosen item is semibold behind a 16px check in
+`accent-text`, the other radio items keeping the check's space empty so the
+names line up, and items that cannot be chosen showing none. Assistive technology
+reads the panel as a menu of menu items, or of radio items when they show a
+check. ArrowDown or ArrowUp on the button opens it, the click toggles it, and
+opening focuses its starting item. Up, Down, Home and End move between the
+items, wrapping, Enter or Space or a click chooses one and returns focus to the
+button, and Escape returns focus to the button without choosing. A press
+outside, or Tab, closes it.
+
 ### Language switch
 
 On `/sign-in`, centred below the Agreement notice, which
 follows the Sign in card, on the Legal page when signed out, centred below its column, and
 in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
 pointer: a 16px globe icon, never a flag, 6px before `Language` in the
-page's Language, which is its accessible name. It opens a menu above it,
-except in the dark variant, whose menu opens below it: a
-`surface` fill, a `border` edge and the `control` radius, at least 160px wide,
-with no shadow. The menu lists each Language in itself -- English, 한국어,
-日本語 -- in that order whatever the page's Language, each a row 36px tall in
-`body-sm`, tinted `surface-hover` under the pointer or focus. The current one
-is semibold, with a 16px check in `accent-text` before it; the others keep
-the check's space empty, so the names line up. Opening the menu focuses the
-current Language; the arrow keys, Home and End move between them, Enter or a
-click chooses one, and Escape or a click outside closes it. Choosing writes
+page's Language, which is its accessible name. It opens an Action menu above it,
+except in the dark variant, whose menu opens below it. The menu lists each Language in itself -- English, 한국어,
+日本語 -- in that order whatever the page's Language, each a radio item, the current one
+chosen, and opening it focuses the current Language. Choosing writes
 the browser's Language and renders the page again in it. Its dark variant
 keeps the same button and menu, its text in `text-muted-on-dark`, and under
 the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
@@ -1442,7 +1452,7 @@ On the Entry log and in Entry search each line's Tile, name and arrow are one
 link to the Entry search for that Account alone, with no range, Title or memo
 even from a search that had them, set as the report tables' Account links are
 and named by that same message; the landing previews show plain names. Tab
-reaches the Entry's Select checkbox, Edit, Delete, the Debit links, the Credit
+reaches the Entry's Select checkbox, `Entry actions`, the Debit links, the Credit
 links, then the chevron; while selecting, the checkbox, and below 40rem the chevron of an Entry that
 expands, alone.
 There is no shared header row: the first Entry's Side names are
@@ -1460,7 +1470,7 @@ User starts and keeps selecting with Space. While anything is selected, a click,
 a tap or Space toggles an Entry; a selected Entry is tinted `surface-selected`,
 `surface-selected-hover` under the pointer, with a 4px `accent` edge at its left, and its checkbox
 tells assistive technology it is checked. An Entry that expands still expands by
-its chevron. Edit, Delete and the Account links are not offered, and the Account
+its chevron. `Entry actions` and the Account links are not offered, and the Account
 names show as plain text.
 
 Holding Shift while clicking an Entry outside its links and buttons, or while
@@ -1602,13 +1612,26 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 ### Entry row actions
 
 At the end of each Entry's first row, after its
-total, `Edit` and then `Delete` are bare icon buttons, drawn as the Remove
-button: a stroke icon in `text-muted`, `text` under the pointer, no fill and
-no border, a pencil for `Edit` and a trash can for `Delete`, each named by
-its action rather than by text. They are 32px square below `wide` and 28px
-from `wide` up, and they do not make the row taller than its text. They sit
-there at every width, in Entries and in Entry search, and are not offered
-on an Entry while any Entry is selected in Entries.
+total, one `⋯` icon button, named `Entry actions` in the Language shown, holds
+the Entry's actions. It is a bare icon button, drawn as the Remove button: a
+stroke icon of three dots in `text-muted`, `text` under the pointer, no fill
+and no border. It is 32px square below `wide` and 28px from `wide` up, and it
+does not make the row taller than its text. It sits there at every width, in
+Entries and in Entry search, and is not offered on an Entry while any Entry is
+selected in Entries. The landing page's Entries preview draws the same row.
+
+Pressing it opens the Action menu, listing `Edit` and `Delete`, named `Entry actions`,
+6px under the button with its right edge on the button's. It is drawn above the
+list outside any clipping, above the button instead when it would pass the
+viewport's foot, and with its left edge on the button's when it would pass the
+viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
+the button or an item, or the Action menu's own padding, never selects the Entry.
+`Edit` and `Delete` open the dialogs they always opened, and focus returns to
+the button when either closes without the Entry going.
+
+The Tab order of an Entry's first row is its Select checkbox, then `Entry
+actions`, one stop where `Edit` and `Delete` were two; the items are reached
+with the arrows, not Tab.
 
 ### Confirmation dialog
 
@@ -2003,6 +2026,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 
 | Term           | Meaning |
 | -------------- | ------- |
+| Action menu    | The panel of items that opens from a bare button and is shared by the Language switch and the Entry row actions, described under `Action menu`. Not the Top bar's `Menu` button. |
 | Mark           | The Credebi symbol alone, the offset split coin, without any lettering. |
 | Wordmark       | The name "Credebi" drawn as outlined glyphs, as the Wordmark paragraph under `Logo` states, with C and d in the accent colour of its tone. |
 | Lockup         | A fixed arrangement of the Mark and the Wordmark: horizontal or stacked. The Mark alone is also a variant of the logo. |
@@ -2012,7 +2036,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Tree connector | A 1px `border-control` line from an Account group's folder icon to the Accounts in it, in the Accounts section and the Account sheet: `├` before each Account shown but the last, `└`, its corner rounded by the `control` radius, before the last shown. It is decoration, hidden from assistive technology. |
 | Skeleton       | A static stand-in for a section whose data has not arrived, drawn in that section's own frame from blocks filled `skeleton`, with the `control` radius. It never moves, and it is replaced by the section's content in the same place. |
 | Chip           | A choice drawn as a small inline box that sits beside others and wraps, rather than one per row; a chosen chip takes a fill and an edge. |
-| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected. A click, a tap or Space toggles an Entry, and Shift with a click or Space adds a range of Entries to the selection. Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
+| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected. A click, a tap or Space toggles an Entry, and Shift with a click or Space adds a range of Entries to the selection. `Entry actions` and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
 | Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
 | Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, except a press, Escape or pointer movement inside a dialog opened over the one holding it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |

@@ -17,8 +17,9 @@ import { GuardedLink } from './guarded-link';
 import { type ReactNode, type RefObject, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatAmount } from './amount';
-import { DeleteEntry, type DeleteEntryAction } from './delete-entry';
-import { EditEntry, type EditEntryAction } from './edit-entry';
+import { type DeleteEntryAction } from './delete-entry';
+import { type EditEntryAction } from './edit-entry';
+import { EntryActions } from './entry-actions';
 import { BARE_ICON_BUTTON, ENTRY_BLEED, ENTRY_CARD, ENTRY_INSET, ENTRY_LIST_GAP, ENTRY_SIDE } from './control-classes';
 import { rangeOfActivation, shiftOfSpace, startsSelection } from './entry-selection';
 import { applyWithinPatience } from './entry-expansion-patience';
@@ -343,16 +344,14 @@ function ListedEntry({
           </p>
           <div className="col-start-2 row-start-1 flex items-start gap-x-2 justify-self-end">
             {selecting ? null : (
-              <>
-                <EditEntry
-                  entry={entry}
-                  chart={controls.chart}
-                  titles={controls.titles}
-                  entryFormMode={controls.entryFormMode}
-                  action={controls.editEntry}
-                />
-                <DeleteEntry entry={entry} action={controls.deleteEntry} />
-              </>
+              <EntryActions
+                entry={entry}
+                chart={controls.chart}
+                titles={controls.titles}
+                entryFormMode={controls.entryFormMode}
+                editEntry={controls.editEntry}
+                deleteEntry={controls.deleteEntry}
+              />
             )}
           </div>
         </div>

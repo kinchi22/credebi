@@ -7,16 +7,14 @@ import {
   type OfferedTitle,
   type PostedEntry,
 } from '@repo/contracts';
-import { PencilIcon } from '@repo/ui';
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useImperativeHandle, useMemo, type ReactNode, type Ref } from 'react';
 import { useChangeGuard } from './use-change-guard';
 import { CloseButton } from './close-button';
-import { ROW_ICON_BUTTON } from './control-classes';
 import { DiscardChanges } from './discard-changes';
 import { useUnsavedInput } from './leave-guard';
 import { inputOf, type EntryFormProps, type EntryFormState } from './entry-form';
 import { hasOneLinePerSide } from './entry-lines';
-import { useModalDialog } from './use-modal-dialog';
+import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
 import { MultiLineEntryForm } from './multi-line-entry-form';
 import { SheetBar } from './sheet';
 import { TwoLineEntryForm } from './two-line-entry-form';
@@ -33,6 +31,7 @@ export type EditEntryProps = {
   readonly titles: readonly OfferedTitle[];
   readonly entryFormMode: EntryFormMode;
   readonly action: EditEntryAction;
+  readonly ref: Ref<OpenableDialog>;
 };
 
 const FORM_BY_MODE: Readonly<Record<EntryFormMode, (props: EntryFormProps) => ReactNode>> = {
@@ -43,7 +42,7 @@ const FORM_BY_MODE: Readonly<Record<EntryFormMode, (props: EntryFormProps) => Re
 const modeFor = (entry: PostedEntry, chosen: EntryFormMode): EntryFormMode =>
   chosen === 'two-line' && hasOneLinePerSide(entry) ? 'two-line' : 'multi-line';
 
-export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditEntryProps): ReactNode {
+export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: EditEntryProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
@@ -54,20 +53,15 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action }: EditE
     [dialog.open, changed],
   );
   useUnsavedInput(unsaved);
+  useImperativeHandle(ref, () => ({
+    open: (opener) => {
+      dialog.show(opener);
+    },
+  }));
   const EntryForm = FORM_BY_MODE[modeFor(entry, entryFormMode)];
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={t('editEntry.open')}
-        onClick={(event) => {
-          dialog.show(event.currentTarget);
-        }}
-        className={ROW_ICON_BUTTON}
-      >
-        <PencilIcon />
-      </button>
       <dialog
         {...guard.dialogProps}
         tabIndex={-1}

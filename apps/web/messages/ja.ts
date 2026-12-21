@@ -636,6 +636,7 @@ export const ja = {
     },
   },
   entryList: {
+    actions: '仕訳の操作',
     title: '仕訳',
     empty: '仕訳はまだありません。',
     total: '合計',

@@ -619,6 +619,7 @@ export const en = {
     },
   },
   entryList: {
+    actions: 'Entry actions',
     title: 'Entries',
     empty: 'No entries yet.',
     total: 'Total',

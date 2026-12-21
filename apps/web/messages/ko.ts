@@ -634,6 +634,7 @@ export const ko = {
     },
   },
   entryList: {
+    actions: '거래 작업',
     title: '거래 내역',
     empty: '아직 거래가 없습니다.',
     total: '합계',
