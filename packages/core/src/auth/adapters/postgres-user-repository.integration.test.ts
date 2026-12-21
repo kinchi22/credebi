@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { getTableName, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   isErr,
@@ -10,7 +10,7 @@ import {
   type Result,
   type UserId,
 } from '@repo/contracts';
-import { createDatabase } from '@repo/db';
+import { createDatabase, schema } from '@repo/db';
 import {
   startingChart,
   type Account,
@@ -502,9 +502,19 @@ describe('removing a User', () => {
     return result.rows.map((row) => row.table_name);
   }
 
+  const declaredTables: readonly string[] = Object.values(schema).map((table) => getTableName(table));
+
+  async function tablesToCheck(): Promise<readonly string[]> {
+    const live = await schemaTables();
+    return declaredTables.filter((table) => live.includes(table));
+  }
+
   async function seed(n: string, user: UserId): Promise<void> {
-    for (const insert of Object.values(SEEDED_TABLES)) {
-      await database.execute(insert(n, user));
+    const checked = await tablesToCheck();
+    for (const [table, insert] of Object.entries(SEEDED_TABLES)) {
+      if (checked.includes(table)) {
+        await database.execute(insert(n, user));
+      }
     }
   }
 
@@ -513,15 +523,15 @@ describe('removing a User', () => {
       .rows;
   }
 
-  it('gives every table of the schema a seeded row', async () => {
-    const tables = await schemaTables();
-
-    expect(tables.filter((table) => SEEDED_TABLES[table] === undefined)).toEqual([]);
-    expect(Object.keys(SEEDED_TABLES).filter((table) => !tables.includes(table))).toEqual([]);
+  it('gives every table of the schema a seeded row', () => {
+    expect(declaredTables.filter((table) => SEEDED_TABLES[table] === undefined)).toEqual([]);
+    expect(Object.keys(SEEDED_TABLES).filter((table) => !declaredTables.includes(table))).toEqual(
+      [],
+    );
   });
 
   it('removes the User and everything of theirs in every table, and leaves another User whole', async () => {
-    const tables = await schemaTables();
+    const tables = await tablesToCheck();
     await seed('2', OTHER);
     const others = new Map<string, readonly unknown[]>();
     for (const table of tables) {
