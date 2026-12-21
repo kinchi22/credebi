@@ -27,6 +27,10 @@ export const titlesOfRequest = cache((returnPath: string) =>
   readOfRequest(returnPath, (caller) => caller.entries.titles()),
 );
 
+export const entryTemplatesOfRequest = cache((returnPath: string) =>
+  readOfRequest(returnPath, (caller) => caller.entryTemplates.list()),
+);
+
 export async function isSignedIn(): Promise<boolean> {
   return (await callerOfRequest()).auth.signedIn().catch(() => false);
 }

@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addEntryTemplateInputSchema,
+  entryTemplateIdSchema,
+  entryTemplateSchema,
+  parseEntryTemplateForm,
+  toEntryTemplate,
+} from './entry-templates';
+import { type AccountId } from './accounts';
+import { domainError } from './errors';
+import { err, isErr, isOk } from './result';
+import { type SubmittedFields } from './entries';
+import { type Money } from './money';
+
+type Submitted = Readonly<Record<string, string | readonly string[]>>;
+
+const valuesOf = (fields: Submitted, name: string): readonly string[] => {
+  const value = fields[name];
+  if (value === undefined) return [];
+  return typeof value === 'string' ? [value] : value;
+};
+
+const submitted = (fields: Submitted): SubmittedFields => ({
+  get: (name) => valuesOf(fields, name)[0],
+  getAll: (name) => valuesOf(fields, name),
+});
+
+const FOOD = '01920000-0000-7000-8000-000000000001';
+const CASH = '01920000-0000-7000-8000-000000000002';
+
+const TWO_LINE = {
+  entryFormMode: 'two-line',
+  title: 'Lunch',
+  memo: 'with colleagues',
+  debitAccount: FOOD,
+  creditAccount: CASH,
+  amount: '1000',
+};
+
+describe('parseEntryTemplateForm', () => {
+  it('reads a Two-line mode form into a debit and a credit line with the same amount', () => {
+    const result = parseEntryTemplateForm(submitted(TWO_LINE));
+
+    expect(isOk(result) && result.value).toEqual({
+      title: 'Lunch',
+      memo: 'with colleagues',
+      lines: [
+        { account: FOOD, side: 'debit', amount: 1000 },
+        { account: CASH, side: 'credit', amount: 1000 },
+      ],
+    });
+  });
+
+  it('keeps a blank amount as none rather than refusing the form', () => {
+    const result = parseEntryTemplateForm(submitted({ ...TWO_LINE, amount: '' }));
+
+    expect(isOk(result) && result.value.lines.map((line) => line.amount)).toEqual([null, null]);
+  });
+
+  it('refuses an amount that is not digits with a reason that names the amount', () => {
+    for (const amount of ['12.5', '1,000', 'abc', '-5']) {
+      const result = parseEntryTemplateForm(submitted({ ...TWO_LINE, amount }));
+
+      expect(result).toEqual(
+        err(
+          domainError(
+            'INVALID_AMOUNT',
+            'An amount, when given, must be a whole number of digits greater than zero.',
+          ),
+        ),
+      );
+    }
+  });
+
+  it('refuses a Two-line mode form that names no credit Account', () => {
+    const { creditAccount: _creditAccount, ...without } = TWO_LINE;
+
+    expect(isErr(parseEntryTemplateForm(submitted(without)))).toBe(true);
+  });
+
+  it('reads a Multi-line mode form line by line, a blank amount being none', () => {
+    const result = parseEntryTemplateForm(
+      submitted({
+        entryFormMode: 'multi-line',
+        title: 'Pay',
+        memo: '',
+        account: [FOOD, CASH],
+        side: ['debit', 'credit'],
+        amount: ['', '500'],
+      }),
+    );
+
+    expect(isOk(result) && result.value.lines).toEqual([
+      { account: FOOD, side: 'debit', amount: null },
+      { account: CASH, side: 'credit', amount: 500 },
+    ]);
+  });
+
+  it('refuses a malformed form with a reason that says so', () => {
+    expect(parseEntryTemplateForm(submitted({ ...TWO_LINE, title: undefined as unknown as string }))).toEqual(
+      err(domainError('INVALID_INPUT', 'The frequent entry form is incomplete or malformed.')),
+    );
+  });
+
+  it('refuses a Multi-line mode form whose lines are not all given in full', () => {
+    const result = parseEntryTemplateForm(
+      submitted({
+        entryFormMode: 'multi-line',
+        title: 'Pay',
+        memo: '',
+        account: [FOOD, CASH],
+        side: ['debit', 'credit'],
+        amount: ['500'],
+      }),
+    );
+
+    expect(isErr(result)).toBe(true);
+  });
+
+  it('refuses a form with no known Entry form mode', () => {
+    expect(isErr(parseEntryTemplateForm(submitted({ ...TWO_LINE, entryFormMode: 'three-line' })))).toBe(true);
+  });
+});
+
+describe('toEntryTemplate', () => {
+  it('carries a line whose Account was removed as none, and an amount left blank as none', () => {
+    const id = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000a1');
+    const template = toEntryTemplate({
+      id,
+      title: 'Lunch',
+      memo: '',
+      lines: [
+        { account: FOOD as AccountId, side: 'debit', amount: 1000 as Money },
+        { account: null, side: 'credit', amount: null },
+      ],
+    });
+
+    expect(entryTemplateSchema.parse(template)).toEqual(template);
+    expect(template.lines[1]).toEqual({ account: null, side: 'credit', amount: null });
+  });
+});
+
+describe('addEntryTemplateInputSchema', () => {
+  it('refuses a line whose Side is neither debit nor credit, and a line with no Account', () => {
+    const line = { account: FOOD, side: 'debit', amount: null };
+
+    expect(
+      addEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines: [{ ...line, side: 'sideways' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      addEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines: [{ side: 'debit', amount: null }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses an input with no Title or no memo', () => {
+    expect(addEntryTemplateInputSchema.safeParse({ memo: '', lines: [] }).success).toBe(false);
+    expect(addEntryTemplateInputSchema.safeParse({ title: 'Lunch', lines: [] }).success).toBe(false);
+  });
+
+  it('accepts a line with no amount', () => {
+    const parsed = addEntryTemplateInputSchema.safeParse({
+      title: 'Lunch',
+      memo: '',
+      lines: [{ account: FOOD, side: 'debit', amount: null }],
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+});

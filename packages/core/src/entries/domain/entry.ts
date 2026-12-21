@@ -69,11 +69,10 @@ const invalid = (message: string): Err<DomainError> =>
 export const notInChart = (account: string): Err<DomainError> =>
   invalid(`Account "${account}" is not in the User's chart of accounts.`);
 
-export function makeEntry(
-  draft: EntryDraft,
-  stamp: EntryStamp,
-  names: AccountNames,
-): Result<Entry, DomainError> {
+export function checkedTitleAndMemo(draft: {
+  readonly title: string;
+  readonly memo: string;
+}): Result<{ readonly title: string; readonly memo: string }, DomainError> {
   const title = draft.title.trim();
   if (textLength(title) > TITLE_MAX_LENGTH) {
     return err(
@@ -93,6 +92,28 @@ export function makeEntry(
       ),
     );
   }
+
+  return ok({ title, memo });
+}
+
+export function requireBothSides(
+  lines: readonly { readonly side: Side }[],
+): Result<void, DomainError> {
+  return hasBothSides(lines)
+    ? ok(undefined)
+    : invalid('An entry needs at least one debit and one credit.');
+}
+
+export function makeEntry(
+  draft: EntryDraft,
+  stamp: EntryStamp,
+  names: AccountNames,
+): Result<Entry, DomainError> {
+  const described = checkedTitleAndMemo(draft);
+  if (!described.ok) {
+    return described;
+  }
+  const { title, memo } = described.value;
 
   const lines = checkLines(draft.lines, names);
   if (!lines.ok) {
@@ -193,8 +214,9 @@ export function balanceOf(
 }
 
 function balancedTotal(lines: readonly EntryLine[]): Result<Money, DomainError> {
-  if (!hasBothSides(lines)) {
-    return invalid('An entry needs at least one debit and one credit.');
+  const sides = requireBothSides(lines);
+  if (!sides.ok) {
+    return sides;
   }
   const balance = balanceOf(lines);
   if (!balance.ok) {

@@ -3,6 +3,7 @@ import { accountsRouter } from './routers/accounts';
 import { authRouter } from './routers/auth';
 import { chartsRouter } from './routers/charts';
 import { entriesRouter } from './routers/entries';
+import { entryTemplatesRouter } from './routers/entry-templates';
 import { healthRouter } from './routers/health';
 import { messageToTheOwnerRouter } from './routers/message-to-the-owner';
 import { settingsRouter } from './routers/settings';
@@ -12,6 +13,7 @@ export const appRouter = router({
   auth: authRouter,
   accounts: accountsRouter,
   entries: entriesRouter,
+  entryTemplates: entryTemplatesRouter,
   settings: settingsRouter,
   charts: chartsRouter,
   messageToTheOwner: messageToTheOwnerRouter,

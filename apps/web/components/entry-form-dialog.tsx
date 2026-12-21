@@ -1,0 +1,67 @@
+'use client';
+
+import { useId, useImperativeHandle, useMemo, type ReactNode, type Ref } from 'react';
+import { CloseButton } from './close-button';
+import { DiscardChanges } from './discard-changes';
+import { inputOf } from './entry-form';
+import { useUnsavedInput, type UnsavedInput } from './leave-guard';
+import { SheetBar } from './sheet';
+import { useChangeGuard } from './use-change-guard';
+import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
+
+export type EntryFormDialogProps = {
+  readonly title: string;
+  readonly closeLabel: string;
+  readonly discardBody: string;
+  readonly unsaved: Pick<UnsavedInput, 'kind'>;
+  readonly ref: Ref<OpenableDialog>;
+  readonly children: (titleId: string, close: () => void) => ReactNode;
+};
+
+export function EntryFormDialog({
+  title,
+  closeLabel,
+  discardBody,
+  unsaved: unsavedInput,
+  ref,
+  children,
+}: EntryFormDialogProps): ReactNode {
+  const titleId = useId();
+  const dialog = useModalDialog({ closesWhenWide: false });
+  const guard = useChangeGuard(dialog, false, inputOf);
+  const { changed } = guard;
+  const { kind } = unsavedInput;
+  const unsaved = useMemo(
+    () => (dialog.open ? { kind, dirty: changed } : undefined),
+    [dialog.open, kind, changed],
+  );
+  useUnsavedInput(unsaved);
+  useImperativeHandle(ref, () => ({
+    open: (opener) => {
+      dialog.show(opener);
+    },
+  }));
+
+  return (
+    <>
+      <dialog
+        {...guard.dialogProps}
+        tabIndex={-1}
+        aria-labelledby={titleId}
+        className="m-0 h-full max-h-none w-full max-w-none border-0 outline-none bg-ground p-0 text-text backdrop:bg-ground-dark/60 wide:my-auto wide:mr-14 wide:ml-[17.5rem] wide:h-auto wide:max-h-[calc(100dvh-4rem)] wide:w-auto wide:rounded-panel wide:border wide:border-border wide:bg-surface"
+      >
+        {dialog.open ? (
+          <div className="flex h-full flex-col wide:h-auto wide:max-h-[calc(100dvh-4rem)]">
+            <SheetBar titleId={titleId} title={title}>
+              <CloseButton label={closeLabel} onClose={guard.requestClose} />
+            </SheetBar>
+            <div className="min-h-0 grow overflow-y-auto p-4 wide:p-6">
+              {children(titleId, dialog.close)}
+            </div>
+          </div>
+        ) : null}
+      </dialog>
+      <DiscardChanges dialog={guard.discard} body={discardBody} onDiscard={guard.discardChanges} />
+    </>
+  );
+}

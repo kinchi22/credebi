@@ -103,6 +103,7 @@ function TwoLineFields({
   heading,
   refusal,
   submitButton,
+  amountsOptional,
 }: TwoLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<AccountChoice>(() => choiceOf(chart, entry));
@@ -184,6 +185,7 @@ function TwoLineFields({
               id={`${id}-amount`}
               label={t('twoLineForm.amount')}
               value={amount}
+              optional={amountsOptional}
               onAmountChange={setAmount}
             />
           </div>
@@ -211,12 +213,13 @@ function TwoLineFields({
   );
 }
 
-export function TwoLineEntryForm({ action, chart, titles, editing }: EntryFormProps): ReactNode {
+export function TwoLineEntryForm({ action, chart, titles, editing, templating }: EntryFormProps): ReactNode {
   return (
     <EntryFormShell
       action={action}
       titles={titles}
       editing={editing}
+      templating={templating}
       mode={entryFormModeSchema.enum['two-line']}
     >
       {(parts) => <TwoLineFields {...parts} chart={chart} />}

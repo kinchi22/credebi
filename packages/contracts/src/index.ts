@@ -254,3 +254,21 @@ export {
 
 export type { MessageToTheOwnerInput } from './message-to-the-owner';
 export { MESSAGE_FIELD, MESSAGE_MAX_LENGTH, messageToTheOwnerInputSchema } from './message-to-the-owner';
+
+export type {
+  AddEntryTemplateInput,
+  EntryTemplateId,
+  EntryTemplateLineInput,
+  EntryTemplateLineOutput,
+  EntryTemplateOutput,
+} from './entry-templates';
+export {
+  addEntryTemplateInputSchema,
+  entryTemplateIdSchema,
+  entryTemplateLineInputSchema,
+  entryTemplateLineSchema,
+  entryTemplateSchema,
+  entryTemplatesSchema,
+  parseEntryTemplateForm,
+  toEntryTemplate,
+} from './entry-templates';

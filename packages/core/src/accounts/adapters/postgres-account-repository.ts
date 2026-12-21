@@ -13,7 +13,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
-import { databaseFailure, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { shownEntry } from '../../entries/adapters/shown-entry';
 import { describeError } from '../../logging/domain/describe-error';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
@@ -29,8 +29,6 @@ export type PostgresAccountRepository = AccountRepository & {
 type AccountRow = Omit<typeof schema.accounts.$inferSelect, 'userId' | 'removedAt'>;
 
 type GroupRow = Omit<typeof schema.accountGroups.$inferSelect, 'userId'>;
-
-const FOREIGN_KEY_VIOLATION = '23503';
 
 export const accountRow = (userId: UserId, account: Account): typeof schema.accounts.$inferInsert => ({ ...account, userId });
 

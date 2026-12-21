@@ -10,6 +10,7 @@ import {
   type OfferedTitle,
 } from '@repo/contracts';
 import { titleMatching } from '@repo/core/entries';
+import { ENTRY_TEMPLATE_LIMIT } from '@repo/core/entry-templates';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
@@ -25,6 +26,7 @@ import {
   type ReactNode,
   type SubmitEvent,
 } from 'react';
+import { answerOf, type EntryFormAction, type EntryFormState } from './entry-form-answer';
 import { useBrowserToday } from './use-browser-today';
 import {
   CONTROL,
@@ -38,18 +40,14 @@ import {
 import { FORM_REFUSAL } from './text-classes';
 import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
+import { FrequentEntriesButton } from './frequent-entries-button';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
 import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
-export type EntryFormState =
-  | { readonly outcome: 'idle' }
-  | { readonly outcome: 'saved' }
-  | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
-
-type EntryFormAction = (previous: EntryFormState, form: FormData) => Promise<EntryFormState>;
+export type { EntryFormAction, EntryFormState } from './entry-form-answer';
 
 export type EditedEntry = {
   readonly entry: PostedEntry;
@@ -57,11 +55,14 @@ export type EditedEntry = {
   readonly onSaved: (form: HTMLFormElement | null) => void;
 };
 
+export type TemplateBeingSaved = Omit<EditedEntry, 'entry'>;
+
 export type EntryFormProps = {
   readonly action: EntryFormAction;
   readonly chart: ChartOutput;
   readonly titles: readonly OfferedTitle[];
   readonly editing?: EditedEntry | undefined;
+  readonly templating?: TemplateBeingSaved | undefined;
 };
 
 export type TitleChoice = {
@@ -78,6 +79,7 @@ export type EntryFormParts = {
   readonly heading: (title: TitleChoice) => ReactNode;
   readonly refusal: ReactNode;
   readonly submitButton: SubmitButton;
+  readonly amountsOptional: boolean;
 };
 
 export type SubmitButton = (
@@ -156,6 +158,8 @@ const ENTRY_FORM_REFUSAL: Readonly<Record<DomainErrorCode, EntryFormRefusal | un
   TITLE_TOO_LONG: 'titleTooLong',
   MEMO_TOO_LONG: 'memoTooLong',
   MESSAGE_TOO_LONG: undefined,
+  LIMIT_REACHED: undefined,
+  INVALID_AMOUNT: undefined,
 };
 
 const INVALID = {
@@ -179,19 +183,49 @@ type FormVariant = {
   readonly refusal: (code: DomainErrorCode) => string;
   readonly entryDate: string | undefined;
   readonly onSaved: (form: HTMLFormElement | null) => void;
+  readonly adding: boolean;
+  readonly hasDay: boolean;
+  readonly heading: string;
+  readonly noValidate: boolean;
+  readonly amountsOptional: boolean;
 };
 
 const resetForm = (form: HTMLFormElement | null): void => {
   form?.reset();
 };
 
+const templateRefusal =
+  (t: Translate) =>
+  (code: DomainErrorCode): string =>
+    code === 'LIMIT_REACHED'
+      ? t('entryTemplates.limitReached', { limit: String(ENTRY_TEMPLATE_LIMIT) })
+      : t(`entryTemplates.refusals.${code}`);
+
 function variantFor(
   t: Translate,
   mode: EntryFormMode,
   editing: EditedEntry | undefined,
+  templating: TemplateBeingSaved | undefined,
   today: string | undefined,
   keptDay: string | undefined,
 ): FormVariant {
+  if (templating !== undefined) {
+    return {
+      entry: undefined,
+      labelledBy: templating.titleId,
+      frame: '',
+      submit: t('entryTemplates.save'),
+      pending: t('entryTemplates.pending'),
+      refusal: templateRefusal(t),
+      entryDate: today,
+      onSaved: templating.onSaved,
+      adding: false,
+      hasDay: false,
+      heading: 'flex flex-col gap-3',
+      noValidate: true,
+      amountsOptional: true,
+    };
+  }
   if (editing === undefined) {
     return {
       entry: undefined,
@@ -202,6 +236,11 @@ function variantFor(
       refusal: newEntryRefusal(t, mode),
       entryDate: keptDay ?? today,
       onSaved: resetForm,
+      adding: true,
+      hasDay: true,
+      heading: ENTRY_FORM_HEADING,
+      noValidate: false,
+      amountsOptional: false,
     };
   }
   return {
@@ -213,6 +252,11 @@ function variantFor(
     refusal: (code) => t(`editEntry.refusals.${code}`),
     entryDate: editing.entry.entryDate,
     onSaved: editing.onSaved,
+    adding: false,
+    hasDay: true,
+    heading: ENTRY_FORM_HEADING,
+    noValidate: false,
+    amountsOptional: false,
   };
 }
 
@@ -223,6 +267,7 @@ type AmountInputProps = {
   readonly id: string;
   readonly label: string;
   readonly value: string;
+  readonly optional?: boolean;
   readonly onAmountChange?: (amount: string) => void;
 };
 
@@ -230,6 +275,7 @@ export function AmountInput({
   id,
   label,
   value,
+  optional = false,
   onAmountChange,
 }: AmountInputProps): ReactNode {
   const locked = useFormLocked();
@@ -249,7 +295,7 @@ export function AmountInput({
       type="text"
       inputMode="numeric"
       pattern="[0-9]+"
-      required
+      required={!optional}
       disabled={locked}
       className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
     />
@@ -273,13 +319,14 @@ export function EntryFormShell({
   action,
   titles,
   editing,
+  templating,
   mode,
   children,
 }: EntryFormShellProps): ReactNode {
   const t = useTranslations();
   const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
-      const result = await action(previous.result, fields);
+      const result = await answerOf(action, previous.result, fields);
       if (result.outcome !== 'saved') {
         return { ...previous, result };
       }
@@ -296,7 +343,7 @@ export function EntryFormShell({
   const id = useId();
   const today = useBrowserToday();
 
-  const variant = variantFor(t, mode, editing, today, keptDay);
+  const variant = variantFor(t, mode, editing, templating, today, keptDay);
   const [day, setDay] = useUntilReset(resetKey, variant.entryDate);
   const [typedTitle, setTypedTitle] = useUntilReset(resetKey, variant.entry?.title ?? '');
   const matchedTitle = titleMatching(titles, typedTitle);
@@ -315,7 +362,7 @@ export function EntryFormShell({
   }, [resetKey]);
   const filledDay = variant.entryDate ?? '';
 
-  const addingEntry = editing === undefined;
+  const addingEntry = variant.adding;
   const unsaved = useMemo(
     () =>
       addingEntry
@@ -359,23 +406,28 @@ export function EntryFormShell({
   const heading = (choice: TitleChoice): ReactNode => (
     <>
       {variant.labelledBy === undefined ? (
-        <h2 id={`${id}-title`} className={PANEL_TITLE}>
-          {t('entryForm.title')}
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id={`${id}-title`} className={PANEL_TITLE}>
+            {t('entryForm.title')}
+          </h2>
+          <FrequentEntriesButton />
+        </div>
       ) : null}
 
-      <div className={ENTRY_FORM_HEADING}>
-        <div className={DENSE_FIELD}>
-          <label htmlFor={`${id}-date`} className={FIELD_LABEL}>{t('entryForm.date')}</label>
-          <DayInput
-            id={`${id}-date`}
-            name={ENTRY_FORM_FIELDS.entryDate}
-            day={day ?? ''}
-            onDay={setDay}
-            required
-            className={DATE_CONTROL}
-          />
-        </div>
+      <div className={variant.heading}>
+        {variant.hasDay ? (
+          <div className={DENSE_FIELD}>
+            <label htmlFor={`${id}-date`} className={FIELD_LABEL}>{t('entryForm.date')}</label>
+            <DayInput
+              id={`${id}-date`}
+              name={ENTRY_FORM_FIELDS.entryDate}
+              day={day ?? ''}
+              onDay={setDay}
+              required
+              className={DATE_CONTROL}
+            />
+          </div>
+        ) : null}
         <div className="flex min-w-0 grow flex-col gap-1">
           <TitleCombobox
             id={`${id}-entry-title`}
@@ -429,6 +481,7 @@ export function EntryFormShell({
       ref={form}
       aria-labelledby={variant.labelledBy ?? `${id}-title`}
       onSubmit={submit}
+      noValidate={variant.noValidate}
       className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
     >
       <HeldUntilHydrated>
@@ -436,7 +489,16 @@ export function EntryFormShell({
 
         <FormLock value={pending}>
           <Fragment key={resetKey}>
-            {children({ id, day, entry: variant.entry, matchedTitle, heading, refusal, submitButton })}
+            {children({
+              id,
+              day,
+              entry: variant.entry,
+              matchedTitle,
+              heading,
+              refusal,
+              submitButton,
+              amountsOptional: variant.amountsOptional,
+            })}
           </Fragment>
         </FormLock>
       </HeldUntilHydrated>

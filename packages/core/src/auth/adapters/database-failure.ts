@@ -4,6 +4,8 @@ import { type Logger } from '../../logging/ports/logger';
 
 export const UNIQUE_VIOLATION = '23505';
 
+export const FOREIGN_KEY_VIOLATION = '23503';
+
 export function databaseFailure(
   logger: Logger,
   event: string,

@@ -7,6 +7,7 @@ import {
   entryLogCursorSchema,
   entryLogShownSchema,
   parseEntryForm,
+  parseEntryTemplateForm,
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
 import { type EntryDeletion } from '../../../../components/delete-entry';
@@ -29,6 +30,25 @@ export async function postEntry(
 
   try {
     await createCaller(await createContext()).entries.post(input.value);
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'saved' };
+}
+
+export async function addEntryTemplate(
+  _previous: EntryFormState,
+  form: FormData,
+): Promise<EntryFormState> {
+  const input = parseEntryTemplateForm(form);
+  if (!input.ok) {
+    return { outcome: 'rejected', code: input.error.code };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.add(input.value);
   } catch (thrown) {
     return { outcome: 'rejected', code: fromTrpcError(thrown).code };
   }
