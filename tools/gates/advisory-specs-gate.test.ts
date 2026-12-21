@@ -98,6 +98,13 @@ describe('classifySpecFiles', () => {
 
 type FixtureTest = readonly [title: string, status: string, project?: string];
 
+const NOT_RUN = 'not run';
+
+const reported = (status: string): { readonly status: string; readonly expectedStatus: string } =>
+  status === NOT_RUN
+    ? { status: 'skipped', expectedStatus: 'passed' }
+    : { status, expectedStatus: status === 'skipped' ? 'skipped' : 'passed' };
+
 const reportOf = (...tests: readonly FixtureTest[]): LivenessReport => ({
   config: { rootDir: '/fixture' },
   errors: [],
@@ -115,7 +122,7 @@ const reportOf = (...tests: readonly FixtureTest[]): LivenessReport => ({
             column: 1,
             tests: tests
               .filter(([name]) => name === title)
-              .map(([, status, projectName]) => ({ status, results: [], ...(projectName === undefined ? {} : { projectName }) })),
+              .map(([, status, projectName]) => ({ ...reported(status), results: [], ...(projectName === undefined ? {} : { projectName }) })),
           })),
         },
       ],
@@ -207,6 +214,68 @@ describe('compareWithBaseline, against JSON report fixtures', () => {
       'Gone, on the baseline and absent from this run (1):',
       `  ${key('vanishes')}: baseline passed, this run none`,
     ]);
+  });
+
+  describe('with tests that did not run', () => {
+    const unrunBaseline = reportFile(
+      'unrun-baseline.json',
+      reportOf(
+        ['both', NOT_RUN],
+        ['before only', NOT_RUN],
+        ['now only', 'expected'],
+        ['parked', 'skipped'],
+        ['fine', 'expected'],
+        ['broken', 'unexpected'],
+      ),
+    );
+    const unrunRun = reportOf(
+      ['both', NOT_RUN],
+      ['before only', 'expected'],
+      ['now only', NOT_RUN],
+      ['parked', 'skipped'],
+      ['fine', 'expected'],
+      ['broken', 'unexpected'],
+    );
+    const unrunLines = compareWithBaseline(unrunBaseline, unrunRun);
+
+    it('lists a test that did not run on either side as inconclusive, never as turned to passing or failing', () => {
+      expect(groupOf(unrunLines, 'Inconclusive')).toEqual([
+        'Inconclusive (3):',
+        `  ${key('before only')}: baseline not run, this run passed`,
+        `  ${key('both')}: baseline not run, this run not run`,
+        `  ${key('now only')}: baseline passed, this run not run`,
+      ]);
+      expect(groupOf(unrunLines, 'Turned to passing')).toEqual(['Turned to passing (0):', '  none']);
+      expect(groupOf(unrunLines, 'Turned to failing')).toEqual(['Turned to failing (0):', '  none']);
+    });
+
+    it('keeps a deliberately skipped test apart from one that did not run', () => {
+      expect(groupOf(unrunLines, 'Unchanged')).toEqual([
+        'Unchanged (3):',
+        `  ${key('broken')}: baseline failed, this run failed`,
+        `  ${key('fine')}: baseline passed, this run passed`,
+        `  ${key('parked')}: baseline skipped, this run skipped`,
+      ]);
+    });
+
+    it('says the baseline is incomplete when any of its tests did not run', () => {
+      expect(unrunLines[0]).toBe(
+        'Comparison with the baseline report, which is incomplete: 2 of its tests did not run, and are inconclusive where this run has them:',
+      );
+      expect(lines[0]).toBe('Comparison with the baseline report:');
+    });
+
+    it('does not call the baseline incomplete when only this run left tests unrun', () => {
+      const complete = reportFile('complete-baseline.json', reportOf(['fine', 'expected'], ['now only', 'expected']));
+
+      const result = compareWithBaseline(complete, unrunRun);
+
+      expect(result[0]).toBe('Comparison with the baseline report:');
+      expect(groupOf(result, 'Inconclusive')).toEqual([
+        'Inconclusive (1):',
+        `  ${key('now only')}: baseline passed, this run not run`,
+      ]);
+    });
   });
 
   describe('with a spec run in two projects', () => {
@@ -478,7 +547,7 @@ describe('run-advisory-specs.ts, run as CI runs it', () => {
         `import { answer } from './helper';`,
         '',
         `test('inherited answers', () => { expect(answer()).toBe(42); });`,
-        `test('inherited waits as long as ever', ({}, testInfo) => { expect(testInfo.project.use.actionTimeout).toBeUndefined(); });`,
+        `test('inherited gives up on an action after ten seconds', ({}, testInfo) => { expect(testInfo.project.use.actionTimeout).toBe(10000); });`,
         '',
       ].join('\n'),
     );
@@ -513,7 +582,7 @@ describe('run-advisory-specs.ts, run as CI runs it', () => {
       'added.spec.ts added is not built yet unexpectedx1',
     ]);
     expect(result.stdout).toContain('Feature specs, spec files added since the merge-base (1):\n  e2e/added.spec.ts');
-    expect(result.stderr).toContain('Feature specs: 1 passed, 1 failed, 0 flaky, 0 skipped, from 1 of 1 selected spec files.');
+    expect(result.stderr).toContain('Feature specs: 1 passed, 1 failed, 0 flaky, 0 skipped, 0 not run, from 1 of 1 selected spec files.');
   });
 
   it('writes the comparison to the job summary when the runner provides one, and only then', () => {
@@ -583,10 +652,10 @@ describe('run-advisory-specs.ts, run as CI runs it', () => {
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(executed('existing')).toEqual([
       'inherited.spec.ts inherited answers expectedx1',
+      'inherited.spec.ts inherited gives up on an action after ten seconds expectedx1',
       'inherited.spec.ts inherited still answers expectedx1',
-      'inherited.spec.ts inherited waits as long as ever expectedx1',
     ]);
-    expect(result.stdout).toContain('Existing specs: 3 passed, 0 failed, 0 flaky, 0 skipped, from 1 of 1 selected spec files.');
+    expect(result.stdout).toContain('Existing specs: 3 passed, 0 failed, 0 flaky, 0 skipped, 0 not run, from 1 of 1 selected spec files.');
     expect(existsSync(path.join(repository, 'playwright-report', 'advisory-existing', 'index.html'))).toBe(true);
     expect(existsSync(path.join(repository, 'playwright-report', 'advisory-feature', 'index.html'))).toBe(true);
     expect(executed('feature')).toHaveLength(2);
@@ -736,8 +805,8 @@ describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', ()
     expect(firstShard.status, firstShard.stdout + firstShard.stderr).toBe(0);
     expect(secondShard.status, secondShard.stdout + secondShard.stderr).toBe(1);
     expect(result.status, result.stdout + result.stderr).toBe(1);
-    expect(result.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, from 2 of 2 selected spec files.');
-    expect(whole.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, from 2 of 2 selected spec files.');
+    expect(result.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, 0 not run, from 2 of 2 selected spec files.');
+    expect(whole.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, 0 not run, from 2 of 2 selected spec files.');
     expect(executedIn(repository, 'existing')).toEqual(
       specsIn((JSON.parse(wholeReport) as LivenessReport).suites)
         .map((spec) => `${spec.file} ${spec.title} ${spec.tests.map((test) => `${test.status}x${String(test.results.length)}`).join()}`)
@@ -765,7 +834,7 @@ describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', ()
     const result = aggregate();
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Existing specs: 4 passed, 1 failed, 0 flaky, 0 skipped, from 1 of 2 selected spec files.');
+    expect(result.stderr).toContain('Existing specs: 4 passed, 1 failed, 0 flaky, 0 skipped, 0 not run, from 1 of 2 selected spec files.');
     expect(result.stderr).toContain('selected but never run: e2e/first.spec.ts');
     expect(result.stderr).toContain('Failed tests (1):\n  second.spec.ts > second breaks');
     expect(result.stderr).not.toContain('selected but never run: e2e/second.spec.ts');
@@ -802,7 +871,7 @@ describe('run-advisory-specs.ts, run in shards and aggregated as CI runs it', ()
     const result = aggregate();
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, from 2 of 2 selected spec files.');
+    expect(result.stderr).toContain('Existing specs: 9 passed, 1 failed, 0 flaky, 0 skipped, 0 not run, from 2 of 2 selected spec files.');
     expect(result.stderr).toContain('unreadable blob report: report-corrupt.zip');
     expect(result.stderr).not.toContain('selected but never run');
     expect(result.stderr).toContain('Failed tests (1):\n  second.spec.ts > second breaks');
@@ -943,13 +1012,13 @@ describe('the two groups, run side by side as the CI legs run them', () => {
 
     expect(feature.alive()).toBe(true);
     expect(existing.status, existing.stdout + existing.stderr).toBe(0);
-    expect(existing.stdout).toContain('Existing specs: 1 passed, 0 failed, 0 flaky, 0 skipped, from 1 of 1 selected spec files.');
+    expect(existing.stdout).toContain('Existing specs: 1 passed, 0 failed, 0 flaky, 0 skipped, 0 not run, from 1 of 1 selected spec files.');
     expect(executed('existing')).toEqual(['inherited.spec.ts inherited holds expectedx1']);
 
     const failed = await feature.finished;
 
     expect(failed.status).toBe(1);
-    expect(failed.stderr).toContain('Feature specs: 0 passed, 2 failed, 0 flaky, 0 skipped, from 1 of 1 selected spec files.');
+    expect(failed.stderr).toContain('Feature specs: 0 passed, 2 failed, 0 flaky, 0 skipped, 0 not run, from 1 of 1 selected spec files.');
     expect(executed('feature')).toEqual([
       'added.spec.ts added is not built yet unexpectedx1',
       'added.spec.ts added waits for what never comes unexpectedx1',
@@ -971,5 +1040,151 @@ describe('the two groups, run side by side as the CI legs run them', () => {
     expect(stopped.stderr).not.toContain('Feature specs: ');
     expect(passed.status, passed.stdout + passed.stderr).toBe(0);
     expect(passed.stdout).toContain('Existing specs: 1 passed, 0 failed');
+  });
+});
+
+describe('a Feature group that runs out of time, run as the CI leg runs it', () => {
+  const repository = newRepository();
+  const config = path.join(repository, 'playwright.advisory-timeout.config.ts');
+  const jobSummary = path.join(sandbox, 'timeout-job-summary.md');
+  const checkSummary = path.join(sandbox, 'timeout-check-summary.md');
+  let run: Run;
+
+  beforeAll(() => {
+    prepareFixture(repository);
+    write(repository, 'e2e/inherited.spec.ts', requirement('inherited'));
+    commit(repository, 'inherited');
+    git(repository, 'switch', '--quiet', '--create', 'milestone/z');
+    write(
+      repository,
+      config.slice(repository.length + 1),
+      [
+        `import { defineConfig } from '@playwright/test';`,
+        `import base from ${JSON.stringify(path.join(REPO_ROOT, 'playwright.config.ts'))};`,
+        '',
+        `export default defineConfig({ ...base, testDir: './e2e', webServer: [], workers: 1, fullyParallel: false, globalTimeout: 5000 });`,
+        '',
+      ].join('\n'),
+    );
+    write(
+      repository,
+      'e2e/added.spec.ts',
+      [
+        `import { expect, test } from '@playwright/test';`,
+        '',
+        `test.skip('parked on purpose', () => {});`,
+        `test('added is built', () => { expect(1).toBe(1); });`,
+        `test('added hangs', async () => {`,
+        `  test.setTimeout(60000);`,
+        `  await new Promise(() => {});`,
+        `});`,
+        `test('added comes after the hang', () => { expect(1).toBe(1); });`,
+        `test('added comes last', () => { expect(1).toBe(1); });`,
+        '',
+      ].join('\n'),
+    );
+    commit(repository, 'milestone work');
+    const result = spawnSync(process.execPath, [COMMAND, 'feature', '--base', 'main', '--config', config], {
+      cwd: repository,
+      encoding: 'utf8',
+      env: advisoryEnvironment({ CI: 'true', GITHUB_STEP_SUMMARY: jobSummary, ADVISORY_CHECK_SUMMARY: checkSummary }),
+    });
+    run = { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
+  }, 60_000);
+
+  it('tallies the tests it never reached as not run, apart from the one skipped on purpose, and fails as incomplete', () => {
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stderr).toContain('Feature specs: 1 passed, 0 failed, 0 flaky, 1 skipped, 3 not run, from 1 of 1 selected spec files.');
+    expect(run.stderr).toContain('Feature specs are incomplete:');
+    expect(run.stderr).toContain('3 tests never ran or were interrupted when the run stopped');
+    expect(run.stderr).toContain(
+      'Not run tests (3):\n  added.spec.ts > added comes after the hang [chromium]\n  added.spec.ts > added comes last [chromium]\n  added.spec.ts > added hangs [chromium]',
+    );
+  });
+
+  it('still writes the JSON report, the HTML report and both summaries', () => {
+    const report = JSON.parse(
+      readFileSync(path.join(repository, 'test-results', 'advisory-feature', 'report.json'), 'utf8'),
+    ) as LivenessReport;
+
+    expect(specsIn(report.suites)).toHaveLength(5);
+    expect(existsSync(path.join(repository, 'playwright-report', 'advisory-feature', 'index.html'))).toBe(true);
+    expect(readFileSync(jobSummary, 'utf8')).toContain('3 not run');
+    expect(readFileSync(checkSummary, 'utf8')).toBe(readFileSync(jobSummary, 'utf8'));
+  });
+
+  it('reads the report it left as an incomplete baseline, with the unrun tests inconclusive', () => {
+    const reportPath = path.join(repository, 'test-results', 'advisory-feature', 'report.json');
+    const report = JSON.parse(readFileSync(reportPath, 'utf8')) as LivenessReport;
+
+    const lines = compareWithBaseline(reportPath, report);
+
+    expect(lines[0]).toBe(
+      'Comparison with the baseline report, which is incomplete: 3 of its tests did not run, and are inconclusive where this run has them:',
+    );
+    expect(groupOf(lines, 'Inconclusive')[0]).toBe('Inconclusive (3):');
+    expect(groupOf(lines, 'Turned to passing')).toEqual(['Turned to passing (0):', '  none']);
+  });
+});
+
+describe('an existing-specs shard that runs out of time, judged by the aggregate', () => {
+  const repository = newRepository();
+  const config = path.join(repository, 'playwright.advisory-timeout.config.ts');
+  const blobs = path.join(repository, 'blob-report');
+  let shard: Run;
+  let aggregate: Run;
+
+  const runIn = (...args: string[]): Run => {
+    const result = spawnSync(process.execPath, [COMMAND, ...args], {
+      cwd: repository,
+      encoding: 'utf8',
+      env: advisoryEnvironment({ CI: 'true' }),
+    });
+    return { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
+  };
+
+  beforeAll(() => {
+    prepareFixture(repository);
+    write(
+      repository,
+      'playwright.advisory-timeout.config.ts',
+      [
+        `import { defineConfig } from '@playwright/test';`,
+        `import base from ${JSON.stringify(path.join(REPO_ROOT, 'playwright.config.ts'))};`,
+        '',
+        `export default defineConfig({ ...base, testDir: './e2e', webServer: [], workers: 1, fullyParallel: false, globalTimeout: 5000 });`,
+        '',
+      ].join('\n'),
+    );
+    write(
+      repository,
+      'e2e/inherited.spec.ts',
+      [
+        `import { expect, test } from '@playwright/test';`,
+        '',
+        `test('inherited holds', () => { expect(1).toBe(1); });`,
+        `test('inherited hangs', async () => { test.setTimeout(60000); await new Promise(() => {}); });`,
+        `test.skip('inherited parked after the hang', () => {});`,
+        `test.fixme('inherited deferred after the hang', () => {});`,
+        `test('inherited comes after the hang', () => { expect(1).toBe(1); });`,
+        '',
+      ].join('\n'),
+    );
+    commit(repository, 'inherited');
+    git(repository, 'switch', '--quiet', '--create', 'milestone/w');
+    write(repository, 'e2e/added.spec.ts', requirement('added'));
+    commit(repository, 'milestone work');
+    shard = runIn('existing', '--base', 'main', '--config', config, '--shard', '1/1');
+    aggregate = runIn('existing', '--base', 'main', '--config', config, '--blobs', blobs);
+  }, 60_000);
+
+  it('fails the aggregate as incomplete and counts the tests the shard never reached as not run', () => {
+    expect(shard.status).not.toBe(0);
+    expect(aggregate.status, aggregate.stdout + aggregate.stderr).toBe(1);
+    expect(aggregate.stderr).toContain('Existing specs: 1 passed, 0 failed, 0 flaky, 2 skipped, 2 not run, from 1 of 1 selected spec files.');
+    expect(aggregate.stderr).toContain('2 tests never ran or were interrupted when the run stopped');
+    expect(aggregate.stderr).toContain(
+      'Not run tests (2):\n  inherited.spec.ts > inherited comes after the hang [chromium]\n  inherited.spec.ts > inherited hangs [chromium]',
+    );
   });
 });
