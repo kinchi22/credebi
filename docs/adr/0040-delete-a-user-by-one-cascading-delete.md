@@ -4,7 +4,7 @@
 **Date:** 2026-12-12
 **Amended:** 2026-12-15, PR #1420, user-facing copy may say account deletion, 계정 삭제 or
 アカウントの削除, while the domain term stays User deletion
-**Amended:** 2026-12-21, #1625, the integration test covers every table `schema.ts` declares
+**Amended:** 2026-12-21, PR #1630, the integration test covers every table `schema.ts` declares
 
 ## Problem
 

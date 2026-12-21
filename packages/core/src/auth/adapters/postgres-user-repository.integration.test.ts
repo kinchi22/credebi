@@ -510,9 +510,9 @@ describe('removing a User', () => {
   }
 
   async function seed(n: string, user: UserId): Promise<void> {
-    for (const table of await tablesToCheck()) {
-      const insert = SEEDED_TABLES[table];
-      if (insert !== undefined) {
+    const checked = await tablesToCheck();
+    for (const [table, insert] of Object.entries(SEEDED_TABLES)) {
+      if (checked.includes(table)) {
         await database.execute(insert(n, user));
       }
     }

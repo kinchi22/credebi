@@ -43,10 +43,11 @@ describe('pnpm test:upgrade', () => {
   it(
     'applies a clean pending migration to books seeded by the base commit',
     () => {
-      const clean = path.join(scratch, '9999_clean_column.sql');
+      const clean = path.join(scratch, '9999_clean_column_and_table.sql');
       writeFileSync(
         clean,
-        'CREATE TABLE "clean_probe" ("id" uuid PRIMARY KEY NOT NULL, "user_id" uuid NOT NULL);\n' +
+        'ALTER TABLE "entries" ADD COLUMN "clean_probe" text;\n' +
+          'CREATE TABLE "clean_probe" ("id" uuid PRIMARY KEY NOT NULL, "user_id" uuid NOT NULL);\n' +
           'ALTER TABLE "clean_probe" ADD CONSTRAINT "clean_probe_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade;\n',
       );
 
