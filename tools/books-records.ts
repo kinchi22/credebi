@@ -1,5 +1,5 @@
 import type { BookRecord, TableRecord } from './books-comparison.ts';
-import { isRecord } from './verify-e2e-liveness.ts';
+import { isRecord } from './read-json-records.ts';
 
 export type Query = (sql: string) => Promise<string>;
 

@@ -904,6 +904,10 @@ describe('The compatibility run, as the workflow runs it', () => {
       path.join(REPO_ROOT, 'tools', 'production-release.ts'),
       path.join(sandbox, 'workspace', 'tools', 'production-release.ts'),
     );
+    copyFileSync(
+      path.join(REPO_ROOT, 'tools', 'read-json-records.ts'),
+      path.join(sandbox, 'workspace', 'tools', 'read-json-records.ts'),
+    );
     mkdirSync(path.join(sandbox, 'bin'));
     writeFileSync(
       path.join(sandbox, 'bin', 'pnpm'),
