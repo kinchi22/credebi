@@ -23,9 +23,10 @@ const GENERATORS: Readonly<
       starting: startingChart(referenceDate, startingChartCopy(language), createLogicalIds()),
       added: { accounts: [], groups: [] },
       entries: [],
+      templates: [],
     }),
   typical: generateTypical,
-  complex: (parameters) => generateDense({ ...parameters, volume: COMPLEX_VOLUME }),
+  complex: (parameters) => generateDense({ ...parameters, volume: COMPLEX_VOLUME, templates: true }),
   large: (parameters) =>
     parameters.volume === undefined
       ? err(domainError('INVALID_INPUT', 'The Large Scenario needs its months, Accounts and Entries.'))
@@ -55,8 +56,12 @@ export function generateBooks(
   return GENERATORS[parameters.scenario](parameters);
 }
 
-export const digestOf = (books: LogicalBooks): string =>
-  createHash('sha256').update(JSON.stringify(books)).digest('hex');
+export function digestOf(books: LogicalBooks): string {
+  const { templates, ...withoutTemplates } = books;
+  return createHash('sha256')
+    .update(JSON.stringify(templates.length === 0 ? withoutTemplates : books))
+    .digest('hex');
+}
 
 export function digestOfScenario(parameters: RunParameters): Result<string, DomainError> {
   const digests: string[] = [];

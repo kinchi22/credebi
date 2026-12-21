@@ -69,6 +69,11 @@ const CASE_IDS = [
   'ordering',
   'corrected-entry-ordering',
   'sparse-time-series',
+  'blank-amount-template',
+  'ended-account-template',
+  'removed-account-template',
+  'several-lines-template',
+  'entry-template-limit',
 ];
 
 describe('the Edge Cases books', () => {
@@ -254,11 +259,90 @@ describe('the Edge Cases books', () => {
       ).toBe(true);
     });
 
+    describe.each(LANGUAGES)('the frequent entries in %s', (language) => {
+      const { parts, cases } = edgeOf({ language });
+      const templatesOf = (part: EdgePart | undefined) =>
+        must(
+          parts.find((each) => each.part === part),
+          'the books of the Seed User',
+        ).books.templates;
+      const shared = templatesOf(undefined);
+      const chartOf = (part: EdgePart | undefined) =>
+        accountsOf(
+          must(
+            parts.find((each) => each.part === part),
+            'the books of the Seed User',
+          ).books,
+        );
+      const expectedOf = (id: string) =>
+        must(
+          cases.find((each) => each.id === id),
+          `the Case ${id}`,
+        ).expected.flatMap((expectation) => (expectation.kind === 'templates' ? expectation.templates : []));
+
+      it('keep a blank amount blank, in a template with every amount blank and in one with one blank', () => {
+        const amounts = expectedOf('blank-amount-template').map(({ lines }) => lines.map((line) => line.amount));
+
+        expect(amounts).toEqual([
+          [null, null],
+          [12, null],
+        ]);
+        expect(shared.filter((template) => template.lines.some((line) => line.amount === null))).toHaveLength(2);
+      });
+
+      it('name an Account whose Active period ended before the reference date and that still holds an Entry', () => {
+        const [template] = expectedOf('ended-account-template');
+        const ended = must(
+          chartOf(undefined).find((account) => account.id === template?.lines[0]?.account?.id),
+          'the ended Account',
+        );
+
+        expect(ended.activeUntil).toBe('2025-12-31');
+        expect(entriesOf(undefined).some((entry) => entry.lines.some((line) => line.account === ended.id))).toBe(
+          true,
+        );
+        expect(
+          shared.some((each) => each.lines.some((line) => line.account === ended.id)),
+        ).toBe(true);
+      });
+
+      it('leave no Account in the line of a removed Account and no such Account in the chart', () => {
+        const [template] = expectedOf('removed-account-template');
+        const stored = must(
+          shared.find((each) => each.title === template?.title),
+          'the stored template',
+        );
+
+        expect(stored.lines.map((line) => line.account === null)).toEqual([true, false]);
+        expect(chartOf(undefined).map((account) => account.name)).not.toContain(
+          VOCABULARY[language].edge.tplRemovedAccount,
+        );
+      });
+
+      it('hold several lines on a Side in one template', () => {
+        const [template] = expectedOf('several-lines-template');
+
+        expect(template?.lines.map((line) => line.side)).toEqual(['debit', 'debit', 'credit', 'credit']);
+      });
+
+      it('hold exactly 50 templates in the Seed User of the limit and fewer in the shared one', () => {
+        const limit = templatesOf('entry-template-limit');
+
+        expect(limit).toHaveLength(50);
+        expect(new Set(limit.map((template) => template.title.toLowerCase())).size).toBe(50);
+        expect(shared.length).toBeLessThan(50);
+        expect(new Set(shared.map((template) => template.title.toLowerCase())).size).toBe(shared.length);
+        for (const template of [...limit, ...shared]) {
+          expect(Array.from(template.title).length).toBeLessThanOrEqual(TITLE_MAX_LENGTH);
+        }
+      });
+    });
+
     it('state a purpose, Accounts, Entries, days and an expected result for every Case', () => {
       for (const each of cases) {
         expect(each.expected.length, each.id).toBeGreaterThan(0);
-        expect(each.entries.length, each.id).toBeGreaterThan(0);
-        expect(each.days.length, each.id).toBeGreaterThan(0);
+        expect(each.entries.length + each.templates.length, each.id).toBeGreaterThan(0);
+        expect(each.days.length > 0, each.id).toBe(each.entries.length > 0);
         expect(each.accounts.length, each.id).toBeGreaterThan(0);
         expect(each.purpose.length, each.id).toBeGreaterThan(20);
       }

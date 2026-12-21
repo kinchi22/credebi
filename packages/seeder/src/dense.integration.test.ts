@@ -10,6 +10,7 @@ import { type LogFields, type Logger } from '@repo/core/logging';
 import {
   createPostgresAccountRepository,
   createPostgresEntryRepository,
+  createPostgresEntryTemplateRepository,
 } from '@repo/core/server';
 import { addMoney, money, sumMoney } from '@repo/core/money';
 import { createDatabase, schema } from '@repo/db';
@@ -48,9 +49,10 @@ const entries = createPostgresEntryRepository(databaseUrl, logger);
 const accounts = createPostgresAccountRepository(databaseUrl, logger);
 const getIncomeStatement = createGetIncomeStatement({ entries, accounts });
 const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries, accounts });
+const templates = createPostgresEntryTemplateRepository(databaseUrl, logger);
 
 afterAll(async () => {
-  await Promise.all([close(), entries.close(), accounts.close()]);
+  await Promise.all([close(), entries.close(), accounts.close(), templates.close()]);
 });
 
 beforeEach(async () => {
@@ -147,7 +149,37 @@ function booksFor(request: SeedRequest) {
   return generated.value;
 }
 
+async function storedTemplates(identifier: string) {
+  const listed = await templates.list(await seededUser(identifier));
+  if (!listed.ok) {
+    throw new Error(listed.error.message);
+  }
+  return listed.value;
+}
+
 describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, () => {
+  it('stores every template of the books in their order, naming the stored Accounts', async () => {
+    const result = await runSeed(complex(), dependencies);
+    const ids = result.ok && result.value.outcome === 'created' ? result.value.ids : undefined;
+
+    const books = booksFor(complex());
+    const stored = await storedTemplates('seed-complex-en');
+    expect(books.templates.length).toBeGreaterThanOrEqual(3);
+    expect(stored.map(({ title, memo, lines }) => ({ title, memo, lines }))).toEqual(
+      books.templates.map(({ title, memo, lines }) => ({
+        title,
+        memo,
+        lines: lines.map(({ account, side, amount }) => ({
+          account: account === null ? null : ids?.get(account),
+          side,
+          amount,
+        })),
+      })),
+    );
+    expect(stored.some((template) => template.lines.some((line) => line.amount === null))).toBe(true);
+    expect(stored.some((template) => template.lines.length > 2)).toBe(true);
+  });
+
   it('writes every generated Account and Entry for the Seed User', async () => {
     const result = await runSeed(complex(), dependencies);
 
@@ -155,7 +187,7 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-complex-en',
       outcome: 'created',
-      parameters: { scenario: 'complex', version: 1, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'complex', version: 2, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(await countsOf()).toEqual({
       users: 1,
@@ -207,6 +239,12 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
 });
 
 describe('runSeed of the Large Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, () => {
+  it('stores no template', async () => {
+    await runSeed(large(), dependencies);
+
+    expect(await storedTemplates('seed-large-en')).toEqual([]);
+  });
+
   it('writes the books in chunks and records the volume in the run record, last', async () => {
     const result = await runSeed(large(), dependencies);
 
