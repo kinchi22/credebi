@@ -14,6 +14,7 @@ import {
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { shownEntry } from '../../entries/adapters/shown-entry';
 import { describeError } from '../../logging/domain/describe-error';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
@@ -42,7 +43,10 @@ export function createPostgresAccountRepository(
   logger: Logger,
 ): PostgresAccountRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresAccountsOn(database, logger), close };
+}
 
+export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): AccountRepository {
   return {
     readChart: async (userId: UserId): Promise<Result<Chart, DomainError>> => {
       let rows: { readonly accounts: AccountRow[]; readonly groups: GroupRow[] };
@@ -305,10 +309,6 @@ export function createPostgresAccountRepository(
           if ((await naming(true)).length > 0) {
             return 'refused';
           }
-          await transaction
-            .update(schema.entryTemplateLines)
-            .set({ accountId: null })
-            .where(and(eq(schema.entryTemplateLines.accountId, id), eq(schema.entryTemplateLines.userId, userId)));
           if ((await naming(false)).length > 0) {
             await transaction
               .update(schema.accounts)
@@ -347,8 +347,6 @@ export function createPostgresAccountRepository(
         ? err(domainError('NOT_FOUND', `Account group ${id} is not in the User's chart of accounts.`))
         : ok(undefined);
     },
-
-    close,
   };
 }
 

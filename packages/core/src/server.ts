@@ -21,6 +21,8 @@ export {
   createPostgresAccountRepository,
 } from './accounts/adapters/postgres-account-repository';
 export type { PostgresAccountRepository } from './accounts/adapters/postgres-account-repository';
+export { createPostgresAccountRemovalUnitOfWork } from './accounts/adapters/postgres-account-removal-unit-of-work';
+export type { PostgresAccountRemovalUnitOfWork } from './accounts/adapters/postgres-account-removal-unit-of-work';
 
 export {
   createPostgresSettingsRepository,

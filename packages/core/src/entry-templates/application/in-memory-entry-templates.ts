@@ -52,6 +52,16 @@ export function inMemoryEntryTemplates(): InMemoryEntryTemplates {
         );
         return Promise.resolve(ok(undefined));
       },
+      clearAccount: (userId, account) => {
+        lists.set(
+          userId,
+          held(userId).map((template) => ({
+            ...template,
+            lines: template.lines.map((line) => (line.account === account ? { ...line, account: null } : line)),
+          })),
+        );
+        return Promise.resolve(ok(undefined));
+      },
       remove: (userId, id) => {
         const current = held(userId);
         if (!current.some((other) => other.id === id)) {

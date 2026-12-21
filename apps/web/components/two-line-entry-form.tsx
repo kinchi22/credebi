@@ -36,6 +36,7 @@ import { isLine, linesOnDay, linesWithoutDay, offeredOn, type NamedLine } from '
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { FORM_REFUSAL } from './text-classes';
 import { suggestedOn } from './suggested-accounts';
+import { linesStillWithoutAccount } from './template-notice';
 import { prefillFrom, type PrefilledLine } from './title-prefill';
 import { useCuedAccountName } from './type-band';
 
@@ -127,6 +128,7 @@ function TwoLineFields({
       <div className="flex min-w-0 flex-col gap-3">
         {heading({
           onChoose: chooseTitle,
+          noAccount: linesStillWithoutAccount(filled, named.length),
           onType: () => {
             setNeedsMultiLine(undefined);
           },

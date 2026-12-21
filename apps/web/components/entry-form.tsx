@@ -47,6 +47,7 @@ import { fillFromTemplate, type TemplateFill } from './entry-template-fill';
 import { FrequentEntriesButton } from './frequent-entries-button';
 import { TemplateFillerContext } from './frequent-entries-context';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
+import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
@@ -76,6 +77,7 @@ export type EntryFormProps = {
 };
 
 export type TitleChoice = {
+  readonly noAccount?: number;
   readonly onChoose: (title: OfferedTitle) => void;
   readonly onType?: () => void;
   readonly notice?: ReactNode;
@@ -372,8 +374,7 @@ export function EntryFormShell({
   const [filling, setFilling] = useUntilReset<
     { readonly count: number; readonly fill: FilledByTemplate } | undefined
   >(resetKey, undefined);
-  const [templateNotice, setTemplateNotice] = useUntilReset<string | undefined>(resetKey, undefined);
-  const [lineLeftOut, setLineLeftOut] = useUntilReset(resetKey, false);
+  const [templateNotice, setTemplateNotice] = useUntilReset<TemplateNotice | undefined>(resetKey, undefined);
   const filled = filling?.fill ?? variant.template;
   const { onSaved } = variant;
   const { settle, ask } = useLeaveGuard();
@@ -423,13 +424,11 @@ export function EntryFormShell({
     }
     const result = fillFromTemplate(mode, template, chart);
     if (result.outcome === 'needs-multi-line') {
-      setTemplateNotice(template.title);
-      setLineLeftOut(false);
+      setTemplateNotice(noticeOfFill(mode, template.title, result));
       return;
     }
     const apply = (): void => {
-      setTemplateNotice(undefined);
-      setLineLeftOut(mode === 'multi-line' && result.leftOut);
+      setTemplateNotice(noticeOfFill(mode, template.title, result));
       setTypedTitle(result.title);
       setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
     };
@@ -472,7 +471,6 @@ export function EntryFormShell({
     (chosen: string): void => {
       setTypedTitle(chosen);
       setTemplateNotice(undefined);
-      setLineLeftOut(false);
       const offered = titleMatching(titles, chosen);
       if (offered !== undefined) {
         choice.onChoose(offered);
@@ -514,23 +512,21 @@ export function EntryFormShell({
             onChoose={chosenTitle(choice)}
             onType={(title) => {
               setTemplateNotice(undefined);
-              setLineLeftOut(false);
               setTypedTitle(title);
               choice.onType?.();
             }}
           />
           {templateNotice === undefined ? choice.notice : null}
-          {templateNotice === undefined ? null : (
-            <NeedsMultiLineMark title={templateNotice} forTemplate />
-          )}
-          {lineLeftOut ? (
-            <p role="status" className={`${typeClasses['body-dense']} text-warning`}>
-              {t('entryTemplates.leftOut')}
-            </p>
+          {templateNotice?.kind === 'needs-multi-line' ? (
+            <NeedsMultiLineMark title={templateNotice.title} forTemplate />
           ) : null}
-          {variant.template?.leftOut === true ? (
-            <p className={`${typeClasses['body-dense']} text-warning`}>{t('entryTemplates.lineHasNoAccount')}</p>
-          ) : null}
+          <p role="status" className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}>
+            {templateNotice?.kind === 'left-out'
+              ? t('entryTemplates.leftOut', { count: templateNotice.count })
+              : variant.template !== undefined && (choice.noAccount ?? 0) > 0
+                ? t('entryTemplates.lineHasNoAccount', { count: choice.noAccount ?? 0 })
+                : ''}
+          </p>
         </div>
         <div className={`${DENSE_FIELD} basis-full wide:col-span-full`}>
           <label htmlFor={`${id}-memo`} className={FIELD_LABEL}>{t('entryForm.memo')}</label>

@@ -241,6 +241,42 @@ describe('createPostgresEntryTemplateRepository', () => {
     expect(await listed(ADA)).toEqual([]);
   });
 
+  it('refuses the replace that waited on an Account being removed, keeping the template as it was', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    const writer = createDatabase(databaseUrl);
+    let saving: ReturnType<typeof repository.replace> | undefined;
+
+    await writer.database.transaction(async (transaction) => {
+      await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
+      await transaction.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_CASH}`);
+      saving = repository.replace(ADA, template(1, 'Brunch'));
+      await untilSaveWaitsOnAccount();
+    });
+    await writer.close();
+
+    const refused = await saving;
+    expect(refused !== undefined && isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+  });
+
+  it("clears an Account from the User's own template lines and no other User's", async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(isOk(await repository.clearAccount(GRACE, ADA_CASH))).toBe(true);
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch')]);
+
+    expect(isOk(await repository.clearAccount(ADA, ADA_CASH))).toBe(true);
+    const [kept] = await listed(ADA);
+    expect(kept?.lines.map((line) => line.account)).toEqual([ADA_FOOD, null]);
+  });
+
+  it('answers a dependency failure and logs it when clearing an Account cannot reach the database', async () => {
+    const failed = await dead.clearAccount(ADA, ADA_CASH);
+
+    expect(isErr(failed) && failed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields['event'])).toEqual(['entry_templates.clear_account_failed']);
+  });
+
   it('refuses the template past the limit, keeping the ones it has', async () => {
     for (let n = 0; n < 3; n += 1) {
       await repository.add(ADA, template(n, `Title ${String(n)}`), 3);

@@ -91,13 +91,13 @@ describe('fillFromTemplate in Two-line mode', () => {
     const result = filled('two-line', template([line('debit', null, 700), line('credit', null, 700)]));
     expect(result.lines).toEqual([]);
     expect(result.amount).toBe('700');
-    expect(result.leftOut).toBe(true);
+    expect(result.leftOut).toBe(2);
   });
 
   it('gives the amount of a template whose Accounts are all there', () => {
     const result = filled('two-line', template([line('debit', FOOD, null), line('credit', CASH, 450)]));
     expect(result.amount).toBe('450');
-    expect(result.leftOut).toBe(false);
+    expect(result.leftOut).toBe(0);
   });
 
   it('leaves out the line of an Account no longer in the chart', () => {
@@ -136,13 +136,13 @@ describe('fillFromTemplate in Multi-line mode', () => {
       template([line('debit', null, 700), line('debit', FOOD, 300), line('credit', CASH, 1000)]),
     );
     expect(result.lines.map((each) => each.accountName)).toEqual(['Food', 'Cash']);
-    expect(result.leftOut).toBe(true);
+    expect(result.leftOut).toBe(1);
     expect(result.amount).toBe('');
   });
 
   it('says nothing was left out when every line has its Account', () => {
     const result = filled('multi-line', template([line('debit', FOOD, 5), line('credit', CASH, 5)]));
-    expect(result.leftOut).toBe(false);
+    expect(result.leftOut).toBe(0);
   });
 });
 

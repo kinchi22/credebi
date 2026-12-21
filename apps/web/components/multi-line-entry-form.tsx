@@ -43,6 +43,7 @@ import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, FORM_REFUSAL } from './text-classes';
 import { useFormLocked } from './use-form-lock';
 import { suggestedOn } from './suggested-accounts';
+import { linesStillWithoutAccount } from './template-notice';
 import { prefillFrom } from './title-prefill';
 import { CuedAccount, useCuedAccountName } from './type-band';
 
@@ -308,7 +309,7 @@ function MultiLineFields({
   return (
     <div className={ENTRY_FORM_GRID}>
       <div className="flex min-w-0 flex-col gap-3">
-        {heading({ onChoose: chooseTitle })}
+        {heading({ onChoose: chooseTitle, noAccount: linesStillWithoutAccount(filled, picked.length) })}
         <div className="flex flex-col">
           {SIDES.map((side) => {
             const sideLines = picked.filter((line) => line.side === side);

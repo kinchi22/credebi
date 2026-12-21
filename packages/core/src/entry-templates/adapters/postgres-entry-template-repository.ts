@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm';
+import { and, asc, count, eq, max } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -13,6 +13,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
+import { unheldAccount } from '../../accounts/adapters/unheld-account';
 import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
@@ -36,6 +37,9 @@ const lineRows = (userId: UserId, template: EntryTemplate) =>
     accountId: line.account,
   }));
 
+const unheld = (): Err<DomainError> =>
+  err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
+
 function writeFailure(
   logger: Logger,
   event: string,
@@ -47,9 +51,7 @@ function writeFailure(
     return err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`));
   }
   if (code === FOREIGN_KEY_VIOLATION) {
-    return err(
-      domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."),
-    );
+    return unheld();
   }
   return databaseFailure(logger, event, error, 'The frequent entry could not be saved.');
 }
@@ -58,27 +60,12 @@ const holdsEveryAccount = async (
   transaction: PostgresExecutor,
   userId: UserId,
   template: EntryTemplate,
-): Promise<boolean> => {
-  const named = [
-    ...new Set(template.lines.flatMap((line) => (line.account === null ? [] : [line.account]))),
-  ].toSorted();
-  const held = await transaction
-    .select({ id: schema.accounts.id })
-    .from(schema.accounts)
-    .where(
-      and(
-        inArray(schema.accounts.id, named),
-        eq(schema.accounts.userId, userId),
-        isNull(schema.accounts.removedAt),
-      ),
-    )
-    .orderBy(asc(schema.accounts.id))
-    .for('share');
-  return held.length === named.length;
-};
-
-const unheld = (): Err<DomainError> =>
-  err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
+): Promise<boolean> =>
+  (await unheldAccount(
+    transaction,
+    userId,
+    template.lines.flatMap((line) => (line.account === null ? [] : [line.account])),
+  )) === undefined;
 
 const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
@@ -87,7 +74,13 @@ export function createPostgresEntryTemplateRepository(
   logger: Logger,
 ): PostgresEntryTemplateRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresEntryTemplatesOn(database, logger), close };
+}
 
+export function postgresEntryTemplatesOn(
+  database: PostgresExecutor,
+  logger: Logger,
+): EntryTemplateRepository {
   return {
     list: async (userId: UserId): Promise<Result<readonly EntryTemplate[], DomainError>> => {
       let rows;
@@ -242,6 +235,23 @@ export function createPostgresEntryTemplateRepository(
       return removed.length === 0 ? err(gone()) : ok(undefined);
     },
 
-    close,
+    clearAccount: async (userId: UserId, account: AccountId): Promise<Result<void, DomainError>> => {
+      try {
+        await database
+          .update(schema.entryTemplateLines)
+          .set({ accountId: null })
+          .where(
+            and(eq(schema.entryTemplateLines.accountId, account), eq(schema.entryTemplateLines.userId, userId)),
+          );
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.clear_account_failed',
+          error,
+          'The frequent entries could not be cleared of the Account.',
+        );
+      }
+      return ok(undefined);
+    },
   };
 }

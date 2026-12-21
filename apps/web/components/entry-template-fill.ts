@@ -18,7 +18,7 @@ export type TemplateFill =
       readonly memo: string;
       readonly lines: readonly PrefilledLine[];
       readonly amount: string;
-      readonly leftOut: boolean;
+      readonly leftOut: number;
     };
 
 const amountText = (amount: EntryTemplateLineOutput['amount'] | undefined): string =>
@@ -49,6 +49,6 @@ export function fillFromTemplate(
     memo: template.memo,
     lines,
     amount: shared,
-    leftOut: lines.length < template.lines.length,
+    leftOut: template.lines.length - lines.length,
   };
 }
