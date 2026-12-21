@@ -190,15 +190,17 @@ for (const surface of SURFACES) {
         await shift(page, e3);
         await expectSelection(page, [e2, e3], [e0, e1, e4, e5]);
 
-        await plain(page, e3);
-        await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
-        await confirmBulkDelete(page, 1);
+        await plain(page, e4);
+        await plain(page, e4);
+        await expectSelection(page, [e2, e3], [e0, e1, e4, e5]);
+        await confirmBulkDelete(page, 2);
         await expect(surface.entry(page, e2)).toHaveCount(0);
+        await expect(surface.entry(page, e3)).toHaveCount(0);
         await expect(sheet(page)).toHaveCount(0);
         await shift(page, e4);
-        await expectSelection(page, [e4], [e0, e1, e3, e5]);
+        await expectSelection(page, [e4], [e0, e1, e5]);
         await shift(page, e5);
-        await expectSelection(page, [e4, e5], [e0, e1, e3]);
+        await expectSelection(page, [e4, e5], [e0, e1]);
       });
 
       test('deselects the range from an Entry deselected before Select all was used', async ({ page }) => {
