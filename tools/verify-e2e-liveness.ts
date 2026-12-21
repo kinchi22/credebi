@@ -20,7 +20,7 @@ export type ReportSpec = {
   readonly file: string;
   readonly line: number;
   readonly column: number;
-  readonly tests: readonly { readonly projectName?: string; readonly status: string; readonly results: readonly ReportResult[] }[];
+  readonly tests: readonly { readonly projectName?: string; readonly status: string; readonly expectedStatus?: string; readonly results: readonly ReportResult[] }[];
 };
 
 export type ReportSuite = { readonly title?: string; readonly specs: readonly ReportSpec[]; readonly suites?: readonly ReportSuite[] };

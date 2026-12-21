@@ -560,8 +560,13 @@ of the workflow on the pull request's base branch (`tools/find-advisory-baseline
 and of no older run. The
 summary names that run and its commit, and
 groups each test, per project, as turned to passing, turned to failing,
-unchanged, other change, new (absent from the baseline) or gone, with its state
-on both sides. A Task that builds a behaviour shows its specs turning to
+unchanged, other change, inconclusive, new (absent from the baseline) or gone,
+with its state on both sides. A test that never ran, or was interrupted when
+the run stopped, is `not run`: distinct from a deliberate skip and from a
+failure, in the tally and in the comparison. A test that is `not run` on either
+side is Inconclusive, and never counts as turned to passing or turned to
+failing. The report of a push run that ran out of time is still the baseline,
+and the summary says that baseline is incomplete; no older run stands in. A Task that builds a behaviour shows its specs turning to
 passing; none turned, or one turned to failing, is for the driver to read as a
 finding. When that run kept no report, the lookup failed or the report cannot be
 read, the summary says "no baseline" with the reason and lists every test as
@@ -590,8 +595,11 @@ exit 1
 ```
 
 The Feature-specs leg and each existing-specs shard have a 20-minute budget,
-preparation included, run each test once with no retry, and keep the trace of a
-failed first attempt; `fail-fast: false` keeps one leg's failure or timeout from
+preparation included, run each test once with no retry, wait at most 10 seconds
+for an action (`actionTimeout`, a constant of `playwright.config.ts` for every
+advisory run, so a spec for an element the app does not have yet fails in 10
+seconds, not after the whole test timeout; the strict `E2E build` and the
+liveness run keep their own), and keep the trace of a failed first attempt; `fail-fast: false` keeps one leg's failure or timeout from
 cancelling another. A leg checks out the whole history, which brings
 `origin/main`. A
 missing base reference, an unresolved merge-base or a failed Git command fails the
@@ -599,9 +607,13 @@ leg before any test runs, and a run Playwright did not finish fails it too:
 none is a green result. A group with no spec file is reported as skipped,
 green, and Playwright is not started, since an empty selection would run the
 whole suite; with no spec file added, every current spec runs as an existing
-spec. The Feature-specs leg, once it finished, passing or failing, uploads its
-HTML report, traces and JSON report as `playwright-report-advisory-feature`; a
-cancelled or timed-out one uploads none.
+spec. The Feature-specs leg keeps the order a shard follows, Playwright's own
+limit of 15 minutes below its step's 17 below its job's 20: a leg that runs out
+of time stops through Playwright, still writes its JSON report, summary and
+artifact, and fails as incomplete, naming the tests that did not run. Once it
+finished, passing, failing or incomplete, it uploads its HTML report, traces
+and JSON report as `playwright-report-advisory-feature`; a leg its job cancelled
+uploads none.
 
 The existing specs run in shards because one runner with two workers could not
 finish the suite inside its budget as it grew. A shard runs `pnpm
@@ -631,7 +643,7 @@ report as `playwright-report-advisory-existing` and writes its judgement to the
 output summary of its own check run, so the query above, with that name, reads
 it. A failure in the listed tests is a regression candidate. A spec listed as
 never run, whatever the reason -- a shard that timed out, was cancelled or never
-reported -- is inconclusive: neither a pass nor a regression, and the check fails
+reported -- and any test counted `not run` in the tally are inconclusive: neither a pass nor a regression, and the check fails
 so it is never read as one. A whole-group run, which is what `pnpm
 test:e2e:advisory existing` does locally with no shard, needs no aggregation.
 

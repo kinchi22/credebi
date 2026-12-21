@@ -248,9 +248,13 @@ jobs:
 
       # The same server and environment as the strict step, through the command
       # that selects the group, runs it once per test and judges its report.
+      # Playwright stops the run at 15 minutes, this step at 17 and the job at
+      # 20, so a leg that runs out of time still writes its report, summary and
+      # artifact, and fails as incomplete.
       - name: 7. test:e2e:advisory
         id: advisory
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'feature' }}
+        timeout-minutes: 17
         run: pnpm test:e2e:advisory "$SUITE" --base origin/main ${BASELINE:+--baseline "$BASELINE"}
         env:
           SUITE: ${{ matrix.suite }}
