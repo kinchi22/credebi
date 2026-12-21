@@ -707,7 +707,7 @@ export const en = {
     leftOut:
       '{count, plural, one {A line was left out because its account was removed. Choose an account to add it back.} other {# lines were left out because their accounts were removed. Choose an account for each to add them back.}}',
     lineHasNoAccount:
-      '{count, plural, one {A line of this frequent entry has no account because it was removed. Choose an account for it before saving.} other {# lines of this frequent entry have no account because they were removed. Choose an account for each before saving.}}',
+      '{count, plural, one {A line of this frequent entry has no account because it was removed. Saving leaves that line out.} other {# lines of this frequent entry have no account because they were removed. Saving leaves those lines out.}}',
     refusals: {
       INVALID_AMOUNT:
         'The frequent entry was not saved. An amount must be a whole number above zero, such as 1000, with no decimal point or comma, or be left blank.',

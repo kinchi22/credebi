@@ -11,7 +11,3 @@ export function noticeOfFill(mode: EntryFormMode, title: string, fill: TemplateF
   }
   return mode === 'multi-line' && fill.leftOut > 0 ? { kind: 'left-out', count: fill.leftOut } : undefined;
 }
-
-export function linesStillWithoutAccount(filled: { readonly leftOut: number; readonly lines: readonly unknown[] } | undefined, chosen: number): number {
-  return filled === undefined ? 0 : Math.max(0, filled.leftOut - (chosen - filled.lines.length));
-}

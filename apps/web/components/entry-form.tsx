@@ -77,7 +77,6 @@ export type EntryFormProps = {
 };
 
 export type TitleChoice = {
-  readonly noAccount?: number;
   readonly onChoose: (title: OfferedTitle) => void;
   readonly onType?: () => void;
   readonly notice?: ReactNode;
@@ -523,8 +522,8 @@ export function EntryFormShell({
           <p role="status" className={`${typeClasses['body-dense']} text-warning empty:-mt-1`}>
             {templateNotice?.kind === 'left-out'
               ? t('entryTemplates.leftOut', { count: templateNotice.count })
-              : variant.template !== undefined && (choice.noAccount ?? 0) > 0
-                ? t('entryTemplates.lineHasNoAccount', { count: choice.noAccount ?? 0 })
+              : variant.template !== undefined && mode === 'multi-line' && variant.template.leftOut > 0
+                ? t('entryTemplates.lineHasNoAccount', { count: variant.template.leftOut })
                 : ''}
           </p>
         </div>

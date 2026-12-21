@@ -13,8 +13,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
-import { unheldAccount } from '../../accounts/adapters/unheld-account';
-import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
+import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';

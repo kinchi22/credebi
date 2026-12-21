@@ -13,7 +13,7 @@ import {
 import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
 import { type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
-import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '../domain/entry-template';
+import { ENTRY_TEMPLATE_LIMIT } from '../domain/entry-template';
 import { createAddEntryTemplate } from './add-entry-template';
 import { createDeleteEntryTemplate } from './delete-entry-template';
 import { createEditEntryTemplate } from './edit-entry-template';
@@ -284,88 +284,35 @@ describe('createEditEntryTemplate', () => {
     expect(held(ADA_ID)[0]?.title).toBe('Lunch');
   });
 
-  describe('a template that holds a line with no Account', () => {
-    const gapped = (): EntryTemplate => ({
+  it('saves an edit of a template holding a line with no Account, without that line', async () => {
+    const { edit, templates, held } = setup();
+    await templates.add(
+      ADA_ID,
+      {
+        id: idOf(1),
+        title: 'Split',
+        memo: '',
+        lines: [
+          { account: FOOD, side: 'debit', amount: null },
+          { account: null, side: 'debit', amount: null },
+          { account: CASH, side: 'credit', amount: null },
+        ],
+      },
+      ENTRY_TEMPLATE_LIMIT,
+    );
+
+    const edited = await edit(ADA, {
       id: idOf(1),
       title: 'Split',
-      memo: '',
+      memo: 'kept',
       lines: [
         { account: FOOD, side: 'debit', amount: null },
-        { account: null, side: 'debit', amount: null },
         { account: CASH, side: 'credit', amount: null },
       ],
     });
-    const lineOf = (side: 'debit' | 'credit', owner: AccountId) => ({ account: owner, side, amount: null });
 
-    it('refuses an edit that holds fewer lines, so the line with no Account is never dropped silently', async () => {
-      const { edit, templates, held } = setup();
-      await templates.add(ADA_ID, gapped(), ENTRY_TEMPLATE_LIMIT);
-
-      const refused = await edit(ADA, {
-        id: idOf(1),
-        title: 'Split',
-        memo: '',
-        lines: [lineOf('debit', FOOD), lineOf('credit', CASH)],
-      });
-
-      expect(refused).toEqual(
-        err(domainError('INVALID_INPUT', 'Every line of the frequent entry needs an Account.')),
-      );
-      expect(held(ADA_ID)).toEqual([gapped()]);
-    });
-
-    it('judges the template being edited, not another one kept before it', async () => {
-      const { add, edit, templates } = setup();
-      await add(ADA, draft('Lunch'));
-      await templates.add(ADA_ID, { ...gapped(), id: idOf(7) }, ENTRY_TEMPLATE_LIMIT);
-
-      const refused = await edit(ADA, {
-        id: idOf(7),
-        title: 'Split',
-        memo: '',
-        lines: [lineOf('debit', FOOD), lineOf('credit', CASH)],
-      });
-
-      expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
-    });
-
-    it('answers the failure when the templates cannot be read', async () => {
-      const { accounts, templates } = setup();
-      const unreadable = domainError('DEPENDENCY_UNAVAILABLE', 'The frequent entries could not be read.');
-      const blind = createEditEntryTemplate({
-        templates: { ...templates, list: () => Promise.resolve(err(unreadable)) },
-        accounts,
-      });
-
-      expect(await blind(ADA, { ...draft('Lunch'), id: idOf(1) })).toEqual(err(unreadable));
-    });
-
-    it('accepts an edit that gives every line an Account', async () => {
-      const { edit, templates, held } = setup();
-      await templates.add(ADA_ID, gapped(), ENTRY_TEMPLATE_LIMIT);
-
-      const edited = await edit(ADA, {
-        id: idOf(1),
-        title: 'Split',
-        memo: '',
-        lines: [lineOf('debit', FOOD), lineOf('debit', CASH), lineOf('credit', CASH)],
-      });
-
-      expect(isOk(edited)).toBe(true);
-      expect(held(ADA_ID)[0]?.lines.every((line) => line.account !== null)).toBe(true);
-    });
-
-    it('still lets a template with an Account on every line lose a line', async () => {
-      const { add, edit } = setup();
-      await add(ADA, {
-        ...draft('Lunch'),
-        lines: [...draft('Lunch').lines, lineOf('debit', CASH), lineOf('credit', FOOD)],
-      });
-
-      const edited = await edit(ADA, { ...draft('Lunch'), id: idOf(1) });
-
-      expect(isOk(edited)).toBe(true);
-    });
+    expect(isOk(edited)).toBe(true);
+    expect(held(ADA_ID)[0]?.lines.map((line) => line.account)).toEqual([FOOD, CASH]);
   });
 
   it('saves a line naming an Account that has ended, as the chart still holds it', async () => {

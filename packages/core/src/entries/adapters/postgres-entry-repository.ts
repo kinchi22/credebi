@@ -33,7 +33,6 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema, type Schema } from '@repo/db';
-import { unheldAccount } from '../../accounts/adapters/unheld-account';
 import { type NamedAccount } from '../../accounts/domain/account';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
@@ -76,6 +75,28 @@ const LINE_COLUMNS = {
   side: schema.entryLines.side,
   amount: schema.entryLines.amount,
 };
+
+export async function unheldAccount(
+  transaction: PostgresExecutor,
+  userId: UserId,
+  accounts: readonly AccountId[],
+): Promise<AccountId | undefined> {
+  const named = [...new Set(accounts)].toSorted();
+  const held = await transaction
+    .select({ id: schema.accounts.id })
+    .from(schema.accounts)
+    .where(
+      and(
+        inArray(schema.accounts.id, named),
+        eq(schema.accounts.userId, userId),
+        isNull(schema.accounts.removedAt),
+      ),
+    )
+    .orderBy(asc(schema.accounts.id))
+    .for('share');
+  const heldIds = new Set<string>(held.map((row) => row.id));
+  return named.find((account) => !heldIds.has(account));
+}
 
 export const entryRow = (
   userId: UserId,

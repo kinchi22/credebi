@@ -1097,14 +1097,13 @@ Title, memo and lines, an amount left blank still blank. It opens in the User's 
 mode, and in Multi-line mode when the template has more than one line on a Side, whatever
 the User's mode. An Account the template holds that is not active today stays in the
 dialog and in the template, and does not stop the template being saved; the Accounts
-offered to choose from are those active today and the ones the template names. A line whose Account was removed has none: Two-line mode leaves its Side to choose,
-Multi-line mode leaves the line out, and under the Description field a notice in `body-dense` and
-`warning`, in the same live region, says so: `A line of this frequent entry has no account because
-it was removed. Choose an account for it before saving.`, or for several lines `<n> lines of this
-frequent entry have no account because they were removed. Choose an account for each before
-saving.` It counts down as Accounts are chosen and goes once every line has one. The save is
-refused until every line has an Account, so no line is dropped without a word, a blank amount
-included. Saving follows the rules for `Add`, with the same
+offered to choose from are those active today and the ones the template names. A line whose Account was removed has none. Two-line mode leaves its Side to choose, and the
+save is refused until it has an Account. Multi-line mode leaves the line out, and under the
+Description field a notice in `body-dense` and `warning`, in the same live region, says that saving
+leaves it out: `A line of this frequent entry has no account because it was removed. Saving leaves
+that line out.`, or for several lines `<n> lines of this frequent entry have no account because
+they were removed. Saving leaves those lines out.` The notice stays while the dialog is open, and
+the save is allowed. Saving follows the rules for `Add`, with the same
 refusals; the template keeps its place in the list, and may keep its own Description or
 change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
