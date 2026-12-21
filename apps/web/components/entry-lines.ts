@@ -4,6 +4,7 @@ import {
   type AccountId,
   type AccountType,
   type ChartOutput,
+  type EntryFormMode,
   type PostedEntry,
   type Side,
 } from '@repo/contracts';
@@ -25,6 +26,9 @@ export const linesOn = <Line extends SidedLine>(
 
 export const hasOneLinePerSide = (entry: WithLines<SidedLine>): boolean =>
   SIDES.every((side) => linesOn(entry, side).length === 1);
+
+export const formModeFor = (entry: WithLines<SidedLine>, chosen: EntryFormMode): EntryFormMode =>
+  chosen === 'two-line' && hasOneLinePerSide(entry) ? 'two-line' : 'multi-line';
 
 export type HeldOpen = ReadonlyMap<PostedEntry['id'], boolean>;
 

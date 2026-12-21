@@ -34,7 +34,7 @@ import {
 } from './entry-form';
 import { linesOn } from './entry-lines';
 import { WarningWithHelpTip } from './help-tip';
-import { isLine, linesOnDay, offeredOn, type NamedLine } from './lines-on-day';
+import { isLine, linesOnDay, linesWithoutDay, offeredOn, type NamedLine } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { FORM_REFUSAL, LINK } from './text-classes';
 import { suggestedOn } from './suggested-accounts';
@@ -99,11 +99,13 @@ function TwoLineFields({
   day,
   chart,
   entry,
+  hasDay,
   matchedTitle,
   heading,
   refusal,
   submitButton,
   amountsOptional,
+  keptAccounts,
 }: TwoLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<AccountChoice>(() => choiceOf(chart, entry));
@@ -111,9 +113,9 @@ function TwoLineFields({
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();
   const cuedName = useCuedAccountName();
-  const offered = offeredOn(chart, day);
+  const offered = offeredOn(chart, day, keptAccounts);
   const named = namedLines(picked);
-  const lines = linesOnDay(offered, named);
+  const lines = hasDay ? linesOnDay(offered, named) : linesWithoutDay(named);
   const hold = useNotActiveHold(day, lines);
 
   const choose = (side: Side, account: AccountOutput): void => {
