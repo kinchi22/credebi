@@ -7,6 +7,8 @@ import {
   accountTicks,
   addLine,
   amountShown,
+  expectListed,
+  type Listed,
   DAY,
   deleteListed,
   entryForm,
@@ -111,25 +113,6 @@ async function expectLines(form: Locator, lines: readonly Line[]): Promise<void>
   for (const line of lines) {
     await expect(lineGroup(form, line.side, line.account)).toBeVisible();
     await expect(lineAmount(form, line.side, line.account)).toHaveValue(line.amount);
-  }
-}
-
-type Listed = { readonly account: string; readonly amount: string };
-
-async function expectListed(
-  page: Page,
-  memo: string,
-  day: string,
-  lines: readonly Listed[],
-): Promise<void> {
-  const entry = listedEntry(page, memo);
-  await expect(entry).toHaveCount(1);
-  await expect(entry).toContainText(day);
-  const shown = entry.getByTestId('entry-line');
-  await expect(shown).toHaveCount(lines.length);
-  for (const [index, line] of lines.entries()) {
-    await expect(shown.nth(index)).toContainText(line.account);
-    await expect(shown.nth(index)).toContainText(amountShown(line.amount));
   }
 }
 
