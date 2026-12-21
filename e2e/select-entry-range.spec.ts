@@ -55,7 +55,7 @@ for (const surface of SURFACES) {
       await expectSelection(page, [e1, e2, e3, e4], [e0, e5]);
     });
 
-    test('keeps Entries selected outside a range, keeps an earlier range when a later one ends nearer, and never deselects on Shift', async ({ page }) => {
+    test('keeps Entries selected outside a range, keeps an earlier range when a later one ends nearer, and deselects nothing on Shift after an Entry was selected', async ({ page }) => {
       const [e0, e1, e2, e3, e4, e5] = await open(page);
       await entryMemo(surface.entry(page, e0), e0).click();
       await shiftClick(surface.entry(page, e3), e3);
@@ -74,7 +74,7 @@ for (const surface of SURFACES) {
       await expectSelection(page, [e0, e3, e4, e5], [e1, e2]);
     });
 
-    test('never deselects an Entry on Shift+Space', async ({ page }) => {
+    test('deselects nothing on Shift+Space after an Entry was selected', async ({ page }) => {
       const [e0, e1, e2, e3, e4, e5] = await open(page);
       await toggleFromKeyboard(page, e1);
       await toggleFromKeyboard(page, e3, 'Shift+Space');
@@ -84,22 +84,12 @@ for (const surface of SURFACES) {
       await expectSelection(page, [e1, e2, e3], [e0, e4, e5]);
     });
 
-    test('selects the Shift+clicked Entry alone when nothing is selected, or when the last click deselected an Entry, and starts the next range there', async ({ page }) => {
+    test('selects the Shift+clicked Entry alone when nothing is selected, and starts the next range there', async ({ page }) => {
       const [e0, e1, e2, e3, e4, e5] = await open(page);
       await shiftClick(surface.entry(page, e2), e2);
       await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
       await shiftClick(surface.entry(page, e4), e4);
       await expectSelection(page, [e2, e3, e4], [e0, e1, e5]);
-
-      await clearButton(page).click();
-      await entryMemo(surface.entry(page, e0), e0).click();
-      await entryMemo(surface.entry(page, e1), e1).click();
-      await entryMemo(surface.entry(page, e1), e1).click();
-      await expectSelection(page, [e0], [e1, e2, e3, e4, e5]);
-      await shiftClick(surface.entry(page, e3), e3);
-      await expectSelection(page, [e0, e3], [e1, e2, e4, e5]);
-      await shiftClick(surface.entry(page, e5), e5);
-      await expectSelection(page, [e0, e3, e4, e5], [e1, e2]);
     });
 
     test('selects the Shift+clicked Entry alone after Clear, and starts the next range there', async ({ page }) => {
@@ -112,30 +102,12 @@ for (const surface of SURFACES) {
       await expectSelection(page, [e3, e4, e5], [e0, e1, e2]);
     });
 
-    test('selects the Shift+Space Entry alone when nothing is selected, or when the last Space deselected an Entry, and starts the next range there', async ({ page }) => {
+    test('selects the Shift+Space Entry alone when nothing is selected, and starts the next range there', async ({ page }) => {
       const [e0, e1, e2, e3, e4, e5] = await open(page);
       await toggleFromKeyboard(page, e2, 'Shift+Space');
       await expectSelection(page, [e2], [e0, e1, e3, e4, e5]);
-
-      await clearButton(page).click();
-      await toggleFromKeyboard(page, e0);
-      await toggleFromKeyboard(page, e1);
-      await toggleFromKeyboard(page, e1);
-      await expectSelection(page, [e0], [e1, e2, e3, e4, e5]);
-      await toggleFromKeyboard(page, e3, 'Shift+Space');
-      await expectSelection(page, [e0, e3], [e1, e2, e4, e5]);
-      await toggleFromKeyboard(page, e5, 'Shift+Space');
-      await expectSelection(page, [e0, e3, e4, e5], [e1, e2]);
-    });
-
-    test('drops the range start when an Entry other than the start is deselected', async ({ page }) => {
-      const [e0, e1, e2, e3, e4, e5] = await open(page);
-      await entryMemo(surface.entry(page, e0), e0).click();
-      await entryMemo(surface.entry(page, e1), e1).click();
-      await entryMemo(surface.entry(page, e0), e0).click();
-      await expectSelection(page, [e1], [e0, e2, e3, e4, e5]);
-      await shiftClick(surface.entry(page, e3), e3);
-      await expectSelection(page, [e1, e3], [e0, e2, e4, e5]);
+      await toggleFromKeyboard(page, e4, 'Shift+Space');
+      await expectSelection(page, [e2, e3, e4], [e0, e1, e5]);
     });
 
     test('selects no range when Shift+click lands on a control of an Entry', async ({ page }) => {

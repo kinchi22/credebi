@@ -165,9 +165,19 @@ Every Feature gets these Tasks beside its vertical slices:
   generated SQL, in a pull request onto the milestone that touches no
   behaviour, which the owner reviews as code owner of `packages/db/drizzle/`
   (ADR-0024). It is blocked by the specs Task and blocks the Tasks that use the
-  new schema. SQL that `db:generate` cannot write, such as a seed or a
-  backfill, follows the generated statements under a comment opening
-  `-- Hand-written:` that says why, as in `0002_entries_user_not_null.sql`.
+  new schema. Hand-written SQL goes where it has to run: a backfill before
+  the `SET NOT NULL` that depends on it, as in
+  `0017_entry_lines_user_required.sql`, and after the generated statements only when nothing constrains its order, as
+  in `0005_accounts.sql`. A generated statement that needs changing is edited in
+  place, as in `0018_entry_templates.sql` on `milestone/entry-templates`, never followed by a `DROP` and `ADD`.
+  Generated statements that must run in another order are reordered, as in
+  `0016_cross_user_composite_foreign_keys.sql`. A comment opening
+  `-- Hand-written:` stands directly above its statement, gives the reason and
+  names what differs from the generated SQL, such as the column list on
+  `SET NULL` or a changed order, so a regeneration can repeat the edit. A constraint
+  `schema.ts` cannot express is also restated in
+  `packages/db/src/hand-written-constraints.sql`, or `pnpm db:constraints`
+  fails.
 
 Every other Task stays out of `e2e/` and `packages/db/drizzle/`, except the
 regeneration Task in `docs/agents/migration-regeneration.md`, which rewrites the Migration Task's SQL.
