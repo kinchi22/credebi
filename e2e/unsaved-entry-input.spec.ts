@@ -42,6 +42,7 @@ import {
   settingsLink,
   twoLineNotActiveExplanation,
 } from './help-tip';
+import { expectFormTakesInput } from './loading-indicator';
 import { CATALOGUE, chooseLanguageAtSettings, sidebarSettingsLink, type Language } from './language';
 import {
   ENTRIES_URL,
@@ -404,7 +405,7 @@ for (const leaver of LEAVERS_WITHOUT_WALLET) {
 async function openFormWithNoActiveAccount(page: Page): Promise<Locator> {
   await signIn(page, { accountsStartOn: await dayInBrowser(page, 30) });
   const form = entryForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   await expect(page.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true })).toBeVisible();
   return form;
 }
@@ -758,7 +759,7 @@ async function openBooksIn(page: Page, language: Language): Promise<{ readonly m
   await setEntryFormMode(page, 'Two-line mode');
   await chooseLanguageAtSettings(page, language);
   await page.goto(ENTRIES_PATH);
-  await expect(page.getByRole('form', { name: WORDING[language].form, exact: true })).toBeVisible();
+  await expectFormTakesInput(page.getByRole('form', { name: WORDING[language].form, exact: true }));
   return { memo };
 }
 
@@ -786,7 +787,9 @@ for (const language of LANGUAGES) {
     test('names the new entry in the question asked by Sign out', async ({ page }) => {
       await openBooksIn(page, language);
       const form = page.getByRole('form', { name: wording.form, exact: true });
-      await form.getByLabel(wording.memo, { exact: true }).fill(TYPED_MEMO);
+      const memo = form.getByLabel(wording.memo, { exact: true });
+      await memo.fill(TYPED_MEMO);
+      await expect(memo).toHaveValue(TYPED_MEMO);
 
       await page
         .getByRole('navigation')

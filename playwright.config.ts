@@ -3,6 +3,8 @@ import { PHONE } from './e2e/viewport.ts';
 import { positiveIntegerFromEnv } from './tools/gates/positive-integer-env.ts';
 
 const DEFAULT_LIVENESS_EXPECT_TIMEOUT = 2000;
+const ADVISORY_ACTION_TIMEOUT = 10_000;
+const ADVISORY_GLOBAL_TIMEOUT = 15 * 60_000;
 
 const externalUrl = process.env['E2E_BASE_URL'];
 const baseURL = externalUrl ?? 'http://127.0.0.1:3000';
@@ -10,6 +12,7 @@ const isCI = process.env['CI'] === 'true' || process.env['CI'] === '1';
 const isLiveness = process.env['E2E_LIVENESS'] === '1';
 const isAdvisory = process.env['E2E_ADVISORY'] === '1';
 const isAdvisoryShard = isAdvisory && process.env['E2E_ADVISORY_SHARD'] === '1';
+const isAdvisoryLeg = isAdvisoryShard || (isAdvisory && isCI);
 const isStrictCI = isCI && !isAdvisory && !isLiveness;
 
 const livenessExpectTimeout = isLiveness
@@ -42,7 +45,7 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
   maxFailures: isStrictCI ? 10 : 0,
-  globalTimeout: isStrictCI ? 28 * 60_000 : isAdvisoryShard ? 15 * 60_000 : 0,
+  globalTimeout: isStrictCI ? 28 * 60_000 : isAdvisoryLeg ? ADVISORY_GLOBAL_TIMEOUT : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
     ...(isStrictCI || isAdvisoryShard
@@ -55,7 +58,11 @@ export default defineConfig({
   ...(livenessExpectTimeout === undefined ? {} : { expect: { timeout: livenessExpectTimeout } }),
   use: {
     baseURL,
-    ...(isLiveness ? { actionTimeout: 1000 } : {}),
+    ...(isLiveness
+      ? { actionTimeout: 1000 }
+      : isAdvisory
+        ? { actionTimeout: ADVISORY_ACTION_TIMEOUT }
+        : {}),
     trace: isAdvisory ? 'retain-on-first-failure' : 'on-first-retry',
     ...protectionBypass,
   },

@@ -78,46 +78,70 @@ describe('the strict and advisory E2E configuration', () => {
   });
 
   it.each([
-    { mode: 'CI', env: { CI: 'true' }, reporter: [['github'], ['html', { open: 'never' }], ['json']] },
-    { mode: 'local', env: {}, reporter: [['list'], ['html', { open: 'never' }], ['json']] },
+    { mode: 'CI', env: { CI: 'true' }, reporter: [['github'], ['html', { open: 'never' }], ['json']], globalTimeout: 15 * 60_000 },
+    { mode: 'local', env: {}, reporter: [['list'], ['html', { open: 'never' }], ['json']], globalTimeout: 0 },
   ])(
-    'runs every advisory test once in $mode, never stopping early, keeps its first failed trace and writes HTML and JSON reports',
-    ({ env, reporter }) => {
+    'runs every advisory test once in $mode, never stopping on a failure, keeps its first failed trace and writes HTML and JSON reports',
+    ({ env, reporter, globalTimeout }) => {
       const config = playwrightConfigFor({ ...env, E2E_ADVISORY: '1' });
 
       expect(config.retries).toBe(0);
       expect(config.use?.trace).toBe('retain-on-first-failure');
       expect(config.maxFailures).toBe(0);
-      expect(config.globalTimeout).toBe(0);
+      expect(config.globalTimeout).toBe(globalTimeout);
       expect(config.reporter).toEqual(reporter);
     },
   );
 
-  it('stops an advisory shard run through Playwright after 15 minutes and writes a blob report, and no other run', () => {
+  it('stops an advisory run in CI through Playwright after 15 minutes, and no other run', () => {
     const shard = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' });
+    const feature = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' });
 
     expect(shard.globalTimeout).toBe(15 * 60_000);
+    expect(feature.globalTimeout).toBe(15 * 60_000);
     expect(shard.maxFailures).toBe(0);
     expect(shard.retries).toBe(0);
+    expect(feature.maxFailures).toBe(0);
+    expect(feature.retries).toBe(0);
     expect(shard.reporter).toEqual([['github'], ['blob']]);
+    expect(feature.reporter).toEqual([['github'], ['html', { open: 'never' }], ['json']]);
 
     const others = [
-      playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' }),
       playwrightConfigFor({ CI: 'true', E2E_ADVISORY_SHARD: '1' }),
       playwrightConfigFor({ E2E_ADVISORY_SHARD: '1' }),
       playwrightConfigFor({ E2E_ADVISORY: '1', E2E_LIVENESS: '1' }),
     ];
-    expect(others.map((config) => config.globalTimeout)).toEqual([0, 28 * 60_000, 0, 0]);
+    expect(others.map((config) => config.globalTimeout)).toEqual([28 * 60_000, 0, 0]);
   });
 
-  it('keeps the ordinary waits, workers and server start for advisory app tests', () => {
+  it.each([
+    { mode: 'a Feature-specs leg', env: { CI: 'true', E2E_ADVISORY: '1' } },
+    { mode: 'an existing-specs shard', env: { CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+    { mode: 'a local advisory run', env: { E2E_ADVISORY: '1' } },
+    { mode: 'a local advisory shard', env: { E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+  ])('waits at most 10 seconds for an action in $mode', ({ env }) => {
+    expect(playwrightConfigFor(env).use?.actionTimeout).toBe(10_000);
+  });
+
+  it.each([
+    { mode: 'the strict build', env: { CI: 'true' } },
+    { mode: 'a local run', env: {} },
+    { mode: 'a strict shard flag without advisory', env: { CI: 'true', E2E_ADVISORY_SHARD: '1' } },
+  ])('keeps the default action wait in $mode', ({ env }) => {
+    expect(playwrightConfigFor(env).use?.actionTimeout).toBeUndefined();
+  });
+
+  it('keeps the one second action wait of the liveness run even when advisory is set', () => {
+    expect(playwrightConfigFor({ E2E_LIVENESS: '1', E2E_ADVISORY: '1' }).use?.actionTimeout).toBe(1000);
+  });
+
+  it('keeps the ordinary test and assertion waits, workers and server start for advisory app tests', () => {
     const strict = playwrightConfigFor({ CI: 'true' });
     const advisory = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' });
 
     expect(advisory.workers).toBe(strict.workers);
     expect(advisory.timeout).toBe(strict.timeout);
     expect(advisory.expect).toEqual(strict.expect);
-    expect(advisory.use?.actionTimeout).toBeUndefined();
     expect(advisory.webServer).toEqual(strict.webServer);
   });
 });

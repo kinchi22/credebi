@@ -171,6 +171,16 @@ describe('the E2E build workflow', () => {
     expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);
   });
 
+  it('keeps Playwright limit below step limit below job limit on the Feature-specs leg', () => {
+    const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
+    const step = stepNamed('7. test:e2e:advisory');
+    const playwright = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' }).globalTimeout;
+
+    expect(playwright).toBe(15 * 60_000);
+    expect(Number(field(step, 'timeout-minutes'))).toBe(17);
+    expect(interpolate(budget, { matrix: { suite: 'feature' } })).toBe(20);
+  });
+
   it.each(SHARDS)('keeps Playwright limit below step limit below job limit on existing-specs shard %i', (shard) => {
     const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
     const step = stepNamed('7. test:e2e:advisory (existing shard)');
@@ -188,7 +198,6 @@ describe('the E2E build workflow', () => {
     expect(Number(strict)).toBe(30);
     expect(playwrightConfigFor({ CI: 'true' }).globalTimeout).toBeLessThan(Number(strict) * 60_000);
     expect(Number(strict)).toBeLessThan(Number(interpolate(budget, { matrix: { suite: 'strict' } })));
-    expect(field(stepNamed('7. test:e2e:advisory'), 'timeout-minutes')).toBeUndefined();
     expect(job).toMatch(/\n {4}strategy:\n {6}fail-fast: false\n/);
     expect(job).not.toMatch(/\n {4}continue-on-error:/);
     expect(workflow.match(/\n {2}[\w-]+:\n {4}(name|runs-on|needs):/g)).toHaveLength(2);

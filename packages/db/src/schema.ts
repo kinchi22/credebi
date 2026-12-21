@@ -312,24 +312,3 @@ export const requestKeys = pgTable(
     index('request_keys_connection_id_idx').on(table.connectionId),
   ],
 );
-
-export const schema = {
-  users,
-  identities,
-  sessions,
-  entries,
-  accountGroups,
-  accounts,
-  entryLines,
-  entryTemplates,
-  entryTemplateLines,
-  userSettings,
-  userChartViews,
-  connections,
-  authorizationCodes,
-  accessTokens,
-  refreshTokens,
-  requestKeys,
-} as const;
-
-export type Schema = typeof schema;

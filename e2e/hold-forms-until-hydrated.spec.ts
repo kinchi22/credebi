@@ -16,8 +16,9 @@ import {
   looksOver,
   type HeldForm,
 } from './held-form';
-import { frameTimes, HELD_MESSAGE, holdScripts, loadingIndicator, loadingStatus, watchFrames, type HeldScripts } from './hydration';
+import { frameTimes, HELD_MESSAGE, holdScripts, loadingStatus, watchFrames, type HeldScripts } from './hydration';
 import { chooseLanguageAtSettings } from './language';
+import { loadingIndicator } from './loading-indicator';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';

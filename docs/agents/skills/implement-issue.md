@@ -203,6 +203,11 @@ commits go with it, without asking, as an Agent worktree is defined in
    back in step 5 when a Task that builds behaviour has no Feature spec turned
    to passing, or has any turned to failing. A report that says "No baseline"
    proves nothing either way: it is neither a pass nor a finding by itself.
+   A test in its Inconclusive group, `not run` on either side, is neither
+   turned to passing nor turned to failing. A leg that runs out of time fails as
+   incomplete and names the tests that did not run; the summary says when the
+   baseline it compared with is incomplete. Read the specs it did judge, and do
+   not count the unrun ones either way.
 5. **Fix.** A review fails when either axis reports a hard violation, or a
    requirement missing or wrong. Judgement calls are the Subagent's to take or
    leave, with a reason in the pull request. A question only the owner can
@@ -325,11 +330,14 @@ commits go with it, without asking, as an Agent worktree is defined in
      its step exits non-zero, and that is not a second verdict.
    - **`E2E build (advisory, Feature specs)`**: the Feature's own specs, red
      until their Task lands. Read it as progress, not as a regression.
+     When it runs out of time it fails as incomplete, still writing its
+     report; the tests that did not run are `not run`, named in the summary,
+     which is not a failure and not a skip.
    - **Skipped**: the log says no spec file is in that group, and nothing ran.
      That is not a pass of anything.
    - **Inconclusive**: a failed comparison, a step before the tests that
-     failed, a cancelled leg or a timed-out one, and the specs an aggregate
-     lists as never run. It proves nothing either way;
+     failed, a cancelled leg, and the specs an aggregate
+     lists as never run, or counts as `not run`. It proves nothing either way;
      neither a pass nor a regression. Find what broke the leg: a fault in the
      workflow or the build is a Bug. Otherwise read the next push's run; the
      last Task's push has none, and the integration pull request's required

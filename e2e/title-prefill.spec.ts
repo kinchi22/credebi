@@ -40,6 +40,7 @@ import {
   type PickRole,
   type Side,
 } from './entries';
+import { expectFormTakesInput } from './loading-indicator';
 import { shownDay } from './day-input';
 import {
   addOldWallet,
@@ -482,6 +483,7 @@ test('suggests Accounts in Multi-line mode, in Edit entry and on the Account she
   await page.setViewportSize(PHONE);
   await page.reload();
   const form = entryForm(page);
+  await expectFormTakesInput(form);
   await titleField(form).fill('groceries');
   const sheet = await openTwoLineAccountSheet(form, 'Debit');
   await expectSuggested(accountChoices(sheet, 'Debit'), 'radio', SUGGESTED.Debit);
