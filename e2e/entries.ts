@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
+import { expectFormTakesInput } from './loading-indicator';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
@@ -356,7 +357,7 @@ export async function openEntryForm(page: Page, mode: EntryFormMode): Promise<Lo
   await setEntryFormMode(page, mode);
   await page.goto('/entries');
   const form = entryForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   return form;
 }
 
