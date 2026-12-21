@@ -610,12 +610,12 @@ async function expectLastEntryClearOfOpenSheet(page: Page, surface: Surface): Pr
   const filler = Array.from({ length: 8 }, (_, index) =>
     twoLineOf(headingOf(run, `Filler ${String(index)}`), 'Food', 'Cash', '100'),
   );
-  const last: MultiLineEntry = { ...headingOf(run, 'Last'), day: '2026-09-28', lines: SEVERAL_LINES };
+  const last: MultiLineEntry = { ...headingOf(run, 'Last'), lines: SEVERAL_LINES };
   await openWith(page, surface, [
+    last,
     twoLineOf(first, 'Food', 'Cash', '1000'),
     twoLineOf(second, 'Food', 'Cash', '2000'),
     ...filler,
-    last,
   ]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(surface.shown(page).last()).toContainText(last.memo);
