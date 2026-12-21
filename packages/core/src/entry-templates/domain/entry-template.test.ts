@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  domainError,
   isErr,
   isOk,
   type AccountId,
@@ -44,6 +45,8 @@ const made = (draft: Partial<AddEntryTemplateInput>) => makeEntryTemplate({ ...L
 
 const code = (result: ReturnType<typeof made>): string | undefined => (isErr(result) ? result.error.code : undefined);
 
+const refusal = (result: ReturnType<typeof made>) => (isErr(result) ? result.error : undefined);
+
 describe('makeEntryTemplate', () => {
   it('keeps a balanced template whole, trimming its Title and memo', () => {
     const result = made({ title: '  Lunch  ', memo: ' with colleagues ' });
@@ -64,16 +67,20 @@ describe('makeEntryTemplate', () => {
   });
 
   it('refuses a Title that is empty once trimmed', () => {
-    expect(code(made({ title: '   ' }))).toBe('INVALID_INPUT');
+    expect(refusal(made({ title: '   ' }))).toEqual(domainError('INVALID_INPUT', 'A frequent entry needs a Title.'));
   });
 
   it('refuses a Title longer than an Entry Title, counting code points, and accepts one of exactly that length', () => {
-    expect(code(made({ title: '\u{AC00}'.repeat(TITLE_MAX_LENGTH + 1) }))).toBe('TITLE_TOO_LONG');
+    expect(refusal(made({ title: '\u{AC00}'.repeat(TITLE_MAX_LENGTH + 1) }))).toEqual(
+      domainError('TITLE_TOO_LONG', 'A Title can be at most 40 characters once trimmed.'),
+    );
     expect(isOk(made({ title: '\u{AC00}'.repeat(TITLE_MAX_LENGTH) }))).toBe(true);
   });
 
   it('refuses a memo longer than an Entry memo and accepts one of exactly that length', () => {
-    expect(code(made({ memo: 'a'.repeat(MEMO_MAX_LENGTH + 1) }))).toBe('MEMO_TOO_LONG');
+    expect(refusal(made({ memo: 'a'.repeat(MEMO_MAX_LENGTH + 1) }))).toEqual(
+      domainError('MEMO_TOO_LONG', 'A memo can be at most 200 characters once trimmed.'),
+    );
     expect(isOk(made({ memo: 'a'.repeat(MEMO_MAX_LENGTH) }))).toBe(true);
   });
 
@@ -87,9 +94,11 @@ describe('makeEntryTemplate', () => {
       { account: CASH, side: 'credit' as const, amount: null },
     ];
 
-    expect(code(made({ lines: debits }))).toBe('INVALID_INPUT');
-    expect(code(made({ lines: credits }))).toBe('INVALID_INPUT');
-    expect(code(made({ lines: [] }))).toBe('INVALID_INPUT');
+    const message = 'A frequent entry needs at least one debit and one credit.';
+
+    expect(refusal(made({ lines: debits }))).toEqual(domainError('INVALID_INPUT', message));
+    expect(refusal(made({ lines: credits }))).toEqual(domainError('INVALID_INPUT', message));
+    expect(refusal(made({ lines: [] }))).toEqual(domainError('INVALID_INPUT', message));
   });
 
   it('refuses a line whose Account is not one of the User\'s', () => {
@@ -116,8 +125,10 @@ describe('makeEntryTemplate', () => {
       { account: CASH, side: 'credit' as const, amount: amount(minorUnits) },
     ];
 
-    expect(code(made({ lines: line(0) }))).toBe('INVALID_INPUT');
-    expect(code(made({ lines: line(-5) }))).toBe('INVALID_INPUT');
+    const message = 'An amount, when given, must be greater than zero.';
+
+    expect(refusal(made({ lines: line(0) }))).toEqual(domainError('INVALID_INPUT', message));
+    expect(refusal(made({ lines: line(-5) }))).toEqual(domainError('INVALID_INPUT', message));
     expect(isOk(made({ lines: line(1) }))).toBe(true);
   });
 
@@ -127,7 +138,19 @@ describe('makeEntryTemplate', () => {
       { account: CASH, side: 'credit' as const, amount: amount(2000) },
     ];
 
-    expect(code(made({ lines }))).toBe('UNBALANCED');
+    expect(refusal(made({ lines }))).toEqual(
+      domainError('UNBALANCED', 'The debits and the credits differ.'),
+    );
+  });
+
+  it('refuses amounts that add up to more than an amount can hold', () => {
+    const lines = [
+      { account: FOOD, side: 'debit' as const, amount: amount(Number.MAX_SAFE_INTEGER) },
+      { account: CASH, side: 'debit' as const, amount: amount(Number.MAX_SAFE_INTEGER) },
+      { account: SALARY, side: 'credit' as const, amount: amount(1) },
+    ];
+
+    expect(code(made({ lines }))).toBe('INVALID_INPUT');
   });
 
   it('does not check balance while any amount is blank', () => {

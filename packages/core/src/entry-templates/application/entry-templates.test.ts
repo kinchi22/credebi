@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  domainError,
+  err,
   isErr,
   isOk,
   type AccountId,
@@ -78,7 +80,7 @@ describe('createAddEntryTemplate', () => {
 
     const refused = await add(ADA, draft('  LUNCH '));
 
-    expect(isErr(refused) && refused.error.code).toBe('NAME_TAKEN');
+    expect(refused).toEqual(err(domainError('NAME_TAKEN', 'Another frequent entry is titled "LUNCH".')));
     expect(held(ADA_ID)).toHaveLength(1);
   });
 
@@ -104,7 +106,7 @@ describe('createAddEntryTemplate', () => {
 
     const refused = await add(ADA, draft('One too many'));
 
-    expect(isErr(refused) && refused.error.code).toBe('LIMIT_REACHED');
+    expect(refused).toEqual(err(domainError('LIMIT_REACHED', 'At most 50 frequent entries can be kept.')));
     expect(held(ADA_ID)).toHaveLength(ENTRY_TEMPLATE_LIMIT);
   });
 
@@ -139,6 +141,22 @@ describe('createAddEntryTemplate', () => {
     const refused = await add(ADA, unbalanced);
 
     expect(isErr(refused) && refused.error.code).toBe('UNBALANCED');
+    expect(held(ADA_ID)).toHaveLength(0);
+  });
+});
+
+describe('createAddEntryTemplate when the chart cannot be read', () => {
+  it('answers the failure and keeps nothing', async () => {
+    const { accounts } = inMemoryAccounts();
+    const unreadable = domainError('DEPENDENCY_UNAVAILABLE', 'The chart of accounts could not be read.');
+    const { templates, held } = inMemoryEntryTemplates();
+    const add = createAddEntryTemplate({
+      templates,
+      accounts: { ...accounts, readChart: () => Promise.resolve(err(unreadable)) },
+      newEntryTemplateId: () => '01920000-0000-7000-8000-0000000000f1' as EntryTemplateId,
+    });
+
+    expect(await add(ADA, draft('Lunch'))).toEqual(err(unreadable));
     expect(held(ADA_ID)).toHaveLength(0);
   });
 });

@@ -7,7 +7,8 @@ import {
   toEntryTemplate,
 } from './entry-templates';
 import { type AccountId } from './accounts';
-import { isErr, isOk } from './result';
+import { domainError } from './errors';
+import { err, isErr, isOk } from './result';
 import { type SubmittedFields } from './entries';
 import { type Money } from './money';
 
@@ -84,6 +85,27 @@ describe('parseEntryTemplateForm', () => {
     ]);
   });
 
+  it('refuses a malformed form with a reason that says so', () => {
+    expect(parseEntryTemplateForm(submitted({ ...TWO_LINE, amount: 'abc' }))).toEqual(
+      err(domainError('INVALID_INPUT', 'The frequent entry form is incomplete or malformed.')),
+    );
+  });
+
+  it('refuses a Multi-line mode form whose lines are not all given in full', () => {
+    const result = parseEntryTemplateForm(
+      submitted({
+        entryFormMode: 'multi-line',
+        title: 'Pay',
+        memo: '',
+        account: [FOOD, CASH],
+        side: ['debit', 'credit'],
+        amount: ['500'],
+      }),
+    );
+
+    expect(isErr(result)).toBe(true);
+  });
+
   it('refuses a form with no known Entry form mode', () => {
     expect(isErr(parseEntryTemplateForm(submitted({ ...TWO_LINE, entryFormMode: 'three-line' })))).toBe(true);
   });
@@ -108,6 +130,24 @@ describe('toEntryTemplate', () => {
 });
 
 describe('addEntryTemplateInputSchema', () => {
+  it('refuses a line whose Side is neither debit nor credit, and a line with no Account', () => {
+    const line = { account: FOOD, side: 'debit', amount: null };
+
+    expect(
+      addEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines: [{ ...line, side: 'sideways' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      addEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines: [{ side: 'debit', amount: null }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses an input with no Title or no memo', () => {
+    expect(addEntryTemplateInputSchema.safeParse({ memo: '', lines: [] }).success).toBe(false);
+    expect(addEntryTemplateInputSchema.safeParse({ title: 'Lunch', lines: [] }).success).toBe(false);
+  });
+
   it('accepts a line with no amount', () => {
     const parsed = addEntryTemplateInputSchema.safeParse({
       title: 'Lunch',
