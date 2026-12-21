@@ -52,7 +52,6 @@ import { HeldUntilHydrated } from './held-until-hydrated';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
-import { type StartingTemplate } from './entry-template-start';
 import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
 export type { EntryFormAction, EntryFormState } from './entry-form-answer';
@@ -64,7 +63,7 @@ export type EditedEntry = {
 };
 
 export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
-  readonly template?: StartingTemplate | undefined;
+  readonly template?: FilledByTemplate | undefined;
   readonly entry?: PostedEntry | undefined;
 };
 
@@ -89,7 +88,6 @@ export type EntryFormParts = {
   readonly filled: FilledByTemplate | undefined;
   readonly day: string | undefined;
   readonly entry: PostedEntry | undefined;
-  readonly template: StartingTemplate | undefined;
   readonly hasDay: boolean;
   readonly matchedTitle: OfferedTitle | undefined;
   readonly heading: (title: TitleChoice) => ReactNode;
@@ -207,7 +205,7 @@ type FormVariant = {
   readonly heading: string;
   readonly noValidate: boolean;
   readonly amountsOptional: boolean;
-  readonly template: StartingTemplate | undefined;
+  readonly template: FilledByTemplate | undefined;
 };
 
 const resetForm = (form: HTMLFormElement | null): void => {
@@ -375,7 +373,7 @@ export function EntryFormShell({
     { readonly count: number; readonly fill: FilledByTemplate } | undefined
   >(resetKey, undefined);
   const [templateNotice, setTemplateNotice] = useUntilReset<string | undefined>(resetKey, undefined);
-  const filled = filling?.fill;
+  const filled = filling?.fill ?? variant.template;
   const { onSaved } = variant;
   const { settle, ask } = useLeaveGuard();
   useEffect(() => {
@@ -507,7 +505,7 @@ export function EntryFormShell({
             id={`${id}-entry-title`}
             name={ENTRY_FORM_FIELDS.title}
             label={t('entryForm.entryTitle')}
-            defaultValue={filled?.title ?? variant.entry?.title ?? variant.template?.title}
+            defaultValue={filled?.title ?? variant.entry?.title}
             titles={titles.map(({ title }) => title)}
             onChoose={chosenTitle(choice)}
             onType={(title) => {
@@ -527,7 +525,7 @@ export function EntryFormShell({
             id={`${id}-memo`}
             name={ENTRY_FORM_FIELDS.memo}
             type="text"
-            defaultValue={filled?.memo ?? variant.entry?.memo ?? variant.template?.memo}
+            defaultValue={filled?.memo ?? variant.entry?.memo}
             disabled={pending}
             className={CONTROL}
           />
@@ -572,7 +570,6 @@ export function EntryFormShell({
               filled,
               day,
               entry: variant.entry,
-              template: variant.template,
               hasDay: variant.hasDay,
               matchedTitle,
               heading,

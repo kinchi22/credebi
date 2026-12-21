@@ -36,7 +36,6 @@ import {
   type EntryFormParts,
   type EntryFormProps,
 } from './entry-form';
-import { type StartingTemplate } from './entry-template-start';
 import { isLine, linesOnDay, linesWithoutDay, offeredOn } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { accountTypesIn, SIDES } from './entry-lines';
@@ -52,18 +51,13 @@ type ChosenLine = DraftLine & {
   readonly accountName: string;
 };
 
-const linesOf = (
-  entry: PostedEntry | undefined,
-  template: StartingTemplate | undefined,
-): readonly ChosenLine[] =>
-  entry === undefined
-    ? (template?.lines ?? [])
-    : entry.lines.map((line) => ({
-        side: line.side,
-        account: line.account,
-        accountName: line.accountName,
-        amount: String(line.amount),
-      }));
+const linesOf = (entry: PostedEntry | undefined): readonly ChosenLine[] =>
+  (entry?.lines ?? []).map((line) => ({
+    side: line.side,
+    account: line.account,
+    accountName: line.accountName,
+    amount: String(line.amount),
+  }));
 
 const LINE_GRID = 'grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3';
 const AMOUNT_COLUMN = 'flex min-w-0 gap-1';
@@ -253,7 +247,6 @@ function MultiLineFields({
   day,
   chart,
   entry,
-  template,
   hasDay,
   matchedTitle,
   heading,
@@ -264,7 +257,7 @@ function MultiLineFields({
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<readonly ChosenLine[]>(() =>
-    filled === undefined ? linesOf(entry, template) : filled.lines,
+    filled === undefined ? linesOf(entry) : filled.lines,
   );
   const sheet = useAccountSheet();
   const accountTypes = accountTypesIn(chart);

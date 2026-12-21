@@ -1080,7 +1080,7 @@ A rule in `border` sets the foot apart. `Manage` stands at its right as a second
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.
 
-While managing, each row holds its Title and, at its end, `Edit` and `Delete` drawn as
+While managing, each row holds its Title as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
 the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
 named `Edit` or `Delete`, each described to assistive technology by the row's Title,
 which shows nothing more on screen. A row does not fill the form while managing, and shows no

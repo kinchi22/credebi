@@ -12,7 +12,7 @@ import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
 import { formModeFor } from './entry-lines';
-import { startingTemplate } from './entry-template-start';
+import { fillFromTemplate } from './entry-template-fill';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type AddEntryTemplateAction = EntryFormAction;
@@ -68,7 +68,9 @@ function TemplateForm({
   onSaved,
 }: TemplateFormProps): ReactNode {
   const source = entry ?? template;
-  const EntryForm = FORM_BY_MODE[source === undefined ? entryFormMode : formModeFor(source, entryFormMode)];
+  const mode = source === undefined ? entryFormMode : formModeFor(source, entryFormMode);
+  const EntryForm = FORM_BY_MODE[mode];
+  const filled = template === undefined ? undefined : fillFromTemplate(mode, template, chart);
   const saved = useCallback(() => {
     close();
     onSaved();
@@ -81,7 +83,7 @@ function TemplateForm({
       titles={NO_TITLES}
       templating={{
         entry,
-        template: template === undefined ? undefined : startingTemplate(template, chart),
+        template: filled?.outcome === 'filled' ? filled : undefined,
         titleId,
         onSaved: saved,
       }}

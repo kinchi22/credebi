@@ -32,7 +32,6 @@ import {
 } from './entry-form';
 import { linesOn } from './entry-lines';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
-import { twoLineAmount, type StartingTemplate } from './entry-template-start';
 import { isLine, linesOnDay, linesWithoutDay, offeredOn, type NamedLine } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { FORM_REFUSAL } from './text-classes';
@@ -52,7 +51,7 @@ const prefilledChoice = (chart: ChartOutput, lines: readonly PrefilledLine[]): A
 
 const accountOn = (
   chart: ChartOutput,
-  entry: { readonly lines: readonly { readonly side: Side; readonly account: AccountId }[] },
+  entry: PostedEntry,
   side: Side,
 ): AccountOutput | undefined => accountById(chart, linesOn(entry, side)[0]?.account);
 
@@ -64,19 +63,10 @@ const namedLines = (choice: AccountChoice): readonly NamedLine[] =>
       : [{ side, account: account.id, accountName: account.name }];
   });
 
-const choiceOf = (
-  chart: ChartOutput,
-  entry: PostedEntry | undefined,
-  template: StartingTemplate | undefined,
-): AccountChoice => {
-  const source = entry ?? template;
-  return source === undefined
+const choiceOf = (chart: ChartOutput, entry: PostedEntry | undefined): AccountChoice =>
+  entry === undefined
     ? NOTHING_CHOSEN
-    : { debit: accountOn(chart, source, 'debit'), credit: accountOn(chart, source, 'credit') };
-};
-
-const startingAmount = (entry: PostedEntry | undefined, template: StartingTemplate | undefined): string =>
-  entry === undefined ? (template === undefined ? '' : twoLineAmount(template.lines)) : String(entry.total);
+    : { debit: accountOn(chart, entry, 'debit'), credit: accountOn(chart, entry, 'credit') };
 
 type TwoLineFieldsProps = EntryFormParts & {
   readonly chart: ChartOutput;
@@ -88,7 +78,6 @@ function TwoLineFields({
   day,
   chart,
   entry,
-  template,
   hasDay,
   matchedTitle,
   heading,
@@ -99,10 +88,10 @@ function TwoLineFields({
 }: TwoLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<AccountChoice>(() =>
-    filled === undefined ? choiceOf(chart, entry, template) : prefilledChoice(chart, filled.lines),
+    filled === undefined ? choiceOf(chart, entry) : prefilledChoice(chart, filled.lines),
   );
-  const [amount, setAmount] = useState(() =>
-    filled === undefined ? startingAmount(entry, template) : (filled.lines[0]?.amount ?? ''),
+  const [amount, setAmount] = useState(
+    filled !== undefined ? (filled.lines[0]?.amount ?? '') : entry === undefined ? '' : String(entry.total),
   );
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();
