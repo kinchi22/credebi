@@ -6,6 +6,11 @@ export const busySections = (page: Page): Locator => page.locator('[aria-busy="t
 
 export const loadingMessages = (scope: Page | Locator): Locator => scope.getByRole('status');
 
+export const statusSaying = (page: Page, text: string | RegExp): Locator =>
+  page.getByRole('status').filter({ hasText: text });
+
+export const entriesNotLoaded = (page: Page): Locator => statusSaying(page, /could not be loaded/i);
+
 export const skeletonBlocks = (section: Locator): Locator => section.locator('[aria-hidden="true"]');
 
 export const tryAgain = (page: Page): Locator => main(page).getByRole('button', { name: 'Try again', exact: true });

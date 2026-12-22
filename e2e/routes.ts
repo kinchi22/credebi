@@ -138,6 +138,9 @@ export const abortServerActionsBeyondDeletion = async (
   };
 };
 
+export const abortEveryReadAfterTheChange = (page: Page, path: string): Promise<AbortedServerActions> =>
+  abortServerActionsBeyondDeletion(page, path, new Set());
+
 export type HeldServerActions = ServerActionInterception & { readonly reached: () => boolean };
 
 export const holdServerActionsBeyondDeletion = async (
