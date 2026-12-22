@@ -43,7 +43,12 @@ type AttemptProps = EntrySearchColdVisitProps & { readonly retry: () => void };
 function ColdVisitAttempt({ search, controls, paging, deleteEntries, retry }: AttemptProps): ReactNode {
   const t = useTranslations();
   const [revision, setRevision] = useState(0);
-  const { asked: range, todayKey, answer } = useDefaultAnswer(defaultSearchRange, search, revision);
+  const { asked: range, todayKey, answer, missedRefreshes } = useDefaultAnswer(
+    defaultSearchRange,
+    search,
+    revision,
+    'keeps',
+  );
   const { deleteEntry, editEntry } = controls;
   const searchAgain = useCallback(() => {
     setRevision((current) => current + 1);
@@ -70,6 +75,7 @@ function ColdVisitAttempt({ search, controls, paging, deleteEntries, retry }: At
     results = (
       <EntrySearchOutcome
         answer={answer}
+        missedRefreshes={missedRefreshes}
         controls={{ ...controls, deleteEntry: deleteAndSearchAgain, editEntry: editAndSearchAgain }}
         paging={paging}
         deleteEntries={deleteManyAndSearchAgain}

@@ -1,18 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { deleteListed, listedHeading, type Heading } from './entries';
-import { entryMemo } from './entry-density';
 import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, type Surface } from './entry-surfaces';
-import { confirmBulkDelete, countShown, headingOf, openWith, twoLineOf } from './select-entries';
+import { statusSaying } from './section-states';
+import { confirmBulkDelete, headingOf, openWith, selectByMemo, twoLineOf } from './select-entries';
 
 const SURFACES_AND_COLD_VISIT: readonly Surface[] = [
   ENTRY_LOG,
   { ...ENTRY_SEARCH, name: 'Entry search with a query' },
   ENTRY_SEARCH_COLD_VISIT,
 ];
-
-const statusSaying = (page: Page, text: string): ReturnType<Page['getByRole']> =>
-  page.getByRole('status').filter({ hasText: text });
 
 async function selectTheOnlyTwo(page: Page, surface: Surface): Promise<readonly Heading[]> {
   const run = randomUUID();
@@ -22,8 +19,7 @@ async function selectTheOnlyTwo(page: Page, surface: Surface): Promise<readonly 
     surface,
     listed.map((heading) => twoLineOf(heading, 'Food', 'Cash', '1000')),
   );
-  for (const heading of listed) await entryMemo(surface.entry(page, heading), heading).click();
-  await expect(countShown(page, listed.length)).toBeVisible();
+  await selectByMemo(page, surface, listed);
   return listed;
 }
 

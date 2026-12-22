@@ -3,6 +3,7 @@ import { memosFrom } from './bulk-entries';
 import { clickEmptySpace } from './entry-density';
 import { ENTRY_SEARCH_COLD_VISIT, SURFACES, type Surface } from './entry-surfaces';
 import { abortServerActionsBeyondDeletion, recordServerActionIds } from './routes';
+import { entriesNotLoaded } from './section-states';
 import { confirmBulkDelete, selectAll } from './select-entries';
 
 const REMAINING = 70;
@@ -79,7 +80,7 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       await confirmBulkDelete(page, surface.pageSize);
 
       await expect(surface.showMore(page)).toHaveAccessibleName(/try again/i);
-      await expect(page.getByRole('status').filter({ hasText: /could not be loaded/i })).toBeVisible();
+      await expect(entriesNotLoaded(page)).toBeVisible();
       await surface.expectShown(page, memosFrom(surface.pageSize + REMAINING - 1, REMAINING));
       await expect(surface.empty(page)).toHaveCount(0);
 

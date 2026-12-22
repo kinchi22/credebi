@@ -72,6 +72,11 @@ export const sheet = (page: Page): Locator => page.getByRole('region', { name: '
 export const countShown = (page: Page, count: number): Locator =>
   sheet(page).getByText(new RegExp(`^${String(count)} selected$`));
 
+export async function selectByMemo(page: Page, surface: Surface, headings: readonly Heading[]): Promise<void> {
+  for (const heading of headings) await entryMemo(surface.entry(page, heading), heading).click();
+  await expect(countShown(page, headings.length)).toBeVisible();
+}
+
 export const accountsDisclosure = (page: Page, count: number): Locator =>
   sheet(page).getByRole('button', { name: `${String(count)} accounts`, exact: true });
 
