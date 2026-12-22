@@ -38,6 +38,7 @@ import {
   SALARY_LINES,
 } from './entry-templates';
 import { NEEDS_MULTI_LINE_MODE } from './help-tip';
+import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 
@@ -381,6 +382,7 @@ test('posts the same template twice as two Entries', async ({ page }) => {
     await fillFormFrom(page, title);
     await expect(addEntryButton(form)).toBeFocused();
     await page.keyboard.press('Enter');
+    if (posted === 2) await addAgainButton(repeatedEntryDialog(page)).click();
     await expect(listedEntry(page, memo)).toHaveCount(posted);
   }
 });
