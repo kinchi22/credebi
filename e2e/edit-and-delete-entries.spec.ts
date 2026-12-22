@@ -5,9 +5,9 @@ import {
   accountChoices,
   accountTicks,
   amountShown,
-  deleteButton,
   deleteListed,
-  editButton,
+  entryMenuButton,
+  openEntryMenu,
   AMOUNT,
   DAY,
   entries,
@@ -106,7 +106,16 @@ async function expectMultiLineMode(dialog: Locator, lines: number): Promise<void
   await expect(accountChoices(dialog, 'Debit')).toHaveCount(0);
 }
 
-test('holds an Edit and a Delete button in each Entry of the Entry list and of Entry search results', async ({ page }) => {
+async function expectMenuWithEditAndDelete(entry: Locator): Promise<void> {
+  await expect(entryMenuButton(entry)).toBeVisible();
+  const menu = await openEntryMenu(entry);
+  await expect(menu.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
+  await entry.page().keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+}
+
+test('holds an Entry actions menu with Edit and Delete in each Entry of the Entry list and of Entry search results', async ({ page }) => {
   const run = randomUUID();
   const memo = `Stationery ${run}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
@@ -115,14 +124,12 @@ test('holds an Edit and a Delete button in each Entry of the Entry list and of E
   await page.goto('/entries');
   const listed = listedEntry(page, memo);
   await expect(listed).toHaveCount(1);
-  await expect(editButton(listed)).toBeVisible();
-  await expect(deleteButton(listed)).toBeVisible();
+  await expectMenuWithEditAndDelete(listed);
 
   await searchFor(page, run);
   const found = resultFor(page, memo);
   await expect(found).toHaveCount(1);
-  await expect(editButton(found)).toBeVisible();
-  await expect(deleteButton(found)).toBeVisible();
+  await expectMenuWithEditAndDelete(found);
 });
 
 test('leaves an Entry listed when Delete entry is cancelled, and removes it from the Entry list and Entry search, after a reload too, when it is confirmed', async ({ page }) => {

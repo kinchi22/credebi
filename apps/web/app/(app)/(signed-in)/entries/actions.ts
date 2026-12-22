@@ -2,15 +2,21 @@
 
 import {
   deleteEntriesInputSchema,
+  deleteEntryTemplateInputSchema,
   deleteEntryInputSchema,
   entryIdSchema,
+  entryTemplateIdSchema,
   entryLogCursorSchema,
   entryLogShownSchema,
+  moveEntryTemplateInputSchema,
   parseEntryForm,
+  parseEntryTemplateForm,
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
 import { type EntryDeletion } from '../../../../components/delete-entry';
 import { type EntriesDeletion } from '../../../../components/delete-selected-entries';
+import { type EntryTemplateDeletion } from '../../../../components/delete-entry-template-dialog';
+import { type MoveChange } from '../../../../components/held-move';
 import { type EntryLogLoad } from '../../../../components/entry-log';
 import { type EntryFormState } from '../../../../components/entry-form';
 import { createContext } from '../../../../server/context';
@@ -35,6 +41,78 @@ export async function postEntry(
 
   revalidatePath('/entries');
   return { outcome: 'saved' };
+}
+
+export async function addEntryTemplate(
+  _previous: EntryFormState,
+  form: FormData,
+): Promise<EntryFormState> {
+  const input = parseEntryTemplateForm(form);
+  if (!input.ok) {
+    return { outcome: 'rejected', code: input.error.code };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.add(input.value);
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'saved' };
+}
+
+export async function editEntryTemplate(
+  id: string,
+  _previous: EntryFormState,
+  form: FormData,
+): Promise<EntryFormState> {
+  const templateId = entryTemplateIdSchema.safeParse(id);
+  const draft = parseEntryTemplateForm(form);
+  if (!templateId.success || !draft.ok) {
+    return { outcome: 'rejected', code: 'INVALID_INPUT' };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.edit({ ...draft.value, id: templateId.data });
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'saved' };
+}
+
+export async function moveEntryTemplate(move: unknown): Promise<MoveChange> {
+  const input = moveEntryTemplateInputSchema.safeParse(move);
+  if (!input.success) {
+    return { outcome: 'rejected', code: 'INVALID_INPUT' };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.move(input.data);
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'saved' };
+}
+
+export async function deleteEntryTemplate(id: string): Promise<EntryTemplateDeletion> {
+  const input = deleteEntryTemplateInputSchema.safeParse({ id });
+  if (!input.success) {
+    return { outcome: 'rejected', code: 'INVALID_INPUT' };
+  }
+
+  try {
+    await createCaller(await createContext()).entryTemplates.delete(input.data);
+  } catch (thrown) {
+    return { outcome: 'rejected', code: fromTrpcError(thrown).code };
+  }
+
+  revalidatePath('/entries');
+  return { outcome: 'deleted' };
 }
 
 export async function editEntry(

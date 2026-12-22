@@ -5,13 +5,17 @@ import {
   ok,
   type AccountGroupId,
   type AccountId,
+  type EntryTemplateId,
   type UserId,
 } from '@repo/contracts';
+import { type EntryTemplate } from '../../entry-templates/domain/entry-template';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
 import { type Account, type AccountGroup } from '../domain/account';
 import { createAddAccount } from './add-account';
 import { createDeleteAccount } from './delete-account';
 import { createGetChart } from './get-chart';
+import { inMemoryEntryTemplates } from '../../entry-templates/application/in-memory-entry-templates';
+import { inMemoryAccountRemoval } from './in-memory-account-removal';
 import { inMemoryAccounts } from './in-memory-accounts';
 
 const ADA_ID = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -49,14 +53,31 @@ const NEW_FLOAT_ID = '01920000-0000-7000-8000-000000000007' as AccountId;
 
 const NOW = new Date('2026-10-14T02:00:00Z');
 
+const TEMPLATE_ID_1 = '01920000-0000-7000-8000-000000000e01' as EntryTemplateId;
+const TEMPLATE_ID_2 = '01920000-0000-7000-8000-000000000e02' as EntryTemplateId;
+
+const template = (debit: AccountId, credit: AccountId): EntryTemplate => ({
+  id: TEMPLATE_ID_1,
+  title: 'Lunch',
+  memo: '',
+  lines: [
+    { account: debit, side: 'debit', amount: null },
+    { account: credit, side: 'credit', amount: null },
+  ],
+});
+
 function useCases() {
   const held = inMemoryAccounts();
   held.hold(ADA_ID, [CASH, PETTY_CASH, ABC_BANK], [BANK]);
   held.hold(GRACE_ID, [SAFE]);
   held.showInEntry(CASH.id, '2026-09-15');
+  const kept = inMemoryEntryTemplates();
+  const unitOfWork = inMemoryAccountRemoval(held.accounts, kept.templates);
   return {
     ...held,
-    deleteAccount: createDeleteAccount({ accounts: held.accounts, now: () => NOW }),
+    kept,
+    unitOfWork,
+    deleteAccount: createDeleteAccount({ accounts: held.accounts, unitOfWork, now: () => NOW }),
     getChart: createGetChart({ accounts: held.accounts }),
     addAccount: createAddAccount({ accounts: held.accounts, newAccountId: () => NEW_FLOAT_ID }),
   };
@@ -173,9 +194,10 @@ describe('createDeleteAccount', () => {
 
   it('reports a failed read of the chart as its own result, and changes nothing', async () => {
     const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
-    const { accounts, getChart } = useCases();
+    const { accounts, unitOfWork, getChart } = useCases();
     const deleteAccount = createDeleteAccount({
       accounts: { ...accounts, readChart: () => Promise.resolve(err(down)) },
+      unitOfWork,
       now: () => NOW,
     });
 
@@ -186,24 +208,75 @@ describe('createDeleteAccount', () => {
   it('reports a failed removal as its own result, rather than the Account it could not remove', async () => {
     const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
     const { accounts, getChart } = useCases();
-    const deleteAccount = createDeleteAccount({
-      accounts: { ...accounts, removeAccount: () => Promise.resolve(err(down)) },
-      now: () => NOW,
-    });
+    const unitOfWork = inMemoryAccountRemoval(
+      { ...accounts, removeAccount: () => Promise.resolve(err(down)) },
+      inMemoryEntryTemplates().templates,
+    );
+    const deleteAccount = createDeleteAccount({ accounts, unitOfWork, now: () => NOW });
 
     expect(await deleteAccount(ADA, { id: PETTY_CASH.id })).toEqual(err(down));
     expect(await getChart(ADA)).toEqual(UNCHANGED);
   });
 
   it('removes at the moment it removes, not the moment it was made', async () => {
-    const { accounts, hideInEntry, removedAt } = useCases();
+    const { accounts, unitOfWork, hideInEntry, removedAt } = useCases();
     hideInEntry(PETTY_CASH.id);
     let moment = new Date('2026-10-01T00:00:00Z');
-    const deleteAccount = createDeleteAccount({ accounts, now: () => moment });
+    const deleteAccount = createDeleteAccount({ accounts, unitOfWork, now: () => moment });
     moment = NOW;
 
     await deleteAccount(ADA, { id: PETTY_CASH.id });
 
     expect(removedAt(PETTY_CASH.id)).toEqual(NOW);
+  });
+  it('clears the removed Account from the User\'s template lines and keeps each template', async () => {
+    const { deleteAccount, kept, hideInEntry } = useCases();
+    hideInEntry(PETTY_CASH.id);
+    await kept.templates.add(ADA_ID, template(CASH.id, PETTY_CASH.id), 50);
+
+    const deleted = await deleteAccount(ADA, { id: PETTY_CASH.id });
+
+    expect(deleted.ok).toBe(true);
+    expect(kept.held(ADA_ID).map((each) => each.lines.map((line) => line.account))).toEqual([[CASH.id, null]]);
+  });
+
+  it('leaves the template lines alone when a shown Entry still names the Account', async () => {
+    const { deleteAccount, kept } = useCases();
+    await kept.templates.add(ADA_ID, template(CASH.id, PETTY_CASH.id), 50);
+    await kept.templates.add(ADA_ID, { ...template(PETTY_CASH.id, CASH.id), id: TEMPLATE_ID_2, title: 'Other' }, 50);
+
+    const deleted = await deleteAccount(ADA, { id: CASH.id });
+
+    expect(!deleted.ok && deleted.error.code).toBe('IN_USE');
+    expect(kept.held(ADA_ID).flatMap((each) => each.lines.map((line) => line.account))).toEqual([
+      CASH.id,
+      PETTY_CASH.id,
+      PETTY_CASH.id,
+      CASH.id,
+    ]);
+  });
+
+  it("clears no other User's template line", async () => {
+    const { deleteAccount, kept, hideInEntry } = useCases();
+    hideInEntry(PETTY_CASH.id);
+    await kept.templates.add(GRACE_ID, template(SAFE.id, PETTY_CASH.id), 50);
+
+    await deleteAccount(ADA, { id: PETTY_CASH.id });
+
+    expect(kept.held(GRACE_ID)[0]?.lines.map((line) => line.account)).toEqual([SAFE.id, PETTY_CASH.id]);
+  });
+
+  it('answers a failure to clear the template lines as its own result', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const { accounts, hideInEntry } = useCases();
+    hideInEntry(PETTY_CASH.id);
+    const { templates } = inMemoryEntryTemplates();
+    const deleteAccount = createDeleteAccount({
+      accounts,
+      unitOfWork: inMemoryAccountRemoval(accounts, { ...templates, clearAccount: () => Promise.resolve(err(down)) }),
+      now: () => NOW,
+    });
+
+    expect(await deleteAccount(ADA, { id: PETTY_CASH.id })).toEqual(err(down));
   });
 });

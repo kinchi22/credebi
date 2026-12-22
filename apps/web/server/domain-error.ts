@@ -14,6 +14,8 @@ const STATUS_BY_CODE: Record<DomainErrorCode, TRPCError['code']> = {
   TITLE_TOO_LONG: 'BAD_REQUEST',
   MEMO_TOO_LONG: 'BAD_REQUEST',
   MESSAGE_TOO_LONG: 'BAD_REQUEST',
+  LIMIT_REACHED: 'CONFLICT',
+  INVALID_AMOUNT: 'BAD_REQUEST',
 };
 
 class DomainFailure extends Error {

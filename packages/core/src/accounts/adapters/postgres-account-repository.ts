@@ -13,7 +13,8 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
-import { databaseFailure, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { shownEntry } from '../../entries/adapters/shown-entry';
 import { describeError } from '../../logging/domain/describe-error';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
@@ -30,8 +31,6 @@ type AccountRow = Omit<typeof schema.accounts.$inferSelect, 'userId' | 'removedA
 
 type GroupRow = Omit<typeof schema.accountGroups.$inferSelect, 'userId'>;
 
-const FOREIGN_KEY_VIOLATION = '23503';
-
 export const accountRow = (userId: UserId, account: Account): typeof schema.accounts.$inferInsert => ({ ...account, userId });
 
 export const accountGroupRow = (
@@ -44,7 +43,10 @@ export function createPostgresAccountRepository(
   logger: Logger,
 ): PostgresAccountRepository {
   const { database, close } = createDatabase(connectionString);
+  return { ...postgresAccountsOn(database, logger), close };
+}
 
+export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): AccountRepository {
   return {
     readChart: async (userId: UserId): Promise<Result<Chart, DomainError>> => {
       let rows: { readonly accounts: AccountRow[]; readonly groups: GroupRow[] };
@@ -345,8 +347,6 @@ export function createPostgresAccountRepository(
         ? err(domainError('NOT_FOUND', `Account group ${id} is not in the User's chart of accounts.`))
         : ok(undefined);
     },
-
-    close,
   };
 }
 

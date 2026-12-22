@@ -1,0 +1,301 @@
+import { and, asc, count, eq, max, sql } from 'drizzle-orm';
+import {
+  domainError,
+  err,
+  ok,
+  placedInTemplates,
+  sideSchema,
+  type AccountId,
+  type DomainError,
+  type EntryTemplateId,
+  type Err,
+  type Money,
+  type MoveEntryTemplateInput,
+  type Result,
+  type UserId,
+} from '@repo/contracts';
+import { createDatabase, schema } from '@repo/db';
+import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
+import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
+import { describeError } from '../../logging/domain/describe-error';
+import { type Logger } from '../../logging/ports/logger';
+import { type EntryTemplate, type EntryTemplateLine } from '../domain/entry-template';
+import { type EntryTemplateRepository } from '../ports/entry-template-repository';
+
+export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
+  readonly close: () => Promise<void>;
+};
+
+type Placed = 'added' | 'full' | 'unheld';
+
+const lineRows = (userId: UserId, template: EntryTemplate) =>
+  template.lines.map((line, index) => ({
+    templateId: template.id,
+    lineNumber: index,
+    userId,
+    side: line.side,
+    amount: line.amount,
+    accountId: line.account,
+  }));
+
+const unheld = (): Err<DomainError> =>
+  err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
+
+function writeFailure(
+  logger: Logger,
+  event: string,
+  error: unknown,
+  template: EntryTemplate,
+): Err<DomainError> {
+  const { code } = describeError(error);
+  if (code === UNIQUE_VIOLATION) {
+    return err(domainError('NAME_TAKEN', `Another frequent entry is titled "${template.title}".`));
+  }
+  if (code === FOREIGN_KEY_VIOLATION) {
+    return unheld();
+  }
+  return databaseFailure(logger, event, error, 'The frequent entry could not be saved.');
+}
+
+const lockUser = async (transaction: PostgresExecutor, userId: UserId): Promise<void> => {
+  await transaction
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .for('no key update');
+};
+
+const holdsEveryAccount = async (
+  transaction: PostgresExecutor,
+  userId: UserId,
+  template: EntryTemplate,
+): Promise<boolean> =>
+  (await unheldAccount(
+    transaction,
+    userId,
+    template.lines.flatMap((line) => (line.account === null ? [] : [line.account])),
+  )) === undefined;
+
+const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
+
+export function createPostgresEntryTemplateRepository(
+  connectionString: string,
+  logger: Logger,
+): PostgresEntryTemplateRepository {
+  const { database, close } = createDatabase(connectionString);
+  return { ...postgresEntryTemplatesOn(database, logger), close };
+}
+
+export function postgresEntryTemplatesOn(
+  database: PostgresExecutor,
+  logger: Logger,
+): EntryTemplateRepository {
+  return {
+    list: async (userId: UserId): Promise<Result<readonly EntryTemplate[], DomainError>> => {
+      let rows;
+      try {
+        rows = await database
+          .select({
+            id: schema.entryTemplates.id,
+            title: schema.entryTemplates.title,
+            memo: schema.entryTemplates.memo,
+            side: schema.entryTemplateLines.side,
+            amount: schema.entryTemplateLines.amount,
+            accountId: schema.entryTemplateLines.accountId,
+          })
+          .from(schema.entryTemplates)
+          .innerJoin(
+            schema.entryTemplateLines,
+            eq(schema.entryTemplateLines.templateId, schema.entryTemplates.id),
+          )
+          .where(eq(schema.entryTemplates.userId, userId))
+          .orderBy(
+            asc(schema.entryTemplates.position),
+            asc(schema.entryTemplates.id),
+            asc(schema.entryTemplateLines.lineNumber),
+          );
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.read_failed',
+          error,
+          'The frequent entries could not be read.',
+        );
+      }
+
+      const templates: EntryTemplate[] = [];
+      for (const row of rows) {
+        const side = sideSchema.safeParse(row.side);
+        if (!side.success) {
+          logger.error(
+            { event: 'entry_templates.stored_line_invalid', entryTemplateId: row.id },
+            'A stored frequent entry line has no valid Side, so the frequent entries were not read.',
+          );
+          return err(domainError('DEPENDENCY_UNAVAILABLE', 'A stored frequent entry line has no valid Side.'));
+        }
+        const line: EntryTemplateLine = {
+          account: row.accountId as AccountId | null,
+          side: side.data,
+          amount: row.amount as Money | null,
+        };
+        const last = templates.at(-1);
+        if (last?.id === row.id) {
+          templates[templates.length - 1] = { ...last, lines: [...last.lines, line] };
+        } else {
+          templates.push({ id: row.id as EntryTemplateId, title: row.title, memo: row.memo, lines: [line] });
+        }
+      }
+      return ok(templates);
+    },
+
+    add: async (
+      userId: UserId,
+      template: EntryTemplate,
+      limit: number,
+    ): Promise<Result<void, DomainError>> => {
+      let placed: Placed;
+      try {
+        placed = await database.transaction(async (transaction): Promise<Placed> => {
+          await lockUser(transaction, userId);
+          const [held] = await transaction
+            .select({ total: count(), last: max(schema.entryTemplates.position) })
+            .from(schema.entryTemplates)
+            .where(eq(schema.entryTemplates.userId, userId));
+          if ((held?.total ?? 0) >= limit) {
+            return 'full';
+          }
+          if (!(await holdsEveryAccount(transaction, userId, template))) {
+            return 'unheld';
+          }
+          await transaction.insert(schema.entryTemplates).values({
+            id: template.id,
+            userId,
+            title: template.title,
+            memo: template.memo,
+            position: (held?.last ?? -1) + 1,
+          });
+          await transaction.insert(schema.entryTemplateLines).values(lineRows(userId, template));
+          return 'added';
+        });
+      } catch (error) {
+        return writeFailure(logger, 'entry_templates.add_failed', error, template);
+      }
+      if (placed === 'unheld') {
+        return unheld();
+      }
+      return placed === 'full'
+        ? err(domainError('LIMIT_REACHED', `At most ${String(limit)} frequent entries can be kept.`))
+        : ok(undefined);
+    },
+
+    replace: async (userId: UserId, template: EntryTemplate): Promise<Result<void, DomainError>> => {
+      let found: boolean | 'unheld';
+      try {
+        found = await database.transaction(async (transaction): Promise<boolean | 'unheld'> => {
+          const [held] = await transaction
+            .select({ id: schema.entryTemplates.id })
+            .from(schema.entryTemplates)
+            .where(and(eq(schema.entryTemplates.id, template.id), eq(schema.entryTemplates.userId, userId)))
+            .for('no key update');
+          if (held === undefined) {
+            return false;
+          }
+          if (!(await holdsEveryAccount(transaction, userId, template))) {
+            return 'unheld';
+          }
+          await transaction
+            .update(schema.entryTemplates)
+            .set({ title: template.title, memo: template.memo })
+            .where(eq(schema.entryTemplates.id, template.id));
+          await transaction
+            .delete(schema.entryTemplateLines)
+            .where(eq(schema.entryTemplateLines.templateId, template.id));
+          await transaction.insert(schema.entryTemplateLines).values(lineRows(userId, template));
+          return true;
+        });
+      } catch (error) {
+        return writeFailure(logger, 'entry_templates.replace_failed', error, template);
+      }
+      if (found === 'unheld') {
+        return unheld();
+      }
+      return found ? ok(undefined) : err(gone());
+    },
+
+    move: async (userId: UserId, input: MoveEntryTemplateInput): Promise<Result<void, DomainError>> => {
+      let found: boolean;
+      try {
+        found = await database.transaction(async (transaction): Promise<boolean> => {
+          await lockUser(transaction, userId);
+          const held = await transaction
+            .select({ id: schema.entryTemplates.id })
+            .from(schema.entryTemplates)
+            .where(eq(schema.entryTemplates.userId, userId))
+            .orderBy(asc(schema.entryTemplates.position), asc(schema.entryTemplates.id));
+          const placed = placedInTemplates(
+            held.map(({ id }) => ({ id: id as EntryTemplateId })),
+            input,
+          );
+          if (placed === undefined) {
+            return false;
+          }
+          const places = sql.join(
+            placed.map(({ id }, position) => sql`(${id}::uuid, ${position}::int)`),
+            sql`, `,
+          );
+          await transaction.execute(
+            sql`update entry_templates set position = placed.position
+                from (values ${places}) as placed(id, position)
+                where entry_templates.id = placed.id`,
+          );
+          return true;
+        });
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.move_failed',
+          error,
+          'The frequent entry could not be moved.',
+        );
+      }
+      return found ? ok(undefined) : err(gone());
+    },
+
+    remove: async (userId: UserId, id: EntryTemplateId): Promise<Result<void, DomainError>> => {
+      let removed;
+      try {
+        removed = await database
+          .delete(schema.entryTemplates)
+          .where(and(eq(schema.entryTemplates.id, id), eq(schema.entryTemplates.userId, userId)))
+          .returning({ id: schema.entryTemplates.id });
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.remove_failed',
+          error,
+          'The frequent entry could not be deleted.',
+        );
+      }
+      return removed.length === 0 ? err(gone()) : ok(undefined);
+    },
+
+    clearAccount: async (userId: UserId, account: AccountId): Promise<Result<void, DomainError>> => {
+      try {
+        await database
+          .update(schema.entryTemplateLines)
+          .set({ accountId: null })
+          .where(
+            and(eq(schema.entryTemplateLines.accountId, account), eq(schema.entryTemplateLines.userId, userId)),
+          );
+      } catch (error) {
+        return databaseFailure(
+          logger,
+          'entry_templates.clear_account_failed',
+          error,
+          'The frequent entries could not be cleared of the Account.',
+        );
+      }
+      return ok(undefined);
+    },
+  };
+}

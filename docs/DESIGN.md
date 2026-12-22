@@ -341,7 +341,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
-| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode |
+| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
 | `focus-on-dark`      | `mint`      | the 2px focus ring on a dark ground   |
 | `debit`              | `cobalt`    | a Debit amount or label               |
@@ -687,22 +687,32 @@ its paragraphs in `body`, then, when it has them, a bulleted list in `body`
 indented 24px, then, when it has them, closing paragraphs in `body`. The Language switch, centred below the column, shows only when
 signed out. There is no Sidebar, signed in or not.
 
+### Action menu
+
+The one menu, the Action menu, that the Language switch and the Entry row actions share: a bare
+button that opens a panel of items, a `surface` fill, a `border` edge and the
+`control` radius, at least 160px wide, with no shadow, at the popovers' `z-10`
+layer. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
+the pointer or focus, and a chosen item is semibold behind a 16px check in
+`accent-text`, the other radio items keeping the check's space empty so the
+names line up, and items that cannot be chosen showing none. Assistive technology
+reads the panel as a menu of menu items, or of radio items when they show a
+check. ArrowDown or ArrowUp on the button opens it, the click toggles it, and
+opening focuses its starting item. Up, Down, Home and End move between the
+items, wrapping, Enter or Space or a click chooses one and returns focus to the
+button, and Escape returns focus to the button without choosing. A press
+outside, or Tab, closes it.
+
 ### Language switch
 
 On `/sign-in`, centred below the Agreement notice, which
 follows the Sign in card, on the Legal page when signed out, centred below its column, and
 in its dark variant in the Landing page's header. It is a bare button 36px tall in `body-sm` and `text-muted`, `text` under the
 pointer: a 16px globe icon, never a flag, 6px before `Language` in the
-page's Language, which is its accessible name. It opens a menu above it,
-except in the dark variant, whose menu opens below it: a
-`surface` fill, a `border` edge and the `control` radius, at least 160px wide,
-with no shadow. The menu lists each Language in itself -- English, 한국어,
-日本語 -- in that order whatever the page's Language, each a row 36px tall in
-`body-sm`, tinted `surface-hover` under the pointer or focus. The current one
-is semibold, with a 16px check in `accent-text` before it; the others keep
-the check's space empty, so the names line up. Opening the menu focuses the
-current Language; the arrow keys, Home and End move between them, Enter or a
-click chooses one, and Escape or a click outside closes it. Choosing writes
+page's Language, which is its accessible name. It opens an Action menu above it,
+except in the dark variant, whose menu opens below it. The menu lists each Language in itself -- English, 한국어,
+日本語 -- in that order whatever the page's Language, each a radio item, the current one
+chosen, and opening it focuses the current Language. Choosing writes
 the browser's Language and renders the page again in it. Its dark variant
 keeps the same button and menu, its text in `text-muted-on-dark`, and under
 the pointer `text-on-dark` on a `ground-dark-hover` fill, with the
@@ -1027,6 +1037,143 @@ with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36
 counting the current month. Entry search and the Income statement have rows of
 1, 3, 6, 12, 24 and 36 months.
 
+### Frequent entries
+
+One secondary button named `Frequent entries`, at the right of the `New entry`
+heading's row on the entry form, always shown, whether or not the User has a
+template, and absent from `Edit entry`. It opens by click, tap, Enter or Space,
+never by hover. From `wide` up the list is a popover 6px under the button, 320px
+wide, a `surface` panel with a `border` edge and no shadow, named `Frequent
+entries`; below `wide` it is a compact sheet rising from the foot of the page on the
+`ground`, the surface the Date presets use, a `surface` bar holding `Frequent
+entries` and a close icon, with the page above it in view. Escape, a click or tap
+outside, or the close icon closes it, and focus returns to the button. Tab and
+Shift+Tab stay inside it. Focus starts on `Manage`.
+
+Each row is a Title in `body-dense`, `text`, and at the end of the same line its
+amount in `figure`, formatted as the app's other amounts are, with no Account or
+warning, in the User's order, a long Title wrapping beside an amount that never
+leaves the row. The amount stays on the Title's first line, beside a Title of any length,
+whatever its width: every amount up to 999,999,999 does, managed or not, in the 320px popover
+with a 15px scrollbar and in the sheet at 390px and at 320px. Only when the room beside the
+amount would leave the Title under 3rem (48px) does the amount drop to a line of its own,
+right-aligned, as a managing row does for the largest amount, so a large amount never crushes
+the Title. The amount is the total of one Side when every line gives one; for
+a template of one debit and one credit line, the amount either line gives, the one
+Two-line mode fills. Any other template with a blank amount, and one with no amount
+at all, shows `—`, the em dash a share with no value shows, in every Language. The
+amount shows managed or not, on the Title's first line; while managing it stands before `Edit` and `Delete`. The list scrolls past 320px,
+or past 45% of the viewport's height in the sheet. With no template the list says
+what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
+`Add` and `Save as frequent entry`.
+
+While the list is not managed each row is a button; managed, its Title is plain text and fills nothing. Choosing a Title closes the list, as Escape does, and fills the
+entry form: the Description, the memo and every line are replaced, the form's Date
+is kept, and nothing is posted. Focus goes to the first blank amount in the form's
+order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
+credit line, both lines taking the amount that either gives, or none; any other
+template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
+Description, whose explanation is worded for a template and links to `Settings`, and
+typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
+active on the form's Date is filled and marked as the form marks any such line. A template line
+whose Account was removed has none: in Two-line mode its Side is left to choose and the amount is
+still filled; in Multi-line mode the line is left out, and under the Description field a notice in
+`body-dense` and `warning` says so: `A line was left out because its account was removed. Choose
+an account to add it back.`, or for several lines `<n> lines were left out because their
+accounts were removed. Choose an account for each to add them back.` The same text is also set
+in a visually hidden `status` region, rendered beside the form and not inside it and always
+mounted, so a screen reader announces the notice. At every fill the region is emptied and then
+set, so a second fill with the same text is announced too. Typing in the Description field,
+choosing a Title or choosing another template clears both. While
+`Add entry` is pending, choosing a template closes the list and fills nothing.
+
+Input of the User's own, other than the Date, is asked about first, in `Discard
+unsaved changes?` with a message of its own saying that filling in a frequent
+entry replaces what was typed. The list is closed already; `Keep editing` keeps
+everything and returns focus to the button, and `Discard` fills. No question is
+asked when the form is empty or emptied again by hand, holds only a changed Date (an
+Account that stops being active on it included), or holds exactly what a template
+filled. What a template filled counts as unsaved input in the entry form
+when leaving the page.
+
+A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
+button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
+left. The list always opens unmanaged, and closing it discards the managing state.
+
+While managing, each row holds its Title and amount as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
+the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
+named `Edit` or `Delete`, each described to assistive technology by the row's Title,
+which shows nothing more on screen. A row does not fill the form while managing, and shows no
+action when the list is not managing. `Edit` opens the template dialog titled `Edit
+frequent entry`, drawn as `Add` draws it and over the list, filled with the template: its
+Title, memo and lines, an amount left blank still blank. It opens in the User's Entry form
+mode, and in Multi-line mode when the template has more than one line on a Side, whatever
+the User's mode. An Account the template holds that is not active today stays in the
+dialog and in the template, and does not stop the template being saved; the Accounts
+offered to choose from are those active today and the ones the template names. A line whose
+Account was removed has none. Two-line mode leaves its Side to choose, and the save is refused
+until it has an Account. Multi-line mode leaves the line out, and under the Description field a
+notice in `body-dense` and `warning` says that saving leaves it out: `A line of this frequent
+entry has no account because it was removed. Saving leaves that line out.`, or for several lines
+`<n> lines of this frequent entry have no account because they were removed. Saving leaves
+those lines out.` The notice stays while the dialog is open, and the save is allowed. The dialog
+has no live region: its accessible description is the notice, so it is read when the dialog
+opens. Saving follows the rules for `Add`, with the same
+refusals; the template keeps its place in the list, and may keep its own Description or
+change only its case. A template that is gone answers `This frequent entry is no longer
+here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
+with changes opens `Discard unsaved changes?` with the message for changes to a frequent
+entry; unchanged, it closes at once. Either way focus returns to the row's `Edit`, and
+the list stays in managing mode.
+
+`Delete` opens the Confirmation dialog titled `Delete frequent entry`, naming the
+template in semibold, with `Cancel` focused and `Delete` as a danger button reading
+`Deleting...` while it runs. A refusal shows in the dialog as the Accounts' do, a
+template that is gone included, and the template stays listed. A deleted template leaves
+the list, which stays in managing mode, and focus returns to `Done` when the row it
+came from has gone. Editing or deleting a template changes no Entry.
+
+Each managing row starts with a grip, named `Move <Title>` in the Language shown, and no row
+shows one outside managing. A grip moves a template as it moves an Account in the
+Accounts section drag (see `Accounts section drag`): a copy of the row, its grip and
+Title on a `surface` fill with an `accent` edge, follows the pointer; the row itself
+stays in place at half opacity and nothing else shifts; a 2px `accent` line marks where
+it will land, across the top of the row it will go before or across the foot of the last
+row, and a drop does not animate. A template dropped on a row above it goes before that
+row, on a row below it goes after that row, and on itself or on no row it stays. A list
+longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
+the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
+every grip, `Edit` and `Delete` unavailable. A refused or failed move puts the row back
+and says so in an alert above the list, in the Language shown.
+
+From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
+moves it past one row, Space or Enter drops it, and Escape puts it back, with focus on the
+grip throughout, unless the User has moved focus elsewhere since the drop. Keys pressed at once after
+the pick-up count, however fast they come. Escape while a row is picked up does not close
+the list; once nothing is picked up it does. Closing the list, or `Done`, while a row is
+picked up puts it back, saves nothing and leaves no key held, as does focus or a press
+leaving the grip, a dialog opened from the list included, and switching to another browser tab.
+A key held down does not repeat Space or Enter. A drop by pointer outside what the list shows,
+however long the list, moves nothing. The grip is described to assistive technology by the
+instructions for Space or Enter, the arrows and Escape, in the Language shown, heard when it takes focus. Screen readers hear the row picked up,
+each place it would land (`before <Title>` or `last in the list`, or that it stays), and
+the drop or the return, in each Language. The order is the same outside managing and
+after a reload, and a new template goes last.
+
+`Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
+list, which stays open behind it: a press inside the dialog does not dismiss the list.
+It is titled `Add frequent entry`, holds the entry form in the User's Entry form mode
+with no Date, an Account choice among the Accounts active today, and amounts that may
+be blank, and its submit is a primary button reading `Save`, `Saving...` while it
+runs. A refusal shows in place as the entry form's does, naming the reason: a missing
+Description, a Description already used, the limit of 50, an amount that is not a whole
+number above zero, a template that is not balanced when every amount is given, or a
+missing debit or credit. The input is kept
+and the dialog stays open. `Close`, Escape or a click on the scrim closes it at once
+when the form holds what it opened with; with changes it opens `Discard unsaved
+changes?` with the message for an unsaved frequent entry. A saved template closes the
+dialog, returns focus to `Add`, and appears last in the list.
+
 ### Account picker
 
 From `wide` up the Accounts to choose from sit right of
@@ -1307,6 +1454,11 @@ account to write this entry yourself, or change the Entry form mode in
 Settings to fill every line.`, its `Settings` linking there. Typing in the
 Description field or choosing another Title clears it.
 
+Choosing a frequent entry that has more than one line on a Side shows the same mark, with
+`The frequent entry <Title> has more than one line on a side, so nothing was filled in.
+Change the Entry form mode in Settings to fill every line.` Typing in the Description
+field or choosing any Title clears it, so two marks never show together.
+
 ### Multi-line totals
 
 At every width each Side ends with its own total,
@@ -1442,7 +1594,7 @@ On the Entry log and in Entry search each line's Tile, name and arrow are one
 link to the Entry search for that Account alone, with no range, Title or memo
 even from a search that had them, set as the report tables' Account links are
 and named by that same message; the landing previews show plain names. Tab
-reaches the Entry's Select checkbox, Edit, Delete, the Debit links, the Credit
+reaches the Entry's Select checkbox, `Entry actions`, the Debit links, the Credit
 links, then the chevron; while selecting, the checkbox, and below 40rem the chevron of an Entry that
 expands, alone.
 There is no shared header row: the first Entry's Side names are
@@ -1460,7 +1612,7 @@ User starts and keeps selecting with Space. While anything is selected, a click,
 a tap or Space toggles an Entry; a selected Entry is tinted `surface-selected`,
 `surface-selected-hover` under the pointer, with a 4px `accent` edge at its left, and its checkbox
 tells assistive technology it is checked. An Entry that expands still expands by
-its chevron. Edit, Delete and the Account links are not offered, and the Account
+its chevron. `Entry actions` and the Account links are not offered, and the Account
 names show as plain text.
 
 Holding Shift while clicking an Entry outside its links and buttons, or while
@@ -1614,13 +1766,41 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 ### Entry row actions
 
 At the end of each Entry's first row, after its
-total, `Edit` and then `Delete` are bare icon buttons, drawn as the Remove
-button: a stroke icon in `text-muted`, `text` under the pointer, no fill and
-no border, a pencil for `Edit` and a trash can for `Delete`, each named by
-its action rather than by text. They are 32px square below `wide` and 28px
-from `wide` up, and they do not make the row taller than its text. They sit
-there at every width, in Entries and in Entry search, and are not offered
-on an Entry while any Entry is selected in Entries.
+total, one `⋯` icon button, named `Entry actions` in the Language shown, holds
+the Entry's actions. It is a bare icon button, drawn as the Remove button: a
+stroke icon of three dots in `text-muted`, `text` under the pointer, no fill
+and no border. It is 32px square below `wide` and 28px from `wide` up, and it
+does not make the row taller than its text. It sits there at every width, in
+Entries and in Entry search, and is not offered on an Entry while any Entry is
+selected in Entries. The landing page's Entries preview draws the same row.
+
+Pressing it opens the Action menu, listing `Edit`, `Save as frequent entry` and `Delete`, named `Entry actions`,
+6px under the button with its right edge on the button's. It is drawn above the
+list outside any clipping, above the button instead when it would pass the
+viewport's foot, and with its left edge on the button's when it would pass the
+viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
+the button or an item, or the Action menu's own padding, never selects the Entry.
+`Edit` and `Delete` open the dialogs they always opened, and focus returns to
+the button when either closes without the Entry going. Focus returns to it as well when
+`Save as frequent entry` is cancelled, closed, or discarded.
+
+`Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
+`Save as frequent entry`, filled with the Entry's Title, memo, lines and amounts and
+without its day. It names no day and never holds a line back for its Account not being active today: an
+Account the Entry names stays chosen, counts in the totals and saves, in both Entry form
+modes, while the Accounts offered to choose from are those active today and the ones the
+Entry names. It opens in Multi-line mode when the Entry has more than one line on
+a Side and the User's Entry form mode is Two-line, and otherwise in the User's mode.
+Everything can be changed before saving, an amount cleared included. An Entry with no
+Title opens with the Title empty, and saving needs one. A Title already taken and the
+limit of 50 are refused as they are when adding, with the input kept and the dialog
+open. A successful save closes the dialog, announces it politely to a screen reader
+in the Language shown, a second save from the same row included, returns focus to `Entry actions`, and adds the template last to
+the list on the entry form without a reload. The Entry is unchanged.
+
+The Tab order of an Entry's first row is its Select checkbox, then `Entry
+actions`, one stop where `Edit` and `Delete` were two; the items are reached
+with the arrows, not Tab.
 
 ### Confirmation dialog
 
@@ -1645,6 +1825,8 @@ Regular in `text-muted`, and total in `figure`, as its row shows them.
 It is also `Delete account` and `Delete group`, opened by a row's `Delete`
 in the Accounts section, with the Account type in `text-muted` below the
 title and the Account's or group's name, semibold, as the thing.
+It is also `Delete frequent entry`, opened by a managing row's `Delete`
+in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's
 `Revoke <client name>` in the
 Connections section, whose thing is the MCP client's name, semibold, over
@@ -1712,7 +1894,7 @@ saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry` or an Account dialog, whose thing is a message saying that
+`Edit entry`, the `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
 the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
@@ -1726,7 +1908,13 @@ closes it and goes on to where the User was going, or signs out. `Keep editing`,
 Escape or a click on its scrim closes it, keeps every input, and returns focus
 to the link or button that was pressed; when that was in the Sidebar drawer, the
 drawer is closed and focus returns to the menu button. With no unsaved input it
-is not shown.
+is not shown. Choosing a frequent entry over input of the User's own asks it too, with the message
+for a template filling the form. A changed `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog counts as unsaved input in
+the same way: leaving the page asks with a message of its own, `You have an unsaved
+frequent entry. If you continue, it will be discarded.` for the new one and `Your
+changes to this frequent entry have not been saved. If you continue, they will be
+lost.` for the edit, and with unsaved input elsewhere on the page too, one message
+names unsaved changes in general.
 
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it
@@ -1760,8 +1948,8 @@ does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
 question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
-covers them, with its own words, while the entry form or an open `Edit entry`
-holds unsaved input. It is not raised once the input is put back, the Entry is
+covers them, with its own words, while the entry form, an open `Edit entry` or an
+open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.
@@ -2015,6 +2203,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 
 | Term           | Meaning |
 | -------------- | ------- |
+| Action menu    | The panel of items that opens from a bare button and is shared by the Language switch and the Entry row actions, described under `Action menu`. Not the Top bar's `Menu` button. |
 | Mark           | The Credebi symbol alone, the offset split coin, without any lettering. |
 | Wordmark       | The name "Credebi" drawn as outlined glyphs, as the Wordmark paragraph under `Logo` states, with C and d in the accent colour of its tone. |
 | Lockup         | A fixed arrangement of the Mark and the Wordmark: horizontal or stacked. The Mark alone is also a variant of the logo. |
@@ -2024,7 +2213,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Tree connector | A 1px `border-control` line from an Account group's folder icon to the Accounts in it, in the Accounts section and the Account sheet: `├` before each Account shown but the last, `└`, its corner rounded by the `control` radius, before the last shown. It is decoration, hidden from assistive technology. |
 | Skeleton       | A static stand-in for a section whose data has not arrived, drawn in that section's own frame from blocks filled `skeleton`, with the `control` radius. It never moves, and it is replaced by the section's content in the same place. |
 | Chip           | A choice drawn as a small inline box that sits beside others and wraps, rather than one per row; a chosen chip takes a fill and an edge. |
-| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected. A click, a tap or Space toggles an Entry, and Shift with a click or Space selects or deselects a range of Entries as the last plain click or Space did. Edit, Delete and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
+| Selection mode | The state of the Entry log or Entry search while at least one Entry is selected. A click, a tap or Space toggles an Entry, and Shift with a click or Space selects or deselects a range of Entries as the last plain click or Space did. `Entry actions` and the Account links are not offered, and the Selection sheet shows. It never holds nothing selected. |
 | Selection sheet | The `ground-dark` panel floating at the foot of the page in selection mode, named `Selection`, that shows how many Entries are selected and offers `Select all` and `Clear`. |
 | Scrim          | The `ground-dark` tint at 60% behind a modal dialog. A click on the scrim is a press that began on it as well as ended there: a press that began inside the dialog, as when selecting a field's text by dragging, and was released on the scrim closes nothing. |
 | Help tip       | A small question-mark button beside a short message, opening a panel that explains it and may link to where it is fixed. Hovering opens it; a click, a tap, Enter or Space toggles it; Escape or a click outside closes it, except a press, Escape or pointer movement inside a dialog opened over the one holding it, and one opened by a click stays open when the pointer leaves. The message stays short because the explanation lives here. |

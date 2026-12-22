@@ -5,6 +5,7 @@ import {
   connectionIdSchema,
   domainError,
   entryIdSchema,
+  entryTemplateIdSchema,
   err,
   userIdSchema,
   type AccountGroupId,
@@ -13,6 +14,9 @@ import {
 import {
   createAddAccount,
   createAddAccountGroup,
+  createAddEntryTemplate,
+  createDeleteEntryTemplate,
+  createEditEntryTemplate,
   createApproveAuthorization,
   createBeginAuthorization,
   createDenyAuthorization,
@@ -37,6 +41,8 @@ import {
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
+  createGetEntryTemplates,
+  createMoveEntryTemplate,
   createGetSettings,
   createGetTitles,
   createListConnections,
@@ -55,6 +61,9 @@ import {
   createTestSignIn,
   type AddAccount,
   type AddAccountGroup,
+  type AddEntryTemplate,
+  type DeleteEntryTemplate,
+  type EditEntryTemplate,
   type ApproveAuthorization,
   type BeginAuthorization,
   type DenyAuthorization,
@@ -80,6 +89,8 @@ import {
   type GetAssetsAndLiabilitiesTrend,
   type GetIncomeStatement,
   type GetSettings,
+  type GetEntryTemplates,
+  type MoveEntryTemplate,
   type GetTitles,
   type ListConnections,
   type Logger,
@@ -105,9 +116,11 @@ import {
   createPostgresConnectionRepository,
   createPostgresChartViewRepository,
   createPostgresEntryRepository,
+  createPostgresEntryTemplateRepository,
   createPostgresHealthProbe,
   createPostgresSessionRepository,
   createPostgresSettingsRepository,
+  createPostgresAccountRemovalUnitOfWork,
   createPostgresUnitOfWork,
   createPostgresUserRepository,
   createRecordingMailer,
@@ -145,6 +158,11 @@ export type Container = {
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getAssetsAndLiabilitiesTrend: GetAssetsAndLiabilitiesTrend;
   readonly getTitles: GetTitles;
+  readonly getEntryTemplates: GetEntryTemplates;
+  readonly addEntryTemplate: AddEntryTemplate;
+  readonly editEntryTemplate: EditEntryTemplate;
+  readonly moveEntryTemplate: MoveEntryTemplate;
+  readonly deleteEntryTemplate: DeleteEntryTemplate;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
   readonly deleteEntries: DeleteEntries;
@@ -212,6 +230,7 @@ export function createContainer({
   const postgres = createPostgresHealthProbe(databaseUrl, logger);
   const entries = createPostgresEntryRepository(databaseUrl, logger);
   const accounts = createPostgresAccountRepository(databaseUrl, logger);
+  const entryTemplates = createPostgresEntryTemplateRepository(databaseUrl, logger);
   const sessions = createPostgresSessionRepository(databaseUrl, logger);
   const settings = createPostgresSettingsRepository(databaseUrl, logger);
   const chartViews = createPostgresChartViewRepository(databaseUrl, logger);
@@ -235,6 +254,7 @@ export function createContainer({
   const codes = createPostgresAuthorizationCodeRepository(databaseUrl, logger);
   const connections = createPostgresConnectionRepository(databaseUrl, logger);
   const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
+  const accountRemoval = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
 
   return {
     logger,
@@ -257,6 +277,15 @@ export function createContainer({
     getAssetsAndLiabilities: createGetAssetsAndLiabilities({ entries, accounts }),
     getAssetsAndLiabilitiesTrend: createGetAssetsAndLiabilitiesTrend({ entries, accounts }),
     getTitles: createGetTitles({ entries, now: () => new Date() }),
+    getEntryTemplates: createGetEntryTemplates({ templates: entryTemplates }),
+    addEntryTemplate: createAddEntryTemplate({
+      templates: entryTemplates,
+      accounts,
+      newEntryTemplateId: () => entryTemplateIdSchema.parse(uuidv7()),
+    }),
+    editEntryTemplate: createEditEntryTemplate({ templates: entryTemplates, accounts }),
+    moveEntryTemplate: createMoveEntryTemplate({ templates: entryTemplates }),
+    deleteEntryTemplate: createDeleteEntryTemplate({ templates: entryTemplates }),
     editEntry: createEditEntry({
       entries,
       accounts,
@@ -283,7 +312,7 @@ export function createContainer({
     }),
     editAccountGroup: createEditAccountGroup({ accounts }),
     collapseAccountGroup: createCollapseAccountGroup({ accounts }),
-    deleteAccount: createDeleteAccount({ accounts, now: () => new Date() }),
+    deleteAccount: createDeleteAccount({ accounts, unitOfWork: accountRemoval, now: () => new Date() }),
     deleteAccountGroup: createDeleteAccountGroup({ accounts }),
     moveChartNode: createMoveChartNode({ accounts }),
     getSettings: createGetSettings({ settings }),

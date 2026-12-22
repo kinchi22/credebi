@@ -3,10 +3,12 @@ import {
   accountGroupIdSchema,
   accountIdSchema,
   entryIdSchema,
+  entryTemplateIdSchema,
   userIdSchema,
   type AccountGroupId,
   type AccountId,
   type EntryId,
+  type EntryTemplateId,
   type UserId,
 } from '@repo/contracts';
 
@@ -15,6 +17,7 @@ export type Identifiers = {
   readonly newAccountId: () => AccountId;
   readonly newAccountGroupId: () => AccountGroupId;
   readonly newEntryId: () => EntryId;
+  readonly newEntryTemplateId: () => EntryTemplateId;
 };
 
 export const uuidIdentifiers: Identifiers = {
@@ -22,6 +25,7 @@ export const uuidIdentifiers: Identifiers = {
   newAccountId: () => accountIdSchema.parse(uuidv7()),
   newAccountGroupId: () => accountGroupIdSchema.parse(uuidv7()),
   newEntryId: () => entryIdSchema.parse(uuidv7()),
+  newEntryTemplateId: () => entryTemplateIdSchema.parse(uuidv7()),
 };
 
 export type IssuedIds = {

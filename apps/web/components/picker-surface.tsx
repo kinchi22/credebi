@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { anchorNameOf, anchoredBelow, setAnchor } from './anchor';
 import { CloseButton } from './close-button';
 import { POPOVER_FRAME } from './control-classes';
 import { SheetBar } from './sheet';
@@ -66,11 +67,11 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const trigger = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   const controls = useId();
-  const anchorName = `--${controls.replaceAll(/[^a-zA-Z0-9_-]/g, '')}`;
+  const anchorName = anchorNameOf(controls);
   const anchorTo = useCallback(
     (element: HTMLElement | null, anchored: boolean): void => {
-      if (anchored && element !== null) {
-        element.style.setProperty('anchor-name', anchorName);
+      if (anchored) {
+        setAnchor(element, anchorName);
       }
     },
     [anchorName],
@@ -122,6 +123,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
   const [together] = useState<{ readonly current: Containing }>(() => ({
     current: {
       contains: (node) => root.current?.contains(node) === true || popover.current?.contains(node) === true,
+      anchor: () => trigger.current,
     },
   }));
 
@@ -237,13 +239,11 @@ function Popover({ id, label, className, floating, anchorName, bind, children }:
     <div
       ref={bind}
       className={`${floating ? 'absolute' : 'fixed'} z-10 mt-1.5 max-w-[calc(100vw-1rem)]`}
-      style={{
-        positionAnchor: anchorName,
-        top: 'anchor(bottom)',
-        left: 'anchor(left)',
-        positionVisibility: 'always',
-        positionTryFallbacks: floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline',
-      }}
+      style={anchoredBelow(
+        anchorName,
+        'left',
+        floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline',
+      )}
     >
       {panel}
     </div>

@@ -6,6 +6,7 @@ const groupNotSaved =
 
 const notMoved =
   'That move was put back. An account moves only within its account type, and a group never into another group.';
+const templateNotMoved = 'That move was put back, and nothing changed.';
 const unmoved = 'That move could not be saved just now, so it was put back. Try again.';
 
 function chartRefusals(
@@ -22,6 +23,8 @@ function chartRefusals(
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
     MESSAGE_TOO_LONG: notSaved,
+    LIMIT_REACHED: notSaved,
+    INVALID_AMOUNT: notSaved,
     NOT_FOUND: `This ${node} is no longer here. Reload the page.`,
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -41,12 +44,17 @@ function deleteRefusals(node: 'account' | 'group', inUse: string) {
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
     MESSAGE_TOO_LONG: reload,
+    LIMIT_REACHED: reload,
+    INVALID_AMOUNT: reload,
     NOT_FOUND: `This ${node} is no longer here. Reload the page.`,
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
     UNAUTHENTICATED: 'You are signed out. Sign in again to change your accounts.',
   } as const;
 }
+
+const templateNotDeleted =
+  'This frequent entry could not be deleted. Reload the page and try again.';
 
 export const en = {
   app: {
@@ -340,6 +348,8 @@ export const en = {
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
       MESSAGE_TOO_LONG: notMoved,
+      LIMIT_REACHED: notMoved,
+      INVALID_AMOUNT: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND: 'That move was put back, because the account or group is no longer here. Reload the page.',
       CONFLICT: unmoved,
@@ -593,6 +603,8 @@ export const en = {
     mark: 'Needs Multi-line mode',
     explanation:
       'The last entry with the description {title} has more than one line on a side, so nothing was filled in. Choose a debit and a credit account to write this entry yourself, or change the Entry form mode in <settings>Settings</settings> to fill every line.',
+    templateExplanation:
+      'The frequent entry {title} has more than one line on a side, so nothing was filled in. Change the Entry form mode in <settings>Settings</settings> to fill every line.',
   },
   helpTip: {
     about: 'About {subject}',
@@ -619,6 +631,7 @@ export const en = {
     },
   },
   entryList: {
+    actions: 'Entry actions',
     title: 'Entries',
     empty: 'No entries yet.',
     total: 'Total',
@@ -670,6 +683,76 @@ export const en = {
       TITLE_TOO_LONG: 'The entry was not saved. The Description can be at most 40 characters.',
       MEMO_TOO_LONG: 'The entry was not saved. The Memo can be at most 200 characters.',
       MESSAGE_TOO_LONG: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
+      LIMIT_REACHED: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
+      INVALID_AMOUNT: 'The entry was not saved. Check the date, the Description, the Memo, the accounts and the amounts.',
+    },
+  },
+  entryTemplates: {
+    open: 'Frequent entries',
+    title: 'Frequent entries',
+    close: 'Close',
+    empty:
+      'Keep the entries you post often here. Press Manage, then Add, or choose Save as frequent entry from an entry\'s menu.',
+    manage: 'Manage',
+    done: 'Done',
+    saveAs: 'Save as frequent entry',
+    saved: 'Saved as a frequent entry.',
+    add: 'Add',
+    addTitle: 'Add frequent entry',
+    edit: 'Edit',
+    delete: 'Delete',
+    editTitle: 'Edit frequent entry',
+    save: 'Save',
+    pending: 'Saving...',
+    limitReached: 'You can keep at most {limit} frequent entries. Delete one to save another.',
+    move: 'Move {name}',
+    moveRefusals: {
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
+      NOT_FOUND: 'That move was put back, because the frequent entry is no longer here. Reload the page.',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
+      UNAUTHENTICATED: 'You are signed out. Sign in again to reorder your frequent entries.',
+    },
+    drag: {
+      grip: 'draggable',
+      instructions:
+        'Press Space or Enter on a grip to pick a frequent entry up, the arrow keys to move it, Space or Enter to drop it and Escape to put it back. A grip can also be dragged with a pointer. Moving focus elsewhere puts it back too.',
+      pickedUp: 'Picked up {name}',
+      wouldGo: '{name} would go {place}',
+      went: '{name} was moved {place}',
+      before: 'before {sibling}',
+      last: 'last in the list',
+      stays: '{name} would stay where it is',
+      overNothing: '{name} is over no place it can be dropped',
+      putBack: '{name} was put back where it was',
+    },
+    leftOut:
+      '{count, plural, one {A line was left out because its account was removed. Choose an account to add it back.} other {# lines were left out because their accounts were removed. Choose an account for each to add them back.}}',
+    lineHasNoAccount:
+      '{count, plural, one {A line of this frequent entry has no account because it was removed. Saving leaves that line out.} other {# lines of this frequent entry have no account because they were removed. Saving leaves those lines out.}}',
+    refusals: {
+      INVALID_AMOUNT:
+        'The frequent entry was not saved. An amount must be a whole number above zero, such as 1000, with no decimal point or comma, or be left blank.',
+      INVALID_INPUT:
+        'The frequent entry was not saved. It needs a Description, at least one debit and one credit, and an account on every line.',
+      UNBALANCED: 'Debits and credits must balance when every amount is filled in. Check the amount on each side.',
+      NOT_FOUND: 'This frequent entry is no longer here. Reload the page.',
+      CONFLICT: 'The frequent entry could not be saved just now. Try again.',
+      DEPENDENCY_UNAVAILABLE: 'The frequent entry could not be saved just now. Try again.',
+      UNAUTHENTICATED: 'You are signed out. Sign in again to save a frequent entry.',
+      NAME_TAKEN: 'Another frequent entry already has this Description. Choose a different one.',
+      IN_USE: 'The frequent entry was not saved. Check the Description, the Memo, the accounts and the amounts.',
+      TITLE_TOO_LONG: 'The frequent entry was not saved. The Description can be at most 40 characters.',
+      MEMO_TOO_LONG: 'The frequent entry was not saved. The Memo can be at most 200 characters.',
+      MESSAGE_TOO_LONG: 'The frequent entry was not saved. Check the Description, the Memo, the accounts and the amounts.',
     },
   },
   discardChanges: {
@@ -681,8 +764,33 @@ export const en = {
     group: 'Your changes to this group have not been saved. If you continue, they will be lost.',
     newAccount: 'You have an unsaved account. If you continue, it will be discarded.',
     newGroup: 'You have an unsaved group. If you continue, it will be discarded.',
+    newTemplate: 'You have an unsaved frequent entry. If you continue, it will be discarded.',
+    template: 'Your changes to this frequent entry have not been saved. If you continue, they will be lost.',
+    replacedByTemplate: 'Filling in a frequent entry replaces what you have typed. If you continue, it will be discarded.',
+    several: 'You have unsaved changes on this page. If you continue, they will be discarded.',
     keep: 'Keep editing',
     confirm: 'Discard',
+  },
+  deleteEntryTemplate: {
+    title: 'Delete frequent entry',
+    confirm: 'Delete',
+    pending: 'Deleting...',
+    cancel: 'Cancel',
+    refusals: {
+      NOT_FOUND: 'This frequent entry is no longer here. Reload the page.',
+      CONFLICT: 'The frequent entry could not be deleted just now. Try again.',
+      DEPENDENCY_UNAVAILABLE: 'The frequent entry could not be deleted just now. Try again.',
+      UNAUTHENTICATED: 'You are signed out. Sign in again to delete a frequent entry.',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
+    },
   },
   deleteEntry: {
     open: 'Delete',
@@ -702,6 +810,8 @@ export const en = {
       TITLE_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
       MEMO_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
       MESSAGE_TOO_LONG: 'This entry could not be deleted. Reload the page and try again.',
+      LIMIT_REACHED: 'This entry could not be deleted. Reload the page and try again.',
+      INVALID_AMOUNT: 'This entry could not be deleted. Reload the page and try again.',
     },
   },
   startingChart: {

@@ -187,12 +187,33 @@ describe('printCatalog', () => {
     expect(result.ok).toBe(true);
     const text = result.ok ? result.value : '';
     expect(text).toContain(
-      'Scenarios\n  empty (version 1)\n  typical (version 3)\n  edge (version 2)\n  complex (version 1)\n  large (version 1)',
+      'Scenarios\n  empty (version 1)\n  typical (version 4)\n  edge (version 3)\n  complex (version 2)\n  large (version 1)',
     );
     expect(text).toContain('reference date 2026-12-04, Language en, seed 1');
     expect(text).toContain('\nleap-day\n');
     expect(text).toContain('Seed User: seed-edge-large-amounts-en');
     expect(text).toContain('Expected:');
+  });
+
+  it.each([
+    'blank-amount-template',
+    'ended-account-template',
+    'removed-account-template',
+    'several-lines-template',
+    'entry-template-limit',
+  ])('prints the Case %s with its frequent entries and what is expected of them', (id) => {
+    const result = printCatalog(['--date', '2026-12-04'], '2020-01-01');
+    const text = result.ok ? result.value : '';
+    const printed = text.slice(text.indexOf(`\n${id}\n`));
+
+    expect(printed).toContain('Frequent entries:');
+    expect(printed.slice(0, printed.indexOf('\n\n', 1))).toContain('  Expected:\n    Frequent entries');
+  });
+
+  it('prints the Seed User the limit of frequent entries has of its own', () => {
+    const result = printCatalog(['--locale', 'ja'], '2026-12-04');
+
+    expect(result.ok && result.value).toContain('Seed User: seed-edge-entry-template-limit-ja');
   });
 
   it('counts its days from today when no reference date is given', () => {

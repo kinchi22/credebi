@@ -5,7 +5,9 @@ import {
   type AccountType,
   type DomainError,
   type Language,
+  type Money,
   type Result,
+  type Side,
 } from '@repo/contracts';
 import {
   addedAccount,
@@ -16,10 +18,12 @@ import {
   type Chart,
 } from '@repo/core/accounts';
 import { type Entry, type Reversal } from '@repo/core/entries';
+import { type EntryTemplate } from '@repo/core/entry-templates';
 import { type EntryCorrection, type LogicalBooks } from './books';
 import { createLedger, type Ledger, type Posting } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
+import { templatesOf } from './templates';
 import { startingChartCopy } from './starting-copy';
 
 export class BuildFailure extends Error {
@@ -54,10 +58,27 @@ export type Change = {
   readonly lines: readonly Line[];
 };
 
+export type TemplateLine = {
+  readonly account: Account;
+  readonly side: Side;
+  readonly amount: number | null;
+};
+
+export type TakenTemplate = {
+  readonly title: string;
+  readonly memo: string;
+  readonly lines: readonly {
+    readonly account: Account | null;
+    readonly side: Side;
+    readonly amount: Money | null;
+  }[];
+};
+
 export type Taken = {
   readonly accounts: readonly Account[];
   readonly groups: readonly AccountGroup[];
   readonly entries: readonly Entry[];
+  readonly templates: readonly TakenTemplate[];
 };
 
 export type Book = {
@@ -74,6 +95,8 @@ export type Book = {
     amount: number,
     extras?: Extras,
   ) => Entry;
+  readonly template: (title: string, memo: string, lines: readonly TemplateLine[]) => void;
+  readonly remove: (account: Account) => void;
   readonly reverse: (entry: Entry, at: Date) => Reversal;
   readonly correct: (entry: Entry, change: Change, at: Date) => Entry;
   readonly corrections: () => readonly EntryCorrection[];
@@ -114,7 +137,8 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
     ids,
   });
   const chart = (): Chart => ({ accounts, groups });
-  const marks = { accounts: accounts.length, groups: groups.length, entries: 0 };
+  let templates: readonly EntryTemplate[] = [];
+  const marks = { accounts: accounts.length, groups: groups.length, entries: 0, templates: 0 };
 
   const posting = (date: string, title: string, lines: readonly Line[], extras: Extras): Posting => ({
     date,
@@ -170,6 +194,36 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
     entry,
     move: (date, title, from, to, amount, extras = {}) =>
       entry(date, title, [debit(from, amount), credit(to, amount)], extras),
+    template: (title, memo, lines) => {
+      const made = unwrapped(
+        templatesOf(
+          [
+            {
+              title,
+              memo,
+              lines: lines.map((line) => ({
+                account: line.account,
+                side: line.side,
+                amount: line.amount === null ? null : ledger.of(line.amount),
+              })),
+            },
+          ],
+          accounts,
+          ids,
+        ),
+      );
+      templates = [...templates, ...made];
+    },
+    remove: (removed) => {
+      if (ledger.posted().some((posted) => posted.lines.some((line) => line.account === removed.id))) {
+        throw new BuildFailure(domainError('CONFLICT', `The Account "${removed.name}" holds Entries, so it cannot be removed.`));
+      }
+      accounts.splice(accounts.indexOf(removed), 1);
+      templates = templates.map((template) => ({
+        ...template,
+        lines: template.lines.map((line) => (line.account === removed.id ? { ...line, account: null } : line)),
+      }));
+    },
     reverse: (reversed, at) => posted(ledger.reverse(reversed, at)),
     correct: (corrected, { date, lines }, at) =>
       posted(
@@ -185,10 +239,20 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
         accounts: accounts.slice(marks.accounts),
         groups: groups.slice(marks.groups),
         entries: ledger.posted().slice(marks.entries),
+        templates: templates.slice(marks.templates).map(({ title, memo, lines }) => ({
+          title,
+          memo,
+          lines: lines.map(({ account, side, amount }) => ({
+            account: accounts.find(({ id }) => id === account) ?? null,
+            side,
+            amount,
+          })),
+        })),
       };
       marks.accounts = accounts.length;
       marks.groups = groups.length;
       marks.entries = ledger.posted().length;
+      marks.templates = templates.length;
       return taken;
     },
     finish: () => {
@@ -201,6 +265,7 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
           accounts: accounts.filter(({ id }) => !starting.accounts.some((each) => each.id === id)),
         },
         entries,
+        templates,
       };
     },
   };

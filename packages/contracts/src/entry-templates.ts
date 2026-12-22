@@ -1,0 +1,167 @@
+import { z } from 'zod';
+import { accountIdSchema, insertedAt, type AccountId } from './accounts';
+import { type Brand } from './brand';
+import { domainError, type DomainError } from './errors';
+import {
+  ENTRY_FORM_FIELDS,
+  rawFormLines,
+  sideSchema,
+  typedAmountSchema,
+  type Side,
+  type SubmittedFields,
+} from './entries';
+import { uuidV7Schema } from './id';
+import { moneySchema, type Money } from './money';
+import { err, ok, type Result } from './result';
+import { entryFormModeSchema } from './settings';
+
+export type EntryTemplateId = Brand<string, 'EntryTemplateId'>;
+export const entryTemplateIdSchema = uuidV7Schema.transform((id): EntryTemplateId => id as EntryTemplateId);
+
+export const entryTemplateLineInputSchema = z.object({
+  account: z.string(),
+  side: sideSchema,
+  amount: moneySchema.nullable(),
+});
+
+export type EntryTemplateLineInput = z.infer<typeof entryTemplateLineInputSchema>;
+
+export const addEntryTemplateInputSchema = z.object({
+  title: z.string(),
+  memo: z.string(),
+  lines: z.array(entryTemplateLineInputSchema),
+});
+
+export type AddEntryTemplateInput = z.infer<typeof addEntryTemplateInputSchema>;
+
+export const editEntryTemplateInputSchema = addEntryTemplateInputSchema.extend({
+  id: entryTemplateIdSchema,
+});
+
+export type EditEntryTemplateInput = z.infer<typeof editEntryTemplateInputSchema>;
+
+export const deleteEntryTemplateInputSchema = z.object({
+  id: entryTemplateIdSchema,
+});
+
+export type DeleteEntryTemplateInput = z.infer<typeof deleteEntryTemplateInputSchema>;
+
+export const moveEntryTemplateInputSchema = z.object({
+  id: entryTemplateIdSchema,
+  before: entryTemplateIdSchema.nullable(),
+});
+
+export type MoveEntryTemplateInput = z.infer<typeof moveEntryTemplateInputSchema>;
+
+export function placedInTemplates<Template extends { readonly id: EntryTemplateId }>(
+  templates: readonly Template[],
+  { id, before }: MoveEntryTemplateInput,
+): Template[] | undefined {
+  const taken = templates.find((template) => template.id === id);
+  if (taken === undefined) {
+    return undefined;
+  }
+  if (before === id) {
+    return [...templates];
+  }
+  const rest = templates.filter((template) => template.id !== id);
+  const at = before === null ? rest.length : rest.findIndex((template) => template.id === before);
+  return at < 0 ? undefined : insertedAt(rest, at, taken);
+}
+
+export const movedInTemplates = <Template extends { readonly id: EntryTemplateId }>(
+  templates: readonly Template[],
+  move: MoveEntryTemplateInput,
+): Template[] => placedInTemplates(templates, move) ?? [...templates];
+
+export const entryTemplateLineSchema = z.object({
+  account: accountIdSchema.nullable(),
+  side: sideSchema,
+  amount: moneySchema.nullable(),
+});
+
+export type EntryTemplateLineOutput = z.infer<typeof entryTemplateLineSchema>;
+
+export const entryTemplateSchema = z.object({
+  id: entryTemplateIdSchema,
+  title: z.string(),
+  memo: z.string(),
+  lines: z.array(entryTemplateLineSchema),
+});
+
+export type EntryTemplateOutput = z.infer<typeof entryTemplateSchema>;
+
+export const entryTemplatesSchema = z.array(entryTemplateSchema);
+
+export function toEntryTemplate(template: {
+  readonly id: EntryTemplateId;
+  readonly title: string;
+  readonly memo: string;
+  readonly lines: readonly {
+    readonly account: AccountId | null;
+    readonly side: Side;
+    readonly amount: Money | null;
+  }[];
+}): EntryTemplateOutput {
+  return {
+    id: template.id,
+    title: template.title,
+    memo: template.memo,
+    lines: template.lines.map((line) => ({
+      account: line.account,
+      side: line.side,
+      amount: line.amount,
+    })),
+  };
+}
+
+const templateFormSchema = z.object({
+  title: z.string(),
+  memo: z.string(),
+  lines: z.array(
+    z.object({
+      account: z.string(),
+      side: sideSchema,
+      amount: z.unknown(),
+    }),
+  ),
+});
+
+const refusedForm = (): Result<AddEntryTemplateInput, DomainError> =>
+  err(domainError('INVALID_INPUT', 'The frequent entry form is incomplete or malformed.'));
+
+const badAmount = (): Result<AddEntryTemplateInput, DomainError> =>
+  err(
+    domainError(
+      'INVALID_AMOUNT',
+      'An amount, when given, must be a whole number of digits greater than zero.',
+    ),
+  );
+
+const blankOrTypedAmount = z.union([z.literal('').transform((): null => null), typedAmountSchema]);
+
+export function parseEntryTemplateForm(
+  form: SubmittedFields,
+): Result<AddEntryTemplateInput, DomainError> {
+  const mode = entryFormModeSchema.safeParse(form.get(ENTRY_FORM_FIELDS.entryFormMode));
+  if (!mode.success) {
+    return refusedForm();
+  }
+  const parsed = templateFormSchema.safeParse({
+    title: form.get(ENTRY_FORM_FIELDS.title),
+    memo: form.get(ENTRY_FORM_FIELDS.memo),
+    lines: rawFormLines[mode.data](form),
+  });
+  if (!parsed.success) {
+    return refusedForm();
+  }
+  const lines: EntryTemplateLineInput[] = [];
+  for (const { account, side, amount } of parsed.data.lines) {
+    const typed = blankOrTypedAmount.safeParse(amount);
+    if (!typed.success) {
+      return badAmount();
+    }
+    lines.push({ account, side, amount: typed.data });
+  }
+  return ok({ title: parsed.data.title, memo: parsed.data.memo, lines });
+}

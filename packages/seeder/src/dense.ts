@@ -17,6 +17,7 @@ import { createLedger, type Ledger } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createMonthFrame, runInDayOrder, type Event } from './month-frame';
 import { createRandom, type Random } from './random';
+import { firstWording, templatesOf } from './templates';
 import { checkVolume, type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
 
@@ -25,6 +26,7 @@ export type DenseInput = {
   readonly referenceDate: string;
   readonly language: Language;
   readonly volume: Volume;
+  readonly templates?: boolean;
 };
 
 const AVERAGE_EVERYDAY_AMOUNT = 30;
@@ -76,6 +78,7 @@ export function generateDense({
   referenceDate,
   language,
   volume,
+  templates: withTemplates = false,
 }: DenseInput): Result<LogicalBooks, DomainError> {
   const checked = checkVolume(volume);
   if (!checked.ok) {
@@ -116,10 +119,61 @@ export function generateDense({
   if (!finished.ok) {
     return finished;
   }
+  const { account } = chart.value;
+  const { amount } = denomination;
+  const vocabulary = VOCABULARY[language];
+  const templates = withTemplates
+    ? templatesOf(
+        [
+          {
+            ...vocabulary.dense.events.mortgage,
+            lines: [
+              { account: account.mortgage, side: 'debit', amount: null },
+              { account: account.mortgageInterest, side: 'debit', amount: null },
+              { account: account.bankDeposits, side: 'credit', amount: null },
+            ],
+          },
+          {
+            ...firstWording(vocabulary.fixed.internet),
+            lines: [
+              { account: account.internet, side: 'debit', amount: amount(55) },
+              { account: account.bankDeposits, side: 'credit', amount: amount(55) },
+            ],
+          },
+          {
+            ...firstWording(vocabulary.fixed.phone),
+            lines: [
+              { account: account.phone, side: 'debit', amount: amount(60) },
+              { account: account.bankDeposits, side: 'credit', amount: amount(60) },
+            ],
+          },
+          {
+            ...firstWording(vocabulary.fixed.savingsTransfer),
+            lines: [
+              { account: account.savings, side: 'debit', amount: amount(500) },
+              { account: account.bankDeposits, side: 'credit', amount: amount(500) },
+            ],
+          },
+          {
+            ...firstWording(vocabulary.spending.groceries),
+            lines: [
+              { account: account.food, side: 'debit', amount: null },
+              { account: account.bankDeposits, side: 'credit', amount: null },
+            ],
+          },
+        ],
+        chart.value.accounts,
+        ids,
+      )
+    : ok([]);
+  if (!templates.ok) {
+    return templates;
+  }
   return ok({
     startsOn,
     starting: chart.value.starting,
     added: chart.value.added,
     entries: finished.value,
+    templates: templates.value,
   });
 }

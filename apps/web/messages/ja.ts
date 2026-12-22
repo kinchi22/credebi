@@ -8,6 +8,7 @@ const groupNotSaved =
 
 const notMoved =
   '移動できませんでした。勘定科目は同じ勘定区分の中でのみ移動でき、グループを別のグループの中に入れることはできません。';
+const templateNotMoved = '移動を元に戻しました。何も変わっていません。';
 const unmoved = '移動に失敗しました。しばらくしてからもう一度お試しください。';
 const signedOutOfChart = 'ログアウトしています。勘定科目を変更するには、もう一度ログインしてください。';
 
@@ -31,6 +32,8 @@ function chartRefusals(
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
     MESSAGE_TOO_LONG: notSaved,
+    LIMIT_REACHED: notSaved,
+    INVALID_AMOUNT: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -50,6 +53,8 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
     MESSAGE_TOO_LONG: reload,
+    LIMIT_REACHED: reload,
+    INVALID_AMOUNT: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -65,6 +70,9 @@ const entryGone = 'この仕訳は存在しません。ページを再読み込�
 const unbalanced = '借方と貸方の合計を一致させてください。それぞれの金額を確認してください。';
 const entryNotSavedCheck =
   '仕訳の保存に失敗しました。日付、摘要、メモ、勘定科目、金額を確認してください。';
+
+const templateNotDeleted =
+  'このよく使う仕訳を削除できませんでした。ページを再読み込みして、もう一度お試しください。';
 
 export const ja = {
   app: {
@@ -358,6 +366,8 @@ export const ja = {
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
       MESSAGE_TOO_LONG: notMoved,
+      LIMIT_REACHED: notMoved,
+      INVALID_AMOUNT: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND:
         '勘定科目またはグループがもうないため、移動を元に戻しました。ページを再読み込みしてください。',
@@ -610,6 +620,8 @@ export const ja = {
     mark: '複数行方式が必要',
     explanation:
       '摘要が{title}の直近の仕訳は、借方か貸方に2行以上あるため、何も入力できませんでした。借方と貸方の勘定科目を選んでこの仕訳を自分で書くか、<settings>設定</settings>で仕訳の入力方式を変えてすべての行を入力してください。',
+    templateExplanation:
+      'よく使う仕訳{title}は、借方か貸方に2行以上あるため、何も入力できませんでした。<settings>設定</settings>で仕訳の入力方式を変えてすべての行を入力してください。',
   },
   helpTip: {
     about: '{subject}について',
@@ -636,6 +648,7 @@ export const ja = {
     },
   },
   entryList: {
+    actions: '仕訳の操作',
     title: '仕訳',
     empty: '仕訳はまだありません。',
     total: '合計',
@@ -687,6 +700,76 @@ export const ja = {
       TITLE_TOO_LONG: '仕訳の保存に失敗しました。摘要は40文字以内です。',
       MEMO_TOO_LONG: '仕訳の保存に失敗しました。メモは200文字以内です。',
       MESSAGE_TOO_LONG: entryNotSavedCheck,
+      LIMIT_REACHED: entryNotSavedCheck,
+      INVALID_AMOUNT: entryNotSavedCheck,
+    },
+  },
+  entryTemplates: {
+    open: 'よく使う仕訳',
+    title: 'よく使う仕訳',
+    close: '閉じる',
+    empty:
+      'よく入力する仕訳をここに保存できます。「管理」を押して「追加」するか、仕訳のメニューから「よく使う仕訳として保存」を選んでください。',
+    manage: '管理',
+    done: '完了',
+    saveAs: 'よく使う仕訳として保存',
+    saved: 'よく使う仕訳として保存しました。',
+    add: '追加',
+    addTitle: 'よく使う仕訳を追加',
+    edit: '編集',
+    delete: '削除',
+    editTitle: 'よく使う仕訳を編集',
+    save: '保存',
+    pending: '保存中...',
+    limitReached: 'よく使う仕訳は最大{limit}件まで保存できます。1件削除してから保存してください。',
+    move: '{name}を移動',
+    moveRefusals: {
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
+      NOT_FOUND: 'よく使う仕訳がもうないため、移動を元に戻しました。ページを再読み込みしてください。',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
+      UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳の順序を変えるには、もう一度ログインしてください。',
+    },
+    drag: {
+      grip: 'ドラッグ可能',
+      instructions:
+        'つまみでスペースキーまたはEnterキーを押すとよく使う仕訳をつかみ、矢印キーで動かし、スペースキーまたはEnterキーで置き、Escapeキーで元に戻します。ポインターでつまみをドラッグすることもできます。フォーカスを別の場所に移しても元に戻ります。',
+      pickedUp: '{name}をつかみました',
+      wouldGo: '{name}は{place}入ります',
+      went: '{name}を{place}移動しました',
+      before: '{sibling}の前に',
+      last: 'リストの最後に',
+      stays: '{name}は元の位置のままです',
+      overNothing: '{name}はドロップできない場所の上にあります',
+      putBack: '{name}を元の位置に戻しました',
+    },
+    leftOut:
+      '{count, plural, other {勘定科目が削除されたため、#行を入力できませんでした。勘定科目を選んで行を追加し直してください。}}',
+    lineHasNoAccount:
+      '{count, plural, other {このよく使う仕訳の#行は、勘定科目が削除されたため勘定科目がありません。保存すると、その行は除かれます。}}',
+    refusals: {
+      INVALID_AMOUNT:
+        'よく使う仕訳の保存に失敗しました。金額は、小数点やカンマのない0より大きい整数（例：1000）にするか、空欄にしてください。',
+      INVALID_INPUT:
+        'よく使う仕訳の保存に失敗しました。摘要、借方と貸方それぞれ1行以上、すべての行の勘定科目が必要です。',
+      UNBALANCED: 'すべての金額を入力した場合、借方と貸方は一致する必要があります。両側の金額を確認してください。',
+      NOT_FOUND: 'このよく使う仕訳はもうありません。ページを再読み込みしてください。',
+      CONFLICT: '今はよく使う仕訳を保存できませんでした。もう一度お試しください。',
+      DEPENDENCY_UNAVAILABLE: '今はよく使う仕訳を保存できませんでした。もう一度お試しください。',
+      UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳を保存するには、もう一度ログインしてください。',
+      NAME_TAKEN: '同じ摘要のよく使う仕訳がすでにあります。別の摘要にしてください。',
+      IN_USE: 'よく使う仕訳の保存に失敗しました。摘要、メモ、勘定科目、金額を確認してください。',
+      TITLE_TOO_LONG: 'よく使う仕訳の保存に失敗しました。摘要は40文字以内です。',
+      MEMO_TOO_LONG: 'よく使う仕訳の保存に失敗しました。メモは200文字以内です。',
+      MESSAGE_TOO_LONG: 'よく使う仕訳の保存に失敗しました。摘要、メモ、勘定科目、金額を確認してください。',
     },
   },
   discardChanges: {
@@ -698,8 +781,33 @@ export const ja = {
     group: 'グループの変更内容が保存されていません。このまま進むと、変更内容が失われます。',
     newAccount: '保存されていない勘定科目があります。このまま進むと、入力内容が失われます。',
     newGroup: '保存されていないグループがあります。このまま進むと、入力内容が失われます。',
+    newTemplate: '保存されていないよく使う仕訳があります。このまま進むと、入力内容が失われます。',
+    template: 'このよく使う仕訳への変更は保存されていません。このまま進むと、変更内容が失われます。',
+    replacedByTemplate: 'よく使う仕訳を入力すると、入力中の内容が置き換わります。このまま進むと、入力内容が失われます。',
+    several: '保存されていない内容がこのページにあります。このまま進むと、入力内容が失われます。',
     keep: '入力を続ける',
     confirm: '破棄',
+  },
+  deleteEntryTemplate: {
+    title: 'よく使う仕訳を削除',
+    confirm: '削除',
+    pending: '削除中...',
+    cancel: 'キャンセル',
+    refusals: {
+      NOT_FOUND: 'このよく使う仕訳はもうありません。ページを再読み込みしてください。',
+      CONFLICT: '今はよく使う仕訳を削除できません。もう一度お試しください。',
+      DEPENDENCY_UNAVAILABLE: '今はよく使う仕訳を削除できません。もう一度お試しください。',
+      UNAUTHENTICATED: 'ログアウトしています。よく使う仕訳を削除するには、もう一度ログインしてください。',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
+    },
   },
   deleteEntry: {
     open: '削除',
@@ -719,6 +827,8 @@ export const ja = {
       TITLE_TOO_LONG: entryNotDeleted,
       MEMO_TOO_LONG: entryNotDeleted,
       MESSAGE_TOO_LONG: entryNotDeleted,
+      LIMIT_REACHED: entryNotDeleted,
+      INVALID_AMOUNT: entryNotDeleted,
     },
   },
   startingChart: {

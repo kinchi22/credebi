@@ -15,19 +15,23 @@ import { DiscardChanges } from './discard-changes';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
-  readonly kind: 'editedEntry' | 'newEntry';
+  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate';
   readonly dirty: () => boolean;
 };
 
 type LeaveGuard = {
   readonly register: (source: UnsavedInput) => () => void;
   readonly hold: (opener: () => HTMLElement | null, proceed: () => void) => boolean;
+  readonly ask: (opener: () => HTMLElement | null, body: string, proceed: () => void) => void;
   readonly settle: () => void;
 };
 
 const NO_GUARD: LeaveGuard = {
   register: () => () => undefined,
   hold: () => false,
+  ask: (_opener, _body, proceed) => {
+    proceed();
+  },
   settle: () => undefined,
 };
 
@@ -87,6 +91,12 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const bodyFor = useCallback(
     (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
+      if (kinds.has('template') || kinds.has('editedTemplate')) {
+        if (kinds.size > 1) {
+          return t('discardChanges.several');
+        }
+        return t(kinds.has('template') ? 'discardChanges.newTemplate' : 'discardChanges.template');
+      }
       return kinds.size === 2
         ? t('discardChanges.both')
         : kinds.has('editedEntry')
@@ -151,6 +161,11 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         setBody(bodyFor(kinds));
         show(opener());
         return true;
+      },
+      ask: (opener, askedBody, proceed) => {
+        proceeding.current = proceed;
+        setBody(askedBody);
+        show(opener());
       },
       settle,
     }),

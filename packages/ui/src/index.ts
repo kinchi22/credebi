@@ -13,6 +13,7 @@ export {
   CheckIcon,
   ChevronIcon,
   CloseIcon,
+  EllipsisIcon,
   EnvelopeIcon,
   FallingLineIcon,
   FolderIcon,

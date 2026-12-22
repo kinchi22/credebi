@@ -8,6 +8,7 @@ const groupNotSaved =
 
 const notMoved =
   '이동하지 못했습니다. 계정은 같은 계정 유형 안에서만 옮길 수 있고, 그룹은 다른 그룹 안으로 옮길 수 없습니다.';
+const templateNotMoved = '이동을 되돌렸습니다. 아무것도 바뀌지 않았습니다.';
 const unmoved = '이동에 실패했습니다. 잠시 후 다시 시도해 주세요.';
 const signedOutOfChart = '로그아웃되었습니다. 계정을 변경하려면 다시 로그인하세요.';
 
@@ -31,6 +32,8 @@ function chartRefusals(
     TITLE_TOO_LONG: notSaved,
     MEMO_TOO_LONG: notSaved,
     MESSAGE_TOO_LONG: notSaved,
+    LIMIT_REACHED: notSaved,
+    INVALID_AMOUNT: notSaved,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: unsaved,
     DEPENDENCY_UNAVAILABLE: unsaved,
@@ -50,6 +53,8 @@ function deleteRefusals(node: keyof typeof NODE, inUse: string) {
     TITLE_TOO_LONG: reload,
     MEMO_TOO_LONG: reload,
     MESSAGE_TOO_LONG: reload,
+    LIMIT_REACHED: reload,
+    INVALID_AMOUNT: reload,
     NOT_FOUND: nodeNotFound(node),
     CONFLICT: undeleted,
     DEPENDENCY_UNAVAILABLE: undeleted,
@@ -64,6 +69,9 @@ const entryGone = '이 거래는 존재하지 않습니다. 페이지를 새로 
 const unbalanced = '차변과 대변의 합계가 같아야 합니다. 각각의 금액을 확인하세요.';
 const entryNotSavedCheck =
   '거래를 저장하지 못했습니다. 날짜, 내용, 메모, 계정, 금액을 확인하세요.';
+
+const templateNotDeleted =
+  '이 자주 쓰는 거래를 삭제하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.';
 
 export const ko = {
   app: {
@@ -357,6 +365,8 @@ export const ko = {
       TITLE_TOO_LONG: notMoved,
       MEMO_TOO_LONG: notMoved,
       MESSAGE_TOO_LONG: notMoved,
+      LIMIT_REACHED: notMoved,
+      INVALID_AMOUNT: notMoved,
       UNBALANCED: notMoved,
       NOT_FOUND: '계정이나 그룹이 더 이상 없어 이동을 되돌렸습니다. 페이지를 새로 고쳐 주세요.',
       CONFLICT: unmoved,
@@ -608,6 +618,8 @@ export const ko = {
     mark: '다행 방식 필요',
     explanation:
       '내용이 {title}인 최근 거래는 차변이나 대변 한쪽에 행이 둘 이상이라 아무것도 채우지 못했습니다. 차변 계정과 대변 계정을 골라 직접 작성하거나, <settings>설정</settings>에서 거래 입력 방식을 바꿔 모든 행을 채우세요.',
+    templateExplanation:
+      '자주 쓰는 거래 {title}은(는) 차변이나 대변 한쪽에 행이 둘 이상이라 아무것도 채우지 못했습니다. <settings>설정</settings>에서 거래 입력 방식을 바꿔 모든 행을 채우세요.',
   },
   helpTip: {
     about: '{subject} 설명',
@@ -634,6 +646,7 @@ export const ko = {
     },
   },
   entryList: {
+    actions: '거래 작업',
     title: '거래 내역',
     empty: '아직 거래가 없습니다.',
     total: '합계',
@@ -685,6 +698,76 @@ export const ko = {
       TITLE_TOO_LONG: '거래를 저장하지 못했습니다. 내용은 40자 이내여야 합니다.',
       MEMO_TOO_LONG: '거래를 저장하지 못했습니다. 메모는 200자 이내여야 합니다.',
       MESSAGE_TOO_LONG: entryNotSavedCheck,
+      LIMIT_REACHED: entryNotSavedCheck,
+      INVALID_AMOUNT: entryNotSavedCheck,
+    },
+  },
+  entryTemplates: {
+    open: '자주 쓰는 거래',
+    title: '자주 쓰는 거래',
+    close: '닫기',
+    empty:
+      '자주 입력하는 거래를 여기에 보관하세요. 관리를 누른 뒤 추가하거나, 거래의 메뉴에서 자주 쓰는 거래로 저장하세요.',
+    manage: '관리',
+    done: '완료',
+    saveAs: '자주 쓰는 거래로 저장',
+    saved: '자주 쓰는 거래로 저장했습니다.',
+    add: '추가',
+    addTitle: '자주 쓰는 거래 추가',
+    edit: '수정',
+    delete: '삭제',
+    editTitle: '자주 쓰는 거래 수정',
+    save: '저장',
+    pending: '저장 중...',
+    limitReached: '자주 쓰는 거래는 최대 {limit}개까지 둘 수 있습니다. 하나를 삭제한 뒤 저장하세요.',
+    move: '{name} 이동',
+    moveRefusals: {
+      INVALID_INPUT: templateNotMoved,
+      NAME_TAKEN: templateNotMoved,
+      IN_USE: templateNotMoved,
+      TITLE_TOO_LONG: templateNotMoved,
+      MEMO_TOO_LONG: templateNotMoved,
+      MESSAGE_TOO_LONG: templateNotMoved,
+      LIMIT_REACHED: templateNotMoved,
+      INVALID_AMOUNT: templateNotMoved,
+      UNBALANCED: templateNotMoved,
+      NOT_FOUND: '자주 쓰는 거래가 더 이상 없어 이동을 되돌렸습니다. 페이지를 새로 고쳐 주세요.',
+      CONFLICT: unmoved,
+      DEPENDENCY_UNAVAILABLE: unmoved,
+      UNAUTHENTICATED: '로그아웃되었습니다. 자주 쓰는 거래의 순서를 바꾸려면 다시 로그인하세요.',
+    },
+    drag: {
+      grip: '끌 수 있음',
+      instructions:
+        '손잡이에서 Space나 Enter를 누르면 자주 쓰는 거래를 집어 올리고, 화살표 키로 옮기고, Space나 Enter로 놓고, Escape로 되돌립니다. 포인터로 손잡이를 끌어도 됩니다. 다른 곳으로 포커스를 옮기면 되돌립니다.',
+      pickedUp: '{name}을(를) 집었습니다',
+      wouldGo: '{name}이(가) {place} 놓입니다',
+      went: '{name}을(를) {place} 옮겼습니다',
+      before: '{sibling} 앞에',
+      last: '목록 맨 끝에',
+      stays: '{name}은(는) 제자리에 있게 됩니다',
+      overNothing: '{name}을(를) 놓을 수 있는 곳이 아닙니다',
+      putBack: '{name}을(를) 원래 자리로 되돌렸습니다',
+    },
+    leftOut:
+      '{count, plural, other {계정이 삭제되어 행 #개를 채우지 못했습니다. 계정을 골라 행을 다시 추가하세요.}}',
+    lineHasNoAccount:
+      '{count, plural, other {이 자주 쓰는 거래의 행 #개는 계정이 삭제되어 계정이 없습니다. 저장하면 해당 행은 빠집니다.}}',
+    refusals: {
+      INVALID_AMOUNT:
+        '자주 쓰는 거래를 저장하지 못했습니다. 금액은 1000처럼 소수점이나 쉼표 없는 0보다 큰 정수여야 하며, 비워 둘 수도 있습니다.',
+      INVALID_INPUT:
+        '자주 쓰는 거래를 저장하지 못했습니다. 내용, 차변과 대변 각각 한 줄 이상, 모든 줄의 계정이 필요합니다.',
+      UNBALANCED: '모든 금액을 입력했다면 차변과 대변이 같아야 합니다. 양쪽 금액을 확인하세요.',
+      NOT_FOUND: '이 자주 쓰는 거래는 더 이상 없습니다. 페이지를 새로 고쳐 주세요.',
+      CONFLICT: '지금은 자주 쓰는 거래를 저장할 수 없습니다. 다시 시도해 주세요.',
+      DEPENDENCY_UNAVAILABLE: '지금은 자주 쓰는 거래를 저장할 수 없습니다. 다시 시도해 주세요.',
+      UNAUTHENTICATED: '로그아웃되었습니다. 자주 쓰는 거래를 저장하려면 다시 로그인하세요.',
+      NAME_TAKEN: '같은 내용의 자주 쓰는 거래가 이미 있습니다. 다른 내용을 입력하세요.',
+      IN_USE: '자주 쓰는 거래를 저장하지 못했습니다. 내용, 메모, 계정, 금액을 확인하세요.',
+      TITLE_TOO_LONG: '자주 쓰는 거래를 저장하지 못했습니다. 내용은 40자 이내여야 합니다.',
+      MEMO_TOO_LONG: '자주 쓰는 거래를 저장하지 못했습니다. 메모는 200자 이내여야 합니다.',
+      MESSAGE_TOO_LONG: '자주 쓰는 거래를 저장하지 못했습니다. 내용, 메모, 계정, 금액을 확인하세요.',
     },
   },
   discardChanges: {
@@ -696,8 +779,33 @@ export const ko = {
     group: '그룹의 수정 내용이 저장되지 않았습니다. 계속 진행하면 수정 내용이 사라집니다.',
     newAccount: '저장하지 않은 계정이 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     newGroup: '저장하지 않은 그룹이 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
+    newTemplate: '저장하지 않은 자주 쓰는 거래가 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
+    template: '이 자주 쓰는 거래의 수정 내용이 저장되지 않았습니다. 계속 진행하면 수정 내용이 사라집니다.',
+    replacedByTemplate: '자주 쓰는 거래를 채우면 입력 중인 내용이 바뀝니다. 계속 진행하면 입력한 내용이 사라집니다.',
+    several: '저장하지 않은 내용이 이 페이지에 있습니다. 계속 진행하면 입력한 내용이 사라집니다.',
     keep: '계속 작성',
     confirm: '버리기',
+  },
+  deleteEntryTemplate: {
+    title: '자주 쓰는 거래 삭제',
+    confirm: '삭제',
+    pending: '삭제 중...',
+    cancel: '취소',
+    refusals: {
+      NOT_FOUND: '이 자주 쓰는 거래는 더 이상 없습니다. 페이지를 새로 고쳐 주세요.',
+      CONFLICT: '지금은 자주 쓰는 거래를 삭제할 수 없습니다. 다시 시도해 주세요.',
+      DEPENDENCY_UNAVAILABLE: '지금은 자주 쓰는 거래를 삭제할 수 없습니다. 다시 시도해 주세요.',
+      UNAUTHENTICATED: '로그아웃되었습니다. 자주 쓰는 거래를 삭제하려면 다시 로그인하세요.',
+      INVALID_INPUT: templateNotDeleted,
+      UNBALANCED: templateNotDeleted,
+      NAME_TAKEN: templateNotDeleted,
+      IN_USE: templateNotDeleted,
+      TITLE_TOO_LONG: templateNotDeleted,
+      MEMO_TOO_LONG: templateNotDeleted,
+      MESSAGE_TOO_LONG: templateNotDeleted,
+      LIMIT_REACHED: templateNotDeleted,
+      INVALID_AMOUNT: templateNotDeleted,
+    },
   },
   deleteEntry: {
     open: '삭제',
@@ -717,6 +825,8 @@ export const ko = {
       TITLE_TOO_LONG: entryNotDeleted,
       MEMO_TOO_LONG: entryNotDeleted,
       MESSAGE_TOO_LONG: entryNotDeleted,
+      LIMIT_REACHED: entryNotDeleted,
+      INVALID_AMOUNT: entryNotDeleted,
     },
   },
   startingChart: {

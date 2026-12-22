@@ -46,9 +46,12 @@ const holdsDay = (input: FormInput, dayName: string, filledDay: string): boolean
   input.entries.every(([name, value]) => name !== dayName || value === filledDay) &&
   input.typed.every(([name, digits]) => name !== dayName || digits === digitsOfIsoDay(filledDay));
 
+export const differsBesidesDay = (before: FormInput, current: FormInput, dayName: string): boolean =>
+  withoutDay(before, dayName) !== withoutDay(current, dayName);
+
 export const holdsUnsavedInput = (
   fresh: FormInput,
   current: FormInput,
   dayName: string,
   filledDay: string,
-): boolean => withoutDay(fresh, dayName) !== withoutDay(current, dayName) || !holdsDay(current, dayName, filledDay);
+): boolean => differsBesidesDay(fresh, current, dayName) || !holdsDay(current, dayName, filledDay);

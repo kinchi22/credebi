@@ -36,7 +36,7 @@ import {
   type EntryFormParts,
   type EntryFormProps,
 } from './entry-form';
-import { isLine, linesOnDay, offeredOn } from './lines-on-day';
+import { isLine, linesOnDay, linesWithoutDay, offeredOn } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
 import { accountTypesIn, SIDES } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
@@ -150,6 +150,7 @@ type LineFieldsProps = {
   readonly line: ChosenLine;
   readonly accountType: AccountType | undefined;
   readonly active: boolean;
+  readonly amountOptional: boolean;
   readonly onAmountChange: (amount: string) => void;
   readonly onRemove: () => void;
 };
@@ -159,6 +160,7 @@ function LineFields({
   line,
   accountType,
   active,
+  amountOptional,
   onAmountChange,
   onRemove,
 }: LineFieldsProps): ReactNode {
@@ -200,6 +202,7 @@ function LineFields({
             id={amountId}
             label={t('multiLineForm.amount')}
             value={line.amount}
+            optional={amountOptional}
             onAmountChange={onAmountChange}
           />
         </div>
@@ -240,20 +243,26 @@ type MultiLineFieldsProps = EntryFormParts & {
 
 function MultiLineFields({
   id,
+  filled,
   day,
   chart,
   entry,
+  hasDay,
   matchedTitle,
   heading,
   refusal,
   submitButton,
+  amountsOptional,
+  keptAccounts,
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
-  const [picked, setPicked] = useState<readonly ChosenLine[]>(() => linesOf(entry));
+  const [picked, setPicked] = useState<readonly ChosenLine[]>(() =>
+    filled === undefined ? linesOf(entry) : filled.lines,
+  );
   const sheet = useAccountSheet();
   const accountTypes = accountTypesIn(chart);
-  const offered = offeredOn(chart, day);
-  const lines = linesOnDay(offered, picked);
+  const offered = offeredOn(chart, day, keptAccounts);
+  const lines = hasDay ? linesOnDay(offered, picked) : linesWithoutDay(picked);
   const hold = useNotActiveHold(day, lines);
 
   const remove = (side: Side, account: AccountId): void => {
@@ -316,6 +325,7 @@ function MultiLineFields({
                       line={line}
                       accountType={accountTypes.get(line.account)}
                       active={isActive(line)}
+                      amountOptional={amountsOptional}
                       onAmountChange={(amount) => {
                         changeAmount(line.side, line.account, amount);
                       }}
@@ -359,12 +369,14 @@ function MultiLineFields({
   );
 }
 
-export function MultiLineEntryForm({ action, chart, titles, editing }: EntryFormProps): ReactNode {
+export function MultiLineEntryForm({ action, chart, titles, editing, templating }: EntryFormProps): ReactNode {
   return (
     <EntryFormShell
       action={action}
+      chart={chart}
       titles={titles}
       editing={editing}
+      templating={templating}
       mode={entryFormModeSchema.enum['multi-line']}
     >
       {(parts) => <MultiLineFields {...parts} chart={chart} />}

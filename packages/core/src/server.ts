@@ -21,6 +21,8 @@ export {
   createPostgresAccountRepository,
 } from './accounts/adapters/postgres-account-repository';
 export type { PostgresAccountRepository } from './accounts/adapters/postgres-account-repository';
+export { createPostgresAccountRemovalUnitOfWork } from './accounts/adapters/postgres-account-removal-unit-of-work';
+export type { PostgresAccountRemovalUnitOfWork } from './accounts/adapters/postgres-account-removal-unit-of-work';
 
 export {
   createPostgresSettingsRepository,
@@ -61,3 +63,9 @@ export { createResendMailer } from './message-to-the-owner/adapters/resend-maile
 
 export { createDiscordWebhook } from './operational-events/adapters/discord-webhook';
 export type { DiscordWebhookOptions } from './operational-events/adapters/discord-webhook';
+
+export {
+  createPostgresEntryTemplateRepository,
+  postgresEntryTemplatesOn,
+} from './entry-templates/adapters/postgres-entry-template-repository';
+export type { PostgresEntryTemplateRepository } from './entry-templates/adapters/postgres-entry-template-repository';

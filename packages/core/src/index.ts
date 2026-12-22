@@ -208,3 +208,24 @@ export {
   type SendMessageToTheOwner,
   type SendMessageToTheOwnerDependencies,
 } from './message-to-the-owner/index';
+
+export {
+  ENTRY_TEMPLATE_LIMIT,
+  createAddEntryTemplate,
+  createDeleteEntryTemplate,
+  createEditEntryTemplate,
+  createGetEntryTemplates,
+  createMoveEntryTemplate,
+  type AddEntryTemplate,
+  type AddEntryTemplateDependencies,
+  type DeleteEntryTemplate,
+  type DeleteEntryTemplateDependencies,
+  type EditEntryTemplate,
+  type EditEntryTemplateDependencies,
+  type EntryTemplate,
+  type EntryTemplateLine,
+  type GetEntryTemplates,
+  type GetEntryTemplatesDependencies,
+  type MoveEntryTemplate,
+  type MoveEntryTemplateDependencies,
+} from './entry-templates/index';

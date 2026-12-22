@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { isErr, ok, type AccountGroupId, type AccountId, type UserId } from '@repo/contracts';
+import { domainError, err, isErr, ok, type AccountGroupId, type AccountId, type UserId } from '@repo/contracts';
 import { createDatabase } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { type Account, type AccountGroup, type Chart } from '../domain/account';
+import { createPostgresAccountRemovalUnitOfWork } from './postgres-account-removal-unit-of-work';
 import { createPostgresAccountRepository } from './postgres-account-repository';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
@@ -28,10 +29,11 @@ const logger: Logger = {
 
 const repository = createPostgresAccountRepository(databaseUrl, logger);
 const dead = createPostgresAccountRepository(UNREACHABLE_URL, logger);
+const unitOfWork = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
 const { database, close } = createDatabase(databaseUrl);
 
 afterAll(async () => {
-  await Promise.all([repository.close(), dead.close(), close()]);
+  await Promise.all([repository.close(), dead.close(), unitOfWork.close(), close()]);
 });
 
 const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -104,6 +106,32 @@ async function storeEntry(
     );
   }
   return id;
+}
+
+async function storeTemplate(
+  userId: UserId,
+  n: number,
+  lines: readonly [Account, Account],
+): Promise<string> {
+  const id = `01920000-0000-7000-8000-${String(n + 5000).padStart(12, '0')}`;
+  await database.execute(
+    sql`insert into entry_templates (id, user_id, title, memo, position)
+        values (${id}, ${userId}, ${`Template ${String(n)}`}, '', ${n})`,
+  );
+  for (const [index, named] of lines.entries()) {
+    await database.execute(
+      sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
+          values (${id}, ${index}, ${userId}, ${index === 0 ? 'debit' : 'credit'}, null, ${named.id})`,
+    );
+  }
+  return id;
+}
+
+async function templateAccounts(): Promise<readonly (string | null)[]> {
+  const rows = await database.execute<{ account_id: string | null }>(
+    sql`select account_id from entry_template_lines order by template_id, line_number`,
+  );
+  return rows.rows.map((row) => row.account_id);
 }
 
 const MOMENT = new Date('2026-10-14T02:00:00.000Z');
@@ -511,6 +539,70 @@ describe('createPostgresAccountRepository', () => {
       { id: float.id, removedAt: MOMENT },
     ]);
     expect(logged).toEqual([]);
+  });
+
+  describe('removing an Account together with its template lines', () => {
+    it('clears the lines of a template saved while the removal waited on the Account', async () => {
+      const cash = account(1, 'asset', 0, 'Cash');
+      const wallet = account(2, 'asset', 1, 'Wallet');
+      await store(ADA, cash);
+      await store(ADA, wallet);
+      const saver = createDatabase(databaseUrl);
+      let removal: ReturnType<typeof unitOfWork.run<'deleted' | 'marked' | 'refused'>> | undefined;
+
+      await saver.database.transaction(async (transaction) => {
+        await transaction.execute(
+          sql`insert into entry_templates (id, user_id, title, memo, position)
+              values ('01920000-0000-7000-8000-000000006001', ${ADA}, 'Racing', '', 0)`,
+        );
+        await transaction.execute(
+          sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
+              values ('01920000-0000-7000-8000-000000006001', 0, ${ADA}, 'debit', null, ${wallet.id}),
+                     ('01920000-0000-7000-8000-000000006001', 1, ${ADA}, 'credit', null, ${cash.id})`,
+        );
+        removal = unitOfWork.run(async (accounts, templates) => {
+          const removed = await accounts.removeAccount(ADA, wallet.id, MOMENT);
+          if (!removed.ok) {
+            return removed;
+          }
+          const cleared = await templates.clearAccount(ADA, wallet.id);
+          return cleared.ok ? removed : cleared;
+        });
+        await untilWaitingOnLock();
+      });
+      await saver.close();
+
+      expect(await removal).toEqual(ok('deleted'));
+      expect(await templateAccounts()).toEqual([null, cash.id]);
+    });
+
+    it('rolls the removal back when the work fails after clearing the template lines', async () => {
+      const cash = account(1, 'asset', 0, 'Cash');
+      const wallet = account(2, 'asset', 1, 'Wallet');
+      await store(ADA, cash);
+      await store(ADA, wallet);
+      await storeTemplate(ADA, 1, [wallet, cash]);
+
+      const failed = await unitOfWork.run(async (accounts, templates) => {
+        await accounts.removeAccount(ADA, wallet.id, MOMENT);
+        await templates.clearAccount(ADA, wallet.id);
+        return err(domainError('DEPENDENCY_UNAVAILABLE', 'The work failed.'));
+      });
+
+      expect(isErr(failed) && failed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+      expect(await templateAccounts()).toEqual([wallet.id, cash.id]);
+      expect(await repository.readChart(ADA)).toEqual(ok(chartOf(cash, wallet)));
+    });
+
+    it('answers a dependency failure and logs it when the database cannot be reached', async () => {
+      const unreachable = createPostgresAccountRemovalUnitOfWork(UNREACHABLE_URL, logger);
+
+      const failed = await unreachable.run((accounts) => accounts.removeAccount(ADA, account(1, 'asset', 0, 'Cash').id, MOMENT));
+      await unreachable.close();
+
+      expect(isErr(failed) && failed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+      expect(logged.map((fields) => fields['event'])).toContain('accounts.removal_unit_of_work_failed');
+    });
   });
 
   it('marks an Account removed once a Correction moved the only shown Entry naming it to another Account', async () => {

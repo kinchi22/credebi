@@ -1,6 +1,6 @@
 import type { AccountGroupId, AccountId, AccountOutput, Side } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { accountTypesIn, entryExpansion, hasOneLinePerSide, linesOn } from './entry-lines';
+import { accountTypesIn, entryExpansion, formModeFor, hasOneLinePerSide, linesOn } from './entry-lines';
 
 const line = (side: Side, account: string) => ({ side, account });
 
@@ -35,6 +35,23 @@ describe('hasOneLinePerSide', () => {
 
   it('does not hold for an entry with no lines', () => {
     expect(hasOneLinePerSide({ lines: [] })).toBe(false);
+  });
+});
+
+describe('formModeFor', () => {
+  const oneLinePerSide = { lines: [SALES_CREDIT, CASH_DEBIT] };
+  const multiLine = { lines: [SALES_CREDIT, CASH_DEBIT, EXPENSES_DEBIT] };
+
+  it('keeps Two-line mode for an entry with one line per Side', () => {
+    expect(formModeFor(oneLinePerSide, 'two-line')).toBe('two-line');
+  });
+
+  it('uses Multi-line mode for an entry Two-line mode cannot hold', () => {
+    expect(formModeFor(multiLine, 'two-line')).toBe('multi-line');
+  });
+
+  it('keeps Multi-line mode whatever the entry holds', () => {
+    expect(formModeFor(oneLinePerSide, 'multi-line')).toBe('multi-line');
   });
 });
 

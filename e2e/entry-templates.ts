@@ -1,0 +1,243 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { row } from './accounts';
+import {
+  accountChoice,
+  accountChoices,
+  accountTicks,
+  addLine,
+  type AddedAccount,
+  type Line,
+  lineAmount,
+  lineGroup,
+  lineGroups,
+  nameOf,
+  submit,
+  titleField,
+  type LineAccount,
+} from './entries';
+import { liveRegions, type EntryFormMode } from './settings';
+import { waitFrames } from './viewport';
+
+export const FREQUENT_ENTRIES = 'Frequent entries';
+
+export const SAVE_AS_FREQUENT_ENTRY = 'Save as frequent entry';
+
+export const TEMPLATE_LIMIT = 50;
+
+export const SALARY_LINES: readonly Line[] = [
+  { side: 'Debit', account: 'Cash', amount: '9000' },
+  { side: 'Debit', account: 'Food', amount: '3500' },
+  { side: 'Credit', account: 'Salary', amount: '12500' },
+];
+
+export const memoField = (scope: Locator): Locator => scope.getByLabel('Memo', { exact: true });
+
+export type Template = {
+  readonly title: string;
+  readonly memo: string;
+  readonly lines: readonly Line[];
+};
+
+export const uniqueTitle = (label: string): string => `${label} ${randomUUID().slice(0, 8)}`;
+
+export const twoLineTemplate = (
+  title: string,
+  memo: string,
+  debit: LineAccount,
+  credit: LineAccount,
+  amount: string,
+): Template => ({
+  title,
+  memo,
+  lines: [
+    { side: 'Debit', account: debit, amount },
+    { side: 'Credit', account: credit, amount },
+  ],
+});
+
+export const frequentButton = (page: Page): Locator =>
+  page.getByRole('button', { name: FREQUENT_ENTRIES, exact: true });
+
+export const frequentList = (page: Page): Locator =>
+  page.getByRole('dialog', { name: FREQUENT_ENTRIES, exact: true });
+
+export const NO_AMOUNT = '\u2014';
+
+export const titlesShown = (list: Locator): Locator => list.getByRole('listitem');
+
+export const templateRow = (list: Locator, title: string): Locator =>
+  titlesShown(list).filter({ hasText: title });
+
+async function amountTextOf(list: Locator, title: string): Promise<string> {
+  const text = (await templateRow(list, title).textContent()) ?? '';
+  return text.replace(title, '');
+}
+
+export async function expectRowAmount(list: Locator, title: string, amount: RegExp): Promise<void> {
+  await expect.poll(() => amountTextOf(list, title)).toMatch(amount);
+}
+
+export async function expectRowWithoutAmount(list: Locator, title: string): Promise<void> {
+  await expect.poll(() => amountTextOf(list, title)).toMatch(new RegExp(`^[^\\d]*${NO_AMOUNT}[^\\d]*$`));
+}
+
+export async function expectRowLacksAmount(list: Locator, title: string, amount: RegExp): Promise<void> {
+  await expect(templateRow(list, title)).toBeVisible();
+  await expect.poll(() => amountTextOf(list, title)).not.toMatch(amount);
+}
+
+export const manageButton = (list: Locator): Locator =>
+  list.getByRole('button', { name: 'Manage', exact: true });
+
+export const doneManaging = (list: Locator): Locator =>
+  list.getByRole('button', { name: 'Done', exact: true });
+
+export const addTemplateButton = (list: Locator): Locator =>
+  list.getByRole('button', { name: 'Add', exact: true });
+
+export const templateTitle = (list: Locator, title: string): Locator =>
+  list.getByText(title, { exact: true });
+
+export const rowEdit = (list: Locator, title: string): Locator =>
+  row(list, title).getByRole('button', { name: 'Edit', exact: true });
+
+export const rowDelete = (list: Locator, title: string): Locator =>
+  row(list, title).getByRole('button', { name: 'Delete', exact: true });
+
+export const addDialog = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Add frequent entry', exact: true });
+
+export const editTemplateDialog = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Edit frequent entry', exact: true });
+
+export const saveAsDialog = (page: Page): Locator =>
+  page.getByRole('dialog', { name: SAVE_AS_FREQUENT_ENTRY, exact: true });
+
+export const deleteTemplateDialog = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Delete frequent entry', exact: true });
+
+export const savedAnnouncement = (page: Page): Locator =>
+  liveRegions(page.locator('body')).filter({ hasText: /saved/i }).filter({ hasText: /frequent/i });
+
+export async function openList(page: Page): Promise<Locator> {
+  await frequentButton(page).click();
+  const list = frequentList(page);
+  await expect(list).toBeVisible();
+  return list;
+}
+
+export async function closeList(page: Page): Promise<void> {
+  const list = frequentList(page);
+  if (await list.isVisible()) {
+    await page.keyboard.press('Escape');
+  }
+  await expect(list).toBeHidden();
+}
+
+export async function openManaging(page: Page): Promise<Locator> {
+  await waitFrames(page, 10);
+  const list = frequentList(page);
+  if (!(await list.isVisible())) await frequentButton(page).click();
+  await expect(list).toBeVisible();
+  if (!(await doneManaging(list).isVisible())) await manageButton(list).click();
+  await expect(doneManaging(list)).toBeVisible();
+  return list;
+}
+
+export async function expectMoveSaved(list: Locator): Promise<void> {
+  await expect(list.getByRole('list')).not.toHaveAttribute('aria-busy', 'true');
+}
+
+export async function fillTemplate(dialog: Locator, template: Template, mode: EntryFormMode): Promise<void> {
+  await titleField(dialog).fill(template.title);
+  await memoField(dialog).fill(template.memo);
+  if (mode === 'Multi-line mode') {
+    for (const line of template.lines) await addLine(dialog, line);
+    return;
+  }
+  const [debit, credit] = [template.lines.find(({ side }) => side === 'Debit'), template.lines.find(({ side }) => side === 'Credit')];
+  if (debit !== undefined) await accountChoice(dialog, 'Debit', nameOf(debit.account)).check();
+  if (credit !== undefined) await accountChoice(dialog, 'Credit', nameOf(credit.account)).check();
+  await dialog.getByLabel('Amount').fill(debit?.amount ?? credit?.amount ?? '');
+}
+
+export async function expectRefusedTemplate(dialog: Locator): Promise<void> {
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog).toBeVisible();
+}
+
+export async function saveTemplate(page: Page, template: Template, mode: EntryFormMode): Promise<void> {
+  const list = await openManaging(page);
+  await addTemplateButton(list).click();
+  const dialog = addDialog(page);
+  await expect(dialog).toBeVisible();
+  await fillTemplate(dialog, template, mode);
+  await submit(dialog, 'Save');
+  await expect(dialog).toBeHidden();
+}
+
+export async function saveTemplates(
+  page: Page,
+  mode: EntryFormMode,
+  templates: readonly Template[],
+): Promise<void> {
+  for (const template of templates) await saveTemplate(page, template, mode);
+  await closeList(page);
+}
+
+export async function expectListedInOrder(list: Locator, titles: readonly string[]): Promise<void> {
+  await expect(titlesShown(list)).toHaveCount(titles.length);
+  await expect(titlesShown(list)).toContainText([...titles]);
+}
+
+export async function chooseTemplate(page: Page, title: string): Promise<void> {
+  const list = await openList(page);
+  await templateTitle(list, title).click();
+}
+
+export async function fillFormFrom(page: Page, title: string): Promise<void> {
+  await chooseTemplate(page, title);
+  await expect(frequentList(page)).toBeHidden();
+}
+
+export async function expectTwoLineFilled(
+  form: Locator,
+  expected: {
+    readonly debit: LineAccount | undefined;
+    readonly credit: LineAccount | undefined;
+    readonly amount: string;
+  },
+): Promise<void> {
+  for (const [side, account] of [['Debit', expected.debit], ['Credit', expected.credit]] as const) {
+    await expect(accountChoices(form, side)).toBeVisible();
+    const checked = accountChoices(form, side).getByRole('radio', { checked: true });
+    if (account === undefined) {
+      await expect(checked).toHaveCount(0);
+    } else {
+      await expect(accountChoice(form, side, nameOf(account))).toBeChecked();
+    }
+  }
+  await expect(form.getByLabel('Amount')).toHaveValue(expected.amount);
+}
+
+export async function expectLinesFilled(
+  form: Locator,
+  lines: readonly Line[],
+  ...extra: readonly AddedAccount[]
+): Promise<void> {
+  await expect(accountTicks(form, 'Debit')).toBeVisible();
+  await expect(lineGroups(form, ...extra)).toHaveCount(lines.length);
+  for (const line of lines) {
+    await expect(lineGroup(form, line.side, line.account)).toBeVisible();
+    await expect(lineAmount(form, line.side, line.account)).toHaveValue(line.amount);
+  }
+}
+
+export async function expectFormEmpty(form: Locator): Promise<void> {
+  await expect(titleField(form)).toHaveValue('');
+  await expect(form.getByLabel('Memo', { exact: true })).toHaveValue('');
+}
+
+export const addEntryButton = (form: Locator): Locator =>
+  form.getByRole('button', { name: 'Add entry', exact: true });

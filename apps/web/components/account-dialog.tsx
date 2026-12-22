@@ -32,13 +32,12 @@ import {
 import { useChangeGuard } from './use-change-guard';
 import { CloseButton } from './close-button';
 import { DiscardChanges } from './discard-changes';
+import { type MoveChange } from './held-move';
 import { type ModalDialog } from './use-modal-dialog';
 import { MUTED_TEXT, DANGER_TEXT } from './text-classes';
 import { DayInput } from './day-input';
 
-export type ChartChange =
-  | { readonly outcome: 'saved' }
-  | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
+export type ChartChange = MoveChange;
 
 export type ChartAction = (accountTypeOrId: string, form: FormData) => Promise<ChartChange>;
 

@@ -1,6 +1,11 @@
-import { type AccountGroupId, type AccountId } from '@repo/contracts';
+import { type AccountGroupId, type AccountId, type Side } from '@repo/contracts';
 
-export const EDGE_PARTS = ['future-and-backdated', 'large-amounts', 'sparse-time-series'] as const;
+export const EDGE_PARTS = [
+  'future-and-backdated',
+  'large-amounts',
+  'sparse-time-series',
+  'entry-template-limit',
+] as const;
 
 export type EdgePart = (typeof EDGE_PARTS)[number];
 
@@ -72,11 +77,31 @@ export type SearchExpectation = {
   readonly entries: readonly FoundEntry[];
 };
 
+export type ExpectedTemplateLine = {
+  readonly account: Ref | null;
+  readonly side: Side;
+  readonly amount: number | null;
+};
+
+export type ExpectedTemplate = {
+  readonly title: string;
+  readonly memo: string;
+  readonly lines: readonly ExpectedTemplateLine[];
+};
+
+export type TemplatesExpectation = {
+  readonly kind: 'templates';
+  readonly templates: readonly ExpectedTemplate[];
+  readonly listed?: number;
+  readonly refusesAnother?: boolean;
+};
+
 export type Expectation =
   | IncomeExpectation
   | BalancesExpectation
   | TrendExpectation
-  | SearchExpectation;
+  | SearchExpectation
+  | TemplatesExpectation;
 
 export type Case = {
   readonly id: string;
@@ -84,6 +109,7 @@ export type Case = {
   readonly seedUser: string;
   readonly accounts: readonly string[];
   readonly entries: readonly string[];
+  readonly templates: readonly string[];
   readonly days: readonly string[];
   readonly expected: readonly Expectation[];
 };
@@ -117,6 +143,17 @@ function incomeLines(expectation: IncomeExpectation): readonly string[] {
   ];
 }
 
+const describeTemplateLines = (lines: readonly ExpectedTemplateLine[]): string =>
+  lines
+    .map(
+      ({ account, side, amount }) =>
+        `${side} ${account === null ? 'no Account' : account.name} ${amount === null ? 'blank' : String(amount)}`,
+    )
+    .join(', ');
+
+export const describeTemplate = ({ title, memo, lines }: ExpectedTemplate): string =>
+  `${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}: ${describeTemplateLines(lines)}`;
+
 export function describeExpectation(expectation: Expectation): readonly string[] {
   switch (expectation.kind) {
     case 'income':
@@ -137,6 +174,11 @@ export function describeExpectation(expectation: Expectation): readonly string[]
           ([month, { assets, liabilities, netWorth }]) =>
             `  ${month}: assets ${String(assets)}, liabilities ${String(liabilities)}, Net worth ${String(netWorth)}`,
         ),
+      ];
+    case 'templates':
+      return [
+        `Frequent entries${expectation.listed === undefined ? '' : `, ${String(expectation.listed)} listed`}${expectation.refusesAnother === true ? ', another refused as over the limit' : ''}`,
+        ...expectation.templates.map((template) => `  ${describeTemplate(template)}`),
       ];
     case 'search': {
       const criteria = [
@@ -163,9 +205,10 @@ export function formatCase(each: Case): string {
     `  Purpose: ${each.purpose}`,
     `  Seed User: ${each.seedUser}`,
     `  Accounts: ${each.accounts.length === 0 ? 'none' : each.accounts.join('; ')}`,
-    `  Days: ${each.days.join(', ')}`,
+    `  Days: ${each.days.length === 0 ? 'none' : each.days.join(', ')}`,
     '  Entries:',
     ...each.entries.map((entry) => `    ${entry}`),
+    ...(each.templates.length === 0 ? [] : ['  Frequent entries:', ...each.templates.map((template) => `    ${template}`)]),
     '  Expected:',
     ...each.expected.flatMap((expectation) =>
       describeExpectation(expectation).map((line) => `    ${line}`),
