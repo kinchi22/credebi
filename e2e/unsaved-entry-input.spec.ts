@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
 import { entryLineName } from './account-type-cues';
 import {
@@ -10,11 +9,12 @@ import {
   WALLET_IN_USE,
   WALLET_STILL_IN_USE,
 } from './accounts';
-import { clickScrim, discardDialog, keepEditing } from './dialog';
+import { clickScrim, discardDialog, expectMessageAlone, keepEditing } from './dialog';
 import {
   accountChoice,
   accountTick,
   addLine,
+  dateField,
   DAY,
   entryForm,
   fillHeading,
@@ -22,6 +22,7 @@ import {
   lineAmount,
   lineGroup,
   listedEntry,
+  memoOf,
   openEditEntry,
   openEntryForm,
   postEntries,
@@ -38,7 +39,7 @@ import {
   addDialog,
   addTemplateButton,
   editTemplateDialog,
-  memoField as templateMemoField,
+  memoField,
   openManaging,
   rowEdit,
   saveAsDialog,
@@ -59,6 +60,7 @@ import {
 import { expectFormTakesInput } from './loading-indicator';
 import { CATALOGUE, chooseLanguageAtSettings, sidebarSettingsLink, type Language } from './language';
 import {
+  ENTRIES_PATH,
   ENTRIES_URL,
   ENTRY_SEARCH_PATH,
   holdServerActions,
@@ -81,9 +83,10 @@ const BOTH_MESSAGE =
 
 const NEW_TEMPLATE_MESSAGE = 'You have an unsaved frequent entry. If you continue, it will be discarded.';
 
-const SEVERAL_MESSAGE = 'You have unsaved changes on this page. If you continue, they will be discarded.';
+const CHANGED_TEMPLATE_MESSAGE =
+  'Your changes to this frequent entry have not been saved. If you continue, they will be lost.';
 
-const ENTRIES_PATH = '/entries';
+const SEVERAL_MESSAGE = 'You have unsaved changes on this page. If you continue, they will be discarded.';
 
 const UNBALANCED = 'Debits and credits must balance. Check the amount on each side.';
 
@@ -92,12 +95,6 @@ const WALLET = 'Old wallet';
 const NO_ACTIVE_ACCOUNT_LINK = 'Change when your accounts are active in Settings';
 
 const TYPED_MEMO = 'Half written';
-
-const memoOf = (label: string): string => `${label} ${randomUUID()}`;
-
-const memoField = (form: Locator): Locator => form.getByLabel('Memo', { exact: true });
-
-const dateField = (form: Locator): Locator => form.getByLabel('Date', { exact: true });
 
 const keepEditingButton = (page: Page): Locator =>
   discardDialog(page).getByRole('button', { name: 'Keep editing', exact: true });
@@ -150,17 +147,6 @@ const hasSession = async (page: Page): Promise<boolean> =>
 async function expectSignedOut(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(ENTRIES_URL);
   await expect.poll(() => hasSession(page)).toBe(false);
-}
-
-async function expectBothMessageAlone(
-  dialog: Locator,
-  messages: { readonly both: string; readonly fresh: string; readonly changed: string },
-): Promise<void> {
-  await expect(dialog).toContainText(messages.both);
-  const text = await dialog.innerText();
-  expect(text.split(messages.both).length - 1, `"${messages.both}" is shown once`).toBe(1);
-  await expect(dialog).not.toContainText(messages.fresh);
-  await expect(dialog).not.toContainText(messages.changed);
 }
 
 type Leaver = {
@@ -720,6 +706,7 @@ type Wording = {
   readonly addTitle: string;
   readonly noActiveAccountLink: string;
   readonly newTemplate: string;
+  readonly changedTemplate: string;
   readonly several: string;
 };
 
@@ -745,6 +732,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     addTitle: 'Add frequent entry',
     noActiveAccountLink: NO_ACTIVE_ACCOUNT_LINK,
     newTemplate: NEW_TEMPLATE_MESSAGE,
+    changedTemplate: CHANGED_TEMPLATE_MESSAGE,
     several: SEVERAL_MESSAGE,
   },
   ko: {
@@ -768,6 +756,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     addTitle: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798 \uCD94\uAC00',
     noActiveAccountLink: '\uC124\uC815\uC5D0\uC11C \uACC4\uC815\uC758 \uC0AC\uC6A9 \uAE30\uAC04 \uBC14\uAFB8\uAE30',
     newTemplate: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uC790\uC8FC \uC4F0\uB294 \uAC70\uB798\uAC00 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
+    changedTemplate: '\uC774 \uC790\uC8FC \uC4F0\uB294 \uAC70\uB798\uC758 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
     several: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC774 \uC774 \uD398\uC774\uC9C0\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
   },
   ja: {
@@ -791,6 +780,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     addTitle: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3092\u8FFD\u52A0',
     noActiveAccountLink: '\u8A2D\u5B9A\u3067\u52D8\u5B9A\u79D1\u76EE\u306E\u4F7F\u7528\u671F\u9593\u3092\u5909\u66F4',
     newTemplate: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
+    changedTemplate: '\u3053\u306E\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3078\u306E\u5909\u66F4\u306F\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5909\u66F4\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
     several: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u5185\u5BB9\u304C\u3053\u306E\u30DA\u30FC\u30B8\u306B\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
   },
 };
@@ -862,7 +852,7 @@ for (const language of LANGUAGES) {
 
       await expect(dialog(page)).toBeVisible();
       await expect(page.getByRole('dialog', { name: wording.dialog, exact: true })).toHaveCount(1);
-      await expectBothMessageAlone(dialog(page), wording);
+      await expectMessageAlone(dialog(page), wording.both, [wording.fresh, wording.changed]);
       await expect(page).toHaveURL(ENTRIES_URL);
 
       await dialog(page).getByRole('button', { name: wording.discard, exact: true }).click();
@@ -880,11 +870,7 @@ test('shows the one message for both, and returns to both inputs after Keep edit
   await (await settingsLinkInEdit(dialog)).click();
 
   await expect(discardDialog(page)).toHaveCount(1);
-  await expectBothMessageAlone(discardDialog(page), {
-    both: BOTH_MESSAGE,
-    fresh: NEW_ENTRY_MESSAGE,
-    changed: CHANGED_ENTRY_MESSAGE,
-  });
+  await expectMessageAlone(discardDialog(page), BOTH_MESSAGE, [NEW_ENTRY_MESSAGE, CHANGED_ENTRY_MESSAGE]);
 
   await keepEditing(dialog, memoField(dialog), `${memo} ${EDITED_MEMO}`);
 
@@ -915,15 +901,19 @@ async function openAddTemplateWithNoActiveAccount(
   return { form, dialog, link };
 }
 
-async function expectMessageAlone(question: Locator, language: Language, shown: 'newTemplate' | 'several'): Promise<void> {
+const LEAVE_MESSAGES = ['fresh', 'changed', 'both', 'newTemplate', 'changedTemplate', 'several'] as const;
+
+async function expectLeaveMessageAlone(
+  question: Locator,
+  language: Language,
+  shown: (typeof LEAVE_MESSAGES)[number],
+): Promise<void> {
   const wording = WORDING[language];
-  await expect(question).toContainText(wording[shown]);
-  const text = await question.innerText();
-  expect(text.split(wording[shown]).length - 1, `"${wording[shown]}" is shown once`).toBe(1);
-  const others = (['fresh', 'changed', 'both', 'newTemplate', 'several'] as const).filter((other) => other !== shown);
-  for (const other of others) {
-    await expect(question).not.toContainText(wording[other]);
-  }
+  await expectMessageAlone(
+    question,
+    wording[shown],
+    LEAVE_MESSAGES.filter((other) => other !== shown).map((other) => wording[other]),
+  );
 }
 
 for (const language of LANGUAGES) {
@@ -937,7 +927,7 @@ for (const language of LANGUAGES) {
 
       await link.click();
 
-      await expectMessageAlone(question(page), language, 'newTemplate');
+      await expectLeaveMessageAlone(question(page), language, 'newTemplate');
       await expect(page).toHaveURL(ENTRIES_URL);
     });
 
@@ -947,7 +937,7 @@ for (const language of LANGUAGES) {
 
       await link.click();
 
-      await expectMessageAlone(question(page), language, 'several');
+      await expectLeaveMessageAlone(question(page), language, 'several');
       await expect(page).toHaveURL(ENTRIES_URL);
     });
   });
@@ -957,7 +947,7 @@ async function askWithBothInputs(
   page: Page,
 ): Promise<{ readonly form: Locator; readonly dialog: Locator; readonly link: Locator }> {
   const opened = await openAddTemplateWithNoActiveAccount(page, 'en', TYPED_MEMO);
-  await templateMemoField(opened.dialog).fill(TYPED_MEMO);
+  await memoField(opened.dialog).fill(TYPED_MEMO);
   await opened.link.click();
   await expect(discardDialog(page)).toBeVisible();
   return opened;
@@ -970,7 +960,7 @@ test('keeps both inputs and puts focus back on the link after Keep editing in Ad
 
   await expect(discardDialog(page)).toBeHidden();
   await expect(dialog).toBeVisible();
-  await expect(templateMemoField(dialog)).toHaveValue(TYPED_MEMO);
+  await expect(memoField(dialog)).toHaveValue(TYPED_MEMO);
   await expect(memoField(form)).toHaveValue(TYPED_MEMO);
   await expect(link).toBeFocused();
   await expect(page).toHaveURL(ENTRIES_URL);
@@ -1051,8 +1041,8 @@ for (const closing of CLOSINGS) {
     for (const template of TEMPLATE_DIALOGS) {
       test(`is raised with a changed ${template.name}`, async ({ page }) => {
         const dialog = await template.open(page);
-        await templateMemoField(dialog).click();
-        await templateMemoField(dialog).fill(TYPED_MEMO);
+        await memoField(dialog).click();
+        await memoField(dialog).fill(TYPED_MEMO);
 
         expect(await warningsRaisedBy(page, closing)).toEqual(['beforeunload']);
       });
@@ -1060,7 +1050,7 @@ for (const closing of CLOSINGS) {
 
     test('is not raised with an unchanged Add frequent entry', async ({ page }) => {
       const dialog = await ADD_TEMPLATE.open(page);
-      await templateMemoField(dialog).click();
+      await memoField(dialog).click();
 
       expect(await warningsRaisedBy(page, closing)).toEqual([]);
     });
@@ -1399,11 +1389,7 @@ test.describe('leaving while a save is in flight', () => {
     const dialog = await openEditEntry(listedEntry(page, memo));
     await dateField(dialog).fill(WALLET_ENDED);
     await (await settingsLinkInEdit(dialog)).click();
-    await expectBothMessageAlone(discardDialog(page), {
-      both: BOTH_MESSAGE,
-      fresh: NEW_ENTRY_MESSAGE,
-      changed: CHANGED_ENTRY_MESSAGE,
-    });
+    await expectMessageAlone(discardDialog(page), BOTH_MESSAGE, [NEW_ENTRY_MESSAGE, CHANGED_ENTRY_MESSAGE]);
 
     saving.release();
 

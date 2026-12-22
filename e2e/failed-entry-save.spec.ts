@@ -1,27 +1,30 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { shownDay } from './day-input';
 import {
-  accountChoice,
   addLine,
+  AMOUNT,
+  dateField,
   DAY,
   entryForm,
   fillHeading,
-  lineAmount,
-  lineGroup,
+  fillTwoLineEntry,
   listedEntry,
+  memoOf,
   openEditEntry,
   openEntryForm,
   postEntries,
   submit,
   titleField,
   twoLine,
+  type TwoLineEntry,
 } from './entries';
 import {
   addDialog,
+  addEntryButton,
   addTemplateButton,
   closeList,
+  expectLinesFilled,
   expectListedInOrder,
   expectTwoLineFilled,
   fillTemplate,
@@ -31,23 +34,15 @@ import {
   twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
-import { abortServerActions, failedServerAction, type ServerActionInterception } from './routes';
+import { abortServerActions, ENTRIES_PATH, failedServerAction, type ServerActionInterception } from './routes';
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
-
-const ENTRIES_PATH = '/entries';
 
 const ENTRY_FAILED = 'The entry could not be saved just now. Try again.';
 
 const TEMPLATE_FAILED = 'The frequent entry could not be saved just now. Try again.';
 
 const DESCRIPTION = 'Typed before the save';
-
-const AMOUNT = '12500';
-
-const memoOf = (label: string): string => `${label} ${randomUUID()}`;
-
-const dateField = (form: Locator): Locator => form.getByLabel('Date', { exact: true });
 
 type Saving = {
   readonly scope: Locator;
@@ -82,12 +77,14 @@ async function openBooks(page: Page, mode: EntryFormMode): Promise<Locator> {
   return openEntryForm(page, mode);
 }
 
-async function fillTwoLineEntry(form: Locator, memo: string): Promise<void> {
-  await fillHeading(form, { day: DAY, title: DESCRIPTION, memo });
-  await accountChoice(form, 'Debit', 'Food').check();
-  await accountChoice(form, 'Credit', 'Cash').check();
-  await form.getByLabel('Amount').fill(AMOUNT);
-}
+const enteredEntry = (memo: string): TwoLineEntry => ({
+  day: DAY,
+  title: DESCRIPTION,
+  memo,
+  debitAccount: 'Food',
+  creditAccount: 'Cash',
+  amount: AMOUNT,
+});
 
 async function expectHeadingKept(form: Locator, memo: string): Promise<void> {
   await expect(dateField(form)).toHaveValue(shownDay(DAY));
@@ -115,7 +112,7 @@ type NewEntry = {
 const NEW_ENTRIES: readonly NewEntry[] = [
   {
     mode: 'Two-line mode',
-    fill: fillTwoLineEntry,
+    fill: (form, memo) => fillTwoLineEntry(form, enteredEntry(memo)),
     expectKept: expectTwoLineKept,
   },
   {
@@ -127,10 +124,10 @@ const NEW_ENTRIES: readonly NewEntry[] = [
     },
     expectKept: async (form, memo) => {
       await expectHeadingKept(form, memo);
-      await expect(lineGroup(form, 'Debit', 'Food')).toBeVisible();
-      await expect(lineAmount(form, 'Debit', 'Food')).toHaveValue(AMOUNT);
-      await expect(lineGroup(form, 'Credit', 'Cash')).toBeVisible();
-      await expect(lineAmount(form, 'Credit', 'Cash')).toHaveValue(AMOUNT);
+      await expectLinesFilled(form, [
+        { side: 'Debit', account: 'Food', amount: AMOUNT },
+        { side: 'Credit', account: 'Cash', amount: AMOUNT },
+      ]);
     },
   },
 ];
@@ -159,7 +156,7 @@ for (const { mode, fill, expectKept } of NEW_ENTRIES) {
 test('returns focus to the button that was pressed when adding an Entry fails on the network', async ({ page }) => {
   const form = await openBooks(page, 'Two-line mode');
   const memo = memoOf('Pressed');
-  await fillTwoLineEntry(form, memo);
+  await fillTwoLineEntry(form, enteredEntry(memo));
   await abortServerActions(page, ENTRIES_PATH);
 
   await expectFailed(
@@ -173,7 +170,7 @@ test('returns focus to the button that was pressed when adding an Entry fails on
     () => submit(form),
   );
 
-  await expect(form.getByRole('button', { name: 'Add entry', exact: true })).toBeFocused();
+  await expect(addEntryButton(form)).toBeFocused();
 });
 
 test('keeps Edit entry open with its input and focus on Memo each time saving fails on the network, and saves it once after', async ({ page }) => {

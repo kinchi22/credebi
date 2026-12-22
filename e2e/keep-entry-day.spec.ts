@@ -7,11 +7,13 @@ import {
   accountChoices,
   accountTick,
   addLine,
+  dateField,
   entryForm,
   fillHeading,
   lineAmount,
   lineGroups,
   listedEntry,
+  memoOf,
   openEntryForm,
   openMultiLineForm,
   submit,
@@ -28,10 +30,6 @@ import { type EntryFormMode } from './settings';
 const KEPT_DAY = '2026-11-15';
 
 const MODES: readonly EntryFormMode[] = ['Two-line mode', 'Multi-line mode'];
-
-const dateField = (form: Locator): Locator => form.getByLabel('Date', { exact: true });
-
-const memoOf = (label: string): string => `${label} ${randomUUID()}`;
 
 async function openForm(page: Page, mode: EntryFormMode): Promise<Locator> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
