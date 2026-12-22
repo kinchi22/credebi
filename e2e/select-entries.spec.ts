@@ -16,7 +16,7 @@ import {
   tapEmptySpace,
 } from './entry-density';
 import { resultFor, results, search } from './entry-search';
-import { ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, SURFACES, type Surface } from './entry-surfaces';
+import { COLD_VISIT_TODAY, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, SURFACES, type Surface } from './entry-surfaces';
 import { showStatement, statementTable } from './income-statement';
 import { amountCell } from './report-tables';
 import {
@@ -527,11 +527,9 @@ test.describe('selecting Entries in Entry search with no query', () => {
   test('drops the Entries deleted in a second page from the list after a refused delete, selected or not, and keeps the other selected Entries selected with the refusal announced', async ({ page }) => {
     test.slow();
     const run = randomUUID();
-    const day = '2026-01-01';
-    const inRange = (label: string): Heading => ({ ...headingOf(run, label), day });
-    const { first, second, third } = entries3(run);
-    const refused = { ...first, day };
-    const selected = [{ ...second, day }, { ...third, day }] as const;
+    const inRange = (label: string): Heading => ({ ...headingOf(run, label), day: COLD_VISIT_TODAY });
+    const refused = inRange('Refused');
+    const selected = [inRange('First'), inRange('Second')];
     const unselectedGone = inRange('Unselected gone');
     const kept = inRange('Kept');
     await openWith(
@@ -543,6 +541,7 @@ test.describe('selecting Entries in Entry search with no query', () => {
       await entryMemo(ENTRY_SEARCH_COLD_VISIT.entry(page, heading), heading).click();
     }
     await expect(countShown(page, 3)).toBeVisible();
+    await expect(ENTRY_SEARCH_COLD_VISIT.entry(page, unselectedGone)).toBeVisible();
 
     const other = await page.context().newPage();
     await other.goto('/entries');
@@ -560,7 +559,7 @@ test.describe('selecting Entries in Entry search with no query', () => {
       await expect(ENTRY_SEARCH_COLD_VISIT.entry(page, heading)).toHaveCount(1);
     }
     await expectSelection(page, selected, [kept]);
-    await expect(announced(page, day).filter({ hasText: refused.title ?? '' })).not.toHaveCount(0);
+    await expect(announced(page, COLD_VISIT_TODAY).filter({ hasText: refused.title ?? '' })).not.toHaveCount(0);
   });
 });
 

@@ -69,7 +69,7 @@ export const ENTRY_SEARCH: Surface = {
   pageSize: SEARCH_PAGE_SIZE,
 };
 
-const COLD_VISIT_TODAY = '2026-01-15';
+export const COLD_VISIT_TODAY = '2026-01-15';
 
 const openColdVisit = async (page: Page): Promise<void> => {
   await fixToday(page, COLD_VISIT_TODAY);
