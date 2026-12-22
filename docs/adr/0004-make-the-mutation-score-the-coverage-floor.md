@@ -13,6 +13,8 @@ once a test of its wiring exists; amended rather than superseded by the owner's 
 outside; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-20, PR #1572, which lists all three request shells and what
 a spec judges of each; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-22, PR #1694, which names the specs that judge the redirect in
+`readOfRequest`; amended rather than superseded by the owner's choice
 
 ## Problem
 
