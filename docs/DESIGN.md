@@ -1470,7 +1470,11 @@ right after it the secondary button `Fill difference`, on the left, and
 `Add entry` on the right, with a refusal below them. `Fill difference` is
 shown at every width and unavailable, through `aria-disabled`, unless there is
 a Difference fill, so it keeps focus after a fill, and a fill moves focus
-nowhere. The amount is in `warning` and medium while it is not 0, and in
+nowhere. Submitting the entry form or Edit entry fills first and posts the
+filled amount in one action. It fills nothing when a line's Account is not
+active on the day or another field fails the browser's checks, which the
+amount a fill would complete never does; the Entry template dialog never
+fills on submit. The amount is in `warning` and medium while it is not 0, and in
 `text`, plain and with no word beside it, at 0. When the amounts add up to more
 than an amount can hold, the `danger` message takes the Difference's place,
 `Fill difference` after it, and neither Side shows a total.
