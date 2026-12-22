@@ -107,14 +107,13 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     const justArrived = reloaded.current !== served;
     reloaded.current = served;
     const next = reloadOf(shownRef.current, { justArrived, missedRefreshes: served.missedRefreshes });
-    if (next.kind === 'stay-empty') {
-      return;
-    }
-    if (next.kind === 'show-served') {
+    if (next.kind !== 'reread') {
+      if (next.kind === 'show-served') {
+        setEntries(first);
+        setEnd(firstEnd);
+        setMatchCount(firstMatchCount);
+      }
       inFlight.current = false;
-      setEntries(first);
-      setEnd(firstEnd);
-      setMatchCount(firstMatchCount);
       setPhase('idle');
       setAnnouncement('none');
       return;
