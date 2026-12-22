@@ -79,7 +79,7 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
       await confirmBulkDelete(page, surface.pageSize);
 
       await expect(surface.showMore(page)).toHaveAccessibleName(/try again/i);
-      await expect(page.getByRole('status').filter({ hasText: /could not be loaded/i })).toBeVisible();
+      await expect(entriesNotLoaded(page)).toBeVisible();
       await surface.expectShown(page, memosFrom(surface.pageSize + REMAINING - 1, REMAINING));
       await expect(surface.empty(page)).toHaveCount(0);
 

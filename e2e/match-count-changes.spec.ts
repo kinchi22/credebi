@@ -170,7 +170,7 @@ test('keeps the earlier Match count with the earlier Entries and the failure mes
   await confirmBulkDelete(page, 2);
 
   await expect(showMoreResults(page)).toHaveAccessibleName(/try again/i);
-  await expect(page.getByRole('status').filter({ hasText: /could not be loaded/i })).toBeVisible();
+  await expect(entriesNotLoaded(page)).toBeVisible();
   await expectShownResults(page, memosFrom(59, 10));
   await expectMatchCount(page, '60 entries');
 
@@ -180,7 +180,7 @@ test('keeps the earlier Match count with the earlier Entries and the failure mes
 
   await expectShownResults(page, memosFrom(57, 0));
   await expectMatchCount(page, '58 entries');
-  await expect(page.getByRole('status').filter({ hasText: /could not be loaded/i })).toHaveCount(0);
+  await expect(entriesNotLoaded(page)).toHaveCount(0);
 });
 
 test('equals the number of Entries shown once the last match has loaded, when an Entry was deleted elsewhere meanwhile', async ({
