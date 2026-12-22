@@ -4,6 +4,7 @@ import {
   deleteEntriesInputSchema,
   deleteEntryTemplateInputSchema,
   deleteEntryInputSchema,
+  ENTRY_FORM_FIELDS,
   entryIdSchema,
   entryTemplateIdSchema,
   entryLogCursorSchema,
@@ -33,14 +34,18 @@ export async function postEntry(
     return { outcome: 'rejected', code: input.error.code };
   }
 
+  let added;
   try {
-    await createCaller(await createContext()).entries.post(input.value);
+    added = await createCaller(await createContext()).entries.post({
+      ...input.value,
+      confirmedRepeat: form.get(ENTRY_FORM_FIELDS.confirmedRepeat) === 'true',
+    });
   } catch (thrown) {
     return { outcome: 'rejected', code: fromTrpcError(thrown).code };
   }
 
   revalidatePath('/entries');
-  return { outcome: 'saved' };
+  return added.outcome === 'repeated' ? { outcome: 'repeated', saved: added.entry } : { outcome: 'saved' };
 }
 
 export async function addEntryTemplate(

@@ -191,6 +191,8 @@ export {
   parseSearchQuery,
   correctEntryInputSchema,
   createEntryInputSchema,
+  addEntryInputSchema,
+  addedEntrySchema,
   postEntryInputSchema,
   entryLogCursorSchema,
   entryLogInputSchema,

@@ -579,6 +579,12 @@ export const ja = {
     titleTooLong: '仕訳の追加に失敗しました。摘要は40文字以内です。',
     memoTooLong: '仕訳の追加に失敗しました。メモは200文字以内です。',
   },
+  repeatedEntry: {
+    title: '同じ仕訳をもう一度追加しますか？',
+    message: '直近に保存された仕訳と同じ内容です。',
+    cancel: 'キャンセル',
+    confirm: 'もう一度追加',
+  },
   twoLineForm: {
     debitAccount: '借方の勘定科目',
     creditAccount: '貸方の勘定科目',

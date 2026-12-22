@@ -87,7 +87,7 @@ function books(): {
       if (!posted.ok) {
         throw new Error(posted.error.message);
       }
-      return posted.value;
+      return posted.value.entry;
     },
     edit: async (auth, entry, title) => {
       const edited = await editEntry(auth, entry.id, draft(title, entry.entryDate));
