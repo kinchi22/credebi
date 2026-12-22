@@ -49,6 +49,7 @@ export type EntryListProps = {
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
   readonly selection?: RowSelection;
+  readonly emptyState?: ReactNode;
 };
 
 export type RowSelection = {
@@ -401,6 +402,7 @@ export function EntryList({
   standIn = false,
   footer,
   selection,
+  emptyState,
 }: EntryListProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
@@ -411,7 +413,7 @@ export function EntryList({
         {t('entryList.title')}
       </h2>
       {entries.length === 0 ? (
-        <p className={`${PANEL} ${MUTED_TEXT}`}>{t('entryList.empty')}</p>
+        (emptyState ?? <p className={`${PANEL} ${MUTED_TEXT}`}>{t('entryList.empty')}</p>)
       ) : (
         <div className={`@container ${ENTRY_SIDE} ${ENTRY_INSET}`}>
           <div role="table" aria-label={t('entryList.title')} className={`${ENTRY_BLEED} ${ENTRY_LIST_GAP}`}>
