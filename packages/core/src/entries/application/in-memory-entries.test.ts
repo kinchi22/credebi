@@ -259,3 +259,41 @@ describe('inMemoryEntries search', () => {
     ).toEqual([1]);
   });
 });
+
+describe('inMemoryEntries cursors', () => {
+  const at = new Date('2026-10-01T12:00:00.000Z');
+
+  async function held(): Promise<EntryRepository> {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, stamped(9, '2026-10-01T11:00:00.000Z', '2026-06-15'));
+    await entries.save(ADA, stamped(2, '2026-10-01T12:00:00.000Z', '2026-06-15'));
+    await entries.save(ADA, stamped(3, '2026-10-01T12:00:00.000Z', '2026-06-15'));
+    await entries.save(ADA, stamped(1, '2026-10-01T13:00:00.000Z', '2026-06-14'));
+    await entries.save(ADA, stamped(4, '2026-10-01T10:00:00.000Z', '2026-06-16'));
+    return entries;
+  }
+
+  it('continues a search into earlier days, whenever their entries were entered', async () => {
+    const entries = await held();
+    const after = { entryDate: '2026-06-15', enteredAt: at, id: spent(2, 100).id };
+
+    expect(await searched(entries, ADA, { after, count: 10 })).toEqual([9, 1]);
+  });
+
+  it('reads a search down to the cursor, including it', async () => {
+    const entries = await held();
+    const through = { entryDate: '2026-06-15', enteredAt: at, id: spent(2, 100).id };
+
+    expect(await searched(entries, ADA, { through, count: 10 })).toEqual([4, 3, 2]);
+  });
+
+  it('reads the log down to the cursor, including it', async () => {
+    const entries = await held();
+    const log = await entries.entryLog(ADA, {
+      through: { enteredAt: at, id: spent(2, 100).id },
+      count: 10,
+    });
+
+    expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([1, 3, 2]);
+  });
+});

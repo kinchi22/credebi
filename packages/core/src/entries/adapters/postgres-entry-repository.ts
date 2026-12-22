@@ -5,15 +5,12 @@ import {
   desc,
   eq,
   exists,
-  gt,
   gte,
   ilike,
   inArray,
   isNull,
-  lt,
   lte,
   ne,
-  or,
   getTableColumns,
   sql,
   type SQL,
@@ -44,7 +41,13 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
-import { type EntryLogWindow, type SearchWindow } from '../domain/entry-log';
+import {
+  LOG_LATEST_FIRST,
+  SEARCH_LATEST_FIRST,
+  type EntryLogWindow,
+  type SearchCursor,
+  type SearchWindow,
+} from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
 import { type SearchCriteria } from '../domain/search-criteria';
@@ -125,6 +128,22 @@ export const entryLineRows = (
     side: line.side,
     amount: line.amount,
   }));
+
+function latestFirst<Key extends keyof SearchCursor>(keys: readonly Key[]) {
+  const row = (parts: readonly SQL[]): SQL => sql`(${sql.join([...parts], sql`, `)})`;
+  const columns = row(keys.map((key) => sql`${schema.entries[key]}`));
+  const bound = (cursor: Pick<SearchCursor, Key>): SQL =>
+    row(keys.map((key) => sql`${sql.param(cursor[key], schema.entries[key])}`));
+  return {
+    sort: keys.map((key) => desc(schema.entries[key])),
+    olderThan: (cursor: Pick<SearchCursor, Key>): SQL => sql`${columns} < ${bound(cursor)}`,
+    through: (cursor: Pick<SearchCursor, Key>): SQL => sql`${columns} >= ${bound(cursor)}`,
+  };
+}
+
+const LOG_ORDER = latestFirst(LOG_LATEST_FIRST);
+
+const SEARCH_ORDER = latestFirst(SEARCH_LATEST_FIRST);
 
 export function createPostgresEntryRepository(
   connectionString: string,
@@ -232,9 +251,9 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
 
   const readWindow = async <Cursor>(
     window: ({ readonly count: number } & ({ readonly after?: Cursor } | { readonly through: Cursor })) | undefined,
-    bounds: {
-      readonly olderThan: (cursor: Cursor | Entry) => SQL | undefined;
-      readonly through: (cursor: Cursor) => SQL | undefined;
+    order: {
+      readonly olderThan: (cursor: Cursor | Entry) => SQL;
+      readonly through: (cursor: Cursor) => SQL;
     },
     readPage: (
       matching: SQL | undefined,
@@ -247,7 +266,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     }
     const { count } = window;
     if ('through' in window) {
-      const read = await readPage(bounds.through(window.through), count + 1);
+      const read = await readPage(order.through(window.through), count + 1);
       if (!read.ok) {
         return read;
       }
@@ -255,11 +274,11 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return ok({ entries: read.value.slice(0, count), more: true });
       }
       const last = read.value.at(-1);
-      const beyond = await readPage(last === undefined ? undefined : bounds.olderThan(last), 1);
+      const beyond = await readPage(last === undefined ? undefined : order.olderThan(last), 1);
       return beyond.ok ? ok({ entries: read.value, more: beyond.value.length > 0 }) : beyond;
     }
     const { after } = window;
-    const read = await readPage(after === undefined ? undefined : bounds.olderThan(after), count + 1);
+    const read = await readPage(after === undefined ? undefined : order.olderThan(after), count + 1);
     return read.ok
       ? ok({ entries: read.value.slice(0, count), more: read.value.length > count })
       : read;
@@ -354,41 +373,11 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       const readSearch = (after: SQL | undefined, limit?: number) =>
         readEntries(
           and(matches(userId, criteria), after),
-          [desc(schema.entries.entryDate), desc(schema.entries.enteredAt), desc(schema.entries.id)],
+          SEARCH_ORDER.sort,
           'entries.search_failed',
           limit,
         );
-      return readWindow(
-        window,
-        {
-          olderThan: (cursor) =>
-            or(
-              lt(schema.entries.entryDate, cursor.entryDate),
-              and(
-                eq(schema.entries.entryDate, cursor.entryDate),
-                or(
-                  lt(schema.entries.enteredAt, cursor.enteredAt),
-                  and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
-                ),
-              ),
-            ),
-          through: (cursor) =>
-            or(
-              gt(schema.entries.entryDate, cursor.entryDate),
-              and(
-                eq(schema.entries.entryDate, cursor.entryDate),
-                or(
-                  gt(schema.entries.enteredAt, cursor.enteredAt),
-                  and(
-                    eq(schema.entries.enteredAt, cursor.enteredAt),
-                    gte(schema.entries.id, cursor.id),
-                  ),
-                ),
-              ),
-            ),
-        },
-        readSearch,
-      );
+      return readWindow(window, SEARCH_ORDER, readSearch);
     },
 
     countMatches: async (
@@ -414,27 +403,13 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       userId: UserId,
       window: EntryLogWindow,
     ): Promise<Result<EntryRead, DomainError>> =>
-      readWindow(
-        window,
-        {
-          olderThan: (cursor) =>
-            or(
-              lt(schema.entries.enteredAt, cursor.enteredAt),
-              and(eq(schema.entries.enteredAt, cursor.enteredAt), lt(schema.entries.id, cursor.id)),
-            ),
-          through: (cursor) =>
-            or(
-              gt(schema.entries.enteredAt, cursor.enteredAt),
-              and(eq(schema.entries.enteredAt, cursor.enteredAt), gte(schema.entries.id, cursor.id)),
-            ),
-        },
-        (matching, limit) =>
-          readEntries(
-            and(eq(schema.entries.userId, userId), shownEntry(), matching),
-            [desc(schema.entries.enteredAt), desc(schema.entries.id)],
-            'entries.entry_log_failed',
-            limit,
-          ),
+      readWindow(window, LOG_ORDER, (matching, limit) =>
+        readEntries(
+          and(eq(schema.entries.userId, userId), shownEntry(), matching),
+          LOG_ORDER.sort,
+          'entries.entry_log_failed',
+          limit,
+        ),
       ),
 
     accountTotals: async (

@@ -16,7 +16,12 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { type Entry } from '../domain/entry';
-import { type EntryLogCursor, type PageWindow, type SearchCursor } from '../domain/entry-log';
+import {
+  LOG_LATEST_FIRST,
+  SEARCH_LATEST_FIRST,
+  type PageWindow,
+  type SearchCursor,
+} from '../domain/entry-log';
 import { type SearchCriteria } from '../domain/search-criteria';
 import { type AccountSums } from '../domain/statement';
 import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
@@ -91,6 +96,20 @@ function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
   );
 }
 
+function comparedBy<Key extends keyof SearchCursor>(keys: readonly Key[]) {
+  const ranked = (value: string | Date): string =>
+    value instanceof Date ? value.toISOString() : value;
+  return (first: Pick<SearchCursor, Key>, second: Pick<SearchCursor, Key>): number =>
+    keys.reduce(
+      (compared, key) => compared || ranked(first[key]).localeCompare(ranked(second[key])),
+      0,
+    );
+}
+
+const comparedInLog = comparedBy(LOG_LATEST_FIRST);
+
+const comparedInSearch = comparedBy(SEARCH_LATEST_FIRST);
+
 function windowOf<Cursor>(
   newestFirst: readonly Entry[],
   window: PageWindow<Cursor>,
@@ -143,42 +162,19 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
     search: (userId, criteria, window) => {
       const newestFirst = shownOf(userId)
         .filter((entry) => matchesCriteria(entry, criteria))
-        .toSorted(
-          (first, second) =>
-            second.entryDate.localeCompare(first.entryDate) ||
-            second.enteredAt.getTime() - first.enteredAt.getTime() ||
-            second.id.localeCompare(first.id),
-        );
+        .toSorted((first, second) => comparedInSearch(second, first));
       if (window === undefined) {
         return Promise.resolve(ok({ entries: newestFirst, more: false }));
       }
-      return Promise.resolve(
-        ok(
-          windowOf(newestFirst, window, (entry, cursor: SearchCursor) =>
-            entry.entryDate.localeCompare(cursor.entryDate) ||
-            entry.enteredAt.getTime() - cursor.enteredAt.getTime() ||
-            entry.id.localeCompare(cursor.id),
-          ),
-        ),
-      );
+      return Promise.resolve(ok(windowOf(newestFirst, window, comparedInSearch)));
     },
     countMatches: (userId, criteria) =>
       Promise.resolve(
         ok(shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)).length),
       ),
     entryLog: (userId, window) => {
-      const newestFirst = shownOf(userId).toSorted(
-        (first, second) =>
-          second.enteredAt.getTime() - first.enteredAt.getTime() ||
-          second.id.localeCompare(first.id),
-      );
-      return Promise.resolve(
-        ok(
-          windowOf(newestFirst, window, (entry, cursor: EntryLogCursor) =>
-            entry.enteredAt.getTime() - cursor.enteredAt.getTime() || entry.id.localeCompare(cursor.id),
-          ),
-        ),
-      );
+      const newestFirst = shownOf(userId).toSorted((first, second) => comparedInLog(second, first));
+      return Promise.resolve(ok(windowOf(newestFirst, window, comparedInLog)));
     },
     accountTotals: (userId, range): Promise<Result<readonly AccountSums[], DomainError>> => {
       const totals = new Map<AccountId, AccountSums>();

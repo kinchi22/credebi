@@ -25,6 +25,14 @@ export type SearchCursor = {
 
 export type SearchWindow = PageWindow<SearchCursor>;
 
+export const LOG_LATEST_FIRST = ['enteredAt', 'id'] as const satisfies readonly (keyof EntryLogCursor)[];
+
+export const SEARCH_LATEST_FIRST = [
+  'entryDate',
+  'enteredAt',
+  'id',
+] as const satisfies readonly (keyof SearchCursor)[];
+
 export function pagedListEnd(read: {
   readonly more: boolean;
   readonly shown: number;
