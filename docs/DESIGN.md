@@ -533,8 +533,9 @@ region.
 A panel, as `PANEL` in `packages/ui` draws it, is padded 8px below `wide` and
 16px from `wide` up. A panel's own title, `PANEL_TITLE` beside it, is in `title`
 and `text`: a panel's visible title, `New entry` and `Search entries`. A heading
-inside a panel that names a part of it, such as Entry search's results or the
-`Test sign-in` form, stays in `label` and `text-muted`.
+inside a panel that names a part of it, such as the `Test sign-in` form, stays in
+`label` and `text-muted`, and so does Entry search's `Results` heading, which
+stands on the `ground` above its results.
 
 ## Elevation & Depth
 
