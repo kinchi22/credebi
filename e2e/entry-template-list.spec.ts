@@ -5,17 +5,22 @@ import {
   BOOKS_OPEN,
   grip,
 } from './accounts';
-import { editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, postEntries, titleField, twoLine } from './entries';
+import { amountShown, editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine } from './entries';
 import {
   addTemplateButton,
   closeList,
   doneManaging,
   expectFormEmpty,
   expectListedInOrder,
+  expectRowAmount,
   frequentButton,
   frequentList,
   manageButton,
+  NO_AMOUNT,
+  expectRowLacksAmount,
+  expectRowWithoutAmount,
   openList,
+  SALARY_LINES,
   saveTemplates,
   templateTitle,
   titlesShown,
@@ -82,21 +87,96 @@ test('explains the empty list: what it is for and how to save one', async ({ pag
   await expect(manageButton(list)).toBeVisible();
 });
 
-test('shows each template as its Title alone, with no Accounts or amount, and offers Manage but no grip, Edit or Delete', async ({ page }) => {
+test('shows each template as its Title and amount, with no Accounts, and offers Manage but no grip, Edit or Delete', async ({ page }) => {
   test.slow();
   const { first, second } = await startWithTwo(page);
 
   const list = await openList(page);
 
   await expectListedInOrder(list, [first, second]);
+  await expectRowAmount(list, first, amountShown('1,000'));
+  await expectRowAmount(list, second, amountShown('2,000'));
   await expect(list).not.toContainText('Food');
   await expect(list).not.toContainText('Cash');
-  await expect(list).not.toContainText('1,000');
+  await expect(list).not.toContainText('Transportation');
   await expect(manageButton(list)).toBeVisible();
   await expect(list.getByRole('button', { name: /^Move /})).toHaveCount(0);
   await expect(list.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   await expect(list.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
   await expect(addTemplateButton(list)).toHaveCount(0);
+});
+
+test('shows the total of one Side for a template of more than one line on a Side when every amount is given', async ({ page }) => {
+  test.slow();
+  const title = uniqueTitle('Pay');
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await openEntryForm(page, 'Multi-line mode');
+  await saveTemplates(page, 'Multi-line mode', [{ title, memo: '', lines: SALARY_LINES }]);
+
+  const list = await openList(page);
+
+  await expectRowAmount(list, title, amountShown('12,500'));
+  await expectRowLacksAmount(list, title, new RegExp(NO_AMOUNT));
+});
+
+for (const [given, blank] of [['Debit', 'Credit'], ['Credit', 'Debit']] as const) {
+  test(`shows the amount of the one ${given.toLowerCase()} line that gives one, for a template of one debit and one credit line`, async ({ page }) => {
+    test.slow();
+    const title = uniqueTitle('One side');
+    const lines: readonly Line[] = [
+      { side: given, account: given === 'Debit' ? 'Food' : 'Cash', amount: '1000' },
+      { side: blank, account: blank === 'Debit' ? 'Food' : 'Cash', amount: '' },
+    ];
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    await openEntryForm(page, 'Multi-line mode');
+    await saveTemplates(page, 'Multi-line mode', [{ title, memo: '', lines }]);
+
+    const list = await openList(page);
+
+    await expectRowAmount(list, title, amountShown('1,000'));
+    await expectRowLacksAmount(list, title, new RegExp(NO_AMOUNT));
+  });
+}
+
+test('shows an em dash for a template with no amount given', async ({ page }) => {
+  test.slow();
+  const title = uniqueTitle('Varies');
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await openEntryForm(page, 'Two-line mode');
+  await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, '', 'Transportation', 'Bank deposits', '')]);
+
+  const list = await openList(page);
+
+  await expectRowWithoutAmount(list, title);
+});
+
+test('shows an em dash for a template of more than one line on a Side with only some amounts given', async ({ page }) => {
+  test.slow();
+  const title = uniqueTitle('Partial');
+  const lines: readonly Line[] = [
+    { side: 'Debit', account: 'Cash', amount: '9000' },
+    { side: 'Debit', account: 'Food', amount: '' },
+    { side: 'Credit', account: 'Salary', amount: '12500' },
+  ];
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await openEntryForm(page, 'Multi-line mode');
+  await saveTemplates(page, 'Multi-line mode', [{ title, memo: '', lines }]);
+
+  const list = await openList(page);
+
+  await expectRowWithoutAmount(list, title);
+});
+
+test('shows the same amount on a managing row', async ({ page }) => {
+  test.slow();
+  const { first, second } = await startWithTwo(page);
+  const list = await openList(page);
+
+  await manageButton(list).click();
+
+  await expect(doneManaging(list)).toBeVisible();
+  await expectRowAmount(list, first, amountShown('1,000'));
+  await expectRowAmount(list, second, amountShown('2,000'));
 });
 
 test('opens the list as a popover anchored to the button from the wide width up', async ({ page }) => {
