@@ -1343,7 +1343,9 @@ tip, links, `Sign out` and the rest of the page, keeps working. The locked
 input still counts as unsaved until the save succeeds. A control that becomes
 disabled while focused loses focus; when the save is refused every control is
 enabled again with its value kept, and focus returns to the control that held
-it when `Add` was pressed, unless it is already on another element. A
+it when `Add` was pressed, unless it is already on another element. A save that
+fails on the network is treated as a refusal, each time it fails: the form says
+the save failed, keeps the input and returns focus the same way. A
 successful `Add` leaves a fresh form, enabled.
 
 ### Date, Description and Memo
