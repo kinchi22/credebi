@@ -41,7 +41,7 @@ import { type OpenableDialog } from './use-modal-dialog';
 
 const POPOVER_WIDTH = 'w-80';
 const TEMPLATE_ROW =
-  'flex w-full items-baseline gap-2 px-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+  'flex w-full flex-wrap items-baseline gap-x-2 px-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
@@ -54,15 +54,9 @@ export type FrequentEntriesProps = {
   readonly children: ReactNode;
 };
 
-function TemplateAmount({
-  template,
-  className = '',
-}: {
-  readonly template: EntryTemplateOutput;
-  readonly className?: string;
-}): ReactNode {
+function TemplateAmount({ template }: { readonly template: EntryTemplateOutput }): ReactNode {
   return (
-    <span className={`shrink-0 text-text ${typeClasses.figure} ${className}`}>{templateAmountText(template)}</span>
+    <span className={`ml-auto shrink-0 text-text ${typeClasses.figure}`}>{templateAmountText(template)}</span>
   );
 }
 
@@ -102,10 +96,12 @@ function TemplateList({
   const rowContent = (template: EntryTemplateOutput, grip: ReactNode): ReactNode => (
     <>
       {grip}
-      <span id={titleIdOf(template)} className="min-w-0 grow py-2 text-text wrap-anywhere">
-        {template.title}
+      <span className="flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2">
+        <span id={titleIdOf(template)} className="min-w-0 grow basis-28 text-text wrap-anywhere">
+          {template.title}
+        </span>
+        <TemplateAmount template={template} />
       </span>
-      <TemplateAmount template={template} className="py-2" />
       <span className="flex shrink-0 items-center gap-2 pr-2">
         <RowIconButton
           held={held}
@@ -180,7 +176,7 @@ function TemplateList({
                 }}
                 className={TEMPLATE_ROW}
               >
-                <span className="min-w-0 grow wrap-anywhere">{template.title}</span>
+                <span className="min-w-0 grow basis-28 wrap-anywhere">{template.title}</span>
                 <TemplateAmount template={template} />
               </button>
             </li>

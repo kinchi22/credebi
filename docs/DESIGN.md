@@ -1053,11 +1053,12 @@ Shift+Tab stay inside it. Focus starts on `Manage`.
 Each row is a Title in `body-dense`, `text`, and at the end of the same line its
 amount in `figure`, formatted as the app's other amounts are, with no Account or
 warning, in the User's order, a long Title wrapping beside an amount that never
-leaves the row. The amount is the total of one Side when every line gives one; for
+leaves the row. When the Title would be left under 7rem, the amount drops to a line of its own,
+right-aligned, so a large amount never crushes the Title. The amount is the total of one Side when every line gives one; for
 a template of one debit and one credit line, the amount either line gives, the one
 Two-line mode fills. Any other template with a blank amount, and one with no amount
 at all, shows `—`, the em dash a share with no value shows, in every Language. The
-amount shows managed or not, before the grip's row actions. The list scrolls past 320px,
+amount shows managed or not, on the Title's first line; while managing it stands before `Edit` and `Delete`. The list scrolls past 320px,
 or past 45% of the viewport's height in the sheet. With no template the list says
 what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
 `Add` and `Save as frequent entry`.

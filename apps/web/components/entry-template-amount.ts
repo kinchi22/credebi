@@ -5,9 +5,12 @@ import { hasOneLinePerSide } from './entry-lines';
 
 const NO_AMOUNT = String.fromCodePoint(0x2014);
 
+export const amountEitherLineGives = (template: EntryTemplateOutput): Money | undefined =>
+  template.lines.find((line) => line.amount !== null)?.amount ?? undefined;
+
 function givenAmount(template: EntryTemplateOutput): Money | undefined {
   if (hasOneLinePerSide(template)) {
-    return template.lines.find((line) => line.amount !== null)?.amount ?? undefined;
+    return amountEitherLineGives(template);
   }
   const debits: Money[] = [];
   for (const { side, amount } of template.lines) {
