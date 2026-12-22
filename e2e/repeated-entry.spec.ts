@@ -8,12 +8,13 @@ import {
   AMOUNT,
   DAY,
   deleteListed,
+  editMemo,
   entryForm,
+  fillHeading,
   listedEntry,
-  openEditEntry,
+  nameOf,
   openEntryForm,
   postEntries,
-  saveEdit,
   submit,
   submitMultiLineEntry,
   submitTwoLineEntry,
@@ -26,6 +27,8 @@ import {
 } from './entries';
 import {
   addEntryButton,
+  expectFormEmpty,
+  expectTwoLineFilled,
   fillFormFrom,
   memoField,
   saveTemplates,
@@ -36,11 +39,12 @@ import { chooseLanguageAtSettings, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
 import { connectBooks, postEntry } from './mcp';
 import { test as mcpTest } from './oauth';
-import { addAgainButton, cancelButton, repeatedEntryDialog } from './repeated-entry';
+import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
 import { abortServerActions, holdServerActions, loseServerActionReplies, SETTINGS_URL } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { sidebar } from './sidebar';
+import { cancelButton } from './user-deletion';
 import { expectWithinPhone, PHONE } from './viewport';
 
 const ENTRIES_PATH = '/entries';
@@ -63,13 +67,11 @@ const asLines = (entry: TwoLineEntry, creditAmount = entry.amount): MultiLineEnt
   ],
 });
 
-const allEntries = (page: Page): Locator => page.getByTestId('entry');
-
-async function expectEntryCount(page: Page, count: number): Promise<void> {
-  await expect(allEntries(page)).toHaveCount(count);
+async function expectListedTimes(page: Page, entry: { readonly memo: string }, times: number): Promise<void> {
+  await expect(listedEntry(page, entry.memo)).toHaveCount(times);
 }
 
-async function reload(page: Page): Promise<void> {
+async function reloadDiscardingInput(page: Page): Promise<void> {
   page.once('dialog', (warning) => void warning.accept());
   await page.reload();
   await expectFormTakesInput(entryForm(page));
@@ -77,43 +79,41 @@ async function reload(page: Page): Promise<void> {
 
 async function openBooks(
   page: Page,
-  posted: readonly TwoLineEntry[],
+  posted: readonly (TwoLineEntry | MultiLineEntry)[],
   mode: EntryFormMode = 'Two-line mode',
 ): Promise<Locator> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, posted);
   const form = await openEntryForm(page, mode);
-  await expectEntryCount(page, posted.length);
+  for (const entry of posted) await expectListedTimes(page, entry, 1);
   return form;
+}
+
+async function expectQuestion(page: Page): Promise<Locator> {
+  const question = repeatedEntryDialog(page);
+  await expect(question).toBeVisible();
+  return question;
 }
 
 async function submitRepeat(page: Page, form: Locator, entry: TwoLineEntry): Promise<Locator> {
   await submitTwoLineEntry(form, entry);
-  const question = repeatedEntryDialog(page);
-  await expect(question).toBeVisible();
-  return question;
+  return expectQuestion(page);
 }
 
 async function submitBySubmitKeyInMemo(page: Page, form: Locator, entry: TwoLineEntry): Promise<Locator> {
-  await form.getByLabel('Date').fill(entry.day);
-  await titleField(form).fill(entry.title ?? '');
-  await memoField(form).fill(entry.memo);
-  await accountChoice(form, 'Debit', 'Food').check();
-  await accountChoice(form, 'Credit', 'Cash').check();
+  await fillHeading(form, entry);
+  await accountChoice(form, 'Debit', nameOf(entry.debitAccount)).check();
+  await accountChoice(form, 'Credit', nameOf(entry.creditAccount)).check();
   await form.getByLabel('Amount').fill(entry.amount);
   await memoField(form).press('Enter');
-  const question = repeatedEntryDialog(page);
-  await expect(question).toBeVisible();
-  return question;
+  return expectQuestion(page);
 }
 
 async function expectInputKept(form: Locator, entry: TwoLineEntry): Promise<void> {
   await expect(form.getByLabel('Date')).toHaveValue(shownDay(entry.day));
   await expect(titleField(form)).toHaveValue(entry.title ?? '');
   await expect(memoField(form)).toHaveValue(entry.memo);
-  await expect(accountChoice(form, 'Debit', 'Food')).toBeChecked();
-  await expect(accountChoice(form, 'Credit', 'Cash')).toBeChecked();
-  await expect(form.getByLabel('Amount')).toHaveValue(entry.amount);
+  await expectTwoLineFilled(form, { debit: entry.debitAccount, credit: entry.creditAccount, amount: entry.amount });
 }
 
 async function expectSavedShown(question: Locator, entry: TwoLineEntry): Promise<void> {
@@ -134,9 +134,7 @@ async function loseTheReply(page: Page, entry: TwoLineEntry): Promise<Locator> {
 
 async function submitAgain(page: Page, form: Locator): Promise<Locator> {
   await submit(form);
-  const question = repeatedEntryDialog(page);
-  await expect(question).toBeVisible();
-  return question;
+  return expectQuestion(page);
 }
 
 test.describe('after a save whose reply was lost', () => {
@@ -160,7 +158,7 @@ test.describe('after a save whose reply was lost', () => {
 
     await expect(question).toBeHidden();
     await expect(listedEntry(page, entry.memo)).toHaveCount(1);
-    await reload(page);
+    await reloadDiscardingInput(page);
     await expect(listedEntry(page, entry.memo)).toHaveCount(1);
   });
 
@@ -173,7 +171,7 @@ test.describe('after a save whose reply was lost', () => {
 
     await expect(question).toBeHidden();
     await expect(listedEntry(page, entry.memo)).toHaveCount(2);
-    await reload(page);
+    await reloadDiscardingInput(page);
     await expect(listedEntry(page, entry.memo)).toHaveCount(2);
   });
 });
@@ -183,27 +181,27 @@ test.describe('entering the latest Entry again', () => {
     const entry = anEntry();
     const form = await openBooks(page, []);
     await submitTwoLineEntry(form, entry);
-    await expectEntryCount(page, 1);
+    await expectListedTimes(page, entry, 1);
 
     const question = await submitRepeat(page, form, entry);
 
     await expectSavedShown(question, entry);
     await expect(form.getByRole('alert')).toHaveCount(0);
-    await reload(page);
-    await expectEntryCount(page, 1);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, entry, 1);
   });
 
   test('asks in Multi-line mode after a successful save', async ({ page }) => {
     const entry = asLines(anEntry());
     const form = await openBooks(page, [], 'Multi-line mode');
     await submitMultiLineEntry(form, entry);
-    await expectEntryCount(page, 1);
+    await expectListedTimes(page, entry, 1);
 
     await submitMultiLineEntry(form, entry);
 
-    await expect(repeatedEntryDialog(page)).toBeVisible();
-    await reload(page);
-    await expectEntryCount(page, 1);
+    await expectQuestion(page);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, entry, 1);
   });
 
   test('asks when the form is filled from an Entry template', async ({ page }) => {
@@ -215,13 +213,14 @@ test.describe('entering the latest Entry again', () => {
     await form.getByLabel('Date').fill(DAY);
     await fillFormFrom(page, title);
     await addEntryButton(form).click();
-    await expectEntryCount(page, 1);
+    await expectListedTimes(page, { memo }, 1);
 
     await fillFormFrom(page, title);
     await addEntryButton(form).click();
 
-    await expect(repeatedEntryDialog(page)).toBeVisible();
-    await expectEntryCount(page, 1);
+    await expectQuestion(page);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, { memo }, 1);
   });
 
   mcpTest('asks when the latest Entry was posted through MCP', async ({ page, request, client }) => {
@@ -232,22 +231,21 @@ test.describe('entering the latest Entry again', () => {
 
     await submitRepeat(page, form, entry);
 
-    await expectEntryCount(page, 1);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, entry, 1);
   });
 
   test('asks when the new Entry matches the latest one as corrected', async ({ page }) => {
     const entry = anEntry();
     const corrected: TwoLineEntry = { ...entry, memo: `Corrected ${randomUUID()}` };
     const form = await openBooks(page, [entry]);
-    const dialog = await openEditEntry(listedEntry(page, entry.memo));
-    await memoField(dialog).fill(corrected.memo);
-    await saveEdit(dialog);
-    await expect(listedEntry(page, corrected.memo)).toHaveCount(1);
+    await editMemo(page, entry.memo, corrected.memo);
 
     const question = await submitRepeat(page, form, corrected);
 
     await expectSavedShown(question, corrected);
-    await expectEntryCount(page, 1);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, corrected, 1);
   });
 
   test('asks again for a third Entry alike after Add again posted the second', async ({ page }) => {
@@ -256,16 +254,23 @@ test.describe('entering the latest Entry again', () => {
     const second = await submitRepeat(page, form, entry);
     await addAgainButton(second).click();
     await expect(second).toBeHidden();
-    await expectEntryCount(page, 2);
+    await expectListedTimes(page, entry, 2);
 
     await submitRepeat(page, form, entry);
 
-    await expectEntryCount(page, 2);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, entry, 2);
   });
+});
+
+const creditListedFirst = (entry: TwoLineEntry): MultiLineEntry => ({
+  ...asLines(entry),
+  lines: [...asLines(entry).lines].reverse(),
 });
 
 type Difference = {
   readonly what: string;
+  readonly saved?: (entry: TwoLineEntry) => MultiLineEntry;
   readonly change: (entry: TwoLineEntry) => TwoLineEntry;
 };
 
@@ -274,24 +279,32 @@ const DIFFERENCES: readonly Difference[] = [
   { what: 'the Title', change: (entry) => ({ ...entry, title: uniqueTitle('Dinner') }) },
   { what: 'the memo', change: (entry) => ({ ...entry, memo: `${entry.memo} other` }) },
   { what: 'an Account', change: (entry) => ({ ...entry, creditAccount: 'Bank deposits' }) },
-  { what: 'the Side of each Account', change: (entry) => ({ ...entry, debitAccount: 'Cash', creditAccount: 'Food' }) },
+  {
+    what: 'the Side of each line',
+    saved: creditListedFirst,
+    change: (entry) => ({ ...entry, debitAccount: entry.creditAccount, creditAccount: entry.debitAccount }),
+  },
   { what: 'the amount', change: (entry) => ({ ...entry, amount: '12600' }) },
 ];
 
-async function expectPostedWithoutQuestion(page: Page, count: number): Promise<void> {
-  await expectEntryCount(page, count);
+async function expectPostedWithoutQuestion(
+  page: Page,
+  entry: { readonly memo: string },
+  times: number,
+): Promise<void> {
+  await expectListedTimes(page, entry, times);
   await expect(repeatedEntryDialog(page)).toHaveCount(0);
 }
 
 test.describe('posts without asking', () => {
-  for (const { what, change } of DIFFERENCES) {
+  for (const { what, saved, change } of DIFFERENCES) {
     test(`when only ${what} differs from the latest Entry`, async ({ page }) => {
       const entry = anEntry();
-      const form = await openBooks(page, [entry]);
+      const form = await openBooks(page, [saved?.(entry) ?? entry]);
 
       await submitTwoLineEntry(form, change(entry));
 
-      await expectPostedWithoutQuestion(page, 2);
+      await expectPostedWithoutQuestion(page, entry, 2);
     });
   }
 
@@ -301,18 +314,18 @@ test.describe('posts without asking', () => {
 
     await submitTwoLineEntry(form, entry);
 
-    await expectPostedWithoutQuestion(page, 3);
+    await expectPostedWithoutQuestion(page, entry, 2);
   });
 
   test('when the last Entry was deleted', async ({ page }) => {
     const entry = anEntry();
     const form = await openBooks(page, [anEntry(), entry]);
     await deleteListed(listedEntry(page, entry.memo));
-    await expectEntryCount(page, 1);
+    await expectListedTimes(page, entry, 0);
 
     await submitTwoLineEntry(form, entry);
 
-    await expectPostedWithoutQuestion(page, 2);
+    await expectPostedWithoutQuestion(page, entry, 1);
   });
 
   test('when the same Entry is another User\'s latest', async ({ page, browser }) => {
@@ -326,7 +339,7 @@ test.describe('posts without asking', () => {
 
     await submitTwoLineEntry(form, entry);
 
-    await expectPostedWithoutQuestion(page, 1);
+    await expectPostedWithoutQuestion(page, entry, 1);
   });
 });
 
@@ -338,7 +351,7 @@ test('shows the usual refusal and no question for an invalid Entry', async ({ pa
 
   await expect(form.getByRole('alert')).toContainText(UNBALANCED);
   await expect(repeatedEntryDialog(page)).toHaveCount(0);
-  await expectEntryCount(page, 1);
+  await expectListedTimes(page, entry, 1);
 });
 
 type Closer = {
@@ -374,8 +387,8 @@ test.describe('the question', () => {
       await expectInputKept(form, entry);
       await expect(memoField(form)).toBeFocused();
       await expect(listedEntry(page, entry.memo)).toHaveCount(1);
-      await reload(page);
-      await expectEntryCount(page, 1);
+      await reloadDiscardingInput(page);
+      await expectListedTimes(page, entry, 1);
     });
 
     test(`returns focus to Add entry after ${name} when the form was submitted with it`, async ({ page }) => {
@@ -416,7 +429,7 @@ test.describe('the question', () => {
     for (const button of await buttons.all()) await expect(button).toBeDisabled();
     saving.release();
     await expect(question).toBeHidden();
-    await expectEntryCount(page, 2);
+    await expectListedTimes(page, entry, 2);
   });
 
   test('closes on a failed Add again, shows the usual message in the form and keeps every value', async ({ page }) => {
@@ -431,8 +444,8 @@ test.describe('the question', () => {
     await expect(form.getByRole('alert')).toContainText(UNAVAILABLE);
     await expectInputKept(form, entry);
     failing.release();
-    await reload(page);
-    await expectEntryCount(page, 1);
+    await reloadDiscardingInput(page);
+    await expectListedTimes(page, entry, 1);
   });
 
   test('leaves the form cleared with its day kept after a successful Add again', async ({ page }) => {
@@ -443,13 +456,10 @@ test.describe('the question', () => {
     await addAgainButton(question).click();
 
     await expect(question).toBeHidden();
-    await expectEntryCount(page, 2);
+    await expectListedTimes(page, entry, 2);
     await expect(form.getByLabel('Date')).toHaveValue(shownDay(DAY));
-    await expect(titleField(form)).toHaveValue('');
-    await expect(memoField(form)).toHaveValue('');
-    await expect(form.getByLabel('Amount')).toHaveValue('');
-    await expect(accountChoice(form, 'Debit', 'Food')).not.toBeChecked();
-    await expect(accountChoice(form, 'Credit', 'Cash')).not.toBeChecked();
+    await expectFormEmpty(form);
+    await expectTwoLineFilled(form, { debit: undefined, credit: undefined, amount: '' });
   });
 });
 
@@ -462,8 +472,7 @@ test.describe('the question at 390px', () => {
 
     await submitTwoLineEntryOnPhone(form, entry);
 
-    const question = repeatedEntryDialog(page);
-    await expect(question).toBeVisible();
+    const question = await expectQuestion(page);
     await expectWithinPhone(page, question);
     await expectWithinPhone(page, cancelButton(question));
     await expectWithinPhone(page, addAgainButton(question));
@@ -556,7 +565,7 @@ for (const language of ['en', 'ko', 'ja'] as const) {
 
     const question = page.getByRole('dialog', { name: wording.question, exact: true });
     await expect(question).toBeVisible();
-    await expect(question).toContainText(wording.message);
+    await expect(question.getByText(wording.message, { exact: true })).toBeVisible();
     await expect(question.getByRole('button', { name: wording.cancel, exact: true })).toBeVisible();
     await expect(question.getByRole('button', { name: wording.addAgain, exact: true })).toBeVisible();
   });

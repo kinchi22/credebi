@@ -85,6 +85,16 @@ export const abortServerActions = (page: Page, path: string): Promise<ServerActi
     await (isReleased() ? route.fallback() : route.abort());
   });
 
+export const loseServerActionReplies = (page: Page, path: string): Promise<ServerActionInterception> =>
+  interceptServerActions(page, path, async (route, _released, isReleased) => {
+    if (isReleased()) {
+      await route.fallback();
+      return;
+    }
+    await route.fetch();
+    await route.abort();
+  });
+
 export const recordServerActionIds = (page: Page): (() => ReadonlySet<string>) => {
   const ids = new Set<string>();
   page.on('request', (request) => {
@@ -178,13 +188,3 @@ export const PRIVACY_URL = /\/privacy$/;
 export const TERMS_PATH = '/terms';
 
 export const TERMS_URL = /\/terms$/;
-
-export const loseServerActionReplies = (page: Page, path: string): Promise<ServerActionInterception> =>
-  interceptServerActions(page, path, async (route, _released, isReleased) => {
-    if (isReleased()) {
-      await route.fallback();
-      return;
-    }
-    await route.fetch();
-    await route.abort();
-  });
