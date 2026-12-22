@@ -1843,6 +1843,18 @@ semibold, over a line in `text-muted` saying that their Entries, Accounts,
 Settings and Connections are deleted and that this cannot be undone; its
 danger button is `Delete everything`. Confirming signs the browser out and
 leaves it on `/`.
+It is also `Add the same entry again?`, opened when `Add entry` in New entry
+is given a Repeated Entry, whose thing is the saved Entry, drawn as
+`Delete entry` draws one, over the message `An identical entry is already
+saved as your most recent entry.`, with `Cancel` and `Add again`. In Korean
+the title is `같은 거래를 다시 추가할까요?`, the message `가장 최근에 저장된 거래와
+내용이 같습니다.` and the buttons `취소` and `다시 추가`; in Japanese
+`同じ仕訳をもう一度追加しますか？`, `直近に保存された仕訳と同じ内容です。`,
+`キャンセル` and `もう一度追加`. It differs from the others in two ways. `Add
+again` is the primary button, not the danger button, since nothing is deleted.
+A failed `Add again` closes the dialog and shows the refusal in the form. Once
+the dialog is closed, focus returns to where it was when the form was
+submitted.
 
 ### Edit entry dialog
 

@@ -101,7 +101,7 @@ function books(entries: EntryRepository = inMemoryRepository()): {
     post: async (auth, memo) => {
       const posted = await postEntry(auth, { ...DRAFT, memo });
       expect(isOk(posted), 'test setup posted an entry that breaks a rule').toBe(true);
-      return isOk(posted) ? posted.value : ({} as Entry);
+      return isOk(posted) ? posted.value.entry : ({} as Entry);
     },
     deleteEntry: createDeleteEntry({ entries, newEntryId, now }),
     memos: async (auth) => {

@@ -47,6 +47,10 @@ export const postEntryInputSchema = z.object({
 
 export type PostEntryInput = z.infer<typeof postEntryInputSchema>;
 
+export const addEntryInputSchema = postEntryInputSchema.extend({
+  confirmedRepeat: z.boolean().default(false),
+});
+
 export const REQUEST_KEY_MAX_LENGTH = 255;
 
 export const requestKeySchema = z.string().min(1).max(REQUEST_KEY_MAX_LENGTH);
@@ -101,6 +105,11 @@ export const postedEntrySchema = z.object({
 });
 
 export type PostedEntry = z.infer<typeof postedEntrySchema>;
+
+export const addedEntrySchema = z.object({
+  outcome: z.enum(['posted', 'repeated']),
+  entry: postedEntrySchema,
+});
 
 export function toPostedEntry(entry: {
   readonly id: EntryId;
@@ -493,6 +502,7 @@ export const ENTRY_FORM_FIELDS = {
   amount: 'amount',
   debitAccount: 'debitAccount',
   creditAccount: 'creditAccount',
+  confirmedRepeat: 'confirmedRepeat',
 } as const;
 
 export type SubmittedFields = {

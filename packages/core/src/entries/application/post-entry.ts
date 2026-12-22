@@ -1,12 +1,14 @@
 import {
   type ConnectionId,
   type DomainError,
+  ok,
   type EntryId,
   type Result,
   type UserId,
 } from '@repo/contracts';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
+import { changesEntry } from '../domain/correction';
 import { makePostedEntry, type Entry, type EntryDraft } from '../domain/entry';
 import { retriedEntry } from '../domain/request-key';
 import { type EntryRepository } from '../ports/entry-repository';
@@ -20,11 +22,23 @@ export type PostEntryDependencies = {
   readonly now: () => Date;
 };
 
+export type Posting = {
+  readonly outcome: 'posted' | 'repeated';
+  readonly entry: Entry;
+};
+
+export type PostOptions =
+  | { readonly requestKey?: string | undefined; readonly unlessRepeated?: never }
+  | { readonly requestKey?: never; readonly unlessRepeated: boolean };
+
 export type PostEntry = (
   auth: AuthContext,
   draft: EntryDraft,
-  requestKey?: string,
-) => Promise<Result<Entry, DomainError>>;
+  options?: PostOptions,
+) => Promise<Result<Posting, DomainError>>;
+
+const posting = (entry: Result<Entry, DomainError>): Result<Posting, DomainError> =>
+  entry.ok ? ok({ outcome: 'posted', entry: entry.value }) : entry;
 
 export function createPostEntry({
   entries,
@@ -78,24 +92,48 @@ export function createPostEntry({
       return recording.ok ? entry : recording;
     });
 
-  return async (auth, draft, requestKey) => {
+  const latestAlike = async (
+    userId: UserId,
+    draft: EntryDraft,
+  ): Promise<Result<Entry | undefined, DomainError>> => {
+    const read = await entries.entryLog(userId, { count: 1 });
+    if (!read.ok) {
+      return read;
+    }
+    const [latest] = read.value.entries;
+    return ok(latest === undefined || changesEntry(draft, latest) ? undefined : latest);
+  };
+
+  return async (auth, draft, options) => {
     const userId = requireUser(auth);
     if (!userId.ok) {
       return userId;
     }
 
+    const requestKey = options?.requestKey;
     if (requestKey !== undefined) {
-      const posting = await postedOnce(auth.connectionId, userId.value, draft, requestKey);
-      return posting.ok || posting.error.code !== 'CONFLICT'
-        ? posting
-        : postedOnce(auth.connectionId, userId.value, draft, requestKey);
+      const first = await postedOnce(auth.connectionId, userId.value, draft, requestKey);
+      return posting(
+        first.ok || first.error.code !== 'CONFLICT'
+          ? first
+          : await postedOnce(auth.connectionId, userId.value, draft, requestKey),
+      );
     }
 
     const entry = await madeEntry(userId.value, draft);
     if (!entry.ok) {
       return entry;
     }
+    if (options?.unlessRepeated === true) {
+      const alike = await latestAlike(userId.value, draft);
+      if (!alike.ok) {
+        return alike;
+      }
+      if (alike.value !== undefined) {
+        return ok({ outcome: 'repeated', entry: alike.value });
+      }
+    }
     const saved = await entries.save(userId.value, entry.value);
-    return saved.ok ? entry : saved;
+    return saved.ok ? posting(entry) : saved;
   };
 }

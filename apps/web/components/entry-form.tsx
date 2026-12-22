@@ -51,6 +51,7 @@ import { NeedsMultiLineMark } from './needs-multi-line-mark';
 import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { RepeatedEntryDialog } from './repeated-entry-dialog';
 import { FormLock, useFormLocked } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
@@ -459,10 +460,22 @@ export function EntryFormShell({
   }, [state]);
 
   const beforeSubmit = useRef<() => void>(null);
+  const submitted = useRef<FormData>(null);
+  const addAgain = (): void => {
+    const fields = new FormData();
+    for (const [name, value] of submitted.current ?? []) {
+      fields.append(name, value);
+    }
+    fields.set(ENTRY_FORM_FIELDS.confirmedRepeat, 'true');
+    startTransition(() => {
+      submitAction(fields);
+    });
+  };
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     beforeSubmit.current?.();
     const fields = new FormData(event.currentTarget);
+    submitted.current = fields;
     const focused = document.activeElement;
     focusedBeforeSaving.current =
       focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : null;
@@ -624,6 +637,18 @@ export function EntryFormShell({
           </FormLock>
         </HeldUntilHydrated>
       </form>
+      {variant.adding ? (
+        <RepeatedEntryDialog
+          answer={state}
+          pending={pending}
+          opener={() =>
+            focusedBeforeSaving.current ??
+            form.current?.querySelector<HTMLButtonElement>('button[type="submit"]') ??
+            null
+          }
+          onAddAgain={addAgain}
+        />
+      ) : null}
     </>
   );
 }

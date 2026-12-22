@@ -17,7 +17,8 @@ import {
   incomeStatementQuerySchema,
   incomeStatementSchema,
   offeredTitleSchema,
-  postEntryInputSchema,
+  addEntryInputSchema,
+  addedEntrySchema,
   postedEntrySchema,
   refusedEntriesSchema,
   toAssetsAndLiabilities,
@@ -137,14 +138,14 @@ export const entriesRouter = router({
   }),
 
   post: sessionProcedure
-    .input(postEntryInputSchema)
-    .output(postedEntrySchema)
-    .mutation(async ({ ctx, input }) => {
-      const result = await ctx.container.postEntry(ctx.auth, input);
+    .input(addEntryInputSchema)
+    .output(addedEntrySchema)
+    .mutation(async ({ ctx, input: { confirmedRepeat, ...draft } }) => {
+      const result = await ctx.container.postEntry(ctx.auth, draft, { unlessRepeated: !confirmedRepeat });
       if (!result.ok) {
         throw toTrpcError(result.error);
       }
-      return toPostedEntry(result.value);
+      return { outcome: result.value.outcome, entry: toPostedEntry(result.value.entry) };
     }),
 
   edit: sessionProcedure

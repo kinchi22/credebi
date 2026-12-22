@@ -128,7 +128,7 @@ async function postBetween(userId: UserId, debit: Account, credit: Account): Pro
     },
   );
   if (!isOk(posted)) throw new Error('the entry was not posted');
-  return posted.value.id;
+  return posted.value.entry.id;
 }
 
 describe('createDeleteAccount against Postgres', () => {

@@ -111,7 +111,7 @@ function useCases(books: InMemoryEntries = inMemoryEntries()): {
     post: async (auth, memo) => {
       const posted = await postEntry(auth, { ...(auth === GRACE ? GRACES_DRAFT : DRAFT), memo });
       expect(isOk(posted), 'test setup posted an entry that breaks a rule').toBe(true);
-      return isOk(posted) ? posted.value : ({} as Entry);
+      return isOk(posted) ? posted.value.entry : ({} as Entry);
     },
     editEntry: createEditEntry({ ...books, accounts, newEntryId, now }),
     deleteEntry: createDeleteEntry({ entries: books.entries, newEntryId, now }),

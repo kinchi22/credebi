@@ -25,7 +25,7 @@ import { type UnitOfWork } from '../ports/unit-of-work';
 import { createDeleteEntry } from './delete-entry';
 import { inMemoryEntries as inMemoryBooks, type InMemoryEntries } from './in-memory-entries';
 import { createSearchEntries, type SearchEntries } from './search-entries';
-import { createPostEntry, type PostEntry } from './post-entry';
+import { createPostEntry, type PostEntry, type Posting } from './post-entry';
 
 function inMemoryEntries(): EntryRepository {
   const stored: { readonly userId: UserId; readonly entry: Entry }[] = [];
@@ -134,11 +134,11 @@ describe('createPostEntry', () => {
 
     expect(isOk(posted)).toBe(true);
     if (!isOk(posted)) return;
-    expect(posted.value.id).toBe(ENTRY_ID);
-    expect(posted.value.createdAt).toEqual(CREATED_AT);
-    expect(posted.value.total).toBe(12500);
-    expect(posted.value.title).toBe('Stationers');
-    expect(posted.value.lines).toEqual([
+    expect(posted.value.entry.id).toBe(ENTRY_ID);
+    expect(posted.value.entry.createdAt).toEqual(CREATED_AT);
+    expect(posted.value.entry.total).toBe(12500);
+    expect(posted.value.entry.title).toBe('Stationers');
+    expect(posted.value.entry.lines).toEqual([
       { account: EXPENSES, accountName: 'Expenses', side: 'debit', amount: 12500 },
       { account: CASH, accountName: 'Cash', side: 'credit', amount: 12500 },
     ]);
@@ -146,7 +146,7 @@ describe('createPostEntry', () => {
     const found = await searchEntries(ADA, NO_CRITERIA);
     expect(isOk(found)).toBe(true);
     if (!isOk(found)) return;
-    expect(found.value).toEqual([posted.value]);
+    expect(found.value).toEqual([posted.value.entry]);
   });
 
   it('refuses an unbalanced entry and stores nothing', async () => {
@@ -199,7 +199,7 @@ describe('createPostEntry', () => {
 
     const posted = await postEntry(ADA, { ...draft(12500, 12500), entryDate: '2026-01-01' });
 
-    expect(isOk(posted) && posted.value.entryDate).toBe('2026-01-01');
+    expect(isOk(posted) && posted.value.entry.entryDate).toBe('2026-01-01');
   });
 
   it('reports a failure to read the chart of accounts as its own result, and stores nothing', async () => {
@@ -228,7 +228,7 @@ describe('createPostEntry', () => {
 
     expect(isOk(posted)).toBe(true);
     if (!isOk(posted)) return;
-    expect(await searchEntries(ADA, NO_CRITERIA)).toEqual(ok([posted.value]));
+    expect(await searchEntries(ADA, NO_CRITERIA)).toEqual(ok([posted.value.entry]));
     expect(await searchEntries(GRACE, NO_CRITERIA)).toEqual(ok([]));
   });
 
@@ -291,10 +291,12 @@ function keyedUseCases(
   };
 }
 
-function posted(result: Result<Entry, DomainError>): Entry {
+function posted(result: Result<Posting, DomainError>): Entry {
   expect(isOk(result), 'test setup posted an entry that breaks a rule').toBe(true);
-  return isOk(result) ? result.value : ({} as Entry);
+  return isOk(result) ? result.value.entry : ({} as Entry);
 }
+
+const newlyPosted = (entry: Entry): Result<Posting, DomainError> => ok({ outcome: 'posted', entry });
 
 const DOWN = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
 
@@ -312,7 +314,7 @@ describe('createPostEntry with a Request key', () => {
   it('posts the Entry and records the key against it, with the Connection that posted it', async () => {
     const { books, postEntry, visible } = keyedUseCases();
 
-    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
 
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys).toEqual([
@@ -323,7 +325,7 @@ describe('createPostEntry with a Request key', () => {
   it('records no Connection for a key sent by a User signed in without one', async () => {
     const { books, postEntry } = keyedUseCases();
 
-    const first = posted(await postEntry(ADA, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA, draft(12500, 12500), { requestKey: KEY }));
 
     expect(books.keys).toEqual([
       { userId: ADA_ID, requestKey: KEY, entryId: first.id, connectionId: undefined },
@@ -332,20 +334,20 @@ describe('createPostEntry with a Request key', () => {
 
   it('answers a repeated post with the Entry the first one posted, and posts nothing more', async () => {
     const { books, postEntry, visible } = keyedUseCases();
-    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
 
-    const again = await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY);
+    const again = await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY });
 
-    expect(again).toEqual(ok(first));
+    expect(again).toEqual(newlyPosted(first));
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys).toHaveLength(1);
   });
 
   it('refuses as a conflict a key already used for other content, and posts nothing more', async () => {
     const { postEntry, visible } = keyedUseCases();
-    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
 
-    const again = await postEntry(ADA_ON_PHONE, draft(9900, 9900), KEY);
+    const again = await postEntry(ADA_ON_PHONE, draft(9900, 9900), { requestKey: KEY });
 
     expect(isErr(again) && again.error.code).toBe('CONFLICT');
     expect(await visible(ADA)).toEqual([first]);
@@ -353,10 +355,10 @@ describe('createPostEntry with a Request key', () => {
 
   it('refuses as a conflict a key whose Entry has since been deleted, and posts nothing', async () => {
     const { postEntry, deleteEntry, visible } = keyedUseCases();
-    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
     expect(await deleteEntry(ADA, first.id)).toEqual(ok(undefined));
 
-    const again = await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY);
+    const again = await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY });
 
     expect(isErr(again) && again.error.code).toBe('CONFLICT');
     expect(await visible(ADA)).toEqual([]);
@@ -364,11 +366,11 @@ describe('createPostEntry with a Request key', () => {
 
   it('posts once for the same key sent through two of the User\'s Connections', async () => {
     const { books, postEntry, visible } = keyedUseCases();
-    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
 
-    const again = await postEntry(ADA_ON_LAPTOP, draft(12500, 12500), KEY);
+    const again = await postEntry(ADA_ON_LAPTOP, draft(12500, 12500), { requestKey: KEY });
 
-    expect(again).toEqual(ok(first));
+    expect(again).toEqual(newlyPosted(first));
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys.map((key) => key.connectionId)).toEqual([PHONE]);
   });
@@ -376,8 +378,8 @@ describe('createPostEntry with a Request key', () => {
   it('posts for each User who sends the same key', async () => {
     const { postEntry, visible } = keyedUseCases();
 
-    const adas = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
-    const graces = posted(await postEntry(GRACE_ON_PHONE, GRACES_DRAFT, KEY));
+    const adas = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
+    const graces = posted(await postEntry(GRACE_ON_PHONE, GRACES_DRAFT, { requestKey: KEY }));
 
     expect(graces.id).not.toBe(adas.id);
     expect(await visible(ADA)).toEqual([adas]);
@@ -387,8 +389,8 @@ describe('createPostEntry with a Request key', () => {
   it('posts two Entries for two alike posts with different keys', async () => {
     const { postEntry, visible } = keyedUseCases();
 
-    posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
-    posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), 'another key'));
+    posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
+    posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: 'another key' }));
 
     expect(await visible(ADA)).toHaveLength(2);
   });
@@ -406,18 +408,18 @@ describe('createPostEntry with a Request key', () => {
   it('refuses a keyed post the Entry rules refuse, recording no key, so the key still posts', async () => {
     const { books, postEntry, visible } = keyedUseCases();
 
-    const refused = await postEntry(ADA_ON_PHONE, draft(12500, 12000), KEY);
+    const refused = await postEntry(ADA_ON_PHONE, draft(12500, 12000), { requestKey: KEY });
 
     expect(isErr(refused) && refused.error.code).toBe('UNBALANCED');
     expect(books.keys).toEqual([]);
-    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
     expect(await visible(ADA)).toEqual([first]);
   });
 
   it('answers the Entry another post recorded the key for while this one was posting, leaving one Entry', async () => {
     const books = inMemoryBooks();
     const { postEntry: postFirst } = keyedUseCases(books);
-    const first = posted(await postFirst(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    const first = posted(await postFirst(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
     let lookups = 0;
     const racing: UnitOfWork = {
       run: (work) =>
@@ -431,9 +433,9 @@ describe('createPostEntry with a Request key', () => {
     };
     const { postEntry, visible } = keyedUseCases(books, racing);
 
-    const again = await postEntry(ADA_ON_LAPTOP, draft(12500, 12500), KEY);
+    const again = await postEntry(ADA_ON_LAPTOP, draft(12500, 12500), { requestKey: KEY });
 
-    expect(again).toEqual(ok(first));
+    expect(again).toEqual(newlyPosted(first));
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys).toHaveLength(1);
   });
@@ -443,7 +445,7 @@ describe('createPostEntry with a Request key', () => {
     const failing = withRequestKeys(books, { record: () => Promise.resolve(err(DOWN)) });
     const { postEntry, visible } = keyedUseCases(books, failing);
 
-    expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY)).toEqual(err(DOWN));
+    expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY })).toEqual(err(DOWN));
     expect(await visible(ADA)).toEqual([]);
   });
 
@@ -452,7 +454,7 @@ describe('createPostEntry with a Request key', () => {
     const failing = withRequestKeys(books, { find: () => Promise.resolve(err(DOWN)) });
     const { postEntry, visible } = keyedUseCases(books, failing);
 
-    expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY)).toEqual(err(DOWN));
+    expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY })).toEqual(err(DOWN));
     expect(await visible(ADA)).toEqual([]);
     expect(books.keys).toEqual([]);
   });
@@ -461,18 +463,106 @@ describe('createPostEntry with a Request key', () => {
     const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
     const books = inMemoryBooks({ find: () => Promise.resolve(err(down)) });
     const { postEntry } = keyedUseCases(books);
-    posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY));
+    posted(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY }));
 
-    expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), KEY)).toEqual(err(down));
+    expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY })).toEqual(err(down));
   });
 
   it('refuses a keyed post for nobody, as unauthenticated, recording nothing', async () => {
     const { books, postEntry } = keyedUseCases();
 
-    const refused = await postEntry(SIGNED_OUT, draft(12500, 12500), KEY);
+    const refused = await postEntry(SIGNED_OUT, draft(12500, 12500), { requestKey: KEY });
 
     expect(isErr(refused) && refused.error.code).toBe('UNAUTHENTICATED');
     expect(books.rows).toEqual([]);
     expect(books.keys).toEqual([]);
+  });
+});
+
+const ASKING = { unlessRepeated: true };
+
+describe('createPostEntry, asked to post unless the Entry is a Repeated Entry', () => {
+  it('posts the first Entry in the books', async () => {
+    const { postEntry, visible } = keyedUseCases();
+
+    const first = await postEntry(ADA, draft(12500, 12500), ASKING);
+
+    expect(await visible(ADA)).toEqual([posted(first)]);
+    expect(isOk(first) && first.value.outcome).toBe('posted');
+  });
+
+  it('does not post a Repeated Entry, and answers the one already saved', async () => {
+    const { postEntry, visible } = keyedUseCases();
+    const saved = posted(await postEntry(ADA, draft(12500, 12500)));
+
+    const again = await postEntry(ADA, { ...draft(12500, 12500), title: 'Stationers', memo: ' Office supplies ' }, ASKING);
+
+    expect(again).toEqual(ok({ outcome: 'repeated', entry: saved }));
+    expect(await visible(ADA)).toEqual([saved]);
+  });
+
+  it('posts an Entry that differs from the latest one', async () => {
+    const { postEntry, visible } = keyedUseCases();
+    posted(await postEntry(ADA, draft(12500, 12500)));
+
+    const next = await postEntry(ADA, draft(9900, 9900), ASKING);
+
+    expect(isOk(next) && next.value.outcome).toBe('posted');
+    expect(await visible(ADA)).toHaveLength(2);
+  });
+
+  it('compares with the latest Entry alone', async () => {
+    const { postEntry, visible } = keyedUseCases();
+    posted(await postEntry(ADA, draft(12500, 12500)));
+    posted(await postEntry(ADA, draft(9900, 9900)));
+
+    const again = await postEntry(ADA, draft(12500, 12500), ASKING);
+
+    expect(isOk(again) && again.value.outcome).toBe('posted');
+    expect(await visible(ADA)).toHaveLength(3);
+  });
+
+  it("never compares with another User's Entry", async () => {
+    const elsewhere = keyedUseCases();
+    const alike = posted(await elsewhere.postEntry(ADA, draft(12500, 12500)));
+    const { books, postEntry } = keyedUseCases();
+    await books.entries.save(GRACE_ID, alike);
+
+    const next = await postEntry(ADA, draft(12500, 12500), ASKING);
+
+    expect(isOk(next) && next.value.outcome).toBe('posted');
+  });
+
+  it('posts a Repeated Entry the User has confirmed', async () => {
+    const { postEntry, visible } = keyedUseCases();
+    posted(await postEntry(ADA, draft(12500, 12500)));
+
+    const again = await postEntry(ADA, draft(12500, 12500), { unlessRepeated: false });
+
+    expect(isOk(again) && again.value.outcome).toBe('posted');
+    expect(await visible(ADA)).toHaveLength(2);
+  });
+
+  it('refuses an invalid Entry before comparing it, so a failed comparison is not what it reports', async () => {
+    const books = inMemoryBooks();
+    const { postEntry } = keyedUseCases({
+      ...books,
+      entries: { ...books.entries, entryLog: () => Promise.resolve(err(DOWN)) },
+    });
+
+    const refused = await postEntry(ADA, draft(12500, 12000), ASKING);
+
+    expect(isErr(refused) && refused.error.code).toBe('UNBALANCED');
+  });
+
+  it('posts nothing when the latest Entry cannot be read', async () => {
+    const books = inMemoryBooks();
+    const { postEntry, visible } = keyedUseCases({
+      ...books,
+      entries: { ...books.entries, entryLog: () => Promise.resolve(err(DOWN)) },
+    });
+
+    expect(await postEntry(ADA, draft(12500, 12500), ASKING)).toEqual(err(DOWN));
+    expect(await visible(ADA)).toEqual([]);
   });
 });

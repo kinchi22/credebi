@@ -23,7 +23,7 @@ import {
   type LogFields,
   type Logger,
 } from '@repo/core';
-import { SEARCH_LIMIT } from '@repo/core/entries';
+import { SEARCH_LIMIT, type Posting } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessTokenVerifier,
@@ -201,7 +201,7 @@ function fakes({
   readonly found?: Result<readonly Entry[], DomainError>;
   readonly assetsAndLiabilities?: Result<AssetsAndLiabilities, DomainError>;
   readonly statement?: Result<IncomeStatement, DomainError>;
-  readonly posting?: Result<Entry, DomainError>;
+  readonly posting?: Result<Posting, DomainError>;
   readonly deletion?: Result<void, DomainError>;
   readonly correction?: Result<Entry, DomainError>;
   readonly resolved?: Result<AccessGrant | undefined, DomainError>;
@@ -257,9 +257,9 @@ function fakes({
       deleted.push({ auth, id });
       return Promise.resolve(deletion);
     },
-    postEntry: (auth, draft, requestKey) => {
-      drafts.push({ auth, draft, requestKey });
-      return Promise.resolve(posting ?? ok(entryOn(drafts.length)));
+    postEntry: (auth, draft, options) => {
+      drafts.push({ auth, draft, requestKey: options?.requestKey });
+      return Promise.resolve(posting ?? ok({ outcome: 'posted', entry: entryOn(drafts.length) }));
     },
   };
 }
