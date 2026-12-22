@@ -24,6 +24,8 @@ import {
   correctEntryInputSchema,
   createEntryInputSchema,
   REQUEST_KEY_MAX_LENGTH,
+  addEntryInputSchema,
+  addedEntrySchema,
   postEntryInputSchema,
   postedEntrySchema,
   searchCriteriaSchema,
@@ -135,6 +137,42 @@ describe('refusedEntriesSchema', () => {
   it('refuses an id that is not an Entry id and a code that is not a domain error code', () => {
     expect(refusedEntriesSchema.safeParse({ refused: [{ id: 'x', code: 'CONFLICT' }] }).success).toBe(false);
     expect(refusedEntriesSchema.safeParse({ refused: [{ id: ENTRY_ID, code: 'NOPE' }] }).success).toBe(false);
+  });
+});
+
+describe('addEntryInputSchema', () => {
+  const input = { entryDate: '2026-09-15', title: 'Stationers', memo: '', lines: [] };
+
+  it('takes an Entry as not confirmed unless it says so', () => {
+    expect(addEntryInputSchema.parse(input)).toEqual({ ...input, confirmedRepeat: false });
+  });
+
+  it('keeps the confirmation of a Repeated Entry', () => {
+    expect(addEntryInputSchema.parse({ ...input, confirmedRepeat: true })).toEqual({
+      ...input,
+      confirmedRepeat: true,
+    });
+  });
+});
+
+describe('addedEntrySchema', () => {
+  const entry = {
+    id: '01920000-0000-7000-8000-000000000001',
+    entryDate: '2026-09-15',
+    title: 'Stationers',
+    memo: '',
+    lines: [],
+    total: 12500,
+    createdAt: '2026-09-15T00:30:00.000Z',
+  };
+
+  it.each(['posted', 'repeated'])('answers an Entry as %s', (outcome) => {
+    expect(addedEntrySchema.parse({ outcome, entry })).toEqual({ outcome, entry });
+  });
+
+  it('refuses an answer with no outcome or no Entry', () => {
+    expect(addedEntrySchema.safeParse({ entry }).success).toBe(false);
+    expect(addedEntrySchema.safeParse({ outcome: 'posted' }).success).toBe(false);
   });
 });
 

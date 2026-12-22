@@ -4,12 +4,12 @@ import { useTranslations } from 'next-intl';
 import { type DomainErrorCode, type PostedEntry } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useImperativeHandle, useState, useTransition, type ReactNode, type Ref } from 'react';
-import { formatAmount } from './amount';
 import {
   BUTTON,
   CONFIRMATION_PANEL,
   DANGER_BUTTON,
 } from './control-classes';
+import { EntrySummary } from './entry-summary';
 import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
 import { PendingDialog } from './pending-dialog';
 import { DANGER_TEXT } from './text-classes';
@@ -64,22 +64,7 @@ export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode
           <h2 id={titleId} className={typeClasses.h2}>
             {t('deleteEntry.title')}
           </h2>
-          <p className={`flex items-baseline gap-x-3 border-y border-border py-2 ${typeClasses['body-sm']}`}>
-            <time dateTime={entry.entryDate} className={`${typeClasses.date} shrink-0 text-text-muted`}>
-              {entry.entryDate}
-            </time>{' '}
-            <span className="flex min-w-0 grow flex-wrap items-baseline gap-x-2">
-              {entry.title === '' ? null : (
-                <>
-                  <span className="font-semibold wrap-anywhere">{entry.title}</span>{' '}
-                </>
-              )}
-              <span className="min-w-0 wrap-anywhere text-text-muted">{entry.memo}</span>
-            </span>{' '}
-            <span className={`shrink-0 ${typeClasses.figure} font-medium`}>
-              {formatAmount(entry.total)}
-            </span>
-          </p>
+          <EntrySummary entry={entry} />
           {refusal === undefined ? null : (
             <p role="alert" className={DANGER_TEXT}>
               {t(`deleteEntry.refusals.${refusal}`)}

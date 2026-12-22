@@ -75,7 +75,7 @@ export { checkReversible, isReversal, makeReversal } from './domain/reversal';
 export type { Reversal } from './domain/reversal';
 
 export { createPostEntry } from './application/post-entry';
-export type { PostEntry, PostEntryDependencies } from './application/post-entry';
+export type { PostEntry, PostEntryDependencies, PostAnswer, PostOptions } from './application/post-entry';
 
 export { createDeleteEntry } from './application/delete-entry';
 export type { DeleteEntry, DeleteEntryDependencies } from './application/delete-entry';

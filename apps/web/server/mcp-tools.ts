@@ -264,7 +264,7 @@ const MCP_TOOLS: readonly McpTool[] = [
       openWorldHint: false,
     },
     handle: async (auth, { postEntry }, { requestKey, ...draft }) =>
-      toolResult(await postEntry(auth, draft, requestKey), toPostedEntry),
+      toolResult(await postEntry(auth, draft, { requestKey }), ({ entry }) => toPostedEntry(entry)),
   }),
   tool({
     name: 'correct_entry',

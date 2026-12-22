@@ -7,15 +7,17 @@ import { type ModalDialog } from './use-modal-dialog';
 export type PendingDialogProps = {
   readonly dialog: ModalDialog;
   readonly titleId: string;
+  readonly descriptionId?: string;
   readonly pending: boolean;
   readonly children: ReactNode;
 };
 
-export function PendingDialog({ dialog, titleId, pending, children }: PendingDialogProps): ReactNode {
+export function PendingDialog({ dialog, titleId, descriptionId, pending, children }: PendingDialogProps): ReactNode {
   return (
     <dialog
       {...dialog.dialogProps}
       aria-labelledby={titleId}
+      aria-describedby={descriptionId}
       onCancel={(event) => {
         if (pending) {
           event.preventDefault();

@@ -577,6 +577,12 @@ export const ko = {
     titleTooLong: '거래를 추가하지 못했습니다. 내용은 40자 이내여야 합니다.',
     memoTooLong: '거래를 추가하지 못했습니다. 메모는 200자 이내여야 합니다.',
   },
+  repeatedEntry: {
+    title: '같은 거래를 다시 추가할까요?',
+    message: '가장 최근에 저장된 거래와 내용이 같습니다.',
+    cancel: '취소',
+    confirm: '다시 추가',
+  },
   twoLineForm: {
     debitAccount: '차변 계정',
     creditAccount: '대변 계정',

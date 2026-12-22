@@ -98,7 +98,7 @@ function books(wrap: (entries: EntryRepository) => EntryRepository = (entries) =
     post: async (auth, memo) => {
       const posted = await postEntry(auth, { ...DRAFT, memo });
       expect(isOk(posted), 'test setup posted an entry that breaks a rule').toBe(true);
-      return isOk(posted) ? posted.value : ({} as Entry);
+      return isOk(posted) ? posted.value.entry : ({} as Entry);
     },
     deleteEntries: createDeleteEntries({ unitOfWork, newEntryId, now }),
     deleteEntry: createDeleteEntry({ entries, newEntryId, now }),

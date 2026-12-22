@@ -562,6 +562,12 @@ export const en = {
     titleTooLong: 'The entry was not added. The Description can be at most 40 characters.',
     memoTooLong: 'The entry was not added. The Memo can be at most 200 characters.',
   },
+  repeatedEntry: {
+    title: 'Add the same entry again?',
+    message: 'An identical entry is already saved as your most recent entry.',
+    cancel: 'Cancel',
+    confirm: 'Add again',
+  },
   twoLineForm: {
     debitAccount: 'Debit account',
     creditAccount: 'Credit account',
