@@ -25,7 +25,8 @@ import {
 import { isZeroMoney, moneyToMinorUnits } from '@repo/core/money';
 import { CloseIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useState, type ReactNode } from 'react';
+import { useImperativeHandle, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { AccountPicker, AddAccountButton, useAccountSheet } from './account-picker';
 import { formatAmount } from './amount';
 import { BARE_ICON_BUTTON, BUTTON } from './control-classes';
@@ -151,6 +152,7 @@ type LineFieldsProps = {
   readonly accountType: AccountType | undefined;
   readonly active: boolean;
   readonly amountOptional: boolean;
+  readonly amountFillable: boolean;
   readonly onAmountChange: (amount: string) => void;
   readonly onRemove: () => void;
 };
@@ -161,6 +163,7 @@ function LineFields({
   accountType,
   active,
   amountOptional,
+  amountFillable,
   onAmountChange,
   onRemove,
 }: LineFieldsProps): ReactNode {
@@ -203,6 +206,7 @@ function LineFields({
             label={t('multiLineForm.amount')}
             value={line.amount}
             optional={amountOptional}
+            fillable={amountFillable}
             onAmountChange={onAmountChange}
           />
         </div>
@@ -252,6 +256,7 @@ function MultiLineFields({
   heading,
   refusal,
   submitButton,
+  beforeSubmit,
   amountsOptional,
   keptAccounts,
 }: MultiLineFieldsProps): ReactNode {
@@ -303,6 +308,12 @@ function MultiLineFields({
     changeAmount(line.side, line.account, String(moneyToMinorUnits(amount)));
   };
   const fill = differenceFill(lines.counted);
+  const fillOnSubmit = amountsOptional ? undefined : fill;
+  useImperativeHandle(beforeSubmit, () => () => {
+    if (fillOnSubmit !== undefined) {
+      flushSync(fillFrom(fillOnSubmit));
+    }
+  });
   const isActive = (line: ChosenLine): boolean => !lines.notActive.includes(line);
 
   return (
@@ -326,6 +337,7 @@ function MultiLineFields({
                       accountType={accountTypes.get(line.account)}
                       active={isActive(line)}
                       amountOptional={amountsOptional}
+                      amountFillable={line === fillOnSubmit?.line}
                       onAmountChange={(amount) => {
                         changeAmount(line.side, line.account, amount);
                       }}
