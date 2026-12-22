@@ -125,7 +125,7 @@ export function EntrySearchPages({
             controls={controls}
             footer={footer}
             deleteEntries={deleteEntries}
-            emptyState={<p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>}
+            emptyText={t('entrySearch.nothingMatched')}
           />
         </ResultsRegion>
       )}
