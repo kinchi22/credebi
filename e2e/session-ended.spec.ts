@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signOutIn } from './language';
 import { busySections } from './section-states';
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_WITHOUT_QUERY,
   CONTACT_PATH,
   CONTACT_URL,
+  ENTRIES_PATH,
   ENTRIES_URL,
   ENTRY_SEARCH_PATH,
   ENTRY_SEARCH_WITHOUT_QUERY,
@@ -12,14 +14,13 @@ import {
   INCOME_STATEMENT_WITHOUT_QUERY,
   SETTINGS_PATH,
   SETTINGS_URL,
-  SIGN_IN_URL,
+  SIGN_IN_PATH,
   TREND_PATH,
   TREND_WITHOUT_QUERY,
+  withQuery,
 } from './routes';
 import { freshIdentifier, signIn, submitTestSignIn } from './session';
 import { linkTo, sidebar } from './sidebar';
-
-const ENTRIES_PATH = '/entries';
 
 const LINKS = [
   { name: 'Entries', from: SETTINGS_PATH, path: ENTRIES_PATH, url: ENTRIES_URL },
@@ -44,9 +45,8 @@ async function openSettled(page: Page, path: string): Promise<void> {
 
 async function signOutInAnotherTab(page: Page): Promise<void> {
   const other = await page.context().newPage();
-  await other.goto(SETTINGS_PATH);
-  await sidebar(other).getByRole('button', { name: 'Sign out' }).click();
-  await expect(other).not.toHaveURL(SETTINGS_URL);
+  await other.goto(ENTRIES_PATH);
+  await signOutIn(other, 'en');
   await other.close();
 }
 
@@ -68,7 +68,7 @@ for (const link of LINKS) {
 
     await linkTo(sidebar(page), link.path).click();
 
-    await expect(page).toHaveURL(SIGN_IN_URL);
+    await expect(page).toHaveURL(withQuery(SIGN_IN_PATH, { returnTo: link.path }));
     await expect(page.getByRole('form', { name: 'Test sign-in' })).toBeVisible();
     expect(documentLoads, 'following the link loads no document').toEqual([]);
 
