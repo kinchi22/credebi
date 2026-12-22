@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { bottom, boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
-import { amountShown, DAY, deleteListed, entryMenuButton, listedHeading, type MultiLineEntry } from './entries';
+import { amountShown, DAY, deleteListed, entryMenuButton, listedHeading, type Heading, type MultiLineEntry } from './entries';
 import {
   amountIn,
   chevron,
@@ -16,7 +16,7 @@ import {
   tapEmptySpace,
 } from './entry-density';
 import { resultFor, results, search } from './entry-search';
-import { ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
+import { COLD_VISIT_TODAY, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, SURFACES, type Surface } from './entry-surfaces';
 import { showStatement, statementTable } from './income-statement';
 import { amountCell } from './report-tables';
 import {
@@ -522,6 +522,46 @@ for (const surface of SURFACES) {
     });
   });
 }
+
+test.describe('selecting Entries in Entry search with no query', () => {
+  test('drops the Entries deleted in a second page from the list after a refused delete, selected or not, and keeps the other selected Entries selected with the refusal announced', async ({ page }) => {
+    test.slow();
+    const run = randomUUID();
+    const inRange = (label: string): Heading => ({ ...headingOf(run, label), day: COLD_VISIT_TODAY });
+    const refused = inRange('Refused');
+    const selected = [inRange('First'), inRange('Second')];
+    const unselectedGone = inRange('Unselected gone');
+    const kept = inRange('Kept');
+    await openWith(
+      page,
+      ENTRY_SEARCH_COLD_VISIT,
+      [refused, unselectedGone, ...selected, kept].map((heading) => twoLineOf(heading, 'Food', 'Cash', '1000')),
+    );
+    for (const heading of [refused, ...selected]) {
+      await entryMemo(ENTRY_SEARCH_COLD_VISIT.entry(page, heading), heading).click();
+    }
+    await expect(countShown(page, 3)).toBeVisible();
+    await expect(ENTRY_SEARCH_COLD_VISIT.entry(page, unselectedGone)).toBeVisible();
+
+    const other = await page.context().newPage();
+    await other.goto('/entries');
+    for (const heading of [refused, unselectedGone]) {
+      await deleteListed(listedHeading(other, heading));
+      await expect(listedHeading(other, heading)).toHaveCount(0);
+    }
+    await other.close();
+
+    await confirmBulkDelete(page, 3);
+
+    await expect(ENTRY_SEARCH_COLD_VISIT.entry(page, refused)).toHaveCount(0);
+    await expect(ENTRY_SEARCH_COLD_VISIT.entry(page, unselectedGone)).toHaveCount(0);
+    for (const heading of [...selected, kept]) {
+      await expect(ENTRY_SEARCH_COLD_VISIT.entry(page, heading)).toHaveCount(1);
+    }
+    await expectSelection(page, selected, [kept]);
+    await expect(announced(page, COLD_VISIT_TODAY).filter({ hasText: refused.title ?? '' })).not.toHaveCount(0);
+  });
+});
 
 test.describe('selecting Entries in Entry search', () => {
   test('keeps the selection when another Search page loads, and clears it when the Search criteria change', async ({ page }) => {

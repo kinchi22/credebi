@@ -69,16 +69,21 @@ export const ENTRY_SEARCH: Surface = {
   pageSize: SEARCH_PAGE_SIZE,
 };
 
-const COLD_VISIT_TODAY = '2026-01-15';
+export const COLD_VISIT_TODAY = '2026-01-15';
+
+const openColdVisit = async (page: Page): Promise<void> => {
+  await fixToday(page, COLD_VISIT_TODAY);
+  await page.goto(ENTRY_SEARCH_PATH);
+  await expect(shownResults(page).first()).toBeVisible();
+};
 
 export const ENTRY_SEARCH_COLD_VISIT: Surface = {
   ...ENTRY_SEARCH,
   name: 'Entry search with no query',
+  open: openColdVisit,
   openBulk: async (page, count) => {
     await seedSearch(page, count);
-    await fixToday(page, COLD_VISIT_TODAY);
-    await page.goto(ENTRY_SEARCH_PATH);
-    await expect(shownResults(page).first()).toBeVisible();
+    await openColdVisit(page);
   },
 };
 
