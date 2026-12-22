@@ -97,7 +97,7 @@ function TemplateList({
     <>
       {grip}
       <span className="flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2">
-        <span id={titleIdOf(template)} className="min-w-0 grow basis-28 text-text wrap-anywhere">
+        <span id={titleIdOf(template)} className="min-w-0 grow basis-12 text-text wrap-anywhere">
           {template.title}
         </span>
         <TemplateAmount template={template} />
@@ -176,7 +176,7 @@ function TemplateList({
                 }}
                 className={TEMPLATE_ROW}
               >
-                <span className="min-w-0 grow basis-28 wrap-anywhere">{template.title}</span>
+                <span className="min-w-0 grow basis-12 wrap-anywhere">{template.title}</span>
                 <TemplateAmount template={template} />
               </button>
             </li>

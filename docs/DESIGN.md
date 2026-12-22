@@ -1053,8 +1053,12 @@ Shift+Tab stay inside it. Focus starts on `Manage`.
 Each row is a Title in `body-dense`, `text`, and at the end of the same line its
 amount in `figure`, formatted as the app's other amounts are, with no Account or
 warning, in the User's order, a long Title wrapping beside an amount that never
-leaves the row. When the Title would be left under 7rem, the amount drops to a line of its own,
-right-aligned, so a large amount never crushes the Title. The amount is the total of one Side when every line gives one; for
+leaves the row. The amount stays on the Title's first line, beside a Title of any length,
+whatever its width: every amount up to 999,999,999 does, managed or not, in the 320px popover
+with a 15px scrollbar and in the sheet at 390px and at 320px. Only when the room beside the
+amount would leave the Title under 3rem (48px) does the amount drop to a line of its own,
+right-aligned, as a managing row does for the largest amount, so a large amount never crushes
+the Title. The amount is the total of one Side when every line gives one; for
 a template of one debit and one credit line, the amount either line gives, the one
 Two-line mode fills. Any other template with a blank amount, and one with no amount
 at all, shows `—`, the em dash a share with no value shows, in every Language. The
