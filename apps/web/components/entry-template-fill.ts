@@ -7,6 +7,7 @@ import {
   type EntryTemplateOutput,
 } from '@repo/contracts';
 import { draftLinesInOrder } from '@repo/core/entries';
+import { amountEitherLineGives } from './entry-template-amount';
 import { hasOneLinePerSide } from './entry-lines';
 import { type PrefilledLine } from './title-prefill';
 
@@ -36,7 +37,7 @@ export function fillFromTemplate(
   const names = new Map<AccountId | null, string>(
     accountsIn(chart).map((account) => [account.id, account.name]),
   );
-  const shared = twoLine ? amountText(template.lines.find((line) => line.amount !== null)?.amount) : '';
+  const shared = twoLine ? amountText(amountEitherLineGives(template)) : '';
   const lines = draftLinesInOrder(template.lines).flatMap(({ side, account, amount }) => {
     const accountName = names.get(account);
     return account === null || accountName === undefined

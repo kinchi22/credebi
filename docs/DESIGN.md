@@ -1050,8 +1050,19 @@ entries` and a close icon, with the page above it in view. Escape, a click or ta
 outside, or the close icon closes it, and focus returns to the button. Tab and
 Shift+Tab stay inside it. Focus starts on `Manage`.
 
-Each row is a Title alone in `body-dense`, `text`, with no Account, amount or
-warning, in the User's order, a long Title wrapping. The list scrolls past 320px,
+Each row is a Title in `body-dense`, `text`, and at the end of the same line its
+amount in `figure`, formatted as the app's other amounts are, with no Account or
+warning, in the User's order, a long Title wrapping beside an amount that never
+leaves the row. The amount stays on the Title's first line, beside a Title of any length,
+whatever its width: every amount up to 999,999,999 does, managed or not, in the 320px popover
+with a 15px scrollbar and in the sheet at 390px and at 320px. Only when the room beside the
+amount would leave the Title under 3rem (48px) does the amount drop to a line of its own,
+right-aligned, as a managing row does for the largest amount, so a large amount never crushes
+the Title. The amount is the total of one Side when every line gives one; for
+a template of one debit and one credit line, the amount either line gives, the one
+Two-line mode fills. Any other template with a blank amount, and one with no amount
+at all, shows `—`, the em dash a share with no value shows, in every Language. The
+amount shows managed or not, on the Title's first line; while managing it stands before `Edit` and `Delete`. The list scrolls past 320px,
 or past 45% of the viewport's height in the sheet. With no template the list says
 what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
 `Add` and `Save as frequent entry`.
@@ -1089,7 +1100,7 @@ A rule in `border` sets the foot apart. `Manage` stands at its right as a second
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.
 
-While managing, each row holds its Title as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
+While managing, each row holds its Title and amount as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
 the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
 named `Edit` or `Delete`, each described to assistive technology by the row's Title,
 which shows nothing more on screen. A row does not fill the form while managing, and shows no
