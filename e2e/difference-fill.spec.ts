@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   accountChoices,
-  accountTick,
   addLine,
+  addLines,
   amountShown,
   DAY,
   fillHeading,
@@ -17,7 +17,7 @@ import {
   openMultiLineForm,
   saveEdit,
   submit,
-  type Line,
+  tickEmpty,
   type LineAccount,
   type Side,
 } from './entries';
@@ -25,17 +25,6 @@ import { addOldWallet, BOOKS_OPEN, OLD_WALLET, WALLET_ENDED, WALLET_IN_USE } fro
 import { CATALOGUE, expectSettingsPageIn, languageChoice, type Language } from './language';
 import { fillButton, LARGEST_AMOUNT } from './difference-fill';
 import { signIn } from './session';
-
-async function addLines(form: Locator, lines: readonly Line[]): Promise<void> {
-  for (const line of lines) {
-    await addLine(form, line);
-  }
-}
-
-async function tickEmpty(form: Locator, side: Side, account: LineAccount): Promise<void> {
-  await accountTick(form, side, account).check();
-  await expect(lineAmount(form, side, account)).toHaveValue('');
-}
 
 async function expectFillDisabled(form: Locator): Promise<void> {
   await expect(fillButton(form)).toBeVisible();

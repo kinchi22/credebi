@@ -440,6 +440,17 @@ export async function addLine(form: Locator, line: Line): Promise<void> {
   await lineAmount(form, line.side, line.account).fill(line.amount);
 }
 
+export async function addLines(form: Locator, lines: readonly Line[]): Promise<void> {
+  for (const line of lines) {
+    await addLine(form, line);
+  }
+}
+
+export async function tickEmpty(form: Locator, side: Side, account: LineAccount): Promise<void> {
+  await accountTick(form, side, account).check();
+  await expect(lineAmount(form, side, account)).toHaveValue('');
+}
+
 async function submitLines(
   form: Locator,
   entry: MultiLineEntry,

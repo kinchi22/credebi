@@ -27,6 +27,7 @@ import {
   useState,
   type MouseEvent,
   type ReactNode,
+  type Ref,
   type SubmitEvent,
 } from 'react';
 import { answerOf, type EntryFormAction, type EntryFormState } from './entry-form-answer';
@@ -94,6 +95,7 @@ export type EntryFormParts = {
   readonly heading: (title: TitleChoice) => ReactNode;
   readonly refusal: ReactNode;
   readonly submitButton: SubmitButton;
+  readonly beforeSubmit: Ref<() => void>;
   readonly amountsOptional: boolean;
   readonly keptAccounts: readonly AccountId[];
 };
@@ -290,6 +292,7 @@ type AmountInputProps = {
   readonly label: string;
   readonly value: string;
   readonly optional?: boolean;
+  readonly fillable?: boolean;
   readonly onAmountChange?: (amount: string) => void;
 };
 
@@ -298,6 +301,7 @@ export function AmountInput({
   label,
   value,
   optional = false,
+  fillable = false,
   onAmountChange,
 }: AmountInputProps): ReactNode {
   const locked = useFormLocked();
@@ -316,8 +320,8 @@ export function AmountInput({
       }
       type="text"
       inputMode="numeric"
-      pattern="[0-9]+"
-      required={!optional}
+      pattern={fillable ? undefined : '[0-9]+'}
+      required={!optional && !fillable}
       disabled={locked}
       className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
     />
@@ -454,8 +458,10 @@ export function EntryFormShell({
     }
   }, [state]);
 
+  const beforeSubmit = useRef<() => void>(null);
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    beforeSubmit.current?.();
     const fields = new FormData(event.currentTarget);
     const focused = document.activeElement;
     focusedBeforeSaving.current =
@@ -610,6 +616,7 @@ export function EntryFormShell({
                 heading,
                 refusal,
                 submitButton,
+                beforeSubmit,
                 amountsOptional: variant.amountsOptional,
                 keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
               })}
