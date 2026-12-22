@@ -68,6 +68,7 @@ export type EntrySearchPagesProps = {
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly missedRefreshes?: number | undefined;
 };
 
 const cursorOf = (entry: LoggedEntry): SearchCursorInput => ({
@@ -91,6 +92,7 @@ export function EntrySearchPages({
   controls,
   paging,
   deleteEntries,
+  missedRefreshes,
 }: EntrySearchPagesProps): ReactNode {
   const t = useTranslations();
   const { loadMore, reread } = paging;
@@ -107,6 +109,7 @@ export function EntrySearchPages({
       entries={entries}
       end={end}
       matchCount={matchCount}
+      missedRefreshes={missedRefreshes}
       cursorOf={cursorOf}
       loadMore={loadNext}
       reread={rereadThrough}

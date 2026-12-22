@@ -28,9 +28,10 @@ export type EntrySearchOutcomeProps = {
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly missedRefreshes?: number;
 };
 
-export function EntrySearchOutcome({ answer, controls, paging, deleteEntries }: EntrySearchOutcomeProps): ReactNode {
+export function EntrySearchOutcome({ answer, controls, paging, deleteEntries, missedRefreshes }: EntrySearchOutcomeProps): ReactNode {
   const t = useTranslations();
   return answer.outcome === 'refused' ? (
     <p role="alert" className={DANGER_TEXT}>
@@ -41,6 +42,7 @@ export function EntrySearchOutcome({ answer, controls, paging, deleteEntries }: 
       entries={answer.entries}
       end={answer.end}
       matchCount={answer.matchCount}
+      missedRefreshes={missedRefreshes}
       criteria={answer.criteria}
       controls={controls}
       paging={paging}
