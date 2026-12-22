@@ -1,50 +1,12 @@
 import { useTranslations } from 'next-intl';
-import { type PagedListEnd, type LoggedEntry, type SearchCriteriaInput } from '@repo/contracts';
 import { type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
-import { EntrySearchPages, ResultsRegion, type SearchPaging } from './entry-search-pages';
+import { EntrySearchPages, type SearchPaging } from './entry-search-pages';
 import { SkeletonLine, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, MUTED_TEXT, RESULTS_FRAME } from './text-classes';
-
-export type EntrySearchResultsProps = {
-  readonly entries: readonly LoggedEntry[];
-  readonly end: PagedListEnd;
-  readonly matchCount?: number | undefined;
-  readonly criteria: SearchCriteriaInput;
-  readonly controls: EntryControls;
-  readonly paging: SearchPaging;
-  readonly deleteEntries: DeleteEntriesAction;
-};
-
-export function EntrySearchResults({
-  entries,
-  end,
-  matchCount,
-  criteria,
-  controls,
-  paging,
-  deleteEntries,
-}: EntrySearchResultsProps): ReactNode {
-  const t = useTranslations();
-  return entries.length === 0 ? (
-    <ResultsRegion matchCount={matchCount}>
-      <p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>
-    </ResultsRegion>
-  ) : (
-    <EntrySearchPages
-      entries={entries}
-      end={end}
-      matchCount={matchCount}
-      criteria={criteria}
-      controls={controls}
-      paging={paging}
-      deleteEntries={deleteEntries}
-    />
-  );
-}
+import { DANGER_TEXT, RESULTS_FRAME } from './text-classes';
 
 export function EntrySearchSkeleton(): ReactNode {
   const t = useTranslations();
@@ -75,7 +37,7 @@ export function EntrySearchOutcome({ answer, controls, paging, deleteEntries }: 
       {t('entrySearch.refused')}
     </p>
   ) : (
-    <EntrySearchResults
+    <EntrySearchPages
       entries={answer.entries}
       end={answer.end}
       matchCount={answer.matchCount}

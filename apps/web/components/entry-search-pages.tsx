@@ -16,12 +16,12 @@ import { PagedList, type PagedLoad } from './paged-list';
 import { MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 import { SelectableEntryList } from './selectable-entry-list';
 
-export type ResultsRegionProps = {
+type ResultsRegionProps = {
   readonly matchCount: number | undefined;
   readonly children: ReactNode;
 };
 
-export function ResultsRegion({ matchCount, children }: ResultsRegionProps): ReactNode {
+function ResultsRegion({ matchCount, children }: ResultsRegionProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
 
@@ -125,6 +125,7 @@ export function EntrySearchPages({
             controls={controls}
             footer={footer}
             deleteEntries={deleteEntries}
+            emptyState={<p className={MUTED_TEXT}>{t('entrySearch.nothingMatched')}</p>}
           />
         </ResultsRegion>
       )}
