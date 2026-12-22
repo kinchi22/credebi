@@ -69,8 +69,22 @@ export const titlesShown = (list: Locator): Locator => list.getByRole('listitem'
 export const templateRow = (list: Locator, title: string): Locator =>
   titlesShown(list).filter({ hasText: title });
 
-export async function expectRowAmount(list: Locator, title: string, amount: RegExp | typeof NO_AMOUNT): Promise<void> {
-  await expect(templateRow(list, title)).toContainText(amount);
+export async function amountTextOf(list: Locator, title: string): Promise<string> {
+  const text = (await templateRow(list, title).textContent()) ?? '';
+  return text.replace(title, '');
+}
+
+export async function expectRowAmount(list: Locator, title: string, amount: RegExp): Promise<void> {
+  await expect.poll(() => amountTextOf(list, title)).toMatch(amount);
+}
+
+export async function expectRowWithoutAmount(list: Locator, title: string): Promise<void> {
+  await expect.poll(() => amountTextOf(list, title)).toMatch(new RegExp(`^[^\\d]*${NO_AMOUNT}[^\\d]*$`));
+}
+
+export async function expectRowLacksAmount(list: Locator, title: string, amount: RegExp): Promise<void> {
+  await expect(templateRow(list, title)).toBeVisible();
+  await expect.poll(() => amountTextOf(list, title)).not.toMatch(amount);
 }
 
 export const manageButton = (list: Locator): Locator =>
@@ -173,6 +187,7 @@ export async function saveTemplates(
 }
 
 export async function expectListedInOrder(list: Locator, titles: readonly string[]): Promise<void> {
+  await expect(titlesShown(list)).toHaveCount(titles.length);
   await expect(titlesShown(list)).toContainText([...titles]);
 }
 

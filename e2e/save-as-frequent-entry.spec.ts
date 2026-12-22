@@ -25,7 +25,7 @@ import {
   SAVE_AS_FREQUENT_ENTRY,
   savedAnnouncement,
   saveTemplates,
-  titlesShown,
+  expectListedInOrder,
   twoLineTemplate,
   uniqueTitle,
   expectTwoLineFilled,
@@ -67,7 +67,7 @@ for (const surface of SURFACES) {
       await expect(savedAnnouncement(page)).toHaveCount(1);
       await page.goto('/entries');
       const list = await openList(page);
-      await expect(titlesShown(list)).toContainText([renamed]);
+      await expectListedInOrder(list, [renamed]);
     });
 
     test('asks for a Title when the Entry has none, and saves once one is typed', async ({ page }) => {
@@ -90,7 +90,7 @@ for (const surface of SURFACES) {
       await expect(dialog).toBeHidden();
       await expect(savedAnnouncement(page)).toHaveCount(1);
       await page.goto('/entries');
-      await expect(titlesShown(await openList(page))).toContainText([title]);
+      await expectListedInOrder(await openList(page), [title]);
     });
   });
 }

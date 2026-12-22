@@ -3,6 +3,7 @@ import { BOOKS_OPEN } from './accounts';
 import { openEntryForm } from './entries';
 import { documentLanguage, chooseLanguageAtSettings, type Language } from './language';
 import {
+  expectListedInOrder,
   frequentButton,
   frequentList,
   openList,
@@ -60,7 +61,7 @@ test('shows a User only their own templates, and lets another User save the same
     await signIn(first, { accountsStartOn: BOOKS_OPEN });
     await openEntryForm(first, 'Two-line mode');
     await saveTemplates(first, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-    await expect(titlesShown(await openList(first))).toContainText([title]);
+    await expectListedInOrder(await openList(first), [title]);
 
     await signIn(second, { accountsStartOn: BOOKS_OPEN });
     await second.goto('/entries');
@@ -69,9 +70,9 @@ test('shows a User only their own templates, and lets another User save the same
     await openEntryForm(second, 'Two-line mode');
     await saveTemplates(second, 'Two-line mode', [twoLineTemplate(title, '', 'Transportation', 'Cash', '2000')]);
 
-    await expect(titlesShown(await openList(second))).toContainText([title]);
+    await expectListedInOrder(await openList(second), [title]);
     await first.reload();
-    await expect(titlesShown(await openList(first))).toContainText([title]);
+    await expectListedInOrder(await openList(first), [title]);
   } finally {
     await first.context().close();
     await second.context().close();
