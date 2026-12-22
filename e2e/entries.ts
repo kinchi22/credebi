@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
 import { expectFormTakesInput } from './loading-indicator';
@@ -84,6 +85,10 @@ export type Line = {
 export type MultiLineEntry = Heading & {
   readonly lines: readonly Line[];
 };
+
+export const memoOf = (label: string): string => `${label} ${randomUUID()}`;
+
+export const dateField = (form: Locator): Locator => form.getByLabel('Date', { exact: true });
 
 export const entryOn = (
   day: string,
@@ -406,11 +411,15 @@ export async function submit(form: Locator, name: 'Add entry' | 'Save' = 'Add en
   await form.getByRole('button', { name, exact: true }).click();
 }
 
-export async function submitTwoLineEntry(form: Locator, entry: TwoLineEntry): Promise<void> {
+export async function fillTwoLineEntry(form: Locator, entry: TwoLineEntry): Promise<void> {
   await fillHeading(form, entry);
   await accountChoice(form, 'Debit', nameOf(entry.debitAccount)).check();
   await accountChoice(form, 'Credit', nameOf(entry.creditAccount)).check();
   await form.getByLabel('Amount').fill(entry.amount);
+}
+
+export async function submitTwoLineEntry(form: Locator, entry: TwoLineEntry): Promise<void> {
+  await fillTwoLineEntry(form, entry);
   await submit(form);
 }
 

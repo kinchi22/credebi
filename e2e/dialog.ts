@@ -19,6 +19,15 @@ export const NEW_GROUP_MESSAGE = 'You have an unsaved group. If you continue, it
 export const CHANGED_GROUP_MESSAGE =
   'Your changes to this group have not been saved. If you continue, they will be lost.';
 
+export async function expectMessageAlone(dialog: Locator, shown: string, others: readonly string[]): Promise<void> {
+  await expect(dialog).toContainText(shown);
+  const text = await dialog.innerText();
+  expect(text.split(shown).length - 1, `"${shown}" is shown once`).toBe(1);
+  for (const other of others) {
+    await expect(dialog).not.toContainText(other);
+  }
+}
+
 export async function closeDialog(dialog: Locator): Promise<void> {
   await button(dialog, 'Close').click();
 }
