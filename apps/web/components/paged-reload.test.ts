@@ -5,8 +5,8 @@ const arrived = { justArrived: true, missedRefreshes: 0 };
 
 describe('a paged list reloading', () => {
   it('rereads through the last Entry it shows', () => {
-    expect(reloadOf(['newest', 'oldest'], arrived)).toEqual({ kind: 'reread', through: 'oldest' });
-    expect(reloadOf(['newest', 'oldest'], { justArrived: false, missedRefreshes: 1 })).toEqual({
+    expect(reloadOf(['newest', 'middle', 'oldest'], arrived)).toEqual({ kind: 'reread', through: 'oldest' });
+    expect(reloadOf(['newest', 'middle', 'oldest'], { justArrived: false, missedRefreshes: 1 })).toEqual({
       kind: 'reread',
       through: 'oldest',
     });
