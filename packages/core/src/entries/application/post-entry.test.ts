@@ -25,7 +25,7 @@ import { type UnitOfWork } from '../ports/unit-of-work';
 import { createDeleteEntry } from './delete-entry';
 import { inMemoryEntries as inMemoryBooks, type InMemoryEntries } from './in-memory-entries';
 import { createSearchEntries, type SearchEntries } from './search-entries';
-import { createPostEntry, type PostEntry, type Posting } from './post-entry';
+import { createPostEntry, type PostEntry, type PostAnswer } from './post-entry';
 
 function inMemoryEntries(): EntryRepository {
   const stored: { readonly userId: UserId; readonly entry: Entry }[] = [];
@@ -291,12 +291,12 @@ function keyedUseCases(
   };
 }
 
-function posted(result: Result<Posting, DomainError>): Entry {
+function posted(result: Result<PostAnswer, DomainError>): Entry {
   expect(isOk(result), 'test setup posted an entry that breaks a rule').toBe(true);
   return isOk(result) ? result.value.entry : ({} as Entry);
 }
 
-const newlyPosted = (entry: Entry): Result<Posting, DomainError> => ok({ outcome: 'posted', entry });
+const answeredAsPosted = (entry: Entry): Result<PostAnswer, DomainError> => ok({ outcome: 'posted', entry });
 
 const DOWN = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
 
@@ -338,7 +338,7 @@ describe('createPostEntry with a Request key', () => {
 
     const again = await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY });
 
-    expect(again).toEqual(newlyPosted(first));
+    expect(again).toEqual(answeredAsPosted(first));
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys).toHaveLength(1);
   });
@@ -370,7 +370,7 @@ describe('createPostEntry with a Request key', () => {
 
     const again = await postEntry(ADA_ON_LAPTOP, draft(12500, 12500), { requestKey: KEY });
 
-    expect(again).toEqual(newlyPosted(first));
+    expect(again).toEqual(answeredAsPosted(first));
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys.map((key) => key.connectionId)).toEqual([PHONE]);
   });
@@ -435,7 +435,7 @@ describe('createPostEntry with a Request key', () => {
 
     const again = await postEntry(ADA_ON_LAPTOP, draft(12500, 12500), { requestKey: KEY });
 
-    expect(again).toEqual(newlyPosted(first));
+    expect(again).toEqual(answeredAsPosted(first));
     expect(await visible(ADA)).toEqual([first]);
     expect(books.keys).toHaveLength(1);
   });
@@ -458,6 +458,27 @@ describe('createPostEntry with a Request key', () => {
     expect(await visible(ADA)).toEqual([]);
     expect(books.keys).toEqual([]);
   });
+
+  it.each(['find', 'record'] as const)(
+    'reports a single failure to %s the key, without trying the post again',
+    async (step) => {
+      const books = inMemoryBooks();
+      let failures = 1;
+      const failingOnce: UnitOfWork = {
+        run: (work) =>
+          books.unitOfWork.run((entries, requestKeys) => {
+            if (failures === 0) return work(entries, requestKeys);
+            failures -= 1;
+            return work(entries, { ...requestKeys, [step]: () => Promise.resolve(err(DOWN)) });
+          }),
+      };
+      const { postEntry, visible } = keyedUseCases(books, failingOnce);
+
+      expect(await postEntry(ADA_ON_PHONE, draft(12500, 12500), { requestKey: KEY })).toEqual(err(DOWN));
+      expect(await visible(ADA)).toEqual([]);
+      expect(books.keys).toEqual([]);
+    },
+  );
 
   it('reports a failure to read the Entry its key posted', async () => {
     const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');

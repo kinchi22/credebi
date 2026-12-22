@@ -23,7 +23,7 @@ import {
   type LogFields,
   type Logger,
 } from '@repo/core';
-import { SEARCH_LIMIT, type Posting } from '@repo/core/entries';
+import { SEARCH_LIMIT, type PostAnswer, type PostOptions } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessTokenVerifier,
@@ -181,7 +181,7 @@ type Fakes = McpDependencies & {
   readonly drafts: {
     readonly auth: AuthContext;
     readonly draft: EntryDraft;
-    readonly requestKey?: string | undefined;
+    readonly options: PostOptions | undefined;
   }[];
   readonly corrected: { readonly auth: AuthContext; readonly id: string; readonly draft: EntryDraft }[];
   readonly deleted: { readonly auth: AuthContext; readonly id: string }[];
@@ -201,14 +201,14 @@ function fakes({
   readonly found?: Result<readonly Entry[], DomainError>;
   readonly assetsAndLiabilities?: Result<AssetsAndLiabilities, DomainError>;
   readonly statement?: Result<IncomeStatement, DomainError>;
-  readonly posting?: Result<Posting, DomainError>;
+  readonly posting?: Result<PostAnswer, DomainError>;
   readonly deletion?: Result<void, DomainError>;
   readonly correction?: Result<Entry, DomainError>;
   readonly resolved?: Result<AccessGrant | undefined, DomainError>;
 } = {}): Fakes {
   const charted: AuthContext[] = [];
   const asked: { auth: AuthContext; query: unknown }[] = [];
-  const drafts: { auth: AuthContext; draft: EntryDraft; requestKey?: string | undefined }[] = [];
+  const drafts: { auth: AuthContext; draft: EntryDraft; options: PostOptions | undefined }[] = [];
   const deleted: { auth: AuthContext; id: string }[] = [];
   const corrected: { auth: AuthContext; id: string; draft: EntryDraft }[] = [];
   const logged: LogFields[] = [];
@@ -258,7 +258,7 @@ function fakes({
       return Promise.resolve(deletion);
     },
     postEntry: (auth, draft, options) => {
-      drafts.push({ auth, draft, requestKey: options?.requestKey });
+      drafts.push({ auth, draft, options });
       return Promise.resolve(posting ?? ok({ outcome: 'posted', entry: entryOn(drafts.length) }));
     },
   };
@@ -760,7 +760,9 @@ describe('serveMcp', () => {
     expect(result['isError']).toBeUndefined();
     expect(result['structuredContent']).toEqual(posted);
     expect(result['content']).toEqual([{ type: 'text', text: JSON.stringify(posted) }]);
-    expect(dependencies.drafts).toEqual([{ auth: { userId: USER_ID, scopes: ['write'] }, draft: COFFEE }]);
+    expect(dependencies.drafts).toStrictEqual([
+      { auth: { userId: USER_ID, scopes: ['write'] }, draft: COFFEE, options: { requestKey: undefined } },
+    ]);
   });
 
   it('posts an Entry with an empty Title and memo when given neither', async () => {
@@ -783,7 +785,7 @@ describe('serveMcp', () => {
       {
         auth: { userId: USER_ID, scopes: ['write'], connectionId: CONNECTION_ID },
         draft: COFFEE,
-        requestKey: 'coffee-1',
+        options: { requestKey: 'coffee-1' },
       },
     ]);
   });

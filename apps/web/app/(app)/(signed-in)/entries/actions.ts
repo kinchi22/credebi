@@ -38,7 +38,7 @@ export async function postEntry(
   try {
     added = await createCaller(await createContext()).entries.post({
       ...input.value,
-      confirmedRepeat: form.has(ENTRY_FORM_FIELDS.confirmedRepeat),
+      confirmedRepeat: form.get(ENTRY_FORM_FIELDS.confirmedRepeat) === 'true',
     });
   } catch (thrown) {
     return { outcome: 'rejected', code: fromTrpcError(thrown).code };

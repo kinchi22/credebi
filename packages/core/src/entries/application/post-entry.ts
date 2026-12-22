@@ -22,7 +22,7 @@ export type PostEntryDependencies = {
   readonly now: () => Date;
 };
 
-export type Posting = {
+export type PostAnswer = {
   readonly outcome: 'posted' | 'repeated';
   readonly entry: Entry;
 };
@@ -35,9 +35,9 @@ export type PostEntry = (
   auth: AuthContext,
   draft: EntryDraft,
   options?: PostOptions,
-) => Promise<Result<Posting, DomainError>>;
+) => Promise<Result<PostAnswer, DomainError>>;
 
-const posting = (entry: Result<Entry, DomainError>): Result<Posting, DomainError> =>
+const answeredAsPosted = (entry: Result<Entry, DomainError>): Result<PostAnswer, DomainError> =>
   entry.ok ? ok({ outcome: 'posted', entry: entry.value }) : entry;
 
 export function createPostEntry({
@@ -113,7 +113,7 @@ export function createPostEntry({
     const requestKey = options?.requestKey;
     if (requestKey !== undefined) {
       const first = await postedOnce(auth.connectionId, userId.value, draft, requestKey);
-      return posting(
+      return answeredAsPosted(
         first.ok || first.error.code !== 'CONFLICT'
           ? first
           : await postedOnce(auth.connectionId, userId.value, draft, requestKey),
@@ -134,6 +134,6 @@ export function createPostEntry({
       }
     }
     const saved = await entries.save(userId.value, entry.value);
-    return saved.ok ? posting(entry) : saved;
+    return saved.ok ? answeredAsPosted(entry) : saved;
   };
 }

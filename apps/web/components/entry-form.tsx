@@ -461,15 +461,18 @@ export function EntryFormShell({
 
   const beforeSubmit = useRef<() => void>(null);
   const submitted = useRef<FormData>(null);
+  const send = (fields: FormData): void => {
+    startTransition(() => {
+      submitAction(fields);
+    });
+  };
   const addAgain = (): void => {
     const fields = new FormData();
     for (const [name, value] of submitted.current ?? []) {
       fields.append(name, value);
     }
     fields.set(ENTRY_FORM_FIELDS.confirmedRepeat, 'true');
-    startTransition(() => {
-      submitAction(fields);
-    });
+    send(fields);
   };
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -479,9 +482,7 @@ export function EntryFormShell({
     const focused = document.activeElement;
     focusedBeforeSaving.current =
       focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : null;
-    startTransition(() => {
-      submitAction(fields);
-    });
+    send(fields);
   };
 
   const chosenTitle =
