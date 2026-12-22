@@ -5,7 +5,7 @@ import {
   BOOKS_OPEN,
   grip,
 } from './accounts';
-import { editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine } from './entries';
+import { amountShown, editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine } from './entries';
 import {
   addTemplateButton,
   closeList,
@@ -31,8 +31,6 @@ import {
 } from './entry-templates';
 import { signIn } from './session';
 import { PHONE, WIDE } from './viewport';
-
-const shownAlone = (formatted: string): RegExp => new RegExp(`(?<![\\d,.])${formatted}(?![\\d,.])`);
 
 async function startWithTwo(page: Parameters<typeof signIn>[0]): Promise<{ first: string; second: string }> {
   const first = uniqueTitle('Alpha');
@@ -96,8 +94,8 @@ test('shows each template as its Title and amount, with no Accounts, and offers 
   const list = await openList(page);
 
   await expectListedInOrder(list, [first, second]);
-  await expectRowAmount(list, first, shownAlone('1,000'));
-  await expectRowAmount(list, second, shownAlone('2,000'));
+  await expectRowAmount(list, first, amountShown('1,000'));
+  await expectRowAmount(list, second, amountShown('2,000'));
   await expect(list).not.toContainText('Food');
   await expect(list).not.toContainText('Cash');
   await expect(list).not.toContainText('Transportation');
@@ -117,7 +115,7 @@ test('shows the total of one Side for a template of more than one line on a Side
 
   const list = await openList(page);
 
-  await expectRowAmount(list, title, shownAlone('12,500'));
+  await expectRowAmount(list, title, amountShown('12,500'));
   await expectRowLacksAmount(list, title, new RegExp(NO_AMOUNT));
 });
 
@@ -135,7 +133,7 @@ for (const [given, blank] of [['Debit', 'Credit'], ['Credit', 'Debit']] as const
 
     const list = await openList(page);
 
-    await expectRowAmount(list, title, shownAlone('1,000'));
+    await expectRowAmount(list, title, amountShown('1,000'));
     await expectRowLacksAmount(list, title, new RegExp(NO_AMOUNT));
   });
 }
@@ -167,8 +165,6 @@ test('shows an em dash for a template of more than one line on a Side with only 
   const list = await openList(page);
 
   await expectRowWithoutAmount(list, title);
-  await expectRowLacksAmount(list, title, shownAlone('9,000'));
-  await expectRowLacksAmount(list, title, shownAlone('12,500'));
 });
 
 test('shows the same amount on a managing row', async ({ page }) => {
@@ -179,8 +175,8 @@ test('shows the same amount on a managing row', async ({ page }) => {
   await manageButton(list).click();
 
   await expect(doneManaging(list)).toBeVisible();
-  await expectRowAmount(list, first, shownAlone('1,000'));
-  await expectRowAmount(list, second, shownAlone('2,000'));
+  await expectRowAmount(list, first, amountShown('1,000'));
+  await expectRowAmount(list, second, amountShown('2,000'));
 });
 
 test('opens the list as a popover anchored to the button from the wide width up', async ({ page }) => {

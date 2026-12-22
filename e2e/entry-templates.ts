@@ -69,7 +69,7 @@ export const titlesShown = (list: Locator): Locator => list.getByRole('listitem'
 export const templateRow = (list: Locator, title: string): Locator =>
   titlesShown(list).filter({ hasText: title });
 
-export async function amountTextOf(list: Locator, title: string): Promise<string> {
+async function amountTextOf(list: Locator, title: string): Promise<string> {
   const text = (await templateRow(list, title).textContent()) ?? '';
   return text.replace(title, '');
 }
