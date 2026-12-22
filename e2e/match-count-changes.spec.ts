@@ -14,6 +14,7 @@ import {
   showMoreResults,
 } from './entry-search-pages';
 import { ENTRY_LOG, ENTRY_SEARCH } from './entry-surfaces';
+import { entriesNotLoaded } from './section-states';
 import {
   expectCountAndEntriesNeverDisagreed,
   expectMatchCount,
