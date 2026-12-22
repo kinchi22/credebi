@@ -62,7 +62,16 @@ export const frequentButton = (page: Page): Locator =>
 export const frequentList = (page: Page): Locator =>
   page.getByRole('dialog', { name: FREQUENT_ENTRIES, exact: true });
 
+export const NO_AMOUNT = '\u2014';
+
 export const titlesShown = (list: Locator): Locator => list.getByRole('listitem');
+
+export const templateRow = (list: Locator, title: string): Locator =>
+  titlesShown(list).filter({ hasText: title });
+
+export async function expectRowAmount(list: Locator, title: string, amount: RegExp | typeof NO_AMOUNT): Promise<void> {
+  await expect(templateRow(list, title)).toContainText(amount);
+}
 
 export const manageButton = (list: Locator): Locator =>
   list.getByRole('button', { name: 'Manage', exact: true });
@@ -164,7 +173,7 @@ export async function saveTemplates(
 }
 
 export async function expectListedInOrder(list: Locator, titles: readonly string[]): Promise<void> {
-  await expect(titlesShown(list)).toHaveText([...titles]);
+  await expect(titlesShown(list)).toContainText([...titles]);
 }
 
 export async function chooseTemplate(page: Page, title: string): Promise<void> {

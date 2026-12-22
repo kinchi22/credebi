@@ -67,7 +67,7 @@ for (const surface of SURFACES) {
       await expect(savedAnnouncement(page)).toHaveCount(1);
       await page.goto('/entries');
       const list = await openList(page);
-      await expect(titlesShown(list)).toHaveText([renamed]);
+      await expect(titlesShown(list)).toContainText([renamed]);
     });
 
     test('asks for a Title when the Entry has none, and saves once one is typed', async ({ page }) => {
@@ -90,7 +90,7 @@ for (const surface of SURFACES) {
       await expect(dialog).toBeHidden();
       await expect(savedAnnouncement(page)).toHaveCount(1);
       await page.goto('/entries');
-      await expect(titlesShown(await openList(page))).toHaveText([title]);
+      await expect(titlesShown(await openList(page))).toContainText([title]);
     });
   });
 }

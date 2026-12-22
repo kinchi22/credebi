@@ -60,7 +60,7 @@ test('shows a User only their own templates, and lets another User save the same
     await signIn(first, { accountsStartOn: BOOKS_OPEN });
     await openEntryForm(first, 'Two-line mode');
     await saveTemplates(first, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-    await expect(titlesShown(await openList(first))).toHaveText([title]);
+    await expect(titlesShown(await openList(first))).toContainText([title]);
 
     await signIn(second, { accountsStartOn: BOOKS_OPEN });
     await second.goto('/entries');
@@ -69,9 +69,9 @@ test('shows a User only their own templates, and lets another User save the same
     await openEntryForm(second, 'Two-line mode');
     await saveTemplates(second, 'Two-line mode', [twoLineTemplate(title, '', 'Transportation', 'Cash', '2000')]);
 
-    await expect(titlesShown(await openList(second))).toHaveText([title]);
+    await expect(titlesShown(await openList(second))).toContainText([title]);
     await first.reload();
-    await expect(titlesShown(await openList(first))).toHaveText([title]);
+    await expect(titlesShown(await openList(first))).toContainText([title]);
   } finally {
     await first.context().close();
     await second.context().close();
