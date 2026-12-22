@@ -173,7 +173,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | Dates                | An instant is stored in UTC as `timestamptz` and converted only at display. A calendar day -- the day an entry is posted -- is a `date`: it holds no time, so there is nothing to convert. ADR-0010. |
 | Transaction boundary | A repository method that writes one aggregate is atomic by itself and may open a transaction to be so. Any boundary wider than one aggregate is owned by the use case, which draws it with a unit of work: a port that runs the work against a transactional repository and commits or rolls back as one. A repository never opens such a boundary itself. ADR-0011. |
 | Authorization        | Checked at the use case entry point. Controllers pass the auth context, which `sessionProcedure` resolves from the `session` cookie, and the MCP endpoint from an Access token; a use case given none answers `UNAUTHENTICATED`, 401. An Access token's auth context also carries its Connection's scopes, which the MCP controller checks before a tool runs: a tool outside them is not listed and answers 403 `insufficient_scope`. ADR-0031. It carries the Connection too, which Post entry records beside a Request key and nothing shows. ADR-0032. Every repository method over user data takes the `userId`, and another User's row is `NOT_FOUND`. ADR-0021. |
-| Signed-in pages      | The `(signed-in)` layout checks the session before it renders anything and sends a signed-out request to sign-in, so neither a visit nor a client-side navigation paints the signed-in app. A layout is given no path, so the proxy forwards the request's path and query in `x-requested-path` and the layout builds the return path from it with `signInPathFor`. Each page keeps `orSignIn` around the calls it makes. ADR-0021. |
+| Signed-in pages      | The `(signed-in)` layout checks the session before it renders anything and sends a signed-out request to sign-in, which guards a full page load only: a client-side navigation does not render a shared layout again. There the page's own check or its sections' reads send the User to sign-in, so a page that makes no read checks for itself. A layout is given no path, so the proxy forwards the request's path and query in `x-requested-path` and the layout builds the return path from it with `signInPathFor`. Each page keeps `orSignIn` around the calls it makes. ADR-0021. |
 | Structure            | Feature-first: layers inside features, not features inside layers.     |
 | Hooks                | A hook in a `.ts` module of `apps/web/components` lives in a `use-*.ts` module holding no logic a `node` unit test could run; such logic moves to a measured module. A hook local to a `.tsx` component is outside the rule. ADR-0004. |
 | Migrations           | Generated SQL committed with the schema change, on the milestone that needs it, and backwards compatible with Current Production. Applied from CI after the owner approves, and before the Production deployment carrying it can be promoted. CI asks for that approval only when a file under `packages/db/drizzle/` changed since the last commit the production database was migrated at. ADR-0024. |
@@ -331,11 +331,14 @@ A signed-in page appears at once and its sections fill in as their data
 arrives. A page that reads data follows these rules, and a new one is built the
 same way.
 
-- **Sign-in first.** The signed-in layout checks the session and redirects a
-  signed-out request to sign-in before anything renders. A page whose return
-  path carries a query, which only the page knows, checks it again itself, so
-  the redirect brings the User back to the same query. A signed-out request
-  never reaches a Suspense boundary, so it never sees data or an error.
+- **Sign-in first.** On a full page load the signed-in layout checks the session
+  and redirects a signed-out request to sign-in before anything renders. A page
+  whose return path carries a query, which only the page knows, checks it again
+  itself, so the redirect brings the User back to the same query. The layout is
+  not rendered again on a client navigation, so there the page's own check or its
+  sections' reads redirect, and a page that makes no read has to check for
+  itself. A signed-out full page load never reaches a Suspense boundary, so it
+  never sees data or an error.
 - **Shell immediately.** The page heading and every section that needs no data
   render without waiting. A form whose fields come from the URL's query alone
   renders from it, normalised by a pure function such as `periodOfQuery`, and

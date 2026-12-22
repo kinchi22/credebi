@@ -185,11 +185,12 @@ the gap that the widening does not close:
     judges a held section and `e2e/progressive-failed-section.spec.ts` a failed
     one
   - `signed-in-read-request.ts`, whose `isSignedIn` `e2e/auth.spec.ts`,
-    `e2e/landing.spec.ts` and `e2e/legal-pages.spec.ts` judge. No spec judges
-    the redirect to sign-in in `readOfRequest`: on a full page load the
-    signed-in layout redirects first, `e2e/progressive-signed-out.spec.ts`
-    included. The `orSignIn` it calls has a unit test. No spec judges that its
-    shared reads are made once per request through `cache`
+    `e2e/landing.spec.ts` and `e2e/legal-pages.spec.ts` judge. The redirect to
+    sign-in in `readOfRequest` is judged by the Entries and Settings cases of
+    `e2e/session-ended.spec.ts`, which follow a Sidebar link once the Session
+    has ended: on a full page load the signed-in layout redirects first. The
+    `orSignIn` it calls has a unit test. No spec judges that its shared reads
+    are made once per request through `cache`
 - `packages/db`, which is a schema
 - `packages/seeder`, a development tool, covered by its own unit and integration
   tests instead (ADR-0036)
