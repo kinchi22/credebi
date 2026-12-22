@@ -2,8 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { type PagedListEnd } from '@repo/contracts';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
+import { reloadOf } from './paged-reload';
 import { DANGER_TEXT } from './text-classes';
 
 export type PagedLoad<Item> =
@@ -19,6 +20,7 @@ export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly entries: readonly Item[];
   readonly end: PagedListEnd;
   readonly matchCount?: number | undefined;
+  readonly missedRefreshes?: number | undefined;
   readonly cursorOf: (item: Item) => Cursor;
   readonly loadMore: (after: Cursor, shown: number) => Promise<PagedLoad<Item>>;
   readonly reread: (through: Cursor) => Promise<PagedLoad<Item>>;
@@ -49,6 +51,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   entries: first,
   end: firstEnd,
   matchCount: firstMatchCount,
+  missedRefreshes = 0,
   cursorOf,
   loadMore,
   reread,
@@ -57,14 +60,16 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   render,
 }: PagedListProps<Item, Cursor>): ReactNode {
   const t = useTranslations();
-  const servedFirst = useRef(first);
+  const served = useMemo(() => ({ first, missedRefreshes }), [first, missedRefreshes]);
+  const servedInitially = useRef(served);
   const shownRef = useRef(first);
   const [entries, setEntries] = useState(first);
   const [end, setEnd] = useState(firstEnd);
   const [matchCount, setMatchCount] = useState(firstMatchCount);
   const [phase, setPhase] = useState<Phase>('idle');
   const [announcement, setAnnouncement] = useState<Announcement>('none');
-  const current = useRef(first);
+  const current = useRef(served);
+  const reloaded = useRef(served);
   const button = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
 
@@ -83,7 +88,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
       };
       const firstRead = await settle(() => reread(cursorOf(through)));
       if (
-        current.current !== first ||
+        current.current !== served ||
         firstRead.outcome === 'failed' ||
         firstRead.entries.length > 0 ||
         firstRead.end !== 'more'
@@ -95,16 +100,20 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
         ? { ...next, matchCount: firstRead.matchCount }
         : next;
     },
-    [first, reread, loadMore, cursorOf],
+    [served, reread, loadMore, cursorOf],
   );
 
   const reload = useCallback(async (): Promise<void> => {
-    const through = shownRef.current.at(-1);
-    if (through === undefined) {
+    const justArrived = reloaded.current !== served;
+    reloaded.current = served;
+    const next = reloadOf(shownRef.current, { justArrived, missedRefreshes: served.missedRefreshes });
+    if (next.kind !== 'reread') {
+      if (next.kind === 'show-served') {
+        setEntries(first);
+        setEnd(firstEnd);
+        setMatchCount(firstMatchCount);
+      }
       inFlight.current = false;
-      setEntries(first);
-      setEnd(firstEnd);
-      setMatchCount(firstMatchCount);
       setPhase('idle');
       setAnnouncement('none');
       return;
@@ -112,8 +121,8 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     inFlight.current = true;
     setPhase('rereading');
     setAnnouncement('none');
-    const result = await answer(through);
-    if (current.current !== first) {
+    const result = await answer(next.through);
+    if (current.current !== served) {
       return;
     }
     inFlight.current = false;
@@ -125,14 +134,14 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     setEnd(result.end);
     setMatchCount((earlier) => countAfter(earlier, result, result.entries.length));
     setPhase('idle');
-  }, [first, firstEnd, firstMatchCount, answer]);
+  }, [served, first, firstEnd, firstMatchCount, answer]);
 
   useEffect(() => {
-    current.current = first;
-    if (servedFirst.current !== first) {
+    current.current = served;
+    if (servedInitially.current !== served) {
       void reload();
     }
-  }, [first, reload]);
+  }, [served, reload]);
 
   const last = entries.at(-1);
 

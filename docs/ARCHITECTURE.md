@@ -308,7 +308,9 @@ through a Server Action, `searchDefaultRange`, `showDefaultRange` or
 `showDefaultDay`. The action parses its argument as any action does and calls
 the same procedure as the render path, `entries.search`,
 `entries.incomeStatement` or `entries.assetsAndLiabilities`. The three pages
-share `useDefaultAnswer` for this. Only an absent query is defaulted: one that
+share `useDefaultAnswer` for this. When Entry search repeats that search for the
+same range after a change and it fails, the Entries already shown stay and the
+list rereads them; the Section error is for a range never answered. Only an absent query is defaulted: one that
 is present but empty, malformed or repeated is refused on the render path.
 Pressing Search or Show puts the range or day into the query, and from there the
 page reads it on the render path as above.
