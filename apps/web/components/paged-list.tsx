@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { type PagedListEnd } from '@repo/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
+import { reloadOf } from './paged-reload';
 import { DANGER_TEXT } from './text-classes';
 
 export type PagedLoad<Item> =
@@ -68,6 +69,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   const [phase, setPhase] = useState<Phase>('idle');
   const [announcement, setAnnouncement] = useState<Announcement>('none');
   const current = useRef(served);
+  const reloaded = useRef(served);
   const button = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
 
@@ -102,11 +104,13 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   );
 
   const reload = useCallback(async (): Promise<void> => {
-    const through = shownRef.current.at(-1);
-    if (through === undefined) {
-      if (served.missedRefreshes > 0) {
-        return;
-      }
+    const justArrived = reloaded.current !== served;
+    reloaded.current = served;
+    const next = reloadOf(shownRef.current, { justArrived, missedRefreshes: served.missedRefreshes });
+    if (next.kind === 'stay-empty') {
+      return;
+    }
+    if (next.kind === 'show-served') {
       inFlight.current = false;
       setEntries(first);
       setEnd(firstEnd);
@@ -118,7 +122,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     inFlight.current = true;
     setPhase('rereading');
     setAnnouncement('none');
-    const result = await answer(through);
+    const result = await answer(next.through);
     if (current.current !== served) {
       return;
     }
