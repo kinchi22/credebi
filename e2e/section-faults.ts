@@ -12,7 +12,8 @@ export type FaultSection =
   | 'income-statement.report'
   | 'assets-and-liabilities.report'
   | 'assets-and-liabilities-trend.chart'
-  | 'entry-search.results';
+  | 'entry-search.results'
+  | 'entry-search.cold-visit';
 
 export type FaultMode = 'hold' | 'fail';
 
