@@ -291,13 +291,16 @@ cannot see.
 `useFormStatus` and `useActionState` cover pending state and form errors, so a
 client component that needs them needs nothing installed.
 
-A read is not a write. The Entry search is a `GET` form, so its criteria
-travel in the URL's query and the page reads them on the render path: a search
-is reloadable, bookmarkable and walkable with the back button, and no Server
-Action is involved. It is Next's `Form`, so a submit is a client navigation to
-that URL, without prefetch, and the submit button's pending state is React's
-form status, which the router's transition drives. Its markup is a native `GET`
-form, and this one is held until hydrated ("Held until hydrated").
+A read is not a write. Entry search and the three reports -- the Income
+statement, Assets and liabilities and its trend -- each have a `GET` form, so
+what it asks for travels in the URL's query and the page reads it on the render
+path: a search or report is reloadable, bookmarkable and walkable with the back
+button, and no Server Action is involved. Each is Next's `Form`, so a submit is
+a client navigation to that URL, without prefetch, and the submit button's
+pending state is React's form status, which the router's transition drives.
+Their markup is a native `GET` form, so a report's form can be submitted before
+hydration, while the Entry search form is held until then ("Held until
+hydrated").
 
 Three reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to Entry
@@ -379,9 +382,11 @@ same way.
   list shows no Entry.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
-  Skeleton instead of the previous result, and a report's form, which sits
-  outside it, keeps what was typed. The Entry search form waits on data and is
-  keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
+  Skeleton instead of the previous result. A report's form sits outside it and
+  is keyed by what it shows -- the day of Assets and liabilities, the period of
+  the Income statement, the range of the trend -- so after going back or
+  forward its fields match the report. The Entry search form waits on data and
+  is keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
   a page makes goes through React's `cache`, as `settingsOfRequest`,

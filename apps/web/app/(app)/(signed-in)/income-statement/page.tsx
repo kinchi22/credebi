@@ -51,10 +51,12 @@ export default async function IncomeStatementPage({
     );
   }
 
+  const period = periodOfQuery(query);
+
   return (
     <>
       {heading}
-      <IncomeStatementForm period={periodOfQuery(query)} />
+      <IncomeStatementForm key={`${period.from ?? ''} ${period.to ?? ''}`} period={period} />
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('incomeStatementPage.title')}

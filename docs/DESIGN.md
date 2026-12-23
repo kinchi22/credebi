@@ -626,7 +626,7 @@ still and visible. It is drawn at full opacity, the exception to the 50% of a
 disabled control, since the icon is the only visible signal and at 50% its
 contrast would be about 2.2:1. For assistive technology the button's name, and
 one visually hidden `role="status"` message in the form, say what it is doing.
-Entry search's submit has this state.
+The submit of Entry search and of the three reports has this state.
 
 ### Secondary button
 

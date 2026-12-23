@@ -474,6 +474,7 @@ export const ja = {
     reportDate: '基準日',
     date: '日付',
     show: '表示',
+    showPending: '読み込み中...',
     totals: '合計',
     totalAssets: '資産合計',
     shareOfTotalAssets: '資産合計に対する割合',
@@ -488,6 +489,7 @@ export const ja = {
   assetsAndLiabilitiesTrend: {
     range: '推移の期間',
     show: '表示',
+    showPending: '読み込み中...',
     lines: '線',
     month: '月',
     nothingRecorded: 'この期間の最終月までに記録された内容はまだありません。',
@@ -497,6 +499,7 @@ export const ja = {
   incomeStatement: {
     period: '表示期間',
     show: '表示',
+    showPending: '読み込み中...',
     totals: '合計',
     totalRevenue: '収益合計',
     shareOfTotalRevenue: '収益合計に対する割合',
