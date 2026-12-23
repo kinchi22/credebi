@@ -209,10 +209,11 @@ what. Each failure is one JSON line on stderr with an `event` --
 `entries.stored_entry_invalid` -- and, for a driver error, its `code`: a
 SQLSTATE such as `42P01` (table missing), or a system code such as
 `ECONNREFUSED`. A request that failed on the server adds `request.failed`, with
-its `routePath` and the `digest` a 500 page shows. The line of the Entries list,
-of Entry search's results, of Entry search with no query or of a report asked
-for with a query has no `digest`, whether or not anything read before stays on
-screen: a failed first visit logs the same way. ADR-0018.
+its `routePath` and the `digest` a 500 page shows. The line of the entry form,
+of the Entries list, of Entry search's form or results, of Entry search with no
+query or of a report asked for with a query has no `digest`, whether or not
+anything read before stays on screen: a failed first visit logs the same way.
+ADR-0018.
 
 ## Releasing
 
@@ -617,20 +618,18 @@ every tRPC procedure (over HTTP, or from a Server Action or page),
 sign-in and an `invalid_grant` are the `warn` lines above. A failed render,
 Server Action or route handler also reaches the request-error hook, which logs
 `request.failed` with the route template, such as `/entries/[id]`, and never
-the real path or query string. A failed read of the Entries list, of Entry
-search's results, of Entry search with no query or of a report asked for with a
-query ("How a page loads" in `docs/ARCHITECTURE.md`), a first visit included,
-does not reach the hook. A report visited with no query reads through a Server
-Action instead: what that action throws reaches the hook, but a failure it
-answers as unavailable, such as the database not answering the read of the
-report's figures, writes no `request.failed`, so the adapter's line is the only
-one. A list or a report read through `readSection` logs the same
-`request.failed` itself, with the method, route type and render source worked
-out from the request's headers. Two things are missing: the `digest`, and the
-error Next prints itself, so no stack appears for the failure these sections
-catch. When another section of the same page shares the read that failed and
-does not catch it, that section still throws, so the hook also logs the failure
-and Next prints it with its stack.
+the real path or query string. A failed read of the entry form, of the Entries
+list, of Entry search's form or results, of Entry search with no query or of a
+report asked for with a query ("How a page loads" in `docs/ARCHITECTURE.md`), a
+first visit included, does not reach the hook. A report visited with no query
+reads through a Server Action instead: what that action throws reaches the
+hook, but a failure it answers as unavailable, such as the database not
+answering the read of the report's figures, writes no `request.failed`, so the
+adapter's line is the only one. A section read through `readSection` logs the
+same `request.failed` itself, with the method, route type and render source
+worked out from the request's headers. Two things are missing: the `digest`,
+and the error Next prints itself, so no stack appears for the failure these
+sections catch.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the

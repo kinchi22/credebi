@@ -1116,6 +1116,17 @@ Account that stops being active on it included), or holds exactly what a templat
 filled. What a template filled counts as unsaved input in the entry form
 when leaving the page.
 
+When the render after a change could not read the form's section again, the list stays as last
+read and says so at its top, managed or not: `This list could not be updated just now, so it may
+be out of date.` in `body-sm` and `danger`, announced as an alert, with a secondary `Try again`
+button under it. `Try again` renders the page again and is unavailable while that runs, through
+`aria-disabled`, so it keeps focus when the render fails again. A render that fails again keeps
+the notice and announces it again; one that succeeds removes the notice, and after `Try again`
+focus goes to `Manage`, or `Done` while managing, unless the User has moved focus elsewhere since
+pressing it. Templates can still be chosen, edited, deleted and moved, and one already gone is
+refused as it otherwise is. An empty list shows the notice and `Try again` in place of the text
+for an empty list, which could be false.
+
 A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
 left. The list always opens unmanaged, and closing it discards the managing state.
@@ -2126,12 +2137,15 @@ has hydrated, both go.
 What a section shows when its data could not be read: the
 section's name in `body-sm`, semibold, one shared message in `danger`, and a
 secondary `Try again` button that reads the page again. It stands in the
-section's place, so the rest of the page keeps working. The Entries list, the
-Entry search results and Entry search with no query show it only when they have
-not been shown yet, on a first visit or a new query, and the Entries list also
-when it is empty and cannot be rendered again. Otherwise they keep what they
-showed, a bulk delete's outcome included ("Entry log control"), and the chart,
-the Titles and the entry form mode stay as last read, with no notice.
+section's place, so the rest of the page keeps working. The entry form, the
+Entries list, the search form on Entry search with a query, the Entry search
+results and Entry search with no query show it only when they have not been
+shown yet, on a first visit or a new query, and the Entries list also when it is
+empty and cannot be rendered again. Otherwise they keep what they showed, what
+is typed, an open dialog or list, focus and a bulk delete's outcome ("Entry log
+control") included, and the chart, the Titles and the entry form mode stay as
+last read, with no notice. The Entry templates stay as last read too, and their
+list says so ("Frequent entries").
 
 ## Logo
 

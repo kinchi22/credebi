@@ -485,7 +485,7 @@ export async function submitMultiLineEntryOnPhone(
 
 const isMultiLine = (entry: TwoLineEntry | MultiLineEntry): entry is MultiLineEntry => 'lines' in entry;
 
-const linesOf = (entry: TwoLineEntry | MultiLineEntry): readonly Line[] =>
+export const linesOf = (entry: TwoLineEntry | MultiLineEntry): readonly Line[] =>
   isMultiLine(entry)
     ? entry.lines
     : [
