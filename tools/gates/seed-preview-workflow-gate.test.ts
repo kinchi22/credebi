@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../../packages/seeder/src/scenario';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const text = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'seed-preview.yml'), 'utf8');
 const steps = (text.split(/^ {4}steps:\n/m)[1] ?? '').split(/^ {6}- /m).slice(1);

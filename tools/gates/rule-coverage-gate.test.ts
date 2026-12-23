@@ -7,8 +7,8 @@ import {
   LINT_FIXTURES,
   LINT_RULE_PREFIXES_WITHOUT_FIXTURE,
   LINT_RULES_WITHOUT_FIXTURE,
+  VIOLATIONS_DIR,
 } from './fixture-map';
-import { VIOLATIONS_DIR } from './run-gate';
 
 const severityOf = (entry: EslintRuleEntry): EslintRuleSeverity =>
   typeof entry === 'object' ? entry[0] : entry;

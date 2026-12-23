@@ -5,7 +5,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { appendToSummaries } from './advisory-summary.ts';
 import { SPEC_ROOT } from './check-pr-isolation.ts';
-import { bin } from './gates/run-gate.ts';
+import { bin } from './run-command.ts';
 import { isRecord } from './read-json-records.ts';
 import {
   isWellFormedSuite,

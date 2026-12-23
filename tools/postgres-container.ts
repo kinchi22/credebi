@@ -1,14 +1,13 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { journalUpTo } from '../upgrade-report.ts';
-import { runGate, type GateRun } from '../gates/run-gate.ts';
+import { REPO_ROOT, runCommand, type CommandRun } from './run-command.ts';
+import { journalUpTo } from './upgrade-report.ts';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 
 export const IMAGE = 'postgres:18-alpine';
 
 export const JOURNAL = 'meta/_journal.json';
 
-export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const DB_PACKAGE = path.join(REPO_ROOT, 'packages', 'db');
 
 type ExecResult = Awaited<ReturnType<StartedPostgreSqlContainer['exec']>>;
@@ -76,8 +75,8 @@ export function runMigrations(
   databaseUrl: string,
   databasePackage: string = DB_PACKAGE,
   config?: string,
-): GateRun {
-  return runGate(
+): CommandRun {
+  return runCommand(
     process.execPath,
     [drizzleKit(databasePackage), 'migrate', ...(config === undefined ? [] : ['--config', config])],
     databasePackage,
@@ -85,15 +84,15 @@ export function runMigrations(
   );
 }
 
-export const migrateFolder = (databaseUrl: string, folder: string, scratch: string): GateRun =>
+export const migrateFolder = (databaseUrl: string, folder: string, scratch: string): CommandRun =>
   runMigrations(
     databaseUrl,
     DB_PACKAGE,
     writeDrizzleConfig(scratch, { out: folder, dbCredentials: { url: databaseUrl } }),
   );
 
-export const pushSchema = (databaseUrl: string, schema: string, scratch: string): GateRun =>
-  runGate(
+export const pushSchema = (databaseUrl: string, schema: string, scratch: string): CommandRun =>
+  runCommand(
     process.execPath,
     [
       drizzleKit(DB_PACKAGE),

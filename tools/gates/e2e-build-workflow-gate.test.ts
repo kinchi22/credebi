@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { playwrightConfigFor } from './playwright-config';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 import {
   asText,
   evaluate,

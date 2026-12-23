@@ -1,3 +1,8 @@
+import path from 'node:path';
+import { REPO_ROOT } from '../run-command';
+
+export const VIOLATIONS_DIR = path.join(REPO_ROOT, 'fixtures', 'violations');
+
 export type LintFixture = readonly [file: string, ruleId: string];
 
 export const LINT_FIXTURES: readonly LintFixture[] = [
@@ -68,6 +73,7 @@ export const DEP_CRUISE_FIXTURES: readonly DepCruiseFixture[] = [
   ['web-not-to-db', 'apps/web/server/uses-db.ts'],
   ['nothing-imports-the-seeder', 'apps/web/server/imports-seeder.ts'],
   ['not-to-unresolvable', 'packages/core/src/ledger/domain/imports-unknown.ts'],
+  ['tool-directories-are-private', 'tools/imports-directory-module.ts'],
 ];
 
 export const DEP_CRUISE_RULES_WITHOUT_FIXTURE: Readonly<Record<string, string>> = {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isMarkdownOnly } from '../markdown-only';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 import { jobBlock, MARKDOWN_ONLY, stepNamed, stepsOf } from './workflow-shape';
 
 const workflow = (name: string): string =>

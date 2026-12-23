@@ -34,7 +34,7 @@ other session is using the repository's primary tree: isolation never depends on
 your judging whether it is busy. The gates share nothing, which is why a
 worktree is enough: `pnpm test:integration` starts a throwaway Postgres of its
 own through testcontainers, on a port it picks
-(`tools/integration/postgres-container.ts`); the container in
+(`tools/postgres-container.ts`); the container in
 `docker-compose.yml` is the development database and no gate touches it.
 `db:drift` and `db:check` read files and never connect.
 
