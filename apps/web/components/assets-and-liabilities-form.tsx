@@ -1,11 +1,13 @@
+import Form from 'next/form';
 import { useTranslations } from 'next-intl';
 import { ASSETS_AND_LIABILITIES_FIELDS } from '@repo/contracts';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { useId, type ReactNode } from 'react';
 import { type ReportDay } from '../server/assets-and-liabilities';
 import { ASSETS_AND_LIABILITIES_PATH } from '../server/return-path';
-import { DATE_CONTROL, FIELD, PRIMARY_BUTTON } from './control-classes';
+import { DATE_CONTROL, FIELD } from './control-classes';
 import { DayInput } from './day-input';
+import { PendingSubmitButton } from './pending-submit-button';
 
 export type AssetsAndLiabilitiesFormProps = {
   readonly day: ReportDay;
@@ -16,10 +18,10 @@ export function AssetsAndLiabilitiesForm({ day }: AssetsAndLiabilitiesFormProps)
   const id = useId();
 
   return (
-    <form
+    <Form
       aria-labelledby={`${id}-title`}
       action={ASSETS_AND_LIABILITIES_PATH}
-      method="get"
+      prefetch={false}
       className={`flex flex-wrap items-end gap-3 ${PANEL}`}
     >
       <h2 id={`${id}-title`} className={`w-full ${PANEL_TITLE}`}>
@@ -38,9 +40,7 @@ export function AssetsAndLiabilitiesForm({ day }: AssetsAndLiabilitiesFormProps)
         />
       </div>
 
-      <button type="submit" className={PRIMARY_BUTTON}>
-        {t('show')}
-      </button>
-    </form>
+      <PendingSubmitButton label={t('show')} pendingLabel={t('showPending')} />
+    </Form>
   );
 }

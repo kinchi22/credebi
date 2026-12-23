@@ -472,6 +472,7 @@ export const ko = {
     reportDate: '기준일',
     date: '날짜',
     show: '조회',
+    showPending: '조회 중...',
     totals: '합계',
     totalAssets: '자산 합계',
     shareOfTotalAssets: '자산 합계 대비 비중',
@@ -486,6 +487,7 @@ export const ko = {
   assetsAndLiabilitiesTrend: {
     range: '추이 기간',
     show: '조회',
+    showPending: '조회 중...',
     lines: '선',
     month: '월',
     nothingRecorded: '이 기간의 마지막 달까지 기록된 내용이 아직 없습니다.',
@@ -495,6 +497,7 @@ export const ko = {
   incomeStatement: {
     period: '조회 기간',
     show: '조회',
+    showPending: '조회 중...',
     totals: '합계',
     totalRevenue: '수익 합계',
     shareOfTotalRevenue: '수익 합계 대비 비중',
