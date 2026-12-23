@@ -504,3 +504,50 @@ describe('a paged list loading more', () => {
     expect(view(list).status).toBe('none');
   });
 });
+
+describe('a paged list announcing what a reread brought', () => {
+  it.each(['more', 'end'] as const)('announces the limit when a list with end %s reaches it', (end) => {
+    const list = opened({ ...served, end });
+
+    answer(list, reloading(list, { ...changed, end }), loaded([older, newest], 'limit'));
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: true, status: 'limit', loadsInView: false });
+  });
+
+  it('announces the limit when a retried reread reaches it', () => {
+    const list = opened();
+    answer(list, reloading(list, changed), failed);
+
+    answer(list, activate(list), loaded([older, newest], 'limit'));
+
+    expect(view(list).status).toBe('limit');
+  });
+
+  it('announces nothing when a list already at its limit is reread', () => {
+    const list = opened({ ...served, end: 'limit' });
+
+    answer(list, reloading(list, { ...changed, end: 'limit' }), loaded([older, newest], 'limit'));
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: true, status: 'none', loadsInView: false });
+  });
+
+  it.each(['more', 'end'] as const)('announces nothing when a reread answers %s', (end) => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), loaded([older], end));
+
+    expect(view(list).status).toBe('none');
+  });
+
+  it.each([
+    ['announces as loaded a first page that holds Entries', [older], 'loaded'],
+    ['announces nothing for an empty first page', [], 'none'],
+  ])('%s once every Entry shown is gone', (_, entries, status) => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+
+    answer(list, next, loaded(entries));
+
+    expect(view(list).status).toBe(status);
+  });
+});

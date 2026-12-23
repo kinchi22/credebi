@@ -120,6 +120,17 @@ function loadMore<Item>(state: PagedListState<Item>): PagedStep<Item> {
   };
 }
 
+function announcementAfterReread<Item>(
+  state: PagedListState<Item>,
+  kind: 'reread' | 'first-page',
+  { entries, end }: { readonly entries: readonly Item[]; readonly end: PagedListEnd },
+): PagedListState<Item>['announcement'] {
+  if (end === 'limit' && state.end !== 'limit') {
+    return 'limit';
+  }
+  return kind === 'first-page' && entries.length > 0 ? 'loaded' : state.announcement;
+}
+
 function afterAnswer<Item extends { readonly id: string }>(
   state: PagedListState<Item>,
   read: PagedRead<Item>,
@@ -159,6 +170,7 @@ function afterAnswer<Item extends { readonly id: string }>(
       end: answer.end,
       matchCount: countAfter(state.matchCount, answer.end, answered, answer.entries.length),
       phase: 'idle',
+      announcement: announcementAfterReread(state, read.kind, answer),
     },
   };
 }
