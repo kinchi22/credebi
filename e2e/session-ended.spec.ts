@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signOutIn } from './language';
+import { signOutInAnotherTab } from './language';
 import { busySections } from './section-states';
 import {
   ASSETS_AND_LIABILITIES_PATH,
@@ -41,13 +41,6 @@ async function openSettled(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await page.waitForLoadState('networkidle');
   await expect(busySections(page)).toHaveCount(0);
-}
-
-async function signOutInAnotherTab(page: Page): Promise<void> {
-  const other = await page.context().newPage();
-  await other.goto(ENTRIES_PATH);
-  await signOutIn(other, 'en');
-  await other.close();
 }
 
 const recordDocumentLoads = (page: Page): readonly string[] => {

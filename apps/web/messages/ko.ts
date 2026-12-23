@@ -453,6 +453,7 @@ export const ko = {
     entryTitle: '내용',
     memo: '메모',
     submit: '검색',
+    submitPending: '검색 중...',
     limitReached: '{newest}부터 {oldest}까지 거래 {limit}건을 표시했습니다.',
     limitMessage: '{newest}부터 {oldest}까지 표시했으며 일치하는 거래가 더 있습니다. 더 이전 거래를 보려면 종료일을 {oldest}까지로 하여 다시 검색하세요.',
     results: '결과',
@@ -471,6 +472,7 @@ export const ko = {
     reportDate: '기준일',
     date: '날짜',
     show: '조회',
+    showPending: '조회 중...',
     totals: '합계',
     totalAssets: '자산 합계',
     shareOfTotalAssets: '자산 합계 대비 비중',
@@ -485,6 +487,7 @@ export const ko = {
   assetsAndLiabilitiesTrend: {
     range: '추이 기간',
     show: '조회',
+    showPending: '조회 중...',
     lines: '선',
     month: '월',
     nothingRecorded: '이 기간의 마지막 달까지 기록된 내용이 아직 없습니다.',
@@ -494,6 +497,7 @@ export const ko = {
   incomeStatement: {
     period: '조회 기간',
     show: '조회',
+    showPending: '조회 중...',
     totals: '합계',
     totalRevenue: '수익 합계',
     shareOfTotalRevenue: '수익 합계 대비 비중',

@@ -2,6 +2,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType } from './accounts';
 import { shownDay } from './day-input';
 import { entrySearchForm, escaped, titleField } from './entries';
+import { submitAndAwaitQuery } from './routes';
+
+export const ACCOUNT_NOT_CHOSEN = 'Choose an account from the list, or clear the field to search every account.';
 
 export const EARLIEST = '2000-01-01';
 
@@ -81,7 +84,7 @@ export async function search(page: Page, criteria: Criteria): Promise<void> {
     await form.getByLabel('Memo', { exact: true }).fill(criteria.memo);
   }
 
-  await searchButton(page).click();
+  await submitAndAwaitQuery(page, form, searchButton(page));
 }
 
 export async function expectSearchRange(page: Page, first: string, last: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { type Page, type Request, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, type Route } from '@playwright/test';
 
 export const SIGN_IN_PATH = '/sign-in';
 
@@ -48,6 +48,19 @@ export const withQuery =
     });
 
 export const queryOf = (page: Page): URLSearchParams => new URL(page.url()).searchParams;
+
+const fieldsOf = (form: Locator): Promise<Record<string, string>> =>
+  form.evaluate((element: object) => {
+    const { FormData } = globalThis as unknown as { FormData: new (form: object) => Iterable<[string, string]> };
+    return Object.fromEntries(new FormData(element));
+  });
+
+export async function submitAndAwaitQuery(page: Page, form: Locator, button: Locator): Promise<void> {
+  const path = new URL(page.url()).pathname;
+  const submitted = await fieldsOf(form);
+  await button.click();
+  await expect(page).toHaveURL(withQuery(path, submitted));
+}
 
 const isServerAction = (request: Request): boolean =>
   request.method() === 'POST' && request.headers()['next-action'] !== undefined;

@@ -180,7 +180,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | Dynamic imports      | Forbidden everywhere, the composition root included. ADR-0002.         |
 | Client writes        | Server Actions in `apps/web/app/**/actions.ts`, invoking `createCaller`. |
 | Wire types           | Contracts are JSON-safe. An instant crosses as an ISO 8601 string; `Date` exists only inside core, and the serializer that converts lives beside the schema. |
-| Logging              | Adapters and entry points report through the `Logger` port, an infrastructure failure with `error` and an authentication refusal with `warn`, as an event name and fields, describing any error with `describeError`; a field's type admits no raw error or object. pino writes one JSON object per line to stderr, built in the composition root; core never imports it. A request that fails on the server is logged by `onRequestError` in `apps/web/instrumentation.ts`, or, for a section read that keeps what it shows, by `readSection` ('How a page loads'). ADR-0018. |
+| Logging              | Adapters and entry points report through the `Logger` port, an infrastructure failure with `error` and an authentication refusal with `warn`, as an event name and fields, describing any error with `describeError`; a field's type admits no raw error or object. pino writes one JSON object per line to stderr, built in the composition root; core never imports it. A request that fails on the server is logged by `onRequestError` in `apps/web/instrumentation.ts`, or, for a section read that catches its own failure, by `readSection` ('How a page loads'). ADR-0018. |
 | Operational events   | `packages/core/src/operational-events/` wraps the `Logger` the composition root builds: the wrapper writes each line as before, then classifies it in the order `classify` applies and `docs/DEPLOYMENT.md` lists, counts it per function instance over a sliding window, and past its threshold sends one Discord message, to the webhook of its severity, through `after()`, with one attempt, a 3-second timeout and no retry. After an attempt the event is suppressed for one hour. State is in memory, shared by every bundle of a process through `globalThis`, because a database or a durable queue would need the very infrastructure whose failure it reports. There is no recovery message, because one instance cannot know the others have recovered; two instances may each send, and a restart forgets the counts, both accepted. Only Production sends: `alert` events to `DISCORD_ALERTS_WEBHOOK_URL` and `warning` events to `DISCORD_EVENTS_WEBHOOK_URL`, and either works without the other. `warning`, used by application-side events alone, is for a record and not a call to act, because an outsider can provoke it with a request of their own: the `Authentication refusals` event counts `warn` lines (`auth.google_sign_in_refused`, `mcp.access_token_not_live`, `oauth.token_invalid_grant`, through `classifyRefusal`) and not a User cancelling, an MCP request with no token or an expired Session. A `warn` line never counts towards an Alert. Google refusing the app's credentials is an `error` line, `auth.google_client_rejected`, and sends on its first occurrence; only Google's own answer at the token endpoint, with a status below 500, produces it, and nothing a callback URL carries does, so no outsider can raise it. The CI notifier, `tools/discord-notify.ts`, has no installed dependencies, and its local imports are copied with it, and a gate test fails when the two messages' shared fields or colours differ. An unexpected exception is logged once, at the entry point that sees it: a tRPC middleware for every procedure (HTTP, Server Action or page), a wrapper on `createContext`, a wrapper on the MCP and token route handlers, on each MCP tool and on the Access token lookup. `container.ts` builds the logger that `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`, `oauth.token_failed` and the hook use, from `parseOperationalEnv` alone, so the rest of the environment can be invalid, and reads nothing until the first failure; the MCP tool, token-lookup and refusal lines use the container's own logger. `apps/web/server/reported-failures.ts` remembers what was logged, in a `WeakSet` on `globalThis` that every bundle of a process shares, so the request-error hook marks such a `request.failed` `alreadyLogged` and it counts once; `toTrpcError` marks a failed dependency, which an adapter has logged. The hook in `apps/web/instrumentation.ts` is bundled apart from the container but imports it, takes the same logger from `getReportingLogger` and shares counts through `globalThis`; where `after()` has no request scope it awaits the send through `settleReports`. That a connection error on a request-level line counts as nothing rests on every adapter catching and logging its own database failure. |
 | Environment          | `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_TEST_LOGIN`, `E2E_SECTION_FAULTS`, `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL`, `DISCORD_ALERTS_WEBHOOK_URL`, `DISCORD_EVENTS_WEBHOOK_URL` and Vercel's `VERCEL_DEPLOYMENT_ID`, `VERCEL_GIT_COMMIT_SHA` and `VERCEL_URL`, validated by `parseEnv` in `apps/web/server/env.ts` and read in `apps/web/server/container.ts` alone, at first use rather than at import. Missing or malformed fails the request; unreachable degrades to the probe's amber dot. `AUTH_TEST_LOGIN` or `E2E_SECTION_FAULTS` with `VERCEL_ENV=production` fails it too, and so does any of `RESEND_API_KEY`, `CONTACT_EMAIL` and `CONTACT_FROM_EMAIL` missing there. Elsewhere an unset `RESEND_API_KEY` selects the recording Mailer, and a set one needs both addresses. `DISCORD_ALERTS_WEBHOOK_URL` and `DISCORD_EVENTS_WEBHOOK_URL` are read on Production alone, by `parseAlertsWebhook` and `parseEventsWebhook`, which read only `VERCEL_ENV` and their variable, so it holds when the rest of the environment is invalid; unset or malformed, each turns off its own channel and fails nothing. The three `VERCEL_*` variables are the exception: unset or blank, the Deployment identity reports `null` and the request goes on. ADR-0005, ADR-0021, ADR-0024, ADR-0035, ADR-0041. |
 | Healthcheck          | `health.get` is the deployment's healthcheck, not a demonstration of the Phase 0 slice, and outlives the panel that renders it. Every external component the app depends on reports through it as a named component, and the smoke run asserts the strict answer: `healthy`, with `postgres` reachable. It also carries the Deployment identity, which never changes the status. Resend is not a named component: checking it costs an API call per healthcheck and its outage breaks only the Message to the owner. ADR-0020, ADR-0024, ADR-0041. |
@@ -291,29 +291,39 @@ cannot see.
 `useFormStatus` and `useActionState` cover pending state and form errors, so a
 client component that needs them needs nothing installed.
 
-A read is not a write. The Entry search is a plain `GET` form, so its criteria
-travel in the URL's query and the page reads them on the render path: a search
-is reloadable, bookmarkable and walkable with the back button, and no Server
-Action is involved.
+A read is not a write. Entry search and the three reports -- the Income
+statement, Assets and liabilities and its trend -- each have a `GET` form, so
+what it asks for travels in the URL's query and the page reads it on the render
+path: a search or report is reloadable, bookmarkable and walkable with the back
+button, and no Server Action is involved. Each is Next's `Form`, so a submit is
+a client navigation to that URL, without prefetch, and the submit button's
+pending state is React's form status, which the router's transition drives.
+Their markup is a native `GET` form, so a report's form can be submitted before
+hydration, while the Entry search form is held until then ("Held until
+hydrated").
 
-Three reads are the exception, because only the browser knows today: the server
+Four reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to Entry
 search searches the last month, one to the Income statement shows the calendar
-month holding the browser's day, and one to Assets and liabilities shows the
-browser's day itself; each leaves its URL as it is. The page checks the session
-itself and sends a signed-out visit to sign-in, then the browser computes what
-to ask -- `defaultSearchRange` for Entry search, `calendarMonth` for the Income
-statement, the day alone for Assets and liabilities -- and fetches the answer
-through a Server Action, `searchDefaultRange`, `showDefaultRange` or
-`showDefaultDay`. The action parses its argument as any action does and calls
-the same procedure as the render path, `entries.search`,
-`entries.incomeStatement` or `entries.assetsAndLiabilities`. The three pages
-share `useDefaultAnswer` for this. When Entry search repeats that search for the
+month holding the browser's day, one to Assets and liabilities shows the
+browser's day itself, and one to the Assets and liabilities trend shows the
+months up to the browser's; each leaves its URL as it is. The page checks the
+session itself and sends a signed-out visit to sign-in, then the browser
+computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
+for the Income statement, the day alone for Assets and liabilities,
+`defaultTrendRange` for the trend -- and fetches the answer through a Server
+Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay` or
+`showDefaultTrendRange`. The action parses its argument as any action does and
+calls the same procedures as the render path: `entries.search`,
+`entries.incomeStatement`, `entries.assetsAndLiabilities`, or
+`entries.assetsAndLiabilitiesTrend` with `charts.view`. The four pages share
+`useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
-list rereads them; the Section error is for a range never answered. Only an absent query is defaulted: one that
-is present but empty, malformed or repeated is refused on the render path.
-Pressing Search or Show puts the range or day into the query, and from there the
-page reads it on the render path as above.
+list rereads them; the Section error is for a range never answered. Only an
+absent query is defaulted: one that is present but empty, malformed or
+repeated is refused on the render path. Pressing Search or Show puts the range
+or day into the query, and from there the page reads it on the render path as
+above.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and
@@ -376,11 +386,20 @@ same way.
   date. The two forms show what they were last given, with nothing said. The
   Section error shows when nothing was given yet, on a first visit or a new
   query, and when a render is missed while the Entries list shows no Entry.
+- **A report's failed read is a render.** A report asked for with a query
+  reads through `readSection` too and answers a miss with the Section error as
+  ordinary server output, so `Show` with the same query replaces it with
+  whatever is read next. Thrown to the error boundary it would stay through
+  `Show`: that navigation changes neither the pathname nor the key, so only
+  the boundary's `Try again` would clear it.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
-  Skeleton instead of the previous result, and a report's form, which sits
-  outside it, keeps what was typed. The Entry search form waits on data and is
-  keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
+  Skeleton instead of the previous result. A report's form sits outside it and
+  is keyed by what it shows -- the day of Assets and liabilities, the period of
+  the Income statement, the range of the trend -- so after going back or
+  forward its fields match the report; on a visit with no query it is keyed by
+  today. The Entry search form waits on data and
+  is keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
   a page makes goes through React's `cache`, as `settingsOfRequest`,

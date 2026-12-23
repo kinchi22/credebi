@@ -5,7 +5,14 @@ import { type LogFields, type Logger } from '@repo/core';
 import { redirect } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import { toTrpcError } from './domain-error';
-import { createReadSection, ENTRIES_PAGE, ENTRY_SEARCH_PAGE } from './section-read';
+import {
+  ASSETS_AND_LIABILITIES_PAGE,
+  ASSETS_AND_LIABILITIES_TREND_PAGE,
+  createReadSection,
+  ENTRIES_PAGE,
+  ENTRY_SEARCH_PAGE,
+  INCOME_STATEMENT_PAGE,
+} from './section-read';
 
 type Line = { readonly fields: LogFields; readonly message: string };
 
@@ -39,7 +46,7 @@ function reading(headers: Record<string, string> = DOCUMENT): {
 
 const boom = (): Promise<never> => Promise.reject(new TypeError('boom'));
 
-describe('reading a section that keeps what it showed', () => {
+describe('reading a section that answers its own failed read', () => {
   it('hands over what was read and reports nothing', async () => {
     const { lines, read } = reading();
 
@@ -97,7 +104,13 @@ describe('reading a section that keeps what it showed', () => {
     expect(JSON.stringify(lines)).not.toContain('Secret');
   });
 
-  it.each([ENTRIES_PAGE, ENTRY_SEARCH_PAGE])('names a page that exists, %s', (routePath) => {
+  it.each([
+    ENTRIES_PAGE,
+    ENTRY_SEARCH_PAGE,
+    INCOME_STATEMENT_PAGE,
+    ASSETS_AND_LIABILITIES_PAGE,
+    ASSETS_AND_LIABILITIES_TREND_PAGE,
+  ])('names a page that exists, %s', (routePath) => {
     expect(existsSync(fileURLToPath(new URL(`../app${routePath}.tsx`, import.meta.url)))).toBe(true);
   });
 

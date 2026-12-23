@@ -436,6 +436,7 @@ export const en = {
     entryTitle: 'Description',
     memo: 'Memo',
     submit: 'Search',
+    submitPending: 'Searching...',
     limitReached: 'Showing {limit} entries, from {newest} back to {oldest}.',
     limitMessage:
       'Showing {newest} back to {oldest}, and more entries match. To see older ones, search again with To on or before {oldest}.',
@@ -455,6 +456,7 @@ export const en = {
     reportDate: 'Report date',
     date: 'Date',
     show: 'Show',
+    showPending: 'Loading...',
     totals: 'Totals',
     totalAssets: 'Total assets',
     shareOfTotalAssets: 'Share of total assets',
@@ -469,6 +471,7 @@ export const en = {
   assetsAndLiabilitiesTrend: {
     range: 'Trend range',
     show: 'Show',
+    showPending: 'Loading...',
     lines: 'Lines',
     month: 'Month',
     nothingRecorded: 'Nothing recorded yet on or before the last month of this range.',
@@ -478,6 +481,7 @@ export const en = {
   incomeStatement: {
     period: 'Statement period',
     show: 'Show',
+    showPending: 'Loading...',
     totals: 'Totals',
     totalRevenue: 'Total revenue',
     shareOfTotalRevenue: 'Share of total revenue',
