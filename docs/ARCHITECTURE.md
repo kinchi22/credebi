@@ -368,10 +368,7 @@ same way.
   (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
   section that throws shows one shared message and `Try again`, which refreshes
-  the route, in its own place; the rest of the page keeps working. A report's
-  result also tries again on any later server render of its page, so `Show`
-  with the same query reads again: that navigation changes neither the pathname
-  nor the key, which are all that would otherwise clear the error.
+  the route, in its own place; the rest of the page keeps working.
 - **A list that was shown stays.** The Entries list, the Entry search results
   and Entry search with no query do not let a failed read reach the error
   boundary, which would unmount the list. `readSection`, in
@@ -383,6 +380,11 @@ same way.
   rereads what it shows. The Section error shows when nothing was given yet, on
   a first visit or a new query, and when a render is missed while the Entries
   list shows no Entry.
+- **A report's failed read is a render.** A report reads through `readSection`
+  too and answers a miss with the Section error as ordinary server output, so
+  `Show` with the same query replaces it with whatever is read next. Thrown to
+  the error boundary it would stay: that navigation changes neither the
+  pathname nor the key, which are all that clear a boundary's error.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and

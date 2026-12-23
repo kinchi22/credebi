@@ -64,7 +64,6 @@ export default async function AssetsAndLiabilitiesTrendPage({
       <AssetsAndLiabilitiesTrendForm key={`${range.from ?? ''} ${range.to ?? ''}`} range={range} />
       <LoadingSection
         key={JSON.stringify(query)}
-        recoversOnServerRender
         name={t('assetsAndLiabilitiesTrendPage.title')}
         skeleton={<AssetsAndLiabilitiesTrendSkeleton />}
       >

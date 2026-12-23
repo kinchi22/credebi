@@ -2,7 +2,7 @@
 
 import { catchError, type ErrorInfo } from 'next/error';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { BUTTON, LEGEND, SETTINGS_SECTION } from './control-classes';
 import { DANGER_TEXT } from './text-classes';
 
@@ -21,22 +21,8 @@ export function SectionFailure({ name, retry }: SectionFailureProps): ReactNode 
   );
 }
 
-type SectionFailedProps = { readonly name: string; readonly serverRender?: object | undefined };
-
-type FailedSectionProps = SectionFailedProps & Pick<ErrorInfo, 'reset' | 'retry'>;
-
-function FailedSection({ name, serverRender, reset, retry }: FailedSectionProps): ReactNode {
-  const [failedRender] = useState(serverRender);
-
-  useEffect(() => {
-    if (serverRender !== failedRender) reset();
-  }, [serverRender, failedRender, reset]);
-
+function SectionFailed({ name }: { readonly name: string }, { retry }: ErrorInfo): ReactNode {
   return <SectionFailure name={name} retry={retry} />;
-}
-
-function SectionFailed(props: SectionFailedProps, { reset, retry }: ErrorInfo): ReactNode {
-  return <FailedSection {...props} reset={reset} retry={retry} />;
 }
 
 export const SectionErrorBoundary = catchError(SectionFailed);
