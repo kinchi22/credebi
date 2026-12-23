@@ -209,8 +209,10 @@ what. Each failure is one JSON line on stderr with an `event` --
 `entries.stored_entry_invalid` -- and, for a driver error, its `code`: a
 SQLSTATE such as `42P01` (table missing), or a system code such as
 `ECONNREFUSED`. A request that failed on the server adds `request.failed`, with
-its `routePath` and the `digest` a 500 page shows. A list section that stays on
-screen has no 500 page, so its line has no `digest`. ADR-0018.
+its `routePath` and the `digest` a 500 page shows. The line of the Entries list,
+of Entry search's results or of Entry search with no query has no `digest`,
+whether or not the list stays on screen: a failed first visit logs the same way.
+ADR-0018.
 
 ## Releasing
 
@@ -620,7 +622,10 @@ search's results or of Entry search with no query ("How a page loads" in
 `docs/ARCHITECTURE.md`), a first visit included, does not reach the hook. It
 logs the same `request.failed` itself, with the method, route type and render
 source worked out from the request's headers. Two things are missing: the
-`digest`, and the error Next prints itself, so no stack appears anywhere.
+`digest`, and the error Next prints itself, so no stack appears for the failure
+these sections catch. On `/entries` the entry form's section shares the
+settings, chart and Titles reads, and when one of those fails the hook still
+logs it and Next prints it.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the
