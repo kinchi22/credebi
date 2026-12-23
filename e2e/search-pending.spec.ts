@@ -175,12 +175,11 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.quietPath);
       await submitQuery(page, screen, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
-      const held = await holdNavigations(page, screen);
+      const held = await holdNavigations(page, screen, { only: 1 });
       await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
-      await waitFrames(page, LATE_FRAMES);
 
-      await page.evaluate('window.history.back()');
+      await page.goBack();
 
       const quiet = (view.report.empty ?? view.report.content)(page, seeded);
       await expect(page).toHaveURL(view.quietPath);
