@@ -63,7 +63,7 @@ export default defineConfig({
       : isAdvisory
         ? { actionTimeout: ADVISORY_ACTION_TIMEOUT }
         : {}),
-    trace: isAdvisory ? 'retain-on-first-failure' : 'on-first-retry',
+    trace: isAdvisory || isStrictCI ? 'retain-on-first-failure' : 'on-first-retry',
     ...protectionBypass,
   },
   projects: [
