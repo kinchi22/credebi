@@ -3,7 +3,7 @@
 import { LoaderIcon } from '@repo/ui';
 import { type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-import { PENDING_SUBMIT_BUTTON } from './control-classes';
+import { PRIMARY_SUBMIT_BUTTON } from './control-classes';
 
 export type PendingSubmitButtonProps = {
   readonly label: string;
@@ -19,7 +19,7 @@ export function PendingSubmitButton({ label, pendingLabel }: PendingSubmitButton
         type="submit"
         disabled={pending}
         aria-label={pending ? pendingLabel : undefined}
-        className={PENDING_SUBMIT_BUTTON}
+        className={PRIMARY_SUBMIT_BUTTON}
       >
         <span className={pending ? 'invisible' : undefined}>{label}</span>
         {pending ? (
