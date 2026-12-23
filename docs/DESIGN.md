@@ -1681,14 +1681,16 @@ removed and nothing replaces it. At the Log limit the button is replaced by a
 message in `body-sm`, on the `ground` 16px under the last card, that names the limit and carries a
 link to Entry search in the `link` style; the status line announces that the
 limit is reached. After a post, edit or delete the list keeps every Log page
-it has loaded and rereads them in place; while it does, the button is
-disabled and reads `Loading more entries...`, even when it would otherwise be
-absent, and no Log page loads, unless every Entry it has loaded is gone and
-more remain: it then loads the first Log page of those remaining, and shows it
-in one update, the deleted Entries staying until then. When the reread, or that
-load, fails, the Entries already shown stay, the failure is said below the
-button as after a failed load, the button reads `Try again` and repeats the
-reread, and the status line announces the failure.
+it has loaded and rereads them in place. While it does, the button, where more
+Entries remain, is disabled and reads `Loading more entries...`; on a list at
+its end or its limit it is absent, also once `Try again` is pressed there. The
+status line announces the reread either way. No Log page loads during a
+reread, unless every Entry it has loaded is gone and more remain: it then
+loads the first Log page of those remaining, and shows it in one update, the
+deleted Entries staying until then. When the reread, or that load, fails, the
+Entries already shown stay, the failure is said below the button as after a
+failed load, the button reads `Try again` and repeats the reread, and the
+status line announces the failure.
 
 ### Income statement tables
 
