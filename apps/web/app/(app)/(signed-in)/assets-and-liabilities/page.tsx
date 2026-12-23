@@ -60,6 +60,7 @@ export default async function AssetsAndLiabilitiesPage({
       <AssetsAndLiabilitiesForm key={day.date ?? ''} day={day} />
       <LoadingSection
         key={JSON.stringify(query)}
+        recoversOnServerRender
         name={t('assetsAndLiabilitiesPage.title')}
         skeleton={<StatementSkeleton title={t('assetsAndLiabilitiesPage.title')} />}
       >

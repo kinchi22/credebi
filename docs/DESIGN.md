@@ -604,8 +604,13 @@ numerals.
 ### Primary button
 
 `accent` fill with `text`. White on mint reads 2.0:1 and
-is never used. It is kept for a page's main action: the entry form's submit,
-Entry search's submit and the Landing page's Get started. Every other button on a light ground is
+is never used. It is kept for the main action of a page, section, dialog or
+sheet: the entry form's submit, its `Save` in a dialog included, Entry search's submit, `Show` on the Income
+statement, Assets and liabilities and the Assets and liabilities trend, the
+Contact page's `Send`, the Account dialog's `Save`, `Add again` in the repeated
+Entry's dialog, `Done` in the Account sheet of a multiple choice, the button
+that starts a first Connection, `Approve` on the consent page and the Landing
+page's Get started. Every other button on a light ground is
 secondary, except the Google sign-in button, the danger button, the danger outline button and the bare
 icon buttons named below. It is 36px tall, as an Input is, so it stands as
 tall as the Input it sits beside: Entry search's submit beside the memo

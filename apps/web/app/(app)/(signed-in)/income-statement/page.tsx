@@ -59,6 +59,7 @@ export default async function IncomeStatementPage({
       <IncomeStatementForm key={`${period.from ?? ''} ${period.to ?? ''}`} period={period} />
       <LoadingSection
         key={JSON.stringify(query)}
+        recoversOnServerRender
         name={t('incomeStatementPage.title')}
         skeleton={<StatementSkeleton title={t('incomeStatementPage.title')} stackRightFirst />}
       >

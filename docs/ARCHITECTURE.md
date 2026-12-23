@@ -368,7 +368,10 @@ same way.
   (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
   section that throws shows one shared message and `Try again`, which refreshes
-  the route, in its own place; the rest of the page keeps working.
+  the route, in its own place; the rest of the page keeps working. A report's
+  result also tries again on any later server render of its page, so `Show`
+  with the same query reads again: that navigation changes neither the pathname
+  nor the key, which are all that would otherwise clear the error.
 - **A list that was shown stays.** The Entries list, the Entry search results
   and Entry search with no query do not let a failed read reach the error
   boundary, which would unmount the list. `readSection`, in
@@ -385,7 +388,8 @@ same way.
   Skeleton instead of the previous result. A report's form sits outside it and
   is keyed by what it shows -- the day of Assets and liabilities, the period of
   the Income statement, the range of the trend -- so after going back or
-  forward its fields match the report. The Entry search form waits on data and
+  forward its fields match the report; on a visit with no query it is keyed by
+  today. The Entry search form waits on data and
   is keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
