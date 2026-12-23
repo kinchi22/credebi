@@ -46,7 +46,7 @@ function reading(headers: Record<string, string> = DOCUMENT): {
 
 const boom = (): Promise<never> => Promise.reject(new TypeError('boom'));
 
-describe('reading a section that keeps what it showed', () => {
+describe('reading a section that answers its own failed read', () => {
   it('hands over what was read and reports nothing', async () => {
     const { lines, read } = reading();
 
