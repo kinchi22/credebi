@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { drag, grip } from './accounts';
 import { shownDay } from './day-input';
 import { discardChanges } from './dialog';
@@ -58,7 +58,7 @@ import {
 import { chooseLanguageAtSettings, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
 import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
-import { ENTRIES_PATH, ENTRY_SEARCH_PATH, isServerAction, rangePath } from './routes';
+import { ENTRIES_PATH, ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { type Faults, injectFaults } from './section-faults';
 import { sectionError, tryAgain } from './section-states';
 import { MODES } from './sheet-tab-places';
@@ -125,30 +125,6 @@ async function expectListSaysItIsStale(page: Page): Promise<void> {
   await expectNotice(page);
   await closeList(page);
 }
-
-async function answered(page: Page, matches: (response: Response) => boolean, act: () => Promise<void>): Promise<void> {
-  const answer = page.waitForResponse(matches);
-  await act();
-  await (await answer).finished();
-}
-
-const actionReplied = (page: Page, act: () => Promise<void>): Promise<void> =>
-  answered(page, (response) => isServerAction(response.request()), act);
-
-const renderedAgain = (page: Page, act: () => Promise<void>): Promise<void> =>
-  answered(
-    page,
-    (response) => {
-      const headers = response.request().headers();
-      return (
-        new URL(response.url()).pathname === ENTRIES_PATH &&
-        headers['rsc'] !== undefined &&
-        headers['next-router-prefetch'] === undefined &&
-        headers['next-router-segment-prefetch'] === undefined
-      );
-    },
-    act,
-  );
 
 const ANNOUNCEMENTS = '__noticeAnnouncements';
 
@@ -244,7 +220,7 @@ for (const mode of MODES) {
     await fillNewEntry(form, mode, entry);
     const question = repeatedEntryDialog(page);
 
-    await actionReplied(page, () => submit(form));
+    await submit(form);
 
     await expect(question).toBeVisible();
     await expect(cancelButton(question)).toBeFocused();
@@ -352,7 +328,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
     const list = await openManaging(page);
     const faults = await injectFaults(page, { 'entries.form': 'fail' });
 
-    await actionReplied(page, () => change.commit(page, opened, added));
+    await change.commit(page, opened, added);
 
     await expectNotice(page);
     await expectMoveSaved(list);
@@ -360,7 +336,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
     await expect(sectionError(page).filter({ hasNotText: NOTICE })).toHaveCount(0);
 
     const announcements = await countNoticeAnnouncements(page);
-    await renderedAgain(page, () => listTryAgain(page).click());
+    await listTryAgain(page).click();
 
     await expect.poll(announcements).toBeGreaterThan(0);
     await expectNotice(page);
@@ -410,7 +386,7 @@ test('removes the notice when a later render succeeds', async ({ page }) => {
   const later = titled(uniqueTitle('Later'), memoOf('Later'));
   await fillNewEntry(opened.form, 'Two-line mode', later);
 
-  await actionReplied(page, () => submit(opened.form));
+  await submit(opened.form);
 
   await expect(listedEntry(page, later.memo)).toHaveCount(1);
   await openList(page);
@@ -437,7 +413,7 @@ for (const change of EXISTING_TEMPLATE_CHANGES) {
     const { list, faults } = await openStaleList(page, opened);
     await manageButton(list).click();
 
-    await actionReplied(page, () => change.commit(page, opened, added));
+    await change.commit(page, opened, added);
 
     await expectMoveSaved(list);
     await expectNotice(page);
@@ -457,7 +433,8 @@ test('refuses to delete a template that is already gone from a list that says it
   const list = await openManaging(page);
   await injectFaults(page, { 'entries.form': 'fail' });
   await rowDelete(list, opened.second.title).click();
-  await actionReplied(page, () => deleteButton(deleteTemplateDialog(page)).click());
+  await deleteButton(deleteTemplateDialog(page)).click();
+  await expect(deleteTemplateDialog(page)).toBeHidden();
   await expectNotice(page);
 
   await rowDelete(list, opened.second.title).click();
@@ -569,7 +546,7 @@ for (const change of [DELETING_ONE, EDITING, BULK_DELETING]) {
     const commit = await change.prepare(page, ENTRY_SEARCH_QUERIED, listed);
     await injectFaults(page, { 'entry-search.form': 'fail' });
 
-    await actionReplied(page, commit);
+    await commit();
 
     await expectCurrent(page, ENTRY_SEARCH_QUERIED, change, listed);
     await expectSearchRange(page, CHANGED_FROM, CHANGED_TO);
