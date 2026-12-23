@@ -269,7 +269,7 @@ for (const screen of PENDING_SCREENS) {
         await submitButton(page).click();
 
         await expect.poll(sent).toBe(1);
-        await expect(page).toHaveURL(inUrl);
+        await expect.poll(() => inUrl(new URL(page.url()))).toBe(true);
         await expect(resultText(page)).toContainText(view.second.figure(seeded));
         await view.second.expectTyped(page);
       });
