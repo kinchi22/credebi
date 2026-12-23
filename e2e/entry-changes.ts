@@ -15,7 +15,9 @@ export type Change = {
   readonly announcement?: string;
 };
 
-const rewritten = (heading: Heading): Heading => ({ ...heading, memo: heading.memo.replace(/^\S+/, 'Rewritten') });
+export const relabelled = (text: string, word: string): string => text.replace(/^\S+/, word);
+
+const rewritten = (heading: Heading): Heading => ({ ...heading, memo: relabelled(heading.memo, 'Rewritten') });
 
 export const CHANGES: readonly Change[] = [
   {
@@ -83,6 +85,11 @@ export async function openWithThree(page: Page, surface: Surface): Promise<Liste
 export async function expectEntries(page: Page, surface: Surface, headings: readonly Heading[]): Promise<void> {
   await expect(surface.shown(page)).toHaveCount(headings.length);
   for (const heading of headings) await expect(surface.entry(page, heading)).toHaveCount(1);
+}
+
+export async function expectCurrent(page: Page, surface: Surface, change: Change, listed: Listed): Promise<void> {
+  await expectEntries(page, surface, change.current(listed));
+  for (const heading of change.gone(listed)) await expect(surface.entry(page, heading)).toHaveCount(0);
 }
 
 export async function expectAnnounced(page: Page, change: Change): Promise<void> {

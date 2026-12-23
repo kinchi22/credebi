@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { type Heading, openEntryForm, pressEntryMenuItem, submit, submitTwoLineEntry, twoLine } from './entries';
-import { type Change, CHANGES, expectAnnounced, expectEntries, type Listed, openWithThree } from './entry-changes';
+import { editMemo, entrySearchForm, type Heading, openEntryForm, pressEntryMenuItem, submit, submitTwoLineEntry, twoLine } from './entries';
+import { type Change, CHANGES, expectAnnounced, expectCurrent, expectEntries, type Listed, openWithThree, relabelled } from './entry-changes';
 import { results, search } from './entry-search';
-import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, type Surface } from './entry-surfaces';
+import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, ENTRY_SEARCH_QUERIED, type Surface } from './entry-surfaces';
 import { SAVE_AS_FREQUENT_ENTRY, saveAsDialog, savedAnnouncement } from './entry-templates';
 import { abortEveryReadAfterTheChange, ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { type FaultSection, injectFaults } from './section-faults';
@@ -16,12 +16,12 @@ type Rendered = {
   readonly fault: FaultSection;
   readonly visit: string;
   readonly changes: readonly Change[];
-  readonly expectRenderFailing: (page: Page) => Promise<void>;
+  readonly expectSearchFormKept: (page: Page) => Promise<void>;
+  readonly proveFaultIsInForce: (page: Page) => Promise<void>;
 };
 
 function postedAfter([first]: Listed): Heading {
-  const posted = (text: string): string => text.replace(/^\S+/, 'Posted');
-  return { day: first.day, title: posted(first.title ?? ''), memo: posted(first.memo) };
+  return { day: first.day, title: relabelled(first.title ?? '', 'Posted'), memo: relabelled(first.memo, 'Posted') };
 }
 
 const POSTING: Change = {
@@ -35,7 +35,9 @@ const POSTING: Change = {
   gone: () => [],
 };
 
-const nothingMore = (): Promise<void> => Promise.resolve();
+const noSearchFormInSection = (): Promise<void> => Promise.resolve();
+
+const faultAlreadyExists = (): Promise<void> => Promise.resolve();
 
 const RENDERED: readonly Rendered[] = [
   {
@@ -43,28 +45,31 @@ const RENDERED: readonly Rendered[] = [
     fault: 'entries.list',
     visit: ENTRY_LOG.path,
     changes: [...CHANGES, POSTING],
-    expectRenderFailing: nothingMore,
+    expectSearchFormKept: noSearchFormInSection,
+    proveFaultIsInForce: faultAlreadyExists,
   },
   {
-    surface: { ...ENTRY_SEARCH, name: 'Entry search with a query' },
+    surface: ENTRY_SEARCH_QUERIED,
     fault: 'entry-search.results',
     visit: rangePath(ENTRY_SEARCH_PATH, COLD_VISIT_TODAY, COLD_VISIT_TODAY),
     changes: CHANGES,
-    expectRenderFailing: nothingMore,
+    expectSearchFormKept: noSearchFormInSection,
+    proveFaultIsInForce: faultAlreadyExists,
   },
   {
     surface: ENTRY_SEARCH_COLD_VISIT,
     fault: 'entry-search.cold-visit',
     visit: ENTRY_SEARCH_PATH,
     changes: CHANGES,
-    expectRenderFailing: async (page) => {
+    expectSearchFormKept: (page) => expect(entrySearchForm(page)).toBeVisible(),
+    proveFaultIsInForce: async (page) => {
       await page.goto(ENTRY_SEARCH_PATH);
       await expect(sectionError(page)).toBeVisible();
     },
   },
 ];
 
-for (const { surface, fault, visit, changes, expectRenderFailing } of RENDERED) {
+for (const { surface, fault, visit, changes, expectSearchFormKept, proveFaultIsInForce } of RENDERED) {
   test(`shows the Section error when the server read of a first visit to ${surface.name} fails`, async ({ page }) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await injectFaults(page, { [fault]: 'fail' });
@@ -91,17 +96,17 @@ for (const { surface, fault, visit, changes, expectRenderFailing } of RENDERED) 
         await expectEntries(page, surface, listed);
         await expect(sectionError(page)).toHaveCount(0);
         await expectAnnounced(page, change);
+        await expectSearchFormKept(page);
 
         await expect.poll(failing.settled).toBe(true);
         failing.release();
         await surface.showMore(page).click();
 
-        await expectEntries(page, surface, change.current(listed));
-        for (const heading of change.gone(listed)) await expect(surface.entry(page, heading)).toHaveCount(0);
+        await expectCurrent(page, surface, change, listed);
         await expect(entriesNotLoaded(page)).toHaveCount(0);
         await expect(tryAgain(page)).toHaveCount(0);
         await expect(sectionError(page)).toHaveCount(0);
-        await expectRenderFailing(page);
+        await proveFaultIsInForce(page);
       });
 
       test('brings the list up to date with no error shown when only the server render fails', async ({ page }) => {
@@ -112,13 +117,13 @@ for (const { surface, fault, visit, changes, expectRenderFailing } of RENDERED) 
 
         await commit();
 
-        await expectEntries(page, surface, change.current(listed));
-        for (const heading of change.gone(listed)) await expect(surface.entry(page, heading)).toHaveCount(0);
+        await expectCurrent(page, surface, change, listed);
         await expect(sectionError(page)).toHaveCount(0);
         await expect(tryAgain(page)).toHaveCount(0);
         await expect(entriesNotLoaded(page)).toHaveCount(0);
         await expectAnnounced(page, change);
-        await expectRenderFailing(page);
+        await expectSearchFormKept(page);
+        await proveFaultIsInForce(page);
       });
     });
   }
@@ -144,10 +149,17 @@ test('shows the Section error, not the empty message, when the render after a po
   await expect(sectionError(page)).toHaveCount(0);
 });
 
-test('keeps the Entries shown when the render after saving an Entry template fails', async ({ page }) => {
+test('rereads the Entries shown, with no error, when the render after saving an Entry template fails', async ({ page }) => {
   test.slow();
   const listed = await openWithThree(page, ENTRY_LOG);
-  await pressEntryMenuItem(ENTRY_LOG.entry(page, listed[0]), SAVE_AS_FREQUENT_ENTRY);
+  const [first, second, third] = listed;
+  const changed = { ...second, memo: relabelled(second.memo, 'Elsewhere') };
+  const other = await page.context().newPage();
+  await other.goto('/entries');
+  await editMemo(other, second.memo, changed.memo);
+  await other.close();
+  await expectEntries(page, ENTRY_LOG, listed);
+  await pressEntryMenuItem(ENTRY_LOG.entry(page, first), SAVE_AS_FREQUENT_ENTRY);
   const dialog = saveAsDialog(page);
   await expect(dialog).toBeVisible();
   await injectFaults(page, { 'entries.list': 'fail' });
@@ -156,9 +168,11 @@ test('keeps the Entries shown when the render after saving an Entry template fai
 
   await expect(dialog).toBeHidden();
   await expect(savedAnnouncement(page)).toHaveCount(1);
-  await expectEntries(page, ENTRY_LOG, listed);
+  await expectEntries(page, ENTRY_LOG, [first, changed, third]);
+  await expect(ENTRY_LOG.entry(page, second)).toHaveCount(0);
   await expect(sectionError(page)).toHaveCount(0);
   await expect(tryAgain(page)).toHaveCount(0);
+  await expect(entriesNotLoaded(page)).toHaveCount(0);
 });
 
 test('shows the Section error when a new query in Entry search fails', async ({ page }) => {

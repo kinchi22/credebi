@@ -69,6 +69,8 @@ export const ENTRY_SEARCH: Surface = {
   pageSize: SEARCH_PAGE_SIZE,
 };
 
+export const ENTRY_SEARCH_QUERIED: Surface = { ...ENTRY_SEARCH, name: 'Entry search with a query' };
+
 export const COLD_VISIT_TODAY = '2026-01-15';
 
 const openColdVisit = async (page: Page): Promise<void> => {

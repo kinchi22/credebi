@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CHANGES, expectAnnounced, expectEntries, openWithThree } from './entry-changes';
+import { CHANGES, expectAnnounced, expectCurrent, expectEntries, openWithThree } from './entry-changes';
 import { ENTRY_SEARCH_COLD_VISIT as SURFACE } from './entry-surfaces';
 import { abortEveryReadAfterTheChange, ENTRY_SEARCH_PATH } from './routes';
 import { injectFaults } from './section-faults';
@@ -37,8 +37,7 @@ for (const change of CHANGES) {
       await injectFaults(page, { 'entry-search.results': 'fail' });
       await SURFACE.showMore(page).click();
 
-      await expectEntries(page, SURFACE, change.current(listed));
-      for (const heading of change.gone(listed)) await expect(SURFACE.entry(page, heading)).toHaveCount(0);
+      await expectCurrent(page, SURFACE, change, listed);
       await expect(entriesNotLoaded(page)).toHaveCount(0);
       await expect(tryAgain(page)).toHaveCount(0);
       await expect(sectionError(page)).toHaveCount(0);
@@ -52,8 +51,7 @@ for (const change of CHANGES) {
 
       await commit();
 
-      await expectEntries(page, SURFACE, change.current(listed));
-      for (const heading of change.gone(listed)) await expect(SURFACE.entry(page, heading)).toHaveCount(0);
+      await expectCurrent(page, SURFACE, change, listed);
       await expect(sectionError(page)).toHaveCount(0);
       await expect(tryAgain(page)).toHaveCount(0);
       await expect(entriesNotLoaded(page)).toHaveCount(0);
