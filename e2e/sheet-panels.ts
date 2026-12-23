@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { boxOf } from './accounts';
+import { SLIDING } from './animations';
 import { tabOf } from './tabs';
 
 export const SETTLE_MS = 200;
@@ -19,6 +20,31 @@ const AREA = `(element) => {
   while (holder !== null && getComputedStyle(holder).touchAction !== 'pan-y') holder = holder.parentElement;
   return holder;
 }`;
+
+const AT_HALF_SLIDE = `(() => {
+  const sliding = ${SLIDING};
+  const easing = (animation) => {
+    const target = animation.effect && animation.effect.target;
+    return target instanceof Element && getComputedStyle(target).touchAction === 'pan-y' &&
+      animation.effect.getKeyframes().some((keyframe) => 'height' in keyframe);
+  };
+  const seen = new WeakSet();
+  return (read) => {
+    const started = document.getAnimations()
+      .filter((animation) => !seen.has(animation) && (sliding(animation) || easing(animation)));
+    if (started.length === 0) return false;
+    const times = started.map((animation) => animation.currentTime);
+    for (const animation of started) {
+      seen.add(animation);
+      animation.currentTime = animation.effect.getComputedTiming().duration / 2;
+    }
+    read();
+    started.forEach((animation, index) => {
+      animation.currentTime = times[index];
+    });
+    return true;
+  };
+})()`;
 
 export async function panelId(root: Locator, name: string): Promise<string> {
   const id = await tabOf(root, name).getAttribute('aria-controls');
@@ -46,7 +72,8 @@ export async function trackLefts(page: Page, ids: readonly string[], ms: number)
     const lefts = {};
     for (const id of wanted) lefts[id] = [];
     const begin = performance.now();
-    const look = () => {
+    const atHalfSlide = ${AT_HALF_SLIDE};
+    const read = () => {
       for (const id of wanted) {
         const element = id.startsWith('[')
           ? [...document.querySelectorAll(id)].find((each) => each.checkVisibility({ visibilityProperty: true })) ?? null
@@ -54,7 +81,11 @@ export async function trackLefts(page: Page, ids: readonly string[], ms: number)
         const visible = element !== null && element.getClientRects().length > 0;
         lefts[id].push(visible ? element.getBoundingClientRect().left : Number.NaN);
       }
-      if (performance.now() - begin < ${String(ms)}) requestAnimationFrame(look);
+    };
+    const look = () => {
+      read();
+      const halved = atHalfSlide(read);
+      if (halved || performance.now() - begin < ${String(ms)}) requestAnimationFrame(look);
       else resolve(lefts);
     };
     look();
@@ -66,10 +97,15 @@ export async function trackHeights(page: Page, id: string, ms: number): Promise<
     const area = ${AREA};
     const heights = [];
     const begin = performance.now();
-    const look = () => {
+    const atHalfSlide = ${AT_HALF_SLIDE};
+    const read = () => {
       const holder = area(document.getElementById(${JSON.stringify(id)}));
       if (holder !== null) heights.push(holder.getBoundingClientRect().height);
-      if (performance.now() - begin < ${String(ms)}) requestAnimationFrame(look);
+    };
+    const look = () => {
+      read();
+      const halved = atHalfSlide(read);
+      if (halved || performance.now() - begin < ${String(ms)}) requestAnimationFrame(look);
       else resolve(heights);
     };
     look();
