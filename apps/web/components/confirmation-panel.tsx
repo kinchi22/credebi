@@ -46,7 +46,9 @@ export function ConfirmationPanel({
         onDone();
         return;
       }
-      setRefusal(refused);
+      startTransition(() => {
+        setRefusal(refused);
+      });
     });
   };
 
