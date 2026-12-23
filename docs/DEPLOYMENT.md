@@ -621,13 +621,16 @@ the real path or query string. A failed read of the Entries list, of Entry
 search's results, of Entry search with no query or of a report asked for with a
 query ("How a page loads" in `docs/ARCHITECTURE.md`), a first visit included,
 does not reach the hook. A report visited with no query reads through a Server
-Action, so what that action throws does reach it. A read that does not reach
-the hook logs the same `request.failed` itself, with the method, route type and
-render source worked out from the request's headers. Two things are missing:
-the `digest`, and the error Next prints itself, so no stack appears for the
-failure these sections catch. When another section of the same page shares the
-read that failed and does not catch it, that section still throws, so the hook
-also logs the failure and Next prints it with its stack.
+Action instead: what that action throws reaches the hook, but a failure it
+answers as unavailable, such as the database not answering the read of the
+report's figures, writes no `request.failed`, so the adapter's line is the only
+one. A list or a report read through `readSection` logs the same
+`request.failed` itself, with the method, route type and render source worked
+out from the request's headers. Two things are missing: the `digest`, and the
+error Next prints itself, so no stack appears for the failure these sections
+catch. When another section of the same page shares the read that failed and
+does not catch it, that section still throws, so the hook also logs the failure
+and Next prints it with its stack.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the

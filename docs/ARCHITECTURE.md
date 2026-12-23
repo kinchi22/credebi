@@ -302,24 +302,28 @@ Their markup is a native `GET` form, so a report's form can be submitted before
 hydration, while the Entry search form is held until then ("Held until
 hydrated").
 
-Three reads are the exception, because only the browser knows today: the server
+Four reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to Entry
 search searches the last month, one to the Income statement shows the calendar
-month holding the browser's day, and one to Assets and liabilities shows the
-browser's day itself; each leaves its URL as it is. The page checks the session
-itself and sends a signed-out visit to sign-in, then the browser computes what
-to ask -- `defaultSearchRange` for Entry search, `calendarMonth` for the Income
-statement, the day alone for Assets and liabilities -- and fetches the answer
-through a Server Action, `searchDefaultRange`, `showDefaultRange` or
-`showDefaultDay`. The action parses its argument as any action does and calls
-the same procedure as the render path, `entries.search`,
-`entries.incomeStatement` or `entries.assetsAndLiabilities`. The three pages
-share `useDefaultAnswer` for this. When Entry search repeats that search for the
+month holding the browser's day, one to Assets and liabilities shows the
+browser's day itself, and one to the Assets and liabilities trend shows the
+months up to the browser's; each leaves its URL as it is. The page checks the
+session itself and sends a signed-out visit to sign-in, then the browser
+computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
+for the Income statement, the day alone for Assets and liabilities,
+`defaultTrendRange` for the trend -- and fetches the answer through a Server
+Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay` or
+`showDefaultTrendRange`. The action parses its argument as any action does and
+calls the same procedures as the render path: `entries.search`,
+`entries.incomeStatement`, `entries.assetsAndLiabilities`, or
+`entries.assetsAndLiabilitiesTrend` with `charts.view`. The four pages share
+`useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
-list rereads them; the Section error is for a range never answered. Only an absent query is defaulted: one that
-is present but empty, malformed or repeated is refused on the render path.
-Pressing Search or Show puts the range or day into the query, and from there the
-page reads it on the render path as above.
+list rereads them; the Section error is for a range never answered. Only an
+absent query is defaulted: one that is present but empty, malformed or
+repeated is refused on the render path. Pressing Search or Show puts the range
+or day into the query, and from there the page reads it on the render path as
+above.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and
@@ -380,12 +384,12 @@ same way.
   rereads what it shows. The Section error shows when nothing was given yet, on
   a first visit or a new query, and when a render is missed while the Entries
   list shows no Entry.
-- **A report's failed read is a render.** A report reads through `readSection`
-  too and answers a miss with the Section error as ordinary server output, so
-  `Show` with the same query replaces it with whatever is read next. Thrown to
-  the error boundary it would stay through `Show`: that navigation changes
-  neither the pathname nor the key, so only the boundary's `Try again` would
-  clear it.
+- **A report's failed read is a render.** A report asked for with a query
+  reads through `readSection` too and answers a miss with the Section error as
+  ordinary server output, so `Show` with the same query replaces it with
+  whatever is read next. Thrown to the error boundary it would stay through
+  `Show`: that navigation changes neither the pathname nor the key, so only
+  the boundary's `Try again` would clear it.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and
