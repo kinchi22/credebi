@@ -368,9 +368,12 @@ same way.
   boundary, which would unmount the list. `readSection`, in
   `apps/web/server/section-read-request.ts`, throws Next's own redirects on,
   logs any other failure as `request.failed` and answers that the read was
-  missed. `KeptRead` holds the last data it was given and counts each miss as a
-  missed refresh, on which the paged list rereads what it shows. Before anything
-  was given, on a first visit or a new query, it shows the Section error.
+  missed. That line matches the request-error hook's but for the `digest`, and
+  Next prints no error of its own for it. `KeptRead` holds the last data it was
+  given and counts each miss as a missed refresh, on which the paged list
+  rereads what it shows. The Section error shows when nothing was given yet, on
+  a first visit or a new query, and when a render is missed while the Entries
+  list shows no Entry.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result, and a report's form, which sits

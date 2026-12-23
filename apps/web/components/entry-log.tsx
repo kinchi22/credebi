@@ -7,10 +7,8 @@ import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
 import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
-import { type SectionRead } from './held-read';
-import { KeptRead } from './kept-read';
-import { SectionFailure } from './section-error-boundary';
-import { useSectionRetry } from './use-section-retry';
+import { type SectionRead } from '../server/section-read';
+import { KeptRead, MissedSection } from './kept-read';
 import { typeClasses } from '@repo/ui/type-classes';
 import { GuardedLink } from './guarded-link';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
@@ -59,13 +57,12 @@ function EntryLog({
   missedRefreshes,
 }: EntryLogProps): ReactNode {
   const t = useTranslations();
-  const retry = useSectionRetry();
   return (
     <PagedList
       entries={entries}
       end={end}
       missedRefreshes={missedRefreshes}
-      unreadable={<SectionFailure name={t('entryList.title')} retry={retry} />}
+      whenMissedWhileEmpty={<MissedSection name={t('entryList.title')} />}
       cursorOf={cursorOf}
       loadMore={loadMore}
       reread={reread}

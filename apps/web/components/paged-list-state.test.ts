@@ -512,9 +512,9 @@ describe('a paged list showing nothing when a render is missed', () => {
   it('cannot say the list is empty, and reads nothing', () => {
     const list = opened(empty);
 
-    expect(list.state.unread).toBe(false);
+    expect(list.state.missedWhileEmpty).toBe(false);
     expect(rerun(list, missedOnce)).toBeUndefined();
-    expect(list.state.unread).toBe(true);
+    expect(list.state.missedWhileEmpty).toBe(true);
   });
 
   it('stays so through another missed render and a rerun with the same', () => {
@@ -522,9 +522,9 @@ describe('a paged list showing nothing when a render is missed', () => {
     rerun(list, missedOnce);
     rerun(list, missedOnce);
 
-    expect(list.state.unread).toBe(true);
+    expect(list.state.missedWhileEmpty).toBe(true);
     rerun(list, { ...empty, missedRefreshes: 2 });
-    expect(list.state.unread).toBe(true);
+    expect(list.state.missedWhileEmpty).toBe(true);
   });
 
   it('shows the Entries a later render serves', () => {
@@ -533,7 +533,7 @@ describe('a paged list showing nothing when a render is missed', () => {
 
     rerun(list, { entries: [newest], end: 'end', missedRefreshes: 0 });
 
-    expect(list.state.unread).toBe(false);
+    expect(list.state.missedWhileEmpty).toBe(false);
     expect(shown(list)).toEqual([newest]);
   });
 
@@ -543,19 +543,19 @@ describe('a paged list showing nothing when a render is missed', () => {
 
     answer(list, read, loaded([], 'end'));
 
-    expect(list.state.unread).toBe(false);
+    expect(list.state.missedWhileEmpty).toBe(false);
     rerun(list, { ...served, missedRefreshes: 1 });
-    expect(list.state.unread).toBe(false);
+    expect(list.state.missedWhileEmpty).toBe(false);
   });
 });
 
-describe('a paged list emptied after a missed render, served newer Entries', () => {
+describe('a paged list emptied after a missed render, served an empty page anew', () => {
   it('can still say the list is empty while no further render is missed', () => {
     const list = opened();
     answer(list, reloading(list, { ...served, missedRefreshes: 1 }), loaded([], 'end'));
 
     rerun(list, { ...served, entries: [], missedRefreshes: 1 });
 
-    expect(list.state.unread).toBe(false);
+    expect(list.state.missedWhileEmpty).toBe(false);
   });
 });

@@ -7,7 +7,7 @@ import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
 import { type SearchPaging } from './entry-search-pages';
 import { EntrySearchOutcome } from './entry-search-results';
-import { type SectionRead } from './held-read';
+import { type SectionRead } from '../server/section-read';
 import { KeptRead } from './kept-read';
 
 export type KeptEntrySearchProps = {

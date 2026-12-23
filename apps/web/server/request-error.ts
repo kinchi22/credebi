@@ -2,9 +2,15 @@ import { describeError, type LogFields, type Logger } from '@repo/core';
 import { type Instrumentation } from 'next';
 import { wasReported } from './reported-failures';
 
-export function requestErrorFields(
-  ...[error, request, context]: Parameters<Instrumentation.onRequestError>
-): LogFields {
+type HookArguments = Parameters<Instrumentation.onRequestError>;
+
+export type FailedRequest = [
+  error: unknown,
+  request: Pick<HookArguments[1], 'method'>,
+  context: Pick<HookArguments[2], 'routePath' | 'routeType' | 'renderSource'>,
+];
+
+export function requestErrorFields(...[error, request, context]: FailedRequest): LogFields {
   const digest = digestOf(error);
   return {
     event: 'request.failed',
@@ -27,7 +33,7 @@ function digestOf(error: unknown): string | undefined {
 export function createOnRequestError(
   logger: Logger,
   settled: () => Promise<void>,
-): Instrumentation.onRequestError {
+): (...args: FailedRequest) => Promise<void> {
   return async (...args) => {
     logger.error(requestErrorFields(...args), 'A request failed on the server.');
     await settled();

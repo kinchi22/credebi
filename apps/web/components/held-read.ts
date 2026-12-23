@@ -1,4 +1,4 @@
-export type SectionRead<Data> = { readonly outcome: 'read'; readonly data: Data } | { readonly outcome: 'missed' };
+import { type SectionRead } from '../server/section-read';
 
 export type HeldRead<Data> = {
   readonly read: SectionRead<Data>;

@@ -1,10 +1,24 @@
 'use client';
 
-import { type ReactNode } from 'react';
-import { type SectionRead } from './held-read';
+import { useRouter } from 'next/navigation';
+import { startTransition, type ReactNode } from 'react';
+import { type SectionRead } from '../server/section-read';
 import { SectionFailure } from './section-error-boundary';
 import { useHeldRead } from './use-held-read';
-import { useSectionRetry } from './use-section-retry';
+
+export function MissedSection({ name }: { readonly name: string }): ReactNode {
+  const router = useRouter();
+  return (
+    <SectionFailure
+      name={name}
+      retry={() => {
+        startTransition(() => {
+          router.refresh();
+        });
+      }}
+    />
+  );
+}
 
 export type KeptReadProps<Data> = {
   readonly read: SectionRead<Data>;
@@ -14,6 +28,5 @@ export type KeptReadProps<Data> = {
 
 export function KeptRead<Data>({ read, name, children }: KeptReadProps<Data>): ReactNode {
   const { data, missedRefreshes } = useHeldRead(read);
-  const retry = useSectionRetry();
-  return data === undefined ? <SectionFailure name={name} retry={retry} /> : children(data, missedRefreshes);
+  return data === undefined ? <MissedSection name={name} /> : children(data, missedRefreshes);
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { heldAfter, type HeldRead, type SectionRead } from './held-read';
+import { type SectionRead } from '../server/section-read';
+import { heldAfter, type HeldRead } from './held-read';
 
 export function useHeldRead<Data>(read: SectionRead<Data>): HeldRead<Data> {
   const [held, setHeld] = useState(() => heldAfter(undefined, read));

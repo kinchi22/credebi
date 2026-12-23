@@ -11,7 +11,7 @@ import { type EntryControls } from './entry-list';
 import { EntrySearchForm } from './entry-search-form';
 import { type SearchPaging } from './entry-search-pages';
 import { EntrySearchOutcome, EntrySearchSkeleton } from './entry-search-results';
-import { type SectionRead } from './held-read';
+import { type SectionRead } from '../server/section-read';
 import { KeptRead } from './kept-read';
 import { RetryingColdVisit } from './retrying-cold-visit';
 import { SectionFailure } from './section-error-boundary';

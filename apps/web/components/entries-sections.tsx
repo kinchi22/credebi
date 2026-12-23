@@ -2,6 +2,7 @@ import { LOG_LIMIT } from '@repo/core/entries';
 import { cache, type ReactNode } from 'react';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
+import { ENTRIES_PAGE } from '../server/section-read';
 import { readSection } from '../server/section-read-request';
 import {
   chartOfRequest,
@@ -69,7 +70,7 @@ export async function EntriesListSection({
   readonly reread: RereadEntryLogAction;
   readonly deleteEntries: DeleteEntriesAction;
 }): Promise<ReactNode> {
-  const read = await readSection(SIGNED_IN_HOME, async () => {
+  const read = await readSection(ENTRIES_PAGE, async () => {
     const [settings, chart, titles, log] = await withSectionFault('entries.list', () =>
       Promise.all([
         settingsOfRequest(SIGNED_IN_HOME),

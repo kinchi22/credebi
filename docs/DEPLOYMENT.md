@@ -209,7 +209,8 @@ what. Each failure is one JSON line on stderr with an `event` --
 `entries.stored_entry_invalid` -- and, for a driver error, its `code`: a
 SQLSTATE such as `42P01` (table missing), or a system code such as
 `ECONNREFUSED`. A request that failed on the server adds `request.failed`, with
-its `routePath` and the `digest` a 500 page shows. ADR-0018.
+its `routePath` and the `digest` a 500 page shows. A list section that stays on
+screen has no 500 page, so its line has no `digest`. ADR-0018.
 
 ## Releasing
 
@@ -614,9 +615,12 @@ every tRPC procedure (over HTTP, or from a Server Action or page),
 sign-in and an `invalid_grant` are the `warn` lines above. A failed
 render, Server Action or route handler also reaches the request-error hook, which
 logs `request.failed` with the route template, such as `/entries/[id]`, and
-never the real path or query string. A read of a list that stays on screen
-("How a page loads" in `docs/ARCHITECTURE.md`) does not reach the hook, and logs
-the same `request.failed` itself, with no method or digest.
+never the real path or query string. A failed read of the Entries list, of Entry
+search's results or of Entry search with no query ("How a page loads" in
+`docs/ARCHITECTURE.md`), a first visit included, does not reach the hook. It
+logs the same `request.failed` itself, with the method, route type and render
+source worked out from the request's headers. Two things are missing: the
+`digest`, and the error Next prints itself, so no stack appears anywhere.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the

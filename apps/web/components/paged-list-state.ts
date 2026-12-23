@@ -26,7 +26,7 @@ export type PagedListState<Item> = {
   readonly matchCount: number | undefined;
   readonly phase: Phase;
   readonly announcement: 'none' | 'loaded' | 'limit';
-  readonly unread: boolean;
+  readonly missedWhileEmpty: boolean;
 };
 
 export type PagedRead<Item> = {
@@ -65,7 +65,7 @@ export function openPagedList<Item>(served: ServedPage<Item>): PagedListState<It
     matchCount: served.matchCount,
     phase: 'idle',
     announcement: 'none',
-    unread: false,
+    missedWhileEmpty: false,
   };
 }
 
@@ -108,8 +108,8 @@ function afterRerun<Item>(state: PagedListState<Item>, served: ServedPage<Item>)
   if (state.shown.length === 0 && served.missedRefreshes === 0) {
     return { state: { ...openPagedList(served), mounted: state.mounted } };
   }
-  const missedWithNothingShown = state.shown.length === 0 && served.missedRefreshes > state.served.missedRefreshes;
-  return reload({ ...state, served, unread: state.unread || missedWithNothingShown });
+  const missedNow = state.shown.length === 0 && served.missedRefreshes > state.served.missedRefreshes;
+  return reload({ ...state, served, missedWhileEmpty: state.missedWhileEmpty || missedNow });
 }
 
 function loadMore<Item>(state: PagedListState<Item>): PagedStep<Item> {
