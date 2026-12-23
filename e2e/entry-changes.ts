@@ -19,55 +19,58 @@ export const relabelled = (text: string, word: string): string => text.replace(/
 
 const rewritten = (heading: Heading): Heading => ({ ...heading, memo: relabelled(heading.memo, 'Rewritten') });
 
-export const CHANGES: readonly Change[] = [
-  {
-    name: 'deleting one Entry',
-    prepare: async (page: Page, surface: Surface, [first]: Listed) => {
-      const dialog = await openDelete(surface.entry(page, first));
-      return async () => {
-        await deleteButton(dialog).click();
-        await expect(dialog).toBeHidden();
-      };
-    },
-    current: ([, second, third]) => [second, third],
-    gone: ([first]) => [first],
+export const DELETING_ONE: Change = {
+  name: 'deleting one Entry',
+  prepare: async (page: Page, surface: Surface, [first]: Listed) => {
+    const dialog = await openDelete(surface.entry(page, first));
+    return async () => {
+      await deleteButton(dialog).click();
+      await expect(dialog).toBeHidden();
+    };
   },
-  {
-    name: 'editing an Entry',
-    prepare: async (page: Page, surface: Surface, [first]: Listed) => {
-      const dialog = await openEditEntry(surface.entry(page, first));
-      await dialog.getByLabel('Memo').fill(rewritten(first).memo);
-      return () => saveEdit(dialog);
-    },
-    current: ([first, second, third]) => [rewritten(first), second, third],
-    gone: ([first]) => [first],
+  current: ([, second, third]) => [second, third],
+  gone: ([first]) => [first],
+};
+
+export const EDITING: Change = {
+  name: 'editing an Entry',
+  prepare: async (page: Page, surface: Surface, [first]: Listed) => {
+    const dialog = await openEditEntry(surface.entry(page, first));
+    await dialog.getByLabel('Memo').fill(rewritten(first).memo);
+    return () => saveEdit(dialog);
   },
-  {
-    name: 'bulk deleting several Entries',
-    prepare: async (page: Page, surface: Surface, [first, second]: Listed) => {
-      await selectByMemo(page, surface, [first, second]);
-      return () => confirmBulkDelete(page, 2);
-    },
-    current: ([, , third]) => [third],
-    gone: ([first, second]) => [first, second],
-    announcement: '2 entries deleted.',
+  current: ([first, second, third]) => [rewritten(first), second, third],
+  gone: ([first]) => [first],
+};
+
+export const BULK_DELETING: Change = {
+  name: 'bulk deleting several Entries',
+  prepare: async (page: Page, surface: Surface, [first, second]: Listed) => {
+    await selectByMemo(page, surface, [first, second]);
+    return () => confirmBulkDelete(page, 2);
   },
-  {
-    name: 'a bulk delete that refuses some of the selected Entries',
-    prepare: async (page: Page, surface: Surface, [first, second]: Listed) => {
-      await selectByMemo(page, surface, [first, second]);
-      const other = await page.context().newPage();
-      await other.goto('/entries');
-      await deleteListed(listedHeading(other, first));
-      await expect(listedHeading(other, first)).toHaveCount(0);
-      await other.close();
-      return () => confirmBulkDelete(page, 2);
-    },
-    current: ([, second, third]) => [second, third],
-    gone: ([first]) => [first],
-    announcement: 'Nothing was deleted.',
+  current: ([, , third]) => [third],
+  gone: ([first, second]) => [first, second],
+  announcement: '2 entries deleted.',
+};
+
+const REFUSED_BULK_DELETE: Change = {
+  name: 'a bulk delete that refuses some of the selected Entries',
+  prepare: async (page: Page, surface: Surface, [first, second]: Listed) => {
+    await selectByMemo(page, surface, [first, second]);
+    const other = await page.context().newPage();
+    await other.goto('/entries');
+    await deleteListed(listedHeading(other, first));
+    await expect(listedHeading(other, first)).toHaveCount(0);
+    await other.close();
+    return () => confirmBulkDelete(page, 2);
   },
-];
+  current: ([, second, third]) => [second, third],
+  gone: ([first]) => [first],
+  announcement: 'Nothing was deleted.',
+};
+
+export const CHANGES: readonly Change[] = [DELETING_ONE, EDITING, BULK_DELETING, REFUSED_BULK_DELETE];
 
 export async function openWithThree(page: Page, surface: Surface): Promise<Listed> {
   const run = randomUUID();
@@ -87,7 +90,7 @@ export async function expectEntries(page: Page, surface: Surface, headings: read
   for (const heading of headings) await expect(surface.entry(page, heading)).toHaveCount(1);
 }
 
-export async function expectCurrent(page: Page, surface: Surface, change: Change, listed: Listed): Promise<void> {
+export async function expectCurrent(page: Page, surface: Surface, change: Pick<Change, 'current' | 'gone'>, listed: Listed): Promise<void> {
   await expectEntries(page, surface, change.current(listed));
   for (const heading of change.gone(listed)) await expect(surface.entry(page, heading)).toHaveCount(0);
 }

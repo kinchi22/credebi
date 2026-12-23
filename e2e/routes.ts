@@ -49,7 +49,7 @@ export const withQuery =
 
 export const queryOf = (page: Page): URLSearchParams => new URL(page.url()).searchParams;
 
-const isServerAction = (request: Request): boolean =>
+export const isServerAction = (request: Request): boolean =>
   request.method() === 'POST' && request.headers()['next-action'] !== undefined;
 
 export type ServerActionInterception = { readonly release: () => void };
