@@ -203,8 +203,8 @@ for (const mode of MODES) {
 
       await commit();
 
-      await expectListSaysItIsStale(page);
       await expectCurrent(page, ENTRY_LOG, change, listed);
+      await expectListSaysItIsStale(page);
       await expectTyped(form, mode, typed);
       await expect(sectionError(page)).toHaveCount(0);
 
