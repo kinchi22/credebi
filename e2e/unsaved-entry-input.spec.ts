@@ -73,6 +73,8 @@ import { setEntryFormMode, type EntryFormMode } from './settings';
 import { menu, sidebar } from './sidebar';
 import { PHONE } from './viewport';
 
+test.use({ trace: 'retain-on-first-failure' });
+
 const NEW_ENTRY_MESSAGE = 'You have an unsaved entry. Leaving this page will discard it.';
 
 const CHANGED_ENTRY_MESSAGE =
