@@ -123,12 +123,15 @@ function loadMore<Item>(state: PagedListState<Item>): PagedStep<Item> {
 function announcementAfterReread<Item>(
   state: PagedListState<Item>,
   kind: 'reread' | 'first-page',
-  { entries, end }: { readonly entries: readonly Item[]; readonly end: PagedListEnd },
+  { entries, end }: Extract<PagedLoad<Item>, { readonly outcome: 'loaded' }>,
 ): PagedListState<Item>['announcement'] {
-  if (end === 'limit' && state.end !== 'limit') {
-    return 'limit';
+  if (end === 'limit') {
+    return state.end === 'limit' ? state.announcement : 'limit';
   }
-  return kind === 'first-page' && entries.length > 0 ? 'loaded' : state.announcement;
+  if (kind === 'first-page' && entries.length > 0) {
+    return 'loaded';
+  }
+  return state.announcement === 'limit' ? 'none' : state.announcement;
 }
 
 function afterAnswer<Item extends { readonly id: string }>(

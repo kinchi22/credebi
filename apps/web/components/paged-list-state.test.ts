@@ -550,4 +550,50 @@ describe('a paged list announcing what a reread brought', () => {
 
     expect(view(list).status).toBe(status);
   });
+
+  it.each(['more', 'end'] as const)(
+    'no longer announces the limit when an overlapping reread then answers %s',
+    (end) => {
+      const list = opened();
+      const first = reloading(list, changed);
+      const second = reloading(list, changed);
+      answer(list, first, loaded([older, newest], 'limit'));
+
+      answer(list, second, loaded([older], end));
+
+      expect(view(list).status).toBe('none');
+      expect(view(list).limitMessage).toBe(false);
+    },
+  );
+
+  it('keeps the limit announced when an overlapping reread answers it too', () => {
+    const list = opened();
+    const first = reloading(list, changed);
+    const second = reloading(list, changed);
+    answer(list, first, loaded([older, newest], 'limit'));
+
+    answer(list, second, loaded([older, newest], 'limit'));
+
+    expect(view(list).status).toBe('limit');
+  });
+
+  it('announces nothing when a failed reread of a list at its limit is retried', () => {
+    const list = opened({ ...served, end: 'limit' });
+    answer(list, reloading(list, { ...changed, end: 'limit' }), failed);
+
+    answer(list, activate(list), loaded([older, newest], 'limit'));
+
+    expect(view(list).status).toBe('none');
+  });
+
+  it('announces as loaded a first page that failed and was retried', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+    answer(list, next, failed);
+    const retried = further(list, activate(list), loaded([], 'more'));
+
+    answer(list, retried, loaded([older]));
+
+    expect(view(list).status).toBe('loaded');
+  });
 });
