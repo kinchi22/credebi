@@ -24,7 +24,7 @@ export function PendingSubmitButton({ label, pendingLabel }: PendingSubmitButton
         <span className={pending ? 'invisible' : undefined}>{label}</span>
         {pending ? (
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-            <span className="animate-spin motion-reduce:animate-none">
+            <span className="[&_path]:origin-center [&_path]:animate-spin [&_path]:motion-reduce:animate-none">
               <LoaderIcon />
             </span>
           </span>
