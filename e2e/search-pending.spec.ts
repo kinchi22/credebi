@@ -178,6 +178,7 @@ for (const screen of PENDING_SCREENS) {
       const held = await holdNavigations(page, screen);
       await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
+      await waitFrames(page, LATE_FRAMES);
 
       await page.evaluate('window.history.back()');
 

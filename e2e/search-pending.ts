@@ -232,6 +232,7 @@ export async function holdNavigations(
 ): Promise<HeldNavigations> {
   const path = pathOf(screen);
   const held: Route[] = [];
+  let received = 0;
   let sent = 0;
   let open = false;
   await page.route(
@@ -241,16 +242,19 @@ export async function holdNavigations(
         await route.fallback();
         return;
       }
-      sent += 1;
-      if (open || sent > only) {
+      received += 1;
+      if (open || received > only) {
+        sent += 1;
         await route.fallback();
         return;
       }
       if (route.request().resourceType() === 'document') {
         await route.fulfill({ status: 204 });
+        sent += 1;
         return;
       }
       held.push(route);
+      sent += 1;
     },
   );
   return {
