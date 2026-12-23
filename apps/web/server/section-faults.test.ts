@@ -34,8 +34,9 @@ function faults(): SectionFaults {
 
 describe('section faults', () => {
   it('names the closed list of sections', () => {
-    expect(SECTIONS).toHaveLength(12);
+    expect(SECTIONS).toHaveLength(13);
     expect(isSection('entries.list')).toBe(true);
+    expect(isSection('entry-search.form')).toBe(true);
     expect(isSection('entries.nope')).toBe(false);
   });
 

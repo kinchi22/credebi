@@ -699,6 +699,8 @@ export const en = {
     close: 'Close',
     empty:
       'Keep the entries you post often here. Press Manage, then Add, or choose Save as frequent entry from an entry\'s menu.',
+    outOfDate:
+      'This list could not be updated just now, so it may be out of date.',
     manage: 'Manage',
     done: 'Done',
     saveAs: 'Save as frequent entry',

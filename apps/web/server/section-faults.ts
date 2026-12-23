@@ -11,6 +11,7 @@ export const SECTIONS = [
   'income-statement.report',
   'assets-and-liabilities.report',
   'assets-and-liabilities-trend.chart',
+  'entry-search.form',
   'entry-search.results',
   'entry-search.cold-visit',
 ] as const;

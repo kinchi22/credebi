@@ -363,17 +363,19 @@ same way.
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
   section that throws shows one shared message and `Try again`, which refreshes
   the route, in its own place; the rest of the page keeps working.
-- **A list that was shown stays.** The Entries list, the Entry search results
-  and Entry search with no query do not let a failed read reach the error
-  boundary, which would unmount the list. `readSection`, in
+- **What was shown stays.** The entry form, the Entries list, the search form on
+  Entry search with a query, the Entry search results and Entry search with no
+  query do not let a failed read reach the error boundary, which would unmount
+  what they show and whatever was typed there. `readSection`, in
   `apps/web/server/section-read-request.ts`, throws Next's own redirects on,
   logs any other failure as `request.failed` and answers that the read was
   missed. That line matches the request-error hook's but for the `digest`, and
   Next prints no error of its own for it. `KeptRead` holds the last data it was
   given and counts each miss as a missed refresh, on which the paged list
-  rereads what it shows. The Section error shows when nothing was given yet, on
-  a first visit or a new query, and when a render is missed while the Entries
-  list shows no Entry.
+  rereads what it shows and the Frequent entries list says it may be out of
+  date. The two forms show what they were last given, with nothing said. The
+  Section error shows when nothing was given yet, on a first visit or a new
+  query, and when a render is missed while the Entries list shows no Entry.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result, and a report's form, which sits
