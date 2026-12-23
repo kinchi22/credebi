@@ -21,6 +21,7 @@ import {
   pressEnter,
   submitButton,
   submitQuery,
+  waitUntilHydrated,
   watchNavigations,
 } from './search-pending';
 import { linkTo, sidebar } from './sidebar';
@@ -256,6 +257,25 @@ for (const screen of PENDING_SCREENS) {
     });
 
     if (screen !== ENTRY_SEARCH_PENDING) {
+      test('shows the report when Show is pressed with the same query after a failed read, without Try again', async ({ page }) => {
+        const seeded = await signInWithSeededEntries(page);
+        await openHydrated(page, view.quietPath);
+        const faults = await injectFaults(page, { [view.report.id]: 'fail' });
+        await submitQuery(page, screen, view.second.path);
+        await expect(sectionError(page)).toBeVisible();
+        await view.second.expectTyped(page);
+        await waitUntilHydrated(page);
+        const failed = page.url();
+        await faults.set({});
+
+        await press(submitButton(page));
+
+        await expect(resultText(page)).toContainText(view.second.figure(seeded));
+        await expect(sectionError(page)).toHaveCount(0);
+        await expect(page).toHaveURL(failed);
+        await expectReady(page, screen);
+      });
+
       test('shows the report asked for when Show is pressed before the page has hydrated', async ({ page }) => {
         const seeded = await signInWithSeededEntries(page);
         await holdScripts(page);

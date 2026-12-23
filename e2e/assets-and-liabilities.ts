@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { ASSETS_AND_LIABILITIES_PATH } from './routes';
+import { ASSETS_AND_LIABILITIES_PATH, submitAndAwaitQuery } from './routes';
 import { expectRows, namedTable, type ReportPanels, type ReportRow, reportTables } from './report-tables';
 
 const REPORT_DATE_NAMES = /^(Report date|\uAE30\uC900\uC77C|\u57FA\u6E96\u65E5)$/;
@@ -21,7 +21,7 @@ export const reportDatePickerButton = (page: Page): Locator =>
 export async function showReport(page: Page, day: string): Promise<void> {
   await expect(reportDateForm(page)).toBeVisible();
   await reportDate(page).fill(day);
-  await showButton(page).click();
+  await submitAndAwaitQuery(page, reportDateForm(page), showButton(page));
 }
 
 export type ReportTable = 'Assets' | 'Liabilities' | 'Totals';
