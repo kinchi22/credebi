@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   movedInTemplates,
@@ -16,10 +17,12 @@ import {
   useId,
   useRef,
   useState,
+  useTransition,
   type ReactNode,
 } from 'react';
 import { BUTTON } from './control-classes';
 import { templateAmountText } from './entry-template-amount';
+import { takesFocusAfterRetry } from './focus-after-retry';
 import { RowIconButton } from './row-icon-button';
 import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import {
@@ -45,6 +48,7 @@ const TEMPLATE_ROW =
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
+  readonly missedRefreshes: number;
   readonly chart: ChartOutput;
   readonly entryFormMode: EntryFormMode;
   readonly addAction: AddEntryTemplateAction;
@@ -60,7 +64,13 @@ function TemplateAmount({ template }: { readonly template: EntryTemplateOutput }
   );
 }
 
-type TemplateListProps = {
+type OutOfDateNoticeProps = {
+  readonly missedRefreshes: number;
+  readonly retrying: boolean;
+  readonly onRetry: () => void;
+};
+
+type TemplateListProps = OutOfDateNoticeProps & {
   readonly templates: readonly EntryTemplateOutput[];
   readonly onAdd: (opener: HTMLButtonElement) => void;
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
@@ -70,8 +80,32 @@ type TemplateListProps = {
   readonly onPickUp: (picked: boolean) => void;
 };
 
+function OutOfDateNotice({ missedRefreshes, retrying, onRetry }: OutOfDateNoticeProps): ReactNode {
+  const t = useTranslations();
+  return (
+    <div className="flex flex-col items-start gap-2 px-2 pt-1">
+      <p key={missedRefreshes} role="alert" className={`${DANGER_TEXT} ${typeClasses['body-sm']}`}>
+        {t('entryTemplates.outOfDate')}
+      </p>
+      <button
+        type="button"
+        aria-disabled={retrying}
+        onClick={() => {
+          if (!retrying) onRetry();
+        }}
+        className={BUTTON}
+      >
+        {t('sectionState.tryAgain')}
+      </button>
+    </div>
+  );
+}
+
 function TemplateList({
   templates,
+  missedRefreshes,
+  retrying,
+  onRetry,
   onAdd,
   onEdit,
   onDelete,
@@ -90,6 +124,8 @@ function TemplateList({
   } = useHeldMove<readonly EntryTemplateOutput[], MoveEntryTemplateInput>(templates, movedInTemplates, onMove);
   const toggle = useRef<HTMLButtonElement>(null);
   const shown = useRef(templates.length);
+  const retried = useRef(false);
+  const outOfDate = missedRefreshes > 0;
   const titleIds = useId();
   const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
 
@@ -139,15 +175,33 @@ function TemplateList({
     }
   }, [templates.length]);
 
+  useEffect(() => {
+    if (!retried.current) return;
+    retried.current = false;
+    if (missedRefreshes === 0 && takesFocusAfterRetry(document.activeElement, toggle.current)) {
+      toggle.current?.focus();
+    }
+  }, [missedRefreshes]);
+
   return (
     <div className="flex flex-col gap-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
+      {outOfDate ? (
+        <OutOfDateNotice
+          missedRefreshes={missedRefreshes}
+          retrying={retrying}
+          onRetry={() => {
+            retried.current = true;
+            onRetry();
+          }}
+        />
+      ) : null}
       {moveRefusal === undefined ? null : (
         <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
           {t(`moveRefusals.${moveRefusal}`)}
         </p>
       )}
       {templates.length === 0 ? (
-        <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
+        outOfDate ? null : <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
       ) : managing ? (
         <TemplateDrag templates={listed} held={held} onPickUp={onPickUp} onMove={move}>
           <ul
@@ -215,6 +269,7 @@ function TemplateList({
 
 export function FrequentEntries({
   templates,
+  missedRefreshes,
   chart,
   entryFormMode,
   addAction,
@@ -225,6 +280,8 @@ export function FrequentEntries({
 }: FrequentEntriesProps): ReactNode {
   const t = useTranslations('entryTemplates');
   const surface = usePickerSurface({ floating: true });
+  const router = useRouter();
+  const [retrying, startRetry] = useTransition();
   const templateDialog = useRef<OpenableDialog>(null);
   const deletingDialog = useRef<OpenableDialog>(null);
   const [editing, setEditing] = useState<EntryTemplateOutput>();
@@ -261,6 +318,13 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
+              missedRefreshes={missedRefreshes}
+              retrying={retrying}
+              onRetry={() => {
+                startRetry(() => {
+                  router.refresh();
+                });
+              }}
               onPickUp={onPickUp}
               onMove={moveAction}
               onChoose={(template) => {

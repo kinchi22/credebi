@@ -13,11 +13,10 @@ import {
 } from '../server/signed-in-read-request';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryFormProps } from './entry-form';
-import { FORM_BY_MODE } from './entry-form-by-mode';
 import { type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import { type AddEntryTemplateAction, type EditEntryTemplateAction } from './entry-template-dialog';
 import { type MoveEntryTemplateAction } from './entry-template-drag';
-import { FrequentEntries } from './frequent-entries';
+import { KeptEntryForm } from './kept-entry-form';
 import { KeptEntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
 import { type EntryRowActions } from './entry-list';
 
@@ -35,27 +34,26 @@ export async function EntriesFormSection({
   readonly deleteTemplate: DeleteEntryTemplateAction;
   readonly moveTemplate: MoveEntryTemplateAction;
 }): Promise<ReactNode> {
-  const [settings, chart, titles, templates] = await withSectionFault('entries.form', () =>
-    Promise.all([
-      settingsOfRequest(SIGNED_IN_HOME),
-      chartOfRequest(SIGNED_IN_HOME),
-      titlesOfRequest(SIGNED_IN_HOME),
-      entryTemplatesOfRequest(SIGNED_IN_HOME),
-    ]),
-  );
-  const EntryForm = FORM_BY_MODE[settings.entryFormMode];
+  const read = await readSection(ENTRIES_PAGE, async () => {
+    const [settings, chart, titles, templates] = await withSectionFault('entries.form', () =>
+      Promise.all([
+        settingsOfRequest(SIGNED_IN_HOME),
+        chartOfRequest(SIGNED_IN_HOME),
+        titlesOfRequest(SIGNED_IN_HOME),
+        entryTemplatesOfRequest(SIGNED_IN_HOME),
+      ]),
+    );
+    return { templates, chart, titles, entryFormMode: settings.entryFormMode };
+  });
   return (
-    <FrequentEntries
-      templates={templates}
-      chart={chart}
-      entryFormMode={settings.entryFormMode}
+    <KeptEntryForm
+      read={read}
+      action={action}
       addAction={addTemplate}
       editAction={editTemplate}
       deleteAction={deleteTemplate}
       moveAction={moveTemplate}
-    >
-      <EntryForm action={action} chart={chart} titles={titles} />
-    </FrequentEntries>
+    />
   );
 }
 

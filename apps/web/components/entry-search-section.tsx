@@ -15,14 +15,18 @@ import {
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryRowActions } from './entry-list';
 import { EntrySearchColdVisit, type SearchDefaultRange } from './entry-search-cold-visit';
-import { EntrySearchForm } from './entry-search-form';
 import { type SearchPaging } from './entry-search-pages';
-import { KeptEntrySearch } from './kept-entry-search';
+import { KeptEntrySearch, KeptEntrySearchForm } from './kept-entry-search';
 
 export async function EntrySearchFormSection({ query }: { readonly query: SearchQuery }): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
-  const [chart, titles] = await Promise.all([chartOfRequest(path), titlesOfRequest(path)]);
-  return <EntrySearchForm criteria={parsedOrEmpty(parseSearchQuery(query))} chart={chart} titles={titles} />;
+  const read = await readSection(ENTRY_SEARCH_PAGE, async () => {
+    const [chart, titles] = await withSectionFault('entry-search.form', () =>
+      Promise.all([chartOfRequest(path), titlesOfRequest(path)]),
+    );
+    return { criteria: parsedOrEmpty(parseSearchQuery(query)), chart, titles };
+  });
+  return <KeptEntrySearchForm read={read} />;
 }
 
 export type EntrySearchSectionProps = {
