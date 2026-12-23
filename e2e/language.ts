@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType, type BalanceDirection } from './entries';
-import { ENTRIES_URL, SETTINGS_PATH } from './routes';
+import { ENTRIES_PATH, ENTRIES_URL, SETTINGS_PATH } from './routes';
 import { freshIdentifier } from './session';
 
 export type Language = 'en' | 'ko' | 'ja';
@@ -155,6 +155,13 @@ export async function signOutIn(page: Page, shown: Language): Promise<void> {
     .getByRole('button', { name: CATALOGUE[shown].signOut, exact: true })
     .click();
   await expect(page).not.toHaveURL(ENTRIES_URL);
+}
+
+export async function signOutInAnotherTab(page: Page): Promise<void> {
+  const other = await page.context().newPage();
+  await other.goto(ENTRIES_PATH);
+  await signOutIn(other, 'en');
+  await other.close();
 }
 
 export async function preferLanguages(page: Page, acceptLanguage: string): Promise<void> {

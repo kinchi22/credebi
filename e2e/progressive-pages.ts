@@ -45,11 +45,11 @@ const DAY_A = '2026-05-10';
 
 const DAY_B = '2026-06-10';
 
-export async function signInWithSeededEntries(page: Page): Promise<Seeded> {
+export async function signInWithSeededEntries(page: Page, identifier?: string): Promise<Seeded> {
   const run = randomUUID();
   const memoA = `Earlier ${run}`;
   const memoB = `Later ${run}`;
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await signIn(page, { ...(identifier === undefined ? {} : { identifier }), accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [
     entryOn(DAY_A, memoA, 'Cash', 'Salary', '11111'),
     entryOn(DAY_B, memoB, 'Cash', 'Salary', '22222'),

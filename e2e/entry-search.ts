@@ -3,6 +3,8 @@ import { type AccountType } from './accounts';
 import { shownDay } from './day-input';
 import { entrySearchForm, escaped, titleField } from './entries';
 
+export const ACCOUNT_NOT_CHOSEN = 'Choose an account from the list, or clear the field to search every account.';
+
 export const EARLIEST = '2000-01-01';
 
 export const LATEST = '2099-12-31';
