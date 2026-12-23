@@ -5,6 +5,7 @@ import {
   holdNavigations,
   openHydrated,
   PENDING_SCREENS,
+  press,
   searchForm,
   submitButton,
   type PendingScreen,
@@ -35,7 +36,7 @@ const boxOnDocument = (page: Page): Promise<Box> =>
 
 async function submitHeld(page: Page, screen: PendingScreen): Promise<void> {
   await holdNavigations(page, screen);
-  await submitButton(page).click();
+  await press(submitButton(page));
 }
 
 type Turning = {

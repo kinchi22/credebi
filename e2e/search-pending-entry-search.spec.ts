@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ENTRY_SEARCH } from './entry-surfaces';
-import { accountField, resultFor, search } from './entry-search';
+import { accountField, resultFor } from './entry-search';
 import { signInWithSeededEntries, type Seeded } from './progressive-pages';
 import { abortServerActions, ENTRY_SEARCH_PATH } from './routes';
 import { injectFaults } from './section-faults';
@@ -11,7 +11,9 @@ import {
   expectReady,
   holdNavigations,
   openHydrated,
+  press,
   submitButton,
+  submitQuery,
   waitUntilHydrated,
 } from './search-pending';
 import { waitFrames } from './viewport';
@@ -21,7 +23,7 @@ const REFUSAL = 'Choose an account from the list, or clear the field to search e
 async function openSearched(page: Page): Promise<Seeded> {
   const seeded = await signInWithSeededEntries(page);
   await openHydrated(page, SCREEN.view.second.path);
-  await submitButton(page).click();
+  await press(submitButton(page));
   await expect(page).toHaveURL(/[?&]memo=/);
   await expect(resultFor(page, seeded.memoB)).toBeVisible();
   await waitUntilHydrated(page);
@@ -33,7 +35,7 @@ test('Entry search: a search that matches nothing shows the empty message and a 
   await openHydrated(page, SCREEN.view.second.path);
   await expect(resultFor(page, seeded.memoB)).toBeVisible();
 
-  await search(page, { from: '2026-01-01', to: '2026-01-31' });
+  await submitQuery(page, SCREEN, SCREEN.view.quietPath);
 
   await expect(ENTRY_SEARCH.empty(page)).toBeVisible();
   await expectReady(page, SCREEN);
@@ -46,7 +48,7 @@ test('Entry search: the submit stays as it was, and sends nothing, when an Accou
   const held = await holdNavigations(page, SCREEN);
 
   await accountField(page).fill('No such account');
-  await submitButton(page).click();
+  await press(submitButton(page));
 
   await expect(accountField(page)).toHaveJSProperty('validationMessage', REFUSAL);
   await expectReady(page, SCREEN);
@@ -58,7 +60,7 @@ test('Entry search: the same Search criteria searched again keep the Entries sho
   const seeded = await openSearched(page);
   const held = await holdNavigations(page, SCREEN);
 
-  await submitButton(page).click();
+  await press(submitButton(page));
 
   await expectPending(page, SCREEN);
   await expect(resultFor(page, seeded.memoB)).toBeVisible();
@@ -73,7 +75,7 @@ test('Entry search: a failed read of the same Search criteria keeps the Entries 
   await abortServerActions(page, ENTRY_SEARCH_PATH);
   const held = await holdNavigations(page, SCREEN);
 
-  await submitButton(page).click();
+  await press(submitButton(page));
 
   await expectPending(page, SCREEN);
   await expect(resultFor(page, seeded.memoB)).toBeVisible();

@@ -1,12 +1,14 @@
 import { expect, type Locator, type Page, type Request, type Route } from '@playwright/test';
-import { showTrend, fromMonth, toMonth } from './assets-and-liabilities-trend';
+import { fromMonth, toMonth } from './assets-and-liabilities-trend';
 import { reportDate } from './assets-and-liabilities';
 import { INVALID_DAY, INVALID_MONTH } from './day-input';
-import { fromField, search } from './entry-search';
+import { presetChoice, openPicker, reveal } from './date-presets';
+import { fromField, toField } from './entry-search';
 import { entrySearchForm } from './entries';
-import { periodFrom, periodTo, showStatement } from './income-statement';
+import { periodFrom, periodTo } from './income-statement';
 import { type Language } from './language';
 import { REPORT_PAGES, type ReportPageView } from './progressive-pages';
+import { selectTab } from './tabs';
 
 export type PendingScreen = {
   readonly view: ReportPageView;
@@ -15,7 +17,8 @@ export type PendingScreen = {
   readonly enterField: (page: Page) => Locator;
   readonly requiredField: (page: Page) => Locator;
   readonly invalid: string;
-  readonly reversed?: (page: Page) => Promise<void>;
+  readonly fields: Readonly<Record<string, (page: Page) => Locator>>;
+  readonly reversedPath?: string;
   readonly refusedPath?: string;
   readonly hasPresets: boolean;
 };
@@ -49,7 +52,8 @@ export const ENTRY_SEARCH_PENDING: PendingScreen = {
   enterField: (page) => entrySearchForm(page).getByLabel('Memo', { exact: true }),
   requiredField: fromField,
   invalid: INVALID_DAY,
-  reversed: (page) => search(page, { from: '2026-06-30', to: '2026-06-01' }),
+  fields: { from: fromField, to: toField },
+  reversedPath: '/entries/search?from=2026-06-30&to=2026-06-01',
   hasPresets: true,
 };
 
@@ -62,7 +66,8 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     enterField: periodTo,
     requiredField: periodFrom,
     invalid: INVALID_DAY,
-    reversed: (page) => showStatement(page, '2026-06-30', '2026-06-01'),
+    fields: { from: periodFrom, to: periodTo },
+    reversedPath: '/income-statement?from=2026-06-30&to=2026-06-01',
     hasPresets: true,
   },
   {
@@ -72,6 +77,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     enterField: reportDate,
     requiredField: reportDate,
     invalid: INVALID_DAY,
+    fields: { date: reportDate },
     refusedPath: '/assets-and-liabilities?date=2026-02-30',
     hasPresets: false,
   },
@@ -82,7 +88,8 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     enterField: toMonth,
     requiredField: fromMonth,
     invalid: INVALID_MONTH,
-    reversed: (page) => showTrend(page, '2026-06', '2026-04'),
+    fields: { from: fromMonth, to: toMonth },
+    reversedPath: '/assets-and-liabilities/trend?from=2026-06&to=2026-04',
     hasPresets: true,
   },
 ];
@@ -102,6 +109,43 @@ export async function waitUntilHydrated(page: Page): Promise<void> {
 export async function openHydrated(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await waitUntilHydrated(page);
+}
+
+async function clickCentre(target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error('what is clicked must be on screen');
+  await target.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+export async function press(target: Locator): Promise<void> {
+  await target.click({ trial: true });
+  await clickCentre(target);
+}
+
+export async function pressAgain(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  await clickCentre(target);
+}
+
+export async function pressEnter(field: Locator): Promise<void> {
+  await field.focus();
+  await field.page().keyboard.press('Enter');
+}
+
+export async function submitQuery(page: Page, screen: PendingScreen, path: string): Promise<void> {
+  const query = new URL(path, 'http://app').searchParams;
+  for (const [name, field] of Object.entries(screen.fields)) {
+    await field(page).fill(query.get(name) ?? '');
+  }
+  await press(submitButton(page));
+}
+
+export async function chooseMonthPreset(page: Page, name: string): Promise<void> {
+  const dialog = await openPicker(page);
+  await selectTab(dialog, 'Month');
+  await reveal(dialog, 'Month', name);
+  await press(presetChoice(dialog, name));
+  await expect(dialog).toBeHidden();
 }
 
 type Shown = { readonly label: boolean; readonly icon: boolean };

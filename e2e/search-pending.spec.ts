@@ -1,16 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { choosePreset, fixToday } from './date-presets';
+import { fixToday } from './date-presets';
 import { resultText, signInWithSeededEntries } from './progressive-pages';
 import { SETTINGS_PATH, withQuery } from './routes';
 import { injectFaults } from './section-faults';
 import { busySections, sectionError, tryAgain } from './section-states';
 import {
+  chooseMonthPreset,
   expectPending,
   expectReady,
   holdNavigations,
   openHydrated,
   PENDING_SCREENS,
+  press,
+  pressAgain,
+  pressEnter,
   submitButton,
+  submitQuery,
 } from './search-pending';
 import { linkTo, sidebar } from './sidebar';
 import { waitFrames } from './viewport';
@@ -28,7 +33,7 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.quietPath);
       const held = await holdNavigations(page, screen);
 
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
 
       await expectPending(page, screen);
       await held.release();
@@ -41,7 +46,7 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.quietPath);
       const held = await holdNavigations(page, screen);
 
-      await screen.enterField(page).press('Enter');
+      await pressEnter(screen.enterField(page));
 
       await expectPending(page, screen);
       await held.release();
@@ -55,7 +60,7 @@ for (const screen of PENDING_SCREENS) {
         await openHydrated(page, view.quietPath);
         const held = await holdNavigations(page, screen);
 
-        await choosePreset(page, 'Month', 'Jun 2026');
+        await chooseMonthPreset(page, 'Jun 2026');
 
         await expectPending(page, screen);
         await held.release();
@@ -69,9 +74,9 @@ for (const screen of PENDING_SCREENS) {
         await openHydrated(page, view.quietPath);
         const held = await holdNavigations(page, screen, { only: 1 });
 
-        await choosePreset(page, 'Month', 'May 2026');
+        await chooseMonthPreset(page, 'May 2026');
         await expect.poll(held.sent).toBe(1);
-        await choosePreset(page, 'Month', 'Jun 2026');
+        await chooseMonthPreset(page, 'Jun 2026');
 
         await expect(resultText(page)).toContainText(view.second.figure(seeded));
         await view.second.expectTyped(page);
@@ -87,13 +92,13 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.quietPath);
       const held = await holdNavigations(page, screen);
 
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
       await expect(submitButton(page)).toBeDisabled();
-      await submitButton(page).click({ force: true });
-      await submitButton(page).click({ force: true });
-      await screen.enterField(page).press('Enter');
-      await screen.enterField(page).press('Enter');
+      await pressAgain(submitButton(page));
+      await pressAgain(submitButton(page));
+      await pressEnter(screen.enterField(page));
+      await pressEnter(screen.enterField(page));
 
       await held.release();
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
@@ -107,7 +112,7 @@ for (const screen of PENDING_SCREENS) {
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
       const faults = await injectFaults(page, { [view.report.id]: 'hold' });
 
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
 
       await expect(busySections(page)).toHaveCount(1);
       await view.second.expectTyped(page);
@@ -123,13 +128,13 @@ for (const screen of PENDING_SCREENS) {
       const held = await holdNavigations(page, screen);
 
       await screen.requiredField(page).fill('');
-      await submitButton(page).click();
+      await press(submitButton(page));
 
       await expect(screen.requiredField(page)).toHaveJSProperty('validationMessage', screen.invalid);
       await expectReady(page, screen);
       await waitFrames(page, LATE_FRAMES);
       expect(held.sent()).toBe(0);
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
       await held.release();
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
@@ -139,11 +144,11 @@ for (const screen of PENDING_SCREENS) {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, screen.refusedPath ?? view.quietPath);
 
-      await screen.reversed?.(page);
+      if (screen.reversedPath !== undefined) await submitQuery(page, screen, screen.reversedPath);
 
       await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
       await expectReady(page, screen);
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
       await expectReady(page, screen);
     });
@@ -153,7 +158,7 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.quietPath);
       const faults = await injectFaults(page, { [view.report.id]: 'fail' });
 
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
 
       await expect(sectionError(page)).toBeVisible();
       await expectReady(page, screen);
@@ -161,17 +166,17 @@ for (const screen of PENDING_SCREENS) {
       await tryAgain(page).click();
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
       await expectReady(page, screen);
-      await view.first.apply(page);
+      await submitQuery(page, screen, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
     });
 
     test('lets the User go back while a search is under way, and no late result replaces that page', async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, view.quietPath);
-      await view.first.apply(page);
+      await submitQuery(page, screen, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
       const held = await holdNavigations(page, screen);
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
 
       await page.goBack();
@@ -192,10 +197,10 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
       const held = await holdNavigations(page, screen);
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
 
-      await linkTo(sidebar(page), SETTINGS_PATH).click();
+      await press(linkTo(sidebar(page), SETTINGS_PATH));
 
       const settings = page.getByRole('heading', { level: 1, name: 'Settings', exact: true });
       await expect(settings).toBeVisible();
@@ -209,7 +214,7 @@ for (const screen of PENDING_SCREENS) {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
 
       await page.goBack();
@@ -233,7 +238,7 @@ for (const screen of PENDING_SCREENS) {
       const submitted = new URL(view.second.path, 'http://app');
       const inUrl = withQuery(submitted.pathname, Object.fromEntries(submitted.searchParams));
 
-      await view.second.apply(page);
+      await submitQuery(page, screen, view.second.path);
 
       await expect(page).toHaveURL(inUrl);
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
