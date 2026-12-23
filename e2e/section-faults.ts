@@ -8,6 +8,7 @@ export type FaultSection =
   | 'settings.connections'
   | 'settings.deletion'
   | 'entries.form'
+  | 'entry-search.form'
   | 'entries.list'
   | 'income-statement.report'
   | 'assets-and-liabilities.report'
