@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  amountField,
+  budgetTable,
+  cancelButton,
+  expectFigure,
+  expectView,
+  fillButton,
+  JUNE,
+  MAY,
+  openPlan,
+  planBudget,
+  saveButton,
+  signInForBudget,
+} from './budget';
+import { discardButton, discardDialog, keepEditingButton } from './dialog';
+import { INCOME_STATEMENT_PATH } from './routes';
+import { sidebar } from './sidebar';
+
+type Leaver = {
+  readonly name: string;
+  readonly leave: (page: Page) => Promise<void>;
+  readonly arrive: (page: Page) => Promise<void>;
+};
+
+const atView = (page: Page): Promise<void> => expectView(page, JUNE);
+
+const LEAVERS: readonly Leaver[] = [
+  { name: 'Cancel', leave: (page) => cancelButton(page).click(), arrive: atView },
+  {
+    name: 'a Sidebar link',
+    leave: (page) => sidebar(page).getByRole('link', { name: 'Income statement', exact: true }).click(),
+    arrive: (page) => expect(page).toHaveURL((url) => url.pathname === INCOME_STATEMENT_PATH),
+  },
+  {
+    name: 'the back button',
+    leave: async (page) => {
+      await page.evaluate('window.history.back()');
+    },
+    arrive: atView,
+  },
+];
+
+for (const { name, leave, arrive } of LEAVERS) {
+  test(`asks before leaving a changed plan by ${name}, keeping it on Keep editing and dropping it on Discard`, async ({ page }) => {
+    await signInForBudget(page);
+    await openPlan(page, JUNE);
+    const address = page.url();
+    await amountField(page, 'Food').fill('4000');
+
+    await leave(page);
+    await expect(discardDialog(page)).toBeVisible();
+    await keepEditingButton(page).click();
+
+    await expect(discardDialog(page)).toBeHidden();
+    await expect(page).toHaveURL(address);
+    await expect(amountField(page, 'Food')).toHaveValue(/^4,?000$/);
+
+    await leave(page);
+    await discardButton(page).click();
+
+    await arrive(page);
+    await openPlan(page, JUNE);
+    await expect(amountField(page, 'Food')).toHaveValue(/^0?$/);
+  });
+
+  test(`leaves an unchanged plan by ${name} without asking`, async ({ page }) => {
+    await signInForBudget(page);
+    await planBudget(page, JUNE, { Food: '1000' });
+    await openPlan(page, JUNE);
+
+    await leave(page);
+
+    await arrive(page);
+    await expect(discardDialog(page)).toHaveCount(0);
+  });
+}
+
+test('asks before leaving a plan changed only by filling from last month, having saved nothing', async ({ page }) => {
+  await signInForBudget(page);
+  await planBudget(page, MAY, { Food: '100' });
+  await openPlan(page, JUNE);
+  await fillButton(page).click();
+  await expect(amountField(page, 'Food')).toHaveValue('100');
+
+  await cancelButton(page).click();
+  await discardButton(page).click();
+
+  await expectView(page, JUNE);
+  await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '0');
+});
+
+test('asks nothing after a plan is saved', async ({ page }) => {
+  await signInForBudget(page);
+  await planBudget(page, JUNE, { Food: '1000' });
+
+  await sidebar(page).getByRole('link', { name: 'Entries', exact: true }).click();
+
+  await expect(page).toHaveURL((url) => url.pathname === '/entries');
+  await expect(discardDialog(page)).toHaveCount(0);
+  await expect(saveButton(page)).toHaveCount(0);
+});

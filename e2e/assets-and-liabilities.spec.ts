@@ -512,16 +512,17 @@ test('sends a signed-out visitor to sign in, and back to the report for the day 
   await expectReport(page, nothingCounted);
 });
 
-test('links to Assets and liabilities from the Sidebar of every signed-in page, after Income statement and before Settings', async ({ page }) => {
+test('links to Assets and liabilities from the Sidebar of every signed-in page, after Budget and before Settings', async ({ page }) => {
   await signIn(page);
 
   for (const path of [...SIGNED_IN_PAGES, INCOME_STATEMENT_PATH, REPORT]) {
     await page.goto(path);
     const names = (): Promise<string[]> => sidebar(page).getByRole('link').allTextContents();
-    await expect.poll(async () => (await names()).slice(0, 4)).toEqual([
+    await expect.poll(async () => (await names()).slice(0, 5)).toEqual([
       'Entries',
       'Entry search',
       'Income statement',
+      'Budget',
       'Assets and liabilities',
     ]);
     await expect.poll(async () => (await names()).slice(-2)).toEqual(['Settings', 'Contact']);

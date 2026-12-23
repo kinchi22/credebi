@@ -128,6 +128,8 @@ export const pageTitle = (name: string): string => `${name} ${MIDDLE_DOT} Credeb
 
 const IDENTIFIER_FIELD = 'input[name="identifier"]';
 
+const ACCOUNTS_START_ON_FIELD = 'input[data-typed-digits="accountsStartOn"]';
+
 export const documentLanguage = (page: Page): Locator => page.locator('html');
 
 export const languageSwitch = (page: Page, shown: Language): Locator =>
@@ -199,17 +201,28 @@ export async function chooseWithSwitch(page: Page, from: Language, to: Language)
   await expectSignInPageIn(page, to);
 }
 
-export async function submitTestSignInByField(page: Page, identifier: string): Promise<void> {
+export async function submitTestSignInByField(
+  page: Page,
+  identifier: string,
+  accountsStartOn?: string,
+): Promise<void> {
   const form = page.locator('form').filter({ has: page.locator(IDENTIFIER_FIELD) });
   await form.locator(IDENTIFIER_FIELD).fill(identifier);
+  if (accountsStartOn !== undefined) {
+    await form.locator(ACCOUNTS_START_ON_FIELD).fill(accountsStartOn);
+  }
   await form.getByRole('button').click();
 }
 
-export async function signUpAfterChoosing(page: Page, language: Language): Promise<string> {
+export async function signUpAfterChoosing(
+  page: Page,
+  language: Language,
+  accountsStartOn?: string,
+): Promise<string> {
   const identifier = freshIdentifier();
   await page.goto('/sign-in');
   if (language !== 'en') await chooseWithSwitch(page, 'en', language);
-  await submitTestSignInByField(page, identifier);
+  await submitTestSignInByField(page, identifier, accountsStartOn);
   await expect(page).toHaveURL(ENTRIES_URL);
   return identifier;
 }
