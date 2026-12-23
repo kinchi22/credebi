@@ -20,7 +20,7 @@ export const budgetPath = (month: string): string => `${BUDGET_PATH}?month=${mon
 
 export type BudgetTableName = 'Summary' | 'Expenses' | 'Revenue';
 
-export type Column = 'Budget' | 'Actual' | 'Difference' | 'Percentage' | 'Last month';
+export type BudgetColumn = 'Budget' | 'Actual' | 'Difference' | 'Percentage' | 'Last month';
 
 export type BudgetRow = readonly [
   name: string,
@@ -43,12 +43,10 @@ export const showButton = (page: Page): Locator =>
 
 export const budgetTable = (page: Page, name: BudgetTableName): Locator => namedTable(page, name);
 
-export const budgetTables = (page: Page): Locator => main(page).getByRole('table');
-
 export const budgetRow = (page: Page, table: BudgetTableName, name: string): Locator =>
   reportRow(budgetTable(page, table), name);
 
-export async function figureCell(table: Locator, row: string, column: Column): Promise<Locator> {
+export async function figureCell(table: Locator, row: string, column: BudgetColumn): Promise<Locator> {
   const headers = table.getByRole('columnheader');
   await expect(table.getByRole('columnheader', { name: column, exact: true })).toHaveCount(1);
   const index = await headers.evaluateAll(
@@ -60,7 +58,7 @@ export async function figureCell(table: Locator, row: string, column: Column): P
   return found.getByRole('rowheader').or(found.getByRole('cell')).nth(index);
 }
 
-export async function expectFigure(table: Locator, row: string, column: Column, figure: string): Promise<void> {
+export async function expectFigure(table: Locator, row: string, column: BudgetColumn, figure: string): Promise<void> {
   await expect(await figureCell(table, row, column), `${column} of ${row}`).toHaveAccessibleName(figure);
 }
 
@@ -147,6 +145,11 @@ export async function expectAmounts(page: Page, amounts: Readonly<Record<string,
   }
 }
 
-export async function signInForBudget(page: Page, identifier?: string): Promise<void> {
-  await signIn(page, { ...(identifier === undefined ? {} : { identifier }), accountsStartOn: BOOKS_OPEN });
+export async function signInForBudget(page: Page): Promise<void> {
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+}
+
+export async function planAddress(page: Page, month: string): Promise<string> {
+  await openPlan(page, month);
+  return page.url();
 }

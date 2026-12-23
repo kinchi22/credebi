@@ -6,6 +6,7 @@ import {
   editAccount,
   openDelete,
   remove,
+  showEndedAccounts,
   showSettings,
 } from './accounts';
 import {
@@ -68,6 +69,7 @@ test("keeps an ended Account's earlier budgets, ignores a month its Active perio
   await expect(petRow(page)).toHaveCount(0);
 
   await showSettings(page);
+  await showEndedAccounts(page).check();
   await editAccount(page, 'Expenses', PETS, { activeUntil: '2026-06-30' });
   await page.goto(budgetPath(JUNE));
   await expectFigure(budgetTable(page, 'Expenses'), PETS, 'Budget', '700');

@@ -8,7 +8,7 @@ import {
   IN_JUNE,
   JUNE,
   main,
-  openPlan,
+  planAddress,
   planBudget,
   planButton,
   saveButton,
@@ -16,6 +16,7 @@ import {
 } from './budget';
 import { memoOf, postEntries } from './entries';
 import { spent } from './income-statement';
+import { INITIAL_CHART } from './initial-chart';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { BUDGET_PATH, PRIVACY_PATH } from './routes';
 import { sidebar } from './sidebar';
@@ -49,15 +50,20 @@ const NAMES: Readonly<Record<Exclude<Language, 'en'>, string>> = {
 
 const ENGLISH = /\b(Budget|Actual|Difference|Percentage|Plan|Save|Cancel|Show|Month|Summary|Revenue|Expenses?|Net income|Total|Last month|Fill)\b/;
 
-async function planAddress(browser: Browser): Promise<string> {
+async function addressOfAPlan(browser: Browser): Promise<string> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await signInForBudget(page);
-  await openPlan(page, JUNE);
-  const { pathname, search } = new URL(page.url());
+  const { pathname, search } = new URL(await planAddress(page, JUNE));
   await context.close();
   return `${pathname}${search}`;
 }
+
+const foodIn = (language: Language): string => {
+  const [living] = INITIAL_CHART[language].Expenses;
+  if (living?.kind !== 'group') throw new Error('the initial expenses open with a group');
+  return living.members[0]?.name ?? '';
+};
 
 async function expectNoEnglish(page: Page): Promise<void> {
   expect(await main(page).ariaSnapshot()).not.toMatch(ENGLISH);
@@ -66,8 +72,8 @@ async function expectNoEnglish(page: Page): Promise<void> {
 for (const language of ['ko', 'ja'] as const) {
   test(`shows the Budget page and its plan in ${language}`, async ({ page, browser }) => {
     test.slow();
-    const address = await planAddress(browser);
-    await signUpAfterChoosing(page, language);
+    const address = await addressOfAPlan(browser);
+    await signUpAfterChoosing(page, language, BOOKS_OPEN);
     const name = NAMES[language];
 
     await sidebar(page).getByRole('link', { name, exact: true }).click();
@@ -80,7 +86,7 @@ for (const language of ['ko', 'ja'] as const) {
 
     await page.goto(address);
 
-    await expect(main(page).getByRole('textbox').first()).toBeVisible();
+    await expect(amountField(page, foodIn(language))).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await expectNoEnglish(page);
   });

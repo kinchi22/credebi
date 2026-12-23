@@ -4,7 +4,6 @@ import {
   amountField,
   budgetPath,
   budgetTable,
-  budgetTables,
   cancelButton,
   expectAmounts,
   expectFigure,
@@ -26,11 +25,13 @@ import {
   signInForBudget,
   type BudgetTableName,
 } from './budget';
+import { validationMessage } from './day-input';
 import { memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
 import { collapseGroup, reloadUntilExpanded, groupControl } from './report-tables';
 import { abortServerActions, failedServerAction } from './routes';
-import { scrollToEnd } from './viewport';
+import { signIn } from './session';
+import { PHONE, scrollToEnd } from './viewport';
 
 async function expectPlanned(
   page: Page,
@@ -39,6 +40,21 @@ async function expectPlanned(
 ): Promise<void> {
   for (const [name, figure] of Object.entries(rows)) {
     await expectFigure(budgetTable(page, table), name, 'Budget', figure);
+  }
+}
+
+async function signInWithSideIncomes(page: Page): Promise<void> {
+  await signInForBudget(page);
+  for (const number of Array.from({ length: 12 }, (_, index) => index + 1)) {
+    await addAccount(page, 'Revenue', { name: `Side income ${String(number)}`, activeFrom: BOOKS_OPEN });
+  }
+}
+
+async function expectSummaryInViewAtTheEnd(page: Page): Promise<void> {
+  await scrollToEnd(page);
+  await expect(amountField(page, 'Food')).not.toBeInViewport();
+  for (const name of ['Total revenue', 'Total expenses', 'Net income']) {
+    await expect(budgetTable(page, 'Summary').getByRole('rowheader', { name, exact: true })).toBeInViewport();
   }
 }
 
@@ -101,20 +117,12 @@ test('totals the groups, sections and planned Net income as the User types', asy
 
 test('keeps planned revenue, expense and Net income in view while the plan is scrolled', async ({ page }) => {
   test.slow();
-  await signInForBudget(page);
   await page.setViewportSize({ width: 1280, height: 500 });
-  for (const number of Array.from({ length: 12 }, (_, index) => index + 1)) {
-    await addAccount(page, 'Revenue', { name: `Side income ${String(number)}`, activeFrom: BOOKS_OPEN });
-  }
+  await signInWithSideIncomes(page);
   await openPlan(page, JUNE);
   await amountField(page, 'Food').fill('4000');
 
-  await scrollToEnd(page);
-
-  await expect(amountField(page, 'Food')).not.toBeInViewport();
-  for (const name of ['Total revenue', 'Total expenses', 'Net income']) {
-    await expect(budgetTable(page, 'Summary').getByRole('rowheader', { name, exact: true })).toBeInViewport();
-  }
+  await expectSummaryInViewAtTheEnd(page);
   await amountField(page, 'Side income 12').fill('9000');
   await expectPlanned(page, 'Summary', { 'Net income': '5,000' });
 });
@@ -186,9 +194,7 @@ test('refuses any amount but a whole number of 0 or more, keeping what was typed
 
     await expect
       .poll(async () => {
-        const message = await amountField(page, 'Food').evaluate(
-          (field: { readonly validationMessage: string }) => field.validationMessage,
-        );
+        const message = await validationMessage(amountField(page, 'Food'));
         return message !== '' || (await main(page).getByRole('alert').count()) > 0;
       }, typed)
       .toBe(true);
@@ -257,16 +263,25 @@ test('gives 0 everywhere when filled from a last month with no budget', async ({
 });
 
 test('offers no filling from last month in the first month the calendar allows', async ({ page }) => {
-  await signInForBudget(page);
+  await signIn(page, { accountsStartOn: '0001-01-01' });
   await openPlan(page, '0001-02');
+  await expect(amountField(page, 'Food')).toBeVisible();
   await expect(fillButton(page)).toBeVisible();
 
-  await page.goto(budgetPath('0001-01'));
-  await expect(budgetTables(page).first()).toBeVisible();
-  await planButton(page).click();
+  await openPlan(page, '0001-01');
 
-  await expect(saveButton(page)).toBeVisible();
+  await expect(amountField(page, 'Food')).toBeVisible();
   await expect(fillButton(page)).toHaveCount(0);
+});
+
+test('keeps planned revenue, expense and Net income in view while the plan is scrolled on a phone', async ({ page }) => {
+  test.slow();
+  await signInWithSideIncomes(page);
+  await page.setViewportSize(PHONE);
+  await openPlan(page, JUNE);
+  await amountField(page, 'Food').fill('4000');
+
+  await expectSummaryInViewAtTheEnd(page);
 });
 
 test('returns to the month planned on Cancel', async ({ page }) => {

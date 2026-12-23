@@ -14,6 +14,8 @@ import {
   signInForBudget,
   type BudgetRow,
 } from './budget';
+import { dated } from './assets-and-liabilities';
+import { trendRangePath } from './assets-and-liabilities-trend';
 import { fixToday } from './date-presets';
 import { shownDay } from './day-input';
 import {
@@ -27,10 +29,10 @@ import {
 } from './entries';
 import { accountField, fromField, resultFor, toField } from './entry-search';
 import { earned, expectStatement, spent, statementTable } from './income-statement';
-import { accountLink, collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
-import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, queryOf, UUID_V7 } from './routes';
+import { accountLink, collapseGroup, groupControl, reloadUntilExpanded, reportTables } from './report-tables';
+import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, queryOf, UUID_V7, rangePath } from './routes';
 
-const JUNE_STATEMENT = `${INCOME_STATEMENT_PATH}?from=2026-06-01&to=2026-06-30`;
+const JUNE_STATEMENT = rangePath(INCOME_STATEMENT_PATH, '2026-06-01', '2026-06-30');
 
 async function signInWithPlan(page: Page): Promise<void> {
   await signInForBudget(page);
@@ -127,7 +129,7 @@ test('shows a past month under the Account group an Account has moved to', async
   ]);
 });
 
-const LIVING = (food: string, total: string): readonly BudgetRow[] => [
+const livingRows = (food: string, total: string): readonly BudgetRow[] => [
   ['Living expenses', '1,000', total, '0', '100%'],
   ['Food', '1,000', food, '0', '100%'],
 ];
@@ -157,7 +159,7 @@ test('agrees with the Income statement after a refund, an Entry dated later in t
 
   await postEntries(page, [entryOn(IN_JUNE, memoOf('Refund'), 'Cash', 'Food', '3000')]);
   await page.goto(budgetPath(JUNE));
-  await expectFigures(budgetTable(page, 'Expenses'), LIVING('1,000', '1,000'));
+  await expectFigures(budgetTable(page, 'Expenses'), livingRows('1,000', '1,000'));
 
   await page.goto(JUNE_STATEMENT);
   await expectStatement(page, {
@@ -300,13 +302,13 @@ test('leaves every report and Entry as it was when a budget is saved', async ({ 
   await postEntries(page, [spent(IN_JUNE, memo, '1000')]);
   const reports = [
     JUNE_STATEMENT,
-    '/assets-and-liabilities?date=2026-06-30',
-    '/assets-and-liabilities/trend?from=2026-05&to=2026-07',
+    dated('2026-06-30'),
+    trendRangePath('2026-05', '2026-07'),
   ];
   const figuresOf = async (path: string): Promise<string> => {
     await page.goto(path);
-    await expect(page.getByRole('main').getByRole('table').first()).toBeAttached();
-    return (await page.getByRole('main').getByRole('table').allTextContents()).join('|');
+    await expect(reportTables(page).first()).toBeAttached();
+    return (await reportTables(page).allTextContents()).join('|');
   };
   const before: string[] = [];
   for (const report of reports) before.push(await figuresOf(report));

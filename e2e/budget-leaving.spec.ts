@@ -13,7 +13,7 @@ import {
   saveButton,
   signInForBudget,
 } from './budget';
-import { discardDialog } from './dialog';
+import { discardButton, discardDialog, keepEditingButton } from './dialog';
 import { INCOME_STATEMENT_PATH } from './routes';
 import { sidebar } from './sidebar';
 
@@ -41,12 +41,6 @@ const LEAVERS: readonly Leaver[] = [
   },
 ];
 
-const keepEditing = (page: Page) =>
-  discardDialog(page).getByRole('button', { name: 'Keep editing', exact: true });
-
-const discard = (page: Page) =>
-  discardDialog(page).getByRole('button', { name: 'Discard', exact: true });
-
 for (const { name, leave, arrive } of LEAVERS) {
   test(`asks before leaving a changed plan by ${name}, keeping it on Keep editing and dropping it on Discard`, async ({ page }) => {
     await signInForBudget(page);
@@ -56,14 +50,14 @@ for (const { name, leave, arrive } of LEAVERS) {
 
     await leave(page);
     await expect(discardDialog(page)).toBeVisible();
-    await keepEditing(page).click();
+    await keepEditingButton(page).click();
 
     await expect(discardDialog(page)).toBeHidden();
     await expect(page).toHaveURL(address);
     await expect(amountField(page, 'Food')).toHaveValue(/^4,?000$/);
 
     await leave(page);
-    await discard(page).click();
+    await discardButton(page).click();
 
     await arrive(page);
     await openPlan(page, JUNE);
@@ -90,7 +84,7 @@ test('asks before leaving a plan changed only by filling from last month, having
   await expect(amountField(page, 'Food')).toHaveValue('100');
 
   await cancelButton(page).click();
-  await discard(page).click();
+  await discardButton(page).click();
 
   await expectView(page, JUNE);
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '0');
