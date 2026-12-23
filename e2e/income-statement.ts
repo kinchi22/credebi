@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { expectRows, namedTable, type ReportPanels, type ReportRow } from './report-tables';
 import { shownDay } from './day-input';
 import { entryOn, type LineAccount, type TwoLineEntry } from './entries';
+import { submitAndAwaitQuery } from './routes';
 
 export const periodForm = (page: Page): Locator =>
   page.getByRole('form', { name: 'Statement period', exact: true });
@@ -19,7 +20,7 @@ export async function showStatement(page: Page, from: string, to: string): Promi
   await expect(periodForm(page)).toBeVisible();
   await periodFrom(page).fill(from);
   await periodTo(page).fill(to);
-  await showButton(page).click();
+  await submitAndAwaitQuery(page, periodForm(page), showButton(page));
 }
 
 export async function expectPeriod(page: Page, from: string, to: string): Promise<void> {

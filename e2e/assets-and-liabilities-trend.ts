@@ -3,7 +3,7 @@ import { TYPE_COLOUR } from './account-type-cues';
 import { escaped } from './entries';
 import { shownDay } from './day-input';
 import { reportRow, reportTables } from './report-tables';
-import { rangePath, TREND_PATH } from './routes';
+import { rangePath, submitAndAwaitQuery, TREND_PATH } from './routes';
 
 export const TREND_LINES = ['Net worth', 'Total assets', 'Total liabilities'] as const;
 
@@ -46,7 +46,7 @@ export async function showTrend(page: Page, from: string, to: string): Promise<v
   await expect(rangeForm(page)).toBeVisible();
   await fromMonth(page).fill(from);
   await toMonth(page).fill(to);
-  await showButton(page).click();
+  await submitAndAwaitQuery(page, rangeForm(page), showButton(page));
 }
 
 export async function expectRange(page: Page, from: string, to: string): Promise<void> {
