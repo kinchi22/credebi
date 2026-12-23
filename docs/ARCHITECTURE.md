@@ -320,7 +320,9 @@ loads and rereads through the Server Actions `loadEntryLog` and
 `rereadEntryLog`, and Entry search through `loadSearchPage` and
 `rereadSearchPage`. Each parses its cursor and, for Entry search, its Search
 criteria, calls `entries.log` or `entries.search`, and answers loaded or failed
-to the shared paged list.
+to the shared paged list. Its rules are in a
+pure module, `apps/web/components/paged-list-state.ts`, and the component makes
+the reads and draws.
 
 A date preset is the same `GET`. The browser computes each preset's range from
 its own day with the preset functions of `@repo/core/entries`, and choosing one

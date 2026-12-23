@@ -2,19 +2,20 @@
 
 import { useTranslations } from 'next-intl';
 import { type PagedListEnd } from '@repo/contracts';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
-import { reloadOf } from './paged-reload';
+import {
+  openPagedList,
+  pagedListAfter,
+  pagedListView,
+  type PagedEvent,
+  type PagedListView,
+  type PagedLoad,
+  type PagedRead,
+} from './paged-list-state';
 import { DANGER_TEXT } from './text-classes';
 
-export type PagedLoad<Item> =
-  | {
-      readonly outcome: 'loaded';
-      readonly entries: readonly Item[];
-      readonly end: PagedListEnd;
-      readonly matchCount?: number;
-    }
-  | { readonly outcome: 'failed' };
+export type { PagedLoad };
 
 export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly entries: readonly Item[];
@@ -29,28 +30,29 @@ export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly render: (entries: readonly Item[], footer: ReactNode, matchCount: number | undefined) => ReactNode;
 };
 
-function countAfter(
-  earlier: number | undefined,
-  read: { readonly end: PagedListEnd; readonly matchCount?: number | undefined },
-  shown: number,
-): number | undefined {
-  if (earlier === undefined) {
-    return undefined;
+const CONTROL_COPY = {
+  loading: 'entryList.loading',
+  retry: 'entryList.retry',
+  'show-more': 'entryList.showMore',
+} as const satisfies Record<NonNullable<PagedListView['control']>['label'], string>;
+
+async function answerOf<Item extends { readonly id: string }, Cursor>(
+  read: PagedRead<Item>,
+  { cursorOf, loadMore, reread }: Pick<PagedListProps<Item, Cursor>, 'cursorOf' | 'loadMore' | 'reread'>,
+): Promise<PagedLoad<Item>> {
+  try {
+    return await (read.kind === 'reread'
+      ? reread(cursorOf(read.through))
+      : loadMore(cursorOf(read.after), read.shown.length));
+  } catch {
+    return { outcome: 'failed' };
   }
-  if (read.end === 'end') {
-    return shown;
-  }
-  return read.matchCount ?? earlier;
 }
 
-type Phase = 'idle' | 'loading' | 'failed' | 'rereading' | 'rereadFailed';
-
-type Announcement = 'none' | 'loaded' | 'limit';
-
 export function PagedList<Item extends { readonly id: string }, Cursor>({
-  entries: first,
-  end: firstEnd,
-  matchCount: firstMatchCount,
+  entries,
+  end,
+  matchCount,
   missedRefreshes = 0,
   cursorOf,
   loadMore,
@@ -60,177 +62,76 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   render,
 }: PagedListProps<Item, Cursor>): ReactNode {
   const t = useTranslations();
-  const served = useMemo(() => ({ first, missedRefreshes }), [first, missedRefreshes]);
-  const servedInitially = useRef(served);
-  const shownRef = useRef(first);
-  const [entries, setEntries] = useState(first);
-  const [end, setEnd] = useState(firstEnd);
-  const [matchCount, setMatchCount] = useState(firstMatchCount);
-  const [phase, setPhase] = useState<Phase>('idle');
-  const [announcement, setAnnouncement] = useState<Announcement>('none');
-  const current = useRef(served);
-  const reloaded = useRef(served);
+  const [state, setState] = useState(() => openPagedList({ entries, end, matchCount, missedRefreshes }));
+  const latest = useRef(state);
   const button = useRef<HTMLButtonElement>(null);
-  const inFlight = useRef(false);
 
-  useEffect(() => {
-    shownRef.current = entries;
-  }, [entries]);
-
-  const answer = useCallback(
-    async (through: Item): Promise<PagedLoad<Item>> => {
-      const settle = async (read: () => Promise<PagedLoad<Item>>): Promise<PagedLoad<Item>> => {
-        try {
-          return await read();
-        } catch {
-          return { outcome: 'failed' };
-        }
-      };
-      const firstRead = await settle(() => reread(cursorOf(through)));
-      if (
-        current.current !== served ||
-        firstRead.outcome === 'failed' ||
-        firstRead.entries.length > 0 ||
-        firstRead.end !== 'more'
-      ) {
-        return firstRead;
+  const send = useCallback(
+    function send(event: PagedEvent<Item>): void {
+      const step = pagedListAfter(latest.current, event);
+      latest.current = step.state;
+      setState(step.state);
+      const { read } = step;
+      if (read !== undefined) {
+        void answerOf(read, { cursorOf, loadMore, reread }).then((answer) => {
+          send({ kind: 'answered', read, answer });
+        });
       }
-      const next = await settle(() => loadMore(cursorOf(through), 0));
-      return next.outcome === 'loaded' && next.matchCount === undefined && firstRead.matchCount !== undefined
-        ? { ...next, matchCount: firstRead.matchCount }
-        : next;
     },
-    [served, reread, loadMore, cursorOf],
+    [cursorOf, loadMore, reread],
   );
 
-  const reload = useCallback(async (): Promise<void> => {
-    const justArrived = reloaded.current !== served;
-    reloaded.current = served;
-    const next = reloadOf(shownRef.current, { justArrived, missedRefreshes: served.missedRefreshes });
-    if (next.kind !== 'reread') {
-      if (next.kind === 'show-served') {
-        setEntries(first);
-        setEnd(firstEnd);
-        setMatchCount(firstMatchCount);
-      }
-      inFlight.current = false;
-      setPhase('idle');
-      setAnnouncement('none');
-      return;
-    }
-    inFlight.current = true;
-    setPhase('rereading');
-    setAnnouncement('none');
-    const result = await answer(next.through);
-    if (current.current !== served) {
-      return;
-    }
-    inFlight.current = false;
-    if (result.outcome === 'failed') {
-      setPhase('rereadFailed');
-      return;
-    }
-    setEntries(result.entries);
-    setEnd(result.end);
-    setMatchCount((earlier) => countAfter(earlier, result, result.entries.length));
-    setPhase('idle');
-  }, [served, first, firstEnd, firstMatchCount, answer]);
-
   useEffect(() => {
-    current.current = served;
-    if (servedInitially.current !== served) {
-      void reload();
-    }
-  }, [served, reload]);
+    send({ kind: 'rerun', served: { entries, end, matchCount, missedRefreshes } });
+  }, [entries, end, matchCount, missedRefreshes, send]);
 
-  const last = entries.at(-1);
-
-  const load = useCallback(async (): Promise<void> => {
-    if (last === undefined || inFlight.current) {
-      return;
-    }
-    inFlight.current = true;
-    const started = current.current;
-    setPhase('loading');
-    setAnnouncement('none');
-    let loaded: PagedLoad<Item>;
-    try {
-      loaded = await loadMore(cursorOf(last), entries.length);
-    } catch {
-      loaded = { outcome: 'failed' };
-    }
-    if (current.current !== started) {
-      return;
-    }
-    inFlight.current = false;
-    if (loaded.outcome === 'failed') {
-      setPhase('failed');
-      return;
-    }
-    const fetched = loaded.entries;
-    const ids = new Set(entries.map((entry) => entry.id));
-    const merged = [...entries, ...fetched.filter((entry) => !ids.has(entry.id))];
-    setEntries(merged);
-    setEnd(loaded.end);
-    setMatchCount((earlier) => countAfter(earlier, { end: loaded.end }, merged.length));
-    setPhase('idle');
-    setAnnouncement(loaded.end === 'limit' ? 'limit' : 'loaded');
-  }, [last, loadMore, entries, cursorOf]);
+  const view = pagedListView(state);
 
   useEffect(() => {
     const control = button.current;
-    if (control === null || phase !== 'idle' || end !== 'more') {
+    if (control === null || !view.loadsInView) {
       return undefined;
     }
     const observer = new IntersectionObserver((observed) => {
       if (observed.some((observation) => observation.isIntersecting)) {
-        void load();
+        send({ kind: 'in-view' });
       }
     });
     observer.observe(control);
     return () => {
       observer.disconnect();
     };
-  }, [phase, end, load]);
+  }, [view.loadsInView, state.shown, send]);
 
-  const label =
-    phase === 'loading' || phase === 'rereading'
-      ? t('entryList.loading')
-      : phase === 'failed' || phase === 'rereadFailed'
-        ? t('entryList.retry')
-        : t('entryList.showMore');
-  const status =
-    phase === 'loading' || phase === 'rereading'
-      ? t('entryList.loadingAnnouncement')
-      : phase === 'failed' || phase === 'rereadFailed'
-        ? t('entryList.failed')
-        : announcement === 'limit'
-          ? limitAnnouncement(entries)
-          : announcement === 'loaded'
-            ? t('entryList.loaded')
-            : '';
+  const status = {
+    loading: () => t('entryList.loadingAnnouncement'),
+    failed: () => t('entryList.failed'),
+    limit: () => limitAnnouncement(state.shown),
+    loaded: () => t('entryList.loaded'),
+    none: () => '',
+  }[view.status]();
 
   return render(
-    entries,
+    state.shown,
     <>
-      {end === 'more' || phase === 'rereadFailed' ? (
+      {view.control === undefined ? null : (
         <button
           ref={button}
           type="button"
-          disabled={phase === 'loading' || phase === 'rereading'}
+          disabled={view.control.disabled}
           onClick={() => {
-            void (phase === 'rereadFailed' ? reload() : load());
+            send({ kind: 'activate' });
           }}
           className={`mt-4 ${BUTTON}`}
         >
-          {label}
+          {t(CONTROL_COPY[view.control.label])}
         </button>
-      ) : null}
-      {end === 'limit' ? endMessage(entries) : null}
-      <p role="status" className={phase === 'failed' || phase === 'rereadFailed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
+      )}
+      {view.limitMessage ? endMessage(state.shown) : null}
+      <p role="status" className={view.status === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
         {status}
       </p>
     </>,
-    matchCount,
+    state.matchCount,
   );
 }

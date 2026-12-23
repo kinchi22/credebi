@@ -1,0 +1,506 @@
+import { describe, expect, it } from 'vitest';
+import {
+  pagedListAfter,
+  pagedListView,
+  openPagedList,
+  type PagedEvent,
+  type PagedListState,
+  type PagedLoad,
+  type PagedRead,
+  type ServedPage,
+} from './paged-list-state';
+
+type Item = { readonly id: string; readonly version?: number };
+
+const newest: Item = { id: 'newest' };
+const middle: Item = { id: 'middle' };
+const oldest: Item = { id: 'oldest' };
+const older: Item = { id: 'older' };
+
+const served: ServedPage<Item> = { entries: [newest, middle], end: 'more', matchCount: 9, missedRefreshes: 0 };
+
+type List = { state: PagedListState<Item> };
+
+const opened = (page: ServedPage<Item> = served): List => ({ state: openPagedList(page) });
+
+function send(list: List, event: PagedEvent<Item>): PagedRead<Item> | undefined {
+  const { state, read } = pagedListAfter(list.state, event);
+  list.state = state;
+  return read;
+}
+
+function asked(list: List, event: PagedEvent<Item>): PagedRead<Item> {
+  const read = send(list, event);
+  if (read === undefined) {
+    throw new Error('no read was asked for');
+  }
+  return read;
+}
+
+const activate = (list: List): PagedRead<Item> => asked(list, { kind: 'activate' });
+const rerun = (list: List, page: ServedPage<Item>): PagedRead<Item> | undefined =>
+  send(list, { kind: 'rerun', served: page });
+const reloading = (list: List, page: ServedPage<Item>): PagedRead<Item> => asked(list, { kind: 'rerun', served: page });
+const answer = (list: List, read: PagedRead<Item>, load: PagedLoad<Item>): PagedRead<Item> | undefined =>
+  send(list, { kind: 'answered', read, answer: load });
+
+function further(list: List, read: PagedRead<Item>, load: PagedLoad<Item>): PagedRead<Item> {
+  const next = answer(list, read, load);
+  if (next === undefined) {
+    throw new Error('no further read was asked for');
+  }
+  return next;
+}
+
+const loaded = (
+  entries: readonly Item[],
+  end: 'more' | 'end' | 'limit' = 'more',
+  matchCount?: number,
+): PagedLoad<Item> => ({ outcome: 'loaded', entries, end, ...(matchCount === undefined ? {} : { matchCount }) });
+
+const failed: PagedLoad<Item> = { outcome: 'failed' };
+
+const changed: ServedPage<Item> = { ...served, entries: [newest] };
+
+const shown = (list: List): readonly Item[] => list.state.shown;
+const count = (list: List): number | undefined => list.state.matchCount;
+const view = (list: List) => pagedListView(list.state);
+
+const showMore = { label: 'show-more', disabled: false };
+const busy = { label: 'loading', disabled: true };
+const retry = { label: 'retry', disabled: false };
+
+describe('a paged list as it mounts', () => {
+  it('shows what was served and says nothing', () => {
+    const list = opened();
+
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(count(list)).toBe(9);
+    expect(view(list)).toEqual({ control: showMore, limitMessage: false, status: 'none', loadsInView: true });
+  });
+
+  it('reads nothing when it reruns with what it mounted with', () => {
+    const list = opened();
+
+    expect(rerun(list, served)).toBeUndefined();
+    expect(rerun(list, { ...served, end: 'end' })).toBeUndefined();
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(view(list).status).toBe('none');
+  });
+
+  it('offers no control and loads nothing in view at the end of the list', () => {
+    const list = opened({ ...served, end: 'end' });
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: false, status: 'none', loadsInView: false });
+  });
+
+  it('shows the limit message and no control at the limit', () => {
+    const list = opened({ ...served, end: 'limit' });
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: true, status: 'none', loadsInView: false });
+  });
+});
+
+describe('a paged list reloading', () => {
+  it('rereads through the last Entry it shows when newly served Entries arrive', () => {
+    const list = opened();
+
+    expect(reloading(list, changed)).toMatchObject({ kind: 'reread', through: middle });
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(view(list)).toEqual({ control: busy, limitMessage: false, status: 'loading', loadsInView: false });
+  });
+
+  it('counts a changed number of missed refreshes as newly served', () => {
+    const list = opened();
+
+    expect(reloading(list, { ...served, missedRefreshes: 1 })).toMatchObject({ kind: 'reread', through: middle });
+  });
+
+  it('rereads again when it reruns with the same served Entries after a change', () => {
+    const list = opened();
+    reloading(list, changed);
+
+    expect(reloading(list, changed)).toMatchObject({ kind: 'reread', through: middle });
+  });
+
+  it('rereads through the last Entry it shows when it reruns after a missed refresh', () => {
+    const list = opened();
+    const missed = { ...served, missedRefreshes: 1 };
+    answer(list, reloading(list, missed), loaded([older, oldest]));
+
+    expect(reloading(list, missed)).toMatchObject({ kind: 'reread', through: oldest });
+  });
+
+  it('clears an announcement', () => {
+    const list = opened();
+    answer(list, activate(list), loaded([oldest]));
+    answer(list, reloading(list, changed), loaded([newest]));
+
+    expect(view(list).status).toBe('none');
+  });
+
+  it('shows newly served Entries when it shows none', () => {
+    const list = opened({ entries: [], end: 'end', matchCount: 0, missedRefreshes: 0 });
+
+    expect(rerun(list, { entries: [older], end: 'more', matchCount: 4, missedRefreshes: 0 })).toBeUndefined();
+    expect(shown(list)).toEqual([older]);
+    expect(count(list)).toBe(4);
+    expect(view(list)).toEqual({ control: showMore, limitMessage: false, status: 'none', loadsInView: true });
+  });
+
+  it.each([1, 2])('stays empty after %i missed refreshes, so deleted Entries do not come back', (missedRefreshes) => {
+    const list = opened({ entries: [], end: 'end', matchCount: 0, missedRefreshes: 0 });
+
+    expect(rerun(list, { ...served, missedRefreshes })).toBeUndefined();
+    expect(shown(list)).toEqual([]);
+    expect(count(list)).toBe(0);
+    expect(view(list).status).toBe('none');
+  });
+
+  const emptied = (): List => {
+    const list = opened();
+    answer(list, reloading(list, changed), loaded([], 'end'));
+    return list;
+  };
+
+  it('stays empty when the served Entries are ones it has already reloaded', () => {
+    const list = emptied();
+
+    expect(rerun(list, changed)).toBeUndefined();
+    expect(shown(list)).toEqual([]);
+  });
+
+  it('drops the failed message of a reread when it stays empty', () => {
+    const list = opened();
+    const first = reloading(list, changed);
+    const second = reloading(list, changed);
+    answer(list, first, loaded([], 'end'));
+    answer(list, second, failed);
+
+    rerun(list, changed);
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: false, status: 'none', loadsInView: false });
+  });
+
+  it('ends idle when it stays empty with more remaining', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+    answer(list, next, loaded([], 'more'));
+    rerun(list, changed);
+
+    expect(view(list)).toEqual({ control: showMore, limitMessage: false, status: 'none', loadsInView: true });
+  });
+
+  it('stays empty when an emptied list is retried', () => {
+    const list = opened();
+    const first = reloading(list, changed);
+    const second = reloading(list, changed);
+    answer(list, first, loaded([], 'end'));
+    answer(list, second, failed);
+
+    expect(send(list, { kind: 'activate' })).toBeUndefined();
+    expect(shown(list)).toEqual([]);
+    expect(view(list).status).toBe('none');
+  });
+
+  it('ends idle with nothing announced when it is emptied while a read is in flight', () => {
+    const list = opened();
+    const first = reloading(list, changed);
+    reloading(list, changed);
+    answer(list, first, loaded([], 'end'));
+
+    rerun(list, changed);
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: false, status: 'none', loadsInView: false });
+  });
+});
+
+describe("a paged list's reread answering", () => {
+  it('replaces the Entries, the end and the Match count', () => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), loaded([older, oldest], 'more', 7));
+
+    expect(shown(list)).toEqual([older, oldest]);
+    expect(count(list)).toBe(7);
+    expect(view(list)).toEqual({ control: showMore, limitMessage: false, status: 'none', loadsInView: true });
+  });
+
+  it('keeps the earlier Match count when the answer has none', () => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), loaded([older], 'more'));
+
+    expect(count(list)).toBe(9);
+  });
+
+  it('counts the Entries shown at the end of the list', () => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), loaded([older], 'end', 7));
+
+    expect(count(list)).toBe(1);
+  });
+
+  it('has no Match count when it was first served none', () => {
+    const list = opened({ entries: [newest], end: 'more', missedRefreshes: 0 });
+
+    answer(list, reloading(list, changed), loaded([older], 'end', 7));
+
+    expect(count(list)).toBeUndefined();
+  });
+
+  it('takes a Match count once it shows newly served Entries', () => {
+    const list = opened({ entries: [], end: 'end', missedRefreshes: 0 });
+
+    rerun(list, served);
+
+    expect(count(list)).toBe(9);
+  });
+
+  it('keeps the Entries and offers a retry when it fails', () => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), failed);
+
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(view(list)).toEqual({ control: retry, limitMessage: false, status: 'failed', loadsInView: false });
+  });
+
+  it('retries the reread when activated after it failed', () => {
+    const list = opened();
+    answer(list, reloading(list, changed), failed);
+
+    expect(activate(list)).toMatchObject({ kind: 'reread', through: middle });
+    expect(view(list).control).toEqual(busy);
+  });
+
+  it('offers a retry after failing at the end of the list', () => {
+    const list = opened({ ...served, end: 'end' });
+
+    answer(list, reloading(list, { ...changed, end: 'end' }), failed);
+
+    expect(view(list).control).toEqual(retry);
+  });
+
+  it('is dropped when something was newly served since it began', () => {
+    const list = opened();
+    const late = reloading(list, changed);
+    reloading(list, { ...changed, missedRefreshes: 1 });
+
+    expect(answer(list, late, loaded([older]))).toBeUndefined();
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(view(list).status).toBe('loading');
+  });
+
+  it('is kept when it reran with the same served Entries since it began', () => {
+    const list = opened();
+    const first = reloading(list, changed);
+    reloading(list, { ...changed });
+
+    answer(list, first, loaded([older]));
+
+    expect(shown(list)).toEqual([older]);
+  });
+
+  it('loads the first page after the same Entry when no Entries answer while more remain', () => {
+    const list = opened();
+
+    const next = further(list, reloading(list, changed), loaded([], 'more', 5));
+
+    expect(next).toMatchObject({ kind: 'first-page', after: middle, shown: [] });
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(count(list)).toBe(9);
+    expect(view(list).control).toEqual(busy);
+  });
+
+  it.each([
+    ['its own Match count', loaded([older], 'more', 3), 3],
+    ["the reread's Match count when it has none", loaded([older], 'more'), 5],
+  ])('shows the first page with %s', (_, page, expected) => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more', 5));
+
+    answer(list, next, page);
+
+    expect(shown(list)).toEqual([older]);
+    expect(count(list)).toBe(expected);
+  });
+
+  it('keeps the earlier Match count when neither the reread nor the first page has one', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+
+    answer(list, next, loaded([older]));
+
+    expect(count(list)).toBe(9);
+  });
+
+  it('asks for no further page when the first page is empty too', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+
+    expect(answer(list, next, loaded([], 'more'))).toBeUndefined();
+    expect(shown(list)).toEqual([]);
+  });
+
+  it('keeps the Entries when the first page fails', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+
+    answer(list, next, failed);
+
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(view(list).control).toEqual(retry);
+  });
+
+  it('drops the first page when something was newly served meanwhile', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+    reloading(list, served);
+
+    answer(list, next, loaded([older]));
+
+    expect(shown(list)).toEqual([newest, middle]);
+  });
+
+  it('starts no first page when something was newly served meanwhile', () => {
+    const list = opened();
+    const late = reloading(list, changed);
+    reloading(list, served);
+
+    expect(answer(list, late, loaded([], 'more'))).toBeUndefined();
+  });
+});
+
+describe('a paged list loading more', () => {
+  it.each([{ kind: 'activate' } as const, { kind: 'in-view' } as const])(
+    'loads after the last Entry it shows on $kind',
+    (event) => {
+      const list = opened();
+
+      expect(asked(list, event)).toMatchObject({ kind: 'load-more', after: middle, shown: [newest, middle] });
+      expect(view(list)).toEqual({ control: busy, limitMessage: false, status: 'loading', loadsInView: false });
+    },
+  );
+
+  it.each([{ kind: 'activate' } as const, { kind: 'in-view' } as const])(
+    'starts nothing on $kind with an empty list or a read in flight',
+    (event) => {
+      const empty = opened({ entries: [], end: 'more', missedRefreshes: 0 });
+      const loading = opened();
+      activate(loading);
+      const rereading = opened();
+      reloading(rereading, changed);
+
+      expect(send(empty, event)).toBeUndefined();
+      expect(send(loading, event)).toBeUndefined();
+      expect(send(rereading, event)).toBeUndefined();
+      expect(view(empty).status).toBe('none');
+    },
+  );
+
+  it('starts nothing from scrolling into view at the end of the list or after a failure', () => {
+    const ended = opened({ ...served, end: 'end' });
+    const afterFailure = opened();
+    answer(afterFailure, activate(afterFailure), failed);
+
+    expect(send(ended, { kind: 'in-view' })).toBeUndefined();
+    expect(send(afterFailure, { kind: 'in-view' })).toBeUndefined();
+    expect(shown(ended)).toEqual([newest, middle]);
+    expect(view(afterFailure).status).toBe('failed');
+  });
+
+  it('appends the Entries it did not show and announces that they loaded', () => {
+    const list = opened();
+
+    answer(list, activate(list), loaded([{ id: 'middle', version: 2 }, oldest], 'more', 2));
+
+    expect(shown(list)).toEqual([newest, middle, oldest]);
+    expect(count(list)).toBe(9);
+    expect(view(list)).toEqual({ control: showMore, limitMessage: false, status: 'loaded', loadsInView: true });
+  });
+
+  it('counts the Entries shown at the end of the list', () => {
+    const list = opened();
+
+    answer(list, activate(list), loaded([oldest], 'end'));
+
+    expect(count(list)).toBe(3);
+    expect(view(list)).toEqual({ control: undefined, limitMessage: false, status: 'loaded', loadsInView: false });
+  });
+
+  it('has no Match count when it was first served none', () => {
+    const list = opened({ entries: [newest], end: 'more', missedRefreshes: 0 });
+
+    answer(list, activate(list), loaded([oldest], 'end'));
+
+    expect(count(list)).toBeUndefined();
+  });
+
+  it('announces the limit when it is reached', () => {
+    const list = opened();
+
+    answer(list, activate(list), loaded([oldest], 'limit'));
+
+    expect(view(list)).toEqual({ control: undefined, limitMessage: true, status: 'limit', loadsInView: false });
+  });
+
+  it('keeps the Entries and retries the load after it failed', () => {
+    const list = opened();
+    answer(list, activate(list), failed);
+
+    expect(shown(list)).toEqual([newest, middle]);
+    expect(view(list)).toEqual({ control: retry, limitMessage: false, status: 'failed', loadsInView: false });
+    expect(activate(list)).toMatchObject({ kind: 'load-more', after: middle });
+    expect(view(list).status).toBe('loading');
+  });
+
+  it('is dropped when something was newly served since it began', () => {
+    const list = opened();
+    const late = activate(list);
+    answer(list, reloading(list, changed), loaded([newest]));
+
+    answer(list, late, loaded([oldest]));
+
+    expect(shown(list)).toEqual([newest]);
+    expect(view(list).status).toBe('none');
+  });
+
+  it('appends to the Entries shown when it began, though a reread answered first', () => {
+    const list = opened();
+    answer(list, reloading(list, changed), loaded([newest, middle]));
+    const late = activate(list);
+    answer(list, reloading(list, changed), loaded([older]));
+
+    answer(list, late, loaded([oldest]));
+
+    expect(shown(list)).toEqual([newest, middle, oldest]);
+    expect(view(list).status).toBe('loaded');
+  });
+
+  it('keeps its announcement when an overlapping reread answers after it', () => {
+    const list = opened();
+    answer(list, reloading(list, changed), loaded([newest, middle]));
+    const load = activate(list);
+    const reread = reloading(list, changed);
+    answer(list, load, loaded([oldest]));
+
+    answer(list, reread, loaded([newest]));
+
+    expect(view(list).status).toBe('loaded');
+  });
+
+  it('announces nothing when an older reread answers after a further load began', () => {
+    const list = opened();
+    answer(list, reloading(list, changed), loaded([newest, middle]));
+    const earlier = activate(list);
+    const reread = reloading(list, changed);
+    answer(list, earlier, loaded([oldest]));
+    activate(list);
+
+    answer(list, reread, loaded([newest]));
+
+    expect(view(list).status).toBe('none');
+  });
+});
