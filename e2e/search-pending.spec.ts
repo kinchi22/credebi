@@ -179,7 +179,7 @@ for (const screen of PENDING_SCREENS) {
       await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
 
-      await page.goBack();
+      await page.evaluate('window.history.back()');
 
       const quiet = (view.report.empty ?? view.report.content)(page, seeded);
       await expect(page).toHaveURL(view.quietPath);
