@@ -5,7 +5,7 @@
 **Trigger:** Feature #364, removing an Account once only deleted Entries name it.
 **Adopted:** 2026-10-14, PR #429
 **Amended:** 2026-12-21, PR #1658
-**Amended:** 2026-12-24, PR #0000
+**Amended:** 2026-12-24, PR #1762
 
 ## Problem
 

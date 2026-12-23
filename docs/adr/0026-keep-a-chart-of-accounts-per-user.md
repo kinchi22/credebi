@@ -4,7 +4,7 @@
 **Date:** 2026-10-09
 **Trigger:** Feature #252, the owner managing their own Accounts in Settings.
 **Adopted:** 2026-10-10, PR #282
-**Amended:** 2026-12-24, PR #0000
+**Amended:** 2026-12-24, PR #1762
 
 ## Problem
 
