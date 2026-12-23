@@ -7,6 +7,8 @@ import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
 import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
+import { type SectionRead } from '../server/section-read';
+import { KeptRead, MissedSection } from './kept-read';
 import { typeClasses } from '@repo/ui/type-classes';
 import { GuardedLink } from './guarded-link';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
@@ -18,7 +20,7 @@ export type LoadEntryLogAction = (after: EntryLogCursorInput, shown: number) => 
 
 export type RereadEntryLogAction = (through: EntryLogCursorInput) => Promise<EntryLogLoad>;
 
-export type EntryLogProps = {
+type EntryLogProps = {
   readonly entries: readonly LoggedEntry[];
   readonly end: PagedListEnd;
   readonly limit: number;
@@ -26,16 +28,41 @@ export type EntryLogProps = {
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly missedRefreshes: number;
+};
+
+export type KeptEntryLogProps = Pick<EntryLogProps, 'limit' | 'loadMore' | 'reread' | 'deleteEntries'> & {
+  readonly read: SectionRead<Pick<EntryLogProps, 'entries' | 'end' | 'controls'>>;
 };
 
 const cursorOf = (entry: LoggedEntry): EntryLogCursorInput => ({ enteredAt: entry.enteredAt, id: entry.id });
 
-export function EntryLog({ entries, end, limit, controls, loadMore, reread, deleteEntries }: EntryLogProps): ReactNode {
+export function KeptEntryLog({ read, ...rest }: KeptEntryLogProps): ReactNode {
+  const t = useTranslations();
+  return (
+    <KeptRead read={read} name={t('entryList.title')}>
+      {(data, missedRefreshes) => <EntryLog {...data} {...rest} missedRefreshes={missedRefreshes} />}
+    </KeptRead>
+  );
+}
+
+function EntryLog({
+  entries,
+  end,
+  limit,
+  controls,
+  loadMore,
+  reread,
+  deleteEntries,
+  missedRefreshes,
+}: EntryLogProps): ReactNode {
   const t = useTranslations();
   return (
     <PagedList
       entries={entries}
       end={end}
+      missedRefreshes={missedRefreshes}
+      whenMissedWhileEmpty={<MissedSection name={t('entryList.title')} />}
       cursorOf={cursorOf}
       loadMore={loadMore}
       reread={reread}

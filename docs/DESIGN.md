@@ -1690,7 +1690,10 @@ loads the first Log page of those remaining, and shows it in one update, the
 deleted Entries staying until then. When the reread, or that load, fails, the
 Entries already shown stay, the failure is said below the button as after a
 failed load, the button reads `Try again` and repeats the reread, and the
-status line announces the failure.
+status line announces the failure. When the server cannot render the list
+again, the list rereads in the same way, and shows nothing of the failure when
+the reread succeeds; the Section error takes its place only when it was showing
+no Entry.
 
 ### Income statement tables
 
@@ -2101,7 +2104,12 @@ has hydrated, both go.
 What a section shows when its data could not be read: the
 section's name in `body-sm`, semibold, one shared message in `danger`, and a
 secondary `Try again` button that reads the page again. It stands in the
-section's place, so the rest of the page keeps working.
+section's place, so the rest of the page keeps working. The Entries list, the
+Entry search results and Entry search with no query show it only when they have
+not been shown yet, on a first visit or a new query, and the Entries list also
+when it is empty and cannot be rendered again. Otherwise they keep what they
+showed, a bulk delete's outcome included ("Entry log control"), and the chart,
+the Titles and the entry form mode stay as last read, with no notice.
 
 ## Logo
 

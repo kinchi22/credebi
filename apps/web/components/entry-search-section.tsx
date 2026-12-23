@@ -4,6 +4,8 @@ import { answerEntrySearch } from '../server/entry-search';
 import { parsedOrEmpty } from '../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
+import { ENTRY_SEARCH_PAGE } from '../server/section-read';
+import { readSection } from '../server/section-read-request';
 import {
   chartOfRequest,
   readOfRequest,
@@ -15,7 +17,7 @@ import { type EntryRowActions } from './entry-list';
 import { EntrySearchColdVisit, type SearchDefaultRange } from './entry-search-cold-visit';
 import { EntrySearchForm } from './entry-search-form';
 import { type SearchPaging } from './entry-search-pages';
-import { EntrySearchOutcome } from './entry-search-results';
+import { KeptEntrySearch } from './kept-entry-search';
 
 export async function EntrySearchFormSection({ query }: { readonly query: SearchQuery }): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
@@ -32,22 +34,18 @@ export type EntrySearchSectionProps = {
 
 export async function EntrySearchSection({ query, controls, paging, deleteEntries }: EntrySearchSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
-  const [settings, chart, titles, answer] = await withSectionFault('entry-search.results', () =>
-    Promise.all([
-      settingsOfRequest(path),
-      chartOfRequest(path),
-      titlesOfRequest(path),
-      answerEntrySearch((criteria) => readOfRequest(path, (caller) => caller.entries.search(criteria)), query),
-    ]),
-  );
-  return (
-    <EntrySearchOutcome
-      answer={answer}
-      controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
-      paging={paging}
-      deleteEntries={deleteEntries}
-    />
-  );
+  const read = await readSection(ENTRY_SEARCH_PAGE, async () => {
+    const [settings, chart, titles, answer] = await withSectionFault('entry-search.results', () =>
+      Promise.all([
+        settingsOfRequest(path),
+        chartOfRequest(path),
+        titlesOfRequest(path),
+        answerEntrySearch((criteria) => readOfRequest(path, (caller) => caller.entries.search(criteria)), query),
+      ]),
+    );
+    return { answer, controls: { ...controls, chart, titles, entryFormMode: settings.entryFormMode } };
+  });
+  return <KeptEntrySearch read={read} paging={paging} deleteEntries={deleteEntries} />;
 }
 
 export type EntrySearchColdVisitSectionProps = {
@@ -63,17 +61,15 @@ export async function EntrySearchColdVisitSection({
   paging,
   deleteEntries,
 }: EntrySearchColdVisitSectionProps): Promise<ReactNode> {
-  const [settings, chart, titles] = await Promise.all([
-    settingsOfRequest(ENTRY_SEARCH_PATH),
-    chartOfRequest(ENTRY_SEARCH_PATH),
-    titlesOfRequest(ENTRY_SEARCH_PATH),
-  ]);
-  return (
-    <EntrySearchColdVisit
-      search={search}
-      controls={{ ...controls, chart, titles, entryFormMode: settings.entryFormMode }}
-      paging={paging}
-      deleteEntries={deleteEntries}
-    />
-  );
+  const read = await readSection(ENTRY_SEARCH_PAGE, async () => {
+    const [settings, chart, titles] = await withSectionFault('entry-search.cold-visit', () =>
+      Promise.all([
+        settingsOfRequest(ENTRY_SEARCH_PATH),
+        chartOfRequest(ENTRY_SEARCH_PATH),
+        titlesOfRequest(ENTRY_SEARCH_PATH),
+      ]),
+    );
+    return { ...controls, chart, titles, entryFormMode: settings.entryFormMode };
+  });
+  return <EntrySearchColdVisit read={read} search={search} paging={paging} deleteEntries={deleteEntries} />;
 }
