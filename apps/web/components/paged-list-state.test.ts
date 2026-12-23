@@ -174,6 +174,15 @@ describe('a paged list reloading', () => {
     expect(view(list)).toEqual({ control: undefined, limitMessage: false, status: 'none', loadsInView: false });
   });
 
+  it('ends idle when it stays empty with more remaining', () => {
+    const list = opened();
+    const next = further(list, reloading(list, changed), loaded([], 'more'));
+    answer(list, next, loaded([], 'more'));
+    rerun(list, changed);
+
+    expect(view(list)).toEqual({ control: showMore, limitMessage: false, status: 'none', loadsInView: true });
+  });
+
   it('stays empty when an emptied list is retried', () => {
     const list = opened();
     const first = reloading(list, changed);
@@ -390,6 +399,8 @@ describe('a paged list loading more', () => {
 
     expect(send(ended, { kind: 'in-view' })).toBeUndefined();
     expect(send(afterFailure, { kind: 'in-view' })).toBeUndefined();
+    expect(shown(ended)).toEqual([newest, middle]);
+    expect(view(afterFailure).status).toBe('failed');
   });
 
   it('appends the Entries it did not show and announces that they loaded', () => {
@@ -480,5 +491,18 @@ describe('a paged list loading more', () => {
     answer(list, reread, loaded([newest]));
 
     expect(view(list).status).toBe('loaded');
+  });
+
+  it('announces nothing when an older reread answers after a further load began', () => {
+    const list = opened();
+    answer(list, reloading(list, changed), loaded([newest, middle]));
+    const earlier = activate(list);
+    const reread = reloading(list, changed);
+    answer(list, earlier, loaded([oldest]));
+    activate(list);
+
+    answer(list, reread, loaded([newest]));
+
+    expect(view(list).status).toBe('none');
   });
 });

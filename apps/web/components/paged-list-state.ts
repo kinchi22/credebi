@@ -28,14 +28,12 @@ export type PagedListState<Item> = {
   readonly announcement: 'none' | 'loaded' | 'limit';
 };
 
-export type PagedRead<Item> = { readonly served: ServedPage<Item> } & (
+export type PagedRead<Item> = {
+  readonly served: ServedPage<Item>;
+  readonly matchCount?: number | undefined;
+} & (
   | { readonly kind: 'reread'; readonly through: Item }
-  | {
-      readonly kind: 'first-page';
-      readonly after: Item;
-      readonly shown: readonly Item[];
-      readonly matchCount: number | undefined;
-    }
+  | { readonly kind: 'first-page'; readonly after: Item; readonly shown: readonly Item[] }
   | { readonly kind: 'load-more'; readonly after: Item; readonly shown: readonly Item[] }
 );
 
@@ -151,7 +149,7 @@ function afterAnswer<Item extends { readonly id: string }>(
       read: { kind: 'first-page', after: read.through, shown: [], matchCount: answer.matchCount, served: read.served },
     };
   }
-  const answered = answer.matchCount ?? (read.kind === 'first-page' ? read.matchCount : undefined);
+  const answered = answer.matchCount ?? read.matchCount;
   return {
     state: {
       ...state,
