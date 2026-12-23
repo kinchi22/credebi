@@ -211,18 +211,21 @@ test.describe('on a wide screen', () => {
     await signInForBudget(page);
     await addAccount(page, 'Expenses', { name: 'Rent', activeFrom: BOOKS_OPEN });
     await postEntries(page, [
+      earned(IN_MAY, memoOf('May pay'), '9000'),
       earned(IN_JUNE, memoOf('Pay'), '5000'),
       spent(IN_JUNE, memoOf('Met'), '2000'),
       spent(IN_JUNE, memoOf('Unplanned'), '700', 'Other living expenses'),
     ]);
+    await planBudget(page, MAY, { Salary: '4000' });
+    const pastRevenue = await backgroundOf(part(budgetRow(page, 'Revenue', 'Salary'), 'over'));
     await planBudget(page, JUNE, { Salary: '5000', Food: '2000', Transportation: '300' });
 
-    const past = await backgroundOf(part(budgetRow(page, 'Expenses', 'Other living expenses'), 'over'));
-    for (const [table, name, difference, percentage] of [
-      ['Expenses', 'Food', '0', '100%'],
-      ['Revenue', 'Salary', '0', '100%'],
-      ['Expenses', 'Transportation', '300', '0%'],
-      ['Expenses', 'Rent', '0', NO_PERCENTAGE],
+    const pastExpense = await backgroundOf(part(budgetRow(page, 'Expenses', 'Other living expenses'), 'over'));
+    for (const [table, name, difference, percentage, past] of [
+      ['Expenses', 'Food', '0', '100%', pastExpense],
+      ['Revenue', 'Salary', '0', '100%', pastRevenue],
+      ['Expenses', 'Transportation', '300', '0%', pastExpense],
+      ['Expenses', 'Rent', '0', NO_PERCENTAGE, pastExpense],
     ] as const) {
       const row = budgetRow(page, table, name);
       await expectFigure(budgetTable(page, table), name, 'Percentage', percentage);
@@ -294,9 +297,13 @@ test.describe('on a wide screen', () => {
     test.slow();
     await signInForBudget(page);
     await postEntries(page, [
+      earned(IN_MAY, memoOf('May pay'), '9000'),
       entryOn(IN_JUNE, memoOf('Returned pay'), 'Salary', 'Cash', '3000'),
       spent(IN_JUNE, memoOf('Market'), '5000'),
     ]);
+    await planBudget(page, MAY, { Salary: '4000' });
+    const pastRevenue = await backgroundOf(part(budgetRow(page, 'Revenue', 'Salary'), 'over'));
+    const pastNet = await backgroundOf(part(budgetRow(page, 'Summary', 'Net income'), 'over'));
     await planBudget(page, JUNE, { Salary: '10000', Food: '2000' });
 
     await expectFigures(budgetTable(page, 'Revenue'), [['Salary', '10,000', '-3,000', '13,000', '-30%']]);
@@ -304,10 +311,9 @@ test.describe('on a wide screen', () => {
       ['Total revenue', '10,000', '-3,000', '13,000', '-30%'],
       ['Net income', '8,000', '-8,000', '16,000', '-100%'],
     ]);
-    const past = await backgroundOf(part(budgetRow(page, 'Expenses', 'Food'), 'over'));
-    for (const [table, name, difference] of [
-      ['Revenue', 'Salary', '13,000'],
-      ['Summary', 'Net income', '16,000'],
+    for (const [table, name, difference, past] of [
+      ['Revenue', 'Salary', '13,000', pastRevenue],
+      ['Summary', 'Net income', '16,000', pastNet],
     ] as const) {
       const row = budgetRow(page, table, name);
       await expect(part(row, 'track')).toHaveCount(1);

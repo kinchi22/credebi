@@ -277,7 +277,7 @@ test('offers no filling from last month in the first month the calendar allows',
 test('keeps planned revenue, expense and Net income in view while the plan is scrolled on a phone', async ({ page }) => {
   test.slow();
   await signInWithSideIncomes(page);
-  await page.setViewportSize(PHONE);
+  await page.setViewportSize({ width: PHONE.width, height: 500 });
   await openPlan(page, JUNE);
   await amountField(page, 'Food').fill('4000');
 

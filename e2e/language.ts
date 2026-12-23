@@ -128,7 +128,7 @@ export const pageTitle = (name: string): string => `${name} ${MIDDLE_DOT} Credeb
 
 const IDENTIFIER_FIELD = 'input[name="identifier"]';
 
-const ACCOUNTS_START_ON_FIELD = 'input[name="accountsStartOn"]';
+const ACCOUNTS_START_ON_FIELD = 'input[data-typed-digits="accountsStartOn"]';
 
 export const documentLanguage = (page: Page): Locator => page.locator('html');
 

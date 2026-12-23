@@ -72,8 +72,8 @@ async function expectNoEnglish(page: Page): Promise<void> {
 for (const language of ['ko', 'ja'] as const) {
   test(`shows the Budget page and its plan in ${language}`, async ({ page, browser }) => {
     test.slow();
-    const address = await addressOfAPlan(browser);
     await signUpAfterChoosing(page, language, BOOKS_OPEN);
+    const address = await addressOfAPlan(browser);
     const name = NAMES[language];
 
     await sidebar(page).getByRole('link', { name, exact: true }).click();
