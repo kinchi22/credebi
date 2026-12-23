@@ -22,6 +22,7 @@ import {
 } from 'react';
 import { BUTTON } from './control-classes';
 import { templateAmountText } from './entry-template-amount';
+import { takesFocusAfterRetry } from './focus-after-retry';
 import { RowIconButton } from './row-icon-button';
 import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import {
@@ -63,23 +64,20 @@ function TemplateAmount({ template }: { readonly template: EntryTemplateOutput }
   );
 }
 
-type TemplateListProps = {
-  readonly templates: readonly EntryTemplateOutput[];
+type OutOfDateNoticeProps = {
   readonly missedRefreshes: number;
   readonly retrying: boolean;
   readonly onRetry: () => void;
+};
+
+type TemplateListProps = OutOfDateNoticeProps & {
+  readonly templates: readonly EntryTemplateOutput[];
   readonly onAdd: (opener: HTMLButtonElement) => void;
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onChoose: (template: EntryTemplateOutput) => void;
   readonly onMove: MoveEntryTemplateAction;
   readonly onPickUp: (picked: boolean) => void;
-};
-
-type OutOfDateNoticeProps = {
-  readonly missedRefreshes: number;
-  readonly retrying: boolean;
-  readonly onRetry: () => void;
 };
 
 function OutOfDateNotice({ missedRefreshes, retrying, onRetry }: OutOfDateNoticeProps): ReactNode {
@@ -127,6 +125,7 @@ function TemplateList({
   const toggle = useRef<HTMLButtonElement>(null);
   const shown = useRef(templates.length);
   const retried = useRef(false);
+  const outOfDate = missedRefreshes > 0;
   const titleIds = useId();
   const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
 
@@ -179,14 +178,14 @@ function TemplateList({
   useEffect(() => {
     if (!retried.current) return;
     retried.current = false;
-    if (missedRefreshes === 0) {
+    if (missedRefreshes === 0 && takesFocusAfterRetry(document.activeElement, toggle.current)) {
       toggle.current?.focus();
     }
   }, [missedRefreshes]);
 
   return (
     <div className="flex flex-col gap-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
-      {missedRefreshes === 0 ? null : (
+      {outOfDate ? (
         <OutOfDateNotice
           missedRefreshes={missedRefreshes}
           retrying={retrying}
@@ -195,14 +194,14 @@ function TemplateList({
             onRetry();
           }}
         />
-      )}
+      ) : null}
       {moveRefusal === undefined ? null : (
         <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
           {t(`moveRefusals.${moveRefusal}`)}
         </p>
       )}
       {templates.length === 0 ? (
-        missedRefreshes > 0 ? null : <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
+        outOfDate ? null : <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
       ) : managing ? (
         <TemplateDrag templates={listed} held={held} onPickUp={onPickUp} onMove={move}>
           <ul

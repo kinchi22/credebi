@@ -623,9 +623,7 @@ Entries list, of Entry search's form or results or of Entry search with no query
 logs the same `request.failed` itself, with the method, route type and render
 source worked out from the request's headers. Two things are missing: the
 `digest`, and the error Next prints itself, so no stack appears for the failure
-these sections catch. When another section of the same page shares the read
-that failed and does not catch it, that section still throws, so the hook also
-logs the failure and Next prints it with its stack.
+these sections catch.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the

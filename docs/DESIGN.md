@@ -1100,12 +1100,13 @@ when leaving the page.
 When the render after a change could not read the form's section again, the list stays as last
 read and says so at its top, managed or not: `This list could not be updated just now, so it may
 be out of date.` in `body-sm` and `danger`, announced as an alert, with a secondary `Try again`
-button under it. `Try again` renders the page again and is disabled while that runs. A render
-that fails again keeps the notice and announces it again; one that succeeds removes the notice,
-and after `Try again` focus goes to `Manage`, or `Done` while managing. Templates can still be
-chosen, edited, deleted and moved, and one already gone is refused as it otherwise is. An empty
-list shows the notice and `Try again` in place of the text for an empty list, which could be
-false.
+button under it. `Try again` renders the page again and is unavailable while that runs, through
+`aria-disabled`, so it keeps focus when the render fails again. A render that fails again keeps
+the notice and announces it again; one that succeeds removes the notice, and after `Try again`
+focus goes to `Manage`, or `Done` while managing, unless the User has moved focus elsewhere since
+pressing it. Templates can still be chosen, edited, deleted and moved, and one already gone is
+refused as it otherwise is. An empty list shows the notice and `Try again` in place of the text
+for an empty list, which could be false.
 
 A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
 button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
