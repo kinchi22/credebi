@@ -172,4 +172,5 @@ reason: the real schema already binds those names.
 Not violations. They exist so a fixture has something local to import instead of
 reaching across a boundary and breaking an unrelated rule:
 `domain/amount.ts`, `adapters/repository.ts`, `apps/web/server/handler.ts`,
-`packages/db/src/index.ts`.
+`packages/db/src/index.ts`, `packages/seeder/src/index.ts`,
+`tools/extensionless-sibling.ts`, `tools/private/hidden.ts`.
