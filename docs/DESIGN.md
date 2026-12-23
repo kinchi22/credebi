@@ -1684,7 +1684,10 @@ limit is reached. After a post, edit or delete the list keeps every Log page
 it has loaded and rereads them in place. While it does, the button, where more
 Entries remain, is disabled and reads `Loading more entries...`; on a list at
 its end or its limit it is absent, also once `Try again` is pressed there. The
-status line announces the reread either way. No Log page loads during a
+status line announces the reread either way. A reread that brings the list to
+the Log limit announces that the limit is reached; one of a list already at it
+announces only the reread. When every Entry shown is gone, loading the first
+Log page of those remaining is announced as loaded. No Log page loads during a
 reread, unless every Entry it has loaded is gone and more remain: it then
 loads the first Log page of those remaining, and shows it in one update, the
 deleted Entries staying until then. When the reread, or that load, fails, the
