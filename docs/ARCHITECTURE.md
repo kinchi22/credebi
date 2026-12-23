@@ -376,7 +376,10 @@ same way.
 - **What was shown stays.** The entry form, the Entries list, the search form on
   Entry search with a query, the Entry search results and Entry search with no
   query do not let a failed read reach the error boundary, which would unmount
-  what they show and whatever was typed there. `readSection`, in
+  what they show and whatever was typed there. On Entry search with no query
+  only the Settings, accounts and titles go through `readSection`. The search is
+  a Server Action: its failure is thrown, reaches the request-error hook, and is
+  handled in the browser without reaching the error boundary. `readSection`, in
   `apps/web/server/section-read-request.ts`, throws Next's own redirects on,
   logs any other failure as `request.failed` and answers that the read was
   missed. That line matches the request-error hook's but for the `digest`, and
