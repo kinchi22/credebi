@@ -53,7 +53,9 @@ export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode
         dialog.close();
         return;
       }
-      setRefusal(deletion.code);
+      startTransition(() => {
+        setRefusal(deletion.code);
+      });
     });
   };
 

@@ -12,9 +12,9 @@ import {
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   Fragment,
-  useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useState,
   useTransition,
   type ReactNode,
@@ -218,7 +218,7 @@ function AccountForm({
 
   const retakeSnapshotAfterKeptOpen = useEffectEvent(retakeSnapshot);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (kept.round > 0) {
       retakeSnapshotAfterKeptOpen();
     }
@@ -234,15 +234,19 @@ function AccountForm({
         () => UNSAVED,
       );
       if (change.outcome === 'rejected') {
-        setStatus({ shows: 'refusal', code: change.code });
+        startTransition(() => {
+          setStatus({ shows: 'refusal', code: change.code });
+        });
         return;
       }
       if (!keepingOpen) {
         onSaved();
         return;
       }
-      setStatus({ shows: 'added', name: textOf(form, ACCOUNT_FORM_FIELDS.name).trim() });
-      setKept((previous) => ({ round: previous.round + 1, fields: accountDefaultsFrom(form) }));
+      startTransition(() => {
+        setStatus({ shows: 'added', name: textOf(form, ACCOUNT_FORM_FIELDS.name).trim() });
+        setKept((previous) => ({ round: previous.round + 1, fields: accountDefaultsFrom(form) }));
+      });
     });
   };
 
