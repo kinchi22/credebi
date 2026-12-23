@@ -280,6 +280,7 @@ for (const screen of SCREENS) {
       await dialog.getByRole('button', { name: 'Next year', exact: true }).click();
       await presetChoice(dialog, 'Jan 9999').click();
       await expectRange(page, screen, ...inUnit(screen, '9999-01-01', '9999-01-31'));
+      await expect(trigger(page)).toHaveAccessibleName('Jan 9999');
     });
 
     test(`offers the Relative matrix of last, around and next ${screen.lengths.join(', ')} months, in that column order, with no empty cell`, async ({ page }) => {
