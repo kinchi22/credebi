@@ -1,0 +1,92 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PROTOTYPE budget #5</title><style>
+body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font:14px/20px var(--font-sans,system-ui)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.bar button{font:inherit;padding:5px 10px;border-radius:var(--radius,6px);border:1px solid var(--border,#ddd);background:var(--card,#fff);color:inherit;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--primary,#171717);color:var(--primary-foreground,#fff)}
+.q{color:var(--muted-foreground,#666);margin:0 0 10px}
+.m{background:#F2F8F5;color:#0B2B2A;padding:16px;border-radius:var(--radius,8px);box-sizing:border-box;font-family:"IBM Plex Sans",system-ui,sans-serif;color-scheme:light;container-type:inline-size}
+.m.phone{width:390px;max-width:100%}
+.m h1{font-size:22px;line-height:30px;margin:0 0 14px}
+.m button{font:inherit;color:inherit;cursor:pointer;border-radius:6px;border:1px solid #78948F;background:#fff;padding:6px 12px}
+.m button.p{background:#2FD0A2;border-color:#2FD0A2;font-weight:600}
+.m button.t{border:0;background:none;color:#0B7A5E;padding:2px 4px;text-decoration:underline}
+.m button:focus-visible,.m input:focus-visible{outline:2px solid #0B7A5E;outline-offset:1px}
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.head .sp{flex:1}
+.head select{font:inherit;padding:6px;border:1px solid #78948F;border-radius:6px;background:#fff;color:inherit}
+.panel{background:#fff;border:1px solid #E1ECE8;border-radius:8px;padding:12px;margin-bottom:14px}
+.band{border-radius:6px;padding:7px 12px;font-weight:600;margin-bottom:6px}.expense{background:#F2E0E9}.revenue{background:#E5ECD9}
+table{width:100%;border-collapse:collapse}th{font-size:12px;color:#4A6461;font-weight:500;text-align:right;padding:4px}th:first-child{text-align:left}
+td{border-top:1px solid #E1ECE8;padding:7px 4px;text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap;font-size:13px}
+td:first-child{text-align:left;font-family:inherit;white-space:normal;font-size:14px}
+tr.g td{font-weight:600}tr.c td:first-child{padding-left:20px}tr.tot td{border-top:2px solid #C8D8D3;font-weight:600}
+.bad{color:#B4400F}.mut{color:#4A6461}.s{font-size:12px}
+.m input{width:96px;box-sizing:border-box;text-align:right;font:13px "IBM Plex Mono",ui-monospace,monospace;padding:5px 7px;border:1px solid #78948F;border-radius:6px;background:#fff;color:inherit}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sum b{display:block;font:600 16px/24px "IBM Plex Mono",ui-monospace,monospace}
+.seg{display:flex;gap:4px;margin-bottom:12px}.seg button{flex:1}.seg button[aria-pressed=true]{background:#DBF3EB;border-color:#0B7A5E;font-weight:600}
+.row{padding:9px 0;border-top:1px solid #E1ECE8}.row .l{display:flex;gap:8px;align-items:baseline}.row .l>:first-child{flex:1}
+.track{height:6px;background:#E1ECE8;border-radius:3px;margin:6px 0;overflow:hidden}.track i{display:block;height:100%;background:#0B7A5E}.track i.o{background:#B4400F}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+.note{background:#DBF3EB;border-radius:8px;padding:12px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+@container(max-width:480px){.w{display:none}.sum{grid-template-columns:1fr}.sum>div{display:flex;justify-content:space-between}.m input{width:104px}.head [data-a=copy]{order:9;width:100%}}
+
+.r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(60px,1.3fr) 178px 84px 48px;gap:10px;align-items:center;border-top:1px solid #E1ECE8;padding:8px 4px}
+.r.nd{grid-template-columns:minmax(0,1.1fr) minmax(60px,1.5fr) 178px 48px}
+.r .num{text-align:right;white-space:nowrap}.r .track{margin:0}.r.g,.r.tot{font-weight:600}.r.tot{border-top:2px solid #C8D8D3}.r.c>:first-child{padding-left:16px}
+.track i.o{background:#B4400F}.track i.good{background:#5E8A12}.goodt{color:#4C710D}
+.sticky{position:sticky;top:0;z-index:1;box-shadow:0 2px 8px #0b2b2a18}
+@container(max-width:520px){.r,.r.nd{grid-template-columns:minmax(0,1fr) auto auto;row-gap:5px;column-gap:8px}.r .track{grid-column:1/-1;order:9}.r .df{order:5;grid-column:1/-1;font-size:12px;margin-top:-4px}}
+
+.r,.r.nd{grid-template-columns:minmax(0,150px) 84px minmax(0,1fr) 52px;padding:5px 4px}.r:not(.nd){grid-template-columns:minmax(0,150px) 84px minmax(0,1fr) 84px 52px}
+.S{position:relative;height:24px}.S>*{position:absolute;top:0;height:24px;box-sizing:border-box}
+.S .tr{left:0;background:#E6ECEA;border-radius:3px}.S .fi{left:0;border-radius:3px 0 0 3px}.S .ov{border-radius:0 3px 3px 0}
+.S .tk{width:2px;background:#0B2B2A;top:-2px;height:28px;margin-left:-1px}
+.S .lb{font:12px/24px "IBM Plex Mono",ui-monospace,monospace;padding:0 6px;white-space:nowrap}.S .in{color:#fff;transform:translateX(-100%)}
+.R{height:24px;margin-right:var(--gut)}.R{margin-right:76px}
+.expense .fi{background:#B03C78}.expense .ov{background:#6E1746}.revenue .fi{background:#557D10}.revenue .ov{background:#36520A}
+.sec.expense,.sec.revenue{background:#fff}
+.r .ovt{font-weight:700}.expense .ovt{color:#6E1746}.revenue .ovt{color:#36520A}
+.P{display:none}
+@container(max-width:520px){.r,.r.nd,.r:not(.nd){grid-template-columns:minmax(0,1fr) auto auto;padding:8px 4px}.R,.wb{display:none}.P{display:block;grid-column:1/-1;order:9}.P .S{height:8px}.P .S>*{height:8px}.P .S .tk{height:12px;top:-2px}.P .lb{display:none}.r .df{order:5}}
+@container(min-width:521px){.pn{display:none}}
+
+.r,.r.nd,.r:not(.nd){grid-template-columns:minmax(0,150px) 84px minmax(0,1fr) 74px}
+.dp{text-align:right;line-height:15px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}.dp small{display:block;font-size:11px;font-weight:400;color:#4A6461}.dp.ovt small{color:inherit}
+.N{position:relative;height:24px;background:#E6ECEA;border-radius:3px;overflow:hidden;font:12px/24px "IBM Plex Mono",ui-monospace,monospace}
+.N>div{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 8px}.N .on{color:#fff}.expense .N .on{background:linear-gradient(90deg,#B03C78 var(--k),#6E1746 var(--k))}.revenue .N .on{background:linear-gradient(90deg,#557D10 var(--k),#36520A var(--k))}
+@container(max-width:520px){.r,.r.nd,.r:not(.nd){grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.dp{display:flex;gap:8px;align-items:baseline}}
+
+.net .fi{background:#0B7A5E}.net .ov{background:#053F30}.net .ovt{color:#053F30}.net .N .on{background:linear-gradient(90deg,#0B7A5E var(--k),#053F30 var(--k))}
+.sumb .r:first-child{border-top:0}.sumb .r>:first-child{font-weight:600}
+.dn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}.dn svg{width:112px;max-width:100%}.dn .num{font-size:12px}.dn .num b{font-size:14px;display:block}
+@container(max-width:520px){.sum.sticky{grid-template-columns:repeat(3,1fr);gap:4px;padding:8px}.sum.sticky>div{display:block}.sum.sticky b{font-size:13px;line-height:18px}.dn .num b{font-size:12px}.dn .num{font-size:11px}}
+</style></head><body><div class="bar" id="bar"></div><div class="m" id="m"></div><script>
+const base=[['food','식비','생활비','expense',350000,310000,382000],['tr','교통비','생활비','expense',80000,62000,41000],['cl','의류','생활비','expense',50000,80000,-20000],['rent','월세','','expense',700000,700000,700000],['med','의료비','','expense',0,0,45000],['sal','급여','','revenue',3200000,3200000,3200000],['int','이자','','revenue',1000,1200,1500]];
+const more=['통신비','전기','가스','수도','인터넷','보험','구독','도서','운동','여행','선물','경조사','미용','반려동물','교육','주차','세금','수수료'].map((n,i)=>['x'+i,n,i<5?'공과금':i<11?'여가·정기':'기타','expense',(i%5+1)*10000,(i%4+1)*11000,(i*7%6)*9000]);
+const ms=['2026-11','2026-12','2027-01'];const all=[...base,...more];const bud={},act={};ms.forEach((m,i)=>{bud[m]={};act[m]={};if(i<2)all.forEach(r=>{bud[m][r[0]]=r[4];act[m][r[0]]=r[5+i]})});
+let many=false,ph=false,df=false,same=false,dn=false,tt=false,mo='2026-12',plan=false,draft={};
+const $=x=>document.getElementById(x),f=n=>n.toLocaleString('en-US'),A=()=>many?all:base,of=t=>A().filter(r=>r[3]===t),prev=()=>ms[ms.indexOf(mo)-1];
+const b=k=>bud[mo][k]||0,a=k=>act[mo][k]||0,cur=k=>k in draft?draft[k]:b(k),add=(l,g)=>l.reduce((s,r)=>s+g(r[0]),0),pct=(x,y)=>y?(x/y*100).toFixed(0)+'%':'—';
+const groups=t=>{const o=[];for(const r of of(t)){if(!r[2])o.push({r});else{let g=o.find(x=>x.g===r[2]);if(!g)o.push(g={g:r[2],c:[]});g.c.push(r)}}return o};
+
+const rowsOf=t=>groups(t).flatMap(x=>x.r?[[b(x.r[0]),a(x.r[0])]]:[[add(x.c,b),add(x.c,a)],...x.c.map(r=>[b(r[0]),a(r[0])])]);
+const maxOf=t=>Math.max(1,...rowsOf(t).flat());
+function bar(B,R,M){const p=n=>Math.max(0,n)/M*100,F=p(Math.min(R,B)),r=p(R),k=p(B),far=Math.max(r,k),e=R>B?k:r,inside=e>=25;
+const at=inside?e:(k-r>=25?r:far);
+return '<div class="S"><i class="tr" style="width:'+k+'%"></i><i class="fi" style="width:'+F+'%"></i>'+(R>B?'<i class="ov" style="left:'+k+'%;width:'+(r-k)+'%"></i>':'')+'<i class="tk" style="left:'+k+'%"></i><span class="lb '+(inside?'in':'')+'" style="left:'+at+'%">'+f(R)+'</span></div>'}
+function pbar(B,R){const M=Math.max(B,R,1),r=Math.max(0,R)/M*100,k=Math.max(0,B)/M*100,t='<span>'+f(R)+'</span><span>'+f(B)+'</span>';return '<div class="N"><div>'+t+'</div><div class="on" aria-hidden="true" style="--k:'+k+'%;clip-path:inset(0 '+(100-r)+'% 0 0)">'+t+'</div></div>'}
+function line(t,n,B,R,c,M){const o=R>B?'ovt':'';return '<div class="r '+c+'"><span>'+n+'</span><span class="num wb mut">'+f(B)+'</span><div class="R">'+bar(B,R,M)+'</div><span class="dp '+o+'"><small>'+f(Math.abs(B-R))+'</small>'+pct(R,B)+'</span><div class="P">'+pbar(B,R)+'</div></div>'}
+function view(t){const M=same?Math.max(maxOf('expense'),maxOf('revenue')):maxOf(t),TB=add(of(t),b),TR=add(of(t),a);let h='<div class="panel sec '+t+'"><div class="band '+t+'">'+(t==='expense'?'비용':'수익')+'</div>';for(const x of groups(t)){if(x.r)h+=line(t,x.r[1],b(x.r[0]),a(x.r[0]),'',M);else{h+=line(t,x.g,add(x.c,b),add(x.c,a),'g',M);x.c.forEach(r=>h+=line(t,r[1],b(r[0]),a(r[0]),'c',M))}}return h+(tt?line(t,t==='expense'?'비용 합계':'수익 합계',TB,TR,'tot',same?Math.max(M,TB,TR):Math.max(TB,TR,1)):'')+'</div>'}
+function planT(t){const p=prev(),pa=k=>p?act[p][k]||0:0,row=(n,c,k,l)=>`<tr class="${c}"><td>${n}</td><td class="mut">${f(k?pa(k):add(l,pa))}</td><td>${k?`<input inputmode="numeric" data-k="${k}" value="${f(cur(k))}" aria-label="${n} 예산">`:`<span data-sum="${l.map(r=>r[0]).join()}">${f(add(l,cur))}</span>`}</td></tr>`;
+let h=`<div class="panel"><div class="band ${t}">${t==='expense'?'비용':'수익'}</div><table><tr><th>계정</th><th>지난달 실적</th><th>예산</th></tr>`;for(const x of groups(t)){if(x.r)h+=row(x.r[1],'',x.r[0]);else{h+=row(x.g,'g',null,x.c);x.c.forEach(r=>h+=row(r[1],'c',r[0]))}}return h+row(t==='expense'?'비용 합계':'수익 합계','tot',null,of(t))+'</table></div>'}
+function donut(t,n,B,R){const C={expense:['#B03C78','#6E1746'],revenue:['#557D10','#36520A'],net:['#0B7A5E','#053F30']}[t],q=B>0?R/B:R>0?1:0,L=2*Math.PI*42,arc=(p,c)=>'<circle cx="50" cy="50" r="42" fill="none" stroke="'+c+'" stroke-width="12" stroke-dasharray="'+Math.max(0,Math.min(1,p))*L+' '+L+'" transform="rotate(-90 50 50)"/>';
+return '<div><svg viewBox="0 0 100 100" role="img" aria-label="'+n+' '+pct(R,B)+'">'+arc(1,'#E6ECEA')+arc(q,C[0])+(q>1?arc(q-1,C[1]):'')+'<text x="50" y="47" text-anchor="middle" font-size="12" fill="#0B2B2A">'+n+'</text><text x="50" y="63" text-anchor="middle" font-size="14" font-weight="600" fill="#0B2B2A">'+pct(R,B)+'</text></svg><div class="num"><b>'+f(R)+'</b><span class="mut">/ '+f(B)+'</span></div></div>'}
+function sum(){if(!plan){const E=of('expense'),R=of('revenue'),v=[['revenue','수익',add(R,b),add(R,a)],['expense','비용',add(E,b),add(E,a)]];v.push(['net','순이익',v[0][2]-v[1][2],v[0][3]-v[1][3]]);if(dn)return '<div class="panel dn">'+v.map(x=>donut(...x)).join('')+'</div>';const M=Math.max(1,...v.flatMap(x=>[x[2],x[3]]));return '<div class="panel sumb">'+v.map(x=>'<div class="'+x[0]+'" style="background:none">'+line(x[0],x[1],x[2],x[3],'',M)+'</div>').join('')+'</div>'}const E=of('expense'),R=of('revenue'),c=(n,g)=>`<div><span class="s mut">${n}</span><div><b data-net="${n}">${f(g(plan?cur:a))}</b>${plan?'':`<span class="s mut">/ ${f(g(b))}</span>`}</div></div>`;return `<div class="panel sum ${plan?'sticky':''}">${c('수익',g=>add(R,g))}${c('비용',g=>add(E,g))}${c('순이익',g=>add(R,g)-add(E,g))}</div>`}
+function render(){$('bar').innerHTML=[['ph','휴대폰 폭',ph],['many','계정 25개',many],['dn','요약을 도넛으로',dn],['tt','영역별 합계 행',tt]].map(x=>`<button data-o="${x[0]}" aria-pressed="${x[2]}">${x[1]}</button>`).join('');
+let h=`<h1>예산</h1><div class="head">`;if(plan)h+=`<b>${mo} 예산 계획</b><span class="sp"></span>${prev()?'<button data-a="copy">지난달 예산 가져오기</button>':''}<button data-a="cancel">취소</button><button class="p" data-a="save">저장</button>`;else h+=`<select id="mo" aria-label="월">${ms.map(x=>`<option ${x===mo?'selected':''}>${x}</option>`).join('')}</select><span class="sp"></span><button data-a="plan">예산 계획</button>`;
+h+='</div>'+sum()+(plan?planT('expense')+planT('revenue'):view('expense')+view('revenue'));$('m').className='m'+(ph?' phone':'');$('m').innerHTML=h}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;draft[k]=Number(e.target.value.replace(/\D/g,''))||0;document.querySelectorAll('[data-sum]').forEach(x=>x.textContent=f(x.dataset.sum.split(',').reduce((s,q)=>s+cur(q),0)));const E=add(of('expense'),cur),R=add(of('revenue'),cur),n={'수익':R,'비용':E,'순이익':R-E};document.querySelectorAll('[data-net]').forEach(x=>x.textContent=f(n[x.dataset.net]))});
+document.addEventListener('change',e=>{if(e.target.id==='mo'){mo=e.target.value;render()}else if(e.target.dataset.k)e.target.value=f(cur(e.target.dataset.k))});
+document.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;if(d.o==='ph')ph=!ph;if(d.o==='many')many=!many;if(d.o==='df')df=!df;if(d.o==='dn')dn=!dn;if(d.o==='tt')tt=!tt;
+if(d.a==='plan')plan=true;if(d.a==='cancel'){plan=false;draft={}}if(d.a==='save'){Object.assign(bud[mo],draft);draft={};plan=false}if(d.a==='copy')A().forEach(r=>draft[r[0]]=bud[prev()][r[0]]||0);render()});
+render();
+</script></body></html>
