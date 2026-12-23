@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pageBox } from './account-row-actions';
 import { chooseLanguageAtSettings, type Language } from './language';
 import {
   expectPending,
-  holdNavigations,
+  stallNavigations,
   openHydrated,
   PENDING_SCREENS,
   press,
@@ -25,17 +26,8 @@ async function signInWith(page: Page, language: Language): Promise<void> {
   if (language !== 'en') await chooseLanguageAtSettings(page, language);
 }
 
-type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-
-const boxOnDocument = (page: Page): Promise<Box> =>
-  submitButton(page).evaluate((button: { getBoundingClientRect: () => Box }) => {
-    const { x, y, width, height } = button.getBoundingClientRect();
-    const view = globalThis as unknown as { readonly scrollX: number; readonly scrollY: number };
-    return { x: x + view.scrollX, y: y + view.scrollY, width, height };
-  });
-
 async function submitHeld(page: Page, screen: PendingScreen): Promise<void> {
-  await holdNavigations(page, screen);
+  await stallNavigations(page, screen);
   await press(submitButton(page));
 }
 
@@ -67,12 +59,12 @@ for (const screen of PENDING_SCREENS) {
         await openHydrated(page, view.second.path);
         await page.evaluate('document.fonts.ready');
         await waitFrames(page, 5);
-        const before = await boxOnDocument(page);
+        const before = await pageBox(submitButton(page));
 
         await submitHeld(page, screen);
 
         await expectPending(page, screen, language);
-        expect(await boxOnDocument(page), `the box at ${width} width`).toEqual(before);
+        expect(await pageBox(submitButton(page)), `the box at ${width} width`).toEqual(before);
         await page.unrouteAll({ behavior: 'ignoreErrors' });
       }
     });

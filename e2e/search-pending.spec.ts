@@ -1,14 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { fixToday } from './date-presets';
 import { resultText, signInWithSeededEntries } from './progressive-pages';
-import { SETTINGS_PATH, withQuery } from './routes';
+import { holdScripts } from './hydration';
+import { signOutInAnotherTab } from './language';
+import { SETTINGS_PATH, SIGN_IN_PATH, withQuery } from './routes';
 import { injectFaults } from './section-faults';
 import { busySections, sectionError, tryAgain } from './section-states';
+import { freshIdentifier, submitTestSignIn } from './session';
 import {
   chooseMonthPreset,
+  ENTRY_SEARCH_PENDING,
   expectPending,
   expectReady,
-  holdNavigations,
+  LATE_FRAMES,
+  stallNavigations,
   openHydrated,
   PENDING_SCREENS,
   press,
@@ -21,8 +26,6 @@ import {
 import { linkTo, sidebar } from './sidebar';
 import { waitFrames } from './viewport';
 
-const LATE_FRAMES = 30;
-
 const BEFORE_THE_PRESETS = '2026-07-15';
 
 for (const screen of PENDING_SCREENS) {
@@ -32,7 +35,7 @@ for (const screen of PENDING_SCREENS) {
     test('is pending after a click until the response arrives', async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, view.quietPath);
-      const held = await holdNavigations(page, screen);
+      const held = await stallNavigations(page, screen);
 
       await submitQuery(page, screen, view.second.path);
 
@@ -45,7 +48,7 @@ for (const screen of PENDING_SCREENS) {
     test('is pending after Enter in a field', async ({ page }) => {
       await signInWithSeededEntries(page);
       await openHydrated(page, view.quietPath);
-      const held = await holdNavigations(page, screen);
+      const held = await stallNavigations(page, screen);
 
       await pressEnter(screen.enterField(page));
 
@@ -59,7 +62,7 @@ for (const screen of PENDING_SCREENS) {
         const seeded = await signInWithSeededEntries(page);
         await fixToday(page, BEFORE_THE_PRESETS);
         await openHydrated(page, view.quietPath);
-        const held = await holdNavigations(page, screen);
+        const held = await stallNavigations(page, screen);
 
         await chooseMonthPreset(page, 'Jun 2026');
 
@@ -73,7 +76,7 @@ for (const screen of PENDING_SCREENS) {
         const seeded = await signInWithSeededEntries(page);
         await fixToday(page, BEFORE_THE_PRESETS);
         await openHydrated(page, view.quietPath);
-        const held = await holdNavigations(page, screen, { only: 1 });
+        const held = await stallNavigations(page, screen, { only: 1 });
 
         await chooseMonthPreset(page, 'May 2026');
         await expect.poll(held.sent).toBe(1);
@@ -91,7 +94,7 @@ for (const screen of PENDING_SCREENS) {
     test('sends no second request on further clicks and Enter while pending', async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, view.quietPath);
-      const held = await holdNavigations(page, screen);
+      const held = await stallNavigations(page, screen);
 
       await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
@@ -142,9 +145,10 @@ for (const screen of PENDING_SCREENS) {
 
     test('is usable after a refused query', async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);
-      await openHydrated(page, screen.refusedPath ?? view.quietPath);
+      const { refused } = screen;
+      await openHydrated(page, 'opened' in refused ? refused.opened : view.quietPath);
 
-      if (screen.reversedPath !== undefined) await submitQuery(page, screen, screen.reversedPath);
+      if ('submitted' in refused) await submitQuery(page, screen, refused.submitted);
 
       await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
       await expectReady(page, screen);
@@ -175,7 +179,7 @@ for (const screen of PENDING_SCREENS) {
       await openHydrated(page, view.quietPath);
       await submitQuery(page, screen, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
-      const held = await holdNavigations(page, screen, { only: 1 });
+      const held = await stallNavigations(page, screen, { only: 1 });
       await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
 
@@ -196,7 +200,7 @@ for (const screen of PENDING_SCREENS) {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
-      const held = await holdNavigations(page, screen);
+      const held = await stallNavigations(page, screen);
       await submitQuery(page, screen, view.second.path);
       await expect.poll(held.sent).toBe(1);
 
@@ -231,6 +235,45 @@ for (const screen of PENDING_SCREENS) {
       await view.second.expectTyped(page);
       await expectReady(page, screen);
     });
+
+    test('leads a query submitted after the Session has ended to sign-in, and back to that query', async ({ page }) => {
+      const identifier = freshIdentifier();
+      const seeded = await signInWithSeededEntries(page, identifier);
+      await openHydrated(page, view.quietPath);
+      await signOutInAnotherTab(page);
+      const submitted = new URL(view.second.path, 'http://app');
+      const inUrl = withQuery(submitted.pathname, Object.fromEntries(submitted.searchParams));
+
+      await submitQuery(page, screen, view.second.path);
+
+      await expect(page).toHaveURL(
+        (url) => url.pathname === SIGN_IN_PATH && inUrl(new URL(url.searchParams.get('returnTo') ?? '/', url)),
+      );
+      await submitTestSignIn(page, identifier);
+      await expect(page).toHaveURL(inUrl);
+      await expect(resultText(page)).toContainText(view.second.figure(seeded));
+      await view.second.expectTyped(page);
+    });
+
+    if (screen !== ENTRY_SEARCH_PENDING) {
+      test('shows the report asked for when Show is pressed before the page has hydrated', async ({ page }) => {
+        const seeded = await signInWithSeededEntries(page);
+        await holdScripts(page);
+        await page.goto(view.second.path, { waitUntil: 'commit' });
+        await expect(resultText(page)).toContainText(view.second.figure(seeded));
+        await expect(screen.enterField(page)).not.toBeEditable();
+        const sent = watchNavigations(page, screen);
+        const submitted = new URL(view.second.path, 'http://app');
+        const inUrl = withQuery(submitted.pathname, Object.fromEntries(submitted.searchParams));
+
+        await submitButton(page).click();
+
+        await expect.poll(sent).toBe(1);
+        await expect(page).toHaveURL(inUrl);
+        await expect(resultText(page)).toContainText(view.second.figure(seeded));
+        await view.second.expectTyped(page);
+      });
+    }
 
     test('puts the query in the URL, and a reload shows the same form and results', async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);

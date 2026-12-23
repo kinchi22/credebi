@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ENTRY_SEARCH } from './entry-surfaces';
-import { accountField, resultFor } from './entry-search';
+import { ACCOUNT_NOT_CHOSEN, accountField, resultFor } from './entry-search';
 import { signInWithSeededEntries, type Seeded } from './progressive-pages';
 import { abortServerActions, ENTRY_SEARCH_PATH } from './routes';
 import { injectFaults } from './section-faults';
@@ -9,7 +9,8 @@ import {
   ENTRY_SEARCH_PENDING as SCREEN,
   expectPending,
   expectReady,
-  holdNavigations,
+  LATE_FRAMES,
+  stallNavigations,
   openHydrated,
   press,
   submitButton,
@@ -18,8 +19,6 @@ import {
   waitUntilHydrated,
 } from './search-pending';
 import { waitFrames } from './viewport';
-
-const REFUSAL = 'Choose an account from the list, or clear the field to search every account.';
 
 async function openSearched(page: Page): Promise<Seeded> {
   const seeded = await signInWithSeededEntries(page);
@@ -51,15 +50,18 @@ test('Entry search: the submit stays as it was, and sends nothing, when an Accou
   await accountField(page).fill('No such account');
   await press(submitButton(page));
 
-  await expect(accountField(page)).toHaveJSProperty('validationMessage', REFUSAL);
+  await expect(accountField(page)).toHaveJSProperty('validationMessage', ACCOUNT_NOT_CHOSEN);
   await expectReady(page, SCREEN);
-  await waitFrames(page, 30);
+  await waitFrames(page, LATE_FRAMES);
   expect(sent()).toBe(0);
+  await accountField(page).fill('');
+  await press(submitButton(page));
+  await expect.poll(sent).toBe(1);
 });
 
 test('Entry search: the same Search criteria searched again keep the Entries shown while pending and after', async ({ page }) => {
   const seeded = await openSearched(page);
-  const held = await holdNavigations(page, SCREEN);
+  const held = await stallNavigations(page, SCREEN);
 
   await press(submitButton(page));
 
@@ -74,7 +76,7 @@ test('Entry search: a failed read of the same Search criteria keeps the Entries 
   const seeded = await openSearched(page);
   await injectFaults(page, { 'entry-search.results': 'fail' });
   await abortServerActions(page, ENTRY_SEARCH_PATH);
-  const held = await holdNavigations(page, SCREEN);
+  const held = await stallNavigations(page, SCREEN);
 
   await press(submitButton(page));
 

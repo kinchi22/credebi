@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addAccount, BOOKS_OPEN, bottom, boxOf, dayInBrowser, OLD_WALLET } from './accounts';
 import { AMOUNT, entrySearchForm, type LineAccount, nameOf, postEntries, type TwoLineEntry } from './entries';
 import {
+  ACCOUNT_NOT_CHOSEN,
   accountField,
   accountList,
   chooseAccount,
@@ -52,8 +53,6 @@ const STARTING: readonly OfferedAccount[] = [
 const ANY_ACCOUNT = 'Any account';
 
 const NO_ACCOUNT_MATCHES = 'No account matches';
-
-const REFUSAL = 'Choose an account from the list, or clear the field to search every account.';
 
 const PETTY_CASH = 'Petty cash';
 
@@ -116,7 +115,7 @@ async function expectListed(page: Page, listed: readonly string[], unlisted: rea
 async function expectAccountRefused(page: Page, field: Locator, typed: string): Promise<void> {
   await expect(field).toBeFocused();
   await expect(field).toHaveValue(typed);
-  await expect.poll(() => validationMessage(field)).toBe(REFUSAL);
+  await expect.poll(() => validationMessage(field)).toBe(ACCOUNT_NOT_CHOSEN);
   await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
 }
 
@@ -331,7 +330,7 @@ test('refuses in the Language the app is shown in, and names each Account with i
   await form.getByRole('button', { name: KOREAN_SEARCH, exact: true }).click();
   await expect(field).toBeFocused();
   await expect.poll(() => validationMessage(field)).toMatch(HANGUL);
-  expect(await validationMessage(field)).not.toBe(REFUSAL);
+  expect(await validationMessage(field)).not.toBe(ACCOUNT_NOT_CHOSEN);
   await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
 });
 

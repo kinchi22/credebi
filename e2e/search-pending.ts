@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type Request, type Route } from '@playwright/test';
-import { fromMonth, toMonth } from './assets-and-liabilities-trend';
-import { reportDate } from './assets-and-liabilities';
+import { fromMonth, toMonth, trendRangePath } from './assets-and-liabilities-trend';
+import { dated, reportDate } from './assets-and-liabilities';
 import { INVALID_DAY, INVALID_MONTH } from './day-input';
 import { presetChoice, openPicker, reveal } from './date-presets';
 import { fromField, toField } from './entry-search';
@@ -8,6 +8,7 @@ import { entrySearchForm } from './entries';
 import { periodFrom, periodTo } from './income-statement';
 import { type Language } from './language';
 import { REPORT_PAGES, type ReportPageView } from './progressive-pages';
+import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath } from './routes';
 import { selectTab } from './tabs';
 
 export type PendingScreen = {
@@ -18,8 +19,7 @@ export type PendingScreen = {
   readonly requiredField: (page: Page) => Locator;
   readonly invalid: string;
   readonly fields: Readonly<Record<string, (page: Page) => Locator>>;
-  readonly reversedPath?: string;
-  readonly refusedPath?: string;
+  readonly refused: { readonly submitted: string } | { readonly opened: string };
   readonly hasPresets: boolean;
 };
 
@@ -53,7 +53,7 @@ export const ENTRY_SEARCH_PENDING: PendingScreen = {
   requiredField: fromField,
   invalid: INVALID_DAY,
   fields: { from: fromField, to: toField },
-  reversedPath: '/entries/search?from=2026-06-30&to=2026-06-01',
+  refused: { submitted: rangePath(ENTRY_SEARCH_PATH, '2026-06-30', '2026-06-01') },
   hasPresets: true,
 };
 
@@ -67,7 +67,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     requiredField: periodFrom,
     invalid: INVALID_DAY,
     fields: { from: periodFrom, to: periodTo },
-    reversedPath: '/income-statement?from=2026-06-30&to=2026-06-01',
+    refused: { submitted: rangePath(INCOME_STATEMENT_PATH, '2026-06-30', '2026-06-01') },
     hasPresets: true,
   },
   {
@@ -78,7 +78,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     requiredField: reportDate,
     invalid: INVALID_DAY,
     fields: { date: reportDate },
-    refusedPath: '/assets-and-liabilities?date=2026-02-30',
+    refused: { opened: dated('2026-02-30') },
     hasPresets: false,
   },
   {
@@ -89,10 +89,12 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     requiredField: fromMonth,
     invalid: INVALID_MONTH,
     fields: { from: fromMonth, to: toMonth },
-    reversedPath: '/assets-and-liabilities/trend?from=2026-06&to=2026-04',
+    refused: { submitted: trendRangePath('2026-06', '2026-04') },
     hasPresets: true,
   },
 ];
+
+export const LATE_FRAMES = 30;
 
 export const searchForm = (page: Page): Locator => page.getByRole('main').getByRole('form');
 
@@ -177,6 +179,30 @@ function shownIn(button: ButtonNode, label: string): Shown {
   };
 }
 
+type Drawn = {
+  readonly parentElement: Drawn | null;
+  readonly tagName: string;
+};
+
+type Strength = { readonly opacity: string; readonly filter: string; readonly stroke: string; readonly strokeOpacity: string };
+
+type Faded = { readonly querySelectorAll: (selector: string) => ArrayLike<Drawn> };
+
+function fadingOf(button: Faded): string[] {
+  const view = globalThis as unknown as { getComputedStyle(element: Drawn): Strength };
+  const translucent = /\/\s*0?\.\d|rgba\([^)]*,\s*0?(\.\d+)?\)$/;
+  const found: string[] = [];
+  for (const path of Array.from(button.querySelectorAll('svg path[d="M12 3a9 9 0 1 0 9 9"]'))) {
+    const { stroke, strokeOpacity } = view.getComputedStyle(path);
+    if (strokeOpacity !== '1' || translucent.test(stroke)) found.push(`stroke ${stroke} at ${strokeOpacity}`);
+    for (let node: Drawn | null = path; node !== null && (node as unknown) !== button; node = node.parentElement) {
+      const { opacity, filter } = view.getComputedStyle(node);
+      if (opacity !== '1' || filter !== 'none') found.push(`${node.tagName}: opacity ${opacity}, filter ${filter}`);
+    }
+  }
+  return found;
+}
+
 const shownOn = (button: Locator, label: string): Promise<Shown> => button.evaluate(shownIn, label);
 
 export async function expectPending(page: Page, screen: PendingScreen, language: Language = 'en'): Promise<void> {
@@ -184,14 +210,15 @@ export async function expectPending(page: Page, screen: PendingScreen, language:
   await expect(button).toBeDisabled();
   await expect.poll(() => shownOn(button, screen.labels[language])).toEqual({ label: false, icon: true });
   await expect(button).toHaveCSS('opacity', '1');
+  await expect.poll(() => button.evaluate(fadingOf)).toEqual([]);
 }
 
-export async function expectReady(page: Page, screen: PendingScreen, language: Language = 'en'): Promise<void> {
+export async function expectReady(page: Page, screen: PendingScreen): Promise<void> {
   const button = submitButton(page);
   await expect(button).toBeEnabled();
-  await expect(button).toHaveAccessibleName(screen.labels[language]);
-  await expect.poll(() => shownOn(button, screen.labels[language])).toEqual({ label: true, icon: false });
-  await expect(searchForm(page).getByRole('status').filter({ hasText: screen.pendingNames[language] })).toHaveCount(0);
+  await expect(button).toHaveAccessibleName(screen.labels.en);
+  await expect.poll(() => shownOn(button, screen.labels.en)).toEqual({ label: true, icon: false });
+  await expect(searchForm(page).getByRole('status').filter({ hasText: screen.pendingNames.en })).toHaveCount(0);
 }
 
 const isNavigation = (request: Request, path: string): boolean => {
@@ -205,15 +232,13 @@ const isNavigation = (request: Request, path: string): boolean => {
   );
 };
 
-export type HeldNavigations = {
+export type StalledNavigations = {
   readonly sent: () => number;
   readonly release: () => Promise<void>;
 };
 
-const pathOf = (screen: PendingScreen): string => new URL(screen.view.pathWithoutQuery, 'http://app').pathname;
-
 export function watchNavigations(page: Page, screen: PendingScreen): () => number {
-  const path = pathOf(screen);
+  const path = screen.view.pathWithoutQuery;
   let sent = 0;
   page.on('request', (request) => {
     if (isNavigation(request, path)) sent += 1;
@@ -225,12 +250,12 @@ const answer = async (route: Route): Promise<void> => {
   await route.fulfill({ response: await route.fetch() });
 };
 
-export async function holdNavigations(
+export async function stallNavigations(
   page: Page,
   screen: PendingScreen,
   { only = Number.POSITIVE_INFINITY }: { readonly only?: number } = {},
-): Promise<HeldNavigations> {
-  const path = pathOf(screen);
+): Promise<StalledNavigations> {
+  const path = screen.view.pathWithoutQuery;
   const held: Route[] = [];
   let sent = 0;
   let open = false;
