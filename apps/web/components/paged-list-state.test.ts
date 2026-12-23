@@ -548,3 +548,14 @@ describe('a paged list showing nothing when a render is missed', () => {
     expect(list.state.unread).toBe(false);
   });
 });
+
+describe('a paged list emptied after a missed render, served newer Entries', () => {
+  it('can still say the list is empty while no further render is missed', () => {
+    const list = opened();
+    answer(list, reloading(list, { ...served, missedRefreshes: 1 }), loaded([], 'end'));
+
+    rerun(list, { ...served, entries: [], missedRefreshes: 1 });
+
+    expect(list.state.unread).toBe(false);
+  });
+});
