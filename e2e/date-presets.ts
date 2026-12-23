@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { escaped } from './entries';
 import { expectSearchRange, search } from './entry-search';
 import { expectPeriod, showStatement } from './income-statement';
-import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath, TREND_PATH } from './routes';
+import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, queryOf, rangePath, TREND_PATH } from './routes';
 import { expectRange as expectTrendRange, showTrend, trendRangePath } from './assets-and-liabilities-trend';
 import { selectTab } from './tabs';
 
@@ -65,8 +65,13 @@ export async function choosePreset(page: Page, within: Category, name: string): 
   const dialog = await openPicker(page);
   await selectTab(dialog, within);
   await reveal(dialog, within, name);
+  const before = queryOf(page).get('preset');
   await presetChoice(dialog, name).click();
   await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL((url) => {
+    const preset = url.searchParams.get('preset');
+    return preset !== null && preset !== before;
+  });
 }
 
 export type Unit = 'day' | 'month';
