@@ -291,10 +291,13 @@ cannot see.
 `useFormStatus` and `useActionState` cover pending state and form errors, so a
 client component that needs them needs nothing installed.
 
-A read is not a write. The Entry search is a plain `GET` form, so its criteria
+A read is not a write. The Entry search is a `GET` form, so its criteria
 travel in the URL's query and the page reads them on the render path: a search
 is reloadable, bookmarkable and walkable with the back button, and no Server
-Action is involved.
+Action is involved. It is Next's `Form`, so a submit is a client navigation to
+that URL, without prefetch, and the submit button's pending state is React's
+form status, which the router's transition drives. Its markup is a native `GET`
+form, and this one is held until hydrated ("Held until hydrated").
 
 Three reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to Entry

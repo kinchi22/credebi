@@ -455,6 +455,7 @@ export const ja = {
     entryTitle: '摘要',
     memo: 'メモ',
     submit: '検索',
+    submitPending: '検索中...',
     limitReached: '{newest}から{oldest}までの仕訳{limit}件を表示しました。',
     limitMessage: '{newest}から{oldest}まで表示しました。一致する仕訳はまだあります。これより前の仕訳を見るには、終了日を{oldest}以前にして再検索してください。',
     results: '結果',

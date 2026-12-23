@@ -436,6 +436,7 @@ export const en = {
     entryTitle: 'Description',
     memo: 'Memo',
     submit: 'Search',
+    submitPending: 'Searching...',
     limitReached: 'Showing {limit} entries, from {newest} back to {oldest}.',
     limitMessage:
       'Showing {newest} back to {oldest}, and more entries match. To see older ones, search again with To on or before {oldest}.',

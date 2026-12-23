@@ -1,5 +1,6 @@
 'use client';
 
+import Form from 'next/form';
 import { useTranslations } from 'next-intl';
 import {
   SEARCH_CRITERIA_FIELDS,
@@ -13,8 +14,9 @@ import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { useId, type ReactNode } from 'react';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { useBrowserToday } from './use-browser-today';
-import { CONTROL, FIELD, PRIMARY_BUTTON } from './control-classes';
+import { CONTROL, FIELD } from './control-classes';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { PendingSubmitButton } from './pending-submit-button';
 import { RangeFields } from './range-fields';
 import { AccountCombobox } from './account-combobox';
 import { TitleCombobox } from './title-combobox';
@@ -36,10 +38,10 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
   const accounts = today === undefined ? accountsIn(chart) : endedLast(accountsIn(chart), today);
 
   return (
-    <form
+    <Form
       aria-labelledby={`${id}-title`}
       action={ENTRY_SEARCH_PATH}
-      method="get"
+      prefetch={false}
       className={`relative flex flex-wrap items-end gap-3 ${PANEL}`}
     >
       <HeldUntilHydrated>
@@ -82,15 +84,10 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
               />
             </div>
 
-            <button
-              type="submit"
-              className={PRIMARY_BUTTON}
-            >
-              {t('entrySearch.submit')}
-            </button>
+            <PendingSubmitButton label={t('entrySearch.submit')} pendingLabel={t('entrySearch.submitPending')} />
           </div>
         </RangeFields>
       </HeldUntilHydrated>
-    </form>
+    </Form>
   );
 }
