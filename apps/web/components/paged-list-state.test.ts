@@ -123,6 +123,14 @@ describe('a paged list reloading', () => {
     expect(reloading(list, changed)).toMatchObject({ kind: 'reread', through: middle });
   });
 
+  it('rereads through the last Entry it shows when it reruns after a missed refresh', () => {
+    const list = opened();
+    const missed = { ...served, missedRefreshes: 1 };
+    answer(list, reloading(list, missed), loaded([older, oldest]));
+
+    expect(reloading(list, missed)).toMatchObject({ kind: 'reread', through: oldest });
+  });
+
   it('clears an announcement', () => {
     const list = opened();
     answer(list, activate(list), loaded([oldest]));
@@ -446,16 +454,6 @@ describe('a paged list loading more', () => {
     expect(view(list)).toEqual({ control: retry, limitMessage: false, status: 'failed', loadsInView: false });
     expect(activate(list)).toMatchObject({ kind: 'load-more', after: middle });
     expect(view(list).status).toBe('loading');
-  });
-
-  it('clears the announcement as the next load starts', () => {
-    const list = opened();
-    answer(list, activate(list), loaded([oldest]));
-    answer(list, activate(list), failed);
-
-    answer(list, reloading(list, changed), loaded([newest]));
-
-    expect(view(list).status).toBe('none');
   });
 
   it('is dropped when something was newly served since it began', () => {

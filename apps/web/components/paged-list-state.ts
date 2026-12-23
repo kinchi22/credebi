@@ -84,6 +84,8 @@ function countAfter(
   return answered ?? earlier;
 }
 
+const loadsInView = <Item>({ phase, end }: PagedListState<Item>): boolean => phase === 'idle' && end === 'more';
+
 function reload<Item>(state: PagedListState<Item>): PagedStep<Item> {
   const through = state.shown.at(-1);
   if (through === undefined) {
@@ -171,13 +173,14 @@ export function pagedListAfter<Item extends { readonly id: string }>(
     case 'activate':
       return state.phase === 'rereadFailed' ? reload(state) : loadMore(state);
     case 'in-view':
-      return state.phase === 'idle' && state.end === 'more' ? loadMore(state) : { state };
+      return loadsInView(state) ? loadMore(state) : { state };
     case 'answered':
       return afterAnswer(state, event.read, event.answer);
   }
 }
 
-export function pagedListView<Item>({ phase, end, announcement }: PagedListState<Item>): PagedListView {
+export function pagedListView<Item>(state: PagedListState<Item>): PagedListView {
+  const { phase, end, announcement } = state;
   const busy = isBusy(phase);
   const failed = phase === 'failed' || phase === 'rereadFailed';
   const settledLabel = failed ? 'retry' : 'show-more';
@@ -189,6 +192,6 @@ export function pagedListView<Item>({ phase, end, announcement }: PagedListState
         : undefined,
     limitMessage: end === 'limit',
     status: busy ? 'loading' : settledStatus,
-    loadsInView: phase === 'idle' && end === 'more',
+    loadsInView: loadsInView(state),
   };
 }
