@@ -12,9 +12,9 @@ import {
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   Fragment,
-  useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useState,
   useTransition,
   type ReactNode,
@@ -218,7 +218,7 @@ function AccountForm({
 
   const retakeSnapshotAfterKeptOpen = useEffectEvent(retakeSnapshot);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (kept.round > 0) {
       retakeSnapshotAfterKeptOpen();
     }
