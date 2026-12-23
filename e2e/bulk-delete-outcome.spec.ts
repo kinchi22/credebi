@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { deleteListed, listedHeading, type Heading } from './entries';
-import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, type Surface } from './entry-surfaces';
+import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH_COLD_VISIT, ENTRY_SEARCH_QUERIED, type Surface } from './entry-surfaces';
 import { statusSaying } from './section-states';
 import { confirmBulkDelete, headingOf, openWith, selectByMemo, twoLineOf } from './select-entries';
 
 const SURFACES_AND_COLD_VISIT: readonly Surface[] = [
   ENTRY_LOG,
-  { ...ENTRY_SEARCH, name: 'Entry search with a query' },
+  ENTRY_SEARCH_QUERIED,
   ENTRY_SEARCH_COLD_VISIT,
 ];
 

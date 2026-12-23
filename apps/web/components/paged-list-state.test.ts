@@ -505,6 +505,61 @@ describe('a paged list loading more', () => {
   });
 });
 
+describe('a paged list showing nothing when a render is missed', () => {
+  const empty: ServedPage<Item> = { entries: [], end: 'end', missedRefreshes: 0 };
+  const missedOnce: ServedPage<Item> = { ...empty, missedRefreshes: 1 };
+
+  it('cannot say the list is empty, and reads nothing', () => {
+    const list = opened(empty);
+
+    expect(list.state.missedWhileEmpty).toBe(false);
+    expect(rerun(list, missedOnce)).toBeUndefined();
+    expect(list.state.missedWhileEmpty).toBe(true);
+  });
+
+  it('stays so through another missed render and a rerun with the same', () => {
+    const list = opened(empty);
+    rerun(list, missedOnce);
+    rerun(list, missedOnce);
+
+    expect(list.state.missedWhileEmpty).toBe(true);
+    rerun(list, { ...empty, missedRefreshes: 2 });
+    expect(list.state.missedWhileEmpty).toBe(true);
+  });
+
+  it('shows the Entries a later render serves', () => {
+    const list = opened(empty);
+    rerun(list, missedOnce);
+
+    rerun(list, { entries: [newest], end: 'end', missedRefreshes: 0 });
+
+    expect(list.state.missedWhileEmpty).toBe(false);
+    expect(shown(list)).toEqual([newest]);
+  });
+
+  it('is not so for a list that a reread emptied after the missed render', () => {
+    const list = opened();
+    const read = reloading(list, { ...served, missedRefreshes: 1 });
+
+    answer(list, read, loaded([], 'end'));
+
+    expect(list.state.missedWhileEmpty).toBe(false);
+    rerun(list, { ...served, missedRefreshes: 1 });
+    expect(list.state.missedWhileEmpty).toBe(false);
+  });
+});
+
+describe('a paged list emptied after a missed render, served an empty page anew', () => {
+  it('can still say the list is empty while no further render is missed', () => {
+    const list = opened();
+    answer(list, reloading(list, { ...served, missedRefreshes: 1 }), loaded([], 'end'));
+
+    rerun(list, { ...served, entries: [], missedRefreshes: 1 });
+
+    expect(list.state.missedWhileEmpty).toBe(false);
+  });
+});
+
 describe('a paged list announcing what a reread brought', () => {
   it.each(['more', 'end'] as const)('announces the limit when a list with end %s reaches it', (end) => {
     const list = opened({ ...served, end });

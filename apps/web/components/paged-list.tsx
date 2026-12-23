@@ -22,6 +22,7 @@ export type PagedListProps<Item extends { readonly id: string }, Cursor> = {
   readonly end: PagedListEnd;
   readonly matchCount?: number | undefined;
   readonly missedRefreshes?: number | undefined;
+  readonly whenMissedWhileEmpty?: ReactNode;
   readonly cursorOf: (item: Item) => Cursor;
   readonly loadMore: (after: Cursor, shown: number) => Promise<PagedLoad<Item>>;
   readonly reread: (through: Cursor) => Promise<PagedLoad<Item>>;
@@ -54,6 +55,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   end,
   matchCount,
   missedRefreshes = 0,
+  whenMissedWhileEmpty,
   cursorOf,
   loadMore,
   reread,
@@ -110,6 +112,10 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     loaded: () => t('entryList.loaded'),
     none: () => '',
   }[view.status]();
+
+  if (state.missedWhileEmpty && whenMissedWhileEmpty !== undefined) {
+    return whenMissedWhileEmpty;
+  }
 
   return render(
     state.shown,
