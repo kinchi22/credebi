@@ -14,6 +14,7 @@ import {
   press,
   submitButton,
   submitQuery,
+  watchNavigations,
   waitUntilHydrated,
 } from './search-pending';
 import { waitFrames } from './viewport';
@@ -45,7 +46,7 @@ test('Entry search: the submit stays as it was, and sends nothing, when an Accou
   const seeded = await signInWithSeededEntries(page);
   await openHydrated(page, SCREEN.view.second.path);
   await expect(resultFor(page, seeded.memoB)).toBeVisible();
-  const held = await holdNavigations(page, SCREEN);
+  const sent = watchNavigations(page, SCREEN);
 
   await accountField(page).fill('No such account');
   await press(submitButton(page));
@@ -53,7 +54,7 @@ test('Entry search: the submit stays as it was, and sends nothing, when an Accou
   await expect(accountField(page)).toHaveJSProperty('validationMessage', REFUSAL);
   await expectReady(page, SCREEN);
   await waitFrames(page, 30);
-  expect(held.sent()).toBe(0);
+  expect(sent()).toBe(0);
 });
 
 test('Entry search: the same Search criteria searched again keep the Entries shown while pending and after', async ({ page }) => {

@@ -210,6 +210,17 @@ export type HeldNavigations = {
   readonly release: () => Promise<void>;
 };
 
+const pathOf = (screen: PendingScreen): string => new URL(screen.view.pathWithoutQuery, 'http://app').pathname;
+
+export function watchNavigations(page: Page, screen: PendingScreen): () => number {
+  const path = pathOf(screen);
+  let sent = 0;
+  page.on('request', (request) => {
+    if (isNavigation(request, path)) sent += 1;
+  });
+  return () => sent;
+}
+
 const answer = async (route: Route): Promise<void> => {
   await route.fulfill({ response: await route.fetch() });
 };
@@ -219,7 +230,7 @@ export async function holdNavigations(
   screen: PendingScreen,
   { only = Number.POSITIVE_INFINITY }: { readonly only?: number } = {},
 ): Promise<HeldNavigations> {
-  const path = new URL(screen.view.pathWithoutQuery, 'http://app').pathname;
+  const path = pathOf(screen);
   const held: Route[] = [];
   let sent = 0;
   let open = false;
@@ -233,6 +244,10 @@ export async function holdNavigations(
       sent += 1;
       if (open || sent > only) {
         await route.fallback();
+        return;
+      }
+      if (route.request().resourceType() === 'document') {
+        await route.fulfill({ status: 204 });
         return;
       }
       held.push(route);

@@ -16,6 +16,7 @@ import {
   pressEnter,
   submitButton,
   submitQuery,
+  watchNavigations,
 } from './search-pending';
 import { linkTo, sidebar } from './sidebar';
 import { waitFrames } from './viewport';
@@ -125,7 +126,7 @@ for (const screen of PENDING_SCREENS) {
       const seeded = await signInWithSeededEntries(page);
       await openHydrated(page, view.first.path);
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
-      const held = await holdNavigations(page, screen);
+      const sent = watchNavigations(page, screen);
 
       await screen.requiredField(page).fill('');
       await press(submitButton(page));
@@ -133,10 +134,9 @@ for (const screen of PENDING_SCREENS) {
       await expect(screen.requiredField(page)).toHaveJSProperty('validationMessage', screen.invalid);
       await expectReady(page, screen);
       await waitFrames(page, LATE_FRAMES);
-      expect(held.sent()).toBe(0);
+      expect(sent()).toBe(0);
       await submitQuery(page, screen, view.second.path);
-      await expect.poll(held.sent).toBe(1);
-      await held.release();
+      await expect.poll(sent).toBe(1);
       await expect(resultText(page)).toContainText(view.second.figure(seeded));
     });
 
