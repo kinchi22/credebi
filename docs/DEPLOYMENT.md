@@ -614,7 +614,9 @@ every tRPC procedure (over HTTP, or from a Server Action or page),
 sign-in and an `invalid_grant` are the `warn` lines above. A failed
 render, Server Action or route handler also reaches the request-error hook, which
 logs `request.failed` with the route template, such as `/entries/[id]`, and
-never the real path or query string.
+never the real path or query string. A read of a list that stays on screen
+("How a page loads" in `docs/ARCHITECTURE.md`) does not reach the hook, and logs
+the same `request.failed` itself, with no method or digest.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the

@@ -12,6 +12,7 @@ export const SECTIONS = [
   'assets-and-liabilities.report',
   'assets-and-liabilities-trend.chart',
   'entry-search.results',
+  'entry-search.cold-visit',
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];
