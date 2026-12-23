@@ -7,11 +7,12 @@ import {
   dateField,
   DAY,
   deleteButton,
-  deleteDialog,
+  deleteListed,
   entrySearchForm,
   fillHeading,
   fillTwoLineEntry,
   addLines,
+  linesOf,
   lineGroups,
   listedEntry,
   memoOf,
@@ -21,16 +22,13 @@ import {
   submit,
   titled,
   titleField,
-  type Line,
   type TwoLineEntry,
 } from './entries';
-import { BULK_DELETING, type Change, DELETING_ONE, EDITING, expectCurrent, openWithThree } from './entry-changes';
-import { fromField, results, search, searchButton, toField } from './entry-search';
+import { BULK_DELETING, type Change, DELETING_ONE, EDITING, expectCurrent, expectEntries, openWithThree } from './entry-changes';
+import { expectSearchRange, fromField, results, search, searchButton, toField } from './entry-search';
 import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH_QUERIED } from './entry-surfaces';
 import {
-  addDialog,
   addEntryButton,
-  addTemplateButton,
   closeList,
   deleteTemplateDialog,
   doneManaging,
@@ -40,7 +38,6 @@ import {
   expectListedInOrder,
   expectMoveSaved,
   expectTwoLineFilled,
-  fillTemplate,
   frequentList,
   manageButton,
   memoField,
@@ -50,6 +47,7 @@ import {
   rowEdit,
   SAVE_AS_FREQUENT_ENTRY,
   saveAsDialog,
+  saveTemplate,
   saveTemplates,
   templateTitle,
   titlesShown,
@@ -63,12 +61,11 @@ import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
 import { ENTRIES_PATH, ENTRY_SEARCH_PATH, isServerAction, rangePath } from './routes';
 import { type Faults, injectFaults } from './section-faults';
 import { sectionError, tryAgain } from './section-states';
+import { MODES } from './sheet-tab-places';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
 import { cancelButton } from './user-deletion';
-
-const MODES: readonly EntryFormMode[] = ['Two-line mode', 'Multi-line mode'];
 
 const NOTICE = 'This list could not be updated just now, so it may be out of date.';
 
@@ -76,14 +73,9 @@ const EMPTY_LIST = /Keep the entries you post often here/;
 
 const GONE = 'This frequent entry is no longer here. Reload the page.';
 
-const linesOf = (entry: TwoLineEntry): readonly Line[] => [
-  { side: 'Debit', account: entry.debitAccount, amount: entry.amount },
-  { side: 'Credit', account: entry.creditAccount, amount: entry.amount },
-];
-
 const newEntry = (): TwoLineEntry => titled(uniqueTitle('Typed'), memoOf('Typed'), DAY);
 
-async function type(form: Locator, mode: EntryFormMode, entry: TwoLineEntry): Promise<void> {
+async function fillNewEntry(form: Locator, mode: EntryFormMode, entry: TwoLineEntry): Promise<void> {
   if (mode === 'Two-line mode') {
     await fillTwoLineEntry(form, entry);
     return;
@@ -107,7 +99,7 @@ async function expectCleared(form: Locator, mode: EntryFormMode, day: string): P
   await expectFormEmpty(form);
   await expect(dateField(form)).toHaveValue(shownDay(day));
   if (mode === 'Two-line mode') {
-    await expect(form.getByLabel('Amount')).toHaveValue('');
+    await expectTwoLineFilled(form, { debit: undefined, credit: undefined, amount: '' });
     return;
   }
   await expect(lineGroups(form)).toHaveCount(0);
@@ -162,14 +154,15 @@ const ANNOUNCEMENTS = '__noticeAnnouncements';
 
 async function countNoticeAnnouncements(page: Page): Promise<() => Promise<unknown>> {
   await page.evaluate(`(() => {
-    const find = () => Array.from(document.querySelectorAll('[role="alert"]'))
-      .find((alert) => (alert.textContent ?? '').includes(${JSON.stringify(NOTICE)}));
-    let last = find();
+    const announces = (node) => {
+      if (!(node.textContent ?? '').includes(${JSON.stringify(NOTICE)})) return false;
+      const element = node instanceof Element ? node : node.parentElement;
+      return element !== null && (element.closest('[role="alert"]') !== null || element.querySelector('[role="alert"]') !== null);
+    };
     window[${JSON.stringify(ANNOUNCEMENTS)}] = 0;
-    new MutationObserver(() => {
-      const now = find();
-      if (now !== undefined && now !== last) window[${JSON.stringify(ANNOUNCEMENTS)}] += 1;
-      last = now;
+    new MutationObserver((records) => {
+      const put = records.flatMap((record) => record.type === 'characterData' ? [record.target] : Array.from(record.addedNodes));
+      if (put.some(announces)) window[${JSON.stringify(ANNOUNCEMENTS)}] += 1;
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   })()`);
   return () => page.evaluate(`window[${JSON.stringify(ANNOUNCEMENTS)}]`);
@@ -197,7 +190,7 @@ for (const mode of MODES) {
       const listed = await openWithThree(page, ENTRY_LOG);
       const form = await openEntryForm(page, mode);
       const typed = newEntry();
-      await type(form, mode, typed);
+      await fillNewEntry(form, mode, typed);
       const commit = await change.prepare(page, ENTRY_LOG, listed);
       await injectFaults(page, { 'entries.form': 'fail' });
 
@@ -223,7 +216,7 @@ for (const mode of MODES) {
     const first = newEntry();
     const second = newEntry();
     await injectFaults(page, { 'entries.form': 'fail' });
-    await type(form, mode, first);
+    await fillNewEntry(form, mode, first);
 
     await submit(form);
 
@@ -232,7 +225,7 @@ for (const mode of MODES) {
     await expectCleared(form, mode, first.day);
     await expect(sectionError(page)).toHaveCount(0);
 
-    await type(form, mode, second);
+    await fillNewEntry(form, mode, second);
     await submit(form);
 
     await expect(listedEntry(page, second.memo)).toHaveCount(1);
@@ -248,7 +241,7 @@ for (const mode of MODES) {
     const form = await openEntryForm(page, mode);
     await expect(listedEntry(page, entry.memo)).toHaveCount(1);
     await injectFaults(page, { 'entries.form': 'fail' });
-    await type(form, mode, entry);
+    await fillNewEntry(form, mode, entry);
     const question = repeatedEntryDialog(page);
 
     await actionReplied(page, () => submit(form));
@@ -276,7 +269,7 @@ for (const mode of MODES) {
   });
 }
 
-type Books = {
+type TemplatedPage = {
   readonly form: Locator;
   readonly typed: TwoLineEntry;
   readonly first: Template;
@@ -284,7 +277,7 @@ type Books = {
   readonly listed: string;
 };
 
-async function openWithTemplates(page: Page): Promise<Books> {
+async function openWithTemplates(page: Page): Promise<TemplatedPage> {
   const first = twoLineTemplate(uniqueTitle('Alpha'), `memo ${randomUUID()}`, 'Food', 'Cash', '1000');
   const second = twoLineTemplate(uniqueTitle('Bravo'), `memo ${randomUUID()}`, 'Transportation', 'Cash', '2000');
   const listed = memoOf('Listed');
@@ -293,21 +286,14 @@ async function openWithTemplates(page: Page): Promise<Books> {
   const form = await openEntryForm(page, 'Two-line mode');
   await saveTemplates(page, 'Two-line mode', [first, second]);
   const typed = newEntry();
-  await type(form, 'Two-line mode', typed);
+  await fillNewEntry(form, 'Two-line mode', typed);
   return { form, typed, first, second, listed };
 }
 
-async function deleteTheListedEntry(page: Page, memo: string): Promise<void> {
-  await pressEntryMenuItem(listedEntry(page, memo), 'Delete');
-  const dialog = deleteDialog(page);
-  await deleteButton(dialog).click();
-  await expect(dialog).toBeHidden();
-  await expect(listedEntry(page, memo)).toHaveCount(0);
-}
-
-async function openStaleList(page: Page, books: Books): Promise<{ readonly list: Locator; readonly faults: Faults }> {
+async function openStaleList(page: Page, opened: TemplatedPage): Promise<{ readonly list: Locator; readonly faults: Faults }> {
   const faults = await injectFaults(page, { 'entries.form': 'fail' });
-  await deleteTheListedEntry(page, books.listed);
+  await deleteListed(listedEntry(page, opened.listed));
+  await expect(listedEntry(page, opened.listed)).toHaveCount(0);
   const list = await openList(page);
   await expectNotice(page);
   return { list, faults };
@@ -315,26 +301,19 @@ async function openStaleList(page: Page, books: Books): Promise<{ readonly list:
 
 type TemplateChange = {
   readonly name: string;
-  readonly commit: (page: Page, books: Books, added: string) => Promise<void>;
-  readonly current: (books: Books, added: string) => readonly string[];
+  readonly commit: (page: Page, opened: TemplatedPage, added: string) => Promise<void>;
+  readonly current: (opened: TemplatedPage, added: string) => readonly string[];
 };
 
-async function confirmTemplateDeletion(page: Page): Promise<void> {
-  await deleteTemplateDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
-}
+const addedTemplate = (title: string): Template => twoLineTemplate(title, '', 'Food', 'Cash', '3000');
 
-const TEMPLATE_CHANGES: readonly TemplateChange[] = [
-  {
-    name: 'adding',
-    commit: async (page, _books, added) => {
-      await addTemplateButton(frequentList(page)).click();
-      const dialog = addDialog(page);
-      await fillTemplate(dialog, twoLineTemplate(added, '', 'Food', 'Cash', '3000'), 'Two-line mode');
-      await submit(dialog, 'Save');
-      await expect(dialog).toBeHidden();
-    },
-    current: ({ first, second }, added) => [first.title, second.title, added],
-  },
+const ADDING_TEMPLATE: TemplateChange = {
+  name: 'adding',
+  commit: (page, _opened, added) => saveTemplate(page, addedTemplate(added), 'Two-line mode'),
+  current: ({ first, second }, added) => [first.title, second.title, added],
+};
+
+const EXISTING_TEMPLATE_CHANGES: readonly TemplateChange[] = [
   {
     name: 'editing',
     commit: async (page, { first }, added) => {
@@ -350,7 +329,7 @@ const TEMPLATE_CHANGES: readonly TemplateChange[] = [
     name: 'deleting',
     commit: async (page, { second }) => {
       await rowDelete(frequentList(page), second.title).click();
-      await confirmTemplateDeletion(page);
+      await deleteButton(deleteTemplateDialog(page)).click();
       await expect(deleteTemplateDialog(page)).toBeHidden();
     },
     current: ({ first }) => [first.title],
@@ -365,19 +344,19 @@ const TEMPLATE_CHANGES: readonly TemplateChange[] = [
   },
 ];
 
-for (const change of TEMPLATE_CHANGES) {
+for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
   test(`keeps what is typed and says the list may be out of date after ${change.name} an Entry template with a failing render, until Try again reads it`, async ({ page }) => {
     test.slow();
-    const books = await openWithTemplates(page);
+    const opened = await openWithTemplates(page);
     const added = uniqueTitle('Charlie');
     const list = await openManaging(page);
     const faults = await injectFaults(page, { 'entries.form': 'fail' });
 
-    await actionReplied(page, () => change.commit(page, books, added));
+    await actionReplied(page, () => change.commit(page, opened, added));
 
     await expectNotice(page);
     await expectMoveSaved(list);
-    await expectListedInOrder(list, [books.first.title, books.second.title]);
+    await expectListedInOrder(list, [opened.first.title, opened.second.title]);
     await expect(sectionError(page).filter({ hasNotText: NOTICE })).toHaveCount(0);
 
     const announcements = await countNoticeAnnouncements(page);
@@ -385,26 +364,26 @@ for (const change of TEMPLATE_CHANGES) {
 
     await expect.poll(announcements).toBeGreaterThan(0);
     await expectNotice(page);
-    await expectListedInOrder(list, [books.first.title, books.second.title]);
+    await expectListedInOrder(list, [opened.first.title, opened.second.title]);
 
     await faults.set({});
     await listTryAgain(page).click();
 
     await expectNoNotice(page);
-    await expectListedInOrder(list, change.current(books, added));
+    await expectListedInOrder(list, change.current(opened, added));
     await expect(doneManaging(list)).toBeFocused();
 
     await closeList(page);
-    await expectTyped(books.form, 'Two-line mode', books.typed);
+    await expectTyped(opened.form, 'Two-line mode', opened.typed);
     await expect(tryAgain(page)).toHaveCount(0);
   });
 }
 
 test('shows the notice at the top of an unmanaged list after an Entry change, holds Try again while it runs, and ends on Manage', async ({ page }) => {
   test.slow();
-  const books = await openWithTemplates(page);
-  const { list, faults } = await openStaleList(page, books);
-  await expectListedInOrder(list, [books.first.title, books.second.title]);
+  const opened = await openWithTemplates(page);
+  const { list, faults } = await openStaleList(page, opened);
+  await expectListedInOrder(list, [opened.first.title, opened.second.title]);
   await expect(manageButton(list)).toBeVisible();
   const [shownNotice, firstRow] = await Promise.all([notice(page).boundingBox(), titlesShown(list).first().boundingBox()]);
   expect(shownNotice?.y, 'the notice is above the first template').toBeLessThan(firstRow?.y ?? 0);
@@ -419,19 +398,19 @@ test('shows the notice at the top of an unmanaged list after an Entry change, ho
   await expectNoNotice(page);
   await expect(manageButton(list)).toBeFocused();
   await closeList(page);
-  await expectTyped(books.form, 'Two-line mode', books.typed);
+  await expectTyped(opened.form, 'Two-line mode', opened.typed);
 });
 
 test('removes the notice when a later render succeeds', async ({ page }) => {
   test.slow();
-  const books = await openWithTemplates(page);
-  const { faults } = await openStaleList(page, books);
+  const opened = await openWithTemplates(page);
+  const { faults } = await openStaleList(page, opened);
   await closeList(page);
   await faults.set({});
   const later = titled(uniqueTitle('Later'), memoOf('Later'));
-  await type(books.form, 'Two-line mode', later);
+  await fillNewEntry(opened.form, 'Two-line mode', later);
 
-  await actionReplied(page, () => submit(books.form));
+  await actionReplied(page, () => submit(opened.form));
 
   await expect(listedEntry(page, later.memo)).toHaveCount(1);
   await openList(page);
@@ -440,27 +419,49 @@ test('removes the notice when a later render succeeds', async ({ page }) => {
 
 test('fills the entry form from a template chosen in a list that says it may be out of date', async ({ page }) => {
   test.slow();
-  const books = await openWithTemplates(page);
-  const { list } = await openStaleList(page, books);
+  const opened = await openWithTemplates(page);
+  const { list } = await openStaleList(page, opened);
 
-  await templateTitle(list, books.first.title).click();
+  await templateTitle(list, opened.first.title).click();
   await discardChanges(list);
 
-  await expect(memoField(books.form)).toHaveValue(books.first.memo);
+  await expect(memoField(opened.form)).toHaveValue(opened.first.memo);
   await expect(sectionError(page)).toHaveCount(0);
 });
 
+for (const change of EXISTING_TEMPLATE_CHANGES) {
+  test(`succeeds at ${change.name} an Entry template from a list that says it may be out of date`, async ({ page }) => {
+    test.slow();
+    const opened = await openWithTemplates(page);
+    const added = uniqueTitle('Charlie');
+    const { list, faults } = await openStaleList(page, opened);
+    await manageButton(list).click();
+
+    await actionReplied(page, () => change.commit(page, opened, added));
+
+    await expectMoveSaved(list);
+    await expectNotice(page);
+    await expect(list.getByRole('alert')).toHaveCount(1);
+
+    await faults.set({});
+    await listTryAgain(page).click();
+
+    await expectNoNotice(page);
+    await expectListedInOrder(list, change.current(opened, added));
+  });
+}
+
 test('refuses to delete a template that is already gone from a list that says it may be out of date', async ({ page }) => {
   test.slow();
-  const books = await openWithTemplates(page);
+  const opened = await openWithTemplates(page);
   const list = await openManaging(page);
   await injectFaults(page, { 'entries.form': 'fail' });
-  await rowDelete(list, books.second.title).click();
-  await actionReplied(page, () => confirmTemplateDeletion(page));
+  await rowDelete(list, opened.second.title).click();
+  await actionReplied(page, () => deleteButton(deleteTemplateDialog(page)).click());
   await expectNotice(page);
 
-  await rowDelete(list, books.second.title).click();
-  await confirmTemplateDeletion(page);
+  await rowDelete(list, opened.second.title).click();
+  await deleteButton(deleteTemplateDialog(page)).click();
 
   await expect(deleteTemplateDialog(page).getByRole('alert')).toContainText(GONE);
 });
@@ -470,17 +471,13 @@ test('says the list may be out of date, not that it is empty, after adding the f
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   const form = await openEntryForm(page, 'Two-line mode');
   const typed = newEntry();
-  await type(form, 'Two-line mode', typed);
+  await fillNewEntry(form, 'Two-line mode', typed);
   const list = await openManaging(page);
   await expect(list.getByText(EMPTY_LIST)).toBeVisible();
   const faults = await injectFaults(page, { 'entries.form': 'fail' });
   const added = uniqueTitle('First');
 
-  await addTemplateButton(list).click();
-  const dialog = addDialog(page);
-  await fillTemplate(dialog, twoLineTemplate(added, '', 'Food', 'Cash', '3000'), 'Two-line mode');
-  await submit(dialog, 'Save');
-  await expect(dialog).toBeHidden();
+  await saveTemplate(page, addedTemplate(added), 'Two-line mode');
 
   await expectNotice(page);
   await expect(list.getByText(EMPTY_LIST)).toHaveCount(0);
@@ -557,19 +554,12 @@ const CHANGED_FROM = '2026-01-01';
 
 const CHANGED_TO = '2026-01-31';
 
-const UNCHANGED: Pick<Change, 'current' | 'gone'> = { current: (listed) => listed, gone: () => [] };
-
-const ONLY_THE_THIRD: Pick<Change, 'current' | 'gone'> = {
-  current: ([, , third]) => [third],
-  gone: ([first, second]) => [first, second],
-};
-
 for (const change of [DELETING_ONE, EDITING, BULK_DELETING]) {
   test(`keeps the criteria changed but not submitted in Entry search when the render after ${change.name} fails, and searches with them`, async ({ page }) => {
     test.slow();
     const listed = await openWithThree(page, ENTRY_SEARCH_QUERIED);
     await page.goto(SEARCH_VISIT);
-    await expectCurrent(page, ENTRY_SEARCH_QUERIED, UNCHANGED, listed);
+    await expectEntries(page, ENTRY_SEARCH_QUERIED, listed);
     const [, , third] = listed;
     const form = entrySearchForm(page);
     await expectFormTakesInput(form);
@@ -582,15 +572,14 @@ for (const change of [DELETING_ONE, EDITING, BULK_DELETING]) {
     await actionReplied(page, commit);
 
     await expectCurrent(page, ENTRY_SEARCH_QUERIED, change, listed);
-    await expect(fromField(page)).toHaveValue(shownDay(CHANGED_FROM));
-    await expect(toField(page)).toHaveValue(shownDay(CHANGED_TO));
+    await expectSearchRange(page, CHANGED_FROM, CHANGED_TO);
     await expect(memoField(form)).toHaveValue(third.memo);
     await expect(sectionError(page)).toHaveCount(0);
 
     await searchButton(page).click();
 
     await expect(page).toHaveURL((url) => url.searchParams.get('memo') === third.memo);
-    await expectCurrent(page, ENTRY_SEARCH_QUERIED, ONLY_THE_THIRD, listed);
+    await expectEntries(page, ENTRY_SEARCH_QUERIED, [third]);
     await expect(sectionError(page)).toHaveCount(1);
   });
 }

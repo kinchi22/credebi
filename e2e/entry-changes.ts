@@ -90,7 +90,7 @@ export async function expectEntries(page: Page, surface: Surface, headings: read
   for (const heading of headings) await expect(surface.entry(page, heading)).toHaveCount(1);
 }
 
-export async function expectCurrent(page: Page, surface: Surface, change: Pick<Change, 'current' | 'gone'>, listed: Listed): Promise<void> {
+export async function expectCurrent(page: Page, surface: Surface, change: Change, listed: Listed): Promise<void> {
   await expectEntries(page, surface, change.current(listed));
   for (const heading of change.gone(listed)) await expect(surface.entry(page, heading)).toHaveCount(0);
 }
