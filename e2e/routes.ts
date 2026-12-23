@@ -18,6 +18,10 @@ export const INCOME_STATEMENT_PATH = '/income-statement';
 
 export const INCOME_STATEMENT_WITHOUT_QUERY = /\/income-statement$/;
 
+export const BUDGET_PATH = '/budget';
+
+export const BUDGET_WITHOUT_QUERY = /\/budget$/;
+
 export const ASSETS_AND_LIABILITIES_PATH = '/assets-and-liabilities';
 
 export const ASSETS_AND_LIABILITIES_WITHOUT_QUERY = /\/assets-and-liabilities$/;

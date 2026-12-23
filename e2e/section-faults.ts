@@ -11,6 +11,8 @@ export type FaultSection =
   | 'entry-search.form'
   | 'entries.list'
   | 'income-statement.report'
+  | 'budget.report'
+  | 'budget.plan'
   | 'assets-and-liabilities.report'
   | 'assets-and-liabilities-trend.chart'
   | 'entry-search.results'
