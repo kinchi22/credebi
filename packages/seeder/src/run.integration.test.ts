@@ -260,6 +260,7 @@ async function everyRowCount(): Promise<Record<string, number>> {
     entries: schema.entries,
     lines: schema.entryLines,
     templates: schema.entryTemplates,
+    budgets: schema.budgets,
   };
   const counted = await Promise.all(
     Object.entries(tables).map(async ([name, table]) => {

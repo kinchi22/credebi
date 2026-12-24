@@ -74,6 +74,11 @@ const CASE_IDS = [
   'removed-account-template',
   'several-lines-template',
   'entry-template-limit',
+  'budget-passed',
+  'zero-budget-with-spending',
+  'negative-actual',
+  'account-ended-while-budgeted',
+  'month-planned-at-a-loss',
 ];
 
 describe('the Edge Cases books', () => {
@@ -156,6 +161,41 @@ describe('the Edge Cases books', () => {
           expect(Array.from(entry.memo).length).toBeLessThanOrEqual(MEMO_MAX_LENGTH);
         }
       }
+    });
+  });
+
+  describe('the Cases of Budgets', () => {
+    const { parts, cases } = edgeOf();
+
+    it('print the Budgets they hold and the figures expected of the Budget page', () => {
+      const loss = must(
+        cases.find((each) => each.id === 'month-planned-at-a-loss'),
+        'the loss Case',
+      );
+      const text = formatCatalog([['edge', 4]], [loss], 'Header');
+
+      expect(text).toContain('Budgets:\n    2025-09: Planned loss pay 100, Planned loss rent 150');
+      expect(text).toContain('Budget page 2025-09');
+      expect(text).toContain('Net income budget -50 actual 30 no percentage');
+      expect(text).toContain('total expense budget 150 actual 90 60%');
+    });
+
+    it('hold the Budget of December for an Account ended on 15 November', () => {
+      const books = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      ).books;
+      const ended = must(
+        accountsOf(books).find((account) => account.name === VOCABULARY.en.edge.endedBudgetAccount),
+        'the ended Account',
+      );
+
+      expect(ended.activeUntil).toBe('2025-11-15');
+      expect(
+        books.budgets
+          .filter(({ amounts }) => amounts.some((budget) => budget.account === ended.id))
+          .map(({ month }) => month),
+      ).toEqual(['2025-10', '2025-11', '2025-12']);
     });
   });
 

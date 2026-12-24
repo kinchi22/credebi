@@ -9,6 +9,7 @@ import {
 } from '@repo/contracts';
 import { calendarMonth, monthsAfter } from '@repo/core/entries';
 import { type LogicalBooks } from './books';
+import { recentBudgets } from './budgets';
 import { createDenseActions, type DenseActions } from './dense-actions';
 import { buildDenseChart } from './dense-chart';
 import { fixedEventsIn, MOST_FIXED_ENTRIES_PER_MONTH } from './dense-schedule';
@@ -27,6 +28,7 @@ export type DenseInput = {
   readonly language: Language;
   readonly volume: Volume;
   readonly templates?: boolean;
+  readonly budgets?: boolean;
 };
 
 const AVERAGE_EVERYDAY_AMOUNT = 30;
@@ -79,6 +81,7 @@ export function generateDense({
   language,
   volume,
   templates: withTemplates = false,
+  budgets: withBudgets = false,
 }: DenseInput): Result<LogicalBooks, DomainError> {
   const checked = checkVolume(volume);
   if (!checked.ok) {
@@ -169,11 +172,24 @@ export function generateDense({
   if (!templates.ok) {
     return templates;
   }
+  const budgets = withBudgets
+    ? recentBudgets({
+        chart: chart.value,
+        entries: finished.value,
+        referenceDate,
+        unbudgeted: [account.unrealized.id, account.propertyTax.id, account.maintenance.id],
+        language,
+      })
+    : ok([]);
+  if (!budgets.ok) {
+    return budgets;
+  }
   return ok({
     startsOn,
     starting: chart.value.starting,
     added: chart.value.added,
     entries: finished.value,
     templates: templates.value,
+    budgets: budgets.value,
   });
 }

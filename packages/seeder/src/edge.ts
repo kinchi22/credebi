@@ -12,6 +12,13 @@ import {
   ZERO_DENOMINATOR,
 } from './edge-cases-accounts';
 import {
+  ACCOUNT_ENDED_WHILE_BUDGETED,
+  BUDGET_PASSED,
+  MONTH_PLANNED_AT_A_LOSS,
+  NEGATIVE_ACTUAL,
+  ZERO_BUDGET_WITH_SPENDING,
+} from './edge-cases-budgets';
+import {
   BACKDATE_SPAN_DAYS,
   FUTURE_AND_BACKDATED,
   LEAP_DAY,
@@ -63,6 +70,11 @@ export const SHARED_CASES: readonly SharedCase[] = [
   ENDED_ACCOUNT_TEMPLATE,
   REMOVED_ACCOUNT_TEMPLATE,
   SEVERAL_LINES_TEMPLATE,
+  BUDGET_PASSED,
+  ZERO_BUDGET_WITH_SPENDING,
+  NEGATIVE_ACTUAL,
+  ACCOUNT_ENDED_WHILE_BUDGETED,
+  MONTH_PLANNED_AT_A_LOSS,
 ];
 
 export const OWN_CASES: readonly OwnCase[] = [
@@ -114,6 +126,7 @@ function recorded(
   const named = [
     ...taken.entries.flatMap((entry) => entry.lines.map((line) => line.accountName)),
     ...taken.templates.flatMap((template) => template.lines.flatMap(({ account }) => (account === null ? [] : [account.name]))),
+    ...taken.budgets.flatMap((budget) => budget.lines.map(({ account }) => account.name)),
   ];
   return {
     id,
@@ -128,6 +141,10 @@ function recorded(
     ],
     entries: taken.entries.map(describeEntry),
     templates: taken.templates.map((template) => describeTemplate(templateOf(template))),
+    budgets: taken.budgets.map(
+      ({ month, lines }) =>
+        `${month}: ${lines.map(({ account, amount }) => `${account.name} ${String(moneyToMinorUnits(amount))}`).join(', ')}`,
+    ),
     days: [...new Set(taken.entries.map((entry) => entry.entryDate))].toSorted(),
     expected,
   };

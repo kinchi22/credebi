@@ -20,6 +20,7 @@ import {
 import { type Entry, type Reversal } from '@repo/core/entries';
 import { type EntryTemplate } from '@repo/core/entry-templates';
 import { type EntryCorrection, type LogicalBooks } from './books';
+import { monthBudgets, type MonthBudgets } from './budgets';
 import { createLedger, type Ledger, type Posting } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
@@ -74,11 +75,22 @@ export type TakenTemplate = {
   }[];
 };
 
+export type BudgetLine = {
+  readonly account: Account;
+  readonly amount: number;
+};
+
+export type TakenBudget = {
+  readonly month: string;
+  readonly lines: readonly { readonly account: Account; readonly amount: Money }[];
+};
+
 export type Taken = {
   readonly accounts: readonly Account[];
   readonly groups: readonly AccountGroup[];
   readonly entries: readonly Entry[];
   readonly templates: readonly TakenTemplate[];
+  readonly budgets: readonly TakenBudget[];
 };
 
 export type Book = {
@@ -97,6 +109,8 @@ export type Book = {
   ) => Entry;
   readonly template: (title: string, memo: string, lines: readonly TemplateLine[]) => void;
   readonly remove: (account: Account) => void;
+  readonly budget: (month: string, lines: readonly BudgetLine[]) => void;
+  readonly end: (account: Account, until: string) => void;
   readonly reverse: (entry: Entry, at: Date) => Reversal;
   readonly correct: (entry: Entry, change: Change, at: Date) => Entry;
   readonly corrections: () => readonly EntryCorrection[];
@@ -138,7 +152,8 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
   });
   const chart = (): Chart => ({ accounts, groups });
   let templates: readonly EntryTemplate[] = [];
-  const marks = { accounts: accounts.length, groups: groups.length, entries: 0, templates: 0 };
+  const budgets: MonthBudgets[] = [];
+  const marks = { accounts: accounts.length, groups: groups.length, entries: 0, templates: 0, budgets: 0 };
 
   const posting = (date: string, title: string, lines: readonly Line[], extras: Extras): Posting => ({
     date,
@@ -224,6 +239,27 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
         lines: template.lines.map((line) => (line.account === removed.id ? { ...line, account: null } : line)),
       }));
     },
+    budget: (month, lines) => {
+      budgets.push(
+        unwrapped(
+          monthBudgets(
+            chart(),
+            month,
+            lines.map(({ account, amount }) => ({ account: account.id, amount: ledger.of(amount) })),
+          ),
+        ),
+      );
+    },
+    end: (ended, until) => {
+      if (
+        ledger
+          .posted()
+          .some((posted) => posted.entryDate > until && posted.lines.some((line) => line.account === ended.id))
+      ) {
+        throw new BuildFailure(domainError('CONFLICT', `The Account "${ended.name}" holds Entries after ${until}.`));
+      }
+      accounts.splice(accounts.indexOf(ended), 1, { ...ended, activeUntil: until });
+    },
     reverse: (reversed, at) => posted(ledger.reverse(reversed, at)),
     correct: (corrected, { date, lines }, at) =>
       posted(
@@ -248,11 +284,19 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
             amount,
           })),
         })),
+        budgets: budgets.slice(marks.budgets).map(({ month, amounts }) => ({
+          month,
+          lines: amounts.flatMap(({ account, amount }) => {
+            const named = accounts.find(({ id }) => id === account);
+            return named === undefined ? [] : [{ account: named, amount }];
+          }),
+        })),
       };
       marks.accounts = accounts.length;
       marks.groups = groups.length;
       marks.entries = ledger.posted().length;
       marks.templates = templates.length;
+      marks.budgets = budgets.length;
       return taken;
     },
     finish: () => {
@@ -266,6 +310,10 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
         },
         entries,
         templates,
+        budgets: [...new Set(budgets.map(({ month }) => month))].toSorted().map((month) => ({
+          month,
+          amounts: budgets.filter((each) => each.month === month).flatMap(({ amounts }) => amounts),
+        })),
       };
     },
   };
