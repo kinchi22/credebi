@@ -1911,8 +1911,8 @@ Regular in `text-muted`, and total in `figure`, as its row shows them.
 It is also `Delete account` and `Delete group`, opened by a row's `Delete`
 in the Accounts section, with the Account type in `text-muted` below the
 title and the Account's or group's name, semibold, as the thing. `Delete
-account` adds, under the name, a line in `text-muted` saying that the
-Account's budgets are deleted with it.
+account` of a revenue or expense Account adds, under the name, a line in
+`text-muted` saying that the Account's budgets are deleted with it.
 It is also `Delete frequent entry`, opened by a managing row's `Delete`
 in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's

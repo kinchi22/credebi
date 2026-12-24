@@ -25,6 +25,7 @@ import { type EntryTemplate } from '../entry-templates/domain/entry-template';
 import { type Logger } from '../logging/ports/logger';
 import { createPostgresAccountRemovalUnitOfWork } from './adapters/postgres-account-removal-unit-of-work';
 import { createPostgresAccountRepository } from './adapters/postgres-account-repository';
+import { createPostgresLockWatch } from './adapters/postgres-lock-watch';
 import { createDeleteAccount } from './application/delete-account';
 import { type AccountRemovalUnitOfWork } from './ports/account-removal-unit-of-work';
 import { type Account } from './domain/account';
@@ -52,6 +53,8 @@ const removalUnitOfWork = createPostgresAccountRemovalUnitOfWork(databaseUrl, lo
 const budgets = createPostgresBudgetRepository(databaseUrl, logger);
 const saveBudget = createSaveBudget({ accounts, budgets });
 
+const locks = createPostgresLockWatch(databaseUrl);
+
 const NOW = new Date('2026-12-21T02:00:00.000Z');
 const deleteAccount = createDeleteAccount({ accounts, unitOfWork: removalUnitOfWork, now: () => NOW });
 const postEntry = createPostEntry({
@@ -72,6 +75,7 @@ afterAll(async () => {
     templates.close(),
     removalUnitOfWork.close(),
     budgets.close(),
+    locks.close(),
   ]);
 });
 
@@ -107,12 +111,9 @@ async function hideBehindDeletedEntry(userId: UserId, named: Account, against: A
   expect(isOk(await deleteEntry({ userId }, posted))).toBe(true);
 }
 
-const settledOrBlocked = (pending: Promise<unknown>): Promise<unknown> =>
-  Promise.race([pending, new Promise((resolve) => setTimeout(resolve, 500))]);
-
 function removalInterruptedAtTheBudgets(
   when: 'before' | 'after',
-  interruption: () => Promise<unknown>,
+  interruption: () => void,
 ): AccountRemovalUnitOfWork {
   return {
     run: (work) =>
@@ -120,9 +121,15 @@ function removalInterruptedAtTheBudgets(
         const interrupted: BudgetRepository = {
           ...budgetsInWork,
           clearAccount: async (userId, spent) => {
-            if (when === 'before') await settledOrBlocked(interruption());
+            if (when === 'before') {
+              interruption();
+              await locks.untilWaitingOnLock('for share');
+            }
             const cleared = await budgetsInWork.clearAccount(userId, spent);
-            if (when === 'after') await settledOrBlocked(interruption());
+            if (when === 'after') {
+              interruption();
+              await locks.untilWaitingOnLock('for share');
+            }
             return cleared;
           },
         };
@@ -313,34 +320,38 @@ describe('createDeleteAccount against Postgres', () => {
     expect(isOk(chart) && chart.value.accounts.map((each) => each.id).toSorted()).toEqual(idsOf(pets, cash));
   });
 
-  for (const [when, month] of [
-    ['before', '2026-06'],
-    ['after', '2026-07'],
+  for (const [kind, hide] of [
+    ['deletes the row of', false],
+    ['marks removed', true],
   ] as const) {
-    it(`refuses a budget save that names the Account while its removal is running, ${when} its budgets go`, async () => {
-      const pets = expense('Pets', 0);
-      const food = expense('Food', 1);
-      const cash = account('Cash', 0);
-      const ada = await newUser([pets, food, cash]);
-      await hideBehindDeletedEntry(ada, pets, cash);
-      await saveBudgets(ada, '2026-06', pets, food);
-      let racing: ReturnType<typeof saveBudget> | undefined;
-      const racingDelete = createDeleteAccount({
-        accounts,
-        unitOfWork: removalInterruptedAtTheBudgets(when, () => {
-          racing = saveBudget({ userId: ada }, { month, amounts: [budgetOf(pets), budgetOf(food, 900)] });
-          return racing;
-        }),
-        now: () => NOW,
+    for (const [when, month] of [
+      ['before', '2026-06'],
+      ['after', '2026-07'],
+    ] as const) {
+      it(`makes a budget save wait and refuses it while it ${kind} the named Account, ${when} its budgets go`, async () => {
+        const pets = expense('Pets', 0);
+        const food = expense('Food', 1);
+        const cash = account('Cash', 0);
+        const ada = await newUser([pets, food, cash]);
+        if (hide) await hideBehindDeletedEntry(ada, pets, cash);
+        await saveBudgets(ada, '2026-06', pets, food);
+        let racing: ReturnType<typeof saveBudget> | undefined;
+        const racingDelete = createDeleteAccount({
+          accounts,
+          unitOfWork: removalInterruptedAtTheBudgets(when, () => {
+            racing = saveBudget({ userId: ada }, { month, amounts: [budgetOf(pets), budgetOf(food, 900)] });
+          }),
+          now: () => NOW,
+        });
+
+        const removed = await racingDelete({ userId: ada }, { id: pets.id });
+        const saved = await racing;
+
+        expect(isOk(removed)).toBe(true);
+        expect(saved !== undefined && isErr(saved) && saved.error.code).toBe('INVALID_INPUT');
+        expect(await budgeted(ada, '2026-06')).toEqual(idsOf(food));
+        expect(await budgeted(ada, '2026-07')).toEqual([]);
       });
-
-      const removed = await racingDelete({ userId: ada }, { id: pets.id });
-      const saved = await racing;
-
-      expect(isOk(removed)).toBe(true);
-      expect(saved !== undefined && isErr(saved) && saved.error.code).toBe('INVALID_INPUT');
-      expect(await budgeted(ada, '2026-06')).toEqual(idsOf(food));
-      expect(await budgeted(ada, '2026-07')).toEqual([]);
-    });
+    }
   }
 });

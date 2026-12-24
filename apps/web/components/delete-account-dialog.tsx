@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { hasBudgets } from '@repo/core/budget';
 import { type AccountType, type DomainErrorCode } from '@repo/contracts';
 import { useId, useTransition, type ReactNode, type TransitionStartFunction } from 'react';
 import { ConfirmationPanel } from './confirmation-panel';
@@ -81,7 +82,7 @@ function DeletePanel({
       startTransition={startTransition}
     >
       <p className="font-semibold wrap-anywhere">{target.name}</p>
-      {target.kind === 'account' ? <p className={MUTED_TEXT}>{t('deleteAccountDialog.budgets')}</p> : null}
+      {target.kind === 'account' && hasBudgets(target.accountType) ? <p className={MUTED_TEXT}>{t('deleteAccountDialog.budgets')}</p> : null}
     </ConfirmationPanel>
   );
 }
