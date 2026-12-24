@@ -15,7 +15,7 @@ import {
   signInForBudget,
 } from './budget';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
-import { answeredServerAction, ENTRIES_PATH, holdServerActions, INCOME_STATEMENT_PATH, type ServerActionInterception } from './routes';
+import { ENTRIES_PATH, holdServerActions, INCOME_STATEMENT_PATH, type ServerActionInterception } from './routes';
 import { sidebar } from './sidebar';
 import { waitFrames } from './viewport';
 
@@ -54,13 +54,6 @@ async function saveHeld(page: Page): Promise<ServerActionInterception> {
   return saving;
 }
 
-async function finishSave(page: Page, saving: ServerActionInterception): Promise<void> {
-  const answered = answeredServerAction(page);
-  saving.release();
-  await (await answered).finished();
-  await waitFrames(page, FRAMES_TO_NAVIGATE);
-}
-
 test('stays on the plan when a save finishes after Keep editing', async ({ page }) => {
   await signInForBudget(page);
   const saving = await saveHeld(page);
@@ -69,9 +62,10 @@ test('stays on the plan when a save finishes after Keep editing', async ({ page 
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
 
-  await finishSave(page, saving);
+  saving.release();
 
   await expect(saveButton(page)).toBeEnabled();
+  await waitFrames(page, FRAMES_TO_NAVIGATE);
   await expect(page).toHaveURL(address);
   await expect(amountField(page, 'Food')).toHaveValue(/^4,?000$/);
   await page.goto(budgetPath(JUNE));
@@ -84,10 +78,12 @@ test('stays where the User went when a save finishes after leaving by Discard', 
   await sidebar(page).getByRole('link', { name: 'Entries', exact: true }).click();
   await discardButton(page).click();
   const atEntries = (url: URL): boolean => url.pathname === ENTRIES_PATH;
+  await expect(discardDialog(page)).toBeHidden();
+
+  saving.release();
+
   await expect(page).toHaveURL(atEntries);
-
-  await finishSave(page, saving);
-
+  await waitFrames(page, FRAMES_TO_NAVIGATE);
   await expect(page).toHaveURL(atEntries);
   await page.goto(budgetPath(JUNE));
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '4,000');
