@@ -40,6 +40,14 @@
   --color-type-revenue-tint: #E5ECD9;
   --color-type-expense: #B03C78;
   --color-type-expense-tint: #F2E0E9;
+  --color-bar-track: #E1ECE8;
+  --color-bar-mark: #0B2B2A;
+  --color-bar-expense: #B03C78;
+  --color-bar-expense-over: #6E1746;
+  --color-bar-revenue: #557D10;
+  --color-bar-revenue-over: #36520A;
+  --color-bar-net: #0B7A5E;
+  --color-bar-net-over: #053F30;
   --color-band-suggested: #DCF0E9;
   --color-skeleton: #E1ECE8;
   --color-border-control: #78948F;

@@ -93,7 +93,10 @@ describe('the declared pairs', () => {
     expect(foregroundsOn('ink-raised')).toEqual(['frost', 'sage']);
     expect(foregroundsOn('ink-mid')).toEqual(['frost', 'sage']);
     expect(foregroundsOn('mint')).toEqual(['ink']);
-    expect(foregroundsOn('fog')).toEqual([]);
+    expect(foregroundsOn('fog')).toEqual(['ink']);
+    for (const fill of ['magenta', 'magenta-deep', 'lime-deep', 'lime-deeper', 'mint-deep', 'mint-deepest'] as const) {
+      expect(foregroundsOn(fill)).toEqual(['white']);
+    }
     expect(foregroundsOn('mint-fog')).toEqual(['ink']);
     expect(foregroundsOn('mist-pale')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
     expect(foregroundsOn('mint-wash')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
@@ -163,6 +166,14 @@ describe('the semantic tokens', () => {
       'type-revenue-tint': 'lime-pale',
       'type-expense': 'magenta',
       'type-expense-tint': 'magenta-pale',
+      'bar-track': 'fog',
+      'bar-mark': 'ink',
+      'bar-expense': 'magenta',
+      'bar-expense-over': 'magenta-deep',
+      'bar-revenue': 'lime-deep',
+      'bar-revenue-over': 'lime-deeper',
+      'bar-net': 'mint-deep',
+      'bar-net-over': 'mint-deepest',
       'band-suggested': 'mint-fog',
       skeleton: 'fog',
       'border-control': 'steel',
