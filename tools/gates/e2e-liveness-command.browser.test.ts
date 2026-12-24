@@ -10,7 +10,7 @@ import {
   runAgainstEmptyPage,
   shardOptionsFromEnv,
 } from '../verify-e2e-liveness';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const FIXTURE_CONFIG = path.join(REPO_ROOT, 'fixtures/e2e-liveness/playwright.config.ts');
 

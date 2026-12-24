@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type AdrFile, findAdrProblems, findTemplateProblems, type IndexRow } from './adr-shape';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const ADR_DIR = path.join(DOCS_DIR, 'adr');

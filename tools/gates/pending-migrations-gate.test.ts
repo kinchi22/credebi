@@ -9,7 +9,7 @@ import {
   MIGRATIONS_ROOT,
   type Deployment,
 } from '../find-pending-migrations';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const SHA_APPLIED = 'a'.repeat(40);
 const SHA_OLDER = 'b'.repeat(40);

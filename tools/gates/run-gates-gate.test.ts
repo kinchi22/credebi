@@ -12,7 +12,7 @@ import {
   stepsFor,
 } from '../run-gates';
 import { readTail, TAIL_LINES } from '../run-logged';
-import { REPO_ROOT, runGate } from './run-gate';
+import { REPO_ROOT, runCommand } from '../run-command';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -138,7 +138,7 @@ describe('the gate step list', () => {
   });
 
   it('writes its logs under a directory git ignores', () => {
-    const run = runGate('git', ['check-ignore', '-q', path.join(GATE_REPORTS_DIR, 'x.log')], REPO_ROOT);
+    const run = runCommand('git', ['check-ignore', '-q', path.join(GATE_REPORTS_DIR, 'x.log')], REPO_ROOT);
     expect(run.status).toBe(0);
   });
 });

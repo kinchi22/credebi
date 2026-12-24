@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { PlaywrightTestConfig } from '@playwright/test';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 export const playwrightConfigFor = (env: NodeJS.ProcessEnv): PlaywrightTestConfig =>
   JSON.parse(

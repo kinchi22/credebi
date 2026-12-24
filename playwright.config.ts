@@ -1,6 +1,6 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 import { PHONE } from './e2e/viewport.ts';
-import { positiveIntegerFromEnv } from './tools/gates/positive-integer-env.ts';
+import { positiveIntegerFromEnv } from './tools/positive-integer-env.ts';
 
 const DEFAULT_LIVENESS_EXPECT_TIMEOUT = 2000;
 const ADVISORY_ACTION_TIMEOUT = 10_000;

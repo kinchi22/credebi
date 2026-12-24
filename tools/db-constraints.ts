@@ -4,7 +4,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { compareConstraintSets, parseConstraintSet, type ConstraintSet } from './constraints-comparison.ts';
-import { DB_PACKAGE, IMAGE, migrateFolder, pushSchema, queryOf, withExtras } from './integration/postgres-container.ts';
+import { DB_PACKAGE, IMAGE, migrateFolder, pushSchema, queryOf, withExtras } from './postgres-container.ts';
 
 const MIGRATED = 'constraints_migrated';
 const PUSHED = 'constraints_pushed';

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEP_CRUISE_FIXTURES } from './fixture-map';
-import { bin, REPO_ROOT, runGate, VIOLATIONS_DIR } from './run-gate';
+import { DEP_CRUISE_FIXTURES, VIOLATIONS_DIR } from './fixture-map';
+import { bin, REPO_ROOT, runCommand } from '../run-command';
 
 const scriptedRoots = (): readonly string[] => {
   const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as {
@@ -16,7 +16,7 @@ const scriptedRoots = (): readonly string[] => {
 
 describe('dependency-cruiser gate liveness', () => {
   const roots = scriptedRoots();
-  const run = runGate(
+  const run = runCommand(
     bin('depcruise'),
     [...roots, '--config', '.dependency-cruiser.cjs'],
     VIOLATIONS_DIR,

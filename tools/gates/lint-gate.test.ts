@@ -1,13 +1,13 @@
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { LINT_FIXTURES } from './fixture-map';
-import { bin, REPO_ROOT, runGate, VIOLATIONS_DIR } from './run-gate';
+import { LINT_FIXTURES, VIOLATIONS_DIR } from './fixture-map';
+import { bin, REPO_ROOT, runCommand } from '../run-command';
 
 type EslintMessage = { readonly ruleId: string | null };
 type EslintResult = { readonly filePath: string; readonly messages: readonly EslintMessage[] };
 
 const lintFixtures = (): Map<string, Set<string>> => {
-  const run = runGate(bin('eslint'), ['.', '--format', 'json'], VIOLATIONS_DIR);
+  const run = runCommand(bin('eslint'), ['.', '--format', 'json'], VIOLATIONS_DIR);
   expect(run.status, 'eslint must exit non-zero on the violation fixtures').not.toBe(0);
 
   const results = JSON.parse(run.stdout) as readonly EslintResult[];

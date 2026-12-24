@@ -179,7 +179,7 @@ test goes somewhere that has one.
 ### Integration tests
 
 Anything named `*.integration.test.ts` under `packages/*/src/**` runs against a
-throwaway Postgres that `tools/integration/postgres-container.ts` starts with
+throwaway Postgres that `tools/postgres-container.ts` starts with
 testcontainers, on the same `postgres:18-alpine` image docker-compose uses.
 
 ```bash

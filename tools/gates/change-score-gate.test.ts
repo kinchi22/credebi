@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import stryker, { reportersFor } from '../../stryker.config';
 import { runToLog, withLogPath } from '../run-logged';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 import {
   LOCAL_STRYKER_LOG,
   buildChangeReport,

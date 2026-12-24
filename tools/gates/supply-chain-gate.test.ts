@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT, runGate } from './run-gate';
+import { REPO_ROOT, runCommand } from '../run-command';
 
 const MINIMUM_RELEASE_AGE_MINUTES = 10_080;
 
 const configOf = (key: string): string => {
-  const run = runGate('pnpm', ['config', 'get', key], REPO_ROOT);
+  const run = runCommand('pnpm', ['config', 'get', key], REPO_ROOT);
   expect(run.status).toBe(0);
   return run.stdout.trim();
 };
