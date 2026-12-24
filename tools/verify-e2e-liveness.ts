@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { parsePositiveInteger, positiveIntegerFromEnv } from './gates/positive-integer-env.ts';
-import { bin } from './gates/run-gate.ts';
+import { parsePositiveInteger, positiveIntegerFromEnv } from './positive-integer-env.ts';
+import { bin } from './run-command.ts';
 import { isRecord } from './read-json-records.ts';
 
 export type ReportError = {

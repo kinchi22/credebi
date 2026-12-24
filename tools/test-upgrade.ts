@@ -7,12 +7,11 @@ import { compareBalances, SKIPPED_NOTE } from './balances-comparison.ts';
 import { checkEntryBalance } from './entry-balance.ts';
 import { columnsOf, judgeBooks, readDeclarations, type BookRecord, type Declaration } from './books-comparison.ts';
 import { takeRecord } from './books-records.ts';
-import { runGate, type GateRun } from './gates/run-gate.ts';
+import { REPO_ROOT, runCommand, type CommandRun } from './run-command.ts';
 import { lines, MIGRATIONS_ROOT } from './find-pending-migrations.ts';
 import {
   cutMigrations,
   DB_PACKAGE,
-  REPO_ROOT,
   queryOf,
   IMAGE,
   JOURNAL,
@@ -20,7 +19,7 @@ import {
   psql,
   runMigrations,
   withExtras,
-} from './integration/postgres-container.ts';
+} from './postgres-container.ts';
 import {
   describeJudgement,
   describeParameters,
@@ -43,9 +42,9 @@ import {
 const SCENARIO_SOURCE = 'packages/seeder/src/scenario.ts';
 const LANGUAGE_SOURCE = 'packages/contracts/src/settings.ts';
 
-const combined = (run: GateRun): string => `${run.stdout}${run.stderr}`;
+const combined = (run: CommandRun): string => `${run.stdout}${run.stderr}`;
 
-const git = (args: readonly string[]): GateRun => runGate('git', args, REPO_ROOT);
+const git = (args: readonly string[]): CommandRun => runCommand('git', args, REPO_ROOT);
 
 const baseSource = (base: string, file: string): string => {
   const shown = git(['show', `${base}:${file}`]);
@@ -61,14 +60,14 @@ function changedSince(base: string): readonly string[] {
 
 function baseHalf(checkout: string, base: string, databaseUrl: string): readonly StepOutcome[] {
   const environment = { ...process.env, DATABASE_URL: databaseUrl };
-  const steps: readonly { readonly step: BaseStep; readonly start: () => GateRun }[] = [
+  const steps: readonly { readonly step: BaseStep; readonly start: () => CommandRun }[] = [
     {
       step: 'checkout',
       start: () => git(['worktree', 'add', '--detach', checkout, base]),
     },
     {
       step: 'install',
-      start: () => runGate('pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], checkout, environment),
+      start: () => runCommand('pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], checkout, environment),
     },
     {
       step: 'migration',
@@ -77,7 +76,7 @@ function baseHalf(checkout: string, base: string, databaseUrl: string): readonly
     {
       step: 'seed',
       start: () =>
-        runGate(
+        runCommand(
           'pnpm',
           ['db:seed', 'all', '--seed', String(UPGRADE_SEED), '--date', UPGRADE_REFERENCE_DATE],
           checkout,
@@ -158,8 +157,8 @@ const hasSummarize = (base: string): boolean => {
   return typeof scripts === 'object' && scripts !== null && Reflect.has(scripts, 'db:summarize');
 };
 
-const summarizeIn = (folder: string, databaseUrl: string): GateRun =>
-  runGate('pnpm', ['--silent', 'db:summarize', '--date', UPGRADE_REFERENCE_DATE], folder, {
+const summarizeIn = (folder: string, databaseUrl: string): CommandRun =>
+  runCommand('pnpm', ['--silent', 'db:summarize', '--date', UPGRADE_REFERENCE_DATE], folder, {
     ...process.env,
     DATABASE_URL: databaseUrl,
   });
@@ -249,7 +248,7 @@ async function attempt(
   container: StartedPostgreSqlContainer,
   folder: string,
   scratch: string,
-): Promise<GateRun> {
+): Promise<CommandRun> {
   attempts += 1;
   const marker = runMarker(attempts);
   const written = await psql(container, '-c', `do $$ begin raise warning '${marker}'; end $$`);
@@ -306,7 +305,7 @@ function compatibilityHalf(checkout: string, base: string, extra: readonly strin
   const baseDrizzle = path.join(checkout, 'packages', 'db', 'drizzle');
   rmSync(baseDrizzle, { recursive: true, force: true });
   cpSync(head, baseDrizzle, { recursive: true });
-  const result = runGate(
+  const result = runCommand(
     'pnpm',
     ['exec', 'vitest', 'run', '--config', 'vitest.integration.config.ts', '--project', 'integration', 'packages/core'],
     checkout,

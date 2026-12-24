@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG, type EventName } from '../discord-notify';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 import { field, jobBlock, required, stepNamed, stepsOf } from './workflow-shape';
 
 const WORKFLOWS = path.join(REPO_ROOT, '.github', 'workflows');

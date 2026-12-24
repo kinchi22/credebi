@@ -1,7 +1,7 @@
 import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bin, REPO_ROOT, runGate } from './run-gate';
+import { bin, REPO_ROOT, runCommand } from '../run-command';
 import { type Collection, findCollectionProblems } from './test-collection';
 
 const OTHER_RUNNERS = ['fixtures/', 'e2e/'];
@@ -9,7 +9,7 @@ const OTHER_RUNNERS = ['fixtures/', 'e2e/'];
 const posix = (file: string): string => file.replaceAll('\\', '/');
 
 const testFilesOnDisk = (): readonly string[] => {
-  const run = runGate(
+  const run = runCommand(
     'git',
     [
       'ls-files',
@@ -42,7 +42,7 @@ const vitestConfigs = (): readonly string[] =>
 type ListedFile = { readonly file: string };
 
 const collect = (config: string): Collection => {
-  const run = runGate(
+  const run = runCommand(
     bin('vitest'),
     ['list', '--filesOnly', '--json', '--config', config],
     REPO_ROOT,

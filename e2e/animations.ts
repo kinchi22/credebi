@@ -3,7 +3,7 @@ import { type Page } from '@playwright/test';
 export const VIEW_TRANSITION_ANIMATION =
   "(animation) => String(animation.effect && animation.effect.pseudoElement).startsWith('::view-transition')";
 
-const SLIDING = `(animation) => {
+export const SLIDING = `(animation) => {
   const target = animation.effect && animation.effect.target;
   if (!(target instanceof Element)) return false;
   const panel = target.closest('[role="tabpanel"]');

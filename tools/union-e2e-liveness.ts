@@ -1,12 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { parsePositiveInteger } from './gates/positive-integer-env.ts';
-import { bin, REPO_ROOT, runGate } from './gates/run-gate.ts';
+import { parsePositiveInteger } from './positive-integer-env.ts';
+import { bin, REPO_ROOT, runCommand } from './run-command.ts';
 import { findUnionProblems, type EvidenceFile, type LivenessReport } from './verify-e2e-liveness.ts';
 
 export function collectInventory(repoRoot: string, args: readonly string[] = []): LivenessReport {
-  const listed = runGate(
+  const listed = runCommand(
     bin('playwright'),
     ['test', '--list', '--forbid-only', '--reporter=json', ...args],
     repoRoot,

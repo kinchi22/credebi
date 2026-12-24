@@ -13,7 +13,7 @@ import {
   HARNESS_PATHS_ALLOWED_IN,
   type SkillStub,
 } from './agents-shape';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const AGENTS_DIR = path.join(REPO_ROOT, 'docs', 'agents');
 

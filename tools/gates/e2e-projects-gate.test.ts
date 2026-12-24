@@ -4,7 +4,7 @@ import { PHONE } from '../../e2e/viewport';
 import { collectInventory } from '../union-e2e-liveness';
 import { type ReportSpec, specsIn } from '../verify-e2e-liveness';
 import { playwrightConfigFor } from './playwright-config';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const FIXTURE_CONFIG = path.join(REPO_ROOT, 'fixtures/e2e-projects/playwright.config.ts');
 

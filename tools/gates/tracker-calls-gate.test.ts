@@ -8,7 +8,7 @@ import {
   ISSUE_TRACKER_GUIDE,
 } from './tracker-calls';
 import type { DocFile } from './agents-shape';
-import { REPO_ROOT, runGate } from './run-gate';
+import { REPO_ROOT, runCommand } from '../run-command';
 
 const file = (filePath: string, content: string): DocFile => ({ path: filePath, content });
 
@@ -18,7 +18,7 @@ const scan = (...files: readonly DocFile[]): readonly string[] =>
   findTrackerCallProblems([guide, ...files]);
 
 const trackedTextFiles = (): readonly DocFile[] => {
-  const run = runGate('git', ['ls-files', '-z'], REPO_ROOT);
+  const run = runCommand('git', ['ls-files', '-z'], REPO_ROOT);
   expect(run.status, `git ls-files must succeed\n${run.stderr}`).toBe(0);
 
   return run.stdout

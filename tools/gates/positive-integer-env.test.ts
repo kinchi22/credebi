@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { positiveIntegerFromEnv } from './positive-integer-env';
+import { positiveIntegerFromEnv } from '../positive-integer-env';
 
 describe('a positive whole number read from the environment', () => {
   it('is undefined when the variable is unset or empty', () => {
