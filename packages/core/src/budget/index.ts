@@ -4,7 +4,7 @@ export {
   percentageOf,
   planAccounts,
   plannedTotals,
-  typedFrom,
+  amountTextsOf,
   type Budget,
   type BudgetAccountRow,
   type BudgetFigures,

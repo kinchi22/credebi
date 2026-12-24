@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { type AccountId, type AccountType, type BudgetPlanOutput, type Money, type SaveBudgetRequest } from '@repo/contracts';
 import {
   amountOfText,
+  amountTextsOf,
   planAccounts,
   plannedTotals,
-  typedFrom,
   type PlanAccountRow,
   type PlanRow,
   type PlannedTotals,
@@ -20,7 +20,7 @@ import { useId, useState, useTransition, type SyntheticEvent, type ReactNode } f
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
-import { AmountRow, PREVIOUS_AMOUNT, ROW_CLASSES, type AmountRowVariant } from './amount-row';
+import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { DANGER_TEXT } from './text-classes';
@@ -31,7 +31,8 @@ export type SaveBudgetAction = (request: SaveBudgetRequest) => Promise<BudgetSav
 
 const TABLE = `w-full border-collapse ${typeClasses['body-sm']}`;
 const AMOUNT_CELL = 'w-36 py-1 max-wide:w-28';
-const COLUMN = `text-right font-medium text-text-muted ${typeClasses['body-dense']}`;
+const COLUMN = `text-right font-normal text-text-muted ${typeClasses['body-dense']}`;
+const LAST_MONTH_CELL = `py-2 pr-3 text-right whitespace-nowrap text-text-muted ${typeClasses['figure-sm']}`;
 const SUMMARY = `sticky z-10 ${UNDER_TOP_BAR} ${PANEL}`;
 
 const NOT_SAVED = {
@@ -123,7 +124,7 @@ function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: 
       <th scope="row" className={classes.label}>
         {row.name}
       </th>
-      {withLastMonth ? <td className={PREVIOUS_AMOUNT}>{formatAmount(row.lastActual)}</td> : null}
+      {withLastMonth ? <td className={LAST_MONTH_CELL}>{formatAmount(row.lastActual)}</td> : null}
       <td className={AMOUNT_CELL}>
         <input
           type="text"
@@ -149,17 +150,16 @@ type PlanTableProps = {
   readonly accountType: AccountType;
   readonly totalLabel: string;
   readonly total: Money | undefined;
-  readonly lastTotal: Money | undefined;
+  readonly withLastMonth: boolean;
   readonly rows: readonly PlanRow[];
   readonly totals: PlannedTotals;
   readonly typed: Typed;
   readonly onType: (account: AccountId, text: string) => void;
 };
 
-function PlanTable({ accountType, totalLabel, total, lastTotal, rows, totals, typed, onType }: PlanTableProps): ReactNode {
+function PlanTable({ accountType, totalLabel, total, withLastMonth, rows, totals, typed, onType }: PlanTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
-  const withLastMonth = lastTotal !== undefined;
   return (
     <div className={PANEL}>
       <table className={TABLE}>
@@ -175,7 +175,7 @@ function PlanTable({ accountType, totalLabel, total, lastTotal, rows, totals, ty
                   <AmountRow
                     key={row.group}
                     label={<span className={GROUP_NAME}>{row.name}</span>}
-                    previous={withLastMonth ? row.lastActual : undefined}
+                    blankBeforeAmount={withLastMonth}
                     amount={totals.groups.get(row.group)}
                     variant={GROUP}
                   />,
@@ -186,7 +186,7 @@ function PlanTable({ accountType, totalLabel, total, lastTotal, rows, totals, ty
           )}
         </tbody>
         <tfoot>
-          <AmountRow label={totalLabel} previous={lastTotal} amount={total} variant={TOTAL} />
+          <AmountRow label={totalLabel} blankBeforeAmount={withLastMonth} amount={total} variant={TOTAL} />
         </tfoot>
       </table>
     </div>
@@ -202,7 +202,7 @@ export type BudgetPlanFormProps = {
 export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): ReactNode {
   const t = useTranslations('budget');
   const router = useRouter();
-  const [typed, setTyped] = useState<Typed>(() => typedFrom(plan, 'budget'));
+  const [typed, setTyped] = useState<Typed>(() => amountTextsOf(plan, 'budget'));
   const [failure, setFailure] = useState<'invalidAmount' | (typeof NOT_SAVED)[keyof typeof NOT_SAVED]>();
   const [pending, startTransition] = useTransition();
   const viewPath = pathWithQuery(BUDGET_PATH, { month });
@@ -216,7 +216,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
 
   const fill = (): void => {
     setFailure(undefined);
-    setTyped(typedFrom(plan, 'lastBudget'));
+    setTyped(amountTextsOf(plan, 'lastBudget'));
   };
 
   const submit = (event: SyntheticEvent): void => {
@@ -253,11 +253,11 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 {t(refusal)}
               </p>
             )}
-            {plan.lastMonth === null ? null : (
+            {plan.hasLastMonth ? (
               <button type="button" disabled={pending} onClick={fill} className={BUTTON}>
                 {t('fill')}
               </button>
-            )}
+            ) : null}
             <Link href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
               {t('cancel')}
             </Link>
@@ -270,7 +270,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
             accountType={EXPENSE}
             totalLabel={t('totalExpense')}
             total={totals.expense}
-            lastTotal={plan.lastMonth?.expense}
+            withLastMonth={plan.hasLastMonth}
             rows={plan.expense}
             totals={totals}
             typed={typed}
@@ -280,7 +280,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
             accountType={REVENUE}
             totalLabel={t('totalRevenue')}
             total={totals.revenue}
-            lastTotal={plan.lastMonth?.revenue}
+            withLastMonth={plan.hasLastMonth}
             rows={plan.revenue}
             totals={totals}
             typed={typed}

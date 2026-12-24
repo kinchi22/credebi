@@ -64,7 +64,6 @@ export type PlanGroupRow = {
   readonly kind: 'group';
   readonly group: AccountGroupId;
   readonly name: string;
-  readonly lastActual: Money;
   readonly accounts: readonly PlanAccountRow[];
 };
 
@@ -73,8 +72,10 @@ export type PlanRow = PlanAccountRow | PlanGroupRow;
 export type BudgetPlan = {
   readonly revenue: readonly PlanRow[];
   readonly expense: readonly PlanRow[];
-  readonly lastMonth: { readonly revenue: Money; readonly expense: Money } | null;
+  readonly hasLastMonth: boolean;
 };
+
+export type PlanSections = Pick<BudgetPlan, 'revenue' | 'expense'>;
 
 export type LastMonth = {
   readonly range: DayRange;
@@ -182,12 +183,14 @@ export function differenceOf({ budget, actual }: BudgetFigures): Result<Money, D
   return signed.ok ? money(Math.abs(signed.value)) : signed;
 }
 
+function accountsIn<Row extends { readonly kind: 'account' }>(
+  rows: readonly (Row | { readonly kind: 'group'; readonly accounts: readonly Row[] })[],
+): readonly Row[] {
+  return rows.flatMap((row) => (row.kind === 'account' ? [row] : row.accounts));
+}
+
 function actualsOf({ revenue, expense }: IncomeStatement): ReadonlyMap<AccountId, Money> {
-  return new Map(
-    [...revenue.rows, ...expense.rows]
-      .flatMap((row) => (row.kind === 'account' ? [row] : row.accounts))
-      .map(({ account, total }) => [account, total]),
-  );
+  return new Map(accountsIn([...revenue.rows, ...expense.rows]).map(({ account, total }) => [account, total]));
 }
 
 export function budgetPlan(
@@ -195,7 +198,7 @@ export function budgetPlan(
   month: DayRange,
   budgets: readonly Budget[],
   last: LastMonth | null,
-): Result<BudgetPlan, DomainError> {
+): BudgetPlan {
   const nodes = chartInOrder(chart);
   const inForce = budgetsInForce(chart, month, budgets);
   const lastInForce =
@@ -212,57 +215,23 @@ export function budgetPlan(
         lastBudget: lastInForce.get(id) ?? MONEY_ZERO,
         lastActual: actuals.get(id) ?? MONEY_ZERO,
       }));
-  const sectionOf = (
-    accountType: Account['accountType'],
-  ): Result<{ readonly rows: readonly PlanRow[]; readonly lastActual: Money }, DomainError> => {
-    const rows: PlanRow[] = [];
-    for (const node of nodes) {
+  const rowsOf = (accountType: Account['accountType']): PlanRow[] =>
+    nodes.flatMap((node): PlanRow[] => {
       if (node.kind === 'account') {
-        rows.push(...offered(accountType, [node.account]));
-        continue;
+        return offered(accountType, [node.account]);
       }
       const accounts = offered(accountType, node.accounts);
-      if (accounts.length === 0) {
-        continue;
-      }
-      const subtotal = sumMoney(accounts.map(({ lastActual }) => lastActual));
-      if (!subtotal.ok) {
-        return subtotal;
-      }
-      rows.push({ kind: 'group', group: node.group.id, name: node.group.name, lastActual: subtotal.value, accounts });
-    }
-    const total = sumMoney(rows.map(({ lastActual }) => lastActual));
-    return total.ok ? ok({ rows, lastActual: total.value }) : total;
-  };
-  const revenue = sectionOf('revenue');
-  if (!revenue.ok) {
-    return revenue;
-  }
-  const expense = sectionOf('expense');
-  if (!expense.ok) {
-    return expense;
-  }
-  return ok({
-    revenue: revenue.value.rows,
-    expense: expense.value.rows,
-    lastMonth: last === null ? null : { revenue: revenue.value.lastActual, expense: expense.value.lastActual },
-  });
+      return accounts.length === 0 ? [] : [{ kind: 'group', group: node.group.id, name: node.group.name, accounts }];
+    });
+  return { revenue: rowsOf('revenue'), expense: rowsOf('expense'), hasLastMonth: last !== null };
 }
 
-const accountRowsOf = (rows: readonly PlanRow[]): readonly PlanAccountRow[] =>
-  rows.flatMap((row) => (row.kind === 'account' ? [row] : row.accounts));
-
-export function planAccounts({ revenue, expense }: Pick<BudgetPlan, 'revenue' | 'expense'>): readonly PlanAccountRow[] {
-  return [...accountRowsOf(expense), ...accountRowsOf(revenue)];
+export function planAccounts({ revenue, expense }: PlanSections): readonly PlanAccountRow[] {
+  return accountsIn([...expense, ...revenue]);
 }
 
-export function typedFrom(
-  plan: Pick<BudgetPlan, 'revenue' | 'expense'>,
-  figure: 'budget' | 'lastBudget',
-): ReadonlyMap<AccountId, string> {
-  return new Map(
-    planAccounts(plan).map((row) => [row.account, row[figure] === 0 ? '' : String(row[figure])]),
-  );
+export function amountTextsOf(plan: PlanSections, figure: 'budget' | 'lastBudget'): ReadonlyMap<AccountId, string> {
+  return new Map(planAccounts(plan).map((row) => [row.account, row[figure] === 0 ? '' : String(row[figure])]));
 }
 
 export function amountOfText(text: string): Result<Money, DomainError> {
@@ -283,7 +252,7 @@ function summed(amounts: readonly Result<Money, DomainError>[]): Result<Money, D
 
 const shownTotal = (total: Result<Money, DomainError>): Money | undefined => (total.ok ? total.value : undefined);
 
-export function plannedTotals(plan: Pick<BudgetPlan, 'revenue' | 'expense'>, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
+export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
   const groups = new Map<AccountGroupId, Money | undefined>();
   const amountOf = ({ account }: PlanAccountRow): Result<Money, DomainError> => {
     const text = typed.get(account) ?? '';

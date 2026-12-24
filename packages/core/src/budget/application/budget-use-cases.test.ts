@@ -92,7 +92,7 @@ describe('the Budget use cases', () => {
     await save(ada, { month: '2026-06', amounts: foodBudget(100) });
 
     expect(await plan(ada, '2026-07')).toMatchObject({
-      value: { lastMonth: { expense: 120 }, expense: [{ budget: 0, lastBudget: 100, lastActual: 120 }] },
+      value: { hasLastMonth: true, expense: [{ budget: 0, lastBudget: 100, lastActual: 120 }] },
     });
     expect(await plan({ userId: GRACE }, '2026-07')).toMatchObject({
       value: { expense: [{ lastBudget: 0, lastActual: 0 }] },
@@ -103,8 +103,8 @@ describe('the Budget use cases', () => {
     const { dependencies, plan } = await books();
     await dependencies.accounts.updateAccount(ADA, { ...FOOD, activeFrom: '0001-01-01' });
 
-    expect(await plan(ada, '0001-01')).toMatchObject({ value: { lastMonth: null } });
-    expect(await plan(ada, '0001-02')).toMatchObject({ value: { lastMonth: { revenue: 0, expense: 0 } } });
+    expect(await plan(ada, '0001-01')).toMatchObject({ value: { hasLastMonth: false } });
+    expect(await plan(ada, '0001-02')).toMatchObject({ value: { hasLastMonth: true } });
   });
 
   it('passes on the failure of reading either month, or the actuals of the month before', async () => {

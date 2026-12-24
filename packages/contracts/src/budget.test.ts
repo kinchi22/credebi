@@ -69,13 +69,13 @@ describe('toBudgetPlan', () => {
     lastBudget: money(7),
     lastActual: money(-2),
   };
-  const grouped = { kind: 'group' as const, group, name: 'Living', lastActual: money(-2), accounts: [row] };
+  const grouped = { kind: 'group' as const, group, name: 'Living', accounts: [row] };
 
   it.each([
-    ['last month', { revenue: money(1), expense: money(-2) }],
-    ['the first month of the calendar', null],
-  ])('carries each Account figure, under its group, for %s', (_case, lastMonth) => {
-    const plan = { revenue: [row], expense: [grouped], lastMonth };
+    ['a month with a last month', true],
+    ['the first month of the calendar', false],
+  ])('carries each Account figure, under its group, for %s', (_case, hasLastMonth) => {
+    const plan = { revenue: [row], expense: [grouped], hasLastMonth };
 
     expect(toBudgetPlan(plan)).toEqual(plan);
   });

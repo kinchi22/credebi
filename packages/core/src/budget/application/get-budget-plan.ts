@@ -65,6 +65,6 @@ export function createGetBudgetPlan({ entries, accounts, budgets }: GetBudgetPla
     }
 
     const last = await lastMonthOf(userId.value, chart.value, month);
-    return last.ok ? budgetPlan(chart.value, range.value, planned.value, last.value) : last;
+    return last.ok ? ok(budgetPlan(chart.value, range.value, planned.value, last.value)) : last;
   };
 }

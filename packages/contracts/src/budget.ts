@@ -59,7 +59,6 @@ const planGroupSchema = z.object({
   kind: z.literal('group'),
   group: accountGroupIdSchema,
   name: z.string(),
-  lastActual: moneySchema,
   accounts: z.array(planAccountSchema),
 });
 
@@ -68,7 +67,7 @@ const planRowsSchema = z.array(z.discriminatedUnion('kind', [planAccountSchema, 
 export const budgetPlanSchema = z.object({
   revenue: planRowsSchema,
   expense: planRowsSchema,
-  lastMonth: z.object({ revenue: moneySchema, expense: moneySchema }).nullable(),
+  hasLastMonth: z.boolean(),
 });
 
 export type BudgetPlanOutput = z.infer<typeof budgetPlanSchema>;
@@ -106,7 +105,6 @@ type BuiltPlanRows = readonly (
       readonly kind: 'group';
       readonly group: AccountGroupId;
       readonly name: string;
-      readonly lastActual: Money;
       readonly accounts: readonly BuiltAccount<PlanFigures>[];
     }
 )[];
@@ -122,7 +120,7 @@ export function toBudgetReport(report: {
 export function toBudgetPlan(plan: {
   readonly revenue: BuiltPlanRows;
   readonly expense: BuiltPlanRows;
-  readonly lastMonth: { readonly revenue: Money; readonly expense: Money } | null;
+  readonly hasLastMonth: boolean;
 }): BudgetPlanOutput {
   return budgetPlanSchema.parse(plan);
 }
