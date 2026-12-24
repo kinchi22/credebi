@@ -6,7 +6,7 @@ import { type ReactNode } from 'react';
 import { BudgetColdVisit } from '../../../../components/budget-cold-visit';
 import { BudgetForm } from '../../../../components/budget-form';
 import { BudgetSection } from '../../../../components/budget-section';
-import { BudgetSkeleton, PLAN_BUTTONS } from '../../../../components/budget-skeleton';
+import { BudgetSkeleton, REPORT_VIEW } from '../../../../components/budget-skeleton';
 import { LoadingSection } from '../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../components/text-classes';
 import { monthOfQuery } from '../../../../server/budget';
@@ -54,7 +54,7 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps): Pro
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('budgetPage.title')}
-        skeleton={<BudgetSkeleton title={t('budgetPage.title')} buttons={PLAN_BUTTONS} />}
+        skeleton={<BudgetSkeleton title={t('budgetPage.title')} view={REPORT_VIEW} />}
       >
         <BudgetSection query={query} keep={keepCollapsed} />
       </LoadingSection>

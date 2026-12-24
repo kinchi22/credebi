@@ -7,7 +7,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { barOf, drawsBar, scaleOf, type BarScale } from './budget-bar';
-import { PAST_FILL, PAST_TEXT } from './budget-bar-classes';
+import { BAR_FILL, PAST_TEXT } from './budget-bar-classes';
 import { OnBar, PhoneBar, WideBar } from './budget-bar-view';
 import { BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { NO_AMOUNT } from './amount-row';
@@ -66,7 +66,7 @@ export function FigureCells({ figures, bars: { kind, scale }, subtotal = false }
         {amountText(differenceOf(figures))}
       </td>
       <td className={`${PERCENTAGE_CELL} ${weight}`}>
-        {past ? <span className={`${PAST_PERCENTAGE} ${PAST_FILL[kind]}`}>{percentageText(figures)}</span> : percentageText(figures)}
+        {past ? <span className={`${PAST_PERCENTAGE} ${BAR_FILL[kind].within}`}>{percentageText(figures)}</span> : percentageText(figures)}
       </td>
     </>
   );

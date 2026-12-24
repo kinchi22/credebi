@@ -13,9 +13,3 @@ export const PAST_TEXT: Readonly<Record<BarKind, string>> = {
   expense: 'text-bar-expense',
   net: 'text-bar-net',
 };
-
-export const PAST_FILL: Readonly<Record<BarKind, string>> = {
-  revenue: 'bg-bar-revenue',
-  expense: 'bg-bar-expense',
-  net: 'bg-bar-net',
-};

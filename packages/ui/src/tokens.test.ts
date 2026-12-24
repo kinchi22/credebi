@@ -256,6 +256,11 @@ const TEXT_COLORS = [
 const difference = (one: keyof typeof palette, other: keyof typeof palette): number =>
   colorDifference(palette[one], palette[other]);
 
+const PAST_BUDGET_TEXT_COLORS = [
+  ['magenta', 'expense'],
+  ['lime-deep', 'revenue'],
+] as const;
+
 describe('the Account type colours', () => {
   it('gives each Account type a colour and the tint it fills a Band with', () => {
     expect(typeHues).toEqual({
@@ -293,11 +298,23 @@ describe('the Account type colours', () => {
   });
 
   it.each(Object.entries(typeHues))(
-    'keeps the %s colour apart from every text colour, so it never reads as text, a Side, a warning or a danger',
+    'keeps the %s colour apart from every text colour but a past Budget figure\'s, so it never reads as a Side, a warning or a danger',
     (_type, { color }) => {
       for (const text of TEXT_COLORS) {
         expect(difference(color, text), `${color} from ${text}`).toBeGreaterThanOrEqual(DIFFERENCE_MINIMUM);
       }
+    },
+  );
+
+  it.each(PAST_BUDGET_TEXT_COLORS)(
+    'writes a past Budget figure in %s, apart from every type colour but that of the %s',
+    (text, own) => {
+      for (const [type, { color }] of Object.entries(typeHues)) {
+        if (type !== own) {
+          expect(difference(color, text), `${color} from ${text}`).toBeGreaterThanOrEqual(DIFFERENCE_MINIMUM);
+        }
+      }
+      expect(difference(typeHues[own].color, text)).toBeLessThan(DIFFERENCE_MINIMUM);
     },
   );
 

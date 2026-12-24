@@ -277,7 +277,7 @@ a palette colour.
 | `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker, a Net income bar's track |
 | `mint-wash`   | `#E6F9F4` | a selected Entry                           |
 | `mint-wash-hover` | `#E0F8F1` | a selected Entry under the pointer     |
-| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar |
+| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar and its row's figures past a Budget |
 | `mint-deeper` | `#09644D` | link hover                                 |
 | `ink`         | `#0B2B2A` | text, the Sidebar, the Budget mark on a bar |
 | `ink-raised`  | `#133F3C` | a raised dark surface, the active Sidebar item |
@@ -308,10 +308,10 @@ a palette colour.
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
 | `lime`        | `#5E8A12` | the revenue icon                           |
 | `lime-pale`   | `#E5ECD9` | the Revenue Band, a revenue bar's track    |
-| `magenta`     | `#B03C78` | the expense icon, an expense bar           |
+| `magenta`     | `#B03C78` | the expense icon, an expense bar and its row's figures past a Budget |
 | `magenta-pale` | `#F2E0E9` | the Expenses Band, an expense bar's track |
 | `magenta-deep` | `#6E1746` | the part of an expense bar past its Budget |
-| `lime-deep`   | `#557D10` | a revenue bar                              |
+| `lime-deep`   | `#557D10` | a revenue bar and its row's figures past a Budget |
 | `lime-deeper` | `#36520A` | the part of a revenue bar past its Budget  |
 | `mint-deepest` | `#053F30` | the part of a Net income bar past its Budget |
 
@@ -393,14 +393,18 @@ type": the asset `brown`, the liability `violet`, the equity `teal`, the revenue
 `lime`, a yellow-green, and the expense `magenta`. Each tint is its colour mixed
 16% into `white`. A type colour is an icon's stroke, and also a chart line's stroke and its
 swatch, and a tint is a fill; a type colour is text in one place alone. A Budget
-bar is the one other fill: an expense bar takes `magenta`, a revenue bar
-`lime-deep`, since white figures on `lime` reach only 4.1:1. The one place is a
-Budget row past its Budget, whose difference is written in its bar's colour,
-`magenta`, `lime-deep` or `mint-deep`, and whose percentage stands in `surface`
-on a fill of it. None is green or red, so no type reads as gain or loss,
-and each stays at least ΔE76 20 from every text colour -- `ink`, `slate`,
-`mint-deep`, `mint-deeper`, `rust`, `ochre`, `cobalt` and `gold` -- and from
-each other, so a type never reads as a Side, a warning or a danger. The closest
+bar takes a fill too: an expense bar `magenta`, a revenue bar `lime-deep`,
+since white figures on `lime` reach only 4.1:1. The one place is a Budget row
+past its Budget, whose difference is written in its bar's colour, `magenta`,
+`lime-deep` or `mint-deep`, and whose percentage stands in `surface` on a fill
+of it; there the colour still says which bar the figure belongs to. No type
+colour is green or red, so no type reads as gain or loss. Each stays at least
+ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
+`rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
+reads as a Side, a warning or a danger. The past-Budget figures are the one
+exception: there `magenta`, the expense's own colour, and `lime-deep`, ΔE76 6.5
+from the revenue's `lime`, are text, each still at least ΔE76 20 from every
+other type colour. The closest
 are `teal` to `slate` (22.7) and `violet` to `cobalt` (28.0). Orange for the
 expense was rejected: no orange is both ΔE76 20 from `rust` and `ochre` and
 3:1 on its tint. Blue for the asset was rejected as too close to `debit`.
@@ -462,7 +466,9 @@ selected Entry.
 
 The tokens module also holds every type colour ΔE76 20 from every text colour
 and from each other, and every tint as its colour mixed 16% into `white`; a unit
-test checks both.
+test checks both. A past-Budget figure's `magenta` and `lime-deep` are left out
+of those text colours, and the test holds each ΔE76 20 from every type colour
+but its own.
 
 A new text colour or ground is added to these pairs in the same change.
 
@@ -478,7 +484,9 @@ monospaced. A figure that must stand out, such as an Entry's total, a
 Difference that is not zero or an Account group's subtotal on the reports, the
 Budget page and the Budget plan, is IBM Plex Mono Medium, weight 500
 (`font-medium`), never bold. The difference and percentage of a Budget row past
-its Budget alone are semibold, `font-semibold`. Nothing is set below 11.5px.
+its Budget alone are semibold, `font-semibold`; the mono face is served at 400
+and 500 only, so the browser synthesizes that weight. Nothing is set below
+11.5px.
 
 | Step         | Face                   | Size / line height | Letter spacing | Also             |
 | ------------ | ---------------------- | ------------------ | -------------- | ---------------- |
