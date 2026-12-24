@@ -423,6 +423,7 @@ export const ko = {
     confirm: '삭제',
     pending: '삭제 중...',
     cancel: '취소',
+    budgets: '이 계정의 예산도 함께 삭제됩니다.',
     refusals: deleteRefusals(
       'account',
       '등록된 거래에서 이 계정을 사용하고 있어 삭제하지 못했습니다. 더 사용하지 않으려면 대신 사용 종료일을 정하세요.',

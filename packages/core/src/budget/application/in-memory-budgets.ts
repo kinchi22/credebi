@@ -12,5 +12,17 @@ export function inMemoryBudgets(): BudgetRepository {
       stored.set(keyOf(userId, month), budgets);
       return Promise.resolve(ok(undefined));
     },
+    clearAccount: (userId, account) => {
+      for (const [key, held] of stored) {
+        const [owner] = JSON.parse(key) as readonly [UserId, string];
+        if (owner === userId) {
+          stored.set(
+            key,
+            held.filter((budget) => budget.account !== account),
+          );
+        }
+      }
+      return Promise.resolve(ok(undefined));
+    },
   };
 }

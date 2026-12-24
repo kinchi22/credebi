@@ -6,6 +6,7 @@ import { useId, useTransition, type ReactNode, type TransitionStartFunction } fr
 import { ConfirmationPanel } from './confirmation-panel';
 import { type ModalDialog } from './use-modal-dialog';
 import { PendingDialog } from './pending-dialog';
+import { MUTED_TEXT } from './text-classes';
 
 export type ChartDeletionOutcome =
   | { readonly outcome: 'deleted' }
@@ -80,6 +81,7 @@ function DeletePanel({
       startTransition={startTransition}
     >
       <p className="font-semibold wrap-anywhere">{target.name}</p>
+      {target.kind === 'account' ? <p className={MUTED_TEXT}>{t('deleteAccountDialog.budgets')}</p> : null}
     </ConfirmationPanel>
   );
 }
