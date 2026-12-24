@@ -6,7 +6,7 @@ import { type ReactNode } from 'react';
 import { BudgetColdVisit } from '../../../../components/budget-cold-visit';
 import { BudgetForm } from '../../../../components/budget-form';
 import { BudgetSection } from '../../../../components/budget-section';
-import { BudgetSkeleton } from '../../../../components/budget-skeleton';
+import { BudgetSkeleton, PLAN_BUTTONS } from '../../../../components/budget-skeleton';
 import { LoadingSection } from '../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../components/text-classes';
 import { monthOfQuery } from '../../../../server/budget';
@@ -18,7 +18,6 @@ import { showDefaultMonth } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-const PLAN_BUTTON = 'plan';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -56,7 +55,7 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps): Pro
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('budgetPage.title')}
-        skeleton={<BudgetSkeleton title={t('budgetPage.title')} buttons={PLAN_BUTTON} />}
+        skeleton={<BudgetSkeleton title={t('budgetPage.title')} buttons={PLAN_BUTTONS} />}
       >
         <BudgetSection query={query} keep={keepCollapsed} />
       </LoadingSection>

@@ -221,8 +221,8 @@ colour pair falls below its contrast minimum. A value changes in the tokens
 module, the stylesheet and here, in one pull request.
 
 Motion is not among those values, and the tokens module holds none of it. Each
-motion's timing lives in the code that runs it: the Top bar's in Tailwind's
-duration and easing utilities, the Line chart's dot pop's in the stylesheet's
+motion's timing lives in the code that runs it: the Top bar's, which the Budget
+plan's summary shares, in Tailwind's duration and easing utilities, the Line chart's dot pop's in the stylesheet's
 rule for it, the Loading indicator's delay in the stylesheet, its turn and the pending submit button's in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
@@ -1792,7 +1792,8 @@ and then three panels in one column, 16px apart: `Summary` (`Total revenue`,
 with their type's Band. No section has a total row. Each row holds a name and
 four figures in `figure-sm`, never wrapped, under the column headings `Budget`,
 `Actual`, `Difference` and `Percentage` in `text-muted`. The difference has no
-sign, and the percentage is whole, an em dash while the Budget is 0 or less. An
+sign, and the percentage is whole, an em dash while the Budget is 0 or less, or
+when the percentage is too large to be held exactly. An
 Account's name is a link to its Entry search for the month, and an Account
 group's name is the Income statement's collapsing button. Below `wide` a row is
 two lines: the name, then the four figures in equal columns, so it stays within
@@ -1800,7 +1801,8 @@ the screen at 390px.
 
 The plan, at an address of its own, has `Cancel` and `Save` at the right above
 its `Summary`, which stays at the top of the viewport while the page scrolls,
-below the Top bar while that is shown. `Expenses` and `Revenue` follow, every
+below the Top bar while that is shown, and slides with the bar as it hides and
+shows. `Expenses` and `Revenue` follow, every
 Account group open, each row a name and an amount field, right-aligned in
 `figure`, empty for 0 with 0 as its placeholder. An Account group's row holds
 its subtotal, each section ends in a total row, and all of them and the summary
@@ -2087,10 +2089,12 @@ distance threshold, and a scroll position outside the page's range, as the
 iOS overscroll bounce reports, changes nothing. Focus reaching `Menu`, or
 anything else in the Top bar, shows it at once. It hides and shows by sliding
 vertically past the top edge over 200ms, ease-out, both ways, without a fade,
-and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
+and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
+summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the Entry expansion in the Entries list, the Landing page's opening
 Entry, the Line chart's dot pop, the Loading indicator's turn and the pending submit button's turn are the design's only motion. The Entry
-expansion and the opening Entry share the Entry expansion's timing; the Top
+expansion and the opening Entry share the Entry expansion's timing, and the
+plan's summary shares the Top bar's; the Top
 bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.

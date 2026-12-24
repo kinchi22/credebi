@@ -159,7 +159,8 @@ describe('the Budget use cases', () => {
     const callsFor = async (accounts: number): Promise<readonly string[]> => {
       const { dependencies } = await books();
       for (let n = 0; n < accounts; n += 1) {
-        await dependencies.accounts.addAccount(ADA, { ...FOOD, id: `01920000-0000-7000-8000-${String(n).padStart(12, '1')}` as AccountId });
+        const added = await dependencies.accounts.addAccount(ADA, { ...FOOD, name: `Food ${String(n)}`, id: `01920000-0000-7000-8000-${String(100_000_000_000 + n)}` as AccountId });
+        expect(added.ok).toBe(true);
       }
       const calls: string[] = [];
       const counted = <Repository extends object>(repository: Repository): Repository =>

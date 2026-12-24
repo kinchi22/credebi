@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { type ReactNode } from 'react';
 import { BudgetPlanSection } from '../../../../../components/budget-plan-section';
-import { BudgetSkeleton } from '../../../../../components/budget-skeleton';
+import { BudgetSkeleton, SAVE_BUTTONS } from '../../../../../components/budget-skeleton';
 import { LoadingSection } from '../../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
@@ -14,7 +14,6 @@ import { saveBudget } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-const SAVE_BUTTONS = 'save';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();

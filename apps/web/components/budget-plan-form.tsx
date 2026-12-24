@@ -27,6 +27,7 @@ const SUMMARY = `sticky z-10 ${UNDER_TOP_BAR} ${PANEL}`;
 
 const EXPENSE: AccountType = 'expense';
 const REVENUE: AccountType = 'revenue';
+const GROUP_NAME = 'block py-2';
 const GROUP: AmountRowVariant = 'group';
 const TOTAL: AmountRowVariant = 'total';
 
@@ -144,7 +145,7 @@ function PlanTable({ accountType, totalLabel, total, rows, totals, typed, onType
             row.kind === 'account'
               ? [<AmountFieldRow key={row.account} row={row} typed={typed} onType={onType} />]
               : [
-                  <AmountRow key={row.group} label={row.name} amount={totals.groups.get(row.group)} variant={GROUP} />,
+                  <AmountRow key={row.group} label={<span className={GROUP_NAME}>{row.name}</span>} amount={totals.groups.get(row.group)} variant={GROUP} />,
                   ...row.accounts.map((account) => (
                     <AmountFieldRow key={account.account} row={account} typed={typed} onType={onType} grouped />
                   )),
@@ -177,7 +178,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
         ]),
       ),
   );
-  const [failure, setFailure] = useState<'invalidAmount' | 'notSaved'>();
+  const [failure, setFailure] = useState<'invalidAmount' | 'notSaved' | 'saveRefused'>();
   const [pending, startTransition] = useTransition();
   const viewPath = pathWithQuery(BUDGET_PATH, { month });
   const totals = plannedTotals(plan, typed);
@@ -202,12 +203,12 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
     startTransition(async () => {
       const outcome = await save({ month, amounts }).then(
         (saved) => saved.outcome,
-        (): BudgetSave['outcome'] => 'rejected',
+        () => undefined,
       );
       if (outcome === 'saved') {
         router.push(viewPath);
       } else {
-        setFailure('notSaved');
+        setFailure(outcome === undefined ? 'notSaved' : 'saveRefused');
       }
     });
   };

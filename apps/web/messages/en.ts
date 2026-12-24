@@ -469,6 +469,7 @@ export const en = {
     amountOf: 'Budget for {account}',
     invalidAmount: 'Enter a whole number of 0 or more.',
     notSaved: 'Your budget was not saved. Try again.',
+    saveRefused: 'Your budget was refused, so it was not saved. Reload the page to plan with the current Accounts.',
     saving: 'Saving...',
     tooLarge: 'Total revenue or total expenses is larger than an amount can be. Lower the amounts to save.',
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',

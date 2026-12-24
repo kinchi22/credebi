@@ -2,6 +2,9 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { SkeletonBlock, SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 
+export const PLAN_BUTTONS = 'plan';
+export const SAVE_BUTTONS = 'save';
+
 const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
 
 export type BudgetSkeletonProps = {

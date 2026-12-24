@@ -7,7 +7,7 @@ import { shareOfTotal } from '@repo/core/entries';
 import { formatShare } from './share';
 import { ACCOUNT_LINK } from './text-classes';
 
-const NO_AMOUNT = '\u2014';
+export const NO_AMOUNT = '\u2014';
 const ROW = 'border-b border-border last:border-b-0';
 const LABEL = 'pr-3 text-left wrap-anywhere';
 const LABEL_PADDING = 'py-2';

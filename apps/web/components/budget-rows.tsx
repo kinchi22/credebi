@@ -6,6 +6,7 @@ import { differenceOf, percentageOf, type BudgetFigures } from '@repo/core/budge
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { formatAmount } from './amount';
+import { NO_AMOUNT } from './amount-row';
 import { GroupToggle, useGroupExpansion, type KeepCollapsed } from './statement-group';
 import { ACCOUNT_LINK } from './text-classes';
 
@@ -13,15 +14,14 @@ export const BUDGET_ROW = 'border-b border-border last:border-b-0 max-wide:grid 
 export const BUDGET_NAME = 'py-2 pr-2 text-left wrap-anywhere max-wide:col-span-4 max-wide:pb-0';
 export const BUDGET_FIGURE = `py-2 pl-2 text-right align-middle whitespace-nowrap ${typeClasses['figure-sm']}`;
 
-const NO_FIGURE = '\u2014';
 
 const percentageText = (figures: BudgetFigures): string => {
   const percentage = percentageOf(figures);
-  return percentage === null ? NO_FIGURE : `${String(percentage)}%`;
+  return percentage === null ? NO_AMOUNT : `${String(percentage)}%`;
 };
 
 const amountText = (amount: { readonly ok: true; readonly value: Money } | { readonly ok: false }): string =>
-  amount.ok ? formatAmount(amount.value) : NO_FIGURE;
+  amount.ok ? formatAmount(amount.value) : NO_AMOUNT;
 
 export function FigureCells({ figures }: { readonly figures: BudgetFigures }): ReactNode {
   return (
