@@ -64,6 +64,7 @@ the test-collection gate excludes this directory too.
 | `violations/.../domain/cycle-a.ts` + `cycle-b`   | `no-circular`                 |
 | `violations/e2e/cycle-a.ts` + `cycle-b`          | `no-circular` (the `e2e` root is cruised) |
 | `violations/tools/cycle-a.ts` + `cycle-b`        | `no-circular` (the `tools` root is cruised) |
+| `violations/tools/imports-directory-module.ts`   | `tool-directories-are-private` |
 | `violations/.../domain/orphan.ts`                | `no-orphans`                  |
 | `violations/.../domain/imports-adapters.ts`      | `domain-is-pure`              |
 | `violations/.../application/uses-adapter.ts`     | `application-not-to-adapters` |
@@ -171,4 +172,5 @@ reason: the real schema already binds those names.
 Not violations. They exist so a fixture has something local to import instead of
 reaching across a boundary and breaking an unrelated rule:
 `domain/amount.ts`, `adapters/repository.ts`, `apps/web/server/handler.ts`,
-`packages/db/src/index.ts`.
+`packages/db/src/index.ts`, `packages/seeder/src/index.ts`,
+`tools/extensionless-sibling.ts`, `tools/private/hidden.ts`.

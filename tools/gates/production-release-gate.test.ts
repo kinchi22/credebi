@@ -29,7 +29,7 @@ import {
   selectSupersededCommit,
   type VerifiedDeployment,
 } from '../production-release';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const SUCCESSFUL_PREREQUISITES = [
   { name: 'Gates', outcome: 'success' },

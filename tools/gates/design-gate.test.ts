@@ -3,7 +3,7 @@ import path from 'node:path';
 import { palette, radii, semanticColors, type TypeStep, typeScale } from '@repo/ui/tokens';
 import { describe, expect, it } from 'vitest';
 import { type DesignTokens, readDesignTokens } from './design-shape';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const typographyOf = (step: TypeStep): Record<string, string> => ({
   fontFamily: step.fontFamily,

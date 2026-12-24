@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const read = (...segments: readonly string[]): string =>
   readFileSync(path.join(REPO_ROOT, ...segments), 'utf8');

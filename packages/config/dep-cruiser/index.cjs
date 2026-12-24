@@ -106,6 +106,14 @@ module.exports = {
       to: { path: SEEDER },
     },
     {
+      name: 'tool-directories-are-private',
+      severity: 'error',
+      comment:
+        'A module in a directory under tools/ belongs to that directory. Once anything outside needs it, it moves directly under tools/.',
+      from: { path: '^(tools/[^/]+|[^/]+)' },
+      to: { path: '^tools/[^/]+/', pathNot: '^$1/' },
+    },
+    {
       name: 'not-to-unresolvable',
       severity: 'error',
       comment: 'An import that does not resolve is a broken gate waiting to happen.',

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findIsolationProblems, isIntegration, SPEC_ROOT } from '../check-pr-isolation';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const onFeatureBranch = (...files: readonly string[]): readonly string[] =>
   findIsolationProblems({ head: 'add-ledger-entry', base: 'milestone/ledger', files });

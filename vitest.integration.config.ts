@@ -9,7 +9,7 @@ const shared = {
 
 export default defineConfig({
   test: {
-    globalSetup: ['tools/integration/postgres-container.ts'],
+    globalSetup: ['tools/postgres-container.ts'],
     passWithNoTests: false,
     projects: [
       {

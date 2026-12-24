@@ -4,7 +4,7 @@ import path from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { takeRecord, type Query } from './books-records.ts';
-import { DB_PACKAGE, IMAGE, migrateFolder, psql, queryOf } from './integration/postgres-container.ts';
+import { DB_PACKAGE, IMAGE, migrateFolder, psql, queryOf } from './postgres-container.ts';
 
 const ADA = '01920000-0000-7000-8000-0000000000a1';
 const CASH = '01920000-0000-7000-8000-00000000c001';

@@ -1,10 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
-export const VIOLATIONS_DIR = path.join(REPO_ROOT, 'fixtures', 'violations');
+export const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
-export type GateRun = {
+export type CommandRun = {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
@@ -16,12 +15,12 @@ export function bin(name: string): string {
 
 const text = (value: string | null): string => value ?? '';
 
-export function runGate(
+export function runCommand(
   command: string,
   args: readonly string[],
   cwd: string,
   env: NodeJS.ProcessEnv = process.env,
-): GateRun {
+): CommandRun {
   const result = spawnSync(command, [...args], {
     cwd,
     env,

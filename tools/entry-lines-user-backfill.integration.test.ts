@@ -8,7 +8,7 @@ import {
   IMAGE,
   migrateFolder,
   psql,
-} from './integration/postgres-container.ts';
+} from './postgres-container.ts';
 
 const DB_PACKAGE = path.resolve(import.meta.dirname, '..', 'packages', 'db');
 const CUTS = ['0015_entries_entered_at', '0016_cross_user_composite_foreign_keys'] as const;

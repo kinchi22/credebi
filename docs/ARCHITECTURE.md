@@ -89,7 +89,15 @@ packages/db       Drizzle schema and client.
 packages/ui       design system, domain-agnostic.
 packages/seeder   the development seeder: a command outside the runtime that nothing imports (ADR-0036).
 packages/config    eslint / ts / tailwind / dependency-cruiser presets.
+tools             repository commands, their shared modules and the gate tests.
 ```
+
+Code several tools share lives in a flat module directly under `tools/`, named
+for what it does. A module in a directory under `tools/` is imported only from
+inside that directory; once anything outside needs it, it moves directly under
+`tools/`. The `tool-directories-are-private` rule of `pnpm dep-cruise` enforces
+this, except for the configuration files at the repository root, which it does
+not cruise and review covers.
 
 `packages/core/src/money/` is a shared kernel rather than a product feature: it
 holds the vocabulary any feature that touches an amount depends on, so it has
@@ -203,9 +211,9 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `tools/test-upgrade.ts`      | Its pure decision module, `tools/upgrade-report.ts`: unit tests in `tools/gates/`, run by `verify:gates`. The command itself: `tools/test-upgrade.integration.test.ts`, which starts its own Postgres, so it runs under `pnpm test:integration` and is unmeasured. |
 | `tools/operational-events/send-samples.ts` | The manual command that sends a sample of every application-side Operational event to `#test` (`pnpm alerts:sample`), through the app's own delivery code. Its messages come from `sampleMessage`, unit tested in `packages/core`. The command itself has no test of its own: the Owner runs it once as UAT. |
 | `tools/db-constraints.ts` | Its pure comparison module, `tools/constraints-comparison.ts`: constraint sets in, problems out, unit tests in `tools/gates/`, run by `verify:gates`. The command itself has no test of its own: `Integration` runs it on the real migrations and `pnpm verify:gates:constraints` runs it on a migration that drops a foreign key. |
-| `tools/read-json-records.ts` | Code several tools share lives in a flat module directly under `tools/`, named for what it does, never in a `lib/`, `utils/`, `helpers/` or `common/` directory. This one is the plain-object guard for reading JSON: unit tests in `tools/gates/`, run by `verify:gates`. |
+| `tools/read-json-records.ts` | The plain-object guard for reading JSON: unit tests in `tools/gates/`, run by `verify:gates`. |
 | `tools/books-comparison.ts`, `tools/books-records.ts` | The comparison of a migration's rows before and after (ADR-0039). The decision, records and snapshots in, problems out: unit tests in `tools/gates/`, run by `verify:gates`. Taking a record: `tools/books-records.integration.test.ts`, against a real Postgres of its own, run by `pnpm test:integration` and unmeasured. |
-| `tools/entry-lines-user-backfill.integration.test.ts` | A migration's backfill: for each migration it cuts at, it migrates a Postgres of its own to that migration, inserts the rows, applies the rest and reads them back, through the helpers in `tools/integration/postgres-container.ts`. Run by `pnpm test:integration` and unmeasured. |
+| `tools/entry-lines-user-backfill.integration.test.ts` | A migration's backfill: for each migration it cuts at, it migrates a Postgres of its own to that migration, inserts the rows, applies the rest and reads them back, through the helpers in `tools/postgres-container.ts`. Run by `pnpm test:integration` and unmeasured. |
 | `apps/web/components`        | Its `.ts` modules: unit tests, measured, except hook shells (`use-*.ts`) and class-string modules (`*-classes.ts`). Those and its `.tsx` components: Playwright. |
 | `apps/web/server`            | Every `.ts` file under it that `stryker.config.ts` mutates: all of them except the composition root (`container.ts`, `context.ts`, `trpc.ts`, `root-router.ts`), `routers/**` and the request shells (`*-request.ts`). Unit tested and measured, so a new file is covered by existing. `container.ts` is unmeasured, but `container.test.ts` pins that it wraps the `Logger` for Operational events, with `server-only` and `next/server` mocked. |
 | the composition root, `routers/**`, `app/**` | Playwright, against a production build in CI (`E2E build`), on a Postgres service container migrated before the suite. The only unit test that imports them is a wiring test of the composition root that mocks `server-only` and a framework boundary and asserts the behaviour of the real wiring, never the mock (ADR-0003). |
@@ -379,10 +387,10 @@ same way.
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
   section that throws shows one shared message and `Try again`, which refreshes
   the route, in its own place; the rest of the page keeps working.
-- **What was shown stays.** The entry form, the Entries list, the search form on
-  Entry search with a query, the Entry search results and Entry search with no
-  query do not let a failed read reach the error boundary, which would unmount
-  what they show and whatever was typed there. `readSection`, in
+- **What was shown stays.** The entry form, the Entries list, the search form
+  on Entry search with a query, the Entry search results and Entry search with
+  no query do not let a failed read reach the error boundary, which would
+  unmount what they show and whatever was typed there. `readSection`, in
   `apps/web/server/section-read-request.ts`, throws Next's own redirects on,
   logs any other failure as `request.failed` and answers that the read was
   missed. That line matches the request-error hook's but for the `digest`, and
@@ -391,7 +399,11 @@ same way.
   rereads what it shows and the Frequent entries list says it may be out of
   date. The two forms show what they were last given, with nothing said. The
   Section error shows when nothing was given yet, on a first visit or a new
-  query, and when a render is missed while the Entries list shows no Entry.
+  query, and when a render is missed while the Entries list shows no Entry. On
+  Entry search with no query only the Settings, accounts and titles go through
+  `readSection`. The search is a Server Action: its failure is thrown, reaches
+  the request-error hook, and is handled in the browser without reaching the
+  error boundary.
 - **A report's failed read is a render.** A report asked for with a query, the
   Budget page's month and its plan included, reads through `readSection` too and answers a miss with the Section error as
   ordinary server output, so `Show` with the same query replaces it with
@@ -731,12 +743,16 @@ shard's run itself after 28 minutes,
 failing it and writing its tally and report, and its step has 30: a step that
 runs out fails, where a job that runs out is cancelled, which shows no red and
 sends no failure notification. A step killed at its limit writes no report, so
-Playwright's own limit ends first. A shard also stops once 10 of its tests have
-failed every attempt: a defect that breaks the suite widely then shows red in a
-few minutes, with its tally and report, instead of after the budget. A flaky test
-passes on a retry and does not count. Neither limit applies to the Feature-specs
-leg, which must run every spec to compare it, and a shard stops on no number of
-failures for the same reason; only its time limit applies. The legs come from the
+Playwright's own limit ends first. The server the specs start keeps an idle
+connection open for 2 minutes longer than that 28-minute limit, because
+Playwright reuses kept-alive connections across tests and a server closing one
+just as a request is sent fails that spec with a connection reset. A shard also
+stops once 10 of its tests have failed every attempt: a defect that breaks the
+suite widely then shows red in a few minutes, with its tally and report, instead
+of after the budget. A flaky test passes on a retry and does not count. Neither
+limit applies to the Feature-specs leg, which must run every spec to compare it,
+and a shard stops on no number of failures for the same reason; only its time
+limit applies. The legs come from the
 matrix rather than from jobs behind `if:`, because a skipped job still reports
 a success under its name.
 

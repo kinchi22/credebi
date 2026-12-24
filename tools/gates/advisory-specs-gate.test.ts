@@ -18,7 +18,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { classifySpecFiles, compareWithBase, compareWithBaseline } from '../run-advisory-specs';
 import { type LivenessReport, specsIn } from '../verify-e2e-liveness';
-import { REPO_ROOT } from './run-gate';
+import { REPO_ROOT } from '../run-command';
 
 const COMMAND = path.join(REPO_ROOT, 'tools', 'run-advisory-specs.ts');
 
