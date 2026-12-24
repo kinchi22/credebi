@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { type AccountGroupId, type AccountId } from './accounts';
 import { parseBudgetQuery, saveBudgetInputSchema, toBudgetPlan, toBudgetReport } from './budget';
+import { domainError } from './errors';
 import { type Money } from './money';
+import { err } from './result';
 
 const ACCOUNT = '01920000-0000-7000-8000-00000000c001';
 
@@ -17,7 +19,7 @@ describe('parseBudgetQuery', () => {
     ['a day', { month: '2026-06-01' }],
     ['two months', { month: ['2026-06', '2026-07'] }],
   ])('refuses a query with %s', (_case, query) => {
-    expect(parseBudgetQuery(query)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect(parseBudgetQuery(query)).toEqual(err(domainError('INVALID_INPUT', 'The month is malformed.')));
   });
 });
 
