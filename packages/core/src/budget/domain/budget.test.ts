@@ -249,7 +249,7 @@ describe('budgetPlan', () => {
 
   it.each([
     ['one Account group', LIVING],
-    ['a section', null],
+    ['the expense section', null],
   ])('fails when last month actuals of %s brought in add up past what an amount can hold', (_case, groupId) => {
     const retired = account(9, 'expense', 'Gifts', { groupId, position: 0, activeUntil: '2026-05-31' });
     const first = { ...FOOD, groupId, position: 1 };
@@ -259,6 +259,25 @@ describe('budgetPlan', () => {
     const statement = valueOf(incomeStatement(chart, MAY, sums));
 
     expect(budgetPlan(chart, JUNE, [], { range: MAY, budgets: [], statement })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    });
+  });
+});
+
+describe('budgetPlan last month revenue', () => {
+  it('fails when last month revenue brought in adds up past what an amount can hold', () => {
+    const range = { from: '2026-05-01', to: '2026-05-31' };
+    const huge = Number.MAX_SAFE_INTEGER;
+    const retired = account(9, 'revenue', 'Gifts', { position: 0, activeUntil: '2026-05-31' });
+    const first = { ...SALARY, position: 1 };
+    const second = account(8, 'revenue', 'Wage', { position: 2 });
+    const chart = { accounts: [retired, first, second], groups: [] };
+    const statement = valueOf(
+      incomeStatement(chart, range, sumsOf([[retired, huge, 0], [first, 0, huge], [second, 0, huge]])),
+    );
+
+    expect(budgetPlan(chart, JUNE, [], { range, budgets: [], statement })).toMatchObject({
       ok: false,
       error: { code: 'INVALID_INPUT' },
     });

@@ -107,7 +107,7 @@ describe('the Budget use cases', () => {
     expect(await plan(ada, '0001-02')).toMatchObject({ value: { lastMonth: { revenue: 0, expense: 0 } } });
   });
 
-  it('passes on the failure of reading last month, or of the plan reading its actuals', async () => {
+  it('passes on the failure of reading either month, or the actuals of the month before', async () => {
     const { dependencies } = await books();
     const down = err(domainError('DEPENDENCY_UNAVAILABLE', 'Down.'));
     const noLastBudgets = {
@@ -118,12 +118,20 @@ describe('the Budget use cases', () => {
           month === '2026-05' ? Promise.resolve(down) : dependencies.budgets.readMonth(userId, month),
       },
     };
+    const noCurrentBudgets = {
+      ...dependencies,
+      budgets: {
+        ...dependencies.budgets,
+        readMonth: (userId: UserId, month: string) =>
+          month === '2026-06' ? Promise.resolve(down) : dependencies.budgets.readMonth(userId, month),
+      },
+    };
     const noSums = {
       ...dependencies,
       entries: { ...dependencies.entries, accountTotals: () => Promise.resolve(down) },
     };
 
-    for (const broken of [noLastBudgets, noSums]) {
+    for (const broken of [noCurrentBudgets, noLastBudgets, noSums]) {
       expect(await createGetBudgetPlan(broken)(ada, '2026-06')).toEqual(down);
     }
   });

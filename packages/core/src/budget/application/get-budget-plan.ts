@@ -2,11 +2,12 @@ import { ok, type DomainError, type Result, type UserId } from '@repo/contracts'
 import { type Chart } from '../../accounts/domain/account';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
+import { monthAfter } from '../../entries/domain/assets-and-liabilities-trend';
 import { incomeStatement } from '../../entries/domain/income-statement';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { budgetPlan, type BudgetPlan, type LastMonth } from '../domain/budget';
 import { type BudgetRepository } from '../ports/budget-repository';
-import { monthBefore, monthRange } from './month-range';
+import { monthRange } from './month-range';
 
 export type GetBudgetPlanDependencies = {
   readonly entries: EntryRepository;
@@ -22,14 +23,10 @@ export function createGetBudgetPlan({ entries, accounts, budgets }: GetBudgetPla
     chart: Chart,
     month: string,
   ): Promise<Result<LastMonth | null, DomainError>> => {
-    const before = monthBefore(month);
-    if (before === null) {
-      return ok(null);
-    }
-
+    const before = monthAfter(month, -1);
     const range = monthRange(before);
     if (!range.ok) {
-      return range;
+      return ok(null);
     }
 
     const planned = await budgets.readMonth(userId, before);
