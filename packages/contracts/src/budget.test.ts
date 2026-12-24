@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseBudgetQuery, saveBudgetInputSchema } from './budget';
+import { type AccountGroupId, type AccountId } from './accounts';
+import { parseBudgetQuery, saveBudgetInputSchema, toBudgetPlan, toBudgetReport } from './budget';
+import { type Money } from './money';
 
 const ACCOUNT = '01920000-0000-7000-8000-00000000c001';
 
@@ -33,5 +35,34 @@ describe('saveBudgetInputSchema', () => {
     ['no month', { amounts: [] }],
   ])('refuses %s', (_case, input) => {
     expect(saveBudgetInputSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+const account = ACCOUNT as AccountId;
+const group = '01920000-0000-7000-8000-00000000a001' as AccountGroupId;
+const money = (amount: number): Money => amount as Money;
+
+describe('toBudgetReport', () => {
+  const figures = { budget: money(100), actual: money(-20) };
+  const row = { kind: 'account' as const, account, name: 'Food', ...figures };
+
+  it('carries every figure of each section, group and Account, and nothing more', () => {
+    const grouped = { kind: 'group' as const, group, name: 'Living', collapsed: true, ...figures, accounts: [row] };
+    const report = {
+      revenue: { ...figures, rows: [row] },
+      expense: { ...figures, rows: [grouped] },
+      netIncome: figures,
+    };
+
+    expect(toBudgetReport({ ...report, netIncome: { ...figures, extra: 1 } as typeof figures })).toEqual(report);
+  });
+});
+
+describe('toBudgetPlan', () => {
+  it('carries the budget of each Account, under its group', () => {
+    const row = { kind: 'account' as const, account, name: 'Food', budget: money(5) };
+    const plan = { revenue: [row], expense: [{ kind: 'group' as const, group, name: 'Living', accounts: [row] }] };
+
+    expect(toBudgetPlan(plan)).toEqual(plan);
   });
 });

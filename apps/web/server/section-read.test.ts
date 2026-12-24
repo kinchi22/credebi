@@ -8,6 +8,8 @@ import { toTrpcError } from './domain-error';
 import {
   ASSETS_AND_LIABILITIES_PAGE,
   ASSETS_AND_LIABILITIES_TREND_PAGE,
+  BUDGET_PAGE,
+  BUDGET_PLAN_PAGE,
   createReadSection,
   ENTRIES_PAGE,
   ENTRY_SEARCH_PAGE,
@@ -108,6 +110,8 @@ describe('reading a section that answers its own failed read', () => {
     ENTRIES_PAGE,
     ENTRY_SEARCH_PAGE,
     INCOME_STATEMENT_PAGE,
+    BUDGET_PAGE,
+    BUDGET_PLAN_PAGE,
     ASSETS_AND_LIABILITIES_PAGE,
     ASSETS_AND_LIABILITIES_TREND_PAGE,
   ])('names a page that exists, %s', (routePath) => {

@@ -1,4 +1,4 @@
-import { type DomainError, type Result } from '@repo/contracts';
+import { ok, type DomainError, type Result } from '@repo/contracts';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { budgetPlan, type BudgetPlan } from '../domain/budget';
@@ -30,6 +30,6 @@ export function createGetBudgetPlan({ accounts, budgets }: GetBudgetPlanDependen
     }
 
     const planned = await budgets.readMonth(userId.value, month);
-    return planned.ok ? budgetPlan(chart.value, range.value, planned.value) : planned;
+    return planned.ok ? ok(budgetPlan(chart.value, range.value, planned.value)) : planned;
   };
 }

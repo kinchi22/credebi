@@ -12,7 +12,7 @@ import { chartInOrder, type Account, type Chart } from '../../accounts/domain/ac
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import { type IncomeStatement } from '../../entries/domain/income-statement';
 import { type DayRange } from '../../entries/domain/search-range';
-import { statementSection, type StatementSection } from '../../entries/domain/statement';
+import { type StatementSection } from '../../entries/domain/statement';
 import { addMoney, MONEY_ZERO, money, negateMoney, sumMoney } from '../../money/domain/money';
 
 export type Budget = {
@@ -155,45 +155,25 @@ export function percentageOf({ budget, actual }: BudgetFigures): number | null {
 }
 
 export function differenceOf({ budget, actual }: BudgetFigures): Result<Money, DomainError> {
-  return addMoney(budget < actual ? actual : budget, negateMoney(budget < actual ? budget : actual));
+  return addMoney(Math.max(budget, actual) as Money, negateMoney(Math.min(budget, actual) as Money));
 }
 
-export function budgetPlan(
-  chart: Chart,
-  month: DayRange,
-  budgets: readonly Budget[],
-): Result<BudgetPlan, DomainError> {
+export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budget[]): BudgetPlan {
   const nodes = chartInOrder(chart);
   const inForce = budgetsInForce(chart, month, budgets);
-  const rowsOf = (accountType: Account['accountType']): Result<PlanRow[], DomainError> => {
-    const section = statementSection(nodes, {
-      accountType,
-      includes: (account) => isActiveWithin(account, month),
-      sums: new Map(),
+  const offered = (accountType: Account['accountType'], accounts: readonly Account[]): PlanAccountRow[] =>
+    accounts
+      .filter((account) => account.accountType === accountType && isActiveWithin(account, month))
+      .map(({ id, name }) => ({ kind: 'account', account: id, name, budget: inForce.get(id) ?? MONEY_ZERO }));
+  const rowsOf = (accountType: Account['accountType']): PlanRow[] =>
+    nodes.flatMap((node): PlanRow[] => {
+      if (node.kind === 'account') {
+        return offered(accountType, [node.account]);
+      }
+      const accounts = offered(accountType, node.accounts);
+      return accounts.length === 0 ? [] : [{ kind: 'group', group: node.group.id, name: node.group.name, accounts }];
     });
-    if (!section.ok) {
-      return section;
-    }
-    const planned = ({ account, name }: { account: AccountId; name: string }): PlanAccountRow => ({
-      kind: 'account',
-      account,
-      name,
-      budget: inForce.get(account) ?? MONEY_ZERO,
-    });
-    return ok(
-      section.value.rows.map((row) =>
-        row.kind === 'account'
-          ? planned(row)
-          : { kind: 'group', group: row.group, name: row.name, accounts: row.accounts.map(planned) },
-      ),
-    );
-  };
-  const revenue = rowsOf('revenue');
-  if (!revenue.ok) {
-    return revenue;
-  }
-  const expense = rowsOf('expense');
-  return expense.ok ? ok({ revenue: revenue.value, expense: expense.value }) : expense;
+  return { revenue: rowsOf('revenue'), expense: rowsOf('expense') };
 }
 
 export function amountOfText(text: string): Result<Money, DomainError> {

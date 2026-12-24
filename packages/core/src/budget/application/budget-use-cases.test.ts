@@ -1,4 +1,12 @@
-import { type AccountId, type EntryId, type Money, type UserId } from '@repo/contracts';
+import {
+  domainError,
+  err,
+  ok,
+  type AccountId,
+  type EntryId,
+  type Money,
+  type UserId,
+} from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
 import { accountNames, type Account } from '../../accounts/domain/account';
@@ -53,6 +61,7 @@ async function books() {
   await stored.entries.save(ADA, made.value);
   const dependencies = { accounts: held.accounts, entries: stored.entries, budgets: inMemoryBudgets() };
   return {
+    dependencies,
     report: createGetBudgetReport(dependencies),
     plan: createGetBudgetPlan(dependencies),
     save: createSaveBudget(dependencies),
@@ -108,6 +117,30 @@ describe('the Budget use cases', () => {
     for (const answer of [await report(ada, month), await plan(ada, month), await save(ada, { month, amounts: [] })]) {
       expect(answer).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     }
+  });
+
+  it('passes on the failure of whatever it could not read, writing nothing', async () => {
+    const { dependencies } = await books();
+    const down = err(domainError('DEPENDENCY_UNAVAILABLE', 'Down.'));
+    const fails = () => Promise.resolve(down);
+    const noChart = { ...dependencies, accounts: { ...dependencies.accounts, readChart: fails } };
+    const noSums = { ...dependencies, entries: { ...dependencies.entries, accountTotals: fails } };
+    const noBudgets = { ...dependencies, budgets: { ...dependencies.budgets, readMonth: fails } };
+
+    for (const broken of [noChart, noSums, noBudgets]) {
+      expect(await createGetBudgetReport(broken)(ada, '2026-06')).toEqual(down);
+    }
+    for (const broken of [noChart, noBudgets]) {
+      expect(await createGetBudgetPlan(broken)(ada, '2026-06')).toEqual(down);
+    }
+    expect(await createSaveBudget(noChart)(ada, { month: '2026-06', amounts: foodBudget(1) })).toEqual(down);
+    expect(await dependencies.budgets.readMonth(ADA, '2026-06')).toEqual(ok([]));
+  });
+
+  it('says what it could not take for a month', async () => {
+    const { report } = await books();
+
+    expect(await report(ada, 'June')).toEqual(err(domainError('INVALID_INPUT', '"June" is not a month.')));
   });
 
   it('answers nobody signed out', async () => {

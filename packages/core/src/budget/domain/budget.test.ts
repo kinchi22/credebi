@@ -1,4 +1,12 @@
-import { type AccountGroupId, type AccountId, type DomainError, type Money, type Result } from '@repo/contracts';
+import {
+  domainError,
+  err,
+  type AccountGroupId,
+  type AccountId,
+  type DomainError,
+  type Money,
+  type Result,
+} from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { type Account, type AccountGroup, type Chart } from '../../accounts/domain/account';
 import { incomeStatement } from '../../entries/domain/income-statement';
@@ -108,6 +116,31 @@ describe('compareBudgets', () => {
 
     expect(report.expense.budget).toBe(0);
   });
+
+  it('ignores the budget of an Account no longer active that the statement still shows for its Entries', () => {
+    const report = reported([budget(ENDED, 700)], [[ENDED, 10, 0]]);
+
+    expect(report.expense).toMatchObject({ budget: 0, actual: 10 });
+    expect(report.expense.rows).toContainEqual(expect.objectContaining({ account: ENDED.id, budget: 0 }));
+  });
+
+  const HUGE = Number.MAX_SAFE_INTEGER;
+  const WAGE = account(7, 'revenue', 'Wage');
+  const RENT = account(8, 'expense', 'Rent');
+
+  it.each([
+    ['one Account group', [FOOD, BUS], [GROUP]],
+    ['the revenue section', [SALARY, WAGE], []],
+    ['the expense section', [RENT, { ...FOOD, groupId: null }], []],
+  ])('fails when the budgets of %s add up past what an amount can hold', (_case, accounts, groups) => {
+    const chart = { accounts, groups };
+    const statement = valueOf(incomeStatement(chart, JUNE, []));
+
+    expect(compareBudgets(chart, JUNE, statement, accounts.map((held) => budget(held, HUGE)))).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    });
+  });
 });
 
 describe('percentageOf', () => {
@@ -141,8 +174,6 @@ describe('budgetPlan', () => {
     const plan = budgetPlan(CHART, JUNE, [budget(FOOD, 350), budget(ENDED, 700)]);
 
     expect(plan).toEqual({
-      ok: true,
-      value: {
         revenue: [{ kind: 'account', account: SALARY.id, name: 'Salary', budget: 0 }],
         expense: [
           {
@@ -155,13 +186,18 @@ describe('budgetPlan', () => {
             ],
           },
         ],
-      },
     });
+  });
+
+  it('leaves out a group none of whose Accounts is active in the month', () => {
+    const chart = { accounts: [{ ...FOOD, activeUntil: '2026-05-31' }], groups: [GROUP] };
+
+    expect(budgetPlan(chart, JUNE, [])).toEqual({ revenue: [], expense: [] });
   });
 });
 
 describe('plannedTotals', () => {
-  const plan = () => valueOf(budgetPlan(CHART, JUNE, []));
+  const plan = () => budgetPlan(CHART, JUNE, []);
 
   it('totals groups, sections and the planned Net income from the amounts typed', () => {
     const totals = plannedTotals(
@@ -195,7 +231,7 @@ describe('amountOfText', () => {
   });
 
   it.each(['-1', '1.5', 'abc', '1,000', ' 1', '1e3', '99999999999999999999'])('refuses %j', (text) => {
-    expect(amountOfText(text)).toMatchObject({ ok: false, error: { code: 'INVALID_AMOUNT' } });
+    expect(amountOfText(text)).toEqual(err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')));
   });
 });
 
@@ -220,5 +256,14 @@ describe('checkedBudgets', () => {
     ['a 0 for an Account not active', [budget(ENDED, 0)]],
   ])('refuses a save naming %s, keeping none of it', (_case, amounts) => {
     expect(checked([budget(SALARY, 10), ...amounts]).ok).toBe(false);
+  });
+
+  it('says which Account it refused, or that the amount is not one', () => {
+    expect(checked([budget(CASH, 1)])).toEqual(
+      err(domainError('INVALID_INPUT', `Account ${CASH.id} cannot be given a budget for this month, or is named twice.`)),
+    );
+    expect(checked([budget(FOOD, -1)])).toEqual(
+      err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')),
+    );
   });
 });
