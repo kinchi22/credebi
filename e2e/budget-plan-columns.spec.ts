@@ -3,9 +3,7 @@ import { expectBelow, expectLeftOf } from './account-type-cues';
 import { boxOf } from './accounts';
 import { budgetTable, JUNE, openPlan, signInForBudget } from './budget';
 import { expectOneColumn } from './report-tables';
-import { PHONE, WIDE } from './viewport';
-
-const JUST_BELOW_SPLIT = { width: 1279, height: 720 } as const;
+import { JUST_BELOW_SPLIT, PHONE, WIDE } from './viewport';
 
 const VERY_WIDE = { width: 1920, height: 1080 } as const;
 

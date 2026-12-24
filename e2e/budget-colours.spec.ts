@@ -6,110 +6,65 @@ import {
   budgetRow,
   budgetTable,
   expectFigures,
-  figureCell,
+  expectNotPast,
+  fillBehind,
   IN_JUNE,
   JUNE,
+  NO_FILL,
   NO_PERCENTAGE,
   planBudget,
+  REVENUE_BAR,
+  shownFigure,
   signInForBudget,
+  SURFACE,
   type BudgetTableName,
+  type RowAgainstBar,
 } from './budget';
 import { backgroundOf, colourOf } from './colour';
 import { memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
+import { fontsSettled, SEMIBOLD, textBox, textStyle } from './shares';
 import { PHONE, WIDE } from './viewport';
 
-const REVENUE_BAR = 'rgb(85, 125, 16)';
-
-const SURFACE = 'rgb(255, 255, 255)';
-
-const NO_FILL = 'rgba(0, 0, 0, 0)';
-
-type Figures = readonly [
-  table: BudgetTableName,
-  name: string,
-  difference: string,
-  percentage: string,
-  colour: string,
-];
-
-type Filled = {
-  readonly tagName: string;
-  readonly parentElement: Filled | null;
-  readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle: (element: Filled) => { readonly backgroundColor: string } } | null;
-  };
-};
-
-const fillBehind = (text: Locator): Promise<string> =>
-  text.evaluate((element: Filled, none: string) => {
-    let each: Filled | null = element;
-    while (each !== null) {
-      const fill = each.ownerDocument.defaultView?.getComputedStyle(each).backgroundColor ?? none;
-      if (fill !== none || each.tagName === 'TD') return fill;
-      each = each.parentElement;
-    }
-    return none;
-  }, NO_FILL);
-
-type Ranged = {
-  readonly ownerDocument: {
-    createRange: () => {
-      selectNodeContents: (node: Ranged) => void;
-      getBoundingClientRect: () => { readonly right: number };
-    };
-  };
-};
-
-const textRight = (text: Locator): Promise<number> =>
-  text.evaluate((element: Ranged) => {
-    const range = element.ownerDocument.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect().right;
-  });
-
-async function shownIn(
-  page: Page,
-  table: BudgetTableName,
-  name: string,
-  column: 'Difference' | 'Percentage',
-  figure: string,
-): Promise<Locator> {
-  const cell = await figureCell(budgetTable(page, table), name, column);
-  return cell.getByText(figure, { exact: true }).filter({ visible: true });
-}
-
-async function expectPast(page: Page, rows: readonly Figures[]): Promise<void> {
-  for (const [table, name, difference, percentage, colour] of rows) {
-    const amount = await shownIn(page, table, name, 'Difference', difference);
-    expect(await colourOf(amount), `the difference of ${name}`).toBe(colour);
-    const share = await shownIn(page, table, name, 'Percentage', percentage);
+async function expectPast(page: Page, rows: readonly RowAgainstBar[]): Promise<void> {
+  for (const [table, name, difference, percentage, barColour] of rows) {
+    const amount = await shownFigure(budgetTable(page, table), name, 'Difference', difference);
+    expect(await colourOf(amount), `the difference of ${name}`).toBe(barColour);
+    const share = await shownFigure(budgetTable(page, table), name, 'Percentage', percentage);
     expect(await colourOf(share), `the percentage of ${name}`).toBe(SURFACE);
-    expect(await fillBehind(share), `the fill behind the percentage of ${name}`).toBe(colour);
+    expect(await fillBehind(share), `the fill behind the percentage of ${name}`).toBe(barColour);
+    for (const figure of [amount, share]) {
+      expect((await textStyle(figure)).fontWeight, `the figures of ${name} are semibold`).toBeGreaterThanOrEqual(SEMIBOLD);
+    }
   }
 }
 
-async function expectNotPast(page: Page, rows: readonly Figures[]): Promise<void> {
-  for (const [table, name, difference, percentage, colour] of rows) {
-    const amount = await shownIn(page, table, name, 'Difference', difference);
-    expect(await colourOf(amount), `the difference of ${name}`).not.toBe(colour);
-    const share = await shownIn(page, table, name, 'Percentage', percentage);
-    expect(await colourOf(share), `the percentage of ${name}`).not.toBe(SURFACE);
-    expect(await fillBehind(share), `the fill behind the percentage of ${name}`).toBe(NO_FILL);
+async function expectNotSemibold(page: Page, rows: readonly RowAgainstBar[]): Promise<void> {
+  for (const [table, name, difference, percentage] of rows) {
+    for (const [column, figure] of [
+      ['Difference', difference],
+      ['Percentage', percentage],
+    ] as const) {
+      const shown = await shownFigure(budgetTable(page, table), name, column, figure);
+      expect((await textStyle(shown)).fontWeight, `the ${column} of ${name} is not semibold`).toBeLessThan(SEMIBOLD);
+    }
   }
 }
 
-async function expectPercentagesLevel(page: Page, rows: readonly Figures[]): Promise<void> {
+async function expectPercentagesLevel(page: Page, rows: readonly RowAgainstBar[]): Promise<void> {
   const edges = new Map<BudgetTableName, number>();
   for (const [table, name, , percentage] of rows) {
-    const right = await textRight(await shownIn(page, table, name, 'Percentage', percentage));
+    await fontsSettled(budgetTable(page, table));
+    const { right } = await textBox(await shownFigure(budgetTable(page, table), name, 'Percentage', percentage));
     const edge = edges.get(table) ?? right;
     edges.set(table, edge);
     expect(right, `the percentage of ${name} ends where the others of ${table} do`).toBeCloseTo(edge, 0);
   }
 }
 
-const PAST: readonly Figures[] = [
+const TRANSPORTATION: RowAgainstBar = ['Expenses', 'Transportation', '25,000', '17%', TYPE_COLOUR.Expenses];
+
+const PAST: readonly RowAgainstBar[] = [
   ['Summary', 'Total revenue', '50,000', '150%', REVENUE_BAR],
   ['Summary', 'Net income', '64,300', '229%', ACCENT_TEXT],
   ['Expenses', 'Food', '10,000', '150%', TYPE_COLOUR.Expenses],
@@ -117,10 +72,10 @@ const PAST: readonly Figures[] = [
   ['Revenue', 'Salary', '50,000', '150%', REVENUE_BAR],
 ];
 
-const NOT_PAST: readonly Figures[] = [
+const NOT_PAST: readonly RowAgainstBar[] = [
   ['Summary', 'Total expenses', '14,300', '71%', TYPE_COLOUR.Expenses],
   ['Expenses', 'Living expenses', '14,300', '71%', TYPE_COLOUR.Expenses],
-  ['Expenses', 'Transportation', '25,000', '17%', TYPE_COLOUR.Expenses],
+  TRANSPORTATION,
 ];
 
 async function signInWithRowsPastAndWithin(page: Page): Promise<void> {
@@ -147,6 +102,7 @@ for (const [screen, viewport] of [
 
       await expectPast(page, PAST);
       await expectNotPast(page, NOT_PAST);
+      await expectNotSemibold(page, [TRANSPORTATION]);
       await expectPercentagesLevel(page, [...PAST, ...NOT_PAST]);
     });
   });

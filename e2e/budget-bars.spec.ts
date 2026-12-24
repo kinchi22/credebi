@@ -8,22 +8,20 @@ import {
   budgetTable,
   expectFigure,
   expectFigures,
-  figureCell,
-  IN_MAY,
-  MAY,
+  expectNotPast,
   IN_JUNE,
   JUNE,
   NO_PERCENTAGE,
   planBudget,
+  REVENUE_BAR,
+  shownFigure,
   signInForBudget,
   type BudgetTableName,
 } from './budget';
-import { backgroundOf, colourOf } from './colour';
+import { backgroundOf } from './colour';
 import { type Account, added, entryOn, memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
 import { PHONE, TABLET_PORTRAIT, WIDE } from './viewport';
-
-const REVENUE_BAR = 'rgb(85, 125, 16)';
 
 const TOLERANCE = 2;
 
@@ -202,10 +200,8 @@ test.describe('on a wide screen', () => {
       const over = await backgroundOf(part(row, 'over'));
       expect(brightness(over), `the part past the Budget of ${name}`).toBeLessThan(brightness(colour));
     }
-    const within = budgetRow(page, 'Expenses', 'Transportation');
-    const past = await backgroundOf(part(budgetRow(page, 'Expenses', 'Food'), 'over'));
-    await expect(part(within, 'over')).toHaveCount(0);
-    expect(await colourOf(figureIn(within, '50%').first())).not.toBe(past);
+    await expect(part(budgetRow(page, 'Expenses', 'Transportation'), 'over')).toHaveCount(0);
+    await expectNotPast(page, [['Expenses', 'Transportation', '5,000', '50%', TYPE_COLOUR.Expenses]]);
   });
 
   test('marks nothing as past on a row exactly met, unused or with nothing planned or spent', async ({ page }) => {
@@ -213,33 +209,23 @@ test.describe('on a wide screen', () => {
     await signInForBudget(page);
     await addAccount(page, 'Expenses', { name: 'Rent', activeFrom: BOOKS_OPEN });
     await postEntries(page, [
-      earned(IN_MAY, memoOf('May pay'), '9000'),
       earned(IN_JUNE, memoOf('Pay'), '5000'),
       spent(IN_JUNE, memoOf('Met'), '2000'),
       spent(IN_JUNE, memoOf('Unplanned'), '700', 'Other living expenses'),
     ]);
-    await planBudget(page, MAY, { Salary: '4000' });
-    const pastRevenue = await backgroundOf(part(budgetRow(page, 'Revenue', 'Salary'), 'over'));
     await planBudget(page, JUNE, { Salary: '5000', Food: '2000', Transportation: '300' });
 
-    const pastExpense = await backgroundOf(part(budgetRow(page, 'Expenses', 'Other living expenses'), 'over'));
-    for (const [table, name, difference, percentage, past] of [
-      ['Expenses', 'Food', '0', '100%', pastExpense],
-      ['Revenue', 'Salary', '0', '100%', pastRevenue],
-      ['Expenses', 'Transportation', '300', '0%', pastExpense],
-      ['Expenses', 'Rent', '0', NO_PERCENTAGE, pastExpense],
-    ] as const) {
-      const row = budgetRow(page, table, name);
+    const rows = [
+      ['Expenses', 'Food', '0', '100%', TYPE_COLOUR.Expenses],
+      ['Revenue', 'Salary', '0', '100%', REVENUE_BAR],
+      ['Expenses', 'Transportation', '300', '0%', TYPE_COLOUR.Expenses],
+      ['Expenses', 'Rent', '0', NO_PERCENTAGE, TYPE_COLOUR.Expenses],
+    ] as const;
+    for (const [table, name, , percentage] of rows) {
       await expectFigure(budgetTable(page, table), name, 'Percentage', percentage);
-      await expect(part(row, 'over')).toHaveCount(0);
-      for (const column of ['Difference', 'Percentage'] as const) {
-        const shown = (await figureCell(budgetTable(page, table), name, column)).getByText(
-          column === 'Difference' ? difference : percentage,
-          { exact: true },
-        );
-        expect(await colourOf(shown.filter({ visible: true })), `${column} of ${name}`).not.toBe(past);
-      }
+      await expect(part(budgetRow(page, table, name), 'over')).toHaveCount(0);
     }
+    await expectNotPast(page, rows);
   });
 
   test('shades all that was spent on a Budget of 0 in the darker colour', async ({ page }) => {
@@ -256,18 +242,7 @@ test.describe('on a wide screen', () => {
   test('leaves the figures of a Net income planned at a loss unshaded when the actual does not pass it, and draws no bar for one planned at 0', async ({ page }) => {
     test.slow();
     await signInForBudget(page);
-    await postEntries(page, [
-      earned(IN_MAY, memoOf('May pay'), '9000'),
-      earned(IN_JUNE, memoOf('June pay'), '9000'),
-    ]);
-    await planBudget(page, MAY, { Salary: '4000' });
-    const past = await backgroundOf(part(budgetRow(page, 'Summary', 'Net income'), 'over'));
-    const netShade = async (column: 'Difference' | 'Percentage', figure: string): Promise<string> =>
-      colourOf(
-        (await figureCell(budgetTable(page, 'Summary'), 'Net income', column))
-          .getByText(figure, { exact: true })
-          .filter({ visible: true }),
-      );
+    await postEntries(page, [earned(IN_JUNE, memoOf('June pay'), '9000')]);
 
     await planBudget(page, JUNE, { Food: '3000' });
     await expectFigures(budgetTable(page, 'Summary'), [['Net income', '-3,000', '9,000', '12,000', NO_PERCENTAGE]]);
@@ -275,8 +250,7 @@ test.describe('on a wide screen', () => {
     await postEntries(page, [spent(IN_JUNE, memoOf('June market'), '20000')]);
     await page.goto(budgetPath(JUNE));
     await expectFigures(budgetTable(page, 'Summary'), [['Net income', '-3,000', '-11,000', '8,000', NO_PERCENTAGE]]);
-    expect(await netShade('Difference', '8,000')).not.toBe(past);
-    expect(await netShade('Percentage', NO_PERCENTAGE)).not.toBe(past);
+    await expectNotPast(page, [['Summary', 'Net income', '8,000', NO_PERCENTAGE, ACCENT_TEXT]]);
 
     await planBudget(page, JUNE, { Food: '3000', Salary: '3000' });
     await expectFigures(budgetTable(page, 'Summary'), [['Net income', '0', '-11,000', '11,000', NO_PERCENTAGE]]);
@@ -290,13 +264,9 @@ test.describe('on a wide screen', () => {
     test.slow();
     await signInForBudget(page);
     await postEntries(page, [
-      earned(IN_MAY, memoOf('May pay'), '9000'),
       entryOn(IN_JUNE, memoOf('Returned pay'), 'Salary', 'Cash', '3000'),
       spent(IN_JUNE, memoOf('Market'), '5000'),
     ]);
-    await planBudget(page, MAY, { Salary: '4000' });
-    const pastRevenue = await backgroundOf(part(budgetRow(page, 'Revenue', 'Salary'), 'over'));
-    const pastNet = await backgroundOf(part(budgetRow(page, 'Summary', 'Net income'), 'over'));
     await planBudget(page, JUNE, { Salary: '10000', Food: '2000' });
 
     await expectFigures(budgetTable(page, 'Revenue'), [['Salary', '10,000', '-3,000', '13,000', '-30%']]);
@@ -304,16 +274,19 @@ test.describe('on a wide screen', () => {
       ['Total revenue', '10,000', '-3,000', '13,000', '-30%'],
       ['Net income', '8,000', '-8,000', '16,000', '-100%'],
     ]);
-    for (const [table, name, difference, past] of [
-      ['Revenue', 'Salary', '13,000', pastRevenue],
-      ['Summary', 'Net income', '16,000', pastNet],
+    for (const [table, name] of [
+      ['Revenue', 'Salary'],
+      ['Summary', 'Net income'],
     ] as const) {
       const row = budgetRow(page, table, name);
       await expect(part(row, 'track')).toHaveCount(1);
       await expect(part(row, 'actual')).toHaveCount(0);
       await expect(part(row, 'over')).toHaveCount(0);
-      expect(await colourOf(figureIn(row, difference).first()), `the difference of ${name}`).not.toBe(past);
     }
+    await expectNotPast(page, [
+      ['Revenue', 'Salary', '13,000', '-30%', REVENUE_BAR],
+      ['Summary', 'Net income', '16,000', '-100%', ACCENT_TEXT],
+    ]);
   });
 
   test('draws no bar for an actual of 0 or less, and none at all for a Net income planned at a loss', async ({ page }) => {
@@ -363,8 +336,8 @@ test.describe('at 768px', () => {
     ] as const) {
       await expectFigure(budgetTable(page, table), name, 'Actual', actual);
       const row = budgetRow(page, table, name);
-      const cell = await figureCell(budgetTable(page, table), name, 'Actual');
-      const text = await boxOf(figureIn(cell, actual).first(), `the actual of ${name}`);
+      const figure = await shownFigure(budgetTable(page, table), name, 'Actual', actual);
+      const text = await boxOf(figure, `the actual of ${name}`);
       const column = await boxOf(bar(row), `the bar's column of ${name}`);
       expect(text.x, `the actual of ${name} starts within the bar's column`).toBeGreaterThanOrEqual(column.x - TOLERANCE);
       expect(right(text), `the actual of ${name} ends within the bar's column`).toBeLessThanOrEqual(right(column) + TOLERANCE);

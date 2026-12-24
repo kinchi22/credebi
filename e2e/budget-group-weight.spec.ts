@@ -2,29 +2,21 @@ import { expect, test, type Locator } from '@playwright/test';
 import {
   amountField,
   budgetTable,
-  figureCell,
   IN_JUNE,
   IN_MAY,
   JUNE,
   openPlan,
   planBudget,
+  shownFigure,
   signInForBudget,
 } from './budget';
 import { memoOf, postEntries } from './entries';
 import { spent } from './income-statement';
+import { textStyle } from './shares';
 
 const GROUP = 'Living expenses';
 
-type Weighed = {
-  readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle: (element: Weighed) => { readonly fontWeight: string } } | null;
-  };
-};
-
-const weightOf = (element: Locator): Promise<number> =>
-  element.evaluate((each: Weighed) =>
-    Number.parseFloat(each.ownerDocument.defaultView?.getComputedStyle(each).fontWeight ?? ''),
-  );
+const weightOf = async (element: Locator): Promise<number> => (await textStyle(element)).fontWeight;
 
 test("sets the figures of an Account group's row bolder than an Account's, on the Budget page and in the plan", async ({ page }) => {
   test.slow();
@@ -43,18 +35,13 @@ test("sets the figures of an Account group's row bolder than an Account's, on th
     ['Percentage', '20%'],
   ] as const) {
     const shown = async (row: string): Promise<number> =>
-      weightOf(
-        (await figureCell(expenses, row, column))
-          .getByText(figure, { exact: true })
-          .filter({ visible: true })
-          .first(),
-      );
+      weightOf(await shownFigure(expenses, row, column, figure));
     expect(await shown(GROUP), `the ${column} of ${GROUP}`).toBeGreaterThan(await shown('Food'));
   }
 
   await openPlan(page, JUNE);
-  const total = (await figureCell(expenses, GROUP, 'Budget')).getByText('5,000', { exact: true });
-  const lastMonth = (await figureCell(expenses, 'Food', 'Last month')).getByText('2,000', { exact: true });
+  const total = await shownFigure(expenses, GROUP, 'Budget', '5,000');
+  const lastMonth = await shownFigure(expenses, 'Food', 'Last month', '2,000');
 
   expect(await weightOf(total)).toBeGreaterThan(await weightOf(amountField(page, 'Food')));
   expect(await weightOf(total)).toBeGreaterThan(await weightOf(lastMonth));

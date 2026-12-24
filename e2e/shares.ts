@@ -76,7 +76,7 @@ const SHARE_COLUMN_MAX_WIDTH = 96;
 
 const SHARE_FONT_FLOOR = 11.5;
 
-const SEMIBOLD = 600;
+export const SEMIBOLD = 600;
 
 export const LONG_ACCOUNT_NAME = 'Quarterly professional membership dues';
 
@@ -152,13 +152,13 @@ const mutedColour = (cell: DomNode): string => {
   return colour;
 };
 
-const fontsSettled = async (table: Locator): Promise<void> => {
+export const fontsSettled = async (table: Locator): Promise<void> => {
   await table.page().evaluate('document.fonts.ready');
 };
 
-const textStyle = (locator: Locator): Promise<TextStyle> => locator.evaluate(measureOf).then(({ style }) => style);
+export const textStyle = (locator: Locator): Promise<TextStyle> => locator.evaluate(measureOf).then(({ style }) => style);
 
-const textBox = (locator: Locator): Promise<TextBox> => locator.evaluate(measureOf).then(({ box }) => box);
+export const textBox = (locator: Locator): Promise<TextBox> => locator.evaluate(measureOf).then(({ box }) => box);
 
 export async function expectQuietShare(table: Locator, label: string, totalLabel: string): Promise<void> {
   await fontsSettled(table);
