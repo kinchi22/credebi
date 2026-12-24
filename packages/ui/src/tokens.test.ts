@@ -239,7 +239,19 @@ describe('the light fills', () => {
   });
 });
 
-const TEXT_COLORS = ['ink', 'slate', 'mint-deep', 'mint-deeper', 'rust', 'ochre', 'cobalt', 'gold'] as const;
+const TEXT_COLORS = [
+  'ink',
+  'slate',
+  'mint-deep',
+  'mint-deeper',
+  'rust',
+  'ochre',
+  'cobalt',
+  'gold',
+  'magenta-deep',
+  'lime-deeper',
+  'mint-deepest',
+] as const;
 
 const difference = (one: keyof typeof palette, other: keyof typeof palette): number =>
   colorDifference(palette[one], palette[other]);

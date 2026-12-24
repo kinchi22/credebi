@@ -275,9 +275,9 @@ a palette colour.
 | `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker        |
 | `mint-wash`   | `#E6F9F4` | a selected Entry                           |
 | `mint-wash-hover` | `#E0F8F1` | a selected Entry under the pointer     |
-| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring |
+| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar |
 | `mint-deeper` | `#09644D` | link hover                                 |
-| `ink`         | `#0B2B2A` | text, the Sidebar                          |
+| `ink`         | `#0B2B2A` | text, the Sidebar, the Budget mark on a bar |
 | `ink-raised`  | `#133F3C` | a raised dark surface, the active Sidebar item |
 | `ink-mid`     | `#103735` | a Sidebar item under the pointer           |
 | `mist`        | `#F2F8F5` | the page ground                            |
@@ -286,7 +286,7 @@ a palette colour.
 | `white`       | `#FFFFFF` | panels                                     |
 | `slate`       | `#4A6461` | muted text                                 |
 | `sage`        | `#9FC4BC` | muted text on ink                          |
-| `fog`         | `#E1ECE8` | dividers, panel edges, the Skeleton's blocks |
+| `fog`         | `#E1ECE8` | dividers, panel edges, the Skeleton's blocks, a Budget bar's track |
 | `mint-fog`    | `#DCF0E9` | the Suggested Band, a touch mintier than `fog` |
 | `steel`       | `#78948F` | control edges                              |
 | `rust`        | `#B4400F` | danger                                     |
@@ -306,7 +306,7 @@ a palette colour.
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
 | `lime`        | `#5E8A12` | the revenue icon                           |
 | `lime-pale`   | `#E5ECD9` | the Revenue Band                           |
-| `magenta`     | `#B03C78` | the expense icon                           |
+| `magenta`     | `#B03C78` | the expense icon, an expense bar           |
 | `magenta-pale` | `#F2E0E9` | the Expenses Band                         |
 | `magenta-deep` | `#6E1746` | the part of an expense bar past its Budget |
 | `lime-deep`   | `#557D10` | a revenue bar                              |
@@ -354,7 +354,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `type-expense`       | `magenta`   | the expense icon's stroke on its Band and Tile |
 | `type-expense-tint`  | `magenta-pale` | the Expenses Band's and its Tiles' fill |
 | `bar-track`          | `fog`       | a Budget bar's track |
-| `bar-mark`           | `ink`       | the mark at a Budget's end on a bar |
+| `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
 | `bar-expense`        | `magenta`   | an expense bar |
 | `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget, and that row's difference and percentage |
 | `bar-revenue`        | `lime-deep` | a revenue bar |
@@ -390,10 +390,10 @@ type": the asset `brown`, the liability `violet`, the equity `teal`, the revenue
 16% into `white`. A type colour is an icon's stroke, and also a chart line's stroke and its
 swatch, and a tint is a fill; a type colour is never text. A Budget bar is the
 one other fill: an expense bar takes `magenta`, a revenue bar `lime-deep`,
-since white figures on `lime` reach only 4.1:1, and the darker shades past a
-Budget are not held apart from the type colours they darken. None is green or red, so no type reads as gain or loss,
+since white figures on `lime` reach only 4.1:1. None is green or red, so no type reads as gain or loss,
 and each stays at least ΔE76 20 from every text colour -- `ink`, `slate`,
-`mint-deep`, `mint-deeper`, `rust`, `ochre`, `cobalt` and `gold` -- and from
+`mint-deep`, `mint-deeper`, `rust`, `ochre`, `cobalt`, `gold`,
+`magenta-deep`, `lime-deeper` and `mint-deepest` -- and from
 each other, so a type never reads as a Side, a warning or a danger. The closest
 are `teal` to `slate` (22.7) and `violet` to `cobalt` (28.0). Orange for the
 expense was rejected: no orange is both ΔE76 20 from `rust` and `ochre` and
@@ -1822,7 +1822,7 @@ and then three panels in one column, 16px apart: `Summary` (`Total revenue`,
 `Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
 with their type's Band. No section has a total row. Each row holds a name, a
 Budget, a bar with the actual, a difference and a percentage, the figures in
-`figure-sm`, never wrapped. The column headings `Budget`, `Actual`,
+`figure-sm`, the percentage in `figure`, never wrapped. The column headings `Budget`, `Actual`,
 `Difference` and `Percentage` are visually hidden, for assistive technology.
 The difference has no sign, and the percentage is whole, an em dash while the
 Budget is 0 or less, or when the percentage is too large to be held exactly. An
@@ -1830,7 +1830,7 @@ Account's name is a link to its Entry search for the month, and an Account
 group's name is the Income statement's collapsing button.
 
 From `wide` up a row is one line: the name, the Budget, the bar filling what is
-left, and the difference in `text-muted` above the percentage. Below `wide` a
+left, and the difference in small figures, in `text-muted`, above the percentage. Below `wide` a
 row is two lines: the name, difference and percentage, over a bar as wide as
 the row, so it stays within the screen at 390px.
 
@@ -1844,9 +1844,13 @@ bar. A Net income planned at 0 or less draws no bar and no track.
 From `wide` up every bar of a section, group subtotals included, is drawn to
 one scale, the largest Budget or actual in it, so the longest fills the column;
 the three `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
-tall, stands at the Budget's end. The actual is written inside its bar's end in
-`surface`, and beside the bar in `text` when it does not fit; the mark never
-crosses it, the figure moving past the mark, or before it, when it would.
+tall, the Budget mark, stands at the Budget's end. The actual is written inside
+its bar's end, or beside the bar when it does not fit, and the Budget mark never
+crosses it: when it would, the figure moves past the mark or before it, to the
+column's start, or gives up its gap, and never leaves the column. It reads in
+`text` over the track and `surface` over the filled part, so it may stand across
+the bar's end. The bar's column is never narrower than its widest actual; only
+a column too narrow to hold a figure clear of the mark lets the two meet.
 
 Below `wide` each row has a scale of its own, the larger of its Budget and
 actual, so the bar fills the row, and no mark is drawn. The actual stands at

@@ -9,14 +9,14 @@ import { type BudgetAnswer } from '../server/budget';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath, BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
 import { drawsBar, scaleOf } from './budget-bar';
-import { BUDGET_GRID, BUDGET_NAME, BUDGET_ROW } from './budget-bar-classes';
+import { BUDGET_GRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
 import { PRIMARY_BUTTON } from './control-classes';
 import { type KeepCollapsed } from './statement-group';
 import { DANGER_TEXT } from './text-classes';
 import { Band } from './type-band';
 
-const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:grid-cols-[minmax(0,min(150px,30%))_auto_minmax(0,1fr)_auto] ${typeClasses['body-sm']}`;
+const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:grid-cols-[minmax(0,min(150px,30%))_auto_1fr_auto] ${typeClasses['body-sm']}`;
 const CAPTION = 'col-span-full mb-2 text-left';
 
 const EXPENSE = 'expense' as const;
@@ -57,7 +57,7 @@ function SummaryTable({ report }: { readonly report: BudgetReportOutput }): Reac
               <th scope="row" className={`${BUDGET_NAME} py-2 font-semibold`}>
                 {label}
               </th>
-              <FigureCells kind={kind} figures={figures} scale={scale} />
+              <FigureCells figures={figures} bars={{ kind, scale }} />
             </tr>
           ))}
         </tbody>
@@ -76,7 +76,10 @@ type SectionTableProps = {
 function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
-  const scale = scaleOf(section.rows.flatMap((row) => (row.kind === 'group' ? [row, ...row.accounts] : [row])));
+  const bars = {
+    kind: accountType,
+    scale: scaleOf(section.rows.flatMap((row) => (row.kind === 'group' ? [row, ...row.accounts] : [row]))),
+  };
   return (
     <div className={PANEL}>
       <table className={TABLE}>
@@ -89,8 +92,7 @@ function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps)
             row.kind === 'account' ? (
               <BudgetAccountRow
                 key={row.account}
-                kind={accountType}
-                scale={scale}
+                bars={bars}
                 account={row.account}
                 name={row.name}
                 budget={row.budget}
@@ -100,8 +102,7 @@ function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps)
             ) : (
               <BudgetGroupRows
                 key={row.group}
-                kind={accountType}
-                scale={scale}
+                bars={bars}
                 group={row.group}
                 name={row.name}
                 collapsed={row.collapsed}

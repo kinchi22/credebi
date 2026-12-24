@@ -11,7 +11,3 @@ export const OVER_TEXT: Readonly<Record<BarKind, string>> = {
   expense: 'text-bar-expense-over',
   net: 'text-bar-net-over',
 };
-
-export const BUDGET_GRID = 'col-span-full grid grid-cols-subgrid';
-export const BUDGET_ROW = `${BUDGET_GRID} items-center border-b border-border last:border-b-0`;
-export const BUDGET_NAME = 'col-start-1 row-start-1 text-left wrap-anywhere wide:row-end-3';

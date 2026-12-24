@@ -1,8 +1,15 @@
 import { type BudgetFigures } from '@repo/core/budget';
+import { typeScale } from '@repo/ui/tokens';
 
 export const FIGURE_GAP = 6;
 
-const MARK_HALF = 1;
+export const MARK_WIDTH = 2;
+
+const MONOSPACE_ADVANCE = 0.6;
+
+export const figureWidth = (text: string): number => text.length * typeScale['figure-sm'].fontSize * MONOSPACE_ADVANCE;
+
+export const holdsClearOfAnyMark = (figure: number): number => 2 * figure + MARK_WIDTH;
 
 export type Bar = {
   readonly budget: number;
@@ -12,6 +19,8 @@ export type Bar = {
 };
 
 export type BarKind = 'revenue' | 'expense' | 'net';
+
+export type BarScale = { readonly kind: BarKind; readonly scale: number };
 
 export function drawsBar(kind: BarKind, { budget }: BudgetFigures): boolean {
   return kind !== 'net' || budget > 0;
@@ -38,19 +47,34 @@ export type FigureRoom = {
   readonly mark: number | undefined;
 };
 
-export type FigurePlace = { readonly left: number; readonly inside: boolean };
+export type FigurePlace = { readonly from: 'start' | 'end' | 'mark'; readonly offset: number };
+
+export function leftOf({ from, offset }: FigurePlace, end: number, mark: number | undefined): number {
+  const anchors = { start: 0, end, mark: mark ?? 0 };
+  return anchors[from] + offset;
+}
 
 export function placeFigure({ width, figure, end, mark }: FigureRoom): FigurePlace {
-  const fits = ({ left, inside }: FigurePlace): boolean =>
-    left >= FIGURE_GAP &&
-    (inside || left + figure <= width) &&
-    (mark === undefined || mark + MARK_HALF <= left || mark - MARK_HALF >= left + figure);
-  const insideBefore = (edge: number): FigurePlace => ({ left: edge - FIGURE_GAP - figure, inside: true });
-  const beside = (edge: number): FigurePlace => ({ left: edge + FIGURE_GAP, inside: false });
-  const atEnd = insideBefore(end);
-  if (fits(atEnd)) {
-    return atEnd;
+  const fits = (place: FigurePlace): boolean => {
+    const left = leftOf(place, end, mark);
+    const clear =
+      mark === undefined || mark + MARK_WIDTH / 2 <= left || mark - MARK_WIDTH / 2 >= left + figure;
+    return clear && left >= 0 && left + figure <= width;
+  };
+  const inside: FigurePlace = { from: 'end', offset: -FIGURE_GAP - figure };
+  if (leftOf(inside, end, mark) >= FIGURE_GAP && fits(inside)) {
+    return inside;
   }
-  const others = [beside(end), ...(mark === undefined ? [] : [mark > end ? beside(mark) : insideBefore(mark)])];
-  return others.find(fits) ?? beside(end);
+  const start: FigurePlace = { from: 'start', offset: 0 };
+  const pastMark: FigurePlace = { from: 'mark', offset: FIGURE_GAP };
+  const beforeMark: FigurePlace = { from: 'mark', offset: -FIGURE_GAP - figure };
+  const others: readonly FigurePlace[] = [
+    { from: 'end', offset: FIGURE_GAP },
+    mark !== undefined && mark > end ? pastMark : beforeMark,
+    { from: 'start', offset: FIGURE_GAP },
+    start,
+    pastMark,
+    { from: 'mark', offset: MARK_WIDTH / 2 },
+  ];
+  return others.find(fits) ?? start;
 }

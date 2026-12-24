@@ -1,6 +1,6 @@
 import { moneySchema } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { barOf, drawsBar, FIGURE_GAP, placeFigure, scaleOf } from './budget-bar';
+import { barOf, drawsBar, FIGURE_GAP, figureWidth, holdsClearOfAnyMark, leftOf, placeFigure, scaleOf } from './budget-bar';
 
 const figures = (budget: number, actual: number) => ({
   budget: moneySchema.parse(budget),
@@ -59,72 +59,110 @@ describe('barOf', () => {
   });
 });
 
+describe('figureWidth', () => {
+  it('gives each character of a figure the advance of the monospaced face', () => {
+    expect(figureWidth('400,000')).toBeCloseTo(7 * 7.2);
+    expect(figureWidth('0')).toBeCloseTo(7.2);
+  });
+});
+
+describe('leftOf', () => {
+  it('measures a place from the start of the column, the end of the actual or the mark', () => {
+    expect(leftOf({ from: 'start', offset: 6 }, 100, 200)).toBe(6);
+    expect(leftOf({ from: 'end', offset: -20 }, 100, 200)).toBe(80);
+    expect(leftOf({ from: 'mark', offset: 6 }, 100, 200)).toBe(206);
+  });
+});
+
 describe('placeFigure', () => {
-  const place = (end: number, mark: number, figure = 50, width = 400) =>
-    placeFigure({ width, figure, end, mark });
+  const left = (end: number, mark: number | undefined, width = 400, figure = 50) =>
+    leftOf(placeFigure({ width, figure, end, mark }), end, mark);
 
   it("sits inside a long bar's end", () => {
-    expect(place(300, 350)).toEqual({ left: 300 - FIGURE_GAP - 50, inside: true });
+    expect(left(300, 350)).toBe(300 - FIGURE_GAP - 50);
   });
 
   it('sits inside a bar that only just holds it', () => {
-    expect(place(50 + 2 * FIGURE_GAP, 350)).toEqual({ left: FIGURE_GAP, inside: true });
+    expect(left(50 + 2 * FIGURE_GAP, 350)).toBe(FIGURE_GAP);
   });
 
   it('sits beside a bar too short for it', () => {
-    expect(place(50 + 2 * FIGURE_GAP - 1, 350)).toEqual({ left: 50 + 3 * FIGURE_GAP - 1, inside: false });
-    expect(place(0, 350)).toEqual({ left: FIGURE_GAP, inside: false });
+    expect(left(50 + 2 * FIGURE_GAP - 1, 350)).toBe(50 + 3 * FIGURE_GAP - 1);
+    expect(left(0, 350)).toBe(FIGURE_GAP);
+    expect(left(10, undefined)).toBe(10 + FIGURE_GAP);
   });
 
   it('moves beside the bar when the mark would cross it inside', () => {
-    expect(place(300, 275)).toEqual({ left: 300 + FIGURE_GAP, inside: false });
+    expect(left(300, 275)).toBe(300 + FIGURE_GAP);
   });
 
   it('stays inside when the mark only reaches its edges', () => {
-    const left = 300 - FIGURE_GAP - 50;
-    expect(place(300, left - 1)).toEqual({ left, inside: true });
-    expect(place(300, left + 51)).toEqual({ left, inside: true });
-    expect(place(300, left)).toEqual({ left: 300 + FIGURE_GAP, inside: false });
-    expect(place(300, left + 50)).toEqual({ left: 300 + FIGURE_GAP, inside: false });
+    const inside = 300 - FIGURE_GAP - 50;
+    expect(left(300, inside - 1)).toBe(inside);
+    expect(left(300, inside + 51)).toBe(inside);
+    expect(left(300, inside)).toBe(300 + FIGURE_GAP);
+    expect(left(300, inside + 50)).toBe(300 + FIGURE_GAP);
   });
 
   it('goes past the mark when the mark would cross it beside the bar', () => {
-    expect(place(10, 40)).toEqual({ left: 40 + FIGURE_GAP, inside: false });
+    expect(left(10, 40)).toBe(40 + FIGURE_GAP);
   });
 
-  it('goes inside before the mark when the bar fills the row', () => {
-    expect(place(400, 380)).toEqual({ left: 380 - FIGURE_GAP - 50, inside: true });
+  it('goes before the mark when the bar fills the column', () => {
+    expect(left(400, 380)).toBe(380 - FIGURE_GAP - 50);
   });
 
-  it('stays beside the bar when there is room nowhere', () => {
-    expect(place(20, 30, 50, 40)).toEqual({ left: 20 + FIGURE_GAP, inside: false });
+  it("goes to the column's start when the mark lies past a figure there and there is no room beside the bar", () => {
+    expect(left(1 / 3 * 128, 2 / 3 * 128, 128)).toBe(FIGURE_GAP);
   });
 
-  it('uses the whole row beside the bar, to its last pixel', () => {
-    expect(place(40, 0, 50, 40 + FIGURE_GAP + 50)).toEqual({ left: 40 + FIGURE_GAP, inside: false });
+  it('gives up the gap rather than cross the mark or leave a narrow column', () => {
+    expect(left(850 / 1200 * 128, 500 / 1200 * 128, 128)).toBe(0);
+    expect(left(850 / 1200 * 94, 500 / 1200 * 94, 94)).toBeCloseTo(500 / 1200 * 94 + 1);
   });
 
-  it('goes past a mark beyond the bar that ends on the last pixel of the row', () => {
-    expect(place(10, 40, 50, 40 + FIGURE_GAP + 50)).toEqual({ left: 40 + FIGURE_GAP, inside: false });
+  it.each([94, 110, 128, 160, 240, 600])(
+    'stays in a column %i wide and clear of the mark',
+    (width) => {
+      for (const [budget, actual] of [
+        [800, 400],
+        [500, 850],
+      ] as const) {
+        const mark = (budget / 1200) * width;
+        const at = left((actual / 1200) * width, mark, width);
+        expect(at).toBeGreaterThanOrEqual(0);
+        expect(at + 50).toBeLessThanOrEqual(width);
+        expect(mark + 1 <= at || mark - 1 >= at + 50).toBe(true);
+      }
+    },
+  );
+
+  it('keeps a place chosen for a narrow column inside every wider one, clear of the mark', () => {
+    const shares = [0, 0.05, 0.2, 0.33, 0.42, 0.5, 0.67, 0.8, 0.95, 1];
+    for (const end of shares) {
+      for (const budget of shares) {
+        const chosen = placeFigure({ width: 110, figure: 50, end: end * 110, mark: budget * 110 });
+        for (const width of [111, 150, 320, 900]) {
+          const at = leftOf(chosen, end * width, budget * width);
+          const clamped = Math.max(0, Math.min(at, width - 50));
+          expect(budget * width + 1 <= clamped || budget * width - 1 >= clamped + 50).toBe(true);
+        }
+      }
+    }
   });
 
-  it('goes before the mark only when it fits there', () => {
-    const mark = 50 + 2 * FIGURE_GAP;
-    expect(place(100, mark, 50, 100)).toEqual({ left: FIGURE_GAP, inside: true });
-    expect(place(100, mark - 1, 50, 100)).toEqual({ left: 100 + FIGURE_GAP, inside: false });
+  it('finds a place clear of any mark in a column wide enough to hold one', () => {
+    const width = holdsClearOfAnyMark(50);
+    for (let mark = 0; mark <= width; mark += 1) {
+      for (const end of [0, 20, 51, width]) {
+        const at = left(end, mark, width);
+        expect(at >= 0 && at + 50 <= width && (mark + 1 <= at || mark - 1 >= at + 50)).toBe(true);
+      }
+    }
   });
 
-  it('sits beside a short bar with no mark', () => {
-    expect(placeFigure({ width: 400, figure: 50, end: 10, mark: undefined })).toEqual({
-      left: 10 + FIGURE_GAP,
-      inside: false,
-    });
-  });
-
-  it('has no mark to avoid where none is drawn', () => {
-    expect(placeFigure({ width: 400, figure: 50, end: 300, mark: undefined })).toEqual({
-      left: 300 - FIGURE_GAP - 50,
-      inside: true,
-    });
+  it("starts a figure at the column's start when the column cannot hold it clear of the mark", () => {
+    expect(left(20, 30, 40)).toBe(0);
+    expect(left(0, 30, 70)).toBe(0);
   });
 });
