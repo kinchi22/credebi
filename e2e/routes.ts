@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Request, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, type Route, type Response } from '@playwright/test';
 
 export const SIGN_IN_PATH = '/sign-in';
 
@@ -202,6 +202,9 @@ export const failedServerAction = (page: Page): Promise<Request> =>
     'requestfailed',
     isServerAction,
   );
+
+export const answeredServerAction = (page: Page): Promise<Response> =>
+  page.waitForResponse((response) => isServerAction(response.request()));
 
 export const PRIVACY_PATH = '/privacy';
 

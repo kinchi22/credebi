@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import {
   amountField,
@@ -11,6 +11,7 @@ import {
   expectView,
   fillAmounts,
   fillButton,
+  figureCell,
   IN_JUNE,
   IN_MAY,
   JULY,
@@ -26,12 +27,15 @@ import {
   type BudgetTableName,
 } from './budget';
 import { validationMessage } from './day-input';
-import { memoOf, postEntries } from './entries';
+import { added, memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
 import { collapseGroup, reloadUntilExpanded, groupControl } from './report-tables';
-import { abortServerActions, failedServerAction } from './routes';
+import { abortServerActions, failedServerAction, holdServerActions } from './routes';
 import { signIn } from './session';
 import { PHONE, scrollToEnd } from './viewport';
+
+const lastMonthHeads = (page: Page): Locator =>
+  main(page).getByRole('columnheader', { name: 'Last month', exact: true });
 
 async function expectPlanned(
   page: Page,
@@ -127,9 +131,13 @@ test('keeps planned revenue, expense and Net income in view while the plan is sc
   await expectPlanned(page, 'Summary', { 'Net income': '5,000' });
 });
 
-test("shows last month's actual beside each amount", async ({ page }) => {
+test("shows last month's actual beside each Account's amount, and none on a group row or a section total", async ({ page }) => {
+  test.slow();
   await signInForBudget(page);
+  await addGroup(page, 'Revenue', { name: 'Pay' });
+  await addAccount(page, 'Revenue', { name: 'Base pay', group: 'Pay', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
+    earned(IN_MAY, memoOf('May base'), '56000', added('Base pay')),
     spent(IN_MAY, memoOf('May market'), '12000'),
     earned(IN_MAY, memoOf('May pay'), '34000'),
     spent(IN_JUNE, memoOf('June market'), '999'),
@@ -139,6 +147,15 @@ test("shows last month's actual beside each amount", async ({ page }) => {
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Last month', '12,000');
   await expectFigure(budgetTable(page, 'Expenses'), 'Transportation', 'Last month', '0');
   await expectFigure(budgetTable(page, 'Revenue'), 'Salary', 'Last month', '34,000');
+  await expectFigure(budgetTable(page, 'Revenue'), 'Base pay', 'Last month', '56,000');
+  for (const [table, row] of [
+    ['Expenses', 'Living expenses'],
+    ['Expenses', 'Total expenses'],
+    ['Revenue', 'Pay'],
+    ['Revenue', 'Total revenue'],
+  ] as const) {
+    await expect(await figureCell(budgetTable(page, table), row, 'Last month'), `Last month of ${row}`).toHaveText('');
+  }
 });
 
 test('saves the whole month at once, past or to come, and leaves other months as they were', async ({ page }) => {
@@ -227,6 +244,26 @@ test('says a save failed and keeps what was typed, so that saving again works', 
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '4,000');
 });
 
+test('locks the amounts and Fill from last month while a save runs, keeping what was typed', async ({ page }) => {
+  await signInForBudget(page);
+  await openPlan(page, JUNE);
+  await fillAmounts(page, { Food: '4000', Salary: '9000' });
+  const saving = await holdServerActions(page, new URL(page.url()).pathname);
+
+  await saveButton(page).click();
+
+  await expect(amountField(page, 'Food')).toBeDisabled();
+  for (const account of ['Transportation', 'Other living expenses', 'Salary']) {
+    await expect(amountField(page, account)).toBeDisabled();
+  }
+  await expect(fillButton(page)).toBeDisabled();
+  await expectAmounts(page, { Food: 4000, Salary: 9000, Transportation: 0 });
+
+  saving.release();
+  await expectView(page, JUNE);
+  await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '4,000');
+});
+
 test('fills the plan from the budget of last month, replacing what is typed, and saves nothing until Save', async ({ page }) => {
   test.slow();
   await signInForBudget(page);
@@ -262,16 +299,18 @@ test('gives 0 everywhere when filled from a last month with no budget', async ({
   await expectPlanned(page, 'Summary', { 'Total revenue': '0', 'Total expenses': '0', 'Net income': '0' });
 });
 
-test('offers no filling from last month in the first month the calendar allows', async ({ page }) => {
+test('offers no filling from last month and shows no last month figure in the first month the calendar allows', async ({ page }) => {
   await signIn(page, { accountsStartOn: '0001-01-01' });
   await openPlan(page, '0001-02');
   await expect(amountField(page, 'Food')).toBeVisible();
   await expect(fillButton(page)).toBeVisible();
+  await expect(lastMonthHeads(page)).toHaveCount(2);
 
   await openPlan(page, '0001-01');
 
   await expect(amountField(page, 'Food')).toBeVisible();
   await expect(fillButton(page)).toHaveCount(0);
+  await expect(lastMonthHeads(page)).toHaveCount(0);
 });
 
 test('keeps planned revenue, expense and Net income in view while the plan is scrolled on a phone', async ({ page }) => {

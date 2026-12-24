@@ -21,7 +21,7 @@ import {
 import { backgroundOf, colourOf } from './colour';
 import { type Account, added, entryOn, memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
-import { PHONE, WIDE } from './viewport';
+import { PHONE, TABLET_PORTRAIT, WIDE } from './viewport';
 
 const REVENUE_BAR = 'rgb(85, 125, 16)';
 
@@ -342,6 +342,41 @@ test.describe('on a wide screen', () => {
     await expect(part(budgetRow(page, 'Summary', 'Total revenue'), 'track')).toHaveCount(1);
     for (const each of ['track', 'actual', 'over', 'mark'] as const) {
       await expect(part(budgetRow(page, 'Summary', 'Net income'), each)).toHaveCount(0);
+    }
+  });
+});
+
+test.describe('at 768px', () => {
+  test.use({ viewport: TABLET_PORTRAIT });
+
+  test("keeps each row's actual within the bar's column, the mark never crossing it", async ({ page }) => {
+    test.slow();
+    await signInForBudget(page);
+    await addAccount(page, 'Revenue', { name: 'Bonus', activeFrom: BOOKS_OPEN });
+    await addAccount(page, 'Revenue', { name: 'Side income', activeFrom: BOOKS_OPEN });
+    await postEntries(page, [
+      earned(IN_JUNE, memoOf('Pay'), '1100000'),
+      earned(IN_JUNE, memoOf('Under'), '400000', added('Bonus')),
+      earned(IN_JUNE, memoOf('Past'), '850000', added('Side income')),
+    ]);
+    await planBudget(page, JUNE, { Salary: '1200000', Bonus: '800000', 'Side income': '500000' });
+
+    for (const [table, name, actual] of [
+      ['Revenue', 'Salary', '1,100,000'],
+      ['Revenue', 'Bonus', '400,000'],
+      ['Revenue', 'Side income', '850,000'],
+      ['Summary', 'Total revenue', '2,350,000'],
+      ['Summary', 'Net income', '2,350,000'],
+    ] as const) {
+      await expectFigure(budgetTable(page, table), name, 'Actual', actual);
+      const row = budgetRow(page, table, name);
+      const cell = await figureCell(budgetTable(page, table), name, 'Actual');
+      const text = await boxOf(cell.getByText(actual, { exact: true }).filter({ visible: true }).first(), `the actual of ${name}`);
+      const column = await boxOf(bar(row), `the bar's column of ${name}`);
+      const mark = middle(await boxOf(part(row, 'mark'), `the mark of ${name}`));
+      expect(text.x, `the actual of ${name} starts within the bar's column`).toBeGreaterThanOrEqual(column.x - TOLERANCE);
+      expect(right(text), `the actual of ${name} ends within the bar's column`).toBeLessThanOrEqual(right(column) + TOLERANCE);
+      expect(mark > text.x + TOLERANCE && mark < right(text) - TOLERANCE, `the mark crosses the figure of ${name}`).toBe(false);
     }
   });
 });
