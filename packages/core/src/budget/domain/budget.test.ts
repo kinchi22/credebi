@@ -13,11 +13,14 @@ import { incomeStatement } from '../../entries/domain/income-statement';
 import {
   amountOfText,
   budgetPlan,
+  planAccounts,
   checkedBudgets,
   compareBudgets,
   differenceOf,
   percentageOf,
   plannedTotals,
+  amountTextsOf,
+  hasBudgets,
 } from './budget';
 
 const id = (n: number): AccountId => `01920000-0000-7000-8000-00000000c0${String(n).padStart(2, '0')}` as AccountId;
@@ -65,12 +68,11 @@ function valueOf<Value>(result: Result<Value, DomainError>): Value {
 
 const budget = (n: Account, amount: number) => ({ account: n.id, amount: money(amount) });
 
+const sumsOf = (sums: readonly [Account, number, number][]) =>
+  sums.map(([named, debit, credit]) => ({ account: named.id, debit: money(debit), credit: money(credit) }));
+
 function reported(budgets: ReturnType<typeof budget>[], sums: readonly [Account, number, number][] = []) {
-  const statement = incomeStatement(
-    CHART,
-    JUNE,
-    sums.map(([named, debit, credit]) => ({ account: named.id, debit: money(debit), credit: money(credit) })),
-  );
+  const statement = incomeStatement(CHART, JUNE, sumsOf(sums));
   const compared = compareBudgets(CHART, JUNE, valueOf(statement), budgets);
   return valueOf(compared);
 }
@@ -179,18 +181,19 @@ describe('differenceOf', () => {
 
 describe('budgetPlan', () => {
   it('offers the revenue and expense Accounts active in the month, grouped and in chart order, with their budgets', () => {
-    const plan = budgetPlan(CHART, JUNE, [budget(FOOD, 350), budget(ENDED, 700)]);
+    const plan = budgetPlan(CHART, JUNE, [budget(FOOD, 350), budget(ENDED, 700)], null);
 
     expect(plan).toEqual({
-        revenue: [{ kind: 'account', account: SALARY.id, name: 'Salary', budget: 0 }],
+        hasLastMonth: false,
+        revenue: [{ kind: 'account', account: SALARY.id, name: 'Salary', budget: 0, lastBudget: 0, lastActual: 0 }],
         expense: [
           {
             kind: 'group',
             group: LIVING,
             name: 'Living',
             accounts: [
-              { kind: 'account', account: FOOD.id, name: 'Food', budget: 350 },
-              { kind: 'account', account: BUS.id, name: 'Bus', budget: 0 },
+              { kind: 'account', account: FOOD.id, name: 'Food', budget: 350, lastBudget: 0, lastActual: 0 },
+              { kind: 'account', account: BUS.id, name: 'Bus', budget: 0, lastBudget: 0, lastActual: 0 },
             ],
           },
         ],
@@ -200,12 +203,67 @@ describe('budgetPlan', () => {
   it('leaves out a group none of whose Accounts is active in the month', () => {
     const chart = { accounts: [{ ...FOOD, activeUntil: '2026-05-31' }], groups: [GROUP] };
 
-    expect(budgetPlan(chart, JUNE, [])).toEqual({ revenue: [], expense: [] });
+    expect(budgetPlan(chart, JUNE, [], null)).toEqual({ revenue: [], expense: [], hasLastMonth: false });
+  });
+
+  const MAY = { from: '2026-05-01', to: '2026-05-31' };
+
+  const planAfterMay = (budgets: ReturnType<typeof budget>[], sums: readonly [Account, number, number][] = []) =>
+    budgetPlan(CHART, JUNE, [], {
+      range: MAY,
+      budgets,
+      statement: valueOf(incomeStatement(CHART, MAY, sumsOf(sums))),
+    });
+
+  it('carries last month budget and actual of each Account', () => {
+    const plan = planAfterMay(
+      [budget(FOOD, 100), budget(SALARY, 900)],
+      [[FOOD, 40, 0], [BUS, 0, 15], [SALARY, 0, 3400]],
+    );
+
+    expect(plan.hasLastMonth).toBe(true);
+    expect(plan.revenue).toMatchObject([{ lastBudget: 900, lastActual: 3400, budget: 0 }]);
+    expect(plan.expense).toMatchObject([
+      { accounts: [{ lastBudget: 100, lastActual: 40 }, { lastBudget: 0, lastActual: -15 }] },
+    ]);
+  });
+
+  it('brings in no Account that is not active this month', () => {
+    const plan = planAfterMay([budget(ENDED, 700)], [[ENDED, 60, 0], [FOOD, 5, 0]]);
+
+    expect(planAccounts(plan).map(({ account }) => account)).toEqual([FOOD.id, BUS.id, SALARY.id]);
+  });
+
+  it('gives an Account that was not active last month a budget of 0 for it', () => {
+    const started = { ...FOOD, activeFrom: '2026-06-01' };
+    const chart = { accounts: [started], groups: [GROUP] };
+    const statement = valueOf(incomeStatement(chart, MAY, []));
+    const plan = budgetPlan(chart, JUNE, [], { range: MAY, budgets: [budget(started, 80)], statement });
+
+    expect(plan.expense).toMatchObject([{ accounts: [{ lastBudget: 0, lastActual: 0 }] }]);
+  });
+});
+
+describe('amountTextsOf', () => {
+  const MAY = { from: '2026-05-01', to: '2026-05-31' };
+  const plan = () =>
+    budgetPlan(CHART, JUNE, [budget(FOOD, 350)], {
+      range: MAY,
+      budgets: [budget(BUS, 80), budget(SALARY, 900)],
+      statement: valueOf(incomeStatement(CHART, MAY, [])),
+    });
+
+  it('writes the budget of every Account as it is typed, 0 left empty', () => {
+    expect(amountTextsOf(plan(), 'budget')).toEqual(new Map([[FOOD.id, '350'], [BUS.id, ''], [SALARY.id, '']]));
+  });
+
+  it('writes last month budget of every Account, replacing what the month holds', () => {
+    expect(amountTextsOf(plan(), 'lastBudget')).toEqual(new Map([[FOOD.id, ''], [BUS.id, '80'], [SALARY.id, '900']]));
   });
 });
 
 describe('plannedTotals', () => {
-  const plan = () => budgetPlan(CHART, JUNE, []);
+  const plan = () => budgetPlan(CHART, JUNE, [], null);
 
   it('totals groups, sections and the planned Net income from the amounts typed', () => {
     const totals = plannedTotals(
@@ -306,5 +364,17 @@ describe('checkedBudgets', () => {
     expect(checked([budget(FOOD, -1)])).toEqual(
       err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')),
     );
+  });
+});
+
+describe('hasBudgets', () => {
+  it.each([
+    ['revenue', true],
+    ['expense', true],
+    ['asset', false],
+    ['liability', false],
+    ['equity', false],
+  ] as const)('says whether a %s Account has budgets', (accountType, expected) => {
+    expect(hasBudgets(accountType)).toBe(expected);
   });
 });

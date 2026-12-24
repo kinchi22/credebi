@@ -1,8 +1,11 @@
 export {
   amountOfText,
   differenceOf,
+  hasBudgets,
   percentageOf,
+  planAccounts,
   plannedTotals,
+  amountTextsOf,
   type Budget,
   type BudgetAccountRow,
   type BudgetFigures,

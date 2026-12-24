@@ -1858,14 +1858,22 @@ actual, so the bar fills the row, and no mark is drawn. The actual stands at
 the bar's left and the Budget at its right, each in `text` over the track and
 `surface` over the filled part, changing where the edge passes under it.
 
-The plan, at an address of its own, has `Cancel` and `Save` at the right above
+The plan, at an address of its own, has `Fill from last month`, `Cancel` and
+`Save` at the right above
 its `Summary`, which stays at the top of the viewport while the page scrolls,
 below the Top bar while that is shown, and slides with the bar as it hides and
 shows. `Expenses` and `Revenue` follow, every
-Account group open, each row a name and an amount field, right-aligned in
-`figure`, empty for 0 with 0 as its placeholder. An Account group's row holds
-its subtotal, each section ends in a total row, and all of them and the summary
-follow what is typed. A total larger than an amount can be reads an em dash,
+Account group open, each row a name, an Account's last month actual in
+`figure-sm` and `text-muted`, and an amount field, right-aligned in
+`figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
+and `Budget` are Regular in `text-muted`. An Account group's row holds its
+subtotal, each section ends in a total row, and the subtotals, totals and
+summary follow what is typed. Group rows and total rows show no last month
+figure, since neither has a Budget: their cell in that column is empty. `Fill
+from last month` is a secondary button that replaces every amount with last
+month's Budget, saving nothing. In the first month the calendar allows there is
+neither the button, the column of last month nor any visible column heading.
+A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
 amounts are lowered. `Save` reads `Saving...` and takes no press while it runs.
 A refused or failed save says so in the same place and keeps what was typed. A
@@ -1961,7 +1969,9 @@ opened by an Entry's `Delete`, whose thing is the Entry's date in `date` and
 Regular in `text-muted`, and total in `figure`, as its row shows them.
 It is also `Delete account` and `Delete group`, opened by a row's `Delete`
 in the Accounts section, with the Account type in `text-muted` below the
-title and the Account's or group's name, semibold, as the thing.
+title and the Account's or group's name, semibold, as the thing. `Delete
+account` of a revenue or expense Account adds, under the name, a line in
+`text-muted` saying that the Account's budgets are deleted with it.
 It is also `Delete frequent entry`, opened by a managing row's `Delete`
 in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's
@@ -2209,8 +2219,9 @@ Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
 name line, an amount line and a Share line, 40px wide, after them. The Budget
-page and its plan draw a block 36px tall at the right, where `Plan budget`, or
-`Cancel` and `Save`, will stand, over three panels of three rows. It does not move, so it adds
+page and its plan draw blocks 36px tall at the right, one where `Plan budget`
+will stand, or three where `Fill from last month`, `Cancel` and `Save` will,
+over three panels of three rows. It does not move, so it adds
 nothing to the motion list and has no reduced-motion variant. The section
 carries `aria-busy` and holds one visually hidden `role="status"` message
 naming what is loading; every block is hidden from assistive technology.

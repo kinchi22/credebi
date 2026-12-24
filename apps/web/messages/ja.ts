@@ -425,6 +425,7 @@ export const ja = {
     confirm: '削除',
     pending: '削除中...',
     cancel: 'キャンセル',
+    budgets: 'この勘定科目の予算も一緒に削除されます。',
     refusals: deleteRefusals(
       'account',
       '登録済みの仕訳がこの勘定科目を使っているため、削除できませんでした。使うのをやめるには、代わりに使用終了日を設定してください。',
@@ -478,6 +479,8 @@ export const ja = {
     actual: '実績',
     difference: '差額',
     percentage: '比率',
+    lastMonth: '先月の実績',
+    fill: '先月の予算を反映',
     totalRevenue: '収益合計',
     totalExpense: '費用合計',
     netIncome: '純利益',

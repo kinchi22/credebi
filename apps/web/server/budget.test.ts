@@ -13,7 +13,7 @@ import { toTrpcError } from './domain-error';
 const ACCOUNT = '01920000-0000-7000-8000-00000000c001';
 const SECTION = { budget: 0, actual: 0, rows: [] };
 const REPORT = budgetReportSchema.parse({ revenue: SECTION, expense: SECTION, netIncome: { budget: 0, actual: 0 } });
-const PLAN = budgetPlanSchema.parse({ revenue: [], expense: [] });
+const PLAN = budgetPlanSchema.parse({ revenue: [], expense: [], hasLastMonth: false });
 
 const failing = (code: Parameters<typeof domainError>[0]) => () => Promise.reject(toTrpcError(domainError(code, 'No.')));
 

@@ -29,13 +29,14 @@ export type AmountRowProps = {
   readonly label: ReactNode;
   readonly amount: Money | undefined;
   readonly shareOf?: Money;
+  readonly blankBeforeAmount?: boolean;
   readonly variant?: AmountRowVariant;
   readonly href?: string | undefined;
   readonly id?: string;
   readonly hidden?: boolean;
 };
 
-export function AmountRow({ label, amount, shareOf, variant = 'account', href, id, hidden }: AmountRowProps): ReactNode {
+export function AmountRow({ label, amount, shareOf, blankBeforeAmount = false, variant = 'account', href, id, hidden }: AmountRowProps): ReactNode {
   const classes = ROW_CLASSES[variant];
   return (
     <tr id={id} hidden={hidden} className={classes.row}>
@@ -48,6 +49,7 @@ export function AmountRow({ label, amount, shareOf, variant = 'account', href, i
           </Link>
         )}
       </th>
+      {blankBeforeAmount ? <td /> : null}
       <td className={variant === 'group' ? GROUP_AMOUNT : AMOUNT}>{amount === undefined ? NO_AMOUNT : formatAmount(amount)}</td>
       {shareOf === undefined || amount === undefined ? null : <td className={SHARE}>{formatShare(shareOfTotal(amount, shareOf))}</td>}
     </tr>
