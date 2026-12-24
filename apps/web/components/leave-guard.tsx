@@ -12,11 +12,15 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { DiscardChanges } from './discard-changes';
+import { focusLost } from './focus-after-lock';
+import { useHeldTraversals } from './use-held-traversals';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
-  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate';
+  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate' | 'budgetPlan';
   readonly dirty: () => boolean;
+  readonly holdsTraversals?: boolean;
+  readonly restoreFocus?: () => void;
 };
 
 type LeaveGuard = {
@@ -24,6 +28,7 @@ type LeaveGuard = {
   readonly hold: (opener: () => HTMLElement | null, proceed: () => void) => boolean;
   readonly ask: (opener: () => HTMLElement | null, body: string, proceed: () => void) => void;
   readonly settle: () => void;
+  readonly watchLeaving: () => () => boolean;
 };
 
 const NO_GUARD: LeaveGuard = {
@@ -33,6 +38,7 @@ const NO_GUARD: LeaveGuard = {
     proceed();
   },
   settle: () => undefined,
+  watchLeaving: () => () => false,
 };
 
 const LeaveGuardContext = createContext<LeaveGuard>(NO_GUARD);
@@ -66,8 +72,10 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const [finishedSaves, setFinishedSaves] = useState(0);
   const t = useTranslations();
   const { show, open, close } = discard;
+  const dialog = discard.dialogProps.ref;
 
   const inputWhenDiscarded = useRef<string | undefined>(undefined);
+  const leavings = useRef(0);
 
   const holdsUnsavedInput = useCallback((): boolean => {
     if (inputWhenDiscarded.current !== undefined) {
@@ -91,6 +99,9 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const bodyFor = useCallback(
     (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
+      if (kinds.has('budgetPlan')) {
+        return t('discardChanges.budgetPlan');
+      }
       if (kinds.has('template') || kinds.has('editedTemplate')) {
         if (kinds.size > 1) {
           return t('discardChanges.several');
@@ -136,23 +147,40 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     };
   }, [syncWarning, warn]);
 
+  const asked = useRef<(proceed: () => void) => void>(() => undefined);
+  const markHeld = useHeldTraversals(
+    useCallback(
+      () =>
+        holdsUnsavedInput() &&
+        [...sources.current].some((source) => source.holdsTraversals === true && source.dirty()),
+      [holdsUnsavedInput],
+    ),
+    useCallback((proceed: () => void): void => {
+      asked.current(proceed);
+    }, []),
+  );
+
   const register = useCallback(
     (source: UnsavedInput): (() => void) => {
       sources.current.add(source);
       inputWhenDiscarded.current = undefined;
+      if (source.holdsTraversals === true) {
+        markHeld();
+      }
       syncWarning();
       return () => {
         sources.current.delete(source);
         syncWarning();
       };
     },
-    [syncWarning],
+    [syncWarning, markHeld],
   );
 
   const guard = useMemo<LeaveGuard>(
     () => ({
       register,
       hold: (opener, proceed) => {
+        leavings.current += 1;
         const kinds = unsavedKinds();
         if (kinds.size === 0) {
           return false;
@@ -168,15 +196,33 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         show(opener());
       },
       settle,
+      watchLeaving: () => {
+        const before = leavings.current;
+        return () => leavings.current !== before;
+      },
     }),
     [register, show, settle, unsavedKinds, bodyFor],
   );
 
   useEffect(() => {
+    asked.current = (proceed) => {
+      const focused = document.activeElement;
+      if (!guard.hold(() => (focused instanceof HTMLElement ? focused : null), proceed)) {
+        proceed();
+      }
+    };
+  }, [guard]);
+
+  useEffect(() => {
     if (!open) {
       proceeding.current = undefined;
+      if (focusLost<Node>(document.activeElement, document.body, dialog.current)) {
+        for (const source of sources.current) {
+          source.restoreFocus?.();
+        }
+      }
     }
-  }, [open]);
+  }, [open, dialog]);
 
   useEffect(() => {
     const proceed = proceeding.current;

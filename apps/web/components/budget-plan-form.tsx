@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type AccountId, type AccountType, type BudgetPlanOutput, type Money, type SaveBudgetRequest } from '@repo/contracts';
 import {
   amountOfText,
+  amountsChanged,
   amountTextsOf,
   planAccounts,
   plannedTotals,
@@ -16,16 +16,21 @@ import { MONEY_ZERO } from '@repo/core/money';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
+import { GuardedLink } from './guarded-link';
+import { focusAfterLock } from './focus-after-lock';
+import { leftWhileSaving } from './held-traversal';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { DANGER_TEXT } from './text-classes';
 import { UNDER_TOP_BAR } from './top-bar-classes';
 import { Band } from './type-band';
+import { FormLock, useFormLocked } from './use-form-lock';
 
 export type SaveBudgetAction = (request: SaveBudgetRequest) => Promise<BudgetSave>;
 
@@ -117,6 +122,7 @@ type AmountFieldRowProps = {
 
 function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: AmountFieldRowProps): ReactNode {
   const t = useTranslations('budget');
+  const locked = useFormLocked();
   const text = typed.get(row.account) ?? '';
   const classes = ROW_CLASSES[grouped ? 'grouped' : 'account'];
   return (
@@ -136,6 +142,7 @@ function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: 
           autoComplete="off"
           placeholder={formatAmount(MONEY_ZERO)}
           value={text}
+          disabled={locked}
           onChange={(event) => {
             onType(row.account, event.target.value);
           }}
@@ -203,12 +210,44 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const t = useTranslations('budget');
   const router = useRouter();
   const [typed, setTyped] = useState<Typed>(() => amountTextsOf(plan, 'budget'));
+  const [saved, setSaved] = useState<Typed>(typed);
+  const guard = useLeaveGuard();
+  const changed = amountsChanged(saved, typed);
+  const form = useRef<HTMLFormElement>(null);
+  const focusedBeforeSaving = useRef<HTMLElement | null>(null);
+  const cancelId = useId();
+  const restoreFocus = useCallback((): void => {
+    const held = focusedBeforeSaving.current;
+    const target = focusAfterLock<HTMLElement>(held, document.getElementById(cancelId));
+    target?.focus();
+    if (target === held) {
+      focusedBeforeSaving.current = null;
+    }
+  }, [cancelId]);
+  useUnsavedInput(
+    useMemo(
+      () => (changed ? { kind: 'budgetPlan', dirty: () => true, holdsTraversals: true, restoreFocus } : undefined),
+      [changed, restoreFocus],
+    ),
+  );
   const [failure, setFailure] = useState<'invalidAmount' | (typeof NOT_SAVED)[keyof typeof NOT_SAVED]>();
   const [pending, startTransition] = useTransition();
   const viewPath = pathWithQuery(BUDGET_PATH, { month });
   const totals = plannedTotals(plan, typed);
   const tooLarge = totals.revenue === undefined || totals.expense === undefined;
   const refusal = tooLarge ? 'tooLarge' : failure;
+
+  useEffect(() => {
+    if (pending || failure === undefined) {
+      return;
+    }
+    if (document.activeElement === document.body) {
+      focusedBeforeSaving.current?.focus();
+    }
+    if (form.current?.contains(document.activeElement) === true) {
+      focusedBeforeSaving.current = null;
+    }
+  }, [pending, failure]);
 
   const onType = (account: AccountId, text: string): void => {
     setTyped((current) => new Map(current).set(account, text));
@@ -230,13 +269,23 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
       return;
     }
     setFailure(undefined);
+    const focused = document.activeElement;
+    focusedBeforeSaving.current = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+    const askedToLeave = guard.watchLeaving();
+    const startedAt = window.location.href;
     startTransition(async () => {
       const outcome = await save({ month, amounts }).then(
         (saved) => saved.outcome,
         (): BudgetSave['outcome'] => 'failed',
       );
       if (outcome === 'saved') {
-        router.push(viewPath);
+        setSaved(typed);
+        focusedBeforeSaving.current = null;
+        if (leftWhileSaving(askedToLeave(), startedAt, window.location.href)) {
+          guard.settle();
+        } else {
+          router.push(viewPath);
+        }
       } else {
         setFailure(NOT_SAVED[outcome]);
       }
@@ -246,7 +295,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   return (
     <div className="relative">
       <HeldUntilHydrated>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form ref={form} onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-end gap-3">
             {refusal === undefined ? null : (
               <p role="alert" className={`mr-auto ${DANGER_TEXT}`}>
@@ -258,34 +307,36 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 {t('fill')}
               </button>
             ) : null}
-            <Link href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
+            <GuardedLink id={cancelId} href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
               {t('cancel')}
-            </Link>
+            </GuardedLink>
             <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
               {pending ? t('saving') : t('save')}
             </button>
           </div>
           <Summary totals={totals} />
-          <PlanTable
-            accountType={EXPENSE}
-            totalLabel={t('totalExpense')}
-            total={totals.expense}
-            withLastMonth={plan.hasLastMonth}
-            rows={plan.expense}
-            totals={totals}
-            typed={typed}
-            onType={onType}
-          />
-          <PlanTable
-            accountType={REVENUE}
-            totalLabel={t('totalRevenue')}
-            total={totals.revenue}
-            withLastMonth={plan.hasLastMonth}
-            rows={plan.revenue}
-            totals={totals}
-            typed={typed}
-            onType={onType}
-          />
+          <FormLock value={pending}>
+            <PlanTable
+              accountType={EXPENSE}
+              totalLabel={t('totalExpense')}
+              total={totals.expense}
+              withLastMonth={plan.hasLastMonth}
+              rows={plan.expense}
+              totals={totals}
+              typed={typed}
+              onType={onType}
+            />
+            <PlanTable
+              accountType={REVENUE}
+              totalLabel={t('totalRevenue')}
+              total={totals.revenue}
+              withLastMonth={plan.hasLastMonth}
+              rows={plan.revenue}
+              totals={totals}
+              typed={typed}
+              onType={onType}
+            />
+          </FormLock>
         </form>
       </HeldUntilHydrated>
     </div>
