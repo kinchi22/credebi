@@ -219,7 +219,7 @@ export const budgets = pgTable(
       name: 'budgets_account_fk',
       columns: [table.accountId, table.userId],
       foreignColumns: [accounts.id, accounts.userId],
-    }),
+    }).onDelete('cascade'),
     check('budgets_month_first_day', sql`extract(day from ${table.month}) = 1`),
     check('budgets_amount_positive', sql`${table.amount} > 0`),
   ],

@@ -452,11 +452,11 @@ const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<type
         values (${user}, 'net-worth', array['assets'])`,
   account_groups: (n, user) =>
     sql`insert into account_groups (id, user_id, account_type, name, position)
-        values (${`01920000-0000-7000-8000-00000000a${n}01`}, ${user}, 'asset', 'Group', 0)`,
+        values (${`01920000-0000-7000-8000-00000000a${n}01`}, ${user}, 'expense', 'Group', 0)`,
   accounts: (n, user) =>
     sql`insert into accounts (id, user_id, account_type, group_id, name, position, active_from)
-        values (${`01920000-0000-7000-8000-00000000a${n}02`}, ${user}, 'asset',
-                ${`01920000-0000-7000-8000-00000000a${n}01`}, 'Cash', 0, '2026-01-01')`,
+        values (${`01920000-0000-7000-8000-00000000a${n}02`}, ${user}, 'expense',
+                ${`01920000-0000-7000-8000-00000000a${n}01`}, 'Food', 0, '2026-01-01')`,
   entries: (n, user) =>
     sql`insert into entries (id, entry_date, memo, created_at, user_id)
         values (${`01920000-0000-7000-8000-00000000a${n}03`}, '2026-09-18', '', now(), ${user})`,

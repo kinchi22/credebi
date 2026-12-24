@@ -541,6 +541,23 @@ describe('createPostgresAccountRepository', () => {
     expect(logged).toEqual([]);
   });
 
+  it("deletes an Account's Budgets with its row, leaving another Account's", async () => {
+    const food = account(1, 'expense', 0, 'Food');
+    const rent = account(2, 'expense', 1, 'Rent');
+    await store(ADA, food);
+    await store(ADA, rent);
+    await database.execute(
+      sql`insert into budgets (user_id, account_id, month, amount)
+          values (${ADA}, ${food.id}, '2026-09-01', 100), (${ADA}, ${food.id}, '2026-10-01', 200),
+                 (${ADA}, ${rent.id}, '2026-09-01', 300)`,
+    );
+
+    expect(await repository.removeAccount(ADA, food.id, MOMENT)).toEqual(ok('deleted'));
+
+    const budgets = await database.execute(sql`select account_id, amount::int as amount from budgets`);
+    expect(budgets.rows).toEqual([{ account_id: rent.id, amount: 300 }]);
+  });
+
   describe('removing an Account together with its template lines', () => {
     it('clears the lines of a template saved while the removal waited on the Account', async () => {
       const cash = account(1, 'asset', 0, 'Cash');
