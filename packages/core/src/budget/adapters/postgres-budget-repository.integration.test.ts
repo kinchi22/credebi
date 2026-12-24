@@ -77,6 +77,12 @@ describe('createPostgresBudgetRepository', () => {
     expect(await repository.readMonth(ADA, '2026-07')).toEqual(ok([]));
   });
 
+  it.each(['0001-01', '9999-12'])('keeps %s, at an end of the calendar', async (month) => {
+    await repository.replaceMonth(ADA, month, [budget(ADA_FOOD, 3)]);
+
+    expect(await repository.readMonth(ADA, month)).toEqual(ok([budget(ADA_FOOD, 3)]));
+  });
+
   it('replaces the month whole, leaving other months', async () => {
     await repository.replaceMonth(ADA, '2026-05', [budget(ADA_FOOD, 5)]);
     await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10), budget(ADA_BUS, 20)]);

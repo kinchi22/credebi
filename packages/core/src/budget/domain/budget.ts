@@ -7,13 +7,15 @@ import {
   type DomainError,
   type Money,
   type Result,
+  amountTextSchema,
+  typedAmountSchema,
 } from '@repo/contracts';
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import { type IncomeStatement } from '../../entries/domain/income-statement';
 import { type DayRange } from '../../entries/domain/search-range';
 import { type StatementSection } from '../../entries/domain/statement';
-import { addMoney, MONEY_ZERO, money, negateMoney, sumMoney } from '../../money/domain/money';
+import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
 
 export type Budget = {
   readonly account: AccountId;
@@ -71,22 +73,32 @@ export type BudgetPlan = {
 };
 
 export type PlannedTotals = {
-  readonly revenue: Money;
-  readonly expense: Money;
-  readonly netIncome: Money;
-  readonly groups: ReadonlyMap<AccountGroupId, Money>;
+  readonly revenue: Money | undefined;
+  readonly expense: Money | undefined;
+  readonly netIncome: Money | undefined;
+  readonly groups: ReadonlyMap<AccountGroupId, Money | undefined>;
 };
 
 const BUDGETED_TYPES: readonly Account['accountType'][] = ['revenue', 'expense'];
 
-const DIGITS = /^\d*$/;
+const NOT_AN_AMOUNT = domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.');
+
+const PAST_THE_LIMIT = domainError('INVALID_AMOUNT', 'The budgets of a month add up past what an amount can hold.');
 
 const isBudgetable = (account: Account, month: DayRange): boolean =>
   BUDGETED_TYPES.includes(account.accountType) && isActiveWithin(account, month);
 
+function budgetableTypes(chart: Chart, month: DayRange): ReadonlyMap<AccountId, Account['accountType']> {
+  return new Map(
+    chart.accounts
+      .filter((account) => isBudgetable(account, month))
+      .map(({ id, accountType }) => [id, accountType]),
+  );
+}
+
 function budgetsInForce(chart: Chart, month: DayRange, budgets: readonly Budget[]): ReadonlyMap<AccountId, Money> {
-  const active = new Set(chart.accounts.filter((account) => isBudgetable(account, month)).map(({ id }) => id));
-  return new Map(budgets.filter(({ account }) => active.has(account)).map(({ account, amount }) => [account, amount]));
+  const open = budgetableTypes(chart, month);
+  return new Map(budgets.filter(({ account }) => open.has(account)).map(({ account, amount }) => [account, amount]));
 }
 
 function comparedSection(
@@ -151,11 +163,16 @@ export function compareBudgets(
 }
 
 export function percentageOf({ budget, actual }: BudgetFigures): number | null {
-  return budget > 0 ? Math.round((actual / budget) * 100) || 0 : null;
+  if (budget <= 0) {
+    return null;
+  }
+  const percentage = scaleMoney(actual, 100, budget);
+  return percentage.ok ? percentage.value : null;
 }
 
 export function differenceOf({ budget, actual }: BudgetFigures): Result<Money, DomainError> {
-  return addMoney(Math.max(budget, actual) as Money, negateMoney(Math.min(budget, actual) as Money));
+  const signed = addMoney(actual, negateMoney(budget));
+  return signed.ok && signed.value < 0 ? ok(negateMoney(signed.value)) : signed;
 }
 
 export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budget[]): BudgetPlan {
@@ -163,7 +180,7 @@ export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budg
   const inForce = budgetsInForce(chart, month, budgets);
   const offered = (accountType: Account['accountType'], accounts: readonly Account[]): PlanAccountRow[] =>
     accounts
-      .filter((account) => account.accountType === accountType && isActiveWithin(account, month))
+      .filter((account) => account.accountType === accountType && isBudgetable(account, month))
       .map(({ id, name }) => ({ kind: 'account', account: id, name, budget: inForce.get(id) ?? MONEY_ZERO }));
   const rowsOf = (accountType: Account['accountType']): PlanRow[] =>
     nodes.flatMap((node): PlanRow[] => {
@@ -177,37 +194,44 @@ export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budg
 }
 
 export function amountOfText(text: string): Result<Money, DomainError> {
-  const amount = DIGITS.test(text) ? money(Number(text)) : undefined;
-  return amount?.ok
-    ? amount
-    : err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.'));
+  const typed = typedAmountSchema.safeParse(text === '' ? '0' : text);
+  return typed.success ? ok(typed.data) : err(NOT_AN_AMOUNT);
 }
 
+const totalOrNone = (amounts: readonly (Money | undefined)[]): Money | undefined => {
+  const known = amounts.filter((amount) => amount !== undefined);
+  const sum = sumMoney(known);
+  return known.length === amounts.length && sum.ok ? sum.value : undefined;
+};
+
 export function plannedTotals(plan: BudgetPlan, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
-  const groups = new Map<AccountGroupId, Money>();
-  const sumOf = (amounts: readonly Money[]): Money => {
-    const sum = sumMoney(amounts);
-    return sum.ok ? sum.value : MONEY_ZERO;
+  const groups = new Map<AccountGroupId, Money | undefined>();
+  const amountOf = ({ account }: PlanAccountRow): Money | undefined => {
+    const text = typed.get(account) ?? '';
+    const amount = amountOfText(text);
+    if (amount.ok) {
+      return amount.value;
+    }
+    return amountTextSchema.safeParse(text).success ? undefined : MONEY_ZERO;
   };
-  const amountOf = ({ account }: PlanAccountRow): Money => {
-    const amount = amountOfText(typed.get(account) ?? '');
-    return amount.ok ? amount.value : MONEY_ZERO;
-  };
-  const totalOf = (rows: readonly PlanRow[]): Money =>
-    sumOf(
+  const totalOf = (rows: readonly PlanRow[]): Money | undefined =>
+    totalOrNone(
       rows.map((row) => {
         if (row.kind === 'account') {
           return amountOf(row);
         }
-        const subtotal = sumOf(row.accounts.map(amountOf));
+        const subtotal = totalOrNone(row.accounts.map(amountOf));
         groups.set(row.group, subtotal);
         return subtotal;
       }),
     );
   const revenue = totalOf(plan.revenue);
   const expense = totalOf(plan.expense);
-  const netIncome = addMoney(revenue, negateMoney(expense));
-  return { revenue, expense, netIncome: netIncome.ok ? netIncome.value : MONEY_ZERO, groups };
+  const netIncome =
+    revenue === undefined || expense === undefined
+      ? undefined
+      : totalOrNone([revenue, negateMoney(expense)]);
+  return { revenue, expense, netIncome, groups };
 }
 
 export function checkedBudgets(
@@ -215,7 +239,7 @@ export function checkedBudgets(
   month: DayRange,
   amounts: readonly Budget[],
 ): Result<readonly Budget[], DomainError> {
-  const open = new Set(chart.accounts.filter((account) => isBudgetable(account, month)).map(({ id }) => id));
+  const open = budgetableTypes(chart, month);
   const named = new Set<AccountId>();
   for (const { account, amount } of amounts) {
     if (!open.has(account) || named.has(account)) {
@@ -226,7 +250,13 @@ export function checkedBudgets(
     named.add(account);
     const whole = money(amount);
     if (!whole.ok || whole.value < 0) {
-      return err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.'));
+      return err(NOT_AN_AMOUNT);
+    }
+  }
+  for (const accountType of BUDGETED_TYPES) {
+    const section = amounts.filter(({ account }) => open.get(account) === accountType);
+    if (!sumMoney(section.map(({ amount }) => amount)).ok) {
+      return err(PAST_THE_LIMIT);
     }
   }
   return ok(amounts.filter(({ amount }) => amount > 0));

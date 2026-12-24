@@ -143,6 +143,59 @@ describe('the Budget use cases', () => {
     expect(await report(ada, 'June')).toEqual(err(domainError('INVALID_INPUT', '"June" is not a month.')));
   });
 
+  it('drops the stored amount of an Account whose Active period no longer reaches the month', async () => {
+    const { dependencies, plan, save } = await books();
+    await save(ada, { month: '2026-06', amounts: foodBudget(100) });
+    const ended = { ...FOOD, activeUntil: '2026-05-31' };
+    await dependencies.accounts.updateAccount(ADA, ended);
+
+    await save(ada, { month: '2026-06', amounts: [] });
+    await dependencies.accounts.updateAccount(ADA, FOOD);
+
+    expect(await plan(ada, '2026-06')).toMatchObject({ value: { expense: [{ budget: 0 }] } });
+  });
+
+  it('reads with as many repository calls for many Accounts as for one', async () => {
+    const callsFor = async (accounts: number): Promise<readonly string[]> => {
+      const { dependencies } = await books();
+      for (let n = 0; n < accounts; n += 1) {
+        await dependencies.accounts.addAccount(ADA, { ...FOOD, id: `01920000-0000-7000-8000-${String(n).padStart(12, '1')}` as AccountId });
+      }
+      const calls: string[] = [];
+      const counted = <Repository extends object>(repository: Repository): Repository =>
+        new Proxy(repository, {
+          get: (target, name, receiver) => {
+            calls.push(String(name));
+            return Reflect.get(target, name, receiver) as unknown;
+          },
+        });
+      const watched = {
+        accounts: counted(dependencies.accounts),
+        entries: counted(dependencies.entries),
+        budgets: counted(dependencies.budgets),
+      };
+      await createGetBudgetReport(watched)(ada, '2026-06');
+      await createGetBudgetPlan(watched)(ada, '2026-06');
+      return calls;
+    };
+
+    const few = await callsFor(1);
+
+    expect(few).toHaveLength(5);
+    expect(await callsFor(40)).toEqual(few);
+  });
+
+  it.each(['0001-01', '9999-12'])('saves and reads %s, at an end of the calendar', async (month) => {
+    const { dependencies } = await books();
+    await dependencies.accounts.updateAccount(ADA, { ...FOOD, activeFrom: '0001-01-01' });
+    const save = createSaveBudget(dependencies);
+
+    expect(await save(ada, { month, amounts: foodBudget(7) })).toEqual(ok(undefined));
+
+    expect(await createGetBudgetReport(dependencies)(ada, month)).toMatchObject({ value: { expense: { budget: 7 } } });
+    expect(await createGetBudgetPlan(dependencies)(ada, month)).toMatchObject({ value: { expense: [{ budget: 7 }] } });
+  });
+
   it('answers nobody signed out', async () => {
     const { report, plan, save } = await books();
 

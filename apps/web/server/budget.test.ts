@@ -28,7 +28,7 @@ describe('answerBudget', () => {
     expect(await answerBudget(show, { month: '2026-06' })).toEqual({
       outcome: 'answered',
       month: '2026-06',
-      report: REPORT,
+      shown: REPORT,
     });
     expect(asked).toEqual(['2026-06']);
   });
@@ -69,7 +69,7 @@ describe('answerBudgetPlan', () => {
     expect(await answerBudgetPlan(show, { month: '2026-06' })).toEqual({
       outcome: 'answered',
       month: '2026-06',
-      plan: PLAN,
+      shown: PLAN,
     });
     expect(await answerBudgetPlan(show, { month: 'June' })).toEqual({ outcome: 'refused' });
     expect(await answerBudgetPlan(failing('DEPENDENCY_UNAVAILABLE'), { month: '2026-06' })).toEqual({

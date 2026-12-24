@@ -468,7 +468,9 @@ export const en = {
     cancel: 'Cancel',
     amountOf: 'Budget for {account}',
     invalidAmount: 'Enter a whole number of 0 or more.',
-    notSaved: 'Your budget was not saved. Check the amounts and try again.',
+    notSaved: 'Your budget was not saved. Try again.',
+    saving: 'Saving...',
+    tooLarge: 'Total revenue or total expenses is larger than an amount can be. Lower the amounts to save.',
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',
   },
   incomeStatementPage: {

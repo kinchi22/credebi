@@ -169,6 +169,7 @@ export {
   INCOME_STATEMENT_FIELDS,
   SEARCH_CRITERIA_FIELDS,
   amountTextSchema,
+  typedAmountSchema,
   assetsAndLiabilitiesQuerySchema,
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendQuerySchema,

@@ -133,7 +133,7 @@ export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
       </p>
     );
   }
-  const { month, report } = answer;
+  const { month, shown: report } = answer;
   const period = calendarMonth(`${month}-01`);
   const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
 

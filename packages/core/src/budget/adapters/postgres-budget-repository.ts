@@ -22,7 +22,7 @@ const firstDay = (month: string): string => `${month}-01`;
 export function createPostgresBudgetRepository(connectionString: string, logger: Logger): PostgresBudgetRepository {
   const { database, close } = createDatabase(connectionString);
   const table = schema.budgets;
-  const monthOf = (userId: UserId, month: string) => and(eq(table.userId, userId), eq(table.month, firstDay(month)));
+  const inMonth = (userId: UserId, month: string) => and(eq(table.userId, userId), eq(table.month, firstDay(month)));
 
   return {
     readMonth: async (userId, month): Promise<Result<readonly Budget[], DomainError>> => {
@@ -31,7 +31,7 @@ export function createPostgresBudgetRepository(connectionString: string, logger:
         rows = await database
           .select({ account: table.accountId, amount: table.amount })
           .from(table)
-          .where(monthOf(userId, month))
+          .where(inMonth(userId, month))
           .orderBy(table.accountId);
       } catch (error) {
         return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
@@ -50,7 +50,7 @@ export function createPostgresBudgetRepository(connectionString: string, logger:
           await transaction.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${`budgets/${userId}/${month}`}, 0))`,
           );
-          await transaction.delete(table).where(monthOf(userId, month));
+          await transaction.delete(table).where(inMonth(userId, month));
           if (budgets.length > 0) {
             await transaction.insert(table).values(
               budgets.map(({ account, amount }) => ({

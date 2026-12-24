@@ -1,13 +1,28 @@
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
-import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
+import { SkeletonBlock, SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 
 const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
 
-export function BudgetSkeleton({ title }: { readonly title: string }): ReactNode {
+export type BudgetSkeletonProps = {
+  readonly title: string;
+  readonly buttons: 'plan' | 'save';
+};
+
+const BUTTONS: Readonly<Record<BudgetSkeletonProps['buttons'], readonly string[]>> = {
+  plan: ['w-28'],
+  save: ['w-20', 'w-16'],
+};
+
+export function BudgetSkeleton({ title, buttons }: BudgetSkeletonProps): ReactNode {
   const t = useTranslations();
   return (
     <SkeletonSection message={t('sectionState.loading', { section: title })} className="flex flex-col gap-4">
+      <div className="flex justify-end gap-3">
+        {BUTTONS[buttons].map((width) => (
+          <SkeletonBlock key={width} className={`h-control ${width}`} />
+        ))}
+      </div>
       <SkeletonRowsPanel heading={SKELETON_HEADING} />
       <SkeletonRowsPanel heading={SKELETON_HEADING} />
       <SkeletonRowsPanel heading={SKELETON_HEADING} />

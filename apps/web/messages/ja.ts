@@ -486,7 +486,9 @@ export const ja = {
     cancel: 'キャンセル',
     amountOf: '{account}の予算',
     invalidAmount: '0以上の整数を入力してください。',
-    notSaved: '予算は保存されませんでした。金額を確認して、もう一度お試しください。',
+    notSaved: '予算は保存されませんでした。もう一度お試しください。',
+    saving: '保存中...',
+    tooLarge: '収益合計または費用合計が、扱える金額の上限を超えています。保存するには金額を減らしてください。',
     refused: '予算を表示できませんでした。月を確認してください。月は1つだけ指定できます。',
   },
   incomeStatementPage: {

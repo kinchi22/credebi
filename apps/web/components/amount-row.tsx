@@ -7,6 +7,7 @@ import { shareOfTotal } from '@repo/core/entries';
 import { formatShare } from './share';
 import { ACCOUNT_LINK } from './text-classes';
 
+const NO_AMOUNT = '\u2014';
 const ROW = 'border-b border-border last:border-b-0';
 const LABEL = 'pr-3 text-left wrap-anywhere';
 const LABEL_PADDING = 'py-2';
@@ -17,7 +18,7 @@ const TOTAL_ROW = 'border-t-2 border-border font-semibold';
 
 export type AmountRowVariant = 'account' | 'group' | 'grouped' | 'total';
 
-const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: string; readonly label: string }>> = {
+export const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: string; readonly label: string }>> = {
   account: { row: ROW, label: `${LABEL} ${LABEL_PADDING} font-normal` },
   group: { row: ROW, label: `${LABEL} font-semibold` },
   grouped: { row: ROW, label: `${LABEL} ${LABEL_PADDING} pl-4 font-normal` },
@@ -26,7 +27,7 @@ const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: string; rea
 
 export type AmountRowProps = {
   readonly label: ReactNode;
-  readonly amount: Money;
+  readonly amount: Money | undefined;
   readonly shareOf?: Money;
   readonly variant?: AmountRowVariant;
   readonly href?: string | undefined;
@@ -47,8 +48,8 @@ export function AmountRow({ label, amount, shareOf, variant = 'account', href, i
           </Link>
         )}
       </th>
-      <td className={variant === 'group' ? GROUP_AMOUNT : AMOUNT}>{formatAmount(amount)}</td>
-      {shareOf === undefined ? null : <td className={SHARE}>{formatShare(shareOfTotal(amount, shareOf))}</td>}
+      <td className={variant === 'group' ? GROUP_AMOUNT : AMOUNT}>{amount === undefined ? NO_AMOUNT : formatAmount(amount)}</td>
+      {shareOf === undefined || amount === undefined ? null : <td className={SHARE}>{formatShare(shareOfTotal(amount, shareOf))}</td>}
     </tr>
   );
 }

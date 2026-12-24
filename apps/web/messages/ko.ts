@@ -484,7 +484,9 @@ export const ko = {
     cancel: '취소',
     amountOf: '{account} 예산',
     invalidAmount: '0 이상의 정수를 입력해 주세요.',
-    notSaved: '예산이 저장되지 않았습니다. 금액을 확인하고 다시 시도해 주세요.',
+    notSaved: '예산이 저장되지 않았습니다. 다시 시도해 주세요.',
+    saving: '저장 중...',
+    tooLarge: '수익 합계나 비용 합계가 입력할 수 있는 금액의 한도를 넘었습니다. 금액을 줄여야 저장할 수 있습니다.',
     refused: '예산을 표시하지 못했습니다. 월을 확인해 주세요. 하나의 연월이어야 합니다.',
   },
   incomeStatementPage: {

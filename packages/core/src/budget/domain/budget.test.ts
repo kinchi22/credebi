@@ -150,8 +150,16 @@ describe('percentageOf', () => {
     [50000, -20000, -40],
     [1000, 4, 0],
     [1000, -4, 0],
+    [40000, 23000, 58],
+    [40000, -23000, -58],
+    [200, 1, 1],
+    [200, -1, -1],
   ])('rounds actual %i of budget %i to a whole percent', (planned, actual, expected) => {
     expect(percentageOf({ budget: money(planned), actual: money(actual) })).toBe(expected);
+  });
+
+  it('has none when the percentage is past what an amount can hold', () => {
+    expect(percentageOf({ budget: money(1), actual: money(Number.MAX_SAFE_INTEGER) })).toBeNull();
   });
 
   it.each([0, -3000])('has none for a budget of %i', (planned) => {
@@ -218,6 +226,20 @@ describe('plannedTotals', () => {
 
     expect(totals.expense).toBe(0);
   });
+
+  const HUGE = String(Number.MAX_SAFE_INTEGER);
+
+  it('has no total, rather than 0, for a section and group whose amounts add up past the limit', () => {
+    const totals = plannedTotals(plan(), new Map([[FOOD.id, HUGE], [BUS.id, '1'], [SALARY.id, '5']]));
+
+    expect(totals).toEqual({ revenue: 5, expense: undefined, netIncome: undefined, groups: new Map([[LIVING, undefined]]) });
+  });
+
+  it('has no total for one amount that is itself past the limit', () => {
+    const totals = plannedTotals(plan(), new Map([[SALARY.id, '99999999999999999999']]));
+
+    expect(totals).toMatchObject({ revenue: undefined, expense: 0, netIncome: undefined });
+  });
 });
 
 describe('amountOfText', () => {
@@ -256,6 +278,25 @@ describe('checkedBudgets', () => {
     ['a 0 for an Account not active', [budget(ENDED, 0)]],
   ])('refuses a save naming %s, keeping none of it', (_case, amounts) => {
     expect(checked([budget(SALARY, 10), ...amounts]).ok).toBe(false);
+  });
+
+  const WAGE = account(7, 'revenue', 'Wage');
+
+  it.each([
+    ['expense', [budget(FOOD, Number.MAX_SAFE_INTEGER), budget(BUS, 1)]],
+    ['revenue', [budget(SALARY, Number.MAX_SAFE_INTEGER), budget(WAGE, 1)]],
+  ])('refuses a save whose %s total passes the Money limit', (_section, amounts) => {
+    const chart = { accounts: [...CHART.accounts, WAGE], groups: CHART.groups };
+
+    expect(checkedBudgets(chart, JUNE, amounts)).toEqual(
+      err(domainError('INVALID_AMOUNT', 'The budgets of a month add up past what an amount can hold.')),
+    );
+  });
+
+  it('takes a revenue and an expense total that are each at the Money limit', () => {
+    const amounts = [budget(SALARY, Number.MAX_SAFE_INTEGER), budget(FOOD, Number.MAX_SAFE_INTEGER)];
+
+    expect(checked(amounts)).toEqual({ ok: true, value: amounts });
   });
 
   it('says which Account it refused, or that the amount is not one', () => {

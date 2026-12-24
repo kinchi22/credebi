@@ -12,22 +12,23 @@ import { useId, useState, useTransition, type SyntheticEvent, type ReactNode } f
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
+import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { DANGER_TEXT } from './text-classes';
+import { UNDER_TOP_BAR } from './top-bar-classes';
 import { Band } from './type-band';
 
 export type SaveBudgetAction = (request: SaveBudgetRequest) => Promise<BudgetSave>;
 
 const TABLE = `w-full border-collapse ${typeClasses['body-sm']}`;
-const ROW = 'border-b border-border last:border-b-0';
-const NAME = 'py-2 pr-3 text-left wrap-anywhere';
-const FIGURE = `py-2 text-right whitespace-nowrap ${typeClasses.figure}`;
 const AMOUNT_CELL = 'w-36 py-1';
-const SUMMARY = `sticky top-0 z-10 in-[body:has([data-top-bar=shown])]:max-wide:top-14 transition-[top] duration-200 motion-reduce:transition-none ${PANEL}`;
+const SUMMARY = `sticky z-10 ${UNDER_TOP_BAR} ${PANEL}`;
 
 const EXPENSE: AccountType = 'expense';
 const REVENUE: AccountType = 'revenue';
+const GROUP: AmountRowVariant = 'group';
+const TOTAL: AmountRowVariant = 'total';
 
 type Typed = ReadonlyMap<AccountId, string>;
 
@@ -64,17 +65,6 @@ function ColumnHeads({ name }: { readonly name: string }): ReactNode {
   );
 }
 
-function TotalRow({ label, amount, className }: { readonly label: string; readonly amount: Money; readonly className: string }): ReactNode {
-  return (
-    <tr className={className}>
-      <th scope="row" className={`${NAME} font-semibold`}>
-        {label}
-      </th>
-      <td className={FIGURE}>{formatAmount(amount)}</td>
-    </tr>
-  );
-}
-
 function Summary({ totals }: { readonly totals: PlannedTotals }): ReactNode {
   const t = useTranslations('budget');
   return (
@@ -83,9 +73,9 @@ function Summary({ totals }: { readonly totals: PlannedTotals }): ReactNode {
         <caption className={`mb-1 text-left ${PANEL_TITLE}`}>{t('summary')}</caption>
         <ColumnHeads name={t('summary')} />
         <tbody>
-          <TotalRow label={t('totalRevenue')} amount={totals.revenue} className={ROW} />
-          <TotalRow label={t('totalExpense')} amount={totals.expense} className={ROW} />
-          <TotalRow label={t('netIncome')} amount={totals.netIncome} className={ROW} />
+          <AmountRow label={t('totalRevenue')} amount={totals.revenue} />
+          <AmountRow label={t('totalExpense')} amount={totals.expense} />
+          <AmountRow label={t('netIncome')} amount={totals.netIncome} variant={TOTAL} />
         </tbody>
       </table>
     </div>
@@ -102,9 +92,10 @@ type AmountFieldRowProps = {
 function AmountFieldRow({ row, typed, onType, grouped = false }: AmountFieldRowProps): ReactNode {
   const t = useTranslations('budget');
   const text = typed.get(row.account) ?? '';
+  const classes = ROW_CLASSES[grouped ? 'grouped' : 'account'];
   return (
-    <tr className={ROW}>
-      <th scope="row" className={`${NAME} font-normal ${grouped ? 'pl-4' : ''}`}>
+    <tr className={classes.row}>
+      <th scope="row" className={classes.label}>
         {row.name}
       </th>
       <td className={AMOUNT_CELL}>
@@ -131,7 +122,7 @@ function AmountFieldRow({ row, typed, onType, grouped = false }: AmountFieldRowP
 type PlanTableProps = {
   readonly accountType: AccountType;
   readonly totalLabel: string;
-  readonly total: Money;
+  readonly total: Money | undefined;
   readonly rows: readonly PlanRow[];
   readonly totals: PlannedTotals;
   readonly typed: Typed;
@@ -153,7 +144,7 @@ function PlanTable({ accountType, totalLabel, total, rows, totals, typed, onType
             row.kind === 'account'
               ? [<AmountFieldRow key={row.account} row={row} typed={typed} onType={onType} />]
               : [
-                  <TotalRow key={row.group} label={row.name} amount={totals.groups.get(row.group) ?? MONEY_ZERO} className={ROW} />,
+                  <AmountRow key={row.group} label={row.name} amount={totals.groups.get(row.group)} variant={GROUP} />,
                   ...row.accounts.map((account) => (
                     <AmountFieldRow key={account.account} row={account} typed={typed} onType={onType} grouped />
                   )),
@@ -161,7 +152,7 @@ function PlanTable({ accountType, totalLabel, total, rows, totals, typed, onType
           )}
         </tbody>
         <tfoot>
-          <TotalRow label={totalLabel} amount={total} className="border-t-2 border-border" />
+          <AmountRow label={totalLabel} amount={total} variant={TOTAL} />
         </tfoot>
       </table>
     </div>
@@ -190,6 +181,8 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const [pending, startTransition] = useTransition();
   const viewPath = pathWithQuery(BUDGET_PATH, { month });
   const totals = plannedTotals(plan, typed);
+  const tooLarge = totals.revenue === undefined || totals.expense === undefined;
+  const refusal = tooLarge ? 'tooLarge' : failure;
 
   const onType = (account: AccountId, text: string): void => {
     setTyped((current) => new Map(current).set(account, text));
@@ -197,6 +190,9 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
 
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    if (tooLarge) {
+      return;
+    }
     const amounts = amountsOf([...accountsOf(plan.expense), ...accountsOf(plan.revenue)], typed);
     if (amounts === undefined) {
       setFailure('invalidAmount');
@@ -221,16 +217,16 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
       <HeldUntilHydrated>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-end gap-3">
-            {failure === undefined ? null : (
+            {refusal === undefined ? null : (
               <p role="alert" className={`mr-auto ${DANGER_TEXT}`}>
-                {t(failure)}
+                {t(refusal)}
               </p>
             )}
             <Link href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
               {t('cancel')}
             </Link>
             <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
-              {t('save')}
+              {pending ? t('saving') : t('save')}
             </button>
           </div>
           <Summary totals={totals} />

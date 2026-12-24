@@ -21,6 +21,8 @@ export type BudgetColdVisitProps = {
 
 type AttemptProps = BudgetColdVisitProps & { readonly retry: () => void };
 
+const PLAN_BUTTON = 'plan';
+
 const monthOfDay = (today: string): string => monthAfter(today, 0);
 
 function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
@@ -29,7 +31,7 @@ function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
 
   let report: ReactNode;
   if (answer === undefined) {
-    report = <BudgetSkeleton title={t('budgetPage.title')} />;
+    report = <BudgetSkeleton title={t('budgetPage.title')} buttons={PLAN_BUTTON} />;
   } else if (answer === UNAVAILABLE || answer.outcome === 'unavailable') {
     report = <SectionFailure name={t('budgetPage.title')} retry={retry} />;
   } else {

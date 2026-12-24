@@ -18,6 +18,8 @@ import { showDefaultMonth } from './actions';
 
 export const dynamic = 'force-dynamic';
 
+const PLAN_BUTTON = 'plan';
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
   return { title: t('budgetPage.title') };
@@ -54,7 +56,7 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps): Pro
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('budgetPage.title')}
-        skeleton={<BudgetSkeleton title={t('budgetPage.title')} />}
+        skeleton={<BudgetSkeleton title={t('budgetPage.title')} buttons={PLAN_BUTTON} />}
       >
         <BudgetSection query={query} keep={keepCollapsed} />
       </LoadingSection>

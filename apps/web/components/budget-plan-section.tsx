@@ -38,5 +38,5 @@ export async function BudgetPlanSection({ query, save }: BudgetPlanSectionProps)
       </p>
     );
   }
-  return <BudgetPlanForm key={read.data.month} month={read.data.month} plan={read.data.plan} save={save} />;
+  return <BudgetPlanForm key={read.data.month} month={read.data.month} plan={read.data.shown} save={save} />;
 }

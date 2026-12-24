@@ -15,13 +15,13 @@ export type ShowBudgetReport = (query: BudgetQuery) => Promise<BudgetReportOutpu
 
 export type ShowBudgetPlan = (query: BudgetQuery) => Promise<BudgetPlanOutput>;
 
-export type BudgetAnswer =
-  | { readonly outcome: 'answered'; readonly month: string; readonly report: BudgetReportOutput }
+type MonthAnswer<Shown> =
+  | { readonly outcome: 'answered'; readonly month: string; readonly shown: Shown }
   | { readonly outcome: Unanswered; readonly month?: string };
 
-export type BudgetPlanAnswer =
-  | { readonly outcome: 'answered'; readonly month: string; readonly plan: BudgetPlanOutput }
-  | { readonly outcome: Unanswered; readonly month?: string };
+export type BudgetAnswer = MonthAnswer<BudgetReportOutput>;
+
+export type BudgetPlanAnswer = MonthAnswer<BudgetPlanOutput>;
 
 export type BudgetSave = { readonly outcome: 'saved' } | { readonly outcome: 'rejected' };
 
@@ -29,7 +29,10 @@ export function monthOfQuery(query: SearchQuery): string | undefined {
   return parsedOrEmpty(parseBudgetQuery(query)).month;
 }
 
-export async function answerBudget(show: ShowBudgetReport, query: SearchQuery): Promise<BudgetAnswer> {
+async function answerMonth<Shown>(
+  show: (query: BudgetQuery) => Promise<Shown>,
+  query: SearchQuery,
+): Promise<MonthAnswer<Shown>> {
   const asked = parseBudgetQuery(query);
   if (!asked.ok) {
     return { outcome: 'refused' };
@@ -37,10 +40,14 @@ export async function answerBudget(show: ShowBudgetReport, query: SearchQuery): 
 
   const { month } = asked.value;
   try {
-    return { outcome: 'answered', month, report: await show(asked.value) };
+    return { outcome: 'answered', month, shown: await show(asked.value) };
   } catch (thrown) {
     return { outcome: unanswered(thrown), month };
   }
+}
+
+export function answerBudget(show: ShowBudgetReport, query: SearchQuery): Promise<BudgetAnswer> {
+  return answerMonth(show, query);
 }
 
 export async function answerDefaultMonth(show: ShowBudgetReport, month: unknown): Promise<BudgetAnswer> {
@@ -48,18 +55,8 @@ export async function answerDefaultMonth(show: ShowBudgetReport, month: unknown)
   return parsed.success ? answerBudget(show, parsed.data) : { outcome: 'refused' };
 }
 
-export async function answerBudgetPlan(show: ShowBudgetPlan, query: SearchQuery): Promise<BudgetPlanAnswer> {
-  const asked = parseBudgetQuery(query);
-  if (!asked.ok) {
-    return { outcome: 'refused' };
-  }
-
-  const { month } = asked.value;
-  try {
-    return { outcome: 'answered', month, plan: await show(asked.value) };
-  } catch (thrown) {
-    return { outcome: unanswered(thrown), month };
-  }
+export function answerBudgetPlan(show: ShowBudgetPlan, query: SearchQuery): Promise<BudgetPlanAnswer> {
+  return answerMonth(show, query);
 }
 
 export async function keepBudget(

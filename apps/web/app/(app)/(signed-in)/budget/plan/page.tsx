@@ -14,6 +14,8 @@ import { saveBudget } from './actions';
 
 export const dynamic = 'force-dynamic';
 
+const SAVE_BUTTONS = 'save';
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
   return { title: t('budgetPage.title') };
@@ -40,7 +42,7 @@ export default async function BudgetPlanPage({ searchParams }: BudgetPlanPagePro
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('budgetPage.title')}
-        skeleton={<BudgetSkeleton title={t('budgetPage.title')} />}
+        skeleton={<BudgetSkeleton title={t('budgetPage.title')} buttons={SAVE_BUTTONS} />}
       >
         <BudgetPlanSection query={query} save={saveBudget} />
       </LoadingSection>

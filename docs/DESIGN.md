@@ -436,7 +436,8 @@ group's caption and a chosen chip in the Account picker alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
 monospaced. A figure that must stand out, such as an Entry's total, a
-Difference that is not zero or an Account group's subtotal on the reports, is IBM Plex Mono Medium, weight 500
+Difference that is not zero or an Account group's subtotal on the reports and
+the Budget plan, is IBM Plex Mono Medium, weight 500
 (`font-medium`), never bold. Nothing is set below 11.5px.
 
 | Step         | Face                   | Size / line height | Letter spacing | Also             |
@@ -560,7 +561,7 @@ arbitrary one, and `repo/no-raw-color`, which reads the shadow names from the
 tokens module, rejects any other.
 
 Two layers stack over the page: a popover, such as a Help tip's panel or a
-menu, at `z-10`, and the Top bar at `z-20`, so a popover passes under the bar.
+menu, or the Budget plan's summary while it is stuck, at `z-10`, and the Top bar at `z-20`, so a popover passes under the bar.
 A modal dialog sits in the browser's top layer, above both. On a touch device
 the page behind an open modal dialog stays still, so a swipe over the scrim
 moves nothing; with a mouse it keeps scrolling, since hiding a scrollbar that
@@ -606,8 +607,9 @@ numerals.
 `accent` fill with `text`. White on mint reads 2.0:1 and is never used. It is
 kept for the main action of a page, section, dialog or sheet: the entry form's
 submit, its `Save` in a dialog included, Entry search's submit, `Show` on the
-Income statement, Assets and liabilities and the Assets and liabilities trend,
-the Contact page's `Send`, the Account dialog's `Save`, `Add again` in the
+Income statement, Assets and liabilities, the Assets and liabilities trend and
+the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
+`Send`, the Account dialog's `Save`, `Add again` in the
 repeated Entry's dialog, `Done` in the Account sheet of a multiple choice, the
 button that starts a first Connection, `Approve` on the consent page and the
 Landing page's Get started. Every other button on a light ground is secondary,
@@ -631,7 +633,8 @@ still and visible. It is drawn at full opacity, the exception to the 50% of a
 disabled control, since the icon is the only visible signal and at 50% its
 contrast would be about 2.2:1. For assistive technology the button's name, and
 one visually hidden `role="status"` message in the form, say what it is doing.
-The submit of Entry search and of the three reports has this state.
+The submit of Entry search, of the three reports and of the Budget month has
+this state.
 
 ### Secondary button
 
@@ -1801,8 +1804,10 @@ below the Top bar while that is shown. `Expenses` and `Revenue` follow, every
 Account group open, each row a name and an amount field, right-aligned in
 `figure`, empty for 0 with 0 as its placeholder. An Account group's row holds
 its subtotal, each section ends in a total row, and all of them and the summary
-follow what is typed. A refused or failed save says so in `danger` beside the
-buttons and keeps what was typed.
+follow what is typed. A total larger than an amount can be reads an em dash,
+and `danger` text beside the buttons says why and nothing is saved until the
+amounts are lowered. `Save` reads `Saving...` and takes no press while it runs.
+A refused or failed save says so in the same place and keeps what was typed.
 
 ### Line chart
 
@@ -2125,7 +2130,7 @@ falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
 Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
-sheet, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
+sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
 magnifier is the Account picker's search icon and the wallet, for Assets and
 liabilities, the Assets Band's icon, each at 18px rather than 16px.
 
@@ -2138,7 +2143,9 @@ it will have, so the content takes its place without the page moving. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
-name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
+name line, an amount line and a Share line, 40px wide, after them. The Budget
+page and its plan draw a block 36px tall at the right, where `Plan budget`, or
+`Cancel` and `Save`, will stand, over three panels of three rows. It does not move, so it adds
 nothing to the motion list and has no reduced-motion variant. The section
 carries `aria-busy` and holds one visually hidden `role="status"` message
 naming what is loading; every block is hidden from assistive technology.
@@ -2311,4 +2318,4 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |
 | Applied preset | The Date preset the shown range is worked out to be, from the range the page shows, today and the optional `preset` search parameter that names the choice the User made. That choice wins while its range for today equals the shown range; otherwise a year, quarter or month wins over a Relative choice with the same range; otherwise there is none. A malformed `preset`, or one whose range no longer matches, is ignored, and the shown range never moves. |
 | Current period | The year, quarter and month that hold today, each marked in the picker by a small dot and a hidden label rather than by the Applied preset's `surface-chosen`. |
-| Month input    | The Assets and liabilities trend's From month and To month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
+| Month input    | The Assets and liabilities trend's From month and To month and the Budget page's Month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
