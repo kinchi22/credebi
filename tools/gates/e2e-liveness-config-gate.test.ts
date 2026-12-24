@@ -145,3 +145,25 @@ describe('the strict and advisory E2E configuration', () => {
     expect(advisory.webServer).toEqual(strict.webServer);
   });
 });
+
+describe('the server the specs start', () => {
+  const modes = [
+    { mode: 'a local run', env: {} },
+    { mode: 'the strict build', env: { CI: 'true' } },
+    { mode: 'a Feature-specs leg', env: { CI: 'true', E2E_ADVISORY: '1' } },
+    { mode: 'an existing-specs shard', env: { CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+    { mode: 'a liveness run', env: { E2E_LIVENESS: '1' } },
+  ];
+
+  it('keeps an idle connection open for longer than a run of any mode can last', () => {
+    const configs = modes.map(({ env }) => playwrightConfigFor(env));
+    const longestRun = Math.max(...configs.map((config) => config.globalTimeout ?? 0));
+
+    for (const config of configs) {
+      const command = [config.webServer].flat()[0]?.command ?? '';
+      const keepAlive = Number(/ --keepAliveTimeout (\d+)$/.exec(command)?.[1]);
+
+      expect(keepAlive).toBeGreaterThan(longestRun);
+    }
+  });
+});
