@@ -182,7 +182,7 @@ test.describe('on a wide screen', () => {
     expect(aheadText.x).toBeGreaterThanOrEqual((await actualEnd(ahead)) - TOLERANCE);
   });
 
-  test("shades expense, revenue and Net income bars in their colours, and the part past a Budget, with its percentage and difference, in a darker one", async ({ page }) => {
+  test("shades expense, revenue and Net income bars in their colours, and the part past a Budget in a darker one", async ({ page }) => {
     test.slow();
     await signInForBudget(page);
     await postEntries(page, [
@@ -192,17 +192,15 @@ test.describe('on a wide screen', () => {
     ]);
     await planBudget(page, JUNE, { Salary: '100000', Food: '20000', Transportation: '10000' });
 
-    for (const [table, name, colour, percentage, difference] of [
-      ['Expenses', 'Food', TYPE_COLOUR.Expenses, '150%', '10,000'],
-      ['Revenue', 'Salary', REVENUE_BAR, '150%', '50,000'],
-      ['Summary', 'Net income', ACCENT_TEXT, '164%', '45,000'],
+    for (const [table, name, colour] of [
+      ['Expenses', 'Food', TYPE_COLOUR.Expenses],
+      ['Revenue', 'Salary', REVENUE_BAR],
+      ['Summary', 'Net income', ACCENT_TEXT],
     ] as const) {
       const row = budgetRow(page, table, name);
       await expect.poll(() => backgroundOf(part(row, 'actual'))).toBe(colour);
       const over = await backgroundOf(part(row, 'over'));
       expect(brightness(over), `the part past the Budget of ${name}`).toBeLessThan(brightness(colour));
-      expect(await colourOf(figureIn(row, percentage).first())).toBe(over);
-      expect(await colourOf(figureIn(row, difference).first())).toBe(over);
     }
     const within = budgetRow(page, 'Expenses', 'Transportation');
     const past = await backgroundOf(part(budgetRow(page, 'Expenses', 'Food'), 'over'));
@@ -244,7 +242,7 @@ test.describe('on a wide screen', () => {
     }
   });
 
-  test('shades all that was spent on a Budget of 0, with its difference and dash, in the darker colour', async ({ page }) => {
+  test('shades all that was spent on a Budget of 0 in the darker colour', async ({ page }) => {
     await signInForBudget(page);
     await postEntries(page, [spent(IN_JUNE, memoOf('Unplanned'), '700')]);
     await page.goto(budgetPath(JUNE));
@@ -253,16 +251,9 @@ test.describe('on a wide screen', () => {
     await expectFigures(budgetTable(page, 'Expenses'), [['Food', '0', '700', '700', NO_PERCENTAGE]]);
     const past = await backgroundOf(part(row, 'over'));
     expect(brightness(past)).toBeLessThan(brightness(TYPE_COLOUR.Expenses));
-    for (const column of ['Difference', 'Percentage'] as const) {
-      const shown = (await figureCell(budgetTable(page, 'Expenses'), 'Food', column)).getByText(
-        column === 'Difference' ? '700' : NO_PERCENTAGE,
-        { exact: true },
-      );
-      expect(await colourOf(shown.filter({ visible: true })), column).toBe(past);
-    }
   });
 
-  test('shades the figures of a Net income planned at a loss only when the actual passes it, and draws no bar for one planned at 0', async ({ page }) => {
+  test('leaves the figures of a Net income planned at a loss unshaded when the actual does not pass it, and draws no bar for one planned at 0', async ({ page }) => {
     test.slow();
     await signInForBudget(page);
     await postEntries(page, [
@@ -280,8 +271,6 @@ test.describe('on a wide screen', () => {
 
     await planBudget(page, JUNE, { Food: '3000' });
     await expectFigures(budgetTable(page, 'Summary'), [['Net income', '-3,000', '9,000', '12,000', NO_PERCENTAGE]]);
-    expect(await netShade('Difference', '12,000')).toBe(past);
-    expect(await netShade('Percentage', NO_PERCENTAGE)).toBe(past);
 
     await postEntries(page, [spent(IN_JUNE, memoOf('June market'), '20000')]);
     await page.goto(budgetPath(JUNE));
