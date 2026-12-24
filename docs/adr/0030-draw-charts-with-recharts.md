@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-10-28
+**Amended:** 2026-12-24, PR #1771, which says a bar inside a table's row is not a chart;
+amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -38,7 +40,8 @@ chart that toggles its lines.
 
 **Every chart in the app is drawn with `recharts` 3, a dependency of
 `apps/web`.** No other charting library is added, and no chart is drawn in
-hand-written SVG.
+hand-written SVG. A bar inside a table's row, whose figures stand in the row as
+text, is not a chart in the sense of this decision.
 
 **A chart is a client component and receives its data already computed.** What
 a point's value is, such as a month's total assets, is decided in `domain/` and
