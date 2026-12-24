@@ -298,7 +298,7 @@ export const japanese: Vocabulary = {
     refundedBill: '後で返金された請求',
     refund: '請求を超える返金',
     endedBudgetAccount: '終了した予算項目',
-    endedBudgetBill: '7月の請求',
+    endedBudgetBill: '10月の請求',
     endedBudgetLastBill: '最後の請求',
     lossPayAccount: '赤字予定の給与',
     lossPay: '厳しい月の給与',

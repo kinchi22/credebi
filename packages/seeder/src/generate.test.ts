@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type AccountType, type Language } from '@repo/contracts';
-import { isActiveOn, type Account } from '@repo/core/accounts';
+import { balanceDirection, isActiveOn, type Account } from '@repo/core/accounts';
 import {
   MEMO_MAX_LENGTH,
   TITLE_MAX_LENGTH,
@@ -471,13 +471,12 @@ describe('the Budgets of a Scenario', () => {
   const MONTHS = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
 
   const actualOf = (books: LogicalBooks, account: Account, month: string): number => {
-    const normal = account.accountType === 'expense' ? 'debit' : 'credit';
     const total = sumMoney(
       books.entries
         .filter((entry) => entry.entryDate.startsWith(month))
         .flatMap((entry) => entry.lines)
         .filter((line) => line.account === account.id)
-        .map((line) => (line.side === normal ? line.amount : negateMoney(line.amount))),
+        .map((line) => (balanceDirection(account.accountType, line.side) === 'increase' ? line.amount : negateMoney(line.amount))),
     );
     return total.ok ? total.value : Number.NaN;
   };
@@ -526,12 +525,12 @@ describe('the Budgets of a Scenario', () => {
       const named = new Set(budgeted.map(({ account }) => account.id));
       const unplanned = accountsOf(books).filter(
         (account) =>
-          !named.has(account.id) && MONTHS.some((month) => actualOf(books, account, month) !== 0),
+          (account.accountType === 'revenue' || account.accountType === 'expense') &&
+          !named.has(account.id) &&
+          MONTHS.some((month) => actualOf(books, account, month) !== 0),
       );
 
-      expect(new Set(unplanned.map((account) => account.accountType))).toEqual(
-        expect.objectContaining(new Set(['revenue', 'expense'])),
-      );
+      expect(new Set(unplanned.map((account) => account.accountType))).toEqual(new Set(['revenue', 'expense']));
     });
   });
 
@@ -583,9 +582,9 @@ describe('the digest of a Scenario', () => {
     },
     edge: {
       4: {
-        en: '0165c0567d398471b3641829911dca5c5de323d41068f1626d86e7314009613b',
-        ko: '424deb2ea7d6bdeddb690129ba82596de262913c47119ec15a85118157dc914f',
-        ja: '585001e598f6910b654e5d879a27981e0335e3903b59605fbc603ffc73bbd551',
+        en: '71d045a50572b61b47a408aec59b14453323729d7bb58bc45de5f9594674737e',
+        ko: '91619f1fbb4e2df2f3fb365eed2cd4a2ba96a4c90821580b2ab18d5fe6db438d',
+        ja: '7b9a3e3f8e9e22018186096efa32f5da10a932b5703626dd576abfde4988a5da',
       },
     },
   };

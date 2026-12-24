@@ -13,7 +13,6 @@ import { firstWording, templatesOf } from './templates';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
 import { chooseInstrument, spendingOf, type Instrument } from './spending';
-import { SCALES } from './scales';
 import { VOCABULARY } from './vocabulary';
 import { type FixedKind } from './vocabulary-types';
 
@@ -395,11 +394,11 @@ export function generateTypical({
     return templates;
   }
   const budgets = recentBudgets({
-    chart: { accounts: chart.value.accounts, groups: [...chart.value.starting.groups, ...chart.value.added.groups] },
+    chart: chart.value,
     entries: entries.value,
     referenceDate,
     unbudgeted: UNBUDGETED.map((key) => account[key].id),
-    step: SCALES[language].step * 10,
+    language,
   });
   if (!budgets.ok) {
     return budgets;

@@ -298,7 +298,7 @@ export const english: Vocabulary = {
     refundedBill: 'Bill later refunded',
     refund: 'Refund past the bill',
     endedBudgetAccount: 'Retired budget line',
-    endedBudgetBill: 'July bill',
+    endedBudgetBill: 'October bill',
     endedBudgetLastBill: 'Last bill',
     lossPayAccount: 'Planned loss pay',
     lossPay: 'Pay of the lean month',

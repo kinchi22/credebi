@@ -1,8 +1,9 @@
-import { ok, type AccountId, type DomainError, type Money, type Result } from '@repo/contracts';
-import { hasEndedBy, isActiveWithin, type Account, type Chart } from '@repo/core/accounts';
+import { ok, type AccountId, type Language, type DomainError, type Money, type Result } from '@repo/contracts';
+import { balanceDirection, hasEndedBy, isActiveWithin, type Account, type Chart } from '@repo/core/accounts';
 import { checkedBudgets, hasBudgets, type Budget } from '@repo/core/budget';
 import { calendarMonth, monthsAfter, type Entry } from '@repo/core/entries';
 import { moneyToMinorUnits, negateMoney, scaleMoney, sumMoney } from '@repo/core/money';
+import { SCALES } from './scales';
 
 export type MonthBudgets = {
   readonly month: string;
@@ -21,29 +22,33 @@ export function monthBudgets(
 }
 
 export type RecentBudgets = {
-  readonly chart: Chart;
+  readonly chart: {
+    readonly accounts: readonly Account[];
+    readonly starting: Chart;
+    readonly added: Chart;
+  };
   readonly entries: readonly Entry[];
   readonly referenceDate: string;
   readonly unbudgeted: readonly AccountId[];
-  readonly step: number;
+  readonly language: Language;
 };
 
 function actualOf(account: Account, month: string, entries: readonly Entry[]): Result<Money, DomainError> {
-  const normal = account.accountType === 'expense' ? 'debit' : 'credit';
   return sumMoney(
     entries
       .filter((entry) => entry.entryDate.startsWith(month))
       .flatMap((entry) => entry.lines)
       .filter((line) => line.account === account.id)
-      .map((line) => (line.side === normal ? line.amount : negateMoney(line.amount))),
+      .map((line) => (balanceDirection(account.accountType, line.side) === 'increase' ? line.amount : negateMoney(line.amount))),
   );
 }
 
 function usualAmount(
   account: Account,
   months: readonly string[],
-  { entries, step }: Pick<RecentBudgets, 'entries' | 'step'>,
+  { entries, language }: Pick<RecentBudgets, 'entries' | 'language'>,
 ): Result<Money | undefined, DomainError> {
+  const step = SCALES[language].step * 10;
   const actuals: Money[] = [];
   for (const month of months) {
     if (isActiveWithin(account, calendarMonth(`${month}-01`))) {
@@ -73,7 +78,9 @@ function usualAmount(
 }
 
 export function recentBudgets(recent: RecentBudgets): Result<readonly MonthBudgets[], DomainError> {
-  const { chart, referenceDate, unbudgeted } = recent;
+  const { referenceDate, unbudgeted } = recent;
+  const { accounts, starting, added } = recent.chart;
+  const chart: Chart = { accounts, groups: [...starting.groups, ...added.groups] };
   const current = calendarMonth(referenceDate).from;
   const months = Array.from({ length: BUDGETED_MONTHS }, (_, index) =>
     monthsAfter(current, index + 1 - BUDGETED_MONTHS).slice(0, 7),

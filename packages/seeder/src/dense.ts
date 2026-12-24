@@ -18,7 +18,6 @@ import { createLedger, type Ledger } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createMonthFrame, runInDayOrder, type Event } from './month-frame';
 import { createRandom, type Random } from './random';
-import { SCALES } from './scales';
 import { firstWording, templatesOf } from './templates';
 import { checkVolume, type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
@@ -175,14 +174,11 @@ export function generateDense({
   }
   const budgets = withBudgets
     ? recentBudgets({
-        chart: {
-          accounts: chart.value.accounts,
-          groups: [...chart.value.starting.groups, ...chart.value.added.groups],
-        },
+        chart: chart.value,
         entries: finished.value,
         referenceDate,
         unbudgeted: [account.unrealized.id, account.propertyTax.id, account.maintenance.id],
-        step: SCALES[language].step * 10,
+        language,
       })
     : ok([]);
   if (!budgets.ok) {

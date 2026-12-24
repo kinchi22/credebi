@@ -298,7 +298,7 @@ export const korean: Vocabulary = {
     refundedBill: '나중에 환불된 청구',
     refund: '청구보다 큰 환불',
     endedBudgetAccount: '종료한 예산 항목',
-    endedBudgetBill: '7월 청구',
+    endedBudgetBill: '10월 청구',
     endedBudgetLastBill: '마지막 청구',
     lossPayAccount: '적자 계획 급여',
     lossPay: '빠듯한 달 급여',
