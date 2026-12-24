@@ -41,6 +41,11 @@ const middle = (box: Box): number => centre(box).x;
 const figureIn = (row: Locator, figure: string): Locator =>
   row.getByText(figure, { exact: true }).filter({ visible: true });
 
+async function expectMarkClearOf(row: Locator, name: string, text: Box): Promise<void> {
+  const mark = middle(await boxOf(part(row, 'mark'), `the mark of ${name}`));
+  expect(mark > text.x + TOLERANCE && mark < right(text) - TOLERANCE, `the mark crosses the figure of ${name}`).toBe(false);
+}
+
 async function actualEnd(row: Locator): Promise<number> {
   await expect(part(row, 'actual').or(part(row, 'over')).first()).toBeVisible();
   const boxes = await Promise.all(
@@ -170,8 +175,7 @@ test.describe('on a wide screen', () => {
     ] as const) {
       const row = budgetRow(page, 'Expenses', name);
       const text = await boxOf(figureIn(row, figure).first(), `the actual of ${name}`);
-      const mark = middle(await boxOf(part(row, 'mark'), `the mark of ${name}`));
-      expect(mark > text.x + TOLERANCE && mark < right(text) - TOLERANCE, `the mark crosses the figure of ${name}`).toBe(false);
+      await expectMarkClearOf(row, name, text);
     }
     const ahead = budgetRow(page, 'Expenses', 'Food');
     const aheadText = await boxOf(figureIn(ahead, '12,345').first(), 'the short actual');
@@ -371,12 +375,11 @@ test.describe('at 768px', () => {
       await expectFigure(budgetTable(page, table), name, 'Actual', actual);
       const row = budgetRow(page, table, name);
       const cell = await figureCell(budgetTable(page, table), name, 'Actual');
-      const text = await boxOf(cell.getByText(actual, { exact: true }).filter({ visible: true }).first(), `the actual of ${name}`);
+      const text = await boxOf(figureIn(cell, actual).first(), `the actual of ${name}`);
       const column = await boxOf(bar(row), `the bar's column of ${name}`);
-      const mark = middle(await boxOf(part(row, 'mark'), `the mark of ${name}`));
       expect(text.x, `the actual of ${name} starts within the bar's column`).toBeGreaterThanOrEqual(column.x - TOLERANCE);
       expect(right(text), `the actual of ${name} ends within the bar's column`).toBeLessThanOrEqual(right(column) + TOLERANCE);
-      expect(mark > text.x + TOLERANCE && mark < right(text) - TOLERANCE, `the mark crosses the figure of ${name}`).toBe(false);
+      await expectMarkClearOf(row, name, text);
     }
   });
 });

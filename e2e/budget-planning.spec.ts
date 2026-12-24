@@ -3,6 +3,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import {
   amountField,
   budgetPath,
+  budgetRow,
   budgetTable,
   cancelButton,
   expectAmounts,
@@ -311,6 +312,7 @@ test('offers no filling from last month and shows no last month figure in the fi
   await expect(amountField(page, 'Food')).toBeVisible();
   await expect(fillButton(page)).toHaveCount(0);
   await expect(lastMonthHeads(page)).toHaveCount(0);
+  await expect(budgetRow(page, 'Expenses', 'Food')).toHaveText('Food');
 });
 
 test('keeps planned revenue, expense and Net income in view while the plan is scrolled on a phone', async ({ page }) => {
