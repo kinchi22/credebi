@@ -21,6 +21,7 @@ import {
   percentageOf,
   plannedTotals,
   amountTextsOf,
+  hasBudgets,
 } from './budget';
 
 const id = (n: number): AccountId => `01920000-0000-7000-8000-00000000c0${String(n).padStart(2, '0')}` as AccountId;
@@ -393,5 +394,17 @@ describe('checkedBudgets', () => {
     expect(checked([budget(FOOD, -1)])).toEqual(
       err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')),
     );
+  });
+});
+
+describe('hasBudgets', () => {
+  it.each([
+    ['revenue', true],
+    ['expense', true],
+    ['asset', false],
+    ['liability', false],
+    ['equity', false],
+  ] as const)('says whether a %s Account has budgets', (accountType, expected) => {
+    expect(hasBudgets(accountType)).toBe(expected);
   });
 });

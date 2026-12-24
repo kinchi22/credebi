@@ -406,6 +406,7 @@ export const en = {
     confirm: 'Delete',
     pending: 'Deleting...',
     cancel: 'Cancel',
+    budgets: 'Its budgets are deleted with it.',
     refusals: deleteRefusals(
       'account',
       'The account was not deleted, because a shown entry names it. To stop using it, give it an end day in Active until instead.',

@@ -116,11 +116,36 @@ describe('createPostgresBudgetRepository', () => {
   it('writes nothing of a save the database refuses', async () => {
     await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10)]);
 
-    const refused = await repository.replaceMonth(ADA, '2026-06', [budget(ADA_BUS, 1), budget(GRACE_FOOD, 2)]);
+    const refused = await repository.replaceMonth(ADA, '2026-06', [budget(ADA_BUS, 0)]);
 
     expect(isErr(refused) && refused.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 10)]));
     expect(logged).toMatchObject([{ event: 'budgets.save_failed' }]);
+  });
+
+  it.each([
+    ["another User's", GRACE_FOOD],
+    ['a removed', ADA_BUS],
+  ])('writes nothing of a save naming %s Account', async (_, unheldAccount) => {
+    await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10)]);
+    await database.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_BUS}`);
+
+    const refused = await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 1), budget(unheldAccount, 2)]);
+
+    expect(isErr(refused) && refused.error.code).toBe('INVALID_INPUT');
+    expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 10)]));
+  });
+
+  it("clears an Account of every month, and only as that User's", async () => {
+    await repository.replaceMonth(ADA, '2026-05', [budget(ADA_FOOD, 5)]);
+    await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10), budget(ADA_BUS, 20)]);
+
+    expect(await repository.clearAccount(GRACE, ADA_FOOD)).toEqual(ok(undefined));
+    expect(await repository.readMonth(ADA, '2026-05')).toEqual(ok([budget(ADA_FOOD, 5)]));
+
+    expect(await repository.clearAccount(ADA, ADA_FOOD)).toEqual(ok(undefined));
+    expect(await repository.readMonth(ADA, '2026-05')).toEqual(ok([]));
+    expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_BUS, 20)]));
   });
 
   it("keeps each User's budgets to that User", async () => {
@@ -132,12 +157,19 @@ describe('createPostgresBudgetRepository', () => {
     expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([]));
   });
 
-  it('reports an unreachable database as a result on both paths, never by throwing', async () => {
+  it('reports an unreachable database as a result on every path, never by throwing', async () => {
     const read = await dead.readMonth(ADA, '2026-06');
     const saved = await dead.replaceMonth(ADA, '2026-06', []);
 
     expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(isErr(saved) && saved.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged).toMatchObject([{ event: 'budgets.read_failed' }, { event: 'budgets.save_failed' }]);
+    const cleared = await dead.clearAccount(ADA, ADA_FOOD);
+
+    expect(isErr(cleared) && cleared.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged).toMatchObject([
+      { event: 'budgets.read_failed' },
+      { event: 'budgets.save_failed' },
+      { event: 'budgets.clear_account_failed' },
+    ]);
   });
 });

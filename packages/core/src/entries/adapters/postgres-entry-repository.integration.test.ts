@@ -20,6 +20,7 @@ import { NO_CRITERIA, type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 import { createPostgresEntryRepository } from './postgres-entry-repository';
 import { createPostgresUnitOfWork } from './postgres-unit-of-work';
+import { createPostgresLockWatch } from '../../accounts/adapters/postgres-lock-watch';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 if (databaseUrl === undefined) {
@@ -46,6 +47,10 @@ const dead = createPostgresEntryRepository(UNREACHABLE_URL, logger);
 const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
 const deadUnitOfWork = createPostgresUnitOfWork(UNREACHABLE_URL, logger);
 const { database, close } = createDatabase(databaseUrl);
+
+const locks = createPostgresLockWatch(databaseUrl);
+
+afterAll(() => locks.close());
 
 afterAll(async () => {
   await Promise.all([
@@ -186,20 +191,6 @@ const NOT_IN_CHART = (account: AccountId) =>
 
 async function markRemoved(account: AccountId): Promise<void> {
   await database.execute(sql`update accounts set removed_at = now() where id = ${account}`);
-}
-
-async function untilWaitingOnLock(): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const waiting = await database.execute<{ count: number }>(
-      sql`select count(*)::int as count from pg_stat_activity
-          where wait_event_type = 'Lock' and query ilike '%for share%'`,
-    );
-    if ((waiting.rows[0]?.count ?? 0) > 0) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('The Entry write never waited on the Account row.');
 }
 
 async function countEntries(): Promise<number> {
@@ -1628,7 +1619,7 @@ describe('createPostgresEntryRepository', () => {
     await remover.database.transaction(async (transaction) => {
       await transaction.execute(sql`select id from accounts where id = ${CASH} for update`);
       saving = repository.save(ADA, entry());
-      await untilWaitingOnLock();
+      await locks.untilWaitingOnLock('for share');
       await transaction.execute(sql`update accounts set removed_at = now() where id = ${CASH}`);
     });
     await remover.close();
@@ -1645,7 +1636,7 @@ describe('createPostgresEntryRepository', () => {
     await remover.database.transaction(async (transaction) => {
       await transaction.execute(sql`select id from accounts where id = ${CASH} for update`);
       saving = repository.save(ADA, saved);
-      await untilWaitingOnLock();
+      await locks.untilWaitingOnLock('for share');
     });
     await remover.close();
 

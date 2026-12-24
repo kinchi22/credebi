@@ -28,14 +28,16 @@ export function createDeleteAccount({
       auth,
       (chart) => findAccount(chart, id),
       (owner, account) =>
-        unitOfWork.run(async (inWork, templates) => {
+        unitOfWork.run(async (inWork, templates, budgets) => {
           const removal = await inWork.removeAccount(owner, account.id, now());
           if (!removal.ok) {
             return removal;
           }
-          return removal.value === 'refused'
-            ? accountInUse(account)
-            : templates.clearAccount(owner, account.id);
+          if (removal.value === 'refused') {
+            return accountInUse(account);
+          }
+          const cleared = await templates.clearAccount(owner, account.id);
+          return cleared.ok ? budgets.clearAccount(owner, account.id) : cleared;
         }),
     );
 }

@@ -6,13 +6,20 @@ import { differenceOf, percentageOf, type BudgetFigures } from '@repo/core/budge
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { formatAmount } from './amount';
+import { barOf, drawsBar, scaleOf, type BarScale } from './budget-bar';
+import { OVER_TEXT } from './budget-bar-classes';
+import { OnBar, PhoneBar, WideBar } from './budget-bar-view';
+import { BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { NO_AMOUNT } from './amount-row';
 import { GroupToggle, useGroupExpansion, type KeepCollapsed } from './statement-group';
 import { ACCOUNT_LINK } from './text-classes';
 
-export const BUDGET_ROW = 'border-b border-border last:border-b-0 max-wide:grid max-wide:grid-cols-4';
-export const BUDGET_NAME = 'py-2 pr-2 text-left wrap-anywhere max-wide:col-span-4 max-wide:pb-0';
-export const BUDGET_FIGURE = `py-2 pl-2 text-right align-middle whitespace-nowrap ${typeClasses['figure-sm']}`;
+const FIGURE = `whitespace-nowrap ${typeClasses['figure-sm']}`;
+const ON_BAR_ROW = 'col-start-1 col-end-[-1] row-start-2 h-6 mb-2 wide:row-start-1 wide:row-end-3 wide:mb-0';
+const BUDGET_CELL = `${FIGURE} ${ON_BAR_ROW} order-1 relative text-right wide:order-none wide:static wide:col-start-2 wide:col-end-3 wide:h-auto`;
+const ACTUAL_CELL = `${FIGURE} ${ON_BAR_ROW} wide:col-start-3 wide:col-end-4`;
+const DIFFERENCE_CELL = `${FIGURE} col-start-2 row-start-1 text-right leading-4 wide:col-start-4 wide:self-end`;
+const PERCENTAGE_CELL = `whitespace-nowrap ${typeClasses.figure} col-start-3 row-start-1 text-right leading-4 wide:col-start-4 wide:row-start-2 wide:self-start`;
 
 const percentageText = (figures: BudgetFigures): string => {
   const percentage = percentageOf(figures);
@@ -22,13 +29,36 @@ const percentageText = (figures: BudgetFigures): string => {
 const amountText = (amount: { readonly ok: true; readonly value: Money } | { readonly ok: false }): string =>
   amount.ok ? formatAmount(amount.value) : NO_AMOUNT;
 
-export function FigureCells({ figures }: { readonly figures: BudgetFigures }): ReactNode {
+export type FigureCellsProps = {
+  readonly figures: BudgetFigures;
+  readonly bars: BarScale;
+};
+
+export function FigureCells({ figures, bars: { kind, scale } }: FigureCellsProps): ReactNode {
+  const drawn = drawsBar(kind, figures);
+  const wide = drawn ? barOf(figures, scale) : undefined;
+  const phone = drawn ? barOf(figures, scaleOf([figures])) : undefined;
+  const over = figures.actual > figures.budget ? OVER_TEXT[kind] : undefined;
+  const budget = formatAmount(figures.budget);
+  const actual = formatAmount(figures.actual);
   return (
     <>
-      <td className={BUDGET_FIGURE}>{formatAmount(figures.budget)}</td>
-      <td className={BUDGET_FIGURE}>{formatAmount(figures.actual)}</td>
-      <td className={BUDGET_FIGURE}>{amountText(differenceOf(figures))}</td>
-      <td className={BUDGET_FIGURE}>{percentageText(figures)}</td>
+      <td className={BUDGET_CELL}>
+        <span className="max-wide:absolute max-wide:top-0 max-wide:right-2 max-wide:leading-6">{budget}</span>
+        {phone === undefined ? null : (
+          <span className="wide:hidden">
+            <OnBar end={phone.end}>
+              <span className="absolute top-0 right-2">{budget}</span>
+            </OnBar>
+          </span>
+        )}
+      </td>
+      <td className={ACTUAL_CELL}>
+        <WideBar kind={kind} bar={wide} text={actual} />
+        <PhoneBar kind={kind} bar={phone} text={actual} />
+      </td>
+      <td className={`${DIFFERENCE_CELL} ${over ?? 'text-text-muted'}`}>{amountText(differenceOf(figures))}</td>
+      <td className={`${PERCENTAGE_CELL} ${over ?? ''}`}>{percentageText(figures)}</td>
     </>
   );
 }
@@ -40,25 +70,27 @@ export type BudgetAccountFigures = BudgetFigures & {
 };
 
 type AccountRowProps = BudgetAccountFigures & {
+  readonly bars: BarScale;
   readonly id?: string;
   readonly hidden?: boolean;
   readonly grouped?: boolean;
 };
 
-export function BudgetAccountRow({ name, href, id, hidden, grouped = false, ...figures }: AccountRowProps): ReactNode {
+export function BudgetAccountRow({ bars, name, href, id, hidden, grouped = false, ...figures }: AccountRowProps): ReactNode {
   return (
     <tr id={id} hidden={hidden} className={BUDGET_ROW}>
-      <th scope="row" className={`${BUDGET_NAME} font-normal ${grouped ? 'pl-4' : ''}`}>
+      <th scope="row" className={`${BUDGET_NAME} py-2 font-normal ${grouped ? 'pl-4' : ''}`}>
         <Link href={href} className={ACCOUNT_LINK}>
           {name}
         </Link>
       </th>
-      <FigureCells figures={figures} />
+      <FigureCells figures={figures} bars={bars} />
     </tr>
   );
 }
 
 export type BudgetGroupRowsProps = BudgetFigures & {
+  readonly bars: BarScale;
   readonly group: AccountGroupId;
   readonly name: string;
   readonly collapsed: boolean;
@@ -66,7 +98,7 @@ export type BudgetGroupRowsProps = BudgetFigures & {
   readonly keep: KeepCollapsed;
 };
 
-export function BudgetGroupRows({ group, name, collapsed, accounts, keep, ...figures }: BudgetGroupRowsProps): ReactNode {
+export function BudgetGroupRows({ bars, group, name, collapsed, accounts, keep, ...figures }: BudgetGroupRowsProps): ReactNode {
   const id = useId();
   const { expanded, toggle } = useGroupExpansion(group, collapsed, keep);
   const rows = accounts.map((account) => ({ ...account, id: `${id}${account.account}` }));
@@ -74,13 +106,13 @@ export function BudgetGroupRows({ group, name, collapsed, accounts, keep, ...fig
   return (
     <>
       <tr className={BUDGET_ROW}>
-        <th scope="row" className={`${BUDGET_NAME} py-0 font-semibold`}>
+        <th scope="row" className={`${BUDGET_NAME} font-semibold`}>
           <GroupToggle name={name} expanded={expanded} controls={rows.map((row) => row.id).join(' ')} onToggle={toggle} />
         </th>
-        <FigureCells figures={figures} />
+        <FigureCells figures={figures} bars={bars} />
       </tr>
       {rows.map(({ id: rowId, ...row }) => (
-        <BudgetAccountRow key={row.account} {...row} id={rowId} hidden={!expanded} grouped />
+        <BudgetAccountRow key={row.account} {...row} bars={bars} id={rowId} hidden={!expanded} grouped />
       ))}
     </>
   );

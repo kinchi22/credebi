@@ -1,4 +1,5 @@
 import { createDatabase } from '@repo/db';
+import { postgresBudgetsOn } from '../../budget/adapters/postgres-budget-repository';
 import { inTransaction, type TransactionFailure } from '../../entries/adapters/postgres-unit-of-work';
 import { postgresEntryTemplatesOn } from '../../entry-templates/adapters/postgres-entry-template-repository';
 import { type Logger } from '../../logging/ports/logger';
@@ -24,7 +25,11 @@ export function createPostgresAccountRemovalUnitOfWork(
   return {
     run: (work) =>
       inTransaction(database, logger, REMOVAL_FAILURE, (transaction) =>
-        work(postgresAccountsOn(transaction, logger), postgresEntryTemplatesOn(transaction, logger)),
+        work(
+          postgresAccountsOn(transaction, logger),
+          postgresEntryTemplatesOn(transaction, logger),
+          postgresBudgetsOn(transaction, logger),
+        ),
       ),
     close,
   };
