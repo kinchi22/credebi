@@ -229,3 +229,16 @@ export {
   type MoveEntryTemplate,
   type MoveEntryTemplateDependencies,
 } from './entry-templates/index';
+
+export {
+  createGetBudgetPlan,
+  createGetBudgetReport,
+  createSaveBudget,
+  type BudgetRepository,
+  type GetBudgetPlan,
+  type GetBudgetPlanDependencies,
+  type GetBudgetReport,
+  type GetBudgetReportDependencies,
+  type SaveBudget,
+  type SaveBudgetDependencies,
+} from './budget/index';

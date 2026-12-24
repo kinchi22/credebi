@@ -8,6 +8,10 @@ const button = (scope: Locator, name: string): Locator =>
 export const discardDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Discard unsaved changes?', exact: true });
 
+export const keepEditingButton = (page: Page): Locator => button(discardDialog(page), 'Keep editing');
+
+export const discardButton = (page: Page): Locator => button(discardDialog(page), 'Discard');
+
 export const NEW_ACCOUNT_MESSAGE =
   'You have an unsaved account. If you continue, it will be discarded.';
 

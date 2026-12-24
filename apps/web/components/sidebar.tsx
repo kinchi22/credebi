@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  BudgetIcon,
   EnvelopeIcon,
   ListIcon,
   Logo,
@@ -25,6 +26,8 @@ import {
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
+  BUDGET_PATH,
+  BUDGET_PLAN_PATH,
   CONTACT_PATH,
   ENTRY_SEARCH_PATH,
   INCOME_STATEMENT_PATH,
@@ -34,6 +37,7 @@ import {
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { useLeaveGuard } from './leave-guard';
+import { TOP_BAR_HEIGHT, TOP_BAR_TIMING } from './top-bar-classes';
 import { useModalDialog } from './use-modal-dialog';
 import { useTopBarShown } from './use-top-bar-shown';
 
@@ -54,6 +58,7 @@ const LINKS = [
   { href: SIGNED_IN_HOME, label: 'sidebar.entries', icon: <ListIcon /> },
   { href: ENTRY_SEARCH_PATH, label: 'sidebar.entrySearch', icon: <SearchIcon size={18} /> },
   { href: INCOME_STATEMENT_PATH, label: 'sidebar.incomeStatement', icon: <StatementIcon /> },
+  { href: BUDGET_PATH, label: 'sidebar.budget', icon: <BudgetIcon /> },
   { href: ASSETS_AND_LIABILITIES_PATH, label: 'sidebar.assetsAndLiabilities', icon: <WalletIcon size={18} /> },
   {
     href: ASSETS_AND_LIABILITIES_TREND_PATH,
@@ -75,8 +80,7 @@ const QUIET_BUTTON = `${SIDEBAR_ITEM} w-full ${typeClasses['body-sm']} ${QUIET_O
 const ICON_BUTTON = `-ml-2 inline-flex size-10 items-center justify-center rounded-control text-text-on-dark ${ON_DARK_FOCUS}`;
 const SIDEBAR = 'flex-col gap-7 bg-ground-dark px-3 pt-5 pb-4 text-text-on-dark';
 const WIDE_SIDEBAR = `hidden ${SIDEBAR} wide:sticky wide:top-0 wide:flex wide:h-screen wide:w-58 wide:shrink-0 wide:overflow-y-auto`;
-const TOP_BAR_HEIGHT = 'h-14';
-const TOP_BAR = `fixed inset-x-0 top-0 z-20 flex ${TOP_BAR_HEIGHT} items-center gap-2 bg-ground-dark px-4 transition-transform duration-200 ease-out motion-reduce:transition-none`;
+const TOP_BAR = `fixed inset-x-0 top-0 z-20 flex ${TOP_BAR_HEIGHT} items-center gap-2 bg-ground-dark px-4 transition-transform ${TOP_BAR_TIMING}`;
 
 function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: SidebarNavProps): ReactNode {
   const t = useTranslations();
@@ -87,7 +91,7 @@ function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: Sideb
   const pathname = usePathname();
 
   const renderLink = (link: SidebarLink): ReactNode => {
-    const current = link.href === pathname;
+    const current = link.href === pathname || (link.href === BUDGET_PATH && pathname === BUDGET_PLAN_PATH);
     return (
       <GuardedLink
         href={link.href}
@@ -162,6 +166,7 @@ export function Sidebar({ signOut }: SidebarProps): ReactNode {
       <div className={`${TOP_BAR_HEIGHT} shrink-0 wide:hidden`}>
         <div
           ref={topBarRef}
+          data-top-bar={topBar.shown ? 'shown' : 'hidden'}
           onFocus={topBar.show}
           className={`${TOP_BAR} ${topBar.shown ? 'translate-y-0' : '-translate-y-full'}`}
         >

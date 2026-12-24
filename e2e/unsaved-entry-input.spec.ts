@@ -9,7 +9,14 @@ import {
   WALLET_IN_USE,
   WALLET_STILL_IN_USE,
 } from './accounts';
-import { clickScrim, discardDialog, expectMessageAlone, keepEditing } from './dialog';
+import {
+  clickScrim,
+  discardButton,
+  discardDialog,
+  expectMessageAlone,
+  keepEditing,
+  keepEditingButton,
+} from './dialog';
 import {
   accountChoice,
   accountTick,
@@ -97,12 +104,6 @@ const WALLET = 'Old wallet';
 const NO_ACTIVE_ACCOUNT_LINK = 'Change when your accounts are active in Settings';
 
 const TYPED_MEMO = 'Half written';
-
-const keepEditingButton = (page: Page): Locator =>
-  discardDialog(page).getByRole('button', { name: 'Keep editing', exact: true });
-
-const discardButton = (page: Page): Locator =>
-  discardDialog(page).getByRole('button', { name: 'Discard', exact: true });
 
 async function openBooks(
   page: Page,

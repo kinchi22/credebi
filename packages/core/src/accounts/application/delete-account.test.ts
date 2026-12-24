@@ -6,11 +6,13 @@ import {
   type AccountGroupId,
   type AccountId,
   type EntryTemplateId,
+  type Money,
   type UserId,
 } from '@repo/contracts';
 import { type EntryTemplate } from '../../entry-templates/domain/entry-template';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
 import { type Account, type AccountGroup } from '../domain/account';
+import { inMemoryBudgets } from '../../budget/application/in-memory-budgets';
 import { createAddAccount } from './add-account';
 import { createDeleteAccount } from './delete-account';
 import { createGetChart } from './get-chart';
@@ -72,10 +74,12 @@ function useCases() {
   held.hold(GRACE_ID, [SAFE]);
   held.showInEntry(CASH.id, '2026-09-15');
   const kept = inMemoryEntryTemplates();
-  const unitOfWork = inMemoryAccountRemoval(held.accounts, kept.templates);
+  const budgets = inMemoryBudgets();
+  const unitOfWork = inMemoryAccountRemoval(held.accounts, kept.templates, budgets);
   return {
     ...held,
     kept,
+    budgets,
     unitOfWork,
     deleteAccount: createDeleteAccount({ accounts: held.accounts, unitOfWork, now: () => NOW }),
     getChart: createGetChart({ accounts: held.accounts }),
@@ -211,6 +215,7 @@ describe('createDeleteAccount', () => {
     const unitOfWork = inMemoryAccountRemoval(
       { ...accounts, removeAccount: () => Promise.resolve(err(down)) },
       inMemoryEntryTemplates().templates,
+      inMemoryBudgets(),
     );
     const deleteAccount = createDeleteAccount({ accounts, unitOfWork, now: () => NOW });
 
@@ -273,7 +278,51 @@ describe('createDeleteAccount', () => {
     const { templates } = inMemoryEntryTemplates();
     const deleteAccount = createDeleteAccount({
       accounts,
-      unitOfWork: inMemoryAccountRemoval(accounts, { ...templates, clearAccount: () => Promise.resolve(err(down)) }),
+      unitOfWork: inMemoryAccountRemoval(
+        accounts,
+        { ...templates, clearAccount: () => Promise.resolve(err(down)) },
+        inMemoryBudgets(),
+      ),
+      now: () => NOW,
+    });
+
+    expect(await deleteAccount(ADA, { id: PETTY_CASH.id })).toEqual(err(down));
+  });
+
+  const spent = (accountId: AccountId) => ({ account: accountId, amount: 500 as Money });
+
+  it("deletes the removed Account's budgets of every month, and no other Account's or User's", async () => {
+    const { deleteAccount, budgets, hideInEntry } = useCases();
+    hideInEntry(PETTY_CASH.id);
+    await budgets.replaceMonth(ADA_ID, '2026-05', [spent(PETTY_CASH.id)]);
+    await budgets.replaceMonth(ADA_ID, '2026-06', [spent(PETTY_CASH.id), spent(CASH.id)]);
+    await budgets.replaceMonth(GRACE_ID, '2026-06', [spent(PETTY_CASH.id)]);
+
+    await deleteAccount(ADA, { id: PETTY_CASH.id });
+
+    expect(await budgets.readMonth(ADA_ID, '2026-05')).toEqual(ok([]));
+    expect(await budgets.readMonth(ADA_ID, '2026-06')).toEqual(ok([spent(CASH.id)]));
+    expect(await budgets.readMonth(GRACE_ID, '2026-06')).toEqual(ok([spent(PETTY_CASH.id)]));
+  });
+
+  it('keeps the budgets when a shown Entry still names the Account', async () => {
+    const { deleteAccount, budgets } = useCases();
+    await budgets.replaceMonth(ADA_ID, '2026-06', [spent(CASH.id)]);
+
+    await deleteAccount(ADA, { id: CASH.id });
+
+    expect(await budgets.readMonth(ADA_ID, '2026-06')).toEqual(ok([spent(CASH.id)]));
+  });
+
+  it('answers a failure to delete the budgets as its own result', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const { accounts } = useCases();
+    const deleteAccount = createDeleteAccount({
+      accounts,
+      unitOfWork: inMemoryAccountRemoval(accounts, inMemoryEntryTemplates().templates, {
+        ...inMemoryBudgets(),
+        clearAccount: () => Promise.resolve(err(down)),
+      }),
       now: () => NOW,
     });
 

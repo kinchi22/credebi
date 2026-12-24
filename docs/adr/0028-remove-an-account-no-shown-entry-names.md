@@ -2,9 +2,10 @@
 
 **Status:** Accepted
 **Date:** 2026-10-13
+**Amended:** 2026-12-21, PR #1658
+**Amended:** 2026-12-24, PR #1762, which has removing an Account delete its Budgets; amended rather than superseded by the owner's choice
 **Trigger:** Feature #364, removing an Account once only deleted Entries name it.
 **Adopted:** 2026-10-14, PR #429
-**Amended:** 2026-12-21, PR #1658
 
 ## Problem
 
@@ -44,6 +45,11 @@ ADR-0026 stands. None of this is in force before then.
   each line keeps its place with no Account. A template save locks the Accounts
   it names and refuses one that is removed, so a save racing the removal cannot
   leave a template naming a removed Account.
+- **Budgets.** A Budget never counts as use of an Account. Removing an Account,
+  whether its row is deleted or marked removed, deletes its Budgets in the same
+  transaction. A Budget save locks the Accounts it names and refuses one that is
+  removed, so a save racing the removal cannot leave a Budget naming a removed
+  Account.
 - **Reads.** The chart read omits removed Accounts, so every place that lists or
   checks Accounts -- Settings, the entry form, Suggested accounts, Entry search
   -- drops them with no rule of its own.

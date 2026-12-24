@@ -18,11 +18,13 @@ import {
   accountRow,
   entryLineRows,
   entryRow,
+  postgresBudgetsOn,
   postgresEntryTemplatesOn,
   type PostgresExecutor,
 } from '@repo/core/server';
 import { schema } from '@repo/db';
 import { type LogicalBooks } from './books';
+import { type MonthBudgets } from './budgets';
 import { type Identifiers, type IssuedIds } from './identifiers';
 import { type StoredId, type StoredIds } from './scenario';
 
@@ -130,6 +132,19 @@ export async function writeBooks(
     templates.push({ ...logical, id: identifiers.newEntryTemplateId(), lines });
   }
 
+  const budgets: MonthBudgets[] = [];
+  for (const { month, amounts } of books.budgets) {
+    const placed = [];
+    for (const budget of amounts) {
+      const account = accountIds.get(budget.account);
+      if (account === undefined) {
+        return refused(`A Budget of ${month} names an Account the books do not hold.`);
+      }
+      placed.push({ ...budget, account });
+    }
+    budgets.push({ month, amounts: placed });
+  }
+
   const structure = await scope(async (transaction) => {
     if (groups.length > 0) {
       await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
@@ -142,6 +157,13 @@ export async function writeBooks(
       const added = await repository.add(userId, template, ENTRY_TEMPLATE_LIMIT);
       if (!added.ok) {
         return added;
+      }
+    }
+    const budgetRepository = postgresBudgetsOn(transaction, logger);
+    for (const { month, amounts } of budgets) {
+      const saved = await budgetRepository.replaceMonth(userId, month, amounts);
+      if (!saved.ok) {
+        return saved;
       }
     }
     return ok(undefined);

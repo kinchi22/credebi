@@ -3,6 +3,7 @@ import { type Account } from '@repo/core/accounts';
 import { calendarMonth, monthsAfter } from '@repo/core/entries';
 import { MONEY_ZERO, moneyToMinorUnits, negateMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
+import { recentBudgets } from './budgets';
 import { buildTypicalChart, type AccountKey } from './chart';
 import { createDenomination } from './denomination';
 import { createLedger } from './ledger';
@@ -28,6 +29,7 @@ const EVERYDAY_PER_MONTH = { min: 66, max: 84 } as const;
 const UTILITIES_FORECAST = 140;
 const INTEREST_FORECAST = 30;
 
+const UNBUDGETED: readonly AccountKey[] = ['bonus', 'bankFees', 'taxi'];
 const CARDS = ['creditCardPayable', 'rewardsCard', 'storeCard'] as const;
 
 export function generateTypical({
@@ -391,11 +393,22 @@ export function generateTypical({
   if (!templates.ok) {
     return templates;
   }
+  const budgets = recentBudgets({
+    chart: chart.value,
+    entries: entries.value,
+    referenceDate,
+    unbudgeted: UNBUDGETED.map((key) => account[key].id),
+    language,
+  });
+  if (!budgets.ok) {
+    return budgets;
+  }
   return ok({
     startsOn,
     starting: chart.value.starting,
     added: chart.value.added,
     entries: entries.value,
     templates: templates.value,
+    budgets: budgets.value,
   });
 }

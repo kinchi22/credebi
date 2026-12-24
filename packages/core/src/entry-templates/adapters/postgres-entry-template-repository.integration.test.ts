@@ -12,6 +12,7 @@ import { createDatabase } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '../domain/entry-template';
 import { createPostgresEntryTemplateRepository, postgresEntryTemplatesOn } from './postgres-entry-template-repository';
+import { createPostgresLockWatch } from '../../accounts/adapters/postgres-lock-watch';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 if (databaseUrl === undefined) {
@@ -36,6 +37,10 @@ const logger: Logger = {
 const repository = createPostgresEntryTemplateRepository(databaseUrl, logger);
 const dead = createPostgresEntryTemplateRepository(UNREACHABLE_URL, logger);
 const { database, close } = createDatabase(databaseUrl);
+
+const locks = createPostgresLockWatch(databaseUrl);
+
+afterAll(() => locks.close());
 
 afterAll(async () => {
   await Promise.all([repository.close(), dead.close(), close()]);
@@ -85,20 +90,6 @@ async function markRemoved(id: AccountId): Promise<void> {
   await database.execute(
     sql`update accounts set removed_at = now(), group_id = null, position = null where id = ${id}`,
   );
-}
-
-async function untilSaveWaitsOnAccount(): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const waiting = await database.execute<{ count: number }>(
-      sql`select count(*)::int as count from pg_stat_activity
-          where wait_event_type = 'Lock' and query ilike '%for share%'`,
-    );
-    if ((waiting.rows[0]?.count ?? 0) > 0) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('The save never waited on the Account row.');
 }
 
 async function listed(userId: UserId): Promise<readonly EntryTemplate[]> {
@@ -215,7 +206,7 @@ describe('createPostgresEntryTemplateRepository', () => {
       await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
       await transaction.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_CASH}`);
       saving = repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
-      await untilSaveWaitsOnAccount();
+      await locks.untilWaitingOnLock('for share');
     });
     await writer.close();
 
@@ -232,7 +223,7 @@ describe('createPostgresEntryTemplateRepository', () => {
       await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
       await transaction.execute(sql`delete from accounts where id = ${ADA_CASH}`);
       saving = repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
-      await untilSaveWaitsOnAccount();
+      await locks.untilWaitingOnLock('for share');
     });
     await writer.close();
 
@@ -250,7 +241,7 @@ describe('createPostgresEntryTemplateRepository', () => {
       await transaction.execute(sql`select id from accounts where id = ${ADA_CASH} for update`);
       await transaction.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_CASH}`);
       saving = repository.replace(ADA, template(1, 'Brunch'));
-      await untilSaveWaitsOnAccount();
+      await locks.untilWaitingOnLock('for share');
     });
     await writer.close();
 

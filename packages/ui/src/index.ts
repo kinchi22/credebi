@@ -14,6 +14,7 @@ export {
   ChevronIcon,
   CloseIcon,
   EllipsisIcon,
+  BudgetIcon,
   EnvelopeIcon,
   FallingLineIcon,
   FolderIcon,

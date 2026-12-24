@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
+  domainError,
+  err,
   isErr,
   isOk,
   type AccountId,
@@ -13,6 +15,9 @@ import { createPostgresUserRepository } from '../auth/adapters/postgres-user-rep
 import { DEFAULT_SETTINGS } from '../settings/domain/settings';
 import { createPostEntry } from '../entries/application/post-entry';
 import { createDeleteEntry } from '../entries/application/delete-entry';
+import { createPostgresBudgetRepository } from '../budget/adapters/postgres-budget-repository';
+import { createSaveBudget } from '../budget/application/save-budget';
+import { type BudgetRepository } from '../budget/ports/budget-repository';
 import { createPostgresEntryRepository } from '../entries/adapters/postgres-entry-repository';
 import { createPostgresUnitOfWork } from '../entries/adapters/postgres-unit-of-work';
 import { createPostgresEntryTemplateRepository } from '../entry-templates/adapters/postgres-entry-template-repository';
@@ -20,7 +25,9 @@ import { type EntryTemplate } from '../entry-templates/domain/entry-template';
 import { type Logger } from '../logging/ports/logger';
 import { createPostgresAccountRemovalUnitOfWork } from './adapters/postgres-account-removal-unit-of-work';
 import { createPostgresAccountRepository } from './adapters/postgres-account-repository';
+import { createPostgresLockWatch } from './adapters/postgres-lock-watch';
 import { createDeleteAccount } from './application/delete-account';
+import { type AccountRemovalUnitOfWork } from './ports/account-removal-unit-of-work';
 import { type Account } from './domain/account';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
@@ -43,6 +50,11 @@ const entryUnitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
 const templates = createPostgresEntryTemplateRepository(databaseUrl, logger);
 const removalUnitOfWork = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
 
+const budgets = createPostgresBudgetRepository(databaseUrl, logger);
+const saveBudget = createSaveBudget({ accounts, budgets });
+
+const locks = createPostgresLockWatch(databaseUrl);
+
 const NOW = new Date('2026-12-21T02:00:00.000Z');
 const deleteAccount = createDeleteAccount({ accounts, unitOfWork: removalUnitOfWork, now: () => NOW });
 const postEntry = createPostEntry({
@@ -62,11 +74,13 @@ afterAll(async () => {
     entryUnitOfWork.close(),
     templates.close(),
     removalUnitOfWork.close(),
+    budgets.close(),
+    locks.close(),
   ]);
 });
 
 const account = (name: string, position: number): Account => ({
-  id: randomUUID() as AccountId,
+  id: `${randomUUID().slice(0, 14)}7${randomUUID().slice(15)}` as AccountId,
   accountType: 'asset',
   groupId: null,
   name,
@@ -75,6 +89,54 @@ const account = (name: string, position: number): Account => ({
   activeFrom: '2026-01-01',
   activeUntil: null,
 });
+
+const expense = (name: string, position: number): Account => ({ ...account(name, position), accountType: 'expense' });
+
+const budgetOf = (spent: Account, amount = 500) => ({ account: spent.id, amount: amount as Money });
+
+async function saveBudgets(userId: UserId, month: string, ...named: readonly Account[]): Promise<void> {
+  expect(isOk(await saveBudget({ userId }, { month, amounts: named.map((each) => budgetOf(each)) }))).toBe(true);
+}
+
+async function budgeted(userId: UserId, month: string): Promise<readonly string[]> {
+  const read = await budgets.readMonth(userId, month);
+  if (!isOk(read)) throw new Error('the budgets were not read');
+  return read.value.map((each) => each.account).toSorted();
+}
+
+const idsOf = (...held: readonly Account[]): readonly string[] => held.map((each) => each.id).toSorted();
+
+async function hideBehindDeletedEntry(userId: UserId, named: Account, against: Account): Promise<void> {
+  const posted = await postBetween(userId, named, against);
+  expect(isOk(await deleteEntry({ userId }, posted))).toBe(true);
+}
+
+function removalInterruptedAtTheBudgets(
+  when: 'before' | 'after',
+  interruption: () => void,
+): AccountRemovalUnitOfWork {
+  return {
+    run: (work) =>
+      removalUnitOfWork.run((inWork, templatesInWork, budgetsInWork) => {
+        const interrupted: BudgetRepository = {
+          ...budgetsInWork,
+          clearAccount: async (userId, spent) => {
+            if (when === 'before') {
+              interruption();
+              await locks.untilWaitingOnLock('for share');
+            }
+            const cleared = await budgetsInWork.clearAccount(userId, spent);
+            if (when === 'after') {
+              interruption();
+              await locks.untilWaitingOnLock('for share');
+            }
+            return cleared;
+          },
+        };
+        return work(inWork, templatesInWork, interrupted);
+      }),
+  };
+}
 
 async function newUser(held: readonly Account[]): Promise<UserId> {
   const id = randomUUID() as UserId;
@@ -192,4 +254,104 @@ describe('createDeleteAccount against Postgres', () => {
     expect(isErr(refused) && refused.error.code).toBe('NOT_FOUND');
     expect(await templateAccounts(grace)).toEqual([wallet.id, cash.id]);
   });
+
+  for (const [kind, hide] of [
+    ['deletes the row of', false],
+    ['marks removed', true],
+  ] as const) {
+    it(`deletes the budgets of every month of an Account it ${kind}, and no other`, async () => {
+      const pets = expense('Pets', 0);
+      const food = expense('Food', 1);
+      const cash = account('Cash', 0);
+      const ada = await newUser([pets, food, cash]);
+      if (hide) await hideBehindDeletedEntry(ada, pets, cash);
+      await saveBudgets(ada, '2026-05', pets);
+      await saveBudgets(ada, '2026-06', pets, food);
+
+      const removed = await deleteAccount({ userId: ada }, { id: pets.id });
+
+      expect(isOk(removed)).toBe(true);
+      expect(await budgeted(ada, '2026-05')).toEqual([]);
+      expect(await budgeted(ada, '2026-06')).toEqual(idsOf(food));
+    });
+  }
+
+  it('keeps the budgets of an Account whose removal a shown Entry refuses', async () => {
+    const pets = expense('Pets', 0);
+    const cash = account('Cash', 0);
+    const ada = await newUser([pets, cash]);
+    await postBetween(ada, pets, cash);
+    await saveBudgets(ada, '2026-06', pets);
+
+    const refused = await deleteAccount({ userId: ada }, { id: pets.id });
+
+    expect(isErr(refused) && refused.error.code).toBe('IN_USE');
+    expect(await budgeted(ada, '2026-06')).toEqual(idsOf(pets));
+  });
+
+  it('keeps the Account, its budgets and its template lines when a removal fails part-way', async () => {
+    const pets = expense('Pets', 0);
+    const cash = account('Cash', 0);
+    const ada = await newUser([pets, cash]);
+    await saveBudgets(ada, '2026-06', pets);
+    await saveTemplate(ada, 'Lunch', pets, cash);
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const failing = createDeleteAccount({
+      accounts,
+      unitOfWork: {
+        run: (work) =>
+          removalUnitOfWork.run((inWork, templatesInWork, budgetsInWork) =>
+            work(inWork, templatesInWork, {
+              ...budgetsInWork,
+              clearAccount: async (userId, spent) => {
+                await budgetsInWork.clearAccount(userId, spent);
+                return err(down);
+              },
+            }),
+          ),
+      },
+      now: () => NOW,
+    });
+
+    expect(await failing({ userId: ada }, { id: pets.id })).toEqual(err(down));
+    expect(await budgeted(ada, '2026-06')).toEqual(idsOf(pets));
+    expect(await templateAccounts(ada)).toEqual([pets.id, cash.id]);
+    const chart = await accounts.readChart(ada);
+    expect(isOk(chart) && chart.value.accounts.map((each) => each.id).toSorted()).toEqual(idsOf(pets, cash));
+  });
+
+  for (const [kind, hide] of [
+    ['deletes the row of', false],
+    ['marks removed', true],
+  ] as const) {
+    for (const [when, month] of [
+      ['before', '2026-06'],
+      ['after', '2026-07'],
+    ] as const) {
+      it(`makes a budget save wait and refuses it while it ${kind} the named Account, ${when} its budgets go`, async () => {
+        const pets = expense('Pets', 0);
+        const food = expense('Food', 1);
+        const cash = account('Cash', 0);
+        const ada = await newUser([pets, food, cash]);
+        if (hide) await hideBehindDeletedEntry(ada, pets, cash);
+        await saveBudgets(ada, '2026-06', pets, food);
+        let racing: ReturnType<typeof saveBudget> | undefined;
+        const racingDelete = createDeleteAccount({
+          accounts,
+          unitOfWork: removalInterruptedAtTheBudgets(when, () => {
+            racing = saveBudget({ userId: ada }, { month, amounts: [budgetOf(pets), budgetOf(food, 900)] });
+          }),
+          now: () => NOW,
+        });
+
+        const removed = await racingDelete({ userId: ada }, { id: pets.id });
+        const saved = await racing;
+
+        expect(isOk(removed)).toBe(true);
+        expect(saved !== undefined && isErr(saved) && saved.error.code).toBe('INVALID_INPUT');
+        expect(await budgeted(ada, '2026-06')).toEqual(idsOf(food));
+        expect(await budgeted(ada, '2026-07')).toEqual([]);
+      });
+    }
+  }
 });

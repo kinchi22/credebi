@@ -69,3 +69,6 @@ export {
   postgresEntryTemplatesOn,
 } from './entry-templates/adapters/postgres-entry-template-repository';
 export type { PostgresEntryTemplateRepository } from './entry-templates/adapters/postgres-entry-template-repository';
+
+export { createPostgresBudgetRepository, postgresBudgetsOn } from './budget/adapters/postgres-budget-repository';
+export type { PostgresBudgetRepository } from './budget/adapters/postgres-budget-repository';

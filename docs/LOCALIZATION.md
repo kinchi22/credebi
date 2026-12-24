@@ -56,6 +56,7 @@ glossary holds the definitions.
 | Equity | Equity | 자본 | 資本 |
 | Net worth | Net worth | 순자산 | 純資産 |
 | Net income | Net income | 순이익 | 純利益 |
+| Budget | Budget | 예산 | 予算 |
 | Total expenses | Total expenses | 비용 합계 | 費用合計 |
 | Share | Share of total ... | ... 합계 대비 비중 | ...合計に対する割合 |
 | Assets and liabilities | Assets and liabilities | 자산·부채 | 資産・負債 |

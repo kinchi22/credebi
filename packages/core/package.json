@@ -16,6 +16,7 @@
     "./auth": "./src/auth/index.ts",
     "./settings": "./src/settings/index.ts",
     "./message-to-the-owner": "./src/message-to-the-owner/index.ts",
+    "./budget": "./src/budget/index.ts",
     "./charts": "./src/charts/index.ts",
     "./operational-events": "./src/operational-events/index.ts"
   },

@@ -11,7 +11,7 @@ import { chooseLanguage } from '../sign-in/actions';
 
 export const dynamic = 'force-dynamic';
 
-const EFFECTIVE_ON = '2026-12-15';
+const EFFECTIVE_ON = '2026-12-25';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();

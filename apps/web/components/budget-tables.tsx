@@ -1,0 +1,159 @@
+import Link from 'next/link';
+import { type AccountId, type BudgetReportOutput, type BudgetSectionOutput } from '@repo/contracts';
+import { calendarMonth } from '@repo/core/entries';
+import { PANEL, PANEL_TITLE } from '@repo/ui';
+import { typeClasses } from '@repo/ui/type-classes';
+import { useTranslations } from 'next-intl';
+import { useId, type ReactNode } from 'react';
+import { type BudgetAnswer } from '../server/budget';
+import { type Shown } from '../server/report-outcome';
+import { accountSearchPath, BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
+import { drawsBar, scaleOf } from './budget-bar';
+import { BUDGET_GRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
+import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
+import { PRIMARY_BUTTON } from './control-classes';
+import { type KeepCollapsed } from './statement-group';
+import { DANGER_TEXT } from './text-classes';
+import { Band } from './type-band';
+
+const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:grid-cols-[minmax(0,min(150px,30%))_auto_1fr_auto] ${typeClasses['body-sm']}`;
+const CAPTION = 'col-span-full mb-2 text-left';
+
+const EXPENSE = 'expense' as const;
+const REVENUE = 'revenue' as const;
+
+function BudgetHead({ name }: { readonly name: string }): ReactNode {
+  const t = useTranslations('budget');
+  return (
+    <thead className="sr-only">
+      <tr>
+        <th scope="col">{name}</th>
+        {(['budget', 'actual', 'difference', 'percentage'] as const).map((column) => (
+          <th key={column} scope="col">
+            {t(column)}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+function SummaryTable({ report }: { readonly report: BudgetReportOutput }): ReactNode {
+  const t = useTranslations('budget');
+  const rows = [
+    { kind: REVENUE, label: t('totalRevenue'), figures: report.revenue },
+    { kind: EXPENSE, label: t('totalExpense'), figures: report.expense },
+    { kind: 'net' as const, label: t('netIncome'), figures: report.netIncome },
+  ];
+  const scale = scaleOf(rows.filter(({ kind, figures }) => drawsBar(kind, figures)).map(({ figures }) => figures));
+  return (
+    <div className={PANEL}>
+      <table className={TABLE}>
+        <caption className={`${CAPTION} ${PANEL_TITLE}`}>{t('summary')}</caption>
+        <BudgetHead name={t('summary')} />
+        <tbody className={BUDGET_GRID}>
+          {rows.map(({ kind, label, figures }) => (
+            <tr key={label} className={BUDGET_ROW}>
+              <th scope="row" className={`${BUDGET_NAME} py-2 font-semibold`}>
+                {label}
+              </th>
+              <FigureCells figures={figures} bars={{ kind, scale }} />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+type SectionTableProps = {
+  readonly accountType: 'revenue' | 'expense';
+  readonly section: BudgetSectionOutput;
+  readonly hrefOf: (account: AccountId) => string;
+  readonly keep: KeepCollapsed;
+};
+
+function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps): ReactNode {
+  const id = useId();
+  const t = useTranslations('statementTable');
+  const bars = {
+    kind: accountType,
+    scale: scaleOf(section.rows.flatMap((row) => (row.kind === 'group' ? [row, ...row.accounts] : [row]))),
+  };
+  return (
+    <div className={PANEL}>
+      <table className={TABLE}>
+        <caption className={CAPTION}>
+          <Band accountType={accountType} id={id} className="px-3 py-2" />
+        </caption>
+        <BudgetHead name={t('account')} />
+        <tbody className={BUDGET_GRID}>
+          {section.rows.map((row) =>
+            row.kind === 'account' ? (
+              <BudgetAccountRow
+                key={row.account}
+                bars={bars}
+                account={row.account}
+                name={row.name}
+                budget={row.budget}
+                actual={row.actual}
+                href={hrefOf(row.account)}
+              />
+            ) : (
+              <BudgetGroupRows
+                key={row.group}
+                bars={bars}
+                group={row.group}
+                name={row.name}
+                collapsed={row.collapsed}
+                budget={row.budget}
+                actual={row.actual}
+                accounts={row.accounts.map(({ account, name, budget, actual }) => ({
+                  account,
+                  name,
+                  budget,
+                  actual,
+                  href: hrefOf(account),
+                }))}
+                keep={keep}
+              />
+            ),
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export type BudgetOutcomeProps = {
+  readonly answer: Shown<BudgetAnswer>;
+  readonly keep: KeepCollapsed;
+};
+
+export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
+  const t = useTranslations('budget');
+  if (answer.outcome !== 'answered') {
+    return (
+      <p role="alert" className={DANGER_TEXT}>
+        {t('refused')}
+      </p>
+    );
+  }
+  const { month, shown: report } = answer;
+  const period = calendarMonth(`${month}-01`);
+  const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Link
+        href={pathWithQuery(BUDGET_PLAN_PATH, { month })}
+        className={`inline-flex items-center self-end ${PRIMARY_BUTTON}`}
+      >
+        {t('plan')}
+      </Link>
+      <SummaryTable report={report} />
+      <SectionTable accountType={EXPENSE} section={report.expense} hrefOf={hrefOf} keep={keep} />
+      <SectionTable accountType={REVENUE} section={report.revenue} hrefOf={hrefOf} keep={keep} />
+    </div>
+  );
+}

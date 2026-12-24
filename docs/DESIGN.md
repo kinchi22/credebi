@@ -43,6 +43,10 @@ colors:
   lime-pale: "#E5ECD9"
   magenta: "#B03C78"
   magenta-pale: "#F2E0E9"
+  magenta-deep: "#6E1746"
+  lime-deep: "#557D10"
+  lime-deeper: "#36520A"
+  mint-deepest: "#053F30"
   surface: "{colors.white}"
   ground: "{colors.mist}"
   text: "{colors.ink}"
@@ -70,6 +74,16 @@ colors:
   type-revenue-tint: "{colors.lime-pale}"
   type-expense: "{colors.magenta}"
   type-expense-tint: "{colors.magenta-pale}"
+  bar-mark: "{colors.ink}"
+  bar-expense: "{colors.magenta}"
+  bar-expense-track: "{colors.magenta-pale}"
+  bar-expense-over: "{colors.magenta-deep}"
+  bar-revenue: "{colors.lime-deep}"
+  bar-revenue-track: "{colors.lime-pale}"
+  bar-revenue-over: "{colors.lime-deeper}"
+  bar-net: "{colors.mint-deep}"
+  bar-net-track: "{colors.mint-pale}"
+  bar-net-over: "{colors.mint-deepest}"
   band-suggested: "{colors.mint-fog}"
   skeleton: "{colors.fog}"
   border-control: "{colors.steel}"
@@ -221,8 +235,8 @@ colour pair falls below its contrast minimum. A value changes in the tokens
 module, the stylesheet and here, in one pull request.
 
 Motion is not among those values, and the tokens module holds none of it. Each
-motion's timing lives in the code that runs it: the Top bar's in Tailwind's
-duration and easing utilities, the Line chart's dot pop's in the stylesheet's
+motion's timing lives in the code that runs it: the Top bar's, which the Budget
+plan's summary shares, in Tailwind's duration and easing utilities, the Line chart's dot pop's in the stylesheet's
 rule for it, the Loading indicator's delay in the stylesheet, its turn and the pending submit button's in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
@@ -260,12 +274,12 @@ a palette colour.
 | Palette       | Value     | What it is for                             |
 | ------------- | --------- | ------------------------------------------ |
 | `mint`        | `#2FD0A2` | the mark, the primary button fill           |
-| `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker        |
+| `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker, a Net income bar's track |
 | `mint-wash`   | `#E6F9F4` | a selected Entry                           |
 | `mint-wash-hover` | `#E0F8F1` | a selected Entry under the pointer     |
-| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring |
+| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar and its row's figures past a Budget |
 | `mint-deeper` | `#09644D` | link hover                                 |
-| `ink`         | `#0B2B2A` | text, the Sidebar                          |
+| `ink`         | `#0B2B2A` | text, the Sidebar, the Budget mark on a bar |
 | `ink-raised`  | `#133F3C` | a raised dark surface, the active Sidebar item |
 | `ink-mid`     | `#103735` | a Sidebar item under the pointer           |
 | `mist`        | `#F2F8F5` | the page ground                            |
@@ -293,9 +307,13 @@ a palette colour.
 | `teal`        | `#1D7894` | the equity icon                            |
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
 | `lime`        | `#5E8A12` | the revenue icon                           |
-| `lime-pale`   | `#E5ECD9` | the Revenue Band                           |
-| `magenta`     | `#B03C78` | the expense icon                           |
-| `magenta-pale` | `#F2E0E9` | the Expenses Band                         |
+| `lime-pale`   | `#E5ECD9` | the Revenue Band, a revenue bar's track    |
+| `magenta`     | `#B03C78` | the expense icon, an expense bar and its row's figures past a Budget |
+| `magenta-pale` | `#F2E0E9` | the Expenses Band, an expense bar's track |
+| `magenta-deep` | `#6E1746` | the part of an expense bar past its Budget |
+| `lime-deep`   | `#557D10` | a revenue bar and its row's figures past a Budget |
+| `lime-deeper` | `#36520A` | the part of a revenue bar past its Budget  |
+| `mint-deepest` | `#053F30` | the part of a Net income bar past its Budget |
 
 `mint-deep` was `#0E9A76`, which reads 3.6:1 on white and 3.3:1 on mist, below
 AA for text. `#0B7A5E` reads 5.3:1 and 4.9:1.
@@ -337,6 +355,16 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `type-revenue-tint`  | `lime-pale` | the Revenue Band's and its Tiles' fill |
 | `type-expense`       | `magenta`   | the expense icon's stroke on its Band and Tile |
 | `type-expense-tint`  | `magenta-pale` | the Expenses Band's and its Tiles' fill |
+| `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
+| `bar-expense`        | `magenta`   | an expense bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense-track`  | `magenta-pale` | an expense bar's track |
+| `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
+| `bar-revenue`        | `lime-deep` | a revenue bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
+| `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
+| `bar-net`            | `mint-deep` | a Net income bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-net-track`      | `mint-pale` | a Net income bar's track |
+| `bar-net-over`       | `mint-deepest` | the part of a Net income bar past its Budget |
 | `band-suggested`     | `mint-fog`  | the Suggested Band in the Account picker and the Account sheet |
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, and at 55% the Account picker's group rules |
@@ -364,10 +392,19 @@ Each Account type has a colour of its own, which means only "which Account
 type": the asset `brown`, the liability `violet`, the equity `teal`, the revenue
 `lime`, a yellow-green, and the expense `magenta`. Each tint is its colour mixed
 16% into `white`. A type colour is an icon's stroke, and also a chart line's stroke and its
-swatch, and a tint is a fill; a type colour is never text. None is green or red, so no type reads as gain or loss,
-and each stays at least ΔE76 20 from every text colour -- `ink`, `slate`,
-`mint-deep`, `mint-deeper`, `rust`, `ochre`, `cobalt` and `gold` -- and from
-each other, so a type never reads as a Side, a warning or a danger. The closest
+swatch, and a tint is a fill; a type colour is text in one place alone. A Budget
+bar takes a fill too: an expense bar `magenta`, a revenue bar `lime-deep`,
+since white figures on `lime` reach only 4.1:1. The one place is a Budget row
+past its Budget, whose difference is written in its bar's colour, `magenta`,
+`lime-deep` or `mint-deep`, and whose percentage stands in `surface` on a fill
+of it; there the colour still says which bar the figure belongs to. No type
+colour is green or red, so no type reads as gain or loss. Each stays at least
+ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
+`rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
+reads as a Side, a warning or a danger. The past-Budget figures are the one
+exception: there `magenta`, the expense's own colour, and `lime-deep`, ΔE76 6.5
+from the revenue's `lime`, are text, each still at least ΔE76 20 from every
+other type colour. The closest
 are `teal` to `slate` (22.7) and `violet` to `cobalt` (28.0). Orange for the
 expense was rejected: no orange is both ΔE76 20 from `rust` and `ochre` and
 3:1 on its tint. Blue for the asset was rejected as too close to `debit`.
@@ -395,7 +432,13 @@ unit test checks every one:
   `gold` on `mint-wash` and on `mint-wash-hover`, which is `text`,
   `text-muted`, `debit` and `credit` on `surface-selected` (13.80:1, 5.85:1,
   5.37:1 and 5.11:1) and on `surface-selected-hover` (13.54:1, 5.74:1, 5.27:1
-  and 5.01:1).
+  and 5.01:1); `white` on `magenta`, `magenta-deep`, `lime-deep`,
+  `lime-deeper`, `mint-deep` and `mint-deepest`, a figure on a Budget bar, and
+  on `magenta`, `lime-deep` and `mint-deep` also a percentage past a Budget;
+  `magenta` and `lime-deep` on `white` and on `mist` (5.58:1 and 5.19:1, 4.85:1
+  and 4.51:1), with `mint-deep` above, a difference past a Budget. A figure on
+  a bar's track is `ink` on `magenta-pale`, `lime-pale` or `mint-pale`, each
+  declared above.
 - **Control edges, 3:1.** `steel` and `mint-deep` on `white` and on `mist`;
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
@@ -423,7 +466,9 @@ selected Entry.
 
 The tokens module also holds every type colour ΔE76 20 from every text colour
 and from each other, and every tint as its colour mixed 16% into `white`; a unit
-test checks both.
+test checks both. A past-Budget figure's `magenta` and `lime-deep` are left out
+of those text colours, and the test holds each ΔE76 20 from every type colour
+but its own.
 
 A new text colour or ground is added to these pairs in the same change.
 
@@ -436,8 +481,12 @@ group's caption and a chosen chip in the Account picker alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
 monospaced. A figure that must stand out, such as an Entry's total, a
-Difference that is not zero or an Account group's subtotal on the reports, is IBM Plex Mono Medium, weight 500
-(`font-medium`), never bold. Nothing is set below 11.5px.
+Difference that is not zero or an Account group's subtotal on the reports, the
+Budget page and the Budget plan, is IBM Plex Mono Medium, weight 500
+(`font-medium`), never bold. The difference and percentage of a Budget row past
+its Budget alone are semibold, `font-semibold`; the mono face is served at 400
+and 500 only, so the browser synthesizes that weight. Nothing is set below
+11.5px.
 
 | Step         | Face                   | Size / line height | Letter spacing | Also             |
 | ------------ | ---------------------- | ------------------ | -------------- | ---------------- |
@@ -503,8 +552,9 @@ are in rem like Tailwind's own breakpoints, so they sort together.
 `breakpoints` in the tokens module holds them, and the utilities take them as
 the `wide:` and `split:` variants: a style written bare is the narrow layout,
 `wide:` sets the layout from 720px up and `split:` from 1280px up. `split` is
-where the wide Account picker puts Debit and Credit side by side and the
-entry form takes a fixed column. The
+where the wide Account picker puts Debit and Credit side by side, the entry
+form takes a fixed column and the Income statement and the Budget plan set
+their sections side by side. The
 stylesheet resets `--breakpoint-*` to `initial`, as it does the colours, so
 Tailwind's default breakpoints do not exist and these two are the only ones.
 The Entries list alone is laid out by its own width rather than the window's.
@@ -560,7 +610,7 @@ arbitrary one, and `repo/no-raw-color`, which reads the shadow names from the
 tokens module, rejects any other.
 
 Two layers stack over the page: a popover, such as a Help tip's panel or a
-menu, at `z-10`, and the Top bar at `z-20`, so a popover passes under the bar.
+menu, or the Budget plan's summary while it is stuck, at `z-10`, and the Top bar at `z-20`, so a popover passes under the bar.
 A modal dialog sits in the browser's top layer, above both. On a touch device
 the page behind an open modal dialog stays still, so a swipe over the scrim
 moves nothing; with a mouse it keeps scrolling, since hiding a scrollbar that
@@ -606,8 +656,9 @@ numerals.
 `accent` fill with `text`. White on mint reads 2.0:1 and is never used. It is
 kept for the main action of a page, section, dialog or sheet: the entry form's
 submit, its `Save` in a dialog included, Entry search's submit, `Show` on the
-Income statement, Assets and liabilities and the Assets and liabilities trend,
-the Contact page's `Send`, the Account dialog's `Save`, `Add again` in the
+Income statement, Assets and liabilities, the Assets and liabilities trend and
+the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
+`Send`, the Account dialog's `Save`, `Add again` in the
 repeated Entry's dialog, `Done` in the Account sheet of a multiple choice, the
 button that starts a first Connection, `Approve` on the consent page and the
 Landing page's Get started. Every other button on a light ground is secondary,
@@ -631,7 +682,8 @@ still and visible. It is drawn at full opacity, the exception to the 50% of a
 disabled control, since the icon is the only visible signal and at 50% its
 contrast would be about 2.2:1. For assistive technology the button's name, and
 one visually hidden `role="status"` message in the form, say what it is doing.
-The submit of Entry search and of the three reports has this state.
+The submit of Entry search, of the three reports and of the Budget month has
+this state.
 
 ### Secondary button
 
@@ -1780,6 +1832,85 @@ types' Bands as `Revenue` and `Expenses` do. Below `split`, stack `Assets`, `Lia
 and `Totals` in that order. From `split` up, put `Assets` on the left and
 `Liabilities` on the right; equal row counts place `Totals` below `Liabilities`.
 
+### Budget page
+
+Below the heading, a `Budget month` panel holds a `Month` field and `Show`, as
+the reports' forms do. Under it `Plan budget`, a primary button at the right,
+and then three panels in one column, 16px apart: `Summary` (`Total revenue`,
+`Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
+with their type's Band. No section has a total row. Each row holds a name, a
+Budget, a bar with the actual, a difference and a percentage, the figures in
+`figure-sm`, the percentage in `figure`, never wrapped. The column headings `Budget`, `Actual`,
+`Difference` and `Percentage` are visually hidden, for assistive technology.
+The difference has no sign, and the percentage is whole, an em dash while the
+Budget is 0 or less, or when the percentage is too large to be held exactly. An
+Account's name is a link to its Entry search for the month, and an Account
+group's name is the Income statement's collapsing button.
+
+From `wide` up a row is one line: the name, the Budget, the bar filling what is
+left, and the difference in small figures, in `text-muted`, above the percentage. Below `wide` a
+row is two lines: the name, difference and percentage, over a bar as wide as
+the row, so it stays within the screen at 390px.
+
+A bar is 24px tall: a track as long as the Budget and the actual over it, in
+`bar-expense`, `bar-revenue` or `bar-net`, the part past the Budget in the
+matching `-over` shade. The track is a tint of the bar's kind,
+`bar-expense-track`, `bar-revenue-track` or `bar-net-track`. A row is past its
+Budget when the actual is greater than it, for revenue and Net income as for
+expense, and then its difference takes the bar's colour and its percentage, or
+its em dash, stands in `surface` on a rounded box filled with that colour, both
+semibold. The box reaches 4px past the figure on each side and moves nothing:
+every percentage of a table keeps one right edge and a row keeps its height. An
+actual of 0 or less draws no actual bar. A Net income planned at 0 or less draws
+no bar and no track.
+
+An Account group's row holds its figures in medium, weight 500 (`font-medium`),
+those past its Budget semibold as on any row.
+
+From `wide` up every bar of a section, group subtotals included, is drawn to
+one scale, the largest Budget or actual in it, so the longest fills the column;
+the three `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
+tall, the Budget mark, stands at the Budget's end. The actual is written inside
+its bar's end, or beside the bar when it does not fit, and the Budget mark never
+crosses it: when it would, the figure moves past the mark or before it, to the
+column's start, or gives up its gap, and never leaves the column. It reads in
+`text` over the track and `surface` over the filled part, so it may stand across
+the bar's end. The bar's column is never narrower than its widest actual; only
+a column too narrow to hold a figure clear of the mark lets the two meet. Until the column is measured, and without JavaScript, the
+figure stands where that holds at whatever width the column turns out to have.
+
+Below `wide` each row has a scale of its own, the larger of its Budget and
+actual, so the bar fills the row, and no mark is drawn. The actual stands at
+the bar's left and the Budget at its right, each in `text` over the track and
+`surface` over the filled part, changing where the edge passes under it.
+
+The plan, at an address of its own, has `Fill from last month`, `Cancel` and
+`Save` at the right above
+its `Summary`, which stays at the top of the viewport while the page scrolls,
+below the Top bar while that is shown, and slides with the bar as it hides and
+shows. `Expenses` and `Revenue` follow, stacked
+below `split` and from `split` up in two equal columns, `Expenses` on the left
+and `Revenue` on the right, their tops level. Every
+Account group is open, each row a name, an Account's last month actual in
+`figure-sm` and `text-muted`, and an amount field, right-aligned in
+`figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
+and `Budget` are Regular in `text-muted`. An Account group's row holds its
+subtotal, each section ends in a total row, and the subtotals, totals and
+summary follow what is typed. Group rows and total rows show no last month
+figure, since neither has a Budget: their cell in that column is empty. `Fill
+from last month` is a secondary button that replaces every amount with last
+month's Budget, saving nothing. In the first month the calendar allows there is
+neither the button, the column of last month nor any visible column heading.
+A total larger than an amount can be reads an em dash,
+and `danger` text beside the buttons says why and nothing is saved until the
+amounts are lowered. `Save` reads `Saving...` and takes no press while it runs,
+and the amounts are locked as the entry form's input is (see `Entry form grid`):
+disabled at 50% opacity with their values shown, `Fill from last month` disabled
+with them, and enabled again on a refusal, focus returning to what held it. A
+refused or failed save says so in the same place and keeps what was typed. A
+save refused for an Account that can no longer be planned says to clear its
+amount and save again, and a signed-out User is told to sign in again.
+
 ### Line chart
 
 Drawn with Recharts (ADR-0030) in a panel spanning the page,
@@ -1869,7 +2000,9 @@ opened by an Entry's `Delete`, whose thing is the Entry's date in `date` and
 Regular in `text-muted`, and total in `figure`, as its row shows them.
 It is also `Delete account` and `Delete group`, opened by a row's `Delete`
 in the Accounts section, with the Account type in `text-muted` below the
-title and the Account's or group's name, semibold, as the thing.
+title and the Account's or group's name, semibold, as the thing. `Delete
+account` of a revenue or expense Account adds, under the name, a line in
+`text-muted` saying that the Account's budgets are deleted with it.
 It is also `Delete frequent entry`, opened by a managing row's `Delete`
 in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's
@@ -1973,6 +2106,16 @@ changes to this frequent entry have not been saved. If you continue, they will b
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
 
+The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
+`Sign out`, and the browser's back and forward buttons or a jump through its
+history, while an amount differs from the saved one, filled or typed. Its message is `Your changes to this budget plan have not
+been saved. If you continue, they will be lost.` An amount put back asks
+nothing, and nor does a saved plan. `Keep editing` returns focus to what was
+pressed, and to what had it for the browser's own buttons, or to `Cancel` while
+a save still locks that. The browser's own warning
+covers a reload and a closed tab. A successful save that finishes while the
+question is open goes on to where the User was going.
+
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it
 holds, or both. The question is asked once, and its body is one complete
@@ -2037,7 +2180,7 @@ logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
 radius: `Entries` a list, `Entry search` a magnifier, `Income statement` a
-sheet, `Settings` sliders. An
+sheet, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
@@ -2058,10 +2201,12 @@ distance threshold, and a scroll position outside the page's range, as the
 iOS overscroll bounce reports, changes nothing. Focus reaching `Menu`, or
 anything else in the Top bar, shows it at once. It hides and shows by sliding
 vertically past the top edge over 200ms, ease-out, both ways, without a fade,
-and instantly under `prefers-reduced-motion: reduce`. This, the sheet tabs'
+and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
+summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the Entry expansion in the Entries list, the Landing page's opening
 Entry, the Line chart's dot pop, the Loading indicator's turn and the pending submit button's turn are the design's only motion. The Entry
-expansion and the opening Entry share the Entry expansion's timing; the Top
+expansion and the opening Entry share the Entry expansion's timing, and the
+plan's summary shares the Top bar's; the Top
 bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.
@@ -2101,7 +2246,7 @@ falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
 Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
-sheet, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
+sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
 magnifier is the Account picker's search icon and the wallet, for Assets and
 liabilities, the Assets Band's icon, each at 18px rather than 16px.
 
@@ -2114,7 +2259,11 @@ it will have, so the content takes its place without the page moving. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
-name line, an amount line and a Share line, 40px wide, after them. It does not move, so it adds
+name line, an amount line and a Share line, 40px wide, after them. The Budget
+page and its plan draw blocks 36px tall at the right, one where `Plan budget`
+will stand, or three where `Fill from last month`, `Cancel` and `Save` will,
+over three panels of three rows, the plan's last two side by side from `split`
+up as its sections are. It does not move, so it adds
 nothing to the motion list and has no reduced-motion variant. The section
 carries `aria-busy` and holds one visually hidden `role="status"` message
 naming what is loading; every block is hidden from assistive technology.
@@ -2287,4 +2436,4 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |
 | Applied preset | The Date preset the shown range is worked out to be, from the range the page shows, today and the optional `preset` search parameter that names the choice the User made. That choice wins while its range for today equals the shown range; otherwise a year, quarter or month wins over a Relative choice with the same range; otherwise there is none. A malformed `preset`, or one whose range no longer matches, is ignored, and the shown range never moves. |
 | Current period | The year, quarter and month that hold today, each marked in the picker by a small dot and a hidden label rather than by the Applied preset's `surface-chosen`. |
-| Month input    | The Assets and liabilities trend's From month and To month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
+| Month input    | The Assets and liabilities trend's From month and To month and the Budget page's Month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |

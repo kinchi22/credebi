@@ -6,6 +6,7 @@ import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { type Account, type AccountGroup, type Chart } from '../domain/account';
 import { createPostgresAccountRemovalUnitOfWork } from './postgres-account-removal-unit-of-work';
 import { createPostgresAccountRepository } from './postgres-account-repository';
+import { createPostgresLockWatch } from './postgres-lock-watch';
 
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 if (databaseUrl === undefined) {
@@ -31,6 +32,10 @@ const repository = createPostgresAccountRepository(databaseUrl, logger);
 const dead = createPostgresAccountRepository(UNREACHABLE_URL, logger);
 const unitOfWork = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
 const { database, close } = createDatabase(databaseUrl);
+
+const locks = createPostgresLockWatch(databaseUrl);
+
+afterAll(() => locks.close());
 
 afterAll(async () => {
   await Promise.all([repository.close(), dead.close(), unitOfWork.close(), close()]);
@@ -144,20 +149,6 @@ async function storedRemovals(): Promise<{ id: string; removedAt: Date | null }[
     id: row.id,
     removedAt: row.removed_at === null ? null : new Date(row.removed_at),
   }));
-}
-
-async function untilWaitingOnLock(): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const waiting = await database.execute<{ count: number }>(
-      sql`select count(*)::int as count from pg_stat_activity
-          where wait_event_type = 'Lock' and query ilike '%for update%'`,
-    );
-    if ((waiting.rows[0]?.count ?? 0) > 0) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('The removal never waited on the Account row.');
 }
 
 beforeEach(async () => {
@@ -541,6 +532,23 @@ describe('createPostgresAccountRepository', () => {
     expect(logged).toEqual([]);
   });
 
+  it("deletes an Account's Budgets with its row, leaving another Account's", async () => {
+    const food = account(1, 'expense', 0, 'Food');
+    const rent = account(2, 'expense', 1, 'Rent');
+    await store(ADA, food);
+    await store(ADA, rent);
+    await database.execute(
+      sql`insert into budgets (user_id, account_id, month, amount)
+          values (${ADA}, ${food.id}, '2026-09-01', 100), (${ADA}, ${food.id}, '2026-10-01', 200),
+                 (${ADA}, ${rent.id}, '2026-09-01', 300)`,
+    );
+
+    expect(await repository.removeAccount(ADA, food.id, MOMENT)).toEqual(ok('deleted'));
+
+    const budgets = await database.execute(sql`select account_id, amount::int as amount from budgets`);
+    expect(budgets.rows).toEqual([{ account_id: rent.id, amount: 300 }]);
+  });
+
   describe('removing an Account together with its template lines', () => {
     it('clears the lines of a template saved while the removal waited on the Account', async () => {
       const cash = account(1, 'asset', 0, 'Cash');
@@ -568,7 +576,7 @@ describe('createPostgresAccountRepository', () => {
           const cleared = await templates.clearAccount(ADA, wallet.id);
           return cleared.ok ? removed : cleared;
         });
-        await untilWaitingOnLock();
+        await locks.untilWaitingOnLock('for update');
       });
       await saver.close();
 
@@ -684,7 +692,7 @@ describe('createPostgresAccountRepository', () => {
                    ('01920000-0000-7000-8000-000000000102', 2, ${sales.id}, 'credit', 1000, ${ADA})`,
       );
       removal = repository.removeAccount(ADA, float.id, MOMENT);
-      await untilWaitingOnLock();
+      await locks.untilWaitingOnLock('for update');
     });
     await writer.close();
 

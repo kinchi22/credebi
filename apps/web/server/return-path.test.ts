@@ -1,6 +1,8 @@
 import { type AccountId } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  BUDGET_PATH,
+  BUDGET_PLAN_PATH,
   CONTACT_PATH,
   ENTRY_SEARCH_PATH,
   REQUESTED_PATH_HEADER,
@@ -42,6 +44,12 @@ describe('CONTACT_PATH', () => {
   it('is where a signed-out visitor returns to after signing in', () => {
     expect(CONTACT_PATH).toBe('/contact');
     expect(returnPath(CONTACT_PATH)).toBe('/contact');
+  });
+});
+
+describe('the Budget page addresses', () => {
+  it('keeps the plan under the page whose Sidebar link it keeps current', () => {
+    expect([BUDGET_PATH, BUDGET_PLAN_PATH]).toEqual(['/budget', '/budget/plan']);
   });
 });
 

@@ -41,6 +41,9 @@ import {
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
+  createGetBudgetPlan,
+  createGetBudgetReport,
+  createSaveBudget,
   createGetEntryTemplates,
   createMoveEntryTemplate,
   createGetSettings,
@@ -88,6 +91,9 @@ import {
   type GetAssetsAndLiabilities,
   type GetAssetsAndLiabilitiesTrend,
   type GetIncomeStatement,
+  type GetBudgetPlan,
+  type GetBudgetReport,
+  type SaveBudget,
   type GetSettings,
   type GetEntryTemplates,
   type MoveEntryTemplate,
@@ -113,6 +119,7 @@ import {
   createOpenIdGoogleSignIn,
   createPostgresAuthorizationCodeRepository,
   createPostgresAccountRepository,
+  createPostgresBudgetRepository,
   createPostgresConnectionRepository,
   createPostgresChartViewRepository,
   createPostgresEntryRepository,
@@ -155,6 +162,9 @@ export type Container = {
   readonly getEntryLog: GetEntryLog;
   readonly getEntrySearch: GetEntrySearch;
   readonly getIncomeStatement: GetIncomeStatement;
+  readonly getBudgetReport: GetBudgetReport;
+  readonly getBudgetPlan: GetBudgetPlan;
+  readonly saveBudget: SaveBudget;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getAssetsAndLiabilitiesTrend: GetAssetsAndLiabilitiesTrend;
   readonly getTitles: GetTitles;
@@ -231,6 +241,7 @@ export function createContainer({
   const entries = createPostgresEntryRepository(databaseUrl, logger);
   const accounts = createPostgresAccountRepository(databaseUrl, logger);
   const entryTemplates = createPostgresEntryTemplateRepository(databaseUrl, logger);
+  const budgets = createPostgresBudgetRepository(databaseUrl, logger);
   const sessions = createPostgresSessionRepository(databaseUrl, logger);
   const settings = createPostgresSettingsRepository(databaseUrl, logger);
   const chartViews = createPostgresChartViewRepository(databaseUrl, logger);
@@ -274,6 +285,9 @@ export function createContainer({
     getEntryLog: createGetEntryLog({ entries }),
     getEntrySearch: createGetEntrySearch({ entries, accounts }),
     getIncomeStatement: createGetIncomeStatement({ entries, accounts }),
+    getBudgetReport: createGetBudgetReport({ entries, accounts, budgets }),
+    getBudgetPlan: createGetBudgetPlan({ entries, accounts, budgets }),
+    saveBudget: createSaveBudget({ accounts, budgets }),
     getAssetsAndLiabilities: createGetAssetsAndLiabilities({ entries, accounts }),
     getAssetsAndLiabilitiesTrend: createGetAssetsAndLiabilitiesTrend({ entries, accounts }),
     getTitles: createGetTitles({ entries, now: () => new Date() }),

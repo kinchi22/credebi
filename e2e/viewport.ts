@@ -6,6 +6,10 @@ export const WIDE = { width: 1280, height: 720 } as const;
 
 export const WIDE_BELOW_SPLIT = { width: 1024, height: 720 } as const;
 
+export const JUST_BELOW_SPLIT = { width: 1279, height: 720 } as const;
+
+export const TABLET_PORTRAIT = { width: 768, height: 1024 } as const;
+
 export const WIDE_BESIDE_SIDEBAR = { width: 800, height: 900 } as const;
 
 export function viewportOf(page: Page): ViewportSize {

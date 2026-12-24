@@ -169,6 +169,7 @@ export {
   INCOME_STATEMENT_FIELDS,
   SEARCH_CRITERIA_FIELDS,
   amountTextSchema,
+  typedAmountSchema,
   assetsAndLiabilitiesQuerySchema,
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendQuerySchema,
@@ -282,3 +283,15 @@ export {
   parseEntryTemplateForm,
   toEntryTemplate,
 } from './entry-templates';
+
+export type { BudgetPlanOutput, BudgetQuery, BudgetReportOutput, BudgetSectionOutput, SaveBudgetRequest } from './budget';
+export {
+  BUDGET_FIELDS,
+  budgetPlanSchema,
+  budgetQuerySchema,
+  budgetReportSchema,
+  parseBudgetQuery,
+  saveBudgetInputSchema,
+  toBudgetPlan,
+  toBudgetReport,
+} from './budget';
