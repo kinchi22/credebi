@@ -460,6 +460,8 @@ export const en = {
     actual: 'Actual',
     difference: 'Difference',
     percentage: 'Percentage',
+    lastMonth: 'Last month',
+    fill: 'Fill from last month',
     totalRevenue: 'Total revenue',
     totalExpense: 'Total expenses',
     netIncome: 'Net income',
