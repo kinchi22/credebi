@@ -1850,7 +1850,8 @@ crosses it: when it would, the figure moves past the mark or before it, to the
 column's start, or gives up its gap, and never leaves the column. It reads in
 `text` over the track and `surface` over the filled part, so it may stand across
 the bar's end. The bar's column is never narrower than its widest actual; only
-a column too narrow to hold a figure clear of the mark lets the two meet.
+a column too narrow to hold a figure clear of the mark lets the two meet. Until the column is measured, and without JavaScript, the
+figure stands where that holds at whatever width the column turns out to have.
 
 Below `wide` each row has a scale of its own, the larger of its Budget and
 actual, so the bar fills the row, and no mark is drawn. The actual stands at

@@ -1,6 +1,6 @@
 import { moneySchema } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { barOf, drawsBar, FIGURE_GAP, figureWidth, holdsClearOfAnyMark, leftOf, placeFigure, scaleOf } from './budget-bar';
+import { barOf, drawsBar, FIGURE_GAP, figureWidth, leftOf, leftWithin, placeFigure, placeUnmeasured, WIDE_COLUMN, scaleOf } from './budget-bar';
 
 const figures = (budget: number, actual: number) => ({
   budget: moneySchema.parse(budget),
@@ -150,33 +150,63 @@ describe('placeFigure', () => {
     },
   );
 
-  it('keeps a place chosen for a narrow column inside every wider one, clear of the mark', () => {
-    const shares = [0, 0.05, 0.2, 0.33, 0.42, 0.5, 0.67, 0.8, 0.95, 1];
-    for (const end of shares) {
-      for (const budget of shares) {
-        const chosen = placeFigure({ width: 110, figure: 50, end: end * 110, mark: budget * 110 });
-        for (const width of [111, 150, 320, 900]) {
-          const at = leftOf(chosen, end * width, budget * width);
-          const clamped = Math.max(0, Math.min(at, width - 50));
-          expect(budget * width + 1 <= clamped || budget * width - 1 >= clamped + 50).toBe(true);
-        }
-      }
-    }
-  });
-
-  it('finds a place clear of any mark in a column wide enough to hold one', () => {
-    const width = holdsClearOfAnyMark(50);
-    expect(width).toBe(102);
-    for (let mark = 0; mark <= width; mark += 1) {
-      for (const end of [0, 20, 51, width]) {
-        const at = left(end, mark, width);
-        expect(at >= 0 && at + 50 <= width && (mark + 1 <= at || mark - 1 >= at + 50)).toBe(true);
-      }
-    }
-  });
-
   it("starts a figure at the column's start when the column cannot hold it clear of the mark", () => {
     expect(left(20, 30, 40)).toBe(0);
     expect(left(0, 30, 70)).toBe(0);
+  });
+});
+
+describe('placeUnmeasured', () => {
+  const unmeasured = (width: number, figure: number, budget: number, actual: number) => {
+    const range = width < WIDE_COLUMN ? 'narrow' : 'wide';
+    const place = placeUnmeasured({ figure, end: actual, mark: budget }, range);
+    return leftWithin(place, { width, figure, end: actual * width, mark: budget * width });
+  };
+
+  const crossed = (width: number, figure: number, budget: number, actual: number): boolean => {
+    const mark = budget * width;
+    const holds = mark - 1 >= figure || mark + 1 + figure <= width;
+    const at = unmeasured(width, figure, budget, actual);
+    return at + figure > width || (holds && mark + 1 > at + 1e-9 && mark - 1 < at + figure - 1e-9);
+  };
+
+  it('keeps the mark off a figure whose Budget is just short of the actual, in a wide column', () => {
+    expect(crossed(600, 64.8, 985 / 1000, 1)).toBe(false);
+  });
+
+  it.each([28.8, 64.8, 108])(
+    'keeps a figure %s wide inside every column and clear of every mark the column can hold it from',
+    (figure) => {
+      const widths = [figure, figure * 1.5, 117, 132, 151, 240, 319, 320, 400, 600, 1100, 4000].filter(
+        (width) => width >= figure,
+      );
+      const shares = Array.from({ length: 201 }, (_, step) => step / 200);
+      const failures = shares.flatMap((budget) =>
+        shares.flatMap((actual) =>
+          widths
+            .filter((width) => crossed(width, figure, budget, actual))
+            .map((width) => ({ width, budget, actual })),
+        ),
+      );
+      expect(failures.slice(0, 5)).toEqual([]);
+    },
+  );
+
+  it("sits inside a long bar's end where that stays clear at every width it serves", () => {
+    expect(unmeasured(600, 50, 1, 0.9)).toBeCloseTo(0.9 * 600 - FIGURE_GAP - 50);
+  });
+
+  it('sits beside a short bar where that stays clear at every width it serves', () => {
+    expect(unmeasured(600, 50, 0.9, 0.1)).toBeCloseTo(0.1 * 600 + FIGURE_GAP);
+  });
+
+  it('stands on the roomier side of a mark the bar\'s end cannot be trusted near', () => {
+    expect(unmeasured(600, 64.8, 985 / 1000, 1)).toBeCloseTo(0.985 * 600 - FIGURE_GAP - 64.8);
+    expect(unmeasured(100, 50, 0.3, 0.3)).toBeCloseTo(0.3 * 100 + FIGURE_GAP);
+  });
+
+  it('sits at the start of a row with no mark', () => {
+    const place = placeUnmeasured({ figure: 50, end: 0, mark: undefined }, 'wide');
+    expect(leftOf(place, 0, undefined)).toBe(FIGURE_GAP);
   });
 });

@@ -1,7 +1,15 @@
 'use client';
 
 import { type ReactNode } from 'react';
-import { figureWidth, holdsClearOfAnyMark, MARK_WIDTH, placeFigure, type Bar, type BarKind } from './budget-bar';
+import {
+  figureWidth,
+  MARK_WIDTH,
+  placeFigure,
+  placeUnmeasured,
+  type Bar,
+  type BarKind,
+  type FigurePlace,
+} from './budget-bar';
 import { BAR_FILL } from './budget-bar-classes';
 import { useBarWidth } from './use-bar-width';
 
@@ -54,31 +62,17 @@ type BarProps = {
   readonly text: string;
 };
 
-type Column = { readonly width: number; readonly shown: string };
-
-const beforeMeasuring = (figure: number): readonly Column[] => [
-  { width: Math.max(96, holdsClearOfAnyMark(figure)), shown: '@[20rem]:hidden' },
-  { width: 320, shown: 'hidden @[20rem]:block' },
-];
-
 type PlacedFigureProps = {
-  readonly column: Column;
+  readonly place: FigurePlace;
   readonly bar: Bar | undefined;
   readonly text: string;
+  readonly shown: string;
 };
 
-function PlacedFigure({ column: { width, shown }, bar, text }: PlacedFigureProps): ReactNode {
-  const figure = figureWidth(text);
-  const end = bar?.end ?? 0;
-  const place = placeFigure({
-    width,
-    figure,
-    end: end * width,
-    mark: bar === undefined ? undefined : bar.budget * width,
-  });
-  const anchor = { start: 0, end, mark: bar?.budget ?? 0 }[place.from];
+function PlacedFigure({ place, bar, text, shown }: PlacedFigureProps): ReactNode {
+  const anchor = { start: 0, end: bar?.end ?? 0, mark: bar?.budget ?? 0 }[place.from];
   const wanted = `calc(${percent(anchor)} + ${String(place.offset)}px)`;
-  const left = `max(0px, min(${wanted}, calc(100% - ${String(figure)}px)))`;
+  const left = `max(0px, min(${wanted}, calc(100% - ${String(figureWidth(text))}px)))`;
   const label = (
     <span className={`absolute top-0 ${shown}`} style={{ left }}>
       {text}
@@ -96,7 +90,16 @@ function PlacedFigure({ column: { width, shown }, bar, text }: PlacedFigureProps
 export function WideBar({ kind, bar, text }: BarProps): ReactNode {
   const { box, width } = useBarWidth();
   const figure = figureWidth(text);
-  const columns = width > 0 ? [{ width, shown: '' }] : beforeMeasuring(figure);
+  const shares = { figure, end: bar?.end ?? 0, mark: bar?.budget };
+  const measured = (): FigurePlace =>
+    placeFigure({ width, figure, end: shares.end * width, mark: bar === undefined ? undefined : bar.budget * width });
+  const places =
+    width > 0
+      ? [{ place: measured(), shown: '' }]
+      : [
+          { place: placeUnmeasured(shares, 'narrow'), shown: '@[20rem]:hidden' },
+          { place: placeUnmeasured(shares, 'wide'), shown: 'hidden @[20rem]:block' },
+        ];
 
   return (
     <div
@@ -106,8 +109,8 @@ export function WideBar({ kind, bar, text }: BarProps): ReactNode {
       style={{ minWidth: figure }}
     >
       {bar === undefined ? null : <BarParts bar={bar} kind={kind} />}
-      {columns.map((column) => (
-        <PlacedFigure key={column.shown} column={column} bar={bar} text={text} />
+      {places.map(({ place, shown }) => (
+        <PlacedFigure key={shown} place={place} shown={shown} bar={bar} text={text} />
       ))}
       {bar === undefined ? null : (
         <div
