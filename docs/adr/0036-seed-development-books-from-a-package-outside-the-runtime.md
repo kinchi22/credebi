@@ -9,6 +9,7 @@
 **Amended:** 2026-12-07, PR #1253
 **Amended:** 2026-12-20, PR #1564
 **Amended:** 2026-12-21, PR #1661
+**Amended:** 2026-12-24, PR #1776
 
 ## Problem
 
