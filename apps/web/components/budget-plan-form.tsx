@@ -215,9 +215,15 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const changed = amountsChanged(saved, typed);
   const form = useRef<HTMLFormElement>(null);
   const focusedBeforeSaving = useRef<HTMLElement | null>(null);
+  const cancelId = useId();
   const restoreFocus = useCallback((): void => {
-    focusAfterLock<HTMLElement>(focusedBeforeSaving.current, form.current?.querySelector('a') ?? null)?.focus();
-  }, []);
+    const held = focusedBeforeSaving.current;
+    const target = focusAfterLock<HTMLElement>(held, document.getElementById(cancelId));
+    target?.focus();
+    if (target === held) {
+      focusedBeforeSaving.current = null;
+    }
+  }, [cancelId]);
   useUnsavedInput(
     useMemo(
       () => (changed ? { kind: 'budgetPlan', dirty: () => true, holdsTraversals: true, restoreFocus } : undefined),
@@ -232,8 +238,14 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const refusal = tooLarge ? 'tooLarge' : failure;
 
   useEffect(() => {
-    if (!pending && failure !== undefined && document.activeElement === document.body) {
+    if (pending || failure === undefined) {
+      return;
+    }
+    if (document.activeElement === document.body) {
       focusedBeforeSaving.current?.focus();
+    }
+    if (form.current?.contains(document.activeElement) === true) {
+      focusedBeforeSaving.current = null;
     }
   }, [pending, failure]);
 
@@ -295,7 +307,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 {t('fill')}
               </button>
             ) : null}
-            <GuardedLink href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
+            <GuardedLink id={cancelId} href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
               {t('cancel')}
             </GuardedLink>
             <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>

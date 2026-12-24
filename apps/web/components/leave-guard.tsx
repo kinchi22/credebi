@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { DiscardChanges } from './discard-changes';
+import { focusLost } from './focus-after-lock';
 import { useHeldTraversals } from './use-held-traversals';
 import { useModalDialog } from './use-modal-dialog';
 
@@ -71,6 +72,7 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const [finishedSaves, setFinishedSaves] = useState(0);
   const t = useTranslations();
   const { show, open, close } = discard;
+  const dialog = discard.dialogProps.ref;
 
   const inputWhenDiscarded = useRef<string | undefined>(undefined);
   const leavings = useRef(0);
@@ -214,13 +216,13 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   useEffect(() => {
     if (!open) {
       proceeding.current = undefined;
-      if (document.activeElement === document.body) {
+      if (focusLost<Node>(document.activeElement, document.body, dialog.current)) {
         for (const source of sources.current) {
           source.restoreFocus?.();
         }
       }
     }
-  }, [open]);
+  }, [open, dialog]);
 
   useEffect(() => {
     const proceed = proceeding.current;
