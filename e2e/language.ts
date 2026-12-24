@@ -36,6 +36,7 @@ export type CatalogueText = {
   readonly accounts: AccountsText;
   readonly directions: Readonly<Record<BalanceDirection, string>>;
   readonly multiLineForm: MultiLineFormText;
+  readonly sidebar: string;
   readonly language: string;
   readonly signIn: string;
   readonly google: string;
@@ -63,6 +64,7 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
     },
     directions: { Increase: 'Increase', Decrease: 'Decrease' },
     multiLineForm: { debitAccounts: 'Debit accounts', fillDifference: 'Fill difference' },
+    sidebar: 'Sidebar',
     language: 'Language',
     signIn: 'Sign in',
     google: 'Sign in with Google',
@@ -88,6 +90,7 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
     },
     directions: { Increase: '\uC99D\uAC00', Decrease: '\uAC10\uC18C' },
     multiLineForm: { debitAccounts: '\uCC28\uBCC0 \uACC4\uC815', fillDifference: '\uCC28\uC561 \uCC44\uC6B0\uAE30' },
+    sidebar: '\uC0AC\uC774\uB4DC\uBC14',
     language: '\uC5B8\uC5B4',
     signIn: '\uB85C\uADF8\uC778',
     google: 'Google\uB85C \uB85C\uADF8\uC778',
@@ -113,6 +116,7 @@ export const CATALOGUE: Readonly<Record<Language, CatalogueText>> = {
     },
     directions: { Increase: '\u5897\u52A0', Decrease: '\u6E1B\u5C11' },
     multiLineForm: { debitAccounts: '\u501F\u65B9\u306E\u52D8\u5B9A\u79D1\u76EE', fillDifference: '\u5DEE\u984D\u3092\u5165\u529B' },
+    sidebar: '\u30B5\u30A4\u30C9\u30D0\u30FC',
     language: '\u8A00\u8A9E',
     signIn: '\u30ED\u30B0\u30A4\u30F3',
     google: 'Google\u3067\u30ED\u30B0\u30A4\u30F3',
