@@ -173,7 +173,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | Dates                | An instant is stored in UTC as `timestamptz` and converted only at display. A calendar day -- the day an entry is posted -- is a `date`: it holds no time, so there is nothing to convert. ADR-0010. |
 | Transaction boundary | A repository method that writes one aggregate is atomic by itself and may open a transaction to be so. Any boundary wider than one aggregate is owned by the use case, which draws it with a unit of work: a port that runs the work against a transactional repository and commits or rolls back as one. A repository never opens such a boundary itself. ADR-0011. |
 | Authorization        | Checked at the use case entry point. Controllers pass the auth context, which `sessionProcedure` resolves from the `session` cookie, and the MCP endpoint from an Access token; a use case given none answers `UNAUTHENTICATED`, 401. An Access token's auth context also carries its Connection's scopes, which the MCP controller checks before a tool runs: a tool outside them is not listed and answers 403 `insufficient_scope`. ADR-0031. It carries the Connection too, which Post entry records beside a Request key and nothing shows. ADR-0032. Every repository method over user data takes the `userId`, and another User's row is `NOT_FOUND`. ADR-0021. |
-| Signed-in pages      | The `(signed-in)` layout checks the session before it renders anything and sends a signed-out request to sign-in, which guards a full page load and a client-side navigation that enters the signed-in pages from outside them. A navigation between signed-in pages does not render the shared layout again: there the page's own check or its sections' reads send the User to sign-in, so a page that makes no read has to check for itself. A layout is given no path, so the proxy forwards the request's path and query in `x-requested-path` and the layout builds the return path from it with `signInPathFor`. `readOfRequest`, which the sections read through, and the Server Actions that answer a default range wrap their calls in `orSignIn`. ADR-0021. |
+| Signed-in pages      | The `(signed-in)` layout checks the session before it renders anything and sends a signed-out request to sign-in, which guards a full page load and a client-side navigation that enters the signed-in pages from outside them. A navigation between signed-in pages does not render the shared layout again: there the page's own check or its sections' reads send the User to sign-in, so a page that makes no read has to check for itself. A layout is given no path, so the proxy forwards the request's path and query in `x-requested-path` and the layout builds the return path from it with `signInPathFor`. `readOfRequest`, which the sections read through, and the Server Actions that answer a default range or month wrap their calls in `orSignIn`. ADR-0021. |
 | Structure            | Feature-first: layers inside features, not features inside layers.     |
 | Hooks                | A hook in a `.ts` module of `apps/web/components` lives in a `use-*.ts` module holding no logic a `node` unit test could run; such logic moves to a measured module. A hook local to a `.tsx` component is outside the rule. ADR-0004. |
 | Migrations           | Generated SQL committed with the schema change, on the milestone that needs it, and backwards compatible with Current Production. Applied from CI after the owner approves, and before the Production deployment carrying it can be promoted. CI asks for that approval only when a file under `packages/db/drizzle/` changed since the last commit the production database was migrated at. ADR-0024. |
@@ -302,8 +302,13 @@ Their markup is a native `GET` form, so a report's form can be submitted before
 hydration, while the Entry search form is held until then ("Held until
 hydrated").
 
-Four reads are the exception, because only the browser knows today: the server
-has no clock that is the User's calendar day. A visit with no query to Entry
+The Budget page's `Budget month` form is a `GET` of the same kind, carrying the
+month. Its plan is a page of its own at `/budget/plan`, carrying the month too,
+and saving it is a write, through the Server Action `saveBudget`.
+
+Five reads are the exception, because only the browser knows today: the server
+has no clock that is the User's calendar day. A visit with no query to the Budget
+page shows the browser's month, one to Entry
 search searches the last month, one to the Income statement shows the calendar
 month holding the browser's day, one to Assets and liabilities shows the
 browser's day itself, and one to the Assets and liabilities trend shows the
@@ -311,12 +316,12 @@ months up to the browser's; each leaves its URL as it is. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
-`defaultTrendRange` for the trend -- and fetches the answer through a Server
-Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay` or
-`showDefaultTrendRange`. The action parses its argument as any action does and
+`defaultTrendRange` for the trend, the day's month for the Budget page -- and fetches the answer through a Server
+Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
+`showDefaultTrendRange` or `showDefaultMonth`. The action parses its argument as any action does and
 calls the same procedures as the render path: `entries.search`,
-`entries.incomeStatement`, `entries.assetsAndLiabilities`, or
-`entries.assetsAndLiabilitiesTrend` with `charts.view`. The four pages share
+`entries.incomeStatement`, `entries.assetsAndLiabilities`,
+`entries.assetsAndLiabilitiesTrend` with `charts.view`, or `budget.report`. The five pages share
 `useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an
@@ -366,7 +371,8 @@ same way.
   that section's Skeleton, with an error boundary. Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
-  report. The figures of one report come from one read and sit in one boundary,
+  report, the Budget page one for its month and one, on its own page, for the
+  plan. The figures of one report come from one read and sit in one boundary,
   so a total never disagrees with its rows.
 - **Skeleton and failure.** The Skeleton is drawn in the section's own frame
   (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
@@ -386,8 +392,8 @@ same way.
   date. The two forms show what they were last given, with nothing said. The
   Section error shows when nothing was given yet, on a first visit or a new
   query, and when a render is missed while the Entries list shows no Entry.
-- **A report's failed read is a render.** A report asked for with a query
-  reads through `readSection` too and answers a miss with the Section error as
+- **A report's failed read is a render.** A report asked for with a query, the
+  Budget page's month and its plan included, reads through `readSection` too and answers a miss with the Section error as
   ordinary server output, so `Show` with the same query replaces it with
   whatever is read next. Thrown to the error boundary it would stay through
   `Show`: that navigation changes neither the pathname nor the key, so only
@@ -396,7 +402,8 @@ same way.
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and
   is keyed by what it shows -- the day of Assets and liabilities, the period of
-  the Income statement, the range of the trend -- so after going back or
+  the Income statement, the range of the trend, the month of the Budget page --
+  so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data and
   is keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
@@ -411,14 +418,15 @@ same way.
   then: `HeldUntilHydrated` marks its content `inert` in the server's HTML and
   drops that, and its loading indicator, once the browser has hydrated it. The
   indicator's 300ms delay is CSS, so it works before any JavaScript runs. The
-  entry form and the Entry search form are held. A form that keeps its text,
-  as the Contact page's does, and one whose only typed fields are dates, as the
-  report forms are, are not. If the JavaScript never loads, a held form stays
+  entry form, the Entry search form and the Budget plan are held. A form that
+  keeps its text, as the Contact page's does, and one whose only typed fields are
+  dates or months, as the report forms and the Budget month form are, are not. If the JavaScript never loads, a held form stays
   held.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
   streaming happens inside the one request the navigation already makes. The
-  exception is the visit with no query to a report or to Entry search, which
+  exception is the visit with no query to a report, to the Budget page or to
+  Entry search, which
   "How the browser writes" describes: the browser's day decides what to ask, so
   the heading and form render at once and the answer is fetched through a Server
   Action behind the same Skeleton.
