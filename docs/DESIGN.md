@@ -1875,8 +1875,11 @@ month's Budget, saving nothing. In the first month the calendar allows there is
 neither the button, the column of last month nor any visible column heading.
 A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
-amounts are lowered. `Save` reads `Saving...` and takes no press while it runs.
-A refused or failed save says so in the same place and keeps what was typed. A
+amounts are lowered. `Save` reads `Saving...` and takes no press while it runs,
+and the amounts are locked as the entry form's input is (see `Entry form grid`):
+disabled at 50% opacity with their values shown, `Fill from last month` disabled
+with them, and enabled again on a refusal, focus returning to what held it. A
+refused or failed save says so in the same place and keeps what was typed. A
 save refused for an Account that can no longer be planned says to clear its
 amount and save again, and a signed-out User is told to sign in again.
 
@@ -2074,6 +2077,16 @@ frequent entry. If you continue, it will be discarded.` for the new one and `You
 changes to this frequent entry have not been saved. If you continue, they will be
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
+
+The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
+`Sign out`, and the browser's back and forward buttons or a jump through its
+history, while an amount differs from the saved one, filled or typed. Its message is `Your changes to this budget plan have not
+been saved. If you continue, they will be lost.` An amount put back asks
+nothing, and nor does a saved plan. `Keep editing` returns focus to what was
+pressed, and to what had it for the browser's own buttons, or to `Cancel` while
+a save still locks that. The browser's own warning
+covers a reload and a closed tab. A successful save that finishes while the
+question is open goes on to where the User was going.
 
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it
