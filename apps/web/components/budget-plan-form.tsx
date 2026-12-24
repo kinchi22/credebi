@@ -21,6 +21,7 @@ import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
+import { PLAN_COLUMNS } from './budget-row-classes';
 import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { focusAfterLock } from './focus-after-lock';
@@ -316,26 +317,28 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
           </div>
           <Summary totals={totals} />
           <FormLock value={pending}>
-            <PlanTable
-              accountType={EXPENSE}
-              totalLabel={t('totalExpense')}
-              total={totals.expense}
-              withLastMonth={plan.hasLastMonth}
-              rows={plan.expense}
-              totals={totals}
-              typed={typed}
-              onType={onType}
-            />
-            <PlanTable
-              accountType={REVENUE}
-              totalLabel={t('totalRevenue')}
-              total={totals.revenue}
-              withLastMonth={plan.hasLastMonth}
-              rows={plan.revenue}
-              totals={totals}
-              typed={typed}
-              onType={onType}
-            />
+            <div className={PLAN_COLUMNS}>
+              <PlanTable
+                accountType={EXPENSE}
+                totalLabel={t('totalExpense')}
+                total={totals.expense}
+                withLastMonth={plan.hasLastMonth}
+                rows={plan.expense}
+                totals={totals}
+                typed={typed}
+                onType={onType}
+              />
+              <PlanTable
+                accountType={REVENUE}
+                totalLabel={t('totalRevenue')}
+                total={totals.revenue}
+                withLastMonth={plan.hasLastMonth}
+                rows={plan.revenue}
+                totals={totals}
+                typed={typed}
+                onType={onType}
+              />
+            </div>
           </FormLock>
         </form>
       </HeldUntilHydrated>

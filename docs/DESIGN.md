@@ -74,13 +74,15 @@ colors:
   type-revenue-tint: "{colors.lime-pale}"
   type-expense: "{colors.magenta}"
   type-expense-tint: "{colors.magenta-pale}"
-  bar-track: "{colors.fog}"
   bar-mark: "{colors.ink}"
   bar-expense: "{colors.magenta}"
+  bar-expense-track: "{colors.magenta-pale}"
   bar-expense-over: "{colors.magenta-deep}"
   bar-revenue: "{colors.lime-deep}"
+  bar-revenue-track: "{colors.lime-pale}"
   bar-revenue-over: "{colors.lime-deeper}"
   bar-net: "{colors.mint-deep}"
+  bar-net-track: "{colors.mint-pale}"
   bar-net-over: "{colors.mint-deepest}"
   band-suggested: "{colors.mint-fog}"
   skeleton: "{colors.fog}"
@@ -272,7 +274,7 @@ a palette colour.
 | Palette       | Value     | What it is for                             |
 | ------------- | --------- | ------------------------------------------ |
 | `mint`        | `#2FD0A2` | the mark, the primary button fill           |
-| `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker        |
+| `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker, a Net income bar's track |
 | `mint-wash`   | `#E6F9F4` | a selected Entry                           |
 | `mint-wash-hover` | `#E0F8F1` | a selected Entry under the pointer     |
 | `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar |
@@ -286,7 +288,7 @@ a palette colour.
 | `white`       | `#FFFFFF` | panels                                     |
 | `slate`       | `#4A6461` | muted text                                 |
 | `sage`        | `#9FC4BC` | muted text on ink                          |
-| `fog`         | `#E1ECE8` | dividers, panel edges, the Skeleton's blocks, a Budget bar's track |
+| `fog`         | `#E1ECE8` | dividers, panel edges, the Skeleton's blocks |
 | `mint-fog`    | `#DCF0E9` | the Suggested Band, a touch mintier than `fog` |
 | `steel`       | `#78948F` | control edges                              |
 | `rust`        | `#B4400F` | danger                                     |
@@ -305,9 +307,9 @@ a palette colour.
 | `teal`        | `#1D7894` | the equity icon                            |
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
 | `lime`        | `#5E8A12` | the revenue icon                           |
-| `lime-pale`   | `#E5ECD9` | the Revenue Band                           |
+| `lime-pale`   | `#E5ECD9` | the Revenue Band, a revenue bar's track    |
 | `magenta`     | `#B03C78` | the expense icon, an expense bar           |
-| `magenta-pale` | `#F2E0E9` | the Expenses Band                         |
+| `magenta-pale` | `#F2E0E9` | the Expenses Band, an expense bar's track |
 | `magenta-deep` | `#6E1746` | the part of an expense bar past its Budget |
 | `lime-deep`   | `#557D10` | a revenue bar                              |
 | `lime-deeper` | `#36520A` | the part of a revenue bar past its Budget  |
@@ -353,14 +355,16 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `type-revenue-tint`  | `lime-pale` | the Revenue Band's and its Tiles' fill |
 | `type-expense`       | `magenta`   | the expense icon's stroke on its Band and Tile |
 | `type-expense-tint`  | `magenta-pale` | the Expenses Band's and its Tiles' fill |
-| `bar-track`          | `fog`       | a Budget bar's track |
 | `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
-| `bar-expense`        | `magenta`   | an expense bar |
-| `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget, and that row's difference and percentage |
-| `bar-revenue`        | `lime-deep` | a revenue bar |
-| `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget, and that row's difference and percentage |
-| `bar-net`            | `mint-deep` | a Net income bar |
-| `bar-net-over`       | `mint-deepest` | the part of a Net income bar past its Budget, and that row's difference and percentage |
+| `bar-expense`        | `magenta`   | an expense bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense-track`  | `magenta-pale` | an expense bar's track |
+| `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
+| `bar-revenue`        | `lime-deep` | a revenue bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
+| `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
+| `bar-net`            | `mint-deep` | a Net income bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-net-track`      | `mint-pale` | a Net income bar's track |
+| `bar-net-over`       | `mint-deepest` | the part of a Net income bar past its Budget |
 | `band-suggested`     | `mint-fog`  | the Suggested Band in the Account picker and the Account sheet |
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, and at 55% the Account picker's group rules |
@@ -388,12 +392,14 @@ Each Account type has a colour of its own, which means only "which Account
 type": the asset `brown`, the liability `violet`, the equity `teal`, the revenue
 `lime`, a yellow-green, and the expense `magenta`. Each tint is its colour mixed
 16% into `white`. A type colour is an icon's stroke, and also a chart line's stroke and its
-swatch, and a tint is a fill; a type colour is never text. A Budget bar is the
-one other fill: an expense bar takes `magenta`, a revenue bar `lime-deep`,
-since white figures on `lime` reach only 4.1:1. None is green or red, so no type reads as gain or loss,
+swatch, and a tint is a fill; a type colour is text in one place alone. A Budget
+bar is the one other fill: an expense bar takes `magenta`, a revenue bar
+`lime-deep`, since white figures on `lime` reach only 4.1:1. The one place is a
+Budget row past its Budget, whose difference is written in its bar's colour,
+`magenta`, `lime-deep` or `mint-deep`, and whose percentage stands in `surface`
+on a fill of it. None is green or red, so no type reads as gain or loss,
 and each stays at least ΔE76 20 from every text colour -- `ink`, `slate`,
-`mint-deep`, `mint-deeper`, `rust`, `ochre`, `cobalt`, `gold`,
-`magenta-deep`, `lime-deeper` and `mint-deepest` -- and from
+`mint-deep`, `mint-deeper`, `rust`, `ochre`, `cobalt` and `gold` -- and from
 each other, so a type never reads as a Side, a warning or a danger. The closest
 are `teal` to `slate` (22.7) and `violet` to `cobalt` (28.0). Orange for the
 expense was rejected: no orange is both ΔE76 20 from `rust` and `ochre` and
@@ -423,10 +429,12 @@ unit test checks every one:
   `text-muted`, `debit` and `credit` on `surface-selected` (13.80:1, 5.85:1,
   5.37:1 and 5.11:1) and on `surface-selected-hover` (13.54:1, 5.74:1, 5.27:1
   and 5.01:1); `white` on `magenta`, `magenta-deep`, `lime-deep`,
-  `lime-deeper`, `mint-deep` and `mint-deepest`, a figure on a Budget bar;
-  `magenta-deep`, `lime-deeper` and `mint-deepest` on `white` and on `mist`,
-  a difference and percentage past a Budget; `ink` on `fog`, a figure on a
-  bar's track.
+  `lime-deeper`, `mint-deep` and `mint-deepest`, a figure on a Budget bar, and
+  on `magenta`, `lime-deep` and `mint-deep` also a percentage past a Budget;
+  `magenta` and `lime-deep` on `white` and on `mist` (5.58:1 and 5.19:1, 4.85:1
+  and 4.51:1), with `mint-deep` above, a difference past a Budget. A figure on
+  a bar's track is `ink` on `magenta-pale`, `lime-pale` or `mint-pale`, each
+  declared above.
 - **Control edges, 3:1.** `steel` and `mint-deep` on `white` and on `mist`;
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
@@ -467,9 +475,10 @@ group's caption and a chosen chip in the Account picker alone. Only figures and
 dates are set in a monospaced face, **IBM Plex Mono** Regular, so every column
 of amounts lines up; a label, a panel title or a Side's name is never
 monospaced. A figure that must stand out, such as an Entry's total, a
-Difference that is not zero or an Account group's subtotal on the reports and
-the Budget plan, is IBM Plex Mono Medium, weight 500
-(`font-medium`), never bold. Nothing is set below 11.5px.
+Difference that is not zero or an Account group's subtotal on the reports, the
+Budget page and the Budget plan, is IBM Plex Mono Medium, weight 500
+(`font-medium`), never bold. The difference and percentage of a Budget row past
+its Budget alone are semibold, `font-semibold`. Nothing is set below 11.5px.
 
 | Step         | Face                   | Size / line height | Letter spacing | Also             |
 | ------------ | ---------------------- | ------------------ | -------------- | ---------------- |
@@ -535,8 +544,9 @@ are in rem like Tailwind's own breakpoints, so they sort together.
 `breakpoints` in the tokens module holds them, and the utilities take them as
 the `wide:` and `split:` variants: a style written bare is the narrow layout,
 `wide:` sets the layout from 720px up and `split:` from 1280px up. `split` is
-where the wide Account picker puts Debit and Credit side by side and the
-entry form takes a fixed column. The
+where the wide Account picker puts Debit and Credit side by side, the entry
+form takes a fixed column and the Income statement and the Budget plan set
+their sections side by side. The
 stylesheet resets `--breakpoint-*` to `initial`, as it does the colours, so
 Tailwind's default breakpoints do not exist and these two are the only ones.
 The Entries list alone is laid out by its own width rather than the window's.
@@ -1834,12 +1844,20 @@ left, and the difference in small figures, in `text-muted`, above the percentage
 row is two lines: the name, difference and percentage, over a bar as wide as
 the row, so it stays within the screen at 390px.
 
-A bar is 24px tall: a `bar-track` as long as the Budget and the actual over it,
-in `bar-expense`, `bar-revenue` or `bar-net`, the part past the Budget in the
-matching `-over` shade. A row is past its Budget when the actual is greater
-than it, for revenue and Net income as for expense, and then its difference and
-percentage take the `-over` shade too. An actual of 0 or less draws no actual
-bar. A Net income planned at 0 or less draws no bar and no track.
+A bar is 24px tall: a track as long as the Budget and the actual over it, in
+`bar-expense`, `bar-revenue` or `bar-net`, the part past the Budget in the
+matching `-over` shade. The track is a tint of the bar's kind,
+`bar-expense-track`, `bar-revenue-track` or `bar-net-track`. A row is past its
+Budget when the actual is greater than it, for revenue and Net income as for
+expense, and then its difference takes the bar's colour and its percentage, or
+its em dash, stands in `surface` on a rounded box filled with that colour, both
+semibold. The box reaches 4px past the figure on each side and moves nothing:
+every percentage of a table keeps one right edge and a row keeps its height. An
+actual of 0 or less draws no actual bar. A Net income planned at 0 or less draws
+no bar and no track.
+
+An Account group's row holds its figures in medium, weight 500 (`font-medium`),
+those past its Budget semibold as on any row.
 
 From `wide` up every bar of a section, group subtotals included, is drawn to
 one scale, the largest Budget or actual in it, so the longest fills the column;
@@ -1862,8 +1880,10 @@ The plan, at an address of its own, has `Fill from last month`, `Cancel` and
 `Save` at the right above
 its `Summary`, which stays at the top of the viewport while the page scrolls,
 below the Top bar while that is shown, and slides with the bar as it hides and
-shows. `Expenses` and `Revenue` follow, every
-Account group open, each row a name, an Account's last month actual in
+shows. `Expenses` and `Revenue` follow, stacked
+below `split` and from `split` up in two equal columns, `Expenses` on the left
+and `Revenue` on the right, their tops level. Every
+Account group is open, each row a name, an Account's last month actual in
 `figure-sm` and `text-muted`, and an amount field, right-aligned in
 `figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
 and `Budget` are Regular in `text-muted`. An Account group's row holds its
@@ -2234,7 +2254,8 @@ the count is unknown it draws three rows. A statement table's row draws a
 name line, an amount line and a Share line, 40px wide, after them. The Budget
 page and its plan draw blocks 36px tall at the right, one where `Plan budget`
 will stand, or three where `Fill from last month`, `Cancel` and `Save` will,
-over three panels of three rows. It does not move, so it adds
+over three panels of three rows, the plan's last two side by side from `split`
+up as its sections are. It does not move, so it adds
 nothing to the motion list and has no reduced-motion variant. The section
 carries `aria-busy` and holds one visually hidden `role="status"` message
 naming what is loading; every block is hidden from assistive technology.

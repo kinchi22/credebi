@@ -86,6 +86,8 @@ describe('the declared pairs', () => {
         'ochre',
         'cobalt',
         'gold',
+        'magenta',
+        'lime-deep',
       ]),
     );
     expect(foregroundsOn('mist')).toEqual(foregroundsOn('white'));
@@ -93,7 +95,6 @@ describe('the declared pairs', () => {
     expect(foregroundsOn('ink-raised')).toEqual(['frost', 'sage']);
     expect(foregroundsOn('ink-mid')).toEqual(['frost', 'sage']);
     expect(foregroundsOn('mint')).toEqual(['ink']);
-    expect(foregroundsOn('fog')).toEqual(['ink']);
     for (const fill of ['magenta', 'magenta-deep', 'lime-deep', 'lime-deeper', 'mint-deep', 'mint-deepest'] as const) {
       expect(foregroundsOn(fill)).toEqual(['white']);
     }
@@ -166,13 +167,15 @@ describe('the semantic tokens', () => {
       'type-revenue-tint': 'lime-pale',
       'type-expense': 'magenta',
       'type-expense-tint': 'magenta-pale',
-      'bar-track': 'fog',
       'bar-mark': 'ink',
       'bar-expense': 'magenta',
+      'bar-expense-track': 'magenta-pale',
       'bar-expense-over': 'magenta-deep',
       'bar-revenue': 'lime-deep',
+      'bar-revenue-track': 'lime-pale',
       'bar-revenue-over': 'lime-deeper',
       'bar-net': 'mint-deep',
+      'bar-net-track': 'mint-pale',
       'bar-net-over': 'mint-deepest',
       'band-suggested': 'mint-fog',
       skeleton: 'fog',
@@ -248,9 +251,6 @@ const TEXT_COLORS = [
   'ochre',
   'cobalt',
   'gold',
-  'magenta-deep',
-  'lime-deeper',
-  'mint-deepest',
 ] as const;
 
 const difference = (one: keyof typeof palette, other: keyof typeof palette): number =>

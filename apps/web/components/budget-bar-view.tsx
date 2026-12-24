@@ -20,7 +20,7 @@ const percent = (share: number): string => `${String(share * 100)}%`;
 function BarParts({ bar, kind }: { readonly bar: Bar; readonly kind: BarKind }): ReactNode {
   return (
     <>
-      <div data-testid="budget-bar-track" className="absolute inset-y-0 left-0 bg-bar-track" style={{ width: percent(bar.budget) }} />
+      <div data-testid="budget-bar-track" className={`absolute inset-y-0 left-0 ${BAR_FILL[kind].track}`} style={{ width: percent(bar.budget) }} />
       {bar.within > 0 ? (
         <div
           data-testid="budget-bar-actual"
