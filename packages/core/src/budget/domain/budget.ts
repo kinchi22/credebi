@@ -163,16 +163,13 @@ export function compareBudgets(
 }
 
 export function percentageOf({ budget, actual }: BudgetFigures): number | null {
-  if (budget <= 0) {
-    return null;
-  }
   const percentage = scaleMoney(actual, 100, budget);
   return percentage.ok ? percentage.value : null;
 }
 
 export function differenceOf({ budget, actual }: BudgetFigures): Result<Money, DomainError> {
   const signed = addMoney(actual, negateMoney(budget));
-  return signed.ok && signed.value < 0 ? ok(negateMoney(signed.value)) : signed;
+  return signed.ok ? money(Math.abs(signed.value)) : signed;
 }
 
 export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budget[]): BudgetPlan {
@@ -198,40 +195,41 @@ export function amountOfText(text: string): Result<Money, DomainError> {
   return typed.success ? ok(typed.data) : err(NOT_AN_AMOUNT);
 }
 
-const totalOrNone = (amounts: readonly (Money | undefined)[]): Money | undefined => {
-  const known = amounts.filter((amount) => amount !== undefined);
-  const sum = sumMoney(known);
-  return known.length === amounts.length && sum.ok ? sum.value : undefined;
-};
+function summed(amounts: readonly Result<Money, DomainError>[]): Result<Money, DomainError> {
+  const known: Money[] = [];
+  for (const amount of amounts) {
+    if (!amount.ok) {
+      return amount;
+    }
+    known.push(amount.value);
+  }
+  return sumMoney(known);
+}
+
+const shownTotal = (total: Result<Money, DomainError>): Money | undefined => (total.ok ? total.value : undefined);
 
 export function plannedTotals(plan: BudgetPlan, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
   const groups = new Map<AccountGroupId, Money | undefined>();
-  const amountOf = ({ account }: PlanAccountRow): Money | undefined => {
+  const amountOf = ({ account }: PlanAccountRow): Result<Money, DomainError> => {
     const text = typed.get(account) ?? '';
     const amount = amountOfText(text);
-    if (amount.ok) {
-      return amount.value;
-    }
-    return amountTextSchema.safeParse(text).success ? undefined : MONEY_ZERO;
+    return amount.ok || amountTextSchema.safeParse(text).success ? amount : ok(MONEY_ZERO);
   };
-  const totalOf = (rows: readonly PlanRow[]): Money | undefined =>
-    totalOrNone(
+  const totalOf = (rows: readonly PlanRow[]): Result<Money, DomainError> =>
+    summed(
       rows.map((row) => {
         if (row.kind === 'account') {
           return amountOf(row);
         }
-        const subtotal = totalOrNone(row.accounts.map(amountOf));
-        groups.set(row.group, subtotal);
+        const subtotal = summed(row.accounts.map(amountOf));
+        groups.set(row.group, shownTotal(subtotal));
         return subtotal;
       }),
     );
   const revenue = totalOf(plan.revenue);
   const expense = totalOf(plan.expense);
-  const netIncome =
-    revenue === undefined || expense === undefined
-      ? undefined
-      : totalOrNone([revenue, negateMoney(expense)]);
-  return { revenue, expense, netIncome, groups };
+  const netIncome = summed([revenue, expense.ok ? ok(negateMoney(expense.value)) : expense]);
+  return { revenue: shownTotal(revenue), expense: shownTotal(expense), netIncome: shownTotal(netIncome), groups };
 }
 
 export function checkedBudgets(
