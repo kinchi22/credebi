@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -198,6 +199,29 @@ export const entryTemplateLines = pgTable(
       columns: [table.accountId, table.userId],
       foreignColumns: [accounts.id, accounts.userId],
     }).onDelete('set null'),
+  ],
+);
+
+export const budgets = pgTable(
+  'budgets',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').notNull(),
+    month: date('month').notNull(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.month] }),
+    index('budgets_user_id_month_idx').on(table.userId, table.month),
+    foreignKey({
+      name: 'budgets_account_fk',
+      columns: [table.accountId, table.userId],
+      foreignColumns: [accounts.id, accounts.userId],
+    }),
+    check('budgets_month_first_day', sql`extract(day from ${table.month}) = 1`),
+    check('budgets_amount_positive', sql`${table.amount} > 0`),
   ],
 );
 

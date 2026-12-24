@@ -471,6 +471,9 @@ const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<type
     sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
         values (${`01920000-0000-7000-8000-00000000a${n}05`}, 1, ${user}, 'debit', null,
                 ${`01920000-0000-7000-8000-00000000a${n}02`})`,
+  budgets: (n, user) =>
+    sql`insert into budgets (user_id, account_id, month, amount)
+        values (${user}, ${`01920000-0000-7000-8000-00000000a${n}02`}, '2026-09-01', 100)`,
   connections: (n, user) =>
     sql`insert into connections (id, user_id, client_id, client_name, redirect_uris,
                                  approved_redirect_uri, scopes, created_at, last_used_at)
