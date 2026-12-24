@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { poppedEntry, type Place } from './held-traversal';
+import { leftWhileSaving, poppedEntry, type Place } from './held-traversal';
 
 const PLAN: Place = { url: 'https://credebi.test/budget/plan?month=2026-06', index: 3 };
 const at = (path: string, index: number | undefined): Place => ({ url: `https://credebi.test${path}`, index });
@@ -37,5 +37,23 @@ describe('poppedEntry', () => {
     ['arrived at', PLAN, { ...BEFORE, index: undefined }],
   ])('passes when the place %s has no entry to measure from', (_, held, here) => {
     expect(poppedEntry(undefined, held, here, true)).toEqual(PASS);
+  });
+});
+
+describe('leftWhileSaving', () => {
+  const START = 'https://credebi.test/budget/plan?month=2026-06';
+
+  it.each([
+    ['the User asked to leave, still on the page', true, START],
+    ['the address is another page', false, 'https://credebi.test/budget?month=2026-06'],
+  ])('is true when %s', (_, asked, now) => {
+    expect(leftWhileSaving(asked, START, now)).toBe(true);
+  });
+
+  it.each([
+    ['the address is unchanged', START],
+    ['only a fragment was added', `${START}#top`],
+  ])('is false when nothing asked to leave and %s', (_, now) => {
+    expect(leftWhileSaving(false, START, now)).toBe(false);
   });
 });

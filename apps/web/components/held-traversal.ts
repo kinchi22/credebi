@@ -26,3 +26,6 @@ export function poppedEntry(
   }
   return { answer: 'return', moved: here.index - held.index };
 }
+
+export const leftWhileSaving = (askedToLeave: boolean, startedAt: string, now: string): boolean =>
+  askedToLeave || leavesTo(startedAt, now);

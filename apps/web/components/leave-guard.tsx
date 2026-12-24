@@ -19,6 +19,7 @@ export type UnsavedInput = {
   readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate' | 'budgetPlan';
   readonly dirty: () => boolean;
   readonly holdsTraversals?: boolean;
+  readonly restoreFocus?: () => void;
 };
 
 type LeaveGuard = {
@@ -204,13 +205,20 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   useEffect(() => {
     asked.current = (proceed) => {
       const focused = document.activeElement;
-      guard.hold(() => (focused instanceof HTMLElement ? focused : null), proceed);
+      if (!guard.hold(() => (focused instanceof HTMLElement ? focused : null), proceed)) {
+        proceed();
+      }
     };
   }, [guard]);
 
   useEffect(() => {
     if (!open) {
       proceeding.current = undefined;
+      if (document.activeElement === document.body) {
+        for (const source of sources.current) {
+          source.restoreFocus?.();
+        }
+      }
     }
   }, [open]);
 

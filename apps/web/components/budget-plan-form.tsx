@@ -16,13 +16,15 @@ import { MONEY_ZERO } from '@repo/core/money';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useMemo, useRef, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
+import { focusAfterLock } from './focus-after-lock';
+import { leftWhileSaving } from './held-traversal';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { DANGER_TEXT } from './text-classes';
@@ -211,10 +213,15 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const [saved, setSaved] = useState<Typed>(typed);
   const guard = useLeaveGuard();
   const changed = amountsChanged(saved, typed);
+  const form = useRef<HTMLFormElement>(null);
+  const focusedBeforeSaving = useRef<HTMLElement | null>(null);
+  const restoreFocus = useCallback((): void => {
+    focusAfterLock<HTMLElement>(focusedBeforeSaving.current, form.current?.querySelector('a') ?? null)?.focus();
+  }, []);
   useUnsavedInput(
     useMemo(
-      () => (changed ? { kind: 'budgetPlan', dirty: () => true, holdsTraversals: true } : undefined),
-      [changed],
+      () => (changed ? { kind: 'budgetPlan', dirty: () => true, holdsTraversals: true, restoreFocus } : undefined),
+      [changed, restoreFocus],
     ),
   );
   const [failure, setFailure] = useState<'invalidAmount' | (typeof NOT_SAVED)[keyof typeof NOT_SAVED]>();
@@ -223,12 +230,10 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const totals = plannedTotals(plan, typed);
   const tooLarge = totals.revenue === undefined || totals.expense === undefined;
   const refusal = tooLarge ? 'tooLarge' : failure;
-  const focusedBeforeSaving = useRef<Element | null>(null);
 
   useEffect(() => {
-    const focused = focusedBeforeSaving.current;
-    if (!pending && failure !== undefined && document.activeElement === document.body && focused instanceof HTMLElement) {
-      focused.focus();
+    if (!pending && failure !== undefined && document.activeElement === document.body) {
+      focusedBeforeSaving.current?.focus();
     }
   }, [pending, failure]);
 
@@ -252,8 +257,10 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
       return;
     }
     setFailure(undefined);
-    focusedBeforeSaving.current = document.activeElement;
-    const leftMeanwhile = guard.watchLeaving();
+    const focused = document.activeElement;
+    focusedBeforeSaving.current = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+    const askedToLeave = guard.watchLeaving();
+    const startedAt = window.location.href;
     startTransition(async () => {
       const outcome = await save({ month, amounts }).then(
         (saved) => saved.outcome,
@@ -261,7 +268,8 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
       );
       if (outcome === 'saved') {
         setSaved(typed);
-        if (leftMeanwhile()) {
+        focusedBeforeSaving.current = null;
+        if (leftWhileSaving(askedToLeave(), startedAt, window.location.href)) {
           guard.settle();
         } else {
           router.push(viewPath);
@@ -275,7 +283,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   return (
     <div className="relative">
       <HeldUntilHydrated>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form ref={form} onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-end gap-3">
             {refusal === undefined ? null : (
               <p role="alert" className={`mr-auto ${DANGER_TEXT}`}>

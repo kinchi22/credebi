@@ -1818,8 +1818,9 @@ A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
 amounts are lowered. `Save` reads `Saving...` and takes no press while it runs,
 and the amounts are locked as the entry form's input is (see `Entry form grid`):
-disabled at 50% opacity with their values shown, and enabled again on a refusal,
-focus returning to what held it. A refused or failed save says so in the same place and keeps what was typed. A
+disabled at 50% opacity with their values shown, `Fill from last month` disabled
+with them, and enabled again on a refusal, focus returning to what held it. A
+refused or failed save says so in the same place and keeps what was typed. A
 save refused for an Account that can no longer be planned says to clear its
 amount and save again, and a signed-out User is told to sign in again.
 
@@ -2021,7 +2022,8 @@ The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
 history, while an amount differs from the saved one, filled or typed. Its message is `Your changes to this budget plan have not
 been saved. If you continue, they will be lost.` An amount put back asks
 nothing, and nor does a saved plan. `Keep editing` returns focus to what was
-pressed, and to what had it for the browser's own buttons. The browser's own warning
+pressed, and to what had it for the browser's own buttons, or to `Cancel` while
+a save still locks that. The browser's own warning
 covers a reload and a closed tab. A successful save that finishes while the
 question is open goes on to where the User was going.
 
