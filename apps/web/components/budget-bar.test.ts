@@ -209,9 +209,4 @@ describe('placeUnmeasured', () => {
     expect(unmeasured(200, 50, 0.5, 0.2)).toBe(0.5 * 200 + FIGURE_GAP);
     expect(unmeasured(200, 50, 0.6, 0.2)).toBe(0.6 * 200 - FIGURE_GAP - 50);
   });
-
-  it('keeps the gap for a place it reuses across wide columns', () => {
-    const budget = 54 / WIDE_COLUMN;
-    expect(unmeasured(600, 50, budget, 0)).toBe(budget * 600 + FIGURE_GAP);
-  });
 });

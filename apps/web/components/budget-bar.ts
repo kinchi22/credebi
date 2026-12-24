@@ -103,7 +103,6 @@ export function placeUnmeasured({ figure, end, mark }: FigureShares, range: Colu
   const [narrowest, widest] = [roomAt(WIDE_COLUMN), roomAt(WIDEST_COLUMN)];
   const steady = candidates(narrowest).find(
     (place) =>
-      Math.abs(place.offset) >= FIGURE_GAP &&
       fits(place, narrowest) &&
       fits(place, widest) &&
       endsBeforeMark(place, narrowest) === endsBeforeMark(place, widest),
