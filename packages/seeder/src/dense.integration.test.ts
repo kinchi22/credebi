@@ -187,7 +187,7 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-complex-en',
       outcome: 'created',
-      parameters: { scenario: 'complex', version: 2, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'complex', version: 3, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(await countsOf()).toEqual({
       users: 1,

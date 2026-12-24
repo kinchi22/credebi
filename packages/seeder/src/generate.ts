@@ -24,9 +24,10 @@ const GENERATORS: Readonly<
       added: { accounts: [], groups: [] },
       entries: [],
       templates: [],
+      budgets: [],
     }),
   typical: generateTypical,
-  complex: (parameters) => generateDense({ ...parameters, volume: COMPLEX_VOLUME, templates: true }),
+  complex: (parameters) => generateDense({ ...parameters, volume: COMPLEX_VOLUME, templates: true, budgets: true }),
   large: (parameters) =>
     parameters.volume === undefined
       ? err(domainError('INVALID_INPUT', 'The Large Scenario needs its months, Accounts and Entries.'))
@@ -57,9 +58,15 @@ export function generateBooks(
 }
 
 export function digestOf(books: LogicalBooks): string {
-  const { templates, ...withoutTemplates } = books;
+  const { templates, budgets, ...rest } = books;
   return createHash('sha256')
-    .update(JSON.stringify(templates.length === 0 ? withoutTemplates : books))
+    .update(
+      JSON.stringify({
+        ...rest,
+        ...(templates.length === 0 ? {} : { templates }),
+        ...(budgets.length === 0 ? {} : { budgets }),
+      }),
+    )
     .digest('hex');
 }
 

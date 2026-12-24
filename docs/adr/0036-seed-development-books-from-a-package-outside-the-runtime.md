@@ -47,7 +47,9 @@ real one.
   chunked inserts of its own, a Reversal row linked to the Entry it reverses. It calls no use case per Entry and changes no repository
   port. Entry templates are built with `makeEntryTemplate` and written through
   the Entry template repository's `add`, in the transaction that writes the
-  Accounts. The Seed User itself is created through the existing user repository's
+  Accounts. Budgets are checked with `checkedBudgets`, the rule a save applies,
+  and written through the Budget repository's `replaceMonth`, in the same
+  transaction. The Seed User itself is created through the existing user repository's
   `add`, reached through the same use case the Test sign-in uses to find or add a
   User, which stores the User, its Identity, its starting Chart of accounts and its
   Settings atomically.
