@@ -92,6 +92,10 @@ describe('placeFigure', () => {
     expect(left(10, undefined)).toBe(10 + FIGURE_GAP);
   });
 
+  it('uses the whole column beside the bar, to its last pixel', () => {
+    expect(left(40, undefined, 40 + FIGURE_GAP + 50)).toBe(40 + FIGURE_GAP);
+  });
+
   it('moves beside the bar when the mark would cross it inside', () => {
     expect(left(300, 275)).toBe(300 + FIGURE_GAP);
   });
