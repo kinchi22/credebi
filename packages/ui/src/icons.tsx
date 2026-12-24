@@ -258,6 +258,15 @@ export function StatementIcon(): ReactNode {
   );
 }
 
+export function BudgetIcon(): ReactNode {
+  return (
+    <StrokeIcon size={18}>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" />
+    </StrokeIcon>
+  );
+}
+
 export function EnvelopeIcon(): ReactNode {
   return (
     <StrokeIcon size={18}>

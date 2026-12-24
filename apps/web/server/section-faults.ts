@@ -9,6 +9,8 @@ export const SECTIONS = [
   'entries.form',
   'entries.list',
   'income-statement.report',
+  'budget.report',
+  'budget.plan',
   'assets-and-liabilities.report',
   'assets-and-liabilities-trend.chart',
   'entry-search.form',

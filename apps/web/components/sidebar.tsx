@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  BudgetIcon,
   EnvelopeIcon,
   ListIcon,
   Logo,
@@ -25,6 +26,8 @@ import {
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
+  BUDGET_PATH,
+  BUDGET_PLAN_PATH,
   CONTACT_PATH,
   ENTRY_SEARCH_PATH,
   INCOME_STATEMENT_PATH,
@@ -54,6 +57,7 @@ const LINKS = [
   { href: SIGNED_IN_HOME, label: 'sidebar.entries', icon: <ListIcon /> },
   { href: ENTRY_SEARCH_PATH, label: 'sidebar.entrySearch', icon: <SearchIcon size={18} /> },
   { href: INCOME_STATEMENT_PATH, label: 'sidebar.incomeStatement', icon: <StatementIcon /> },
+  { href: BUDGET_PATH, label: 'sidebar.budget', icon: <BudgetIcon /> },
   { href: ASSETS_AND_LIABILITIES_PATH, label: 'sidebar.assetsAndLiabilities', icon: <WalletIcon size={18} /> },
   {
     href: ASSETS_AND_LIABILITIES_TREND_PATH,
@@ -87,7 +91,7 @@ function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: Sideb
   const pathname = usePathname();
 
   const renderLink = (link: SidebarLink): ReactNode => {
-    const current = link.href === pathname;
+    const current = link.href === pathname || (link.href === BUDGET_PATH && pathname === BUDGET_PLAN_PATH);
     return (
       <GuardedLink
         href={link.href}
@@ -162,6 +166,7 @@ export function Sidebar({ signOut }: SidebarProps): ReactNode {
       <div className={`${TOP_BAR_HEIGHT} shrink-0 wide:hidden`}>
         <div
           ref={topBarRef}
+          data-top-bar={topBar.shown ? 'shown' : 'hidden'}
           onFocus={topBar.show}
           className={`${TOP_BAR} ${topBar.shown ? 'translate-y-0' : '-translate-y-full'}`}
         >

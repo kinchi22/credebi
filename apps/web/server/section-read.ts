@@ -8,6 +8,10 @@ export const ENTRY_SEARCH_PAGE = '/(app)/(signed-in)/entries/search/page';
 
 export const INCOME_STATEMENT_PAGE = '/(app)/(signed-in)/income-statement/page';
 
+export const BUDGET_PAGE = '/(app)/(signed-in)/budget/page';
+
+export const BUDGET_PLAN_PAGE = '/(app)/(signed-in)/budget/plan/page';
+
 export const ASSETS_AND_LIABILITIES_PAGE = '/(app)/(signed-in)/assets-and-liabilities/page';
 
 export const ASSETS_AND_LIABILITIES_TREND_PAGE = '/(app)/(signed-in)/assets-and-liabilities/trend/page';

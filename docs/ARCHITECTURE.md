@@ -291,6 +291,10 @@ cannot see.
 `useFormStatus` and `useActionState` cover pending state and form errors, so a
 client component that needs them needs nothing installed.
 
+The Budget page's `GET` form carries its month the same way, and its plan is a
+page of its own at `/budget/plan`, carrying the month. Saving it is a write,
+through the Server Action `saveBudget`.
+
 A read is not a write. Entry search and the three reports -- the Income
 statement, Assets and liabilities and its trend -- each have a `GET` form, so
 what it asks for travels in the URL's query and the page reads it on the render
@@ -302,8 +306,9 @@ Their markup is a native `GET` form, so a report's form can be submitted before
 hydration, while the Entry search form is held until then ("Held until
 hydrated").
 
-Four reads are the exception, because only the browser knows today: the server
-has no clock that is the User's calendar day. A visit with no query to Entry
+Five reads are the exception, because only the browser knows today: the server
+has no clock that is the User's calendar day. A visit with no query to the Budget
+page shows the browser's month, one to Entry
 search searches the last month, one to the Income statement shows the calendar
 month holding the browser's day, one to Assets and liabilities shows the
 browser's day itself, and one to the Assets and liabilities trend shows the
@@ -311,12 +316,12 @@ months up to the browser's; each leaves its URL as it is. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
-`defaultTrendRange` for the trend -- and fetches the answer through a Server
-Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay` or
-`showDefaultTrendRange`. The action parses its argument as any action does and
+`defaultTrendRange` for the trend, the day's month for the Budget page -- and fetches the answer through a Server
+Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
+`showDefaultTrendRange` or `showDefaultMonth`. The action parses its argument as any action does and
 calls the same procedures as the render path: `entries.search`,
-`entries.incomeStatement`, `entries.assetsAndLiabilities`, or
-`entries.assetsAndLiabilitiesTrend` with `charts.view`. The four pages share
+`entries.incomeStatement`, `entries.assetsAndLiabilities`,
+`entries.assetsAndLiabilitiesTrend` with `charts.view`, or `budget.report`. The five pages share
 `useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an

@@ -1780,6 +1780,30 @@ types' Bands as `Revenue` and `Expenses` do. Below `split`, stack `Assets`, `Lia
 and `Totals` in that order. From `split` up, put `Assets` on the left and
 `Liabilities` on the right; equal row counts place `Totals` below `Liabilities`.
 
+### Budget page
+
+Below the heading, a `Budget month` panel holds a `Month` field and `Show`, as
+the reports' forms do. Under it `Plan budget`, a primary button at the right,
+and then three panels in one column, 16px apart: `Summary` (`Total revenue`,
+`Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
+with their type's Band. No section has a total row. Each row holds a name and
+four figures in `figure-sm`, never wrapped, under the column headings `Budget`,
+`Actual`, `Difference` and `Percentage` in `text-muted`. The difference has no
+sign, and the percentage is whole, an em dash while the Budget is 0 or less. An
+Account's name is a link to its Entry search for the month, and an Account
+group's name is the Income statement's collapsing button. Below `wide` a row is
+two lines: the name, then the four figures in equal columns, so it stays within
+the screen at 390px.
+
+The plan, at an address of its own, has `Cancel` and `Save` at the right above
+its `Summary`, which stays at the top of the viewport while the page scrolls,
+below the Top bar while that is shown. `Expenses` and `Revenue` follow, every
+Account group open, each row a name and an amount field, right-aligned in
+`figure`, empty for 0 with 0 as its placeholder. An Account group's row holds
+its subtotal, each section ends in a total row, and all of them and the summary
+follow what is typed. A refused or failed save says so in `danger` beside the
+buttons and keeps what was typed.
+
 ### Line chart
 
 Drawn with Recharts (ADR-0030) in a panel spanning the page,
@@ -2037,7 +2061,7 @@ logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
 radius: `Entries` a list, `Entry search` a magnifier, `Income statement` a
-sheet, `Settings` sliders. An
+sheet, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
