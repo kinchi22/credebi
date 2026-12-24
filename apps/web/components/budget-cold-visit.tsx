@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { type BudgetAnswer } from '../server/budget';
 import { BudgetForm } from './budget-form';
-import { BudgetSkeleton, PLAN_BUTTONS } from './budget-skeleton';
+import { BudgetSkeleton, REPORT_VIEW } from './budget-skeleton';
 import { BudgetOutcome } from './budget-tables';
 import { RetryingColdVisit } from './retrying-cold-visit';
 import { SectionFailure } from './section-error-boundary';
@@ -29,7 +29,7 @@ function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
 
   let report: ReactNode;
   if (answer === undefined) {
-    report = <BudgetSkeleton title={t('budgetPage.title')} buttons={PLAN_BUTTONS} />;
+    report = <BudgetSkeleton title={t('budgetPage.title')} view={REPORT_VIEW} />;
   } else if (answer === UNAVAILABLE || answer.outcome === 'unavailable') {
     report = <SectionFailure name={t('budgetPage.title')} retry={retry} />;
   } else {

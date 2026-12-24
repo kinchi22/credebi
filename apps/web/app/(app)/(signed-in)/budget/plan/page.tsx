@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { type ReactNode } from 'react';
 import { BudgetPlanSection } from '../../../../../components/budget-plan-section';
-import { BudgetSkeleton, SAVE_BUTTONS } from '../../../../../components/budget-skeleton';
+import { BudgetSkeleton, PLAN_VIEW } from '../../../../../components/budget-skeleton';
 import { LoadingSection } from '../../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
@@ -40,7 +40,7 @@ export default async function BudgetPlanPage({ searchParams }: BudgetPlanPagePro
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('budgetPage.title')}
-        skeleton={<BudgetSkeleton title={t('budgetPage.title')} buttons={SAVE_BUTTONS} />}
+        skeleton={<BudgetSkeleton title={t('budgetPage.title')} view={PLAN_VIEW} />}
       >
         <BudgetPlanSection query={query} save={saveBudget} />
       </LoadingSection>

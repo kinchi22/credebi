@@ -7,7 +7,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { barOf, drawsBar, scaleOf, type BarScale } from './budget-bar';
-import { OVER_TEXT } from './budget-bar-classes';
+import { BAR_FILL, PAST_TEXT } from './budget-bar-classes';
 import { OnBar, PhoneBar, WideBar } from './budget-bar-view';
 import { BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { NO_AMOUNT } from './amount-row';
@@ -29,21 +29,26 @@ const percentageText = (figures: BudgetFigures): string => {
 const amountText = (amount: { readonly ok: true; readonly value: Money } | { readonly ok: false }): string =>
   amount.ok ? formatAmount(amount.value) : NO_AMOUNT;
 
+const PAST_WEIGHT = 'font-semibold';
+const PAST_PERCENTAGE = `-mx-1 rounded-control px-1 text-surface ${PAST_WEIGHT}`;
+
 export type FigureCellsProps = {
   readonly figures: BudgetFigures;
   readonly bars: BarScale;
+  readonly subtotal?: boolean;
 };
 
-export function FigureCells({ figures, bars: { kind, scale } }: FigureCellsProps): ReactNode {
+export function FigureCells({ figures, bars: { kind, scale }, subtotal = false }: FigureCellsProps): ReactNode {
   const drawn = drawsBar(kind, figures);
   const wide = drawn ? barOf(figures, scale) : undefined;
   const phone = drawn ? barOf(figures, scaleOf([figures])) : undefined;
-  const over = figures.actual > figures.budget ? OVER_TEXT[kind] : undefined;
+  const past = figures.actual > figures.budget;
+  const weight = subtotal ? 'font-medium' : '';
   const budget = formatAmount(figures.budget);
   const actual = formatAmount(figures.actual);
   return (
     <>
-      <td className={BUDGET_CELL}>
+      <td className={`${BUDGET_CELL} ${weight}`}>
         <span className="max-wide:absolute max-wide:top-0 max-wide:right-2 max-wide:leading-6">{budget}</span>
         {phone === undefined ? null : (
           <span className="wide:hidden">
@@ -53,12 +58,16 @@ export function FigureCells({ figures, bars: { kind, scale } }: FigureCellsProps
           </span>
         )}
       </td>
-      <td className={ACTUAL_CELL}>
+      <td className={`${ACTUAL_CELL} ${weight}`}>
         <WideBar kind={kind} bar={wide} text={actual} />
         <PhoneBar kind={kind} bar={phone} text={actual} />
       </td>
-      <td className={`${DIFFERENCE_CELL} ${over ?? 'text-text-muted'}`}>{amountText(differenceOf(figures))}</td>
-      <td className={`${PERCENTAGE_CELL} ${over ?? ''}`}>{percentageText(figures)}</td>
+      <td className={`${DIFFERENCE_CELL} ${past ? `${PAST_TEXT[kind]} ${PAST_WEIGHT}` : `text-text-muted ${weight}`}`}>
+        {amountText(differenceOf(figures))}
+      </td>
+      <td className={`${PERCENTAGE_CELL} ${weight}`}>
+        {past ? <span className={`${PAST_PERCENTAGE} ${BAR_FILL[kind].within}`}>{percentageText(figures)}</span> : percentageText(figures)}
+      </td>
     </>
   );
 }
@@ -109,7 +118,7 @@ export function BudgetGroupRows({ bars, group, name, collapsed, accounts, keep, 
         <th scope="row" className={`${BUDGET_NAME} font-semibold`}>
           <GroupToggle name={name} expanded={expanded} controls={rows.map((row) => row.id).join(' ')} onToggle={toggle} />
         </th>
-        <FigureCells figures={figures} bars={bars} />
+        <FigureCells figures={figures} bars={bars} subtotal />
       </tr>
       {rows.map(({ id: rowId, ...row }) => (
         <BudgetAccountRow key={row.account} {...row} bars={bars} id={rowId} hidden={!expanded} grouped />
