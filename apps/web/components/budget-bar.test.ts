@@ -112,6 +112,15 @@ describe('placeFigure', () => {
     expect(left(400, 380)).toBe(380 - FIGURE_GAP - 50);
   });
 
+  it('stands before a mark behind the end, right to the start of the column', () => {
+    expect(left(100, 56, 150)).toBe(0);
+    expect(left(60, 60, 100)).toBe(60 - FIGURE_GAP - 50);
+  });
+
+  it('goes past a mark ahead of a short bar even with room before it', () => {
+    expect(left(40, 80)).toBe(80 + FIGURE_GAP);
+  });
+
   it("goes to the column's start when the mark lies past a figure there and there is no room beside the bar", () => {
     expect(left(1 / 3 * 128, 2 / 3 * 128, 128)).toBe(FIGURE_GAP);
   });
@@ -153,6 +162,7 @@ describe('placeFigure', () => {
 
   it('finds a place clear of any mark in a column wide enough to hold one', () => {
     const width = holdsClearOfAnyMark(50);
+    expect(width).toBe(102);
     for (let mark = 0; mark <= width; mark += 1) {
       for (const end of [0, 20, 51, width]) {
         const at = left(end, mark, width);
