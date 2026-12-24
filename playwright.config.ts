@@ -5,6 +5,8 @@ import { positiveIntegerFromEnv } from './tools/positive-integer-env.ts';
 const DEFAULT_LIVENESS_EXPECT_TIMEOUT = 2000;
 const ADVISORY_ACTION_TIMEOUT = 10_000;
 const ADVISORY_GLOBAL_TIMEOUT = 15 * 60_000;
+const STRICT_GLOBAL_TIMEOUT = 28 * 60_000;
+const SERVER_KEEP_ALIVE_TIMEOUT = STRICT_GLOBAL_TIMEOUT + 2 * 60_000;
 
 const externalUrl = process.env['E2E_BASE_URL'];
 const baseURL = externalUrl ?? 'http://127.0.0.1:3000';
@@ -30,7 +32,7 @@ const localServer: Pick<PlaywrightTestConfig, 'webServer'> =
   externalUrl === undefined
     ? {
         webServer: {
-          command: 'pnpm --filter @repo/web start',
+          command: `pnpm --filter @repo/web start --keepAliveTimeout ${String(SERVER_KEEP_ALIVE_TIMEOUT)}`,
           url: baseURL,
           reuseExistingServer: !isCI,
           timeout: 120_000,
@@ -45,7 +47,7 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
   maxFailures: isStrictCI ? 10 : 0,
-  globalTimeout: isStrictCI ? 28 * 60_000 : isAdvisoryLeg ? ADVISORY_GLOBAL_TIMEOUT : 0,
+  globalTimeout: isStrictCI ? STRICT_GLOBAL_TIMEOUT : isAdvisoryLeg ? ADVISORY_GLOBAL_TIMEOUT : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
     ...(isStrictCI || isAdvisoryShard
