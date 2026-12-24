@@ -87,7 +87,7 @@ describe('placeFigure', () => {
   });
 
   it('sits beside a bar too short for it', () => {
-    expect(left(50 + 2 * FIGURE_GAP - 1, 350)).toBe(50 + 3 * FIGURE_GAP - 1);
+    expect(left(50 + FIGURE_GAP - 1, 350)).toBe(50 + 2 * FIGURE_GAP - 1);
     expect(left(0, 350)).toBe(FIGURE_GAP);
     expect(left(10, undefined)).toBe(10 + FIGURE_GAP);
   });
@@ -205,8 +205,12 @@ describe('placeUnmeasured', () => {
     expect(unmeasured(100, 50, 0.3, 0.3)).toBeCloseTo(0.3 * 100 + FIGURE_GAP);
   });
 
-  it('sits at the start of a row with no mark', () => {
-    const place = placeUnmeasured({ figure: 50, end: 0, mark: undefined }, 'wide');
-    expect(leftOf(place, 0, undefined)).toBe(FIGURE_GAP);
+  it('sits past a mark in the middle of a narrow column, and before one beyond it', () => {
+    expect(unmeasured(200, 50, 0.5, 0.2)).toBe(0.5 * 200 + FIGURE_GAP);
+    expect(unmeasured(200, 50, 0.6, 0.2)).toBe(0.6 * 200 - FIGURE_GAP - 50);
+  });
+
+  it('gives up neither gap for a place it reuses across wide columns', () => {
+    expect(unmeasured(600, 50, 0, 0)).toBe(FIGURE_GAP);
   });
 });

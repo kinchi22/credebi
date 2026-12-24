@@ -90,7 +90,7 @@ function PlacedFigure({ place, bar, text, shown }: PlacedFigureProps): ReactNode
 export function WideBar({ kind, bar, text }: BarProps): ReactNode {
   const { box, width } = useBarWidth();
   const figure = figureWidth(text);
-  const shares = { figure, end: bar?.end ?? 0, mark: bar?.budget };
+  const shares = { figure, end: bar?.end ?? 0, mark: bar?.budget ?? 0 };
   const measured = (): FigurePlace =>
     placeFigure({ width, figure, end: shares.end * width, mark: bar === undefined ? undefined : bar.budget * width });
   const places =

@@ -60,26 +60,19 @@ const pastMark: FigurePlace = { from: 'mark', offset: FIGURE_GAP };
 
 const beforeMark = (figure: number): FigurePlace => ({ from: 'mark', offset: -FIGURE_GAP - figure });
 
-const sideOfMark = (place: FigurePlace, { figure, end, mark }: FigureRoom): 'before' | 'after' | 'either' | undefined => {
-  if (mark === undefined) {
-    return 'either';
-  }
-  const left = leftOf(place, end, mark);
-  if (mark - MARK_WIDTH / 2 >= left + figure) {
-    return 'before';
-  }
-  return mark + MARK_WIDTH / 2 <= left ? 'after' : undefined;
-};
+const endsBeforeMark = (place: FigurePlace, { figure, end, mark }: FigureRoom): boolean =>
+  mark !== undefined && mark - MARK_WIDTH / 2 >= leftOf(place, end, mark) + figure;
 
 const fits = (place: FigurePlace, room: FigureRoom): boolean => {
-  const left = leftOf(place, room.end, room.mark);
-  return sideOfMark(place, room) !== undefined && left >= 0 && left + room.figure <= room.width;
+  const { width, figure, end, mark } = room;
+  const left = leftOf(place, end, mark);
+  const clear = mark === undefined || endsBeforeMark(place, room) || mark + MARK_WIDTH / 2 <= left;
+  return clear && left >= 0 && left + figure <= width;
 };
 
 function candidates({ figure, end, mark }: FigureRoom): readonly FigurePlace[] {
-  const inside: FigurePlace = { from: 'end', offset: -FIGURE_GAP - figure };
   return [
-    ...(leftOf(inside, end, mark) >= FIGURE_GAP ? [inside] : []),
+    { from: 'end', offset: -FIGURE_GAP - figure },
     { from: 'end', offset: FIGURE_GAP },
     mark !== undefined && mark > end ? pastMark : beforeMark(figure),
     { from: 'start', offset: FIGURE_GAP },
@@ -98,28 +91,24 @@ export type ColumnRange = 'narrow' | 'wide';
 export type FigureShares = {
   readonly figure: number;
   readonly end: number;
-  readonly mark: number | undefined;
+  readonly mark: number;
 };
 
 export function placeUnmeasured({ figure, end, mark }: FigureShares, range: ColumnRange): FigurePlace {
-  const roomAt = (width: number): FigureRoom => ({
-    width,
-    figure,
-    end: end * width,
-    mark: mark === undefined ? undefined : mark * width,
-  });
-  const share = mark ?? 0;
-  const narrowestHolding = Math.max(figure, (figure + MARK_WIDTH / 2) / Math.max(share, 1 - share));
-  const [from, to] = range === 'narrow' ? [narrowestHolding, WIDE_COLUMN] : [WIDE_COLUMN, WIDEST_COLUMN];
-  const [narrowest, widest] = [roomAt(from), roomAt(to)];
+  const onRoomierSide = mark <= 0.5 ? pastMark : beforeMark(figure);
+  if (range === 'narrow') {
+    return onRoomierSide;
+  }
+  const roomAt = (width: number): FigureRoom => ({ width, figure, end: end * width, mark: mark * width });
+  const [narrowest, widest] = [roomAt(WIDE_COLUMN), roomAt(WIDEST_COLUMN)];
   const steady = candidates(narrowest).find(
     (place) =>
       Math.abs(place.offset) >= FIGURE_GAP &&
       fits(place, narrowest) &&
       fits(place, widest) &&
-      sideOfMark(place, narrowest) === sideOfMark(place, widest),
+      endsBeforeMark(place, narrowest) === endsBeforeMark(place, widest),
   );
-  return steady ?? (share <= 0.5 ? pastMark : beforeMark(figure));
+  return steady ?? onRoomierSide;
 }
 
 export function leftWithin(place: FigurePlace, { width, figure, end, mark }: FigureRoom): number {
