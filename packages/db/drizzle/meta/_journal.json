@@ -134,6 +134,13 @@
       "when": 1797809736610,
       "tag": "0018_entry_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798074573790,
+      "tag": "0019_budgets",
+      "breakpoints": true
     }
   ]
 }

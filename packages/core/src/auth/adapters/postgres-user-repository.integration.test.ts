@@ -452,11 +452,11 @@ const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<type
         values (${user}, 'net-worth', array['assets'])`,
   account_groups: (n, user) =>
     sql`insert into account_groups (id, user_id, account_type, name, position)
-        values (${`01920000-0000-7000-8000-00000000a${n}01`}, ${user}, 'asset', 'Group', 0)`,
+        values (${`01920000-0000-7000-8000-00000000a${n}01`}, ${user}, 'expense', 'Group', 0)`,
   accounts: (n, user) =>
     sql`insert into accounts (id, user_id, account_type, group_id, name, position, active_from)
-        values (${`01920000-0000-7000-8000-00000000a${n}02`}, ${user}, 'asset',
-                ${`01920000-0000-7000-8000-00000000a${n}01`}, 'Cash', 0, '2026-01-01')`,
+        values (${`01920000-0000-7000-8000-00000000a${n}02`}, ${user}, 'expense',
+                ${`01920000-0000-7000-8000-00000000a${n}01`}, 'Food', 0, '2026-01-01')`,
   entries: (n, user) =>
     sql`insert into entries (id, entry_date, memo, created_at, user_id)
         values (${`01920000-0000-7000-8000-00000000a${n}03`}, '2026-09-18', '', now(), ${user})`,
@@ -471,6 +471,9 @@ const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<type
     sql`insert into entry_template_lines (template_id, line_number, user_id, side, amount, account_id)
         values (${`01920000-0000-7000-8000-00000000a${n}05`}, 1, ${user}, 'debit', null,
                 ${`01920000-0000-7000-8000-00000000a${n}02`})`,
+  budgets: (n, user) =>
+    sql`insert into budgets (user_id, account_id, month, amount)
+        values (${user}, ${`01920000-0000-7000-8000-00000000a${n}02`}, '2026-09-01', 100)`,
   connections: (n, user) =>
     sql`insert into connections (id, user_id, client_id, client_name, redirect_uris,
                                  approved_redirect_uri, scopes, created_at, last_used_at)
