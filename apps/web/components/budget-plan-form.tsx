@@ -1,20 +1,21 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type AccountId, type AccountType, type BudgetPlanOutput, type Money, type SaveBudgetRequest } from '@repo/contracts';
-import { amountOfText, plannedTotals, type PlanAccountRow, type PlanRow, type PlannedTotals } from '@repo/core/budget';
+import { amountOfText, amountsChanged, plannedTotals, type PlanAccountRow, type PlanRow, type PlannedTotals } from '@repo/core/budget';
 import { MONEY_ZERO } from '@repo/core/money';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
+import { useId, useMemo, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
+import { GuardedLink } from './guarded-link';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { DANGER_TEXT } from './text-classes';
 import { UNDER_TOP_BAR } from './top-bar-classes';
 import { Band } from './type-band';
@@ -185,6 +186,15 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
         ]),
       ),
   );
+  const [saved, setSaved] = useState<Typed>(typed);
+  const guard = useLeaveGuard();
+  const changed = amountsChanged(saved, typed);
+  useUnsavedInput(
+    useMemo(
+      () => (changed ? { kind: 'budgetPlan', dirty: () => true, holdsTraversals: true } : undefined),
+      [changed],
+    ),
+  );
   const [failure, setFailure] = useState<'invalidAmount' | (typeof NOT_SAVED)[keyof typeof NOT_SAVED]>();
   const [pending, startTransition] = useTransition();
   const viewPath = pathWithQuery(BUDGET_PATH, { month });
@@ -213,7 +223,12 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
         (): BudgetSave['outcome'] => 'failed',
       );
       if (outcome === 'saved') {
-        router.push(viewPath);
+        setSaved(typed);
+        if (guard.holding()) {
+          guard.settle();
+        } else {
+          router.push(viewPath);
+        }
       } else {
         setFailure(NOT_SAVED[outcome]);
       }
@@ -230,9 +245,9 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 {t(refusal)}
               </p>
             )}
-            <Link href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
+            <GuardedLink href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
               {t('cancel')}
-            </Link>
+            </GuardedLink>
             <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
               {pending ? t('saving') : t('save')}
             </button>

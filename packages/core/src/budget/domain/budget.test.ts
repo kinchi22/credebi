@@ -12,6 +12,7 @@ import { type Account, type AccountGroup, type Chart } from '../../accounts/doma
 import { incomeStatement } from '../../entries/domain/income-statement';
 import {
   amountOfText,
+  amountsChanged,
   budgetPlan,
   checkedBudgets,
   compareBudgets,
@@ -254,6 +255,35 @@ describe('amountOfText', () => {
 
   it.each(['-1', '1.5', 'abc', '1,000', ' 1', '1e3', '99999999999999999999'])('refuses %j', (text) => {
     expect(amountOfText(text)).toEqual(err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')));
+  });
+});
+
+describe('amountsChanged', () => {
+  const SAVED = new Map([[FOOD.id, '1000']]);
+  const changed = (food: string, bus = ''): boolean =>
+    amountsChanged(
+      SAVED,
+      new Map([
+        [FOOD.id, food],
+        [BUS.id, bus],
+      ]),
+    );
+
+  it.each([
+    ['the saved amounts', '1000', ''],
+    ['the saved amount written with a leading zero', '01000', ''],
+    ['0 typed where nothing was saved', '1000', '0'],
+  ])('is false for %s', (_, food, bus) => {
+    expect(changed(food, bus)).toBe(false);
+  });
+
+  it.each([
+    ['another amount', '4000', ''],
+    ['a cleared amount', '', ''],
+    ['an amount where nothing was saved', '1000', '5'],
+    ['a text that is no amount', '1000', 'abc'],
+  ])('is true for %s', (_, food, bus) => {
+    expect(changed(food, bus)).toBe(true);
   });
 });
 

@@ -195,6 +195,17 @@ export function amountOfText(text: string): Result<Money, DomainError> {
   return typed.success ? ok(typed.data) : err(NOT_AN_AMOUNT);
 }
 
+export function amountsChanged(
+  saved: ReadonlyMap<AccountId, string>,
+  typed: ReadonlyMap<AccountId, string>,
+): boolean {
+  return [...typed].some(([account, text]) => {
+    const now = amountOfText(text);
+    const before = amountOfText(saved.get(account) ?? '');
+    return !now.ok || !before.ok || now.value !== before.value;
+  });
+}
+
 function summed(amounts: readonly Result<Money, DomainError>[]): Result<Money, DomainError> {
   const known: Money[] = [];
   for (const amount of amounts) {

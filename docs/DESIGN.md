@@ -2006,6 +2006,15 @@ changes to this frequent entry have not been saved. If you continue, they will b
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
 
+The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
+`Sign out` and the browser's back button, while an amount differs from the saved
+one, filled or typed. Its message is `Your changes to this budget plan have not
+been saved. If you continue, they will be lost.` An amount put back asks
+nothing, and nor does a saved plan. `Keep editing` returns focus to what was
+pressed, and to what had it for the back button. The browser's own warning
+covers a reload and a closed tab. A successful save that finishes while the
+question is open goes on to where the User was going.
+
 Following the `Settings` link inside `Edit entry` asks the same way when
 leaving would lose input: the edit's changes, what the entry form behind it
 holds, or both. The question is asked once, and its body is one complete

@@ -1,5 +1,6 @@
 export {
   amountOfText,
+  amountsChanged,
   differenceOf,
   percentageOf,
   plannedTotals,

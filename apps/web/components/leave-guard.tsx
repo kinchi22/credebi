@@ -12,11 +12,13 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { DiscardChanges } from './discard-changes';
+import { useHeldTraversals } from './use-held-traversals';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
-  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate';
+  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate' | 'budgetPlan';
   readonly dirty: () => boolean;
+  readonly holdsTraversals?: boolean;
 };
 
 type LeaveGuard = {
@@ -24,6 +26,7 @@ type LeaveGuard = {
   readonly hold: (opener: () => HTMLElement | null, proceed: () => void) => boolean;
   readonly ask: (opener: () => HTMLElement | null, body: string, proceed: () => void) => void;
   readonly settle: () => void;
+  readonly holding: () => boolean;
 };
 
 const NO_GUARD: LeaveGuard = {
@@ -33,6 +36,7 @@ const NO_GUARD: LeaveGuard = {
     proceed();
   },
   settle: () => undefined,
+  holding: () => false,
 };
 
 const LeaveGuardContext = createContext<LeaveGuard>(NO_GUARD);
@@ -91,6 +95,9 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const bodyFor = useCallback(
     (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
+      if (kinds.has('budgetPlan')) {
+        return t('discardChanges.budgetPlan');
+      }
       if (kinds.has('template') || kinds.has('editedTemplate')) {
         if (kinds.size > 1) {
           return t('discardChanges.several');
@@ -136,17 +143,28 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     };
   }, [syncWarning, warn]);
 
+  const asked = useRef<(proceed: () => void) => void>(() => undefined);
+  const markHeld = useHeldTraversals(
+    useCallback(() => [...sources.current].some((source) => source.holdsTraversals === true && source.dirty()), []),
+    useCallback((proceed: () => void): void => {
+      asked.current(proceed);
+    }, []),
+  );
+
   const register = useCallback(
     (source: UnsavedInput): (() => void) => {
       sources.current.add(source);
       inputWhenDiscarded.current = undefined;
+      if (source.holdsTraversals === true) {
+        markHeld();
+      }
       syncWarning();
       return () => {
         sources.current.delete(source);
         syncWarning();
       };
     },
-    [syncWarning],
+    [syncWarning, markHeld],
   );
 
   const guard = useMemo<LeaveGuard>(
@@ -168,9 +186,17 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         show(opener());
       },
       settle,
+      holding: () => proceeding.current !== undefined,
     }),
     [register, show, settle, unsavedKinds, bodyFor],
   );
+
+  useEffect(() => {
+    asked.current = (proceed) => {
+      const focused = document.activeElement;
+      guard.hold(() => (focused instanceof HTMLElement ? focused : null), proceed);
+    };
+  }, [guard]);
 
   useEffect(() => {
     if (!open) {
