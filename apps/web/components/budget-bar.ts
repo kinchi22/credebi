@@ -42,13 +42,13 @@ export type FigurePlace = { readonly left: number; readonly inside: boolean };
 
 export function placeFigure({ width, figure, end, mark }: FigureRoom): FigurePlace {
   const fits = ({ left, inside }: FigurePlace): boolean =>
-    left >= 0 &&
+    left >= FIGURE_GAP &&
     (inside || left + figure <= width) &&
     (mark === undefined || mark + MARK_HALF <= left || mark - MARK_HALF >= left + figure);
   const insideBefore = (edge: number): FigurePlace => ({ left: edge - FIGURE_GAP - figure, inside: true });
   const beside = (edge: number): FigurePlace => ({ left: edge + FIGURE_GAP, inside: false });
   const atEnd = insideBefore(end);
-  if (atEnd.left >= FIGURE_GAP && fits(atEnd)) {
+  if (fits(atEnd)) {
     return atEnd;
   }
   const others = [beside(end), ...(mark === undefined ? [] : [mark > end ? beside(mark) : insideBefore(mark)])];

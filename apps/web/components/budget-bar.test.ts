@@ -104,6 +104,23 @@ describe('placeFigure', () => {
     expect(place(40, 0, 50, 40 + FIGURE_GAP + 50)).toEqual({ left: 40 + FIGURE_GAP, inside: false });
   });
 
+  it('goes past a mark beyond the bar that ends on the last pixel of the row', () => {
+    expect(place(10, 40, 50, 40 + FIGURE_GAP + 50)).toEqual({ left: 40 + FIGURE_GAP, inside: false });
+  });
+
+  it('goes before the mark only when it fits there', () => {
+    const mark = 50 + 2 * FIGURE_GAP;
+    expect(place(100, mark, 50, 100)).toEqual({ left: FIGURE_GAP, inside: true });
+    expect(place(100, mark - 1, 50, 100)).toEqual({ left: 100 + FIGURE_GAP, inside: false });
+  });
+
+  it('sits beside a short bar with no mark', () => {
+    expect(placeFigure({ width: 400, figure: 50, end: 10, mark: undefined })).toEqual({
+      left: 10 + FIGURE_GAP,
+      inside: false,
+    });
+  });
+
   it('has no mark to avoid where none is drawn', () => {
     expect(placeFigure({ width: 400, figure: 50, end: 300, mark: undefined })).toEqual({
       left: 300 - FIGURE_GAP - 50,
