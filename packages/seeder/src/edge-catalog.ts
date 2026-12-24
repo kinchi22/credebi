@@ -96,12 +96,38 @@ export type TemplatesExpectation = {
   readonly refusesAnother?: boolean;
 };
 
+export type Figures = {
+  readonly budget: number;
+  readonly actual: number;
+  readonly percentage: number | null;
+};
+
+export type BudgetFiguresOf = Figures & { readonly of: Ref };
+
+export const figures = (budget: number, actual: number, percentage: number | null): Figures => ({
+  budget,
+  actual,
+  percentage,
+});
+
+export type BudgetExpectation = {
+  readonly kind: 'budget';
+  readonly month: string;
+  readonly accounts?: readonly BudgetFiguresOf[];
+  readonly revenue?: Figures;
+  readonly expense?: Figures;
+  readonly netIncome?: Figures;
+  readonly plannedExpense?: number;
+  readonly absent?: readonly Ref[];
+};
+
 export type Expectation =
   | IncomeExpectation
   | BalancesExpectation
   | TrendExpectation
   | SearchExpectation
-  | TemplatesExpectation;
+  | TemplatesExpectation
+  | BudgetExpectation;
 
 export type Case = {
   readonly id: string;
@@ -110,6 +136,7 @@ export type Case = {
   readonly accounts: readonly string[];
   readonly entries: readonly string[];
   readonly templates: readonly string[];
+  readonly budgets: readonly string[];
   readonly days: readonly string[];
   readonly expected: readonly Expectation[];
 };
@@ -154,6 +181,25 @@ const describeTemplateLines = (lines: readonly ExpectedTemplateLine[]): string =
 export const describeTemplate = ({ title, memo, lines }: ExpectedTemplate): string =>
   `${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}: ${describeTemplateLines(lines)}`;
 
+const describeFigures = ({ budget, actual, percentage }: Figures): string =>
+  `budget ${String(budget)} actual ${String(actual)} ${percentage === null ? 'no percentage' : `${String(percentage)}%`}`;
+
+function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpense, absent }: BudgetExpectation): readonly string[] {
+  const totals = [
+    revenue === undefined ? undefined : `total revenue ${describeFigures(revenue)}`,
+    expense === undefined ? undefined : `total expense ${describeFigures(expense)}`,
+    netIncome === undefined ? undefined : `Net income ${describeFigures(netIncome)}`,
+    plannedExpense === undefined ? undefined : `total expense budget ${String(plannedExpense)}`,
+  ].filter((part) => part !== undefined);
+  return [
+    ...(accounts === undefined
+      ? []
+      : [`Accounts: ${accounts.map((each) => `${each.of.name} ${describeFigures(each)}`).join(', ')}`]),
+    ...totals,
+    ...(absent === undefined ? [] : [`Not shown: ${names(absent)}`]),
+  ];
+}
+
 export function describeExpectation(expectation: Expectation): readonly string[] {
   switch (expectation.kind) {
     case 'income':
@@ -180,6 +226,8 @@ export function describeExpectation(expectation: Expectation): readonly string[]
         `Frequent entries${expectation.listed === undefined ? '' : `, ${String(expectation.listed)} listed`}${expectation.refusesAnother === true ? ', another refused as over the limit' : ''}`,
         ...expectation.templates.map((template) => `  ${describeTemplate(template)}`),
       ];
+    case 'budget':
+      return [`Budget page ${expectation.month}`, ...budgetReportLines(expectation).map((line) => `  ${line}`)];
     case 'search': {
       const criteria = [
         ...(['from', 'to', 'title', 'memo'] as const)
@@ -209,6 +257,7 @@ export function formatCase(each: Case): string {
     '  Entries:',
     ...each.entries.map((entry) => `    ${entry}`),
     ...(each.templates.length === 0 ? [] : ['  Frequent entries:', ...each.templates.map((template) => `    ${template}`)]),
+    ...(each.budgets.length === 0 ? [] : ['  Budgets:', ...each.budgets.map((budget) => `    ${budget}`)]),
     '  Expected:',
     ...each.expected.flatMap((expectation) =>
       describeExpectation(expectation).map((line) => `    ${line}`),

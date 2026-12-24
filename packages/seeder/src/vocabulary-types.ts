@@ -192,6 +192,22 @@ export const EDGE_TEXT_KEYS = [
   'tplSplitTips',
   'tplSplitCard',
   'tplLimitTitle',
+  'budgetPassedAccount',
+  'budgetPassedBill',
+  'budgetKeptAccount',
+  'budgetKeptBill',
+  'unplannedAccount',
+  'unplannedBill',
+  'refundedAccount',
+  'refundedBill',
+  'refund',
+  'endedBudgetAccount',
+  'endedBudgetBill',
+  'endedBudgetLastBill',
+  'lossPayAccount',
+  'lossPay',
+  'lossRentAccount',
+  'lossRent',
 ] as const;
 
 export type EdgeTextKey = (typeof EDGE_TEXT_KEYS)[number];

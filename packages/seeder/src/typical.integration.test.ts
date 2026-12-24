@@ -206,6 +206,48 @@ describe('the frequent entries of the Typical Scenario', () => {
   });
 });
 
+describe('the Budgets of the Typical Scenario', () => {
+  const storedBudgets = async (identifier: string) =>
+    database
+      .select({ account: schema.budgets.accountId, month: schema.budgets.month, amount: schema.budgets.amount })
+      .from(schema.budgets)
+      .where(eq(schema.budgets.userId, await seededUser(identifier)));
+
+  const sorted = (rows: readonly { account: string | undefined; month: string; amount: number }[]) =>
+    rows.map(({ account, month, amount }) => `${month} ${String(account)} ${String(amount)}`).toSorted();
+
+  it('stores every Budget of the books against the stored Accounts', async () => {
+    const result = await runSeed(typical(), dependencies);
+    const ids = result.ok && result.value.outcome === 'created' ? result.value.ids : undefined;
+
+    const expected = booksFor().budgets.flatMap(({ month, amounts }) =>
+      amounts.map(({ account, amount }) => ({ account: ids?.get(account), month: `${month}-01`, amount })),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    expect(sorted(await storedBudgets('seed-typical-en'))).toEqual(sorted(expected));
+  });
+
+  it('keeps the Budgets as they were when a reset fails after they were written', async () => {
+    await runSeed(typical(), dependencies);
+    const before = sorted(await storedBudgets('seed-typical-en'));
+    let issued = 0;
+
+    const result = await runSeed(typical({ reset: true }), {
+      ...dependencies,
+      identifiers: {
+        ...uuidIdentifiers,
+        newEntryId: () => {
+          issued += 1;
+          return issued === 1 ? 'not-an-id' as ReturnType<typeof uuidIdentifiers.newEntryId> : uuidIdentifiers.newEntryId();
+        },
+      },
+    });
+
+    expect(!result.ok && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(sorted(await storedBudgets('seed-typical-en'))).toEqual(before);
+  });
+});
+
 describe('runSeed of the Typical Scenario', () => {
   it('writes the generated Accounts, Account groups and Entries for the Seed User in chunks', async () => {
     const result = await runSeed(typical(), dependencies);
@@ -214,7 +256,7 @@ describe('runSeed of the Typical Scenario', () => {
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-typical-en',
       outcome: 'created',
-      parameters: { scenario: 'typical', version: 4, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'typical', version: 5, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(books.entries.length).toBeGreaterThan(ENTRIES_PER_CHUNK * 5);
     expect(await countsOf()).toEqual({
@@ -416,7 +458,7 @@ describe('runSeed of the Typical Scenario', () => {
     );
 
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('Scenario: typical (version 4)');
+    expect(out.join('\n')).toContain('Scenario: typical (version 5)');
     expect(out.join('\n')).toContain('Created Seed User seed-typical-ko.');
     expect((await countsOf()).entries).toBe(booksFor({ seed: 3, language: 'ko' }).entries.length);
   });

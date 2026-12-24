@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { type AccountType, type Language } from '@repo/contracts';
-import { isActiveOn, type Account } from '@repo/core/accounts';
+import { balanceDirection, isActiveOn, type Account } from '@repo/core/accounts';
 import {
   MEMO_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   type Entry,
 } from '@repo/core/entries';
-import { moneyToMinorUnits } from '@repo/core/money';
+import { moneyToMinorUnits, negateMoney, sumMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { digestOf, digestOfScenario, generateBooks } from './generate';
+import { SCALES } from './scales';
 import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
 import { type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
@@ -466,6 +467,89 @@ describe('the frequent entries of the Scenarios', () => {
   });
 });
 
+describe('the Budgets of a Scenario', () => {
+  const MONTHS = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+
+  const actualOf = (books: LogicalBooks, account: Account, month: string): number => {
+    const total = sumMoney(
+      books.entries
+        .filter((entry) => entry.entryDate.startsWith(month))
+        .flatMap((entry) => entry.lines)
+        .filter((line) => line.account === account.id)
+        .map((line) => (balanceDirection(account.accountType, line.side) === 'increase' ? line.amount : negateMoney(line.amount))),
+    );
+    return total.ok ? total.value : Number.NaN;
+  };
+
+  describe.each(['typical', 'complex'] as const)('of %s', (scenario) => {
+    const books = booksOf(typical({ scenario, version: SCENARIOS[scenario].version }));
+    const accounts = byId(books);
+    const budgeted = books.budgets.flatMap(({ month, amounts }) =>
+      amounts.map(({ account, amount }) => {
+        const found = accounts.get(account);
+        if (found === undefined) {
+          throw new Error(`A Budget names no Account of the books: ${account}`);
+        }
+        return { month, account: found, amount };
+      }),
+    );
+
+    it('cover the month of the reference date and the five before it', () => {
+      expect(books.budgets.map(({ month }) => month)).toEqual(MONTHS);
+    });
+
+    it.each(['revenue', 'expense'] as const)('give %s Accounts whole amounts above 0', (accountType) => {
+      const amounts = budgeted.filter(({ account }) => account.accountType === accountType);
+
+      expect(amounts.length).toBeGreaterThan(0);
+      expect(amounts.every(({ amount }) => Number.isInteger(amount) && amount > 0)).toBe(true);
+    });
+
+    it('name only revenue and expense Accounts Active in their month', () => {
+      for (const { month, account } of budgeted) {
+        expect(['revenue', 'expense']).toContain(account.accountType);
+        expect(account.activeFrom <= `${month}-31`, account.name).toBe(true);
+        expect(account.activeUntil === null || account.activeUntil >= `${month}-01`, account.name).toBe(true);
+      }
+    });
+
+    it.each(['revenue', 'expense'] as const)('are passed by some %s actuals and not by others', (accountType) => {
+      const over = budgeted
+        .filter(({ account }) => account.accountType === accountType)
+        .map(({ month, account, amount }) => actualOf(books, account, month) > amount);
+
+      expect(new Set(over)).toEqual(new Set([true, false]));
+    });
+
+    it('leave some revenue and expense Accounts with spending or income at 0', () => {
+      const named = new Set(budgeted.map(({ account }) => account.id));
+      const unplanned = accountsOf(books).filter(
+        (account) =>
+          (account.accountType === 'revenue' || account.accountType === 'expense') &&
+          !named.has(account.id) &&
+          MONTHS.some((month) => actualOf(books, account, month) !== 0),
+      );
+
+      expect(new Set(unplanned.map((account) => account.accountType))).toEqual(new Set(['revenue', 'expense']));
+    });
+  });
+
+  it.each(LANGUAGES)('are whole steps of the amounts in %s', (language) => {
+    const amounts = booksOf(typical({ language })).budgets.flatMap((month) => month.amounts);
+
+    expect(amounts.every(({ amount }) => isWholeStep(amount, SCALES[language].step * 10))).toBe(true);
+  });
+
+  it('are the same for the same parameters', () => {
+    expect(booksOf(typical()).budgets).toEqual(booksOf(typical()).budgets);
+  });
+
+  it('are none in Empty and Large', () => {
+    expect(booksOf(typical({ scenario: 'empty', version: 1 })).budgets).toEqual([]);
+    expect(booksOf(typical({ scenario: 'large', version: 1, volume: PINNED_LARGE_VOLUME })).budgets).toEqual([]);
+  });
+});
+
 describe('the digest of a Scenario', () => {
   const PINNED: Readonly<Record<ScenarioName, Readonly<Record<number, Readonly<Record<Language, string>>>>>> = {
     empty: {
@@ -476,17 +560,17 @@ describe('the digest of a Scenario', () => {
       },
     },
     typical: {
-      4: {
-        en: '1b3224068cc453da82cfa53a151a41ac650684c05356c322b8d14914fb232086',
-        ko: 'd949de6498377885f1a9c83d21f61991c8537e021ca55270e118521539792d61',
-        ja: 'b39466611f23ba154cc25e02d07520cd1175530489efbdda44008b3ba5de226a',
+      5: {
+        en: '2848cc5c5ab709c062123f6b3b1173fffd1a1012a9967d8ae84c1d9c880ef771',
+        ko: '6ba2abae7051e9943bbf87bbe18707b88e1168905d36eef53cbd05afdcb46b82',
+        ja: '33c305c9d35784442630f02fe98e428aa40eca8e1e2dd93d6397fcde5016615b',
       },
     },
     complex: {
-      2: {
-        en: '56100356b2d0dfb9a714c56ee275c197089a8882937156190fd43e419cc26945',
-        ko: '1573cad9b35204d92886c242eae3803236271dd9ce4e8a4e77e811abcd36a7cf',
-        ja: 'f6ed8a9316e1225f03858781aafa01a8cd3c497a116ac03d6de59a82e4fce3d3',
+      3: {
+        en: '9ff779a76b60b5c832e5c6751541af5ffd8fc64680688baad7278fd99a11f836',
+        ko: 'e7cff41e978efc9727c0bc804b14d93867ba392214ba8d2e925fc0d1a8b3afd3',
+        ja: 'b6083206bc87477fe1fae8f843b61896907f88090ee453de01eca756ef827f37',
       },
     },
     large: {
@@ -497,10 +581,10 @@ describe('the digest of a Scenario', () => {
       },
     },
     edge: {
-      3: {
-        en: 'f48192f198fc93673c7095d05bf3bd4c010dcd2e90e68081474e99ad0cd8fc93',
-        ko: '88f594929b12468da4d8759e6b87332ab21705c57eda8effce46d8cb8d119b26',
-        ja: '7d07963d3cdf3bd8cff412e5c798d31d0a05da489a0fb7d373f032ae0117d981',
+      4: {
+        en: '71d045a50572b61b47a408aec59b14453323729d7bb58bc45de5f9594674737e',
+        ko: '91619f1fbb4e2df2f3fb365eed2cd4a2ba96a4c90821580b2ab18d5fe6db438d',
+        ja: '7b9a3e3f8e9e22018186096efa32f5da10a932b5703626dd576abfde4988a5da',
       },
     },
   };

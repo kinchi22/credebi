@@ -1113,6 +1113,17 @@ pnpm db:seed all                                     # every Scenario but Large,
   together or not at all. Templates use no random number, so the same five
   values give the same templates on any machine. Empty and Large hold none.
 
+  Typical and Complex also hold Budgets for the month of the reference date and
+  the five before it. A revenue or expense Account's Budget is the same in each
+  of those months it is Active in: its average actual over the five whole months,
+  rounded to ten dollars in `en`, a thousand won in `ko` or a hundred yen in
+  `ja`, so some months pass it and some do not. An Account whose average rounds
+  to 0 or less has none, and nor do a few others: Typical's bonus, bank fee and
+  taxi Accounts, and Complex's unrealized gain or loss, property tax and
+  maintenance Accounts. A month of Budgets is checked by the feature's own
+  rules and written by its own repository inside the transaction that writes the
+  Seed User's Accounts. Budgets use no random number. Empty and Large hold none.
+
   Entries dated after the reference date are scheduled activity only: salary,
   bonuses, rent, utilities and interest (at a fixed forecast amount), phone,
   internet, insurance and subscriptions, installment payments, card payments,
@@ -1173,7 +1184,12 @@ pnpm db:seed all                                     # every Scenario but Large,
   and a credit blank; `ended-account-template`, which names an Account whose
   Active period ended on 2025-12-31 and that holds an Entry;
   `removed-account-template`, whose debit line has no Account because it was
-  removed; and `several-lines-template`, of two debit and two credit lines. Four
+  removed; and `several-lines-template`, of two debit and two credit lines. Five
+  Cases of Budgets are in the shared Seed User too: `budget-passed`;
+  `zero-budget-with-spending`; `negative-actual`, a refund larger than the
+  month's spending; `account-ended-while-budgeted`, which keeps a Budget stored
+  for a month after its Account ended, so that the month leaves it out; and
+  `month-planned-at-a-loss`. Four
   Cases cannot share it, and each has a Seed User of its own, `seed-edge-<case-id>-<language>`:
   `future-and-backdated`, whose days are counted from the reference date and so
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
@@ -1186,10 +1202,10 @@ pnpm db:seed all                                     # every Scenario but Large,
   cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
   version: each Case's id, purpose, Seed User, Accounts, Entries, days and
   expected results, worded in the `--locale` and counted from the `--date` it
-  is given, with the Entry templates a Case holds. The seed does not change a Case's Accounts or days, only the time of
+  is given, with the Entry templates and Budgets a Case holds. The seed does not change a Case's Accounts or days, only the time of
   day of an Entry whose Entered at the Case leaves open. Each expected result is
-  a read through the Income statement, Assets and liabilities, its trend, Entry
-  search or the list of Entry templates, and the integration tests assert every one of them, in `en`, `ko`
+  a read through the Income statement, the Budget page, Assets and liabilities,
+  its trend, Entry search or the list of Entry templates, and the integration tests assert every one of them, in `en`, `ko`
   and `ja`. No use case returns a Share, because the app derives it from a
   section's totals with `shareOfTotal`; the tests read the totals through the use
   case and apply that function. A feature

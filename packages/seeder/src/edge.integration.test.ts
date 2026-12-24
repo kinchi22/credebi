@@ -6,6 +6,7 @@ import {
   type Language,
   type UserId,
 } from '@repo/contracts';
+import { createGetBudgetReport, percentageOf, type BudgetAccountRow } from '@repo/core/budget';
 import {
   createAddEntryTemplate,
   createGetEntryTemplates,
@@ -24,6 +25,7 @@ import {
 import { type LogFields, type Logger } from '@repo/core/logging';
 import {
   createPostgresAccountRepository,
+  createPostgresBudgetRepository,
   createPostgresEntryRepository,
   createPostgresEntryTemplateRepository,
 } from '@repo/core/server';
@@ -66,6 +68,8 @@ const addEntryTemplate = createAddEntryTemplate({
   accounts,
   newEntryTemplateId: uuidIdentifiers.newEntryTemplateId,
 });
+const budgets = createPostgresBudgetRepository(databaseUrl, logger);
+const getBudgetReport = createGetBudgetReport({ entries, accounts, budgets });
 const getIncomeStatement = createGetIncomeStatement({ entries, accounts });
 const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries, accounts });
 const getTrend = createGetAssetsAndLiabilitiesTrend({ entries, accounts });
@@ -139,7 +143,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await Promise.all([close(), entries.close(), accounts.close(), templates.close()]);
+  await Promise.all([close(), entries.close(), accounts.close(), templates.close(), budgets.close()]);
 });
 
 type Row = StatementAccount | StatementGroup;
@@ -294,6 +298,48 @@ async function check(
         expect(!refused.ok && refused.error.code).toBe('LIMIT_REACHED');
         const after = await getEntryTemplates(auth);
         expect(after.ok && after.value).toHaveLength(expectation.listed ?? stored.length);
+      }
+      return;
+    }
+    case 'budget': {
+      const result = await getBudgetReport(auth, expectation.month);
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        return;
+      }
+      const { revenue, expense, netIncome } = result.value;
+      const rows: readonly BudgetAccountRow[] = [...revenue.rows, ...expense.rows].flatMap((row) =>
+        row.kind === 'group' ? row.accounts : [row],
+      );
+      const shown = ({ budget, actual }: { budget: number; actual: number }, of: typeof netIncome) => ({
+        budget,
+        actual,
+        percentage: percentageOf(of),
+      });
+      for (const { of, budget, actual, percentage } of expectation.accounts ?? []) {
+        const row = must(
+          rows.find((each) => each.account === real(of)),
+          of.name,
+        );
+        expect(shown(row, row), of.name).toEqual({ budget, actual, percentage });
+      }
+      for (const [expected, found] of [
+        [expectation.revenue, revenue],
+        [expectation.expense, expense],
+        [expectation.netIncome, netIncome],
+      ] as const) {
+        if (expected !== undefined) {
+          expect(shown(found, found)).toEqual(expected);
+        }
+      }
+      if (expectation.plannedExpense !== undefined) {
+        expect(expense.budget).toBe(expectation.plannedExpense);
+      }
+      for (const of of expectation.absent ?? []) {
+        expect(
+          rows.map((row) => row.account),
+          of.name,
+        ).not.toContain(real(of));
       }
       return;
     }
