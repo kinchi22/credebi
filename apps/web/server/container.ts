@@ -286,7 +286,7 @@ export function createContainer({
     getEntrySearch: createGetEntrySearch({ entries, accounts }),
     getIncomeStatement: createGetIncomeStatement({ entries, accounts }),
     getBudgetReport: createGetBudgetReport({ entries, accounts, budgets }),
-    getBudgetPlan: createGetBudgetPlan({ accounts, budgets }),
+    getBudgetPlan: createGetBudgetPlan({ entries, accounts, budgets }),
     saveBudget: createSaveBudget({ accounts, budgets }),
     getAssetsAndLiabilities: createGetAssetsAndLiabilities({ entries, accounts }),
     getAssetsAndLiabilitiesTrend: createGetAssetsAndLiabilitiesTrend({ entries, accounts }),

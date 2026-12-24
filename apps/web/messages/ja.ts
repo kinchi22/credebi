@@ -478,6 +478,8 @@ export const ja = {
     actual: '実績',
     difference: '差額',
     percentage: '比率',
+    lastMonth: '先月の実績',
+    fill: '先月の予算を反映',
     totalRevenue: '収益合計',
     totalExpense: '費用合計',
     netIncome: '純利益',

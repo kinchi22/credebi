@@ -1799,14 +1799,22 @@ group's name is the Income statement's collapsing button. Below `wide` a row is
 two lines: the name, then the four figures in equal columns, so it stays within
 the screen at 390px.
 
-The plan, at an address of its own, has `Cancel` and `Save` at the right above
+The plan, at an address of its own, has `Fill from last month`, `Cancel` and
+`Save` at the right above
 its `Summary`, which stays at the top of the viewport while the page scrolls,
 below the Top bar while that is shown, and slides with the bar as it hides and
 shows. `Expenses` and `Revenue` follow, every
-Account group open, each row a name and an amount field, right-aligned in
-`figure`, empty for 0 with 0 as its placeholder. An Account group's row holds
-its subtotal, each section ends in a total row, and all of them and the summary
-follow what is typed. A total larger than an amount can be reads an em dash,
+Account group open, each row a name, last month's actual in `figure-sm` and
+`text-muted` and an amount field, right-aligned in
+`figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
+and `Budget` are in `text-muted`. An Account group's row holds
+last month's actual and its subtotal, each section ends in a total row of both,
+and the subtotals, totals and summary
+follow what is typed. Last month's figures and their totals cover the Accounts
+the plan lists. `Fill from last month` is a secondary button that replaces every
+amount with last month's Budget, saving nothing. In the first month the calendar
+allows there is neither the button, the column of last month nor any column
+heading. A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
 amounts are lowered. `Save` reads `Saving...` and takes no press while it runs.
 A refused or failed save says so in the same place and keeps what was typed. A

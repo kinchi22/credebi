@@ -51,18 +51,25 @@ const planAccountSchema = z.object({
   account: accountIdSchema,
   name: z.string(),
   budget: moneySchema,
+  lastBudget: moneySchema,
+  lastActual: moneySchema,
 });
 
 const planGroupSchema = z.object({
   kind: z.literal('group'),
   group: accountGroupIdSchema,
   name: z.string(),
+  lastActual: moneySchema,
   accounts: z.array(planAccountSchema),
 });
 
 const planRowsSchema = z.array(z.discriminatedUnion('kind', [planAccountSchema, planGroupSchema]));
 
-export const budgetPlanSchema = z.object({ revenue: planRowsSchema, expense: planRowsSchema });
+export const budgetPlanSchema = z.object({
+  revenue: planRowsSchema,
+  expense: planRowsSchema,
+  lastMonth: z.object({ revenue: moneySchema, expense: moneySchema }).nullable(),
+});
 
 export type BudgetPlanOutput = z.infer<typeof budgetPlanSchema>;
 
@@ -91,13 +98,16 @@ type BuiltSection = Figures & {
   readonly rows: readonly (BuiltAccount<Figures> | (BuiltGroup<Figures> & { readonly collapsed: boolean }))[];
 };
 
+type PlanFigures = { readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
+
 type BuiltPlanRows = readonly (
-  | BuiltAccount<{ readonly budget: Money }>
+  | BuiltAccount<PlanFigures>
   | {
       readonly kind: 'group';
       readonly group: AccountGroupId;
       readonly name: string;
-      readonly accounts: readonly BuiltAccount<{ readonly budget: Money }>[];
+      readonly lastActual: Money;
+      readonly accounts: readonly BuiltAccount<PlanFigures>[];
     }
 )[];
 
@@ -109,6 +119,10 @@ export function toBudgetReport(report: {
   return budgetReportSchema.parse(report);
 }
 
-export function toBudgetPlan(plan: { readonly revenue: BuiltPlanRows; readonly expense: BuiltPlanRows }): BudgetPlanOutput {
+export function toBudgetPlan(plan: {
+  readonly revenue: BuiltPlanRows;
+  readonly expense: BuiltPlanRows;
+  readonly lastMonth: { readonly revenue: Money; readonly expense: Money } | null;
+}): BudgetPlanOutput {
   return budgetPlanSchema.parse(plan);
 }

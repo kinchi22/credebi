@@ -87,6 +87,47 @@ describe('the Budget use cases', () => {
     });
   });
 
+  it('plans a month with the budget and actual of the month before', async () => {
+    const { plan, save } = await books();
+    await save(ada, { month: '2026-06', amounts: foodBudget(100) });
+
+    expect(await plan(ada, '2026-07')).toMatchObject({
+      value: { lastMonth: { expense: 120 }, expense: [{ budget: 0, lastBudget: 100, lastActual: 120 }] },
+    });
+    expect(await plan({ userId: GRACE }, '2026-07')).toMatchObject({
+      value: { expense: [{ lastBudget: 0, lastActual: 0 }] },
+    });
+  });
+
+  it('has no last month to plan from in the first month of the calendar', async () => {
+    const { dependencies, plan } = await books();
+    await dependencies.accounts.updateAccount(ADA, { ...FOOD, activeFrom: '0001-01-01' });
+
+    expect(await plan(ada, '0001-01')).toMatchObject({ value: { lastMonth: null } });
+    expect(await plan(ada, '0001-02')).toMatchObject({ value: { lastMonth: { revenue: 0, expense: 0 } } });
+  });
+
+  it('passes on the failure of reading last month, or of the plan reading its actuals', async () => {
+    const { dependencies } = await books();
+    const down = err(domainError('DEPENDENCY_UNAVAILABLE', 'Down.'));
+    const noLastBudgets = {
+      ...dependencies,
+      budgets: {
+        ...dependencies.budgets,
+        readMonth: (userId: UserId, month: string) =>
+          month === '2026-05' ? Promise.resolve(down) : dependencies.budgets.readMonth(userId, month),
+      },
+    };
+    const noSums = {
+      ...dependencies,
+      entries: { ...dependencies.entries, accountTotals: () => Promise.resolve(down) },
+    };
+
+    for (const broken of [noLastBudgets, noSums]) {
+      expect(await createGetBudgetPlan(broken)(ada, '2026-06')).toEqual(down);
+    }
+  });
+
   it('plans a month with what was saved for it, and the next save replaces it whole', async () => {
     const { plan, save } = await books();
     await save(ada, { month: '2026-06', amounts: foodBudget(100) });
@@ -195,7 +236,7 @@ describe('the Budget use cases', () => {
 
     const few = await callsFor(1);
 
-    expect(few).toHaveLength(5);
+    expect(few).toHaveLength(7);
     expect(await callsFor(40)).toEqual(few);
   });
 

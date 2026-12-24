@@ -13,6 +13,7 @@ const LABEL = 'pr-3 text-left wrap-anywhere';
 const LABEL_PADDING = 'py-2';
 const AMOUNT = `py-2 text-right whitespace-nowrap ${typeClasses.figure}`;
 const GROUP_AMOUNT = `${AMOUNT} font-medium`;
+export const PREVIOUS_AMOUNT = `py-2 pr-3 text-right whitespace-nowrap text-text-muted ${typeClasses['figure-sm']}`;
 const SHARE = `w-px py-2 pl-2 text-right whitespace-nowrap text-text-muted ${typeClasses['figure-sm']}`;
 const TOTAL_ROW = 'border-t-2 border-border font-semibold';
 
@@ -29,13 +30,14 @@ export type AmountRowProps = {
   readonly label: ReactNode;
   readonly amount: Money | undefined;
   readonly shareOf?: Money;
+  readonly previous?: Money | undefined;
   readonly variant?: AmountRowVariant;
   readonly href?: string | undefined;
   readonly id?: string;
   readonly hidden?: boolean;
 };
 
-export function AmountRow({ label, amount, shareOf, variant = 'account', href, id, hidden }: AmountRowProps): ReactNode {
+export function AmountRow({ label, amount, shareOf, previous, variant = 'account', href, id, hidden }: AmountRowProps): ReactNode {
   const classes = ROW_CLASSES[variant];
   return (
     <tr id={id} hidden={hidden} className={classes.row}>
@@ -48,6 +50,11 @@ export function AmountRow({ label, amount, shareOf, variant = 'account', href, i
           </Link>
         )}
       </th>
+      {previous === undefined ? null : (
+        <td className={variant === 'group' || variant === 'total' ? `${PREVIOUS_AMOUNT} font-medium` : PREVIOUS_AMOUNT}>
+          {formatAmount(previous)}
+        </td>
+      )}
       <td className={variant === 'group' ? GROUP_AMOUNT : AMOUNT}>{amount === undefined ? NO_AMOUNT : formatAmount(amount)}</td>
       {shareOf === undefined || amount === undefined ? null : <td className={SHARE}>{formatShare(shareOfTotal(amount, shareOf))}</td>}
     </tr>

@@ -61,9 +61,21 @@ describe('toBudgetReport', () => {
 });
 
 describe('toBudgetPlan', () => {
-  it('carries the budget of each Account, under its group', () => {
-    const row = { kind: 'account' as const, account, name: 'Food', budget: money(5) };
-    const plan = { revenue: [row], expense: [{ kind: 'group' as const, group, name: 'Living', accounts: [row] }] };
+  const row = {
+    kind: 'account' as const,
+    account,
+    name: 'Food',
+    budget: money(5),
+    lastBudget: money(7),
+    lastActual: money(-2),
+  };
+  const grouped = { kind: 'group' as const, group, name: 'Living', lastActual: money(-2), accounts: [row] };
+
+  it.each([
+    ['last month', { revenue: money(1), expense: money(-2) }],
+    ['the first month of the calendar', null],
+  ])('carries each Account figure, under its group, for %s', (_case, lastMonth) => {
+    const plan = { revenue: [row], expense: [grouped], lastMonth };
 
     expect(toBudgetPlan(plan)).toEqual(plan);
   });

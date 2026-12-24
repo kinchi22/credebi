@@ -14,7 +14,7 @@ export type BudgetSkeletonProps = {
 
 const BUTTONS: Readonly<Record<BudgetSkeletonProps['buttons'], readonly string[]>> = {
   plan: ['w-28'],
-  save: ['w-20', 'w-16'],
+  save: ['w-40', 'w-20', 'w-16'],
 };
 
 export function BudgetSkeleton({ title, buttons }: BudgetSkeletonProps): ReactNode {
