@@ -17,11 +17,11 @@ import {
 } from './accounts';
 import { type AccountType, ACCOUNT_TYPES } from './entries';
 import { signIn } from './session';
-import { expectNoSidewaysScroll, PHONE, WIDE, WIDE_BELOW_SPLIT, waitFrames } from './viewport';
+import { JUST_BELOW_SPLIT, PHONE, WIDE, WIDE_BELOW_SPLIT, expectNoSidewaysScroll, waitFrames } from './viewport';
 
 const ONE_COLUMN: readonly { readonly at: string; readonly size: ViewportSize }[] = [
   { at: 'at 390px', size: PHONE },
-  { at: 'at 1279px', size: { width: 1279, height: 720 } },
+  { at: 'at 1279px', size: JUST_BELOW_SPLIT },
   { at: 'at 1024px', size: WIDE_BELOW_SPLIT },
 ];
 

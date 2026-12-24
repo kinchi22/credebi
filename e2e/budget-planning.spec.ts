@@ -33,7 +33,7 @@ import { earned, spent } from './income-statement';
 import { collapseGroup, reloadUntilExpanded, groupControl } from './report-tables';
 import { abortServerActions, failedServerAction, holdServerActions } from './routes';
 import { signIn } from './session';
-import { PHONE, scrollToEnd } from './viewport';
+import { PHONE, scrollToEnd, WIDE_BELOW_SPLIT } from './viewport';
 
 const lastMonthHeads = (page: Page): Locator =>
   main(page).getByRole('columnheader', { name: 'Last month', exact: true });
@@ -57,13 +57,13 @@ async function signInWithSideIncomes(page: Page): Promise<void> {
 
 async function expectSummaryInViewAtTheEnd(page: Page): Promise<void> {
   await scrollToEnd(page);
-  await expect(amountField(page, 'Food')).not.toBeInViewport();
+  await expect(amountField(page, 'Salary')).not.toBeInViewport();
   for (const name of ['Total revenue', 'Total expenses', 'Net income']) {
     await expect(budgetTable(page, 'Summary').getByRole('rowheader', { name, exact: true })).toBeInViewport();
   }
 }
 
-test('plans every revenue and expense Account of the month in one place, expense above revenue, with every group open', async ({ page }) => {
+test('plans every revenue and expense Account of the month in one place, expense above revenue below 1280px, with every group open', async ({ page }) => {
   test.slow();
   await signInForBudget(page);
   await addGroup(page, 'Revenue', { name: 'Pay' });
@@ -96,6 +96,7 @@ test('plans every revenue and expense Account of the month in one place, expense
     'Total expenses',
     'Net income',
   ]);
+  await page.setViewportSize(WIDE_BELOW_SPLIT);
   const expenses = await budgetTable(page, 'Expenses').boundingBox();
   const revenue = await budgetTable(page, 'Revenue').boundingBox();
   expect(expenses?.y ?? Number.NaN).toBeLessThan(revenue?.y ?? Number.NaN);

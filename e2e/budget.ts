@@ -3,6 +3,7 @@ import { BOOKS_OPEN } from './accounts';
 import { namedTable, reportRow } from './report-tables';
 import { BUDGET_PATH, withQuery } from './routes';
 import { signIn } from './session';
+import { colourOf } from './colour';
 
 export const MAY = '2026-05';
 
@@ -15,6 +16,12 @@ export const IN_MAY = '2026-05-15';
 export const IN_JUNE = '2026-06-15';
 
 export const NO_PERCENTAGE = '\u2014';
+
+export const REVENUE_BAR = 'rgb(85, 125, 16)';
+
+export const SURFACE = 'rgb(255, 255, 255)';
+
+export const NO_FILL = 'rgba(0, 0, 0, 0)';
 
 export const budgetPath = (month: string): string => `${BUDGET_PATH}?month=${month}`;
 
@@ -79,6 +86,53 @@ export async function expectBudgetTable(
   const table = budgetTable(page, name);
   await expect(table.getByRole('rowheader')).toHaveText(rows.map(([label]) => label));
   await expectFigures(table, rows);
+}
+
+export async function shownFigure(
+  table: Locator,
+  row: string,
+  column: BudgetColumn,
+  figure: string,
+): Promise<Locator> {
+  const cell = await figureCell(table, row, column);
+  return cell.getByText(figure, { exact: true }).filter({ visible: true }).first();
+}
+
+export type RowAgainstBar = readonly [
+  table: BudgetTableName,
+  name: string,
+  difference: string,
+  percentage: string,
+  barColour: string,
+];
+
+type Filled = {
+  readonly tagName: string;
+  readonly parentElement: Filled | null;
+  readonly ownerDocument: {
+    readonly defaultView: { getComputedStyle: (element: Filled) => { readonly backgroundColor: string } } | null;
+  };
+};
+
+export const fillBehind = (text: Locator): Promise<string> =>
+  text.evaluate((element: Filled, none: string) => {
+    let each: Filled | null = element;
+    while (each !== null) {
+      const fill = each.ownerDocument.defaultView?.getComputedStyle(each).backgroundColor ?? none;
+      if (fill !== none || each.tagName === 'TD') return fill;
+      each = each.parentElement;
+    }
+    return none;
+  }, NO_FILL);
+
+export async function expectNotPast(page: Page, rows: readonly RowAgainstBar[]): Promise<void> {
+  for (const [table, name, difference, percentage, barColour] of rows) {
+    const amount = await shownFigure(budgetTable(page, table), name, 'Difference', difference);
+    expect(await colourOf(amount), `the difference of ${name}`).not.toBe(barColour);
+    const share = await shownFigure(budgetTable(page, table), name, 'Percentage', percentage);
+    expect([barColour, SURFACE], `the percentage of ${name}`).not.toContain(await colourOf(share));
+    expect(await fillBehind(share), `the fill behind the percentage of ${name}`).toBe(NO_FILL);
+  }
 }
 
 export const planButton = (page: Page): Locator =>
