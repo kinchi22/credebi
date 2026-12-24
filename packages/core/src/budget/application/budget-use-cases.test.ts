@@ -155,6 +155,19 @@ describe('the Budget use cases', () => {
     expect(await plan(ada, '2026-06')).toMatchObject({ value: { expense: [{ budget: 0 }] } });
   });
 
+  it('saves the rest of a plan once the amount of an Account ended since it was opened is cleared', async () => {
+    const { dependencies, save, plan } = await books();
+    const ended = { ...FOOD, activeUntil: '2026-05-31' };
+    await dependencies.accounts.updateAccount(ADA, ended);
+
+    const refused = await save(ada, { month: '2026-06', amounts: foodBudget(100) });
+    const saved = await save(ada, { month: '2026-06', amounts: [] });
+
+    expect(refused).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    expect(saved).toEqual(ok(undefined));
+    expect(await plan(ada, '2026-06')).toMatchObject({ value: { expense: [] } });
+  });
+
   it('reads with as many repository calls for many Accounts as for one', async () => {
     const callsFor = async (accounts: number): Promise<readonly string[]> => {
       const { dependencies } = await books();

@@ -25,6 +25,13 @@ const TABLE = `w-full border-collapse ${typeClasses['body-sm']}`;
 const AMOUNT_CELL = 'w-36 py-1';
 const SUMMARY = `sticky z-10 ${UNDER_TOP_BAR} ${PANEL}`;
 
+const NOT_SAVED = {
+  refused: 'saveRefused',
+  tooLarge: 'tooLarge',
+  signedOut: 'signedOut',
+  failed: 'notSaved',
+} as const satisfies Readonly<Record<Exclude<BudgetSave['outcome'], 'saved'>, string>>;
+
 const EXPENSE: AccountType = 'expense';
 const REVENUE: AccountType = 'revenue';
 const GROUP_NAME = 'block py-2';
@@ -178,7 +185,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
         ]),
       ),
   );
-  const [failure, setFailure] = useState<'invalidAmount' | 'notSaved' | 'saveRefused'>();
+  const [failure, setFailure] = useState<'invalidAmount' | (typeof NOT_SAVED)[keyof typeof NOT_SAVED]>();
   const [pending, startTransition] = useTransition();
   const viewPath = pathWithQuery(BUDGET_PATH, { month });
   const totals = plannedTotals(plan, typed);
@@ -203,12 +210,12 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
     startTransition(async () => {
       const outcome = await save({ month, amounts }).then(
         (saved) => saved.outcome,
-        () => undefined,
+        (): BudgetSave['outcome'] => 'failed',
       );
       if (outcome === 'saved') {
         router.push(viewPath);
       } else {
-        setFailure(outcome === undefined ? 'notSaved' : 'saveRefused');
+        setFailure(NOT_SAVED[outcome]);
       }
     });
   };

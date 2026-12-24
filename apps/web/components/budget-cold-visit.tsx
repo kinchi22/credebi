@@ -21,7 +21,6 @@ export type BudgetColdVisitProps = {
 
 type AttemptProps = BudgetColdVisitProps & { readonly retry: () => void };
 
-
 const monthOfDay = (today: string): string => monthAfter(today, 0);
 
 function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {

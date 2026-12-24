@@ -14,7 +14,6 @@ export const BUDGET_ROW = 'border-b border-border last:border-b-0 max-wide:grid 
 export const BUDGET_NAME = 'py-2 pr-2 text-left wrap-anywhere max-wide:col-span-4 max-wide:pb-0';
 export const BUDGET_FIGURE = `py-2 pl-2 text-right align-middle whitespace-nowrap ${typeClasses['figure-sm']}`;
 
-
 const percentageText = (figures: BudgetFigures): string => {
   const percentage = percentageOf(figures);
   return percentage === null ? NO_AMOUNT : `${String(percentage)}%`;

@@ -5,6 +5,7 @@ import {
   type BudgetPlanOutput,
   type BudgetQuery,
   type BudgetReportOutput,
+  type DomainErrorCode,
   type SaveBudgetRequest,
   type SearchQuery,
 } from '@repo/contracts';
@@ -23,7 +24,15 @@ export type BudgetAnswer = MonthAnswer<BudgetReportOutput>;
 
 export type BudgetPlanAnswer = MonthAnswer<BudgetPlanOutput>;
 
-export type BudgetSave = { readonly outcome: 'saved' } | { readonly outcome: 'rejected' };
+type Unsaved = 'refused' | 'tooLarge' | 'signedOut' | 'failed';
+
+export type BudgetSave = { readonly outcome: 'saved' | Unsaved };
+
+const UNSAVED: Partial<Record<DomainErrorCode, Unsaved>> = {
+  INVALID_INPUT: 'refused',
+  INVALID_AMOUNT: 'tooLarge',
+  UNAUTHENTICATED: 'signedOut',
+};
 
 export function monthOfQuery(query: SearchQuery): string | undefined {
   return parsedOrEmpty(parseBudgetQuery(query)).month;
@@ -65,14 +74,13 @@ export async function keepBudget(
 ): Promise<BudgetSave> {
   const parsed = saveBudgetInputSchema.safeParse(request);
   if (!parsed.success) {
-    return { outcome: 'rejected' };
+    return { outcome: 'failed' };
   }
 
   try {
     await save(parsed.data);
   } catch (thrown) {
-    fromTrpcError(thrown);
-    return { outcome: 'rejected' };
+    return { outcome: UNSAVED[fromTrpcError(thrown).code] ?? 'failed' };
   }
   return { outcome: 'saved' };
 }

@@ -18,7 +18,6 @@ import { showDefaultMonth } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
   return { title: t('budgetPage.title') };

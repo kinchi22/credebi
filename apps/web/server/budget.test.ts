@@ -101,7 +101,7 @@ describe('keepBudget', () => {
     expect(saved).toEqual([request]);
   });
 
-  it('rejects a malformed request without saving', async () => {
+  it('fails a malformed request without saving', async () => {
     const saved: SaveBudgetRequest[] = [];
 
     const answer = await keepBudget((input) => {
@@ -109,16 +109,19 @@ describe('keepBudget', () => {
       return Promise.resolve();
     }, { month: '2026-06', amounts: [{ account: ACCOUNT, amount: 1.5 }] });
 
-    expect(answer).toEqual({ outcome: 'rejected' });
+    expect(answer).toEqual({ outcome: 'failed' });
     expect(saved).toEqual([]);
   });
 
-  it.each(['INVALID_INPUT', 'INVALID_AMOUNT', 'DEPENDENCY_UNAVAILABLE'] as const)(
-    'rejects a save refused with %s',
-    async (code) => {
-      expect(await keepBudget(failing(code), request)).toEqual({ outcome: 'rejected' });
-    },
-  );
+  it.each([
+    ['INVALID_INPUT', 'refused'],
+    ['INVALID_AMOUNT', 'tooLarge'],
+    ['UNAUTHENTICATED', 'signedOut'],
+    ['DEPENDENCY_UNAVAILABLE', 'failed'],
+    ['CONFLICT', 'failed'],
+  ] as const)('answers a save ending in %s as %s', async (code, outcome) => {
+    expect(await keepBudget(failing(code), request)).toEqual({ outcome });
+  });
 
   it('throws on a failure that is no domain error', async () => {
     await expect(keepBudget(() => Promise.reject(new Error('boom')), request)).rejects.toThrow('boom');

@@ -1809,7 +1809,9 @@ its subtotal, each section ends in a total row, and all of them and the summary
 follow what is typed. A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
 amounts are lowered. `Save` reads `Saving...` and takes no press while it runs.
-A refused or failed save says so in the same place and keeps what was typed.
+A refused or failed save says so in the same place and keeps what was typed. A
+save refused for an Account that can no longer be planned says to clear its
+amount and save again, and a signed-out User is told to sign in again.
 
 ### Line chart
 
