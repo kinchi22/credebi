@@ -56,6 +56,8 @@ export type PlanAccountRow = {
   readonly account: AccountId;
   readonly name: string;
   readonly budget: Money;
+  readonly lastBudget: Money;
+  readonly lastActual: Money;
 };
 
 export type PlanGroupRow = {
@@ -70,6 +72,15 @@ export type PlanRow = PlanAccountRow | PlanGroupRow;
 export type BudgetPlan = {
   readonly revenue: readonly PlanRow[];
   readonly expense: readonly PlanRow[];
+  readonly hasLastMonth: boolean;
+};
+
+export type PlanSections = Pick<BudgetPlan, 'revenue' | 'expense'>;
+
+export type LastMonth = {
+  readonly range: DayRange;
+  readonly budgets: readonly Budget[];
+  readonly statement: IncomeStatement;
 };
 
 export type PlannedTotals = {
@@ -172,13 +183,38 @@ export function differenceOf({ budget, actual }: BudgetFigures): Result<Money, D
   return signed.ok ? money(Math.abs(signed.value)) : signed;
 }
 
-export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budget[]): BudgetPlan {
+function accountsIn<Row extends { readonly kind: 'account' }>(
+  rows: readonly (Row | { readonly kind: 'group'; readonly accounts: readonly Row[] })[],
+): readonly Row[] {
+  return rows.flatMap((row) => (row.kind === 'account' ? [row] : row.accounts));
+}
+
+function actualsOf({ revenue, expense }: IncomeStatement): ReadonlyMap<AccountId, Money> {
+  return new Map(accountsIn([...revenue.rows, ...expense.rows]).map(({ account, total }) => [account, total]));
+}
+
+export function budgetPlan(
+  chart: Chart,
+  month: DayRange,
+  budgets: readonly Budget[],
+  last: LastMonth | null,
+): BudgetPlan {
   const nodes = chartInOrder(chart);
   const inForce = budgetsInForce(chart, month, budgets);
+  const lastInForce =
+    last === null ? new Map<AccountId, Money>() : budgetsInForce(chart, last.range, last.budgets);
+  const actuals = last === null ? new Map<AccountId, Money>() : actualsOf(last.statement);
   const offered = (accountType: Account['accountType'], accounts: readonly Account[]): PlanAccountRow[] =>
     accounts
       .filter((account) => account.accountType === accountType && isBudgetable(account, month))
-      .map(({ id, name }) => ({ kind: 'account', account: id, name, budget: inForce.get(id) ?? MONEY_ZERO }));
+      .map(({ id, name }) => ({
+        kind: 'account',
+        account: id,
+        name,
+        budget: inForce.get(id) ?? MONEY_ZERO,
+        lastBudget: lastInForce.get(id) ?? MONEY_ZERO,
+        lastActual: actuals.get(id) ?? MONEY_ZERO,
+      }));
   const rowsOf = (accountType: Account['accountType']): PlanRow[] =>
     nodes.flatMap((node): PlanRow[] => {
       if (node.kind === 'account') {
@@ -187,7 +223,15 @@ export function budgetPlan(chart: Chart, month: DayRange, budgets: readonly Budg
       const accounts = offered(accountType, node.accounts);
       return accounts.length === 0 ? [] : [{ kind: 'group', group: node.group.id, name: node.group.name, accounts }];
     });
-  return { revenue: rowsOf('revenue'), expense: rowsOf('expense') };
+  return { revenue: rowsOf('revenue'), expense: rowsOf('expense'), hasLastMonth: last !== null };
+}
+
+export function planAccounts({ revenue, expense }: PlanSections): readonly PlanAccountRow[] {
+  return accountsIn([...expense, ...revenue]);
+}
+
+export function amountTextsOf(plan: PlanSections, figure: 'budget' | 'lastBudget'): ReadonlyMap<AccountId, string> {
+  return new Map(planAccounts(plan).map((row) => [row.account, row[figure] === 0 ? '' : String(row[figure])]));
 }
 
 export function amountOfText(text: string): Result<Money, DomainError> {
@@ -220,7 +264,7 @@ function summed(amounts: readonly Result<Money, DomainError>[]): Result<Money, D
 
 const shownTotal = (total: Result<Money, DomainError>): Money | undefined => (total.ok ? total.value : undefined);
 
-export function plannedTotals(plan: BudgetPlan, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
+export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
   const groups = new Map<AccountGroupId, Money | undefined>();
   const amountOf = ({ account }: PlanAccountRow): Result<Money, DomainError> => {
     const text = typed.get(account) ?? '';

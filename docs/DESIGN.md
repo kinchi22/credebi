@@ -1799,17 +1799,27 @@ group's name is the Income statement's collapsing button. Below `wide` a row is
 two lines: the name, then the four figures in equal columns, so it stays within
 the screen at 390px.
 
-The plan, at an address of its own, has `Cancel` and `Save` at the right above
+The plan, at an address of its own, has `Fill from last month`, `Cancel` and
+`Save` at the right above
 its `Summary`, which stays at the top of the viewport while the page scrolls,
 below the Top bar while that is shown, and slides with the bar as it hides and
 shows. `Expenses` and `Revenue` follow, every
-Account group open, each row a name and an amount field, right-aligned in
-`figure`, empty for 0 with 0 as its placeholder. An Account group's row holds
-its subtotal, each section ends in a total row, and all of them and the summary
-follow what is typed. A total larger than an amount can be reads an em dash,
+Account group open, each row a name, an Account's last month actual in
+`figure-sm` and `text-muted`, and an amount field, right-aligned in
+`figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
+and `Budget` are Regular in `text-muted`. An Account group's row holds its
+subtotal, each section ends in a total row, and the subtotals, totals and
+summary follow what is typed. Group rows and total rows show no last month
+figure, since neither has a Budget: their cell in that column is empty. `Fill
+from last month` is a secondary button that replaces every amount with last
+month's Budget, saving nothing. In the first month the calendar allows there is
+neither the button, the column of last month nor any visible column heading.
+A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
-amounts are lowered. `Save` reads `Saving...` and takes no press while it runs.
-A refused or failed save says so in the same place and keeps what was typed. A
+amounts are lowered. `Save` reads `Saving...` and takes no press while it runs,
+and the amounts are locked as the entry form's input is (see `Entry form grid`):
+disabled at 50% opacity with their values shown, and enabled again on a refusal,
+focus returning to what held it. A refused or failed save says so in the same place and keeps what was typed. A
 save refused for an Account that can no longer be planned says to clear its
 amount and save again, and a signed-out User is told to sign in again.
 
@@ -2007,11 +2017,11 @@ lost.` for the edit, and with unsaved input elsewhere on the page too, one messa
 names unsaved changes in general.
 
 The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
-`Sign out` and the browser's back button, while an amount differs from the saved
-one, filled or typed. Its message is `Your changes to this budget plan have not
+`Sign out`, and the browser's back and forward buttons or a jump through its
+history, while an amount differs from the saved one, filled or typed. Its message is `Your changes to this budget plan have not
 been saved. If you continue, they will be lost.` An amount put back asks
 nothing, and nor does a saved plan. `Keep editing` returns focus to what was
-pressed, and to what had it for the back button. The browser's own warning
+pressed, and to what had it for the browser's own buttons. The browser's own warning
 covers a reload and a closed tab. A successful save that finishes while the
 question is open goes on to where the User was going.
 
@@ -2159,8 +2169,9 @@ Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
 name line, an amount line and a Share line, 40px wide, after them. The Budget
-page and its plan draw a block 36px tall at the right, where `Plan budget`, or
-`Cancel` and `Save`, will stand, over three panels of three rows. It does not move, so it adds
+page and its plan draw blocks 36px tall at the right, one where `Plan budget`
+will stand, or three where `Fill from last month`, `Cancel` and `Save` will,
+over three panels of three rows. It does not move, so it adds
 nothing to the motion list and has no reduced-motion variant. The section
 carries `aria-busy` and holds one visually hidden `role="status"` message
 naming what is loading; every block is hidden from assistive technology.

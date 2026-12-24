@@ -2,12 +2,21 @@
 
 import { useRouter } from 'next/navigation';
 import { type AccountId, type AccountType, type BudgetPlanOutput, type Money, type SaveBudgetRequest } from '@repo/contracts';
-import { amountOfText, amountsChanged, plannedTotals, type PlanAccountRow, type PlanRow, type PlannedTotals } from '@repo/core/budget';
+import {
+  amountOfText,
+  amountsChanged,
+  amountTextsOf,
+  planAccounts,
+  plannedTotals,
+  type PlanAccountRow,
+  type PlanRow,
+  type PlannedTotals,
+} from '@repo/core/budget';
 import { MONEY_ZERO } from '@repo/core/money';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, useMemo, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
@@ -19,11 +28,14 @@ import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { DANGER_TEXT } from './text-classes';
 import { UNDER_TOP_BAR } from './top-bar-classes';
 import { Band } from './type-band';
+import { FormLock, useFormLocked } from './use-form-lock';
 
 export type SaveBudgetAction = (request: SaveBudgetRequest) => Promise<BudgetSave>;
 
 const TABLE = `w-full border-collapse ${typeClasses['body-sm']}`;
-const AMOUNT_CELL = 'w-36 py-1';
+const AMOUNT_CELL = 'w-36 py-1 max-wide:w-28';
+const COLUMN = `text-right font-normal text-text-muted ${typeClasses['body-dense']}`;
+const LAST_MONTH_CELL = `py-2 pr-3 text-right whitespace-nowrap text-text-muted ${typeClasses['figure-sm']}`;
 const SUMMARY = `sticky z-10 ${UNDER_TOP_BAR} ${PANEL}`;
 
 const NOT_SAVED = {
@@ -41,9 +53,6 @@ const TOTAL: AmountRowVariant = 'total';
 
 type Typed = ReadonlyMap<AccountId, string>;
 
-const accountsOf = (rows: readonly PlanRow[]): readonly PlanAccountRow[] =>
-  rows.flatMap((row) => (row.kind === 'account' ? [row] : row.accounts));
-
 function amountsOf(accounts: readonly PlanAccountRow[], typed: Typed): SaveBudgetRequest['amounts'] | undefined {
   const amounts: SaveBudgetRequest['amounts'] = [];
   for (const { account } of accounts) {
@@ -58,16 +67,26 @@ function amountsOf(accounts: readonly PlanAccountRow[], typed: Typed): SaveBudge
   return amounts;
 }
 
-function ColumnHeads({ name }: { readonly name: string }): ReactNode {
+type ColumnHeadsProps = {
+  readonly name: string;
+  readonly withLastMonth?: boolean;
+};
+
+function ColumnHeads({ name, withLastMonth = false }: ColumnHeadsProps): ReactNode {
   const t = useTranslations('budget');
   return (
     <thead>
       <tr>
-        <th scope="col" className="sr-only">
-          {name}
+        <th scope="col">
+          <span className="sr-only">{name}</span>
         </th>
-        <th scope="col" className="sr-only">
-          {t('budget')}
+        {withLastMonth ? (
+          <th scope="col" className={`${COLUMN} pr-3`}>
+            {t('lastMonth')}
+          </th>
+        ) : null}
+        <th scope="col" className={withLastMonth ? COLUMN : undefined}>
+          <span className={withLastMonth ? undefined : 'sr-only'}>{t('budget')}</span>
         </th>
       </tr>
     </thead>
@@ -96,10 +115,12 @@ type AmountFieldRowProps = {
   readonly typed: Typed;
   readonly onType: (account: AccountId, text: string) => void;
   readonly grouped?: boolean;
+  readonly withLastMonth: boolean;
 };
 
-function AmountFieldRow({ row, typed, onType, grouped = false }: AmountFieldRowProps): ReactNode {
+function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: AmountFieldRowProps): ReactNode {
   const t = useTranslations('budget');
+  const locked = useFormLocked();
   const text = typed.get(row.account) ?? '';
   const classes = ROW_CLASSES[grouped ? 'grouped' : 'account'];
   return (
@@ -107,6 +128,7 @@ function AmountFieldRow({ row, typed, onType, grouped = false }: AmountFieldRowP
       <th scope="row" className={classes.label}>
         {row.name}
       </th>
+      {withLastMonth ? <td className={LAST_MONTH_CELL}>{formatAmount(row.lastActual)}</td> : null}
       <td className={AMOUNT_CELL}>
         <input
           type="text"
@@ -118,6 +140,7 @@ function AmountFieldRow({ row, typed, onType, grouped = false }: AmountFieldRowP
           autoComplete="off"
           placeholder={formatAmount(MONEY_ZERO)}
           value={text}
+          disabled={locked}
           onChange={(event) => {
             onType(row.account, event.target.value);
           }}
@@ -132,13 +155,14 @@ type PlanTableProps = {
   readonly accountType: AccountType;
   readonly totalLabel: string;
   readonly total: Money | undefined;
+  readonly withLastMonth: boolean;
   readonly rows: readonly PlanRow[];
   readonly totals: PlannedTotals;
   readonly typed: Typed;
   readonly onType: (account: AccountId, text: string) => void;
 };
 
-function PlanTable({ accountType, totalLabel, total, rows, totals, typed, onType }: PlanTableProps): ReactNode {
+function PlanTable({ accountType, totalLabel, total, withLastMonth, rows, totals, typed, onType }: PlanTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
   return (
@@ -147,21 +171,27 @@ function PlanTable({ accountType, totalLabel, total, rows, totals, typed, onType
         <caption className="mb-2">
           <Band accountType={accountType} id={id} className="px-3 py-2" />
         </caption>
-        <ColumnHeads name={t('account')} />
+        <ColumnHeads name={t('account')} withLastMonth={withLastMonth} />
         <tbody>
           {rows.flatMap((row) =>
             row.kind === 'account'
-              ? [<AmountFieldRow key={row.account} row={row} typed={typed} onType={onType} />]
+              ? [<AmountFieldRow key={row.account} row={row} typed={typed} onType={onType} withLastMonth={withLastMonth} />]
               : [
-                  <AmountRow key={row.group} label={<span className={GROUP_NAME}>{row.name}</span>} amount={totals.groups.get(row.group)} variant={GROUP} />,
+                  <AmountRow
+                    key={row.group}
+                    label={<span className={GROUP_NAME}>{row.name}</span>}
+                    blankBeforeAmount={withLastMonth}
+                    amount={totals.groups.get(row.group)}
+                    variant={GROUP}
+                  />,
                   ...row.accounts.map((account) => (
-                    <AmountFieldRow key={account.account} row={account} typed={typed} onType={onType} grouped />
+                    <AmountFieldRow key={account.account} row={account} typed={typed} onType={onType} withLastMonth={withLastMonth} grouped />
                   )),
                 ],
           )}
         </tbody>
         <tfoot>
-          <AmountRow label={totalLabel} amount={total} variant={TOTAL} />
+          <AmountRow label={totalLabel} blankBeforeAmount={withLastMonth} amount={total} variant={TOTAL} />
         </tfoot>
       </table>
     </div>
@@ -177,15 +207,7 @@ export type BudgetPlanFormProps = {
 export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): ReactNode {
   const t = useTranslations('budget');
   const router = useRouter();
-  const [typed, setTyped] = useState<Typed>(
-    () =>
-      new Map(
-        [...accountsOf(plan.expense), ...accountsOf(plan.revenue)].map(({ account, budget }) => [
-          account,
-          budget === 0 ? '' : String(budget),
-        ]),
-      ),
-  );
+  const [typed, setTyped] = useState<Typed>(() => amountTextsOf(plan, 'budget'));
   const [saved, setSaved] = useState<Typed>(typed);
   const guard = useLeaveGuard();
   const changed = amountsChanged(saved, typed);
@@ -201,9 +223,22 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   const totals = plannedTotals(plan, typed);
   const tooLarge = totals.revenue === undefined || totals.expense === undefined;
   const refusal = tooLarge ? 'tooLarge' : failure;
+  const focusedBeforeSaving = useRef<Element | null>(null);
+
+  useEffect(() => {
+    const focused = focusedBeforeSaving.current;
+    if (!pending && failure !== undefined && document.activeElement === document.body && focused instanceof HTMLElement) {
+      focused.focus();
+    }
+  }, [pending, failure]);
 
   const onType = (account: AccountId, text: string): void => {
     setTyped((current) => new Map(current).set(account, text));
+  };
+
+  const fill = (): void => {
+    setFailure(undefined);
+    setTyped(amountTextsOf(plan, 'lastBudget'));
   };
 
   const submit = (event: SyntheticEvent): void => {
@@ -211,12 +246,14 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
     if (tooLarge) {
       return;
     }
-    const amounts = amountsOf([...accountsOf(plan.expense), ...accountsOf(plan.revenue)], typed);
+    const amounts = amountsOf(planAccounts(plan), typed);
     if (amounts === undefined) {
       setFailure('invalidAmount');
       return;
     }
     setFailure(undefined);
+    focusedBeforeSaving.current = document.activeElement;
+    const leftMeanwhile = guard.watchLeaving();
     startTransition(async () => {
       const outcome = await save({ month, amounts }).then(
         (saved) => saved.outcome,
@@ -224,7 +261,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
       );
       if (outcome === 'saved') {
         setSaved(typed);
-        if (guard.holding()) {
+        if (leftMeanwhile()) {
           guard.settle();
         } else {
           router.push(viewPath);
@@ -245,6 +282,11 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 {t(refusal)}
               </p>
             )}
+            {plan.hasLastMonth ? (
+              <button type="button" disabled={pending} onClick={fill} className={BUTTON}>
+                {t('fill')}
+              </button>
+            ) : null}
             <GuardedLink href={viewPath} className={`inline-flex items-center ${BUTTON}`}>
               {t('cancel')}
             </GuardedLink>
@@ -253,24 +295,28 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
             </button>
           </div>
           <Summary totals={totals} />
-          <PlanTable
-            accountType={EXPENSE}
-            totalLabel={t('totalExpense')}
-            total={totals.expense}
-            rows={plan.expense}
-            totals={totals}
-            typed={typed}
-            onType={onType}
-          />
-          <PlanTable
-            accountType={REVENUE}
-            totalLabel={t('totalRevenue')}
-            total={totals.revenue}
-            rows={plan.revenue}
-            totals={totals}
-            typed={typed}
-            onType={onType}
-          />
+          <FormLock value={pending}>
+            <PlanTable
+              accountType={EXPENSE}
+              totalLabel={t('totalExpense')}
+              total={totals.expense}
+              withLastMonth={plan.hasLastMonth}
+              rows={plan.expense}
+              totals={totals}
+              typed={typed}
+              onType={onType}
+            />
+            <PlanTable
+              accountType={REVENUE}
+              totalLabel={t('totalRevenue')}
+              total={totals.revenue}
+              withLastMonth={plan.hasLastMonth}
+              rows={plan.revenue}
+              totals={totals}
+              typed={typed}
+              onType={onType}
+            />
+          </FormLock>
         </form>
       </HeldUntilHydrated>
     </div>

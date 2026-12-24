@@ -476,6 +476,8 @@ export const ko = {
     actual: '실적',
     difference: '차이',
     percentage: '비율',
+    lastMonth: '지난달 실적',
+    fill: '지난달 예산 가져오기',
     totalRevenue: '수익 합계',
     totalExpense: '비용 합계',
     netIncome: '순이익',

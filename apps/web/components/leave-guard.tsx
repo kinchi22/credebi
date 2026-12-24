@@ -26,7 +26,7 @@ type LeaveGuard = {
   readonly hold: (opener: () => HTMLElement | null, proceed: () => void) => boolean;
   readonly ask: (opener: () => HTMLElement | null, body: string, proceed: () => void) => void;
   readonly settle: () => void;
-  readonly holding: () => boolean;
+  readonly watchLeaving: () => () => boolean;
 };
 
 const NO_GUARD: LeaveGuard = {
@@ -36,7 +36,7 @@ const NO_GUARD: LeaveGuard = {
     proceed();
   },
   settle: () => undefined,
-  holding: () => false,
+  watchLeaving: () => () => false,
 };
 
 const LeaveGuardContext = createContext<LeaveGuard>(NO_GUARD);
@@ -72,6 +72,7 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
   const { show, open, close } = discard;
 
   const inputWhenDiscarded = useRef<string | undefined>(undefined);
+  const leavings = useRef(0);
 
   const holdsUnsavedInput = useCallback((): boolean => {
     if (inputWhenDiscarded.current !== undefined) {
@@ -145,7 +146,12 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const asked = useRef<(proceed: () => void) => void>(() => undefined);
   const markHeld = useHeldTraversals(
-    useCallback(() => [...sources.current].some((source) => source.holdsTraversals === true && source.dirty()), []),
+    useCallback(
+      () =>
+        holdsUnsavedInput() &&
+        [...sources.current].some((source) => source.holdsTraversals === true && source.dirty()),
+      [holdsUnsavedInput],
+    ),
     useCallback((proceed: () => void): void => {
       asked.current(proceed);
     }, []),
@@ -171,6 +177,7 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
     () => ({
       register,
       hold: (opener, proceed) => {
+        leavings.current += 1;
         const kinds = unsavedKinds();
         if (kinds.size === 0) {
           return false;
@@ -186,7 +193,10 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
         show(opener());
       },
       settle,
-      holding: () => proceeding.current !== undefined,
+      watchLeaving: () => {
+        const before = leavings.current;
+        return () => leavings.current !== before;
+      },
     }),
     [register, show, settle, unsavedKinds, bodyFor],
   );
