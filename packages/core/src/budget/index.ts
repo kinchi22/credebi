@@ -1,6 +1,7 @@
 export {
   amountOfText,
   differenceOf,
+  hasBudgets,
   percentageOf,
   planAccounts,
   plannedTotals,

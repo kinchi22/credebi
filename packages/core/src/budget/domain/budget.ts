@@ -96,8 +96,10 @@ const NOT_AN_AMOUNT = domainError('INVALID_AMOUNT', 'A budget is a whole number 
 
 const PAST_THE_LIMIT = domainError('INVALID_AMOUNT', 'The budgets of a month add up past what an amount can hold.');
 
+export const hasBudgets = (accountType: Account['accountType']): boolean => BUDGETED_TYPES.includes(accountType);
+
 const isBudgetable = (account: Account, month: DayRange): boolean =>
-  BUDGETED_TYPES.includes(account.accountType) && isActiveWithin(account, month);
+  hasBudgets(account.accountType) && isActiveWithin(account, month);
 
 function budgetableTypes(chart: Chart, month: DayRange): ReadonlyMap<AccountId, Account['accountType']> {
   return new Map(
