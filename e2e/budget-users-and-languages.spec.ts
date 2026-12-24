@@ -76,7 +76,7 @@ for (const language of ['ko', 'ja'] as const) {
     const address = await addressOfAPlan(browser);
     const name = NAMES[language];
 
-    await sidebar(page).getByRole('link', { name, exact: true }).click();
+    await sidebar(page, language).getByRole('link', { name, exact: true }).click();
 
     await expect(page).toHaveURL((url) => url.pathname === BUDGET_PATH);
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
