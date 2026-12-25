@@ -627,7 +627,8 @@ of a render, a Server Action or a route handler, from the hook, and the one
 `/entries/search`, in `routePath`. The hook's line for a request that fails
 before its page renders, such as a form with no boundary, carries the page's
 file path instead, such as `/(app)/sign-in/page`. No line carries the real path
-or query string. A failed read of the entry form, of the Entries list, of Entry search's form or results for a query, of the Settings, accounts
+or query string. A failed read of the entry form, of the Entries list, of Entry
+search's form or results for a query, of the Settings, accounts
 and titles of Entry search with no query or of a report asked for with a query
 ("How a page loads" in `docs/ARCHITECTURE.md`), a first visit included, does
 not reach the hook. The search on Entry search with no query is a Server
@@ -693,8 +694,8 @@ Each message is one embed in the shape the CI notifier uses, with the count and
 window, the number suppressed, the log event name, the route template or page
 file path of a failed request (never a real path or query string), the error's
 class name and code, a note that logs are kept for one hour, the short commit
-SHA and the deployment link. It never carries an error message, a URL, a path, an id or any
-User data, and mentions are disabled.
+SHA and the deployment link. It never carries an error message, a URL, a real
+path, an id or any User data, and mentions are disabled.
 
 Only Production sends. Set `DISCORD_ALERTS_WEBHOOK_URL`, for Alerts, and
 `DISCORD_EVENTS_WEBHOOK_URL`, for warnings, in Vercel's Production environment,
