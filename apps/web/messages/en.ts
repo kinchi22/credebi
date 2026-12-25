@@ -419,6 +419,10 @@ export const en = {
   entrySearchPage: {
     heading: 'Entry search',
   },
+  periodStep: {
+    previous: 'Previous period',
+    next: 'Next period',
+  },
   dayRange: {
     from: 'From',
     to: 'To',

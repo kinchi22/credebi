@@ -53,10 +53,10 @@ const monthAt = (index: number): string =>
 
 export const monthAfter = (month: string, count: number): string => monthAt(indexOf(month) + count);
 
-const countOf = (range: MonthRange): number => indexOf(range.to) - indexOf(range.from) + 1;
+export const monthCountOf = (range: MonthRange): number => indexOf(range.to) - indexOf(range.from) + 1;
 
 export function daysOfRange(range: MonthRange): DayRange {
-  return monthsRange(yearOf(range.from), monthOf(range.from) - 1, countOf(range));
+  return monthsRange(yearOf(range.from), monthOf(range.from) - 1, monthCountOf(range));
 }
 
 export function monthRangeOf(range: DayRange): MonthRange {
@@ -64,7 +64,7 @@ export function monthRangeOf(range: DayRange): MonthRange {
 }
 
 export function monthsOf(range: MonthRange): readonly string[] {
-  return Array.from({ length: countOf(range) }, (_, offset) => monthAfter(range.from, offset));
+  return Array.from({ length: monthCountOf(range) }, (_, offset) => monthAfter(range.from, offset));
 }
 
 export function defaultTrendRange(today: string): MonthRange {
@@ -83,7 +83,7 @@ export function makeMonthRange({ from, to }: MonthRange): Result<MonthRange, Dom
   if (from > to) {
     return refused(`A range of months cannot end (${to}) before it starts (${from}).`);
   }
-  if (countOf({ from, to }) > MOST_TREND_MONTHS) {
+  if (monthCountOf({ from, to }) > MOST_TREND_MONTHS) {
     return refused(`A range of months can cover at most ${String(MOST_TREND_MONTHS)} months.`);
   }
   return ok({ from, to });

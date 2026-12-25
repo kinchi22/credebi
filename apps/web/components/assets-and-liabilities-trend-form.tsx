@@ -3,7 +3,7 @@
 import Form from 'next/form';
 import { useTranslations } from 'next-intl';
 import { ASSETS_AND_LIABILITIES_TREND_FIELDS } from '@repo/contracts';
-import { PANEL, PANEL_TITLE } from '@repo/ui';
+import { PANEL } from '@repo/ui';
 import { useId, type ReactNode } from 'react';
 import { type TrendRange } from '../server/assets-and-liabilities-trend';
 import { ASSETS_AND_LIABILITIES_TREND_PATH } from '../server/return-path';
@@ -27,11 +27,8 @@ export function AssetsAndLiabilitiesTrendForm({ range }: AssetsAndLiabilitiesTre
       prefetch={false}
       className={`flex flex-wrap items-end gap-3 ${PANEL}`}
     >
-      <h2 id={`${id}-title`} className={`w-full ${PANEL_TITLE}`}>
-        {t('range')}
-      </h2>
-
       <RangeFields
+        heading={{ id: `${id}-title`, text: t('range') }}
         granularity="month"
         names={ASSETS_AND_LIABILITIES_TREND_FIELDS}
         from={range.from}

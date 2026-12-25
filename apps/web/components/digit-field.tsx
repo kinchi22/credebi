@@ -25,6 +25,7 @@ export type DigitFieldProps = {
   readonly name: string;
   readonly value: string;
   readonly onValue?: ((value: string) => void) | undefined;
+  readonly onUnusable?: ((unusable: boolean) => void) | undefined;
   readonly required?: boolean | undefined;
   readonly autoComplete?: string | undefined;
   readonly withPicker?: boolean | undefined;
@@ -63,6 +64,7 @@ export function DigitField({
   name,
   value,
   onValue,
+  onUnusable,
   required,
   autoComplete,
   withPicker = true,
@@ -110,6 +112,7 @@ export function DigitField({
   const settle = (edit: Typed): void => {
     setTyped(edit);
     const iso = unit.isoOf(edit.digits);
+    onUnusable?.(iso === undefined && (required === true || edit.digits !== ''));
     if (iso !== undefined) {
       setKept(iso);
       if (iso !== kept) onValue?.(iso);

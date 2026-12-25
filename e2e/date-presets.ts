@@ -35,6 +35,18 @@ export const yearChoices = (dialog: Locator): Locator => dialog.getByRole('butto
 
 export const pressedChoices = (dialog: Locator): Locator => dialog.getByRole('button', { pressed: true });
 
+type Styled = { readonly outlineStyle: string; readonly outlineWidth: string; readonly boxShadow: string };
+
+export async function expectFocusRing(control: Locator): Promise<void> {
+  await expect(control).toBeFocused();
+  const shown = await control.evaluate((element: object) => {
+    const { getComputedStyle } = globalThis as unknown as { readonly getComputedStyle: (element: object) => Styled };
+    const style = getComputedStyle(element);
+    return (style.outlineStyle !== 'none' && style.outlineWidth !== '0px') || style.boxShadow !== 'none';
+  });
+  expect(shown, 'a focused control shows a ring').toBe(true);
+}
+
 export async function openPicker(page: Page): Promise<Locator> {
   await trigger(page).click();
   await expect(picker(page)).toBeVisible();
@@ -128,7 +140,7 @@ export function screenAfter(screen: Screen): Screen {
   return next;
 }
 
-export const inUnit = (screen: Screen, from: string, to: string): readonly [string, string] =>
+export const inUnit = (screen: Pick<Screen, 'unit'>, from: string, to: string): readonly [string, string] =>
   screen.unit === 'month' ? [from.slice(0, 7), to.slice(0, 7)] : [from, to];
 
 export const expectRange = (page: Page, screen: Screen, from: string, to: string): Promise<void> =>

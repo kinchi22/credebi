@@ -12,6 +12,7 @@ export type MonthInputProps = {
   readonly name: string;
   readonly month: string;
   readonly onMonth: (month: string) => void;
+  readonly onUnusable?: (unusable: boolean) => void;
   readonly today: string | undefined;
   readonly className: string;
   readonly rootClassName?: string | undefined;
@@ -27,7 +28,7 @@ const MONTH_UNIT: DigitUnit = {
   digitsOf: digitsOfIsoMonth,
 };
 
-export function MonthInput({ id, name, month, onMonth, today, className, rootClassName }: MonthInputProps): ReactNode {
+export function MonthInput({ id, name, month, onMonth, onUnusable, today, className, rootClassName }: MonthInputProps): ReactNode {
   const t = useTranslations('monthInput');
   const thisMonth = today === undefined ? undefined : monthAfter(today, 0);
 
@@ -38,6 +39,7 @@ export function MonthInput({ id, name, month, onMonth, today, className, rootCla
       name={name}
       value={month}
       onValue={onMonth}
+      onUnusable={onUnusable}
       required
       className={className}
       rootClassName={rootClassName}

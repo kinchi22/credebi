@@ -436,6 +436,10 @@ export const ko = {
   entrySearchPage: {
     heading: '거래 검색',
   },
+  periodStep: {
+    previous: '이전 기간',
+    next: '다음 기간',
+  },
   dayRange: {
     from: '시작일',
     to: '종료일',

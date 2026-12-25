@@ -224,7 +224,7 @@ export function presetChoiceOf(param: string | null | undefined): PresetChoice |
   return kind === 'month' && month !== undefined ? { kind, year, month } : undefined;
 }
 
-function sameRange(first: DayRange, second: DayRange): boolean {
+export function sameRange(first: DayRange, second: DayRange): boolean {
   return first.from === second.from && first.to === second.to;
 }
 
