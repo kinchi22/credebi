@@ -208,14 +208,15 @@ what. Each failure is one JSON line on stderr with an `event` --
 `health.probe_unreachable`, `entries.search_failed`, `entries.save_failed`,
 `entries.stored_entry_invalid` -- and, for a driver error, its `code`: a
 SQLSTATE such as `42P01` (table missing), or a system code such as
-`ECONNREFUSED`. A request that failed on the server adds `request.failed`, with
-its `routePath` and the `digest` a 500 page shows. The line of the entry form,
-of the Entries list, of Entry search's form or results for a query, of the
-Settings, accounts and titles of Entry search with no query or of a report asked
-for with a query has no `digest`, whether or not anything read before stays on
-screen: a failed first visit logs the same way. The line of the search that
-Entry search with no query makes, through a Server Action, has a `digest`.
-ADR-0018.
+`ECONNREFUSED`. A request that failed on the server can add `request.failed`,
+with its `routePath` and the `digest` a 500 page shows; a failure that a Server
+Action catches and answers, such as a failed load of more Entries, adds none.
+The `request.failed` line of the entry form, of the Entries list, of Entry
+search's form or results for a query, of the Settings, accounts and titles of
+Entry search with no query or of a report asked for with a query has no
+`digest`, whether or not anything read before stays on screen: a failed first
+visit logs the same way. The line of the search that Entry search with no query
+makes, through a Server Action, has a `digest`. ADR-0018.
 
 ## Releasing
 
@@ -630,7 +631,10 @@ the hook, and its line has a `digest`. A report visited with no query reads
 through a Server Action too: what that action throws reaches the hook, but a
 failure it answers as unavailable, such as the database not answering the read
 of the report's figures, writes no `request.failed`, so the adapter's line is
-the only one. A section read through `readSection` logs the same
+the only one. When the database does not answer a load of more Entries or of
+more search results, or a reread of the Entries list or of search results,
+their Server Action answers the failure the same way, so these too leave the
+adapter's line only. A section read through `readSection` logs the same
 `request.failed` itself, with the method, route type and render source worked
 out from the request's headers. Two things are missing: the `digest`, and the
 error Next prints itself, so no stack appears for the failure these sections
