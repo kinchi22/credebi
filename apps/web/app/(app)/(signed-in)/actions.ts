@@ -17,11 +17,13 @@ export async function signOut(): Promise<void> {
 export async function keepCollapsed(id: unknown, collapsed: unknown): Promise<void> {
   const context = await createContext();
   const caller = createCaller(context);
-  await keepCollapsedGroup(
+  const kept = await keepCollapsedGroup(
     (input) => caller.accounts.collapseGroup(input),
     context.container.logger,
     id,
     collapsed,
   );
-  refresh();
+  if (kept) {
+    refresh();
+  }
 }

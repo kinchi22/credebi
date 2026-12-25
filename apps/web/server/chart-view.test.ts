@@ -38,32 +38,32 @@ const refusing =
     Promise.reject(toTrpcError(domainError(code, 'Refused.')));
 
 describe('keepChartView', () => {
-  it('keeps the shown series for the chart, logging nothing', async () => {
+  it('keeps the shown series for the chart and answers that it kept them, logging nothing', async () => {
     const { logger, logged } = recording();
     const { change, kept } = keeping();
 
-    await keepChartView(change, logger, TREND, ['net-worth', 'total-assets']);
+    await expect(keepChartView(change, logger, TREND, ['net-worth', 'total-assets'])).resolves.toBe(true);
 
     expect(kept).toEqual([{ chartId: TREND, shownSeriesIds: ['net-worth', 'total-assets'] }]);
     expect(logged).toEqual([]);
   });
 
-  it('logs a series list that is not one, and keeps nothing', async () => {
+  it('logs a series list that is not one, and answers that nothing was kept', async () => {
     const { logger, logged } = recording();
     const { change, kept } = keeping();
 
-    await keepChartView(change, logger, TREND, 'net-worth');
+    await expect(keepChartView(change, logger, TREND, 'net-worth')).resolves.toBe(false);
 
     expect(kept).toEqual([]);
     expect(logged).toEqual([{ event: 'charts.change_refused', chartId: TREND, code: 'INVALID_INPUT' }]);
   });
 
-  it.each(['INVALID_INPUT', 'UNAUTHENTICATED', 'DEPENDENCY_UNAVAILABLE'] as const)(
-    'logs a change refused as %s rather than throwing',
+  it.each(['INVALID_INPUT', 'NOT_FOUND', 'UNAUTHENTICATED', 'DEPENDENCY_UNAVAILABLE'] as const)(
+    'logs a change refused as %s and answers that nothing was kept, rather than throwing',
     async (code) => {
       const { logger, logged } = recording();
 
-      await keepChartView(refusing(code), logger, TREND, ['net-worth']);
+      await expect(keepChartView(refusing(code), logger, TREND, ['net-worth'])).resolves.toBe(false);
 
       expect(logged).toEqual([{ event: 'charts.change_refused', chartId: TREND, code }]);
     },

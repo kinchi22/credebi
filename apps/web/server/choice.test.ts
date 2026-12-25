@@ -35,19 +35,19 @@ function choosing(keep: KeptChoice<Hidden>['keep'] = () => Promise.resolve()) {
 }
 
 describe('keepChoice', () => {
-  it('keeps the choice as its schema reads it, logging nothing', async () => {
+  it('keeps the choice as its schema reads it and answers that it kept it, logging nothing', async () => {
     const { choice, kept, logged } = choosing();
 
-    await keepChoice(choice, { shown: false });
+    await expect(keepChoice(choice, { shown: false })).resolves.toBe(true);
 
     expect(kept).toEqual([{ hidden: true }]);
     expect(logged).toEqual([]);
   });
 
-  it('logs a choice its schema refuses as invalid, with the refusal fields and message, and keeps nothing', async () => {
+  it('logs a choice its schema refuses as invalid, with the refusal fields and message, and answers that nothing was kept', async () => {
     const { choice, kept, logged } = choosing();
 
-    await keepChoice(choice, { shown: 'no' });
+    await expect(keepChoice(choice, { shown: 'no' })).resolves.toBe(false);
 
     expect(kept).toEqual([]);
     expect(logged).toEqual([
@@ -56,11 +56,11 @@ describe('keepChoice', () => {
   });
 
   it.each(['NOT_FOUND', 'UNAUTHENTICATED', 'DEPENDENCY_UNAVAILABLE'] as const)(
-    'logs a choice refused as %s with the refusal fields rather than throwing',
+    'logs a choice refused as %s with the refusal fields and answers that nothing was kept, rather than throwing',
     async (code) => {
       const { choice, kept, logged } = choosing(() => Promise.reject(toTrpcError(domainError(code, 'Refused.'))));
 
-      await keepChoice(choice, { shown: true });
+      await expect(keepChoice(choice, { shown: true })).resolves.toBe(false);
 
       expect(kept).toEqual([]);
       expect(logged).toEqual([

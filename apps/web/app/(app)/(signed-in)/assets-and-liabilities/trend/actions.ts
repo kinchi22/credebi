@@ -33,11 +33,13 @@ export async function showDefaultTrendRange(range: unknown): Promise<DefaultTren
 export async function keepShownTrendLines(shownSeriesIds: unknown): Promise<void> {
   const context = await createContext();
   const caller = createCaller(context);
-  await keepChartView(
+  const kept = await keepChartView(
     (input) => caller.charts.changeView(input),
     context.container.logger,
     ASSETS_AND_LIABILITIES_TREND_CHART,
     shownSeriesIds,
   );
-  refresh();
+  if (kept) {
+    refresh();
+  }
 }

@@ -299,12 +299,16 @@ cannot see.
 `useFormStatus` and `useActionState` cover pending state and form errors, so a
 client component that needs them needs nothing installed.
 
-An action that keeps a report's display choice, `keepCollapsed` or
-`keepShownTrendLines`, calls `refresh` from `next/cache` after keeping it. On
-back and forward the router restores a page from its own cache, so without the
-refresh a report left and returned to shows its groups and trend lines as first
-rendered, not as last chosen. A User who leaves and returns before the save has
-finished still sees the earlier state until a reload.
+The actions that keep a Collapsed group, `keepCollapsed` for the Income
+statement, Assets and liabilities and the Budget page, or a Chart view,
+`keepShownTrendLines` for the Assets and liabilities trend, call `refresh`
+from `next/cache` when the choice was kept. On back and forward the router
+restores a page from its own cache, so without the refresh a visit with a query
+shows its groups or trend lines as first rendered, not as last chosen; a visit
+with no query asks again. When nothing was kept there is no newer choice to
+read, and a refresh could replace the page as the User left it with a missed
+section or a redirect to sign-in. A User who leaves and returns before the save
+has finished still sees the earlier state until a reload.
 
 A read is not a write. Entry search and the three reports -- the Income
 statement, Assets and liabilities and its trend -- each have a `GET` form, so

@@ -9,8 +9,8 @@ export async function keepChartView(
   logger: Logger,
   chartId: ChartId,
   shownSeriesIds: unknown,
-): Promise<void> {
-  await keepChoice(
+): Promise<boolean> {
+  return keepChoice(
     {
       schema: changeChartViewInputSchema,
       keep: change,
