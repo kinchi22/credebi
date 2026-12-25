@@ -104,6 +104,30 @@ describe('draftTotals', () => {
     });
   });
 
+  it('counts a valid expression at its calculated amount', () => {
+    expectTotals([line('debit', '500+200'), line('debit', '1000/3'), line('credit', ' 100 * 3 ')], {
+      debit: 1033,
+      credit: 300,
+      difference: 733,
+    });
+  });
+
+  it.each(['1200+', '2(3+4)', '100-500', '1200/0', '1 200+1'])(
+    'counts nothing for %s, an incomplete or invalid expression',
+    (amount) => {
+      expectTotals([line('debit', amount), line('credit', '500')], {
+        debit: 0,
+        credit: 500,
+        difference: -500,
+      });
+    },
+  );
+
+  it('is an error when one expression comes to more than an amount can hold', () => {
+    expectOverflow([line('debit', `${LARGEST}+1`), line('credit', '1')], 'A line has more');
+    expectOverflow([line('debit', '1'), line('credit', `${LARGEST}*2`)], 'A line has more');
+  });
+
   it('is an error, not an approximation, when one amount is past what an amount can hold', () => {
     expectOverflow([line('debit', '9007199254740992'), line('credit', '1')], 'A line has more');
     expectOverflow([line('debit', '1'), line('credit', '9007199254740992')], 'A line has more');
@@ -221,6 +245,29 @@ describe('differenceFill', () => {
       'card',
       1500,
     );
+  });
+
+  it('fills from the calculated amounts of the other lines', () => {
+    expectFill(
+      [named('food', 'debit', '500+200'), named('transport', 'debit', '100*3'), named('cash', 'credit', '')],
+      'cash',
+      1000,
+    );
+  });
+
+  it.each(['500+500', '1500-', '500-500'])(
+    'never fills a line holding the expression %s',
+    (amount) => {
+      expectFill(
+        [named('food', 'debit', '1500'), named('cash', 'credit', amount), named('card', 'credit', '')],
+        'card',
+        amount === '500+500' ? 500 : 1500,
+      );
+    },
+  );
+
+  it('offers no fill while an expression comes to more than an amount can hold', () => {
+    expectNoFill([named('food', 'debit', `${LARGEST}+1`), named('cash', 'credit', '')]);
   });
 
   it('fills the largest amount there is', () => {
