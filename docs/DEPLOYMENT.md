@@ -621,10 +621,13 @@ every tRPC procedure (over HTTP, or from a Server Action or page),
 `NOT_FOUND`, signed out) logs nothing; a token that is not live, a refused
 sign-in and an `invalid_grant` are the `warn` lines above. A failed render,
 Server Action or route handler also reaches the request-error hook, unless the
-app answers the failure itself, as described below. The hook logs
-`request.failed` with the route template, such as `/entries/[id]`, and never
-the real path or query string. A failed read of the entry form, of the Entries
-list, of Entry search's form or results for a query, of the Settings, accounts
+app answers the failure itself, as described below. The `request.failed` line
+of a render, a Server Action or a route handler, from the hook, and the one
+`readSection` writes (below) carry the route template, such as
+`/entries/search`, in `routePath`. The hook's line for a request that fails
+before its page renders, such as a form with no boundary, carries the page's
+file path instead, such as `/(app)/sign-in/page`. No line carries the real path
+or query string. A failed read of the entry form, of the Entries list, of Entry search's form or results for a query, of the Settings, accounts
 and titles of Entry search with no query or of a report asked for with a query
 ("How a page loads" in `docs/ARCHITECTURE.md`), a first visit included, does
 not reach the hook. The search on Entry search with no query is a Server
@@ -687,10 +690,10 @@ Sending runs after the response, through Next's `after()`: one attempt, a
 towards an event.
 
 Each message is one embed in the shape the CI notifier uses, with the count and
-window, the number suppressed, the log event name, the route template of a
-failed request (never a real path or query string), the error's class name and
-code, a note that logs are kept for one hour, the short commit SHA and the
-deployment link. It never carries an error message, a URL, a path, an id or any
+window, the number suppressed, the log event name, the route template or page
+file path of a failed request (never a real path or query string), the error's
+class name and code, a note that logs are kept for one hour, the short commit
+SHA and the deployment link. It never carries an error message, a URL, a path, an id or any
 User data, and mentions are disabled.
 
 Only Production sends. Set `DISCORD_ALERTS_WEBHOOK_URL`, for Alerts, and
@@ -721,8 +724,8 @@ own delivery code, and prints the severity of each.
 - **Messages in `#test` but not `#alerts`.** The test webhook works and the
   alerts secret does not. Compare the two webhooks' channels.
 - **A request-failure Alert whose route is not named.** The message carries the
-  route template only when the failure came through a request; an adapter
-  failure names its log event instead.
+  route only when the failure came through a request; an adapter failure names
+  its log event instead.
 - **No `warning` in `#events` during a burst of refusals.** Fewer than twenty in
   ten minutes stay in the log alone. Otherwise check that Production has
   `DISCORD_EVENTS_WEBHOOK_URL` and was redeployed since, and that the value is
@@ -768,8 +771,8 @@ own delivery code, and prints the severity of each.
   requests. A burst of malformed requests from outside (a form with no boundary
   sent to `/sign-in`, an unterminated body, a malformed header) can raise it
   with nothing broken. Read the message: a form with no boundary shows the log
-  event `request.failed`, the error `TypeError` and a page route template such
-  as `/(app)/sign-in/page`, the same every time. A real failure more often names
+  event `request.failed`, the error `TypeError` and a page's file path such as
+  `/(app)/sign-in/page`, the same every time. A real failure more often names
   an adapter or an entry-point event, or an error class and route that vary,
   and the full line in Vercel's logs says which. The event is then suppressed for an hour in that
   instance, so a real failure in that hour sends nothing there. Search the logs for the log event and the

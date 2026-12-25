@@ -5,7 +5,6 @@ import { answerIncomeStatement } from '../server/income-statement';
 import { shownOrThrow } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
-import { INCOME_STATEMENT_PAGE } from '../server/section-read';
 import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
 import { IncomeStatementOutcome } from './income-statement-tables';
@@ -19,7 +18,7 @@ export type IncomeStatementSectionProps = {
 
 export async function IncomeStatementSection({ query, keep }: IncomeStatementSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(INCOME_STATEMENT_PATH, query);
-  const read = await readSection(INCOME_STATEMENT_PAGE, async () => {
+  const read = await readSection(INCOME_STATEMENT_PATH, async () => {
     const answer = await withSectionFault('income-statement.report', () =>
       answerIncomeStatement((period) => readOfRequest(path, (caller) => caller.entries.incomeStatement(period)), query),
     );

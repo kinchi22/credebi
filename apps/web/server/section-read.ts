@@ -2,20 +2,6 @@ import { type Logger } from '@repo/core';
 import { unstable_rethrow } from 'next/navigation';
 import { createOnRequestError, type FailedRequest } from './request-error';
 
-export const ENTRIES_PAGE = '/(app)/(signed-in)/entries/page';
-
-export const ENTRY_SEARCH_PAGE = '/(app)/(signed-in)/entries/search/page';
-
-export const INCOME_STATEMENT_PAGE = '/(app)/(signed-in)/income-statement/page';
-
-export const BUDGET_PAGE = '/(app)/(signed-in)/budget/page';
-
-export const BUDGET_PLAN_PAGE = '/(app)/(signed-in)/budget/plan/page';
-
-export const ASSETS_AND_LIABILITIES_PAGE = '/(app)/(signed-in)/assets-and-liabilities/page';
-
-export const ASSETS_AND_LIABILITIES_TREND_PAGE = '/(app)/(signed-in)/assets-and-liabilities/trend/page';
-
 export type SectionRead<Data> = { readonly outcome: 'read'; readonly data: Data } | { readonly outcome: 'missed' };
 
 export type ReadSection = <Data>(routePath: string, read: () => Promise<Data>) => Promise<SectionRead<Data>>;
