@@ -210,7 +210,8 @@ what. Each failure is one JSON line on stderr with an `event` --
 SQLSTATE such as `42P01` (table missing), or a system code such as
 `ECONNREFUSED`. A request that failed on the server can add `request.failed`,
 with its `routePath` and the `digest` a 500 page shows; a failure that a Server
-Action catches and answers, such as a failed load of more Entries, adds none.
+Action catches and answers, such as a failed load of more Entries, adds none, and
+[Application-side events](#application-side-events) says which lines report it.
 The `request.failed` line of the entry form, of the Entries list, of Entry
 search's form or results for a query, of the Settings, accounts and titles of
 Entry search with no query or of a report asked for with a query has no
@@ -619,7 +620,8 @@ every tRPC procedure (over HTTP, or from a Server Action or page),
 `oauth.token_failed` for the token endpoint. An expected refusal (validation,
 `NOT_FOUND`, signed out) logs nothing; a token that is not live, a refused
 sign-in and an `invalid_grant` are the `warn` lines above. A failed render,
-Server Action or route handler also reaches the request-error hook, which logs
+Server Action or route handler also reaches the request-error hook, unless the
+app answers the failure itself, as described below. The hook logs
 `request.failed` with the route template, such as `/entries/[id]`, and never
 the real path or query string. A failed read of the entry form, of the Entries
 list, of Entry search's form or results for a query, of the Settings, accounts
@@ -631,14 +633,33 @@ the hook, and its line has a `digest`. A report visited with no query reads
 through a Server Action too: what that action throws reaches the hook, but a
 failure it answers as unavailable, such as the database not answering the read
 of the report's figures, writes no `request.failed`, so the adapter's line is
-the only one. When the database does not answer a load of more Entries or of
-more search results, or a reread of the Entries list or of search results,
-their Server Action answers the failure the same way, so these too leave the
-adapter's line only. A section read through `readSection` logs the same
+the only one. A section read through `readSection` logs the same
 `request.failed` itself, with the method, route type and render source worked
 out from the request's headers. Two things are missing: the `digest`, and the
 error Next prints itself, so no stack appears for the failure these sections
 catch.
+
+Some other Server Actions answer a failure themselves too, and what they answer
+does not reach the hook. They are of two kinds:
+
+- **Answers whatever is thrown.** A failure an adapter logged, such as the
+  database not answering, has the adapter's line alone, and an unexpected
+  exception has `trpc.procedure_failed` or `context.failed` alone. These are
+  `Show more` and reading again what is already shown, on the Entries list and
+  on Entry search, `Delete everything`, which deletes the User, and `Revoke`,
+  which revokes a Connection.
+- **Answers a domain error**, the database not answering included, and throws
+  anything else on. A failure an adapter logged has the adapter's line alone,
+  but an unexpected exception has `trpc.procedure_failed` or `context.failed`
+  and then `request.failed` marked `alreadyLogged`. Such are saving, editing or
+  deleting an Entry or an Entry template, moving an Entry template, changing
+  Settings or the Chart of accounts, saving a Budget and sending a Message to
+  the owner. Keeping an Account group collapsed and keeping a Chart view are of
+  this kind too, and a domain error they answer also writes
+  `accounts.collapse_refused` or `charts.change_refused`.
+
+An action that throws the failure on, such as signing out, is of neither kind:
+its failure reaches the hook.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the
