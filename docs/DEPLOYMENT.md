@@ -630,7 +630,10 @@ the hook, and its line has a `digest`. A report visited with no query reads
 through a Server Action too: what that action throws reaches the hook, but a
 failure it answers as unavailable, such as the database not answering the read
 of the report's figures, writes no `request.failed`, so the adapter's line is
-the only one. A section read through `readSection` logs the same
+the only one. A failed load of more Entries or of more search results, and a
+failed reread of the Entries list or of search results, are answered by their
+Server Action the same way, so they too leave the adapter's line only. A
+section read through `readSection` logs the same
 `request.failed` itself, with the method, route type and render source worked
 out from the request's headers. Two things are missing: the `digest`, and the
 error Next prints itself, so no stack appears for the failure these sections
