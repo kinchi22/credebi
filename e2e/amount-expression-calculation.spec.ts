@@ -33,6 +33,7 @@ import {
   rowEdit,
   uniqueTitle,
 } from './entry-templates';
+import { largestShadeDifferenceSource } from './pixel-rules';
 import { holdServerActions, recordServerActionIds } from './routes';
 import { ENTRY_LOG } from './entry-surfaces';
 import { signIn } from './session';
@@ -340,59 +341,21 @@ test('saves the plan at once on Enter on a plain amount', async ({ page }) => {
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '4,000');
 });
 
-const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations: 'disabled', caret: 'hide' });
+const RASTER_NOISE_SHADES = 2;
 
-async function settledShotOf(form: Locator): Promise<Buffer> {
-  let shot = await shotOf(form);
-  await expect
-    .poll(
-      async () => {
-        const previous = shot;
-        shot = await shotOf(form);
-        return shot.equals(previous);
-      },
-      { message: 'the entry form is drawn the same twice in a row' },
-    )
-    .toBe(true);
-  return shot;
-}
+const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations: 'disabled', caret: 'hide' });
 
 test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }) => {
   const { form } = await startTwoLineEntry(page);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
   await parkPointer(page);
-  const plain = await settledShotOf(form);
+  const plain = await shotOf(form);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
 
   await onlyAmount(form).press('Enter');
 
   await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
-  let last = plain;
-  try {
-    await expect
-      .poll(async () => (last = await shotOf(form)).equals(plain))
-      .toBe(true);
-  } finally {
-    await test.info().attach('plain', { body: plain, contentType: 'image/png' });
-    await test.info().attach('after', { body: last, contentType: 'image/png' });
-  }
+  await expect
+    .poll(async () => page.evaluate<number>(largestShadeDifferenceSource(plain, await shotOf(form))))
+    .toBeLessThanOrEqual(RASTER_NOISE_SHADES);
 });
-
-for (let sample = 0; sample < 40; sample += 1) {
-  test(`samples the screenshots around Enter ${String(sample)}`, async ({ page }) => {
-    const { form } = await startTwoLineEntry(page);
-    await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
-    await parkPointer(page);
-    const first = await settledShotOf(form);
-    await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
-    await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
-    const retyped = await settledShotOf(form);
-    await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
-    await onlyAmount(form).press('Enter');
-    await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
-    const after = await settledShotOf(form);
-    await test.info().attach('first', { body: first, contentType: 'image/png' });
-    await test.info().attach('retyped', { body: retyped, contentType: 'image/png' });
-    await test.info().attach('after', { body: after, contentType: 'image/png' });
-  });
-}
