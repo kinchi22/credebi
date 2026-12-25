@@ -359,26 +359,3 @@ test('shows nothing new in the entry form after Enter calculates an expression',
     .poll(async () => page.evaluate<number>(largestShadeDifferenceSource(plain, await shotOf(form))))
     .toBeLessThanOrEqual(RASTER_NOISE_SHADES);
 });
-
-for (let sample = 0; sample < 40; sample += 1) {
-  const added = [
-    '',
-    'input:focus { background-color: rgb(250, 250, 250) !important }',
-    'h2::after { content: "." }',
-    'input:focus { border-bottom-color: rgb(150, 150, 150) !important }',
-  ][sample % 8] ?? '';
-  test(`samples the comparison ${String(sample)} ${added}`, async ({ page }) => {
-    const { form } = await startTwoLineEntry(page);
-    await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
-    await parkPointer(page);
-    const plain = await shotOf(form);
-    await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
-    await onlyAmount(form).press('Enter');
-    await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
-    if (added !== '') await page.addStyleTag({ content: added });
-    const largest = await page.evaluate<number>(largestShadeDifferenceSource(plain, await shotOf(form)));
-    console.log(`SAMPLE ${String(sample)} largest=${String(largest)} added=${added}`);
-    if (added === '') expect(largest).toBeLessThanOrEqual(RASTER_NOISE_SHADES);
-    else expect(largest).toBeGreaterThan(RASTER_NOISE_SHADES);
-  });
-}
