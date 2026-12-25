@@ -49,23 +49,25 @@ async function goForwardTo(page: Page, path: string): Promise<void> {
   await expect(page).toHaveURL(path);
 }
 
+type Within = { readonly timeout?: number };
+
 async function goBackAllowingOneLateRefresh(
   page: Page,
   { from, to }: { readonly from: string; readonly to: string },
-  shown: () => Promise<void>,
+  shown: (within: Within) => Promise<void>,
 ): Promise<void> {
   await goBackTo(page, to);
   try {
-    await shown();
+    await shown({ timeout: 2000 });
   } catch {
     await goForwardTo(page, from);
     await goBackTo(page, to);
-    await shown();
+    await shown({});
   }
 }
 
-const expectCollapsed = (control: Locator): Promise<void> =>
-  expect(control).toHaveAttribute('aria-expanded', 'false', { timeout: 2000 });
+const expectCollapsed = (control: Locator, within: Within): Promise<void> =>
+  expect(control).toHaveAttribute('aria-expanded', 'false', within);
 
 const statementExpenses = (page: Page): Locator => statementTable(page, 'Expenses');
 
@@ -87,7 +89,7 @@ for (const [report, path, table, group] of [
     await awaitingSave(page, () => collapseGroup(table(page), group));
     await followSidebarLink(page, ENTRIES_PATH);
 
-    await goBackAllowingOneLateRefresh(page, { from: ENTRIES_PATH, to: path }, () => expectCollapsed(control));
+    await goBackAllowingOneLateRefresh(page, { from: ENTRIES_PATH, to: path }, (within) => expectCollapsed(control, within));
   });
 }
 
@@ -105,8 +107,8 @@ test('shows a line of the Assets and liabilities trend hidden before leaving by 
   });
   await followSidebarLink(page, ENTRIES_PATH);
 
-  await goBackAllowingOneLateRefresh(page, { from: ENTRIES_PATH, to: trend }, () =>
-    expect(netWorth).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 }),
+  await goBackAllowingOneLateRefresh(page, { from: ENTRIES_PATH, to: trend }, (within) =>
+    expect(netWorth).toHaveAttribute('aria-pressed', 'false', within),
   );
 });
 
@@ -120,9 +122,9 @@ test('shows an Account group collapsed on a second period of the Income statemen
 
   await awaitingSave(page, () => collapseGroup(statementExpenses(page), LIVING_EXPENSES));
 
-  await goBackAllowingOneLateRefresh(page, { from: MAY_STATEMENT, to: JUNE_STATEMENT }, async () => {
+  await goBackAllowingOneLateRefresh(page, { from: MAY_STATEMENT, to: JUNE_STATEMENT }, async (within) => {
     await expectPeriod(page, ...JUNE_PERIOD);
-    await expectCollapsed(control);
+    await expectCollapsed(control, within);
   });
 
   await goForwardTo(page, MAY_STATEMENT);
@@ -141,8 +143,8 @@ test('shows an Account group collapsed on the Budget page as collapsed on the In
 
   await awaitingSave(page, () => collapseGroup(budgetExpenses(page), LIVING_EXPENSES));
 
-  await goBackAllowingOneLateRefresh(page, { from: BUDGET_PATH, to: JUNE_STATEMENT }, async () => {
+  await goBackAllowingOneLateRefresh(page, { from: BUDGET_PATH, to: JUNE_STATEMENT }, async (within) => {
     await expect(statementTable(page, 'Totals')).toBeVisible();
-    await expectCollapsed(control);
+    await expectCollapsed(control, within);
   });
 });
