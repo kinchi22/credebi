@@ -1047,6 +1047,11 @@ list does not cover it. Description and Memo share the group's spare width. Desc
 is the search form's field size, `body-sm` with a plain label, as its
 neighbours are, and offers the same Title suggestions as the entry form.
 
+With a query, the Entry search results are never shown before the search form,
+so its arrival cannot move them: until then both Skeletons stay. The form does
+not wait for them, and where its read fails they show under its Section
+error.
+
 ### Match count
 
 Entry search shows the Match count beside its `Results` heading, on the
@@ -2277,6 +2282,10 @@ The stand-in a section shows until its data arrives. Its blocks
 are `skeleton` (`fog`) with the `control` radius, laid out in the section's
 own frame: the panel, the table header, the row height and the field layout
 it will have, so the content takes its place without the page moving. The
+exception is the search form on Entry search, whose height depends on the
+Account names and the Applied preset, which its Skeleton cannot know: what
+stands below it may move when the form arrives, so with a query the Entry
+search results are not shown before it ("Entry search form"). The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a

@@ -2,7 +2,7 @@ import { type SearchQuery } from '@repo/contracts';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
-import { type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { EntrySearchFormSkeleton } from '../../../../../components/entry-search-form-skeleton';
 import { EntrySearchSkeleton } from '../../../../../components/entry-search-results';
 import {
@@ -11,6 +11,7 @@ import {
   EntrySearchSection,
 } from '../../../../../components/entry-search-section';
 import { LoadingSection } from '../../../../../components/loading-section';
+import { SectionErrorBoundary } from '../../../../../components/section-error-boundary';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
@@ -37,6 +38,12 @@ export default async function EntrySearchPage({
   const heading = <h1 className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
   const controls = { editEntry, deleteEntry, addEntryTemplate };
   const paging = { loadMore: loadSearchPage, reread: rereadSearchPage };
+  const formAndResultsSkeletons = (
+    <>
+      <EntrySearchFormSkeleton />
+      <EntrySearchSkeleton />
+    </>
+  );
 
   if (pathWithQuery(ENTRY_SEARCH_PATH, query) === ENTRY_SEARCH_PATH) {
     if (!(await createCaller(await createContext()).auth.signedIn())) {
@@ -45,15 +52,7 @@ export default async function EntrySearchPage({
     return (
       <>
         {heading}
-        <LoadingSection
-          name={t('entrySearch.title')}
-          skeleton={
-            <>
-              <EntrySearchFormSkeleton />
-              <EntrySearchSkeleton />
-            </>
-          }
-        >
+        <LoadingSection name={t('entrySearch.title')} skeleton={formAndResultsSkeletons}>
           <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} deleteEntries={deleteEntries} />
         </LoadingSection>
       </>
@@ -63,20 +62,18 @@ export default async function EntrySearchPage({
   return (
     <>
       {heading}
-      <LoadingSection
-        key={`form-${JSON.stringify(query)}`}
-        name={t('entrySearch.title')}
-        skeleton={<EntrySearchFormSkeleton />}
-      >
-        <EntrySearchFormSection query={query} />
-      </LoadingSection>
-      <LoadingSection
-        key={JSON.stringify(query)}
-        name={t('entrySearch.results')}
-        skeleton={<EntrySearchSkeleton />}
-      >
-        <EntrySearchSection query={query} controls={controls} paging={paging} deleteEntries={deleteEntries} />
-      </LoadingSection>
+      <Suspense key={JSON.stringify(query)} fallback={formAndResultsSkeletons}>
+        <SectionErrorBoundary name={t('entrySearch.title')}>
+          <EntrySearchFormSection query={query} />
+        </SectionErrorBoundary>
+        <LoadingSection
+          key={JSON.stringify(query)}
+          name={t('entrySearch.results')}
+          skeleton={<EntrySearchSkeleton />}
+        >
+          <EntrySearchSection query={query} controls={controls} paging={paging} deleteEntries={deleteEntries} />
+        </LoadingSection>
+      </Suspense>
     </>
   );
 }

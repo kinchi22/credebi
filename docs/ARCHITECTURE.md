@@ -383,11 +383,14 @@ same way.
   renders from it, normalised by a pure function such as `periodOfQuery`, and
   does not wait for the read it asks for. A form that also needs data, as the
   entry form needs the chart of accounts and titles and the Entry search form
-  needs them for its account choices, sits in a boundary of its own with its
-  own Skeleton.
-- **One boundary per data dependency.** Each section that waits for data is
-  wrapped in `LoadingSection`, which pairs a Suspense boundary, whose fallback is
-  that section's Skeleton, with an error boundary. Boundaries follow data
+  needs them for its account choices, has its own Skeleton and does not wait
+  for what stands below it.
+- **One boundary per data dependency.** Each section that waits for data has a
+  Suspense boundary, whose fallback is that section's Skeleton, and an error
+  boundary, and `LoadingSection` pairs the two. The exception is the search form
+  on Entry search with a query: its error boundary is its own, but its Suspense
+  boundary also holds the results, whose `LoadingSection` sits inside it, and
+  falls back to both Skeletons ("Keyed by query"). Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its month and one, on its own page, for the
@@ -428,8 +431,14 @@ same way.
   the Income statement, the range of the trend, the month of the Budget page --
   so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
-  today. The Entry search form waits on data and
-  is keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
+  today. The Entry search form waits on data: with a
+  query, one Suspense boundary keyed by the query, whose fallback is both
+  Skeletons, holds the form and then the Entry search results in a
+  `LoadingSection` of their own, keyed by the query too. React cannot reveal
+  that boundary before the one around it, so the Entry search results are never
+  shown before the form, and the form does not wait for them. The form's error
+  boundary is around the form alone, so its failure does not hide them. The
+  router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
   a page makes goes through React's `cache`, as `settingsOfRequest`,
