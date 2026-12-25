@@ -10,6 +10,7 @@ import {
 } from './entries';
 import { CATALOGUE, type Language } from './language';
 import { ACCOUNT_TYPE_OF, accountGroupIdsByName, callProcedure, idNamed, withSession } from './seeding';
+import { busySections } from './section-states';
 import { BOOKS_OPEN, signIn } from './session';
 import { viewportOf } from './viewport';
 
@@ -96,6 +97,7 @@ async function fill(dialog: Locator, fields: AccountFields): Promise<void> {
 export async function showSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await expect(accountsSection(page)).toBeVisible();
+  await expect(busySections(page)).toHaveCount(0);
 }
 
 export async function openSettings(page: Page): Promise<void> {
