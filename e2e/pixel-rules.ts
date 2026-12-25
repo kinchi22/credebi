@@ -50,3 +50,16 @@ export const pixelProbeSource = (png: string, query: Query): string => `(async (
   );
   return { rules, hairline };
 })()`;
+
+export const largestShadeDifferenceSource = (one: Buffer, other: Buffer): string => `(async () => {
+  const read = async (png) => {
+    const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const a = await read('${one.toString('base64')}');
+  const b = await read('${other.toString('base64')}');
+  if (a.width !== b.width || a.height !== b.height) return 255;
+  return a.data.reduce((largest, shade, i) => Math.max(largest, Math.abs(shade - b.data[i])), 0);
+})()`;
