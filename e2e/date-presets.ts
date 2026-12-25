@@ -35,6 +35,18 @@ export const yearChoices = (dialog: Locator): Locator => dialog.getByRole('butto
 
 export const pressedChoices = (dialog: Locator): Locator => dialog.getByRole('button', { pressed: true });
 
+type Styled = { readonly outlineStyle: string; readonly outlineWidth: string; readonly boxShadow: string };
+
+export async function expectFocusRing(control: Locator): Promise<void> {
+  await expect(control).toBeFocused();
+  const shown = await control.evaluate((element: object) => {
+    const { getComputedStyle } = globalThis as unknown as { readonly getComputedStyle: (element: object) => Styled };
+    const style = getComputedStyle(element);
+    return (style.outlineStyle !== 'none' && style.outlineWidth !== '0px') || style.boxShadow !== 'none';
+  });
+  expect(shown, 'a focused control shows a ring').toBe(true);
+}
+
 export async function openPicker(page: Page): Promise<Locator> {
   await trigger(page).click();
   await expect(picker(page)).toBeVisible();
