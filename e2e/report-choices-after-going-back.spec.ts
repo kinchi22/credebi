@@ -8,10 +8,10 @@ import { intoCash, postEntries } from './entries';
 import { expectPeriod, showStatement, statementTable } from './income-statement';
 import { groupControl } from './report-tables';
 import {
+  answeredServerAction,
   ASSETS_AND_LIABILITIES_PATH,
   BUDGET_PATH,
   ENTRIES_PATH,
-  finishedServerAction,
   INCOME_STATEMENT_PATH,
   rangePath,
 } from './routes';
@@ -27,9 +27,10 @@ const JUNE_STATEMENT = rangePath(INCOME_STATEMENT_PATH, ...JUNE_PERIOD);
 const MAY_STATEMENT = rangePath(INCOME_STATEMENT_PATH, ...MAY_PERIOD);
 
 async function toggleAndAwaitSave(page: Page, control: Locator): Promise<void> {
-  const saved = finishedServerAction(page);
+  const answered = answeredServerAction(page);
   await control.click();
-  await saved;
+  const response = await answered;
+  await response.finished();
 }
 
 async function followSidebarLink(page: Page, path: string): Promise<void> {

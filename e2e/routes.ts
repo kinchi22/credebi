@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Request, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, type Response, type Route } from '@playwright/test';
 
 export const SIGN_IN_PATH = '/sign-in';
 
@@ -211,5 +211,5 @@ export const TERMS_PATH = '/terms';
 
 export const TERMS_URL = /\/terms$/;
 
-export const finishedServerAction = (page: Page): Promise<Request> =>
-  page.waitForEvent('requestfinished', isServerAction);
+export const answeredServerAction = (page: Page): Promise<Response> =>
+  page.waitForResponse((response) => isServerAction(response.request()));
