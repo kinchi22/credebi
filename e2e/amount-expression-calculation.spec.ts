@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { parkPointer } from './account-row-actions';
 import {
   amountAnnounced,
   AT_THE_LIMIT,
@@ -32,6 +33,7 @@ import {
   rowEdit,
   uniqueTitle,
 } from './entry-templates';
+import { largestShadeDifferenceSource } from './pixel-rules';
 import { holdServerActions, recordServerActionIds } from './routes';
 import { ENTRY_LOG } from './entry-surfaces';
 import { signIn } from './session';
@@ -368,16 +370,21 @@ test('saves the plan at once on Enter on a plain amount', async ({ page }) => {
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '4,000');
 });
 
+const RASTER_NOISE_SHADES = 2;
+
+const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations: 'disabled', caret: 'hide' });
+
 test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }) => {
   const { form } = await startTwoLineEntry(page);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
-  const plain = await form.screenshot({ animations: 'disabled', caret: 'hide' });
+  await parkPointer(page);
+  const plain = await shotOf(form);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
 
   await onlyAmount(form).press('Enter');
 
   await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
   await expect
-    .poll(async () => (await form.screenshot({ animations: 'disabled', caret: 'hide' })).equals(plain))
-    .toBe(true);
+    .poll(async () => page.evaluate<number>(largestShadeDifferenceSource(plain, await shotOf(form))))
+    .toBeLessThanOrEqual(RASTER_NOISE_SHADES);
 });
