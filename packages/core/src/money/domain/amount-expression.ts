@@ -36,7 +36,7 @@ function tokensOf(text: string): readonly string[] | undefined {
     (read, [pasted, operator]) => read.replaceAll(pasted, operator),
     text.replaceAll(/\s/g, ''),
   );
-  const tokens = compact.match(TOKEN) ?? [];
+  const tokens = [...compact.matchAll(TOKEN)].map(([token]) => token);
   return tokens.join('') === compact ? tokens : undefined;
 }
 
