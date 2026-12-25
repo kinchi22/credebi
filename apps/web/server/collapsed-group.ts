@@ -9,8 +9,8 @@ export async function keepCollapsedGroup(
   logger: Logger,
   id: unknown,
   collapsed: unknown,
-): Promise<void> {
-  await keepChoice(
+): Promise<boolean> {
+  return keepChoice(
     {
       schema: collapseAccountGroupInputSchema,
       keep: collapse,

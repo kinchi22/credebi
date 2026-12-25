@@ -1,6 +1,7 @@
 'use server';
 
 import { ASSETS_AND_LIABILITIES_TREND_CHART } from '@repo/contracts';
+import { refresh } from 'next/cache';
 import {
   answerDefaultTrendRange,
   type DefaultTrend,
@@ -32,10 +33,13 @@ export async function showDefaultTrendRange(range: unknown): Promise<DefaultTren
 export async function keepShownTrendLines(shownSeriesIds: unknown): Promise<void> {
   const context = await createContext();
   const caller = createCaller(context);
-  await keepChartView(
+  const kept = await keepChartView(
     (input) => caller.charts.changeView(input),
     context.container.logger,
     ASSETS_AND_LIABILITIES_TREND_CHART,
     shownSeriesIds,
   );
+  if (kept) {
+    refresh();
+  }
 }
