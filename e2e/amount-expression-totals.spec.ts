@@ -72,6 +72,7 @@ test('leaves an incomplete or invalid expression out of the totals and the Diffe
 test('fills the Difference from the calculated amounts of the other lines', async ({ page }) => {
   const form = await startLines(page, TWO_EXPRESSIONS);
   await tickEmpty(form, 'Credit', 'Cash');
+  await expect(fillButton(form)).toBeEnabled();
 
   await fillButton(form).click();
 
