@@ -363,6 +363,10 @@ its own day with the preset functions of `@repo/core/entries`, and choosing one
 fills From and To and submits the form, so the range lands in the query exactly
 as if the User had typed it and pressed Search.
 
+A Period step is that `GET` too. A step that moved a range by days adds
+`step=days` to the query, which changes only how the next step is worked out,
+never the range shown. A step alone writes it, so any other submit drops it.
+
 ## How a page loads
 
 A signed-in page appears at once and its sections fill in as their data

@@ -5,6 +5,15 @@ import { calendarDay, dateOf, daysAfter, lastDateOfMonth, monthOf, yearOf, type 
 
 export type PeriodDirection = 'previous' | 'next';
 
+export type PeriodStep = {
+  readonly range: DayRange;
+  readonly byDays: boolean;
+};
+
+export const STEP_FIELD = 'step';
+
+export const STEP_BY_DAYS = 'days';
+
 const SIGNS: Readonly<Record<PeriodDirection, number>> = { previous: -1, next: 1 };
 
 const LAST_DATE_OF_EVERY_MONTH = 28;
@@ -28,18 +37,18 @@ function movedByMonths({ from, to }: DayRange, months: number): DayRange {
   };
 }
 
-function steppedDays(range: DayRange, sign: number): DayRange {
-  const months = wholeMonthsOf(range);
+function steppedDays(range: DayRange, sign: number, byDays: boolean): PeriodStep {
+  const months = byDays ? undefined : wholeMonthsOf(range);
   if (months !== undefined) {
-    return movedByMonths(range, sign * months);
+    return { range: movedByMonths(range, sign * months), byDays: false };
   }
   const days = (Date.parse(range.to) - Date.parse(range.from)) / MILLISECONDS_IN_A_DAY + 1;
-  return { from: daysAfter(range.from, sign * days), to: daysAfter(range.to, sign * days) };
+  return { range: { from: daysAfter(range.from, sign * days), to: daysAfter(range.to, sign * days) }, byDays: true };
 }
 
-function steppedMonths(range: MonthRange, sign: number): MonthRange {
+function steppedMonths(range: MonthRange, sign: number): PeriodStep {
   const months = sign * monthCountOf(range);
-  return { from: monthAfter(range.from, months), to: monthAfter(range.to, months) };
+  return { range: { from: monthAfter(range.from, months), to: monthAfter(range.to, months) }, byDays: false };
 }
 
 const UNITS = {
@@ -48,15 +57,15 @@ const UNITS = {
 } as const;
 
 export function periodStep(
-  range: DayRange,
+  { range, byDays }: PeriodStep,
   granularity: PresetGranularity,
   direction: PeriodDirection,
-): DayRange | undefined {
+): PeriodStep | undefined {
   const { schema, stepped } = UNITS[granularity];
   const inCalendar = ({ from, to }: DayRange): boolean => schema.safeParse(from).success && schema.safeParse(to).success;
   if (!inCalendar(range) || range.from > range.to) {
     return undefined;
   }
-  const target = stepped(range, SIGNS[direction]);
-  return inCalendar(target) ? target : undefined;
+  const target = stepped(range, SIGNS[direction], byDays);
+  return inCalendar(target.range) ? target : undefined;
 }

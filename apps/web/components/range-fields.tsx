@@ -4,22 +4,26 @@ import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import {
   PRESET_FIELD,
+  STEP_BY_DAYS,
+  STEP_FIELD,
   daysOfRange,
   monthRangeOf,
   presetChoiceOf,
   presetParam,
   type DayRange,
+  type PeriodStep,
   type PresetChoice,
   type PresetGranularity,
 } from '@repo/core/entries';
 import { PANEL_TITLE } from '@repo/ui';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
 import { DatePresets } from './date-presets';
 import { PeriodStepButtons } from './period-step-buttons';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
+import { stepsByDays, type LastSubmit } from './step-by-days';
 
 export type RangeFieldNames = {
   readonly from: string;
@@ -49,6 +53,10 @@ type RangeFieldProps = {
 const RANGE_ROOT = 'wide:w-fit';
 
 const NEITHER_HALF_TYPED = { from: false, to: false };
+
+type HiddenField = { readonly name: string; readonly value: string };
+
+const STEPPED_BY_DAYS: HiddenField = { name: STEP_FIELD, value: STEP_BY_DAYS };
 
 function DayField({ id, name, value, onValue, onEmptied, onHalfTyped }: RangeFieldProps): ReactNode {
   return (
@@ -100,32 +108,58 @@ export function RangeFields({
   const unit = UNITS[granularity];
   const t = useTranslations(unit.labels);
   const id = useId();
-  const [from, setFrom] = useState(initialFrom ?? '');
-  const [to, setTo] = useState(initialTo ?? '');
+  const page = { from: initialFrom ?? '', to: initialTo ?? '' };
+  const [from, setFrom] = useState(page.from);
+  const [to, setTo] = useState(page.to);
   const [pushes, setPushes] = useState(0);
+  const params = useSearchParams();
+  const urlChoice = presetChoiceOf(params.get(PRESET_FIELD));
+  const query = params.toString();
+  const [heldQuery, setHeldQuery] = useState(query);
+  const [lastSubmit, setLastSubmit] = useState<LastSubmit | undefined>(undefined);
+  if (query !== heldQuery) {
+    setHeldQuery(query);
+    setLastSubmit(undefined);
+  }
   const [halfTyped, setHalfTyped] = useState(NEITHER_HALF_TYPED);
-  const urlChoice = presetChoiceOf(useSearchParams().get(PRESET_FIELD));
-  const [chosen, setChosen] = useState<PresetChoice | undefined>(undefined);
+  const [hidden, setHidden] = useState<HiddenField | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
   const pageRange =
     initialFrom !== undefined && initialTo !== undefined
       ? unit.shownDays({ from: initialFrom, to: initialTo })
       : undefined;
 
-  const submitRange = (shown: DayRange, choice?: PresetChoice): void => {
+  useEffect(() => {
+    const form = fields.current?.closest('form');
+    const forgetStep = (): void => {
+      setLastSubmit('withoutStep');
+    };
+    form?.addEventListener('submit', forgetStep);
+    return () => {
+      form?.removeEventListener('submit', forgetStep);
+    };
+  }, []);
+
+  const submitRange = (shown: DayRange, field?: HiddenField): void => {
     flushSync(() => {
       setFrom(shown.from);
       setTo(shown.to);
-      setChosen(choice);
+      setHidden(field);
       setHalfTyped(NEITHER_HALF_TYPED);
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
-    setChosen(undefined);
+    setHidden(undefined);
   };
 
   const submitPreset = (range: DayRange, choice: PresetChoice): void => {
-    submitRange(unit.shownRange(range), choice);
+    submitRange(unit.shownRange(range), { name: PRESET_FIELD, value: presetParam(choice) });
+    setLastSubmit('withoutStep');
+  };
+
+  const submitStep = (step: PeriodStep): void => {
+    submitRange(step.range, step.byDays ? STEPPED_BY_DAYS : undefined);
+    setLastSubmit(step);
   };
 
   return (
@@ -136,8 +170,12 @@ export function RangeFields({
         </h2>
         <PeriodStepButtons
           granularity={granularity}
-          range={halfTyped.from || halfTyped.to ? undefined : { from, to }}
-          onStep={submitRange}
+          shown={
+            halfTyped.from || halfTyped.to
+              ? undefined
+              : { range: { from, to }, byDays: stepsByDays({ from, to }, lastSubmit, page, params.get(STEP_FIELD)) }
+          }
+          onStep={submitStep}
         />
       </div>
 
@@ -186,7 +224,7 @@ export function RangeFields({
           chosen={urlChoice}
           onChoose={submitPreset}
         />
-        {chosen ? <input type="hidden" name={PRESET_FIELD} value={presetParam(chosen)} /> : null}
+        {hidden ? <input type="hidden" name={hidden.name} value={hidden.value} /> : null}
       </div>
 
       {children}
