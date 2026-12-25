@@ -30,8 +30,10 @@ import {
   type Ref,
   type SubmitEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { answerOf, type EntryFormAction, type EntryFormState } from './entry-form-answer';
 import { useBrowserToday } from './use-browser-today';
+import { holdsExpression } from './calculated-amount';
 import {
   CONTROL,
   DATE_CONTROL,
@@ -52,7 +54,7 @@ import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { RepeatedEntryDialog } from './repeated-entry-dialog';
-import { FormLock, useFormLocked } from './use-form-lock';
+import { FormLock } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
 import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
@@ -96,9 +98,14 @@ export type EntryFormParts = {
   readonly heading: (title: TitleChoice) => ReactNode;
   readonly refusal: ReactNode;
   readonly submitButton: SubmitButton;
-  readonly beforeSubmit: Ref<() => void>;
+  readonly submitSteps: Ref<SubmitSteps>;
   readonly amountsOptional: boolean;
   readonly keptAccounts: readonly AccountId[];
+};
+
+export type SubmitSteps = {
+  readonly calculate: () => void;
+  readonly fill?: () => void;
 };
 
 export type SubmitButton = (
@@ -207,7 +214,7 @@ type FormVariant = {
   readonly adding: boolean;
   readonly hasDay: boolean;
   readonly heading: string;
-  readonly noValidate: boolean;
+  readonly browserChecks: boolean;
   readonly amountsOptional: boolean;
   readonly template: FilledByTemplate | undefined;
 };
@@ -244,7 +251,7 @@ function variantFor(
       adding: false,
       hasDay: false,
       heading: 'flex flex-col gap-3',
-      noValidate: true,
+      browserChecks: false,
       amountsOptional: true,
       template: templating.template,
     };
@@ -262,7 +269,7 @@ function variantFor(
       adding: true,
       hasDay: true,
       heading: ENTRY_FORM_HEADING,
-      noValidate: false,
+      browserChecks: true,
       amountsOptional: false,
       template: undefined,
     };
@@ -279,7 +286,7 @@ function variantFor(
     adding: false,
     hasDay: true,
     heading: ENTRY_FORM_HEADING,
-    noValidate: false,
+    browserChecks: true,
     amountsOptional: false,
     template: undefined,
   };
@@ -287,47 +294,6 @@ function variantFor(
 
 export const ENTRY_FORM_GRID =
   'grid items-start gap-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] split:grid-cols-[25rem_minmax(0,1fr)]';
-
-type AmountInputProps = {
-  readonly id: string;
-  readonly label: string;
-  readonly value: string;
-  readonly optional?: boolean;
-  readonly fillable?: boolean;
-  readonly onAmountChange?: (amount: string) => void;
-};
-
-export function AmountInput({
-  id,
-  label,
-  value,
-  optional = false,
-  fillable = false,
-  onAmountChange,
-}: AmountInputProps): ReactNode {
-  const locked = useFormLocked();
-  return (
-    <input
-      id={id}
-      aria-label={label}
-      name={ENTRY_FORM_FIELDS.amount}
-      value={value}
-      onChange={
-        onAmountChange === undefined
-          ? undefined
-          : (event) => {
-              onAmountChange(event.target.value);
-            }
-      }
-      type="text"
-      inputMode="numeric"
-      pattern={fillable ? undefined : '[0-9]+'}
-      required={!optional && !fillable}
-      disabled={locked}
-      className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
-    />
-  );
-}
 
 function useUntilReset<Value>(
   resetKey: number,
@@ -354,6 +320,9 @@ export function EntryFormShell({
   const t = useTranslations();
   const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
     async (previous: ShellState, fields: FormData): Promise<ShellState> => {
+      if (holdsExpression(fields.getAll(ENTRY_FORM_FIELDS.amount))) {
+        return { ...previous, result: { outcome: 'rejected', code: 'INVALID_AMOUNT' } };
+      }
       const result = await answerOf(action, previous.result, fields);
       if (result.outcome !== 'saved') {
         return { ...previous, result };
@@ -459,7 +428,7 @@ export function EntryFormShell({
     }
   }, [state]);
 
-  const beforeSubmit = useRef<() => void>(null);
+  const submitSteps = useRef<SubmitSteps>(null);
   const submitted = useRef<FormData>(null);
   const send = (fields: FormData): void => {
     startTransition(() => {
@@ -476,12 +445,17 @@ export function EntryFormShell({
   };
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    beforeSubmit.current?.();
-    const fields = new FormData(event.currentTarget);
+    const submitting = event.currentTarget;
+    flushSync(() => submitSteps.current?.calculate());
+    if (variant.browserChecks && !submitting.reportValidity()) {
+      return;
+    }
+    flushSync(() => submitSteps.current?.fill?.());
+    const fields = new FormData(submitting);
     submitted.current = fields;
     const focused = document.activeElement;
     focusedBeforeSaving.current =
-      focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : null;
+      focused instanceof HTMLElement && submitting.contains(focused) ? focused : null;
     send(fields);
   };
 
@@ -612,7 +586,7 @@ export function EntryFormShell({
         ref={form}
         aria-labelledby={variant.labelledBy ?? `${id}-title`}
         onSubmit={submit}
-        noValidate={variant.noValidate}
+        noValidate
         className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
       >
         <HeldUntilHydrated>
@@ -630,7 +604,7 @@ export function EntryFormShell({
                 heading,
                 refusal,
                 submitButton,
-                beforeSubmit,
+                submitSteps,
                 amountsOptional: variant.amountsOptional,
                 keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
               })}

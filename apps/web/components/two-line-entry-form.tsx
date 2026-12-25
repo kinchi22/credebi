@@ -13,7 +13,7 @@ import {
   type Side,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useState, type ReactNode } from 'react';
+import { useImperativeHandle, useState, type ReactNode } from 'react';
 import {
   AccountPicker,
   AccountRow,
@@ -22,8 +22,9 @@ import {
   useAccountSheet,
   type AccountChoice,
 } from './account-picker';
+import { AmountInput } from './amount-input';
+import { calculatedText } from './calculated-amount';
 import {
-  AmountInput,
   ENTRY_FORM_GRID,
   CHOSEN_ACCOUNT_ATTRIBUTE,
   EntryFormShell,
@@ -83,6 +84,7 @@ function TwoLineFields({
   heading,
   refusal,
   submitButton,
+  submitSteps,
   amountsOptional,
   keptAccounts,
 }: TwoLineFieldsProps): ReactNode {
@@ -100,6 +102,11 @@ function TwoLineFields({
   const named = namedLines(picked);
   const lines = hasDay ? linesOnDay(offered, named) : linesWithoutDay(named);
   const hold = useNotActiveHold(day, lines);
+  useImperativeHandle(submitSteps, () => ({
+    calculate: () => {
+      setAmount(calculatedText(amount));
+    },
+  }));
 
   const choose = (side: Side, account: AccountOutput): void => {
     hold.clear();

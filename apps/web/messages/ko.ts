@@ -619,6 +619,10 @@ export const ko = {
     cancel: '취소',
     confirm: '다시 추가',
   },
+  amountField: {
+    calculated: '금액: {amount}',
+    invalid: '0보다 큰 정수를 입력해 주세요.',
+  },
   twoLineForm: {
     debitAccount: '차변 계정',
     creditAccount: '대변 계정',

@@ -56,6 +56,14 @@ export function sumMoney(amounts: readonly Money[]): Result<Money, DomainError> 
   return ok(total);
 }
 
+export function roundedQuotient(dividend: bigint, divisor: bigint): bigint {
+  const quotient = dividend / divisor;
+  const remainder = dividend % divisor;
+  const twiceRemainder = (remainder < 0n ? -remainder : remainder) * 2n;
+  const away = twiceRemainder >= divisor ? (dividend < 0n ? -1n : 1n) : 0n;
+  return quotient + away;
+}
+
 export function scaleMoney(
   amount: Money,
   numerator: number,
@@ -69,13 +77,7 @@ export function scaleMoney(
       ),
     );
   }
-  const product = BigInt(amount) * BigInt(numerator);
-  const divisor = BigInt(denominator);
-  const quotient = product / divisor;
-  const remainder = product % divisor;
-  const twiceRemainder = (remainder < 0n ? -remainder : remainder) * 2n;
-  const away = twiceRemainder >= divisor ? (product < 0n ? -1n : 1n) : 0n;
-  const scaled = Number(quotient + away);
+  const scaled = Number(roundedQuotient(BigInt(amount) * BigInt(numerator), BigInt(denominator)));
   if (!Number.isSafeInteger(scaled)) {
     return err(
       domainError('INVALID_INPUT', 'The scaled amount is outside the safe integer range.'),
