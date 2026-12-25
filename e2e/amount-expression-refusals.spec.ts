@@ -8,7 +8,9 @@ import {
   onlyAmount,
   openForm,
   openFrequentEntry,
+  OVERSIZED_PLAIN_AMOUNTS,
   REFUSED_AMOUNT,
+  SPACED_EXPRESSIONS,
   startTwoLineEntry,
   ZERO_EXPRESSIONS,
 } from './amount-expressions';
@@ -46,7 +48,14 @@ const PLAN_TOO_LARGE =
 
 const FRAMES_TO_REPORT = 10;
 
-const REFUSED_IN_AN_ENTRY = [...INVALID_EXPRESSIONS, ...ZERO_EXPRESSIONS, ...NOT_WHOLE_NUMBERS];
+const SPACED_AND_OVERSIZED = [...SPACED_EXPRESSIONS, ...OVERSIZED_PLAIN_AMOUNTS];
+
+const REFUSED_IN_AN_ENTRY = [
+  ...INVALID_EXPRESSIONS,
+  ...ZERO_EXPRESSIONS,
+  ...NOT_WHOLE_NUMBERS,
+  ...SPACED_AND_OVERSIZED,
+];
 
 async function expectRefusedAmount(field: Locator, typed: string): Promise<void> {
   await expect(field).toHaveJSProperty('validationMessage', REFUSED_AMOUNT);
@@ -80,19 +89,29 @@ test('refuses an invalid expression on Enter in its field as on submit', async (
   expect(sent().size).toBe(0);
 });
 
-test('refuses an invalid expression on one line of an Entry, pointing at it and posting nothing', async ({ page }) => {
+async function expectRefusedOnOneLine(page: Page, typed: string): Promise<void> {
   const form = await openForm(page, 'Multi-line mode');
   await chooseLines(form, MULTI_LINE_AMOUNTS);
   await lineAmount(form, 'Debit', 'Food').fill('1000+500');
-  await lineAmount(form, 'Debit', 'Transportation').fill('2(3+4)');
+  await lineAmount(form, 'Debit', 'Transportation').fill(typed);
   await lineAmount(form, 'Credit', 'Cash').fill('1500');
   const sent = recordServerActionIds(page);
 
   await submit(form);
 
-  await expectRefusedAmount(lineAmount(form, 'Debit', 'Transportation'), '2(3+4)');
+  await expectRefusedAmount(lineAmount(form, 'Debit', 'Transportation'), typed);
   expect(sent().size).toBe(0);
+}
+
+test('refuses an invalid expression on one line of an Entry, pointing at it and posting nothing', async ({ page }) => {
+  await expectRefusedOnOneLine(page, '2(3+4)');
 });
+
+for (const { called, typed } of SPACED_AND_OVERSIZED) {
+  test(`refuses ${called} on one line of an Entry, pointing at it and posting nothing`, async ({ page }) => {
+    await expectRefusedOnOneLine(page, typed);
+  });
+}
 
 for (const mode of ['Two-line mode', 'Multi-line mode'] as const) {
   test(`refuses an invalid amount in Edit entry in ${mode}, keeping the dialog and saving nothing`, async ({ page }) => {
@@ -104,7 +123,8 @@ for (const mode of ['Two-line mode', 'Multi-line mode'] as const) {
     const field = mode === 'Two-line mode' ? onlyAmount(dialog) : lineAmount(dialog, 'Debit', 'Food');
     const sent = recordServerActionIds(page);
 
-    for (const typed of ['2(3+4)', '500-500', '12.5']) {
+    const refused = ['2(3+4)', '500-500', '12.5', ...SPACED_AND_OVERSIZED.map(({ typed }) => typed)];
+    for (const typed of refused) {
       await field.fill(typed);
       await submit(dialog, 'Save');
 
@@ -191,7 +211,7 @@ async function expectNoFrequentEntrySaved(dialog: Locator): Promise<void> {
   await expect(titlesShown(await openManaging(dialog.page()))).toHaveCount(0);
 }
 
-for (const { called, typed } of [...INVALID_EXPRESSIONS, ...ZERO_EXPRESSIONS]) {
+for (const { called, typed } of [...INVALID_EXPRESSIONS, ...ZERO_EXPRESSIONS, ...SPACED_EXPRESSIONS]) {
   test(`refuses ${called} in the frequent entry dialog, keeping it as typed and sending nothing`, async ({ page }) => {
     const dialog = await openRefusedEntry(page);
     const sent = recordServerActionIds(page);
@@ -230,7 +250,7 @@ async function refusalShownByPlan(page: Page, alerts: readonly string[]): Promis
   return shown.some((text) => alerts.includes(text));
 }
 
-for (const { called, typed } of [...INVALID_EXPRESSIONS, ...NOT_WHOLE_NUMBERS]) {
+for (const { called, typed } of [...INVALID_EXPRESSIONS, ...NOT_WHOLE_NUMBERS, ...SPACED_EXPRESSIONS]) {
   const alerts = typed.startsWith(LARGEST_AMOUNT) ? [INVALID_PLAN_AMOUNT, PLAN_TOO_LARGE] : [INVALID_PLAN_AMOUNT];
 
   test(`refuses ${called} in the Budget plan with its own message, keeping it as typed and saving nothing`, async ({ page }) => {
