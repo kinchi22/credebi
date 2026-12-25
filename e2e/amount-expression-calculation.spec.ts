@@ -36,6 +36,7 @@ import { holdServerActions, recordServerActionIds } from './routes';
 import { ENTRY_LOG } from './entry-surfaces';
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
+import { waitFrames } from './viewport';
 
 type Amount = {
   readonly typed: string;
@@ -208,6 +209,10 @@ const ACCEPTED = [
   [AT_THE_LIMIT, '59'],
 ] as const;
 
+const KEYDOWNS_WHILE_HELD = 3;
+
+const FRAMES_TO_SEND = 10;
+
 async function expectCalculatedOnLeaving(page: Page, cases: readonly (readonly [string, string])[]): Promise<void> {
   const { form } = await startTwoLineEntry(page);
   for (const [typed, amount] of cases) {
@@ -287,6 +292,31 @@ for (const { name, arrange } of SURFACES) {
 }
 
 for (const { name, arrange } of ENTRY_SURFACES) {
+  test(`calculates and saves nothing while Enter is held on an expression in ${name}`, async ({ page }) => {
+    const { scope, amounts, expectSaved } = await arrange(page);
+    for (const { field, amount } of amounts) {
+      await field(scope).fill(amount);
+    }
+    const [{ field, typed, amount }] = amounts;
+    await field(scope).fill(typed);
+    const sent = recordServerActionIds(page);
+
+    await field(scope).focus();
+    for (let keydown = 0; keydown < KEYDOWNS_WHILE_HELD; keydown += 1) {
+      await page.keyboard.down('Enter');
+    }
+    await page.keyboard.up('Enter');
+    await waitFrames(page, FRAMES_TO_SEND);
+
+    await expect(field(scope)).toHaveValue(amount);
+    await expect(field(scope)).toBeFocused();
+    expect(sent().size).toBe(0);
+
+    await field(scope).press('Enter');
+
+    await expectSaved();
+  });
+
   test(`saves the calculated amounts on Enter in the Memo in ${name}`, async ({ page }) => {
     const { scope, amounts, memo, expectSaved } = await arrange(page);
     const written = await memo.inputValue();

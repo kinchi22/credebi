@@ -39,6 +39,16 @@ export const ZERO_EXPRESSIONS = [
   { called: 'an expression that rounds to 0', typed: '1/3' },
 ] as const;
 
+export const SPACED_EXPRESSIONS = [
+  { called: 'a space inside a number', typed: '1 200+1' },
+  { called: 'a space between two numbers', typed: '1200 350+10' },
+] as const;
+
+export const OVERSIZED_PLAIN_AMOUNTS = [
+  { called: 'a plain number one past the largest amount', typed: String(BigInt(LARGEST_AMOUNT) + 1n) },
+  { called: 'a plain number of 101 digits', typed: '9'.repeat(101) },
+] as const;
+
 export const NOT_WHOLE_NUMBERS = [
   { called: 'a plain decimal', typed: '12.5' },
   { called: 'a plain grouped number', typed: '1,200' },
