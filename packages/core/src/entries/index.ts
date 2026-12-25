@@ -56,6 +56,7 @@ export {
   relativeMonthPresets,
   relativePresets,
   relativePresetsFor,
+  sameRange,
   yearPreset,
   yearPresets,
 } from './domain/date-presets';

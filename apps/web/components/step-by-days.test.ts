@@ -22,7 +22,7 @@ describe('stepsByDays', () => {
   });
 
   it('does not go by days when the page shows no range', () => {
-    expect(stepsByDays(typed, undefined, { from: undefined, to: undefined }, 'days')).toBe(false);
+    expect(stepsByDays(typed, undefined, { from: '', to: '' }, 'days')).toBe(false);
   });
 
   it('goes by days from the range a step by days left in the fields before the page shows it', () => {
@@ -42,6 +42,6 @@ describe('stepsByDays', () => {
   });
 
   it('does not go by days once the range has been submitted again', () => {
-    expect(stepsByDays(page, 'submitted', page, 'days')).toBe(false);
+    expect(stepsByDays(page, 'withoutStep', page, 'days')).toBe(false);
   });
 });

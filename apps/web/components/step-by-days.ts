@@ -1,25 +1,18 @@
-import { STEP_BY_DAYS, type DayRange, type PeriodStep } from '@repo/core/entries';
+import { STEP_BY_DAYS, sameRange, type DayRange, type PeriodStep } from '@repo/core/entries';
 
-export type HeldStep = PeriodStep | 'submitted';
-
-export type PageRange = {
-  readonly from: string | undefined;
-  readonly to: string | undefined;
-};
-
-const holds = (fields: DayRange, { from, to }: PageRange): boolean => fields.from === from && fields.to === to;
+export type LastSubmit = PeriodStep | 'withoutStep';
 
 export function stepsByDays(
   fields: DayRange,
-  held: HeldStep | undefined,
-  page: PageRange,
+  lastSubmit: LastSubmit | undefined,
+  page: DayRange,
   pageStep: string | null,
 ): boolean {
-  if (held === 'submitted') {
+  if (lastSubmit === 'withoutStep') {
     return false;
   }
-  if (held !== undefined && holds(fields, held.range)) {
-    return held.byDays;
+  if (lastSubmit !== undefined && sameRange(fields, lastSubmit.range)) {
+    return lastSubmit.byDays;
   }
-  return pageStep === STEP_BY_DAYS && holds(fields, page);
+  return pageStep === STEP_BY_DAYS && sameRange(fields, page);
 }

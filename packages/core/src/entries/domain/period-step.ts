@@ -57,10 +57,9 @@ const UNITS = {
 } as const;
 
 export function periodStep(
-  range: DayRange,
+  { range, byDays }: PeriodStep,
   granularity: PresetGranularity,
   direction: PeriodDirection,
-  byDays: boolean,
 ): PeriodStep | undefined {
   const { schema, stepped } = UNITS[granularity];
   const inCalendar = ({ from, to }: DayRange): boolean => schema.safeParse(from).success && schema.safeParse(to).success;
