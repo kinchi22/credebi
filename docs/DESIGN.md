@@ -1782,9 +1782,10 @@ no Entry.
 
 ### Income statement tables
 
-Below the `Statement period` form: `Revenue`,
-`Expenses` and `Totals`, each table a panel of its own, the panels 16px
-apart. Below `split` they stack in one column in that order. From `split` up
+Below the `Statement period` form: `Expenses`,
+`Revenue` and `Totals`, each table a panel of its own, the panels 16px
+apart. At every width the reading and focus order is that order. Below `split`
+they stack in one column in it. From `split` up
 they sit in two equal columns, `Expenses` on the left and `Revenue` on the
 right, their tops level, and `Totals` sits directly below whichever of the
 two has fewer rows, in its column, or below `Revenue` when the counts are
