@@ -1,5 +1,5 @@
 import { calendarDaySchema, calendarMonthSchema } from '@repo/contracts';
-import { monthAfter } from './assets-and-liabilities-trend';
+import { monthAfter, monthCountOf, type MonthRange } from './assets-and-liabilities-trend';
 import { type PresetGranularity } from './date-presets';
 import { calendarDay, dateOf, daysAfter, lastDateOfMonth, monthOf, yearOf, type DayRange } from './search-range';
 
@@ -10,8 +10,6 @@ const SIGNS: Readonly<Record<PeriodDirection, number>> = { previous: -1, next: 1
 const LAST_DATE_OF_EVERY_MONTH = 28;
 const MILLISECONDS_IN_A_DAY = 86_400_000;
 
-const monthIndexOf = (day: string): number => yearOf(day) * 12 + monthOf(day) - 1;
-
 function wholeMonthsOf({ from, to }: DayRange): number | undefined {
   const start = dateOf(from);
   if (start > LAST_DATE_OF_EVERY_MONTH) {
@@ -19,7 +17,7 @@ function wholeMonthsOf({ from, to }: DayRange): number | undefined {
   }
   const startsAMonth = start === 1;
   const end = startsAMonth ? lastDateOfMonth(yearOf(to), monthOf(to) - 1) : start - 1;
-  return dateOf(to) === end ? monthIndexOf(to) - monthIndexOf(from) + Number(startsAMonth) : undefined;
+  return dateOf(to) === end ? monthCountOf({ from, to }) - Number(!startsAMonth) : undefined;
 }
 
 function movedByMonths({ from, to }: DayRange, months: number): DayRange {
@@ -39,9 +37,9 @@ function steppedDays(range: DayRange, sign: number): DayRange {
   return { from: daysAfter(range.from, sign * days), to: daysAfter(range.to, sign * days) };
 }
 
-function steppedMonths({ from, to }: DayRange, sign: number): DayRange {
-  const months = sign * (monthIndexOf(to) - monthIndexOf(from) + 1);
-  return { from: monthAfter(from, months), to: monthAfter(to, months) };
+function steppedMonths(range: MonthRange, sign: number): MonthRange {
+  const months = sign * monthCountOf(range);
+  return { from: monthAfter(range.from, months), to: monthAfter(range.to, months) };
 }
 
 const UNITS = {

@@ -7,7 +7,7 @@ export type StepFocus = {
 };
 
 export type AwaitedStepFocus = {
-  readonly expect: (focus: StepFocus) => void;
+  readonly expect: (focus: StepFocus, shown: string) => void;
   readonly forget: () => void;
   readonly claim: (place: string) => StepFocus | undefined;
 };
@@ -15,8 +15,8 @@ export type AwaitedStepFocus = {
 export function createStepFocus(): AwaitedStepFocus {
   let awaited: StepFocus | undefined;
   return {
-    expect: (focus) => {
-      awaited = focus;
+    expect: (focus, shown) => {
+      awaited = focus.place === shown ? undefined : focus;
     },
     forget: () => {
       awaited = undefined;

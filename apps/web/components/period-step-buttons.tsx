@@ -53,7 +53,7 @@ export function PeriodStepButtons({ granularity, range, shown, onStep }: PeriodS
               if (target === undefined) return;
               const { options } = focusAfterClick(event.detail);
               event.currentTarget.focus(options);
-              STEP_FOCUS.expect({ place: placeOf(target), direction, options });
+              STEP_FOCUS.expect({ place: placeOf(target), direction, options }, place);
               onStep(target);
             }}
             onBlur={(event) => {

@@ -47,7 +47,7 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
       <HeldUntilHydrated>
         <RangeFields
           heading={{ id: `${id}-title`, text: t('entrySearch.title') }}
-          granularity="day" 
+          granularity="day"
           names={SEARCH_CRITERIA_FIELDS}
           from={criteria.from}
           to={criteria.to}
