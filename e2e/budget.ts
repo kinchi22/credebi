@@ -1,9 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { namedTable, reportRow } from './report-tables';
-import { BUDGET_PATH, withQuery } from './routes';
+import { BUDGET_PATH, INCOME_STATEMENT_PATH, withQuery } from './routes';
 import { signIn } from './session';
 import { colourOf } from './colour';
+import { sidebar } from './sidebar';
 
 export const MAY = '2026-05';
 
@@ -207,3 +208,27 @@ export async function planAddress(page: Page, month: string): Promise<string> {
   await openPlan(page, month);
   return page.url();
 }
+
+type Leaver = {
+  readonly name: string;
+  readonly leave: (page: Page) => Promise<void>;
+  readonly arrive: (page: Page) => Promise<void>;
+};
+
+const atView = (page: Page): Promise<void> => expectView(page, JUNE);
+
+export const LEAVERS: readonly Leaver[] = [
+  { name: 'Cancel', leave: (page) => cancelButton(page).click(), arrive: atView },
+  {
+    name: 'a Sidebar link',
+    leave: (page) => sidebar(page).getByRole('link', { name: 'Income statement', exact: true }).click(),
+    arrive: (page) => expect(page).toHaveURL((url) => url.pathname === INCOME_STATEMENT_PATH),
+  },
+  {
+    name: 'the back button',
+    leave: async (page: Page): Promise<void> => {
+      await page.evaluate('window.history.back()');
+    },
+    arrive: atView,
+  },
+];

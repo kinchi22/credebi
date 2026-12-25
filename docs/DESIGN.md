@@ -1493,6 +1493,21 @@ in `text` sits above the Difference row.
 In both Entry form modes no visible label and no
 placeholder: its accessible name is `Amount`.
 
+The field takes an Amount expression where it takes a plain number, and keeps
+the numeric keypad; nothing visible mentions it. The expression stays as typed
+while it is edited. Leaving the field replaces a valid one with its amount in
+digits, ungrouped, and leaves an invalid one, or one that comes to 0 or less,
+as typed with no message. Enter on a valid expression does the same without
+submitting, keeps focus, and announces the amount through a visually hidden
+status; Enter on anything else submits, and a held Enter acts once. A submit
+calculates every valid expression before the form is checked. A space inside a
+number or between two numbers makes an expression invalid. In the entry form
+and Edit entry, text that is then neither blank nor plain digits an amount can
+hold is refused with the browser's validation message `Enter a whole number
+above 0.`, a blank required amount keeping the browser's own. A plain `0` is
+not refused in the field: it is sent, and the form's refusal answers it. The
+frequent entry dialog refuses an amount it does not take in its own words.
+
 ### Multi-line line
 
 Each Side's block is headed once by the Side, in
@@ -1549,14 +1564,16 @@ field or choosing any Title clears it, so two marks never show together.
 At every width each Side ends with its own total,
 `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
 in `figure` on the line grid, right-aligned with the lines' amounts and
-leaving the Remove button's column empty. Below both Sides the Difference row
+leaving the Remove button's column empty. The totals, the Difference and
+`Fill difference` count a valid Amount expression at its calculated amount
+while it is typed, and leave an incomplete or invalid one out. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
 right after it the secondary button `Fill difference`, on the left, and
 `Add entry` on the right, with a refusal below them. `Fill difference` is
 shown at every width and unavailable, through `aria-disabled`, unless there is
 a Difference fill, so it keeps focus after a fill, and a fill moves focus
 nowhere. Submitting the entry form or Edit entry fills first and posts the
-filled amount in one action. It fills nothing when a line's Account is not
+filled amount in one action, after any Amount expression is calculated. It fills nothing when a line's Account is not
 active on the day or another field fails the browser's checks, which the
 amount a fill would complete never does; the Entry template dialog never
 fills on submit. The amount is in `warning` and medium while it is not 0, and in
@@ -1893,7 +1910,11 @@ below `split` and from `split` up in two equal columns, `Expenses` on the left
 and `Revenue` on the right, their tops level. Every
 Account group is open, each row a name, an Account's last month actual in
 `figure-sm` and `text-muted`, and an amount field, right-aligned in
-`figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
+`figure`, empty for 0 with 0 as its placeholder. The field takes an Amount
+expression, calculated on leaving the field, on Enter and on `Save` as
+`Amount field` says, except that one that comes to 0 is accepted, and saved as
+no Budget. An invalid one stays as typed and `Save` refuses it as it does other
+text that is not an amount. The column headings `Last month`
 and `Budget` are Regular in `text-muted`. An Account group's row holds its
 subtotal, each section ends in a total row, and the subtotals, totals and
 summary follow what is typed. Group rows and total rows show no last month

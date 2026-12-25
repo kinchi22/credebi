@@ -604,6 +604,10 @@ export const en = {
     cancel: 'Cancel',
     confirm: 'Add again',
   },
+  amountField: {
+    calculated: 'Amount: {amount}',
+    invalid: 'Enter a whole number above 0.',
+  },
   twoLineForm: {
     debitAccount: 'Debit account',
     creditAccount: 'Credit account',

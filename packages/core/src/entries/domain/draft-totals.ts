@@ -1,5 +1,4 @@
 import {
-  amountTextSchema,
   domainError,
   err,
   ok,
@@ -12,11 +11,11 @@ import {
 import {
   addMoney,
   isZeroMoney,
-  money,
   moneyToMinorUnits,
   negateMoney,
   sumMoney,
 } from '../../money/domain/money';
+import { readAmountText } from '../../money/domain/amount-expression';
 
 export type DraftLine = {
   readonly side: Side;
@@ -35,14 +34,15 @@ const tooLarge = (message: string): Err<DomainError> =>
 function typedAmounts(lines: readonly DraftLine[], side: Side): Result<Money[], DomainError> {
   const amounts: Money[] = [];
   for (const line of lines) {
-    if (line.side !== side || !amountTextSchema.safeParse(line.amount).success) {
+    if (line.side !== side) {
       continue;
     }
-    const amount = money(Number(line.amount));
-    if (!amount.ok) {
+    const amount = readAmountText(line.amount);
+    if (amount.ok) {
+      amounts.push(amount.value);
+    } else if (amount.error.code === 'INVALID_INPUT') {
       return tooLarge('A line has more than an amount can hold.');
     }
-    amounts.push(amount.value);
   }
   return ok(amounts);
 }

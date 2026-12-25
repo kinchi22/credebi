@@ -621,6 +621,10 @@ export const ja = {
     cancel: 'キャンセル',
     confirm: 'もう一度追加',
   },
+  amountField: {
+    calculated: '金額: {amount}',
+    invalid: '0より大きい整数を入力してください。',
+  },
   twoLineForm: {
     debitAccount: '借方の勘定科目',
     creditAccount: '貸方の勘定科目',

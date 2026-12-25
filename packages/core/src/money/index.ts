@@ -9,3 +9,4 @@ export {
   scaleMoney,
   sumMoney,
 } from './domain/money';
+export { isAmountExpression, readAmountText } from './domain/amount-expression';
