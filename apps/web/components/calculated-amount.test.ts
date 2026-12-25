@@ -33,6 +33,17 @@ describe('calculatedAmount', () => {
   });
 });
 
+describe('an amount field that accepts 0', () => {
+  it.each(['500-500', '1/3'])('calculates %j to 0', (text) => {
+    expect(calculatedAmount(text, 'accepted')).toBe(0);
+    expect(calculatedText(text, 'accepted')).toBe('0');
+  });
+
+  it.each(['100-500', '1200+', '0'])('leaves %j as typed', (text) => {
+    expect(calculatedText(text, 'accepted')).toBe(text);
+  });
+});
+
 describe('isRefusedText', () => {
   it.each(['1200+', '500-500', '1+1', '12.5', '1,200', '   ', 'abc', '9007199254740992'])('refuses %j', (text) => {
     expect(isRefusedText(text)).toBe(true);

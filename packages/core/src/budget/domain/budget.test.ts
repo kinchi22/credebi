@@ -286,7 +286,28 @@ describe('plannedTotals', () => {
     expect(totals.expense).toBe(0);
   });
 
+  it('counts a valid expression as the amount it comes to', () => {
+    const totals = plannedTotals(plan(), new Map([[SALARY.id, '3000+2000'], [FOOD.id, '400*10'], [BUS.id, '1000+500*2']]));
+
+    expect(totals).toEqual({ revenue: 5000, expense: 6000, netIncome: -1000, groups: new Map([[LIVING, 6000]]) });
+  });
+
+  it.each(['1200+', '100-500', '1/0', '1 200+1'])('counts the invalid expression %j as nothing', (text) => {
+    const totals = plannedTotals(plan(), new Map([[FOOD.id, text], [BUS.id, '1+1']]));
+
+    expect(totals.expense).toBe(2);
+  });
+
   const HUGE = String(Number.MAX_SAFE_INTEGER);
+
+  it.each([
+    ['an expression takes the sum past the limit', HUGE, '0+1'],
+    ['one expression comes to more than the limit', `${HUGE}+1`, ''],
+  ])('has no total when %s', (_, food, bus) => {
+    const totals = plannedTotals(plan(), new Map([[FOOD.id, food], [BUS.id, bus]]));
+
+    expect(totals).toMatchObject({ revenue: 0, expense: undefined, netIncome: undefined });
+  });
 
   it('has no total, rather than 0, for a section and group whose amounts add up past the limit', () => {
     const totals = plannedTotals(plan(), new Map([[FOOD.id, HUGE], [BUS.id, '1'], [SALARY.id, '5']]));
@@ -307,11 +328,13 @@ describe('amountOfText', () => {
     ['0', 0],
     ['007', 7],
     ['350000', 350000],
+    ['1200+350', 1550],
+    ['500-500', 0],
   ])('reads %j as %i', (text, expected) => {
     expect(amountOfText(text)).toEqual({ ok: true, value: expected });
   });
 
-  it.each(['-1', '1.5', 'abc', '1,000', ' 1', '1e3', '99999999999999999999'])('refuses %j', (text) => {
+  it.each(['-1', '1.5', 'abc', '1,000', ' 1', '1e3', '99999999999999999999', '1200+', '100-500', '9007199254740991+1'])('refuses %j', (text) => {
     expect(amountOfText(text)).toEqual(err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')));
   });
 });
@@ -331,6 +354,8 @@ describe('amountsChanged', () => {
     ['the saved amounts', '1000', ''],
     ['the saved amount written with a leading zero', '01000', ''],
     ['0 typed where nothing was saved', '1000', '0'],
+    ['an expression equal to the saved amount', '400+600', ''],
+    ['an expression of 0 where nothing was saved', '1000', '5-5'],
   ])('is false for %s', (_, food, bus) => {
     expect(changed(food, bus)).toBe(false);
   });

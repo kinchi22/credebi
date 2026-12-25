@@ -17,12 +17,15 @@ import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type SyntheticEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { type BudgetSave } from '../server/budget';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { PLAN_COLUMNS } from './budget-row-classes';
-import { BUTTON, CONTROL, PRIMARY_BUTTON } from './control-classes';
+import { calculatedText, type ZeroAmount } from './calculated-amount';
+import { CalculatingInput } from './calculating-input';
+import { BUTTON, PRIMARY_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { focusAfterLock } from './focus-after-lock';
 import { leftWhileSaving } from './held-traversal';
@@ -31,7 +34,7 @@ import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { DANGER_TEXT } from './text-classes';
 import { UNDER_TOP_BAR } from './top-bar-classes';
 import { Band } from './type-band';
-import { FormLock, useFormLocked } from './use-form-lock';
+import { FormLock } from './use-form-lock';
 
 export type SaveBudgetAction = (request: SaveBudgetRequest) => Promise<BudgetSave>;
 
@@ -53,6 +56,7 @@ const REVENUE: AccountType = 'revenue';
 const GROUP_NAME = 'block py-2';
 const GROUP: AmountRowVariant = 'group';
 const TOTAL: AmountRowVariant = 'total';
+const ZERO: ZeroAmount = 'accepted';
 
 type Typed = ReadonlyMap<AccountId, string>;
 
@@ -123,7 +127,6 @@ type AmountFieldRowProps = {
 
 function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: AmountFieldRowProps): ReactNode {
   const t = useTranslations('budget');
-  const locked = useFormLocked();
   const text = typed.get(row.account) ?? '';
   const classes = ROW_CLASSES[grouped ? 'grouped' : 'account'];
   return (
@@ -133,9 +136,8 @@ function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: 
       </th>
       {withLastMonth ? <td className={LAST_MONTH_CELL}>{formatAmount(row.lastActual)}</td> : null}
       <td className={AMOUNT_CELL}>
-        <input
-          type="text"
-          inputMode="numeric"
+        <CalculatingInput
+          zero={ZERO}
           pattern="[0-9]*"
           title={t('invalidAmount')}
           aria-label={t('amountOf', { account: row.name })}
@@ -143,11 +145,9 @@ function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: 
           autoComplete="off"
           placeholder={formatAmount(MONEY_ZERO)}
           value={text}
-          disabled={locked}
-          onChange={(event) => {
-            onType(row.account, event.target.value);
+          onAmountChange={(amount) => {
+            onType(row.account, amount);
           }}
-          className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
         />
       </td>
     </tr>
@@ -259,12 +259,18 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
     setTyped(amountTextsOf(plan, 'lastBudget'));
   };
 
-  const submit = (event: SyntheticEvent): void => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (tooLarge) {
+    const calculated: Typed = new Map(
+      [...typed].map(([account, text]) => [account, calculatedText(text, ZERO)]),
+    );
+    flushSync(() => {
+      setTyped(calculated);
+    });
+    if (!event.currentTarget.reportValidity() || tooLarge) {
       return;
     }
-    const amounts = amountsOf(planAccounts(plan), typed);
+    const amounts = amountsOf(planAccounts(plan), calculated);
     if (amounts === undefined) {
       setFailure('invalidAmount');
       return;
@@ -280,7 +286,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
         (): BudgetSave['outcome'] => 'failed',
       );
       if (outcome === 'saved') {
-        setSaved(typed);
+        setSaved(calculated);
         focusedBeforeSaving.current = null;
         if (leftWhileSaving(askedToLeave(), startedAt, window.location.href)) {
           guard.settle();
@@ -296,7 +302,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   return (
     <div className="relative">
       <HeldUntilHydrated>
-        <form ref={form} onSubmit={submit} className="flex flex-col gap-4">
+        <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-end gap-3">
             {refusal === undefined ? null : (
               <p role="alert" className={`mr-auto ${DANGER_TEXT}`}>
