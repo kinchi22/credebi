@@ -1,4 +1,12 @@
-import { amountTextSchema, err, ok, type Money, type Result } from '@repo/contracts';
+import {
+  amountTextSchema,
+  domainError,
+  err,
+  ok,
+  type DomainError,
+  type Money,
+  type Result,
+} from '@repo/contracts';
 import { money, roundedQuotient } from './money';
 
 type Fraction = {
@@ -22,7 +30,10 @@ const TOKEN = /\d+(?:\.\d+)?|\.\d+|[-+*/()]/g;
 
 const LONGEST_EXPRESSION = 100;
 
-export type AmountRefusal = 'invalid' | 'tooLarge';
+const NOT_AN_AMOUNT = domainError(
+  'INVALID_AMOUNT',
+  'An amount is digits alone, or a well-formed expression that comes to 0 or more.',
+);
 
 export function isAmountExpression(text: string): boolean {
   return OPERATOR_OR_PARENTHESIS.test(text);
@@ -113,25 +124,24 @@ function valueOf(tokens: readonly string[]): Fraction | undefined {
   return next === tokens.length ? value : undefined;
 }
 
-function evaluated(text: string): Result<bigint, AmountRefusal> {
+function evaluated(text: string): Result<bigint, DomainError> {
   const tokens = text.length > LONGEST_EXPRESSION ? undefined : tokensOf(text);
   const value = tokens && valueOf(tokens);
   if (value === undefined) {
-    return err('invalid');
+    return err(NOT_AN_AMOUNT);
   }
   const rounded = roundedQuotient(value.numerator, value.denominator);
-  return rounded < 0n ? err('invalid') : ok(rounded);
+  return rounded < 0n ? err(NOT_AN_AMOUNT) : ok(rounded);
 }
 
-function plain(text: string): Result<bigint, AmountRefusal> {
-  return amountTextSchema.safeParse(text).success ? ok(BigInt(text)) : err('invalid');
+function plain(text: string): Result<bigint, DomainError> {
+  return amountTextSchema.safeParse(text).success ? ok(BigInt(text)) : err(NOT_AN_AMOUNT);
 }
 
-export function readAmountText(text: string): Result<Money, AmountRefusal> {
+export function readAmountText(text: string): Result<Money, DomainError> {
   const read = isAmountExpression(text) ? evaluated(text) : plain(text);
   if (!read.ok) {
     return read;
   }
-  const amount = money(Number(read.value));
-  return amount.ok ? amount : err('tooLarge');
+  return money(Number(read.value));
 }

@@ -3,12 +3,12 @@ import { isAmountExpression, readAmountText } from './amount-expression';
 
 const comesTo = (text: string): number | string => {
   const result = readAmountText(text);
-  return result.ok ? result.value : result.error;
+  return result.ok ? result.value : result.error.code;
 };
 
-const INVALID = 'invalid';
+const INVALID = 'INVALID_AMOUNT';
 
-const TOO_LARGE = 'tooLarge';
+const TOO_LARGE = 'INVALID_INPUT';
 
 const LARGEST = String(Number.MAX_SAFE_INTEGER);
 
@@ -191,5 +191,11 @@ describe('readAmountText of a plain amount', () => {
 
   it.each(['', '   ', ' 500', '12.5', '1,200', '1 200', 'abc', '1e3', '0x10'])('refuses %j', (text) => {
     expect(comesTo(text)).toBe(INVALID);
+  });
+
+  it('says what an amount is when it refuses text that is not one', () => {
+    const result = readAmountText('1+');
+
+    expect(result.ok ? '' : result.error.message).toContain('digits alone');
   });
 });
