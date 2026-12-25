@@ -48,7 +48,7 @@ import {
 import { freshIdentifier, signIn, signInForSmoke, submitTestSignIn } from './session';
 import { linkTo, SIGNED_IN_PAGES, sidebar } from './sidebar';
 import { HANGUL } from './typed-text';
-import { expectWithinPhone, PHONE, WIDE, WIDE_BELOW_SPLIT } from './viewport';
+import { expectWithinPhone, JUST_BELOW_SPLIT, PHONE, WIDE } from './viewport';
 
 const TODAY = '2026-09-15';
 
@@ -555,19 +555,62 @@ test('puts Expenses left of Revenue at 1280px, their tops level, and Totals belo
   await expectTwoColumnsWithTotalsUnder(statementPanels(page), 'right');
 });
 
-test('stacks Revenue, Expenses and Totals in one column below 1280px and at 390px', async ({ page }) => {
+test('stacks Expenses, Revenue and Totals in one column below 1280px and at 390px', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await addAccount(page, 'Revenue', { name: 'Interest', activeFrom: BOOKS_OPEN });
 
-  for (const viewport of [WIDE_BELOW_SPLIT, PHONE]) {
+  for (const viewport of [JUST_BELOW_SPLIT, PHONE]) {
     await page.setViewportSize(viewport);
     await page.goto(STATEMENT);
     await showStatement(page, JUNE_FIRST, JUNE_LAST);
 
     await expectStatement(page, { ...nothingCounted, revenue: [['Salary', '0'], ['Interest', '0']] });
-    await expectOneColumn(statementTable(page, 'Revenue'), statementTable(page, 'Expenses'), statementTable(page, 'Totals'));
+    await expectOneColumn(statementTable(page, 'Expenses'), statementTable(page, 'Revenue'), statementTable(page, 'Totals'));
   }
 });
+
+const READING_ORDER = ['Expenses', 'Revenue', 'Totals'] as const;
+
+const EXPENSE_LINKS = ['Food', 'Transportation', 'Other living expenses'] as const;
+
+const REVENUE_LINKS = ['Salary'] as const;
+
+for (const { at, size } of [
+  { at: 'at 390px', size: PHONE },
+  { at: 'at 1279px', size: JUST_BELOW_SPLIT },
+  { at: 'at 1280px', size: WIDE },
+] as const) {
+  test(`reads the tables in the order Expenses, Revenue, Totals, ${at}`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    await page.setViewportSize(size);
+    await page.goto(STATEMENT);
+
+    const tables = statementTables(page);
+    await expect(tables).toHaveCount(READING_ORDER.length);
+    for (const [index, name] of READING_ORDER.entries()) {
+      await expect(tables.nth(index).and(statementTable(page, name)), `table ${String(index + 1)} is ${name}`).toHaveCount(1);
+    }
+  });
+
+  test(`moves focus through the Account links of Expenses before those of Revenue, ${at}`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    await page.setViewportSize(size);
+    await page.goto(STATEMENT);
+    await expect(statementTable(page, 'Expenses').getByRole('link')).toHaveText([...EXPENSE_LINKS]);
+    await expect(statementTable(page, 'Revenue').getByRole('link')).toHaveText([...REVENUE_LINKS]);
+    const focusedLink = statementTables(page).getByRole('link').and(page.locator(':focus'));
+    const expected = [...EXPENSE_LINKS, ...REVENUE_LINKS];
+
+    await periodForm(page).getByRole('button', { name: 'Show', exact: true }).focus();
+    const visited: string[] = [];
+    for (let presses = 0; presses < 50 && visited.length < expected.length; presses += 1) {
+      await page.keyboard.press('Tab');
+      if ((await focusedLink.count()) > 0) visited.push(await focusedLink.innerText());
+    }
+
+    expect(visited).toEqual(expected);
+  });
+}
 
 test('renders the Income statement page and its form', { tag: '@smoke' }, async ({ page, context, baseURL }) => {
   await signInForSmoke(page, context, baseURL);
