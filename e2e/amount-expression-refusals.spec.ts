@@ -14,7 +14,7 @@ import {
 } from './amount-expressions';
 import { amountField, expectAmounts, JUNE, main, openPlan, planBudget, saveButton, signInForBudget } from './budget';
 import { expectRefusedAs, validationMessage } from './day-input';
-import { closeDialog, discardChanges } from './dialog';
+import { closeDiscarding } from './dialog';
 import { LARGEST_AMOUNT } from './difference-fill';
 import {
   DAY,
@@ -187,8 +187,7 @@ async function expectRefusedFrequentAmount(dialog: Locator, typed: string): Prom
 }
 
 async function expectNoFrequentEntrySaved(dialog: Locator): Promise<void> {
-  await closeDialog(dialog);
-  await discardChanges(dialog);
+  await closeDiscarding(dialog);
   await expect(titlesShown(await openManaging(dialog.page()))).toHaveCount(0);
 }
 
@@ -225,7 +224,8 @@ async function refusalShownByPlan(page: Page, alerts: readonly string[]): Promis
   const field = amountField(page, 'Food');
   const message = await validationMessage(field);
   const title = await field.getAttribute('title');
-  if ((message === PATTERN_REFUSAL && title === INVALID_PLAN_AMOUNT) || message === INVALID_PLAN_AMOUNT) return true;
+  const byBrowser = (message === PATTERN_REFUSAL && title === INVALID_PLAN_AMOUNT) || message === INVALID_PLAN_AMOUNT;
+  if (byBrowser && (await field.and(page.locator(':focus')).count()) > 0) return true;
   const shown = await main(page).getByRole('alert').allTextContents();
   return shown.some((text) => alerts.includes(text));
 }
