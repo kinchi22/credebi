@@ -38,11 +38,11 @@ const refusing =
     Promise.reject(toTrpcError(domainError(code, 'Refused.')));
 
 describe('keepCollapsedGroup', () => {
-  it.each([true, false])('keeps an Account group collapsed as %s, logging nothing', async (collapsed) => {
+  it.each([true, false])('keeps an Account group collapsed as %s and answers that it kept it, logging nothing', async (collapsed) => {
     const { logger, logged } = recording();
     const { collapse, kept } = keeping();
 
-    await keepCollapsedGroup(collapse, logger, BANK, collapsed);
+    await expect(keepCollapsedGroup(collapse, logger, BANK, collapsed)).resolves.toBe(true);
 
     expect(kept).toEqual([{ id: BANK, collapsed }]);
     expect(logged).toEqual([]);
@@ -51,22 +51,22 @@ describe('keepCollapsedGroup', () => {
   it.each([
     ['an id that is not an Account group id', 'bank', true],
     ['a collapsed that is not a boolean', BANK, 'true'],
-  ])('logs %s, and keeps nothing', async (_case, id, collapsed) => {
+  ])('logs %s, and answers that nothing was kept', async (_case, id, collapsed) => {
     const { logger, logged } = recording();
     const { collapse, kept } = keeping();
 
-    await keepCollapsedGroup(collapse, logger, id, collapsed);
+    await expect(keepCollapsedGroup(collapse, logger, id, collapsed)).resolves.toBe(false);
 
     expect(kept).toEqual([]);
     expect(logged).toEqual([{ event: 'accounts.collapse_refused', code: 'INVALID_INPUT' }]);
   });
 
   it.each(['NOT_FOUND', 'UNAUTHENTICATED', 'DEPENDENCY_UNAVAILABLE'] as const)(
-    'logs a collapse refused as %s rather than throwing',
+    'logs a collapse refused as %s and answers that nothing was kept, rather than throwing',
     async (code) => {
       const { logger, logged } = recording();
 
-      await keepCollapsedGroup(refusing(code), logger, BANK, true);
+      await expect(keepCollapsedGroup(refusing(code), logger, BANK, true)).resolves.toBe(false);
 
       expect(logged).toEqual([{ event: 'accounts.collapse_refused', code }]);
     },

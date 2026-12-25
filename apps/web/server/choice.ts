@@ -22,16 +22,18 @@ function reportRefusal(logger: Logger, { fields, message }: ChoiceRefusal, code:
 export async function keepChoice<Input>(
   { schema, keep, logger, refusal }: KeptChoice<Input>,
   choice: unknown,
-): Promise<void> {
+): Promise<boolean> {
   const input = schema.safeParse(choice);
   if (!input.success) {
     reportRefusal(logger, refusal, 'INVALID_INPUT');
-    return;
+    return false;
   }
 
   try {
     await keep(input.data);
+    return true;
   } catch (thrown) {
     reportRefusal(logger, refusal, fromTrpcError(thrown).code);
+    return false;
   }
 }
