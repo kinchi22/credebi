@@ -210,7 +210,7 @@ export const en = {
     asks: 'It asks to',
     scopes: {
       read: 'Read your books',
-      write: 'Post, correct and delete entries',
+      write: 'Change your books',
     },
     approve: 'Approve',
     deny: 'Deny',
@@ -295,7 +295,7 @@ export const en = {
       'Your application opens a Credebi page where you sign in, review what it asks for and approve. The connection then appears in this list.',
     scopes: {
       read: 'Read your books',
-      write: 'Post, correct and delete entries',
+      write: 'Change your books',
     },
     created: 'Created',
     lastUsed: 'Last used',
