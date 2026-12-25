@@ -289,10 +289,8 @@ for (const { name, arrange } of SURFACES) {
 
     await expectSaved();
   });
-}
 
-for (const { name, arrange } of ENTRY_SURFACES) {
-  test(`calculates and saves nothing while Enter is held on an expression in ${name}`, async ({ page }) => {
+  test(`calculates without saving while Enter is held on an expression in ${name}`, async ({ page }) => {
     const { scope, amounts, expectSaved } = await arrange(page);
     for (const { field, amount } of amounts) {
       await field(scope).fill(amount);
@@ -301,7 +299,6 @@ for (const { name, arrange } of ENTRY_SURFACES) {
     await field(scope).fill(typed);
     const sent = recordServerActionIds(page);
 
-    await field(scope).focus();
     for (let keydown = 0; keydown < KEYDOWNS_WHILE_HELD; keydown += 1) {
       await page.keyboard.down('Enter');
     }
@@ -316,7 +313,9 @@ for (const { name, arrange } of ENTRY_SURFACES) {
 
     await expectSaved();
   });
+}
 
+for (const { name, arrange } of ENTRY_SURFACES) {
   test(`saves the calculated amounts on Enter in the Memo in ${name}`, async ({ page }) => {
     const { scope, amounts, memo, expectSaved } = await arrange(page);
     const written = await memo.inputValue();
