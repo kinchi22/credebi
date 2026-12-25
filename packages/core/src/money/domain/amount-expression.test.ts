@@ -113,7 +113,7 @@ describe('evaluateAmountExpression', () => {
     expect(comesTo(text)).toBe(REFUSED);
   });
 
-  it.each(['1200/0', '1/(2-2)', '0/0', '5/0.0', '1+1/0', '1/0*5'])('refuses %s, a division by zero', (text) => {
+  it.each(['1200/0', '1/(2-2)', '0/0', '5/0.0', '1+1/0', '1/0*5', '1/0+5'])('refuses %s, a division by zero', (text) => {
     expect(comesTo(text)).toBe(REFUSED);
   });
 
