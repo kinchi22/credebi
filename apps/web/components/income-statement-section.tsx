@@ -2,6 +2,7 @@ import { type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
 import { answerIncomeStatement } from '../server/income-statement';
+import { shownOrThrow } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
 import { INCOME_STATEMENT_PAGE } from '../server/section-read';
@@ -22,10 +23,7 @@ export async function IncomeStatementSection({ query, keep }: IncomeStatementSec
     const answer = await withSectionFault('income-statement.report', () =>
       answerIncomeStatement((period) => readOfRequest(path, (caller) => caller.entries.incomeStatement(period)), query),
     );
-    if (answer.outcome === 'unavailable') {
-      throw new Error('The income statement could not be loaded.');
-    }
-    return answer;
+    return shownOrThrow(answer, 'The income statement could not be loaded.');
   });
   if (read.outcome === 'missed') {
     const t = await getTranslations();
