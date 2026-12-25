@@ -4,6 +4,7 @@
 **Date:** 2026-09-17
 **Amended:** 2026-12-19, PR #1525
 **Amended:** 2026-12-19, PR #1540
+**Amended:** 2026-12-25, PR #1794
 
 ## Problem
 
@@ -62,7 +63,8 @@ included, copies all of it.
   point, and the error as `describeError` describes it. The headers, which carry
   cookies, and the path, which carries the query string, are left out.
   `apps/web/server/request-error.ts` builds the line, so it is unit tested and
-  measured; `instrumentation.ts` only wires it.
+  measured; `instrumentation.ts` only wires it. A failure `readSection` catches
+  never reaches the hook, so `readSection` writes `request.failed` itself.
 - **pino writes the lines**, in `apps/web` alone. The composition root builds
   one logger (`apps/web/server/logger.ts`) that writes one JSON object per line
   to stderr, synchronously: the level as a label, the time as ISO 8601, and no
@@ -87,10 +89,13 @@ value from a column whose input syntax failed, such as a malformed date, can
 still reach the log; the app parses those before they reach the driver.
 
 Next prints a request error in its own format as well, and that cannot be
-switched off. A failed read of entries is therefore three records: the
-adapter's line with the driver's code, the `request.failed` line with the
-route, and Next's own. The first two share nothing but their time, until a
-request id exists to join them.
+switched off. When the database does not answer a read of entries for the app's
+pages, what is left therefore depends on where the failure is caught. The
+adapter's line is always there, with the driver's code when the error has one.
+A failure that reaches the hook adds the `request.failed` line with the route,
+and Next's own error. One `readSection` catches adds `request.failed` alone. One
+a Server Action catches and answers adds nothing. No identifier joins the
+adapter's line to `request.failed`, until a request id exists.
 
 `apps/web/instrumentation.ts` sits outside the folders
 `eslint-plugin-boundaries` classifies, like `next.config.ts`. It imports two

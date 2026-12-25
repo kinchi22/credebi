@@ -208,16 +208,16 @@ what. Each failure is one JSON line on stderr with an `event` --
 `health.probe_unreachable`, `entries.search_failed`, `entries.save_failed`,
 `entries.stored_entry_invalid` -- and, for a driver error, its `code`: a
 SQLSTATE such as `42P01` (table missing), or a system code such as
-`ECONNREFUSED`. A request that failed on the server adds `request.failed`, with
-its `routePath` and the `digest` a 500 page shows. The line of the entry form,
-of the Entries list, of Entry search's form or results for a query, of the
-Settings, accounts and titles of Entry search with no query or of a report asked
-for with a query has no `digest`, whether or not anything read before stays on
-screen: a failed first visit logs the same way. The line of the search that
-Entry search with no query makes, through a Server Action, has a `digest`. A
-Server Action that answers its own failure may write no `request.failed`;
+`ECONNREFUSED`. A request that failed on the server can add `request.failed`,
+with its `routePath` and the `digest` a 500 page shows; a failure that a Server
+Action catches and answers, such as a failed load of more Entries, adds none, and
 [Application-side events](#application-side-events) says which lines report it.
-ADR-0018.
+The `request.failed` line of the entry form, of the Entries list, of Entry
+search's form or results for a query, of the Settings, accounts and titles of
+Entry search with no query or of a report asked for with a query has no
+`digest`, whether or not anything read before stays on screen: a failed first
+visit logs the same way. The line of the search that Entry search with no query
+makes, through a Server Action, has a `digest`. ADR-0018.
 
 ## Releasing
 

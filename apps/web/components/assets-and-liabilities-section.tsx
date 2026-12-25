@@ -2,6 +2,7 @@ import { type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
 import { answerAssetsAndLiabilities } from '../server/assets-and-liabilities';
+import { shownOrThrow } from '../server/report-outcome';
 import { ASSETS_AND_LIABILITIES_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
 import { ASSETS_AND_LIABILITIES_PAGE } from '../server/section-read';
@@ -28,10 +29,7 @@ export async function AssetsAndLiabilitiesSection({
         query,
       ),
     );
-    if (answer.outcome === 'unavailable') {
-      throw new Error('The assets and liabilities could not be loaded.');
-    }
-    return answer;
+    return shownOrThrow(answer, 'The assets and liabilities could not be loaded.');
   });
   if (read.outcome === 'missed') {
     const t = await getTranslations();
