@@ -13,7 +13,7 @@ export const periodFrom = (page: Page): Locator =>
 export const periodTo = (page: Page): Locator =>
   periodForm(page).getByLabel('To', { exact: true });
 
-const showButton = (page: Page): Locator =>
+export const showButton = (page: Page): Locator =>
   periodForm(page).getByRole('button', { name: 'Show', exact: true });
 
 export async function showStatement(page: Page, from: string, to: string): Promise<void> {
