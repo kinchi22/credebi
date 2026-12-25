@@ -7,14 +7,13 @@ import {
   type DomainError,
   type Money,
   type Result,
-  amountTextSchema,
-  typedAmountSchema,
 } from '@repo/contracts';
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import { type IncomeStatement } from '../../entries/domain/income-statement';
 import { type DayRange } from '../../entries/domain/search-range';
 import { type StatementSection } from '../../entries/domain/statement';
+import { readAmountText } from '../../money/domain/amount-expression';
 import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
 
 export type Budget = {
@@ -236,9 +235,12 @@ export function amountTextsOf(plan: PlanSections, figure: 'budget' | 'lastBudget
   return new Map(planAccounts(plan).map((row) => [row.account, row[figure] === 0 ? '' : String(row[figure])]));
 }
 
+const readPlanned = (text: string | undefined): Result<Money, DomainError> =>
+  text ? readAmountText(text) : ok(MONEY_ZERO);
+
 export function amountOfText(text: string): Result<Money, DomainError> {
-  const typed = typedAmountSchema.safeParse(text === '' ? '0' : text);
-  return typed.success ? ok(typed.data) : err(NOT_AN_AMOUNT);
+  const amount = readPlanned(text);
+  return amount.ok ? amount : err(NOT_AN_AMOUNT);
 }
 
 const comparable = (text: string): Money | string => {
@@ -269,9 +271,8 @@ const shownTotal = (total: Result<Money, DomainError>): Money | undefined => (to
 export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
   const groups = new Map<AccountGroupId, Money | undefined>();
   const amountOf = ({ account }: PlanAccountRow): Result<Money, DomainError> => {
-    const text = typed.get(account) ?? '';
-    const amount = amountOfText(text);
-    return amount.ok || amountTextSchema.safeParse(text).success ? amount : ok(MONEY_ZERO);
+    const amount = readPlanned(typed.get(account));
+    return amount.ok || amount.error.code === 'INVALID_INPUT' ? amount : ok(MONEY_ZERO);
   };
   const totalOf = (rows: readonly PlanRow[]): Result<Money, DomainError> =>
     summed(

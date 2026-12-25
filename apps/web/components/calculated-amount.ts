@@ -1,16 +1,18 @@
 import { type Money } from '@repo/contracts';
 import { isAmountExpression, isZeroMoney, moneyToMinorUnits, readAmountText } from '@repo/core/money';
 
-export function calculatedAmount(text: string): Money | undefined {
+export type ZeroAmount = 'accepted' | 'refused';
+
+export function calculatedAmount(text: string, zero?: ZeroAmount): Money | undefined {
   if (!isAmountExpression(text)) {
     return undefined;
   }
   const amount = readAmountText(text);
-  return amount.ok && !isZeroMoney(amount.value) ? amount.value : undefined;
+  return amount.ok && (zero === 'accepted' || !isZeroMoney(amount.value)) ? amount.value : undefined;
 }
 
-export function calculatedText(text: string): string {
-  const amount = calculatedAmount(text);
+export function calculatedText(text: string, zero?: ZeroAmount): string {
+  const amount = calculatedAmount(text, zero);
   return amount === undefined ? text : String(moneyToMinorUnits(amount));
 }
 

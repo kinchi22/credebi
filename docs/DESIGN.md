@@ -1564,7 +1564,9 @@ field or choosing any Title clears it, so two marks never show together.
 At every width each Side ends with its own total,
 `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
 in `figure` on the line grid, right-aligned with the lines' amounts and
-leaving the Remove button's column empty. Below both Sides the Difference row
+leaving the Remove button's column empty. The totals, the Difference and
+`Fill difference` count a valid Amount expression at its calculated amount
+while it is typed, and leave an incomplete or invalid one out. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
 right after it the secondary button `Fill difference`, on the left, and
 `Add entry` on the right, with a refusal below them. `Fill difference` is
@@ -1908,7 +1910,11 @@ below `split` and from `split` up in two equal columns, `Expenses` on the left
 and `Revenue` on the right, their tops level. Every
 Account group is open, each row a name, an Account's last month actual in
 `figure-sm` and `text-muted`, and an amount field, right-aligned in
-`figure`, empty for 0 with 0 as its placeholder. The column headings `Last month`
+`figure`, empty for 0 with 0 as its placeholder. The field takes an Amount
+expression, calculated on leaving the field, on Enter and on `Save` as
+`Amount field` says, except that one that comes to 0 is accepted, and saved as
+no Budget. An invalid one stays as typed and `Save` refuses it as it does other
+text that is not an amount. The column headings `Last month`
 and `Budget` are Regular in `text-muted`. An Account group's row holds its
 subtotal, each section ends in a total row, and the subtotals, totals and
 summary follow what is typed. Group rows and total rows show no last month
