@@ -3,10 +3,9 @@ import { openForm, REFUSED_AMOUNT } from './amount-expressions';
 import {
   amountField,
   budgetTable,
-  cancelButton,
   expectFigure,
-  expectView,
   JUNE,
+  LEAVERS,
   openPlan,
   planBudget,
   signInForBudget,
@@ -18,6 +17,7 @@ import {
   amountShown,
   DAY,
   expectListed,
+  fillHeading,
   lineAmount,
   memoOf,
   submit,
@@ -25,8 +25,7 @@ import {
   type Line,
 } from './entries';
 import { ENTRY_LOG } from './entry-surfaces';
-import { INCOME_STATEMENT_PATH, recordServerActionIds } from './routes';
-import { sidebar } from './sidebar';
+import { recordServerActionIds } from './routes';
 
 const TWO_EXPRESSIONS: readonly Line[] = [
   { side: 'Debit', account: 'Food', amount: '500+200' },
@@ -84,8 +83,7 @@ test('fills the Difference from the calculated amounts of the other lines', asyn
 test('calculates, fills the Difference and posts the Entry with one press of Add entry', async ({ page }) => {
   const form = await startLines(page, TWO_EXPRESSIONS);
   const memo = memoOf('Calculated and filled');
-  await form.getByLabel('Date').fill(DAY);
-  await form.getByLabel('Memo').fill(memo);
+  await fillHeading(form, { day: DAY, memo });
   await tickEmpty(form, 'Credit', 'Cash');
 
   await submit(form);
@@ -171,26 +169,6 @@ test('accepts an expression that comes to 0 in the Budget plan and saves no budg
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '0');
   await expectFigure(budgetTable(page, 'Expenses'), 'Transportation', 'Budget', '0');
 });
-
-const LEAVERS = [
-  {
-    name: 'Cancel',
-    leave: (page: Page) => cancelButton(page).click(),
-    arrive: (page: Page) => expectView(page, JUNE),
-  },
-  {
-    name: 'a Sidebar link',
-    leave: (page: Page) => sidebar(page).getByRole('link', { name: 'Income statement', exact: true }).click(),
-    arrive: (page: Page) => expect(page).toHaveURL((url) => url.pathname === INCOME_STATEMENT_PATH),
-  },
-  {
-    name: 'the back button',
-    leave: async (page: Page) => {
-      await page.evaluate('window.history.back()');
-    },
-    arrive: (page: Page) => expectView(page, JUNE),
-  },
-];
 
 for (const { name, leave, arrive } of LEAVERS) {
   test(`asks nothing on leaving by ${name} with an expression equal to the saved amount`, async ({ page }) => {

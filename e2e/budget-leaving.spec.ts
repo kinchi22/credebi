@@ -8,6 +8,7 @@ import {
   expectView,
   fillButton,
   JUNE,
+  LEAVERS,
   MAY,
   openPlan,
   planBudget,
@@ -15,33 +16,9 @@ import {
   signInForBudget,
 } from './budget';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
-import { ENTRIES_URL, holdServerActions, INCOME_STATEMENT_PATH, type ServerActionInterception } from './routes';
+import { ENTRIES_URL, holdServerActions, type ServerActionInterception } from './routes';
 import { sidebar } from './sidebar';
 import { waitFrames } from './viewport';
-
-type Leaver = {
-  readonly name: string;
-  readonly leave: (page: Page) => Promise<void>;
-  readonly arrive: (page: Page) => Promise<void>;
-};
-
-const atView = (page: Page): Promise<void> => expectView(page, JUNE);
-
-const LEAVERS: readonly Leaver[] = [
-  { name: 'Cancel', leave: (page) => cancelButton(page).click(), arrive: atView },
-  {
-    name: 'a Sidebar link',
-    leave: (page) => sidebar(page).getByRole('link', { name: 'Income statement', exact: true }).click(),
-    arrive: (page) => expect(page).toHaveURL((url) => url.pathname === INCOME_STATEMENT_PATH),
-  },
-  {
-    name: 'the back button',
-    leave: async (page) => {
-      await page.evaluate('window.history.back()');
-    },
-    arrive: atView,
-  },
-];
 
 const FRAMES_TO_NAVIGATE = 60;
 

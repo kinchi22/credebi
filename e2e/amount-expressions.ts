@@ -1,14 +1,16 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
+import { LARGEST_AMOUNT } from './difference-fill';
+import { addDialog, addTemplateButton, openManaging } from './entry-templates';
 import {
   accountChoice,
   accountTick,
   DAY,
   entryForm,
   fillHeading,
-  lineAmount,
   memoOf,
   openEntryForm,
+  titleField,
   type Account,
   type Side,
 } from './entries';
@@ -28,7 +30,7 @@ export const INVALID_EXPRESSIONS = [
   { called: 'a grouped number in a sum', typed: '1,200+350' },
   { called: 'a division by zero', typed: '1200/0' },
   { called: 'a negative result', typed: '100-500' },
-  { called: 'a result too large for an amount', typed: `${String(Number.MAX_SAFE_INTEGER)}+1` },
+  { called: 'a result too large for an amount', typed: `${LARGEST_AMOUNT}+1` },
   { called: 'an expression of 101 characters', typed: PAST_THE_LIMIT },
 ] as const;
 
@@ -86,8 +88,24 @@ export async function openForm(page: Page, mode: EntryFormMode): Promise<Locator
   return entryForm(page);
 }
 
-export const fieldOf = (scope: Locator, { side, account }: LineOfAmounts): Locator =>
-  lineAmount(scope, side, account);
+export async function openFrequentEntry(
+  page: Page,
+  mode: EntryFormMode,
+  title: string,
+): Promise<Locator> {
+  await openForm(page, mode);
+  const list = await openManaging(page);
+  await addTemplateButton(list).click();
+  const dialog = addDialog(page);
+  await titleField(dialog).fill(title);
+  if (mode === 'Two-line mode') {
+    await accountChoice(dialog, 'Debit', 'Food').check();
+    await accountChoice(dialog, 'Credit', 'Cash').check();
+  } else {
+    await chooseLines(dialog, MULTI_LINE_AMOUNTS);
+  }
+  return dialog;
+}
 
 export async function expectVisuallyHidden(status: Locator): Promise<void> {
   await expect(status).toHaveCount(1);

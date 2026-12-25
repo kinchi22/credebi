@@ -4,31 +4,30 @@ import {
   AT_THE_LIMIT,
   chooseLines,
   expectVisuallyHidden,
-  fieldOf,
   grouped,
   MULTI_LINE_AMOUNTS,
   onlyAmount,
   openForm,
+  openFrequentEntry,
   startTwoLineEntry,
   TWO_LINE_AMOUNT,
 } from './amount-expressions';
 import { BOOKS_OPEN } from './accounts';
-import { amountField, budgetTable, expectFigure, expectView, JUNE, openPlan, saveButton, signInForBudget } from './budget';
+import { amountField, budgetTable, expectFigure, expectView, JUNE, main, openPlan, saveButton, signInForBudget } from './budget';
 import {
-  accountChoice,
   DAY,
   expectListed,
+  fillHeading,
+  lineAmount,
   listedEntry,
   memoOf,
   openEditEntry,
   openEntryForm,
   postEntries,
-  titleField,
 } from './entries';
 import {
-  addDialog,
-  addTemplateButton,
   editTemplateDialog,
+  memoField,
   openManaging,
   rowEdit,
   uniqueTitle,
@@ -41,32 +40,31 @@ import { type EntryFormMode } from './settings';
 type Amount = {
   readonly typed: string;
   readonly amount: string;
-  readonly field: (scope: Locator | Page) => Locator;
+  readonly field: (scope: Locator) => Locator;
 };
 
 type Arranged = {
-  readonly scope: Locator | Page;
+  readonly scope: Locator;
+  readonly announcedIn: Locator;
   readonly amounts: readonly [Amount, ...Amount[]];
   readonly save: Locator;
-  readonly memo: Locator | undefined;
   readonly expectSaved: () => Promise<void>;
 };
 
-type Surface = {
+type ArrangedEntry = Arranged & { readonly memo: Locator };
+
+type Surface<Kind extends Arranged = Arranged> = {
   readonly name: string;
-  readonly arrange: (page: Page) => Promise<Arranged>;
+  readonly arrange: (page: Page) => Promise<Kind>;
 };
 
-const inForm = (locate: (form: Locator) => Locator): ((scope: Locator | Page) => Locator) =>
-  (scope) => locate(scope as Locator);
-
-const TWO_LINE: readonly [Amount] = [{ ...TWO_LINE_AMOUNT, field: inForm(onlyAmount) }];
+const TWO_LINE: readonly [Amount] = [{ ...TWO_LINE_AMOUNT, field: onlyAmount }];
 
 const multiLine = (): readonly [Amount, ...Amount[]] => {
   const [first, ...rest] = MULTI_LINE_AMOUNTS.map((line) => ({
     typed: line.typed,
     amount: line.amount,
-    field: inForm((form) => fieldOf(form, line)),
+    field: (scope: Locator) => lineAmount(scope, line.side, line.account),
   }));
   if (first === undefined) throw new Error('an Entry in Multi-line mode has lines');
   return [first, ...rest];
@@ -80,7 +78,7 @@ const listedLines = (mode: EntryFormMode): readonly { account: string; amount: s
       ]
     : MULTI_LINE_AMOUNTS.map(({ account, amount }) => ({ account, amount: grouped(amount) }));
 
-async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<Arranged> {
+async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<ArrangedEntry> {
   let form: Locator;
   let memo: string;
   if (mode === 'Two-line mode') {
@@ -88,20 +86,20 @@ async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<Arrange
   } else {
     form = await openForm(page, mode);
     memo = memoOf('Amount expression');
-    await form.getByLabel('Date').fill(DAY);
-    await form.getByLabel('Memo').fill(memo);
+    await fillHeading(form, { day: DAY, memo });
     await chooseLines(form, MULTI_LINE_AMOUNTS);
   }
   return {
     scope: form,
+    announcedIn: page.locator('body'),
     amounts: mode === 'Two-line mode' ? TWO_LINE : multiLine(),
     save: form.getByRole('button', { name: 'Add entry', exact: true }),
-    memo: form.getByLabel('Memo'),
+    memo: memoField(form),
     expectSaved: () => expectListed(page, memo, DAY, listedLines(mode)),
   };
 }
 
-async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<Arranged> {
+async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<ArrangedEntry> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   const memo = memoOf('Edited amount expression');
   const before =
@@ -116,9 +114,10 @@ async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<Arrang
   const dialog = await openEditEntry(listedEntry(page, memo));
   return {
     scope: dialog,
+    announcedIn: dialog,
     amounts: mode === 'Two-line mode' ? TWO_LINE : multiLine(),
     save: dialog.getByRole('button', { name: 'Save', exact: true }),
-    memo: dialog.getByLabel('Memo'),
+    memo: memoField(dialog),
     expectSaved: async () => {
       await expect(dialog).toBeHidden();
       await expectListed(page, memo, DAY, listedLines(mode));
@@ -126,25 +125,16 @@ async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<Arrang
   };
 }
 
-async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<Arranged> {
-  await openForm(page, mode);
-  const list = await openManaging(page);
-  await addTemplateButton(list).click();
-  const dialog = addDialog(page);
+async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<ArrangedEntry> {
   const title = uniqueTitle('Expression');
-  await titleField(dialog).fill(title);
-  if (mode === 'Two-line mode') {
-    await accountChoice(dialog, 'Debit', 'Food').check();
-    await accountChoice(dialog, 'Credit', 'Cash').check();
-  } else {
-    await chooseLines(dialog, MULTI_LINE_AMOUNTS);
-  }
+  const dialog = await openFrequentEntry(page, mode, title);
   const amounts = mode === 'Two-line mode' ? TWO_LINE : multiLine();
   return {
     scope: dialog,
+    announcedIn: dialog,
     amounts,
     save: dialog.getByRole('button', { name: 'Save', exact: true }),
-    memo: dialog.getByLabel('Memo', { exact: true }),
+    memo: memoField(dialog),
     expectSaved: async () => {
       await expect(dialog).toBeHidden();
       await rowEdit(await openManaging(page), title).click();
@@ -165,14 +155,14 @@ async function arrangeBudget(page: Page): Promise<Arranged> {
     field: () => amountField(page, account),
   });
   return {
-    scope: page,
+    scope: main(page),
+    announcedIn: page.locator('body'),
     amounts: [
       planned('Food', '1200+350', '1550'),
       planned('Transportation', '980*3', '2940'),
       planned('Salary', '3600/3', '1200'),
     ],
     save: saveButton(page),
-    memo: undefined,
     expectSaved: async () => {
       await expectView(page, JUNE);
       await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '1,550');
@@ -184,7 +174,7 @@ async function arrangeBudget(page: Page): Promise<Arranged> {
 
 const MODES = ['Two-line mode', 'Multi-line mode'] as const;
 
-const ENTRY_SURFACES: readonly Surface[] = MODES.flatMap((mode) => [
+const ENTRY_SURFACES: readonly Surface<ArrangedEntry>[] = MODES.flatMap((mode) => [
   { name: `the entry form in ${mode}`, arrange: (page: Page) => arrangeNewEntry(page, mode) },
   { name: `Edit entry in ${mode}`, arrange: (page: Page) => arrangeEditEntry(page, mode) },
   { name: `the frequent entry dialog in ${mode}`, arrange: (page: Page) => arrangeTemplate(page, mode) },
@@ -275,7 +265,7 @@ for (const { name, arrange } of SURFACES) {
   });
 
   test(`calculates on a first Enter, announcing the amount and sending nothing, and saves on a second in ${name}`, async ({ page }) => {
-    const { scope, amounts, expectSaved } = await arrange(page);
+    const { scope, announcedIn, amounts, expectSaved } = await arrange(page);
     for (const { field, amount } of amounts) {
       await field(scope).fill(amount);
     }
@@ -287,7 +277,7 @@ for (const { name, arrange } of SURFACES) {
 
     await expect(field(scope)).toHaveValue(amount);
     await expect(field(scope)).toBeFocused();
-    await expectVisuallyHidden(scope.getByRole('status').filter({ hasText: amountAnnounced(amount) }));
+    await expectVisuallyHidden(announcedIn.getByRole('status').filter({ hasText: amountAnnounced(amount) }));
     expect(sent().size).toBe(0);
 
     await field(scope).press('Enter');
@@ -299,7 +289,6 @@ for (const { name, arrange } of SURFACES) {
 for (const { name, arrange } of ENTRY_SURFACES) {
   test(`saves the calculated amounts on Enter in the Memo in ${name}`, async ({ page }) => {
     const { scope, amounts, memo, expectSaved } = await arrange(page);
-    if (memo === undefined) throw new Error('every entry form has a Memo');
     const written = await memo.inputValue();
 
     for (const { field, typed } of amounts) {
@@ -321,7 +310,7 @@ for (const mode of MODES) {
     const saving = await holdServerActions(page, ENTRY_LOG.path);
 
     await save.dblclick();
-    await expect((scope as Locator).getByRole('button', { name: 'Adding...', exact: true })).toBeDisabled();
+    await expect(scope.getByRole('button', { name: 'Adding...', exact: true })).toBeDisabled();
     saving.release();
 
     await expectSaved();
