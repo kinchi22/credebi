@@ -620,7 +620,8 @@ every tRPC procedure (over HTTP, or from a Server Action or page),
 `oauth.token_failed` for the token endpoint. An expected refusal (validation,
 `NOT_FOUND`, signed out) logs nothing; a token that is not live, a refused
 sign-in and an `invalid_grant` are the `warn` lines above. A failed render,
-Server Action or route handler also reaches the request-error hook, which logs
+Server Action or route handler also reaches the request-error hook, unless the
+app answers the failure itself, as described below. The hook logs
 `request.failed` with the route template, such as `/entries/[id]`, and never
 the real path or query string. A failed read of the entry form, of the Entries
 list, of Entry search's form or results for a query, of the Settings, accounts
@@ -636,21 +637,27 @@ the only one. A section read through `readSection` logs the same
 `request.failed` itself, with the method, route type and render source worked
 out from the request's headers. Two things are missing: the `digest`, and the
 error Next prints itself, so no stack appears for the failure these sections
-catch. Some other Server Actions answer a failure themselves too, and what they
-answer does not reach the hook. `Show more` and reading again what is already
-shown, on the Entries list and on Entry search, `Delete everything`, which
-deletes the User, and `Revoke`, which revokes a Connection, answer whatever is
-thrown: a failure an adapter logged, such as the database not answering, has
-the adapter's line alone, and an unexpected exception has
-`trpc.procedure_failed` or `context.failed` alone. An action that answers a
-domain error, the database not answering included, and throws anything else on,
-such as saving, editing, moving or deleting an Entry or an Entry template,
-changing Settings or the Chart of accounts, saving a Budget or sending a
-Message, also has the adapter's line alone for a failure the adapter logged,
-but an unexpected exception has `trpc.procedure_failed` or `context.failed` and
-then `request.failed` marked `alreadyLogged`. Keeping an Account group
-collapsed and keeping a Chart view are of this second kind, and a domain error
-they answer also writes `accounts.collapse_refused` or `charts.change_refused`.
+catch.
+
+Some other Server Actions answer a failure themselves too, and what they answer
+does not reach the hook. They are of two kinds:
+
+- **Answers whatever is thrown.** A failure an adapter logged, such as the
+  database not answering, has the adapter's line alone, and an unexpected
+  exception has `trpc.procedure_failed` or `context.failed` alone. These are
+  `Show more` and reading again what is already shown, on the Entries list and
+  on Entry search, `Delete everything`, which deletes the User, and `Revoke`,
+  which revokes a Connection.
+- **Answers a domain error**, the database not answering included, and throws
+  anything else on. A failure an adapter logged has the adapter's line alone,
+  but an unexpected exception has `trpc.procedure_failed` or `context.failed`
+  and then `request.failed` marked `alreadyLogged`. Such are saving, editing or
+  deleting an Entry or an Entry template, moving an Entry template, changing
+  Settings or the Chart of accounts, saving a Budget and sending a Message to
+  the owner. Keeping an Account group collapsed and keeping a Chart view are of
+  this kind too, and a domain error they answer also writes
+  `accounts.collapse_refused` or `charts.change_refused`.
+
 An action that throws the failure on, such as signing out, is of neither kind:
 its failure reaches the hook.
 
