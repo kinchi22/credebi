@@ -22,7 +22,6 @@ export function IncomeStatementTables({ statement, period, keep }: IncomeStateme
     <StatementTables
       left={{ accountType: 'expense', totalLabel: t('totalExpense'), shareLabel: t('shareOfTotalExpense'), section: statement.expense, hrefOf }}
       right={{ accountType: 'revenue', totalLabel: t('totalRevenue'), shareLabel: t('shareOfTotalRevenue'), section: statement.revenue, hrefOf }}
-      stackRightFirst
       totals={{
         caption: t('totals'),
         rows: [
