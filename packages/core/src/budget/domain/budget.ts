@@ -235,8 +235,8 @@ export function amountTextsOf(plan: PlanSections, figure: 'budget' | 'lastBudget
   return new Map(planAccounts(plan).map((row) => [row.account, row[figure] === 0 ? '' : String(row[figure])]));
 }
 
-const readPlanned = (text: string): Result<Money, DomainError> =>
-  text === '' ? ok(MONEY_ZERO) : readAmountText(text);
+const readPlanned = (text: string | undefined): Result<Money, DomainError> =>
+  text ? readAmountText(text) : ok(MONEY_ZERO);
 
 export function amountOfText(text: string): Result<Money, DomainError> {
   const amount = readPlanned(text);
@@ -271,7 +271,7 @@ const shownTotal = (total: Result<Money, DomainError>): Money | undefined => (to
 export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, string>): PlannedTotals {
   const groups = new Map<AccountGroupId, Money | undefined>();
   const amountOf = ({ account }: PlanAccountRow): Result<Money, DomainError> => {
-    const amount = readPlanned(typed.get(account) ?? '');
+    const amount = readPlanned(typed.get(account));
     return amount.ok || amount.error.code === 'INVALID_INPUT' ? amount : ok(MONEY_ZERO);
   };
   const totalOf = (rows: readonly PlanRow[]): Result<Money, DomainError> =>

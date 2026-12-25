@@ -3,7 +3,7 @@ import { isAmountExpression, isZeroMoney, moneyToMinorUnits, readAmountText } fr
 
 export type ZeroAmount = 'accepted' | 'refused';
 
-export function calculatedAmount(text: string, zero: ZeroAmount = 'refused'): Money | undefined {
+export function calculatedAmount(text: string, zero?: ZeroAmount): Money | undefined {
   if (!isAmountExpression(text)) {
     return undefined;
   }
