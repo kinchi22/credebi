@@ -46,12 +46,15 @@ type RangeFieldProps = {
   readonly value: string;
   readonly onValue: (value: string) => void;
   readonly onEmptied: () => void;
+  readonly onHalfTyped: (halfTyped: boolean) => void;
   readonly today: string | undefined;
 };
 
 const RANGE_ROOT = 'wide:w-fit';
 
-function DayField({ id, name, value, onValue, onEmptied }: RangeFieldProps): ReactNode {
+const NEITHER_HALF_TYPED = { from: false, to: false };
+
+function DayField({ id, name, value, onValue, onEmptied, onHalfTyped }: RangeFieldProps): ReactNode {
   return (
     <DayInput
       id={id}
@@ -59,6 +62,7 @@ function DayField({ id, name, value, onValue, onEmptied }: RangeFieldProps): Rea
       day={value}
       onDay={onValue}
       onEmptied={onEmptied}
+      onHalfTyped={onHalfTyped}
       required
       autoComplete="off"
       className={DATE_CONTROL}
@@ -67,8 +71,8 @@ function DayField({ id, name, value, onValue, onEmptied }: RangeFieldProps): Rea
   );
 }
 
-function MonthField({ id, name, value, onValue, onEmptied, today }: RangeFieldProps): ReactNode {
-  return <MonthInput id={id} name={name} month={value} onMonth={onValue} onEmptied={onEmptied} today={today} className={DATE_CONTROL} rootClassName={RANGE_ROOT} />;
+function MonthField({ id, name, value, onValue, onEmptied, onHalfTyped, today }: RangeFieldProps): ReactNode {
+  return <MonthInput id={id} name={name} month={value} onMonth={onValue} onEmptied={onEmptied} onHalfTyped={onHalfTyped} today={today} className={DATE_CONTROL} rootClassName={RANGE_ROOT} />;
 }
 
 type Unit = {
@@ -113,6 +117,7 @@ export function RangeFields({
     setHeldQuery(query);
     setHeld(undefined);
   }
+  const [halfTyped, setHalfTyped] = useState(NEITHER_HALF_TYPED);
   const [chosen, setChosen] = useState<PresetChoice | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
   const pageRange =
@@ -137,6 +142,7 @@ export function RangeFields({
       setTo(shown.to);
       setChosen(choice);
       setWritesStep(byDays);
+      setHalfTyped(NEITHER_HALF_TYPED);
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
@@ -162,7 +168,7 @@ export function RangeFields({
         </h2>
         <PeriodStepButtons
           granularity={granularity}
-          range={{ from, to }}
+          range={halfTyped.from || halfTyped.to ? undefined : { from, to }}
           byDays={stepsByDays({ from, to }, held, { from: initialFrom, to: initialTo }, params.get(STEP_FIELD))}
           onStep={submitStep}
         />
@@ -183,6 +189,9 @@ export function RangeFields({
             onEmptied={() => {
               setFrom('');
             }}
+            onHalfTyped={(unfinished) => {
+              setHalfTyped((fields) => ({ ...fields, from: unfinished }));
+            }}
             today={today}
           />
         </div>
@@ -196,6 +205,9 @@ export function RangeFields({
             onValue={setTo}
             onEmptied={() => {
               setTo('');
+            }}
+            onHalfTyped={(unfinished) => {
+              setHalfTyped((fields) => ({ ...fields, to: unfinished }));
             }}
             today={today}
           />
