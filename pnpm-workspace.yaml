@@ -39,8 +39,6 @@ minimumReleaseAgeExclude: []
 # or builds a native binary the extractor would need; the app builds and
 # translates without either.
 allowBuilds:
-  esbuild@0.18.20: true
-  esbuild@0.25.12: true
   esbuild@0.28.2: true
   cpu-features@0.0.10: false
   protobufjs@7.6.6: false
@@ -52,5 +50,13 @@ allowBuilds:
 # 6.15.1 exactly, so no update within its range can reach a patched release.
 # Remove this once Stryker depends on a typed-rest-client that accepts qs 6.16.1
 # or later; typed-rest-client 3.1.3 does.
+#
+# drizzle-kit, and @esbuild-kit/core-utils, which it depends on through
+# @esbuild-kit/esm-loader, hold esbuild to ranges that stop below the patched
+# releases. Remove the drizzle-kit entry once its own range reaches 0.28.1 or
+# later. core-utils is deprecated and 3.3.2 is its last release, so remove its
+# entry once drizzle-kit drops @esbuild-kit/esm-loader.
 overrides:
+  '@esbuild-kit/core-utils>esbuild': 0.28.2
+  'drizzle-kit>esbuild': 0.28.2
   'typed-rest-client>qs': ^6.16.1
