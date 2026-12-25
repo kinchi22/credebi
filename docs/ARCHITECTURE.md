@@ -418,7 +418,10 @@ same way.
   so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data and
-  is keyed by the query in a boundary of its own. The router commits only the latest navigation, which is
+  is keyed by the query in a boundary of its own. The Results' section also
+  awaits the form's read, the one React `cache` holds for the request, so with a
+  query the Results are never shown before the form, and a form that arrives
+  first does not wait for them. A form's failed read holds nothing back. The router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
   a page makes goes through React's `cache`, as `settingsOfRequest`,

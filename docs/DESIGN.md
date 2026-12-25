@@ -1047,6 +1047,11 @@ list does not cover it. Description and Memo share the group's spare width. Desc
 is the search form's field size, `body-sm` with a plain label, as its
 neighbours are, and offers the same Title suggestions as the entry form.
 
+With a query, the Results keep their Skeleton until the form is shown, or its
+read has failed. The form's height depends on the Account names, the Language
+and the Applied preset, none of which its Skeleton can know, so Results shown
+under the Skeleton would move when the form took its place.
+
 ### Match count
 
 Entry search shows the Match count beside its `Results` heading, on the
