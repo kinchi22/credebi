@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { parkPointer } from './account-row-actions';
 import {
   amountAnnounced,
   AT_THE_LIMIT,
@@ -344,11 +345,14 @@ const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations:
 async function settledShotOf(form: Locator): Promise<Buffer> {
   let shot = await shotOf(form);
   await expect
-    .poll(async () => {
-      const previous = shot;
-      shot = await shotOf(form);
-      return shot.equals(previous);
-    })
+    .poll(
+      async () => {
+        const previous = shot;
+        shot = await shotOf(form);
+        return shot.equals(previous);
+      },
+      { message: 'the entry form is drawn the same twice in a row' },
+    )
     .toBe(true);
   return shot;
 }
@@ -356,7 +360,7 @@ async function settledShotOf(form: Locator): Promise<Buffer> {
 test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }) => {
   const { form } = await startTwoLineEntry(page);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
-  await page.mouse.move(0, 0);
+  await parkPointer(page);
   const plain = await settledShotOf(form);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
 
