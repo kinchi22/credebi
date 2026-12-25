@@ -234,11 +234,13 @@ export {
   createGetBudgetPlan,
   createGetBudgetReport,
   createSaveBudget,
+  createSetBudgets,
   type BudgetRepository,
   type GetBudgetPlan,
   type GetBudgetPlanDependencies,
   type GetBudgetReport,
   type GetBudgetReportDependencies,
   type SaveBudget,
+  type SetBudgets,
   type SaveBudgetDependencies,
 } from './budget/index';

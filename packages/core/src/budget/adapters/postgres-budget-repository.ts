@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   accountIdSchema,
   domainError,
@@ -14,7 +14,7 @@ import { createDatabase, schema } from '@repo/db';
 import { databaseFailure } from '../../auth/adapters/database-failure';
 import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { type Logger } from '../../logging/ports/logger';
-import { type Budget } from '../domain/budget';
+import { mergedBudgets, type Budget } from '../domain/budget';
 import { type BudgetRepository } from '../ports/budget-repository';
 
 export type PostgresBudgetRepository = BudgetRepository & {
@@ -32,56 +32,92 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
   const table = schema.budgets;
   const inMonth = (userId: UserId, month: string) => and(eq(table.userId, userId), eq(table.month, firstDay(month)));
 
+  const rowsIn = (executor: PostgresExecutor, userId: UserId, month: string) =>
+    executor
+      .select({ account: table.accountId, amount: table.amount })
+      .from(table)
+      .where(inMonth(userId, month))
+      .orderBy(table.accountId);
+
+  const budgetsOf = (rows: Awaited<ReturnType<typeof rowsIn>>): readonly Budget[] =>
+    rows.map(({ account, amount }) => ({
+      account: accountIdSchema.parse(account),
+      amount: moneySchema.parse(amount),
+    }));
+
+  const lockMonth = async (transaction: PostgresExecutor, userId: UserId, month: string): Promise<void> => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`budgets/${userId}/${month}`}, 0))`,
+    );
+  };
+
+  const insert = async (
+    transaction: PostgresExecutor,
+    userId: UserId,
+    month: string,
+    budgets: readonly Budget[],
+  ): Promise<void> => {
+    if (budgets.length > 0) {
+      await transaction.insert(table).values(
+        budgets.map(({ account, amount }) => ({ userId, accountId: account, month: firstDay(month), amount })),
+      );
+    }
+  };
+
+  const unheld = (account: AccountId): Result<never, DomainError> =>
+    err(
+      domainError('INVALID_INPUT', `A budget names Account ${account}, which is not in the User's chart of accounts.`),
+    );
+
   return {
     readMonth: async (userId, month): Promise<Result<readonly Budget[], DomainError>> => {
-      let rows: { readonly account: string; readonly amount: number }[];
+      let rows: Awaited<ReturnType<typeof rowsIn>>;
       try {
-        rows = await database
-          .select({ account: table.accountId, amount: table.amount })
-          .from(table)
-          .where(inMonth(userId, month))
-          .orderBy(table.accountId);
+        rows = await rowsIn(database, userId, month);
       } catch (error) {
         return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
       }
-      return ok(
-        rows.map(({ account, amount }) => ({
-          account: accountIdSchema.parse(account),
-          amount: moneySchema.parse(amount),
-        })),
-      );
+      return ok(budgetsOf(rows));
     },
 
     replaceMonth: async (userId, month, budgets): Promise<Result<void, DomainError>> => {
-      let saved: boolean;
       try {
-        saved = await database.transaction(async (transaction) => {
-          await transaction.execute(
-            sql`select pg_advisory_xact_lock(hashtextextended(${`budgets/${userId}/${month}`}, 0))`,
-          );
-          const named = budgets.map(({ account }) => account);
-          if ((await unheldAccount(transaction, userId, named)) !== undefined) {
-            return false;
+        return await database.transaction(async (transaction) => {
+          await lockMonth(transaction, userId, month);
+          const missing = await unheldAccount(transaction, userId, budgets.map(({ account }) => account));
+          if (missing !== undefined) {
+            return unheld(missing);
           }
           await transaction.delete(table).where(inMonth(userId, month));
-          if (budgets.length > 0) {
-            await transaction.insert(table).values(
-              budgets.map(({ account, amount }) => ({
-                userId,
-                accountId: account,
-                month: firstDay(month),
-                amount,
-              })),
-            );
-          }
-          return true;
+          await insert(transaction, userId, month, budgets);
+          return ok(undefined);
         });
       } catch (error) {
         return databaseFailure(logger, 'budgets.save_failed', error, 'The budgets could not be saved.');
       }
-      return saved
-        ? ok(undefined)
-        : err(domainError('INVALID_INPUT', "A budget names an Account that is not in the User's chart of accounts."));
+    },
+
+    changeMonth: async (userId, month, changes, admit): Promise<Result<void, DomainError>> => {
+      try {
+        return await database.transaction(async (transaction) => {
+          await lockMonth(transaction, userId, month);
+          const named = changes.map(({ account }) => account);
+          const missing = await unheldAccount(transaction, userId, named);
+          if (missing !== undefined) {
+            return unheld(missing);
+          }
+          const merged = mergedBudgets(budgetsOf(await rowsIn(transaction, userId, month)), changes);
+          const admitted = admit(merged);
+          if (!admitted.ok) {
+            return admitted;
+          }
+          await transaction.delete(table).where(and(inMonth(userId, month), inArray(table.accountId, named)));
+          await insert(transaction, userId, month, merged.filter(({ account }) => named.includes(account)));
+          return ok(undefined);
+        });
+      } catch (error) {
+        return databaseFailure(logger, 'budgets.change_failed', error, 'The budgets could not be changed.');
+      }
     },
 
     clearAccount: async (userId: UserId, account: AccountId): Promise<Result<void, DomainError>> => {

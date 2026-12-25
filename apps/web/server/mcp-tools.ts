@@ -6,6 +6,7 @@ import {
 } from '@modelcontextprotocol/server';
 import {
   assetsAndLiabilitiesQuerySchema,
+  budgetQuerySchema,
   correctEntryInputSchema,
   createEntryInputSchema,
   deleteEntryInputSchema,
@@ -17,14 +18,15 @@ import {
   ok,
   parseSearchQuery,
   searchCriteriaSchema,
+  setBudgetsInputSchema,
   toAssetsAndLiabilities,
+  toBudgetReport,
   toChart,
   toIncomeStatement,
   toPostedEntry,
   type DomainError,
   type Result,
   type Scope,
-  type StatementSectionOutput,
 } from '@repo/contracts';
 import {
   type AuthContext,
@@ -32,10 +34,12 @@ import {
   type Logger,
   type EditEntry,
   type GetAssetsAndLiabilities,
+  type GetBudgetReport,
   type GetChart,
   type GetIncomeStatement,
   type PostEntry,
   type SearchEntries,
+  type SetBudgets,
 } from '@repo/core';
 import { SEARCH_LIMIT } from '@repo/core/entries';
 import { z } from 'zod';
@@ -47,9 +51,11 @@ export type ToolDependencies = {
   readonly searchEntries: SearchEntries;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getIncomeStatement: GetIncomeStatement;
+  readonly getBudgetReport: GetBudgetReport;
   readonly postEntry: PostEntry;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
+  readonly setBudgets: SetBudgets;
 };
 
 type McpTool = {
@@ -85,13 +91,12 @@ function parsedBy<Contract extends z.ZodType>(
   };
 }
 
-const sectionForTool = ({ total, rows }: StatementSectionOutput) => ({
-  total,
-  rows: rows.map((row) =>
-    row.kind === 'account'
-      ? row
-      : { kind: row.kind, group: row.group, name: row.name, total: row.total, accounts: row.accounts },
-  ),
+const rowForTool = (row: object) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'collapsed'));
+
+const sectionForTool = <Section extends { readonly rows: readonly object[] }>({ rows, ...figures }: Section) => ({
+  ...figures,
+  rows: rows.map(rowForTool),
 });
 
 function toolResult<T>(
@@ -193,6 +198,20 @@ const incomeStatementInputSchema = incomeStatementQuerySchema.extend({
   to: incomeStatementQuerySchema.shape.to.describe(LAST_DAY),
 });
 
+const setBudgetsToolInputSchema = setBudgetsInputSchema.extend({
+  month: setBudgetsInputSchema.shape.month.describe('YYYY-MM.'),
+  amounts: z
+    .array(
+      setBudgetsInputSchema.shape.amounts.element.extend({
+        account: setBudgetsInputSchema.shape.amounts.element.shape.account.describe(ACCOUNT_ID),
+        amount: setBudgetsInputSchema.shape.amounts.element.shape.amount.describe(
+          'Minor units, a whole number of 0 or more; 0 clears the Budget.',
+        ),
+      }),
+    )
+    .min(1),
+});
+
 function parseSearchInput(args: ToolArguments): Result<z.output<typeof searchInputSchema>, DomainError> {
   const criteria = parseSearchQuery(args);
   return criteria.ok
@@ -252,6 +271,19 @@ const MCP_TOOLS: readonly McpTool[] = [
       }),
   }),
   tool({
+    name: 'get_budget',
+    scope: 'read',
+    description:
+      "Reads the User's Budgets for one calendar month beside its actuals: revenue and expense, each with its budget, its actual and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. A budget is what the User planned for an Account, 0 if none is set; an actual is what its Entries of that month add up to. Amounts are in minor units.",
+    inputSchema: budgetQuerySchema,
+    annotations: { readOnlyHint: true },
+    handle: async (auth, { getBudgetReport }, { month }) =>
+      toolResult(await getBudgetReport(auth, month), (report) => {
+        const { revenue, expense, netIncome } = toBudgetReport(report);
+        return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
+      }),
+  }),
+  tool({
     name: 'create_entry',
     scope: 'write',
     description:
@@ -295,6 +327,21 @@ const MCP_TOOLS: readonly McpTool[] = [
     },
     handle: async (auth, { deleteEntry }, { id }) =>
       toolResult(await deleteEntry(auth, id), () => ({})),
+  }),
+  tool({
+    name: 'set_budgets',
+    scope: 'write',
+    description:
+      'Sets the Budgets of one calendar month a call, for the Accounts it names, and answers an empty object. An Account not named keeps its Budget. Only a revenue or expense Account whose Active period reaches the month may have one. One invalid item refuses the whole call.',
+    inputSchema: setBudgetsToolInputSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handle: async (auth, { setBudgets }, input) =>
+      toolResult(await setBudgets(auth, input), () => ({})),
   }),
 ];
 

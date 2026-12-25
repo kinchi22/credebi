@@ -30,4 +30,7 @@ export type { GetBudgetPlan, GetBudgetPlanDependencies } from './application/get
 export { createSaveBudget } from './application/save-budget';
 export type { SaveBudget, SaveBudgetDependencies, SaveBudgetInput } from './application/save-budget';
 
+export { createSetBudgets } from './application/set-budgets';
+export type { SetBudgets, SetBudgetsDependencies, SetBudgetsInput } from './application/set-budgets';
+
 export type { BudgetRepository } from './ports/budget-repository';

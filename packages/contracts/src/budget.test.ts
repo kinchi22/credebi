@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { type AccountGroupId, type AccountId } from './accounts';
-import { parseBudgetQuery, saveBudgetInputSchema, toBudgetPlan, toBudgetReport } from './budget';
+import {
+  parseBudgetQuery,
+  saveBudgetInputSchema,
+  setBudgetsInputSchema,
+  toBudgetPlan,
+  toBudgetReport,
+} from './budget';
 import { domainError } from './errors';
 import { type Money } from './money';
 import { err } from './result';
@@ -78,5 +84,15 @@ describe('toBudgetPlan', () => {
     const plan = { revenue: [row], expense: [grouped], hasLastMonth };
 
     expect(toBudgetPlan(plan)).toEqual(plan);
+  });
+});
+
+describe('setBudgetsInputSchema', () => {
+  it('takes a month and at least one amount', () => {
+    const input = { month: '2026-06', amounts: [{ account: ACCOUNT, amount: 0 }] };
+
+    expect(setBudgetsInputSchema.parse(input)).toEqual(input);
+    expect(setBudgetsInputSchema.safeParse({ ...input, amounts: [] }).success).toBe(false);
+    expect(setBudgetsInputSchema.safeParse({ month: '2026-06' }).success).toBe(false);
   });
 });

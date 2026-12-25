@@ -33,7 +33,13 @@ export const LOOPBACK_HOST = '127.0.0.1';
 
 export const SCOPE_SHOWN: Readonly<Record<Scope, RegExp>> = {
   read: /read your books/i,
-  write: /post, correct and delete entries/i,
+  write: /change your books/i,
+};
+
+export const SCOPE_WORDS: Readonly<Record<Language, readonly string[]>> = {
+  en: ['Read your books', 'Change your books'],
+  ko: ['\uC7A5\uBD80 \uC77D\uAE30', '\uC7A5\uBD80 \uC4F0\uAE30'],
+  ja: ['\u5E33\u7C3F\u3092\u8AAD\u3080', '\u5E33\u7C3F\u306B\u66F8\u304D\u8FBC\u3080'],
 };
 
 export const RAW_SCOPE_NAME = /\bwrite\b|\bread\b(?! your books)/i;

@@ -17,12 +17,13 @@ export const PROTOCOL_VERSION = '2026-07-28';
 
 export const READ_TOOLS = [
   'get_assets_and_liabilities',
+  'get_budget',
   'get_income_statement',
   'list_accounts',
   'search_entries',
 ] as const;
 
-export const WRITE_TOOLS = ['correct_entry', 'create_entry', 'delete_entry'] as const;
+export const WRITE_TOOLS = ['correct_entry', 'create_entry', 'delete_entry', 'set_budgets'] as const;
 
 export const TOOLS_BY_SCOPE: Readonly<Record<Scope, readonly string[]>> = {
   read: READ_TOOLS,
