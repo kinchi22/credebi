@@ -26,7 +26,7 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
   const id = useId();
   const today = useBrowserToday();
   const [month, setMonth] = useState(shown ?? '');
-  const [halfTyped, setHalfTyped] = useState(false);
+  const [unusable, setUnusable] = useState(false);
   const field = useRef<HTMLDivElement>(null);
 
   const submitMonth = ({ range }: PeriodStep): void => {
@@ -46,7 +46,7 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
       <SteppedTitle id={`${id}-title`} text={t('form')}>
         <PeriodStepButtons
           granularity="month"
-          shown={halfTyped ? undefined : { range: { from: month, to: month }, byDays: false }}
+          shown={unusable ? undefined : { range: { from: month, to: month }, byDays: false }}
           onStep={submitMonth}
         />
       </SteppedTitle>
@@ -59,10 +59,7 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
           name={BUDGET_FIELDS.month}
           month={month}
           onMonth={setMonth}
-          onEmptied={() => {
-            setMonth('');
-          }}
-          onHalfTyped={setHalfTyped}
+          onUnusable={setUnusable}
           today={today}
           className={DATE_CONTROL}
           rootClassName={MONTH_ROOT}
