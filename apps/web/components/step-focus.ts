@@ -1,0 +1,32 @@
+import { type PeriodDirection } from '@repo/core/entries';
+
+export type StepFocus = {
+  readonly place: string;
+  readonly direction: PeriodDirection;
+  readonly options: FocusOptions;
+};
+
+export type AwaitedStepFocus = {
+  readonly expect: (focus: StepFocus) => void;
+  readonly forget: () => void;
+  readonly claim: (place: string) => StepFocus | undefined;
+};
+
+export function createStepFocus(): AwaitedStepFocus {
+  let awaited: StepFocus | undefined;
+  return {
+    expect: (focus) => {
+      awaited = focus;
+    },
+    forget: () => {
+      awaited = undefined;
+    },
+    claim: (place) => {
+      const held = awaited;
+      awaited = undefined;
+      return held?.place === place ? held : undefined;
+    },
+  };
+}
+
+export const STEP_FOCUS = createStepFocus();

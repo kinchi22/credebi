@@ -10,7 +10,7 @@ import {
   type OfferedTitle,
 } from '@repo/contracts';
 import { endedLast } from '@repo/core/accounts';
-import { PANEL, PANEL_TITLE } from '@repo/ui';
+import { PANEL } from '@repo/ui';
 import { useId, type ReactNode } from 'react';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { useBrowserToday } from './use-browser-today';
@@ -45,14 +45,14 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
       className={`relative flex flex-wrap items-end gap-3 ${PANEL}`}
     >
       <HeldUntilHydrated>
-        <h2
-          id={`${id}-title`}
-          className={`w-full ${PANEL_TITLE}`}
+        <RangeFields
+          heading={{ id: `${id}-title`, text: t('entrySearch.title') }}
+          granularity="day" 
+          names={SEARCH_CRITERIA_FIELDS}
+          from={criteria.from}
+          to={criteria.to}
+          today={today}
         >
-          {t('entrySearch.title')}
-        </h2>
-
-        <RangeFields granularity="day" names={SEARCH_CRITERIA_FIELDS} from={criteria.from} to={criteria.to} today={today}>
           <AccountCombobox
             id={`${id}-account`}
             name={SEARCH_CRITERIA_FIELDS.account}

@@ -1,6 +1,9 @@
 export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, makeEntry, makePostedEntry } from './domain/entry';
 export type { Balance, Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
+export { periodStep } from './domain/period-step';
+export type { PeriodDirection } from './domain/period-step';
+
 export { differenceFill, draftTotals } from './domain/draft-totals';
 export type { DifferenceFill, DraftLine, DraftTotals } from './domain/draft-totals';
 export { draftLinesInOrder } from './domain/draft-line-order';

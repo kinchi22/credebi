@@ -1109,6 +1109,18 @@ with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36
 counting the current month. Entry search and the Income statement have rows of
 1, 3, 6, 12, 24 and 36 months.
 
+### Period step buttons
+
+`Previous period` and `Next period` stand directly after the title of the
+range form on Entry search, the Income statement and the Assets and
+liabilities trend, on every width: a chevron to the left and one to the
+right, each a bare icon button, 32px square to press, `text-muted` and `text`
+under the pointer, with no border or fill, 8px after the title and without
+making its row taller. A button with nowhere to step, while From or To is
+empty, From is later than To or the step would leave the years 0001 to 9999,
+is shown at half opacity and does nothing, and keeps the focus it has. After a
+press the focus stays on the button pressed once the form is shown again.
+
 ### Frequent entries
 
 One secondary button named `Frequent entries`, at the right of the `New entry`
@@ -2458,3 +2470,4 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Applied preset | The Date preset the shown range is worked out to be, from the range the page shows, today and the optional `preset` search parameter that names the choice the User made. That choice wins while its range for today equals the shown range; otherwise a year, quarter or month wins over a Relative choice with the same range; otherwise there is none. A malformed `preset`, or one whose range no longer matches, is ignored, and the shown range never moves. |
 | Current period | The year, quarter and month that hold today, each marked in the picker by a small dot and a hidden label rather than by the Applied preset's `surface-chosen`. |
 | Month input    | The Assets and liabilities trend's From month and To month and the Budget page's Month, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
+| Period step    | Moving the shown range to the one directly before or after it, in one press of `Previous period` or `Next period`. A range from day 1 to 28 of a month to the day before that same day some whole months later moves by those months; any other moves by the number of days it holds, and keeps doing so until a range is typed or a Date preset is chosen. A range of months moves by its months. |

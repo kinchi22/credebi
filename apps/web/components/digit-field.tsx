@@ -25,6 +25,7 @@ export type DigitFieldProps = {
   readonly name: string;
   readonly value: string;
   readonly onValue?: ((value: string) => void) | undefined;
+  readonly onEmptied?: (() => void) | undefined;
   readonly required?: boolean | undefined;
   readonly autoComplete?: string | undefined;
   readonly withPicker?: boolean | undefined;
@@ -63,6 +64,7 @@ export function DigitField({
   name,
   value,
   onValue,
+  onEmptied,
   required,
   autoComplete,
   withPicker = true,
@@ -113,8 +115,9 @@ export function DigitField({
     if (iso !== undefined) {
       setKept(iso);
       if (iso !== kept) onValue?.(iso);
-    } else if (edit.digits === '' && required !== true) {
-      setKept('');
+    } else if (edit.digits === '') {
+      if (required !== true) setKept('');
+      onEmptied?.();
     }
   };
 
