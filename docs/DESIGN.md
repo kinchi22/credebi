@@ -1493,6 +1493,21 @@ in `text` sits above the Difference row.
 In both Entry form modes no visible label and no
 placeholder: its accessible name is `Amount`.
 
+The field takes an Amount expression where it takes a plain number, and keeps
+the numeric keypad; nothing visible mentions it. The expression stays as typed
+while it is edited. Leaving the field replaces a valid one with its amount in
+digits, ungrouped, and leaves an invalid one, or one that comes to 0 or less,
+as typed with no message. Enter on a valid expression does the same without
+submitting, keeps focus, and announces the amount through a visually hidden
+status; Enter on anything else submits, and a held Enter acts once. A submit
+calculates every valid expression before the form is checked. A space inside a
+number or between two numbers makes an expression invalid. In the entry form
+and Edit entry, text that is then neither blank nor plain digits an amount can
+hold is refused with the browser's validation message `Enter a whole number
+above 0.`, a blank required amount keeping the browser's own. A plain `0` is
+not refused in the field: it is sent, and the form's refusal answers it. The
+frequent entry dialog refuses an amount it does not take in its own words.
+
 ### Multi-line line
 
 Each Side's block is headed once by the Side, in
@@ -1556,7 +1571,7 @@ right after it the secondary button `Fill difference`, on the left, and
 shown at every width and unavailable, through `aria-disabled`, unless there is
 a Difference fill, so it keeps focus after a fill, and a fill moves focus
 nowhere. Submitting the entry form or Edit entry fills first and posts the
-filled amount in one action. It fills nothing when a line's Account is not
+filled amount in one action, after any Amount expression is calculated. It fills nothing when a line's Account is not
 active on the day or another field fails the browser's checks, which the
 amount a fill would complete never does; the Entry template dialog never
 fills on submit. The amount is in `warning` and medium while it is not 0, and in

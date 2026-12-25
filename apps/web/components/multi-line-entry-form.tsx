@@ -26,12 +26,12 @@ import { isZeroMoney, moneyToMinorUnits } from '@repo/core/money';
 import { CloseIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useImperativeHandle, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import { AccountPicker, AddAccountButton, useAccountSheet } from './account-picker';
 import { formatAmount } from './amount';
 import { BARE_ICON_BUTTON, BUTTON } from './control-classes';
+import { AmountInput } from './amount-input';
+import { calculatedText } from './calculated-amount';
 import {
-  AmountInput,
   ENTRY_FORM_GRID,
   EntryFormShell,
   type EntryFormParts,
@@ -256,7 +256,7 @@ function MultiLineFields({
   heading,
   refusal,
   submitButton,
-  beforeSubmit,
+  submitSteps,
   amountsOptional,
   keptAccounts,
 }: MultiLineFieldsProps): ReactNode {
@@ -309,11 +309,12 @@ function MultiLineFields({
   };
   const fill = differenceFill(lines.counted);
   const fillOnSubmit = amountsOptional ? undefined : fill;
-  useImperativeHandle(beforeSubmit, () => () => {
-    if (fillOnSubmit !== undefined) {
-      flushSync(fillFrom(fillOnSubmit));
-    }
-  });
+  useImperativeHandle(submitSteps, () => ({
+    calculate: () => {
+      setPicked((current) => current.map((line) => ({ ...line, amount: calculatedText(line.amount) })));
+    },
+    ...(fillOnSubmit === undefined ? {} : { fill: fillFrom(fillOnSubmit) }),
+  }));
   const isActive = (line: ChosenLine): boolean => !lines.notActive.includes(line);
 
   return (
