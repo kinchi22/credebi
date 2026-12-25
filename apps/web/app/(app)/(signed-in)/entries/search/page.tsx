@@ -38,6 +38,12 @@ export default async function EntrySearchPage({
   const heading = <h1 className={PAGE_HEADING}>{t('entrySearchPage.heading')}</h1>;
   const controls = { editEntry, deleteEntry, addEntryTemplate };
   const paging = { loadMore: loadSearchPage, reread: rereadSearchPage };
+  const formAndResultsSkeletons = (
+    <>
+      <EntrySearchFormSkeleton />
+      <EntrySearchSkeleton />
+    </>
+  );
 
   if (pathWithQuery(ENTRY_SEARCH_PATH, query) === ENTRY_SEARCH_PATH) {
     if (!(await createCaller(await createContext()).auth.signedIn())) {
@@ -46,15 +52,7 @@ export default async function EntrySearchPage({
     return (
       <>
         {heading}
-        <LoadingSection
-          name={t('entrySearch.title')}
-          skeleton={
-            <>
-              <EntrySearchFormSkeleton />
-              <EntrySearchSkeleton />
-            </>
-          }
-        >
+        <LoadingSection name={t('entrySearch.title')} skeleton={formAndResultsSkeletons}>
           <EntrySearchColdVisitSection search={searchDefaultRange} controls={controls} paging={paging} deleteEntries={deleteEntries} />
         </LoadingSection>
       </>
@@ -64,15 +62,7 @@ export default async function EntrySearchPage({
   return (
     <>
       {heading}
-      <Suspense
-        key={JSON.stringify(query)}
-        fallback={
-          <>
-            <EntrySearchFormSkeleton />
-            <EntrySearchSkeleton />
-          </>
-        }
-      >
+      <Suspense key={JSON.stringify(query)} fallback={formAndResultsSkeletons}>
         <SectionErrorBoundary name={t('entrySearch.title')}>
           <EntrySearchFormSection query={query} />
         </SectionErrorBoundary>

@@ -374,16 +374,17 @@ same way.
   entry form needs the chart of accounts and titles and the Entry search form
   needs them for its account choices, has its own Skeleton and does not wait
   for what stands below it.
-- **One boundary per data dependency.** Each section that waits for data is
-  wrapped in `LoadingSection`, which pairs a Suspense boundary, whose fallback is
-  that section's Skeleton, with an error boundary. Boundaries follow data
+- **One boundary per data dependency.** Each section that waits for data has a
+  Suspense boundary, whose fallback is that section's Skeleton, and an error
+  boundary, and `LoadingSection` pairs the two. The exception is the search form
+  on Entry search with a query: its error boundary is its own, but its Suspense
+  boundary also holds the results, whose `LoadingSection` sits inside it, and
+  falls back to both Skeletons ("Keyed by query"). Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its month and one, on its own page, for the
-  plan. Where one section must not be shown before another, its boundary sits
-  inside the other's, as on Entry search with a query ("Keyed by query"). The
-  figures of one report come from one read and sit in one boundary, so a total
-  never disagrees with its rows.
+  plan. The figures of one report come from one read and sit in one boundary,
+  so a total never disagrees with its rows.
 - **Skeleton and failure.** The Skeleton is drawn in the section's own frame
   (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
