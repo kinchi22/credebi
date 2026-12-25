@@ -292,6 +292,7 @@ export {
   budgetReportSchema,
   parseBudgetQuery,
   saveBudgetInputSchema,
+  setBudgetsInputSchema,
   toBudgetPlan,
   toBudgetReport,
 } from './budget';

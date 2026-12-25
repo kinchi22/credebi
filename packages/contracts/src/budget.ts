@@ -76,6 +76,10 @@ export const saveBudgetInputSchema = budgetQuerySchema.extend({
   amounts: z.array(z.object({ account: accountIdSchema, amount: moneySchema })),
 });
 
+export const setBudgetsInputSchema = saveBudgetInputSchema.extend({
+  amounts: saveBudgetInputSchema.shape.amounts.min(1),
+});
+
 export type SaveBudgetRequest = z.input<typeof saveBudgetInputSchema>;
 
 type BuiltAccount<Extra> = {

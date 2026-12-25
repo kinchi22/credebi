@@ -8,5 +8,11 @@ export type BudgetRepository = {
     month: string,
     budgets: readonly Budget[],
   ) => Promise<Result<void, DomainError>>;
+  readonly changeMonth: (
+    userId: UserId,
+    month: string,
+    changes: readonly Budget[],
+    admit: (merged: readonly Budget[]) => Result<void, DomainError>,
+  ) => Promise<Result<void, DomainError>>;
   readonly clearAccount: (userId: UserId, account: AccountId) => Promise<Result<void, DomainError>>;
 };

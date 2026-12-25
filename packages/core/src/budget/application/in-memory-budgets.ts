@@ -1,5 +1,5 @@
 import { ok, type UserId } from '@repo/contracts';
-import { type Budget } from '../domain/budget';
+import { mergedBudgets, type Budget } from '../domain/budget';
 import { type BudgetRepository } from '../ports/budget-repository';
 
 export function inMemoryBudgets(): BudgetRepository {
@@ -11,6 +11,14 @@ export function inMemoryBudgets(): BudgetRepository {
     replaceMonth: (userId, month, budgets) => {
       stored.set(userId, new Map([...monthsOf(userId), [month, budgets]]));
       return Promise.resolve(ok(undefined));
+    },
+    changeMonth: (userId, month, changes, admit) => {
+      const merged = mergedBudgets(monthsOf(userId).get(month) ?? [], changes);
+      const admitted = admit(merged);
+      if (admitted.ok) {
+        stored.set(userId, new Map([...monthsOf(userId), [month, merged]]));
+      }
+      return Promise.resolve(admitted);
     },
     clearAccount: (userId, account) => {
       stored.set(

@@ -210,6 +210,7 @@ type Fakes = McpDependencies & {
   }[];
   readonly corrected: { readonly auth: AuthContext; readonly id: string; readonly draft: EntryDraft }[];
   readonly deleted: { readonly auth: AuthContext; readonly id: string }[];
+  readonly budgeted: { readonly auth: AuthContext; readonly input: unknown }[];
 };
 
 function fakes({
@@ -221,6 +222,7 @@ function fakes({
   posting,
   deletion = ok(undefined),
   correction,
+  budgeting = ok(undefined),
   resolved,
 }: {
   readonly chart?: Result<readonly ChartNode[], DomainError>;
@@ -231,6 +233,7 @@ function fakes({
   readonly posting?: Result<PostAnswer, DomainError>;
   readonly deletion?: Result<void, DomainError>;
   readonly correction?: Result<Entry, DomainError>;
+  readonly budgeting?: Result<void, DomainError>;
   readonly resolved?: Result<AccessGrant | undefined, DomainError>;
 } = {}): Fakes {
   const charted: AuthContext[] = [];
@@ -238,6 +241,7 @@ function fakes({
   const drafts: { auth: AuthContext; draft: EntryDraft; options: PostOptions | undefined }[] = [];
   const deleted: { auth: AuthContext; id: string }[] = [];
   const corrected: { auth: AuthContext; id: string; draft: EntryDraft }[] = [];
+  const budgeted: { auth: AuthContext; input: unknown }[] = [];
   const logged: LogFields[] = [];
   const warned: LogFields[] = [];
   const warnings: string[] = [];
@@ -257,6 +261,7 @@ function fakes({
     charted,
     deleted,
     corrected,
+    budgeted,
     asked,
     drafts,
     resolveAccessToken: (token) => Promise.resolve(resolved ?? ok(GRANTS[token])),
@@ -287,6 +292,10 @@ function fakes({
     deleteEntry: (auth, id) => {
       deleted.push({ auth, id });
       return Promise.resolve(deletion);
+    },
+    setBudgets: (auth, input) => {
+      budgeted.push({ auth, input });
+      return Promise.resolve(budgeting);
     },
     postEntry: (auth, draft, options) => {
       drafts.push({ auth, draft, options });
@@ -425,6 +434,8 @@ const READ_TOOLS = [
   'get_budget',
 ];
 
+const WRITE_TOOLS = ['create_entry', 'correct_entry', 'delete_entry', 'set_budgets'];
+
 const READ_CALLS: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
   ['list_accounts', {}],
   ['search_entries', {}],
@@ -502,12 +513,12 @@ describe('serveMcp', () => {
     expect(await toolNames('reader')).toEqual(READ_TOOLS);
   });
 
-  it('lists create_entry, correct_entry and delete_entry alone to a Connection with write alone', async () => {
-    expect(await toolNames('writer')).toEqual(['create_entry', 'correct_entry', 'delete_entry']);
+  it('lists the writing tools alone to a Connection with write alone', async () => {
+    expect(await toolNames('writer')).toEqual(WRITE_TOOLS);
   });
 
-  it('lists the reading tools, create_entry, correct_entry and delete_entry to a Connection with both', async () => {
-    expect(await toolNames('both')).toEqual([...READ_TOOLS, 'create_entry', 'correct_entry', 'delete_entry']);
+  it('lists the reading and writing tools to a Connection with both', async () => {
+    expect(await toolNames('both')).toEqual([...READ_TOOLS, ...WRITE_TOOLS]);
   });
 
   it('describes create_entry as a tool that adds, never destroys, repeats safely only with a Request key, and the arguments it takes', async () => {
@@ -1301,6 +1312,111 @@ const listen = (token: string, signal?: AbortSignal) =>
 const chartNeverSettles = (): McpDependencies => ({ ...fakes(), getChart: () => new Promise(() => undefined) });
 
 const SILENT: Logger = { error: () => undefined, warn: () => undefined };
+
+const PLAN = {
+  month: '2026-06',
+  amounts: [
+    { account: FOOD_ID, amount: 700 },
+    { account: CASH_ID, amount: 0 },
+  ],
+} as const;
+
+describe('serveMcp set_budgets', () => {
+  async function listed() {
+    const result = await resultOf(await serving()(mcpCall('writer', 'tools/list')));
+    return (
+      result['tools'] as {
+        name: string;
+        description: string;
+        inputSchema: { properties: Record<string, Record<string, unknown>>; required?: string[] };
+        annotations: Record<string, unknown>;
+      }[]
+    ).find((tool) => tool.name === 'set_budgets');
+  }
+
+  it('is described as a destructive, safely repeatable tool taking a month and at least one amount', async () => {
+    const tool = await listed();
+
+    expect(tool?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(['month', 'amounts']);
+    expect(tool?.inputSchema.required).toEqual(['month', 'amounts']);
+    expect(tool?.inputSchema.properties['amounts']).toMatchObject({ type: 'array', minItems: 1 });
+  });
+
+  it.each([
+    /one calendar month a call/,
+    /revenue or expense Account whose Active period reaches the month/,
+    /Minor units/,
+    /whole number of 0 or more/,
+    /not named keeps its Budget/,
+    /0 clears/,
+    /One invalid item refuses the whole call/,
+    /empty object/,
+    /Account id from list_accounts/,
+    /YYYY-MM\b/,
+  ])('says %s once across its description and schema', async (rule) => {
+    const text = JSON.stringify(await listed());
+
+    expect(text.match(new RegExp(rule, 'g'))).toHaveLength(1);
+  });
+
+  it("sets the Budgets it was given for the Access token's User and answers an empty object", async () => {
+    const dependencies = fakes();
+
+    const result = await resultOf(await callTool('writer', 'set_budgets', dependencies, PLAN));
+
+    expect(result['isError']).toBeUndefined();
+    expect(result['structuredContent']).toEqual({});
+    expect(result['content']).toEqual([{ type: 'text', text: '{}' }]);
+    expect(dependencies.budgeted).toEqual([{ auth: { userId: USER_ID, scopes: ['write'] }, input: PLAN }]);
+  });
+
+  it.each(['INVALID_INPUT', 'INVALID_AMOUNT', 'DEPENDENCY_UNAVAILABLE'] as const)(
+    'answers a change the use case refuses with %s as a tool result carrying that code',
+    async (code) => {
+      const refused = fakes({ budgeting: err(domainError(code, 'The change is refused.')) });
+
+      const result = await resultOf(await callTool('writer', 'set_budgets', refused, PLAN));
+
+      expect(result['isError']).toBe(true);
+      expect(result['content']).toEqual([{ type: 'text', text: `${code}: The change is refused.` }]);
+    },
+  );
+
+  it.each([
+    ['no month', { amounts: PLAN.amounts }],
+    ['a month past December', { ...PLAN, month: '2026-13' }],
+    ['no amounts', { month: PLAN.month }],
+    ['empty amounts', { ...PLAN, amounts: [] }],
+    ['an Account id that is none', { ...PLAN, amounts: [{ account: 'food', amount: 1 }] }],
+    ['an amount that is not a whole number', { ...PLAN, amounts: [{ account: FOOD_ID, amount: 1.5 }] }],
+  ])('refuses a change with %s as INVALID_INPUT naming set_budgets, changing nothing', async (_, args) => {
+    const dependencies = fakes();
+
+    const result = await resultOf(await callTool('writer', 'set_budgets', dependencies, args));
+
+    expect(result['isError']).toBe(true);
+    expect(result['content']).toEqual([
+      { type: 'text', text: expect.stringMatching(/^INVALID_INPUT: .*set_budgets/s) as unknown },
+    ]);
+    expect(dependencies.budgeted).toEqual([]);
+  });
+
+  it('answers 403 insufficient_scope to a call with read alone, changing nothing', async () => {
+    const dependencies = fakes();
+
+    const response = await callTool('reader', 'set_budgets', dependencies, PLAN);
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('www-authenticate')).toContain('insufficient_scope');
+    expect(dependencies.budgeted).toEqual([]);
+  });
+});
 
 describe('serveMcp, an Access token lookup that throws', () => {
   it('writes one line and answers as it did before', async () => {

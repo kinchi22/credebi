@@ -392,7 +392,7 @@ describe('checkedBudgets', () => {
       err(domainError('INVALID_INPUT', `Account ${CASH.id} cannot be given a budget for this month, or is named twice.`)),
     );
     expect(checked([budget(FOOD, -1)])).toEqual(
-      err(domainError('INVALID_AMOUNT', 'A budget is a whole number of 0 or more.')),
+      err(domainError('INVALID_AMOUNT', `The budget of Account ${FOOD.id} is not a whole number of 0 or more.`)),
     );
   });
 });
