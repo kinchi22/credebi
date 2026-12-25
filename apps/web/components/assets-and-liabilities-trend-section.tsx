@@ -5,7 +5,6 @@ import { answerAssetsAndLiabilitiesTrend } from '../server/assets-and-liabilitie
 import { shownOrThrow } from '../server/report-outcome';
 import { ASSETS_AND_LIABILITIES_TREND_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
-import { ASSETS_AND_LIABILITIES_TREND_PAGE } from '../server/section-read';
 import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
 import { type KeepShownLines } from './assets-and-liabilities-trend-chart';
@@ -22,7 +21,7 @@ export async function AssetsAndLiabilitiesTrendSection({
   keep,
 }: AssetsAndLiabilitiesTrendSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ASSETS_AND_LIABILITIES_TREND_PATH, query);
-  const read = await readSection(ASSETS_AND_LIABILITIES_TREND_PAGE, async () => {
+  const read = await readSection(ASSETS_AND_LIABILITIES_TREND_PATH, async () => {
     const [answer, { shownSeriesIds }] = await withSectionFault('assets-and-liabilities-trend.chart', () =>
       Promise.all([
         answerAssetsAndLiabilitiesTrend(

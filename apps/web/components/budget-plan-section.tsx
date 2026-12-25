@@ -5,7 +5,6 @@ import { answerBudgetPlan } from '../server/budget';
 import { shownOrThrow } from '../server/report-outcome';
 import { BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
-import { BUDGET_PLAN_PAGE } from '../server/section-read';
 import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
 import { BudgetPlanForm, type SaveBudgetAction } from './budget-plan-form';
@@ -19,7 +18,7 @@ export type BudgetPlanSectionProps = {
 
 export async function BudgetPlanSection({ query, save }: BudgetPlanSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(BUDGET_PLAN_PATH, query);
-  const read = await readSection(BUDGET_PLAN_PAGE, async () => {
+  const read = await readSection(BUDGET_PLAN_PATH, async () => {
     const answer = await withSectionFault('budget.plan', () =>
       answerBudgetPlan((asked) => readOfRequest(path, (caller) => caller.budget.plan(asked)), query),
     );

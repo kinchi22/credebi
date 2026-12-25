@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { domainError } from '@repo/contracts';
 import { type LogFields, type Logger } from '@repo/core';
@@ -6,15 +6,15 @@ import { redirect } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import { toTrpcError } from './domain-error';
 import {
-  ASSETS_AND_LIABILITIES_PAGE,
-  ASSETS_AND_LIABILITIES_TREND_PAGE,
-  BUDGET_PAGE,
-  BUDGET_PLAN_PAGE,
-  createReadSection,
-  ENTRIES_PAGE,
-  ENTRY_SEARCH_PAGE,
-  INCOME_STATEMENT_PAGE,
-} from './section-read';
+  ASSETS_AND_LIABILITIES_PATH,
+  ASSETS_AND_LIABILITIES_TREND_PATH,
+  BUDGET_PATH,
+  BUDGET_PLAN_PATH,
+  ENTRY_SEARCH_PATH,
+  INCOME_STATEMENT_PATH,
+  SIGNED_IN_HOME,
+} from './return-path';
+import { createReadSection } from './section-read';
 
 type Line = { readonly fields: LogFields; readonly message: string };
 
@@ -46,13 +46,18 @@ function reading(headers: Record<string, string> = DOCUMENT): {
   return { lines, order, read };
 }
 
+const pageRoutes = readdirSync(fileURLToPath(new URL('../app', import.meta.url)), { recursive: true, encoding: 'utf8' })
+  .map((file) => `/${file}`)
+  .filter((file) => file.endsWith('/page.tsx'))
+  .map((file) => file.slice(0, -'/page.tsx'.length).replaceAll(/\/\([^/]*\)/g, ''));
+
 const boom = (): Promise<never> => Promise.reject(new TypeError('boom'));
 
 describe('reading a section that answers its own failed read', () => {
   it('hands over what was read and reports nothing', async () => {
     const { lines, read } = reading();
 
-    await expect(read(ENTRIES_PAGE, () => Promise.resolve('the Entries'))).resolves.toEqual({
+    await expect(read(SIGNED_IN_HOME, () => Promise.resolve('the Entries'))).resolves.toEqual({
       outcome: 'read',
       data: 'the Entries',
     });
@@ -62,13 +67,13 @@ describe('reading a section that answers its own failed read', () => {
   it('says the read was missed and reports the failure as the request-error hook does', async () => {
     const { lines, read } = reading();
 
-    await expect(read(ENTRIES_PAGE, boom)).resolves.toEqual({ outcome: 'missed' });
+    await expect(read(SIGNED_IN_HOME, boom)).resolves.toEqual({ outcome: 'missed' });
     expect(lines).toStrictEqual([
       {
         fields: {
           event: 'request.failed',
           method: 'GET',
-          routePath: '/(app)/(signed-in)/entries/page',
+          routePath: '/entries',
           routeType: 'render',
           renderSource: 'react-server-components',
           error: { name: 'TypeError', message: 'boom' },
@@ -100,28 +105,28 @@ describe('reading a section that answers its own failed read', () => {
   ])('tells a render of %s apart, logging no header value', async (_, headers, method, routeType, renderSource) => {
     const { lines, read } = reading(headers);
 
-    await read(ENTRY_SEARCH_PAGE, boom);
+    await read(ENTRY_SEARCH_PATH, boom);
 
     expect(lines[0]?.fields).toMatchObject({ method, routeType, renderSource });
     expect(JSON.stringify(lines)).not.toContain('Secret');
   });
 
   it.each([
-    ENTRIES_PAGE,
-    ENTRY_SEARCH_PAGE,
-    INCOME_STATEMENT_PAGE,
-    BUDGET_PAGE,
-    BUDGET_PLAN_PAGE,
-    ASSETS_AND_LIABILITIES_PAGE,
-    ASSETS_AND_LIABILITIES_TREND_PAGE,
-  ])('names a page that exists, %s', (routePath) => {
-    expect(existsSync(fileURLToPath(new URL(`../app${routePath}.tsx`, import.meta.url)))).toBe(true);
+    SIGNED_IN_HOME,
+    ENTRY_SEARCH_PATH,
+    INCOME_STATEMENT_PATH,
+    BUDGET_PATH,
+    BUDGET_PLAN_PATH,
+    ASSETS_AND_LIABILITIES_PATH,
+    ASSETS_AND_LIABILITIES_TREND_PATH,
+  ])('is given the route template of a page that exists, %s', (routePath) => {
+    expect(pageRoutes).toContain(routePath);
   });
 
   it('awaits the send before it answers', async () => {
     const { order, read } = reading();
 
-    await read(ENTRIES_PAGE, boom);
+    await read(SIGNED_IN_HOME, boom);
     order.push('answered');
 
     expect(order).toEqual(['logged', 'settled', 'answered']);
@@ -131,7 +136,7 @@ describe('reading a section that answers its own failed read', () => {
     const { lines, read } = reading();
     const thrown = toTrpcError(domainError('DEPENDENCY_UNAVAILABLE', 'The entries could not be read.'));
 
-    await read(ENTRY_SEARCH_PAGE, () => Promise.reject(thrown));
+    await read(ENTRY_SEARCH_PATH, () => Promise.reject(thrown));
 
     expect(lines[0]?.fields).toHaveProperty('alreadyLogged', true);
   });
@@ -139,7 +144,7 @@ describe('reading a section that answers its own failed read', () => {
   it('throws a redirect on, reporting nothing', async () => {
     const { lines, read } = reading();
 
-    await expect(read(ENTRIES_PAGE, () => Promise.resolve().then(() => redirect('/sign-in')))).rejects.toThrow(
+    await expect(read(SIGNED_IN_HOME, () => Promise.resolve().then(() => redirect('/sign-in')))).rejects.toThrow(
       'NEXT_REDIRECT',
     );
     expect(lines).toEqual([]);

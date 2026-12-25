@@ -5,7 +5,6 @@ import { answerBudget } from '../server/budget';
 import { shownOrThrow } from '../server/report-outcome';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
-import { BUDGET_PAGE } from '../server/section-read';
 import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
 import { BudgetOutcome } from './budget-tables';
@@ -19,7 +18,7 @@ export type BudgetSectionProps = {
 
 export async function BudgetSection({ query, keep }: BudgetSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(BUDGET_PATH, query);
-  const read = await readSection(BUDGET_PAGE, async () => {
+  const read = await readSection(BUDGET_PATH, async () => {
     const answer = await withSectionFault('budget.report', () =>
       answerBudget((asked) => readOfRequest(path, (caller) => caller.budget.report(asked)), query),
     );

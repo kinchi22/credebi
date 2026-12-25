@@ -3,7 +3,8 @@ import { type LogFields, type Logger } from '@repo/core';
 import { describe, expect, it } from 'vitest';
 import { toTrpcError } from './domain-error';
 import { shownOrThrow, unanswered } from './report-outcome';
-import { createReadSection, INCOME_STATEMENT_PAGE } from './section-read';
+import { INCOME_STATEMENT_PATH } from './return-path';
+import { createReadSection } from './section-read';
 
 async function readingSection(read: () => Promise<unknown>): Promise<LogFields[]> {
   const lines: LogFields[] = [];
@@ -18,7 +19,7 @@ async function readingSection(read: () => Promise<unknown>): Promise<LogFields[]
     () => Promise.resolve(),
     () => Promise.resolve(new Headers()),
   );
-  await readSection(INCOME_STATEMENT_PAGE, read);
+  await readSection(INCOME_STATEMENT_PATH, read);
   return lines;
 }
 
@@ -35,7 +36,7 @@ describe('the answer a section can show', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
       event: 'request.failed',
-      routePath: INCOME_STATEMENT_PAGE,
+      routePath: '/income-statement',
       alreadyLogged: true,
       error: { message: 'The income statement could not be loaded.' },
     });
