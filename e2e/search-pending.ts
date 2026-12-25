@@ -237,13 +237,20 @@ export type StalledNavigations = {
   readonly release: () => Promise<void>;
 };
 
-export function watchNavigations(page: Page, screen: PendingScreen): () => number {
+export type NavigatingScreen = { readonly view: Pick<ReportPageView, 'pathWithoutQuery'> };
+
+export function watchNavigationUrls(page: Page, screen: NavigatingScreen): () => readonly URL[] {
   const path = screen.view.pathWithoutQuery;
-  let sent = 0;
+  const sent: URL[] = [];
   page.on('request', (request) => {
-    if (isNavigation(request, path)) sent += 1;
+    if (isNavigation(request, path)) sent.push(new URL(request.url()));
   });
-  return () => sent;
+  return () => [...sent];
+}
+
+export function watchNavigations(page: Page, screen: NavigatingScreen): () => number {
+  const sent = watchNavigationUrls(page, screen);
+  return () => sent().length;
 }
 
 const answer = async (route: Route): Promise<void> => {
@@ -252,7 +259,7 @@ const answer = async (route: Route): Promise<void> => {
 
 export async function stallNavigations(
   page: Page,
-  screen: PendingScreen,
+  screen: NavigatingScreen,
   { only = Number.POSITIVE_INFINITY }: { readonly only?: number } = {},
 ): Promise<StalledNavigations> {
   const path = screen.view.pathWithoutQuery;

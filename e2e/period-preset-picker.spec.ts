@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   CATEGORIES,
   choosePreset,
   DIRECTIONS,
   ENTRY_SEARCH_SCREEN,
+  expectFocusRing,
   expectRange,
   fixToday,
   inUnit,
@@ -96,18 +97,6 @@ const BLOCKED_STORAGE =
   "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });";
 
 const wholeName = (name: string): RegExp => new RegExp(`^${name}$`);
-
-type Styled = { readonly outlineStyle: string; readonly outlineWidth: string; readonly boxShadow: string };
-
-async function expectFocusRing(control: Locator): Promise<void> {
-  await expect(control).toBeFocused();
-  const shown = await control.evaluate((element: object) => {
-    const { getComputedStyle } = globalThis as unknown as { readonly getComputedStyle: (element: object) => Styled };
-    const style = getComputedStyle(element);
-    return (style.outlineStyle !== 'none' && style.outlineWidth !== '0px') || style.boxShadow !== 'none';
-  });
-  expect(shown, 'a focused control shows a ring').toBe(true);
-}
 
 async function expectOutsideClosesWithoutChoosing(page: Page, screen: Screen, how: 'Escape' | 'outside'): Promise<void> {
   const url = page.url();

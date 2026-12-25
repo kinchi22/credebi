@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
+import { shownDay } from './day-input';
 import { namedTable, reportRow } from './report-tables';
 import { BUDGET_PATH, INCOME_STATEMENT_PATH, withQuery } from './routes';
 import { signIn } from './session';
@@ -25,6 +26,9 @@ export const SURFACE = 'rgb(255, 255, 255)';
 export const NO_FILL = 'rgba(0, 0, 0, 0)';
 
 export const budgetPath = (month: string): string => `${BUDGET_PATH}?month=${month}`;
+
+export const expectBudgetMonth = (page: Page, month: string): Promise<void> =>
+  expect(monthField(page)).toHaveValue(shownDay(month));
 
 export type BudgetTableName = 'Summary' | 'Expenses' | 'Revenue';
 
