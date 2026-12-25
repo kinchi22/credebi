@@ -186,38 +186,47 @@ describe('createPostgresBudgetRepository', () => {
       }
     });
 
-    it("leaves one whole outcome when it races the page's save", async () => {
-      for (let round = 0; round < 10; round += 1) {
-        const month = `2027-${String(round + 1).padStart(2, '0')}`;
+    const onlyOne = (merged: readonly unknown[]) =>
+      merged.length > 1 ? err(domainError('INVALID_AMOUNT', 'Too many.')) : ok(undefined);
 
-        const written = await Promise.all([
-          repository.replaceMonth(ADA, month, [budget(ADA_FOOD, 1)]),
-          repository.changeMonth(ADA, month, [budget(ADA_BUS, 2)], admitted),
+    async function withSlowInserts(write: () => Promise<void>): Promise<void> {
+      await database.execute(
+        sql`create function slow_budget_insert() returns trigger language plpgsql as 'begin perform pg_sleep(0.2); return new; end'`,
+      );
+      try {
+        await database.execute(
+          sql`create trigger slow_budget_insert before insert on budgets for each row execute function slow_budget_insert()`,
+        );
+        await write();
+      } finally {
+        await database.execute(sql`drop function slow_budget_insert() cascade`);
+      }
+    }
+
+    it("never passes a limit only one of them fits when it races the page's save", async () => {
+      await withSlowInserts(async () => {
+        const [saved] = await Promise.all([
+          repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 1)]),
+          repository.changeMonth(ADA, '2026-06', [budget(ADA_BUS, 2)], onlyOne),
         ]);
 
-        expect(written).toEqual([ok(undefined), ok(undefined)]);
-        expect([ok([budget(ADA_FOOD, 1)]), ok([budget(ADA_FOOD, 1), budget(ADA_BUS, 2)])]).toContainEqual(
-          await repository.readMonth(ADA, month),
-        );
-      }
+        expect(saved).toEqual(ok(undefined));
+        expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 1)]));
+      });
     });
 
     it('judges the merged month under the lock, so two changes cannot pass a limit only one fits', async () => {
-      const onlyOne = (merged: readonly unknown[]) =>
-        merged.length > 1 ? err(domainError('INVALID_AMOUNT', 'Too many.')) : ok(undefined);
-
-      for (let round = 0; round < 10; round += 1) {
-        const month = `2027-${String(round + 1).padStart(2, '0')}`;
-
+      await withSlowInserts(async () => {
         const changed = await Promise.all([
-          repository.changeMonth(ADA, month, [budget(ADA_FOOD, 1)], onlyOne),
-          repository.changeMonth(ADA, month, [budget(ADA_BUS, 2)], onlyOne),
+          repository.changeMonth(ADA, '2026-06', [budget(ADA_FOOD, 1)], onlyOne),
+          repository.changeMonth(ADA, '2026-06', [budget(ADA_BUS, 2)], onlyOne),
         ]);
 
         expect(changed.filter(isErr)).toEqual([err(domainError('INVALID_AMOUNT', 'Too many.'))]);
-        const held = await repository.readMonth(ADA, month);
-        expect([ok([budget(ADA_FOOD, 1)]), ok([budget(ADA_BUS, 2)])]).toContainEqual(held);
-      }
+        expect([ok([budget(ADA_FOOD, 1)]), ok([budget(ADA_BUS, 2)])]).toContainEqual(
+          await repository.readMonth(ADA, '2026-06'),
+        );
+      });
     });
 
     it('writes nothing of a change it does not admit', async () => {

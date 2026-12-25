@@ -8,7 +8,7 @@ Connection and has each rotation delete expired refresh tokens
 the Connection's last use and deletes a lapsed Connection when it is met
 **Amended:** 2026-12-07, PR #1236, which has `write` reach `correct_entry` and
 `delete_entry` as well as `create_entry`
-**Amended:** 2026-12-25, issue #1814, which has `write` reach `set_budgets`
+**Amended:** 2026-12-25, PR #1821, which has `write` reach `set_budgets`
 
 ## Problem
 

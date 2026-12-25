@@ -323,11 +323,11 @@ export function checkedTotals(chart: Chart, month: DayRange, budgets: readonly B
   return ok(undefined);
 }
 
-const stored = (amounts: readonly Budget[]): readonly Budget[] => amounts.filter(({ amount }) => amount > 0);
+const aboveZero = (amounts: readonly Budget[]): readonly Budget[] => amounts.filter(({ amount }) => amount > 0);
 
 export function mergedBudgets(held: readonly Budget[], changes: readonly Budget[]): readonly Budget[] {
   const named = new Set(changes.map(({ account }) => account));
-  return [...held.filter(({ account }) => !named.has(account)), ...stored(changes)];
+  return [...held.filter(({ account }) => !named.has(account)), ...aboveZero(changes)];
 }
 
 export function checkedBudgets(
@@ -340,5 +340,5 @@ export function checkedBudgets(
     return checked;
   }
   const totals = checkedTotals(chart, month, amounts);
-  return totals.ok ? ok(stored(amounts)) : totals;
+  return totals.ok ? ok(aboveZero(amounts)) : totals;
 }

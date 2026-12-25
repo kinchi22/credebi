@@ -32,17 +32,18 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
   const table = schema.budgets;
   const inMonth = (userId: UserId, month: string) => and(eq(table.userId, userId), eq(table.month, firstDay(month)));
 
-  const storedIn = async (executor: PostgresExecutor, userId: UserId, month: string): Promise<readonly Budget[]> => {
-    const rows = await executor
+  const rowsIn = (executor: PostgresExecutor, userId: UserId, month: string) =>
+    executor
       .select({ account: table.accountId, amount: table.amount })
       .from(table)
       .where(inMonth(userId, month))
       .orderBy(table.accountId);
-    return rows.map(({ account, amount }) => ({
+
+  const budgetsOf = (rows: Awaited<ReturnType<typeof rowsIn>>): readonly Budget[] =>
+    rows.map(({ account, amount }) => ({
       account: accountIdSchema.parse(account),
       amount: moneySchema.parse(amount),
     }));
-  };
 
   const lockMonth = async (transaction: PostgresExecutor, userId: UserId, month: string): Promise<void> => {
     await transaction.execute(
@@ -70,11 +71,13 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
 
   return {
     readMonth: async (userId, month): Promise<Result<readonly Budget[], DomainError>> => {
+      let rows: Awaited<ReturnType<typeof rowsIn>>;
       try {
-        return ok(await storedIn(database, userId, month));
+        rows = await rowsIn(database, userId, month);
       } catch (error) {
         return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
       }
+      return ok(budgetsOf(rows));
     },
 
     replaceMonth: async (userId, month, budgets): Promise<Result<void, DomainError>> => {
@@ -103,7 +106,7 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
           if (missing !== undefined) {
             return unheld(missing);
           }
-          const merged = mergedBudgets(await storedIn(transaction, userId, month), changes);
+          const merged = mergedBudgets(budgetsOf(await rowsIn(transaction, userId, month)), changes);
           const admitted = admit(merged);
           if (!admitted.ok) {
             return admitted;
