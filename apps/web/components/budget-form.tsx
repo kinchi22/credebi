@@ -3,7 +3,7 @@
 import Form from 'next/form';
 import { useTranslations } from 'next-intl';
 import { BUDGET_FIELDS } from '@repo/contracts';
-import { type DayRange } from '@repo/core/entries';
+import { type PeriodStep } from '@repo/core/entries';
 import { PANEL } from '@repo/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -29,9 +29,9 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
   const [halfTyped, setHalfTyped] = useState(false);
   const field = useRef<HTMLDivElement>(null);
 
-  const submitMonth = ({ from }: DayRange): void => {
+  const submitMonth = ({ range }: PeriodStep): void => {
     flushSync(() => {
-      setMonth(from);
+      setMonth(range.from);
     });
     field.current?.closest('form')?.requestSubmit();
   };
@@ -46,7 +46,7 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
       <SteppedTitle id={`${id}-title`} text={t('form')}>
         <PeriodStepButtons
           granularity="month"
-          range={halfTyped ? undefined : { from: month, to: month }}
+          shown={halfTyped ? undefined : { range: { from: month, to: month }, byDays: false }}
           onStep={submitMonth}
         />
       </SteppedTitle>

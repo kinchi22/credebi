@@ -1113,14 +1113,15 @@ counting the current month. Entry search and the Income statement have rows of
 
 `Previous period` and `Next period` stand directly after the title of the
 range form on Entry search, the Income statement and the Assets and
-liabilities trend, and after the title of the Budget page's month form, whose
-range is the one month, on every width: a chevron to the left and one to the
+liabilities trend, on every width: a chevron to the left and one to the
 right, each a bare icon button, 32px square to press, `text-muted` and `text`
 under the pointer, with no border or fill, 8px after the title and without
-making its row taller. A button with nowhere to step, while From, To or Month is
-empty, incomplete or not a real day or month, From is later than To or the step
-would leave the years 0001 to 9999, is shown at half opacity and does nothing,
-and keeps the focus it has. After a press the focus stays on the button pressed
+making its row taller. The Budget page's month form has the same buttons after
+its title, on every width, and its range is its one month. A button with
+nowhere to step, while From, To or Month is empty, incomplete or not a real day
+or month, From is later than To or the step would leave the years 0001 to 9999,
+is shown at half opacity and does nothing, and keeps the focus it has. After a
+press the focus stays on the button pressed
 once the form is shown again.
 
 ### Frequent entries

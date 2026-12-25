@@ -1,6 +1,11 @@
 'use client';
 
-import { periodStep, type DayRange, type PeriodDirection, type PresetGranularity } from '@repo/core/entries';
+import {
+  periodStep,
+  type PeriodDirection,
+  type PeriodStep,
+  type PresetGranularity,
+} from '@repo/core/entries';
 import { ChevronIcon } from '@repo/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -16,11 +21,11 @@ const PERIOD_BUTTON = `-my-1.25 ${STEP_BUTTON} aria-disabled:opacity-50 aria-dis
 
 export type PeriodStepButtonsProps = {
   readonly granularity: PresetGranularity;
-  readonly range: DayRange | undefined;
-  readonly onStep: (range: DayRange) => void;
+  readonly shown: PeriodStep | undefined;
+  readonly onStep: (step: PeriodStep) => void;
 };
 
-export function PeriodStepButtons({ granularity, range, onStep }: PeriodStepButtonsProps): ReactNode {
+export function PeriodStepButtons({ granularity, shown, onStep }: PeriodStepButtonsProps): ReactNode {
   const t = useTranslations('periodStep');
   const screen = usePathname();
   const buttons = useRef<Partial<Record<PeriodDirection, HTMLButtonElement | null>>>({});
@@ -37,7 +42,7 @@ export function PeriodStepButtons({ granularity, range, onStep }: PeriodStepButt
   return (
     <div className="flex">
       {DIRECTIONS.map((direction) => {
-        const target = range && periodStep(range, granularity, direction);
+        const target = shown && periodStep(shown, granularity, direction);
         return (
           <button
             key={direction}
