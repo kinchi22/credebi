@@ -1564,7 +1564,9 @@ field or choosing any Title clears it, so two marks never show together.
 At every width each Side ends with its own total,
 `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
 in `figure` on the line grid, right-aligned with the lines' amounts and
-leaving the Remove button's column empty. Below both Sides the Difference row
+leaving the Remove button's column empty. The totals, the Difference and
+`Fill difference` count a valid Amount expression at its calculated amount
+while it is typed, and leave an incomplete or invalid one out. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
 right after it the secondary button `Fill difference`, on the left, and
 `Add entry` on the right, with a refusal below them. `Fill difference` is
