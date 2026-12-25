@@ -8,6 +8,7 @@ Connection and has each rotation delete expired refresh tokens
 the Connection's last use and deletes a lapsed Connection when it is met
 **Amended:** 2026-12-07, PR #1236, which has `write` reach `correct_entry` and
 `delete_entry` as well as `create_entry`
+**Amended:** 2026-12-25, issue #1814, which has `write` reach `set_budgets`
 
 ## Problem
 
@@ -71,8 +72,8 @@ with its client, redirect host, scopes, creation day and last use, and revoked
 there by deleting it.
 
 **Scopes are `read` and `write`.** `read` reaches the tools that read; `write`
-reaches `create_entry`, `correct_entry` and `delete_entry`. Neither implies the
-other. A tool outside the token's scopes is not listed, and calling it answers
+reaches `create_entry`, `correct_entry`, `delete_entry` and `set_budgets`.
+Neither implies the other. A tool outside the token's scopes is not listed, and calling it answers
 403 `insufficient_scope`.
 
 **Tokens are opaque and hashed**, as a Session token is: 32 random bytes, stored

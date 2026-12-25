@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { isErr, ok, type AccountId, type Money, type UserId } from '@repo/contracts';
+import { domainError, err, isErr, ok, type AccountId, type Money, type UserId } from '@repo/contracts';
 import { createDatabase } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { createPostgresBudgetRepository } from './postgres-budget-repository';
@@ -155,6 +155,136 @@ describe('createPostgresBudgetRepository', () => {
 
     expect(await repository.readMonth(GRACE, '2026-06')).toEqual(ok([budget(GRACE_FOOD, 7)]));
     expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([]));
+  });
+
+  const admitted = () => ok(undefined);
+
+  describe('changeMonth', () => {
+    it('sets the Accounts it names, clearing one given 0, and keeps every other Account and month', async () => {
+      await repository.replaceMonth(ADA, '2026-05', [budget(ADA_FOOD, 5)]);
+      await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10), budget(ADA_BUS, 20)]);
+
+      expect(await repository.changeMonth(ADA, '2026-06', [budget(ADA_FOOD, 30)], admitted)).toEqual(ok(undefined));
+      expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 30), budget(ADA_BUS, 20)]));
+
+      expect(await repository.changeMonth(ADA, '2026-06', [budget(ADA_BUS, 0)], admitted)).toEqual(ok(undefined));
+      expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 30)]));
+      expect(await repository.readMonth(ADA, '2026-05')).toEqual(ok([budget(ADA_FOOD, 5)]));
+    });
+
+    it('keeps both of two changes to different Accounts made at once', async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const month = `2027-${String(round + 1).padStart(2, '0')}`;
+
+        const changed = await Promise.all([
+          repository.changeMonth(ADA, month, [budget(ADA_FOOD, 1)], admitted),
+          repository.changeMonth(ADA, month, [budget(ADA_BUS, 2)], admitted),
+        ]);
+
+        expect(changed).toEqual([ok(undefined), ok(undefined)]);
+        expect(await repository.readMonth(ADA, month)).toEqual(ok([budget(ADA_FOOD, 1), budget(ADA_BUS, 2)]));
+      }
+    });
+
+    it("leaves one whole outcome when it races the page's save", async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const month = `2027-${String(round + 1).padStart(2, '0')}`;
+
+        const written = await Promise.all([
+          repository.replaceMonth(ADA, month, [budget(ADA_FOOD, 1)]),
+          repository.changeMonth(ADA, month, [budget(ADA_BUS, 2)], admitted),
+        ]);
+
+        expect(written).toEqual([ok(undefined), ok(undefined)]);
+        expect([ok([budget(ADA_FOOD, 1)]), ok([budget(ADA_FOOD, 1), budget(ADA_BUS, 2)])]).toContainEqual(
+          await repository.readMonth(ADA, month),
+        );
+      }
+    });
+
+    it('judges the merged month under the lock, so two changes cannot pass a limit only one fits', async () => {
+      const onlyOne = (merged: readonly unknown[]) =>
+        merged.length > 1 ? err(domainError('INVALID_AMOUNT', 'Too many.')) : ok(undefined);
+
+      for (let round = 0; round < 10; round += 1) {
+        const month = `2027-${String(round + 1).padStart(2, '0')}`;
+
+        const changed = await Promise.all([
+          repository.changeMonth(ADA, month, [budget(ADA_FOOD, 1)], onlyOne),
+          repository.changeMonth(ADA, month, [budget(ADA_BUS, 2)], onlyOne),
+        ]);
+
+        expect(changed.filter(isErr)).toEqual([err(domainError('INVALID_AMOUNT', 'Too many.'))]);
+        const held = await repository.readMonth(ADA, month);
+        expect([ok([budget(ADA_FOOD, 1)]), ok([budget(ADA_BUS, 2)])]).toContainEqual(held);
+      }
+    });
+
+    it('writes nothing of a change it does not admit', async () => {
+      await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10)]);
+      const refusal = err(domainError('INVALID_AMOUNT', 'No.'));
+
+      const refused = await repository.changeMonth(
+        ADA,
+        '2026-06',
+        [budget(ADA_FOOD, 1), budget(ADA_BUS, 2)],
+        () => refusal,
+      );
+
+      expect(refused).toEqual(refusal);
+      expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 10)]));
+    });
+
+    it('keeps a stored amount of an Account it does not name, even one removed since', async () => {
+      await repository.replaceMonth(ADA, '2026-06', [budget(ADA_BUS, 20)]);
+      await database.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_BUS}`);
+
+      expect(await repository.changeMonth(ADA, '2026-06', [budget(ADA_FOOD, 1)], admitted)).toEqual(ok(undefined));
+
+      expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 1), budget(ADA_BUS, 20)]));
+    });
+
+    it.each([
+      ["another User's", GRACE_FOOD, 2],
+      ['a removed', ADA_BUS, 2],
+      ['a removed, cleared,', ADA_BUS, 0],
+    ])('writes nothing of a change naming %s Account, and names it', async (_, unheldAccount, amount) => {
+      await repository.replaceMonth(ADA, '2026-06', [budget(ADA_FOOD, 10)]);
+      await database.execute(sql`update accounts set removed_at = now(), position = null where id = ${ADA_BUS}`);
+
+      const refused = await repository.changeMonth(
+        ADA,
+        '2026-06',
+        [budget(ADA_FOOD, 1), budget(unheldAccount, amount)],
+        admitted,
+      );
+
+      expect(refused).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_INPUT', message: expect.stringContaining(unheldAccount) as unknown },
+      });
+      expect(await repository.readMonth(ADA, '2026-06')).toEqual(ok([budget(ADA_FOOD, 10)]));
+    });
+
+    it("neither reads nor changes another User's month", async () => {
+      await repository.replaceMonth(GRACE, '2026-06', [budget(GRACE_FOOD, 7)]);
+      const judged: unknown[] = [];
+
+      await repository.changeMonth(ADA, '2026-06', [budget(ADA_FOOD, 9)], (merged) => {
+        judged.push(merged);
+        return ok(undefined);
+      });
+
+      expect(judged).toEqual([[budget(ADA_FOOD, 9)]]);
+      expect(await repository.readMonth(GRACE, '2026-06')).toEqual(ok([budget(GRACE_FOOD, 7)]));
+    });
+
+    it('reports an unreachable database as a result', async () => {
+      const changed = await dead.changeMonth(ADA, '2026-06', [budget(ADA_FOOD, 1)], admitted);
+
+      expect(isErr(changed) && changed.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+      expect(logged).toMatchObject([{ event: 'budgets.change_failed' }]);
+    });
   });
 
   it('reports an unreachable database as a result on every path, never by throwing', async () => {

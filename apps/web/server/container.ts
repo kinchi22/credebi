@@ -44,6 +44,7 @@ import {
   createGetBudgetPlan,
   createGetBudgetReport,
   createSaveBudget,
+  createSetBudgets,
   createGetEntryTemplates,
   createMoveEntryTemplate,
   createGetSettings,
@@ -94,6 +95,7 @@ import {
   type GetBudgetPlan,
   type GetBudgetReport,
   type SaveBudget,
+  type SetBudgets,
   type GetSettings,
   type GetEntryTemplates,
   type MoveEntryTemplate,
@@ -165,6 +167,7 @@ export type Container = {
   readonly getBudgetReport: GetBudgetReport;
   readonly getBudgetPlan: GetBudgetPlan;
   readonly saveBudget: SaveBudget;
+  readonly setBudgets: SetBudgets;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getAssetsAndLiabilitiesTrend: GetAssetsAndLiabilitiesTrend;
   readonly getTitles: GetTitles;
@@ -288,6 +291,7 @@ export function createContainer({
     getBudgetReport: createGetBudgetReport({ entries, accounts, budgets }),
     getBudgetPlan: createGetBudgetPlan({ entries, accounts, budgets }),
     saveBudget: createSaveBudget({ accounts, budgets }),
+    setBudgets: createSetBudgets({ accounts, budgets }),
     getAssetsAndLiabilities: createGetAssetsAndLiabilities({ entries, accounts }),
     getAssetsAndLiabilitiesTrend: createGetAssetsAndLiabilitiesTrend({ entries, accounts }),
     getTitles: createGetTitles({ entries, now: () => new Date() }),

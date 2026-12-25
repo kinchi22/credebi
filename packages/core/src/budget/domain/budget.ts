@@ -290,7 +290,7 @@ export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, 
   return { revenue: shownTotal(revenue), expense: shownTotal(expense), netIncome: shownTotal(netIncome), groups };
 }
 
-export function checkedBudgets(
+export function checkedAmounts(
   chart: Chart,
   month: DayRange,
   amounts: readonly Budget[],
@@ -306,14 +306,39 @@ export function checkedBudgets(
     named.add(account);
     const whole = money(amount);
     if (!whole.ok || whole.value < 0) {
-      return err(NOT_AN_AMOUNT);
+      return err(domainError('INVALID_AMOUNT', `The budget of Account ${account} is not a whole number of 0 or more.`));
     }
   }
+  return ok(amounts);
+}
+
+export function checkedTotals(chart: Chart, month: DayRange, budgets: readonly Budget[]): Result<void, DomainError> {
+  const open = budgetableTypes(chart, month);
   for (const accountType of BUDGETED_TYPES) {
-    const section = amounts.filter(({ account }) => open.get(account) === accountType);
+    const section = budgets.filter(({ account }) => open.get(account) === accountType);
     if (!sumMoney(section.map(({ amount }) => amount)).ok) {
       return err(PAST_THE_LIMIT);
     }
   }
-  return ok(amounts.filter(({ amount }) => amount > 0));
+  return ok(undefined);
+}
+
+const stored = (amounts: readonly Budget[]): readonly Budget[] => amounts.filter(({ amount }) => amount > 0);
+
+export function mergedBudgets(held: readonly Budget[], changes: readonly Budget[]): readonly Budget[] {
+  const named = new Set(changes.map(({ account }) => account));
+  return [...held.filter(({ account }) => !named.has(account)), ...stored(changes)];
+}
+
+export function checkedBudgets(
+  chart: Chart,
+  month: DayRange,
+  amounts: readonly Budget[],
+): Result<readonly Budget[], DomainError> {
+  const checked = checkedAmounts(chart, month, amounts);
+  if (!checked.ok) {
+    return checked;
+  }
+  const totals = checkedTotals(chart, month, amounts);
+  return totals.ok ? ok(stored(amounts)) : totals;
 }

@@ -17,6 +17,7 @@ import {
   ok,
   parseSearchQuery,
   searchCriteriaSchema,
+  setBudgetsInputSchema,
   toAssetsAndLiabilities,
   toChart,
   toIncomeStatement,
@@ -36,6 +37,7 @@ import {
   type GetIncomeStatement,
   type PostEntry,
   type SearchEntries,
+  type SetBudgets,
 } from '@repo/core';
 import { SEARCH_LIMIT } from '@repo/core/entries';
 import { z } from 'zod';
@@ -50,6 +52,7 @@ export type ToolDependencies = {
   readonly postEntry: PostEntry;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
+  readonly setBudgets: SetBudgets;
 };
 
 type McpTool = {
@@ -193,6 +196,20 @@ const incomeStatementInputSchema = incomeStatementQuerySchema.extend({
   to: incomeStatementQuerySchema.shape.to.describe(LAST_DAY),
 });
 
+const setBudgetsToolInputSchema = setBudgetsInputSchema.extend({
+  month: setBudgetsInputSchema.shape.month.describe('YYYY-MM.'),
+  amounts: z
+    .array(
+      setBudgetsInputSchema.shape.amounts.element.extend({
+        account: setBudgetsInputSchema.shape.amounts.element.shape.account.describe(ACCOUNT_ID),
+        amount: setBudgetsInputSchema.shape.amounts.element.shape.amount.describe(
+          'Minor units, a whole number of 0 or more; 0 clears the Budget.',
+        ),
+      }),
+    )
+    .min(1),
+});
+
 function parseSearchInput(args: ToolArguments): Result<z.output<typeof searchInputSchema>, DomainError> {
   const criteria = parseSearchQuery(args);
   return criteria.ok
@@ -295,6 +312,21 @@ const MCP_TOOLS: readonly McpTool[] = [
     },
     handle: async (auth, { deleteEntry }, { id }) =>
       toolResult(await deleteEntry(auth, id), () => ({})),
+  }),
+  tool({
+    name: 'set_budgets',
+    scope: 'write',
+    description:
+      'Sets the Budgets of one calendar month a call, for the Accounts it names, and answers an empty object. An Account not named keeps its Budget. Only a revenue or expense Account whose Active period reaches the month may have one. One invalid item refuses the whole call.',
+    inputSchema: setBudgetsToolInputSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handle: async (auth, { setBudgets }, input) =>
+      toolResult(await setBudgets(auth, input), () => ({})),
   }),
 ];
 
