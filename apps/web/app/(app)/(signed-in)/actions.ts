@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { keepCollapsedGroup } from '../../../server/collapsed-group';
@@ -22,4 +23,5 @@ export async function keepCollapsed(id: unknown, collapsed: unknown): Promise<vo
     id,
     collapsed,
   );
+  refresh();
 }

@@ -1,6 +1,7 @@
 'use server';
 
 import { ASSETS_AND_LIABILITIES_TREND_CHART } from '@repo/contracts';
+import { refresh } from 'next/cache';
 import {
   answerDefaultTrendRange,
   type DefaultTrend,
@@ -38,4 +39,5 @@ export async function keepShownTrendLines(shownSeriesIds: unknown): Promise<void
     ASSETS_AND_LIABILITIES_TREND_CHART,
     shownSeriesIds,
   );
+  refresh();
 }
