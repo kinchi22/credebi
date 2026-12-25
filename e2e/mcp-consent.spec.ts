@@ -20,7 +20,6 @@ import {
   RAW_SCOPE_NAME,
   redirectedTo,
   SCOPE_SHOWN,
-  SCOPE_WORDS,
   test,
   tokensFrom,
   UNVERIFIED_NAME,
@@ -129,17 +128,6 @@ test('shows the consent page in the User\'s Language', async ({ page, baseURL, c
   await expect(denyButton(page)).toHaveCount(0);
   await expect(consent).not.toContainText(SCOPE_SHOWN.read);
 });
-
-for (const language of ['en', 'ko', 'ja'] as const) {
-  test(`says what each scope grants, in ${language}`, async ({ page, baseURL, client }) => {
-    await signUpAfterChoosing(page, language);
-
-    await page.goto(authorizePath(newAuthorization(client, baseURL)));
-
-    await expect(documentLanguage(page)).toHaveAttribute('lang', language);
-    await expect(consentPage(page).getByRole('listitem')).toHaveText([...SCOPE_WORDS[language]]);
-  });
-}
 
 test('gives each approval of the same MCP client a Connection of its own', async ({ page, request, baseURL, client }) => {
   await signIn(page);

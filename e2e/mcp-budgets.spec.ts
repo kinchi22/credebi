@@ -22,7 +22,6 @@ import {
   connectBooks,
   expectInsufficientScope,
   expectToolError,
-  listAccounts,
   postEntry,
   searchEntries,
   toolError,
@@ -31,13 +30,13 @@ import {
   type ConnectedBooks,
 } from './mcp';
 import { connect, expect, recordOf, test } from './oauth';
-import { idNamed } from './seeding';
+import { accountGroupIdsByName, idNamed, withSession, type AccountType } from './seeding';
 
 const JUNE_DAYS = { from: '2026-06-01', to: '2026-06-30' };
 
 const UNPLANNED_MONTH = '2031-02';
 
-const LARGEST_AMOUNT = Number.MAX_SAFE_INTEGER;
+const LARGEST_BUDGET_TOTAL = Number.MAX_SAFE_INTEGER;
 
 type Figures = { readonly budget: number; readonly actual: number };
 
@@ -83,9 +82,7 @@ async function setBudgets(
   month: string,
   amounts: readonly Item[],
 ): Promise<void> {
-  const result = await callTool(request, token, 'set_budgets', { month, amounts });
-  expect(result.isError, `set_budgets succeeds: ${result.text}`).toBe(false);
-  expect(result.structured).toEqual({});
+  expect(await toolValue(request, token, 'set_budgets', { month, amounts })).toEqual({});
 }
 
 const idOf = (books: { readonly ids: ReadonlyMap<string, string> }, name: string): string =>
@@ -102,13 +99,8 @@ async function expectPageBudgets(
   }
 }
 
-async function groupIdNamed(request: APIRequestContext, token: string, name: string): Promise<string> {
-  const ids = new Map(
-    (await listAccounts(request, token)).flatMap((node) =>
-      node.kind === 'group' ? [[node.group.name, node.group.id] as const] : [],
-    ),
-  );
-  return idNamed(ids, name, 'Account group');
+async function groupIdNamed(page: Page, type: AccountType, name: string): Promise<string> {
+  return idNamed(await withSession(page, (api) => accountGroupIdsByName(api, type)), name, 'Account group');
 }
 
 const asStatementSection = ({ actual, rows }: Section) => ({
@@ -140,8 +132,8 @@ test.describe('get_budget', () => {
     await addAccount(page, 'Revenue', { name: 'Freelance', group: 'Side work', activeFrom: BOOKS_OPEN });
     await addAccount(page, 'Expenses', { name: 'Rent', activeFrom: BOOKS_OPEN });
     const ids = await accountIds(request, token);
-    const sideWork = await groupIdNamed(request, token, 'Side work');
-    const living = await groupIdNamed(request, token, 'Living expenses');
+    const sideWork = await groupIdNamed(page, 'Revenue', 'Side work');
+    const living = await groupIdNamed(page, 'Expenses', 'Living expenses');
     await postEntries(page, [
       spent('2026-05-31', 'Before', '999'),
       spent('2026-06-01', 'First', '310000'),
@@ -161,7 +153,7 @@ test.describe('get_budget', () => {
 
     const row = (name: string, budget: number, actual: number): AccountRow => ({
       kind: 'account',
-      account: idNamed(ids, name, 'account'),
+      account: idOf({ ids }, name),
       name,
       budget,
       actual,
@@ -221,6 +213,11 @@ test.describe('get_budget', () => {
       ['Transportation', '80,000', '100,000', '20,000', '125%'],
       ['Other living expenses', '0', '0', '0', NO_PERCENTAGE],
       ['Rent', '0', '0', '0', NO_PERCENTAGE],
+    ]);
+    await expectBudgetTable(page, 'Revenue', [
+      ['Salary', '3,000,000', '3,200,000', '200,000', '107%'],
+      ['Side work', '200,000', '0', '200,000', '0%'],
+      ['Freelance', '200,000', '0', '200,000', '0%'],
     ]);
   });
 
@@ -405,31 +402,31 @@ test.describe('set_budgets', () => {
   });
 
   test.describe('refuses with INVALID_AMOUNT a change after which a month\'s Budgets add up past what an amount can hold, counting the Accounts it does not name', () => {
-    for (const [section, held, added, beside, second] of [
-      ['expense', 'Food', 'Transportation', 'Salary', undefined],
-      ['revenue', 'Salary', 'Bonus', 'Food', 'Bonus'],
+    for (const [section, held, added, valid, isNewAccount] of [
+      ['expense', 'Food', 'Transportation', 'Salary', false],
+      ['revenue', 'Salary', 'Bonus', 'Food', true],
     ] as const) {
       test(`on the ${section} side`, async ({ page, request, client }) => {
         const books = await connectBooks(page, request, client);
         const { token } = books;
-        if (second !== undefined) await addAccount(page, 'Revenue', { name: second, activeFrom: BOOKS_OPEN });
+        if (isNewAccount) await addAccount(page, 'Revenue', { name: added, activeFrom: BOOKS_OPEN });
         const ids = await accountIds(request, token);
-        const id = (name: string) => idNamed(ids, name, 'account');
-        await setBudgets(request, token, JUNE, [item(id(held), LARGEST_AMOUNT - 10)]);
+        const id = (name: string) => idOf({ ids }, name);
+        await setBudgets(request, token, JUNE, [item(id(held), LARGEST_BUDGET_TOTAL - 10)]);
         const before = await budgetsOf(request, token, JUNE);
 
         await toolError(
           request,
           token,
           'set_budgets',
-          { month: JUNE, amounts: [item(id(beside), 5), item(id(added), 11)] },
+          { month: JUNE, amounts: [item(id(valid), 5), item(id(added), 11)] },
           'INVALID_AMOUNT',
         );
         expect(await budgetsOf(request, token, JUNE)).toEqual(before);
 
         await setBudgets(request, token, JUNE, [item(id(added), 10)]);
         expect(await budgetsOf(request, token, JUNE)).toMatchObject({
-          [held]: LARGEST_AMOUNT - 10,
+          [held]: LARGEST_BUDGET_TOTAL - 10,
           [added]: 10,
         });
       });
@@ -508,6 +505,14 @@ test.describe('the scopes of the Budget tools', () => {
     await expectInsufficientScope(
       await callToolResponse(request, writer.tokens.accessToken, 'get_budget', { month: JUNE }),
     );
+  });
+
+  test('lets a Connection of read alone read a month', async ({ page, request, client }) => {
+    await connectBooks(page, request, client);
+    await planBudget(page, JUNE, { Food: '700' });
+    const reader = await connect(page, request, client, { scopes: ['read'] });
+
+    expect(await budgetsOf(request, reader.tokens.accessToken, JUNE)).toEqual({ ...NOTHING_BUDGETED, Food: 700 });
   });
 
   test('lets a Connection of write alone set a Budget', async ({ page, request, client }) => {
