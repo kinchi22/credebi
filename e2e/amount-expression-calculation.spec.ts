@@ -377,3 +377,22 @@ test('shows nothing new in the entry form after Enter calculates an expression',
     await test.info().attach('after', { body: last, contentType: 'image/png' });
   }
 });
+
+for (let sample = 0; sample < 40; sample += 1) {
+  test(`samples the screenshots around Enter ${String(sample)}`, async ({ page }) => {
+    const { form } = await startTwoLineEntry(page);
+    await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
+    await parkPointer(page);
+    const first = await settledShotOf(form);
+    await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
+    await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
+    const retyped = await settledShotOf(form);
+    await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
+    await onlyAmount(form).press('Enter');
+    await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
+    const after = await settledShotOf(form);
+    await test.info().attach('first', { body: first, contentType: 'image/png' });
+    await test.info().attach('retyped', { body: retyped, contentType: 'image/png' });
+    await test.info().attach('after', { body: after, contentType: 'image/png' });
+  });
+}
