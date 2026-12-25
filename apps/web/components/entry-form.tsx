@@ -214,7 +214,7 @@ type FormVariant = {
   readonly adding: boolean;
   readonly hasDay: boolean;
   readonly heading: string;
-  readonly checked: boolean;
+  readonly browserChecks: boolean;
   readonly amountsOptional: boolean;
   readonly template: FilledByTemplate | undefined;
 };
@@ -251,7 +251,7 @@ function variantFor(
       adding: false,
       hasDay: false,
       heading: 'flex flex-col gap-3',
-      checked: false,
+      browserChecks: false,
       amountsOptional: true,
       template: templating.template,
     };
@@ -269,7 +269,7 @@ function variantFor(
       adding: true,
       hasDay: true,
       heading: ENTRY_FORM_HEADING,
-      checked: true,
+      browserChecks: true,
       amountsOptional: false,
       template: undefined,
     };
@@ -286,7 +286,7 @@ function variantFor(
     adding: false,
     hasDay: true,
     heading: ENTRY_FORM_HEADING,
-    checked: true,
+    browserChecks: true,
     amountsOptional: false,
     template: undefined,
   };
@@ -447,7 +447,7 @@ export function EntryFormShell({
     event.preventDefault();
     const submitting = event.currentTarget;
     flushSync(() => submitSteps.current?.calculate());
-    if (variant.checked && !submitting.reportValidity()) {
+    if (variant.browserChecks && !submitting.reportValidity()) {
       return;
     }
     flushSync(() => submitSteps.current?.fill?.());

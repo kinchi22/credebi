@@ -1,4 +1,4 @@
-import { domainError, err, type DomainError, type Money, type Result } from '@repo/contracts';
+import { amountTextSchema, err, ok, type Money, type Result } from '@repo/contracts';
 import { money, roundedQuotient } from './money';
 
 type Fraction = {
@@ -6,28 +6,32 @@ type Fraction = {
   readonly denominator: bigint;
 };
 
-const OPERATOR_OR_PARENTHESIS = /[-+*/()\u00D7\u00F7\u2212]/;
-
 const PASTED_OPERATORS: readonly (readonly [string, string])[] = [
   ['\u00D7', '*'],
   ['\u00F7', '/'],
   ['\u2212', '-'],
 ];
 
+const OPERATOR_OR_PARENTHESIS = new RegExp(
+  `[-+*/()${PASTED_OPERATORS.map(([pasted]) => pasted).join('')}]`,
+);
+
+const SPACE_WITHIN_OR_BETWEEN_NUMBERS = /[\d.]\s+[\d.]/;
+
 const TOKEN = /\d+(?:\.\d+)?|\.\d+|[-+*/()]/g;
 
 const LONGEST_EXPRESSION = 100;
 
-const NOT_AN_AMOUNT = domainError(
-  'INVALID_AMOUNT',
-  'An amount expression must be well formed and come to a whole number of 0 or more within the safe integer range.',
-);
+export type AmountRefusal = 'invalid' | 'tooLarge';
 
 export function isAmountExpression(text: string): boolean {
   return OPERATOR_OR_PARENTHESIS.test(text);
 }
 
 function tokensOf(text: string): readonly string[] | undefined {
+  if (SPACE_WITHIN_OR_BETWEEN_NUMBERS.test(text)) {
+    return undefined;
+  }
   const compact = PASTED_OPERATORS.reduce(
     (read, [pasted, operator]) => read.replaceAll(pasted, operator),
     text.replaceAll(/\s/g, ''),
@@ -109,13 +113,25 @@ function valueOf(tokens: readonly string[]): Fraction | undefined {
   return next === tokens.length ? value : undefined;
 }
 
-export function evaluateAmountExpression(text: string): Result<Money, DomainError> {
+function evaluated(text: string): Result<bigint, AmountRefusal> {
   const tokens = text.length > LONGEST_EXPRESSION ? undefined : tokensOf(text);
   const value = tokens && valueOf(tokens);
   if (value === undefined) {
-    return err(NOT_AN_AMOUNT);
+    return err('invalid');
   }
   const rounded = roundedQuotient(value.numerator, value.denominator);
-  const amount = money(Number(rounded));
-  return rounded >= 0n && amount.ok ? amount : err(NOT_AN_AMOUNT);
+  return rounded < 0n ? err('invalid') : ok(rounded);
+}
+
+function plain(text: string): Result<bigint, AmountRefusal> {
+  return amountTextSchema.safeParse(text).success ? ok(BigInt(text)) : err('invalid');
+}
+
+export function readAmountText(text: string): Result<Money, AmountRefusal> {
+  const read = isAmountExpression(text) ? evaluated(text) : plain(text);
+  if (!read.ok) {
+    return read;
+  }
+  const amount = money(Number(read.value));
+  return amount.ok ? amount : err('tooLarge');
 }

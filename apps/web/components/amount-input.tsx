@@ -1,11 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ENTRY_FORM_FIELDS, moneySchema } from '@repo/contracts';
+import { ENTRY_FORM_FIELDS, type Money } from '@repo/contracts';
+import { moneyToMinorUnits } from '@repo/core/money';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { formatAmount } from './amount';
-import { calculatedText, isRefusedText } from './calculated-amount';
+import { calculatedAmount, isRefusedText } from './calculated-amount';
+import { duringComposition } from './composition';
 import { CONTROL } from './control-classes';
 import { useFormLocked } from './use-form-lock';
 
@@ -29,30 +31,33 @@ export function AmountInput({
   const t = useTranslations('amountField');
   const locked = useFormLocked();
   const field = useRef<HTMLInputElement>(null);
-  const [announced, setAnnounced] = useState<string>();
+  const [announced, setAnnounced] = useState<Money>();
   const refusal = !fillable && isRefusedText(value) ? t('invalid') : '';
 
   useLayoutEffect(() => {
     field.current?.setCustomValidity(refusal);
   }, [refusal]);
 
-  const calculate = (): string | undefined => {
-    const calculated = calculatedText(value);
-    if (calculated === value) {
-      return undefined;
+  const calculate = (): Money | undefined => {
+    const amount = calculatedAmount(value);
+    if (amount !== undefined) {
+      onAmountChange(String(moneyToMinorUnits(amount)));
     }
-    onAmountChange(calculated);
-    return calculated;
+    return amount;
   };
 
   const calculateOnEnter = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+    if (event.key !== 'Enter' || duringComposition(event.nativeEvent, false) !== 'none') {
       return;
     }
-    const calculated = calculate();
-    if (calculated !== undefined) {
+    if (event.repeat) {
       event.preventDefault();
-      setAnnounced(calculated);
+      return;
+    }
+    const amount = calculate();
+    if (amount !== undefined) {
+      event.preventDefault();
+      setAnnounced(amount);
     }
   };
 
@@ -77,7 +82,7 @@ export function AmountInput({
         className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
       />
       <p role="status" className="sr-only">
-        {announced === undefined ? '' : t('calculated', { amount: formatAmount(moneySchema.parse(Number(announced))) })}
+        {announced === undefined ? '' : t('calculated', { amount: formatAmount(announced) })}
       </p>
     </>
   );

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { calculatedText, holdsExpression, isRefusedText } from './calculated-amount';
+import {
+  calculatedAmount,
+  calculatedText,
+  holdsExpression,
+  isRefusedText,
+} from './calculated-amount';
 
 describe('calculatedText', () => {
   it('turns a valid expression into its amount in digits, ungrouped', () => {
@@ -18,8 +23,18 @@ describe('calculatedText', () => {
   );
 });
 
+describe('calculatedAmount', () => {
+  it('gives the amount of a valid expression', () => {
+    expect(calculatedAmount('1200+350')).toBe(1550);
+  });
+
+  it.each(['500', '1200+', '500-500'])('gives nothing for %s', (text) => {
+    expect(calculatedAmount(text)).toBeUndefined();
+  });
+});
+
 describe('isRefusedText', () => {
-  it.each(['1200+', '500-500', '12.5', '1,200', '   ', 'abc'])('refuses %j', (text) => {
+  it.each(['1200+', '500-500', '1+1', '12.5', '1,200', '   ', 'abc', '9007199254740992'])('refuses %j', (text) => {
     expect(isRefusedText(text)).toBe(true);
   });
 

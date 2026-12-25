@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAmountExpression, isAmountExpression } from './amount-expression';
+import { isAmountExpression, readAmountText } from './amount-expression';
 
 const comesTo = (text: string): number | string => {
-  const result = evaluateAmountExpression(text);
-  return result.ok ? result.value : result.error.code;
+  const result = readAmountText(text);
+  return result.ok ? result.value : result.error;
 };
 
-const REFUSED = 'INVALID_AMOUNT';
+const INVALID = 'invalid';
+
+const TOO_LARGE = 'tooLarge';
 
 const LARGEST = String(Number.MAX_SAFE_INTEGER);
 
@@ -26,7 +28,7 @@ describe('isAmountExpression', () => {
   );
 });
 
-describe('evaluateAmountExpression', () => {
+describe('readAmountText of an expression', () => {
   it.each([
     ['1200+350+480', 2030],
     ['5000-1200', 3800],
@@ -66,8 +68,10 @@ describe('evaluateAmountExpression', () => {
     ['10\u22123\u22122', 5],
     [' 1200 + 350 ', 1550],
     ['1200\u3000+\u00A0350', 1550],
-    ['1 200+1', 1201],
-  ])('reads pasted operator signs and ignores spaces in %j', (text, amount) => {
+    [' ( 1200 + 350 ) * 2 ', 3100],
+    ['- 500 + 1000', 500],
+    ['( .5 ) * 2000', 1000],
+  ])('reads pasted operator signs and ignores spaces around operators and parentheses in %j', (text, amount) => {
     expect(comesTo(text)).toBe(amount);
   });
 
@@ -98,6 +102,13 @@ describe('evaluateAmountExpression', () => {
     expect(comesTo(text)).toBe(amount);
   });
 
+  it.each(['1 200+1', '1200 350+10', '1. 5+1', '1 .5+1', '1+2  3', '1\u3000200+1', '(1 2)'])(
+    'refuses %j, with a space inside a number or between two numbers',
+    (text) => {
+      expect(comesTo(text)).toBe(INVALID);
+    },
+  );
+
   it('lets an intermediate value be negative or larger than an amount can hold', () => {
     expect(comesTo('(3-10)*-1')).toBe(7);
     expect(comesTo(`${LARGEST}*${LARGEST}/${LARGEST}`)).toBe(Number.MAX_SAFE_INTEGER);
@@ -105,21 +116,21 @@ describe('evaluateAmountExpression', () => {
 
   it('accepts the largest amount and refuses one past it', () => {
     expect(comesTo(`${LARGEST}+0`)).toBe(Number.MAX_SAFE_INTEGER);
-    expect(comesTo(`${LARGEST}+1`)).toBe(REFUSED);
-    expect(comesTo(`${LARGEST}+2`)).toBe(REFUSED);
+    expect(comesTo(`${LARGEST}+1`)).toBe(TOO_LARGE);
+    expect(comesTo(`${LARGEST}+2`)).toBe(TOO_LARGE);
   });
 
   it.each(['100-500', '0-0.5', '-1'])('refuses %s, which comes to less than 0', (text) => {
-    expect(comesTo(text)).toBe(REFUSED);
+    expect(comesTo(text)).toBe(INVALID);
   });
 
   it.each(['1200/0', '1/(2-2)', '0/0', '5/0.0', '1+1/0', '1/0*5', '1/0+5'])('refuses %s, a division by zero', (text) => {
-    expect(comesTo(text)).toBe(REFUSED);
+    expect(comesTo(text)).toBe(INVALID);
   });
 
   it('accepts 100 characters and refuses 101', () => {
     expect(comesTo(`${'1+'.repeat(49)}10`)).toBe(59);
-    expect(comesTo(`${'1+'.repeat(50)}1`)).toBe(REFUSED);
+    expect(comesTo(`${'1+'.repeat(50)}1`)).toBe(INVALID);
   });
 
   it.each([
@@ -153,12 +164,32 @@ describe('evaluateAmountExpression', () => {
     '\uFF11\uFF0B\uFF11',
     '1e3+1',
   ])('refuses the malformed text %j', (text) => {
-    expect(comesTo(text)).toBe(REFUSED);
+    expect(comesTo(text)).toBe(INVALID);
+  });
+});
+
+describe('readAmountText of a plain amount', () => {
+  it.each([
+    ['0', 0],
+    ['500', 500],
+    ['007', 7],
+    [LARGEST, Number.MAX_SAFE_INTEGER],
+  ])('reads the digits of %s', (text, amount) => {
+    expect(comesTo(text)).toBe(amount);
   });
 
-  it('says what an expression must come to when it refuses one', () => {
-    const result = evaluateAmountExpression('1+');
+  it('reads plain digits past the 100 characters an expression is limited to', () => {
+    expect(comesTo(`${'0'.repeat(101)}5`)).toBe(5);
+  });
 
-    expect(result.ok ? '' : result.error.message).toContain('whole number of 0 or more');
+  it.each(['9007199254740992', '9007199254740993', '1'.repeat(400)])(
+    'tells %s, larger than an amount can hold, apart from an invalid one',
+    (text) => {
+      expect(comesTo(text)).toBe(TOO_LARGE);
+    },
+  );
+
+  it.each(['', '   ', ' 500', '12.5', '1,200', '1 200', 'abc', '1e3', '0x10'])('refuses %j', (text) => {
+    expect(comesTo(text)).toBe(INVALID);
   });
 });
