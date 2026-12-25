@@ -8,6 +8,8 @@ Connection and has each rotation delete expired refresh tokens
 the Connection's last use and deletes a lapsed Connection when it is met
 **Amended:** 2026-12-07, PR #1236, which has `write` reach `correct_entry` and
 `delete_entry` as well as `create_entry`
+**Amended:** 2026-12-25, PR #1819, which has `write` mean every tool that
+changes the User's books
 **Amended:** 2026-12-25, PR #1821, which has `write` reach `set_budgets`
 
 ## Problem
@@ -71,10 +73,13 @@ all or none. Each approval is a Connection of its own, listed at `/settings`
 with its client, redirect host, scopes, creation day and last use, and revoked
 there by deleting it.
 
-**Scopes are `read` and `write`.** `read` reaches the tools that read; `write`
-reaches `create_entry`, `correct_entry`, `delete_entry` and `set_budgets`.
-Neither implies the other. A tool outside the token's scopes is not listed, and calling it answers
-403 `insufficient_scope`.
+**Scopes are `read` and `write`.** `read` reaches the tools that read. `write`
+means every tool that changes the User's books, their Entries and Budgets:
+`create_entry`, `correct_entry`, `delete_entry` and `set_budgets`. A later tool
+that changes them joins `write` with no new consent and no new wording. The
+Chart of accounts and Settings stay out of reach until decided otherwise.
+Neither scope implies the other. A tool outside the token's scopes is not
+listed, and calling it answers 403 `insufficient_scope`.
 
 **Tokens are opaque and hashed**, as a Session token is: 32 random bytes, stored
 only as their SHA-256 hash.

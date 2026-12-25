@@ -23,6 +23,7 @@ import {
   type LogFields,
   type Logger,
 } from '@repo/core';
+import { type BudgetReport } from '@repo/core/budget';
 import { SEARCH_LIMIT, type PostAnswer, type PostOptions } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -150,6 +151,30 @@ const ASSETS_AND_LIABILITIES: Result<AssetsAndLiabilities, DomainError> = ok({
   netWorth: won(87500),
 });
 
+const LIVING_ID = '01920000-0000-7000-8000-0000000000b2' as AccountGroupId;
+
+const BUDGET_REPORT: BudgetReport = {
+  revenue: { budget: 0 as Money, actual: 0 as Money, rows: [] },
+  expense: {
+    budget: 30000 as Money,
+    actual: 12500 as Money,
+    rows: [
+      {
+        kind: 'group',
+        group: LIVING_ID,
+        name: 'Living',
+        collapsed: true,
+        budget: 30000 as Money,
+        actual: 12500 as Money,
+        accounts: [
+          { kind: 'account', account: FOOD_ID, name: 'Food', budget: 30000 as Money, actual: 12500 as Money },
+        ],
+      },
+    ],
+  },
+  netIncome: { budget: -30000 as Money, actual: -12500 as Money },
+};
+
 const INCOME_STATEMENT: Result<IncomeStatement, DomainError> = ok({
   revenue: sectionOf(0, false),
   expense: {
@@ -193,6 +218,7 @@ function fakes({
   found = ok([]),
   assetsAndLiabilities = ASSETS_AND_LIABILITIES,
   statement = INCOME_STATEMENT,
+  budgetReport = ok(BUDGET_REPORT),
   posting,
   deletion = ok(undefined),
   correction,
@@ -203,6 +229,7 @@ function fakes({
   readonly found?: Result<readonly Entry[], DomainError>;
   readonly assetsAndLiabilities?: Result<AssetsAndLiabilities, DomainError>;
   readonly statement?: Result<IncomeStatement, DomainError>;
+  readonly budgetReport?: Result<BudgetReport, DomainError>;
   readonly posting?: Result<PostAnswer, DomainError>;
   readonly deletion?: Result<void, DomainError>;
   readonly correction?: Result<Entry, DomainError>;
@@ -253,6 +280,10 @@ function fakes({
     getIncomeStatement: (auth, range) => {
       asked.push({ auth, query: range });
       return Promise.resolve(statement);
+    },
+    getBudgetReport: (auth, month) => {
+      asked.push({ auth, query: month });
+      return Promise.resolve(budgetReport);
     },
     editEntry: (auth, id, draft) => {
       corrected.push({ auth, id, draft });
@@ -395,7 +426,13 @@ const callTool = (
   signal?: AbortSignal,
 ) => serving(dependencies)(mcpCall(token, 'tools/call', { name, arguments: args }, signal));
 
-const READ_TOOLS = ['list_accounts', 'search_entries', 'get_assets_and_liabilities', 'get_income_statement'];
+const READ_TOOLS = [
+  'list_accounts',
+  'search_entries',
+  'get_assets_and_liabilities',
+  'get_income_statement',
+  'get_budget',
+];
 
 const WRITE_TOOLS = ['create_entry', 'correct_entry', 'delete_entry', 'set_budgets'];
 
@@ -404,6 +441,7 @@ const READ_CALLS: readonly (readonly [string, Readonly<Record<string, unknown>>]
   ['search_entries', {}],
   ['get_assets_and_liabilities', { date: '2026-09-16' }],
   ['get_income_statement', { from: '2026-09-01', to: '2026-09-30' }],
+  ['get_budget', { month: '2026-09' }],
 ];
 
 const COFFEE = {
@@ -520,6 +558,7 @@ describe('serveMcp', () => {
     ['search_entries', /most recent first/, ['from', 'to', 'account', 'title', 'memo', 'limit']],
     ['get_assets_and_liabilities', /Assets and liabilities/, ['date']],
     ['get_income_statement', /Income statement/, ['from', 'to']],
+    ['get_budget', /Budgets/, ['month']],
   ])('describes %s as a read-only tool and the arguments it takes', async (name, description, properties) => {
     const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
 
@@ -567,6 +606,21 @@ describe('serveMcp', () => {
 
     const listed = (result['tools'] as { name: string }[]).find((tool) => tool.name === 'get_income_statement');
     expect(JSON.stringify(listed)).toMatch(/First day, inclusive.*Last day, inclusive/);
+  });
+
+  it('describes get_budget by its one month, what a budget and an actual are, that none set is 0 and minor units', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string; inputSchema: { required?: string[] } }[]).find(
+      (tool) => tool.name === 'get_budget',
+    );
+    const text = JSON.stringify(listed);
+    expect(text.match(/one calendar month/g)).toHaveLength(1);
+    expect(text).toMatch(/budget is what the User planned/);
+    expect(text).toMatch(/actual is what its Entries of that month add up to/);
+    expect(text.match(/0 if none is set/g)).toHaveLength(1);
+    expect(text.match(/minor units/g)).toHaveLength(1);
+    expect(listed?.inputSchema.required).toEqual(['month']);
   });
 
   it('states each rule of create_entry once across its description and schema', async () => {
@@ -760,6 +814,32 @@ describe('serveMcp', () => {
       netIncome: -12500,
     });
     expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: range }]);
+  });
+
+  it('reads the Access token\'s User\'s Budgets and actuals for the month it was given, its groups carrying no collapsed flag', async () => {
+    const dependencies = fakes();
+
+    const result = await resultOf(await callTool('reader', 'get_budget', dependencies, { month: '2026-09' }));
+
+    expect(result['structuredContent']).toStrictEqual({
+      revenue: { budget: 0, actual: 0, rows: [] },
+      expense: {
+        budget: 30000,
+        actual: 12500,
+        rows: [
+          {
+            kind: 'group',
+            group: LIVING_ID,
+            name: 'Living',
+            budget: 30000,
+            actual: 12500,
+            accounts: [{ kind: 'account', account: FOOD_ID, name: 'Food', budget: 30000, actual: 12500 }],
+          },
+        ],
+      },
+      netIncome: { budget: -30000, actual: -12500 },
+    });
+    expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: '2026-09' }]);
   });
 
   it('posts the Entry it was given for the Access token\'s User and answers it as search_entries answers one', async () => {
@@ -1060,6 +1140,7 @@ describe('serveMcp', () => {
       found: err(UNAVAILABLE),
       assetsAndLiabilities: err(UNAVAILABLE),
       statement: err(UNAVAILABLE),
+      budgetReport: err(UNAVAILABLE),
     });
 
     const result = await resultOf(await callTool('reader', name, refused, args));
@@ -1084,6 +1165,10 @@ describe('serveMcp', () => {
     ['get_assets_and_liabilities', { date: '0000-09-16' }],
     ['search_entries', { to: '0000-01-01' }],
     ['get_income_statement', { from: '2026-09-01' }],
+    ['get_budget', {}],
+    ['get_budget', { month: '2026-13' }],
+    ['get_budget', { month: '2026-6' }],
+    ['get_budget', { month: 'June' }],
   ])('refuses %s arguments %j that are malformed as INVALID_INPUT, reading nothing', async (name, args) => {
     const dependencies = fakes();
 
@@ -1100,6 +1185,7 @@ describe('serveMcp', () => {
     ['get_assets_and_liabilities', { date: '16 September' }, /get_assets_and_liabilities.*date/s],
     ['get_income_statement', { from: '2026-09-01' }, /get_income_statement.*to/s],
     ['search_entries', { limit: 0 }, /search_entries.*limit/s],
+    ['get_budget', { month: 'June' }, /get_budget.*month/s],
   ])('names the tool and the malformed argument when refusing %s', async (name, args, message) => {
     const result = await resultOf(await callTool('reader', name, fakes(), args));
 
