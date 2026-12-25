@@ -6,6 +6,7 @@ import {
 } from '@modelcontextprotocol/server';
 import {
   assetsAndLiabilitiesQuerySchema,
+  budgetQuerySchema,
   correctEntryInputSchema,
   createEntryInputSchema,
   deleteEntryInputSchema,
@@ -18,13 +19,13 @@ import {
   parseSearchQuery,
   searchCriteriaSchema,
   toAssetsAndLiabilities,
+  toBudgetReport,
   toChart,
   toIncomeStatement,
   toPostedEntry,
   type DomainError,
   type Result,
   type Scope,
-  type StatementSectionOutput,
 } from '@repo/contracts';
 import {
   type AuthContext,
@@ -32,6 +33,7 @@ import {
   type Logger,
   type EditEntry,
   type GetAssetsAndLiabilities,
+  type GetBudgetReport,
   type GetChart,
   type GetIncomeStatement,
   type PostEntry,
@@ -47,6 +49,7 @@ export type ToolDependencies = {
   readonly searchEntries: SearchEntries;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getIncomeStatement: GetIncomeStatement;
+  readonly getBudgetReport: GetBudgetReport;
   readonly postEntry: PostEntry;
   readonly editEntry: EditEntry;
   readonly deleteEntry: DeleteEntry;
@@ -85,13 +88,12 @@ function parsedBy<Contract extends z.ZodType>(
   };
 }
 
-const sectionForTool = ({ total, rows }: StatementSectionOutput) => ({
-  total,
-  rows: rows.map((row) =>
-    row.kind === 'account'
-      ? row
-      : { kind: row.kind, group: row.group, name: row.name, total: row.total, accounts: row.accounts },
-  ),
+const rowForTool = (row: object) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'collapsed'));
+
+const sectionForTool = <Section extends { readonly rows: readonly object[] }>({ rows, ...figures }: Section) => ({
+  ...figures,
+  rows: rows.map(rowForTool),
 });
 
 function toolResult<T>(
@@ -248,6 +250,19 @@ const MCP_TOOLS: readonly McpTool[] = [
     handle: async (auth, { getIncomeStatement }, range) =>
       toolResult(await getIncomeStatement(auth, range), (statement) => {
         const { revenue, expense, netIncome } = toIncomeStatement(statement);
+        return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
+      }),
+  }),
+  tool({
+    name: 'get_budget',
+    scope: 'read',
+    description:
+      "Reads the User's Budgets for one calendar month beside its actuals: revenue and expense, each with its budget, its actual and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. A budget is what the User planned for an Account, 0 if none is set; an actual is what its Entries of that month add up to. Amounts are in minor units.",
+    inputSchema: budgetQuerySchema,
+    annotations: { readOnlyHint: true },
+    handle: async (auth, { getBudgetReport }, { month }) =>
+      toolResult(await getBudgetReport(auth, month), (report) => {
+        const { revenue, expense, netIncome } = toBudgetReport(report);
         return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
       }),
   }),
