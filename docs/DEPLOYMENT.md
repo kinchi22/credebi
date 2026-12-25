@@ -214,7 +214,9 @@ of the Entries list, of Entry search's form or results for a query, of the
 Settings, accounts and titles of Entry search with no query or of a report asked
 for with a query has no `digest`, whether or not anything read before stays on
 screen: a failed first visit logs the same way. The line of the search that
-Entry search with no query makes, through a Server Action, has a `digest`.
+Entry search with no query makes, through a Server Action, has a `digest`. A
+Server Action that answers its own failure may write no `request.failed`;
+[Application-side events](#application-side-events) says which lines report it.
 ADR-0018.
 
 ## Releasing
@@ -634,7 +636,23 @@ the only one. A section read through `readSection` logs the same
 `request.failed` itself, with the method, route type and render source worked
 out from the request's headers. Two things are missing: the `digest`, and the
 error Next prints itself, so no stack appears for the failure these sections
-catch.
+catch. Some other Server Actions answer a failure themselves too, and what they
+answer does not reach the hook. `Show more` and reading again what is already
+shown, on the Entries list and on Entry search, `Delete everything`, which
+deletes the User, and `Revoke`, which revokes a Connection, answer whatever is
+thrown: a failure an adapter logged, such as the database not answering, has
+the adapter's line alone, and an unexpected exception has
+`trpc.procedure_failed` or `context.failed` alone. An action that answers a
+domain error, the database not answering included, and throws anything else on,
+such as saving, editing, moving or deleting an Entry or an Entry template,
+changing Settings or the Chart of accounts, saving a Budget or sending a
+Message, also has the adapter's line alone for a failure the adapter logged,
+but an unexpected exception has `trpc.procedure_failed` or `context.failed` and
+then `request.failed` marked `alreadyLogged`. Keeping an Account group
+collapsed and keeping a Chart view are of this second kind, and a domain error
+they answer also writes `accounts.collapse_refused` or `charts.change_refused`.
+An action that throws the failure on, such as signing out, is of neither kind:
+its failure reaches the hook.
 
 `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
 `oauth.token_failed` and `request.failed` go through a logger built from the
