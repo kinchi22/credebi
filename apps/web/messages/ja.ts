@@ -438,6 +438,10 @@ export const ja = {
   entrySearchPage: {
     heading: '仕訳検索',
   },
+  periodStep: {
+    previous: '前の期間',
+    next: '次の期間',
+  },
   dayRange: {
     from: '開始日',
     to: '終了日',

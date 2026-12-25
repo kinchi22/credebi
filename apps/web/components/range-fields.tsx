@@ -12,10 +12,12 @@ import {
   type PresetChoice,
   type PresetGranularity,
 } from '@repo/core/entries';
+import { PANEL_TITLE } from '@repo/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
 import { DatePresets } from './date-presets';
+import { PeriodStepButtons } from './period-step-buttons';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
 
@@ -25,6 +27,7 @@ export type RangeFieldNames = {
 };
 
 export type RangeFieldsProps = {
+  readonly heading: { readonly id: string; readonly text: string };
   readonly granularity: PresetGranularity;
   readonly names: RangeFieldNames;
   readonly from: string | undefined;
@@ -38,18 +41,20 @@ type RangeFieldProps = {
   readonly name: string;
   readonly value: string;
   readonly onValue: (value: string) => void;
+  readonly onEmptied: () => void;
   readonly today: string | undefined;
 };
 
 const RANGE_ROOT = 'wide:w-fit';
 
-function DayField({ id, name, value, onValue }: RangeFieldProps): ReactNode {
+function DayField({ id, name, value, onValue, onEmptied }: RangeFieldProps): ReactNode {
   return (
     <DayInput
       id={id}
       name={name}
       day={value}
       onDay={onValue}
+      onEmptied={onEmptied}
       required
       autoComplete="off"
       className={DATE_CONTROL}
@@ -58,8 +63,8 @@ function DayField({ id, name, value, onValue }: RangeFieldProps): ReactNode {
   );
 }
 
-function MonthField({ id, name, value, onValue, today }: RangeFieldProps): ReactNode {
-  return <MonthInput id={id} name={name} month={value} onMonth={onValue} today={today} className={DATE_CONTROL} rootClassName={RANGE_ROOT} />;
+function MonthField({ id, name, value, onValue, onEmptied, today }: RangeFieldProps): ReactNode {
+  return <MonthInput id={id} name={name} month={value} onMonth={onValue} onEmptied={onEmptied} today={today} className={DATE_CONTROL} rootClassName={RANGE_ROOT} />;
 }
 
 type Unit = {
@@ -80,6 +85,7 @@ const UNITS: Readonly<Record<PresetGranularity, Unit>> = {
 };
 
 export function RangeFields({
+  heading,
   granularity,
   names,
   from: initialFrom,
@@ -101,11 +107,10 @@ export function RangeFields({
       ? unit.shownDays({ from: initialFrom, to: initialTo })
       : undefined;
 
-  const submitPreset = (range: DayRange, choice: PresetChoice): void => {
-    const days = unit.shownRange(range);
+  const submitRange = (shown: DayRange, choice?: PresetChoice): void => {
     flushSync(() => {
-      setFrom(days.from);
-      setTo(days.to);
+      setFrom(shown.from);
+      setTo(shown.to);
       setChosen(choice);
       setPushes((count) => count + 1);
     });
@@ -113,8 +118,23 @@ export function RangeFields({
     setChosen(undefined);
   };
 
+  const submitPreset = (range: DayRange, choice: PresetChoice): void => {
+    submitRange(unit.shownRange(range), choice);
+  };
+
   return (
     <>
+      <div className="flex w-full items-center gap-2">
+        <h2 id={heading.id} className={PANEL_TITLE}>
+          {heading.text}
+        </h2>
+        <PeriodStepButtons
+          granularity={granularity}
+          range={{ from, to }}
+          onStep={submitRange}
+        />
+      </div>
+
       <div
         ref={fields}
         className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 wide:contents"
@@ -127,6 +147,9 @@ export function RangeFields({
             name={names.from}
             value={from}
             onValue={setFrom}
+            onEmptied={() => {
+              setFrom('');
+            }}
             today={today}
           />
         </div>
@@ -138,6 +161,9 @@ export function RangeFields({
             name={names.to}
             value={to}
             onValue={setTo}
+            onEmptied={() => {
+              setTo('');
+            }}
             today={today}
           />
         </div>
