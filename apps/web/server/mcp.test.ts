@@ -16,7 +16,6 @@ import {
   type AccessGrant,
   type AssetsAndLiabilities,
   type AuthContext,
-  type BudgetReport,
   type ChartNode,
   type Entry,
   type EntryDraft,
@@ -24,6 +23,7 @@ import {
   type LogFields,
   type Logger,
 } from '@repo/core';
+import { type BudgetReport } from '@repo/core/budget';
 import { SEARCH_LIMIT, type PostAnswer, type PostOptions } from '@repo/core/entries';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
