@@ -131,7 +131,6 @@ export function RangeFields({
         <PeriodStepButtons
           granularity={granularity}
           range={{ from, to }}
-          shown={{ from: initialFrom ?? '', to: initialTo ?? '' }}
           onStep={submitRange}
         />
       </div>

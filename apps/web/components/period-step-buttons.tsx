@@ -3,11 +3,11 @@
 import { periodStep, type DayRange, type PeriodDirection, type PresetGranularity } from '@repo/core/entries';
 import { ChevronIcon } from '@repo/ui';
 import { useTranslations } from 'next-intl';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { focusAfterClick } from './focus-after-click';
 import { takesFocusAfterRetry } from './focus-after-retry';
-import { STEP_FOCUS } from './step-focus';
+import { placeOf, STEP_FOCUS } from './step-focus';
 import { STEP_BUTTON } from './year-stepper';
 
 const DIRECTIONS: readonly PeriodDirection[] = ['previous', 'next'];
@@ -17,16 +17,14 @@ const PERIOD_BUTTON = `-my-1.25 ${STEP_BUTTON} aria-disabled:opacity-50 aria-dis
 export type PeriodStepButtonsProps = {
   readonly granularity: PresetGranularity;
   readonly range: DayRange;
-  readonly shown: DayRange;
   readonly onStep: (range: DayRange) => void;
 };
 
-export function PeriodStepButtons({ granularity, range, shown, onStep }: PeriodStepButtonsProps): ReactNode {
+export function PeriodStepButtons({ granularity, range, onStep }: PeriodStepButtonsProps): ReactNode {
   const t = useTranslations('periodStep');
   const screen = usePathname();
   const buttons = useRef<Partial<Record<PeriodDirection, HTMLButtonElement | null>>>({});
-  const placeOf = ({ from, to }: DayRange): string => `${screen} ${from} ${to}`;
-  const place = placeOf(shown);
+  const place = placeOf(screen, useSearchParams());
 
   useLayoutEffect(() => {
     const awaited = STEP_FOCUS.claim(place);
@@ -53,8 +51,10 @@ export function PeriodStepButtons({ granularity, range, shown, onStep }: PeriodS
               if (target === undefined) return;
               const { options } = focusAfterClick(event.detail);
               event.currentTarget.focus(options);
-              STEP_FOCUS.expect({ place: placeOf(target), direction, options }, place);
               onStep(target);
+              const form = event.currentTarget.form;
+              if (form === null || form.matches(':invalid')) return;
+              STEP_FOCUS.expect({ place: placeOf(screen, new FormData(form)), direction, options }, place);
             }}
             onBlur={(event) => {
               if (event.relatedTarget !== null) STEP_FOCUS.forget();

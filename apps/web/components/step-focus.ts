@@ -6,6 +6,11 @@ export type StepFocus = {
   readonly options: FocusOptions;
 };
 
+export function placeOf(screen: string, query: Iterable<readonly [string, unknown]>): string {
+  const params = new URLSearchParams(Array.from(query, ([name, value]) => [name, String(value)]));
+  return `${screen}?${params.toString()}`;
+}
+
 export type AwaitedStepFocus = {
   readonly expect: (focus: StepFocus, shown: string) => void;
   readonly forget: () => void;

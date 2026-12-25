@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createStepFocus, type StepFocus } from './step-focus';
+import { createStepFocus, placeOf, type StepFocus } from './step-focus';
 
 const SHOWN = '/income-statement 2026-04-01 2026-04-30';
 
@@ -54,5 +54,30 @@ describe('createStepFocus', () => {
 
   it('has nothing to give before a press', () => {
     expect(createStepFocus().claim(PRESSED.place)).toBeUndefined();
+  });
+});
+
+describe('placeOf', () => {
+  const url = new URLSearchParams('from=2026-05-01&to=2026-05-31&memo=rent+due&account=');
+
+  it('is the same for the fields a form submits as for the URL they make', () => {
+    const fields: readonly (readonly [string, string])[] = [
+      ['from', '2026-05-01'],
+      ['to', '2026-05-31'],
+      ['memo', 'rent due'],
+      ['account', ''],
+    ];
+
+    expect(placeOf('/entries/search', fields)).toBe(placeOf('/entries/search', url));
+  });
+
+  it.each([
+    ['another screen', '/income-statement', url.toString()],
+    ['another memo', '/entries/search', 'from=2026-05-01&to=2026-05-31&memo=rent&account='],
+    ['a parameter more', '/entries/search', `${url.toString()}&preset=month%3A2026%3A5`],
+    ['a parameter less', '/entries/search', 'from=2026-05-01&to=2026-05-31'],
+    ['no query', '/entries/search', ''],
+  ])('differs for %s', (_, screen, query) => {
+    expect(placeOf(screen, new URLSearchParams(query))).not.toBe(placeOf('/entries/search', url));
   });
 });
