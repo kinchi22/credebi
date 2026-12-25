@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { periodStep, type PeriodDirection } from './period-step';
+import { STEP_BY_DAYS, STEP_FIELD, periodStep, type PeriodDirection } from './period-step';
 import { type DayRange } from './search-range';
 
 const range = (from: string, to: string): DayRange => ({ from, to });
@@ -95,6 +95,10 @@ describe('periodStep over days', () => {
 });
 
 describe('periodStep stepping by days', () => {
+  it('is written in the query as step=days', () => {
+    expect([STEP_FIELD, STEP_BY_DAYS]).toEqual(['step', 'days']);
+  });
+
   const landing = range('2026-11-01', '2026-11-30');
 
   it('says a range that is not whole months moved by days', () => {
