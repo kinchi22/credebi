@@ -12,7 +12,6 @@ import {
   type PresetChoice,
   type PresetGranularity,
 } from '@repo/core/entries';
-import { PANEL_TITLE } from '@repo/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
@@ -20,6 +19,7 @@ import { DatePresets } from './date-presets';
 import { PeriodStepButtons } from './period-step-buttons';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
+import { SteppedTitle } from './stepped-title';
 
 export type RangeFieldNames = {
   readonly from: string;
@@ -130,16 +130,13 @@ export function RangeFields({
 
   return (
     <>
-      <div className="flex w-full items-center gap-2">
-        <h2 id={heading.id} className={PANEL_TITLE}>
-          {heading.text}
-        </h2>
+      <SteppedTitle id={heading.id} text={heading.text}>
         <PeriodStepButtons
           granularity={granularity}
           range={halfTyped.from || halfTyped.to ? undefined : { from, to }}
           onStep={submitRange}
         />
-      </div>
+      </SteppedTitle>
 
       <div
         ref={fields}

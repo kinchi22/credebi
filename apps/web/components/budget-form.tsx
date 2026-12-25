@@ -3,12 +3,16 @@
 import Form from 'next/form';
 import { useTranslations } from 'next-intl';
 import { BUDGET_FIELDS } from '@repo/contracts';
-import { PANEL, PANEL_TITLE } from '@repo/ui';
-import { useId, useState, type ReactNode } from 'react';
+import { type DayRange } from '@repo/core/entries';
+import { PANEL } from '@repo/ui';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { BUDGET_PATH } from '../server/return-path';
 import { DATE_CONTROL, FIELD, FIELD_LABEL } from './control-classes';
 import { MonthInput } from './month-input';
 import { PendingSubmitButton } from './pending-submit-button';
+import { PeriodStepButtons } from './period-step-buttons';
+import { SteppedTitle } from './stepped-title';
 import { useBrowserToday } from './use-browser-today';
 
 const MONTH_ROOT = 'wide:w-fit';
@@ -22,6 +26,15 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
   const id = useId();
   const today = useBrowserToday();
   const [month, setMonth] = useState(shown ?? '');
+  const [halfTyped, setHalfTyped] = useState(false);
+  const field = useRef<HTMLDivElement>(null);
+
+  const submitMonth = ({ from }: DayRange): void => {
+    flushSync(() => {
+      setMonth(from);
+    });
+    field.current?.closest('form')?.requestSubmit();
+  };
 
   return (
     <Form
@@ -30,10 +43,14 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
       prefetch={false}
       className={`flex flex-wrap items-end gap-3 ${PANEL}`}
     >
-      <h2 id={`${id}-title`} className={`w-full ${PANEL_TITLE}`}>
-        {t('form')}
-      </h2>
-      <div className={FIELD}>
+      <SteppedTitle id={`${id}-title`} text={t('form')}>
+        <PeriodStepButtons
+          granularity="month"
+          range={halfTyped ? undefined : { from: month, to: month }}
+          onStep={submitMonth}
+        />
+      </SteppedTitle>
+      <div ref={field} className={FIELD}>
         <label htmlFor={`${id}-month`} className={FIELD_LABEL}>
           {t('month')}
         </label>
@@ -42,6 +59,10 @@ export function BudgetForm({ month: shown }: BudgetFormProps): ReactNode {
           name={BUDGET_FIELDS.month}
           month={month}
           onMonth={setMonth}
+          onEmptied={() => {
+            setMonth('');
+          }}
+          onHalfTyped={setHalfTyped}
           today={today}
           className={DATE_CONTROL}
           rootClassName={MONTH_ROOT}
