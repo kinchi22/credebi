@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { choosePreset, fixToday, NO_PRESET, trigger } from './date-presets';
+import { choosePreset, fixToday, inUnit, NO_PRESET, trigger } from './date-presets';
 import { entryOn, entrySearchForm, postEntries, titleField } from './entries';
 import { accountField, chooseAccount, resultFor } from './entry-search';
 import {
@@ -83,7 +83,7 @@ for (const screen of STEP_SCREENS) {
 
   test(`sends one request for a press on ${screen.name}, with both ends changed`, async ({ page }) => {
     await openRange(page, screen, shown);
-    const sent = watchNavigationUrls(page, screen.navigations);
+    const sent = watchNavigationUrls(page, screen);
 
     await step(page, nextPeriod(page), screen, next);
     await waitFrames(page, LATE_FRAMES);
@@ -143,15 +143,13 @@ test('keeps the Account, Description and Memo of Entry search as the form shows 
 });
 
 for (const screen of RANGE_STEP_SCREENS) {
-  const inUnit = ([from, to]: Range): Range => (screen.unit === 'month' ? [from.slice(0, 7), to.slice(0, 7)] : [from, to]);
-
   test(`names the range stepped to on the Date presets button of ${screen.name}, and carries no preset`, async ({ page }) => {
     await fixToday(page, TODAY);
-    await openRange(page, screen, inUnit(['2026-02-01', '2026-02-28']));
+    await openRange(page, screen, inUnit(screen, '2026-02-01', '2026-02-28'));
     await choosePreset(page, 'Quarter', 'Q4 2026');
-    await screen.expectRange(page, inUnit(['2026-10-01', '2026-12-31']));
+    await screen.expectRange(page, inUnit(screen, '2026-10-01', '2026-12-31'));
 
-    await step(page, nextPeriod(page), screen, inUnit(['2027-01-01', '2027-03-31']));
+    await step(page, nextPeriod(page), screen, inUnit(screen, '2027-01-01', '2027-03-31'));
 
     await expect(trigger(page)).toHaveAccessibleName('Q1 2027');
     expect(queryOf(page).has('preset')).toBe(false);

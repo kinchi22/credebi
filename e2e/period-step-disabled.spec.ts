@@ -14,11 +14,6 @@ import {
 } from './period-step';
 import { BOOKS_OPEN, signIn } from './session';
 
-const shownRange = (screen: StepScreen): Range => {
-  if (screen === BUDGET_STEPS) return ['2026-05', '2026-05'];
-  return screen.unit === 'month' ? ['2026-05', '2026-06'] : ['2026-05-01', '2026-05-31'];
-};
-
 type End = 'previous' | 'next';
 
 const ENDS_BY_DAY: readonly (readonly [Range, End])[] = [
@@ -50,13 +45,13 @@ test.beforeEach(async ({ page }) => {
 
 for (const screen of STEP_SCREENS) {
   test(`disables both period buttons on ${screen.name} while a field is empty`, async ({ page }) => {
-    await openRange(page, screen, shownRange(screen));
+    await openRange(page, screen, screen.shown);
     await expectBothEnabled(page);
 
     for (const [index, field] of screen.fields.entries()) {
       await field(page).fill('');
       await expectBothDisabled(page);
-      await fillRange(page, screen, shownRange(screen));
+      await fillRange(page, screen, screen.shown);
       await expect(field(page), `field ${String(index)} is filled again`).not.toHaveValue('');
       await expectBothEnabled(page);
     }
@@ -75,14 +70,14 @@ for (const screen of STEP_SCREENS) {
 
 for (const screen of RANGE_STEP_SCREENS) {
   test(`disables both period buttons on ${screen.name} while From is later than To`, async ({ page }) => {
-    await openRange(page, screen, shownRange(screen));
+    await openRange(page, screen, screen.shown);
     await expectBothEnabled(page);
     const later: Range = screen.unit === 'month' ? ['2026-07', '2026-06'] : ['2026-06-01', '2026-05-31'];
 
     await fillRange(page, screen, later);
     await expectBothDisabled(page);
 
-    await fillRange(page, screen, shownRange(screen));
+    await fillRange(page, screen, screen.shown);
     await expectBothEnabled(page);
   });
 }

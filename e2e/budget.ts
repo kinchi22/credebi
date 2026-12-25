@@ -27,8 +27,6 @@ export const NO_FILL = 'rgba(0, 0, 0, 0)';
 
 export const budgetPath = (month: string): string => `${BUDGET_PATH}?month=${month}`;
 
-export const BUDGET_NAVIGATIONS = { view: { pathWithoutQuery: BUDGET_PATH } } as const;
-
 export const expectBudgetMonth = (page: Page, month: string): Promise<void> =>
   expect(monthField(page)).toHaveValue(shownDay(month));
 

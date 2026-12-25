@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { choosePreset, fixToday } from './date-presets';
+import { choosePreset, fixToday, trigger } from './date-presets';
 import {
   BUDGET_STEPS,
   DAY_STEP_SCREENS,
@@ -14,7 +14,7 @@ import {
   type StepScreen,
 } from './period-step';
 import { queryOf } from './routes';
-import { submitButton, waitUntilHydrated } from './search-pending';
+import { openHydrated, submitButton, waitUntilHydrated } from './search-pending';
 import { BOOKS_OPEN, signIn } from './session';
 
 const FIRST: Range = ['2026-10-02', '2026-10-31'];
@@ -44,6 +44,14 @@ for (const screen of DAY_STEP_SCREENS) {
       await step(page, nextPeriod(page), screen, SECOND_BY_DAYS);
       await step(page, previousPeriod(page), screen, WHOLE_MONTH);
       await step(page, previousPeriod(page), screen, FIRST);
+    });
+
+    test('names the whole month landed on as a Date preset, and still goes on by days', async ({ page }) => {
+      await fixToday(page, '2026-09-15');
+      await stepByDaysToAWholeMonth(page, screen);
+
+      await expect(trigger(page)).toHaveAccessibleName('Nov 2026');
+      await step(page, nextPeriod(page), screen, SECOND_BY_DAYS);
     });
 
     test('still goes by days after a reload', async ({ page }) => {
@@ -103,13 +111,11 @@ for (const screen of DAY_STEP_SCREENS) {
     });
 
     test('leaves the range shown as the URL gives it, and any other value of step is ignored', async ({ page }) => {
-      await page.goto(`${screen.path(WHOLE_MONTH)}&step=days`);
-      await waitUntilHydrated(page);
+      await openHydrated(page, `${screen.path(WHOLE_MONTH)}&step=days`);
       await screen.expectRange(page, WHOLE_MONTH);
       await step(page, previousPeriod(page), screen, FIRST);
 
-      await page.goto(`${screen.path(WHOLE_MONTH)}&step=months`);
-      await waitUntilHydrated(page);
+      await openHydrated(page, `${screen.path(WHOLE_MONTH)}&step=months`);
       await screen.expectRange(page, WHOLE_MONTH);
       await step(page, previousPeriod(page), screen, MONTH_BEFORE);
       expect(stepOf(page)).toBeNull();

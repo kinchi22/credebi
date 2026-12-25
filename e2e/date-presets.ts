@@ -140,7 +140,7 @@ export function screenAfter(screen: Screen): Screen {
   return next;
 }
 
-export const inUnit = (screen: Screen, from: string, to: string): readonly [string, string] =>
+export const inUnit = (screen: Pick<Screen, 'unit'>, from: string, to: string): readonly [string, string] =>
   screen.unit === 'month' ? [from.slice(0, 7), to.slice(0, 7)] : [from, to];
 
 export const expectRange = (page: Page, screen: Screen, from: string, to: string): Promise<void> =>
