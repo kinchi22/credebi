@@ -11,6 +11,7 @@ import {
   RAW_SCOPE_NAME,
   redirectedTo,
   SCOPE_SHOWN,
+  SCOPE_WORDS,
   test,
 } from './oauth';
 import { SETTINGS_PATH } from './routes';
@@ -73,6 +74,20 @@ test('lists the Connections in the User\'s Language', async ({ page, request, cl
   await expect(item).not.toContainText(RAW_SCOPE_NAME);
   await expect(connectionsSection(page)).toHaveCount(0);
 });
+
+for (const language of ['ko', 'ja'] as const) {
+  test(`says at \`/settings\` what each scope grants, in ${language}`, async ({ page, request, client }) => {
+    await signUpAfterChoosing(page, language);
+    await connect(page, request, client);
+
+    await page.goto(SETTINGS_PATH);
+
+    await expect(documentLanguage(page)).toHaveAttribute('lang', language);
+    const item = connectionItems(page, client.name);
+    await expect(item).toHaveCount(1);
+    for (const words of SCOPE_WORDS[language]) await expect(item).toContainText(words);
+  });
+}
 
 test('leaves the Connections alone when the User signs out of the web app', async ({ page, request, client }) => {
   const identifier = freshIdentifier();
