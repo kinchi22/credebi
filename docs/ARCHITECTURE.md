@@ -372,16 +372,18 @@ same way.
   renders from it, normalised by a pure function such as `periodOfQuery`, and
   does not wait for the read it asks for. A form that also needs data, as the
   entry form needs the chart of accounts and titles and the Entry search form
-  needs them for its account choices, sits in a boundary of its own with its
-  own Skeleton.
+  needs them for its account choices, has its own Skeleton and does not wait
+  for what stands below it.
 - **One boundary per data dependency.** Each section that waits for data is
   wrapped in `LoadingSection`, which pairs a Suspense boundary, whose fallback is
   that section's Skeleton, with an error boundary. Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its month and one, on its own page, for the
-  plan. The figures of one report come from one read and sit in one boundary,
-  so a total never disagrees with its rows.
+  plan. Where one section must not be shown before another, its boundary sits
+  inside the other's, as on Entry search with a query ("Keyed by query"). The
+  figures of one report come from one read and sit in one boundary, so a total
+  never disagrees with its rows.
 - **Skeleton and failure.** The Skeleton is drawn in the section's own frame
   (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
@@ -417,11 +419,14 @@ same way.
   the Income statement, the range of the trend, the month of the Budget page --
   so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
-  today. The Entry search form waits on data and
-  is keyed by the query in a boundary of its own. The Results' section also
-  awaits the form's read, the one React `cache` holds for the request, so with a
-  query the Results are never shown before the form, and a form that arrives
-  first does not wait for them. A form's failed read holds nothing back. The router commits only the latest navigation, which is
+  today. The Entry search form waits on data: with a
+  query, one Suspense boundary keyed by the query, whose fallback is both
+  Skeletons, holds the form and then the Entry search results in a
+  `LoadingSection` of their own, keyed by the query too. React cannot reveal
+  that boundary before the one around it, so the Entry search results are never
+  shown before the form, and the form does not wait for them. The form's error
+  boundary is around the form alone, so its failure does not hide them. The
+  router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
   a page makes goes through React's `cache`, as `settingsOfRequest`,
