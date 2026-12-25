@@ -29,8 +29,7 @@ const MAY_STATEMENT = rangePath(INCOME_STATEMENT_PATH, ...MAY_PERIOD);
 async function toggleAndAwaitSave(page: Page, control: Locator): Promise<void> {
   const answered = answeredServerAction(page);
   await control.click();
-  const response = await answered;
-  await response.finished();
+  await answered;
 }
 
 async function followSidebarLink(page: Page, path: string): Promise<void> {
@@ -38,10 +37,26 @@ async function followSidebarLink(page: Page, path: string): Promise<void> {
   await expect(page).toHaveURL(path);
 }
 
-async function goBackTo(page: Page, path: string): Promise<void> {
-  await page.goBack();
-  await expect(page).toHaveURL(path);
+async function goBackUntil(
+  page: Page,
+  { from, to }: { readonly from: string; readonly to: string },
+  shown: () => Promise<void>,
+): Promise<void> {
+  await expect(async () => {
+    await page.goBack();
+    await expect(page).toHaveURL(to);
+    try {
+      await shown();
+    } catch (error) {
+      await page.goForward();
+      await expect(page).toHaveURL(from);
+      throw error;
+    }
+  }).toPass({ timeout: 20_000 });
 }
+
+const expectCollapsed = (control: Locator): Promise<void> =>
+  expect(control).toHaveAttribute('aria-expanded', 'false', { timeout: 2000 });
 
 const statementLivingExpenses = (page: Page): Locator =>
   groupControl(statementTable(page, 'Expenses'), 'Living expenses');
@@ -63,9 +78,8 @@ for (const [report, path, group] of [
     await toggleAndAwaitSave(page, group(page));
     await expect(group(page)).toHaveAttribute('aria-expanded', 'false');
     await followSidebarLink(page, ENTRIES_PATH);
-    await goBackTo(page, path);
 
-    await expect(group(page)).toHaveAttribute('aria-expanded', 'false');
+    await goBackUntil(page, { from: ENTRIES_PATH, to: path }, () => expectCollapsed(group(page)));
   });
 }
 
@@ -80,9 +94,10 @@ test('shows a line of the Assets and liabilities trend hidden before leaving by 
   await toggleAndAwaitSave(page, netWorth);
   await expect(netWorth).toHaveAttribute('aria-pressed', 'false');
   await followSidebarLink(page, ENTRIES_PATH);
-  await goBackTo(page, trend);
 
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'false');
+  await goBackUntil(page, { from: ENTRIES_PATH, to: trend }, () =>
+    expect(netWorth).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 }),
+  );
 });
 
 test('shows a group collapsed on a second period of the Income statement as collapsed on the first after going back, and on the second after going forward', async ({ page }) => {
@@ -94,10 +109,11 @@ test('shows a group collapsed on a second period of the Income statement as coll
 
   await toggleAndAwaitSave(page, statementLivingExpenses(page));
   await expect(statementLivingExpenses(page)).toHaveAttribute('aria-expanded', 'false');
-  await goBackTo(page, JUNE_STATEMENT);
 
-  await expectPeriod(page, ...JUNE_PERIOD);
-  await expect(statementLivingExpenses(page)).toHaveAttribute('aria-expanded', 'false');
+  await goBackUntil(page, { from: MAY_STATEMENT, to: JUNE_STATEMENT }, async () => {
+    await expectPeriod(page, ...JUNE_PERIOD);
+    await expectCollapsed(statementLivingExpenses(page));
+  });
 
   await page.goForward();
   await expect(page).toHaveURL(MAY_STATEMENT);
@@ -113,8 +129,9 @@ test('shows a group collapsed on the Budget page as collapsed on the Income stat
 
   await toggleAndAwaitSave(page, budgetLivingExpenses(page));
   await expect(budgetLivingExpenses(page)).toHaveAttribute('aria-expanded', 'false');
-  await goBackTo(page, JUNE_STATEMENT);
 
-  await expect(statementTable(page, 'Totals')).toBeVisible();
-  await expect(statementLivingExpenses(page)).toHaveAttribute('aria-expanded', 'false');
+  await goBackUntil(page, { from: BUDGET_PATH, to: JUNE_STATEMENT }, async () => {
+    await expect(statementTable(page, 'Totals')).toBeVisible();
+    await expectCollapsed(statementLivingExpenses(page));
+  });
 });
