@@ -1117,9 +1117,10 @@ liabilities trend, on every width: a chevron to the left and one to the
 right, each a bare icon button, 32px square to press, `text-muted` and `text`
 under the pointer, with no border or fill, 8px after the title and without
 making its row taller. A button with nowhere to step, while From or To is
-empty, From is later than To or the step would leave the years 0001 to 9999,
-is shown at half opacity and does nothing, and keeps the focus it has. After a
-press the focus stays on the button pressed once the form is shown again.
+empty, incomplete or not a real day or month, From is later than To or the step
+would leave the years 0001 to 9999, is shown at half opacity and does nothing,
+and keeps the focus it has. After a press the focus stays on the button pressed
+once the form is shown again.
 
 ### Frequent entries
 

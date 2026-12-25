@@ -16,7 +16,7 @@ const PERIOD_BUTTON = `-my-1.25 ${STEP_BUTTON} aria-disabled:opacity-50 aria-dis
 
 export type PeriodStepButtonsProps = {
   readonly granularity: PresetGranularity;
-  readonly range: DayRange;
+  readonly range: DayRange | undefined;
   readonly onStep: (range: DayRange) => void;
 };
 
@@ -37,7 +37,7 @@ export function PeriodStepButtons({ granularity, range, onStep }: PeriodStepButt
   return (
     <div className="flex">
       {DIRECTIONS.map((direction) => {
-        const target = periodStep(range, granularity, direction);
+        const target = range && periodStep(range, granularity, direction);
         return (
           <button
             key={direction}

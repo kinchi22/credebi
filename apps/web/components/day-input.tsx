@@ -13,6 +13,7 @@ export type DayInputProps = {
   readonly day: string;
   readonly onDay?: (day: string) => void;
   readonly onEmptied?: () => void;
+  readonly onHalfTyped?: (halfTyped: boolean) => void;
   readonly required?: boolean;
   readonly autoComplete?: string;
   readonly withPicker?: boolean;
@@ -36,6 +37,7 @@ export function DayInput({
   day,
   onDay,
   onEmptied,
+  onHalfTyped,
   required,
   autoComplete,
   withPicker,
@@ -53,6 +55,7 @@ export function DayInput({
       value={day}
       onValue={onDay}
       onEmptied={onEmptied}
+      onHalfTyped={onHalfTyped}
       required={required}
       autoComplete={autoComplete}
       withPicker={withPicker}
