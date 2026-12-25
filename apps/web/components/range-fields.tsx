@@ -45,28 +45,26 @@ type RangeFieldProps = {
   readonly name: string;
   readonly value: string;
   readonly onValue: (value: string) => void;
-  readonly onEmptied: () => void;
-  readonly onHalfTyped: (halfTyped: boolean) => void;
+  readonly onUnusable: (unusable: boolean) => void;
   readonly today: string | undefined;
 };
 
 const RANGE_ROOT = 'wide:w-fit';
 
-const NEITHER_HALF_TYPED = { from: false, to: false };
+const NEITHER_UNUSABLE = { from: false, to: false };
 
 type HiddenField = { readonly name: string; readonly value: string };
 
 const STEPPED_BY_DAYS: HiddenField = { name: STEP_FIELD, value: STEP_BY_DAYS };
 
-function DayField({ id, name, value, onValue, onEmptied, onHalfTyped }: RangeFieldProps): ReactNode {
+function DayField({ id, name, value, onValue, onUnusable }: RangeFieldProps): ReactNode {
   return (
     <DayInput
       id={id}
       name={name}
       day={value}
       onDay={onValue}
-      onEmptied={onEmptied}
-      onHalfTyped={onHalfTyped}
+      onUnusable={onUnusable}
       required
       autoComplete="off"
       className={DATE_CONTROL}
@@ -75,8 +73,8 @@ function DayField({ id, name, value, onValue, onEmptied, onHalfTyped }: RangeFie
   );
 }
 
-function MonthField({ id, name, value, onValue, onEmptied, onHalfTyped, today }: RangeFieldProps): ReactNode {
-  return <MonthInput id={id} name={name} month={value} onMonth={onValue} onEmptied={onEmptied} onHalfTyped={onHalfTyped} today={today} className={DATE_CONTROL} rootClassName={RANGE_ROOT} />;
+function MonthField({ id, name, value, onValue, onUnusable, today }: RangeFieldProps): ReactNode {
+  return <MonthInput id={id} name={name} month={value} onMonth={onValue} onUnusable={onUnusable} today={today} className={DATE_CONTROL} rootClassName={RANGE_ROOT} />;
 }
 
 type Unit = {
@@ -121,7 +119,7 @@ export function RangeFields({
     setHeldQuery(query);
     setLastSubmit(undefined);
   }
-  const [halfTyped, setHalfTyped] = useState(NEITHER_HALF_TYPED);
+  const [unusable, setUnusable] = useState(NEITHER_UNUSABLE);
   const [hidden, setHidden] = useState<HiddenField | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
   const pageRange =
@@ -145,7 +143,7 @@ export function RangeFields({
       setFrom(shown.from);
       setTo(shown.to);
       setHidden(field);
-      setHalfTyped(NEITHER_HALF_TYPED);
+      setUnusable(NEITHER_UNUSABLE);
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
@@ -168,7 +166,7 @@ export function RangeFields({
         <PeriodStepButtons
           granularity={granularity}
           shown={
-            halfTyped.from || halfTyped.to
+            unusable.from || unusable.to
               ? undefined
               : { range: { from, to }, byDays: stepsByDays({ from, to }, lastSubmit, page, params.get(STEP_FIELD)) }
           }
@@ -188,11 +186,8 @@ export function RangeFields({
             name={names.from}
             value={from}
             onValue={setFrom}
-            onEmptied={() => {
-              setFrom('');
-            }}
-            onHalfTyped={(unfinished) => {
-              setHalfTyped((fields) => ({ ...fields, from: unfinished }));
+            onUnusable={(isUnusable) => {
+              setUnusable((fields) => ({ ...fields, from: isUnusable }));
             }}
             today={today}
           />
@@ -205,11 +200,8 @@ export function RangeFields({
             name={names.to}
             value={to}
             onValue={setTo}
-            onEmptied={() => {
-              setTo('');
-            }}
-            onHalfTyped={(unfinished) => {
-              setHalfTyped((fields) => ({ ...fields, to: unfinished }));
+            onUnusable={(isUnusable) => {
+              setUnusable((fields) => ({ ...fields, to: isUnusable }));
             }}
             today={today}
           />
