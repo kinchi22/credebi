@@ -203,6 +203,9 @@ export const failedServerAction = (page: Page): Promise<Request> =>
     isServerAction,
   );
 
+export const answeredServerAction = (page: Page): Promise<Response> =>
+  page.waitForResponse((response) => isServerAction(response.request()));
+
 export const PRIVACY_PATH = '/privacy';
 
 export const PRIVACY_URL = /\/privacy$/;
@@ -210,6 +213,3 @@ export const PRIVACY_URL = /\/privacy$/;
 export const TERMS_PATH = '/terms';
 
 export const TERMS_URL = /\/terms$/;
-
-export const answeredServerAction = (page: Page): Promise<Response> =>
-  page.waitForResponse((response) => isServerAction(response.request()));
