@@ -111,21 +111,17 @@ export type StatementTotalsTable = {
 export type StatementTablesProps = {
   readonly left: StatementSectionTable;
   readonly right: StatementSectionTable;
-  readonly stackRightFirst?: boolean;
   readonly totals: StatementTotalsTable;
   readonly keep: KeepCollapsed;
 };
 
-export function StatementTables({ left, right, stackRightFirst = false, totals, keep }: StatementTablesProps): ReactNode {
+export function StatementTables({ left, right, totals, keep }: StatementTablesProps): ReactNode {
   const placement = PLACEMENT[totalsUnder(left.section, right.section)];
-  const tables = [
-    <SectionTable key="left" {...left} placement={placement.left} keep={keep} />,
-    <SectionTable key="right" {...right} placement={placement.right} keep={keep} />,
-  ];
 
   return (
     <div className={STATEMENT_COLUMNS}>
-      {stackRightFirst ? tables.toReversed() : tables}
+      <SectionTable {...left} placement={placement.left} keep={keep} />
+      <SectionTable {...right} placement={placement.right} keep={keep} />
       <div className={`${PANEL} ${placement.totals}`}>
         <table className={TABLE}>
           <caption className={CAPTION}>{totals.caption}</caption>
@@ -153,18 +149,15 @@ function StatementSkeletonRow(): ReactNode {
 
 const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
 
-type StatementSkeletonProps = { readonly title: string; readonly stackRightFirst?: boolean };
+type StatementSkeletonProps = { readonly title: string };
 
-export function StatementSkeleton({ title, stackRightFirst = false }: StatementSkeletonProps): ReactNode {
+export function StatementSkeleton({ title }: StatementSkeletonProps): ReactNode {
   const t = useTranslations();
   const { left, right, totals } = PLACEMENT.left;
-  const panels = [
-    <SkeletonRowsPanel key="left" heading={SKELETON_HEADING} className={left} row={StatementSkeletonRow} />,
-    <SkeletonRowsPanel key="right" heading={SKELETON_HEADING} className={right} row={StatementSkeletonRow} />,
-  ];
   return (
     <SkeletonSection message={t('sectionState.loading', { section: title })} className={STATEMENT_COLUMNS}>
-      {stackRightFirst ? panels.toReversed() : panels}
+      <SkeletonRowsPanel heading={SKELETON_HEADING} className={left} row={StatementSkeletonRow} />
+      <SkeletonRowsPanel heading={SKELETON_HEADING} className={right} row={StatementSkeletonRow} />
       <SkeletonRowsPanel heading={SKELETON_HEADING} className={totals} />
     </SkeletonSection>
   );

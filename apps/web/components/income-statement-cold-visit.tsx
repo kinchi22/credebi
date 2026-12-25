@@ -27,7 +27,7 @@ function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
 
   let report: ReactNode;
   if (answer === undefined) {
-    report = <StatementSkeleton title={t('incomeStatementPage.title')} stackRightFirst />;
+    report = <StatementSkeleton title={t('incomeStatementPage.title')} />;
   } else if (answer === UNAVAILABLE || answer.outcome === 'unavailable') {
     report = <SectionFailure name={t('incomeStatementPage.title')} retry={retry} />;
   } else {

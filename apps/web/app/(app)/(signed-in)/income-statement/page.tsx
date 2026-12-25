@@ -60,7 +60,7 @@ export default async function IncomeStatementPage({
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('incomeStatementPage.title')}
-        skeleton={<StatementSkeleton title={t('incomeStatementPage.title')} stackRightFirst />}
+        skeleton={<StatementSkeleton title={t('incomeStatementPage.title')} />}
       >
         <IncomeStatementSection query={query} keep={keepCollapsed} />
       </LoadingSection>
