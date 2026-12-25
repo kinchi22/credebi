@@ -210,3 +210,6 @@ export const PRIVACY_URL = /\/privacy$/;
 export const TERMS_PATH = '/terms';
 
 export const TERMS_URL = /\/terms$/;
+
+export const finishedServerAction = (page: Page): Promise<Request> =>
+  page.waitForEvent('requestfinished', isServerAction);
