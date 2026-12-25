@@ -4,9 +4,9 @@ import { type DayRange } from './search-range';
 
 const range = (from: string, to: string): DayRange => ({ from, to });
 
-const dayStep = (shown: DayRange, direction: PeriodDirection) => periodStep(shown, 'day', direction);
+const dayStep = (shown: DayRange, direction: PeriodDirection) => periodStep(shown, 'day', direction, false)?.range;
 
-const monthStep = (shown: DayRange, direction: PeriodDirection) => periodStep(shown, 'month', direction);
+const monthStep = (shown: DayRange, direction: PeriodDirection) => periodStep(shown, 'month', direction, false)?.range;
 
 function stepped(shown: DayRange, direction: PeriodDirection, times: number): DayRange {
   let current = shown;
@@ -91,6 +91,52 @@ describe('periodStep over days', () => {
   ])('has nowhere to take %o, which is no range', (shown) => {
     expect(dayStep(shown, 'previous')).toBeUndefined();
     expect(dayStep(shown, 'next')).toBeUndefined();
+  });
+});
+
+describe('periodStep stepping by days', () => {
+  const landing = range('2026-11-01', '2026-11-30');
+
+  it('says a range that is not whole months moved by days', () => {
+    expect(periodStep(range('2026-10-02', '2026-10-31'), 'day', 'next', false)).toEqual({
+      range: landing,
+      byDays: true,
+    });
+  });
+
+  it('says a range of whole months moved by months', () => {
+    expect(periodStep(landing, 'day', 'next', false)).toEqual({
+      range: range('2026-12-01', '2026-12-31'),
+      byDays: false,
+    });
+  });
+
+  it('keeps moving a range that looks like a whole month by days once it is stepping by days', () => {
+    expect(periodStep(landing, 'day', 'previous', true)).toEqual({
+      range: range('2026-10-02', '2026-10-31'),
+      byDays: true,
+    });
+    expect(periodStep(landing, 'day', 'next', true)).toEqual({
+      range: range('2026-12-01', '2026-12-30'),
+      byDays: true,
+    });
+  });
+
+  it('returns to the first range after stepping through ranges that look like whole months', () => {
+    const first = range('2026-10-02', '2026-10-31');
+    let current = { range: first, byDays: false };
+    for (const direction of ['next', 'next', 'next', 'previous', 'previous', 'previous'] as const) {
+      current = periodStep(current.range, 'day', direction, current.byDays) ?? current;
+    }
+
+    expect(current.range).toEqual(first);
+  });
+
+  it('moves a range of months by its months and never by days', () => {
+    expect(periodStep(range('2026-10', '2026-12'), 'month', 'next', true)).toEqual({
+      range: range('2027-01', '2027-03'),
+      byDays: false,
+    });
   });
 });
 

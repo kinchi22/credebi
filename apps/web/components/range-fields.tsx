@@ -4,22 +4,26 @@ import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import {
   PRESET_FIELD,
+  STEP_BY_DAYS,
+  STEP_FIELD,
   daysOfRange,
   monthRangeOf,
   presetChoiceOf,
   presetParam,
   type DayRange,
+  type PeriodStep,
   type PresetChoice,
   type PresetGranularity,
 } from '@repo/core/entries';
 import { PANEL_TITLE } from '@repo/ui';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DATE_CONTROL, FIELD } from './control-classes';
 import { DatePresets } from './date-presets';
 import { PeriodStepButtons } from './period-step-buttons';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
+import { stepsByDays, type HeldStep } from './step-by-days';
 
 export type RangeFieldNames = {
   readonly from: string;
@@ -99,7 +103,16 @@ export function RangeFields({
   const [from, setFrom] = useState(initialFrom ?? '');
   const [to, setTo] = useState(initialTo ?? '');
   const [pushes, setPushes] = useState(0);
-  const urlChoice = presetChoiceOf(useSearchParams().get(PRESET_FIELD));
+  const params = useSearchParams();
+  const urlChoice = presetChoiceOf(params.get(PRESET_FIELD));
+  const query = params.toString();
+  const [heldQuery, setHeldQuery] = useState(query);
+  const [held, setHeld] = useState<HeldStep | undefined>(undefined);
+  const [writesStep, setWritesStep] = useState(false);
+  if (query !== heldQuery) {
+    setHeldQuery(query);
+    setHeld(undefined);
+  }
   const [chosen, setChosen] = useState<PresetChoice | undefined>(undefined);
   const fields = useRef<HTMLDivElement>(null);
   const pageRange =
@@ -107,19 +120,38 @@ export function RangeFields({
       ? unit.shownDays({ from: initialFrom, to: initialTo })
       : undefined;
 
-  const submitRange = (shown: DayRange, choice?: PresetChoice): void => {
+  useEffect(() => {
+    const form = fields.current?.closest('form');
+    const hold = (): void => {
+      setHeld('submitted');
+    };
+    form?.addEventListener('submit', hold);
+    return () => {
+      form?.removeEventListener('submit', hold);
+    };
+  }, []);
+
+  const submitRange = (shown: DayRange, choice?: PresetChoice, byDays = false): void => {
     flushSync(() => {
       setFrom(shown.from);
       setTo(shown.to);
       setChosen(choice);
+      setWritesStep(byDays);
       setPushes((count) => count + 1);
     });
     fields.current?.closest('form')?.requestSubmit();
     setChosen(undefined);
+    setWritesStep(false);
   };
 
   const submitPreset = (range: DayRange, choice: PresetChoice): void => {
     submitRange(unit.shownRange(range), choice);
+    setHeld('submitted');
+  };
+
+  const submitStep = (step: PeriodStep): void => {
+    submitRange(step.range, undefined, step.byDays);
+    setHeld(step);
   };
 
   return (
@@ -131,7 +163,8 @@ export function RangeFields({
         <PeriodStepButtons
           granularity={granularity}
           range={{ from, to }}
-          onStep={submitRange}
+          byDays={stepsByDays({ from, to }, held, { from: initialFrom, to: initialTo }, params.get(STEP_FIELD))}
+          onStep={submitStep}
         />
       </div>
 
@@ -175,6 +208,7 @@ export function RangeFields({
           onChoose={submitPreset}
         />
         {chosen ? <input type="hidden" name={PRESET_FIELD} value={presetParam(chosen)} /> : null}
+        {writesStep ? <input type="hidden" name={STEP_FIELD} value={STEP_BY_DAYS} /> : null}
       </div>
 
       {children}
