@@ -53,3 +53,7 @@ export const ENTRY_CARD = `${PANEL_SHELL} border-(length:--entry-edge) px-(--ent
 export const ENTRY_INSET = 'px-[calc(var(--entry-side)+var(--entry-edge))]';
 export const ENTRY_BLEED = '-mx-[calc(var(--entry-side)+var(--entry-edge))]';
 export const ENTRY_LIST_GAP = 'flex flex-col gap-1.5';
+export const SEARCH_FORM_LAYOUT = 'flex flex-wrap items-end gap-3';
+export const RANGE_FIELDS_LAYOUT = 'grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 wide:contents';
+export const SEARCH_TEXT_GROUP = 'contents wide:flex wide:min-w-80 wide:grow wide:items-end wide:gap-3';
+export const SEARCH_TEXT_FIELD = 'grow wide:min-w-0 wide:basis-0';

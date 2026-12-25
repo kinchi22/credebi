@@ -14,7 +14,7 @@ import {
 } from '@repo/core/entries';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { DATE_CONTROL, FIELD } from './control-classes';
+import { DATE_CONTROL, FIELD, RANGE_FIELDS_LAYOUT } from './control-classes';
 import { DatePresets } from './date-presets';
 import { MonthInput } from './month-input';
 import { DayInput } from './day-input';
@@ -117,7 +117,7 @@ export function RangeFields({
     <>
       <div
         ref={fields}
-        className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 wide:contents"
+        className={RANGE_FIELDS_LAYOUT}
       >
         <div className={FIELD}>
           <label htmlFor={`${id}-from`}>{t('from')}</label>

@@ -14,16 +14,14 @@ import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { useId, type ReactNode } from 'react';
 import { ENTRY_SEARCH_PATH } from '../server/return-path';
 import { useBrowserToday } from './use-browser-today';
-import { CONTROL, FIELD } from './control-classes';
+import { CONTROL, FIELD, SEARCH_FORM_LAYOUT, SEARCH_TEXT_FIELD, SEARCH_TEXT_GROUP } from './control-classes';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { PendingSubmitButton } from './pending-submit-button';
 import { RangeFields } from './range-fields';
 import { AccountCombobox } from './account-combobox';
 import { TitleCombobox } from './title-combobox';
 
-const TEXT_FIELD = 'grow wide:min-w-0 wide:basis-0';
 const TEXT_CONTROL = 'wide:w-0 wide:min-w-full';
-const TEXT_GROUP = 'contents wide:flex wide:min-w-80 wide:grow wide:items-end wide:gap-3';
 
 export type EntrySearchFormProps = {
   readonly criteria: SearchCriteriaInput;
@@ -42,7 +40,7 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
       aria-labelledby={`${id}-title`}
       action={ENTRY_SEARCH_PATH}
       prefetch={false}
-      className={`relative flex flex-wrap items-end gap-3 ${PANEL}`}
+      className={`relative ${SEARCH_FORM_LAYOUT} ${PANEL}`}
     >
       <HeldUntilHydrated>
         <h2
@@ -61,7 +59,7 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
             defaultValue={criteria.account}
           />
 
-          <div className={TEXT_GROUP}>
+          <div className={SEARCH_TEXT_GROUP}>
             <TitleCombobox
               id={`${id}-title-criterion`}
               name={SEARCH_CRITERIA_FIELDS.title}
@@ -69,11 +67,11 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
               defaultValue={criteria.title}
               titles={titles.map(({ title }) => title)}
               dense={false}
-              className={TEXT_FIELD}
+              className={SEARCH_TEXT_FIELD}
               inputClassName={TEXT_CONTROL}
             />
 
-            <div className={`${FIELD} ${TEXT_FIELD}`}>
+            <div className={`${FIELD} ${SEARCH_TEXT_FIELD}`}>
               <label htmlFor={`${id}-memo`}>{t('entrySearch.memo')}</label>
               <input
                 id={`${id}-memo`}
