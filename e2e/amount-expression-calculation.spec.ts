@@ -339,16 +339,31 @@ test('saves the plan at once on Enter on a plain amount', async ({ page }) => {
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '4,000');
 });
 
+const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations: 'disabled', caret: 'hide' });
+
+async function settledShotOf(form: Locator): Promise<Buffer> {
+  let shot = await shotOf(form);
+  await expect
+    .poll(async () => {
+      const previous = shot;
+      shot = await shotOf(form);
+      return shot.equals(previous);
+    })
+    .toBe(true);
+  return shot;
+}
+
 test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }) => {
   const { form } = await startTwoLineEntry(page);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
-  const plain = await form.screenshot({ animations: 'disabled', caret: 'hide' });
+  await page.mouse.move(0, 0);
+  const plain = await settledShotOf(form);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
 
   await onlyAmount(form).press('Enter');
 
   await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
   await expect
-    .poll(async () => (await form.screenshot({ animations: 'disabled', caret: 'hide' })).equals(plain))
+    .poll(async () => (await shotOf(form)).equals(plain))
     .toBe(true);
 });
