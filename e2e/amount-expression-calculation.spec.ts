@@ -367,7 +367,13 @@ test('shows nothing new in the entry form after Enter calculates an expression',
   await onlyAmount(form).press('Enter');
 
   await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
-  await expect
-    .poll(async () => (await shotOf(form)).equals(plain))
-    .toBe(true);
+  let last = plain;
+  try {
+    await expect
+      .poll(async () => (last = await shotOf(form)).equals(plain))
+      .toBe(true);
+  } finally {
+    await test.info().attach('plain', { body: plain, contentType: 'image/png' });
+    await test.info().attach('after', { body: last, contentType: 'image/png' });
+  }
 });
