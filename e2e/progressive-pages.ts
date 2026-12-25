@@ -244,7 +244,7 @@ const ENTRY_SEARCH_RESULTS: SectionView = {
   empty: ENTRY_SEARCH.empty,
 };
 
-const ENTRY_SEARCH_PAGE: ReportPageView = {
+export const ENTRY_SEARCH_PAGE: ReportPageView = {
   name: 'Entry search',
   path: searchFilter('2026-06-01', '2026-06-30', (seeded) => seeded.memoB).path,
   pathWithoutQuery: ENTRY_SEARCH_PATH,
