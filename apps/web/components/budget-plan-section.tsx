@@ -2,6 +2,7 @@ import { type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
 import { answerBudgetPlan } from '../server/budget';
+import { shownOrThrow } from '../server/report-outcome';
 import { BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
 import { BUDGET_PLAN_PAGE } from '../server/section-read';
@@ -22,10 +23,7 @@ export async function BudgetPlanSection({ query, save }: BudgetPlanSectionProps)
     const answer = await withSectionFault('budget.plan', () =>
       answerBudgetPlan((asked) => readOfRequest(path, (caller) => caller.budget.plan(asked)), query),
     );
-    if (answer.outcome === 'unavailable') {
-      throw new Error('The budget plan could not be loaded.');
-    }
-    return answer;
+    return shownOrThrow(answer, 'The budget plan could not be loaded.');
   });
   const t = await getTranslations();
   if (read.outcome === 'missed') {

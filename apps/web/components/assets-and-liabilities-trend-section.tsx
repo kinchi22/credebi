@@ -2,6 +2,7 @@ import { ASSETS_AND_LIABILITIES_TREND_CHART, type SearchQuery } from '@repo/cont
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
 import { answerAssetsAndLiabilitiesTrend } from '../server/assets-and-liabilities-trend';
+import { shownOrThrow } from '../server/report-outcome';
 import { ASSETS_AND_LIABILITIES_TREND_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
 import { ASSETS_AND_LIABILITIES_TREND_PAGE } from '../server/section-read';
@@ -31,10 +32,7 @@ export async function AssetsAndLiabilitiesTrendSection({
         readOfRequest(path, (caller) => caller.charts.view({ chartId: ASSETS_AND_LIABILITIES_TREND_CHART })),
       ]),
     );
-    if (answer.outcome === 'unavailable') {
-      throw new Error('The assets and liabilities trend could not be loaded.');
-    }
-    return { answer, shownSeriesIds };
+    return { answer: shownOrThrow(answer, 'The assets and liabilities trend could not be loaded.'), shownSeriesIds };
   });
   if (read.outcome === 'missed') {
     const t = await getTranslations();
