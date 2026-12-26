@@ -115,6 +115,7 @@ for (const section of LEFT) {
     await answer;
     if (section.failure === 'boundary') await expect(busySections(page)).toHaveCount(1);
     await waitFrames(page, LATE_FRAMES);
+    if (section.failure === 'output') await expect(sectionError(page)).toBeVisible();
 
     await linkTo(sidebar(page), destination.path).click();
 
