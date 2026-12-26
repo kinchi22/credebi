@@ -1,8 +1,30 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { accountType, addAccount, bottom, boxOf, row, showSettings } from './accounts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  accountType,
+  addAccount,
+  bottom,
+  boxOf,
+  centre,
+  OLD_WALLET,
+  row,
+  showSettings,
+  WALLET_ACTIVE_FROM,
+  WALLET_ACTIVE_UNTIL,
+  WALLET_ENDED,
+  WALLET_IN_USE,
+} from './accounts';
 import { MULTI_LINE_SURFACES, removeButton, VIEWPORTS } from './amount-clear';
 import { onlyAmount } from './amount-expressions';
-import { accountTick, lineGroup, openEntryForm, type Account, type Side } from './entries';
+import {
+  accountTick,
+  addLine,
+  lineGroup,
+  notActiveMark,
+  openEntryForm,
+  openMultiLineForm,
+  type Account,
+  type Side,
+} from './entries';
 import { BOOKS_OPEN, signIn } from './session';
 
 const LINES: readonly { side: Side; account: Account }[] = [
@@ -76,6 +98,43 @@ for (const { called, viewport, removeSide } of VIEWPORTS) {
     expect(remove.x, 'Remove stands after the name').toBeGreaterThanOrEqual(name.x + name.width - 1);
     expect(remove.x + remove.width, 'Remove clears the amount field').toBeLessThanOrEqual(input.x);
   });
+}
+
+async function pressBottomEdge(page: Page, button: Locator): Promise<void> {
+  await button.scrollIntoViewIfNeeded();
+  const box = await boxOf(button, 'Remove');
+  await page.mouse.click(centre(box).x, bottom(box) - 1);
+}
+
+const ENDING_ACCOUNTS = [
+  { called: 'a short Account name', name: OLD_WALLET.added, wraps: false },
+  { called: 'an Account name that wraps', name: LONG_NAME, wraps: true },
+] as const;
+
+for (const { called: named, name, wraps } of ENDING_ACCOUNTS) {
+  for (const { called, viewport } of VIEWPORTS) {
+    test(`removes a line not active on the day by a press at the bottom edge of Remove, with ${named}, at ${called}`, async ({ page }) => {
+      const form = await openMultiLineForm(page, (signedIn) =>
+        addAccount(signedIn, 'Assets', { name, activeFrom: WALLET_ACTIVE_FROM, activeUntil: WALLET_ACTIVE_UNTIL }),
+      );
+      await form.getByLabel('Date').fill(WALLET_IN_USE);
+      await addLine(form, { side: 'Debit', account: 'Food', amount: '500' });
+      await addLine(form, { side: 'Debit', account: { added: name }, amount: '500' });
+      await form.getByLabel('Date').fill(WALLET_ENDED);
+      await page.setViewportSize(viewport);
+      const line = lineGroup(form, 'Debit', { added: name });
+
+      await expect(notActiveMark(line)).toBeVisible();
+      if (wraps) {
+        const short = lineGroup(form, 'Debit', 'Food').getByText('Food', { exact: true });
+        const shown = await boxOf(line.getByText(name, { exact: true }), 'the long name');
+        expect(shown.height, 'the long name wraps').toBeGreaterThan((await boxOf(short, 'a short name')).height * 1.5);
+      }
+      await pressBottomEdge(page, removeButton(line));
+
+      await expect(line).toHaveCount(0);
+    });
+  }
 }
 
 const iconOf = (button: Locator): Promise<string> => button.locator('svg').innerHTML();
