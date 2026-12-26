@@ -23,12 +23,12 @@ import {
   type DraftTotals,
 } from '@repo/core/entries';
 import { isZeroMoney, moneyToMinorUnits } from '@repo/core/money';
-import { CloseIcon } from '@repo/ui';
+import { TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useImperativeHandle, useState, type ReactNode } from 'react';
 import { AccountPicker, AddAccountButton, useAccountSheet } from './account-picker';
 import { formatAmount } from './amount';
-import { BARE_ICON_BUTTON, BUTTON } from './control-classes';
+import { BUTTON, CLEAR_AMOUNT_ROOM } from './control-classes';
 import { AmountInput } from './amount-input';
 import { calculatedText } from './calculated-amount';
 import {
@@ -44,6 +44,7 @@ import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, FORM_REFUSAL } from './text-classes';
 import { useFormLocked } from './use-form-lock';
 import { suggestedOn } from './suggested-accounts';
+import { RowIconButton } from './row-icon-button';
 import { prefillFrom } from './title-prefill';
 import { CuedAccount, useCuedAccountName } from './type-band';
 
@@ -61,8 +62,6 @@ const linesOf = (entry: PostedEntry | undefined): readonly ChosenLine[] =>
   }));
 
 const LINE_GRID = 'grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3';
-const AMOUNT_COLUMN = 'flex min-w-0 gap-1';
-const REMOVE_COLUMN = 'w-8 shrink-0 wide:w-6';
 
 type SideTotalProps = {
   readonly side: Side;
@@ -82,14 +81,11 @@ function SideTotal({ side, amount, ruled }: SideTotalProps): ReactNode {
       className={`${LINE_GRID} items-baseline border-t border-dashed border-border pt-1.5 pb-1 ${ruled ? '' : 'wide:border-t-0'} ${typeClasses['body-dense']}`}
     >
       <span className="text-text-muted">{t(`multiLineForm.${side}Total`)}</span>
-      <span className={AMOUNT_COLUMN}>
-        <span
-          data-testid={SIDE_TOTAL_TEST_ID[side]}
-          className={`min-w-0 grow border border-transparent px-2 text-right ${typeClasses.figure}`}
-        >
-          {formatAmount(amount)}
-        </span>
-        <span aria-hidden="true" className={REMOVE_COLUMN} />
+      <span
+        data-testid={SIDE_TOTAL_TEST_ID[side]}
+        className={`min-w-0 border border-transparent pl-2 text-right ${CLEAR_AMOUNT_ROOM} ${typeClasses.figure}`}
+      >
+        {formatAmount(amount)}
       </span>
     </p>
   );
@@ -186,39 +182,39 @@ function LineFields({
       <input type="hidden" name={ENTRY_FORM_FIELDS.account} value={line.account} />
       <input type="hidden" name={ENTRY_FORM_FIELDS.side} value={line.side} />
       <div className="flex min-w-0 flex-col">
-        <p aria-hidden className="font-semibold wrap-anywhere">
-          {accountType === undefined ? (
-            line.accountName
-          ) : (
-            <CuedAccount accountType={accountType} side={line.side}>
-              <span className="min-w-0">{line.accountName}</span>
-            </CuedAccount>
-          )}
-        </p>
+        <div className={`flex items-start gap-1 ${active ? '' : 'pb-1.5 wide:pb-1'}`}>
+          <p aria-hidden className="min-w-0 font-semibold wrap-anywhere">
+            {accountType === undefined ? (
+              line.accountName
+            ) : (
+              <CuedAccount accountType={accountType} side={line.side}>
+                <span className="min-w-0">{line.accountName}</span>
+              </CuedAccount>
+            )}
+          </p>
+          <RowIconButton
+            held={locked}
+            dimmed
+            label={t('multiLineForm.remove')}
+            tabIndex={active ? -1 : undefined}
+            onPress={onRemove}
+          >
+            <TrashIcon />
+          </RowIconButton>
+        </div>
         {active ? null : (
           <NotActiveMark accountName={line.accountName} lineRemovable />
         )}
       </div>
-      <div className={`${AMOUNT_COLUMN} items-center`}>
-        <div className="min-w-0 grow">
-          <AmountInput
-            id={amountId}
-            label={t('multiLineForm.amount')}
-            value={line.amount}
-            optional={amountOptional}
-            fillable={amountFillable}
-            onAmountChange={onAmountChange}
-          />
-        </div>
-        <button
-          type="button"
-          aria-label={t('multiLineForm.remove')}
-          onClick={onRemove}
-          disabled={locked}
-          className={`${REMOVE_COLUMN} h-control ${BARE_ICON_BUTTON} disabled:opacity-50`}
-        >
-          <CloseIcon />
-        </button>
+      <div className="min-w-0">
+        <AmountInput
+          id={amountId}
+          label={t('multiLineForm.amount')}
+          value={line.amount}
+          optional={amountOptional}
+          fillable={amountFillable}
+          onAmountChange={onAmountChange}
+        />
       </div>
     </fieldset>
   );

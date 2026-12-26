@@ -371,7 +371,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-net-over`       | `mint-deepest` | the part of a Net income bar past its Budget |
 | `band-suggested`     | `mint-fog`  | the Suggested Band in the Account picker and the Account sheet |
 | `skeleton`           | `fog`       | every block of a Skeleton              |
-| `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, and at 55% the Account picker's group rules |
+| `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, the `Clear amount` icon, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
 | `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
@@ -879,7 +879,7 @@ icon and name, then at the Band's right `+ Account` and `+ Group`, text
 buttons in `accent-text-hover`, since `accent-text` on a type tint falls
 short of 4.5:1, underlined under the pointer, named `Add account` and
 `Add group`. Every row starts with its grip and ends with `Edit` and then
-`Delete`, drawn as the Entry row actions are, at the row's right edge. From
+`Delete`, each a Row icon button, at the row's right edge. From
 `wide` up, where the primary input can hover and is a fine pointer, a row
 shows `Edit` and `Delete` and is tinted `surface-hover` only while the pointer
 is on it or keyboard focus (`:focus-visible`) is in it, and otherwise they are
@@ -1213,7 +1213,7 @@ button; pressed, it becomes `Done` in the same place and `Add` appears at the fo
 left. The list always opens unmanaged, and closing it discards the managing state.
 
 While managing, each row holds its Title and amount as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
-the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
+the Accounts section draws its row actions: Row icon buttons, a pencil and a trash can, each
 named `Edit` or `Delete`, each described to assistive technology by the row's Title,
 which shows nothing more on screen. A row does not fill the form while managing, and shows no
 action when the list is not managing. `Edit` opens the template dialog titled `Edit
@@ -1446,9 +1446,9 @@ rest. Wherever the form names a Side, the name is in `label` and the Side's
 colour.
 
 While the entry form saves, and its submit reads `Adding...`, its input is
-locked: Date, Description, Memo, the Account choices, amounts, and in
-Multi-line mode `Remove` and `Fill the difference`, each disabled at 50%
-opacity and showing the value it held when `Add` was pressed; the day cells of
+locked: Date, Description, Memo, the Account choices, amounts, each amount's
+`Clear amount`, and in Multi-line mode `Remove` and `Fill the difference`, each
+disabled at 50% opacity and showing the value it held when `Add` was pressed; the day cells of
 an open calendar are dimmed and do nothing, so focus stays inside it. What only
 looks, such as the Debit and Credit tabs, the Account picker's search, a Help
 tip, links, `Sign out` and the rest of the page, keeps working. The locked
@@ -1537,13 +1537,24 @@ above 0.`, a blank required amount keeping the browser's own. A plain `0` is
 not refused in the field: it is sent, and the form's refusal answers it. The
 frequent entry dialog refuses an amount it does not take in its own words.
 
+In the entry form, Edit entry and the frequent entry dialog, while the field's
+text is not the empty string, focused or not, a bare close icon named `Clear
+amount` sits inside the field at its right end, as tall as the field, 32px wide
+below `wide` and 24px from `wide` up, in `border-control` and `text` under the
+pointer. The field reserves that width while the button is not shown, so the
+digits never move. Pressing it empties that amount alone and focuses the field,
+without first calculating an Amount expression, and empties the announced
+amount; what follows from the text follows as when it is deleted by hand. It is
+out of the Tab order, and while the form saves it is disabled at 50% opacity.
+The Budget plan has no such button.
+
 ### Multi-line line
 
 Each Side's block is headed once by the Side, in
 `label` and the Side's colour, and its lines name no Side. Two columns at all
 widths, about 6:4, the Account's the wider: the left holds the Account name,
 semibold, led by its Tile and followed by the line's Balance direction as an
-Entry line's; the right holds the amount field and, beside it, the Remove button.
+Entry line's and then the Remove button; the right holds the amount field alone.
 In either Entry form mode a chosen Account is named by its Side and the
 message an Entry line is named by, as `Debit Mortgage, Liabilities, Decrease`,
 so the direction changes with the Side.
@@ -1592,8 +1603,8 @@ field or choosing any Title clears it, so two marks never show together.
 
 At every width each Side ends with its own total,
 `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
-in `figure` on the line grid, right-aligned with the lines' amounts and
-leaving the Remove button's column empty. The totals, the Difference and
+in `figure` on the line grid, right-aligned with the lines' amounts, reserving
+the width of their `Clear amount`. The totals, the Difference and
 `Fill difference` count a valid Amount expression at its calculated amount
 while it is typed, and leave an incomplete or invalid one out. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
@@ -1612,9 +1623,12 @@ than an amount can hold, the `danger` message takes the Difference's place,
 
 ### Remove button
 
-A bare × icon in `text-muted`, `text` under the pointer,
-with no fill and no border, named `Remove`, on each Multi-line line: 32px
-wide below `wide` and 24px from `wide` up, as tall as the amount field, 36px.
+A Row icon button holding the trash icon, named `Remove`, on each Multi-line
+line, right after the Account name and its Balance direction, not aligned to a
+column. A long name wraps and leaves it whole. It removes the line at once, with
+no confirmation. It is out of the Tab order, except on a line whose Account is
+not active on the Entry's day, where the not-active mark sits below the whole of
+it. While the form saves it is disabled at 50% opacity.
 
 ### Help tip
 
@@ -1638,13 +1652,20 @@ A secondary button holding a stroke icon in place of text,
 with an accessible name: square and 36px, as tall as the Input beside it, as
 `Choose a period` is.
 
+### Row icon button
+
+A bare icon button for an action on the row it sits in: a stroke icon in
+`text-muted`, `text` under the pointer, with no fill and no border, with an
+accessible name in place of text. It is 32px square below `wide` and 28px from
+`wide` up, and it does not make the row taller than its text.
+
 ### Danger icon button
 
 A bare icon button for an action that takes
 something away, kept off the confirmation it opens: a stroke icon in
 `danger`, no border, and no fill but a `danger` tint at 10% under the
-pointer, with an accessible name in place of text. It is sized as the Entry
-row actions are, 32px square below `wide` and 28px from `wide` up. It is a
+pointer, with an accessible name in place of text. It is sized as a Row icon
+button is, 32px square below `wide` and 28px from `wide` up. It is a
 Connection's `Revoke <client name>`, an unlink icon, in the Connections
 section.
 
@@ -2018,10 +2039,8 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 
 At the end of each Entry's first row, after its
 total, one `⋯` icon button, named `Entry actions` in the Language shown, holds
-the Entry's actions. It is a bare icon button, drawn as the Remove button: a
-stroke icon of three dots in `text-muted`, `text` under the pointer, no fill
-and no border. It is 32px square below `wide` and 28px from `wide` up, and it
-does not make the row taller than its text. It sits there at every width, in
+the Entry's actions. It is a Row icon button holding a stroke icon of three
+dots. It sits there at every width, in
 Entries and in Entry search, and is not offered on an Entry while any Entry is
 selected in Entries. The landing page's Entries preview draws the same row.
 
