@@ -374,11 +374,16 @@ const RASTER_NOISE_SHADES = 2;
 
 const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations: 'disabled', caret: 'hide' });
 
+async function shotAfterFirstCapture(form: Locator): Promise<Buffer> {
+  await shotOf(form);
+  return shotOf(form);
+}
+
 test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }) => {
   const { form } = await startTwoLineEntry(page);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
   await parkPointer(page);
-  const plain = await shotOf(form);
+  const plain = await shotAfterFirstCapture(form);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.typed);
 
   await onlyAmount(form).press('Enter');
