@@ -6,9 +6,9 @@ import {
   fillRange,
   nextPeriod,
   openRange,
-  previousPeriod,
   step,
   STEP_SCREENS,
+  thereAndBackBeforeLoading,
   TREND_STEPS,
   type Range,
   type StepScreen,
@@ -72,13 +72,8 @@ for (const screen of DAY_STEP_SCREENS) {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     const first: Range = ['2026-10-02', '2026-10-31'];
     await openRange(page, screen, first);
-    const held = await stallNavigations(page, screen);
 
-    await nextPeriod(page).click();
-    await expect.poll(held.sent).toBe(1);
-    await previousPeriod(page).click();
-    await expect.poll(held.sent).toBe(2);
-    await held.release();
+    await thereAndBackBeforeLoading(page, screen);
 
     await expect.poll(() => queryOf(page).get('step')).toBe('days');
     await expectShown(page, screen, first);

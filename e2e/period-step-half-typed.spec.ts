@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fixToday, openPicker, picker, presetChoice, reveal, type Category } from './date-presets';
+import { choosePreset, fixToday, inUnit, pickPreset, type Category } from './date-presets';
 import { shownDay } from './day-input';
 import {
   expectBothDisabled,
@@ -10,57 +10,50 @@ import {
   type StepScreen,
 } from './period-step';
 import { queryOf } from './routes';
+import { LATE_FRAMES } from './search-pending';
 import { BOOKS_OPEN, signIn } from './session';
-import { selectTab } from './tabs';
+import { waitFrames } from './viewport';
 
 const UNFINISHED = {
-  day: [
-    ['incomplete', '2026050'],
-    ['not a real day', '20260230'],
-  ],
-  month: [
-    ['incomplete', '20260'],
-    ['not a real month', '202613'],
-  ],
+  day: { incomplete: '2026050', 'not a real day': '20260230' },
+  month: { incomplete: '20260', 'not a real month': '202613' },
 } as const;
-
-const emptyOrHalfTyped = (screen: StepScreen): readonly string[] => ['', UNFINISHED[screen.unit][0][1]];
 
 type Preset = { readonly within: Category; readonly name: string; readonly range: (screen: StepScreen) => Range };
 
-const quarter = (name: string, first: string, last: string, lastDay: string): Preset => ({
+const quarter = (name: string, from: string, to: string): Preset => ({
   within: 'Quarter',
   name,
-  range: (screen) => (screen.unit === 'month' ? [first, last] : [`${first}-01`, `${last}-${lastDay}`]),
+  range: (screen) => inUnit(screen, from, to),
 });
 
-const SHOWN_QUARTER = quarter('Q2 2026', '2026-04', '2026-06', '30');
+const SHOWN_QUARTER = quarter('Q2 2026', '2026-04-01', '2026-06-30');
 
-const OTHER_QUARTER = quarter('Q3 2026', '2026-07', '2026-09', '30');
+const OTHER_QUARTER = quarter('Q3 2026', '2026-07-01', '2026-09-30');
 
-async function pickPreset(page: Page, { within, name }: Preset): Promise<void> {
-  const dialog = await openPicker(page);
-  await selectTab(dialog, within);
-  await reveal(dialog, within, name);
-  await presetChoice(dialog, name).click();
-  await expect(picker(page)).toBeHidden();
+async function overEachUnfinishedField(
+  screen: StepScreen,
+  run: (field: StepScreen['fields'][number]) => (typed: string) => Promise<void>,
+): Promise<void> {
+  for (const [index, field] of screen.fields.entries()) {
+    for (const typed of ['', UNFINISHED[screen.unit].incomplete]) {
+      await test.step(`field ${String(index)} holding "${typed}"`, () => run(field)(typed));
+    }
+  }
 }
 
 async function expectRestoredBy(page: Page, screen: StepScreen, preset: Preset, before: Range): Promise<void> {
-  for (const [index, field] of screen.fields.entries()) {
-    for (const typed of emptyOrHalfTyped(screen)) {
-      await test.step(`field ${String(index)} holding "${typed}"`, async () => {
-        await openRange(page, screen, before);
-        await field(page).fill(typed);
-        await expectBothDisabled(page);
+  await overEachUnfinishedField(screen, (field) => async (typed) => {
+    await openRange(page, screen, before);
+    await field(page).fill(typed);
+    await expectBothDisabled(page);
 
-        await pickPreset(page, preset);
+    await pickPreset(page, preset.within, preset.name);
 
-        await screen.expectRange(page, preset.range(screen));
-        await expectBothEnabled(page);
-      });
-    }
-  }
+    await expect.poll(() => queryOf(page).has('preset')).toBe(true);
+    await screen.expectRange(page, preset.range(screen));
+    await expectBothEnabled(page);
+  });
 }
 
 for (const screen of STEP_SCREENS) {
@@ -80,31 +73,27 @@ for (const screen of STEP_SCREENS) {
 
     test('enables both period buttons and fills the range again for the preset already applied', async ({ page }) => {
       await openRange(page, screen, SHOWN_QUARTER.range(screen));
-      await pickPreset(page, OTHER_QUARTER);
-      await expect.poll(() => queryOf(page).has('preset')).toBe(true);
+      await choosePreset(page, OTHER_QUARTER.within, OTHER_QUARTER.name);
       await screen.expectRange(page, OTHER_QUARTER.range(screen));
       const address = page.url();
 
-      for (const [index, field] of screen.fields.entries()) {
-        for (const typed of emptyOrHalfTyped(screen)) {
-          await test.step(`field ${String(index)} holding "${typed}"`, async () => {
-            await field(page).fill(typed);
-            await expectBothDisabled(page);
+      await overEachUnfinishedField(screen, (field) => async (typed) => {
+        await field(page).fill(typed);
+        await expectBothDisabled(page);
 
-            await pickPreset(page, OTHER_QUARTER);
+        await pickPreset(page, OTHER_QUARTER.within, OTHER_QUARTER.name);
 
-            await screen.expectRange(page, OTHER_QUARTER.range(screen));
-            await expectBothEnabled(page);
-            await expect(page).toHaveURL(address);
-          });
-        }
-      }
+        await waitFrames(page, LATE_FRAMES);
+        await screen.expectRange(page, OTHER_QUARTER.range(screen));
+        await expectBothEnabled(page);
+        await expect(page).toHaveURL(address);
+      });
     });
   });
 }
 
 for (const screen of STEP_SCREENS) {
-  for (const [what, typed] of UNFINISHED[screen.unit]) {
+  for (const [what, typed] of Object.entries(UNFINISHED[screen.unit])) {
     test(`disables both period buttons on ${screen.name} while a field is ${what}`, async ({ page }) => {
       await signIn(page, { accountsStartOn: BOOKS_OPEN });
       const range = screen.shown;

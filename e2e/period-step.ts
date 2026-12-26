@@ -6,7 +6,7 @@ import { expectSearchRange, fromField, toField } from './entry-search';
 import { type Language } from './language';
 import { expectPeriod, periodFrom, periodTo } from './income-statement';
 import { BUDGET_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath, TREND_PATH, withQuery } from './routes';
-import { openHydrated, searchForm, type NavigatingScreen } from './search-pending';
+import { openHydrated, searchForm, stallNavigations, type NavigatingScreen } from './search-pending';
 
 export type Range = readonly [from: string, to: string];
 
@@ -109,6 +109,15 @@ export async function expectShown(page: Page, screen: StepScreen, range: Range):
 export async function step(page: Page, button: Locator, screen: StepScreen, range: Range): Promise<void> {
   await button.click();
   await expectShown(page, screen, range);
+}
+
+export async function thereAndBackBeforeLoading(page: Page, screen: StepScreen): Promise<void> {
+  const held = await stallNavigations(page, screen);
+  await nextPeriod(page).click();
+  await expect.poll(held.sent).toBe(1);
+  await previousPeriod(page).click();
+  await expect.poll(held.sent).toBe(2);
+  await held.release();
 }
 
 export async function fillRange(page: Page, screen: StepScreen, range: Range): Promise<void> {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { boxOf } from './accounts';
 import { reportDate, reportDateForm } from './assets-and-liabilities';
-import { choosePreset, expectFocusRing, fixToday } from './date-presets';
+import { choosePreset, expectFocusRing, fixToday, inUnit } from './date-presets';
 import { entryOn, postEntries } from './entries';
 import { accountField } from './entry-search';
 import { showStatement } from './income-statement';
@@ -17,6 +17,7 @@ import {
   previousPeriod,
   STEP_SCREENS,
   step,
+  thereAndBackBeforeLoading,
   TREND_STEPS,
   type Range,
   type StepScreen,
@@ -29,7 +30,7 @@ import {
   SETTINGS_PATH,
   SETTINGS_URL,
 } from './routes';
-import { LATE_FRAMES, searchForm, stallNavigations, waitUntilHydrated } from './search-pending';
+import { LATE_FRAMES, searchForm, waitUntilHydrated } from './search-pending';
 import { BOOKS_OPEN, signIn } from './session';
 import { entryFormModes } from './settings';
 import { fontsSettled, textBox } from './shares';
@@ -113,8 +114,7 @@ function defaultRange(screen: StepScreen): Range {
 
 const QUARTER_CHOSEN = 'Q3 2026';
 
-const quarterRange = (screen: StepScreen): Range =>
-  screen.unit === 'month' ? ['2026-07', '2026-09'] : ['2026-07-01', '2026-09-30'];
+const quarterRange = (screen: StepScreen): Range => inUnit(screen, '2026-07-01', '2026-09-30');
 
 async function openFromSidebar(page: Page, path: string): Promise<void> {
   if (await menu(page).isVisible()) {
@@ -126,28 +126,24 @@ async function openFromSidebar(page: Page, path: string): Promise<void> {
   await link.click();
 }
 
-async function thereAndBackBeforeLoading(page: Page, screen: StepScreen): Promise<void> {
-  const held = await stallNavigations(page, screen);
-  await nextPeriod(page).click();
-  await expect.poll(held.sent).toBe(1);
-  await previousPeriod(page).click();
-  await expect.poll(held.sent).toBe(2);
-  await held.release();
-}
-
 async function expectFocusKeptOnPrevious(page: Page, screen: StepScreen, range: Range): Promise<void> {
   await expectShown(page, screen, range);
   await waitFrames(page, LATE_FRAMES);
   await expect(previousPeriod(page)).toBeFocused();
 }
 
-async function leaveAndComeBack(page: Page): Promise<void> {
+const goBackTwoAtOnce = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    (globalThis as unknown as { readonly history: { readonly go: (entries: number) => void } }).history.go(-2);
+  });
+
+async function leaveAndComeBack(page: Page, comeBack: () => Promise<unknown> = () => page.goBack()): Promise<void> {
   await searchForm(page).getByRole('heading', { level: 2 }).click();
   await openFromSidebar(page, SETTINGS_PATH);
   await expect(page).toHaveURL(SETTINGS_URL);
   await expect(entryFormModes(page)).toBeVisible();
   await page.getByRole('heading', { level: 1 }).click();
-  await page.goBack();
+  await comeBack();
 }
 
 async function expectNoFocusTaken(page: Page): Promise<void> {
@@ -315,6 +311,9 @@ test.describe('Entry search: the period buttons', () => {
   test('take no focus on coming back, after a step that is not submitted because the Account typed is not one of the list', async ({ page }) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await openRange(page, screen, screen.shown);
+    await step(page, nextPeriod(page), screen, screen.next);
+    const refused = page.url();
+    await step(page, previousPeriod(page), screen, screen.shown);
     const address = page.url();
     await accountField(page).fill('No such account');
 
@@ -322,9 +321,9 @@ test.describe('Entry search: the period buttons', () => {
     await screen.expectRange(page, screen.next);
     await expect(page).toHaveURL(address);
 
-    await leaveAndComeBack(page);
-    await expect(page).toHaveURL(address);
-    await screen.expectRange(page, screen.shown);
+    await leaveAndComeBack(page, () => goBackTwoAtOnce(page));
+    await expect(page).toHaveURL(refused);
+    await screen.expectRange(page, screen.next);
     await expectNoFocusTaken(page);
   });
 });

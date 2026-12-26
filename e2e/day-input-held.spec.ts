@@ -13,22 +13,14 @@ import {
   WALLET_IN_USE,
 } from './accounts';
 import { reportDate, reportDateForm } from './assets-and-liabilities';
-import { fromMonth, rangeForm, toMonth } from './assets-and-liabilities-trend';
-import { budgetFrom, budgetTo, periodForm as budgetForm } from './budget';
 import { hiddenValue, shownDay } from './day-input';
 import { fixToday } from './date-presets';
 import { accountChoice, entrySearchForm, intoCash, openEntryForm, postEntries } from './entries';
 import { fromField, toField } from './entry-search';
 import { periodForm, periodFrom, periodTo } from './income-statement';
-import {
-  ASSETS_AND_LIABILITIES_PATH,
-  BUDGET_PATH,
-  ENTRY_SEARCH_PATH,
-  INCOME_STATEMENT_PATH,
-  SETTINGS_PATH,
-  TREND_PATH,
-  withQuery,
-} from './routes';
+import { BUDGET_STEPS, TREND_STEPS } from './period-step';
+import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH, withQuery } from './routes';
+import { searchForm } from './search-pending';
 import { signIn } from './session';
 
 const WALLET = 'Old wallet';
@@ -121,17 +113,12 @@ test("keeps the last complete date of the Income statement's From and To while t
   await expect(hiddenValue(form, 'to')).toHaveValue('2026-07-31');
 });
 
-const MONTH_FORMS = [
-  { name: 'the trend', path: TREND_PATH, form: rangeForm, from: fromMonth, to: toMonth },
-  { name: 'the Budget page', path: BUDGET_PATH, form: budgetForm, from: budgetFrom, to: budgetTo },
-] as const;
-
-for (const screen of MONTH_FORMS) {
+for (const screen of [TREND_STEPS, BUDGET_STEPS]) {
   test(`keeps the last complete month of ${screen.name}'s From month and To month while they are retyped`, async ({ page }) => {
-    await page.goto(screen.path);
-    const form = screen.form(page);
-    const from = screen.from(page);
-    const to = screen.to(page);
+    await page.goto(screen.view.pathWithoutQuery);
+    const form = searchForm(page);
+    const [from, to] = screen.fields.map((field) => field(page));
+    if (from === undefined || to === undefined) throw new Error(`${screen.name} has a From month and a To month`);
     await from.fill('202606');
     await to.fill('202607');
 
