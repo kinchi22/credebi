@@ -870,7 +870,7 @@ icon and name, then at the Band's right `+ Account` and `+ Group`, text
 buttons in `accent-text-hover`, since `accent-text` on a type tint falls
 short of 4.5:1, underlined under the pointer, named `Add account` and
 `Add group`. Every row starts with its grip and ends with `Edit` and then
-`Delete`, drawn as the Entry row actions are, at the row's right edge. From
+`Delete`, each a Row icon button, at the row's right edge. From
 `wide` up, where the primary input can hover and is a fine pointer, a row
 shows `Edit` and `Delete` and is tinted `surface-hover` only while the pointer
 is on it or keyboard focus (`:focus-visible`) is in it, and otherwise they are
@@ -1204,7 +1204,7 @@ button; pressed, it becomes `Done` in the same place and `Add` appears at the fo
 left. The list always opens unmanaged, and closing it discards the managing state.
 
 While managing, each row holds its Title and amount as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
-the Accounts section draws its row actions: icon buttons, a pencil and a trash can, each
+the Accounts section draws its row actions: Row icon buttons, a pencil and a trash can, each
 named `Edit` or `Delete`, each described to assistive technology by the row's Title,
 which shows nothing more on screen. A row does not fill the form while managing, and shows no
 action when the list is not managing. `Edit` opens the template dialog titled `Edit
@@ -1602,14 +1602,12 @@ than an amount can hold, the `danger` message takes the Difference's place,
 
 ### Remove button
 
-The trash icon of the Accounts section's row actions, drawn as those icon
-buttons: in `text-muted`, `text` under the pointer, with no fill and no border,
-32px square below `wide` and 28px from `wide` up. It is named `Remove`, on each
-Multi-line line, right after the Account name and its Balance direction, not
-aligned to a column, and does not make the row taller than its text. A long name
-wraps and leaves it whole. It removes the line at once, with no confirmation. It
-is out of the Tab order, except on a line whose Account is not active on the
-Entry's day.
+A Row icon button holding the trash icon, named `Remove`, on each Multi-line
+line, right after the Account name and its Balance direction, not aligned to a
+column. A long name wraps and leaves it whole. It removes the line at once, with
+no confirmation. It is out of the Tab order, except on a line whose Account is
+not active on the Entry's day, where the not-active mark sits below the whole of
+it. While the form saves it is disabled at 50% opacity.
 
 ### Help tip
 
@@ -1633,13 +1631,20 @@ A secondary button holding a stroke icon in place of text,
 with an accessible name: square and 36px, as tall as the Input beside it, as
 `Choose a period` is.
 
+### Row icon button
+
+A bare icon button for an action on the row it sits in: a stroke icon in
+`text-muted`, `text` under the pointer, with no fill and no border, with an
+accessible name in place of text. It is 32px square below `wide` and 28px from
+`wide` up, and it does not make the row taller than its text.
+
 ### Danger icon button
 
 A bare icon button for an action that takes
 something away, kept off the confirmation it opens: a stroke icon in
 `danger`, no border, and no fill but a `danger` tint at 10% under the
-pointer, with an accessible name in place of text. It is sized as the Entry
-row actions are, 32px square below `wide` and 28px from `wide` up. It is a
+pointer, with an accessible name in place of text. It is sized as a Row icon
+button is, 32px square below `wide` and 28px from `wide` up. It is a
 Connection's `Revoke <client name>`, an unlink icon, in the Connections
 section.
 
@@ -1991,10 +1996,8 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 
 At the end of each Entry's first row, after its
 total, one `⋯` icon button, named `Entry actions` in the Language shown, holds
-the Entry's actions. It is a bare icon button, drawn as the Remove button: a
-stroke icon of three dots in `text-muted`, `text` under the pointer, no fill
-and no border. It is 32px square below `wide` and 28px from `wide` up, and it
-does not make the row taller than its text. It sits there at every width, in
+the Entry's actions. It is a Row icon button holding a stroke icon of three
+dots. It sits there at every width, in
 Entries and in Entry search, and is not offered on an Entry while any Entry is
 selected in Entries. The landing page's Entries preview draws the same row.
 

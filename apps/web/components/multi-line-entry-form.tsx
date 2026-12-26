@@ -28,7 +28,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useImperativeHandle, useState, type ReactNode } from 'react';
 import { AccountPicker, AddAccountButton, useAccountSheet } from './account-picker';
 import { formatAmount } from './amount';
-import { BUTTON, ROW_ICON_BUTTON } from './control-classes';
+import { BUTTON } from './control-classes';
 import { AmountInput } from './amount-input';
 import { calculatedText } from './calculated-amount';
 import {
@@ -44,6 +44,7 @@ import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, FORM_REFUSAL } from './text-classes';
 import { useFormLocked } from './use-form-lock';
 import { suggestedOn } from './suggested-accounts';
+import { RowIconButton } from './row-icon-button';
 import { prefillFrom } from './title-prefill';
 import { CuedAccount, useCuedAccountName } from './type-band';
 
@@ -181,7 +182,7 @@ function LineFields({
       <input type="hidden" name={ENTRY_FORM_FIELDS.account} value={line.account} />
       <input type="hidden" name={ENTRY_FORM_FIELDS.side} value={line.side} />
       <div className="flex min-w-0 flex-col">
-        <div className="flex items-start gap-1">
+        <div className={`flex items-start gap-1 ${active ? '' : 'pb-1.5 wide:pb-1'}`}>
           <p aria-hidden className="min-w-0 font-semibold wrap-anywhere">
             {accountType === undefined ? (
               line.accountName
@@ -191,16 +192,15 @@ function LineFields({
               </CuedAccount>
             )}
           </p>
-          <button
-            type="button"
-            aria-label={t('multiLineForm.remove')}
+          <RowIconButton
+            held={locked}
+            dimmed
+            label={t('multiLineForm.remove')}
             tabIndex={active ? -1 : undefined}
-            onClick={onRemove}
-            disabled={locked}
-            className={`${ROW_ICON_BUTTON} disabled:opacity-50`}
+            onPress={onRemove}
           >
             <TrashIcon />
-          </button>
+          </RowIconButton>
         </div>
         {active ? null : (
           <NotActiveMark accountName={line.accountName} lineRemovable />
