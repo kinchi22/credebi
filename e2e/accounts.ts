@@ -287,6 +287,8 @@ export const centre = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y
 
 export const bottom = (box: Box): number => box.y + box.height;
 
+export const right = (box: Box): number => box.x + box.width;
+
 export async function boxOf(locator: Locator, what: string): Promise<Box> {
   const box = await locator.boundingBox();
   if (box === null) throw new Error(`${what} is not on screen`);

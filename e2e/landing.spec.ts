@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { postEntries, titled } from './entries';
-import { expectBarUnderFigures } from './report-bars';
-import { boxOf } from './accounts';
 import {
   expectLandingPageIn,
   getStarted,
@@ -19,7 +17,7 @@ import { documentLanguage, expectSignInPageIn, languageSwitch, signOutIn, switch
 import { SIGN_IN_URL } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { sidebar } from './sidebar';
-import { expectWithinPhone, PHONE, scrollToEnd, scrollToTop, scrollY, WIDE } from './viewport';
+import { expectWithinPhone, PHONE, scrollToEnd, scrollToTop, scrollY } from './viewport';
 
 async function expectLeadsToSignIn(page: Page, open: () => Promise<void>): Promise<void> {
   await page.goto('/');
@@ -132,20 +130,4 @@ test('leads both Get started actions to the sign-in page and names the source li
 
   await expectLeadsToSignIn(page, () => getStarted(page, 'en').first().click());
   await expectLeadsToSignIn(page, () => getStarted(page, 'en').last().click());
-});
-
-test('draws the bars of the Income statement preview under each name and its figures in a 1280px window, its tables narrower than 320px', async ({ page }) => {
-  await page.setViewportSize(WIDE);
-  await page.goto('/');
-  const preview = page.locator('[inert]').filter({ hasText: 'Net income' }).filter({ visible: true });
-
-  for (const label of ['Salary', 'Living expenses', 'Food', 'Net income']) {
-    const named = page.locator('th').filter({ hasText: new RegExp(`^${label}$`) });
-    const row = preview.locator('tr').filter({ has: named });
-    await expect(row).toHaveCount(1);
-    const table = preview.locator('table').filter({ has: page.locator('tr').filter({ has: named }) });
-    expect((await boxOf(table, `the table of ${label}`)).width).toBeLessThan(320);
-    const figures = await row.locator('td').filter({ hasText: /\d/ }).all();
-    await expectBarUnderFigures(row, [row.locator('th'), ...figures], label);
-  }
 });

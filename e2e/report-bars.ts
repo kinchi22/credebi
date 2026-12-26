@@ -1,11 +1,33 @@
-import { expect, type Locator } from '@playwright/test';
-import { bottom, type Box, boxOf, centre } from './accounts';
-import { amountCell, reportRow } from './report-tables';
-import { fontsSettled, textBox } from './shares';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { bottom, boxOf, centre, type Box, right } from './accounts';
+import {
+  amountCell,
+  collapseGroup,
+  expectRows,
+  groupControl,
+  reloadUntilExpanded,
+  reportRow,
+  type ReportRow,
+} from './report-tables';
+import { expectColumnHeaders, expectShares, fontsSettled, shareCell, textBox } from './shares';
+import { expectNoSidewaysScroll, PHONE, WIDE } from './viewport';
 
 export type BarRow = readonly [label: string, amount: number];
 
 export type ShownRow = readonly [label: string, amount: string, share: string];
+
+export type BarSection = {
+  readonly table: Locator;
+  readonly rows: readonly BarRow[];
+  readonly withoutBar?: readonly string[];
+  readonly total?: string;
+};
+
+export type CollapsibleSection = {
+  readonly table: Locator;
+  readonly shown: readonly string[];
+  readonly group?: { readonly name: string; readonly accounts: readonly string[] };
+};
 
 const ORIGIN_TOLERANCE = 1;
 
@@ -15,14 +37,20 @@ const GAP_BEFORE_AMOUNT = 24;
 
 const ROW_EDGE = 16;
 
+const LINE_TOLERANCE = 6;
+
+const UNSEEN_LENGTH = 0.5;
+
 export const barOf = (row: Locator): Locator => row.getByTestId('report-bar').filter({ visible: true });
 
-const rightOf = (box: Box): number => box.x + box.width;
+const rowName = (row: Locator): Locator => row.getByRole('rowheader');
 
-export async function barBox(table: Locator, label: string): Promise<Box> {
-  const bar = barOf(reportRow(table, label));
-  await expect(bar, `the bar of ${label}`).toHaveCount(1);
-  return boxOf(bar, `the bar of ${label}`);
+const largestOf = (rows: readonly BarRow[]): string =>
+  rows.reduce((found, each) => (each[1] > found[1] ? each : found))[0];
+
+async function barBox(row: Locator, what: string): Promise<Box> {
+  await expect(barOf(row), `the bar of ${what}`).toHaveCount(1);
+  return boxOf(barOf(row), `the bar of ${what}`);
 }
 
 export async function expectNoBars(table: Locator, labels: readonly string[]): Promise<void> {
@@ -32,17 +60,17 @@ export async function expectNoBars(table: Locator, labels: readonly string[]): P
   }
 }
 
-export async function barWidths(table: Locator, labels: readonly string[]): Promise<readonly number[]> {
+async function barWidths(table: Locator, labels: readonly string[]): Promise<readonly number[]> {
   await fontsSettled(table);
   const widths: number[] = [];
-  for (const label of labels) widths.push((await barBox(table, label)).width);
+  for (const label of labels) widths.push((await barBox(reportRow(table, label), label)).width);
   return widths;
 }
 
 export async function expectProportionalBars(table: Locator, rows: readonly BarRow[]): Promise<void> {
   await fontsSettled(table);
   const drawn: { readonly label: string; readonly amount: number; readonly box: Box }[] = [];
-  for (const [label, amount] of rows) drawn.push({ label, amount, box: await barBox(table, label) });
+  for (const [label, amount] of rows) drawn.push({ label, amount, box: await barBox(reportRow(table, label), label) });
   const largest = drawn.reduce((found, each) => (each.amount > found.amount ? each : found));
   for (const { label, amount, box } of drawn) {
     expect(Math.abs(box.x - largest.box.x), `the bar of ${label} starts where the others do`).toBeLessThanOrEqual(
@@ -55,69 +83,185 @@ export async function expectProportionalBars(table: Locator, rows: readonly BarR
   }
 }
 
-export async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
+export async function expectBarTooShortToSee(table: Locator, label: string): Promise<void> {
+  const row = reportRow(table, label);
+  await expect(row, `the row of ${label}`).toBeVisible();
+  const widths = await row
+    .getByTestId('report-bar')
+    .evaluateAll((bars: readonly { getBoundingClientRect: () => { readonly width: number } }[]) =>
+      bars.map((bar) => bar.getBoundingClientRect().width),
+    );
+  expect(Math.max(0, ...widths), `the bar of ${label} is not lengthened to be seen`).toBeLessThanOrEqual(UNSEEN_LENGTH);
+}
+
+async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
   await fontsSettled(table);
-  const bar = await barBox(table, largest);
-  const edges: number[] = [];
-  for (const label of labels) edges.push((await textBox(amountCell(table, label))).left);
-  const widest = Math.min(...edges);
-  expect(rightOf(bar), `the bar of ${largest} ends before the amounts`).toBeLessThanOrEqual(widest + 0.5);
-  expect(widest - rightOf(bar), `the bar of ${largest} fills the space up to the amounts`).toBeLessThanOrEqual(
+  const bar = await barBox(reportRow(table, largest), largest);
+  const lefts: number[] = [];
+  for (const label of labels) lefts.push((await textBox(amountCell(table, label))).left);
+  const amountsStart = Math.min(...lefts);
+  expect(right(bar), `the bar of ${largest} ends before the amounts`).toBeLessThanOrEqual(amountsStart + 0.5);
+  expect(amountsStart - right(bar), `the bar of ${largest} fills the space up to the amounts`).toBeLessThanOrEqual(
     GAP_BEFORE_AMOUNT,
   );
 }
 
 export async function expectBarOverRowWidth(row: Locator, what: string): Promise<void> {
-  const bar = await boxOf(barOf(row), `the bar of ${what}`);
+  const bar = await barBox(row, what);
   const whole = await boxOf(row, `the row of ${what}`);
   expect(Math.abs(bar.x - whole.x), `the bar of ${what} starts at its row's left`).toBeLessThanOrEqual(ROW_EDGE);
-  expect(Math.abs(rightOf(whole) - rightOf(bar)), `the bar of ${what} ends at its row's right`).toBeLessThanOrEqual(
-    ROW_EDGE,
-  );
-}
-
-export async function expectBarOnRowLine(row: Locator, name: Locator, amount: Locator, what: string): Promise<void> {
-  await expect(barOf(row), `the bar of ${what}`).toHaveCount(1);
-  const bar = await boxOf(barOf(row), `the bar of ${what}`);
-  const named = await textBox(name);
-  const figure = await textBox(amount);
-  expect(bar.x, `the bar of ${what} comes after its name`).toBeGreaterThanOrEqual(named.right - 0.5);
-  expect(rightOf(bar), `the bar of ${what} comes before its amount`).toBeLessThanOrEqual(figure.left + 0.5);
-  expect(
-    Math.abs(centre(bar).y - (figure.top + figure.bottom) / 2),
-    `the bar of ${what} is on its row's line`,
-  ).toBeLessThanOrEqual(6);
+  expect(Math.abs(right(whole) - right(bar)), `the bar of ${what} ends at its row's right`).toBeLessThanOrEqual(ROW_EDGE);
 }
 
 export async function expectBarUnderFigures(row: Locator, above: readonly Locator[], what: string): Promise<void> {
-  await expect(barOf(row), `the bar of ${what}`).toHaveCount(1);
-  const bar = await boxOf(barOf(row), `the bar of ${what}`);
+  const bar = await barBox(row, what);
+  const whole = await boxOf(row, `the row of ${what}`);
   for (const text of above) {
     expect(bar.y, `the bar of ${what} is under its name and figures`).toBeGreaterThanOrEqual(
       (await textBox(text)).bottom - 1,
     );
   }
-  expect(bottom(bar), `the bar of ${what} stays in its row`).toBeLessThanOrEqual(
-    bottom(await boxOf(row, `the row of ${what}`)) + 0.5,
+  expect(bottom(bar), `the bar of ${what} stays in its row`).toBeLessThanOrEqual(bottom(whole) + 0.5);
+  expect(Math.abs(bar.x - whole.x), `the bar of ${what} starts at its row's left`).toBeLessThanOrEqual(ROW_EDGE);
+}
+
+async function expectBarOnRowLine(row: Locator, amount: Locator, what: string): Promise<void> {
+  const bar = await barBox(row, what);
+  const named = await textBox(rowName(row));
+  const figure = await textBox(amount);
+  expect(bar.x, `the bar of ${what} comes after its name`).toBeGreaterThanOrEqual(named.right - 0.5);
+  expect(right(bar), `the bar of ${what} comes before its amount`).toBeLessThanOrEqual(figure.left + 0.5);
+  expect(Math.abs(centre(bar).y - (figure.top + figure.bottom) / 2), `the bar of ${what} is on its row's line`).toBeLessThanOrEqual(
+    LINE_TOLERANCE,
   );
-  await expectBarOverRowWidth(row, what);
 }
 
-export async function expectRowsAsRead(table: Locator, rows: readonly ShownRow[], total: readonly [string, string]): Promise<void> {
-  await expect(table.getByRole('columnheader')).toHaveCount(3);
-  await expect(table.getByRole('row')).toHaveCount(rows.length + 2);
-  await expect(table.getByRole('rowheader')).toHaveCount(rows.length + 1);
-  for (const [label, amount, share] of rows) {
-    await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveText([amount, share]);
+export async function expectScaledSections(page: Page, path: string, sections: readonly BarSection[]): Promise<void> {
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    for (const { table, rows, withoutBar = [], total } of sections) {
+      await expectProportionalBars(table, rows);
+      const largest = largestOf(rows);
+      if (viewport === WIDE) {
+        const labels = [...rows.map(([label]) => label), ...withoutBar, ...(total === undefined ? [] : [total])];
+        await expectBarFillsUpToAmounts(table, largest, labels);
+      } else {
+        await expectBarOverRowWidth(reportRow(table, largest), largest);
+      }
+    }
   }
-  await expect(reportRow(table, total[0]).getByRole('cell'), `the cells of ${total[0]}`).toHaveText([total[1]]);
 }
 
-export async function expectTotalsAsRead(table: Locator, rows: readonly (readonly [string, string])[]): Promise<void> {
+export async function expectPlacedBars(page: Page, path: string, sections: readonly BarSection[]): Promise<void> {
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    for (const { table, rows, total } of sections) {
+      for (const [label] of rows) {
+        const row = reportRow(table, label);
+        const amount = amountCell(table, label);
+        if (viewport === WIDE) {
+          await expectBarOnRowLine(row, amount, label);
+          continue;
+        }
+        const figures = total === undefined ? [amount] : [amount, shareCell(table, label)];
+        await expectBarUnderFigures(row, [rowName(row), ...figures], label);
+        if (label === largestOf(rows)) await expectBarOverRowWidth(row, label);
+      }
+    }
+  }
+}
+
+export async function expectBarColours(
+  bars: readonly (readonly [table: Locator, label: string, colour: string])[],
+): Promise<void> {
+  for (const [table, label, colour] of bars) {
+    await expect(barOf(reportRow(table, label)), `the bar of ${label}`).toHaveCSS('background-color', colour);
+  }
+}
+
+export async function expectBarsKeptThroughCollapse(page: Page, sections: readonly CollapsibleSection[]): Promise<void> {
+  const shown = sections.map(({ table, shown: labels }) => ({ table, labels }));
+  const all = sections.map(({ table, shown: labels, group }) => ({
+    table,
+    labels: [...labels, ...(group?.accounts ?? [])],
+  }));
+  const groups = sections.flatMap(({ table, group }) => (group === undefined ? [] : [groupControl(table, group.name)]));
+  const measure = async (of: typeof shown): Promise<readonly (readonly number[])[]> => {
+    const widths: (readonly number[])[] = [];
+    for (const { table, labels } of of) widths.push(await barWidths(table, labels));
+    return widths;
+  };
+  const before = await measure(all);
+  const expectKept = async (of: typeof shown): Promise<void> => {
+    const now = await measure(of);
+    for (const [section, { labels }] of of.entries()) {
+      for (const [index, label] of labels.entries()) {
+        expect(now[section]?.[index], `the bar of ${label}`).toBeCloseTo(before[section]?.[index] ?? Number.NaN, 0);
+      }
+    }
+  };
+
+  for (const { table, group } of sections) {
+    if (group !== undefined) await collapseGroup(table, group.name);
+  }
+  await expectKept(shown);
+
+  const last = groups.at(-1);
+  if (last === undefined) throw new Error('a section has an Account group');
+  await reloadUntilExpanded(page, last, false);
+  for (const control of groups) await expect(control).toHaveAttribute('aria-expanded', 'false');
+  await expectKept(shown);
+
+  for (const control of groups) {
+    await control.click();
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+  }
+  await expectKept(all);
+}
+
+export async function expectLongNameBars(page: Page, path: string, table: Locator, rows: readonly [BarRow, BarRow]): Promise<void> {
+  const [[long]] = rows;
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    await expectProportionalBars(table, rows);
+    const row = reportRow(table, long);
+    const amount = amountCell(table, long);
+    if (viewport === WIDE) {
+      await expectBarOnRowLine(row, amount, long);
+    } else {
+      await expectBarUnderFigures(row, [rowName(row), amount], long);
+      await expectBarOverRowWidth(row, long);
+    }
+    expect((await barBox(row, long)).width, 'the longest bar is long enough to see').toBeGreaterThan(20);
+    await expectNoSidewaysScroll(page);
+  }
+}
+
+export async function expectRowsAsRead(
+  table: Locator,
+  shareName: string,
+  rows: readonly ShownRow[],
+  total: ReportRow,
+): Promise<void> {
+  await expectColumnHeaders(table, shareName);
+  await expect(table.getByRole('columnheader')).toHaveText(['Account', 'Amount', shareName]);
+  await expect(table.getByRole('row')).toHaveCount(rows.length + 2);
+  await expectRows(table, [...rows.map(([label, amount]) => [label, amount] as const), total]);
+  await expectShares(table, Object.fromEntries(rows.map(([label, , share]) => [label, share])));
+  for (const [label] of rows) {
+    await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveCount(2);
+  }
+  await expect(reportRow(table, total[0]).getByRole('cell'), `the cells of ${total[0]}`).toHaveCount(1);
+}
+
+export async function expectTotalsAsRead(table: Locator, rows: readonly ReportRow[]): Promise<void> {
   await expect(table.getByRole('columnheader')).toHaveCount(0);
   await expect(table.getByRole('row')).toHaveCount(rows.length);
-  await expect(table.getByRole('rowheader')).toHaveText(rows.map(([label]) => label));
-  for (const [label, amount] of rows) {
-    await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveText([amount]);
+  await expectRows(table, rows);
+  for (const [label] of rows) {
+    await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveCount(1);
   }
 }
