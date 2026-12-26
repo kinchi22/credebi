@@ -567,11 +567,11 @@ The Entries list is laid out by its own width rather than the window's, and
 so is a row of the Income statement and Assets and liabilities tables, which
 take one line only in a table at least 320px wide ("Income statement
 tables").
-`containerWidths` in the tokens module holds that width, `list` at 640px, and
-the stylesheet declares it as `--container-list: 40rem`, which the utilities
-take as the `@list:` variant on a descendant of the list, the `@container`.
-`--container-*` is not reset: Tailwind's own container widths still back the
-`max-w-*` utilities.
+`containerWidths` in the tokens module holds the Entries list's width, `list`
+at 640px, and the stylesheet declares it as `--container-list: 40rem`, which
+the utilities take as the `@list:` variant on a descendant of the list, the
+`@container`. `--container-*` is not reset: Tailwind's own container widths
+still back the `max-w-*` utilities.
 
 The signed-in page's `main` fills the width at every size: below `wide` the
 whole screen, and from `wide` up all of it beside the Sidebar, with no maximum
@@ -1869,7 +1869,7 @@ and Account group rows, the Accounts of a collapsed group included and the
 section's total left out; `Totals` has a scale of its own, the largest of its
 three amounts. An amount of 0 or less has no bar, and no bar has a minimum
 length. A section's total row has none. From `wide` up, in a table at least
-320px wide, a row is one line: the name, at most 166px or 39% of the table,
+320px wide, a row is one line: the name, at most 166px or 40% of the table,
 wider than the Budget page's so that the names of the initial Accounts stand on
 one line in a 1280px window, a 24px bar filling what is left, the amount and
 the Share. Otherwise the name, amount and Share are one line over an 8px bar as

@@ -16,7 +16,7 @@ import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { type KeepCollapsed, StatementGroup } from './statement-group';
 import { Band } from './type-band';
 
-const TABLE = `grid w-full [--name-column:min(166px,39%)] ${typeClasses['body-sm']}`;
+const TABLE = `grid w-full [--name-column:min(166px,40%)] ${typeClasses['body-sm']}`;
 const SECTION_COLUMNS =
   'grid-cols-[minmax(0,1fr)_auto_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto_auto]';
 const TOTALS_COLUMNS = 'grid-cols-[minmax(0,1fr)_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto]';
