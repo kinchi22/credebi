@@ -1,15 +1,15 @@
 import {
   assetsAndLiabilitiesTrendSchema,
   domainError,
-  type AssetsAndLiabilitiesTrendQuery,
+  type MonthRangeQuery,
 } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  answerAssetsAndLiabilitiesTrend,
-  answerDefaultTrendRange,
+  answerMonthRange,
+  answerDefaultMonthRange,
   rangeOfQuery,
-  type ShowAssetsAndLiabilitiesTrend,
-} from './assets-and-liabilities-trend';
+} from './month-range';
+import { type ShowAssetsAndLiabilitiesTrend } from './assets-and-liabilities-trend';
 import { toTrpcError } from './domain-error';
 
 const JUNE_TO_JULY = { from: '2026-06', to: '2026-07' };
@@ -25,16 +25,16 @@ const TREND = assetsAndLiabilitiesTrendSchema.parse({
 const failing = (code: Parameters<typeof domainError>[0]): ShowAssetsAndLiabilitiesTrend => () =>
   Promise.reject(toTrpcError(domainError(code, 'No.')));
 
-describe('answerAssetsAndLiabilitiesTrend', () => {
+describe('answerMonthRange', () => {
   it('answers with the trend for the range the query held, and asks for that range', async () => {
-    const asked: AssetsAndLiabilitiesTrendQuery[] = [];
+    const asked: MonthRangeQuery[] = [];
 
-    const answer = await answerAssetsAndLiabilitiesTrend((range) => {
+    const answer = await answerMonthRange((range) => {
       asked.push(range);
       return Promise.resolve(TREND);
     }, { ...JUNE_TO_JULY, other: 'ignored' });
 
-    expect(answer).toEqual({ outcome: 'answered', range: JUNE_TO_JULY, trend: TREND });
+    expect(answer).toEqual({ outcome: 'answered', range: JUNE_TO_JULY, shown: TREND });
     expect(asked).toEqual([JUNE_TO_JULY]);
   });
 
@@ -47,9 +47,9 @@ describe('answerAssetsAndLiabilitiesTrend', () => {
     ['a calendar day', { from: '2026-06-01', to: '2026-06' }],
     ['a repeated From', { from: ['2026-06', '2026-07'], to: '2026-08' }],
   ])('refuses a query with %s, fills no range back into the form, and asks for nothing', async (_case, query) => {
-    const asked: AssetsAndLiabilitiesTrendQuery[] = [];
+    const asked: MonthRangeQuery[] = [];
 
-    const answer = await answerAssetsAndLiabilitiesTrend((range) => {
+    const answer = await answerMonthRange((range) => {
       asked.push(range);
       return Promise.resolve(TREND);
     }, query);
@@ -61,13 +61,13 @@ describe('answerAssetsAndLiabilitiesTrend', () => {
   it('refuses a range the procedure refuses, and keeps the range that produced it', async () => {
     const reversed = { from: '2026-07', to: '2026-06' };
 
-    const answer = await answerAssetsAndLiabilitiesTrend(failing('INVALID_INPUT'), reversed);
+    const answer = await answerMonthRange(failing('INVALID_INPUT'), reversed);
 
     expect(answer).toEqual({ outcome: 'refused', range: reversed });
   });
 
   it('answers that the trend is unavailable when a dependency is, keeping the range', async () => {
-    const answer = await answerAssetsAndLiabilitiesTrend(failing('DEPENDENCY_UNAVAILABLE'), JUNE_TO_JULY);
+    const answer = await answerMonthRange(failing('DEPENDENCY_UNAVAILABLE'), JUNE_TO_JULY);
 
     expect(answer).toEqual({ outcome: 'unavailable', range: JUNE_TO_JULY });
   });
@@ -76,24 +76,24 @@ describe('answerAssetsAndLiabilitiesTrend', () => {
     const redirected = new Error('NEXT_REDIRECT');
 
     await expect(
-      answerAssetsAndLiabilitiesTrend(() => Promise.reject(redirected), JUNE_TO_JULY),
+      answerMonthRange(() => Promise.reject(redirected), JUNE_TO_JULY),
     ).rejects.toBe(redirected);
-    await expect(answerAssetsAndLiabilitiesTrend(failing('NOT_FOUND'), JUNE_TO_JULY)).rejects.toMatchObject({
+    await expect(answerMonthRange(failing('NOT_FOUND'), JUNE_TO_JULY)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 });
 
-describe('answerDefaultTrendRange', () => {
+describe('answerDefaultMonthRange', () => {
   it('answers with the trend for the range it was sent, and asks for nothing but that range', async () => {
-    const asked: AssetsAndLiabilitiesTrendQuery[] = [];
+    const asked: MonthRangeQuery[] = [];
 
-    const answer = await answerDefaultTrendRange((range) => {
+    const answer = await answerDefaultMonthRange((range) => {
       asked.push(range);
       return Promise.resolve(TREND);
     }, { ...JUNE_TO_JULY, other: 'ignored' });
 
-    expect(answer).toEqual({ outcome: 'answered', range: JUNE_TO_JULY, trend: TREND });
+    expect(answer).toEqual({ outcome: 'answered', range: JUNE_TO_JULY, shown: TREND });
     expect(asked).toEqual([JUNE_TO_JULY]);
   });
 
@@ -107,9 +107,9 @@ describe('answerDefaultTrendRange', () => {
     ['a range whose month is not a calendar month', { from: '2026-13', to: '2027-01' }],
     ['a range of calendar days', { from: '2026-06-01', to: '2026-07-31' }],
   ])('refuses %s without asking for a trend', async (_case, range) => {
-    const asked: AssetsAndLiabilitiesTrendQuery[] = [];
+    const asked: MonthRangeQuery[] = [];
 
-    const answer = await answerDefaultTrendRange((sent) => {
+    const answer = await answerDefaultMonthRange((sent) => {
       asked.push(sent);
       return Promise.resolve(TREND);
     }, range);
@@ -121,11 +121,11 @@ describe('answerDefaultTrendRange', () => {
   it('answers as the trend does when the procedure refuses or is unavailable', async () => {
     const reversed = { from: '2026-07', to: '2026-06' };
 
-    await expect(answerDefaultTrendRange(failing('INVALID_INPUT'), reversed)).resolves.toEqual({
+    await expect(answerDefaultMonthRange(failing('INVALID_INPUT'), reversed)).resolves.toEqual({
       outcome: 'refused',
       range: reversed,
     });
-    await expect(answerDefaultTrendRange(failing('DEPENDENCY_UNAVAILABLE'), JUNE_TO_JULY)).resolves.toEqual({
+    await expect(answerDefaultMonthRange(failing('DEPENDENCY_UNAVAILABLE'), JUNE_TO_JULY)).resolves.toEqual({
       outcome: 'unavailable',
       range: JUNE_TO_JULY,
     });

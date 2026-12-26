@@ -1,5 +1,4 @@
 import {
-  budgetQuerySchema,
   parseBudgetQuery,
   saveBudgetInputSchema,
   type BudgetPlanOutput,
@@ -10,9 +9,8 @@ import {
   type SearchQuery,
 } from '@repo/contracts';
 import { fromTrpcError } from './domain-error';
-import { parsedOrEmpty, unanswered, type Unanswered } from './report-outcome';
-
-export type ShowBudgetReport = (query: BudgetQuery) => Promise<BudgetReportOutput>;
+import { type MonthRangeAnswer } from './month-range';
+import { unanswered, type Unanswered } from './report-outcome';
 
 export type ShowBudgetPlan = (query: BudgetQuery) => Promise<BudgetPlanOutput>;
 
@@ -20,7 +18,7 @@ type MonthAnswer<Shown> =
   | { readonly outcome: 'answered'; readonly month: string; readonly shown: Shown }
   | { readonly outcome: Unanswered; readonly month?: string };
 
-export type BudgetAnswer = MonthAnswer<BudgetReportOutput>;
+export type BudgetAnswer = MonthRangeAnswer<BudgetReportOutput>;
 
 export type BudgetPlanAnswer = MonthAnswer<BudgetPlanOutput>;
 
@@ -33,10 +31,6 @@ const UNSAVED: Partial<Record<DomainErrorCode, Unsaved>> = {
   INVALID_AMOUNT: 'tooLarge',
   UNAUTHENTICATED: 'signedOut',
 };
-
-export function monthOfQuery(query: SearchQuery): string | undefined {
-  return parsedOrEmpty(parseBudgetQuery(query)).month;
-}
 
 async function answerMonth<Shown>(
   show: (query: BudgetQuery) => Promise<Shown>,
@@ -53,15 +47,6 @@ async function answerMonth<Shown>(
   } catch (thrown) {
     return { outcome: unanswered(thrown), month };
   }
-}
-
-export function answerBudget(show: ShowBudgetReport, query: SearchQuery): Promise<BudgetAnswer> {
-  return answerMonth(show, query);
-}
-
-export async function answerDefaultMonth(show: ShowBudgetReport, month: unknown): Promise<BudgetAnswer> {
-  const parsed = budgetQuerySchema.safeParse({ month });
-  return parsed.success ? answerBudget(show, parsed.data) : { outcome: 'refused' };
 }
 
 export function answerBudgetPlan(show: ShowBudgetPlan, query: SearchQuery): Promise<BudgetPlanAnswer> {

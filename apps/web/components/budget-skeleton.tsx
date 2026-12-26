@@ -1,21 +1,28 @@
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
+import { type ShownRange } from '../server/month-range';
 import { PLAN_COLUMNS } from './budget-row-classes';
 import { SkeletonBlock, SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 
 export const REPORT_VIEW = 'report';
 export const PLAN_VIEW = 'plan';
+const PERIOD_VIEW = 'period';
 
 const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
 
 export type BudgetSkeletonProps = {
   readonly title: string;
-  readonly view: typeof REPORT_VIEW | typeof PLAN_VIEW;
+  readonly view: typeof REPORT_VIEW | typeof PERIOD_VIEW | typeof PLAN_VIEW;
 };
+
+export function viewOfRange({ from, to }: ShownRange): typeof REPORT_VIEW | typeof PERIOD_VIEW {
+  return from === to ? REPORT_VIEW : PERIOD_VIEW;
+}
 
 const BUTTONS: Readonly<Record<BudgetSkeletonProps['view'], readonly string[]>> = {
   report: ['w-28'],
   plan: ['w-40', 'w-20', 'w-16'],
+  period: [],
 };
 
 export function BudgetSkeleton({ title, view }: BudgetSkeletonProps): ReactNode {
@@ -28,11 +35,13 @@ export function BudgetSkeleton({ title, view }: BudgetSkeletonProps): ReactNode 
   );
   return (
     <SkeletonSection message={t('sectionState.loading', { section: title })} className="flex flex-col gap-4">
-      <div className="flex justify-end gap-3">
-        {BUTTONS[view].map((width) => (
-          <SkeletonBlock key={width} className={`h-control ${width}`} />
-        ))}
-      </div>
+      {BUTTONS[view].length === 0 ? null : (
+        <div className="flex justify-end gap-3">
+          {BUTTONS[view].map((width) => (
+            <SkeletonBlock key={width} className={`h-control ${width}`} />
+          ))}
+        </div>
+      )}
       <SkeletonRowsPanel heading={SKELETON_HEADING} />
       {view === PLAN_VIEW ? <div className={PLAN_COLUMNS}>{sections}</div> : sections}
     </SkeletonSection>

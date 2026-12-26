@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { type AccountId, type BudgetReportOutput, type BudgetSectionOutput } from '@repo/contracts';
-import { calendarMonth } from '@repo/core/entries';
+import { daysOfRange, MOST_RANGE_MONTHS } from '@repo/core/entries';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
@@ -135,22 +135,24 @@ export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
   if (answer.outcome !== 'answered') {
     return (
       <p role="alert" className={DANGER_TEXT}>
-        {t('refused')}
+        {t('periodRefused', { most: String(MOST_RANGE_MONTHS) })}
       </p>
     );
   }
-  const { month, shown: report } = answer;
-  const period = calendarMonth(`${month}-01`);
+  const { range, shown: report } = answer;
+  const period = daysOfRange(range);
   const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
 
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        href={pathWithQuery(BUDGET_PLAN_PATH, { month })}
-        className={`inline-flex items-center self-end ${PRIMARY_BUTTON}`}
-      >
-        {t('plan')}
-      </Link>
+      {range.from === range.to ? (
+        <Link
+          href={pathWithQuery(BUDGET_PLAN_PATH, { month: range.from })}
+          className={`inline-flex items-center self-end ${PRIMARY_BUTTON}`}
+        >
+          {t('plan')}
+        </Link>
+      ) : null}
       <SummaryTable report={report} />
       <SectionTable accountType={EXPENSE} section={report.expense} hrefOf={hrefOf} keep={keep} />
       <SectionTable accountType={REVENUE} section={report.revenue} hrefOf={hrefOf} keep={keep} />
