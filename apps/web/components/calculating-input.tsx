@@ -9,7 +9,7 @@ import { useImperativeHandle, useRef, useState, type ComponentPropsWithRef, type
 import { formatAmount } from './amount';
 import { calculatedAmount, type ZeroAmount } from './calculated-amount';
 import { duringComposition } from './composition';
-import { CLEAR_AMOUNT_BUTTON, CONTROL } from './control-classes';
+import { CLEAR_AMOUNT_BUTTON, CLEAR_AMOUNT_ROOM, CONTROL } from './control-classes';
 import { useFormLocked } from './use-form-lock';
 
 type CalculatingInputProps = Omit<
@@ -77,7 +77,7 @@ export function CalculatingInput({
       type="text"
       inputMode="numeric"
       disabled={locked}
-      className={`${CONTROL} w-full min-w-0 text-right ${clearable ? 'pr-8 wide:pr-6' : ''} ${typeClasses.figure}`}
+      className={`${CONTROL} w-full min-w-0 text-right ${clearable ? CLEAR_AMOUNT_ROOM : ''} ${typeClasses.figure}`}
     />
   );
 

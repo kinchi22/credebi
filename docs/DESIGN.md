@@ -367,7 +367,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-net-over`       | `mint-deepest` | the part of a Net income bar past its Budget |
 | `band-suggested`     | `mint-fog`  | the Suggested Band in the Account picker and the Account sheet |
 | `skeleton`           | `fog`       | every block of a Skeleton              |
-| `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, and at 55% the Account picker's group rules |
+| `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, the `Clear amount` icon, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
 | `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
