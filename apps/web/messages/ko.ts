@@ -275,7 +275,7 @@ export const ko = {
     amount: '금액',
   },
   sectionState: {
-    loading: '{section}을(를) 불러오는 중...',
+    loading: '{section} 불러오는 중...',
     unavailable: '지금은 이 섹션을 불러올 수 없습니다.',
     tryAgain: '다시 시도',
   },

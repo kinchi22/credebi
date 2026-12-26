@@ -60,7 +60,7 @@ import { expectFormTakesInput } from './loading-indicator';
 import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
 import { ENTRIES_PATH, ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { type Faults, injectFaults } from './section-faults';
-import { sectionError, tryAgain } from './section-states';
+import { countAnnouncements, sectionError, tryAgain } from './section-states';
 import { MODES } from './sheet-tab-places';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
@@ -124,24 +124,6 @@ async function expectListSaysItIsStale(page: Page): Promise<void> {
   await openList(page);
   await expectNotice(page);
   await closeList(page);
-}
-
-const ANNOUNCEMENTS = '__noticeAnnouncements';
-
-async function countNoticeAnnouncements(page: Page): Promise<() => Promise<unknown>> {
-  await page.evaluate(`(() => {
-    const announces = (node) => {
-      if (!(node.textContent ?? '').includes(${JSON.stringify(NOTICE)})) return false;
-      const element = node instanceof Element ? node : node.parentElement;
-      return element !== null && (element.closest('[role="alert"]') !== null || element.querySelector('[role="alert"]') !== null);
-    };
-    window[${JSON.stringify(ANNOUNCEMENTS)}] = 0;
-    new MutationObserver((records) => {
-      const put = records.flatMap((record) => record.type === 'characterData' ? [record.target] : Array.from(record.addedNodes));
-      if (put.some(announces)) window[${JSON.stringify(ANNOUNCEMENTS)}] += 1;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  })()`);
-  return () => page.evaluate(`window[${JSON.stringify(ANNOUNCEMENTS)}]`);
 }
 
 const SAVING_AS_TEMPLATE: Change = {
@@ -335,7 +317,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
     await expectListedInOrder(list, [opened.first.title, opened.second.title]);
     await expect(sectionError(page).filter({ hasNotText: NOTICE })).toHaveCount(0);
 
-    const announcements = await countNoticeAnnouncements(page);
+    const announcements = await countAnnouncements(page, NOTICE);
     await listTryAgain(page).click();
 
     await expect.poll(announcements).toBeGreaterThan(0);

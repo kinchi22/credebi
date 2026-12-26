@@ -3,6 +3,7 @@ import {
   pagedListAfter,
   pagedListView,
   openPagedList,
+  pagedListAsServed,
   type PagedEvent,
   type PagedListState,
   type PagedLoad,
@@ -546,6 +547,43 @@ describe('a paged list showing nothing when a render is missed', () => {
     expect(list.state.missedWhileEmpty).toBe(false);
     rerun(list, { ...served, missedRefreshes: 1 });
     expect(list.state.missedWhileEmpty).toBe(false);
+  });
+});
+
+describe('a paged list as drawn when a page is served, before it has taken it in', () => {
+  const empty: ServedPage<Item> = { entries: [], end: 'end', missedRefreshes: 0 };
+  const missed = (): List => {
+    const list = opened(empty);
+    rerun(list, { ...empty, missedRefreshes: 1 });
+    return list;
+  };
+
+  it.each([[[newest]], [[]]])('shows %j served after a missed render, and no longer says it was missed', (entries) => {
+    const drawn = pagedListAsServed(missed().state, { entries, end: 'end', missedRefreshes: 0 });
+
+    expect(drawn.missedWhileEmpty).toBe(false);
+    expect(drawn.shown).toEqual(entries);
+  });
+
+  it('still says a render was missed when the next one is missed too', () => {
+    const drawn = pagedListAsServed(missed().state, { ...empty, missedRefreshes: 2 });
+
+    expect(drawn.missedWhileEmpty).toBe(true);
+  });
+
+  it('keeps what it shows when no render was missed', () => {
+    const drawn = pagedListAsServed(opened().state, changed);
+
+    expect(drawn.shown).toEqual([newest, middle]);
+  });
+
+  it('still reads nothing when it then takes that page in', () => {
+    const list = missed();
+    const filled: ServedPage<Item> = { entries: [newest], end: 'end', missedRefreshes: 0 };
+    const drawn = pagedListAsServed(list.state, filled);
+
+    expect(rerun(list, filled)).toBeUndefined();
+    expect(list.state).toEqual(drawn);
   });
 });
 

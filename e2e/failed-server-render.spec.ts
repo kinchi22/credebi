@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { editMemo, entrySearchForm, type Heading, openEntryForm, pressEntryMenuItem, submit, submitTwoLineEntry, twoLine } from './entries';
 import { type Change, CHANGES, expectAnnounced, expectCurrent, expectEntries, type Listed, openWithThree, relabelled } from './entry-changes';
@@ -8,8 +7,8 @@ import { SAVE_AS_FREQUENT_ENTRY, saveAsDialog, savedAnnouncement } from './entry
 import { abortEveryReadAfterTheChange, ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { type FaultSection, injectFaults } from './section-faults';
 import { entriesNotLoaded, sectionError, tryAgain } from './section-states';
-import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
+import { openMissedWhileEmpty } from './try-again';
 
 type Rendered = {
   readonly surface: Surface;
@@ -131,15 +130,8 @@ for (const { surface, fault, visit, changes, expectSearchFormKept, proveFaultIsI
 
 test('shows the Section error, not the empty message, when the render after a post onto an empty Entry log fails, and Try again shows the Entry once reads work', async ({ page }) => {
   test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const form = await openEntryForm(page, 'Two-line mode');
-  await expect(ENTRY_LOG.empty(page)).toBeVisible();
-  const faults = await injectFaults(page, { 'entries.list': 'fail' });
-  const posted = { ...headingOf(randomUUID(), 'Posted'), day: COLD_VISIT_TODAY };
+  const { faults, posted } = await openMissedWhileEmpty(page);
 
-  await submitTwoLineEntry(form, twoLine(posted));
-
-  await expect(sectionError(page)).toBeVisible();
   await expect(ENTRY_LOG.empty(page)).toHaveCount(0);
 
   await faults.set({});
