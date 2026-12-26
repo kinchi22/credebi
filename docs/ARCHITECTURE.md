@@ -407,7 +407,19 @@ same way.
   (`docs/DESIGN.md`, "Skeleton") from the shared blocks in
   `apps/web/components/skeleton.tsx`, beside the section it stands in for. A
   section that throws shows one shared message and `Try again`, which refreshes
-  the route, in its own place; the rest of the page keeps working.
+  the route, in its own place; the rest of the page keeps working. A visit with
+  no query to a report, the Budget page or Entry search asks a Server Action
+  from the browser, and where that fails `Try again` does not refresh the route:
+  it remounts the attempt by `key`, which asks the action again. Entry search's
+  first read of the settings, accounts and titles is not such a failure: its
+  `Try again` refreshes the route. The pending
+  state of that button is that of the React transition the retry runs in, which
+  the shared Section error component starts around whatever retry it was given,
+  so no code of ours sets or clears it; the remount takes the button away with
+  its commit, and the Skeleton shows at once. Where the failure is ordinary
+  output, the alert stays mounted through the retry, so the same transition
+  counts the attempt that keys it, and a read that fails again inserts it anew.
+  The other failures mount a new Section error.
 - **What was shown stays.** The entry form, the Entries list, the search form
   on Entry search with a query, the Entry search results and Entry search with
   no query do not let a failed read reach the error boundary, which would

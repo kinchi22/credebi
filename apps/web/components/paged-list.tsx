@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BUTTON } from './control-classes';
 import {
   openPagedList,
+  pagedListAsServed,
   pagedListAfter,
   pagedListView,
   type PagedEvent,
@@ -87,7 +88,8 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     send({ kind: 'rerun', served: { entries, end, matchCount, missedRefreshes } });
   }, [entries, end, matchCount, missedRefreshes, send]);
 
-  const view = pagedListView(state);
+  const drawn = pagedListAsServed(state, { entries, end, matchCount, missedRefreshes });
+  const view = pagedListView(drawn);
 
   useEffect(() => {
     const control = button.current;
@@ -103,22 +105,22 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     return () => {
       observer.disconnect();
     };
-  }, [view.loadsInView, state.shown, send]);
+  }, [view.loadsInView, drawn.shown, send]);
 
   const status = {
     loading: () => t('entryList.loadingAnnouncement'),
     failed: () => t('entryList.failed'),
-    limit: () => limitAnnouncement(state.shown),
+    limit: () => limitAnnouncement(drawn.shown),
     loaded: () => t('entryList.loaded'),
     none: () => '',
   }[view.status]();
 
-  if (state.missedWhileEmpty && whenMissedWhileEmpty !== undefined) {
+  if (drawn.missedWhileEmpty && whenMissedWhileEmpty !== undefined) {
     return whenMissedWhileEmpty;
   }
 
   return render(
-    state.shown,
+    drawn.shown,
     <>
       {view.control === undefined ? null : (
         <button
@@ -133,11 +135,11 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
           {t(CONTROL_COPY[view.control.label])}
         </button>
       )}
-      {view.limitMessage ? endMessage(state.shown) : null}
+      {view.limitMessage ? endMessage(drawn.shown) : null}
       <p role="status" className={view.status === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
         {status}
       </p>
     </>,
-    state.matchCount,
+    drawn.matchCount,
   );
 }
