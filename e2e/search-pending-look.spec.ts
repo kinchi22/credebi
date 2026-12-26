@@ -9,6 +9,7 @@ import {
   press,
   searchForm,
   submitButton,
+  turns,
   type PendingScreen,
 } from './search-pending';
 import { signIn } from './session';
@@ -30,22 +31,6 @@ async function submitHeld(page: Page, screen: PendingScreen): Promise<void> {
   await stallNavigations(page, screen);
   await press(submitButton(page));
 }
-
-type Turning = {
-  readonly getAnimations: (options: { subtree: boolean }) => readonly {
-    readonly animationName?: string;
-    readonly playState: string;
-    readonly effect: { readonly getTiming: () => { readonly duration?: unknown } } | null;
-  }[];
-};
-
-const turns = (page: Page): Promise<unknown[]> =>
-  submitButton(page).evaluate((button: Turning) =>
-    button
-      .getAnimations({ subtree: true })
-      .filter((each) => each.animationName !== undefined && each.playState === 'running')
-      .map((each) => each.effect?.getTiming().duration),
-  );
 
 for (const screen of PENDING_SCREENS) {
   const { view } = screen;
@@ -88,9 +73,9 @@ for (const screen of PENDING_SCREENS) {
     await submitHeld(page, screen);
 
     await expectPending(page, screen);
-    await expect.poll(() => turns(page)).toEqual([1000]);
+    await expect.poll(() => turns(submitButton(page))).toEqual([1000]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expectPending(page, screen);
-    await expect.poll(() => turns(page)).toEqual([]);
+    await expect.poll(() => turns(submitButton(page))).toEqual([]);
   });
 }

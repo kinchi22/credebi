@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+import { signInWithSeededEntries } from './progressive-pages';
+import { shownOn } from './search-pending';
+import { countAnnouncements, sectionError, tryAgain } from './section-states';
+import { activate, EVERY_SECTION, holdRefresh, LABELS, openFailed, UNAVAILABLE } from './try-again';
+
+for (const section of EVERY_SECTION) {
+  const kept = section.failure === 'output' ? ', with focus still on it' : '';
+
+  test(`${section.page}: when ${section.id} fails again, the error is announced again and the button is back to normal${kept}`, async ({ page }) => {
+    await signInWithSeededEntries(page);
+    await openFailed(page, [section]);
+    const held = await holdRefresh(page);
+    await activate(tryAgain(page), 'Enter');
+    await expect.poll(held.sent).toBe(1);
+    const announced = await countAnnouncements(page, UNAVAILABLE.en);
+
+    await held.release();
+
+    await expect.poll(announced).toBeGreaterThan(0);
+    await expect(sectionError(page)).toContainText(UNAVAILABLE.en);
+    await expect(tryAgain(page)).toHaveCount(1);
+    await expect(tryAgain(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(tryAgain(page)).toBeEnabled();
+    await expect.poll(() => shownOn(tryAgain(page), LABELS.en)).toEqual({ label: true, icon: false });
+    if (section.failure === 'output') await expect(tryAgain(page)).toBeFocused();
+  });
+}
