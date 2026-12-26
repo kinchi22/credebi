@@ -167,6 +167,17 @@ describe('compareBudgets over several months', () => {
   ])('sums only the months the Active period overlaps of an Account %s', (_, held, expected) => {
     expect(comparedFor(held).expense).toMatchObject({ budget: expected, rows: [{ budget: expected }] });
   });
+
+  it('leaves out an amount naming an Account the chart does not hold', () => {
+    const statement = valueOf(incomeStatement({ accounts: [], groups: [] }, OCTOBER_TO_DECEMBER, []));
+    const orphaned = [{ ...budget(spanning, 100), month: '2025-10' }];
+
+    expect(valueOf(compareBudgets({ accounts: [], groups: [] }, statement, orphaned)).expense).toEqual({
+      budget: 0,
+      actual: 0,
+      rows: [],
+    });
+  });
 });
 
 describe('percentageOf', () => {
