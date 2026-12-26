@@ -9,7 +9,7 @@ import {
   monthAfter,
   monthRangeOf,
   monthsOf,
-  MOST_TREND_MONTHS,
+  MOST_RANGE_MONTHS,
   type MonthRange,
   type MonthSums,
   type TrendSums,
@@ -83,8 +83,8 @@ describe('makeMonthRange', () => {
     expect(makeMonthRange(range('2026-06', '2075-05'))).toEqual({ ok: true, value: range('2026-06', '2075-05') });
   });
 
-  it(`accepts a range of exactly ${String(MOST_TREND_MONTHS)} months and refuses one month more`, () => {
-    expect(MOST_TREND_MONTHS).toBe(600);
+  it(`accepts a range of exactly ${String(MOST_RANGE_MONTHS)} months and refuses one month more`, () => {
+    expect(MOST_RANGE_MONTHS).toBe(600);
     expect(makeMonthRange(range('1980-01', '2029-12')).ok).toBe(true);
 
     const tooLong = makeMonthRange(range('1980-01', '2030-01'));
@@ -128,7 +128,7 @@ describe('monthsOf', () => {
     expect(monthsOf(range('0999-12', '1000-01'))).toEqual(['0999-12', '1000-01']);
   });
 
-  it(`lists all ${String(MOST_TREND_MONTHS)} months of the longest range`, () => {
+  it(`lists all ${String(MOST_RANGE_MONTHS)} months of the longest range`, () => {
     const months = monthsOf(range('1980-01', '2029-12'));
 
     expect(months).toHaveLength(600);

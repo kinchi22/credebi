@@ -315,29 +315,29 @@ export function parseAssetsAndLiabilitiesQuery(
     : err(domainError('INVALID_INPUT', 'The report date is malformed.'));
 }
 
-export const ASSETS_AND_LIABILITIES_TREND_FIELDS = {
+export const MONTH_RANGE_FIELDS = {
   from: 'from',
   to: 'to',
 } as const;
 
-export const assetsAndLiabilitiesTrendQuerySchema = z.object({
+export const monthRangeQuerySchema = z.object({
   from: calendarMonthSchema,
   to: calendarMonthSchema,
 });
 
-export type AssetsAndLiabilitiesTrendQuery = z.infer<typeof assetsAndLiabilitiesTrendQuerySchema>;
+export type MonthRangeQuery = z.infer<typeof monthRangeQuerySchema>;
 
-export function parseAssetsAndLiabilitiesTrendQuery(
+export function parseMonthRangeQuery(
   query: SearchQuery,
-): Result<AssetsAndLiabilitiesTrendQuery, DomainError> {
-  const parsed = assetsAndLiabilitiesTrendQuerySchema.safeParse({
-    from: query[ASSETS_AND_LIABILITIES_TREND_FIELDS.from],
-    to: query[ASSETS_AND_LIABILITIES_TREND_FIELDS.to],
+): Result<MonthRangeQuery, DomainError> {
+  const parsed = monthRangeQuerySchema.safeParse({
+    from: query[MONTH_RANGE_FIELDS.from],
+    to: query[MONTH_RANGE_FIELDS.to],
   });
 
   return parsed.success
     ? ok(parsed.data)
-    : err(domainError('INVALID_INPUT', 'The trend range is malformed.'));
+    : err(domainError('INVALID_INPUT', 'The range of months is malformed.'));
 }
 
 export const trendMonthSchema = z.object({

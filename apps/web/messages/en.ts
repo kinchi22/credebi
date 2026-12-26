@@ -456,8 +456,7 @@ export const en = {
     title: 'Budget',
   },
   budget: {
-    form: 'Budget month',
-    month: 'Month',
+    form: 'Budget period',
     show: 'Show',
     showPending: 'Loading...',
     summary: 'Summary',
@@ -481,6 +480,7 @@ export const en = {
     saving: 'Saving...',
     tooLarge: 'Total revenue or total expenses is larger than an amount can be. Lower the amounts to save.',
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',
+    periodRefused: 'That budget was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the period covers at most {most} months.',
   },
   incomeStatementPage: {
     title: 'Income statement',

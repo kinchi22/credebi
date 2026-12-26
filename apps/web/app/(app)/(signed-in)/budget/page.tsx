@@ -1,4 +1,4 @@
-import { BUDGET_FIELDS, type SearchQuery } from '@repo/contracts';
+import { MONTH_RANGE_FIELDS, type SearchQuery } from '@repo/contracts';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
@@ -6,15 +6,15 @@ import { type ReactNode } from 'react';
 import { BudgetColdVisit } from '../../../../components/budget-cold-visit';
 import { BudgetForm } from '../../../../components/budget-form';
 import { BudgetSection } from '../../../../components/budget-section';
-import { BudgetSkeleton, REPORT_VIEW } from '../../../../components/budget-skeleton';
+import { BudgetSkeleton, viewOfRange } from '../../../../components/budget-skeleton';
 import { LoadingSection } from '../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../components/text-classes';
-import { monthOfQuery } from '../../../../server/budget';
 import { createContext } from '../../../../server/context';
+import { rangeOfQuery } from '../../../../server/month-range';
 import { BUDGET_PATH, pathWithQuery, signInPath } from '../../../../server/return-path';
 import { createCaller } from '../../../../server/root-router';
 import { keepCollapsed } from '../actions';
-import { showDefaultMonth } from './actions';
+import { showDefaultPeriod } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,25 +36,25 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps): Pro
     redirect(signInPath(pathWithQuery(BUDGET_PATH, query)));
   }
 
-  if (query[BUDGET_FIELDS.month] === undefined) {
+  if (query[MONTH_RANGE_FIELDS.from] === undefined && query[MONTH_RANGE_FIELDS.to] === undefined) {
     return (
       <>
         {heading}
-        <BudgetColdVisit show={showDefaultMonth} keep={keepCollapsed} />
+        <BudgetColdVisit show={showDefaultPeriod} keep={keepCollapsed} />
       </>
     );
   }
 
-  const month = monthOfQuery(query);
+  const range = rangeOfQuery(query);
 
   return (
     <>
       {heading}
-      <BudgetForm key={month ?? ''} month={month} />
+      <BudgetForm key={`${range.from ?? ''} ${range.to ?? ''}`} range={range} />
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('budgetPage.title')}
-        skeleton={<BudgetSkeleton title={t('budgetPage.title')} view={REPORT_VIEW} />}
+        skeleton={<BudgetSkeleton title={t('budgetPage.title')} view={viewOfRange(range)} />}
       >
         <BudgetSection query={query} keep={keepCollapsed} />
       </LoadingSection>
