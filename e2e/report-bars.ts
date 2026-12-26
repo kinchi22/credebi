@@ -110,7 +110,11 @@ export async function expectTrueLengthOfSmallBar(
 }
 
 export async function expectBarsHidden(table: Locator, labels: readonly string[]): Promise<void> {
-  for (const label of labels) await expect(barOf(reportRow(table, label)), `the bar of ${label}`).toHaveCount(1);
+  for (const label of labels) {
+    const bar = barOf(reportRow(table, label));
+    await expect(bar, `the bar of ${label}`).toHaveCount(1);
+    await expect(bar, `the bar of ${label}`).toHaveText('');
+  }
   const exposed = await table
     .getByTestId('report-bar')
     .evaluateAll(
@@ -272,6 +276,14 @@ export async function expectLongNameBars(page: Page, path: string, table: Locato
   }
 }
 
+async function expectCellNames(table: Locator, label: string, names: readonly string[]): Promise<void> {
+  const row = reportRow(table, label);
+  await expect(row.getByRole('rowheader'), `the name of the row header of ${label}`).toHaveAccessibleName(label);
+  for (const [index, name] of names.entries()) {
+    await expect(row.getByRole('cell').nth(index), `the name of a cell of ${label}`).toHaveAccessibleName(name);
+  }
+}
+
 export async function expectRowsAsRead(
   table: Locator,
   shareName: string,
@@ -283,17 +295,20 @@ export async function expectRowsAsRead(
   await expect(table.getByRole('row')).toHaveCount(rows.length + 2);
   await expectRows(table, [...rows.map(([label, amount]) => [label, amount] as const), total]);
   await expectShares(table, Object.fromEntries(rows.map(([label, , share]) => [label, share])));
-  for (const [label] of rows) {
+  for (const [label, amount, share] of rows) {
     await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveCount(2);
+    await expectCellNames(table, label, [amount, share]);
   }
   await expect(reportRow(table, total[0]).getByRole('cell'), `the cells of ${total[0]}`).toHaveCount(1);
+  await expectCellNames(table, total[0], [total[1]]);
 }
 
 export async function expectTotalsAsRead(table: Locator, rows: readonly ReportRow[]): Promise<void> {
   await expect(table.getByRole('columnheader')).toHaveCount(0);
   await expect(table.getByRole('row')).toHaveCount(rows.length);
   await expectRows(table, rows);
-  for (const [label] of rows) {
+  for (const [label, amount] of rows) {
     await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveCount(1);
+    await expectCellNames(table, label, [amount]);
   }
 }
