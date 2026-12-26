@@ -2,22 +2,22 @@ import { expect, test, type Locator } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import {
   arrangeNewEntry,
+  arrangeEditEntry,
   clearButton,
   fillAmounts,
   lineField,
-  MODES,
   soleField,
   SURFACES,
   STARTING_AMOUNTS,
   type AmountField,
 } from './amount-clear';
-import { amountAnnounced, openForm } from './amount-expressions';
+import { amountAnnounced, onlyAmount, openForm } from './amount-expressions';
 import { fillButton } from './difference-fill';
 import { fillFormFrom, saveTemplates, twoLineTemplate, uniqueTitle } from './entry-templates';
 import {
   addLine,
   DAY,
-  lineAmount,
+  lineGroup,
   offeredTitle,
   openEntryForm,
   postEntries,
@@ -26,10 +26,14 @@ import {
   titleField,
 } from './entries';
 import { signIn } from './session';
+import { MODES } from './sheet-tab-places';
+import { PHONE, waitFrames } from './viewport';
 
 const HELD_TEXT = ['0', 'abc', '   '] as const;
 
 const RETYPED = '700';
+
+const ANY_AMOUNT_ANNOUNCED = /^Amount: /;
 
 async function expectCleared({ input, clear }: AmountField): Promise<void> {
   await clear.click();
@@ -87,27 +91,35 @@ for (const { name, arrange } of SURFACES) {
   test(`leaves an expression not yet calculated empty without announcing an amount, and empties an announcement already made, in ${name}`, async ({ page }) => {
     const { fields, announcedIn } = await arrange(page);
     const [field] = fields;
-    const announced = announcedIn.getByRole('status').filter({ hasText: amountAnnounced('1550') });
-
-    for (const typed of ['1200+350', '1200+']) {
-      await field.input.fill(typed);
-      await expectCleared(field);
-      await expect(announced).toHaveCount(0);
-    }
+    const announcements = announcedIn.getByRole('status');
+    const announced = announcements.filter({ hasText: ANY_AMOUNT_ANNOUNCED });
 
     await field.input.fill('1200+350');
     await field.input.press('Enter');
+    await expect(announcements.filter({ hasText: amountAnnounced('1550') })).toHaveCount(1);
     await expect(announced).toHaveCount(1);
 
     await expectCleared(field);
+    await expect(announced).toHaveCount(0);
 
+    await field.input.fill('1200+');
+    await expectCleared(field);
+    await expect(announced).toHaveCount(0);
+
+    await field.input.fill('1200+350');
+    await field.clear.hover();
+    await page.mouse.down();
+    await waitFrames(page, 10);
+    await expect(field.input).not.toHaveValue('1550');
+    await page.mouse.up();
+    await expect(field.input).toHaveValue('');
     await expect(announced).toHaveCount(0);
   });
 }
 
-for (const { name, arrange, mode } of SURFACES.filter((surface) => surface.name.startsWith('Edit entry'))) {
-  test(`clears an amount filled from the Entry being edited in ${name}`, async ({ page }) => {
-    const { fields } = await arrange(page);
+for (const mode of MODES) {
+  test(`clears an amount filled from the Entry being edited in Edit entry in ${mode}`, async ({ page }) => {
+    const { fields } = await arrangeEditEntry(page, mode);
 
     for (const [index, field] of fields.entries()) {
       await expect(field.input).toHaveValue(STARTING_AMOUNTS[mode][index] ?? '');
@@ -147,7 +159,7 @@ test('clears an amount filled by Fill difference', async ({ page }) => {
   await addLine(form, { side: 'Debit', account: 'Food', amount: '500' });
   await tickEmpty(form, 'Credit', 'Cash');
   await fillButton(form).click();
-  await expect(lineAmount(form, 'Credit', 'Cash')).toHaveValue('500');
+  await expect(onlyAmount(lineGroup(form, 'Credit', 'Cash'))).toHaveValue('500');
 
   await expectCleared(lineField(form, 'Credit', 'Cash'));
 });
@@ -161,4 +173,19 @@ test('has no Clear amount button in an entry form with nothing typed', async ({ 
   await field.input.fill('1');
 
   await expect(clearButton(scope)).toBeVisible();
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+
+  test('focuses the amount field on a tap of Clear amount', { tag: '@webkit' }, async ({ page }) => {
+    const form = await openForm(page, 'Two-line mode');
+    const field = soleField(form);
+    await onlyAmount(form).fill('500');
+
+    await field.clear.tap();
+
+    await expect(field.input).toHaveValue('');
+    await expect(field.input).toBeFocused();
+  });
 });

@@ -1,20 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { accountType, addAccount, bottom, boxOf, row, showSettings } from './accounts';
-import { amountInput, arrangeEditEntry, arrangeNewEntry, arrangeTemplate, removeButton, type Arranged } from './amount-clear';
+import { MULTI_LINE_SURFACES, removeButton, VIEWPORTS } from './amount-clear';
+import { onlyAmount } from './amount-expressions';
 import { accountTick, lineGroup, openEntryForm, type Account, type Side } from './entries';
 import { BOOKS_OPEN, signIn } from './session';
-import { PHONE, WIDE } from './viewport';
-
-const VIEWPORTS = [
-  { called: 'a phone width', viewport: PHONE },
-  { called: 'a desktop width', viewport: WIDE },
-] as const;
-
-const SURFACES: readonly { name: string; arrange: (page: Page) => Promise<Arranged> }[] = [
-  { name: 'the entry form', arrange: (page) => arrangeNewEntry(page, 'Multi-line mode') },
-  { name: 'Edit entry', arrange: (page) => arrangeEditEntry(page, 'Multi-line mode') },
-  { name: 'the frequent entry dialog', arrange: (page) => arrangeTemplate(page, 'Multi-line mode') },
-];
 
 const LINES: readonly { side: Side; account: Account }[] = [
   { side: 'Debit', account: 'Food' },
@@ -26,7 +15,7 @@ const RIGHT_AFTER_PX = 16;
 async function expectRightAfterName(line: Locator): Promise<void> {
   const remove = await boxOf(removeButton(line), 'Remove');
   const direction = await boxOf(line.getByTestId('balance-direction'), 'the Balance direction');
-  const input = await boxOf(amountInput(line), 'the amount field');
+  const input = await boxOf(onlyAmount(line), 'the amount field');
   const whole = await boxOf(line, 'the line');
 
   const gap = remove.x - (direction.x + direction.width);
@@ -38,7 +27,7 @@ async function expectRightAfterName(line: Locator): Promise<void> {
   expect(Math.abs(whole.x + whole.width - (input.x + input.width)), "the amount's column holds the field alone").toBeLessThanOrEqual(1);
 }
 
-for (const { name, arrange } of SURFACES) {
+for (const { name, arrange } of MULTI_LINE_SURFACES) {
   for (const { called, viewport } of VIEWPORTS) {
     test(`stands Remove right after the Account name and Balance direction at ${called} in ${name}`, async ({ page }) => {
       const { scope } = await arrange(page);
@@ -67,10 +56,7 @@ for (const { name, arrange } of SURFACES) {
 
 const LONG_NAME = 'W'.repeat(40);
 
-for (const { called, viewport, side } of [
-  { called: 'a phone width', viewport: PHONE, side: 32 },
-  { called: 'a desktop width', viewport: WIDE, side: 28 },
-]) {
+for (const { called, viewport, removeSide } of VIEWPORTS) {
   test(`wraps a long Account name and leaves Remove whole at ${called}`, async ({ page }) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await addAccount(page, 'Expenses', { name: LONG_NAME, activeFrom: BOOKS_OPEN });
@@ -84,9 +70,9 @@ for (const { called, viewport, side } of [
     const name = await boxOf(line.getByText(LONG_NAME, { exact: true }), 'the long name');
     expect(name.height, 'the long name wraps').toBeGreaterThan((await boxOf(short, 'a short name')).height * 1.5);
     const remove = await boxOf(removeButton(line), 'Remove');
-    const input = await boxOf(amountInput(line), 'the amount field');
-    expect(remove.width).toBeCloseTo(side, 0);
-    expect(remove.height).toBeCloseTo(side, 0);
+    const input = await boxOf(onlyAmount(line), 'the amount field');
+    expect(remove.width).toBeCloseTo(removeSide, 0);
+    expect(remove.height).toBeCloseTo(removeSide, 0);
     expect(remove.x, 'Remove stands after the name').toBeGreaterThanOrEqual(name.x + name.width - 1);
     expect(remove.x + remove.width, 'Remove clears the amount field').toBeLessThanOrEqual(input.x);
   });

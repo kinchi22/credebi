@@ -1,23 +1,19 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   arrangeEditEntry,
   arrangeNewEntry,
   arrangeTemplate,
   fillAmounts,
-  MODES,
+  MULTI_LINE_SURFACES,
+  STARTING_AMOUNTS,
   type Arranged,
 } from './amount-clear';
 import { closeDialog, keepEditing } from './dialog';
 import { fillButton } from './difference-fill';
 import { amountShown, entries, listedEntry } from './entries';
+import { MODES } from './sheet-tab-places';
 
-const BALANCED = ['500', '1000', '1500'] as const;
-
-const FILLABLE_SURFACES: readonly { name: string; arrange: (page: Page) => Promise<Arranged> }[] = [
-  { name: 'the entry form', arrange: (page) => arrangeNewEntry(page, 'Multi-line mode') },
-  { name: 'Edit entry', arrange: (page) => arrangeEditEntry(page, 'Multi-line mode') },
-  { name: 'the frequent entry dialog', arrange: (page) => arrangeTemplate(page, 'Multi-line mode') },
-];
+const BALANCED = STARTING_AMOUNTS['Multi-line mode'];
 
 async function expectTotals(scope: Locator, debit: string, credit: string, difference: string): Promise<void> {
   await expect(scope.getByTestId('debit-total')).toHaveText(amountShown(debit));
@@ -25,7 +21,7 @@ async function expectTotals(scope: Locator, debit: string, credit: string, diffe
   await expect(scope.getByTestId('difference')).toHaveText(amountShown(difference));
 }
 
-for (const { name, arrange } of FILLABLE_SURFACES) {
+for (const { name, arrange } of MULTI_LINE_SURFACES) {
   test(`follows a cleared amount in the Side's total and the Difference, and lets Fill difference fill it, in ${name}`, async ({ page }) => {
     const { scope, fields } = await arrange(page);
     await fillAmounts(fields, BALANCED);
@@ -42,7 +38,7 @@ for (const { name, arrange } of FILLABLE_SURFACES) {
   });
 }
 
-async function clearWhatNoFillCompletes({ fields }: Arranged): Promise<void> {
+async function clearTheFirstTwoAmounts({ fields }: Arranged): Promise<void> {
   for (const { clear } of fields.slice(0, 2)) await clear.click();
 }
 
@@ -51,7 +47,7 @@ for (const mode of MODES) {
     const arranged = await arrangeNewEntry(page, mode);
     const { fields, save, memo } = arranged;
     await fillAmounts(fields, BALANCED);
-    await clearWhatNoFillCompletes(arranged);
+    await clearTheFirstTwoAmounts(arranged);
 
     await save.click();
 
@@ -65,7 +61,7 @@ for (const mode of MODES) {
   test(`saves nothing from Edit entry while a cleared amount is left blank in ${mode}`, async ({ page }) => {
     const arranged = await arrangeEditEntry(page, mode);
     const { scope, fields, save, memo } = arranged;
-    await clearWhatNoFillCompletes(arranged);
+    await clearTheFirstTwoAmounts(arranged);
 
     await save.click();
 

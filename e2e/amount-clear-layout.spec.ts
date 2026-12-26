@@ -3,19 +3,15 @@ import { boxOf } from './accounts';
 import {
   arrangeNewEntry,
   fillAmounts,
-  MODES,
   removeButton,
+  STARTING_AMOUNTS,
+  VIEWPORTS,
   type AmountField,
 } from './amount-clear';
 import { lineGroup } from './entries';
-import { PHONE, WIDE } from './viewport';
+import { MODES } from './sheet-tab-places';
 
-const VIEWPORTS = [
-  { called: 'a phone width', viewport: PHONE, clearWidth: 32, removeSide: 32 },
-  { called: 'a desktop width', viewport: WIDE, clearWidth: 24, removeSide: 28 },
-] as const;
-
-const AMOUNTS = ['500', '1000', '1500'] as const;
+const AMOUNTS = STARTING_AMOUNTS['Multi-line mode'];
 
 const insetOf = (element: Locator): Promise<number> =>
   element.evaluate<number, unknown>(
@@ -27,9 +23,10 @@ async function contentEndOf(element: Locator): Promise<number> {
   return box.x + box.width - (await insetOf(element));
 }
 
-async function placeOfDigits(input: Locator): Promise<readonly number[]> {
+async function placeOfDigits(form: Locator, input: Locator): Promise<readonly number[]> {
+  const within = await boxOf(form, 'the form');
   const box = await boxOf(input, 'the amount field');
-  return [box.x, box.y, box.width, box.height, await insetOf(input)];
+  return [box.x - within.x, box.y - within.y, box.width, box.height, await insetOf(input)].map(Math.round);
 }
 
 async function expectInsideField({ input, clear }: AmountField, width: number): Promise<void> {
@@ -46,17 +43,17 @@ async function expectInsideField({ input, clear }: AmountField, width: number): 
 for (const mode of MODES) {
   for (const { called, viewport, clearWidth, removeSide } of VIEWPORTS) {
     test(`does not move the digits when Clear amount appears or goes at ${called} in ${mode}`, async ({ page }) => {
-      const { fields } = await arrangeNewEntry(page, mode);
+      const { scope, fields } = await arrangeNewEntry(page, mode);
       await page.setViewportSize(viewport);
 
       for (const { input, clear } of fields) {
-        const empty = await placeOfDigits(input);
+        const empty = await placeOfDigits(scope, input);
         await input.fill('1200');
         await expect(clear).toBeVisible();
-        expect(await placeOfDigits(input)).toEqual(empty);
+        expect(await placeOfDigits(scope, input)).toEqual(empty);
         await clear.click();
         await expect(clear).toBeHidden();
-        expect(await placeOfDigits(input)).toEqual(empty);
+        expect(await placeOfDigits(scope, input)).toEqual(empty);
       }
     });
 

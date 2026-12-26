@@ -1,6 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { chooseLines, MULTI_LINE_AMOUNTS, openForm, openFrequentEntry } from './amount-expressions';
+import {
+  chooseLines,
+  grouped,
+  MULTI_LINE_AMOUNTS,
+  onlyAmount,
+  openForm,
+  openFrequentEntry,
+} from './amount-expressions';
 import { editTemplateDialog, memoField, openManaging, rowEdit, uniqueTitle } from './entry-templates';
 import {
   accountChoice,
@@ -20,6 +27,8 @@ import {
 } from './entries';
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
+import { MODES } from './sheet-tab-places';
+import { PHONE, WIDE } from './viewport';
 
 export type AmountField = {
   readonly input: Locator;
@@ -42,7 +51,10 @@ export type ClearSurface = {
   readonly arrange: (page: Page) => Promise<Arranged>;
 };
 
-export const MODES = ['Two-line mode', 'Multi-line mode'] as const;
+export const VIEWPORTS = [
+  { called: 'a phone width', viewport: PHONE, clearWidth: 32, removeSide: 32 },
+  { called: 'a desktop width', viewport: WIDE, clearWidth: 24, removeSide: 28 },
+] as const;
 
 type PlacedLine = { readonly side: Side; readonly account: Account };
 
@@ -66,15 +78,13 @@ export const clearButton = (scope: Locator, name = 'Clear amount'): Locator =>
 export const removeButton = (scope: Locator): Locator =>
   scope.getByRole('button', { name: 'Remove', exact: true });
 
-export const amountInput = (scope: Locator): Locator => scope.getByLabel('Amount', { exact: true });
-
 export function lineField(scope: Locator, side: Side, account: Account): AmountField {
   const line = lineGroup(scope, side, account);
-  return { input: amountInput(line), clear: clearButton(line) };
+  return { input: onlyAmount(line), clear: clearButton(line) };
 }
 
 export const soleField = (scope: Locator): AmountField => ({
-  input: amountInput(scope),
+  input: onlyAmount(scope),
   clear: clearButton(scope),
 });
 
@@ -95,13 +105,12 @@ export async function fillAmounts(
 }
 
 const listedAmounts = (mode: EntryFormMode, amounts: readonly string[]): { account: string; amount: string }[] => {
-  const shown = (amount: string | undefined): string => Number(amount).toLocaleString('en-US');
   return mode === 'Two-line mode'
     ? [
-        { account: 'Food', amount: shown(amounts[0]) },
-        { account: 'Cash', amount: shown(amounts[0]) },
+        { account: 'Food', amount: grouped(amounts[0] ?? '') },
+        { account: 'Cash', amount: grouped(amounts[0] ?? '') },
       ]
-    : LINES[mode].map(({ account }, index) => ({ account, amount: shown(amounts[index]) }));
+    : LINES[mode].map(({ account }, index) => ({ account, amount: grouped(amounts[index] ?? '') }));
 };
 
 const accountsKept = (scope: Locator, mode: EntryFormMode) => async (): Promise<void> => {
@@ -193,3 +202,9 @@ export const SURFACES: readonly ClearSurface[] = MODES.flatMap((mode) => [
   { name: `Edit entry in ${mode}`, mode, arrange: (page: Page) => arrangeEditEntry(page, mode) },
   { name: `the frequent entry dialog in ${mode}`, mode, arrange: (page: Page) => arrangeTemplate(page, mode) },
 ]);
+
+export const MULTI_LINE_SURFACES: readonly { name: string; arrange: (page: Page) => Promise<Arranged> }[] = [
+  { name: 'the entry form', arrange: (page) => arrangeNewEntry(page, 'Multi-line mode') },
+  { name: 'Edit entry', arrange: (page) => arrangeEditEntry(page, 'Multi-line mode') },
+  { name: 'the frequent entry dialog', arrange: (page) => arrangeTemplate(page, 'Multi-line mode') },
+];

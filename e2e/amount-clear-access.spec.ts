@@ -1,22 +1,18 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addOldWallet, OLD_WALLET, WALLET_ENDED, WALLET_IN_USE, WALLET_STILL_IN_USE } from './accounts';
-import { amountInput, clearButton, fillAmounts, lineField, removeButton, SURFACES } from './amount-clear';
-import { openForm } from './amount-expressions';
+import { clearButton, fillAmounts, removeButton, STARTING_AMOUNTS, SURFACES } from './amount-clear';
+import { onlyAmount, openForm } from './amount-expressions';
 import { amountField, JUNE, main, openPlan, signInForBudget } from './budget';
 import { fillButton } from './difference-fill';
-import { addLine, lineAmount, lineGroup, openMultiLineForm } from './entries';
+import { addLine, lineGroup, openMultiLineForm } from './entries';
 import { chooseLanguageAtSettings, tabTo, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
-import { holdServerActions } from './routes';
-
-const ENTRIES = '/entries';
-
-const AMOUNTS = ['500', '1000', '1500'] as const;
+import { ENTRIES_PATH, holdServerActions } from './routes';
 
 for (const { name, arrange, mode } of SURFACES) {
   test(`takes Tab from an amount to what follows it, past Clear amount and Remove, in ${name}`, async ({ page }) => {
     const { scope, fields, save } = await arrange(page);
-    await fillAmounts(fields, AMOUNTS);
+    await fillAmounts(fields, STARTING_AMOUNTS[mode]);
     for (const { clear } of fields) await expect(clear).toBeVisible();
     const after = mode === 'Two-line mode' ? save : fillButton(scope);
     const stops: readonly Locator[] = [...fields.map(({ input }) => input), after];
@@ -30,9 +26,9 @@ for (const { name, arrange, mode } of SURFACES) {
 
   test(`disables Clear amount${mode === 'Two-line mode' ? '' : ' and Remove'} while ${name} saves`, async ({ page }) => {
     const { scope, fields, save } = await arrange(page);
-    await fillAmounts(fields, AMOUNTS);
+    await fillAmounts(fields, STARTING_AMOUNTS[mode]);
     for (const { clear } of fields) await expect(clear).toBeEnabled();
-    const saving = await holdServerActions(page, ENTRIES);
+    const saving = await holdServerActions(page, ENTRIES_PATH);
 
     await save.click();
 
@@ -60,8 +56,8 @@ test('takes Tab to Remove only on a line whose Account is not active on the day'
   await form.getByLabel('Date').fill(WALLET_IN_USE);
   await addLine(form, { side: 'Debit', account: 'Food', amount: '500' });
   await addLine(form, { side: 'Debit', account: OLD_WALLET, amount: '500' });
-  const food = lineAmount(form, 'Debit', 'Food');
-  const wallet = amountInput(lineGroup(form, 'Debit', OLD_WALLET));
+  const food = onlyAmount(lineGroup(form, 'Debit', 'Food'));
+  const wallet = onlyAmount(lineGroup(form, 'Debit', OLD_WALLET));
   const remove = removeButton(lineGroup(form, 'Debit', OLD_WALLET));
 
   await form.getByLabel('Date').fill(WALLET_ENDED);
@@ -79,7 +75,6 @@ test('reaches Remove by Tab on a line not active on the day and removes it with 
   await form.getByLabel('Date').fill(WALLET_IN_USE);
   await addLine(form, { side: 'Debit', account: OLD_WALLET, amount: '500' });
   await addLine(form, { side: 'Credit', account: 'Cash', amount: '500' });
-  await expect(lineField(form, 'Credit', 'Cash').clear).toBeVisible();
   await form.getByLabel('Date').fill(WALLET_ENDED);
 
   await form.getByLabel('Date').focus();
@@ -99,7 +94,7 @@ for (const { language, amount, clear, remove } of NAMES) {
   test(`names the clear button and Remove apart in "${language}"`, async ({ page }) => {
     await openForm(page, 'Multi-line mode');
     if (language !== 'en') await chooseLanguageAtSettings(page, language);
-    await page.goto(ENTRIES);
+    await page.goto(ENTRIES_PATH);
     const shown = page.getByRole('main');
     await expectFormTakesInput(shown);
     await shown.getByRole('checkbox', { name: 'Food', exact: true }).first().check();
