@@ -172,7 +172,7 @@ const SETTINGS_PAGE: PageView = {
       id: 'settings.connections',
       content: startConnectingButton,
       controls: startConnectingButton,
-      empty: (page) => connectionsSection(page).getByText('An AI application reads your books and posts entries.'),
+      empty: (page) => connectionsSection(page).getByText('View and manage your books from an AI application.'),
     },
     {
       id: 'settings.deletion',
