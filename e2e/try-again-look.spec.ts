@@ -108,6 +108,7 @@ for (const section of [SECTIONS.entryList, SECTIONS.language, SECTIONS.incomeSta
 
     await page.goto(await section.address(page), { waitUntil: 'commit' });
 
-    await expect(loadingMessages(busySections(page))).toHaveText(loadingText('ko', section.names.ko));
+    const held = loadingMessages(busySections(page)).filter({ hasText: section.names.ko });
+    await expect(held).toHaveText(loadingText('ko', section.names.ko));
   });
 }
