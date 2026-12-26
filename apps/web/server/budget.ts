@@ -14,13 +14,11 @@ import { unanswered, type Unanswered } from './report-outcome';
 
 export type ShowBudgetPlan = (query: BudgetQuery) => Promise<BudgetPlanOutput>;
 
-type MonthAnswer<Shown> =
-  | { readonly outcome: 'answered'; readonly month: string; readonly shown: Shown }
-  | { readonly outcome: Unanswered; readonly month?: string };
-
 export type BudgetAnswer = MonthRangeAnswer<BudgetReportOutput>;
 
-export type BudgetPlanAnswer = MonthAnswer<BudgetPlanOutput>;
+export type BudgetPlanAnswer =
+  | { readonly outcome: 'answered'; readonly month: string; readonly shown: BudgetPlanOutput }
+  | { readonly outcome: Unanswered; readonly month?: string };
 
 type Unsaved = 'refused' | 'tooLarge' | 'signedOut' | 'failed';
 
@@ -32,10 +30,7 @@ const UNSAVED: Partial<Record<DomainErrorCode, Unsaved>> = {
   UNAUTHENTICATED: 'signedOut',
 };
 
-async function answerMonth<Shown>(
-  show: (query: BudgetQuery) => Promise<Shown>,
-  query: SearchQuery,
-): Promise<MonthAnswer<Shown>> {
+export async function answerBudgetPlan(show: ShowBudgetPlan, query: SearchQuery): Promise<BudgetPlanAnswer> {
   const asked = parseBudgetQuery(query);
   if (!asked.ok) {
     return { outcome: 'refused' };
@@ -47,10 +42,6 @@ async function answerMonth<Shown>(
   } catch (thrown) {
     return { outcome: unanswered(thrown), month };
   }
-}
-
-export function answerBudgetPlan(show: ShowBudgetPlan, query: SearchQuery): Promise<BudgetPlanAnswer> {
-  return answerMonth(show, query);
 }
 
 export async function keepBudget(

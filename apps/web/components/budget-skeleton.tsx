@@ -4,25 +4,25 @@ import { type ShownRange } from '../server/month-range';
 import { PLAN_COLUMNS } from './budget-row-classes';
 import { SkeletonBlock, SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 
-export const REPORT_VIEW = 'report';
+export const ONE_MONTH_VIEW = 'oneMonth';
 export const PLAN_VIEW = 'plan';
-const PERIOD_VIEW = 'period';
+const SEVERAL_MONTHS_VIEW = 'severalMonths';
 
 const SKELETON_HEADING = <SkeletonLine className="w-1/3" />;
 
 export type BudgetSkeletonProps = {
   readonly title: string;
-  readonly view: typeof REPORT_VIEW | typeof PERIOD_VIEW | typeof PLAN_VIEW;
+  readonly view: typeof ONE_MONTH_VIEW | typeof SEVERAL_MONTHS_VIEW | typeof PLAN_VIEW;
 };
 
-export function viewOfRange({ from, to }: ShownRange): typeof REPORT_VIEW | typeof PERIOD_VIEW {
-  return from === to ? REPORT_VIEW : PERIOD_VIEW;
+export function viewOfRange({ from, to }: ShownRange): typeof ONE_MONTH_VIEW | typeof SEVERAL_MONTHS_VIEW {
+  return from !== undefined && from === to ? ONE_MONTH_VIEW : SEVERAL_MONTHS_VIEW;
 }
 
 const BUTTONS: Readonly<Record<BudgetSkeletonProps['view'], readonly string[]>> = {
-  report: ['w-28'],
+  oneMonth: ['w-28'],
   plan: ['w-40', 'w-20', 'w-16'],
-  period: [],
+  severalMonths: [],
 };
 
 export function BudgetSkeleton({ title, view }: BudgetSkeletonProps): ReactNode {

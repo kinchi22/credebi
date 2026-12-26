@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { type BudgetAnswer } from '../server/budget';
 import { BudgetForm } from './budget-form';
-import { BudgetSkeleton, REPORT_VIEW } from './budget-skeleton';
+import { BudgetSkeleton, ONE_MONTH_VIEW } from './budget-skeleton';
 import { BudgetOutcome } from './budget-tables';
 import { RetryingColdVisit } from './retrying-cold-visit';
 import { SectionFailure } from './section-error-boundary';
@@ -21,7 +21,10 @@ export type BudgetColdVisitProps = {
 
 type AttemptProps = BudgetColdVisitProps & { readonly retry: () => void };
 
-const periodOfDay = (today: string): MonthRange => ({ from: monthAfter(today, 0), to: monthAfter(today, 0) });
+const periodOfDay = (today: string): MonthRange => {
+  const month = monthAfter(today, 0);
+  return { from: month, to: month };
+};
 
 function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
   const t = useTranslations();
@@ -29,7 +32,7 @@ function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
 
   let report: ReactNode;
   if (answer === undefined) {
-    report = <BudgetSkeleton title={t('budgetPage.title')} view={REPORT_VIEW} />;
+    report = <BudgetSkeleton title={t('budgetPage.title')} view={ONE_MONTH_VIEW} />;
   } else if (answer === UNAVAILABLE || answer.outcome === 'unavailable') {
     report = <SectionFailure name={t('budgetPage.title')} retry={retry} />;
   } else {

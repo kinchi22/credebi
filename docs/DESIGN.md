@@ -1110,9 +1110,9 @@ and Shift+Tab stay within it, while the page behind the sheet stays tappable
 to dismiss it. Choosing a choice fills From and To, submits the form and closes
 the picker; moving between tabs, years and pages changes nothing. Escape, a
 click or tap outside, or the close icon closes it without choosing, and focus
-returns to the button. On the trend a choice fills From month and To month
-with the calendar months it covers, and Relative has rows of 3, 6, 12, 24 and 36 months, each
-counting the current month. Entry search and the Income statement have rows of
+returns to the button. On the trend and the Budget page a choice fills From
+month and To month with the calendar months it covers, and Relative has rows of
+3, 6, 12, 24 and 36 months, each counting the current month. Entry search and the Income statement have rows of
 1, 3, 6, 12, 24 and 36 months.
 
 ### Period step buttons
@@ -1123,9 +1123,9 @@ liabilities trend and the Budget page, on every width: a chevron to the left and
 right, each a bare icon button, 32px square to press, `text-muted` and `text`
 under the pointer, with no border or fill, 8px after the title and without
 making its row taller. A button with
-nowhere to step, while From, To or Month is empty, incomplete or not a real day
-or month, From is later than To or the step would leave the years 0001 to 9999,
-is shown at half opacity and does nothing, and keeps the focus it has. After a
+nowhere to step, while either end of the range is empty, incomplete or not a
+real day or month, the first end is later than the second or the step would
+leave the years 0001 to 9999, is shown at half opacity and does nothing, and keeps the focus it has. After a
 press the focus stays on the button pressed
 once the form is shown again.
 

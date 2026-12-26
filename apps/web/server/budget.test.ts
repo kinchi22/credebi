@@ -1,4 +1,4 @@
-import { budgetPlanSchema, domainError, type SaveBudgetRequest } from '@repo/contracts';
+import { budgetPlanSchema, domainError, type BudgetQuery, type SaveBudgetRequest } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { answerBudgetPlan, keepBudget } from './budget';
 import { toTrpcError } from './domain-error';
@@ -9,6 +9,29 @@ const PLAN = budgetPlanSchema.parse({ revenue: [], expense: [], hasLastMonth: fa
 const failing = (code: Parameters<typeof domainError>[0]) => () => Promise.reject(toTrpcError(domainError(code, 'No.')));
 
 describe('answerBudgetPlan', () => {
+  it('asks for the month the query holds', async () => {
+    const asked: BudgetQuery[] = [];
+
+    await answerBudgetPlan((query) => {
+      asked.push(query);
+      return Promise.resolve(PLAN);
+    }, { month: '2026-06', other: 'ignored' });
+
+    expect(asked).toEqual([{ month: '2026-06' }]);
+  });
+
+  it('refuses a month that is not one, asking for nothing', async () => {
+    const asked: BudgetQuery[] = [];
+
+    const answer = await answerBudgetPlan((query) => {
+      asked.push(query);
+      return Promise.resolve(PLAN);
+    }, { month: '2026-13' });
+
+    expect(answer).toEqual({ outcome: 'refused' });
+    expect(asked).toEqual([]);
+  });
+
   it('answers with the plan of the month, or says why not', async () => {
     const show = () => Promise.resolve(PLAN);
 
@@ -17,7 +40,6 @@ describe('answerBudgetPlan', () => {
       month: '2026-06',
       shown: PLAN,
     });
-    expect(await answerBudgetPlan(show, { month: 'June' })).toEqual({ outcome: 'refused' });
     expect(await answerBudgetPlan(failing('INVALID_INPUT'), { month: '2026-06' })).toEqual({
       outcome: 'refused',
       month: '2026-06',

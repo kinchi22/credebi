@@ -26,7 +26,7 @@ const failing = (code: Parameters<typeof domainError>[0]): ShowAssetsAndLiabilit
   Promise.reject(toTrpcError(domainError(code, 'No.')));
 
 describe('answerMonthRange', () => {
-  it('answers with the trend for the range the query held, and asks for that range', async () => {
+  it('answers for the range the query held, and asks for that range', async () => {
     const asked: MonthRangeQuery[] = [];
 
     const answer = await answerMonthRange((range) => {
@@ -66,7 +66,7 @@ describe('answerMonthRange', () => {
     expect(answer).toEqual({ outcome: 'refused', range: reversed });
   });
 
-  it('answers that the trend is unavailable when a dependency is, keeping the range', async () => {
+  it('answers that the report is unavailable when a dependency is, keeping the range', async () => {
     const answer = await answerMonthRange(failing('DEPENDENCY_UNAVAILABLE'), JUNE_TO_JULY);
 
     expect(answer).toEqual({ outcome: 'unavailable', range: JUNE_TO_JULY });
@@ -85,7 +85,7 @@ describe('answerMonthRange', () => {
 });
 
 describe('answerDefaultMonthRange', () => {
-  it('answers with the trend for the range it was sent, and asks for nothing but that range', async () => {
+  it('answers for the range it was sent, and asks for nothing but that range', async () => {
     const asked: MonthRangeQuery[] = [];
 
     const answer = await answerDefaultMonthRange((range) => {
@@ -106,7 +106,7 @@ describe('answerDefaultMonthRange', () => {
     ['a range with months that are not strings', { from: ['2026-06'], to: 202607 }],
     ['a range whose month is not a calendar month', { from: '2026-13', to: '2027-01' }],
     ['a range of calendar days', { from: '2026-06-01', to: '2026-07-31' }],
-  ])('refuses %s without asking for a trend', async (_case, range) => {
+  ])('refuses %s without asking for a report', async (_case, range) => {
     const asked: MonthRangeQuery[] = [];
 
     const answer = await answerDefaultMonthRange((sent) => {
@@ -118,7 +118,7 @@ describe('answerDefaultMonthRange', () => {
     expect(asked).toEqual([]);
   });
 
-  it('answers as the trend does when the procedure refuses or is unavailable', async () => {
+  it('answers as a query does when the procedure refuses or is unavailable', async () => {
     const reversed = { from: '2026-07', to: '2026-06' };
 
     await expect(answerDefaultMonthRange(failing('INVALID_INPUT'), reversed)).resolves.toEqual({
