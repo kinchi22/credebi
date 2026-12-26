@@ -28,7 +28,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useImperativeHandle, useState, type ReactNode } from 'react';
 import { AccountPicker, AddAccountButton, useAccountSheet } from './account-picker';
 import { formatAmount } from './amount';
-import { BUTTON } from './control-classes';
+import { BUTTON, CLEAR_AMOUNT_ROOM } from './control-classes';
 import { AmountInput } from './amount-input';
 import { calculatedText } from './calculated-amount';
 import {
@@ -83,7 +83,7 @@ function SideTotal({ side, amount, ruled }: SideTotalProps): ReactNode {
       <span className="text-text-muted">{t(`multiLineForm.${side}Total`)}</span>
       <span
         data-testid={SIDE_TOTAL_TEST_ID[side]}
-        className={`min-w-0 border border-transparent px-2 text-right ${typeClasses.figure}`}
+        className={`min-w-0 border border-transparent pl-2 text-right ${CLEAR_AMOUNT_ROOM} ${typeClasses.figure}`}
       >
         {formatAmount(amount)}
       </span>
