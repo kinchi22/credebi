@@ -188,7 +188,7 @@ type Strength = { readonly opacity: string; readonly filter: string; readonly st
 
 type Faded = { readonly querySelectorAll: (selector: string) => ArrayLike<Drawn> };
 
-function fadingOf(button: Faded): string[] {
+export function fadingOf(button: Faded): string[] {
   const view = globalThis as unknown as { getComputedStyle(element: Drawn): Strength };
   const translucent = /\/\s*0?\.\d|rgba\([^)]*,\s*0?(\.\d+)?\)$/;
   const found: string[] = [];
@@ -203,7 +203,23 @@ function fadingOf(button: Faded): string[] {
   return found;
 }
 
-const shownOn = (button: Locator, label: string): Promise<Shown> => button.evaluate(shownIn, label);
+export const shownOn = (button: Locator, label: string): Promise<Shown> => button.evaluate(shownIn, label);
+
+type Turning = {
+  readonly getAnimations: (options: { subtree: boolean }) => readonly {
+    readonly animationName?: string;
+    readonly playState: string;
+    readonly effect: { readonly getTiming: () => { readonly duration?: unknown } } | null;
+  }[];
+};
+
+export const turns = (button: Locator): Promise<unknown[]> =>
+  button.evaluate((element: Turning) =>
+    element
+      .getAnimations({ subtree: true })
+      .filter((each) => each.animationName !== undefined && each.playState === 'running')
+      .map((each) => each.effect?.getTiming().duration),
+  );
 
 export async function expectPending(page: Page, screen: PendingScreen, language: Language = 'en'): Promise<void> {
   const button = submitButton(page);
