@@ -12,7 +12,7 @@ type ScenarioTraits = {
 export const SCENARIOS = {
   empty: { version: 1, routine: true, sized: false },
   typical: { version: 5, routine: true, sized: false },
-  edge: { version: 4, routine: true, sized: false },
+  edge: { version: 5, routine: true, sized: false },
   complex: { version: 3, routine: true, sized: false },
   large: { version: 1, routine: false, sized: true },
 } as const satisfies Readonly<Record<string, ScenarioTraits>>;

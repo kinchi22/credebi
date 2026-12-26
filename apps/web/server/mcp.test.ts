@@ -281,8 +281,8 @@ function fakes({
       asked.push({ auth, query: range });
       return Promise.resolve(statement);
     },
-    getBudgetReport: (auth, month) => {
-      asked.push({ auth, query: month });
+    getBudgetReport: (auth, range) => {
+      asked.push({ auth, query: range });
       return Promise.resolve(budgetReport);
     },
     editEntry: (auth, id, draft) => {
@@ -839,7 +839,7 @@ describe('serveMcp', () => {
       },
       netIncome: { budget: -30000, actual: -12500 },
     });
-    expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: '2026-09' }]);
+    expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: { from: '2026-09', to: '2026-09' } }]);
   });
 
   it('posts the Entry it was given for the Access token\'s User and answers it as search_entries answers one', async () => {

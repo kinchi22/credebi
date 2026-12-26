@@ -302,7 +302,7 @@ async function check(
       return;
     }
     case 'budget': {
-      const result = await getBudgetReport(auth, expectation.month);
+      const result = await getBudgetReport(auth, { from: expectation.from, to: expectation.to });
       expect(result.ok).toBe(true);
       if (!result.ok) {
         return;

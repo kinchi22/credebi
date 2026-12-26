@@ -2,6 +2,7 @@ import {
   domainError,
   err,
   ok,
+  type AccountGroupId,
   type AccountId,
   type EntryId,
   type Money,
@@ -13,6 +14,7 @@ import { accountNames, type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT } from '../../auth/domain/auth-context';
 import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { makeEntry } from '../../entries/domain/entry';
+import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { createGetBudgetPlan } from './get-budget-plan';
 import { createGetBudgetReport } from './get-budget-report';
 import { inMemoryBudgets } from './in-memory-budgets';
@@ -34,6 +36,37 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
 
 const CASH = account(1, 'asset', 'Cash');
 const FOOD = account(3, 'expense', 'Food');
+
+const SALARY = account(4, 'revenue', 'Salary');
+const LIVING = '01920000-0000-7000-8000-00000000d001' as AccountGroupId;
+
+async function postOn(
+  entries: EntryRepository,
+  entryDate: string,
+  debit: Account,
+  credit: Account,
+  amount: number,
+) {
+  const made = makeEntry(
+    {
+      entryDate,
+      title: '',
+      memo: '',
+      lines: [
+        { account: debit.id, side: 'debit', amount: amount as Money },
+        { account: credit.id, side: 'credit', amount: amount as Money },
+      ],
+    },
+    {
+      id: `01920000-0000-7000-8000-${entryDate.replaceAll('-', '').padStart(12, '0')}` as EntryId,
+      createdAt: new Date('2026-10-01T00:00:00.000Z'),
+      enteredAt: new Date('2026-10-01T00:00:00.000Z'),
+    },
+    accountNames([debit, credit]),
+  );
+  if (!made.ok) throw new Error('setup');
+  await entries.save(ADA, made.value);
+}
 
 async function books() {
   const held = inMemoryAccounts();
@@ -70,6 +103,7 @@ async function books() {
 
 const ada = { userId: ADA };
 const foodBudget = (amount: number) => [{ account: FOOD.id, amount: amount as Money }];
+const oneMonth = (month: string) => ({ from: month, to: month });
 
 describe('the Budget use cases', () => {
   it('reads a saved month against the actual of that month', async () => {
@@ -77,13 +111,101 @@ describe('the Budget use cases', () => {
 
     await save(ada, { month: '2026-06', amounts: foodBudget(100) });
 
-    expect(await report(ada, '2026-06')).toMatchObject({
+    expect(await report(ada, oneMonth('2026-06'))).toMatchObject({
       ok: true,
       value: { expense: { budget: 100, actual: 120 }, netIncome: { budget: -100, actual: -120 } },
     });
-    expect(await report(ada, '2026-07')).toMatchObject({ value: { expense: { budget: 0, actual: 0 } } });
-    expect(await report({ userId: GRACE }, '2026-06')).toMatchObject({
+    expect(await report(ada, oneMonth('2026-07'))).toMatchObject({ value: { expense: { budget: 0, actual: 0 } } });
+    expect(await report({ userId: GRACE }, oneMonth('2026-06'))).toMatchObject({
       value: { expense: { budget: 0, actual: 0 } },
+    });
+  });
+
+  it('sums the Budgets and the actuals of a range of months, both ends included', async () => {
+    const { report, save } = await books();
+    for (const [month, amount] of [['2026-04', 1000], ['2026-05', 100], ['2026-06', 20], ['2026-07', 3], ['2026-08', 4000]] as const) {
+      await save(ada, { month, amounts: foodBudget(amount) });
+    }
+
+    expect(await report(ada, { from: '2026-05', to: '2026-07' })).toMatchObject({
+      ok: true,
+      value: {
+        expense: { budget: 123, actual: 120, rows: [{ name: 'Food', budget: 123, actual: 120 }] },
+        netIncome: { budget: -123, actual: -120 },
+      },
+    });
+    expect(await report({ userId: GRACE }, { from: '2026-05', to: '2026-07' })).toMatchObject({
+      value: { expense: { budget: 0, actual: 0 } },
+    });
+  });
+
+  it.each([
+    ['reversed', { from: '2026-07', to: '2026-06' }],
+    ['longer than 600 months', { from: '1976-06', to: '2026-06' }],
+    ['ending in no month', { from: '2026-06', to: '2026-13' }],
+  ])('refuses a range that is %s', async (_, range) => {
+    const { report } = await books();
+
+    expect(await report(ada, range)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+  });
+
+  it('answers a range of 600 months', async () => {
+    const { report, save } = await books();
+    await save(ada, { month: '2026-06', amounts: foodBudget(100) });
+
+    expect(await report(ada, { from: '1976-07', to: '2026-06' })).toMatchObject({
+      ok: true,
+      value: { expense: { budget: 100 } },
+    });
+  });
+
+  it('refuses a range whose Budgets add up past what an amount can hold', async () => {
+    const { report, save } = await books();
+    for (const month of ['2026-05', '2026-06']) {
+      await save(ada, { month, amounts: foodBudget(Number.MAX_SAFE_INTEGER) });
+    }
+
+    expect(await report(ada, { from: '2026-05', to: '2026-06' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    });
+  });
+
+  it('sums a range for revenue and an Account group, with actuals from its first day to its last', async () => {
+    const { dependencies, report, save } = await books();
+    await dependencies.accounts.addGroup(ADA, {
+      id: LIVING,
+      accountType: 'expense',
+      name: 'Living',
+      description: null,
+      position: 0,
+      collapsed: false,
+    });
+    await dependencies.accounts.updateAccount(ADA, { ...FOOD, groupId: LIVING });
+    await dependencies.accounts.addAccount(ADA, SALARY);
+    for (const [month, amount] of [['2026-07', 100], ['2026-08', 20]] as const) {
+      await save(ada, {
+        month,
+        amounts: [...foodBudget(amount), { account: SALARY.id, amount: (amount * 10) as Money }],
+      });
+    }
+    await postOn(dependencies.entries, '2026-07-01', FOOD, CASH, 1);
+    await postOn(dependencies.entries, '2026-08-31', FOOD, CASH, 2);
+    await postOn(dependencies.entries, '2026-09-01', FOOD, CASH, 4000);
+    await postOn(dependencies.entries, '2026-07-01', CASH, SALARY, 300);
+    await postOn(dependencies.entries, '2026-08-31', CASH, SALARY, 50);
+
+    expect(await report(ada, { from: '2026-07', to: '2026-08' })).toMatchObject({
+      ok: true,
+      value: {
+        revenue: { budget: 1200, actual: 350, rows: [{ name: 'Salary', budget: 1200, actual: 350 }] },
+        expense: {
+          budget: 120,
+          actual: 3,
+          rows: [{ kind: 'group', budget: 120, actual: 3, accounts: [{ name: 'Food', budget: 120, actual: 3 }] }],
+        },
+        netIncome: { budget: 1080, actual: 347 },
+      },
     });
   });
 
@@ -163,7 +285,7 @@ describe('the Budget use cases', () => {
   it.each(['2026-13', '2026-6', 'June'])('refuses %j as a month', async (month) => {
     const { report, plan, save } = await books();
 
-    for (const answer of [await report(ada, month), await plan(ada, month), await save(ada, { month, amounts: [] })]) {
+    for (const answer of [await report(ada, oneMonth(month)), await plan(ada, month), await save(ada, { month, amounts: [] })]) {
       expect(answer).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     }
   });
@@ -174,10 +296,10 @@ describe('the Budget use cases', () => {
     const fails = () => Promise.resolve(down);
     const noChart = { ...dependencies, accounts: { ...dependencies.accounts, readChart: fails } };
     const noSums = { ...dependencies, entries: { ...dependencies.entries, accountTotals: fails } };
-    const noBudgets = { ...dependencies, budgets: { ...dependencies.budgets, readMonth: fails } };
+    const noBudgets = { ...dependencies, budgets: { ...dependencies.budgets, readMonth: fails, readRange: fails } };
 
     for (const broken of [noChart, noSums, noBudgets]) {
-      expect(await createGetBudgetReport(broken)(ada, '2026-06')).toEqual(down);
+      expect(await createGetBudgetReport(broken)(ada, oneMonth('2026-06'))).toEqual(down);
     }
     for (const broken of [noChart, noBudgets]) {
       expect(await createGetBudgetPlan(broken)(ada, '2026-06')).toEqual(down);
@@ -187,9 +309,9 @@ describe('the Budget use cases', () => {
   });
 
   it('says what it could not take for a month', async () => {
-    const { report } = await books();
+    const { plan } = await books();
 
-    expect(await report(ada, 'June')).toEqual(err(domainError('INVALID_INPUT', '"June" is not a month.')));
+    expect(await plan(ada, 'June')).toEqual(err(domainError('INVALID_INPUT', '"June" is not a month.')));
   });
 
   it('drops the stored amount of an Account whose Active period no longer reaches the month', async () => {
@@ -217,8 +339,8 @@ describe('the Budget use cases', () => {
     expect(await plan(ada, '2026-06')).toMatchObject({ value: { expense: [] } });
   });
 
-  it('reads with as many repository calls for many Accounts as for one', async () => {
-    const callsFor = async (accounts: number): Promise<readonly string[]> => {
+  it('reads with as many repository calls for many Accounts and months as for one', async () => {
+    const callsFor = async (accounts: number, to: string): Promise<readonly string[]> => {
       const { dependencies } = await books();
       for (let n = 0; n < accounts; n += 1) {
         const added = await dependencies.accounts.addAccount(ADA, { ...FOOD, name: `Food ${String(n)}`, id: `01920000-0000-7000-8000-${String(100_000_000_000 + n)}` as AccountId });
@@ -237,15 +359,16 @@ describe('the Budget use cases', () => {
         entries: counted(dependencies.entries),
         budgets: counted(dependencies.budgets),
       };
-      await createGetBudgetReport(watched)(ada, '2026-06');
+      await createGetBudgetReport(watched)(ada, { from: '2026-01', to });
       await createGetBudgetPlan(watched)(ada, '2026-06');
       return calls;
     };
 
-    const few = await callsFor(1);
+    const few = await callsFor(1, '2026-01');
 
     expect(few).toHaveLength(7);
-    expect(await callsFor(40)).toEqual(few);
+    expect(await callsFor(40, '2026-01')).toEqual(few);
+    expect(await callsFor(1, '2026-12')).toEqual(few);
   });
 
   it.each(['0001-01', '9999-12'])('saves and reads %s, at an end of the calendar', async (month) => {
@@ -255,7 +378,7 @@ describe('the Budget use cases', () => {
 
     expect(await save(ada, { month, amounts: foodBudget(7) })).toEqual(ok(undefined));
 
-    expect(await createGetBudgetReport(dependencies)(ada, month)).toMatchObject({ value: { expense: { budget: 7 } } });
+    expect(await createGetBudgetReport(dependencies)(ada, oneMonth(month))).toMatchObject({ value: { expense: { budget: 7 } } });
     expect(await createGetBudgetPlan(dependencies)(ada, month)).toMatchObject({ value: { expense: [{ budget: 7 }] } });
   });
 
@@ -263,7 +386,7 @@ describe('the Budget use cases', () => {
     const { report, plan, save } = await books();
 
     for (const answer of [
-      await report(SIGNED_OUT, '2026-06'),
+      await report(SIGNED_OUT, oneMonth('2026-06')),
       await plan(SIGNED_OUT, '2026-06'),
       await save(SIGNED_OUT, { month: '2026-06', amounts: [] }),
     ]) {
