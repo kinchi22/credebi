@@ -1,12 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { budgetPath, budgetTable, JUNE, planAddress, saveButton } from './budget';
 import { expectVisuallyHidden } from './amount-expressions';
-import { entrySearchForm } from './entries';
+import { entrySearchForm, type Heading, openEntryForm, submitTwoLineEntry, twoLine } from './entries';
+import { COLD_VISIT_TODAY, ENTRY_LOG } from './entry-surfaces';
 import { type Language } from './language';
 import { ENTRY_SEARCH_PAGE, PAGES, type Seeded } from './progressive-pages';
 import { type FaultSection, type Faults, injectFaults } from './section-faults';
 import { sectionError, statusSaying, tryAgain } from './section-states';
 import { stallNavigations, waitUntilHydrated, type StalledNavigations } from './search-pending';
+import { headingOf } from './select-entries';
+import { BOOKS_OPEN, signIn } from './session';
 
 export type FailureRoute = 'output' | 'boundary';
 
@@ -154,6 +158,19 @@ export async function openFailed(
   await expect(buttons).toHaveCount(sections.length);
   for (const button of await buttons.all()) await waitUntilHydrated(page, button);
   return faults;
+}
+
+export async function openMissedWhileEmpty(
+  page: Page,
+): Promise<{ readonly faults: Faults; readonly posted: Heading }> {
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  const form = await openEntryForm(page, 'Two-line mode');
+  await expect(ENTRY_LOG.empty(page)).toBeVisible();
+  const faults = await injectFaults(page, { 'entries.list': 'fail' });
+  const posted = { ...headingOf(randomUUID(), 'Posted'), day: COLD_VISIT_TODAY };
+  await submitTwoLineEntry(form, twoLine(posted));
+  await expect(sectionError(page)).toBeVisible();
+  return { faults, posted };
 }
 
 export const holdRefresh = (page: Page): Promise<StalledNavigations> =>

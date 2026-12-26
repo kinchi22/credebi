@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ENTRY_LOG } from './entry-surfaces';
 import { signInWithSeededEntries } from './progressive-pages';
 import { ENTRIES_PATH, SETTINGS_PATH } from './routes';
 import { isNavigation, LATE_FRAMES, pressAgain } from './search-pending';
@@ -11,6 +12,7 @@ import {
   expectPendingRetry,
   holdRefresh,
   openFailed,
+  openMissedWhileEmpty,
   pendingButton,
   SECTIONS,
   UNAVAILABLE,
@@ -51,6 +53,26 @@ for (const section of EVERY_SECTION) {
     });
   }
 }
+
+test('Entries: with entries.list missed while empty, Try again is pending while the request is held, and the Entries then take over with no second announcement of the error', async ({ page }) => {
+  const { faults, posted } = await openMissedWhileEmpty(page);
+  await faults.set({});
+  const held = await holdRefresh(page);
+  const announced = await countAnnouncements(page, UNAVAILABLE.en);
+
+  await tryAgain(page).click();
+
+  await expectPendingRetry(page, SECTIONS.entryList);
+  await expect.poll(held.sent).toBe(1);
+
+  await held.release();
+
+  await expect(ENTRY_LOG.entry(page, posted)).toHaveCount(1);
+  await expect(sectionError(page)).toHaveCount(0);
+  await expect(pendingButton(page, SECTIONS.entryList)).toHaveCount(0);
+  await waitFrames(page, LATE_FRAMES);
+  expect(await announced(), 'the error is not announced again').toBe(0);
+});
 
 const PAIRS = [
   [SECTIONS.entryForm, SECTIONS.entryList],
@@ -115,6 +137,7 @@ for (const section of LEFT) {
     await answer;
     if (section.failure === 'boundary') await expect(busySections(page)).toHaveCount(1);
     await waitFrames(page, LATE_FRAMES);
+    if (section.failure === 'boundary') await expect(busySections(page)).toHaveCount(1);
     if (section.failure === 'output') await expect(sectionError(page)).toBeVisible();
 
     await linkTo(sidebar(page), destination.path).click();
