@@ -10,8 +10,10 @@ import { signIn } from './session';
 import {
   expectGroupHeavierThanAccount,
   expectNarrowAlignedShareColumn,
+  expectNoTallerThanTotal,
   expectNothingClipped,
   expectQuietShare,
+  expectShareOnAmountLine,
   expectShares,
   expectSharesStyledAlike,
   LONG_ACCOUNT_NAME,
@@ -48,7 +50,7 @@ async function signInWithMixedReport(page: Page): Promise<void> {
   ]);
 }
 
-test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than a row without a Share', async ({ page }) => {
+test('sets each Share smaller than its amount, in the muted text colour, on a row no taller than a row without a Share on a wide window and on one line with its amount at 390px', async ({ page }) => {
   test.slow();
   await signInWithMixedReport(page);
 
@@ -59,7 +61,11 @@ test('sets each Share smaller than its amount, in the muted text colour, on a ro
       [reportTable(page, 'Assets'), ASSETS, 'Total assets'],
       [reportTable(page, 'Liabilities'), LIABILITIES, 'Total liabilities'],
     ] as const) {
-      for (const label of labels) await expectQuietShare(table, label, total);
+      for (const label of labels) {
+        await expectQuietShare(table, label);
+        if (viewport === WIDE) await expectNoTallerThanTotal(table, label, total);
+        else await expectShareOnAmountLine(table, label);
+      }
     }
   }
 });
