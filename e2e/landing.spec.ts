@@ -140,9 +140,10 @@ test('draws the bars of the Income statement preview under each name and its fig
   const preview = page.locator('[inert]').filter({ hasText: 'Net income' }).filter({ visible: true });
 
   for (const label of ['Salary', 'Living expenses', 'Food', 'Net income']) {
-    const row = preview.locator('tr').filter({ has: page.locator('th').getByText(label, { exact: true }) });
+    const named = page.locator('th').filter({ hasText: new RegExp(`^${label}$`) });
+    const row = preview.locator('tr').filter({ has: named });
     await expect(row).toHaveCount(1);
-    const table = preview.locator('table').filter({ has: row });
+    const table = preview.locator('table').filter({ has: page.locator('tr').filter({ has: named }) });
     expect((await boxOf(table, `the table of ${label}`)).width).toBeLessThan(320);
     const figures = await row.locator('td').filter({ hasText: /\d/ }).all();
     await expectBarUnderFigures(row, [row.locator('th'), ...figures], label);
