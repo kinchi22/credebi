@@ -1,38 +1,27 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { reportTable } from './assets-and-liabilities';
-import { legendItem, trendRangePath } from './assets-and-liabilities-trend';
-import { budgetPath, budgetTable, IN_JUNE, JULY, JUNE, signInForBudget } from './budget';
-import { intoCash, postEntries } from './entries';
+import { budgetTable, signInForBudget } from './budget';
+import {
+  awaitingSave,
+  budgetExpenses,
+  COLLAPSIBLE_REPORTS,
+  hideLine,
+  JUNE_PERIOD,
+  JUNE_STATEMENT,
+  LIVING_EXPENSES,
+  openTrendWithNetWorthShown,
+  statementExpenses,
+  TREND_OF_JUNE_AND_JULY,
+} from './display-choices';
 import { expectPeriod, showStatement, statementTable } from './income-statement';
 import { collapseGroup, groupControl } from './report-tables';
-import {
-  answeredServerAction,
-  ASSETS_AND_LIABILITIES_PATH,
-  BUDGET_PATH,
-  ENTRIES_PATH,
-  INCOME_STATEMENT_PATH,
-  rangePath,
-} from './routes';
+import { BUDGET_PATH, ENTRIES_PATH, INCOME_STATEMENT_PATH, rangePath } from './routes';
 import { signIn } from './session';
 import { linkTo, sidebar } from './sidebar';
 
-const JUNE_PERIOD = [`${JUNE}-01`, `${JUNE}-30`] as const;
-
 const MAY_PERIOD = ['2026-05-01', '2026-05-31'] as const;
 
-const JUNE_STATEMENT = rangePath(INCOME_STATEMENT_PATH, ...JUNE_PERIOD);
-
 const MAY_STATEMENT = rangePath(INCOME_STATEMENT_PATH, ...MAY_PERIOD);
-
-const LIVING_EXPENSES = 'Living expenses';
-
-async function awaitingSave(page: Page, toggle: () => Promise<void>): Promise<void> {
-  const answered = answeredServerAction(page);
-  await toggle();
-  await answered;
-}
 
 async function followSidebarLink(page: Page, path: string): Promise<void> {
   await linkTo(sidebar(page), path).click();
@@ -69,17 +58,7 @@ async function goBackAllowingOneLateRefresh(
 const expectCollapsed = (control: Locator, within: Within): Promise<void> =>
   expect(control).toHaveAttribute('aria-expanded', 'false', within);
 
-const statementExpenses = (page: Page): Locator => statementTable(page, 'Expenses');
-
-const budgetExpenses = (page: Page): Locator => budgetTable(page, 'Expenses');
-
-const assets = (page: Page): Locator => reportTable(page, 'Assets');
-
-for (const [report, path, table, group] of [
-  ['the Income statement', JUNE_STATEMENT, statementExpenses, LIVING_EXPENSES],
-  ['Assets and liabilities', `${ASSETS_AND_LIABILITIES_PATH}?date=${JUNE_PERIOD[1]}`, assets, 'Cash and deposits'],
-  ['the Budget page', budgetPath(JUNE), budgetExpenses, LIVING_EXPENSES],
-] as const) {
+for (const [report, path, table, group] of COLLAPSIBLE_REPORTS) {
   test(`shows an Account group of ${report} collapsed before leaving by a link as collapsed after going back`, async ({ page }) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await page.goto(path);
@@ -94,20 +73,13 @@ for (const [report, path, table, group] of [
 }
 
 test('shows a line of the Assets and liabilities trend hidden before leaving by a link as hidden after going back', async ({ page }) => {
-  const trend = trendRangePath(JUNE, JULY);
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, [intoCash(IN_JUNE, `Paid in ${randomUUID()}`, '1000')]);
-  await page.goto(trend);
-  const netWorth = legendItem(page, 'Net worth');
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'true');
+  const netWorth = await openTrendWithNetWorthShown(page);
 
-  await awaitingSave(page, async () => {
-    await netWorth.click();
-    await expect(netWorth).toHaveAttribute('aria-pressed', 'false');
-  });
+  await awaitingSave(page, () => hideLine(netWorth));
   await followSidebarLink(page, ENTRIES_PATH);
 
-  await goBackAllowingOneLateRefresh(page, { from: ENTRIES_PATH, to: trend }, (within) =>
+  await goBackAllowingOneLateRefresh(page, { from: ENTRIES_PATH, to: TREND_OF_JUNE_AND_JULY }, (within) =>
     expect(netWorth).toHaveAttribute('aria-pressed', 'false', within),
   );
 });
