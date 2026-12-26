@@ -283,7 +283,7 @@ export const ja = {
   connectionsSection: {
     title: '接続',
     emptyTitle: 'AIアプリケーションを接続する',
-    emptyBody: 'AIアプリケーションが帳簿を読み、仕訳を記帳します。',
+    emptyBody: 'AIアプリケーションから帳簿の閲覧や管理ができます。',
     startConnecting: '接続を始める',
     addConnection: '接続を追加',
     addConnectionText: '+ 接続を追加',

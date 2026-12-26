@@ -962,8 +962,8 @@ edge of its own colour, `Change your books` in `accent-text` and
 `Last used` in `text-muted`, each with its day in `date`, in the browser's
 time zone. With no Connection the
 section holds an empty-state panel instead, its text centred in `body-sm`: a
-semibold line, one short sentence in `text-muted` saying that an AI
-application reads the books and posts Entries, and a primary
+semibold line, one short sentence in `text-muted` saying that the User
+can view and manage their books from an AI application, and a primary
 `Start connecting`.
 
 ### Deletion section

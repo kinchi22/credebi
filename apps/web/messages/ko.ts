@@ -282,7 +282,7 @@ export const ko = {
   connectionsSection: {
     title: '연결',
     emptyTitle: 'AI 애플리케이션 연결하기',
-    emptyBody: 'AI 애플리케이션이 장부를 읽고 거래를 기록합니다.',
+    emptyBody: 'AI 애플리케이션에서 장부를 조회하고 관리할 수 있습니다.',
     startConnecting: '연결 시작하기',
     addConnection: '연결 추가',
     addConnectionText: '+ 연결 추가',
