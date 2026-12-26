@@ -13,7 +13,8 @@ export const entriesNotLoaded = (page: Page): Locator => statusSaying(page, /cou
 
 export const skeletonBlocks = (section: Locator): Locator => section.locator('[aria-hidden="true"]');
 
-export const tryAgain = (page: Page): Locator => main(page).getByRole('button', { name: 'Try again', exact: true });
+export const tryAgain = (page: Page, label = 'Try again'): Locator =>
+  main(page).getByRole('button', { name: label, exact: true });
 
 export const sectionError = (page: Page): Locator => main(page).getByRole('alert');
 
@@ -44,4 +45,22 @@ export async function expectOnlyLoadingMessageExposed(section: Locator): Promise
       `the loading section exposes no ${role}`,
     ).toEqual([]);
   }
+}
+
+const ANNOUNCEMENTS = '__alertAnnouncements';
+
+export async function countAnnouncements(page: Page, message: string): Promise<() => Promise<unknown>> {
+  await page.evaluate(`(() => {
+    const announces = (node) => {
+      if (!(node.textContent ?? '').includes(${JSON.stringify(message)})) return false;
+      const element = node instanceof Element ? node : node.parentElement;
+      return element !== null && (element.closest('[role="alert"]') !== null || element.querySelector('[role="alert"]') !== null);
+    };
+    window[${JSON.stringify(ANNOUNCEMENTS)}] = 0;
+    new MutationObserver((records) => {
+      const put = records.flatMap((record) => record.type === 'characterData' ? [record.target] : Array.from(record.addedNodes));
+      if (put.some(announces)) window[${JSON.stringify(ANNOUNCEMENTS)}] += 1;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  })()`);
+  return () => page.evaluate(`window[${JSON.stringify(ANNOUNCEMENTS)}]`);
 }

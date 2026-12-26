@@ -1,22 +1,18 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pageBox } from './account-row-actions';
 import { chooseLanguageAtSettings, type Language } from './language';
-import { fadingOf, shownOn, turns } from './search-pending';
+import { expectPendingLook, shownOn, turns } from './search-pending';
 import { injectFaults } from './section-faults';
-import { busySections, loadingMessages } from './section-states';
+import { busySections, loadingMessages, statusSaying, tryAgain } from './section-states';
 import { signIn } from './session';
 import {
   expectPendingRetry,
   holdRefresh,
-  idleButton,
   LABELS,
-  loadingStatus,
   loadingText,
   openFailed,
   pendingButton,
   SECTIONS,
-  waitUntilPressable,
-  type RetrySection,
 } from './try-again';
 import { PHONE, waitFrames, WIDE } from './viewport';
 
@@ -27,40 +23,46 @@ const SIZES = [
   ['phone', PHONE],
 ] as const;
 
-const OF_EACH_SORT = [SECTIONS.incomeStatement, SECTIONS.deletion] as const;
+const OF_EACH_ROUTE = [SECTIONS.incomeStatement, SECTIONS.deletion] as const;
 
 async function signInWith(page: Page, language: Language): Promise<void> {
   await signIn(page);
   if (language !== 'en') await chooseLanguageAtSettings(page, language);
 }
 
-async function openFailedIn(page: Page, section: RetrySection, language: Language): Promise<void> {
-  const faults = await injectFaults(page, { [section.id]: 'fail' });
-  await page.goto(await section.address(page));
-  await waitUntilPressable(idleButton(page, language));
-  await faults.set({});
-}
+type Painted = { readonly background: string; readonly border: string; readonly text: string };
 
-for (const section of OF_EACH_SORT) {
+const coloursOf = (button: Locator): Promise<Painted> =>
+  button.evaluate((element: object) => {
+    const view = globalThis as unknown as {
+      getComputedStyle(node: object): { backgroundColor: string; borderTopColor: string; color: string };
+    };
+    const { backgroundColor, borderTopColor, color } = view.getComputedStyle(element);
+    return { background: backgroundColor, border: borderTopColor, text: color };
+  });
+
+for (const section of OF_EACH_ROUTE) {
   for (const language of LANGUAGES) {
-    test(`${section.page}: keeps the box of Try again while pending in ${language}, at desktop and phone width, drawn at full strength`, async ({ page }) => {
+    test(`${section.page}: keeps the box of Try again while pending in ${language}, at desktop and phone width, drawn at full strength in its own colours`, async ({ page }) => {
       await signInWith(page, language);
 
       for (const [width, size] of SIZES) {
         await page.setViewportSize(size);
-        await openFailedIn(page, section, language);
+        const faults = await openFailed(page, [section], language);
+        await faults.set({});
         await page.evaluate('document.fonts.ready');
         await waitFrames(page, 5);
-        const before = await pageBox(idleButton(page, language));
+        const before = await pageBox(tryAgain(page, LABELS[language]));
+        const colours = await coloursOf(tryAgain(page, LABELS[language]));
         await holdRefresh(page);
 
-        await idleButton(page, language).click();
+        await tryAgain(page, LABELS[language]).click();
 
         const button = pendingButton(page, section, language);
         await expectPendingRetry(page, section, language);
-        await expect.poll(() => shownOn(button, LABELS[language])).toEqual({ label: false, icon: true });
-        await expect(button).toHaveCSS('opacity', '1');
-        await expect.poll(() => button.evaluate(fadingOf)).toEqual([]);
+        await expectPendingLook(button, LABELS[language]);
+        await page.mouse.move(0, 0);
+        await expect.poll(() => coloursOf(button), 'the secondary colours').toEqual(colours);
         expect(await pageBox(button), `the box at ${width} width`).toEqual(before);
         await page.unrouteAll({ behavior: 'ignoreErrors' });
       }
@@ -68,11 +70,12 @@ for (const section of OF_EACH_SORT) {
 
     test(`${section.page}: says in ${language} which section is loading, in the name of the button and in one status message outside the alert`, async ({ page }) => {
       await signInWith(page, language);
-      await openFailedIn(page, section, language);
-      await expect(loadingStatus(page, section, language)).toHaveCount(0);
+      const faults = await openFailed(page, [section], language);
+      await faults.set({});
+      await expect(statusSaying(page, loadingText(language, section.names[language]))).toHaveCount(0);
       await holdRefresh(page);
 
-      await idleButton(page, language).click();
+      await tryAgain(page, LABELS[language]).click();
 
       await expect(pendingButton(page, section, language)).toHaveAccessibleName(
         loadingText(language, section.names[language]),
@@ -87,7 +90,7 @@ for (const section of OF_EACH_SORT) {
     await faults.set({});
     await holdRefresh(page);
 
-    await idleButton(page).click();
+    await tryAgain(page).click();
 
     const button = pendingButton(page, section);
     await expectPendingRetry(page, section);

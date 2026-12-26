@@ -100,11 +100,9 @@ export const searchForm = (page: Page): Locator => page.getByRole('main').getByR
 
 export const submitButton = (page: Page): Locator => searchForm(page).locator('button[type="submit"]');
 
-export async function waitUntilHydrated(page: Page): Promise<void> {
+export async function waitUntilHydrated(page: Page, target: Locator = submitButton(page)): Promise<void> {
   await expect
-    .poll(() =>
-      submitButton(page).evaluate((button: object) => Object.keys(button).some((key) => key.startsWith('__reactProps'))),
-    )
+    .poll(() => target.evaluate((button: object) => Object.keys(button).some((key) => key.startsWith('__reactProps'))))
     .toBe(true);
 }
 
@@ -188,7 +186,7 @@ type Strength = { readonly opacity: string; readonly filter: string; readonly st
 
 type Faded = { readonly querySelectorAll: (selector: string) => ArrayLike<Drawn> };
 
-export function fadingOf(button: Faded): string[] {
+function fadingOf(button: Faded): string[] {
   const view = globalThis as unknown as { getComputedStyle(element: Drawn): Strength };
   const translucent = /\/\s*0?\.\d|rgba\([^)]*,\s*0?(\.\d+)?\)$/;
   const found: string[] = [];
@@ -221,12 +219,16 @@ export const turns = (button: Locator): Promise<unknown[]> =>
       .map((each) => each.effect?.getTiming().duration),
   );
 
+export async function expectPendingLook(button: Locator, label: string): Promise<void> {
+  await expect.poll(() => shownOn(button, label)).toEqual({ label: false, icon: true });
+  await expect(button).toHaveCSS('opacity', '1');
+  await expect.poll(() => button.evaluate(fadingOf)).toEqual([]);
+}
+
 export async function expectPending(page: Page, screen: PendingScreen, language: Language = 'en'): Promise<void> {
   const button = submitButton(page);
   await expect(button).toBeDisabled();
-  await expect.poll(() => shownOn(button, screen.labels[language])).toEqual({ label: false, icon: true });
-  await expect(button).toHaveCSS('opacity', '1');
-  await expect.poll(() => button.evaluate(fadingOf)).toEqual([]);
+  await expectPendingLook(button, screen.labels[language]);
 }
 
 export async function expectReady(page: Page, screen: PendingScreen): Promise<void> {
@@ -237,7 +239,7 @@ export async function expectReady(page: Page, screen: PendingScreen): Promise<vo
   await expect(searchForm(page).getByRole('status').filter({ hasText: screen.pendingNames.en })).toHaveCount(0);
 }
 
-const isNavigation = (request: Request, path: string): boolean => {
+export const isNavigation = (request: Request, path: string): boolean => {
   const headers = request.headers();
   return (
     new URL(request.url()).pathname === path &&

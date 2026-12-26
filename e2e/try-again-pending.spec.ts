@@ -1,31 +1,32 @@
 import { expect, test } from '@playwright/test';
 import { signInWithSeededEntries } from './progressive-pages';
 import { ENTRIES_PATH, SETTINGS_PATH } from './routes';
-import { pressAgain, LATE_FRAMES } from './search-pending';
-import { sectionError } from './section-states';
+import { isNavigation, LATE_FRAMES, pressAgain } from './search-pending';
+import { busySections, countAnnouncements, sectionError, tryAgain } from './section-states';
 import { linkTo, sidebar } from './sidebar';
 import {
+  ACTIVATIONS,
   activate,
   EVERY_SECTION,
   expectPendingRetry,
   holdRefresh,
-  idleButton,
-  KEYS,
   openFailed,
   pendingButton,
   SECTIONS,
+  UNAVAILABLE,
 } from './try-again';
 import { waitFrames } from './viewport';
 
 for (const section of EVERY_SECTION) {
-  for (const key of KEYS) {
-    test(`${section.page}: ${section.id} is pending at once on ${key}, sends one request however often it is pressed, and then shows its content`, async ({ page }) => {
+  for (const activation of ACTIVATIONS) {
+    test(`${section.page}: ${section.id} is pending at once on ${activation}, sends one request however often it is pressed, and then shows its content`, async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);
       const faults = await openFailed(page, [section]);
       await faults.set({});
       const held = await holdRefresh(page);
+      const announced = await countAnnouncements(page, UNAVAILABLE.en);
 
-      await activate(idleButton(page), key);
+      await activate(tryAgain(page), activation);
 
       await expectPendingRetry(page, section);
       const button = pendingButton(page, section);
@@ -38,6 +39,7 @@ for (const section of EVERY_SECTION) {
       await waitFrames(page, LATE_FRAMES);
       await expectPendingRetry(page, section);
       await expect(button).toBeFocused();
+      expect(await announced(), 'the error is not announced again when pending starts').toBe(0);
 
       await held.release();
 
@@ -57,29 +59,33 @@ const PAIRS = [
 ] as const;
 
 for (const [first, second] of PAIRS) {
-  test(`${first.page}: with ${first.id} and ${second.id} failed, only the pressed button is pending and the other can be pressed`, async ({ page }) => {
+  test(`${first.page}: with ${first.id} and ${second.id} failed, only the pressed button is pending, the other can be pressed, and each sends its own request`, async ({ page }) => {
     const seeded = await signInWithSeededEntries(page);
     const faults = await openFailed(page, [first, second]);
     await faults.set({});
     const held = await holdRefresh(page);
 
-    await idleButton(page).first().click();
+    await tryAgain(page).first().click();
 
     await expectPendingRetry(page, first);
-    await expect(idleButton(page)).toHaveCount(1);
-    await expect(idleButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(tryAgain(page)).toHaveCount(1);
+    await expect(tryAgain(page)).not.toHaveAttribute('aria-disabled', 'true');
     await expect(pendingButton(page, second)).toHaveCount(0);
 
-    await idleButton(page).click();
+    await tryAgain(page).click();
 
     await expectPendingRetry(page, second);
     await expectPendingRetry(page, first);
 
     await held.release();
 
+    await expect.poll(held.sent).toBe(2);
+
     await expect(first.content(page, seeded)).toBeVisible();
     await expect(second.content(page, seeded)).toBeVisible();
     await expect(sectionError(page)).toHaveCount(0);
+    await waitFrames(page, LATE_FRAMES);
+    expect(held.sent()).toBe(2);
   });
 }
 
@@ -98,19 +104,42 @@ for (const section of LEFT) {
   const destination =
     section.page === 'Entries' ? { path: SETTINGS_PATH, heading: 'Settings' } : { path: ENTRIES_PATH, heading: 'Entries' };
 
-  test(`${section.page}: leaving by a link while ${section.id} is being read again shows that page, and no late result replaces it`, async ({ page }) => {
+  test(`${section.page}: leaving by a link while the server is still reading ${section.id} again shows that page at once, and no late result replaces it`, async ({ page }) => {
+    await signInWithSeededEntries(page);
+    const faults = await openFailed(page, [section]);
+    await faults.set({ [section.id]: 'hold' });
+    const path = new URL(page.url()).pathname;
+    const answer = page.waitForResponse((response) => isNavigation(response.request(), path));
+    const heading = page.getByRole('heading', { level: 1, name: destination.heading, exact: true });
+    await tryAgain(page).click();
+    const started = await answer;
+    if (section.failure === 'boundary') await expect(busySections(page)).toHaveCount(1);
+    await waitFrames(page, LATE_FRAMES);
+
+    await linkTo(sidebar(page), destination.path).click();
+
+    await expect(heading).toBeVisible();
+    await faults.release(section.id);
+    await started.finished();
+    await waitFrames(page, LATE_FRAMES);
+    await expect(heading).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(destination.path);
+    await expect(sectionError(page)).toHaveCount(0);
+  });
+
+  test(`${section.page}: leaving by a link while the request to read ${section.id} again is unanswered shows that page once it is answered, and no late result replaces it`, async ({ page }) => {
     await signInWithSeededEntries(page);
     const faults = await openFailed(page, [section]);
     await faults.set({});
     const held = await holdRefresh(page);
     const heading = page.getByRole('heading', { level: 1, name: destination.heading, exact: true });
-    await idleButton(page).click();
+    await tryAgain(page).click();
     await expect.poll(held.sent).toBe(1);
 
     await linkTo(sidebar(page), destination.path).click();
+    await held.release();
 
     await expect(heading).toBeVisible();
-    await held.release();
     await waitFrames(page, LATE_FRAMES);
     await expect(heading).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(destination.path);
