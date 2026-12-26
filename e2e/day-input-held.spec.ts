@@ -13,12 +13,22 @@ import {
   WALLET_IN_USE,
 } from './accounts';
 import { reportDate, reportDateForm } from './assets-and-liabilities';
+import { fromMonth, rangeForm, toMonth } from './assets-and-liabilities-trend';
+import { budgetFrom, budgetTo, periodForm as budgetForm } from './budget';
 import { hiddenValue, shownDay } from './day-input';
 import { fixToday } from './date-presets';
 import { accountChoice, entrySearchForm, intoCash, openEntryForm, postEntries } from './entries';
 import { fromField, toField } from './entry-search';
 import { periodForm, periodFrom, periodTo } from './income-statement';
-import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH, withQuery } from './routes';
+import {
+  ASSETS_AND_LIABILITIES_PATH,
+  BUDGET_PATH,
+  ENTRY_SEARCH_PATH,
+  INCOME_STATEMENT_PATH,
+  SETTINGS_PATH,
+  TREND_PATH,
+  withQuery,
+} from './routes';
 import { signIn } from './session';
 
 const WALLET = 'Old wallet';
@@ -110,6 +120,36 @@ test("keeps the last complete date of the Income statement's From and To while t
   await expect(hiddenValue(form, 'from')).toHaveValue('2026-07-01');
   await expect(hiddenValue(form, 'to')).toHaveValue('2026-07-31');
 });
+
+const MONTH_FORMS = [
+  { name: 'the trend', path: TREND_PATH, form: rangeForm, from: fromMonth, to: toMonth },
+  { name: 'the Budget page', path: BUDGET_PATH, form: budgetForm, from: budgetFrom, to: budgetTo },
+] as const;
+
+for (const screen of MONTH_FORMS) {
+  test(`keeps the last complete month of ${screen.name}'s From month and To month while they are retyped`, async ({ page }) => {
+    await page.goto(screen.path);
+    const form = screen.form(page);
+    const from = screen.from(page);
+    const to = screen.to(page);
+    await from.fill('202606');
+    await to.fill('202607');
+
+    for (const partial of ['2026', '20260', '']) {
+      await from.fill(partial);
+      await expect(from).toHaveValue(partial);
+      await expect(hiddenValue(form, 'from'), `From month holding "${partial}"`).toHaveValue('2026-06');
+      await to.fill(partial);
+      await expect(to).toHaveValue(partial);
+      await expect(hiddenValue(form, 'to'), `To month holding "${partial}"`).toHaveValue('2026-07');
+    }
+
+    await from.fill('202608');
+    await to.fill('202609');
+    await expect(hiddenValue(form, 'from')).toHaveValue('2026-08');
+    await expect(hiddenValue(form, 'to')).toHaveValue('2026-09');
+  });
+}
 
 test('submits a complete day as the same ISO day as before, in the URL, with the field showing eight digits after a reload', async ({ page }) => {
   const run = randomUUID();

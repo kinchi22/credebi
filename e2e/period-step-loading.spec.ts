@@ -3,18 +3,22 @@ import {
   DAY_STEP_SCREENS,
   ENTRY_SEARCH_STEPS,
   expectShown,
+  fillRange,
   nextPeriod,
   openRange,
+  previousPeriod,
   step,
   STEP_SCREENS,
   TREND_STEPS,
   type Range,
   type StepScreen,
 } from './period-step';
+import { queryOf } from './routes';
 import { FIGURE_B, FIGURE_B_CUMULATIVE, resultText, signInWithSeededEntries, type Seeded } from './progressive-pages';
 import { LATE_FRAMES, stallNavigations } from './search-pending';
 import { injectFaults } from './section-faults';
 import { busySections } from './section-states';
+import { BOOKS_OPEN, signIn } from './session';
 import { waitFrames } from './viewport';
 
 const monthRange = (screen: StepScreen, month: string, last: string): Range =>
@@ -60,6 +64,45 @@ for (const screen of DAY_STEP_SCREENS) {
     await held.release();
 
     await expectShown(page, screen, ['2026-12-01', '2026-12-30']);
+  });
+}
+
+for (const screen of DAY_STEP_SCREENS) {
+  test(`returns to the first range on ${screen.name} for a press back made while a step by days is loading`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    const first: Range = ['2026-10-02', '2026-10-31'];
+    await openRange(page, screen, first);
+    const held = await stallNavigations(page, screen);
+
+    await nextPeriod(page).click();
+    await expect.poll(held.sent).toBe(1);
+    await previousPeriod(page).click();
+    await expect.poll(held.sent).toBe(2);
+    await held.release();
+
+    await expect.poll(() => queryOf(page).get('step')).toBe('days');
+    await expectShown(page, screen, first);
+    await waitFrames(page, LATE_FRAMES);
+    await expectShown(page, screen, first);
+  });
+
+  test(`steps from a range typed on ${screen.name} while a step by days is loading`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    await openRange(page, screen, ['2026-10-02', '2026-10-31']);
+    const held = await stallNavigations(page, screen);
+
+    await nextPeriod(page).click();
+    await expect.poll(held.sent).toBe(1);
+    await fillRange(page, screen, ['2026-06-01', '2026-06-30']);
+    await nextPeriod(page).click();
+    await expect.poll(held.sent).toBe(2);
+    await held.release();
+
+    const july: Range = ['2026-07-01', '2026-07-31'];
+    await expectShown(page, screen, july);
+    await waitFrames(page, LATE_FRAMES);
+    await expectShown(page, screen, july);
+    expect(queryOf(page).get('step')).toBeNull();
   });
 }
 
