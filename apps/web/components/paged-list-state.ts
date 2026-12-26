@@ -69,6 +69,12 @@ export function openPagedList<Item>(served: ServedPage<Item>): PagedListState<It
   };
 }
 
+export function pagedListAsServed<Item>(state: PagedListState<Item>, served: ServedPage<Item>): PagedListState<Item> {
+  return state.missedWhileEmpty && served.missedRefreshes === 0
+    ? { ...openPagedList(served), mounted: state.mounted }
+    : state;
+}
+
 const isBusy = (phase: Phase): boolean => phase === 'loading' || phase === 'rereading';
 
 function countAfter(

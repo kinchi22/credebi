@@ -3,7 +3,7 @@
 import { catchError, type ErrorInfo } from 'next/error';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition, type ReactNode } from 'react';
-import { LEGEND, PENDING_BUTTON, SETTINGS_SECTION } from './control-classes';
+import { LEGEND, SECONDARY_PENDABLE_BUTTON, SETTINGS_SECTION } from './control-classes';
 import { PendingLabel } from './pending-label';
 import { DANGER_TEXT } from './text-classes';
 
@@ -31,7 +31,7 @@ export function SectionFailure({ name, retry }: SectionFailureProps): ReactNode 
             retry();
           });
         }}
-        className={PENDING_BUTTON}
+        className={SECONDARY_PENDABLE_BUTTON}
       >
         <PendingLabel label={t('sectionState.tryAgain')} pending={pending} />
       </button>

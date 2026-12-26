@@ -676,7 +676,7 @@ A form's submit while what it asked for is on the way, from the press until the
 new page shows its Skeleton or its new results, and the `Try again` of "Section
 error" while it reads. A submit is disabled and takes no further press; that
 `Try again` is `aria-disabled` instead, so it ignores presses and keeps focus,
-and it keeps the secondary button's colours. Its label stays in the layout, invisible, so the box keeps its
+and it keeps the secondary button's colours. The pending button's label stays in the layout, invisible, so the box keeps its
 width, height and position, and one 24px icon, the open ring of "Loading
 indicator" in `text`, turns over its centre. It shows at once, with no delay,
 turns once a second, linearly, and under `prefers-reduced-motion: reduce` stays
