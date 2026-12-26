@@ -279,7 +279,7 @@ a palette colour.
 | `mint-pale`   | `#DBF3EB` | a chosen chip in the Account picker, a Net income bar's track |
 | `mint-wash`   | `#E6F9F4` | a selected Entry                           |
 | `mint-wash-hover` | `#E0F8F1` | a selected Entry under the pointer     |
-| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar and its row's figures past a Budget |
+| `mint-deep`   | `#0B7A5E` | mint as text on a light ground, focus ring, a Net income bar and its row's figures past a Budget, a Net worth bar on a report |
 | `mint-deeper` | `#09644D` | link hover                                 |
 | `ink`         | `#0B2B2A` | text, the Sidebar, the Budget mark on a bar |
 | `ink-raised`  | `#133F3C` | a raised dark surface, the active Sidebar item |
@@ -366,7 +366,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-revenue`        | `lime-deep` | a revenue bar, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
 | `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
-| `bar-net`            | `mint-deep` | a Net income bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-net`            | `mint-deep` | a Net income bar and a Net worth bar, and past its Budget a Net income row's difference and the fill behind its percentage |
 | `bar-net-track`      | `mint-pale` | a Net income bar's track |
 | `bar-net-over`       | `mint-deepest` | the part of a Net income bar past its Budget |
 | `band-suggested`     | `mint-fog`  | the Suggested Band in the Account picker and the Account sheet |
@@ -393,27 +393,27 @@ Credit amount never reads as a warning. As text, `debit` reads 5.87:1 on
 on `ground`.
 
 Each Account type has a colour of its own, which means only "which Account
-type": the asset `brown`, the liability `violet`, the equity `teal`, the revenue
-`lime`, a yellow-green, and the expense `magenta`. Each tint is its colour mixed
-16% into `white`. A type colour is an icon's stroke, and also a chart line's stroke and its
-swatch, and a tint is a fill; a type colour is text in one place alone. A Budget
-bar takes a fill too: an expense bar `magenta`, a revenue bar `lime-deep`,
-since white figures on `lime` reach only 4.1:1. A report's bar takes a fill
-as well: `brown`, `violet`, and the Budget page's expense and revenue fills.
-The one place is a Budget row
-past its Budget, whose difference is written in its bar's colour, `magenta`,
-`lime-deep` or `mint-deep`, and whose percentage stands in `surface` on a fill
-of it; there the colour still says which bar the figure belongs to. No type
+type": the asset `brown`, the liability `violet`, the equity `teal`, the
+revenue `lime`, a yellow-green, and the expense `magenta`. Each tint is its
+colour mixed 16% into `white`. A type colour is an icon's stroke, and also a
+chart line's stroke and its swatch, and a tint is a fill; a type colour is text
+in one place alone. That place is a Budget row past its Budget, whose
+difference is written in its bar's colour, `magenta`, `lime-deep` or
+`mint-deep`, and whose percentage stands in `surface` on a fill of it; there
+the colour still says which bar the figure belongs to. A Budget bar takes a
+fill too: an expense bar `magenta`, a revenue bar `lime-deep`, since white
+figures on `lime` reach only 4.1:1. A report's bar takes a fill as well:
+`brown`, `violet`, and the Budget page's expense and revenue fills. No type
 colour is green or red, so no type reads as gain or loss. Each stays at least
 ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
 `rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
 reads as a Side, a warning or a danger. The past-Budget figures are the one
 exception: there `magenta`, the expense's own colour, and `lime-deep`, ΔE76 6.5
 from the revenue's `lime`, are text, each still at least ΔE76 20 from every
-other type colour. The closest
-are `teal` to `slate` (22.7) and `violet` to `cobalt` (28.0). Orange for the
-expense was rejected: no orange is both ΔE76 20 from `rust` and `ochre` and
-3:1 on its tint. Blue for the asset was rejected as too close to `debit`.
+other type colour. The closest are `teal` to `slate` (22.7) and `violet` to
+`cobalt` (28.0). Orange for the expense was rejected: no orange is both ΔE76 20
+from `rust` and `ochre` and 3:1 on its tint. Blue for the asset was rejected as
+too close to `debit`.
 
 `pewter`, `azure`, `leaf`, `amber` and `scarlet` are Google's, not Credebi's:
 Google's sign-in branding fixes the button's edge and the four colours of its
@@ -563,7 +563,10 @@ form takes a fixed column and the Income statement and the Budget plan set
 their sections side by side. The
 stylesheet resets `--breakpoint-*` to `initial`, as it does the colours, so
 Tailwind's default breakpoints do not exist and these two are the only ones.
-The Entries list alone is laid out by its own width rather than the window's.
+The Entries list is laid out by its own width rather than the window's, and
+so is a row of the Income statement and Assets and liabilities tables, which
+take one line only in a table at least 320px wide ("Income statement
+tables").
 `containerWidths` in the tokens module holds that width, `list` at 640px, and
 the stylesheet declares it as `--container-list: 40rem`, which the utilities
 take as the `@list:` variant on a descendant of the list, the `@container`.
@@ -1866,12 +1869,13 @@ and Account group rows, the Accounts of a collapsed group included and the
 section's total left out; `Totals` has a scale of its own, the largest of its
 three amounts. An amount of 0 or less has no bar, and no bar has a minimum
 length. A section's total row has none. From `wide` up, in a table at least
-320px wide, a row is one line: the name, at most 150px or 30% of the table, a
-24px bar filling what is left, the amount and the Share. Otherwise the name,
-amount and Share are one line over an 8px bar as wide as the row. A row without
-a bar is as tall as one with a bar, and the columns are sized with the collapsed
-rows counted, so collapsing a group changes no bar's length. The Skeleton has no
-bars.
+320px wide, a row is one line: the name, at most 166px or 39% of the table,
+wider than the Budget page's so that the names of the initial Accounts stand on
+one line in a 1280px window, a 24px bar filling what is left, the amount and
+the Share. Otherwise the name, amount and Share are one line over an 8px bar as
+wide as the row. A row without a bar is as tall as one with a bar, and the
+columns are sized with the collapsed rows counted, so collapsing a group
+changes no bar's length. The Skeleton has no bars.
 An Account's name is a link to its Entry search, set as the name is, Regular
 in `text`, with no underline or accent at rest or under the pointer, only the
 pointing-hand cursor under it, and the `focus` ring on keyboard focus.
@@ -2330,7 +2334,10 @@ search results are not shown before it ("Entry search form"). The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
-name line, an amount line and a Share line, 40px wide, after them. The Budget
+name line, an amount line and a Share line, 40px wide, after them. It draws no
+bar, so where a row takes two lines, below `wide`, the content's row is taller
+than the Skeleton's by 16px, the 8px bar and the space under it, and what
+stands below moves down as it arrives. The Budget
 page and its plan draw blocks 36px tall at the right, one where `Plan budget`
 will stand, or three where `Fill from last month`, `Cancel` and `Save` will,
 over three panels of three rows, the plan's last two side by side from `split`

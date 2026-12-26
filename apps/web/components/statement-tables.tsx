@@ -8,18 +8,18 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
-import { BUDGET_GRID } from './budget-row-classes';
+import { SUBGRID } from './budget-row-classes';
 import { figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
-import { ReportBar } from './report-bar-view';
+import { type ReportAccountType } from './report-bar-classes';
 import { type StatementColumn, totalsUnder } from './statement-columns';
 import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { type KeepCollapsed, StatementGroup } from './statement-group';
 import { Band } from './type-band';
 
-const TABLE = `grid w-full ${typeClasses['body-sm']}`;
+const TABLE = `grid w-full [--name-column:min(166px,39%)] ${typeClasses['body-sm']}`;
 const SECTION_COLUMNS =
-  'grid-cols-[minmax(0,1fr)_auto_auto] wide:@[20rem]:grid-cols-[minmax(0,min(150px,30%))_minmax(0,1fr)_auto_auto]';
-const TOTALS_COLUMNS = 'grid-cols-[minmax(0,1fr)_auto] wide:@[20rem]:grid-cols-[minmax(0,min(150px,30%))_minmax(0,1fr)_auto]';
+  'grid-cols-[minmax(0,1fr)_auto_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto_auto]';
+const TOTALS_COLUMNS = 'grid-cols-[minmax(0,1fr)_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto]';
 const CAPTION = `col-span-full mb-2 text-left ${PANEL_TITLE}`;
 export const STATEMENT_COLUMNS = 'flex flex-col gap-4 split:grid split:grid-cols-2 split:grid-rows-[auto_1fr] split:items-start';
 
@@ -39,7 +39,7 @@ export const PLACEMENT: Readonly<Record<StatementColumn, Placement>> = {
 };
 
 export type StatementSectionTable = {
-  readonly accountType: 'asset' | 'liability' | 'revenue' | 'expense';
+  readonly accountType: ReportAccountType;
   readonly totalLabel: string;
   readonly shareLabel: string;
   readonly section: StatementSectionOutput;
@@ -72,7 +72,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
             </th>
           </tr>
         </thead>
-        <tbody className={BUDGET_GRID}>
+        <tbody className={SUBGRID}>
           {section.rows.map((row) =>
             row.kind === 'account' ? (
               <AmountRow
@@ -81,8 +81,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
                 amount={row.total}
                 shareOf={section.total}
                 href={hrefOf?.(row.account)}
-                bar={<ReportBar variant={bars.kind} amount={row.total} scale={bars.scale} />}
-                figureWidths={bars.figureWidths}
+                bars={bars}
               />
             ) : (
               <StatementGroup
@@ -104,8 +103,8 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
             ),
           )}
         </tbody>
-        <tfoot className={BUDGET_GRID}>
-          <AmountRow label={totalLabel} amount={section.total} variant="total" bar={null} figureWidths={bars.figureWidths} />
+        <tfoot className={SUBGRID}>
+          <AmountRow label={totalLabel} amount={section.total} variant="total" bars={{ ...bars, kind: 'none' }} />
         </tfoot>
       </table>
     </div>
@@ -114,7 +113,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
 
 export type StatementTotalsTable = {
   readonly caption: string;
-  readonly rows: readonly { readonly label: string; readonly amount: Money; readonly kind: StatementSectionTable['accountType'] }[];
+  readonly rows: readonly { readonly label: string; readonly amount: Money; readonly kind: ReportAccountType }[];
   readonly result: { readonly label: string; readonly amount: Money };
 };
 
@@ -136,15 +135,15 @@ export function StatementTables({ left, right, totals, keep }: StatementTablesPr
       <div className={`${PANEL} @container ${placement.totals}`}>
         <table className={`${TABLE} ${TOTALS_COLUMNS}`}>
           <caption className={CAPTION}>{totals.caption}</caption>
-          <tbody className={BUDGET_GRID}>
+          <tbody className={SUBGRID}>
             {totals.rows.map(({ label, amount, kind }) => (
-              <AmountRow key={label} label={label} amount={amount} bar={<ReportBar variant={kind} amount={amount} scale={scale} />} />
+              <AmountRow key={label} label={label} amount={amount} bars={{ kind, scale }} />
             ))}
             <AmountRow
               label={totals.result.label}
               amount={totals.result.amount}
               variant="total"
-              bar={<ReportBar variant="net" amount={totals.result.amount} scale={scale} />}
+              bars={{ kind: 'net', scale }}
             />
           </tbody>
         </table>

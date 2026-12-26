@@ -1,6 +1,8 @@
 import { BAR_FILL } from './budget-bar-classes';
 
-export type ReportBarKind = 'asset' | 'liability' | 'revenue' | 'expense' | 'net';
+export type ReportAccountType = 'asset' | 'liability' | 'revenue' | 'expense';
+
+export type ReportBarKind = ReportAccountType | 'net';
 
 export const REPORT_BAR_FILL: Readonly<Record<ReportBarKind, string>> = {
   asset: 'bg-bar-asset',
