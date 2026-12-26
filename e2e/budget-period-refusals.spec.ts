@@ -9,6 +9,7 @@ import {
   periodForm,
   planBudget,
   planButton,
+  planLinks,
   showBudgetPeriod,
   signInForBudget,
 } from './budget';
@@ -39,7 +40,7 @@ async function expectRefused(page: Page, language: Language = 'en'): Promise<voi
   await expect(main(page).getByRole('alert')).toHaveText(WORDS[language].refusal);
   await expect(main(page).getByRole('form', { name: WORDS[language].form, exact: true })).toBeVisible();
   await expect(reportTables(page)).toHaveCount(0);
-  await expect(main(page).locator('a[href^="/budget/plan"]')).toHaveCount(0);
+  await expect(planLinks(page)).toHaveCount(0);
 }
 
 test('refuses an address whose from and to make no period, saying why and showing no figures', async ({ page }) => {
@@ -67,12 +68,12 @@ test('refuses an address whose from and to make no period, saying why and showin
 
 test('shows a period of 600 months', async ({ page }) => {
   await signInForBudget(page);
-  await planBudget(page, '1980-01', { Food: '1' });
-  await planBudget(page, '2029-12', { Food: '2' });
+  await planBudget(page, '2000-01', { Food: '1' });
+  await planBudget(page, '2049-12', { Food: '2' });
 
-  await page.goto(budgetPath('1980-01', '2029-12'));
+  await page.goto(budgetPath('2000-01', '2049-12'));
 
-  await expectBudgetPeriod(page, '1980-01', '2029-12');
+  await expectBudgetPeriod(page, '2000-01', '2049-12');
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '3');
 });
 

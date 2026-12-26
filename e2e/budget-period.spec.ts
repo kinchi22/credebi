@@ -16,6 +16,7 @@ import {
   signInForBudget,
 } from './budget';
 import { fixToday, trigger } from './date-presets';
+import { expectRefusedAs, INVALID_MONTH } from './day-input';
 import { memoOf, postEntries } from './entries';
 import { spent } from './income-statement';
 import { BUDGET_PATH, BUDGET_WITHOUT_QUERY, SIGN_IN_URL, withQuery } from './routes';
@@ -30,7 +31,7 @@ const BUDGETS: readonly (readonly [month: string, food: string])[] = [
   ['2026-09', '400'],
 ];
 
-test('titles the form Budget period, with From month, To month, the Date presets and Show, in place of the Budget month form', async ({ page }) => {
+test('titles the form Budget period, with From month, To month, the Date presets and Show, and no other month field', async ({ page }) => {
   await signInForBudget(page);
   await page.goto(budgetPath('2026-07', '2026-09'));
 
@@ -64,31 +65,31 @@ test('puts a chosen period into the address as from and to, which a reload, a bo
   await fixToday(page, TODAY);
   await page.goto(BUDGET_PATH);
   await expectBudgetPeriod(page, '2026-09');
-  const food = () => budgetTable(page, 'Expenses');
+  const expenses = () => budgetTable(page, 'Expenses');
 
   await showBudgetPeriod(page, '2026-07', '2026-08');
   await expect(page).toHaveURL(withQuery(BUDGET_PATH, { from: '2026-07', to: '2026-08' }));
-  await expectFigure(food(), 'Food', 'Budget', '300');
+  await expectFigure(expenses(), 'Food', 'Budget', '300');
   const bookmark = page.url();
 
   await showBudgetPeriod(page, '2026-07', '2026-09');
-  await expectFigure(food(), 'Food', 'Budget', '700');
+  await expectFigure(expenses(), 'Food', 'Budget', '700');
   await page.reload();
   await expectBudgetPeriod(page, '2026-07', '2026-09');
-  await expectFigure(food(), 'Food', 'Budget', '700');
+  await expectFigure(expenses(), 'Food', 'Budget', '700');
 
   await page.goBack();
   await expectBudgetPeriod(page, '2026-07', '2026-08');
-  await expectFigure(food(), 'Food', 'Budget', '300');
+  await expectFigure(expenses(), 'Food', 'Budget', '300');
 
   await page.goto(budgetPath('2026-09'));
-  await expectFigure(food(), 'Food', 'Budget', '400');
+  await expectFigure(expenses(), 'Food', 'Budget', '400');
   await page.goto(bookmark);
   await expectBudgetPeriod(page, '2026-07', '2026-08');
-  await expectFigure(food(), 'Food', 'Budget', '300');
+  await expectFigure(expenses(), 'Food', 'Budget', '300');
 });
 
-test('shows the current month for an address that carries only the former month', async ({ page }) => {
+test('shows the current month for an address that gives month and no period, leaving the address as it was', async ({ page }) => {
   test.slow();
   await signInForBudget(page);
   await planBudget(page, '2019-01', { Food: '111' });
@@ -99,6 +100,21 @@ test('shows the current month for an address that carries only the former month'
 
   await expectBudgetPeriod(page, '2026-09');
   await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '400');
+  await expect(page).toHaveURL((url) => url.pathname === BUDGET_PATH && url.search === '?month=2019-01');
+});
+
+test('refuses a typed To month that is incomplete or does not exist, keeping what was typed and the period shown', async ({ page }) => {
+  await signInForBudget(page);
+  await page.goto(budgetPath('2026-07', '2026-09'));
+  await expect(budgetTable(page, 'Summary')).toBeVisible();
+
+  for (const typed of ['2026', '202613']) {
+    await budgetTo(page).fill(typed);
+    await showButton(page).click();
+    await expectRefusedAs(budgetTo(page), 'en', INVALID_MONTH, 'YYYYMM');
+    await expect(budgetTo(page)).toHaveValue(typed);
+    await expect(page).toHaveURL(withQuery(BUDGET_PATH, { from: '2026-07', to: '2026-09' }));
+  }
 });
 
 test('sends a signed-out visitor to sign-in and back to the period asked for', async ({ page }) => {

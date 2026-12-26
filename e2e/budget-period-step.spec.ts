@@ -11,6 +11,7 @@ import {
   step,
   type Range,
 } from './period-step';
+import { queryOf } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 
 test.beforeEach(async ({ page }) => {
@@ -51,6 +52,7 @@ test('names the period stepped to on the Date presets button of the Budget page'
   await step(page, nextPeriod(page), BUDGET_STEPS, ['2027-01', '2027-03']);
 
   await expect(trigger(page)).toHaveAccessibleName('Q1 2027');
+  expect(queryOf(page).has('preset')).toBe(false);
 });
 
 test('disables both period buttons on the Budget page while From month is later than To month', async ({ page }) => {
@@ -58,8 +60,10 @@ test('disables both period buttons on the Budget page while From month is later 
   await expectBothEnabled(page);
 
   await fillRange(page, BUDGET_STEPS, ['2026-07', '2026-06']);
-
   await expectBothDisabled(page);
+
+  await fillRange(page, BUDGET_STEPS, ['2026-05', '2026-06']);
+  await expectBothEnabled(page);
 });
 
 test('disables the period button that would leave the calendar, for a period of several months', async ({ page }) => {

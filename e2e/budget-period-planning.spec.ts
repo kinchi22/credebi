@@ -10,9 +10,9 @@ import {
   expectFigure,
   expectView,
   fillAmounts,
-  main,
   planBudget,
   planButton,
+  planLinks,
   saveButton,
   savePlan,
   showButton,
@@ -20,8 +20,6 @@ import {
 } from './budget';
 import { fixToday } from './date-presets';
 import { BUDGET_PATH, queryOf, withQuery } from './routes';
-
-const PLAN_LINKS = 'a[href^="/budget/plan"]';
 
 async function expectPeriodShown(page: Page, from: string, to: string): Promise<void> {
   await expectBudgetPeriod(page, from, to);
@@ -31,7 +29,7 @@ async function expectPeriodShown(page: Page, from: string, to: string): Promise<
 
 async function expectNoPlan(page: Page): Promise<void> {
   await expect(planButton(page)).toHaveCount(0);
-  await expect(main(page).locator(PLAN_LINKS)).toHaveCount(0);
+  await expect(planLinks(page)).toHaveCount(0);
 }
 
 test('offers Plan budget for a period of a single month, opening the plan of that month at its own address', async ({ page }) => {

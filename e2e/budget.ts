@@ -177,6 +177,8 @@ export const planButton = (page: Page): Locator =>
     .getByRole('button', { name: 'Plan budget', exact: true })
     .or(main(page).getByRole('link', { name: 'Plan budget', exact: true }));
 
+export const planLinks = (page: Page): Locator => main(page).locator('a[href^="/budget/plan"]');
+
 export const saveButton = (page: Page): Locator =>
   main(page).getByRole('button', { name: 'Save', exact: true });
 

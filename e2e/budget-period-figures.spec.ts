@@ -289,6 +289,12 @@ test("opens an Account's Entry search from the period's first day to its last", 
   await expect(resultFor(page, memos.before)).toHaveCount(0);
   await expect(resultFor(page, memos.after)).toHaveCount(0);
 
+  await page.goto(PERIOD);
+  await expectBudgetPeriod(page, '2025-10', '2025-12');
+  await accountLink(page, 'Expenses', 'Transportation').click();
+  await expect(accountField(page)).toHaveValue('Transportation');
+  await expect(resultFor(page, memos.last)).toHaveCount(1);
+
   await page.goto(budgetPath('2028-01', '2028-02'));
   await expectBudgetPeriod(page, '2028-01', '2028-02');
   await accountLink(page, 'Expenses', 'Food').click();
