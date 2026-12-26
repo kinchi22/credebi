@@ -18,7 +18,7 @@ import {
   parseMultiLineEntryForm,
   parseTwoLineEntryForm,
   parseAssetsAndLiabilitiesQuery,
-  parseAssetsAndLiabilitiesTrendQuery,
+  parseMonthRangeQuery,
   parseIncomeStatementQuery,
   parseSearchQuery,
   correctEntryInputSchema,
@@ -913,16 +913,16 @@ describe('parseAssetsAndLiabilitiesQuery', () => {
   });
 });
 
-describe('parseAssetsAndLiabilitiesTrendQuery', () => {
+describe('parseMonthRangeQuery', () => {
   it('reads the first and last month of the range out of the query', () => {
-    expect(parseAssetsAndLiabilitiesTrendQuery({ from: '2026-06', to: '2027-01', other: 'x' })).toEqual({
+    expect(parseMonthRangeQuery({ from: '2026-06', to: '2027-01', other: 'x' })).toEqual({
       ok: true,
       value: { from: '2026-06', to: '2027-01' },
     });
   });
 
   it('leaves the order of the months to the domain', () => {
-    expect(parseAssetsAndLiabilitiesTrendQuery({ from: '2026-07', to: '2026-06' })).toEqual({
+    expect(parseMonthRangeQuery({ from: '2026-07', to: '2026-06' })).toEqual({
       ok: true,
       value: { from: '2026-07', to: '2026-06' },
     });
@@ -939,11 +939,11 @@ describe('parseAssetsAndLiabilitiesTrendQuery', () => {
     ['a From given twice', { from: ['2026-06', '2026-07'], to: '2026-08' }],
     ['a To given twice', { from: '2026-06', to: ['2026-07', '2026-08'] }],
   ])('refuses a query with %s as malformed', (_case, query) => {
-    const range = parseAssetsAndLiabilitiesTrendQuery(query);
+    const range = parseMonthRangeQuery(query);
 
     expect(isErr(range) && range.error).toEqual({
       code: 'INVALID_INPUT',
-      message: 'The trend range is malformed.',
+      message: 'The range of months is malformed.',
     });
   });
 });

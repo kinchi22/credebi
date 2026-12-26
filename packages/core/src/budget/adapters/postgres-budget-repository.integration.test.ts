@@ -77,6 +77,28 @@ describe('createPostgresBudgetRepository', () => {
     expect(await repository.readMonth(ADA, '2026-07')).toEqual(ok([]));
   });
 
+  it('reads a range with each amount and its month, the first and last month included and none outside', async () => {
+    for (const [month, amount] of [['2025-11', 1], ['2025-12', 2], ['2026-01', 3], ['2026-02', 4], ['2026-03', 5]] as const) {
+      await repository.replaceMonth(ADA, month, [budget(ADA_FOOD, amount)]);
+    }
+    await repository.replaceMonth(GRACE, '2026-01', [budget(GRACE_FOOD, 7)]);
+
+    const read = await repository.readRange(ADA, { from: '2025-12', to: '2026-02' });
+
+    expect(read.ok && [...read.value].sort((a, b) => a.month.localeCompare(b.month))).toEqual([
+      { ...budget(ADA_FOOD, 2), month: '2025-12' },
+      { ...budget(ADA_FOOD, 3), month: '2026-01' },
+      { ...budget(ADA_FOOD, 4), month: '2026-02' },
+    ]);
+  });
+
+  it('logs and reports a range it could not read', async () => {
+    const read = await dead.readRange(ADA, { from: '2026-01', to: '2026-02' });
+
+    expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged).toMatchObject([{ event: 'budgets.read_failed' }]);
+  });
+
   it.each(['0001-01', '9999-12'])('keeps %s, at an end of the calendar', async (month) => {
     await repository.replaceMonth(ADA, month, [budget(ADA_FOOD, 3)]);
 

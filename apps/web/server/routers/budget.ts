@@ -2,6 +2,7 @@ import {
   budgetPlanSchema,
   budgetQuerySchema,
   budgetReportSchema,
+  monthRangeQuerySchema,
   saveBudgetInputSchema,
   toBudgetPlan,
   toBudgetReport,
@@ -11,10 +12,10 @@ import { router, sessionProcedure } from '../trpc';
 
 export const budgetRouter = router({
   report: sessionProcedure
-    .input(budgetQuerySchema)
+    .input(monthRangeQuerySchema)
     .output(budgetReportSchema)
     .query(async ({ ctx, input }) => {
-      const result = await ctx.container.getBudgetReport(ctx.auth, input.month);
+      const result = await ctx.container.getBudgetReport(ctx.auth, input);
       if (!result.ok) {
         throw toTrpcError(result.error);
       }

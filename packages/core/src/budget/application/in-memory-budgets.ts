@@ -8,6 +8,14 @@ export function inMemoryBudgets(): BudgetRepository {
 
   return {
     readMonth: (userId, month) => Promise.resolve(ok(monthsOf(userId).get(month) ?? [])),
+    readRange: (userId, { from, to }) =>
+      Promise.resolve(
+        ok(
+          [...monthsOf(userId)]
+            .filter(([month]) => month >= from && month <= to)
+            .flatMap(([month, held]) => held.map((budget) => ({ ...budget, month }))),
+        ),
+      ),
     replaceMonth: (userId, month, budgets) => {
       stored.set(userId, new Map([...monthsOf(userId), [month, budgets]]));
       return Promise.resolve(ok(undefined));

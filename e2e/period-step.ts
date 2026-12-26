@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectRange as expectTrendRange, fromMonth, toMonth, trendRangePath } from './assets-and-liabilities-trend';
-import { budgetPath, expectBudgetMonth, monthField } from './budget';
+import { budgetFrom, budgetPath, budgetTo, expectBudgetPeriod } from './budget';
 import { shownDay } from './day-input';
 import { expectSearchRange, fromField, toField } from './entry-search';
 import { type Language } from './language';
@@ -66,10 +66,10 @@ export const BUDGET_STEPS: StepScreen = {
   view: { pathWithoutQuery: BUDGET_PATH },
   shown: ['2026-05', '2026-05'],
   next: ['2026-06', '2026-06'],
-  path: ([month]) => budgetPath(month),
-  query: ([month]) => ({ month }),
-  fields: [monthField],
-  expectRange: (page, [month]) => expectBudgetMonth(page, month),
+  path: ([from, to]) => budgetPath(from, to),
+  query: fromAndTo,
+  fields: [budgetFrom, budgetTo],
+  expectRange: (page, [from, to]) => expectBudgetPeriod(page, from, to),
 };
 
 export const DAY_STEP_SCREENS: readonly StepScreen[] = [ENTRY_SEARCH_STEPS, INCOME_STATEMENT_STEPS];

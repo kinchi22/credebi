@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { BOOKS_OPEN } from './accounts';
+import { BOOKS_OPEN, boxOf, type Box } from './accounts';
 import { shownDay } from './day-input';
 import { namedTable, reportRow } from './report-tables';
-import { BUDGET_PATH, INCOME_STATEMENT_PATH, withQuery } from './routes';
+import { BUDGET_PATH, INCOME_STATEMENT_PATH, rangePath, submitAndAwaitQuery, withQuery } from './routes';
 import { signIn } from './session';
 import { colourOf } from './colour';
 import { sidebar } from './sidebar';
@@ -25,10 +25,12 @@ export const SURFACE = 'rgb(255, 255, 255)';
 
 export const NO_FILL = 'rgba(0, 0, 0, 0)';
 
-export const budgetPath = (month: string): string => `${BUDGET_PATH}?month=${month}`;
+export const budgetPath = (from: string, to: string = from): string => rangePath(BUDGET_PATH, from, to);
 
-export const expectBudgetMonth = (page: Page, month: string): Promise<void> =>
-  expect(monthField(page)).toHaveValue(shownDay(month));
+export async function expectBudgetPeriod(page: Page, from: string, to: string = from): Promise<void> {
+  await expect(budgetFrom(page)).toHaveValue(shownDay(from));
+  await expect(budgetTo(page)).toHaveValue(shownDay(to));
+}
 
 export type BudgetTableName = 'Summary' | 'Expenses' | 'Revenue';
 
@@ -44,19 +46,49 @@ export type BudgetRow = readonly [
 
 export const main = (page: Page): Locator => page.getByRole('main');
 
-export const monthForm = (page: Page): Locator =>
-  page.getByRole('form', { name: 'Budget month', exact: true });
+export const periodForm = (page: Page): Locator =>
+  page.getByRole('form', { name: 'Budget period', exact: true });
 
-export const monthField = (page: Page): Locator =>
-  monthForm(page).getByLabel('Month', { exact: true });
+export const budgetFrom = (page: Page): Locator =>
+  periodForm(page).getByLabel('From month', { exact: true });
+
+export const budgetTo = (page: Page): Locator =>
+  periodForm(page).getByLabel('To month', { exact: true });
 
 export const showButton = (page: Page): Locator =>
-  monthForm(page).getByRole('button', { name: 'Show', exact: true });
+  periodForm(page).getByRole('button', { name: 'Show', exact: true });
+
+export async function showBudgetPeriod(page: Page, from: string, to: string = from): Promise<void> {
+  await budgetFrom(page).fill(from);
+  await budgetTo(page).fill(to);
+  await submitAndAwaitQuery(page, periodForm(page), showButton(page));
+}
 
 export const budgetTable = (page: Page, name: BudgetTableName): Locator => namedTable(page, name);
 
 export const budgetRow = (page: Page, table: BudgetTableName, name: string): Locator =>
   reportRow(budgetTable(page, table), name);
+
+export const budgetBar = (row: Locator): Locator => row.getByTestId('budget-bar').filter({ visible: true });
+
+export const barPart = (row: Locator, name: 'track' | 'actual' | 'over' | 'mark'): Locator =>
+  row.getByTestId(`budget-bar-${name}`).filter({ visible: true });
+
+export const rightEdge = (box: Box): number => box.x + box.width;
+
+export async function actualEnd(row: Locator): Promise<number> {
+  await expect(barPart(row, 'actual').or(barPart(row, 'over')).first()).toBeVisible();
+  const boxes = await Promise.all(
+    (await barPart(row, 'actual').or(barPart(row, 'over')).all()).map((each) => boxOf(each, 'the actual bar')),
+  );
+  return Math.max(...boxes.map(rightEdge));
+}
+
+export async function barLengths(row: Locator): Promise<{ readonly budget: number; readonly actual: number }> {
+  const origin = (await boxOf(budgetBar(row), 'the bar')).x;
+  const track = await boxOf(barPart(row, 'track'), 'the track');
+  return { budget: rightEdge(track) - origin, actual: (await actualEnd(row)) - origin };
+}
 
 export async function figureCell(table: Locator, row: string, column: BudgetColumn): Promise<Locator> {
   const headers = table.getByRole('columnheader');
@@ -145,6 +177,8 @@ export const planButton = (page: Page): Locator =>
     .getByRole('button', { name: 'Plan budget', exact: true })
     .or(main(page).getByRole('link', { name: 'Plan budget', exact: true }));
 
+export const planLinks = (page: Page): Locator => main(page).locator('a[href^="/budget/plan"]');
+
 export const saveButton = (page: Page): Locator =>
   main(page).getByRole('button', { name: 'Save', exact: true });
 
@@ -165,7 +199,7 @@ export const amountField = (page: Page, account: string): Locator =>
 export type Amounts = Readonly<Record<string, string>>;
 
 export async function expectView(page: Page, month: string): Promise<void> {
-  await expect(page).toHaveURL(withQuery(BUDGET_PATH, { month }));
+  await expect(page).toHaveURL(withQuery(BUDGET_PATH, { from: month, to: month }));
   await expect(planButton(page)).toBeVisible();
   await expect(saveButton(page)).toHaveCount(0);
 }

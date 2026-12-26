@@ -233,7 +233,7 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
   );
   const [failure, setFailure] = useState<'invalidAmount' | (typeof NOT_SAVED)[keyof typeof NOT_SAVED]>();
   const [pending, startTransition] = useTransition();
-  const viewPath = pathWithQuery(BUDGET_PATH, { month });
+  const viewPath = pathWithQuery(BUDGET_PATH, { from: month, to: month });
   const totals = plannedTotals(plan, typed);
   const tooLarge = totals.revenue === undefined || totals.expense === undefined;
   const refusal = tooLarge ? 'tooLarge' : failure;

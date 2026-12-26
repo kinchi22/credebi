@@ -1,7 +1,4 @@
-import {
-  ASSETS_AND_LIABILITIES_TREND_FIELDS,
-  type SearchQuery,
-} from '@repo/contracts';
+import { MONTH_RANGE_FIELDS, type SearchQuery } from '@repo/contracts';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
@@ -12,7 +9,7 @@ import { AssetsAndLiabilitiesTrendSkeleton } from '../../../../../components/ass
 import { AssetsAndLiabilitiesTrendSection } from '../../../../../components/assets-and-liabilities-trend-section';
 import { LoadingSection } from '../../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
-import { rangeOfQuery } from '../../../../../server/assets-and-liabilities-trend';
+import { rangeOfQuery } from '../../../../../server/month-range';
 import { createContext } from '../../../../../server/context';
 import {
   ASSETS_AND_LIABILITIES_TREND_PATH,
@@ -45,8 +42,8 @@ export default async function AssetsAndLiabilitiesTrendPage({
     redirect(signInPath(path));
   }
   if (
-    query[ASSETS_AND_LIABILITIES_TREND_FIELDS.from] === undefined &&
-    query[ASSETS_AND_LIABILITIES_TREND_FIELDS.to] === undefined
+    query[MONTH_RANGE_FIELDS.from] === undefined &&
+    query[MONTH_RANGE_FIELDS.to] === undefined
   ) {
     return (
       <>

@@ -1,7 +1,7 @@
 import {
   assetsAndLiabilitiesQuerySchema,
   assetsAndLiabilitiesSchema,
-  assetsAndLiabilitiesTrendQuerySchema,
+  monthRangeQuerySchema,
   assetsAndLiabilitiesTrendSchema,
   deleteEntriesInputSchema,
   deleteEntryInputSchema,
@@ -115,7 +115,7 @@ export const entriesRouter = router({
     }),
 
   assetsAndLiabilitiesTrend: sessionProcedure
-    .input(assetsAndLiabilitiesTrendQuerySchema)
+    .input(monthRangeQuerySchema)
     .output(assetsAndLiabilitiesTrendSchema)
     .query(async ({ ctx, input }) => {
       const result = await ctx.container.getAssetsAndLiabilitiesTrend(ctx.auth, input);

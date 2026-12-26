@@ -1,7 +1,7 @@
 import { type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
-import { answerBudget } from '../server/budget';
+import { answerMonthRange } from '../server/month-range';
 import { shownOrThrow } from '../server/report-outcome';
 import { BUDGET_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
@@ -20,7 +20,7 @@ export async function BudgetSection({ query, keep }: BudgetSectionProps): Promis
   const path = pathWithQuery(BUDGET_PATH, query);
   const read = await readSection(BUDGET_PATH, async () => {
     const answer = await withSectionFault('budget.report', () =>
-      answerBudget((asked) => readOfRequest(path, (caller) => caller.budget.report(asked)), query),
+      answerMonthRange((asked) => readOfRequest(path, (caller) => caller.budget.report(asked)), query),
     );
     return shownOrThrow(answer, 'The budget could not be loaded.');
   });

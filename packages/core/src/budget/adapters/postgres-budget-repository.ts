@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, between, eq, inArray, sql } from 'drizzle-orm';
 import {
   accountIdSchema,
   domainError,
@@ -14,7 +14,7 @@ import { createDatabase, schema } from '@repo/db';
 import { databaseFailure } from '../../auth/adapters/database-failure';
 import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { type Logger } from '../../logging/ports/logger';
-import { mergedBudgets, type Budget } from '../domain/budget';
+import { mergedBudgets, type Budget, type MonthBudget } from '../domain/budget';
 import { type BudgetRepository } from '../ports/budget-repository';
 
 export type PostgresBudgetRepository = BudgetRepository & {
@@ -39,11 +39,20 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
       .where(inMonth(userId, month))
       .orderBy(table.accountId);
 
-  const budgetsOf = (rows: Awaited<ReturnType<typeof rowsIn>>): readonly Budget[] =>
-    rows.map(({ account, amount }) => ({
-      account: accountIdSchema.parse(account),
-      amount: moneySchema.parse(amount),
-    }));
+  const budgetOf = ({ account, amount }: Awaited<ReturnType<typeof rowsIn>>[number]): Budget => ({
+    account: accountIdSchema.parse(account),
+    amount: moneySchema.parse(amount),
+  });
+
+  const reading = async <Rows>(query: () => Promise<Rows>): Promise<Result<Rows, DomainError>> => {
+    try {
+      return ok(await query());
+    } catch (error) {
+      return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
+    }
+  };
+
+  const budgetsOf = (rows: Awaited<ReturnType<typeof rowsIn>>): readonly Budget[] => rows.map(budgetOf);
 
   const lockMonth = async (transaction: PostgresExecutor, userId: UserId, month: string): Promise<void> => {
     await transaction.execute(
@@ -71,13 +80,20 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
 
   return {
     readMonth: async (userId, month): Promise<Result<readonly Budget[], DomainError>> => {
-      let rows: Awaited<ReturnType<typeof rowsIn>>;
-      try {
-        rows = await rowsIn(database, userId, month);
-      } catch (error) {
-        return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
-      }
-      return ok(budgetsOf(rows));
+      const rows = await reading(() => rowsIn(database, userId, month));
+      return rows.ok ? ok(budgetsOf(rows.value)) : rows;
+    },
+
+    readRange: async (userId, { from, to }): Promise<Result<readonly MonthBudget[], DomainError>> => {
+      const rows = await reading(() =>
+        database
+          .select({ month: table.month, account: table.accountId, amount: table.amount })
+          .from(table)
+          .where(and(eq(table.userId, userId), between(table.month, firstDay(from), firstDay(to)))),
+      );
+      return rows.ok
+        ? ok(rows.value.map(({ month, ...row }) => ({ ...budgetOf(row), month: month.slice(0, 7) })))
+        : rows;
     },
 
     replaceMonth: async (userId, month, budgets): Promise<Result<void, DomainError>> => {
