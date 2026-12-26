@@ -1534,7 +1534,7 @@ Each Side's block is headed once by the Side, in
 `label` and the Side's colour, and its lines name no Side. Two columns at all
 widths, about 6:4, the Account's the wider: the left holds the Account name,
 semibold, led by its Tile and followed by the line's Balance direction as an
-Entry line's; the right holds the amount field and, beside it, the Remove button.
+Entry line's and then the Remove button; the right holds the amount field alone.
 In either Entry form mode a chosen Account is named by its Side and the
 message an Entry line is named by, as `Debit Mortgage, Liabilities, Decrease`,
 so the direction changes with the Side.
@@ -1583,8 +1583,7 @@ field or choosing any Title clears it, so two marks never show together.
 
 At every width each Side ends with its own total,
 `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
-in `figure` on the line grid, right-aligned with the lines' amounts and
-leaving the Remove button's column empty. The totals, the Difference and
+in `figure` on the line grid, right-aligned with the lines' amounts. The totals, the Difference and
 `Fill difference` count a valid Amount expression at its calculated amount
 while it is typed, and leave an incomplete or invalid one out. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and
@@ -1603,9 +1602,14 @@ than an amount can hold, the `danger` message takes the Difference's place,
 
 ### Remove button
 
-A bare × icon in `text-muted`, `text` under the pointer,
-with no fill and no border, named `Remove`, on each Multi-line line: 32px
-wide below `wide` and 24px from `wide` up, as tall as the amount field, 36px.
+The trash icon of the Accounts section's row actions, drawn as those icon
+buttons: in `text-muted`, `text` under the pointer, with no fill and no border,
+32px square below `wide` and 28px from `wide` up. It is named `Remove`, on each
+Multi-line line, right after the Account name and its Balance direction, not
+aligned to a column, and does not make the row taller than its text. A long name
+wraps and leaves it whole. It removes the line at once, with no confirmation. It
+is out of the Tab order, except on a line whose Account is not active on the
+Entry's day.
 
 ### Help tip
 
