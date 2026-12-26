@@ -2,6 +2,7 @@ import {
   domainError,
   err,
   ok,
+  type AccountGroupId,
   type AccountId,
   type EntryId,
   type Money,
@@ -13,6 +14,7 @@ import { accountNames, type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT } from '../../auth/domain/auth-context';
 import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { makeEntry } from '../../entries/domain/entry';
+import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { createGetBudgetPlan } from './get-budget-plan';
 import { createGetBudgetReport } from './get-budget-report';
 import { inMemoryBudgets } from './in-memory-budgets';
@@ -34,6 +36,37 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
 
 const CASH = account(1, 'asset', 'Cash');
 const FOOD = account(3, 'expense', 'Food');
+
+const SALARY = account(4, 'revenue', 'Salary');
+const LIVING = '01920000-0000-7000-8000-00000000d001' as AccountGroupId;
+
+async function postOn(
+  entries: EntryRepository,
+  entryDate: string,
+  debit: Account,
+  credit: Account,
+  amount: number,
+) {
+  const made = makeEntry(
+    {
+      entryDate,
+      title: '',
+      memo: '',
+      lines: [
+        { account: debit.id, side: 'debit', amount: amount as Money },
+        { account: credit.id, side: 'credit', amount: amount as Money },
+      ],
+    },
+    {
+      id: `01920000-0000-7000-8000-${entryDate.replaceAll('-', '').padStart(12, '0')}` as EntryId,
+      createdAt: new Date('2026-10-01T00:00:00.000Z'),
+      enteredAt: new Date('2026-10-01T00:00:00.000Z'),
+    },
+    accountNames([debit, credit]),
+  );
+  if (!made.ok) throw new Error('setup');
+  await entries.save(ADA, made.value);
+}
 
 async function books() {
   const held = inMemoryAccounts();
@@ -138,6 +171,44 @@ describe('the Budget use cases', () => {
     });
   });
 
+  it('sums a range for revenue and an Account group, with actuals from its first day to its last', async () => {
+    const { dependencies, report, save } = await books();
+    await dependencies.accounts.addGroup(ADA, {
+      id: LIVING,
+      accountType: 'expense',
+      name: 'Living',
+      description: null,
+      position: 0,
+      collapsed: false,
+    });
+    await dependencies.accounts.updateAccount(ADA, { ...FOOD, groupId: LIVING });
+    await dependencies.accounts.addAccount(ADA, SALARY);
+    for (const [month, amount] of [['2026-07', 100], ['2026-08', 20]] as const) {
+      await save(ada, {
+        month,
+        amounts: [...foodBudget(amount), { account: SALARY.id, amount: (amount * 10) as Money }],
+      });
+    }
+    await postOn(dependencies.entries, '2026-07-01', FOOD, CASH, 1);
+    await postOn(dependencies.entries, '2026-08-31', FOOD, CASH, 2);
+    await postOn(dependencies.entries, '2026-09-01', FOOD, CASH, 4000);
+    await postOn(dependencies.entries, '2026-07-01', CASH, SALARY, 300);
+    await postOn(dependencies.entries, '2026-08-31', CASH, SALARY, 50);
+
+    expect(await report(ada, { from: '2026-07', to: '2026-08' })).toMatchObject({
+      ok: true,
+      value: {
+        revenue: { budget: 1200, actual: 350, rows: [{ name: 'Salary', budget: 1200, actual: 350 }] },
+        expense: {
+          budget: 120,
+          actual: 3,
+          rows: [{ kind: 'group', budget: 120, actual: 3, accounts: [{ name: 'Food', budget: 120, actual: 3 }] }],
+        },
+        netIncome: { budget: 1080, actual: 347 },
+      },
+    });
+  });
+
   it('plans a month with the budget and actual of the month before', async () => {
     const { plan, save } = await books();
     await save(ada, { month: '2026-06', amounts: foodBudget(100) });
@@ -238,11 +309,9 @@ describe('the Budget use cases', () => {
   });
 
   it('says what it could not take for a month', async () => {
-    const { report } = await books();
+    const { plan } = await books();
 
-    expect(await report(ada, oneMonth('June'))).toEqual(
-      err(domainError('INVALID_INPUT', '"June" is not a calendar month.')),
-    );
+    expect(await plan(ada, 'June')).toEqual(err(domainError('INVALID_INPUT', '"June" is not a month.')));
   });
 
   it('drops the stored amount of an Account whose Active period no longer reaches the month', async () => {

@@ -151,8 +151,8 @@ describe('compareBudgets', () => {
 
 describe('compareBudgets over several months', () => {
   const OCTOBER_TO_DECEMBER = { from: '2025-10-01', to: '2025-12-31' };
-  const ended = { ...account(1, 'expense', 'Food'), activeFrom: '2025-11-30', activeUntil: '2025-11-30' };
-  const spanning = { ...ended, activeFrom: '2025-01-01', activeUntil: '2025-11-15' };
+  const singleDay = { ...account(1, 'expense', 'Food'), activeFrom: '2025-11-30', activeUntil: '2025-11-30' };
+  const ended = { ...singleDay, activeFrom: '2025-01-01', activeUntil: '2025-11-15' };
 
   const comparedFor = (held: Account) => {
     const chart = { accounts: [held], groups: [] };
@@ -162,15 +162,15 @@ describe('compareBudgets over several months', () => {
   };
 
   it.each([
-    ['ended on 15 November', spanning, 200],
-    ['active on one day of November alone', ended, 100],
+    ['ended on 15 November', ended, 200],
+    ['active on one day of November alone', singleDay, 100],
   ])('sums only the months the Active period overlaps of an Account %s', (_, held, expected) => {
     expect(comparedFor(held).expense).toMatchObject({ budget: expected, rows: [{ budget: expected }] });
   });
 
   it('leaves out an amount naming an Account the chart does not hold', () => {
     const statement = valueOf(incomeStatement({ accounts: [], groups: [] }, OCTOBER_TO_DECEMBER, []));
-    const orphaned = [{ ...budget(spanning, 100), month: '2025-10' }];
+    const orphaned = [{ ...budget(ended, 100), month: '2025-10' }];
 
     expect(valueOf(compareBudgets({ accounts: [], groups: [] }, statement, orphaned)).expense).toEqual({
       budget: 0,

@@ -138,13 +138,13 @@ function budgetsSummed(
 
 function comparedSection(
   section: StatementSection,
-  inForce: ReadonlyMap<AccountId, Money>,
+  budgeted: ReadonlyMap<AccountId, Money>,
 ): Result<BudgetSection, DomainError> {
   const compared = ({ account, name, total }: { account: AccountId; name: string; total: Money }): BudgetAccountRow => ({
     kind: 'account',
     account,
     name,
-    budget: inForce.get(account) ?? MONEY_ZERO,
+    budget: budgeted.get(account) ?? MONEY_ZERO,
     actual: total,
   });
   const rows: (BudgetAccountRow | BudgetGroupRow)[] = [];
