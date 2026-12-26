@@ -9,7 +9,7 @@ import { type BudgetAnswer } from '../server/budget';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath, BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
 import { drawsBar, scaleOf } from './budget-bar';
-import { BUDGET_GRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
+import { SUBGRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
 import { PRIMARY_BUTTON } from './control-classes';
 import { type KeepCollapsed } from './statement-group';
@@ -51,7 +51,7 @@ function SummaryTable({ report }: { readonly report: BudgetReportOutput }): Reac
       <table className={TABLE}>
         <caption className={`${CAPTION} ${PANEL_TITLE}`}>{t('summary')}</caption>
         <BudgetHead name={t('summary')} />
-        <tbody className={BUDGET_GRID}>
+        <tbody className={SUBGRID}>
           {rows.map(({ kind, label, figures }) => (
             <tr key={label} className={BUDGET_ROW}>
               <th scope="row" className={`${BUDGET_NAME} py-2 font-semibold`}>
@@ -87,7 +87,7 @@ function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps)
           <Band accountType={accountType} id={id} className="px-3 py-2" />
         </caption>
         <BudgetHead name={t('account')} />
-        <tbody className={BUDGET_GRID}>
+        <tbody className={SUBGRID}>
           {section.rows.map((row) =>
             row.kind === 'account' ? (
               <BudgetAccountRow

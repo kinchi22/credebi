@@ -1,6 +1,5 @@
 import {
   type AccountId,
-  type AccountType,
   type Money,
   type StatementSectionOutput,
 } from '@repo/contracts';
@@ -9,13 +8,19 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
+import { SUBGRID } from './budget-row-classes';
+import { figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
+import { type ReportAccountType } from './report-bar-classes';
 import { type StatementColumn, totalsUnder } from './statement-columns';
 import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { type KeepCollapsed, StatementGroup } from './statement-group';
 import { Band } from './type-band';
 
-const TABLE = `w-full border-collapse ${typeClasses['body-sm']}`;
-const CAPTION = `mb-2 text-left ${PANEL_TITLE}`;
+const TABLE = `grid w-full [--name-column:min(166px,40%)] ${typeClasses['body-sm']}`;
+const SECTION_COLUMNS =
+  'grid-cols-[minmax(0,1fr)_auto_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto_auto]';
+const TOTALS_COLUMNS = 'grid-cols-[minmax(0,1fr)_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto]';
+const CAPTION = `col-span-full mb-2 text-left ${PANEL_TITLE}`;
 export const STATEMENT_COLUMNS = 'flex flex-col gap-4 split:grid split:grid-cols-2 split:grid-rows-[auto_1fr] split:items-start';
 
 type Placement = { readonly left: string; readonly right: string; readonly totals: string };
@@ -34,7 +39,7 @@ export const PLACEMENT: Readonly<Record<StatementColumn, Placement>> = {
 };
 
 export type StatementSectionTable = {
-  readonly accountType: AccountType;
+  readonly accountType: ReportAccountType;
   readonly totalLabel: string;
   readonly shareLabel: string;
   readonly section: StatementSectionOutput;
@@ -46,10 +51,11 @@ type SectionTableProps = StatementSectionTable & { readonly placement: string; r
 function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep }: SectionTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
+  const bars = { kind: accountType, scale: scaleOfSection(section), figureWidths: figureWidthsOf(section) };
   return (
-    <div className={`${PANEL} ${placement}`}>
-      <table className={TABLE}>
-        <caption className="mb-2">
+    <div className={`${PANEL} @container ${placement}`}>
+      <table className={`${TABLE} ${SECTION_COLUMNS}`}>
+        <caption className="col-span-full mb-2">
           <Band accountType={accountType} id={id} className="px-3 py-2" />
         </caption>
         <thead>
@@ -57,6 +63,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
             <th scope="col" className="sr-only">
               {t('account')}
             </th>
+            <th aria-hidden="true" />
             <th scope="col" className="sr-only">
               {t('amount')}
             </th>
@@ -65,7 +72,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className={SUBGRID}>
           {section.rows.map((row) =>
             row.kind === 'account' ? (
               <AmountRow
@@ -74,6 +81,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
                 amount={row.total}
                 shareOf={section.total}
                 href={hrefOf?.(row.account)}
+                bars={bars}
               />
             ) : (
               <StatementGroup
@@ -84,6 +92,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
                 typeTotal={section.total}
                 collapsed={row.collapsed}
                 keep={keep}
+                bars={bars}
                 accounts={row.accounts.map(({ account, name, total }) => ({
                   account,
                   name,
@@ -94,8 +103,8 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
             ),
           )}
         </tbody>
-        <tfoot>
-          <AmountRow label={totalLabel} amount={section.total} variant="total" />
+        <tfoot className={SUBGRID}>
+          <AmountRow label={totalLabel} amount={section.total} variant="total" bars={{ ...bars, kind: 'none' }} />
         </tfoot>
       </table>
     </div>
@@ -104,7 +113,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
 
 export type StatementTotalsTable = {
   readonly caption: string;
-  readonly rows: readonly { readonly label: string; readonly amount: Money }[];
+  readonly rows: readonly { readonly label: string; readonly amount: Money; readonly kind: ReportAccountType }[];
   readonly result: { readonly label: string; readonly amount: Money };
 };
 
@@ -117,19 +126,25 @@ export type StatementTablesProps = {
 
 export function StatementTables({ left, right, totals, keep }: StatementTablesProps): ReactNode {
   const placement = PLACEMENT[totalsUnder(left.section, right.section)];
+  const scale = scaleOfAmounts([...totals.rows, totals.result].map(({ amount }) => amount));
 
   return (
     <div className={STATEMENT_COLUMNS}>
       <SectionTable {...left} placement={placement.left} keep={keep} />
       <SectionTable {...right} placement={placement.right} keep={keep} />
-      <div className={`${PANEL} ${placement.totals}`}>
-        <table className={TABLE}>
+      <div className={`${PANEL} @container ${placement.totals}`}>
+        <table className={`${TABLE} ${TOTALS_COLUMNS}`}>
           <caption className={CAPTION}>{totals.caption}</caption>
-          <tbody>
-            {totals.rows.map(({ label, amount }) => (
-              <AmountRow key={label} label={label} amount={amount} />
+          <tbody className={SUBGRID}>
+            {totals.rows.map(({ label, amount, kind }) => (
+              <AmountRow key={label} label={label} amount={amount} bars={{ kind, scale }} />
             ))}
-            <AmountRow label={totals.result.label} amount={totals.result.amount} variant="total" />
+            <AmountRow
+              label={totals.result.label}
+              amount={totals.result.amount}
+              variant="total"
+              bars={{ kind: 'net', scale }}
+            />
           </tbody>
         </table>
       </div>

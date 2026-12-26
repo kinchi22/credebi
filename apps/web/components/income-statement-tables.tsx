@@ -25,8 +25,8 @@ export function IncomeStatementTables({ statement, period, keep }: IncomeStateme
       totals={{
         caption: t('totals'),
         rows: [
-          { label: t('totalRevenue'), amount: statement.revenue.total },
-          { label: t('totalExpense'), amount: statement.expense.total },
+          { label: t('totalRevenue'), amount: statement.revenue.total, kind: 'revenue' },
+          { label: t('totalExpense'), amount: statement.expense.total, kind: 'expense' },
         ],
         result: { label: t('netIncome'), amount: statement.netIncome },
       }}

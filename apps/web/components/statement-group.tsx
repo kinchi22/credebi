@@ -3,7 +3,7 @@
 import { type AccountGroupId, type AccountId, type Money } from '@repo/contracts';
 import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
-import { AmountRow } from './amount-row';
+import { AmountRow, type RowBars } from './amount-row';
 
 const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-semibold';
 const CHEVRON = 'inline-flex shrink-0 text-text-muted';
@@ -25,6 +25,7 @@ export type StatementGroupProps = {
   readonly accounts: readonly StatementGroupAccount[];
   readonly collapsed: boolean;
   readonly keep: KeepCollapsed;
+  readonly bars: RowBars;
 };
 
 export type GroupExpansion = { readonly expanded: boolean; readonly toggle: () => void };
@@ -57,7 +58,7 @@ export function GroupToggle({ name, expanded, controls, onToggle }: GroupToggleP
   );
 }
 
-export function StatementGroup({ group, name, total, typeTotal, accounts, collapsed, keep }: StatementGroupProps): ReactNode {
+export function StatementGroup({ group, name, total, typeTotal, accounts, collapsed, keep, bars }: StatementGroupProps): ReactNode {
   const id = useId();
   const { expanded, toggle } = useGroupExpansion(group, collapsed, keep);
   const rows = accounts.map((account) => ({ ...account, id: `${id}${account.account}` }));
@@ -76,6 +77,7 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
         amount={total}
         shareOf={typeTotal}
         variant="group"
+        bars={bars}
       />
       {rows.map((row) => (
         <AmountRow
@@ -87,6 +89,7 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
           shareOf={typeTotal}
           variant="grouped"
           href={row.href}
+          bars={bars}
         />
       ))}
     </>
