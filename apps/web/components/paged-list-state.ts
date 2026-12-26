@@ -69,10 +69,12 @@ export function openPagedList<Item>(served: ServedPage<Item>): PagedListState<It
   };
 }
 
+function reopened<Item>(state: PagedListState<Item>, served: ServedPage<Item>): PagedListState<Item> {
+  return { ...openPagedList(served), mounted: state.mounted };
+}
+
 export function pagedListAsServed<Item>(state: PagedListState<Item>, served: ServedPage<Item>): PagedListState<Item> {
-  return state.missedWhileEmpty && served.missedRefreshes === 0
-    ? { ...openPagedList(served), mounted: state.mounted }
-    : state;
+  return state.missedWhileEmpty && served.missedRefreshes === 0 ? reopened(state, served) : state;
 }
 
 const isBusy = (phase: Phase): boolean => phase === 'loading' || phase === 'rereading';
@@ -112,7 +114,7 @@ function afterRerun<Item>(state: PagedListState<Item>, served: ServedPage<Item>)
     return state.served === state.mounted ? { state } : reload(state);
   }
   if (state.shown.length === 0 && served.missedRefreshes === 0) {
-    return { state: { ...openPagedList(served), mounted: state.mounted } };
+    return { state: reopened(state, served) };
   }
   const missedNow = state.shown.length === 0 && served.missedRefreshes > state.served.missedRefreshes;
   return reload({ ...state, served, missedWhileEmpty: state.missedWhileEmpty || missedNow });
