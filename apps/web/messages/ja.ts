@@ -474,8 +474,7 @@ export const ja = {
     title: '予算',
   },
   budget: {
-    form: '予算の月',
-    month: '月',
+    form: '予算の期間',
     show: '表示',
     showPending: '読み込み中...',
     summary: '概要',
@@ -499,6 +498,7 @@ export const ja = {
     saving: '保存中...',
     tooLarge: '収益合計または費用合計が、扱える金額の上限を超えています。保存するには金額を減らしてください。',
     refused: '予算を表示できませんでした。月を確認してください。月は1つだけ指定できます。',
+    periodRefused: '予算を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
   },
   incomeStatementPage: {
     title: '損益計算書',

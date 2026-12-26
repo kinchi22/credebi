@@ -1,8 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { TYPE_COLOUR } from './account-type-cues';
-import { addAccount, BOOKS_OPEN, boxOf, centre, right, type Box } from './accounts';
+import { addAccount, BOOKS_OPEN, boxOf, centre, type Box } from './accounts';
 import { ACCENT_TEXT } from './assets-and-liabilities-trend';
 import {
+  barLengths,
+  actualEnd,
+  barPart,
+  budgetBar,
   budgetPath,
   budgetRow,
   budgetTable,
@@ -14,6 +18,7 @@ import {
   NO_PERCENTAGE,
   planBudget,
   REVENUE_BAR,
+  rightEdge,
   shownFigure,
   signInForBudget,
   type BudgetTableName,
@@ -25,35 +30,14 @@ import { PHONE, TABLET_PORTRAIT, WIDE } from './viewport';
 
 const TOLERANCE = 2;
 
-type Part = 'track' | 'actual' | 'over' | 'mark';
-
-const bar = (row: Locator): Locator => row.getByTestId('budget-bar').filter({ visible: true });
-
-const part = (row: Locator, name: Part): Locator =>
-  row.getByTestId(`budget-bar-${name}`).filter({ visible: true });
-
 const middle = (box: Box): number => centre(box).x;
 
 const figureIn = (row: Locator, figure: string): Locator =>
   row.getByText(figure, { exact: true }).filter({ visible: true });
 
 async function expectMarkClearOf(row: Locator, name: string, text: Box): Promise<void> {
-  const mark = middle(await boxOf(part(row, 'mark'), `the mark of ${name}`));
-  expect(mark > text.x + TOLERANCE && mark < right(text) - TOLERANCE, `the mark crosses the figure of ${name}`).toBe(false);
-}
-
-async function actualEnd(row: Locator): Promise<number> {
-  await expect(part(row, 'actual').or(part(row, 'over')).first()).toBeVisible();
-  const boxes = await Promise.all(
-    (await part(row, 'actual').or(part(row, 'over')).all()).map((each) => boxOf(each, 'the actual bar')),
-  );
-  return Math.max(...boxes.map(right));
-}
-
-async function lengths(row: Locator): Promise<{ readonly budget: number; readonly actual: number }> {
-  const origin = (await boxOf(bar(row), 'the bar')).x;
-  const track = await boxOf(part(row, 'track'), 'the track');
-  return { budget: right(track) - origin, actual: (await actualEnd(row)) - origin };
+  const mark = middle(await boxOf(barPart(row, 'mark'), `the mark of ${name}`));
+  expect(mark > text.x + TOLERANCE && mark < rightEdge(text) - TOLERANCE, `the mark crosses the figure of ${name}`).toBe(false);
 }
 
 const brightness = (colour: string): number =>
@@ -86,7 +70,7 @@ async function expectProportional(page: Page, table: BudgetTableName, rows: read
   const shown = await Promise.all(
     rows.map(async ([name, budget, actual]) => {
       const row = budgetRow(page, table, name);
-      return { name, budget, actual, length: await lengths(row), origin: (await boxOf(bar(row), 'the bar')).x };
+      return { name, budget, actual, length: await barLengths(row), origin: (await boxOf(budgetBar(row), 'the bar')).x };
     }),
   );
   const largest = shown.reduce((found, each) => (each.budget > found.budget ? each : found));
@@ -97,7 +81,7 @@ async function expectProportional(page: Page, table: BudgetTableName, rows: read
     expect(Math.abs(each.length.budget - each.budget * scale), `budget of ${each.name}`).toBeLessThanOrEqual(TOLERANCE);
     expect(Math.abs(each.length.actual - each.actual * scale), `actual of ${each.name}`).toBeLessThanOrEqual(TOLERANCE);
   }
-  const { width } = await boxOf(bar(budgetRow(page, table, largest.name)), 'the bar');
+  const { width } = await boxOf(budgetBar(budgetRow(page, table, largest.name)), 'the bar');
   return Math.max(...shown.flatMap((each) => [each.length.budget, each.length.actual])) / width;
 }
 
@@ -124,15 +108,15 @@ test.describe('on a wide screen', () => {
 
     for (const [name] of EXPENSES) {
       const row = budgetRow(page, 'Expenses', name);
-      const track = await boxOf(part(row, 'track'), 'the track');
-      const mark = await boxOf(part(row, 'mark'), 'the mark');
-      expect(Math.abs(middle(mark) - right(track)), `the mark of ${name}`).toBeLessThanOrEqual(TOLERANCE);
+      const track = await boxOf(barPart(row, 'track'), 'the track');
+      const mark = await boxOf(barPart(row, 'mark'), 'the mark');
+      expect(Math.abs(middle(mark) - rightEdge(track)), `the mark of ${name}`).toBeLessThanOrEqual(TOLERANCE);
     }
     const over = budgetRow(page, 'Expenses', 'Other living expenses');
-    const track = await boxOf(part(over, 'track'), 'the track');
-    expect(Math.abs((await boxOf(part(over, 'over'), 'the part past')).x - right(track))).toBeLessThanOrEqual(TOLERANCE);
-    await expect(part(budgetRow(page, 'Expenses', 'Food'), 'over')).toHaveCount(0);
-    await expect(part(budgetRow(page, 'Expenses', 'Transportation'), 'over')).toHaveCount(0);
+    const track = await boxOf(barPart(over, 'track'), 'the track');
+    expect(Math.abs((await boxOf(barPart(over, 'over'), 'the part past')).x - rightEdge(track))).toBeLessThanOrEqual(TOLERANCE);
+    await expect(barPart(budgetRow(page, 'Expenses', 'Food'), 'over')).toHaveCount(0);
+    await expect(barPart(budgetRow(page, 'Expenses', 'Transportation'), 'over')).toHaveCount(0);
   });
 
   test("writes the actual inside a long bar's end or beside a short one, the mark never crossing it", async ({ page }) => {
@@ -148,14 +132,14 @@ test.describe('on a wide screen', () => {
 
     const long = budgetRow(page, 'Expenses', 'Rent');
     const longText = await boxOf(figureIn(long, '990,000').first(), 'the long actual');
-    expect(right(longText)).toBeLessThanOrEqual((await actualEnd(long)) + TOLERANCE);
-    expect((await actualEnd(long)) - right(longText)).toBeLessThanOrEqual(12);
+    expect(rightEdge(longText)).toBeLessThanOrEqual((await actualEnd(long)) + TOLERANCE);
+    expect((await actualEnd(long)) - rightEdge(longText)).toBeLessThanOrEqual(12);
     const short = budgetRow(page, 'Expenses', 'Food');
     const shortText = await boxOf(figureIn(short, '12,345').first(), 'the short actual');
     expect(shortText.x).toBeGreaterThanOrEqual((await actualEnd(short)) - TOLERANCE);
     expect(shortText.x - (await actualEnd(short))).toBeLessThanOrEqual(12);
 
-    const scale = (await lengths(long)).budget / 1_000_000;
+    const scale = (await barLengths(long)).budget / 1_000_000;
     const halfOf = async (name: string, figure: string): Promise<number> =>
       (await boxOf(figureIn(budgetRow(page, 'Expenses', name), figure).first(), `the actual of ${name}`)).width / 2;
     const pastBy = Math.round((await halfOf('Transportation', '300,000')) / scale);
@@ -194,11 +178,11 @@ test.describe('on a wide screen', () => {
       ['Summary', 'Net income', ACCENT_TEXT],
     ] as const) {
       const row = budgetRow(page, table, name);
-      await expect.poll(() => backgroundOf(part(row, 'actual'))).toBe(colour);
-      const over = await backgroundOf(part(row, 'over'));
+      await expect.poll(() => backgroundOf(barPart(row, 'actual'))).toBe(colour);
+      const over = await backgroundOf(barPart(row, 'over'));
       expect(brightness(over), `the part past the Budget of ${name}`).toBeLessThan(brightness(colour));
     }
-    await expect(part(budgetRow(page, 'Expenses', 'Transportation'), 'over')).toHaveCount(0);
+    await expect(barPart(budgetRow(page, 'Expenses', 'Transportation'), 'over')).toHaveCount(0);
     await expectNotPast(page, [['Expenses', 'Transportation', '5,000', '50%', TYPE_COLOUR.Expenses]]);
   });
 
@@ -221,7 +205,7 @@ test.describe('on a wide screen', () => {
     ] as const;
     for (const [table, name, , percentage] of rows) {
       await expectFigure(budgetTable(page, table), name, 'Percentage', percentage);
-      await expect(part(budgetRow(page, table, name), 'over')).toHaveCount(0);
+      await expect(barPart(budgetRow(page, table, name), 'over')).toHaveCount(0);
     }
     await expectNotPast(page, rows);
   });
@@ -233,7 +217,7 @@ test.describe('on a wide screen', () => {
 
     const row = budgetRow(page, 'Expenses', 'Food');
     await expectFigures(budgetTable(page, 'Expenses'), [['Food', '0', '700', '700', NO_PERCENTAGE]]);
-    const past = await backgroundOf(part(row, 'over'));
+    const past = await backgroundOf(barPart(row, 'over'));
     expect(brightness(past)).toBeLessThan(brightness(TYPE_COLOUR.Expenses));
   });
 
@@ -252,9 +236,9 @@ test.describe('on a wide screen', () => {
 
     await planBudget(page, JUNE, { Food: '3000', Salary: '3000' });
     await expectFigures(budgetTable(page, 'Summary'), [['Net income', '0', '-11,000', '11,000', NO_PERCENTAGE]]);
-    await expect(part(budgetRow(page, 'Summary', 'Total revenue'), 'track')).toHaveCount(1);
+    await expect(barPart(budgetRow(page, 'Summary', 'Total revenue'), 'track')).toHaveCount(1);
     for (const each of ['track', 'actual', 'over', 'mark'] as const) {
-      await expect(part(budgetRow(page, 'Summary', 'Net income'), each)).toHaveCount(0);
+      await expect(barPart(budgetRow(page, 'Summary', 'Net income'), each)).toHaveCount(0);
     }
   });
 
@@ -277,9 +261,9 @@ test.describe('on a wide screen', () => {
       ['Summary', 'Net income'],
     ] as const) {
       const row = budgetRow(page, table, name);
-      await expect(part(row, 'track')).toHaveCount(1);
-      await expect(part(row, 'actual')).toHaveCount(0);
-      await expect(part(row, 'over')).toHaveCount(0);
+      await expect(barPart(row, 'track')).toHaveCount(1);
+      await expect(barPart(row, 'actual')).toHaveCount(0);
+      await expect(barPart(row, 'over')).toHaveCount(0);
     }
     await expectNotPast(page, [
       ['Revenue', 'Salary', '13,000', '-30%', REVENUE_BAR],
@@ -298,14 +282,14 @@ test.describe('on a wide screen', () => {
 
     for (const name of ['Food', 'Transportation']) {
       const row = budgetRow(page, 'Expenses', name);
-      await expect(part(row, 'track')).toHaveCount(1);
-      await expect(part(row, 'actual')).toHaveCount(0);
-      await expect(part(row, 'over')).toHaveCount(0);
+      await expect(barPart(row, 'track')).toHaveCount(1);
+      await expect(barPart(row, 'actual')).toHaveCount(0);
+      await expect(barPart(row, 'over')).toHaveCount(0);
     }
     await expectFigures(budgetTable(page, 'Summary'), [['Net income', '-7,000', '9,000', '16,000', NO_PERCENTAGE]]);
-    await expect(part(budgetRow(page, 'Summary', 'Total revenue'), 'track')).toHaveCount(1);
+    await expect(barPart(budgetRow(page, 'Summary', 'Total revenue'), 'track')).toHaveCount(1);
     for (const each of ['track', 'actual', 'over', 'mark'] as const) {
-      await expect(part(budgetRow(page, 'Summary', 'Net income'), each)).toHaveCount(0);
+      await expect(barPart(budgetRow(page, 'Summary', 'Net income'), each)).toHaveCount(0);
     }
   });
 });
@@ -336,9 +320,9 @@ test.describe('at 768px', () => {
       const row = budgetRow(page, table, name);
       const figure = await shownFigure(budgetTable(page, table), name, 'Actual', actual);
       const text = await boxOf(figure, `the actual of ${name}`);
-      const column = await boxOf(bar(row), `the bar's column of ${name}`);
+      const column = await boxOf(budgetBar(row), `the bar's column of ${name}`);
       expect(text.x, `the actual of ${name} starts within the bar's column`).toBeGreaterThanOrEqual(column.x - TOLERANCE);
-      expect(right(text), `the actual of ${name} ends within the bar's column`).toBeLessThanOrEqual(right(column) + TOLERANCE);
+      expect(rightEdge(text), `the actual of ${name} ends within the bar's column`).toBeLessThanOrEqual(rightEdge(column) + TOLERANCE);
       await expectMarkClearOf(row, name, text);
     }
   });
@@ -361,21 +345,21 @@ test.describe('on a phone', () => {
       await expectFigures(budgetTable(page, table), [[name, budget, actual, difference, percentage]]);
       await expect(figureIn(row, difference).first()).toBeVisible();
       await expect(figureIn(row, percentage).first()).toBeVisible();
-      const drawn = await boxOf(bar(row), `the bar of ${name}`);
+      const drawn = await boxOf(budgetBar(row), `the bar of ${name}`);
       const whole = await boxOf(row, `the row of ${name}`);
       expect(drawn.width).toBeGreaterThanOrEqual(whole.width * 0.9);
       const left = await boxOf(figureIn(row, actual).first(), `the actual of ${name}`);
       const last = await boxOf(figureIn(row, budget).first(), `the budget of ${name}`);
       for (const box of [left, last]) {
         expect(box.x).toBeGreaterThanOrEqual(drawn.x - TOLERANCE);
-        expect(right(box)).toBeLessThanOrEqual(right(drawn) + TOLERANCE);
+        expect(rightEdge(box)).toBeLessThanOrEqual(rightEdge(drawn) + TOLERANCE);
         expect(box.y + box.height / 2).toBeGreaterThanOrEqual(drawn.y);
         expect(box.y + box.height / 2).toBeLessThanOrEqual(drawn.y + drawn.height);
       }
       expect(middle(left)).toBeLessThan(middle(drawn));
       expect(middle(last)).toBeGreaterThan(middle(drawn));
       expect(left.x - drawn.x).toBeLessThanOrEqual(16);
-      expect(right(drawn) - right(last)).toBeLessThanOrEqual(16);
+      expect(rightEdge(drawn) - rightEdge(last)).toBeLessThanOrEqual(16);
     }
   });
 });

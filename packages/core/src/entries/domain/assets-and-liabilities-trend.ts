@@ -16,7 +16,7 @@ import { assetsAndLiabilitiesWhere } from './assets-and-liabilities';
 import { calendarDay, calendarMonth, monthOf, monthsRange, yearOf, type DayRange } from './search-range';
 import { type AccountSums } from './statement';
 
-export const MOST_TREND_MONTHS = 600;
+export const MOST_RANGE_MONTHS = 600;
 
 const DEFAULT_TREND_MONTHS = 12;
 
@@ -83,8 +83,8 @@ export function makeMonthRange({ from, to }: MonthRange): Result<MonthRange, Dom
   if (from > to) {
     return refused(`A range of months cannot end (${to}) before it starts (${from}).`);
   }
-  if (monthCountOf({ from, to }) > MOST_TREND_MONTHS) {
-    return refused(`A range of months can cover at most ${String(MOST_TREND_MONTHS)} months.`);
+  if (monthCountOf({ from, to }) > MOST_RANGE_MONTHS) {
+    return refused(`A range of months can cover at most ${String(MOST_RANGE_MONTHS)} months.`);
   }
   return ok({ from, to });
 }

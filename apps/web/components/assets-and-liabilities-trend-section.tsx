@@ -1,7 +1,7 @@
 import { ASSETS_AND_LIABILITIES_TREND_CHART, type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
-import { answerAssetsAndLiabilitiesTrend } from '../server/assets-and-liabilities-trend';
+import { answerMonthRange } from '../server/month-range';
 import { shownOrThrow } from '../server/report-outcome';
 import { ASSETS_AND_LIABILITIES_TREND_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
@@ -24,7 +24,7 @@ export async function AssetsAndLiabilitiesTrendSection({
   const read = await readSection(ASSETS_AND_LIABILITIES_TREND_PATH, async () => {
     const [answer, { shownSeriesIds }] = await withSectionFault('assets-and-liabilities-trend.chart', () =>
       Promise.all([
-        answerAssetsAndLiabilitiesTrend(
+        answerMonthRange(
           (range) => readOfRequest(path, (caller) => caller.entries.assetsAndLiabilitiesTrend(range)),
           query,
         ),

@@ -1764,15 +1764,15 @@ describe('accountTotals', () => {
     expect(await totals()).toEqual([]);
   });
 
-  it('reports sums too large for an amount to hold', async () => {
+  it('refuses sums too large for an amount to hold', async () => {
     const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
     await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: huge }));
     await repository.save(ADA, entry({ entryDate: '2026-06-16', lines: huge }));
 
     const result = await repository.accountTotals(ADA, JUNE);
 
-    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged).toEqual([{ event: 'entries.stored_totals_invalid', accountId: CASH }]);
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged).toEqual([]);
   });
 
   it('reports a stored line with a side that is not debit or credit when summing', async () => {
