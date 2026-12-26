@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { TYPE_COLOUR } from './account-type-cues';
-import { addAccount, BOOKS_OPEN, boxOf, centre, type Box } from './accounts';
+import { addAccount, BOOKS_OPEN, boxOf, centre, right, type Box } from './accounts';
 import { ACCENT_TEXT } from './assets-and-liabilities-trend';
 import {
   budgetPath,
@@ -31,8 +31,6 @@ const bar = (row: Locator): Locator => row.getByTestId('budget-bar').filter({ vi
 
 const part = (row: Locator, name: Part): Locator =>
   row.getByTestId(`budget-bar-${name}`).filter({ visible: true });
-
-const right = (box: Box): number => box.x + box.width;
 
 const middle = (box: Box): number => centre(box).x;
 
