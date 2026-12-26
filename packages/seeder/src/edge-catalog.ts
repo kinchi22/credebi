@@ -112,7 +112,8 @@ export const figures = (budget: number, actual: number, percentage: number | nul
 
 export type BudgetExpectation = {
   readonly kind: 'budget';
-  readonly month: string;
+  readonly from: string;
+  readonly to: string;
   readonly accounts?: readonly BudgetFiguresOf[];
   readonly revenue?: Figures;
   readonly expense?: Figures;
@@ -227,7 +228,10 @@ export function describeExpectation(expectation: Expectation): readonly string[]
         ...expectation.templates.map((template) => `  ${describeTemplate(template)}`),
       ];
     case 'budget':
-      return [`Budget page ${expectation.month}`, ...budgetReportLines(expectation).map((line) => `  ${line}`)];
+      return [
+        `Budget page ${expectation.from}${expectation.to === expectation.from ? '' : ` to ${expectation.to}`}`,
+        ...budgetReportLines(expectation).map((line) => `  ${line}`),
+      ];
     case 'search': {
       const criteria = [
         ...(['from', 'to', 'title', 'memo'] as const)

@@ -449,8 +449,11 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         const account = row.accountId as AccountId;
         const side = sideSchema.safeParse(row.side);
         const amount = money(Number(row.amount));
-        if (!side.success || !amount.ok) {
-          return storedInvalid('entries.stored_totals_invalid', { accountId: account }, `Account ${account} sums to no valid amount on a valid side.`);
+        if (!side.success) {
+          return storedInvalid('entries.stored_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
+        }
+        if (!amount.ok) {
+          return err(domainError('INVALID_INPUT', `Account ${account} sums past what an amount can hold.`));
         }
         const held = totals.get(account) ?? { account, debit: MONEY_ZERO, credit: MONEY_ZERO };
         totals.set(account, { ...held, [side.data]: amount.value });

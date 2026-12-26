@@ -1,35 +1,38 @@
 'use client';
 
-import { monthAfter } from '@repo/core/entries';
+import { monthAfter, type MonthRange } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { type BudgetAnswer } from '../server/budget';
 import { BudgetForm } from './budget-form';
-import { BudgetSkeleton, REPORT_VIEW } from './budget-skeleton';
+import { BudgetSkeleton, ONE_MONTH_VIEW } from './budget-skeleton';
 import { BudgetOutcome } from './budget-tables';
 import { RetryingColdVisit } from './retrying-cold-visit';
 import { SectionFailure } from './section-error-boundary';
 import { type KeepCollapsed } from './statement-group';
 import { UNAVAILABLE, useDefaultAnswer } from './use-default-answer';
 
-export type ShowDefaultMonth = (month: string) => Promise<BudgetAnswer>;
+export type ShowDefaultPeriod = (range: MonthRange) => Promise<BudgetAnswer>;
 
 export type BudgetColdVisitProps = {
-  readonly show: ShowDefaultMonth;
+  readonly show: ShowDefaultPeriod;
   readonly keep: KeepCollapsed;
 };
 
 type AttemptProps = BudgetColdVisitProps & { readonly retry: () => void };
 
-const monthOfDay = (today: string): string => monthAfter(today, 0);
+const periodOfDay = (today: string): MonthRange => {
+  const month = monthAfter(today, 0);
+  return { from: month, to: month };
+};
 
 function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
   const t = useTranslations();
-  const { asked: month, todayKey, answer } = useDefaultAnswer(monthOfDay, show);
+  const { asked, todayKey, answer } = useDefaultAnswer(periodOfDay, show);
 
   let report: ReactNode;
   if (answer === undefined) {
-    report = <BudgetSkeleton title={t('budgetPage.title')} view={REPORT_VIEW} />;
+    report = <BudgetSkeleton title={t('budgetPage.title')} view={ONE_MONTH_VIEW} />;
   } else if (answer === UNAVAILABLE || answer.outcome === 'unavailable') {
     report = <SectionFailure name={t('budgetPage.title')} retry={retry} />;
   } else {
@@ -38,7 +41,7 @@ function ColdVisitAttempt({ show, keep, retry }: AttemptProps): ReactNode {
 
   return (
     <>
-      <BudgetForm key={todayKey} month={month} />
+      <BudgetForm key={todayKey} range={asked ?? {}} />
       {report}
     </>
   );

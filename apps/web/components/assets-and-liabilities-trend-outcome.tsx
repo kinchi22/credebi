@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { type AssetsAndLiabilitiesTrendOutput } from '@repo/contracts';
-import { MOST_TREND_MONTHS } from '@repo/core/entries';
+import { MOST_RANGE_MONTHS } from '@repo/core/entries';
 import { type ReactNode } from 'react';
 import { type AssetsAndLiabilitiesTrendAnswer } from '../server/assets-and-liabilities-trend';
 import { type Shown } from '../server/report-outcome';
@@ -53,17 +53,17 @@ export function AssetsAndLiabilitiesTrendOutcome({ answer, lines }: AssetsAndLia
   if (answer.outcome !== 'answered') {
     return (
       <p role="alert" className={DANGER_TEXT}>
-        {t('refused', { most: String(MOST_TREND_MONTHS) })}
+        {t('refused', { most: String(MOST_RANGE_MONTHS) })}
       </p>
     );
   }
-  if (!answer.trend.recorded) {
+  if (!answer.shown.recorded) {
     return <p className={MUTED_TEXT}>{t('nothingRecorded')}</p>;
   }
   return (
     <section className={TREND_PANEL}>
-      <AssetsAndLiabilitiesTrendChart months={answer.trend.months} lines={lines} />
-      <TrendTable months={answer.trend.months} />
+      <AssetsAndLiabilitiesTrendChart months={answer.shown.months} lines={lines} />
+      <TrendTable months={answer.shown.months} />
     </section>
   );
 }

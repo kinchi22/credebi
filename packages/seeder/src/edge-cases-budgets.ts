@@ -17,7 +17,8 @@ export const BUDGET_PASSED: SharedCase = {
     return [
       {
         kind: 'budget',
-        month: '2025-11',
+        from: '2025-11',
+        to: '2025-11',
         accounts: [
           { of: passed, ...figures(100, 130, 130) },
           { of: kept, ...figures(80, 60, 75) },
@@ -34,7 +35,7 @@ export const ZERO_BUDGET_WITH_SPENDING: SharedCase = {
   build: ({ book, text, common: { wallet } }) => {
     const unplanned = book.account('expense', text('unplannedAccount'));
     book.move('2025-11-07', text('unplannedBill'), unplanned, wallet, 45);
-    return [{ kind: 'budget', month: '2025-11', accounts: [{ of: unplanned, ...figures(0, 45, null) }] }];
+    return [{ kind: 'budget', from: '2025-11', to: '2025-11', accounts: [{ of: unplanned, ...figures(0, 45, null) }] }];
   },
 };
 
@@ -47,14 +48,14 @@ export const NEGATIVE_ACTUAL: SharedCase = {
     book.budget('2025-11', [{ account: refunded, amount: 50 }]);
     book.move('2025-11-10', text('refundedBill'), refunded, wallet, 20);
     book.move('2025-11-18', text('refund'), wallet, refunded, 45);
-    return [{ kind: 'budget', month: '2025-11', accounts: [{ of: refunded, ...figures(50, -25, -50) }] }];
+    return [{ kind: 'budget', from: '2025-11', to: '2025-11', accounts: [{ of: refunded, ...figures(50, -25, -50) }] }];
   },
 };
 
 export const ACCOUNT_ENDED_WHILE_BUDGETED: SharedCase = {
   id: 'account-ended-while-budgeted',
   purpose:
-    'An expense Account budgeted for October to December 2025 and then ended on 15 November. October and November show its Budget; December leaves it out and does not count the Budget stored for it.',
+    'An expense Account budgeted for October to December 2025 and then ended on 15 November. October and November show its Budget; December leaves it out and does not count the Budget stored for it, so over the three months its Budget is 200.',
   build: ({ book, text, common: { wallet } }) => {
     const ended = book.account('expense', text('endedBudgetAccount'));
     for (const month of ['2025-10', '2025-11', '2025-12']) {
@@ -65,13 +66,15 @@ export const ACCOUNT_ENDED_WHILE_BUDGETED: SharedCase = {
     book.end(ended, '2025-11-15');
     const shown = (month: string, actual: number): BudgetExpectation => ({
       kind: 'budget',
-      month,
+      from: month,
+      to: month,
       accounts: [{ of: ended, ...figures(100, actual, actual) }],
     });
     return [
       shown('2025-10', 80),
       shown('2025-11', 40),
-      { kind: 'budget', month: '2025-12', plannedExpense: 0, absent: [ended] },
+      { kind: 'budget', from: '2025-12', to: '2025-12', plannedExpense: 0, absent: [ended] },
+      { kind: 'budget', from: '2025-10', to: '2025-12', accounts: [{ of: ended, ...figures(200, 120, 60) }] },
     ];
   },
 };
@@ -92,7 +95,8 @@ export const MONTH_PLANNED_AT_A_LOSS: SharedCase = {
     return [
       {
         kind: 'budget',
-        month: '2025-09',
+        from: '2025-09',
+        to: '2025-09',
         revenue: figures(100, 120, 120),
         expense: figures(150, 90, 60),
         netIncome: figures(-50, 30, null),

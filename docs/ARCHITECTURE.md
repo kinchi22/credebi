@@ -321,9 +321,11 @@ Their markup is a native `GET` form, so a report's form can be submitted before
 hydration, while the Entry search form is held until then ("Held until
 hydrated").
 
-The Budget page's `Budget month` form is a `GET` of the same kind, carrying the
-month. Its plan is a page of its own at `/budget/plan`, carrying the month too,
-and saving it is a write, through the Server Action `saveBudget`.
+The Budget page's `Budget period` form is a `GET` of the same kind, carrying a
+range of months as `from` and `to`, as the trend's does; `budget.report` takes
+that range and sums each Account's Budgets month by month. Its plan is a page of
+its own at `/budget/plan`, carrying one `month`, and saving it is a write,
+through the Server Action `saveBudget`.
 
 Five reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to the Budget
@@ -335,9 +337,10 @@ months up to the browser's; each leaves its URL as it is. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
-`defaultTrendRange` for the trend, the day's month for the Budget page -- and fetches the answer through a Server
+`defaultTrendRange` for the trend, the day's month as both ends of a range for
+the Budget page -- and fetches the answer through a Server
 Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
-`showDefaultTrendRange` or `showDefaultMonth`. The action parses its argument as any action does and
+`showDefaultTrendRange` or `showDefaultPeriod`. The action parses its argument as any action does and
 calls the same procedures as the render path: `entries.search`,
 `entries.incomeStatement`, `entries.assetsAndLiabilities`,
 `entries.assetsAndLiabilitiesTrend` with `charts.view`, or `budget.report`. The five pages share
@@ -397,7 +400,7 @@ same way.
   falls back to both Skeletons ("Keyed by query"). Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
-  report, the Budget page one for its month and one, on its own page, for the
+  report, the Budget page one for its period and one, on its own page, for the
   plan. The figures of one report come from one read and sit in one boundary,
   so a total never disagrees with its rows.
 - **Skeleton and failure.** The Skeleton is drawn in the section's own frame
@@ -423,7 +426,7 @@ same way.
   the request-error hook, and is handled in the browser without reaching the
   error boundary.
 - **A report's failed read is a render.** A report asked for with a query, the
-  Budget page's month and its plan included, reads through `readSection` too and answers a miss with the Section error as
+  Budget page's period and its plan included, reads through `readSection` too and answers a miss with the Section error as
   ordinary server output, so `Show` with the same query replaces it with
   whatever is read next. Thrown to the error boundary it would stay through
   `Show`: that navigation changes neither the pathname nor the key, so only
@@ -432,7 +435,7 @@ same way.
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and
   is keyed by what it shows -- the day of Assets and liabilities, the period of
-  the Income statement, the range of the trend, the month of the Budget page --
+  the Income statement, the range of the trend, the period of the Budget page --
   so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data: with a
@@ -456,7 +459,7 @@ same way.
   indicator's 300ms delay is CSS, so it works before any JavaScript runs. The
   entry form, the Entry search form and the Budget plan are held. A form that
   keeps its text, as the Contact page's does, and one whose only typed fields are
-  dates or months, as the report forms and the Budget month form are, are not. If the JavaScript never loads, a held form stays
+  dates or months, as the report forms and the Budget period form are, are not. If the JavaScript never loads, a held form stays
   held.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:

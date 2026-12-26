@@ -278,7 +278,7 @@ const MCP_TOOLS: readonly McpTool[] = [
     inputSchema: budgetQuerySchema,
     annotations: { readOnlyHint: true },
     handle: async (auth, { getBudgetReport }, { month }) =>
-      toolResult(await getBudgetReport(auth, month), (report) => {
+      toolResult(await getBudgetReport(auth, { from: month, to: month }), (report) => {
         const { revenue, expense, netIncome } = toBudgetReport(report);
         return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
       }),
