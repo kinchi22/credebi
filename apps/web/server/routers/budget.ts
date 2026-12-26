@@ -14,7 +14,7 @@ export const budgetRouter = router({
     .input(budgetQuerySchema)
     .output(budgetReportSchema)
     .query(async ({ ctx, input }) => {
-      const result = await ctx.container.getBudgetReport(ctx.auth, input.month);
+      const result = await ctx.container.getBudgetReport(ctx.auth, { from: input.month, to: input.month });
       if (!result.ok) {
         throw toTrpcError(result.error);
       }

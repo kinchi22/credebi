@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, between, eq, inArray, sql } from 'drizzle-orm';
 import {
   accountIdSchema,
   domainError,
@@ -14,7 +14,7 @@ import { createDatabase, schema } from '@repo/db';
 import { databaseFailure } from '../../auth/adapters/database-failure';
 import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
 import { type Logger } from '../../logging/ports/logger';
-import { mergedBudgets, type Budget } from '../domain/budget';
+import { mergedBudgets, type Budget, type MonthBudget } from '../domain/budget';
 import { type BudgetRepository } from '../ports/budget-repository';
 
 export type PostgresBudgetRepository = BudgetRepository & {
@@ -39,11 +39,12 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
       .where(inMonth(userId, month))
       .orderBy(table.accountId);
 
-  const budgetsOf = (rows: Awaited<ReturnType<typeof rowsIn>>): readonly Budget[] =>
-    rows.map(({ account, amount }) => ({
-      account: accountIdSchema.parse(account),
-      amount: moneySchema.parse(amount),
-    }));
+  const budgetOf = ({ account, amount }: Awaited<ReturnType<typeof rowsIn>>[number]): Budget => ({
+    account: accountIdSchema.parse(account),
+    amount: moneySchema.parse(amount),
+  });
+
+  const budgetsOf = (rows: Awaited<ReturnType<typeof rowsIn>>): readonly Budget[] => rows.map(budgetOf);
 
   const lockMonth = async (transaction: PostgresExecutor, userId: UserId, month: string): Promise<void> => {
     await transaction.execute(
@@ -78,6 +79,19 @@ export function postgresBudgetsOn(database: PostgresExecutor, logger: Logger): B
         return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
       }
       return ok(budgetsOf(rows));
+    },
+
+    readRange: async (userId, { from, to }): Promise<Result<readonly MonthBudget[], DomainError>> => {
+      let rows: { month: string; account: string; amount: number }[];
+      try {
+        rows = await database
+          .select({ month: table.month, account: table.accountId, amount: table.amount })
+          .from(table)
+          .where(and(eq(table.userId, userId), between(table.month, firstDay(from), firstDay(to))));
+      } catch (error) {
+        return databaseFailure(logger, 'budgets.read_failed', error, 'The budgets could not be read.');
+      }
+      return ok(rows.map(({ month, ...row }) => ({ ...budgetOf(row), month: month.slice(0, 7) })));
     },
 
     replaceMonth: async (userId, month, budgets): Promise<Result<void, DomainError>> => {

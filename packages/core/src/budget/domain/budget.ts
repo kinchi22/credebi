@@ -11,7 +11,7 @@ import {
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import { type IncomeStatement } from '../../entries/domain/income-statement';
-import { type DayRange } from '../../entries/domain/search-range';
+import { calendarMonth, type DayRange } from '../../entries/domain/search-range';
 import { type StatementSection } from '../../entries/domain/statement';
 import { readAmountText } from '../../money/domain/amount-expression';
 import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
@@ -19,6 +19,10 @@ import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '
 export type Budget = {
   readonly account: AccountId;
   readonly amount: Money;
+};
+
+export type MonthBudget = Budget & {
+  readonly month: string;
 };
 
 export type BudgetFigures = {
@@ -113,6 +117,25 @@ function budgetsInForce(chart: Chart, month: DayRange, budgets: readonly Budget[
   return new Map(budgets.filter(({ account }) => open.has(account)).map(({ account, amount }) => [account, amount]));
 }
 
+function budgetsSummed(
+  chart: Chart,
+  budgets: readonly MonthBudget[],
+): Result<ReadonlyMap<AccountId, Money>, DomainError> {
+  const accounts = new Map(chart.accounts.map((account) => [account.id, account]));
+  const sums = new Map<AccountId, Money>();
+  for (const { month, account, amount } of budgets) {
+    const held = accounts.get(account);
+    if (held !== undefined && isBudgetable(held, calendarMonth(`${month}-01`))) {
+      const sum = addMoney(sums.get(account) ?? MONEY_ZERO, amount);
+      if (!sum.ok) {
+        return sum;
+      }
+      sums.set(account, sum.value);
+    }
+  }
+  return ok(sums);
+}
+
 function comparedSection(
   section: StatementSection,
   inForce: ReadonlyMap<AccountId, Money>,
@@ -151,16 +174,18 @@ function comparedSection(
 
 export function compareBudgets(
   chart: Chart,
-  month: DayRange,
   statement: IncomeStatement,
-  budgets: readonly Budget[],
+  budgets: readonly MonthBudget[],
 ): Result<BudgetReport, DomainError> {
-  const inForce = budgetsInForce(chart, month, budgets);
-  const revenue = comparedSection(statement.revenue, inForce);
+  const summedUp = budgetsSummed(chart, budgets);
+  if (!summedUp.ok) {
+    return summedUp;
+  }
+  const revenue = comparedSection(statement.revenue, summedUp.value);
   if (!revenue.ok) {
     return revenue;
   }
-  const expense = comparedSection(statement.expense, inForce);
+  const expense = comparedSection(statement.expense, summedUp.value);
   if (!expense.ok) {
     return expense;
   }
