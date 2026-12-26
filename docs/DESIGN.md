@@ -237,7 +237,7 @@ module, the stylesheet and here, in one pull request.
 Motion is not among those values, and the tokens module holds none of it. Each
 motion's timing lives in the code that runs it: the Top bar's, which the Budget
 plan's summary shares, in Tailwind's duration and easing utilities, the Line chart's dot pop's in the stylesheet's
-rule for it, the Loading indicator's delay in the stylesheet, its turn and the pending submit button's in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
+rule for it, the Loading indicator's delay in the stylesheet, its turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
 `--entry-expansion-duration` and `--entry-expansion-easing` on `:root`, and a
@@ -673,17 +673,20 @@ Get started, 48px tall in `body` with 24px at its sides.
 ### Pending submit button
 
 A form's submit while what it asked for is on the way, from the press until the
-new page shows its Skeleton or its new results. The button is disabled and takes
-no further press. Its label stays in the layout, invisible, so the box keeps its
+new page shows its Skeleton or its new results, and the `Try again` of "Section
+error" while it reads. A submit is disabled and takes no further press; that
+`Try again` is `aria-disabled` instead, so it ignores presses and keeps focus,
+and it keeps the secondary button's colours. Its label stays in the layout, invisible, so the box keeps its
 width, height and position, and one 24px icon, the open ring of "Loading
 indicator" in `text`, turns over its centre. It shows at once, with no delay,
 turns once a second, linearly, and under `prefers-reduced-motion: reduce` stays
 still and visible. It is drawn at full opacity, the exception to the 50% of a
-disabled control, since the icon is the only visible signal and at 50% its
-contrast would be about 2.2:1. For assistive technology the button's name, and
-one visually hidden `role="status"` message in the form, say what it is doing.
-The submit of Entry search, of the three reports and of the Budget period has
-this state.
+disabled or `aria-disabled` control, since the icon is the only visible signal
+and at 50% its contrast would be about 2.2:1. For assistive technology the
+button's name, and one visually hidden `role="status"` message in the form or
+the Section error, say what it is doing. The submit of Entry search, of the
+three reports and of the Budget period has this state, and so does the Section
+error's `Try again`.
 
 ### Secondary button
 
@@ -2252,10 +2255,10 @@ vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
 summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the Entry expansion in the Entries list, the Landing page's opening
-Entry, the Line chart's dot pop, the Loading indicator's turn and the pending submit button's turn are the design's only motion. The Entry
+Entry, the Line chart's dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing, and the
 plan's summary shares the Top bar's; the Top
-bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn each state their own. Focus starts
+bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.
 
@@ -2337,7 +2340,12 @@ has hydrated, both go.
 
 What a section shows when its data could not be read: the
 section's name in `body-sm`, semibold, one shared message in `danger`, and a
-secondary `Try again` button that reads the page again. It stands in the
+secondary `Try again` button that reads the page again. While it reads, the
+button is in the pending state of "Pending submit button", until the section's
+Skeleton, its content or a new failure takes over, and a screen reader hears the
+Skeleton's message with the section's name. Only the button pressed is pending.
+When the read fails again the button returns to normal and the error is
+announced again, in the same words. It stands in the
 section's place, so the rest of the page keeps working. The entry form, the
 Entries list, the search form on Entry search with a query, the Entry search
 results and Entry search with no query show it only when they have not been
