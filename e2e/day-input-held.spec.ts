@@ -18,7 +18,9 @@ import { fixToday } from './date-presets';
 import { accountChoice, entrySearchForm, intoCash, openEntryForm, postEntries } from './entries';
 import { fromField, toField } from './entry-search';
 import { periodForm, periodFrom, periodTo } from './income-statement';
+import { BUDGET_STEPS, TREND_STEPS } from './period-step';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH, withQuery } from './routes';
+import { searchForm } from './search-pending';
 import { signIn } from './session';
 
 const WALLET = 'Old wallet';
@@ -110,6 +112,31 @@ test("keeps the last complete date of the Income statement's From and To while t
   await expect(hiddenValue(form, 'from')).toHaveValue('2026-07-01');
   await expect(hiddenValue(form, 'to')).toHaveValue('2026-07-31');
 });
+
+for (const screen of [TREND_STEPS, BUDGET_STEPS]) {
+  test(`keeps the last complete month of ${screen.name}'s From month and To month while they are retyped`, async ({ page }) => {
+    await page.goto(screen.view.pathWithoutQuery);
+    const form = searchForm(page);
+    const [from, to] = screen.fields.map((field) => field(page));
+    if (from === undefined || to === undefined) throw new Error(`${screen.name} has a From month and a To month`);
+    await from.fill('202606');
+    await to.fill('202607');
+
+    for (const partial of ['2026', '20260', '']) {
+      await from.fill(partial);
+      await expect(from).toHaveValue(partial);
+      await expect(hiddenValue(form, 'from'), `From month holding "${partial}"`).toHaveValue('2026-06');
+      await to.fill(partial);
+      await expect(to).toHaveValue(partial);
+      await expect(hiddenValue(form, 'to'), `To month holding "${partial}"`).toHaveValue('2026-07');
+    }
+
+    await from.fill('202608');
+    await to.fill('202609');
+    await expect(hiddenValue(form, 'from')).toHaveValue('2026-08');
+    await expect(hiddenValue(form, 'to')).toHaveValue('2026-09');
+  });
+}
 
 test('submits a complete day as the same ISO day as before, in the URL, with the field showing eight digits after a reload', async ({ page }) => {
   const run = randomUUID();

@@ -73,13 +73,17 @@ export async function reveal(dialog: Locator, within: Category, name: string): P
   throw new Error(`${name} is not reachable in the ${within} tab`);
 }
 
-export async function choosePreset(page: Page, within: Category, name: string): Promise<void> {
+export async function pickPreset(page: Page, within: Category, name: string): Promise<void> {
   const dialog = await openPicker(page);
   await selectTab(dialog, within);
   await reveal(dialog, within, name);
-  const before = queryOf(page).get('preset');
   await presetChoice(dialog, name).click();
   await expect(dialog).toBeHidden();
+}
+
+export async function choosePreset(page: Page, within: Category, name: string): Promise<void> {
+  const before = queryOf(page).get('preset');
+  await pickPreset(page, within, name);
   await expect(page).toHaveURL((url) => {
     const preset = url.searchParams.get('preset');
     return preset !== null && preset !== before;
