@@ -25,8 +25,8 @@ function AssetsAndLiabilitiesTables({ report, day, keep }: AssetsAndLiabilitiesT
       totals={{
         caption: t('totals'),
         rows: [
-          { label: t('totalAssets'), amount: report.assets.total },
-          { label: t('totalLiabilities'), amount: report.liabilities.total },
+          { label: t('totalAssets'), amount: report.assets.total, kind: 'asset' },
+          { label: t('totalLiabilities'), amount: report.liabilities.total, kind: 'liability' },
         ],
         result: { label: t('netWorth'), amount: report.netWorth },
       }}

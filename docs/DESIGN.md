@@ -75,6 +75,8 @@ colors:
   type-expense: "{colors.magenta}"
   type-expense-tint: "{colors.magenta-pale}"
   bar-mark: "{colors.ink}"
+  bar-asset: "{colors.brown}"
+  bar-liability: "{colors.violet}"
   bar-expense: "{colors.magenta}"
   bar-expense-track: "{colors.magenta-pale}"
   bar-expense-over: "{colors.magenta-deep}"
@@ -300,9 +302,9 @@ a palette colour.
 | `leaf`        | `#34A853` | the Google G, green                        |
 | `amber`       | `#FBBC05` | the Google G, yellow                       |
 | `scarlet`     | `#EA4335` | the Google G, red                          |
-| `brown`       | `#8A5A44` | the asset icon                             |
+| `brown`       | `#8A5A44` | the asset icon, an asset bar on a report   |
 | `brown-pale`  | `#ECE5E1` | the Assets Band                            |
-| `violet`      | `#6A4FC2` | the liability icon                         |
+| `violet`      | `#6A4FC2` | the liability icon, a liability bar on a report |
 | `violet-pale` | `#E7E3F5` | the Liabilities Band                       |
 | `teal`        | `#1D7894` | the equity icon                            |
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
@@ -356,7 +358,9 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `type-expense`       | `magenta`   | the expense icon's stroke on its Band and Tile |
 | `type-expense-tint`  | `magenta-pale` | the Expenses Band's and its Tiles' fill |
 | `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
-| `bar-expense`        | `magenta`   | an expense bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-asset`          | `brown`     | an asset bar on Assets and liabilities |
+| `bar-liability`      | `violet`    | a liability bar on Assets and liabilities |
+| `bar-expense`        | `magenta`   | an expense bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-expense-track`  | `magenta-pale` | an expense bar's track |
 | `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
 | `bar-revenue`        | `lime-deep` | a revenue bar, and past its Budget that row's difference and the fill behind its percentage |
@@ -394,7 +398,9 @@ type": the asset `brown`, the liability `violet`, the equity `teal`, the revenue
 16% into `white`. A type colour is an icon's stroke, and also a chart line's stroke and its
 swatch, and a tint is a fill; a type colour is text in one place alone. A Budget
 bar takes a fill too: an expense bar `magenta`, a revenue bar `lime-deep`,
-since white figures on `lime` reach only 4.1:1. The one place is a Budget row
+since white figures on `lime` reach only 4.1:1. A report's bar takes a fill
+as well: `brown`, `violet`, and the Budget page's expense and revenue fills.
+The one place is a Budget row
 past its Budget, whose difference is written in its bar's colour, `magenta`,
 `lime-deep` or `mint-deep`, and whose percentage stands in `surface` on a fill
 of it; there the colour still says which bar the figure belongs to. No type
@@ -1849,6 +1855,23 @@ It reads with one decimal and a percent sign, and an em dash while its type's
 total is 0. A total row and the `Totals` panel carry none. Each section table
 also has a visually hidden header row naming the name, the amount and the
 Share of that type's total, for assistive technology alone.
+Each Account row, Account group row, grouped Account row and `Totals` row has a
+bar for its amount: a plain fill with no track, mark, figure or motion, and
+hidden from assistive technology with its cell and column. An expense bar is
+`bar-expense`, a revenue bar `bar-revenue`, an asset bar `bar-asset`, a
+liability bar `bar-liability`, and the bar of `Net income` or `Net worth`
+`bar-net`; a row of `Totals` takes its type's. A bar's length is its amount
+over its section's scale, the largest amount among the section's Account rows
+and Account group rows, the Accounts of a collapsed group included and the
+section's total left out; `Totals` has a scale of its own, the largest of its
+three amounts. An amount of 0 or less has no bar, and no bar has a minimum
+length. A section's total row has none. From `wide` up, in a table at least
+320px wide, a row is one line: the name, at most 150px or 30% of the table, a
+24px bar filling what is left, the amount and the Share. Otherwise the name,
+amount and Share are one line over an 8px bar as wide as the row. A row without
+a bar is as tall as one with a bar, and the columns are sized with the collapsed
+rows counted, so collapsing a group changes no bar's length. The Skeleton has no
+bars.
 An Account's name is a link to its Entry search, set as the name is, Regular
 in `text`, with no underline or accent at rest or under the pointer, only the
 pointing-hand cursor under it, and the `focus` ring on keyboard focus.
@@ -1864,8 +1887,8 @@ group has no button.
 
 ### Assets and liabilities tables
 
-Use the Income statement tables' styling
-and placement rule for `Totals`; `Assets` and `Liabilities` open with their
+Use the Income statement tables' styling,
+bars and placement rule for `Totals`; `Assets` and `Liabilities` open with their
 types' Bands as `Revenue` and `Expenses` do. Below `split`, stack `Assets`, `Liabilities`
 and `Totals` in that order. From `split` up, put `Assets` on the left and
 `Liabilities` on the right; equal row counts place `Totals` below `Liabilities`.

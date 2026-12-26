@@ -73,6 +73,8 @@ export const semanticColors = {
   'type-expense': 'magenta',
   'type-expense-tint': 'magenta-pale',
   'bar-mark': 'ink',
+  'bar-asset': 'brown',
+  'bar-liability': 'violet',
   'bar-expense': 'magenta',
   'bar-expense-track': 'magenta-pale',
   'bar-expense-over': 'magenta-deep',

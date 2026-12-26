@@ -4,6 +4,9 @@ import { type AccountGroupId, type AccountId, type Money } from '@repo/contracts
 import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
 import { AmountRow } from './amount-row';
+import { type FigureWidths } from './report-bar';
+import { type ReportBarKind } from './report-bar-classes';
+import { ReportBar } from './report-bar-view';
 
 const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-semibold';
 const CHEVRON = 'inline-flex shrink-0 text-text-muted';
@@ -17,6 +20,12 @@ export type StatementGroupAccount = {
 
 export type KeepCollapsed = (group: AccountGroupId, collapsed: boolean) => Promise<void>;
 
+export type SectionBars = {
+  readonly kind: ReportBarKind;
+  readonly scale: number;
+  readonly figureWidths: FigureWidths;
+};
+
 export type StatementGroupProps = {
   readonly group: AccountGroupId;
   readonly name: string;
@@ -25,6 +34,7 @@ export type StatementGroupProps = {
   readonly accounts: readonly StatementGroupAccount[];
   readonly collapsed: boolean;
   readonly keep: KeepCollapsed;
+  readonly bars: SectionBars;
 };
 
 export type GroupExpansion = { readonly expanded: boolean; readonly toggle: () => void };
@@ -57,7 +67,7 @@ export function GroupToggle({ name, expanded, controls, onToggle }: GroupToggleP
   );
 }
 
-export function StatementGroup({ group, name, total, typeTotal, accounts, collapsed, keep }: StatementGroupProps): ReactNode {
+export function StatementGroup({ group, name, total, typeTotal, accounts, collapsed, keep, bars }: StatementGroupProps): ReactNode {
   const id = useId();
   const { expanded, toggle } = useGroupExpansion(group, collapsed, keep);
   const rows = accounts.map((account) => ({ ...account, id: `${id}${account.account}` }));
@@ -76,6 +86,8 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
         amount={total}
         shareOf={typeTotal}
         variant="group"
+        bar={<ReportBar variant={bars.kind} amount={total} scale={bars.scale} />}
+        figureWidths={bars.figureWidths}
       />
       {rows.map((row) => (
         <AmountRow
@@ -87,6 +99,8 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
           shareOf={typeTotal}
           variant="grouped"
           href={row.href}
+          bar={<ReportBar variant={bars.kind} amount={row.total} scale={bars.scale} />}
+          figureWidths={bars.figureWidths}
         />
       ))}
     </>
