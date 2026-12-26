@@ -160,7 +160,7 @@ export const textStyle = (locator: Locator): Promise<TextStyle> => locator.evalu
 
 export const textBox = (locator: Locator): Promise<TextBox> => locator.evaluate(measureOf).then(({ box }) => box);
 
-export async function expectQuietShare(table: Locator, label: string, totalLabel: string): Promise<void> {
+export async function expectQuietShare(table: Locator, label: string): Promise<void> {
   await fontsSettled(table);
   const amount = await textStyle(amountCell(table, label));
   const share = await textStyle(shareCell(table, label));
@@ -169,11 +169,26 @@ export async function expectQuietShare(table: Locator, label: string, totalLabel
   expect(share.color, `the Share of ${label} is in the muted text colour`).toBe(
     await shareCell(table, label).evaluate(mutedColour),
   );
+}
+
+export async function expectNoTallerThanTotal(table: Locator, label: string, totalLabel: string): Promise<void> {
+  await fontsSettled(table);
   const row = await boxOf(reportRow(table, label), `the row of ${label}`);
   const total = await boxOf(reportRow(table, totalLabel), `the row of ${totalLabel}`);
   expect(row.height, `the row of ${label} is no taller than ${totalLabel}, which has no Share`).toBeLessThanOrEqual(
     total.height + 0.5,
   );
+}
+
+export async function expectShareOnAmountLine(table: Locator, label: string): Promise<void> {
+  await fontsSettled(table);
+  const amount = await textBox(amountCell(table, label));
+  const share = await textBox(shareCell(table, label));
+  expect(share.left, `the Share of ${label} comes after its amount`).toBeGreaterThanOrEqual(amount.right - 0.5);
+  expect(
+    Math.abs((share.top + share.bottom) / 2 - (amount.top + amount.bottom) / 2),
+    `the Share of ${label} stands on one line with its amount`,
+  ).toBeLessThanOrEqual(3);
 }
 
 export async function expectNarrowAlignedShareColumn(table: Locator, labels: readonly string[]): Promise<void> {
