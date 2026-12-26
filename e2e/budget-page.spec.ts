@@ -8,12 +8,14 @@ import {
   JUNE,
   main,
   MAY,
-  monthField,
-  monthForm,
+  budgetFrom,
+  expectBudgetPeriod,
+  periodForm,
   planAddress,
   planButton,
   saveButton,
   savePlan,
+  showBudgetPeriod,
   showButton,
   signInForBudget,
   fillAmounts,
@@ -93,20 +95,20 @@ test('sends a signed-out visitor to sign-in and back to the month asked for', as
 
   await submitTestSignIn(page, freshIdentifier(), BOOKS_OPEN);
 
-  await expect(page).toHaveURL(withQuery(BUDGET_PATH, { month: JUNE }));
-  await expect(monthField(page)).toHaveValue('202606');
+  await expect(page).toHaveURL(withQuery(BUDGET_PATH, { from: JUNE, to: JUNE }));
+  await expectBudgetPeriod(page, JUNE);
 });
 
 test("opens with no month chosen on the month of the browser's day, leaving the address as it was", async ({ page }) => {
   await signInForBudget(page);
 
   for (const [today, shown] of [
-    ['2026-09-30', '202609'],
-    ['2028-02-01', '202802'],
+    ['2026-09-30', '2026-09'],
+    ['2028-02-01', '2028-02'],
   ] as const) {
     await fixToday(page, today);
     await page.goto(BUDGET_PATH);
-    await expect(monthField(page)).toHaveValue(shown);
+    await expectBudgetPeriod(page, shown);
     await expectReport(page);
     await expect(page).toHaveURL(BUDGET_WITHOUT_QUERY);
   }
@@ -115,44 +117,34 @@ test("opens with no month chosen on the month of the browser's day, leaving the 
 test('puts a chosen month, past or to come, into the address, which a reload and the back button keep', async ({ page }) => {
   await signInForBudget(page);
   await page.goto(budgetPath(MAY));
-  await expect(monthField(page)).toHaveValue('202605');
+  await expectBudgetPeriod(page, MAY);
 
-  for (const [typed, month] of [
-    ['202607', JULY],
-    ['203001', '2030-01'],
-    ['201912', '2019-12'],
-  ] as const) {
-    await monthField(page).fill(typed);
-    await showButton(page).click();
+  for (const month of [JULY, '2030-01', '2019-12']) {
+    await showBudgetPeriod(page, month);
     await expectView(page, month);
     await expectReport(page);
   }
 
   await page.reload();
-  await expect(monthField(page)).toHaveValue('201912');
-  await page.goBack();
-  await expect(page).toHaveURL(withQuery(BUDGET_PATH, { month: '2030-01' }));
-  await expect(monthField(page)).toHaveValue('203001');
-  await page.goBack();
-  await expect(page).toHaveURL(withQuery(BUDGET_PATH, { month: JULY }));
-  await expect(monthField(page)).toHaveValue('202607');
+  await expectBudgetPeriod(page, '2019-12');
+  for (const month of ['2030-01', JULY]) {
+    await page.goBack();
+    await expect(page).toHaveURL(withQuery(BUDGET_PATH, { from: month, to: month }));
+    await expectBudgetPeriod(page, month);
+  }
 });
 
 test('refuses an address naming a month that is not one, saying why and showing no figures', async ({ page }) => {
   await signInForBudget(page);
 
   for (const query of [
-    'month=2026-13',
-    'month=2026-00',
-    'month=2026-6',
-    'month=June',
-    'month=2026-06-01',
-    'month=',
-    `month=${JUNE}&month=${JULY}`,
+    ...['2026-13', '2026-00', '2026-6', 'June', '2026-06-01', ''].map((month) => `from=${month}&to=${month}`),
+    `from=${JUNE}&from=${JULY}&to=${JULY}`,
+    `from=${JUNE}&to=${JUNE}&to=${JULY}`,
   ]) {
     await page.goto(`${BUDGET_PATH}?${query}`);
     await expect(main(page).getByRole('alert')).toContainText(/month/i);
-    await expect(monthForm(page)).toBeVisible();
+    await expect(periodForm(page)).toBeVisible();
     await expect(reportTables(page)).toHaveCount(0);
     await expect(planButton(page)).toHaveCount(0);
     await expect(saveButton(page)).toHaveCount(0);
@@ -192,11 +184,11 @@ test('refuses a typed month that is incomplete or does not exist, keeping what w
   await expectReport(page);
 
   for (const typed of ['2026', '202613']) {
-    await monthField(page).fill(typed);
+    await budgetFrom(page).fill(typed);
     await showButton(page).click();
-    await expectRefusedAs(monthField(page), 'en', INVALID_MONTH, 'YYYYMM');
-    await expect(monthField(page)).toHaveValue(typed);
-    await expect(page).toHaveURL(withQuery(BUDGET_PATH, { month: JUNE }));
+    await expectRefusedAs(budgetFrom(page), 'en', INVALID_MONTH, 'YYYYMM');
+    await expect(budgetFrom(page)).toHaveValue(typed);
+    await expect(page).toHaveURL(withQuery(BUDGET_PATH, { from: JUNE, to: JUNE }));
   }
 });
 
@@ -204,14 +196,14 @@ for (const [visit, path] of [
   ['with a month', budgetPath(JUNE)],
   ['with no month', BUDGET_PATH],
 ] as const) {
-  test(`shows the heading and month form while the report of a visit ${visit} is loading, then the report`, async ({ page }) => {
+  test(`shows the heading and period form while the report of a visit ${visit} is loading, then the report`, async ({ page }) => {
     await signInForBudget(page);
     const faults = await injectFaults(page, { 'budget.report': 'hold' });
 
     await page.goto(path, { waitUntil: 'commit' });
 
     await expect(page.getByRole('heading', { level: 1, name: 'Budget', exact: true })).toBeVisible();
-    await expect(monthForm(page)).toBeVisible();
+    await expect(periodForm(page)).toBeVisible();
     await expect(busySections(page)).toHaveCount(1);
     await expect(reportTables(page)).toHaveCount(0);
 
@@ -228,7 +220,7 @@ for (const [visit, path] of [
     await page.goto(path);
 
     await expect(sectionError(page)).toHaveCount(1);
-    await expect(monthForm(page)).toBeVisible();
+    await expect(periodForm(page)).toBeVisible();
     await expect(reportTables(page)).toHaveCount(0);
 
     await faults.set({});
