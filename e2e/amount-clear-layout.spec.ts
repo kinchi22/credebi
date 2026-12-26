@@ -13,10 +13,23 @@ import { MODES } from './sheet-tab-places';
 
 const AMOUNTS = STARTING_AMOUNTS['Multi-line mode'];
 
-const insetOf = (element: Locator): Promise<number> =>
-  element.evaluate<number, unknown>(
-    '(node) => { const style = getComputedStyle(node); return parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth); }',
-  );
+type Inset = { readonly paddingRight: string; readonly borderRightWidth: string };
+
+type Styled = {
+  readonly ownerDocument: {
+    readonly defaultView: { getComputedStyle: (element: Styled) => Inset } | null;
+  };
+};
+
+async function insetOf(element: Locator): Promise<number> {
+  const { paddingRight, borderRightWidth } = await element.evaluate((each: Styled) => {
+    const style = each.ownerDocument.defaultView?.getComputedStyle(each);
+    return { paddingRight: style?.paddingRight ?? '', borderRightWidth: style?.borderRightWidth ?? '' };
+  });
+  const inset = parseFloat(paddingRight) + parseFloat(borderRightWidth);
+  expect(Number.isFinite(inset), `an inset of ${paddingRight} and ${borderRightWidth}`).toBe(true);
+  return inset;
+}
 
 async function contentEndOf(element: Locator): Promise<number> {
   const box = await boxOf(element, 'an amount');
