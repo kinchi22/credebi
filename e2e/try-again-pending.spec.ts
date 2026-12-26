@@ -112,7 +112,7 @@ for (const section of LEFT) {
     const answer = page.waitForResponse((response) => isNavigation(response.request(), path));
     const heading = page.getByRole('heading', { level: 1, name: destination.heading, exact: true });
     await tryAgain(page).click();
-    const started = await answer;
+    await answer;
     if (section.failure === 'boundary') await expect(busySections(page)).toHaveCount(1);
     await waitFrames(page, LATE_FRAMES);
 
@@ -120,7 +120,6 @@ for (const section of LEFT) {
 
     await expect(heading).toBeVisible();
     await faults.release(section.id);
-    await started.finished();
     await waitFrames(page, LATE_FRAMES);
     await expect(heading).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(destination.path);
