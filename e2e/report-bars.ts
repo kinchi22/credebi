@@ -83,7 +83,7 @@ export async function expectProportionalBars(table: Locator, rows: readonly BarR
   }
 }
 
-export async function expectBarTooShortToSee(table: Locator, label: string): Promise<void> {
+async function expectBarTooShortToSee(table: Locator, label: string): Promise<void> {
   const row = reportRow(table, label);
   await expect(row, `the row of ${label}`).toBeVisible();
   const widths = await row
@@ -92,6 +92,32 @@ export async function expectBarTooShortToSee(table: Locator, label: string): Pro
       bars.map((bar) => bar.getBoundingClientRect().width),
     );
   expect(Math.max(0, ...widths), `the bar of ${label} is not lengthened to be seen`).toBeLessThanOrEqual(UNSEEN_LENGTH);
+}
+
+export async function expectTrueLengthOfSmallBar(
+  page: Page,
+  path: string,
+  table: Locator,
+  large: BarRow,
+  small: string,
+): Promise<void> {
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    await expectProportionalBars(table, [large]);
+    await expectBarTooShortToSee(table, small);
+  }
+}
+
+export async function expectBarsHidden(table: Locator, labels: readonly string[]): Promise<void> {
+  for (const label of labels) await expect(barOf(reportRow(table, label)), `the bar of ${label}`).toHaveCount(1);
+  const exposed = await table
+    .getByTestId('report-bar')
+    .evaluateAll(
+      (bars: readonly { closest: (selector: string) => unknown }[]) =>
+        bars.filter((bar) => bar.closest('[aria-hidden="true"]') === null).length,
+    );
+  expect(exposed, 'bars not hidden from assistive technology').toBe(0);
 }
 
 async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
@@ -174,10 +200,16 @@ export async function expectPlacedBars(page: Page, path: string, sections: reado
 }
 
 export async function expectBarColours(
+  page: Page,
+  path: string,
   bars: readonly (readonly [table: Locator, label: string, colour: string])[],
 ): Promise<void> {
-  for (const [table, label, colour] of bars) {
-    await expect(barOf(reportRow(table, label)), `the bar of ${label}`).toHaveCSS('background-color', colour);
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    for (const [table, label, colour] of bars) {
+      await expect(barOf(reportRow(table, label)), `the bar of ${label}`).toHaveCSS('background-color', colour);
+    }
   }
 }
 

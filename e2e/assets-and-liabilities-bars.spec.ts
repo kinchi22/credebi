@@ -5,12 +5,11 @@ import { reportTable } from './assets-and-liabilities';
 import { ACCENT_TEXT } from './assets-and-liabilities-trend';
 import { added, entryOn, type LineAccount, memoOf, postEntries, type TwoLineEntry } from './entries';
 import {
-  barOf,
   type BarRow,
   type BarSection,
   expectBarColours,
+  expectBarsHidden,
   expectBarsKeptThroughCollapse,
-  expectBarTooShortToSee,
   expectLongNameBars,
   expectNoBars,
   expectPlacedBars,
@@ -18,8 +17,8 @@ import {
   expectRowsAsRead,
   expectScaledSections,
   expectTotalsAsRead,
+  expectTrueLengthOfSmallBar,
 } from './report-bars';
-import { reportRow } from './report-tables';
 import { ASSETS_AND_LIABILITIES_PATH as REPORT } from './routes';
 import { signIn } from './session';
 import { LONG_ACCOUNT_NAME } from './shares';
@@ -159,11 +158,9 @@ test('draws no bar for a Net worth of 0', async ({ page }) => {
 test('draws a very small amount beside a large one no longer than its proportion', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [held('Cash', '1000000'), held('Bank deposits', '1')]);
-  await page.goto(JUNE_LAST);
   const assets = reportTable(page, 'Assets');
 
-  await expectProportionalBars(assets, [['Cash', 1_000_000]]);
-  await expectBarTooShortToSee(assets, 'Bank deposits');
+  await expectTrueLengthOfSmallBar(page, JUNE_LAST, assets, ['Cash', 1_000_000], 'Bank deposits');
 });
 
 test('keeps the length of every bar while a group is collapsed, after a reload and once expanded again, also where an Account of a Collapsed group is the largest row of its section', async ({ page }) => {
@@ -208,12 +205,11 @@ test("stands each bar on its row's line between the name and the amount on a wid
 test("fills asset and liability bars in their type's colour and the Net worth bar in the Budget page's Net income colour", async ({ page }) => {
   test.slow();
   await signInWithReport(page);
-  await page.goto(JUNE_LAST);
   const assets = reportTable(page, 'Assets');
   const liabilities = reportTable(page, 'Liabilities');
   const totals = reportTable(page, 'Totals');
 
-  await expectBarColours([
+  await expectBarColours(page, JUNE_LAST, [
     [assets, 'Cash and deposits', TYPE_COLOUR.Assets],
     [assets, 'Cash', TYPE_COLOUR.Assets],
     [assets, 'Gold', TYPE_COLOUR.Assets],
@@ -262,7 +258,9 @@ test('reads the columns, cells, rows and names of the tables with bars as withou
   for (const name of ['Cash', 'Gold']) {
     await expect(assets.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  await expect(barOf(reportRow(assets, 'Gold'))).toHaveText('');
+  await expectBarsHidden(assets, ['Cash and deposits', 'Cash', 'Bank deposits', 'Gold']);
+  await expectBarsHidden(reportTable(page, 'Liabilities'), ['Credit card payable', 'Loans', 'Mortgage', 'Overdraft']);
+  await expectBarsHidden(reportTable(page, 'Totals'), ['Total assets', 'Total liabilities', 'Net worth']);
 });
 
 test('draws bars beside a long Account name and a large amount without sideways scrolling, on a wide window and at 390px', async ({ page }) => {

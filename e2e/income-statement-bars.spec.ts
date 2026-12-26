@@ -6,12 +6,11 @@ import { REVENUE_BAR } from './budget';
 import { added, entryOn, memoOf, postEntries } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import {
-  barOf,
   type BarRow,
   type BarSection,
   expectBarColours,
+  expectBarsHidden,
   expectBarsKeptThroughCollapse,
-  expectBarTooShortToSee,
   expectLongNameBars,
   expectNoBars,
   expectPlacedBars,
@@ -19,8 +18,8 @@ import {
   expectRowsAsRead,
   expectScaledSections,
   expectTotalsAsRead,
+  expectTrueLengthOfSmallBar,
 } from './report-bars';
-import { reportRow } from './report-tables';
 import { INCOME_STATEMENT_PATH as STATEMENT } from './routes';
 import { signIn } from './session';
 import { LONG_ACCOUNT_NAME } from './shares';
@@ -158,11 +157,9 @@ test('draws a very small amount beside a large one no longer than its proportion
     spent(IN_JUNE, memoOf('Large'), '1000000'),
     spent(IN_JUNE, memoOf('Small'), '1', 'Transportation'),
   ]);
-  await page.goto(JUNE);
   const expenses = statementTable(page, 'Expenses');
 
-  await expectProportionalBars(expenses, [['Food', 1_000_000]]);
-  await expectBarTooShortToSee(expenses, 'Transportation');
+  await expectTrueLengthOfSmallBar(page, JUNE, expenses, ['Food', 1_000_000], 'Transportation');
 });
 
 test('keeps the length of every bar while a group is collapsed, after a reload and once expanded again, also where an Account of a Collapsed group is the largest row of its section', async ({ page }) => {
@@ -207,12 +204,11 @@ test("stands each bar on its row's line between the name and the amount on a wid
 test("fills revenue and expense bars in their type's colour and the Net income bar in the Budget page's Net income colour", async ({ page }) => {
   test.slow();
   await signInWithStatement(page);
-  await page.goto(JUNE);
   const revenue = statementTable(page, 'Revenue');
   const expenses = statementTable(page, 'Expenses');
   const totals = statementTable(page, 'Totals');
 
-  await expectBarColours([
+  await expectBarColours(page, JUNE, [
     [revenue, 'Salary', REVENUE_BAR],
     [revenue, 'Pay', REVENUE_BAR],
     [revenue, 'Base pay', REVENUE_BAR],
@@ -262,7 +258,9 @@ test('reads the columns, cells, rows and names of the tables with bars as withou
   for (const name of ['Salary', 'Base pay']) {
     await expect(revenue.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  await expect(barOf(reportRow(revenue, 'Salary'))).toHaveText('');
+  await expectBarsHidden(revenue, ['Salary', 'Pay', 'Base pay', 'Overtime']);
+  await expectBarsHidden(statementTable(page, 'Expenses'), ['Living expenses', 'Food', 'Transportation', 'Rent']);
+  await expectBarsHidden(statementTable(page, 'Totals'), ['Total revenue', 'Total expenses', 'Net income']);
 });
 
 test('draws bars beside a long Account name and a large amount without sideways scrolling, on a wide window and at 390px', async ({ page }) => {
