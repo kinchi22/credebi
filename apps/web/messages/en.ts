@@ -611,6 +611,7 @@ export const en = {
   amountField: {
     calculated: 'Amount: {amount}',
     invalid: 'Enter a whole number above 0.',
+    clear: 'Clear amount',
   },
   twoLineForm: {
     debitAccount: 'Debit account',

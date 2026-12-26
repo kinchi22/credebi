@@ -39,6 +39,7 @@ export function AmountInput({
       name={ENTRY_FORM_FIELDS.amount}
       value={value}
       onAmountChange={onAmountChange}
+      clearable
       required={!optional && !fillable}
     />
   );

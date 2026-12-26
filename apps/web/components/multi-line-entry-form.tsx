@@ -83,7 +83,7 @@ function SideTotal({ side, amount, ruled }: SideTotalProps): ReactNode {
       <span className="text-text-muted">{t(`multiLineForm.${side}Total`)}</span>
       <span
         data-testid={SIDE_TOTAL_TEST_ID[side]}
-        className={`min-w-0 border border-transparent px-2 text-right ${typeClasses.figure}`}
+        className={`min-w-0 border border-transparent pr-8 pl-2 text-right wide:pr-6 ${typeClasses.figure}`}
       >
         {formatAmount(amount)}
       </span>

@@ -626,6 +626,7 @@ export const ko = {
   amountField: {
     calculated: '금액: {amount}',
     invalid: '0보다 큰 정수를 입력해 주세요.',
+    clear: '금액 지우기',
   },
   twoLineForm: {
     debitAccount: '차변 계정',

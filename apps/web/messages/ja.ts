@@ -628,6 +628,7 @@ export const ja = {
   amountField: {
     calculated: '金額: {amount}',
     invalid: '0より大きい整数を入力してください。',
+    clear: '金額をクリア',
   },
   twoLineForm: {
     debitAccount: '借方の勘定科目',

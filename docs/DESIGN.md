@@ -1437,9 +1437,9 @@ rest. Wherever the form names a Side, the name is in `label` and the Side's
 colour.
 
 While the entry form saves, and its submit reads `Adding...`, its input is
-locked: Date, Description, Memo, the Account choices, amounts, and in
-Multi-line mode `Remove` and `Fill the difference`, each disabled at 50%
-opacity and showing the value it held when `Add` was pressed; the day cells of
+locked: Date, Description, Memo, the Account choices, amounts, each amount's
+`Clear amount`, and in Multi-line mode `Remove` and `Fill the difference`, each
+disabled at 50% opacity and showing the value it held when `Add` was pressed; the day cells of
 an open calendar are dimmed and do nothing, so focus stays inside it. What only
 looks, such as the Debit and Credit tabs, the Account picker's search, a Help
 tip, links, `Sign out` and the rest of the page, keeps working. The locked
@@ -1528,6 +1528,17 @@ above 0.`, a blank required amount keeping the browser's own. A plain `0` is
 not refused in the field: it is sent, and the form's refusal answers it. The
 frequent entry dialog refuses an amount it does not take in its own words.
 
+In the entry form, Edit entry and the frequent entry dialog, while the field's
+text is not the empty string, focused or not, a bare close icon named `Clear
+amount` sits inside the field at its right end, as tall as the field, 32px wide
+below `wide` and 24px from `wide` up, in `border-control` and `text` under the
+pointer. The field reserves that width while the button is not shown, so the
+digits never move. Pressing it empties that amount alone and focuses the field,
+without first calculating an Amount expression, and empties the announced
+amount; what follows from the text follows as when it is deleted by hand. It is
+out of the Tab order, and while the form saves it is disabled at 50% opacity.
+The Budget plan has no such button.
+
 ### Multi-line line
 
 Each Side's block is headed once by the Side, in
@@ -1583,7 +1594,8 @@ field or choosing any Title clears it, so two marks never show together.
 
 At every width each Side ends with its own total,
 `Debit total` or `Credit total` in `body-dense` and `text-muted`, its amount
-in `figure` on the line grid, right-aligned with the lines' amounts. The totals, the Difference and
+in `figure` on the line grid, right-aligned with the lines' amounts, reserving
+the width of their `Clear amount`. The totals, the Difference and
 `Fill difference` count a valid Amount expression at its calculated amount
 while it is typed, and leave an incomplete or invalid one out. Below both Sides the Difference row
 holds `Difference`, in `label` and `text-muted`, its amount in `figure` and

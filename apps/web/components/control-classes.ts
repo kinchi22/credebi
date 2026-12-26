@@ -27,6 +27,7 @@ export const DANGER_BUTTON = `h-control rounded-control border border-transparen
 export const ON_DARK_FOCUS = 'focus-visible:outline-focus-on-dark';
 export const QUIET_ON_DARK = 'text-text-muted-on-dark hover:bg-ground-dark-hover hover:text-text-on-dark';
 export const BARE_ICON_BUTTON = 'inline-flex items-center justify-center rounded-control text-text-muted hover:text-text';
+export const CLEAR_AMOUNT_BUTTON = 'absolute inset-y-0 right-px inline-flex w-8 items-center justify-center rounded-control text-border-control hover:text-text disabled:opacity-50 wide:w-6';
 export const DANGER_ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-control text-danger hover:bg-danger/10 wide:size-7';
 export const ROW_ICON_BUTTON = `-my-1.5 size-8 shrink-0 wide:-my-1 wide:size-7 ${BARE_ICON_BUTTON}`;
 const PRIMARY_SURFACE = 'rounded-control border border-transparent bg-accent font-semibold text-text';

@@ -3,12 +3,13 @@
 import { useTranslations } from 'next-intl';
 import { type Money } from '@repo/contracts';
 import { moneyToMinorUnits } from '@repo/core/money';
+import { CloseIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useState, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useImperativeHandle, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { calculatedAmount, type ZeroAmount } from './calculated-amount';
 import { duringComposition } from './composition';
-import { CONTROL } from './control-classes';
+import { CLEAR_AMOUNT_BUTTON, CONTROL } from './control-classes';
 import { useFormLocked } from './use-form-lock';
 
 type CalculatingInputProps = Omit<
@@ -17,13 +18,28 @@ type CalculatingInputProps = Omit<
 > & {
   readonly value: string;
   readonly zero?: ZeroAmount;
+  readonly clearable?: boolean;
   readonly onAmountChange: (amount: string) => void;
 };
 
-export function CalculatingInput({ value, zero, onAmountChange, ...input }: CalculatingInputProps): ReactNode {
+export function CalculatingInput({
+  value,
+  zero,
+  clearable = false,
+  onAmountChange,
+  ref,
+  ...input
+}: CalculatingInputProps): ReactNode {
   const t = useTranslations('amountField');
   const locked = useFormLocked();
   const [announced, setAnnounced] = useState<Money>();
+  const field = useRef<HTMLInputElement>(null);
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(ref, () => field.current, []);
+
+  const change = (text: string): void => {
+    setAnnounced(undefined);
+    onAmountChange(text);
+  };
 
   const calculate = (): Money | undefined => {
     const amount = calculatedAmount(value, zero);
@@ -48,22 +64,50 @@ export function CalculatingInput({ value, zero, onAmountChange, ...input }: Calc
     }
   };
 
+  const control = (
+    <input
+      {...input}
+      ref={field}
+      value={value}
+      onChange={(event) => {
+        change(event.target.value);
+      }}
+      onBlur={calculate}
+      onKeyDown={calculateOnEnter}
+      type="text"
+      inputMode="numeric"
+      disabled={locked}
+      className={`${CONTROL} w-full min-w-0 text-right ${clearable ? 'pr-8 wide:pr-6' : ''} ${typeClasses.figure}`}
+    />
+  );
+
   return (
     <>
-      <input
-        {...input}
-        value={value}
-        onChange={(event) => {
-          setAnnounced(undefined);
-          onAmountChange(event.target.value);
-        }}
-        onBlur={calculate}
-        onKeyDown={calculateOnEnter}
-        type="text"
-        inputMode="numeric"
-        disabled={locked}
-        className={`${CONTROL} w-full min-w-0 text-right ${typeClasses.figure}`}
-      />
+      {clearable ? (
+        <div className="relative">
+          {control}
+          {value === '' ? null : (
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={locked}
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={() => {
+                change('');
+                field.current?.focus();
+              }}
+              className={CLEAR_AMOUNT_BUTTON}
+            >
+              <CloseIcon />
+              <span className="sr-only">{t('clear')}</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        control
+      )}
       <p role="status" className="sr-only">
         {announced === undefined ? '' : t('calculated', { amount: formatAmount(announced) })}
       </p>
