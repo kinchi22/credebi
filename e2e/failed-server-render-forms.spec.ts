@@ -31,7 +31,6 @@ import {
   addEntryButton,
   closeList,
   deleteTemplateDialog,
-  doneManaging,
   editTemplateDialog,
   expectFormEmpty,
   expectLinesFilled,
@@ -39,12 +38,10 @@ import {
   expectMoveSaved,
   expectTwoLineFilled,
   frequentList,
-  manageButton,
   memoField,
   openList,
-  openManaging,
-  rowDelete,
-  rowEdit,
+  pressRowMenu,
+  reopenList,
   SAVE_AS_FREQUENT_ENTRY,
   saveAsDialog,
   saveTemplate,
@@ -275,7 +272,7 @@ const EXISTING_TEMPLATE_CHANGES: readonly TemplateChange[] = [
   {
     name: 'editing',
     commit: async (page, { first }, added) => {
-      await rowEdit(frequentList(page), first.title).click();
+      await pressRowMenu(frequentList(page), first.title, 'Edit');
       const dialog = editTemplateDialog(page);
       await titleField(dialog).fill(added);
       await submit(dialog, 'Save');
@@ -286,7 +283,7 @@ const EXISTING_TEMPLATE_CHANGES: readonly TemplateChange[] = [
   {
     name: 'deleting',
     commit: async (page, { second }) => {
-      await rowDelete(frequentList(page), second.title).click();
+      await pressRowMenu(frequentList(page), second.title, 'Delete');
       await deleteButton(deleteTemplateDialog(page)).click();
       await expect(deleteTemplateDialog(page)).toBeHidden();
     },
@@ -307,7 +304,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
     test.slow();
     const opened = await openWithTemplates(page);
     const added = uniqueTitle('Charlie');
-    const list = await openManaging(page);
+    const list = await reopenList(page);
     const faults = await injectFaults(page, { 'entries.form': 'fail' });
 
     await change.commit(page, opened, added);
@@ -329,7 +326,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
 
     await expectNoNotice(page);
     await expectListedInOrder(list, change.current(opened, added));
-    await expect(doneManaging(list)).toBeFocused();
+    await expect(list.locator(':focus')).toHaveCount(1);
 
     await closeList(page);
     await expectTyped(opened.form, 'Two-line mode', opened.typed);
@@ -337,12 +334,11 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
   });
 }
 
-test('shows the notice at the top of an unmanaged list after an Entry change, holds Try again while it runs, and ends on Manage', async ({ page }) => {
+test('shows the notice at the top of the list after an Entry change, holds Try again while it runs, and keeps focus in the list', async ({ page }) => {
   test.slow();
   const opened = await openWithTemplates(page);
   const { list, faults } = await openStaleList(page, opened);
   await expectListedInOrder(list, [opened.first.title, opened.second.title]);
-  await expect(manageButton(list)).toBeVisible();
   const [shownNotice, firstRow] = await Promise.all([notice(page).boundingBox(), titlesShown(list).first().boundingBox()]);
   expect(shownNotice?.y, 'the notice is above the first template').toBeLessThan(firstRow?.y ?? 0);
 
@@ -354,7 +350,7 @@ test('shows the notice at the top of an unmanaged list after an Entry change, ho
   await faults.release('entries.form');
 
   await expectNoNotice(page);
-  await expect(manageButton(list)).toBeFocused();
+  await expect(list.locator(':focus')).toHaveCount(1);
   await closeList(page);
   await expectTyped(opened.form, 'Two-line mode', opened.typed);
 });
@@ -393,7 +389,6 @@ for (const change of EXISTING_TEMPLATE_CHANGES) {
     const opened = await openWithTemplates(page);
     const added = uniqueTitle('Charlie');
     const { list, faults } = await openStaleList(page, opened);
-    await manageButton(list).click();
 
     await change.commit(page, opened, added);
 
@@ -412,14 +407,14 @@ for (const change of EXISTING_TEMPLATE_CHANGES) {
 test('refuses to delete a template that is already gone from a list that says it may be out of date', async ({ page }) => {
   test.slow();
   const opened = await openWithTemplates(page);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await injectFaults(page, { 'entries.form': 'fail' });
-  await rowDelete(list, opened.second.title).click();
+  await pressRowMenu(list, opened.second.title, 'Delete');
   await deleteButton(deleteTemplateDialog(page)).click();
   await expect(deleteTemplateDialog(page)).toBeHidden();
   await expectNotice(page);
 
-  await rowDelete(list, opened.second.title).click();
+  await pressRowMenu(list, opened.second.title, 'Delete');
   await deleteButton(deleteTemplateDialog(page)).click();
 
   await expect(deleteTemplateDialog(page).getByRole('alert')).toContainText(GONE);
@@ -431,7 +426,7 @@ test('says the list may be out of date, not that it is empty, after adding the f
   const form = await openEntryForm(page, 'Two-line mode');
   const typed = newEntry();
   await fillNewEntry(form, 'Two-line mode', typed);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await expect(list.getByText(EMPTY_LIST)).toBeVisible();
   const faults = await injectFaults(page, { 'entries.form': 'fail' });
   const added = uniqueTitle('First');
@@ -446,7 +441,7 @@ test('says the list may be out of date, not that it is empty, after adding the f
 
   await expectNoNotice(page);
   await expectListedInOrder(list, [added]);
-  await expect(doneManaging(list)).toBeFocused();
+  await expect(list.locator(':focus')).toHaveCount(1);
   await closeList(page);
   await expectTyped(form, 'Two-line mode', typed);
 });
@@ -467,7 +462,7 @@ const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     actions: '\uAC70\uB798 \uC791\uC5C5',
     delete: '\uC0AD\uC81C',
     dialog: '\uAC70\uB798 \uC0AD\uC81C',
-    list: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798',
+    list: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
     notice: '\uC9C0\uAE08\uC740 \uBAA9\uB85D\uC744 \uC0C8\uB85C \uBD88\uB7EC\uC62C \uC218 \uC5C6\uC5B4 \uCD5C\uC2E0 \uC0C1\uD0DC\uAC00 \uC544\uB2D0 \uC218 \uC788\uC2B5\uB2C8\uB2E4.',
     tryAgain: '\uB2E4\uC2DC \uC2DC\uB3C4',
   },
@@ -476,7 +471,7 @@ const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     actions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     delete: '\u524A\u9664',
     dialog: '\u4ED5\u8A33\u3092\u524A\u9664',
-    list: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33',
+    list: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
     notice: '\u4ECA\u306F\u30EA\u30B9\u30C8\u3092\u66F4\u65B0\u3067\u304D\u306A\u3044\u305F\u3081\u3001\u6700\u65B0\u306E\u72B6\u614B\u3067\u306F\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002',
     tryAgain: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
   },

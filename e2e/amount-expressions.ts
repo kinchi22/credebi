@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { LARGEST_AMOUNT } from './difference-fill';
-import { addDialog, addTemplateButton, openManaging } from './entry-templates';
+import { addDialog, addTemplateButton, reopenList } from './entry-templates';
 import {
   accountChoice,
   accountTick,
@@ -104,7 +104,7 @@ export async function openFrequentEntry(
   title: string,
 ): Promise<Locator> {
   await openForm(page, mode);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await addTemplateButton(list).click();
   const dialog = addDialog(page);
   await titleField(dialog).fill(title);

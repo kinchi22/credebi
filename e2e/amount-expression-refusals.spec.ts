@@ -30,7 +30,7 @@ import {
   twoLine,
 } from './entries';
 import { ENTRY_LOG } from './entry-surfaces';
-import { memoField, openManaging, titlesShown, uniqueTitle } from './entry-templates';
+import { memoField, reopenList, titlesShown, uniqueTitle } from './entry-templates';
 import { chooseLanguageAtSettings } from './language';
 import { recordServerActionIds } from './routes';
 import { signIn } from './session';
@@ -208,7 +208,7 @@ async function expectRefusedFrequentAmount(dialog: Locator, typed: string): Prom
 
 async function expectNoFrequentEntrySaved(dialog: Locator): Promise<void> {
   await closeDiscarding(dialog);
-  await expect(titlesShown(await openManaging(dialog.page()))).toHaveCount(0);
+  await expect(titlesShown(await reopenList(dialog.page()))).toHaveCount(0);
 }
 
 for (const { called, typed } of [...INVALID_EXPRESSIONS, ...ZERO_EXPRESSIONS, ...SPACED_EXPRESSIONS]) {

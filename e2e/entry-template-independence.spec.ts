@@ -18,9 +18,9 @@ import {
   editTemplateDialog,
   fillFormFrom,
   fillTemplate,
-  openManaging,
-  rowDelete,
-  rowEdit,
+  reopenList,
+  pressRowMenu,
+  rowMenuButton,
   SAVE_AS_FREQUENT_ENTRY,
   saveAsDialog,
   saveTemplates,
@@ -55,8 +55,8 @@ test('changes no Entry when a template is edited or deleted, whether the Entry w
   await submit(entryForm(page));
   await expect(listedEntry(page, fromTemplate)).toHaveCount(1);
 
-  const list = await openManaging(page);
-  await rowEdit(list, title).click();
+  const list = await reopenList(page);
+  await pressRowMenu(list, title, 'Edit');
   const dialog = editTemplateDialog(page);
   const changed = uniqueTitle('Changed');
   await fillTemplate(dialog, twoLineTemplate(changed, 'changed memo', 'Transportation', 'Bank deposits', '99'), 'Two-line mode');
@@ -66,8 +66,8 @@ test('changes no Entry when a template is edited or deleted, whether the Entry w
   await expect(listedEntry(page, fromTemplate)).toHaveCount(1);
 
   await page.goto('/entries');
-  const after = await openManaging(page);
-  await rowDelete(after, changed).click();
+  const after = await reopenList(page);
+  await pressRowMenu(after, changed, 'Delete');
   await deleteTemplateDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(deleteTemplateDialog(page)).toBeHidden();
   await expectEntryAsPosted(page, memo);
@@ -89,7 +89,7 @@ test('removes an Account that only a template names, with the template left in t
 
   await expect(accountType(page, 'Assets').getByText(spare.added, { exact: true })).toHaveCount(0);
   await page.goto('/entries');
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await expect(list.getByText(title, { exact: true })).toBeVisible();
-  await expect(rowDelete(list, title)).toBeVisible();
+  await expect(rowMenuButton(list, title)).toBeVisible();
 });

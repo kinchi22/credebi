@@ -31,8 +31,8 @@ import {
   editTemplateDialog,
   expectLinesFilled,
   fillFormFrom,
-  openManaging,
-  rowEdit,
+  reopenList,
+  pressRowMenu,
   saveTemplates,
   uniqueTitle,
 } from './entry-templates';
@@ -382,9 +382,9 @@ test('keeps the blank amount of an Entry template that is saved, and saved again
   test.slow();
   const { form, title } = await openWithOneBlankTemplate(page);
 
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await expect(row(list, title)).toBeVisible();
-  await rowEdit(list, title).click();
+  await pressRowMenu(list, title, 'Edit');
   const dialog = editTemplateDialog(page);
   await expect(lineAmount(dialog, 'Credit', 'Cash')).toHaveValue('');
   await submit(dialog, 'Save');

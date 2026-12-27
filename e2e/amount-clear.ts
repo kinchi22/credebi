@@ -8,7 +8,7 @@ import {
   openForm,
   openFrequentEntry,
 } from './amount-expressions';
-import { editTemplateDialog, memoField, openManaging, rowEdit, uniqueTitle } from './entry-templates';
+import { editTemplateDialog, memoField, pressRowMenu, reopenList, uniqueTitle } from './entry-templates';
 import {
   accountChoice,
   DAY,
@@ -188,7 +188,7 @@ export async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<
     expectAccountsKept: accountsKept(dialog, mode),
     expectSaved: async (amounts) => {
       await expect(dialog).toBeHidden();
-      await rowEdit(await openManaging(page), title).click();
+      await pressRowMenu(await reopenList(page), title, 'Edit');
       const saved = fieldsIn(editTemplateDialog(page), mode);
       for (const [index, { input }] of saved.entries()) {
         await expect(input).toHaveValue(amounts[index] ?? '');

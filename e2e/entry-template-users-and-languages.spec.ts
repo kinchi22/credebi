@@ -15,9 +15,9 @@ import {
 import { signIn } from './session';
 
 const NAMES: Readonly<Record<Language, string>> = {
-  en: 'Frequent entries',
-  ko: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798',
-  ja: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33',
+  en: 'Frequent & recurring',
+  ko: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
+  ja: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
 };
 
 for (const language of ['ko', 'ja'] as const) {
