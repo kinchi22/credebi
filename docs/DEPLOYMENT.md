@@ -1147,11 +1147,13 @@ pnpm db:seed all                                     # every Scenario but Large,
   Typical they are the salary (day 25, the weekday before a weekend), the rent
   (day 1, the weekday after) and the utility bills (day 15, the day kept), each
   from the first month of the history, and the gym membership (day 1, the
-  weekday after) from the month before the reference date. The gym membership is
-  therefore due on the reference date, and the rent and the salary are not,
-  because their scheduled Entries reach past it. In Complex they are the
-  mortgage payment (day 1, the weekday after), the internet bill (day 5) and the
-  phone bill (day 6), from its first month.
+  weekday after) from the month before the reference date. The utility bills are
+  entered under either of two Titles, and the template takes the one of the
+  latest bill. So on the reference date the gym membership alone is due: the
+  salary, the rent and the utility bills each show the seventh month after the
+  reference month, because their scheduled Entries reach the sixth. In Complex
+  they are the mortgage payment (day 1, the weekday after), the internet bill
+  (day 5) and the phone bill (day 6), from its first month.
 
   A template is made by the feature's own rules, `makeEntryTemplate`, and
   written by its own repository inside the transaction that writes the Seed

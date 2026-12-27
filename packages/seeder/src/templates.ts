@@ -1,6 +1,5 @@
-import { ok, type DomainError, type Money, type RepeatRule, type Result, type Side } from '@repo/contracts';
+import { ok, type DomainError, type Money, type RepeatRule, type Result, type Side, type Weekend } from '@repo/contracts';
 import { accountNames, type Account } from '@repo/core/accounts';
-import { daysAfter } from '@repo/core/entries';
 import { makeEntryTemplate, type EntryTemplate } from '@repo/core/entry-templates';
 import { type LogicalIds } from './logical-ids';
 import { type Phrases } from './vocabulary-types';
@@ -21,12 +20,10 @@ export const firstWording = ({ titles, memos }: Phrases): { readonly title: stri
   memo: memos[0],
 });
 
-export const monthlyFrom = (firstOfMonth: string, day: number, weekend: RepeatRule['weekend']): RepeatRule => ({
-  every: 'month',
-  firstDay: daysAfter(firstOfMonth, day - 1),
-  monthEnd: false,
-  weekend,
-});
+export const monthly = (
+  firstDay: string,
+  { monthEnd = false, weekend = 'stay' }: { readonly monthEnd?: boolean; readonly weekend?: Weekend } = {},
+): RepeatRule => ({ every: 'month', firstDay, monthEnd, weekend });
 
 export function templatesOf(
   sketches: readonly TemplateSketch[],

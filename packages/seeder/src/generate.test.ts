@@ -5,6 +5,8 @@ import { shownOccurrence } from '@repo/core/entry-templates';
 import {
   MEMO_MAX_LENGTH,
   TITLE_MAX_LENGTH,
+  calendarMonth,
+  monthsAfter,
   type Entry,
 } from '@repo/core/entries';
 import { moneyToMinorUnits, negateMoney, sumMoney } from '@repo/core/money';
@@ -477,7 +479,7 @@ describe('the frequent entries of the Scenarios', () => {
       if (!shown.ok) {
         throw new Error(shown.error.message);
       }
-      return [{ title, due: shown.value <= parameters.referenceDate }];
+      return [{ title, shown: shown.value, due: shown.value <= parameters.referenceDate }];
     });
   };
 
@@ -497,6 +499,25 @@ describe('the frequent entries of the Scenarios', () => {
 
           expect(shown.some(({ due }) => due)).toBe(true);
           expect(shown.some(({ due }) => !due)).toBe(true);
+        }
+      }
+    },
+  );
+
+  it.each(['2026-12-04', '2026-12-27', '2028-02-29'])(
+    'show the salary, rent and utility bills of Typical seven months after %s and the gym membership alone as due, whatever the seed and Language',
+    (referenceDate) => {
+      const seventh = monthsAfter(calendarMonth(referenceDate).from, 7).slice(0, 7);
+      for (const language of LANGUAGES) {
+        for (const seed of [1, 2, 3, 4, 5, 6]) {
+          const shown = occurrences(typical({ referenceDate, language, seed }));
+
+          expect(shown.map((row) => (row.due ? 'due' : row.shown.slice(0, 7)))).toEqual([
+            seventh,
+            seventh,
+            seventh,
+            'due',
+          ]);
         }
       }
     },
@@ -623,9 +644,9 @@ describe('the digest of a Scenario', () => {
     },
     edge: {
       6: {
-        en: 'c82a756d00d7e0f189b6a87012662d2b348940f0b0d61d6293bc4a29d30b8671',
-        ko: '661c1d46b7e23dc1066f5062e7b8c32735dfef779a39caa86a0dad38a0311126',
-        ja: '55b0ab9ceefc68559dd2fa1a73112418c5d9fe0520deaa20222f522f0c789862',
+        en: '0397b464d789b4fb0e53e6971ccec0ea16b73b3168c858b500cf61dca3c00709',
+        ko: 'ae69e76cf04b46c11db5f64a6188a4c28fcc17fff75270a7cefe8f0d2e3135bb',
+        ja: 'cafeab00200164ce8890a10b43bb1beb8910ea6db5eef3593d18900bd331c9cb',
       },
     },
   };

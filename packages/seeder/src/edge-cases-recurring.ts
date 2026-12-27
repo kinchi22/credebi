@@ -1,18 +1,12 @@
-import { type RepeatRule, type Weekend } from '@repo/contracts';
+import { type RepeatRule } from '@repo/contracts';
 import { calendarMonth, monthsAfter } from '@repo/core/entries';
 import { type RecurringExpectation } from './edge-catalog';
 import { type TemplateLine } from './edge-book';
 import { type SharedCase, type SharedScope } from './edge-spec';
+import { monthly } from './templates';
 import { type EdgeTextKey } from './vocabulary-types';
 
 const AMOUNT = 50;
-
-const monthly = (firstDay: string, { monthEnd = false, weekend = 'stay' }: { monthEnd?: boolean; weekend?: Weekend } = {}): RepeatRule => ({
-  every: 'month',
-  firstDay,
-  monthEnd,
-  weekend,
-});
 
 const yearly = (firstDay: string): RepeatRule => ({ every: 'year', firstDay, monthEnd: false, weekend: 'stay' });
 
@@ -87,11 +81,11 @@ export const RECURRING_WEEKEND_HELD: SharedCase = {
 export const RECURRING_MISSED_MONTH: SharedCase = {
   id: 'recurring-missed-month',
   purpose:
-    'A monthly Recurring entry last entered three months before the reference date. The month after it is missed, and stays shown and due instead of the current one.',
+    'A monthly Recurring entry last entered two months before the reference month. The month before the reference month is missed, and stays shown and due instead of the current one.',
   build: (scope) => {
-    const firstDay = monthStart(scope.referenceDate, -3);
+    const firstDay = monthStart(scope.referenceDate, -2);
     return recurring(scope, [
-      { key: 'rcMissedTitle', repeat: monthly(firstDay), enteredOn: firstDay, shows: monthStart(scope.referenceDate, -2) },
+      { key: 'rcMissedTitle', repeat: monthly(firstDay), enteredOn: firstDay, shows: monthStart(scope.referenceDate, -1) },
     ]);
   },
 };
@@ -116,7 +110,7 @@ export const RECURRING_ENTERED_BY_HAND: SharedCase = {
 export const RECURRING_ENTERED_AHEAD: SharedCase = {
   id: 'recurring-entered-ahead',
   purpose:
-    'A monthly Recurring entry with an Entry of the same Title dated two months after the reference date. It counts, so the month after that one is shown.',
+    'A monthly Recurring entry with an Entry of the same Title dated the first day of the second month after the reference month. It counts, so the month after that one is shown.',
   build: (scope) =>
     recurring(scope, [
       {

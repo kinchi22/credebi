@@ -111,7 +111,7 @@ const startsOnOf = (part: EdgePart, referenceDate: string): string =>
     'large-amounts': '2024-01-01',
     'sparse-time-series': '2020-01-01',
     'entry-template-limit': '2024-01-01',
-    'recurring-entries': earlierDay(SHARED_STARTS_ON, monthsAfter(calendarMonth(referenceDate).from, -3)),
+    'recurring-entries': earlierDay(SHARED_STARTS_ON, monthsAfter(calendarMonth(referenceDate).from, -2)),
   })[part];
 
 export type EdgeBooks = {

@@ -7,7 +7,7 @@ import {
   type Money,
   type Result,
 } from '@repo/contracts';
-import { calendarMonth, monthsAfter } from '@repo/core/entries';
+import { calendarMonth, daysAfter, monthsAfter } from '@repo/core/entries';
 import { type LogicalBooks } from './books';
 import { recentBudgets } from './budgets';
 import { createDenseActions, type DenseActions } from './dense-actions';
@@ -18,7 +18,7 @@ import { createLedger, type Ledger } from './ledger';
 import { createLogicalIds } from './logical-ids';
 import { createMonthFrame, runInDayOrder, type Event } from './month-frame';
 import { createRandom, type Random } from './random';
-import { firstWording, monthlyFrom, templatesOf } from './templates';
+import { firstWording, monthly, templatesOf } from './templates';
 import { checkVolume, type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
 
@@ -130,7 +130,7 @@ export function generateDense({
         [
           {
             ...vocabulary.dense.events.mortgage,
-            repeat: monthlyFrom(startsOn, 1, 'after'),
+            repeat: monthly(startsOn, { weekend: 'after' }),
             lines: [
               { account: account.mortgage, side: 'debit', amount: null },
               { account: account.mortgageInterest, side: 'debit', amount: null },
@@ -139,7 +139,7 @@ export function generateDense({
           },
           {
             ...firstWording(vocabulary.fixed.internet),
-            repeat: monthlyFrom(startsOn, 5, 'stay'),
+            repeat: monthly(daysAfter(startsOn, 4)),
             lines: [
               { account: account.internet, side: 'debit', amount: amount(55) },
               { account: account.bankDeposits, side: 'credit', amount: amount(55) },
@@ -147,7 +147,7 @@ export function generateDense({
           },
           {
             ...firstWording(vocabulary.fixed.phone),
-            repeat: monthlyFrom(startsOn, 6, 'stay'),
+            repeat: monthly(daysAfter(startsOn, 5)),
             lines: [
               { account: account.phone, side: 'debit', amount: amount(60) },
               { account: account.bankDeposits, side: 'credit', amount: amount(60) },

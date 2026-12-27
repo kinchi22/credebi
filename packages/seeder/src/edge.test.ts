@@ -112,7 +112,7 @@ describe('the Edge Cases books', () => {
     expect(SHARED_CASES.length + OWN_CASES.length + RECURRING_CASES.length).toBe(CASE_IDS.length);
   });
 
-  it('put every Case in the shared Seed User unless it names a Seed User of its own', () => {
+  it('put every Case in the shared Seed User unless it has one of its own or is a Recurring one', () => {
     const { cases } = edgeOf({ language: 'ko' });
 
     for (const each of cases) {
@@ -424,7 +424,7 @@ describe('the Recurring entry Cases', () => {
     ['recurring-month-end', [['2025-12-31', true], ['2025-12-30', true], ['2026-02-28', true]]],
     ['recurring-leap-yearly', [['2025-02-28', true], ['2026-02-28', true], ['2028-02-29', false]]],
     ['recurring-weekend-held-in-month', [['2026-10-30', true], ['2027-05-03', false]]],
-    ['recurring-missed-month', [['2026-10-01', true]]],
+    ['recurring-missed-month', [['2026-11-01', true]]],
     ['recurring-entered-by-hand', [['2027-01-01', false]]],
     ['recurring-entered-ahead', [['2027-03-01', false]]],
   ])('%s states the day shown and whether it is due', (id, rows) => {
@@ -432,7 +432,7 @@ describe('the Recurring entry Cases', () => {
   });
 
   it('counts the days of the missed, hand-entered and dated-ahead Cases from the reference date', () => {
-    expect(rowsOf('recurring-missed-month', '2030-03-15')).toEqual([['2030-01-01', true]]);
+    expect(rowsOf('recurring-missed-month', '2030-03-15')).toEqual([['2030-02-01', true]]);
     expect(rowsOf('recurring-entered-by-hand', '2030-03-15')).toEqual([['2030-04-01', false]]);
     expect(rowsOf('recurring-entered-ahead', '2030-03-15')).toEqual([['2030-06-01', false]]);
   });

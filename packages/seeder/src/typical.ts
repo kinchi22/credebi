@@ -1,6 +1,6 @@
 import { ok, type DomainError, type Language, type Money, type Result } from '@repo/contracts';
 import { type Account } from '@repo/core/accounts';
-import { calendarMonth, monthsAfter } from '@repo/core/entries';
+import { calendarMonth, daysAfter, monthsAfter } from '@repo/core/entries';
 import { MONEY_ZERO, moneyToMinorUnits, negateMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
 import { recentBudgets } from './budgets';
@@ -9,7 +9,7 @@ import { createDenomination } from './denomination';
 import { createLedger } from './ledger';
 import { createMonthFrame, runInDayOrder, type Event } from './month-frame';
 import { createPhraser } from './phrasing';
-import { firstWording, monthlyFrom, templatesOf } from './templates';
+import { firstWording, monthly, templatesOf } from './templates';
 import { createLogicalIds } from './logical-ids';
 import { createRandom } from './random';
 import { chooseInstrument, spendingOf, type Instrument } from './spending';
@@ -348,11 +348,14 @@ export function generateTypical({
   if (!entries.ok) {
     return entries;
   }
+  const lastUtilityBill = entries.value.findLast((entry) =>
+    entry.lines.some((line) => line.account === account.utilities.id),
+  );
   const templates = templatesOf(
     [
       {
         ...firstWording(vocabulary.fixed.salary),
-        repeat: monthlyFrom(startsOn, 25, 'before'),
+        repeat: monthly(daysAfter(startsOn, 24), { weekend: 'before' }),
         lines: [
           { account: account.bankDeposits, side: 'debit', amount: null },
           { account: account.payrollDeductions, side: 'debit', amount: null },
@@ -361,7 +364,7 @@ export function generateTypical({
       },
       {
         ...firstWording(vocabulary.fixed.rent),
-        repeat: monthlyFrom(startsOn, 1, 'after'),
+        repeat: monthly(startsOn, { weekend: 'after' }),
         lines: [
           { account: account.rent, side: 'debit', amount: amount(1200) },
           { account: account.bankDeposits, side: 'credit', amount: amount(1200) },
@@ -369,7 +372,8 @@ export function generateTypical({
       },
       {
         ...firstWording(vocabulary.fixed.utilities),
-        repeat: monthlyFrom(startsOn, 15, 'stay'),
+        title: lastUtilityBill?.title ?? vocabulary.fixed.utilities.titles[0],
+        repeat: monthly(daysAfter(startsOn, 14)),
         lines: [
           { account: account.utilities, side: 'debit', amount: null },
           { account: account.bankDeposits, side: 'credit', amount: null },
@@ -391,7 +395,7 @@ export function generateTypical({
       },
       {
         ...firstWording(vocabulary.fixed.gym),
-        repeat: monthlyFrom(monthsAfter(calendarMonth(referenceDate).from, -1), 1, 'after'),
+        repeat: monthly(monthsAfter(calendarMonth(referenceDate).from, -1), { weekend: 'after' }),
         lines: [
           { account: account.entertainment, side: 'debit', amount: null },
           { account: account.bankDeposits, side: 'credit', amount: null },
