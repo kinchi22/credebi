@@ -63,7 +63,9 @@ export function digestOf(books: LogicalBooks): string {
     .update(
       JSON.stringify({
         ...rest,
-        ...(templates.length === 0 ? {} : { templates }),
+        ...(templates.length === 0
+          ? {}
+          : { templates: templates.map(({ repeat, ...template }) => (repeat === null ? template : { ...template, repeat })) }),
         ...(budgets.length === 0 ? {} : { budgets }),
       }),
     )

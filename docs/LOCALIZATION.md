@@ -63,6 +63,8 @@ glossary holds the definitions.
 | Assets and liabilities trend | Assets and liabilities trend | 자산·부채 추이 | 資産・負債の推移 |
 | Entry form heading | New entry | 새 거래 | 仕訳入力 |
 | Entry template | Frequent entries | 자주 쓰는 거래 | よく使う仕訳 |
+| Recurring entry | Recurring entries | 반복 거래 | 繰り返し仕訳 |
+| List of both | Frequent & recurring | 자주 · 반복 거래 | よく使う・繰り返し |
 
 The Japanese page that holds the entry form, and its Sidebar link, stay `仕訳`.
 

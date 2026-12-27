@@ -8,6 +8,7 @@ import {
   type EntryTemplateId,
   type Err,
   type Money,
+  type RepeatRule,
   type Result,
   type Side,
 } from '@repo/contracts';
@@ -18,6 +19,7 @@ import {
   notInChart,
   requireBothSides,
 } from '../../entries/domain/entry';
+import { monthEndDiffers } from './occurrence';
 import { moneyToMinorUnits } from '../../money/domain/money';
 
 export const ENTRY_TEMPLATE_LIMIT = 50;
@@ -33,6 +35,7 @@ export type EntryTemplate = {
   readonly title: string;
   readonly memo: string;
   readonly lines: readonly EntryTemplateLine[];
+  readonly repeat: RepeatRule | null;
 };
 
 const invalid = (message: string): Err<DomainError> => err(domainError('INVALID_INPUT', message));
@@ -71,6 +74,11 @@ function checkBalanced(lines: readonly EntryTemplateLine[]): Result<void, Domain
     : err(domainError('UNBALANCED', 'The debits and the credits differ.'));
 }
 
+const keptRepeat = (repeat: RepeatRule | null): RepeatRule | null =>
+  repeat === null
+    ? null
+    : { ...repeat, monthEnd: repeat.monthEnd && monthEndDiffers(repeat.every, repeat.firstDay) };
+
 export function makeEntryTemplate(
   draft: AddEntryTemplateInput,
   id: EntryTemplateId,
@@ -100,5 +108,5 @@ export function makeEntryTemplate(
     return balanced;
   }
 
-  return ok({ id, title, memo, lines: lines.value });
+  return ok({ id, title, memo, lines: lines.value, repeat: keptRepeat(draft.repeat) });
 }

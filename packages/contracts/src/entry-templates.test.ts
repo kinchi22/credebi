@@ -54,6 +54,7 @@ describe('parseEntryTemplateForm', () => {
         { account: FOOD, side: 'debit', amount: 1000 },
         { account: CASH, side: 'credit', amount: 1000 },
       ],
+      repeat: null,
     });
   });
 
@@ -128,6 +129,40 @@ describe('parseEntryTemplateForm', () => {
   });
 });
 
+describe('parseEntryTemplateForm on the repeat', () => {
+  const rule = { repeatEvery: 'month', repeatFirstDay: '2026-11-30', repeatWeekend: 'before' };
+  const repeatOf = (fields: Record<string, string>) => {
+    const result = parseEntryTemplateForm(submitted({ ...TWO_LINE, ...fields }));
+    return isOk(result) ? result.value.repeat : result.error.code;
+  };
+
+  it('reads a whole rule, the month end chosen or not', () => {
+    expect(repeatOf({ ...rule, repeatMonthEnd: 'true' })).toEqual({
+      every: 'month',
+      firstDay: '2026-11-30',
+      monthEnd: true,
+      weekend: 'before',
+    });
+    expect(repeatOf(rule)).toMatchObject({ monthEnd: false });
+    expect(repeatOf({ ...rule, repeatMonthEnd: 'false' })).toMatchObject({ monthEnd: false });
+  });
+
+  it('reads no rule when it does not repeat, whatever else is sent', () => {
+    expect(repeatOf({ ...rule, repeatEvery: 'none' })).toBeNull();
+    expect(repeatOf({})).toBeNull();
+  });
+
+  it.each([
+    ['an unknown repeat', { ...rule, repeatEvery: 'week' }],
+    ['no first day', { repeatEvery: 'month', repeatWeekend: 'stay' }],
+    ['a blank first day', { ...rule, repeatFirstDay: '' }],
+    ['a day no month has', { ...rule, repeatFirstDay: '2026-11-31' }],
+    ['no weekend choice', { repeatEvery: 'year', repeatFirstDay: '2026-11-30' }],
+  ])('refuses %s', (_name, fields) => {
+    expect(repeatOf(fields)).toBe('INVALID_INPUT');
+  });
+});
+
 describe('toEntryTemplate', () => {
   it('carries a line whose Account was removed as none, and an amount left blank as none', () => {
     const id = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000a1');
@@ -139,6 +174,7 @@ describe('toEntryTemplate', () => {
         { account: FOOD as AccountId, side: 'debit', amount: 1000 as Money },
         { account: null, side: 'credit', amount: null },
       ],
+      repeat: null,
     });
 
     expect(entryTemplateSchema.parse(template)).toEqual(template);
@@ -170,6 +206,7 @@ describe('addEntryTemplateInputSchema', () => {
       title: 'Lunch',
       memo: '',
       lines: [{ account: FOOD, side: 'debit', amount: null }],
+      repeat: null,
     });
 
     expect(parsed.success).toBe(true);
@@ -181,7 +218,7 @@ describe('editEntryTemplateInputSchema and deleteEntryTemplateInputSchema', () =
   const lines = [{ account: FOOD, side: 'debit', amount: null }];
 
   it('needs the id of the template beside what the add input holds', () => {
-    expect(editEntryTemplateInputSchema.safeParse({ id, title: 'Lunch', memo: '', lines }).success).toBe(true);
+    expect(editEntryTemplateInputSchema.safeParse({ id, title: 'Lunch', memo: '', lines, repeat: null }).success).toBe(true);
     expect(editEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines }).success).toBe(false);
     expect(editEntryTemplateInputSchema.safeParse({ id: 'nope', title: 'Lunch', memo: '', lines }).success).toBe(false);
   });

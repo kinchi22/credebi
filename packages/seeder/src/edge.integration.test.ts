@@ -294,6 +294,7 @@ async function check(
             side,
             amount: amount === null ? null : must(moneyOf(amount), 'an amount'),
           })),
+          repeat: null,
         });
         expect(!refused.ok && refused.error.code).toBe('LIMIT_REACHED');
         const after = await getEntryTemplates(auth);
