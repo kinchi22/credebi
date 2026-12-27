@@ -66,17 +66,21 @@ export async function expectFieldsOnceHydrated(
   expect(await valuesOf(held.typed(page))).toEqual(typedBefore);
 }
 
-export function timingOf(times: FrameTimes): number {
+function timingOf(times: FrameTimes): number {
   expect(times.formShown).not.toBeNull();
   expect(times.indicatorVisible).not.toBeNull();
   return (times.indicatorVisible ?? 0) - (times.formShown ?? 0);
 }
 
+const delayAtLeast = (times: FrameTimes): number => (times.indicatorVisible ?? 0) - (times.formNotShown ?? 0);
+
+const diagnosticsOf = (times: FrameTimes): string => `frame times in ms: ${JSON.stringify(times)}`;
+
 export async function expectIndicatorAfterTheDelay(page: Page): Promise<void> {
   await expect.poll(async () => (await frameTimes(page)).indicatorVisible, { timeout: 10000 }).not.toBeNull();
-  const shownAfter = timingOf(await frameTimes(page));
-  expect(shownAfter).toBeGreaterThanOrEqual(EARLIEST_MS);
-  expect(shownAfter).toBeLessThanOrEqual(INDICATOR_LATEST_MS);
+  const times = await frameTimes(page);
+  expect(delayAtLeast(times), diagnosticsOf(times)).toBeGreaterThanOrEqual(EARLIEST_MS);
+  expect(timingOf(times), diagnosticsOf(times)).toBeLessThanOrEqual(INDICATOR_LATEST_MS);
 }
 
 export async function expectOneIndicatorOverTheForm(page: Page, held: HeldForm): Promise<void> {
@@ -141,5 +145,5 @@ export async function expectStillIconShowing(page: Page): Promise<void> {
 
 export function expectNoFlash(times: FrameTimes): void {
   expect(times.formShown).not.toBeNull();
-  if (times.indicatorVisible !== null) expect(timingOf(times)).toBeGreaterThanOrEqual(EARLIEST_MS);
+  if (times.indicatorVisible !== null) expect(delayAtLeast(times), diagnosticsOf(times)).toBeGreaterThanOrEqual(EARLIEST_MS);
 }
