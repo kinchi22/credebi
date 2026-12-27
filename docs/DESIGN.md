@@ -1201,14 +1201,16 @@ template does. With none, the tab says
 `Manage the entries you post regularly.` as the other tab says its own.
 
 Pressing a row's button fills; pressing its grip or its menu never does. Choosing a Title closes the list, as Escape does, and fills the
-entry form: the Description, the memo and every line are replaced, the form's Date
-is kept, and nothing is posted. Focus goes to the first blank amount in the form's
+entry form: the Description, the memo and every line are replaced, and nothing is posted. The
+form's Date is kept, except that a Recurring entry fills it with the day its row shows, today,
+past or to come; after `Add entry` the form keeps that day as it keeps any day posted. The form
+shows no mark of which kind filled it. Focus goes to the first blank amount in the form's
 order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
 credit line, both lines taking the amount that either gives, or none; any other
 template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
 Description, whose explanation is worded for a template and links to `Settings`, and
 typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
-active on the form's Date is filled and marked as the form marks any such line. A template line
+active on the form's Date, after that filling, is filled and marked as the form marks any such line. A template line
 whose Account was removed has none: in Two-line mode its Side is left to choose and the amount is
 still filled; in Multi-line mode the line is left out, and under the Description field a notice in
 `body-dense` and `warning` says so: `A line was left out because its account was removed. Choose

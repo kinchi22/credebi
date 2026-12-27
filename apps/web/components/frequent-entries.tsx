@@ -94,7 +94,7 @@ type TemplateListProps = OutOfDateNoticeProps & {
   readonly onAdd: (opener: HTMLButtonElement) => void;
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
-  readonly onChoose: (template: EntryTemplateOutput) => void;
+  readonly onChoose: TemplateFiller;
   readonly onMove: MoveEntryTemplateAction;
   readonly onPickUp: (picked: boolean) => void;
 };
@@ -305,7 +305,14 @@ function TemplateList({
             <ul {...listProps}>
               {recurring.map(({ template, every, day, due }) => (
                 <li key={template.id} className={ROW}>
-                  <TemplateRowContent template={template} titleId={titleIdOf(template)} {...rowProps}>
+                  <TemplateRowContent
+                    template={template}
+                    titleId={titleIdOf(template)}
+                    {...rowProps}
+                    onChoose={(chosen) => {
+                      onChoose(chosen, day);
+                    }}
+                  >
                     <span className={`flex basis-full gap-x-2 text-text-muted ${typeClasses['body-sm']}`}>
                       <span>{t(`every.${every}`)}</span>{' '}
                       {day === undefined ? null : <RecurringDay day={day} due={due} today={today} />}
@@ -416,9 +423,9 @@ export function FrequentEntries({
               }}
               onPickUp={onPickUp}
               onMove={moveAction}
-              onChoose={(template) => {
+              onChoose={(template, day) => {
                 surface.finish();
-                filler.current?.(template);
+                filler.current?.(template, day);
               }}
               onAdd={(opener) => {
                 setEditing(undefined);

@@ -10,7 +10,7 @@ export type FrequentEntriesControl = {
 
 export const FrequentEntriesContext = createContext<FrequentEntriesControl | undefined>(undefined);
 
-export type TemplateFiller = (template: EntryTemplateOutput) => void;
+export type TemplateFiller = (template: EntryTemplateOutput, day?: string) => void;
 
 export type RegisterTemplateFiller = (filler: TemplateFiller) => () => void;
 
