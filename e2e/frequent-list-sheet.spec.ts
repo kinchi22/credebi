@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN, boxOf, expectOrder, grip } from './accounts';
 import { animationsSeen, recordSlides } from './animations';
-import { entryForm, openEntryForm } from './entries';
+import { entryForm, openEntryForm, titleField } from './entries';
 import {
   expectFormEmpty,
   expectMoveSaved,
   frequentList,
+  memoField,
   openList,
   saveTemplates,
   titlesShown,
@@ -14,12 +15,17 @@ import {
 import { FREQUENT_TAB, monthly, recurring, RECURRING_TAB, saveRecurring, TABS } from './recurring-entries';
 import { signIn } from './session';
 import { leftOf, LOCK_MOVE_PX, panelId, panelWith } from './sheet-panels';
-import { expectShowing, frequentListOnPhone } from './sheet-tab-places';
+import { frequentListOnPhone } from './frequent-list-place';
+import { expectShowing } from './sheet-tab-places';
 import { hold, LEFT, RIGHT, swipe, tap } from './swipe';
 import { selectTab, tabOf, tabpanelOf } from './tabs';
 import { PHONE, waitFrames, WIDE } from './viewport';
 
 const SIDEWAYS_PX = 60;
+
+type Animatable = {
+  readonly animate: (keyframes: readonly Readonly<Record<string, string>>[], duration: number) => unknown;
+};
 
 test('moves a row by a drag of its grip on a phone, sliding no panel and changing no tab', async ({ page }) => {
   test.slow();
@@ -57,6 +63,7 @@ test('moves a row by a drag of its grip on a phone, sliding no panel and changin
 });
 
 test('changes tab for a finger dragged across a row on a phone without filling the form from it, which a tap still does', async ({ page }) => {
+  test.slow();
   const list = await frequentListOnPhone(page);
   const panel = tabpanelOf(list);
   const often = titlesShown(list).filter({ hasText: 'Alpha' }).getByText(/^Alpha /);
@@ -73,8 +80,11 @@ test('changes tab for a finger dragged across a row on a phone without filling t
   await expectFormEmpty(entryForm(page));
 
   await selectTab(list, RECURRING_TAB);
+  const title = await later.innerText();
   await tap(later, panel);
   await expect(frequentList(page)).toBeHidden();
+  await expect(titleField(entryForm(page))).toHaveValue(title);
+  await expect(memoField(entryForm(page))).toHaveValue(`memo of ${title}`);
 });
 
 test('slides nothing and ignores a swipe in the popover from the wide width up', async ({ page }) => {
@@ -95,4 +105,8 @@ test('slides nothing and ignores a swipe in the popover from the wide width up',
 
   await expectShowing(list, TABS, FREQUENT_TAB);
   expect(await animationsSeen(page)).toBe(0);
+  await tabpanelOf(list).evaluate((panel: Animatable) => {
+    panel.animate([{ transform: 'none' }, { transform: 'translateX(1px)' }], 200);
+  });
+  await expect.poll(() => animationsSeen(page), { message: 'the recorder counts a slide in this popover' }).toBeGreaterThan(0);
 });

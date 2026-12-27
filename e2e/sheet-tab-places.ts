@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { CATEGORIES, trigger, fixToday, picker } from './date-presets';
 import {
@@ -29,8 +29,6 @@ import {
   twoLine,
   type Side,
 } from './entries';
-import { openList, saveTemplates, uniqueTitle } from './entry-templates';
-import { monthly, recurring, saveRecurring, TABS } from './recurring-entries';
 import { ENTRY_SEARCH_PATH, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
 import { MCP_CLIENTS, openConnectionDialog, startConnectingButton, type EntryFormMode } from './settings';
@@ -273,21 +271,6 @@ export async function connectionDialogOnPhone(page: Page): Promise<Locator> {
   return openConnectionDialog(startConnectingButton(page));
 }
 
-export async function frequentListOnPhone(page: Page): Promise<Locator> {
-  test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await openEntryForm(page, 'Two-line mode');
-  await saveTemplates(
-    page,
-    'Two-line mode',
-    ['Alpha', 'Bravo', 'Charlie'].map((label) => recurring(uniqueTitle(label))),
-  );
-  await saveRecurring(page, recurring(uniqueTitle('Later')), monthly('2099-01-15'));
-  await page.setViewportSize(PHONE);
-  await page.goto('/entries');
-  return openList(page);
-}
-
 export const PLACES: readonly Place[] = [
   ...MODES.flatMap((mode): readonly Place[] => {
     const kit = KIT_OF[mode];
@@ -337,14 +320,6 @@ export const PLACES: readonly Place[] = [
     varies: true,
     bar: true,
     reopen: (page) => openConnectionDialog(startConnectingButton(page)),
-  },
-  {
-    name: 'the Frequent & recurring sheet at 390px',
-    names: TABS,
-    open: frequentListOnPhone,
-    varies: true,
-    bar: true,
-    reopen: openList,
   },
 ];
 
