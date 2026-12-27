@@ -213,12 +213,12 @@ const paintSource = (png: string, points: readonly Point[]): string => `(async (
   return points.map((point) => Array.from(context.getImageData(Math.floor(point.x), Math.floor(point.y), 1, 1).data).slice(0, 3));
 })()`;
 
-async function paintedAt(page: Page, points: readonly Point[]): Promise<readonly Rgb[]> {
+export async function paintedAt(page: Page, points: readonly Point[]): Promise<readonly Rgb[]> {
   const png = (await page.screenshot({ type: 'png' })).toString('base64');
   return page.evaluate<readonly Rgb[]>(paintSource(png, points));
 }
 
-const isMistPale = (colour: Rgb | undefined): boolean =>
+export const isMistPale = (colour: Rgb | undefined): boolean =>
   colour !== undefined && colour.every((channel, index) => Math.abs(channel - (MIST_PALE[index] ?? 0)) <= 3);
 
 type Tint = { readonly leftInside: boolean; readonly rightInside: boolean; readonly leftOutside: boolean; readonly rightOutside: boolean };
