@@ -68,20 +68,27 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   const t = useTranslations();
   const monthLabel = useMonthLabel();
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
-  const [shown, setShown] = useState<readonly TrendSeries[]>(() =>
-    SERIES.filter(({ id }) => lines.shown.includes(id)).map(({ key }) => key),
-  );
+  const givenShown = SERIES.filter(({ id }) => lines.shown.includes(id)).map(({ key }) => key);
+  const [given, setGiven] = useState(givenShown.join());
+  const [shown, setShown] = useState<readonly TrendSeries[]>(givenShown);
   const [kept, setKept] = useState<readonly number[]>(UNIT_TICKS);
   const ticks =
     shown.length === 0 ? kept : fittedTicks(months.flatMap((month) => shown.map((key) => month[key])));
   const domain = [ticks[0] ?? 0, ticks[ticks.length - 1] ?? 0];
-
-  const toggle = (key: TrendSeries): void => {
-    const next = toggledSeries(ALL_SERIES, shown, key);
+  const show = (next: readonly TrendSeries[]): void => {
     if (next.length === 0) {
       setKept(ticks);
     }
     setShown(next);
+  };
+  if (given !== givenShown.join()) {
+    setGiven(givenShown.join());
+    show(givenShown);
+  }
+
+  const toggle = (key: TrendSeries): void => {
+    const next = toggledSeries(ALL_SERIES, shown, key);
+    show(next);
     lines.keep(idsOf(next)).catch(() => undefined);
   };
 

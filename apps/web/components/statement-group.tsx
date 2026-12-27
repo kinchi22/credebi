@@ -31,7 +31,12 @@ export type StatementGroupProps = {
 export type GroupExpansion = { readonly expanded: boolean; readonly toggle: () => void };
 
 export function useGroupExpansion(group: AccountGroupId, collapsed: boolean, keep: KeepCollapsed): GroupExpansion {
+  const [given, setGiven] = useState(collapsed);
   const [expanded, setExpanded] = useState(!collapsed);
+  if (given !== collapsed) {
+    setGiven(collapsed);
+    setExpanded(!collapsed);
+  }
   const toggle = (): void => {
     const next = !expanded;
     setExpanded(next);
