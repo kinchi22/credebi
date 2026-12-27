@@ -2,7 +2,7 @@ import { expect, type Locator } from '@playwright/test';
 import { boxOf } from './accounts';
 import { isMistPale, paintedAt } from './account-row-actions';
 import { amountShown } from './entries';
-import { rowMenuButton, templateRow } from './entry-templates';
+import { templateRow } from './entry-templates';
 import { shownIn } from './recurring-entries';
 
 type Rect = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
@@ -26,7 +26,7 @@ type DomNode = {
 
 const fragmentsOf = (row: DomNode): readonly Fragment[] => {
   const clipped = (node: DomNode): boolean => {
-    for (let holder = node.parentElement; holder !== null; holder = holder.parentElement) {
+    for (let holder = node.parentElement; holder !== null && holder !== (row as unknown); holder = holder.parentElement) {
       if (holder.getBoundingClientRect().width <= 1) return true;
     }
     return false;
@@ -79,13 +79,16 @@ export async function expectBadgedRow(list: Locator, { title, every, day, amount
   }
   const badgeBox = await boxOf(badge, `the ${every} badge of ${title}`);
   const rowBox = await boxOf(row, `the row of ${title}`);
-  const menu = await boxOf(rowMenuButton(list, title), `the menu of ${title}`);
+  const menu = await boxOf(row.getByRole('button').last(), `the menu of ${title}`);
 
+  expect(
+    onLineOf(repeat, last) || lines.length > 1,
+    `${every} is on the line of ${title}, which does not wrap`,
+  ).toBe(true);
   if (onLineOf(repeat, last)) {
     expect(repeat.left, `${every} comes after the last word of ${title}`).toBeGreaterThanOrEqual(last.right - 1);
     expect(repeat.left - last.right, `${every} is right after ${title}`).toBeLessThanOrEqual(BADGE_GAP_MAX);
   } else {
-    expect(lines.length, `only a Title that wraps may leave ${every} no room beside it`).toBeGreaterThan(1);
     expect(figure.left - last.right, `${every} leaves the last line of ${title} only for want of room`).toBeLessThan(
       badgeBox.width + ROOM_FOR_A_GAP,
     );
