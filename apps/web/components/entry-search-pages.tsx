@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type AccountId,
   type PagedListEnd,
   type LoggedEntry,
   type SearchCriteriaInput,
@@ -15,6 +16,7 @@ import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
 import { MUTED_TEXT, RESULTS_FRAME } from './text-classes';
 import { SelectableEntryList } from './selectable-entry-list';
+import { accountSearchPath } from '../server/return-path';
 
 type ResultsRegionProps = {
   readonly matchCount: number | undefined;
@@ -104,6 +106,7 @@ export function EntrySearchPages({
     (through: SearchCursorInput) => reread(criteria, through),
     [reread, criteria],
   );
+  const accountHref = (account: AccountId): string => accountSearchPath(account, criteria);
   return (
     <PagedList
       entries={entries}
@@ -128,6 +131,7 @@ export function EntrySearchPages({
             controls={controls}
             footer={footer}
             deleteEntries={deleteEntries}
+            accountHref={accountHref}
             emptyText={t('entrySearch.nothingMatched')}
           />
         </ResultsRegion>

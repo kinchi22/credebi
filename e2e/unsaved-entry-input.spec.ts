@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
-import { entryLineName } from './account-type-cues';
+import { accountLineLink } from './account-type-cues';
 import {
   addOldWallet,
   dayInBrowser,
@@ -136,7 +136,7 @@ const signOutInSidebar = (page: Page): Promise<Locator> =>
   sidebarItem(page, (navigation) => navigation.getByRole('button', { name: 'Sign out', exact: true }));
 
 const accountLink = (page: Page, seed: string): Locator =>
-  listedEntry(page, seed).getByRole('link', { name: entryLineName('Food', 'Debit'), exact: true });
+  accountLineLink(listedEntry(page, seed), 'Food', 'Debit');
 
 async function expectEntrySearchByAccount(page: Page): Promise<void> {
   await expect(page).toHaveURL(

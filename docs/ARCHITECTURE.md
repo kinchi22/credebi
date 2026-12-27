@@ -349,9 +349,10 @@ calls the same procedures as the render path: `entries.search`,
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an
 absent query is defaulted: one that is present but empty, malformed or
-repeated is refused on the render path. Pressing Search or Show puts the range
-or day into the query, and from there the page reads it on the render path as
-above.
+repeated is refused on the render path. An empty From or To in Entry search's
+query is not such a case: it is no bound on that end. Pressing Search or Show
+puts the range or day into the query, and from there the page reads it on the
+render path as above.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and

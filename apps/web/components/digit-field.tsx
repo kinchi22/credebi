@@ -118,6 +118,7 @@ export function DigitField({
       if (iso !== kept) onValue?.(iso);
     } else if (edit.digits === '' && required !== true) {
       setKept('');
+      if (kept !== '') onValue?.('');
     }
   };
 
