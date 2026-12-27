@@ -39,11 +39,16 @@ export async function holdScripts(page: Page): Promise<HeldScripts> {
 export const loadingStatus = (page: Page, language: Language = 'en'): Locator =>
   page.getByRole('status').filter({ hasText: HELD_MESSAGE[language] });
 
-export type FrameTimes = { readonly formShown: number | null; readonly indicatorVisible: number | null };
+export type FrameTimes = {
+  readonly formNotShown: number | null;
+  readonly formShown: number | null;
+  readonly indicatorVisible: number | null;
+  readonly indicatorStartTime: number | null;
+};
 
 export async function watchFrames(page: Page, formName: string): Promise<void> {
   await page.addInitScript(`(() => {
-    const times = { formShown: null, indicatorVisible: null };
+    const times = { formNotShown: null, formShown: null, indicatorVisible: null, indicatorStartTime: null };
     window.__frameTimes = times;
     const nameOf = (form) =>
       form.getAttribute('aria-label') ??
@@ -54,7 +59,10 @@ export async function watchFrames(page: Page, formName: string): Promise<void> {
         .trim();
     const look = (now) => {
       const form = [...document.querySelectorAll('form')].find((each) => nameOf(each) === ${JSON.stringify(formName)});
-      if (times.formShown === null && form !== undefined && form.getClientRects().length > 0) times.formShown = now;
+      if (times.formShown === null) {
+        if (form !== undefined && form.getClientRects().length > 0) times.formShown = now;
+        else times.formNotShown = now;
+      }
       const indicator = document.querySelector('[data-testid="loading-indicator"]');
       if (
         times.indicatorVisible === null &&
@@ -62,7 +70,10 @@ export async function watchFrames(page: Page, formName: string): Promise<void> {
         indicator.getClientRects().length > 0 &&
         indicator.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
         Number(getComputedStyle(indicator).opacity) > 0
-      ) times.indicatorVisible = now;
+      ) {
+        times.indicatorVisible = now;
+        times.indicatorStartTime = indicator.getAnimations()[0]?.startTime ?? null;
+      }
       if (times.indicatorVisible === null && now < 30000) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
