@@ -296,6 +296,7 @@ export async function boxOf(locator: Locator, what: string): Promise<Box> {
 }
 
 const DND_KIT_DEFAULT_AUTO_SCROLL_EDGE_SHARE = 0.2;
+const DND_KIT_CLICK_BLOCK_AFTER_DROP_MS = 50;
 
 function viewportHeight(page: Page): number {
   return viewportOf(page).height;
@@ -304,6 +305,16 @@ function viewportHeight(page: Page): number {
 async function centreInViewport(page: Page, from: Point, to: Point): Promise<void> {
   const by = (from.y + to.y) / 2 - viewportHeight(page) / 2;
   await page.evaluate(`window.scrollBy(0, ${String(by)})`);
+}
+
+async function waitOutDndKitClickBlock(page: Page): Promise<void> {
+  await page.evaluate(
+    (milliseconds) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, milliseconds);
+      }),
+    DND_KIT_CLICK_BLOCK_AFTER_DROP_MS,
+  );
 }
 
 function expectClearOfAutoScroll(page: Page, from: Point, to: Point): void {
@@ -329,6 +340,7 @@ export async function dragTo(page: Page, from: Locator, target: Point): Promise<
   await page.mouse.move(start.x, start.y + direction * 8, { steps: 4 });
   await page.mouse.move(end.x, end.y, { steps: 24 });
   await page.mouse.up();
+  await waitOutDndKitClickBlock(page);
 }
 
 export async function drag(page: Page, from: Locator, onto: Locator): Promise<void> {
