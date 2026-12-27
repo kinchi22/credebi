@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type RepeatRule } from '@repo/contracts';
-import { monthEndDiffers, occurrenceDay, scheduledDay } from './occurrence';
+import { monthEndDiffers, scheduledDay, shownOccurrence } from './occurrence';
 
 const monthly = (firstDay: string, over: Partial<RepeatRule> = {}): RepeatRule => ({
   every: 'month',
@@ -55,7 +55,12 @@ describe('scheduledDay', () => {
   });
 });
 
-describe('occurrenceDay', () => {
+const shown = (rule: RepeatRule, latestDay: string | null): string => {
+  const occurrence = shownOccurrence(rule, latestDay);
+  return occurrence.ok ? occurrence.value : occurrence.error.code;
+};
+
+describe('the first Occurrence', () => {
   it.each([
     ['stay', '2026-12-12', '2026-12-12'],
     ['before', '2026-12-12', '2026-12-11'],
@@ -65,7 +70,7 @@ describe('occurrenceDay', () => {
     ['before', '2026-12-10', '2026-12-10'],
     ['after', '2026-12-10', '2026-12-10'],
   ] as const)('with %s, puts %s on %s', (weekend, firstDay, expected) => {
-    expect(occurrenceDay(monthly(firstDay, { weekend }), 0)).toBe(expected);
+    expect(shown(monthly(firstDay, { weekend }), null)).toBe(expected);
   });
 
   it.each([
@@ -74,11 +79,97 @@ describe('occurrenceDay', () => {
     ['after', '2027-01-31', '2027-01-29'],
     ['after', '2027-02-27', '2027-02-26'],
   ] as const)('with %s, keeps %s inside its month at %s', (weekend, firstDay, expected) => {
-    expect(occurrenceDay(monthly(firstDay, { weekend }), 0)).toBe(expected);
+    expect(shown(monthly(firstDay, { weekend }), null)).toBe(expected);
+  });
+});
+
+describe('shownOccurrence after a latest day', () => {
+  it.each([
+    ['none', null, '2026-11-05'],
+    ['one of an earlier month', '2026-10-31', '2026-11-05'],
+    ['one earlier in the month of the missed November', '2026-11-01', '2026-12-05'],
+    ['November entered in December', '2026-11-30', '2026-12-05'],
+    ['December entered alone', '2026-12-01', '2027-01-05'],
+    ['one dated ahead', '2027-01-02', '2027-02-05'],
+  ] as const)('shows the next month not reached, with %s', (_name, latestDay, expected) => {
+    expect(shown(monthly('2026-11-05'), latestDay)).toBe(expected);
   });
 
-  it('moves the Occurrence of the turn asked for', () => {
-    expect(occurrenceDay(monthly('2026-11-12', { weekend: 'before' }), 1)).toBe('2026-12-11');
+  it.each([
+    ['2025-12-31', '2026-03-02'],
+    ['2026-12-09', '2027-03-02'],
+    ['2026-01-01', '2027-03-02'],
+  ] as const)('counts calendar years for a yearly rule: after %s, %s', (latestDay, expected) => {
+    expect(shown(yearly('2026-03-02'), latestDay)).toBe(expected);
+  });
+
+  it('moves the next Occurrence off its weekend', () => {
+    expect(shown(monthly('2026-11-12', { weekend: 'before' }), '2026-11-12')).toBe('2026-12-11');
+  });
+
+  it('answers an Entry and a first day far apart without walking the turns between', () => {
+    const started = performance.now();
+
+    for (let asked = 0; asked < 2000; asked += 1) {
+      expect(shown(monthly('0001-01-15'), '9998-12-01')).toBe('9999-01-15');
+    }
+
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it.each([
+    ['a monthly rule', monthly('2026-01-15'), '9999-12-01'],
+    ['a yearly rule', yearly('2026-03-02'), '9999-01-01'],
+    ['a first day in the last month', monthly('9999-12-15'), '9999-12-01'],
+  ] as const)('refuses when no Occurrence is left before the calendar ends, for %s', (_name, rule, latestDay) => {
+    expect(shown(rule, latestDay)).toBe('INVALID_INPUT');
+  });
+
+  it('still answers the last Occurrence the calendar holds', () => {
+    expect(shown(monthly('2026-01-31', { weekend: 'after' }), '9999-11-30')).toBe('9999-12-31');
+    expect(shown(yearly('2026-12-31'), '9998-12-31')).toBe('9999-12-31');
+  });
+});
+
+describe('posting the day shown', () => {
+  const TURNS = 30;
+
+  const firstDays = [
+    '2026-01-01',
+    '2026-01-31',
+    '2026-02-28',
+    '2026-11-30',
+    '2026-12-31',
+    '2027-05-01',
+    '2028-02-28',
+    '2028-02-29',
+    '2028-12-30',
+  ] as const;
+
+  const rules: readonly RepeatRule[] = firstDays.flatMap((firstDay) =>
+    (['month', 'year'] as const).flatMap((every) =>
+      (['stay', 'before', 'after'] as const).flatMap((weekend) =>
+        (monthEndDiffers(every, firstDay) ? [false, true] : [false]).map((monthEnd) => ({
+          every,
+          firstDay,
+          monthEnd,
+          weekend,
+        })),
+      ),
+    ),
+  );
+
+  const periodOf = (every: RepeatRule['every'], day: string): string => day.slice(0, every === 'month' ? 7 : 4);
+
+  it.each(rules)('leads to exactly the next Occurrence: $every from $firstDay, $weekend, month end $monthEnd', (rule) => {
+    let latestDay: string | null = null;
+
+    for (let turn = 0; turn < TURNS; turn += 1) {
+      const day: string = shown(rule, latestDay);
+
+      expect(periodOf(rule.every, day)).toBe(periodOf(rule.every, scheduledDay(rule, turn)));
+      latestDay = day;
+    }
   });
 });
 

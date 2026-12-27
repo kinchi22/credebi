@@ -757,6 +757,7 @@ export const ja = {
   },
   entryTemplates: {
     open: 'よく使う・繰り返し',
+    openDue: 'よく使う・繰り返し、未入力 {count}件',
     title: 'よく使う・繰り返し',
     close: '閉じる',
     empty: 'よく入力する仕訳を管理できます。',
@@ -768,6 +769,10 @@ export const ja = {
     every: {
       month: '毎月',
       year: '毎年',
+    },
+    due: {
+      today: '今日',
+      overdue: '期限超過',
     },
     repeat: {
       label: '繰り返し',

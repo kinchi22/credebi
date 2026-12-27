@@ -1,7 +1,8 @@
 # ADR-0043: Tell whether an Occurrence was entered from the Entries
 
-**Status:** Deferred
+**Status:** Accepted
 **Date:** 2026-12-27
+**Adopted:** 2026-12-27, PR #0000
 **Trigger:** Feature #1434 is built, showing a User the Recurring entries they
 have yet to enter.
 

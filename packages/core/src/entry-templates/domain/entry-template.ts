@@ -38,6 +38,10 @@ export type EntryTemplate = {
   readonly repeat: RepeatRule | null;
 };
 
+export type ListedEntryTemplate = EntryTemplate & {
+  readonly latestEntryDay: string | null;
+};
+
 const invalid = (message: string): Err<DomainError> => err(domainError('INVALID_INPUT', message));
 
 function checkLines(

@@ -266,6 +266,7 @@ export type {
   EntryTemplateLineInput,
   EntryTemplateLineOutput,
   EntryTemplateOutput,
+  ListedEntryTemplateOutput,
   RepeatEvery,
   RepeatRule,
   Weekend,
@@ -290,6 +291,7 @@ export {
   repeatRuleSchema,
   weekendSchema,
   toEntryTemplate,
+  toListedEntryTemplate,
 } from './entry-templates';
 
 export type { BudgetPlanOutput, BudgetQuery, BudgetReportOutput, BudgetSectionOutput, SaveBudgetRequest } from './budget';

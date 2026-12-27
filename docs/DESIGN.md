@@ -1151,7 +1151,10 @@ once the form is shown again.
 
 One secondary button named `Frequent & recurring`, at the right of the `New entry`
 heading's row on the entry form, always shown, whether or not the User has a
-template, and absent from `Edit entry`. It opens by click, tap, Enter or Space,
+template, and absent from `Edit entry`. When Recurring entries are due (below), the button
+shows their number after its name, in `figure-sm` on an `accent` fill with the control radius,
+and its accessible name is `Frequent & recurring, <n> due` in the Language shown; with none due
+it shows no number. It opens by click, tap, Enter or Space,
 never by hover. From `wide` up the list is a popover 6px under the button, 320px
 wide, a `surface` panel with a `border` edge and no shadow, named `Frequent &
 recurring`; below `wide` it is a compact sheet rising from the foot of the page on the
@@ -1162,8 +1165,8 @@ Shift+Tab stay inside it. Focus starts on the selected tab.
 
 At its top are two tabs, `Frequent entries` and `Recurring entries`, drawn as the sheet tabs
 are, in the popover and in the sheet. `Frequent entries` holds the templates that do not repeat,
-`Recurring entries` those that do. The list opens on `Frequent entries` each time and remembers
-no tab. The Left and Right arrows move between the tabs and open each as they reach it, and Tab
+`Recurring entries` those that do. The list opens on `Recurring entries` when any is due and on
+`Frequent entries` when none is, each time, and remembers no tab. The Left and Right arrows move between the tabs and open each as they reach it, and Tab
 leaves the tabs for the open one's rows. After a save the list shows the tab the saved template
 is in, and when the row the dialog was opened from is no longer shown, focus goes to `Add`.
 
@@ -1183,8 +1186,14 @@ past 45% of the viewport's height in the sheet. With no template the list says, 
 
 A row of `Recurring entries` is the same button and menu with no grip. Under the Title and
 amount, on a line of its own in `body-sm` and `text-muted`, it says `Monthly` or `Yearly` and the
-day of the first Occurrence in the User's Language, month and day, with the year only when it is
-not the current one. The rows are in order of that day, earliest first. With none, the tab says
+day of the Occurrence shown in the User's Language, month and day, with the year only when it is
+not the current one. That is the first Occurrence in a month, or year, after that of the
+latest-dated Entry under its Description (ADR-0043). A day that is today or past is due: it takes
+`warning` and the semibold weight, so colour is not the only sign, and says `Today` or `Overdue` in
+text hidden from the screen and read by a screen reader. No word shows for it. Today is the
+browser's: until it is known no row is due and the button shows no number. The rows are in order
+of the day shown, earliest first. A Recurring entry with no Occurrence left before the year 10000
+shows `Monthly` or `Yearly` alone, last, and is never due. With none, the tab says
 `Manage the entries you post regularly.` as the other tab says its own.
 
 Pressing a row's button fills; pressing its grip or its menu never does. Choosing a Title closes the list, as Escape does, and fills the

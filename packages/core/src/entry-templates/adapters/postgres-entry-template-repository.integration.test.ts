@@ -8,9 +8,10 @@ import {
   type Money,
   type UserId,
 } from '@repo/contracts';
-import { createDatabase } from '@repo/db';
+import { createDatabase, schema } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
-import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate } from '../domain/entry-template';
+import { checkedTitleAndMemo } from '../../entries/domain/entry';
+import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate, type ListedEntryTemplate } from '../domain/entry-template';
 import { createPostgresEntryTemplateRepository, postgresEntryTemplatesOn } from './postgres-entry-template-repository';
 import { createPostgresLockWatch } from '../../accounts/adapters/postgres-lock-watch';
 
@@ -116,10 +117,48 @@ async function markRemoved(id: AccountId): Promise<void> {
   );
 }
 
-async function listed(userId: UserId): Promise<readonly EntryTemplate[]> {
+type StoredEntry = {
+  readonly title: string;
+  readonly day: string;
+  readonly userId?: UserId;
+  readonly reverses?: string;
+};
+
+let entriesStored = 0;
+
+async function storeEntry({ title, day, userId = ADA, reverses }: StoredEntry): Promise<string> {
+  entriesStored += 1;
+  const id = `01920000-0000-7000-8000-${String(entriesStored).padStart(12, 'e')}`;
+  const described = checkedTitleAndMemo({ title, memo: '' });
+  if (!described.ok) throw new Error(described.error.message);
+  await database.insert(schema.entries).values({
+    id,
+    userId,
+    entryDate: day,
+    title: described.value.title,
+    memo: '',
+    createdAt: new Date('2026-12-01T00:00:00Z'),
+    reversesEntryId: reverses,
+  });
+  return id;
+}
+
+const MONTHLY = { every: 'month', firstDay: '2026-11-05', monthEnd: false, weekend: 'stay' } as const;
+
+const repeating = (n: number, title: string): EntryTemplate => ({ ...template(n, title), repeat: MONTHLY });
+
+async function listedWithDays(userId: UserId): Promise<readonly ListedEntryTemplate[]> {
   const result = await repository.list(userId);
-  if (!isOk(result)) throw new Error('the list was refused');
+  if (!result.ok) throw new Error(result.error.message);
   return result.value;
+}
+
+async function latestDays(userId: UserId): Promise<readonly (readonly [string, string | null])[]> {
+  return (await listedWithDays(userId)).map(({ title, latestEntryDay }) => [title, latestEntryDay] as const);
+}
+
+async function listed(userId: UserId): Promise<readonly EntryTemplate[]> {
+  return (await listedWithDays(userId)).map(({ id, title, memo, lines, repeat }) => ({ id, title, memo, lines, repeat }));
 }
 
 describe('createPostgresEntryTemplateRepository', () => {
@@ -729,5 +768,64 @@ describe('createPostgresEntryTemplateRepository', () => {
       'entry_templates.move_failed',
       'entry_templates.remove_failed',
     ]);
+  });
+
+  it('answers the day of the latest-dated Entry with the Title of each template that repeats, and none otherwise', async () => {
+    await repository.add(ADA, repeating(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, repeating(2, 'Phone'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, repeating(3, 'Gym'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(4, 'Groceries'), ENTRY_TEMPLATE_LIMIT);
+    await storeEntry({ title: 'Rent', day: '2026-11-05' });
+    await storeEntry({ title: 'Rent', day: '2026-10-05' });
+    await storeEntry({ title: 'Phone', day: '2026-09-01' });
+    await storeEntry({ title: 'Gym fee', day: '2026-11-01' });
+    await storeEntry({ title: 'Groceries', day: '2026-11-01' });
+
+    expect(await latestDays(ADA)).toEqual([
+      ['Rent', '2026-11-05'],
+      ['Phone', '2026-09-01'],
+      ['Gym', null],
+      ['Groceries', null],
+    ]);
+  });
+
+  it('matches a Title ignoring case and the spaces around it', async () => {
+    await repository.add(ADA, repeating(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    await storeEntry({ title: '  rENT  ', day: '2026-11-05' });
+
+    expect(await latestDays(ADA)).toEqual([['Rent', '2026-11-05']]);
+  });
+
+  it('counts neither a Reversal nor the Entry it reverses', async () => {
+    await repository.add(ADA, repeating(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    await storeEntry({ title: 'Rent', day: '2026-10-05' });
+    const deleted = await storeEntry({ title: 'Rent', day: '2026-11-05' });
+    await storeEntry({ title: 'Rent', day: '2026-12-05', reverses: deleted });
+
+    expect(await latestDays(ADA)).toEqual([['Rent', '2026-10-05']]);
+  });
+
+  it('counts the replacement of a Correction, not the Entry it corrected', async () => {
+    await repository.add(ADA, repeating(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    const corrected = await storeEntry({ title: 'Rent', day: '2026-11-05' });
+    await storeEntry({ title: 'Rent', day: '2026-11-05', reverses: corrected });
+    await storeEntry({ title: 'Rent', day: '2026-10-07' });
+
+    expect(await latestDays(ADA)).toEqual([['Rent', '2026-10-07']]);
+  });
+
+  it('counts an Entry dated in the future', async () => {
+    await repository.add(ADA, repeating(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    await storeEntry({ title: 'Rent', day: '2999-01-02' });
+
+    expect(await latestDays(ADA)).toEqual([['Rent', '2999-01-02']]);
+  });
+
+  it("never counts another User's Entries", async () => {
+    await repository.add(ADA, repeating(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(GRACE, { ...repeating(2, 'Rent'), lines: [] }, ENTRY_TEMPLATE_LIMIT);
+    await storeEntry({ title: 'Rent', day: '2026-11-05', userId: GRACE });
+
+    expect(await latestDays(ADA)).toEqual([['Rent', null]]);
   });
 });

@@ -7,6 +7,7 @@ import {
   type ChartOutput,
   type EntryFormMode,
   type EntryTemplateOutput,
+  type ListedEntryTemplateOutput,
   type MoveEntryTemplateInput,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -38,7 +39,7 @@ import {
 import { TemplateDrag, TemplateRow, type MoveEntryTemplateAction } from './entry-template-drag';
 import { useHeldMove } from './use-held-move';
 import { PickerPanel, usePickerSurface } from './picker-surface';
-import { recurringRows, rowDayFormat } from './recurring-rows';
+import { recurringRows, rowDayFormat, type RecurringRow } from './recurring-rows';
 import { SheetTabs, useSheetTabs } from './sheet';
 import { useBrowserToday } from './use-browser-today';
 import { DANGER_TEXT } from './text-classes';
@@ -59,7 +60,7 @@ const TEMPLATE_ROW =
   'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere not-aria-disabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
-  readonly templates: readonly EntryTemplateOutput[];
+  readonly templates: readonly ListedEntryTemplateOutput[];
   readonly missedRefreshes: number;
   readonly chart: ChartOutput;
   readonly entryFormMode: EntryFormMode;
@@ -84,6 +85,8 @@ type OutOfDateNoticeProps = {
 
 type TemplateListProps = OutOfDateNoticeProps & {
   readonly templates: readonly EntryTemplateOutput[];
+  readonly recurring: readonly RecurringRow[];
+  readonly today: string | undefined;
   readonly tab: TemplateTab;
   readonly onShowTab: (tab: TemplateTab) => void;
   readonly saves: number;
@@ -171,8 +174,23 @@ function TemplateRowContent({
   );
 }
 
+function RecurringDay({ day, due, today }: { readonly day: string; readonly due: boolean; readonly today: string | undefined }): ReactNode {
+  const t = useTranslations('entryTemplates.due');
+  const format = useFormatter();
+  return (
+    <>
+      <span className={due ? 'font-semibold text-warning' : undefined}>
+        {format.dateTime(new Date(day), rowDayFormat(day, today))}
+      </span>
+      {due ? <span className="sr-only"> {t(day === today ? 'today' : 'overdue')}</span> : null}
+    </>
+  );
+}
+
 function TemplateList({
   templates,
+  recurring,
+  today,
   tab,
   onShowTab,
   saves,
@@ -203,16 +221,10 @@ function TemplateList({
   const titleIdOf = (template: EntryTemplateOutput): string => [ids, template.id].join(':');
   const tabs = useSheetTabs({ tabs: TEMPLATE_TABS, shown: tab, onShow: onShowTab, idBase: ids });
   const frequent = listed.filter((template) => template.repeat === null);
-  const recurring = recurringRows(templates);
-  const format = useFormatter();
-  const today = useBrowserToday();
 
   useEffect(() => {
     root.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus();
-    return () => {
-      onShowTab('frequent');
-    };
-  }, [onShowTab]);
+  }, []);
 
   useEffect(() => {
     const fewer = templates.length < shown.current;
@@ -290,12 +302,12 @@ function TemplateList({
             outOfDate ? null : <p className={EMPTY}>{t('emptyRecurring')}</p>
           ) : (
             <ul {...listProps}>
-              {recurring.map(({ template, every, day }) => (
+              {recurring.map(({ template, every, day, due }) => (
                 <li key={template.id} className={ROW}>
                   <TemplateRowContent template={template} titleId={titleIdOf(template)} {...rowProps}>
                     <span className={`flex basis-full gap-x-2 text-text-muted ${typeClasses['body-sm']}`}>
                       <span>{t(`every.${every}`)}</span>{' '}
-                      <span>{format.dateTime(new Date(day), rowDayFormat(day, today))}</span>
+                      {day === undefined ? null : <RecurringDay day={day} due={due} today={today} />}
                     </span>
                   </TemplateRowContent>
                 </li>
@@ -341,6 +353,9 @@ export function FrequentEntries({
   const [deleting, setDeleting] = useState<EntryTemplateOutput>();
   const [tab, setTab] = useState<TemplateTab>('frequent');
   const [saves, setSaves] = useState(0);
+  const today = useBrowserToday();
+  const recurring = recurringRows(templates, today);
+  const dueCount = recurring.filter(({ due }) => due).length;
   const filler = useRef<TemplateFiller>(undefined);
   const pickedUp = useRef(false);
   const onPickUp = useCallback((picked: boolean): void => {
@@ -358,7 +373,15 @@ export function FrequentEntries({
   });
 
   return (
-    <FrequentEntriesContext value={surface}>
+    <FrequentEntriesContext
+      value={{
+        surface,
+        dueCount,
+        onOpen: () => {
+          setTab(dueCount > 0 ? 'recurring' : 'frequent');
+        },
+      }}
+    >
       <TemplateFillerContext value={register}>{children}</TemplateFillerContext>
       <div
         className="contents"
@@ -377,6 +400,8 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
+              recurring={recurring}
+              today={today}
               tab={tab}
               onShowTab={setTab}
               saves={saves}

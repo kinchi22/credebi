@@ -755,6 +755,7 @@ export const ko = {
   },
   entryTemplates: {
     open: '자주 · 반복 거래',
+    openDue: '자주 · 반복 거래, 등록할 거래 {count}건',
     title: '자주 · 반복 거래',
     close: '닫기',
     empty: '자주 입력하는 거래를 관리하세요.',
@@ -766,6 +767,10 @@ export const ko = {
     every: {
       month: '매월',
       year: '매년',
+    },
+    due: {
+      today: '오늘',
+      overdue: '지남',
     },
     repeat: {
       label: '반복',
