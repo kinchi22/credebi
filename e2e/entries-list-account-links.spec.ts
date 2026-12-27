@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page, type ViewportSize } from '@playwright/test';
-import { directionArrow, entryLineName, typeTile } from './account-type-cues';
+import { accountLineLink, directionArrow, typeTile } from './account-type-cues';
 import { type Box, boxOf } from './accounts';
 import { colourOf } from './colour';
 import { fixToday } from './date-presets';
@@ -42,14 +42,11 @@ import { ENTRY_SEARCH_PATH, UUID_V7 } from './routes';
 import { signIn, BOOKS_OPEN } from './session';
 import { PHONE, waitFrames, WIDE } from './viewport';
 
-const EARLY_DAY = '2026-01-10';
-
 const SEARCH_CRITERIA = ['title', 'memo'] as const;
 
 type Posted = {
   readonly several: Titled;
   readonly single: Titled;
-  readonly early: Titled;
   readonly other: Titled;
 };
 
@@ -71,12 +68,6 @@ function postedWith(run: string): Posted {
       title: 'Lunch',
       memo: `Single ${run}`,
       lines: [line('Debit', 'Food', '3580'), line('Credit', 'Cash', '3580')],
-    },
-    early: {
-      day: EARLY_DAY,
-      title: 'Snack',
-      memo: `Early ${run}`,
-      lines: [line('Debit', 'Food', '1200'), line('Credit', 'Cash', '1200')],
     },
     other: {
       day: DAY,
@@ -100,7 +91,7 @@ async function openWith(page: Page, surface: Surface, width: ViewportSize): Prom
 }
 
 const linkOf = (entry: Locator, shown: ShownLine): Locator =>
-  entry.getByRole('link', { name: entryLineName(shown.name, shown.side), exact: true });
+  accountLineLink(entry, shown.name, shown.side);
 
 const onSide = (posted: MultiLineEntry, side: 'Debit' | 'Credit'): readonly ShownLine[] =>
   shownLines(posted).filter((shown) => shown.side === side);
@@ -363,6 +354,7 @@ for (const surface of SURFACES) {
         expect(box.height, 'the chevron is 24px tall').toBeCloseTo(24, 0);
         expect(box.width, 'the chevron is 44px wide').toBeCloseTo(44, 0);
         expect(box.y + box.height, 'the chevron ends at the Entry bottom').toBeCloseTo(entryBox.y + entryBox.height, 0);
+        await expect(entry.getByRole('link')).toHaveCount(shownLines(posted.several).length);
         for (const link of await entry.getByRole('link').all()) {
           expect(overlaps(box, await boxOf(link, 'a link')), 'the chevron overlaps no link').toBe(false);
         }

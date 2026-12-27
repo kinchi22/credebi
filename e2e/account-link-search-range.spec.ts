@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { entryLineName } from './account-type-cues';
+import { accountLineLink } from './account-type-cues';
+import { dated } from './assets-and-liabilities';
 import { fixToday } from './date-presets';
 import { INVALID_DAY, shownDay } from './day-input';
 import {
@@ -10,7 +11,6 @@ import {
   entrySearchForm,
   listedEntry,
   postEntries,
-  type Side,
   titleField,
   type TwoLineEntry,
 } from './entries';
@@ -28,7 +28,6 @@ import { periodFrom, periodTo, showButton } from './income-statement';
 import { tabTo } from './language';
 import { accountLink } from './report-tables';
 import {
-  ASSETS_AND_LIABILITIES_PATH,
   ENTRY_SEARCH_PATH,
   ENTRY_SEARCH_WITHOUT_QUERY,
   INCOME_STATEMENT_PATH,
@@ -38,13 +37,13 @@ import {
   UUID_V7,
 } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
-import { PHONE, WIDE } from './viewport';
+import { PHONE, waitFrames, WIDE } from './viewport';
 
 const TODAY = '2026-09-15';
 
 const DEFAULT_RANGE = { from: '2026-08-16', to: TODAY };
 
-type Range = { readonly from?: string; readonly to?: string };
+type SearchRange = { readonly from?: string; readonly to?: string };
 
 const DAYS = {
   before: '2026-08-15',
@@ -54,11 +53,13 @@ const DAYS = {
   after: '2026-09-16',
 } as const;
 
-type Name = keyof typeof DAYS | 'elsewhere';
+type FoodEntry = keyof typeof DAYS;
 
-type Posted = { readonly run: string; readonly memos: Readonly<Record<Name, string>> };
+type EntryKey = FoodEntry | 'elsewhere';
 
-const EVERY_FOOD: readonly Name[] = ['before', 'opening', 'middle', 'today', 'after'];
+type Posted = { readonly run: string; readonly memos: Readonly<Record<EntryKey, string>> };
+
+const FOOD_ENTRIES: readonly FoodEntry[] = ['before', 'opening', 'middle', 'today', 'after'];
 
 async function signInWithEntries(page: Page): Promise<Posted> {
   const run = randomUUID();
@@ -70,28 +71,25 @@ async function signInWithEntries(page: Page): Promise<Posted> {
     after: `After ${run}`,
     elsewhere: `Elsewhere ${run}`,
   };
-  const food = (name: keyof typeof DAYS): TwoLineEntry => ({
+  const food = (name: FoodEntry): TwoLineEntry => ({
     ...entryOn(DAYS[name], memos[name], 'Food', 'Cash', AMOUNT),
     title: name === 'middle' ? 'Lunch' : '',
   });
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [
-    ...(['before', 'opening', 'middle', 'today', 'after'] as const).map(food),
+    ...FOOD_ENTRIES.map(food),
     entryOn(DAYS.middle, memos.elsewhere, 'Bank deposits', 'Opening balance equity', AMOUNT),
   ]);
   return { run, memos };
 }
 
-const lineLink = (entry: Locator, account: Account, side: Side): Locator =>
-  entry.getByRole('link', { name: entryLineName(account, side), exact: true });
+const foodLink = (entry: Locator): Locator => accountLineLink(entry, 'Food', 'Debit');
 
-const foodLink = (entry: Locator): Locator => lineLink(entry, 'Food', 'Debit');
-
-const cashLink = (entry: Locator): Locator => lineLink(entry, 'Cash', 'Credit');
+const cashLink = (entry: Locator): Locator => accountLineLink(entry, 'Cash', 'Credit');
 
 const memoField = (page: Page): Locator => entrySearchForm(page).getByLabel('Memo', { exact: true });
 
-async function expectAccountSearch(page: Page, account: Account, range: Range): Promise<void> {
+async function expectAccountSearch(page: Page, account: Account, range: SearchRange): Promise<void> {
   await expect(accountField(page)).toHaveValue(account);
   await expect(page).toHaveURL((url) => {
     const query = url.searchParams;
@@ -110,9 +108,9 @@ async function expectAccountSearch(page: Page, account: Account, range: Range): 
   await expect(memoField(page)).toHaveValue('');
 }
 
-async function expectListed(page: Page, { memos }: Posted, listed: readonly Name[]): Promise<void> {
+async function expectListed(page: Page, { memos }: Posted, listed: readonly EntryKey[]): Promise<void> {
   for (const name of listed) await expect(resultFor(page, memos[name]), `${name} is listed`).toHaveCount(1);
-  for (const name of Object.keys(memos) as Name[]) {
+  for (const name of Object.keys(memos) as EntryKey[]) {
     if (!listed.includes(name)) await expect(resultFor(page, memos[name]), `${name} is not listed`).toHaveCount(0);
   }
 }
@@ -191,6 +189,41 @@ test.describe('from the Entry log', () => {
 test.describe('from Entry search', () => {
   const APPLIED = { from: '2026-08-15', to: '2026-09-01' };
 
+  async function openAppliedSearch(page: Page): Promise<Posted> {
+    const posted = await signInWithEntries(page);
+    await page.goto(ENTRY_SEARCH_PATH);
+    await search(page, APPLIED);
+    return posted;
+  }
+
+  async function expectAppliedRangeSearch(page: Page, posted: Posted): Promise<void> {
+    await expectAccountSearch(page, 'Food', APPLIED);
+    await expectListed(page, posted, ['before', 'opening', 'middle']);
+  }
+
+  test('keeps the applied range when Enter is pressed on a focused Account link', async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    const posted = await openAppliedSearch(page);
+    const link = foodLink(resultFor(page, posted.memos.middle));
+
+    await tabTo(page, link);
+    await page.keyboard.press('Enter');
+
+    await expectAppliedRangeSearch(page, posted);
+  });
+
+  test.describe('by touch on a phone', () => {
+    test.use({ viewport: PHONE, hasTouch: true });
+
+    test('keeps the applied range when an Account link is tapped at 390px', { tag: '@webkit' }, async ({ page }) => {
+      const posted = await openAppliedSearch(page);
+
+      await foodLink(resultFor(page, posted.memos.middle)).tap();
+
+      await expectAppliedRangeSearch(page, posted);
+    });
+  });
+
   test('keeps both ends of the applied range, replaces the Account and drops the Title and the memo', async ({ page }) => {
     const posted = await signInWithEntries(page);
     await page.goto(ENTRY_SEARCH_PATH);
@@ -203,10 +236,10 @@ test.describe('from Entry search', () => {
     await expectListed(page, posted, ['before', 'opening', 'middle']);
   });
 
-  const OPEN_RANGES: readonly { readonly name: string; readonly range: Range; readonly listed: readonly Name[] }[] = [
+  const OPEN_RANGES: readonly { readonly name: string; readonly range: SearchRange; readonly listed: readonly EntryKey[] }[] = [
     { name: 'only an end day', range: { to: DAYS.middle }, listed: ['before', 'opening', 'middle'] },
     { name: 'only a start day', range: { from: DAYS.middle }, listed: ['middle', 'today', 'after'] },
-    { name: 'neither end', range: {}, listed: EVERY_FOOD },
+    { name: 'neither end', range: {}, listed: FOOD_ENTRIES },
   ];
 
   for (const { name, range, listed } of OPEN_RANGES) {
@@ -226,7 +259,7 @@ test.describe('from Entry search', () => {
   test('keeps only the end day of a search opened from an Account on Assets and liabilities', async ({ page }) => {
     const posted = await signInWithEntries(page);
     await fixToday(page, TODAY);
-    await page.goto(`${ASSETS_AND_LIABILITIES_PATH}?date=${DAYS.middle}`);
+    await page.goto(dated(DAYS.middle));
     await accountLink(page, 'Assets', 'Cash').click();
     await expectAccountSearch(page, 'Cash', { to: DAYS.middle });
 
@@ -277,10 +310,10 @@ test.describe('from Entry search', () => {
 });
 
 test.describe('the Entry search form', () => {
-  const EMPTY_ENDS: readonly { readonly name: string; readonly from: string; readonly to: string; readonly listed: readonly Name[] }[] = [
+  const EMPTY_ENDS: readonly { readonly name: string; readonly from: string; readonly to: string; readonly listed: readonly EntryKey[] }[] = [
     { name: 'From empty', from: '', to: DAYS.middle, listed: ['before', 'opening', 'middle', 'elsewhere'] },
     { name: 'To empty', from: DAYS.middle, to: '', listed: ['middle', 'today', 'after', 'elsewhere'] },
-    { name: 'From and To empty', from: '', to: '', listed: [...EVERY_FOOD, 'elsewhere'] },
+    { name: 'From and To empty', from: '', to: '', listed: [...FOOD_ENTRIES, 'elsewhere'] },
   ];
 
   for (const { name, from, to, listed } of EMPTY_ENDS) {
@@ -300,7 +333,7 @@ test.describe('the Entry search form', () => {
 
   test('adds a memo to a search opened from Assets and liabilities and searches with From still empty', async ({ page }) => {
     const posted = await signInWithEntries(page);
-    await page.goto(`${ASSETS_AND_LIABILITIES_PATH}?date=${DAYS.middle}`);
+    await page.goto(dated(DAYS.middle));
     await accountLink(page, 'Assets', 'Cash').click();
     await expectListed(page, posted, ['before', 'opening', 'middle']);
 
@@ -319,7 +352,8 @@ test.describe('the Entry search form', () => {
         const posted = await signInWithEntries(page);
         await fixToday(page, TODAY);
         await page.goto(ENTRY_SEARCH_PATH);
-        await expectListed(page, posted, ['opening', 'middle', 'today', 'elsewhere']);
+        const listed = ['opening', 'middle', 'today', 'elsewhere'] as const;
+        await expectListed(page, posted, listed);
 
         await field(page).fill(typed);
         await searchButton(page).click();
@@ -327,6 +361,9 @@ test.describe('the Entry search form', () => {
         await expect(field(page)).toHaveJSProperty('validationMessage', INVALID_DAY);
         await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
         await expect(field(page)).toHaveValue(typed);
+        await waitFrames(page, 20);
+        await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
+        await expectListed(page, posted, listed);
       });
     }
   }

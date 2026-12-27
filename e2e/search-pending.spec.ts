@@ -132,10 +132,10 @@ for (const screen of PENDING_SCREENS) {
       await expect(resultText(page)).toContainText(view.first.figure(seeded));
       const sent = watchNavigations(page, screen);
 
-      await screen.requiredField(page).fill(screen.refusedEntry);
+      await screen.refusingField(page).fill(screen.refusedText);
       await press(submitButton(page));
 
-      await expect(screen.requiredField(page)).toHaveJSProperty('validationMessage', screen.invalid);
+      await expect(screen.refusingField(page)).toHaveJSProperty('validationMessage', screen.invalid);
       await expectReady(page, screen);
       await waitFrames(page, LATE_FRAMES);
       expect(sent()).toBe(0);
