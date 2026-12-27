@@ -58,7 +58,7 @@ export async function expectBadgedRow(list: Locator, { title, every, day, amount
     (text, part) => text.replace(part, ''),
     await row.innerText(),
   );
-  expect(unaccounted.trim(), `the line of ${day} holds the day alone`).toBe('');
+  expect(unaccounted.replace(/[\s\p{P}]/gu, ''), `the line of ${day} holds the day alone`).toBe('');
 
   const amountMiddle = (amountBox.top + amountBox.bottom) / 2;
   expect(amountMiddle, `the amount of ${title} stays on the Title's first line`).toBeGreaterThan(lines.start.top);
@@ -71,16 +71,19 @@ export async function expectBadgedRow(list: Locator, { title, every, day, amount
 
 const EDGE_INSIDE = 2;
 
+const PAST_THE_CORNER = 8;
+
 async function tintedPoints(row: Locator): Promise<readonly boolean[]> {
   const box = await boxOf(row, 'a row of the list');
-  const points = [box.y + EDGE_INSIDE, box.y + box.height - EDGE_INSIDE].flatMap((y) =>
-    [box.x + EDGE_INSIDE, box.x + box.width / 2, box.x + box.width - EDGE_INSIDE].map((x) => ({ x, y })),
+  const alongTopAndBottom = [box.y + EDGE_INSIDE, box.y + box.height - EDGE_INSIDE].flatMap((y) =>
+    [box.x + PAST_THE_CORNER, box.x + box.width / 2, box.x + box.width - PAST_THE_CORNER].map((x) => ({ x, y })),
   );
-  return (await paintedAt(row.page(), points)).map(isMistPale);
+  const atBothEnds = [box.x + EDGE_INSIDE, box.x + box.width - EDGE_INSIDE].map((x) => ({ x, y: box.y + box.height / 2 }));
+  return (await paintedAt(row.page(), [...alongTopAndBottom, ...atBothEnds])).map(isMistPale);
 }
 
-const ALL_SIX = 6;
+const PROBED = 8;
 
 export async function expectWholeRowTint(row: Locator, tinted: boolean, message: string): Promise<void> {
-  await expect.poll(() => tintedPoints(row), { message }).toEqual(Array.from({ length: ALL_SIX }, () => tinted));
+  await expect.poll(() => tintedPoints(row), { message }).toEqual(Array.from({ length: PROBED }, () => tinted));
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { boxOf, grip } from './accounts';
-import { paintedAt, parkPointer } from './account-row-actions';
+import { isMistPale, paintedAt, parkPointer } from './account-row-actions';
 import { colourOf } from './colour';
 import {
   LIST_NAME,
@@ -76,6 +76,9 @@ function expectPaleGrey(fill: readonly number[] | undefined): void {
   expect(Math.max(...channels) - Math.min(...channels), `the fill ${channels.join(', ')} is grey`).toBeLessThanOrEqual(
     GREY_SPREAD_MAX,
   );
+  const [red = 0, green = 0] = channels;
+  expect(red, `the fill ${channels.join(', ')} is no warmer than grey`).toBeLessThanOrEqual(green);
+  expect(isMistPale([red, green, channels[2] ?? 0]), `the fill ${channels.join(', ')} still shows on a tinted row`).toBe(false);
 }
 
 type Rows = {
