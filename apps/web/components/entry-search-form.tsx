@@ -52,6 +52,7 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
           from={criteria.from}
           to={criteria.to}
           today={today}
+          emptyEndsAllowed
         >
           <AccountCombobox
             id={`${id}-account`}
