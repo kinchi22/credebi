@@ -38,6 +38,7 @@ export async function openBooksForReset(page: Page, mode: EntryFormMode): Promis
 
 export async function pressReset(form: Locator): Promise<void> {
   await resetButton(form).click();
+  await expect(resetButton(form)).toBeDisabled();
 }
 
 export async function expectAsFirstOpened(
@@ -78,7 +79,7 @@ export async function typeLines(form: Locator, mode: EntryFormMode, amount: stri
   await addLine(form, { side: 'Credit', account: 'Cash', amount });
 }
 
-export async function addEntryOnPastDay(form: Locator, mode: EntryFormMode): Promise<string> {
+export async function addEntryOnPastDay(form: Locator, mode: EntryFormMode): Promise<void> {
   const day = await dayInBrowser(form.page(), -3);
   const memo = memoOf('Past day');
   await fillHeading(form, { day, memo });
@@ -87,7 +88,6 @@ export async function addEntryOnPastDay(form: Locator, mode: EntryFormMode): Pro
   await expect(listedEntry(form.page(), memo)).toHaveCount(1);
   await expect(memoField(form)).toHaveValue('');
   await expect(dateField(form)).toHaveValue(shownDay(day));
-  return day;
 }
 
 const OFFERED_TITLE = 'Offered title';

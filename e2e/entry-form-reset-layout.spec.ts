@@ -11,18 +11,14 @@ import {
   pressEntryMenuItem,
   twoLine,
 } from './entries';
-import { openBooksForReset, resetButton } from './entry-form-reset';
+import { resetButton } from './entry-form-reset';
+import { arrangeTemplate, fillAmounts, STARTING_AMOUNTS } from './amount-clear';
+import { openFrequentEntry } from './amount-expressions';
 import {
-  addDialog,
-  addTemplateButton,
   editTemplateDialog,
   frequentButton,
-  openManaging,
-  rowEdit,
   SAVE_AS_FREQUENT_ENTRY,
   saveAsDialog,
-  saveTemplates,
-  twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
 import { chooseLanguageAtSettings, type Language } from './language';
@@ -123,18 +119,16 @@ const DIALOGS: readonly {
   {
     name: 'Add frequent entry',
     open: async (page, mode) => {
-      await openBooksForReset(page, mode);
-      await addTemplateButton(await openManaging(page)).click();
-      return addDialog(page);
+      return openFrequentEntry(page, mode, uniqueTitle('Added'));
     },
   },
   {
     name: 'Edit frequent entry',
     open: async (page, mode) => {
-      await openBooksForReset(page, mode);
-      const title = uniqueTitle('Lunch');
-      await saveTemplates(page, mode, [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-      await rowEdit(await openManaging(page), title).click();
+      const added = await arrangeTemplate(page, mode);
+      await fillAmounts(added.fields, STARTING_AMOUNTS[mode]);
+      await added.save.click();
+      await added.expectSaved(STARTING_AMOUNTS[mode]);
       return editTemplateDialog(page);
     },
   },

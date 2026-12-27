@@ -1,6 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
 import {
-  accountChoice,
   accountTick,
   expectSheetOnSide,
   findAnAccount,
@@ -9,7 +8,7 @@ import {
   memoOf,
   submit,
 } from './entries';
-import { openBooksForReset, pressReset } from './entry-form-reset';
+import { openBooksForReset, pressReset, typeLines } from './entry-form-reset';
 import { memoField } from './entry-templates';
 import { type EntryFormMode } from './settings';
 import { MODES } from './sheet-tab-places';
@@ -18,9 +17,7 @@ import { WIDE_BELOW_SPLIT } from './viewport';
 
 async function chooseOnBothSides(form: Locator, mode: EntryFormMode): Promise<void> {
   if (mode === 'Two-line mode') {
-    await accountChoice(form, 'Debit', 'Food').check();
-    await accountChoice(form, 'Credit', 'Cash').check();
-    await form.getByLabel('Amount').fill('500');
+    await typeLines(form, mode, '500');
     return;
   }
   await accountTick(form, 'Debit', 'Food').check();
