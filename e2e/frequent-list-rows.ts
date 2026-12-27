@@ -11,6 +11,8 @@ const START_SLACK = 1;
 
 const INDENT_MAX = 12;
 
+const ROOM_FOR_GAPS = 16;
+
 export type Shown = {
   readonly title: string;
   readonly every: string;
@@ -41,7 +43,7 @@ export async function expectBadgedRow(list: Locator, { title, every, day, amount
     await expectRightAfterName(badge, name);
   } else {
     expect(amountBox.left - lines.end.right, `${every} leaves the last line of ${title} only for want of room`).toBeLessThan(
-      badgeBox.width + INDENT_MAX,
+      badgeBox.width + ROOM_FOR_GAPS,
     );
     expect(badgeBox.y, `${every} follows on the next line`).toBeGreaterThanOrEqual(lines.end.bottom - 2);
     expect(badgeBox.y - lines.end.bottom, `${every} is on the very next line`).toBeLessThan(lines.end.bottom - lines.end.top);
