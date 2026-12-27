@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { domainError, err, ok } from '@repo/contracts';
-import { calendarMonth, defaultSearchRange, makeDayRange } from './search-range';
+import { calendarMonth, defaultSearchRange, makeDayRange, weekdayOf } from './search-range';
 
 describe('defaultSearchRange', () => {
   it('runs from the day after the same day a month back, through today', () => {
@@ -69,6 +69,14 @@ describe('calendarMonth', () => {
 
   it('writes a year before 1000 with four digits', () => {
     expect(calendarMonth('0999-04-10')).toEqual({ from: '0999-04-01', to: '0999-04-30' });
+  });
+});
+
+describe('weekdayOf', () => {
+  it('numbers Sunday 0 to Saturday 6', () => {
+    expect(weekdayOf('2026-09-13')).toBe(0);
+    expect(weekdayOf('2026-09-19')).toBe(6);
+    expect(weekdayOf('0001-01-01')).toBe(1);
   });
 });
 

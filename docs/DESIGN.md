@@ -2088,8 +2088,8 @@ the button when either closes without the Entry going. Focus returns to it as we
 
 `Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
 `Save as frequent entry`, filled with the Entry's Title, memo, lines and amounts and
-with no Date field; a repeat chosen there takes the Entry's day as its first day. It names no
-day and never holds a line back for its Account not being active today: an
+with no Date field; a repeat chosen there takes the Entry's day as its first day. It never
+holds a line back for its Account not being active today: an
 Account the Entry names stays chosen, counts in the totals and saves, in both Entry form
 modes, while the Accounts offered to choose from are those active today and the ones the
 Entry names. It opens in Multi-line mode when the Entry has more than one line on

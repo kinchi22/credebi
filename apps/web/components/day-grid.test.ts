@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { weekdayOf } from '@repo/core/entries';
 import { DAY_STEPS, monthCells, sameDayIn, steppedDay, steppedDayByMonths } from './day-grid';
 
 const movedDay = (day: string, key: string, shift: boolean): string | undefined => DAY_STEPS[key]?.(day, shift);
@@ -38,14 +37,6 @@ describe('monthCells', () => {
   it('places the first days of the earliest and latest months on their weekdays', () => {
     expect(monthCells('0001-01').indexOf('0001-01-01')).toBe(1);
     expect(monthCells('9999-12').indexOf('9999-12-01')).toBe(3);
-  });
-});
-
-describe('weekdayOf', () => {
-  it('numbers Sunday 0 to Saturday 6', () => {
-    expect(weekdayOf('2026-09-13')).toBe(0);
-    expect(weekdayOf('2026-09-19')).toBe(6);
-    expect(weekdayOf('0001-01-01')).toBe(1);
   });
 });
 
