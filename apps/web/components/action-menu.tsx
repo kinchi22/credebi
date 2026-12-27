@@ -176,14 +176,14 @@ export function ActionMenu<Id extends string>({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-describedby={describedBy}
-        disabled={disabled}
+        aria-disabled={disabled || undefined}
         onClick={() => {
-          setOpen((shown) => !shown);
+          if (!disabled) setOpen((shown) => !shown);
         }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            setOpen(true);
+            if (!disabled) setOpen(true);
           }
         }}
         className={triggerClassName}

@@ -43,7 +43,7 @@ import { type OpenableDialog } from './use-modal-dialog';
 
 const POPOVER_WIDTH = 'w-80';
 const TEMPLATE_ROW =
-  'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere enabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+  'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere not-aria-disabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
@@ -182,9 +182,9 @@ function TemplateList({
                     {grip}
                     <button
                       type="button"
-                      disabled={held}
+                      aria-disabled={held}
                       onClick={() => {
-                        onChoose(template);
+                        if (!held) onChoose(template);
                       }}
                       className={TEMPLATE_ROW}
                     >

@@ -788,6 +788,9 @@ items, wrapping, Enter or Space or a click chooses one and returns focus to the
 button, and Escape returns focus to the button without choosing. A press
 outside, or Tab, closes it.
 
+A press on the menu's own padding, between or around the items, keeps the focus where it is in
+the menu, so Escape still closes it.
+
 ### Language switch
 
 On `/sign-in`, centred below the Agreement notice, which
@@ -1256,8 +1259,9 @@ row, and a drop does not animate. A template dropped on a row above it goes befo
 row, on a row below it goes after that row, and on itself or on no row it stays. A list
 longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
 the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
-every grip, row menu and row button unavailable, so a row cannot fill the form and close
-the list before a refusal is seen. A refused or failed move puts the row back
+every grip, row menu and row button unavailable through `aria-disabled`, so a row cannot fill
+the form and close the list before a refusal is seen, and a press on one keeps the focus in the
+list, where Escape still closes it. A refused or failed move puts the row back
 and says so in an alert above the list, in the Language shown.
 
 From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
