@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { BUTTON } from './control-classes';
+import { PrototypeTabs } from './prototype-recurring';
 import { templateAmountText } from './entry-template-amount';
 import { takesFocusAfterRetry } from './focus-after-retry';
 import { RowIconButton } from './row-icon-button';
@@ -316,7 +317,7 @@ export function FrequentEntries({
           className={POPOVER_WIDTH}
         >
           {() => (
-            <TemplateList
+            <PrototypeTabs templates={templates} onChoose={(template) => { surface.finish(); filler.current?.(template); }} onFill={surface.finish} frequent={<TemplateList
               templates={templates}
               missedRefreshes={missedRefreshes}
               retrying={retrying}
@@ -343,7 +344,7 @@ export function FrequentEntries({
                 setDeleting(template);
                 deletingDialog.current?.open(opener);
               }}
-            />
+            />} />
           )}
         </PickerPanel>
       </div>

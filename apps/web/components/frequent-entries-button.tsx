@@ -5,6 +5,8 @@ import { useContext, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
 import { FrequentEntriesContext } from './frequent-entries-context';
 
+import { PrototypeButtonLabel } from './prototype-recurring';
+
 const OPENED = 'list';
 
 export function FrequentEntriesButton(): ReactNode {
@@ -27,7 +29,7 @@ export function FrequentEntriesButton(): ReactNode {
         }}
         className={BUTTON}
       >
-        {t('open')}
+        <PrototypeButtonLabel plain={t('open')} />
       </button>
     </div>
   );

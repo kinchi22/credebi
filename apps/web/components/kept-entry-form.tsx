@@ -8,6 +8,12 @@ import { type EntryFormProps } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { FrequentEntries, type FrequentEntriesProps } from './frequent-entries';
 import { KeptRead } from './kept-read';
+import { PrototypeSwitcher, usePrototypeSeed, VariantCSection } from './prototype-recurring';
+
+function PrototypeSeed({ titles }: { readonly titles: readonly OfferedTitle[] }): ReactNode {
+  usePrototypeSeed(titles);
+  return null;
+}
 
 export type KeptEntryFormProps = Pick<EntryFormProps, 'action'> &
   Pick<FrequentEntriesProps, 'addAction' | 'editAction' | 'deleteAction' | 'moveAction'> & {
@@ -33,7 +39,10 @@ export function KeptEntryForm({ read, action, ...templateActions }: KeptEntryFor
             entryFormMode={entryFormMode}
             {...templateActions}
           >
+            <PrototypeSeed titles={titles} />
+            <VariantCSection />
             <EntryForm action={action} chart={chart} titles={titles} />
+            <PrototypeSwitcher />
           </FrequentEntries>
         );
       }}

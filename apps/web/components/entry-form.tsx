@@ -52,6 +52,7 @@ import { TemplateFillerContext } from './frequent-entries-context';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
 import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
+import { enterInMemory, useVariant as usePrototypeVariant, LinkedNotice, settle as settleOccurrence, usePrototypeFiller, VariantBButton, VariantDChips, type Occurrence } from './prototype-recurring';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { RepeatedEntryDialog } from './repeated-entry-dialog';
 import { FormLock } from './use-form-lock';
@@ -323,7 +324,10 @@ export function EntryFormShell({
       if (holdsExpression(fields.getAll(ENTRY_FORM_FIELDS.amount))) {
         return { ...previous, result: { outcome: 'rejected', code: 'INVALID_AMOUNT' } };
       }
-      const result = await answerOf(action, previous.result, fields);
+      const inMemory = addingInMemory;
+      if (inMemory) enterInMemory(fields);
+      const result: EntryFormState = linked === undefined && !inMemory ? await answerOf(action, previous.result, fields) : { outcome: 'saved' };
+      if (linked !== undefined) settleOccurrence(linked);
       if (result.outcome !== 'saved') {
         return { ...previous, result };
       }
@@ -336,6 +340,8 @@ export function EntryFormShell({
     },
     IDLE,
   );
+  const addingInMemory = usePrototypeVariant() === 'A2' && editing === undefined && templating === undefined;
+  const [linked, setLinked] = useUntilReset<Occurrence | undefined>(resetKey, undefined);
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const today = useBrowserToday();
@@ -391,7 +397,7 @@ export function EntryFormShell({
   );
   useUnsavedInput(unsaved);
   const registerFiller = useContext(TemplateFillerContext);
-  const fillFrom = (template: EntryTemplateOutput): void => {
+  const fillFrom = (template: EntryTemplateOutput, occurrence?: Occurrence): void => {
     if (pending) {
       return;
     }
@@ -403,6 +409,8 @@ export function EntryFormShell({
     const apply = (): void => {
       setTemplateNotice(noticeOfFill(mode, template.title, result));
       setTypedTitle(result.title);
+      setLinked(addingInMemory ? undefined : occurrence);
+      if (occurrence !== undefined) setDay(occurrence.day);
       setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
     };
     if (holdsOwnInput(fresh.current, lastFilled.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate)) {
@@ -421,6 +429,7 @@ export function EntryFormShell({
     }
     return registerFiller(fillFrom);
   });
+  usePrototypeFiller((occurrence) => { fillFrom(occurrence.template, occurrence); }, addingEntry);
   const focusedBeforeSaving = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (state.outcome === 'rejected' && document.activeElement === document.body) {
@@ -503,10 +512,11 @@ export function EntryFormShell({
           <h2 id={`${id}-title`} className={PANEL_TITLE}>
             {t('entryForm.title')}
           </h2>
-          <FrequentEntriesButton />
+          <div className="flex gap-2"><VariantBButton /><FrequentEntriesButton /></div>
         </div>
       ) : null}
 
+      {variant.adding ? <VariantDChips /> : null}
       <div className={variant.heading}>
         {variant.hasDay ? (
           <div className={DENSE_FIELD}>
@@ -535,6 +545,7 @@ export function EntryFormShell({
               choice.onType?.();
             }}
           />
+          {linked === undefined ? null : <LinkedNotice occurrence={linked} onUnlink={() => { setLinked(undefined); }} />}
           {templateNotice === undefined ? choice.notice : null}
           {templateNotice?.kind === 'needs-multi-line' ? (
             <NeedsMultiLineMark title={templateNotice.title} forTemplate />
