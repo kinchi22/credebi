@@ -30,6 +30,7 @@ import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH_QUERIED } from './entry-surfa
 import {
   addEntryButton,
   addTemplateButton,
+  EMPTY_FREQUENT,
   OUT_OF_DATE,
   closeList,
   deleteTemplateDialog,
@@ -64,9 +65,8 @@ import { MODES } from './sheet-tab-places';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
+import { tabpanelOf } from './tabs';
 import { cancelButton } from './user-deletion';
-
-const EMPTY_LIST = /Keep the entries you post often here/;
 
 const GONE = 'This frequent entry is no longer here. Reload the page.';
 
@@ -427,14 +427,14 @@ test('says the list may be out of date, not that it is empty, after adding the f
   const typed = newEntry();
   await fillNewEntry(form, 'Two-line mode', typed);
   const list = await reopenList(page);
-  await expect(list.getByText(EMPTY_LIST)).toBeVisible();
+  await expect(tabpanelOf(list).getByText(EMPTY_FREQUENT.en, { exact: true })).toBeVisible();
   const faults = await injectFaults(page, { 'entries.form': 'fail' });
   const added = uniqueTitle('First');
 
   await saveTemplate(page, addedTemplate(added), 'Two-line mode');
 
   await expectNotice(page);
-  await expect(list.getByText(EMPTY_LIST)).toHaveCount(0);
+  await expect(list.getByText(EMPTY_FREQUENT.en, { exact: true })).toHaveCount(0);
 
   await faults.set({});
   await listTryAgain(page).click();

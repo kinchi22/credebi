@@ -15,6 +15,7 @@ import {
   addDialog,
   addTemplateButton,
   deleteTemplateDialog,
+  EMPTY_RECURRING,
   editTemplateDialog,
   expectFormEmpty,
   expectListedInOrder,
@@ -48,7 +49,7 @@ import {
 } from './recurring-entries';
 import { arrowDownTo } from './language';
 import { signIn } from './session';
-import { expectTabSelected, tabOf } from './tabs';
+import { expectTabSelected, tabOf, tabpanelOf } from './tabs';
 import { expectNoSidewaysScroll, PHONE, WIDE } from './viewport';
 
 test('names the button and the list Frequent & recurring, with two tabs, open on Frequent entries while none is due', async ({ page }) => {
@@ -61,6 +62,7 @@ test('names the button and the list Frequent & recurring, with two tabs, open on
 
   await expect(list.getByRole('tab')).toHaveText([...TABS]);
   await expectOpenOn(list, FREQUENT_TAB);
+  await expect(tabOf(list, FREQUENT_TAB)).toBeFocused();
 });
 
 test('moves between the two tabs with the arrows', async ({ page }) => {
@@ -77,19 +79,14 @@ test('moves between the two tabs with the arrows', async ({ page }) => {
   await expectTabSelected(list, TABS, FREQUENT_TAB);
 });
 
-test('explains the empty Recurring entries tab: what it is for and how to add one', async ({ page }) => {
+test('explains the empty Recurring entries tab: what it is for', async ({ page }) => {
   await signIn(page);
   await page.goto('/entries');
 
   const list = await openTab(page, RECURRING_TAB);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(
-    list.getByText(
-      "Keep what you pay or receive every month or every year here. Press Add, or choose Save as frequent entry from an entry's menu and set it to repeat.",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(tabpanelOf(list).getByText(EMPTY_RECURRING.en, { exact: true })).toBeVisible();
   await expect(addTemplateButton(list)).toBeVisible();
 });
 
@@ -102,6 +99,7 @@ for (const [name, viewport] of [['a popover under the button from the wide width
     const list = await openList(page);
 
     for (const tab of TABS) await expect(tabOf(list, tab)).toBeVisible();
+    await expect(tabOf(list, FREQUENT_TAB)).toBeFocused();
     const box = await boxOf(list, 'the list');
     if (viewport === PHONE) {
       expect(box.y + box.height).toBeCloseTo(PHONE.height, 0);

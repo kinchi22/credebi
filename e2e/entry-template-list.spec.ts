@@ -8,6 +8,7 @@ import {
 import { amountShown, editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine } from './entries';
 import {
   addTemplateButton,
+  EMPTY_FREQUENT,
   expectFormEmpty,
   expectListedInOrder,
   expectRowAmount,
@@ -27,6 +28,7 @@ import {
   uniqueTitle,
 } from './entry-templates';
 import { signIn } from './session';
+import { tabpanelOf } from './tabs';
 import { PHONE, WIDE } from './viewport';
 
 async function startWithTwo(page: Parameters<typeof signIn>[0]): Promise<{ first: string; second: string }> {
@@ -73,16 +75,16 @@ test('opens and closes the list with the button and Escape, returning focus to t
   await expect(frequentList(page)).toBeVisible();
 });
 
-test('explains the empty list: what it is for and how to save one', async ({ page }) => {
+test('explains the empty list: what it is for', async ({ page }) => {
   await signIn(page);
   await page.goto('/entries');
 
   const list = await openList(page);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(list.getByText('Save as frequent entry')).toBeVisible();
+  await expect(tabpanelOf(list).getByText(EMPTY_FREQUENT.en, { exact: true })).toBeVisible();
   await expect(addTemplateButton(list)).toBeVisible();
-  await expect(list).not.toContainText('Manage');
+  await expect(list.getByRole('button', { name: 'Manage', exact: true })).toHaveCount(0);
 });
 
 test('shows each template as its Title and amount, with no Accounts, a grip and a row menu, with Add at the foot', async ({ page }) => {

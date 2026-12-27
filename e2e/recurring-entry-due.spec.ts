@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { fixToday } from './date-presets';
+import { AHEAD_OF_THE_SERVER, fixToday } from './date-presets';
 import { entryForm, openEntryForm, submit } from './entries';
 import { closeList, frequentButton, LIST_NAME, openList, saveTemplates, uniqueTitle } from './entry-templates';
 import { holdScripts } from './hydration';
@@ -22,8 +22,7 @@ import {
   startOn,
 } from './recurring-entries';
 import { signIn } from './session';
-
-const AHEAD_OF_THE_SERVER = 'Pacific/Kiritimati';
+import { tabOf } from './tabs';
 
 test('counts on the button the Recurring entries due today or earlier, and opens the list on Recurring entries each time', async ({ page }) => {
   test.slow();
@@ -38,6 +37,7 @@ test('counts on the button the Recurring entries due today or earlier, and opens
   await expectDueCount(page, 2);
   const list = await openList(page);
   await expectOpenOn(list, RECURRING_TAB);
+  await expect(tabOf(list, RECURRING_TAB)).toBeFocused();
 
   await showTab(list, FREQUENT_TAB);
   await page.keyboard.press('Escape');

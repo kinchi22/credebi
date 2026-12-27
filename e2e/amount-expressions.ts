@@ -117,9 +117,9 @@ export async function openFrequentEntry(
   return dialog;
 }
 
-export async function expectVisuallyHidden(status: Locator): Promise<void> {
-  await expect(status).toHaveCount(1);
-  const box = await status.boundingBox();
-  expect(box?.width ?? 0, 'the status takes no visible width').toBeLessThanOrEqual(1);
-  expect(box?.height ?? 0, 'the status takes no visible height').toBeLessThanOrEqual(1);
+export async function expectVisuallyHidden(text: Locator): Promise<void> {
+  await expect(text).toHaveCount(1);
+  const box = await text.boundingBox();
+  expect(box?.width ?? 0, 'the text takes no visible width').toBeLessThanOrEqual(1);
+  expect(box?.height ?? 0, 'the text takes no visible height').toBeLessThanOrEqual(1);
 }
