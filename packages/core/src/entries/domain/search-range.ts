@@ -44,6 +44,10 @@ export function dateOf(day: string): number {
   return Number(day.slice(8, 10));
 }
 
+export function monthIndexOf(dayOrMonth: string): number {
+  return yearOf(dayOrMonth) * 12 + monthOf(dayOrMonth) - 1;
+}
+
 export function weekdayOf(day: string): number {
   return new Date(day).getUTCDay();
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type RepeatRule } from '@repo/contracts';
 import { monthEndDiffers, scheduledDay, shownOccurrence } from './occurrence';
 
@@ -107,14 +107,14 @@ describe('shownOccurrence after a latest day', () => {
     expect(shown(monthly('2026-11-12', { weekend: 'before' }), '2026-11-12')).toBe('2026-12-11');
   });
 
-  it('answers an Entry and a first day far apart without walking the turns between', () => {
-    const started = performance.now();
+  it('answers an Entry and a first day far apart in no more calendar steps than near ones', () => {
+    const rule = monthly('0001-01-15');
+    const steps = vi.spyOn(Date.prototype, 'setUTCFullYear');
 
-    for (let asked = 0; asked < 2000; asked += 1) {
-      expect(shown(monthly('0001-01-15'), '9998-12-01')).toBe('9999-01-15');
-    }
+    expect(shown(rule, '9998-12-01')).toBe('9999-01-15');
 
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(steps.mock.calls.length).toBeLessThan(10);
+    steps.mockRestore();
   });
 
   it.each([

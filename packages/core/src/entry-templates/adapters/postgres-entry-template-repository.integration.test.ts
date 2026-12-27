@@ -10,7 +10,6 @@ import {
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
-import { checkedTitleAndMemo } from '../../entries/domain/entry';
 import { ENTRY_TEMPLATE_LIMIT, type EntryTemplate, type ListedEntryTemplate } from '../domain/entry-template';
 import { createPostgresEntryTemplateRepository, postgresEntryTemplatesOn } from './postgres-entry-template-repository';
 import { createPostgresLockWatch } from '../../accounts/adapters/postgres-lock-watch';
@@ -129,13 +128,11 @@ let entriesStored = 0;
 async function storeEntry({ title, day, userId = ADA, reverses }: StoredEntry): Promise<string> {
   entriesStored += 1;
   const id = `01920000-0000-7000-8000-${String(entriesStored).padStart(12, 'e')}`;
-  const described = checkedTitleAndMemo({ title, memo: '' });
-  if (!described.ok) throw new Error(described.error.message);
   await database.insert(schema.entries).values({
     id,
     userId,
     entryDate: day,
-    title: described.value.title,
+    title,
     memo: '',
     createdAt: new Date('2026-12-01T00:00:00Z'),
     reversesEntryId: reverses,

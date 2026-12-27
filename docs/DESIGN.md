@@ -343,7 +343,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
 | `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
-| `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge |
+| `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge, the count of due Recurring entries |
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
@@ -373,7 +373,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, the `Clear amount` icon, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
-| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account |
+| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account, a due Recurring entry's day |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
 | `focus-on-dark`      | `mint`      | the 2px focus ring on a dark ground   |
 | `debit`              | `cobalt`    | a Debit amount or label               |
@@ -433,7 +433,9 @@ unit test checks every one:
   5.65:1, each on `magenta-pale`); `ink` on `mint-fog`, which is
   `text` on a `band-suggested` (12.69:1); `ink`, `slate`, `cobalt` and `gold`
   on `mist-pale`, which is `text`, `text-muted`, `debit` and `credit` on
-  `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ink` on `mint-pale`,
+  `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ochre` on
+  `mist-pale`, a due Recurring entry's day on a row under the pointer (4.93:1);
+  `ink` on `mint-pale`,
   which is `text` on `surface-chosen` (12.94:1); `ink`, `slate`, `cobalt` and
   `gold` on `mint-wash` and on `mint-wash-hover`, which is `text`,
   `text-muted`, `debit` and `credit` on `surface-selected` (13.80:1, 5.85:1,
@@ -1166,7 +1168,7 @@ Shift+Tab stay inside it. Focus starts on the selected tab.
 At its top are two tabs, `Frequent entries` and `Recurring entries`, drawn as the sheet tabs
 are, in the popover and in the sheet. `Frequent entries` holds the templates that do not repeat,
 `Recurring entries` those that do. The list opens on `Recurring entries` when any is due and on
-`Frequent entries` when none is, each time, and remembers no tab. The Left and Right arrows move between the tabs and open each as they reach it, and Tab
+`Frequent entries` when none is, decided from today at the press, and remembers no tab. The Left and Right arrows move between the tabs and open each as they reach it, and Tab
 leaves the tabs for the open one's rows. After a save the list shows the tab the saved template
 is in, and when the row the dialog was opened from is no longer shown, focus goes to `Add`.
 
@@ -1188,12 +1190,14 @@ A row of `Recurring entries` is the same button and menu with no grip. Under the
 amount, on a line of its own in `body-sm` and `text-muted`, it says `Monthly` or `Yearly` and the
 day of the Occurrence shown in the User's Language, month and day, with the year only when it is
 not the current one. That is the first Occurrence in a month, or year, after that of the
-latest-dated Entry under its Description (ADR-0043). A day that is today or past is due: it takes
+latest-dated Entry under its Description (ADR-0043), or the first of all when no Entry is under it
+or none reaches the first Occurrence's month, or year. A day that is today or past is due: it takes
 `warning` and the semibold weight, so colour is not the only sign, and says `Today` or `Overdue` in
 text hidden from the screen and read by a screen reader. No word shows for it. Today is the
 browser's: until it is known no row is due and the button shows no number. The rows are in order
 of the day shown, earliest first. A Recurring entry with no Occurrence left before the year 10000
-shows `Monthly` or `Yearly` alone, last, and is never due. With none, the tab says
+shows `Monthly` or `Yearly` alone, last, and is never due; choosing it keeps the form's Date as any
+template does. With none, the tab says
 `Manage the entries you post regularly.` as the other tab says its own.
 
 Pressing a row's button fills; pressing its grip or its menu never does. Choosing a Title closes the list, as Escape does, and fills the

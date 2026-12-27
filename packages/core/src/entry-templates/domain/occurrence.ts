@@ -14,6 +14,7 @@ import {
   dateOf,
   daysAfter,
   lastDateOfMonth,
+  monthIndexOf,
   monthOf,
   monthsAfter,
   weekdayOf,
@@ -61,7 +62,7 @@ function offWeekend(day: string, weekend: Weekend): string {
 }
 
 const periodOf = (every: RepeatEvery, day: string): number =>
-  Math.floor((yearOf(day) * MONTHS_IN_A_TURN.year + monthOf(day) - 1) / MONTHS_IN_A_TURN[every]);
+  every === 'month' ? monthIndexOf(day) : yearOf(day);
 
 export function shownOccurrence(rule: RepeatRule, latestDay: string | null): Result<string, DomainError> {
   const first = periodOf(rule.every, rule.firstDay);

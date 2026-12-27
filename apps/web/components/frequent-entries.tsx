@@ -39,6 +39,7 @@ import {
 import { TemplateDrag, TemplateRow, type MoveEntryTemplateAction } from './entry-template-drag';
 import { useHeldMove } from './use-held-move';
 import { PickerPanel, usePickerSurface } from './picker-surface';
+import { localDayOf } from './local-day';
 import { recurringRows, rowDayFormat, type RecurringRow } from './recurring-rows';
 import { SheetTabs, useSheetTabs } from './sheet';
 import { useBrowserToday } from './use-browser-today';
@@ -378,7 +379,8 @@ export function FrequentEntries({
         surface,
         dueCount,
         onOpen: () => {
-          setTab(dueCount > 0 ? 'recurring' : 'frequent');
+          const due = recurringRows(templates, localDayOf(new Date())).some((row) => row.due);
+          setTab(due ? 'recurring' : 'frequent');
         },
       }}
     >

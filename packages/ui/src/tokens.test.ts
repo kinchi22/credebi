@@ -99,7 +99,7 @@ describe('the declared pairs', () => {
       expect(foregroundsOn(fill)).toEqual(['white']);
     }
     expect(foregroundsOn('mint-fog')).toEqual(['ink']);
-    expect(foregroundsOn('mist-pale')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
+    expect(foregroundsOn('mist-pale')).toEqual(['ink', 'slate', 'cobalt', 'gold', 'ochre']);
     expect(foregroundsOn('mint-wash')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
     expect(foregroundsOn('mint-wash-hover')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
     expect(foregroundsOn('mint-pale')).toEqual(['ink']);

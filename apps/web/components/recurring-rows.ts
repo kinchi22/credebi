@@ -1,4 +1,4 @@
-import { type ListedEntryTemplateOutput, type RepeatEvery } from '@repo/contracts';
+import { LAST_CALENDAR_DAY, type ListedEntryTemplateOutput, type RepeatEvery } from '@repo/contracts';
 import { yearOf } from '@repo/core/entries';
 import { shownOccurrence } from '@repo/core/entry-templates';
 
@@ -9,7 +9,7 @@ export type RecurringRow = {
   readonly due: boolean;
 };
 
-const AFTER_EVERY_DAY = 'none';
+const AFTER_EVERY_DAY = `${LAST_CALENDAR_DAY}+`;
 
 const sortKey = (day: string | undefined): string => day ?? AFTER_EVERY_DAY;
 
