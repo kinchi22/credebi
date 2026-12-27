@@ -14,6 +14,8 @@ export const PLUS_MINUS = '\u00B1';
 
 export const NO_PRESET = 'Choose a period';
 
+export const AHEAD_OF_THE_SERVER = 'Pacific/Kiritimati';
+
 export async function fixToday(page: Page, day: string): Promise<void> {
   await page.clock.setFixedTime(new Date(`${day}T12:00:00`));
 }

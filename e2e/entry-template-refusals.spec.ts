@@ -16,8 +16,8 @@ import {
   editTemplateDialog,
   expectRefusedTemplate,
   fillTemplate,
-  openManaging,
-  rowEdit,
+  reopenList,
+  pressRowMenu,
   saveTemplates,
   TEMPLATE_LIMIT,
   titlesShown,
@@ -35,7 +35,7 @@ async function startWith(page: Page, existing: Template): Promise<void> {
 }
 
 async function openAdd(page: Page): Promise<Locator> {
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await addTemplateButton(list).click();
   const dialog = addDialog(page);
   await expect(dialog).toBeVisible();
@@ -45,7 +45,7 @@ async function openAdd(page: Page): Promise<Locator> {
 async function closeDiscardingAndCount(page: Page, dialog: Locator, count: number): Promise<void> {
   await closeDialog(dialog);
   await discardChanges(dialog);
-  await expect(titlesShown(await openManaging(page))).toHaveCount(count);
+  await expect(titlesShown(await reopenList(page))).toHaveCount(count);
 }
 
 test('refuses a template with no Title and keeps the dialog and its input', async ({ page }) => {
@@ -75,7 +75,7 @@ test('refuses a second template whose Title is taken, ignoring case and surround
   await expectRefusedTemplate(dialog);
   await closeDiscardingAndCount(page, dialog, 2);
 
-  await rowEdit(await openManaging(page), other).click();
+  await pressRowMenu(await reopenList(page), other, 'Edit');
   const edit = editTemplateDialog(page);
   await titleField(edit).fill(taken.toLowerCase());
   await submit(edit, 'Save');
@@ -142,7 +142,7 @@ test('refuses a template whose amounts are all given and differ, and keeps one w
   await fillTemplate(second, { title: kept, memo: '', lines: blank }, 'Multi-line mode');
   await submit(second, 'Save');
   await expect(second).toBeHidden();
-  await expect((await openManaging(page)).getByText(kept, { exact: true })).toBeVisible();
+  await expect((await reopenList(page)).getByText(kept, { exact: true })).toBeVisible();
 });
 
 test('refuses a 51st template with a reason that names the limit, and keeps the 50 it has', async ({ page }) => {
@@ -155,7 +155,7 @@ test('refuses a 51st template with a reason that names the limit, and keeps the 
     'Two-line mode',
     titles.map((title) => twoLineTemplate(title, '', 'Food', 'Cash', '100')),
   );
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await expect(titlesShown(list)).toHaveCount(TEMPLATE_LIMIT);
 
   await addTemplateButton(list).click();
