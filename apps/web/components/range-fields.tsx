@@ -30,14 +30,16 @@ export type RangeFieldNames = {
   readonly to: string;
 };
 
-export type RangeFieldsProps = {
+type RangeEnds =
+  | { readonly granularity: Extract<PresetGranularity, 'day'>; readonly emptyEndsAllowed?: boolean }
+  | { readonly granularity: Extract<PresetGranularity, 'month'>; readonly emptyEndsAllowed?: never };
+
+export type RangeFieldsProps = RangeEnds & {
   readonly heading: { readonly id: string; readonly text: string };
-  readonly granularity: PresetGranularity;
   readonly names: RangeFieldNames;
   readonly from: string | undefined;
   readonly to: string | undefined;
   readonly today: string | undefined;
-  readonly emptyEndsAllowed?: boolean;
   readonly children?: ReactNode;
 };
 
