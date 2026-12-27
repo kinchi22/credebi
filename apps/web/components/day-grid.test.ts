@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_STEPS, monthCells, sameDayIn, steppedDay, steppedDayByMonths, weekdayOf } from './day-grid';
+import { weekdayOf } from '@repo/core/entries';
+import { DAY_STEPS, monthCells, sameDayIn, steppedDay, steppedDayByMonths } from './day-grid';
 
 const movedDay = (day: string, key: string, shift: boolean): string | undefined => DAY_STEPS[key]?.(day, shift);
 

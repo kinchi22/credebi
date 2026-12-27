@@ -1,9 +1,18 @@
 import { type RepeatEvery, type RepeatRule, type Weekend } from '@repo/contracts';
-import { calendarDay, dateOf, daysAfter, lastDateOfMonth, monthOf, yearOf } from '../../entries/domain/search-range';
+import {
+  calendarMonth,
+  dateOf,
+  daysAfter,
+  lastDateOfMonth,
+  monthOf,
+  monthsAfter,
+  weekdayOf,
+  yearOf,
+} from '../../entries/domain/search-range';
 
 const MONTHS_IN_A_TURN: Readonly<Record<RepeatEvery, number>> = { month: 1, year: 12 };
 
-const SHORT_OF_A_LONG_MONTH = 31;
+const DAYS_IN_A_LONG_MONTH = 31;
 const DATE_OF_COMMON_FEBRUARY = 28;
 const SATURDAY = 6;
 const SUNDAY = 0;
@@ -23,19 +32,17 @@ export function monthEndDiffers(every: RepeatEvery, firstDay: string): boolean {
     return false;
   }
   return every === 'month'
-    ? last < SHORT_OF_A_LONG_MONTH
+    ? last < DAYS_IN_A_LONG_MONTH
     : last === DATE_OF_COMMON_FEBRUARY;
 }
 
 export function scheduledDay({ every, firstDay, monthEnd }: RepeatRule, turn: number): string {
-  const year = yearOf(firstDay);
-  const monthIndex = monthOf(firstDay) - 1 + turn * MONTHS_IN_A_TURN[every];
-  const last = lastDateOfMonth(year, monthIndex);
-  return calendarDay(year, monthIndex, monthEnd ? last : Math.min(dateOf(firstDay), last));
+  const day = monthsAfter(firstDay, turn * MONTHS_IN_A_TURN[every]);
+  return monthEnd ? calendarMonth(day).to : day;
 }
 
 function offWeekend(day: string, weekend: Weekend): string {
-  const offsets = DAYS_OFF_THE_WEEKEND[new Date(day).getUTCDay()];
+  const offsets = DAYS_OFF_THE_WEEKEND[weekdayOf(day)];
   if (weekend === 'stay' || offsets === undefined) {
     return day;
   }

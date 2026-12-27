@@ -1252,8 +1252,8 @@ entry has no account because it was removed. Saving leaves that line out.`, or f
 those lines out.` The notice stays while the dialog is open, and the save is allowed. The dialog
 has no live region: its accessible description is the notice, so it is read when the dialog
 opens. Saving follows the rules for `Add`, with the same
-refusals; the template keeps its place in the list, and may keep its own Description or
-change only its case. A template that is gone answers `This frequent entry is no longer
+refusals; a template that does not repeat keeps its place in the User's order and one that
+repeats is placed by its day, and it may keep its own Description or change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
 with changes opens `Discard unsaved changes?` with the message for changes to a frequent
 entry; unchanged, it closes at once. Either way focus returns to the row's `Entry actions`.
@@ -1273,11 +1273,11 @@ it will land, across the top of the row it will go before or across the foot of 
 row, and a drop does not animate. A template dropped on a row above it goes before that
 row, on a row below it goes after that row, and on itself or on no row it stays. A list
 longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
-the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
+the drop until the move is saved or refused the list of either tab is at 60% opacity, `aria-busy`, with
 every grip, row menu and row button unavailable through `aria-disabled`, so a row cannot fill
 the form and close the list before a refusal is seen, and a press on one keeps the focus in the
 list, where Escape still closes it. A refused or failed move puts the row back
-and says so in an alert above the list, in the Language shown.
+and says so in an alert under the tabs, whichever tab is open by then, in the Language shown.
 
 From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
 moves it past one row, Space or Enter drops it, and Escape puts it back, with focus on the
@@ -1291,7 +1291,7 @@ however long the list, moves nothing. The grip is described to assistive technol
 instructions for Space or Enter, the arrows and Escape, in the Language shown, heard when it takes focus. Screen readers hear the row picked up,
 each place it would land (`before <Title>` or `last in the list`, or that it stays), and
 the drop or the return, in each Language. The order is the same
-after a reload, and a new template goes last.
+after a reload, and a new template that does not repeat goes last.
 
 `Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
 list, which stays open behind it: a press inside the dialog does not dismiss the list.
@@ -2088,7 +2088,8 @@ the button when either closes without the Entry going. Focus returns to it as we
 
 `Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
 `Save as frequent entry`, filled with the Entry's Title, memo, lines and amounts and
-without its day. It names no day and never holds a line back for its Account not being active today: an
+with no Date field; a repeat chosen there takes the Entry's day as its first day. It names no
+day and never holds a line back for its Account not being active today: an
 Account the Entry names stays chosen, counts in the totals and saves, in both Entry form
 modes, while the Accounts offered to choose from are those active today and the ones the
 Entry names. It opens in Multi-line mode when the Entry has more than one line on
@@ -2097,8 +2098,9 @@ Everything can be changed before saving, an amount cleared included. An Entry wi
 Title opens with the Title empty, and saving needs one. A Title already taken and the
 limit of 50 are refused as they are when adding, with the input kept and the dialog
 open. A successful save closes the dialog, announces it politely to a screen reader
-in the Language shown, a second save from the same row included, returns focus to `Entry actions`, and adds the template last to
-the list on the entry form without a reload. The Entry is unchanged.
+in the Language shown, a second save from the same row included, returns focus to `Entry actions`, and adds the template to
+the list on the entry form without a reload, last in `Frequent entries` or, when it repeats, in
+its place by day in `Recurring entries`. The Entry is unchanged.
 
 The Tab order of an Entry's first row is its Select checkbox, then `Entry
 actions`, one stop where `Edit` and `Delete` were two; the items are reached

@@ -1,9 +1,10 @@
-import { type EntryTemplateOutput } from '@repo/contracts';
+import { type EntryTemplateOutput, type RepeatEvery } from '@repo/contracts';
+import { yearOf } from '@repo/core/entries';
 import { occurrenceDay } from '@repo/core/entry-templates';
 
 export type RecurringRow = {
   readonly template: EntryTemplateOutput;
-  readonly every: 'month' | 'year';
+  readonly every: RepeatEvery;
   readonly day: string;
 };
 
@@ -21,5 +22,5 @@ export const rowDayFormat = (day: string, today: string | undefined) =>
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
-    ...(day.slice(0, 4) === today?.slice(0, 4) ? {} : { year: 'numeric' as const }),
+    ...(today !== undefined && yearOf(day) === yearOf(today) ? {} : { year: 'numeric' as const }),
   }) as const;

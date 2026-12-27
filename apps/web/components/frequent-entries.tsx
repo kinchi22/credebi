@@ -39,8 +39,7 @@ import { TemplateDrag, TemplateRow, type MoveEntryTemplateAction } from './entry
 import { useHeldMove } from './use-held-move';
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { recurringRows, rowDayFormat } from './recurring-rows';
-import { SheetTabs } from './sheet';
-import { panelIdOf, tabIdOf } from './sheet-tab-ids';
+import { SheetTabs, useSheetTabs } from './sheet';
 import { useBrowserToday } from './use-browser-today';
 import { DANGER_TEXT } from './text-classes';
 import { type OpenableDialog } from './use-modal-dialog';
@@ -202,8 +201,7 @@ function TemplateList({
   const outOfDate = missedRefreshes > 0;
   const ids = useId();
   const titleIdOf = (template: EntryTemplateOutput): string => [ids, template.id].join(':');
-  const tabId = (of: TemplateTab): string => tabIdOf(ids, of);
-  const panelId = (of: TemplateTab): string => panelIdOf(ids, of);
+  const tabs = useSheetTabs({ tabs: TEMPLATE_TABS, shown: tab, onShow: onShowTab, idBase: ids });
   const frequent = listed.filter((template) => template.repeat === null);
   const recurring = recurringRows(templates);
   const format = useFormatter();
@@ -241,24 +239,16 @@ function TemplateList({
   }, [missedRefreshes]);
 
   const rowProps = { held, onEdit, onDelete, onChoose };
+  const listProps = { 'aria-busy': held, className: `${LIST} ${held ? 'opacity-60' : ''}` };
   const panelProps = (of: TemplateTab) => ({
-    id: panelId(of),
-    role: 'tabpanel',
-    'aria-labelledby': tabId(of),
+    ...tabs.panel(of),
     hidden: tab !== of,
     className: 'flex flex-col gap-2',
   });
 
   return (
     <div ref={root} className="flex flex-col">
-      <SheetTabs
-        tabs={TEMPLATE_TABS}
-        shown={tab}
-        onShow={onShowTab}
-        tabId={tabId}
-        panelId={panelId}
-        label={(of) => t(`tabs.${of}`)}
-      />
+      <SheetTabs {...tabs.strip} label={(of) => t(`tabs.${of}`)} />
       <div className="flex flex-col gap-2 pt-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
         {outOfDate ? (
           <OutOfDateNotice
@@ -270,40 +260,36 @@ function TemplateList({
             }}
           />
         ) : null}
+        {moveRefusal === undefined ? null : (
+          <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
+            {t(`moveRefusals.${moveRefusal}`)}
+          </p>
+        )}
         <div {...panelProps('frequent')}>
-          {tab !== 'frequent' ? null : (
-            <>
-              {moveRefusal === undefined ? null : (
-                <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
-                  {t(`moveRefusals.${moveRefusal}`)}
-                </p>
-              )}
-              {frequent.length === 0 ? (
-                outOfDate ? null : <p className={EMPTY}>{t('empty')}</p>
-              ) : (
-                <TemplateDrag templates={frequent} held={held} onPickUp={onPickUp} onMove={move}>
-                  <ul aria-busy={held} className={`${LIST} ${held ? 'opacity-60' : ''}`}>
-                    {frequent.map((template) => (
-                      <TemplateRow key={template.id} template={template} className={ROW}>
-                        {(grip) => (
-                          <>
-                            {grip}
-                            <TemplateRowContent template={template} titleId={titleIdOf(template)} {...rowProps} />
-                          </>
-                        )}
-                      </TemplateRow>
-                    ))}
-                  </ul>
-                </TemplateDrag>
-              )}
-            </>
+          {tab !== 'frequent' ? null : frequent.length === 0 ? (
+            outOfDate ? null : <p className={EMPTY}>{t('empty')}</p>
+          ) : (
+            <TemplateDrag templates={frequent} held={held} onPickUp={onPickUp} onMove={move}>
+              <ul {...listProps}>
+                {frequent.map((template) => (
+                  <TemplateRow key={template.id} template={template} className={ROW}>
+                    {(grip) => (
+                      <>
+                        {grip}
+                        <TemplateRowContent template={template} titleId={titleIdOf(template)} {...rowProps} />
+                      </>
+                    )}
+                  </TemplateRow>
+                ))}
+              </ul>
+            </TemplateDrag>
           )}
         </div>
         <div {...panelProps('recurring')}>
           {tab !== 'recurring' ? null : recurring.length === 0 ? (
             outOfDate ? null : <p className={EMPTY}>{t('emptyRecurring')}</p>
           ) : (
-            <ul className={LIST}>
+            <ul {...listProps}>
               {recurring.map(({ template, every, day }) => (
                 <li key={template.id} className={ROW}>
                   <TemplateRowContent template={template} titleId={titleIdOf(template)} {...rowProps}>
