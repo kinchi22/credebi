@@ -75,18 +75,23 @@ test('keeps offering the Accounts while the date is typed one digit at a time, c
   await expect(wallet).toHaveCount(0);
 });
 
-test('keeps the last complete date of Entry search From and To while they are retyped', async ({ page }) => {
+test('keeps the last complete date of Entry search From and To while they are partly typed, and holds no day once they are emptied', async ({ page }) => {
   await page.goto(ENTRY_SEARCH_PATH);
   const form = entrySearchForm(page);
   await fromField(page).fill('20260601');
   await toField(page).fill('20260630');
 
-  for (const partial of ['2026', '202607', '']) {
+  for (const partial of ['2026', '202607']) {
     await fromField(page).fill(partial);
     await toField(page).fill(partial);
     await expect(hiddenValue(form, 'from')).toHaveValue('2026-06-01');
     await expect(hiddenValue(form, 'to')).toHaveValue('2026-06-30');
   }
+
+  await fromField(page).fill('');
+  await toField(page).fill('');
+  await expect(hiddenValue(form, 'from')).toHaveValue('');
+  await expect(hiddenValue(form, 'to')).toHaveValue('');
 
   await fromField(page).fill('20260701');
   await toField(page).fill('20260731');

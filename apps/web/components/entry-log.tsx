@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type EntryLogCursorInput, type LoggedEntry, type PagedListEnd } from '@repo/contracts';
+import { type AccountId, type EntryLogCursorInput, type LoggedEntry, type PagedListEnd } from '@repo/contracts';
+import { defaultSearchRange } from '@repo/core/entries';
 import { type ReactNode } from 'react';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryControls } from './entry-list';
@@ -11,8 +12,9 @@ import { type SectionRead } from '../server/section-read';
 import { KeptRead, MissedSection } from './kept-read';
 import { typeClasses } from '@repo/ui/type-classes';
 import { GuardedLink } from './guarded-link';
-import { ENTRY_SEARCH_PATH } from '../server/return-path';
+import { accountSearchPath, ENTRY_SEARCH_PATH } from '../server/return-path';
 import { LINK } from './text-classes';
+import { useBrowserToday } from './use-browser-today';
 
 export type EntryLogLoad = PagedLoad<LoggedEntry>;
 
@@ -57,6 +59,11 @@ function EntryLog({
   missedRefreshes,
 }: EntryLogProps): ReactNode {
   const t = useTranslations();
+  const today = useBrowserToday();
+  const accountHref =
+    today === undefined
+      ? undefined
+      : (account: AccountId): string => accountSearchPath(account, defaultSearchRange(today));
   return (
     <PagedList
       entries={entries}
@@ -85,6 +92,7 @@ function EntryLog({
           controls={controls}
           footer={footer}
           deleteEntries={deleteEntries}
+          accountHref={accountHref}
         />
       )}
     />

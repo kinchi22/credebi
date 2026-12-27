@@ -6,7 +6,6 @@ import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { accountSearchPath } from '../server/return-path';
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
@@ -65,14 +64,15 @@ const focusPageHeading = (): void => {
   heading.focus();
 };
 
-export type SelectableEntryListProps = Omit<EntryListProps, 'selection'> & {
+export type SelectableEntryListProps = Omit<EntryListProps, 'selection' | 'accountHref'> & {
   readonly deleteEntries: DeleteEntriesAction;
+  readonly accountHref: EntryListProps['accountHref'];
 };
 
 const nameOf = (entry: EntryListProps['entries'][number]): string =>
   `${entry.entryDate} ${entry.title === '' ? entry.memo : entry.title}`;
 
-export function SelectableEntryList({ deleteEntries, accountHref = accountSearchPath, ...props }: SelectableEntryListProps): ReactNode {
+export function SelectableEntryList({ deleteEntries, accountHref, ...props }: SelectableEntryListProps): ReactNode {
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
