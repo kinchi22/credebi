@@ -58,7 +58,7 @@ export async function expectBadgedRow(list: Locator, { title, every, day, amount
     (text, part) => text.replace(part, ''),
     await row.innerText(),
   );
-  expect(unaccounted.replace(/[\s\p{P}]/gu, ''), `the line of ${day} holds the day alone`).toBe('');
+  expect(unaccounted.trim(), `the line of ${day} holds the day alone`).toBe('');
 
   const amountMiddle = (amountBox.top + amountBox.bottom) / 2;
   expect(amountMiddle, `the amount of ${title} stays on the Title's first line`).toBeGreaterThan(lines.start.top);
