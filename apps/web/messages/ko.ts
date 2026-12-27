@@ -775,7 +775,7 @@ export const ko = {
       firstDay: '첫 날짜',
       monthEnd: '월말',
       sameDay: '같은 날짜',
-      lastDay: '매월 말일',
+      lastDay: '그달 말일',
       weekend: '주말이면',
       stay: '그대로',
       before: '전 평일',
