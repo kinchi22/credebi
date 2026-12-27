@@ -80,7 +80,7 @@ export function pathWithQuery(path: string, query: SearchQuery): string {
 
 type SearchRange = { readonly from?: string | undefined; readonly to?: string | undefined };
 
-export function accountSearchPath(account: AccountId, range: SearchRange = {}): string {
+export function accountSearchPath(account: AccountId, range: SearchRange): string {
   return pathWithQuery(ENTRY_SEARCH_PATH, {
     [SEARCH_CRITERIA_FIELDS.account]: account,
     [SEARCH_CRITERIA_FIELDS.from]: range.from,
