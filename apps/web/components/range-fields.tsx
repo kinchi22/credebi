@@ -30,9 +30,12 @@ export type RangeFieldNames = {
   readonly to: string;
 };
 
-export type RangeFieldsProps = {
+type RangeEnds =
+  | { readonly granularity: Extract<PresetGranularity, 'day'>; readonly emptyEndsAllowed?: boolean }
+  | { readonly granularity: Extract<PresetGranularity, 'month'>; readonly emptyEndsAllowed?: never };
+
+export type RangeFieldsProps = RangeEnds & {
   readonly heading: { readonly id: string; readonly text: string };
-  readonly granularity: PresetGranularity;
   readonly names: RangeFieldNames;
   readonly from: string | undefined;
   readonly to: string | undefined;
@@ -47,6 +50,7 @@ type RangeFieldProps = {
   readonly onValue: (value: string) => void;
   readonly onUnusable: (unusable: boolean) => void;
   readonly today: string | undefined;
+  readonly required: boolean;
 };
 
 const RANGE_ROOT = 'wide:w-fit';
@@ -57,7 +61,7 @@ type HiddenField = { readonly name: string; readonly value: string };
 
 const STEPPED_BY_DAYS: HiddenField = { name: STEP_FIELD, value: STEP_BY_DAYS };
 
-function DayField({ id, name, value, onValue, onUnusable }: RangeFieldProps): ReactNode {
+function DayField({ id, name, value, onValue, onUnusable, required }: RangeFieldProps): ReactNode {
   return (
     <DayInput
       id={id}
@@ -65,7 +69,7 @@ function DayField({ id, name, value, onValue, onUnusable }: RangeFieldProps): Re
       day={value}
       onDay={onValue}
       onUnusable={onUnusable}
-      required
+      required={required}
       autoComplete="off"
       className={DATE_CONTROL}
       rootClassName={RANGE_ROOT}
@@ -101,6 +105,7 @@ export function RangeFields({
   from: initialFrom,
   to: initialTo,
   today,
+  emptyEndsAllowed = false,
   children,
 }: RangeFieldsProps): ReactNode {
   const unit = UNITS[granularity];
@@ -190,6 +195,7 @@ export function RangeFields({
               setUnusable((fields) => ({ ...fields, from: isUnusable }));
             }}
             today={today}
+            required={!emptyEndsAllowed}
           />
         </div>
         <div className={FIELD}>
@@ -204,6 +210,7 @@ export function RangeFields({
               setUnusable((fields) => ({ ...fields, to: isUnusable }));
             }}
             today={today}
+            required={!emptyEndsAllowed}
           />
         </div>
         <DatePresets
