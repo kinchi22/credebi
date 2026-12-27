@@ -311,9 +311,13 @@ read, and a refresh could replace the page as the User left it with a missed
 section or a redirect to sign-in. The refresh does not remount a group or the
 trend chart, so each, while mounted, follows the value it is given: when that
 differs from the one it was last given, it takes the new one, and a choice made
-on another device is taken up the same way. A User who leaves and returns before
-the save has finished sees the earlier state until the save and the read that
-follows it have finished.
+on another device is taken up the same way. While a save it sent is unanswered,
+it records the given value as the last given and does not show it, then or when
+the answer comes: a visit with no query asks again after each kept choice, and
+that answer can predate the next toggle. A refused or failed save ends the wait
+too. The read that follows a kept save brings the choice, and after a refused
+one the page stays as toggled. A User who leaves and returns before the save has
+finished sees the earlier state until the save and that read have finished.
 
 A read is not a write. Entry search and the three reports -- the Income
 statement, Assets and liabilities and its trend -- each have a `GET` form, so

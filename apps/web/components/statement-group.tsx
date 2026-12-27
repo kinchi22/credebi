@@ -4,6 +4,7 @@ import { type AccountGroupId, type AccountId, type Money } from '@repo/contracts
 import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
 import { AmountRow, type RowBars } from './amount-row';
+import { useFollowedValue } from './use-followed-value';
 
 const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-semibold';
 const CHEVRON = 'inline-flex shrink-0 text-text-muted';
@@ -31,16 +32,14 @@ export type StatementGroupProps = {
 export type GroupExpansion = { readonly expanded: boolean; readonly toggle: () => void };
 
 export function useGroupExpansion(group: AccountGroupId, collapsed: boolean, keep: KeepCollapsed): GroupExpansion {
-  const [given, setGiven] = useState(collapsed);
   const [expanded, setExpanded] = useState(!collapsed);
-  if (given !== collapsed) {
-    setGiven(collapsed);
+  const awaitSave = useFollowedValue(collapsed, () => {
     setExpanded(!collapsed);
-  }
+  });
   const toggle = (): void => {
     const next = !expanded;
     setExpanded(next);
-    keep(group, !next).catch(() => undefined);
+    awaitSave(keep(group, !next));
   };
   return { expanded, toggle };
 }

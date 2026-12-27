@@ -31,6 +31,7 @@ import {
   type ChartSeriesLook,
 } from './chart-look';
 import { TREND_CHART_FRAME } from './text-classes';
+import { useFollowedValue } from './use-followed-value';
 import { useMonthLabel } from './use-month-label';
 
 const FULL = '100%';
@@ -68,9 +69,8 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   const t = useTranslations();
   const monthLabel = useMonthLabel();
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
-  const givenShown = SERIES.filter(({ id }) => lines.shown.includes(id)).map(({ key }) => key);
-  const [given, setGiven] = useState(givenShown.join());
-  const [shown, setShown] = useState<readonly TrendSeries[]>(givenShown);
+  const givenLines = SERIES.filter(({ id }) => lines.shown.includes(id)).map(({ key }) => key);
+  const [shown, setShown] = useState<readonly TrendSeries[]>(givenLines);
   const [kept, setKept] = useState<readonly number[]>(UNIT_TICKS);
   const ticks =
     shown.length === 0 ? kept : fittedTicks(months.flatMap((month) => shown.map((key) => month[key])));
@@ -81,15 +81,14 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
     }
     setShown(next);
   };
-  if (given !== givenShown.join()) {
-    setGiven(givenShown.join());
-    show(givenShown);
-  }
+  const awaitSave = useFollowedValue(givenLines.join(), () => {
+    show(givenLines);
+  });
 
   const toggle = (key: TrendSeries): void => {
     const next = toggledSeries(ALL_SERIES, shown, key);
     show(next);
-    lines.keep(idsOf(next)).catch(() => undefined);
+    awaitSave(lines.keep(idsOf(next)));
   };
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
