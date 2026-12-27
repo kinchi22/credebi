@@ -86,6 +86,29 @@ beforeEach(async () => {
   logged.length = 0;
 });
 
+type RuleColumns = {
+  readonly every: string | null;
+  readonly firstDay: string | null;
+  readonly monthEnd: boolean | null;
+  readonly weekend: string | null;
+};
+
+const WHOLE_RULE: RuleColumns = { every: 'month', firstDay: '2026-01-31', monthEnd: true, weekend: 'stay' };
+
+async function refusingConstraint(id: EntryTemplateId, rule: RuleColumns): Promise<string | null> {
+  try {
+    await database.execute(
+      sql`update entry_templates
+          set repeat_every = ${rule.every}, repeat_first_day = ${rule.firstDay},
+              repeat_month_end = ${rule.monthEnd}, repeat_weekend = ${rule.weekend}
+          where id = ${id}`,
+    );
+    return null;
+  } catch (error) {
+    return (error as { cause: { constraint: string } }).cause.constraint;
+  }
+}
+
 async function markRemoved(id: AccountId): Promise<void> {
   await database.execute(
     sql`update accounts set removed_at = now(), group_id = null, position = null where id = ${id}`,
@@ -610,6 +633,60 @@ describe('createPostgresEntryTemplateRepository', () => {
 
     expect(results.every(isOk)).toBe(true);
     expect((await listed(ADA)).map(({ title }) => title)).toEqual(['Snack', 'Lunch']);
+  });
+
+  it('stores a template with no rule unless one is given', async () => {
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+
+    const rows = await database.execute(
+      sql`select repeat_every, repeat_first_day, repeat_month_end, repeat_weekend from entry_templates`,
+    );
+    expect(rows.rows).toEqual([
+      { repeat_every: null, repeat_first_day: null, repeat_month_end: null, repeat_weekend: null },
+    ]);
+  });
+
+  it.each(
+    ['month', 'year'].flatMap((every) =>
+      ['stay', 'before', 'after'].map((weekend) => ({ ...WHOLE_RULE, every, weekend })),
+    ),
+  )('takes a whole rule repeating every $every, weekend $weekend', async (rule) => {
+    await repository.add(ADA, template(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+
+    expect(await refusingConstraint(idOf(1), rule)).toBeNull();
+  });
+
+  it.each(['every', 'firstDay', 'monthEnd', 'weekend'] as const)('refuses a rule missing only %s', async (column) => {
+    await repository.add(ADA, template(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+
+    const refused = await refusingConstraint(idOf(1), { ...WHOLE_RULE, [column]: null });
+
+    expect(refused).toBe('entry_templates_repeat_whole');
+  });
+
+  it.each(['every', 'firstDay', 'monthEnd', 'weekend'] as const)('refuses a rule holding only %s', async (column) => {
+    await repository.add(ADA, template(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+    const none: RuleColumns = { every: null, firstDay: null, monthEnd: null, weekend: null };
+
+    const refused = await refusingConstraint(idOf(1), { ...none, [column]: WHOLE_RULE[column] });
+
+    expect(refused).toBe('entry_templates_repeat_whole');
+  });
+
+  it('refuses a period it does not know', async () => {
+    await repository.add(ADA, template(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+
+    const refused = await refusingConstraint(idOf(1), { ...WHOLE_RULE, every: 'week' });
+
+    expect(refused).toBe('entry_templates_repeat_every_known');
+  });
+
+  it('refuses a weekend choice it does not know', async () => {
+    await repository.add(ADA, template(1, 'Rent'), ENTRY_TEMPLATE_LIMIT);
+
+    const refused = await refusingConstraint(idOf(1), { ...WHOLE_RULE, weekend: 'skip' });
+
+    expect(refused).toBe('entry_templates_repeat_weekend_known');
   });
 
   it('answers a dependency failure and logs it when the database cannot be reached', async () => {

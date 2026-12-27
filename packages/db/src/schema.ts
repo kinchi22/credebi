@@ -169,10 +169,20 @@ export const entryTemplates = pgTable(
     title: text('title').notNull(),
     memo: text('memo').notNull(),
     position: integer('position').notNull(),
+    repeatEvery: text('repeat_every'),
+    repeatFirstDay: date('repeat_first_day'),
+    repeatMonthEnd: boolean('repeat_month_end'),
+    repeatWeekend: text('repeat_weekend'),
   },
   (table) => [
     unique('entry_templates_id_user_id_unique').on(table.id, table.userId),
     uniqueIndex('entry_templates_user_id_title_idx').on(table.userId, sql`lower(${table.title})`),
+    check(
+      'entry_templates_repeat_whole',
+      sql`num_nulls(${table.repeatEvery}, ${table.repeatFirstDay}, ${table.repeatMonthEnd}, ${table.repeatWeekend}) in (0, 4)`,
+    ),
+    check('entry_templates_repeat_every_known', sql`${table.repeatEvery} in ('month', 'year')`),
+    check('entry_templates_repeat_weekend_known', sql`${table.repeatWeekend} in ('stay', 'before', 'after')`),
   ],
 );
 
