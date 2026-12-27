@@ -52,6 +52,9 @@ export const typeAndDirection = (account: string, side: Side, shown: Language = 
 export const entryLineName = (account: string, side: Side, shown: Language = 'en'): string =>
   `${account}, ${typeAndDirection(account, side, shown)}`;
 
+export const accountLineLink = (entry: Locator, account: string, side: Side): Locator =>
+  entry.getByRole('link', { name: entryLineName(account, side), exact: true });
+
 export const formLineName = (account: string, side: Side): string =>
   `${side} ${account}, ${typeAndDirection(account, side)}`;
 

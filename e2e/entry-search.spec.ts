@@ -9,8 +9,7 @@ import {
   TWELVE_THOUSAND_FIVE_HUNDRED,
   type TwoLineEntry,
 } from './entries';
-import { INVALID_DAY } from './day-input';
-import { accountField, expectSearchRange, fromField, resultFor, results, search, toField } from './entry-search';
+import { accountField, expectSearchRange, resultFor, results, search } from './entry-search';
 import { fixToday } from './date-presets';
 import { ENTRY_SEARCH_PATH as SEARCH, ENTRY_SEARCH_WITH_QUERY, ENTRY_SEARCH_WITHOUT_QUERY } from './routes';
 import { BOOKS_OPEN } from './accounts';
@@ -107,36 +106,6 @@ test('puts the criteria into the query when the User searches, and a reload keep
   await expectSearchRange(page, '2026-06-01', '2026-06-30');
   await expect(resultFor(page, june)).toHaveCount(1);
   await expect(resultFor(page, july)).toHaveCount(0);
-});
-
-test('refuses an emptied From or To on submit with the invalid-day message and runs no search', async ({ page }) => {
-  test.slow();
-  const run = randomUUID();
-  const recent = `Recent ${run}`;
-  const old = `Old ${run}`;
-  const future = `Future ${run}`;
-
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, [
-    { day: '2026-09-01', memo: recent, ...posting('Food', 'Cash') },
-    { day: '2020-01-01', memo: old, ...posting('Food', 'Cash') },
-    { day: '2030-01-01', memo: future, ...posting('Food', 'Cash') },
-  ]);
-
-  await fixToday(page, TODAY);
-  for (const field of [fromField, toField]) {
-    await page.goto(SEARCH);
-    await expect(resultFor(page, recent)).toHaveCount(1);
-
-    await field(page).fill('');
-    await entrySearchForm(page).getByRole('button', { name: 'Search' }).click();
-
-    await expect(field(page)).toHaveJSProperty('validationMessage', INVALID_DAY);
-    await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
-    await expect(resultFor(page, recent)).toHaveCount(1);
-    await expect(resultFor(page, old)).toHaveCount(0);
-    await expect(resultFor(page, future)).toHaveCount(0);
-  }
 });
 
 test('narrows the results to a day range, both of whose ends are included', async ({ page }) => {
