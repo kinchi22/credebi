@@ -1,5 +1,5 @@
 import { type DomainError, type Result } from '@repo/contracts';
-import { daysAfter, isReversal, type Entry } from '@repo/core/entries';
+import { calendarMonth, daysAfter, isReversal, monthsAfter, type Entry } from '@repo/core/entries';
 import { moneyToMinorUnits } from '@repo/core/money';
 import { type EntryCorrection, type LogicalBooks } from './books';
 import {
@@ -34,6 +34,14 @@ import {
   MULTI_LINE_ENTRIES,
   ORDERING,
 } from './edge-cases-entries';
+import {
+  RECURRING_ENTERED_AHEAD,
+  RECURRING_ENTERED_BY_HAND,
+  RECURRING_LEAP_YEARLY,
+  RECURRING_MISSED_MONTH,
+  RECURRING_MONTH_END,
+  RECURRING_WEEKEND_HELD,
+} from './edge-cases-recurring';
 import {
   BLANK_AMOUNT_TEMPLATE,
   ENDED_ACCOUNT_TEMPLATE,
@@ -84,7 +92,18 @@ export const OWN_CASES: readonly OwnCase[] = [
   ENTRY_TEMPLATE_LIMIT_CASE,
 ];
 
+export const RECURRING_CASES: readonly SharedCase[] = [
+  RECURRING_MONTH_END,
+  RECURRING_LEAP_YEARLY,
+  RECURRING_WEEKEND_HELD,
+  RECURRING_MISSED_MONTH,
+  RECURRING_ENTERED_BY_HAND,
+  RECURRING_ENTERED_AHEAD,
+];
+
 const SHARED_STARTS_ON = '2024-01-01';
+
+const earlierDay = (first: string, second: string): string => (first < second ? first : second);
 
 const startsOnOf = (part: EdgePart, referenceDate: string): string =>
   ({
@@ -92,6 +111,7 @@ const startsOnOf = (part: EdgePart, referenceDate: string): string =>
     'large-amounts': '2024-01-01',
     'sparse-time-series': '2020-01-01',
     'entry-template-limit': '2024-01-01',
+    'recurring-entries': earlierDay(SHARED_STARTS_ON, monthsAfter(calendarMonth(referenceDate).from, -3)),
   })[part];
 
 export type EdgeBooks = {
@@ -107,9 +127,10 @@ function describeEntry(entry: Entry): string {
   return `${entry.entryDate} ${JSON.stringify(entry.title)}${reversal}: ${lines}`;
 }
 
-const templateOf = ({ title, memo, lines }: TakenTemplate): ExpectedTemplate => ({
+const templateOf = ({ title, memo, repeat, lines }: TakenTemplate): ExpectedTemplate => ({
   title,
   memo,
+  repeat,
   lines: lines.map(({ account, side, amount }) => ({
     account,
     side,
@@ -165,22 +186,28 @@ export function generateEdge({
     });
     const cases: Case[] = [];
 
-    const shared = createBook({ seed, startsOn: SHARED_STARTS_ON, referenceDate, language });
-    const common = {
-      wallet: shared.account('asset', edge.wallet),
-      income: shared.account('revenue', edge.income),
-      spending: shared.account('expense', edge.spending),
+    const buildOverCommon = (book: Book, seedUser: string, built: readonly SharedCase[]): void => {
+      const common = {
+        wallet: book.account('asset', edge.wallet),
+        income: book.account('revenue', edge.income),
+        spending: book.account('expense', edge.spending),
+      };
+      book.take();
+      for (const each of built) {
+        const expected = each.build({ ...scope(book), common });
+        cases.push(recorded(each, seedUser, book.take(), expected));
+      }
     };
-    shared.take();
-    const sharedUser = seedSubject('edge', language);
-    for (const each of SHARED_CASES) {
-      const expected = each.build({ ...scope(shared), common });
-      cases.push(recorded(each, sharedUser, shared.take(), expected));
-    }
+
+    const shared = createBook({ seed, startsOn: SHARED_STARTS_ON, referenceDate, language });
+    buildOverCommon(shared, seedSubject('edge', language), SHARED_CASES);
 
     const parts: EdgeBooks['parts'][number][] = [{ part: undefined, books: shared.finish(), corrections: shared.corrections() }];
     for (const part of EDGE_PARTS) {
       const book = createBook({ seed, startsOn: startsOnOf(part, referenceDate), referenceDate, language });
+      if (part === 'recurring-entries') {
+        buildOverCommon(book, seedSubject('edge', language, part), RECURRING_CASES);
+      }
       for (const each of OWN_CASES.filter((own) => own.part === part)) {
         const expected = each.build(scope(book));
         cases.push(recorded(each, seedSubject('edge', language, part), book.take(), expected));

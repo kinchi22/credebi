@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type AccountType, type Language } from '@repo/contracts';
 import { balanceDirection, isActiveOn, type Account } from '@repo/core/accounts';
+import { shownOccurrence } from '@repo/core/entry-templates';
 import {
   MEMO_MAX_LENGTH,
   TITLE_MAX_LENGTH,
@@ -461,6 +462,46 @@ describe('the frequent entries of the Scenarios', () => {
     expect(held(typical({ language: 'ko' }))).not.toEqual(held(typical()));
   });
 
+  const occurrences = (parameters: RunParameters) => {
+    const books = booksOf(parameters);
+    return books.templates.flatMap(({ title, repeat }) => {
+      if (repeat === null) {
+        return [];
+      }
+      const latest = books.entries
+        .filter((entry) => entry.title.toLowerCase() === title.toLowerCase())
+        .map((entry) => entry.entryDate)
+        .toSorted()
+        .at(-1);
+      const shown = shownOccurrence(repeat, latest ?? null);
+      if (!shown.ok) {
+        throw new Error(shown.error.message);
+      }
+      return [{ title, due: shown.value <= parameters.referenceDate }];
+    });
+  };
+
+  it.each(['typical', 'complex'] as const)('repeat some templates of %s and not others', (scenario) => {
+    const { templates } = booksOf(typical({ scenario, version: SCENARIOS[scenario].version }));
+
+    expect(templates.filter((template) => template.repeat !== null).length).toBeGreaterThanOrEqual(3);
+    expect(templates.filter((template) => template.repeat === null).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(['2026-12-04', '2026-01-01', '2026-02-28', '2026-03-31', '2027-05-01', '2028-02-29', '2026-07-27'])(
+    'give Typical on %s a Recurring entry that is due and one that is not, in every Language',
+    (referenceDate) => {
+      for (const language of LANGUAGES) {
+        for (const seed of [1, 2, 3]) {
+          const shown = occurrences(typical({ referenceDate, language, seed }));
+
+          expect(shown.some(({ due }) => due)).toBe(true);
+          expect(shown.some(({ due }) => !due)).toBe(true);
+        }
+      }
+    },
+  );
+
   it('hold none in Empty and Large', () => {
     expect(held(typical({ scenario: 'empty', version: 1 }))).toEqual([]);
     expect(held(typical({ scenario: 'large', version: 1, volume: PINNED_LARGE_VOLUME }))).toEqual([]);
@@ -560,17 +601,17 @@ describe('the digest of a Scenario', () => {
       },
     },
     typical: {
-      5: {
-        en: '2848cc5c5ab709c062123f6b3b1173fffd1a1012a9967d8ae84c1d9c880ef771',
-        ko: '6ba2abae7051e9943bbf87bbe18707b88e1168905d36eef53cbd05afdcb46b82',
-        ja: '33c305c9d35784442630f02fe98e428aa40eca8e1e2dd93d6397fcde5016615b',
+      6: {
+        en: 'c563ff017b98e7bb823ce535e99687c3b3c4ae4bcd3dcfeecc10e84d3a49d5ea',
+        ko: 'fc5f626c4019b01d7f7928a6ead126db5b4483bc28f4a1d6ce947fc7b8d69cc5',
+        ja: 'dae99aeb813078d65a01663b8f3795b798988f92cc3d8bf80cc484d928c72493',
       },
     },
     complex: {
-      3: {
-        en: '9ff779a76b60b5c832e5c6751541af5ffd8fc64680688baad7278fd99a11f836',
-        ko: 'e7cff41e978efc9727c0bc804b14d93867ba392214ba8d2e925fc0d1a8b3afd3',
-        ja: 'b6083206bc87477fe1fae8f843b61896907f88090ee453de01eca756ef827f37',
+      4: {
+        en: '6f765165918a7f52cf8c39e21b5cb4044c1a6a800d11141983ad0e4929d520af',
+        ko: '4c99c5372267a05935e384f08a63b15df561c78d01446171351233f920d5023d',
+        ja: 'cb9e8b132fe7270d9255c4011431d599634d2aff70b079046662bf2c4f3fba72',
       },
     },
     large: {
@@ -581,10 +622,10 @@ describe('the digest of a Scenario', () => {
       },
     },
     edge: {
-      5: {
-        en: '71d045a50572b61b47a408aec59b14453323729d7bb58bc45de5f9594674737e',
-        ko: '91619f1fbb4e2df2f3fb365eed2cd4a2ba96a4c90821580b2ab18d5fe6db438d',
-        ja: '7b9a3e3f8e9e22018186096efa32f5da10a932b5703626dd576abfde4988a5da',
+      6: {
+        en: 'c82a756d00d7e0f189b6a87012662d2b348940f0b0d61d6293bc4a29d30b8671',
+        ko: '661c1d46b7e23dc1066f5062e7b8c32735dfef779a39caa86a0dad38a0311126',
+        ja: '55b0ab9ceefc68559dd2fa1a73112418c5d9fe0520deaa20222f522f0c789862',
       },
     },
   };

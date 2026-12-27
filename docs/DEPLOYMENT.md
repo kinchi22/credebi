@@ -1120,8 +1120,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   | Scenario  | Seed User                  | Books |
   | --------- | -------------------------- | ----- |
   | `empty`   | `seed-empty-<language>`    | Its starting Chart of accounts and nothing else, and no Entry template. |
-  | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups, 5 Entry templates and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
-  | `edge`    | `seed-edge-<language>`, and `seed-edge-<case-id>-<language>` for each Case that cannot share it | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
+  | `typical` | `seed-typical-<language>`  | 35 Accounts in 7 Account groups, 6 Entry templates and about 2,500 Entries: 24 months of history up to the reference date, from the first of the month 24 months before it, and 6 months of scheduled Entries after it, to the end of the sixth month. |
+  | `edge`    | `seed-edge-<language>`, `seed-edge-<case-id>-<language>` for each Case that cannot share it, and `seed-edge-recurring-entries-<language>` | Named, deterministic Cases, each with its own Accounts and days, listed by `pnpm db:seed list`. |
   | `complex` | `seed-complex-<language>`  | 70 Accounts, 5 Entry templates and 8,000 Entries over 60 months, from the first of the month 59 months before the reference month to the reference date. Investments, property and loans, below. |
   | `large`   | `seed-large-<language>`    | The months, Accounts and Entries asked for, within the limits below, from the fewest the schedule allows to 600 months, 2,000 Accounts and 1,000,000 Entries. Local only. |
 
@@ -1133,19 +1133,31 @@ pnpm db:seed all                                     # every Scenario but Large,
   start late and end early. Its amounts follow the Language: whole dollars in
   `en`, won in `ko` and yen in `ja`.
 
-  Typical and Complex each hold five Entry templates, listed under `Frequent
-  entries` in the order below, worded in the Language of the Seed User from the
-  Titles and memos its books already use, and naming Accounts of its own books.
+  Typical holds six Entry templates and Complex five, listed in the order below,
+  worded in the Language of the Seed User and naming Accounts of its own books.
   Typical's are the salary, of three lines with every amount blank, the rent
-  with its amounts, the utility bills and the groceries with blank amounts, and
-  the transfer to savings with its amounts. Complex's are the mortgage payment,
-  of three lines with every amount blank, the internet and phone bills and the
-  monthly savings deposit with their amounts, and the groceries with blank
-  amounts. A template is made by the feature's own rules, `makeEntryTemplate`,
-  and written by its own repository inside the transaction that writes the
-  Seed User's Accounts, so a reset replaces the Seed User and its templates
-  together or not at all. Templates use no random number, so the same five
-  values give the same templates on any machine. Empty and Large hold none.
+  with its amounts, the utility bills and the groceries with blank amounts, the
+  transfer to savings with its amounts, and a gym membership with blank amounts.
+  Complex's are the mortgage payment, of three lines with every amount blank,
+  the internet and phone bills and the monthly savings deposit with their
+  amounts, and the groceries with blank amounts. Each takes a Title and memo its
+  books already use, except the gym membership, which no Entry carries.
+
+  Some repeat every month, as Recurring entries, and the others do not. In
+  Typical they are the salary (day 25, the weekday before a weekend), the rent
+  (day 1, the weekday after) and the utility bills (day 15, the day kept), each
+  from the first month of the history, and the gym membership (day 1, the
+  weekday after) from the month before the reference date. The gym membership is
+  therefore due on the reference date, and the rent and the salary are not,
+  because their scheduled Entries reach past it. In Complex they are the
+  mortgage payment (day 1, the weekday after), the internet bill (day 5) and the
+  phone bill (day 6), from its first month.
+
+  A template is made by the feature's own rules, `makeEntryTemplate`, and
+  written by its own repository inside the transaction that writes the Seed
+  User's Accounts, so a reset replaces the Seed User and its templates together
+  or not at all. Templates use no random number, so the same five values give
+  the same templates on any machine. Empty and Large hold none.
 
   Typical and Complex also hold Budgets for the month of the reference date and
   the five before it. A revenue or expense Account's Budget is the same in each
@@ -1223,15 +1235,23 @@ pnpm db:seed all                                     # every Scenario but Large,
   `zero-budget-with-spending`; `negative-actual`, a refund larger than the
   month's spending; `account-ended-while-budgeted`, which keeps a Budget stored
   for a month after its Account ended, so that the month leaves it out; and
-  `month-planned-at-a-loss`. Four
-  Cases cannot share it, and each has a Seed User of its own, `seed-edge-<case-id>-<language>`:
+  `month-planned-at-a-loss`. Ten
+  Cases cannot share it. Four have a Seed User of their own each, `seed-edge-<case-id>-<language>`:
   `future-and-backdated`, whose days are counted from the reference date and so
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
   in every total after its day; `sparse-time-series`, whose trend sums every
   Account; and `entry-template-limit`, which holds the 50 Entry templates the
-  list allows and no Entry, so that adding another is refused. The command seeds
-  the shared Seed User and those four, so one `edge` run touches five Seed
-  Users, and `--reset` resets all five. The Case catalog is
+  list allows and no Entry, so that adding another is refused. Six Cases of
+  Recurring entries share `seed-edge-recurring-entries-<language>`, so that they
+  are seen in one `Recurring entries` list: `recurring-month-end`, the last day
+  of the month beside day 30 and day 31; `recurring-leap-yearly`, February 29
+  every year; `recurring-weekend-held-in-month`; `recurring-missed-month`;
+  `recurring-entered-by-hand`, under the same Title; and
+  `recurring-entered-ahead`, by an Entry dated after the reference date. The
+  days of the last three are counted from the reference date. Each states the
+  day every row shows and whether it is due as of the reference date. The command
+  seeds the shared Seed User and those five, so one `edge` run touches six Seed
+  Users, and `--reset` resets all six. The Case catalog is
   the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
   cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
   version: each Case's id, purpose, Seed User, Accounts, Entries, days and
@@ -1239,7 +1259,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   is given, with the Entry templates and Budgets a Case holds. The seed does not change a Case's Accounts or days, only the time of
   day of an Entry whose Entered at the Case leaves open. Each expected result is
   a read through the Income statement, the Budget page, Assets and liabilities,
-  its trend, Entry search or the list of Entry templates, and the integration tests assert every one of them, in `en`, `ko`
+  its trend, Entry search or the list of Entry templates, which for a Recurring
+  entry is read with the rule of its Occurrences, and the integration tests assert every one of them, in `en`, `ko`
   and `ja`. No use case returns a Share, because the app derives it from a
   section's totals with `shareOfTotal`; the tests read the totals through the use
   case and apply that function. A feature
@@ -1291,7 +1312,8 @@ pnpm db:seed all                                     # every Scenario but Large,
 The Seed User of a Scenario and Language is `seed-<scenario>-<language>`, for
 example `seed-empty-ko` or `seed-typical-en`; a Case of the Edge Cases that has
 a Seed User of its own is `seed-edge-<case-id>-<language>`, for example
-`seed-edge-large-amounts-en` or `seed-edge-entry-template-limit-ko`. Start the app with
+`seed-edge-large-amounts-en` or `seed-edge-entry-template-limit-ko`, and the Cases
+of Recurring entries share `seed-edge-recurring-entries-<language>`. Start the app with
 `AUTH_TEST_LOGIN=1`, as the local `.env` does, and type the identifier into the
 Test sign-in on `/sign-in`. It opens the Seed User rather than creating a User,
 and leaves the run record alone.

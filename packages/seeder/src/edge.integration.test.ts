@@ -10,6 +10,7 @@ import { createGetBudgetReport, percentageOf, type BudgetAccountRow } from '@rep
 import {
   createAddEntryTemplate,
   createGetEntryTemplates,
+  shownOccurrence,
 } from '@repo/core/entry-templates';
 import { money, moneyToMinorUnits } from '@repo/core/money';
 import {
@@ -302,6 +303,23 @@ async function check(
       }
       return;
     }
+    case 'recurring': {
+      const result = await getEntryTemplates(auth);
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        return;
+      }
+      for (const { title, day, due } of expectation.rows) {
+        const found = must(
+          result.value.find((template) => template.title === title),
+          `the Recurring entry ${title}`,
+        );
+        const shown = shownOccurrence(must(found.repeat ?? undefined, `a rule of ${title}`), found.latestEntryDay);
+        expect(shown.ok && shown.value, title).toBe(day);
+        expect(shown.ok && shown.value <= expectation.on, title).toBe(due);
+      }
+      return;
+    }
     case 'budget': {
       const result = await getBudgetReport(auth, { from: expectation.from, to: expectation.to });
       expect(result.ok).toBe(true);
@@ -462,7 +480,7 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists']);
+    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists', 'exists']);
     expect((await database.execute(sql`select count(*)::int as entries from entries`)).rows).toEqual(before.rows);
   });
 
@@ -478,8 +496,8 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset']);
+    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset', 'reset']);
     const users = await database.execute<{ count: number }>(sql`select count(*)::int as count from users`);
-    expect(users.rows).toEqual([{ count: 15 }]);
+    expect(users.rows).toEqual([{ count: 18 }]);
   });
 });
