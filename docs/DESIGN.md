@@ -1750,9 +1750,12 @@ with the name's first line when it wraps. The arrow is hidden from assistive
 technology, and the line is named by one message joining the Account's name,
 its type's name and the direction, as `Mortgage, Liabilities, Decrease`.
 On the Entry log and in Entry search each line's Tile, name and arrow are one
-link to the Entry search for that Account alone, with no range, Title or memo
-even from a search that had them, set as the report tables' Account links are
-and named by that same message; the landing previews show plain names. Tab
+link to the Entry search for that Account, set as the report tables' Account
+links are and named by that same message; the landing previews show plain names.
+The link drops the Title and memo of a search that had them and always carries a
+range: in Entry search the one the results were answered for, an absent end left
+absent, and in the Entry log the Default search range. Until the browser's day
+is known, the Entry log shows the names as plain text that looks the same. Tab
 reaches the Entry's Select checkbox, `Entry actions`, the Debit links, the Credit
 links, then the chevron; while selecting, the checkbox, and below 40rem the chevron of an Entry that
 expands, alone.
