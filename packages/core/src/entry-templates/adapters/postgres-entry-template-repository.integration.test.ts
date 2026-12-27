@@ -63,6 +63,7 @@ const template = (n: number, title: string, amount: number | null = 1000): Entry
     { account: ADA_FOOD, side: 'debit', amount: amount === null ? null : (amount as Money) },
     { account: ADA_CASH, side: 'credit', amount: amount === null ? null : (amount as Money) },
   ],
+  repeat: null,
 });
 
 async function storeAccount(id: AccountId, userId: UserId, name: string): Promise<void> {
@@ -349,11 +350,31 @@ describe('createPostgresEntryTemplateRepository', () => {
         { account: ADA_FOOD, side: 'debit', amount: null },
         { account: ADA_CASH, side: 'debit', amount: null },
       ],
+      repeat: null,
     };
 
     expect(isOk(await repository.replace(ADA, changed))).toBe(true);
 
     expect(await listed(ADA)).toEqual([template(1, 'Lunch'), changed, template(3, 'Snack')]);
+  });
+
+  it('saves a rule whole, changes it with the template and drops it, the place in the order kept', async () => {
+    const rule = { every: 'month', firstDay: '2026-11-30', monthEnd: true, weekend: 'before' } as const;
+    await repository.add(ADA, template(1, 'Lunch'), ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, { ...template(2, 'Rent'), repeat: rule }, ENTRY_TEMPLATE_LIMIT);
+    await repository.add(ADA, template(3, 'Snack'), ENTRY_TEMPLATE_LIMIT);
+    expect(await listed(ADA)).toEqual([
+      template(1, 'Lunch'),
+      { ...template(2, 'Rent'), repeat: rule },
+      template(3, 'Snack'),
+    ]);
+
+    const changed = { every: 'year', firstDay: '2027-03-02', monthEnd: false, weekend: 'after' } as const;
+    expect(isOk(await repository.replace(ADA, { ...template(2, 'Rent'), repeat: changed }))).toBe(true);
+    expect((await listed(ADA)).map(({ repeat }) => repeat)).toEqual([null, changed, null]);
+
+    expect(isOk(await repository.replace(ADA, template(2, 'Rent')))).toBe(true);
+    expect(await listed(ADA)).toEqual([template(1, 'Lunch'), template(2, 'Rent'), template(3, 'Snack')]);
   });
 
   it('lets a template keep its Title or change its case, and refuses another template\'s Title', async () => {

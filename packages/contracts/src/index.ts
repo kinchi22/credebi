@@ -266,6 +266,9 @@ export type {
   EntryTemplateLineInput,
   EntryTemplateLineOutput,
   EntryTemplateOutput,
+  RepeatEvery,
+  RepeatRule,
+  Weekend,
   MoveEntryTemplateInput,
 } from './entry-templates';
 export {
@@ -281,6 +284,11 @@ export {
   movedInTemplates,
   placedInTemplates,
   parseEntryTemplateForm,
+  NO_REPEAT,
+  REPEAT_FORM_FIELDS,
+  repeatEverySchema,
+  repeatRuleSchema,
+  weekendSchema,
   toEntryTemplate,
 } from './entry-templates';
 

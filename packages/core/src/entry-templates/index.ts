@@ -1,6 +1,8 @@
 export { ENTRY_TEMPLATE_LIMIT, makeEntryTemplate } from './domain/entry-template';
 export type { EntryTemplate, EntryTemplateLine } from './domain/entry-template';
 
+export { monthEndDiffers, occurrenceDay } from './domain/occurrence';
+
 export { createAddEntryTemplate } from './application/add-entry-template';
 export type {
   AddEntryTemplate,

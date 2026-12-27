@@ -4,6 +4,7 @@ import {
   err,
   ok,
   placedInTemplates,
+  repeatRuleSchema,
   sideSchema,
   type AccountId,
   type DomainError,
@@ -11,6 +12,7 @@ import {
   type Err,
   type Money,
   type MoveEntryTemplateInput,
+  type RepeatRule,
   type Result,
   type UserId,
 } from '@repo/contracts';
@@ -37,6 +39,13 @@ const lineRows = (userId: UserId, template: EntryTemplate) =>
     amount: line.amount,
     accountId: line.account,
   }));
+
+const repeatColumns = (repeat: RepeatRule | null) => ({
+  repeatEvery: repeat?.every ?? null,
+  repeatFirstDay: repeat?.firstDay ?? null,
+  repeatMonthEnd: repeat?.monthEnd ?? null,
+  repeatWeekend: repeat?.weekend ?? null,
+});
 
 const unheld = (): Err<DomainError> =>
   err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
@@ -99,6 +108,10 @@ export function postgresEntryTemplatesOn(
             id: schema.entryTemplates.id,
             title: schema.entryTemplates.title,
             memo: schema.entryTemplates.memo,
+            repeatEvery: schema.entryTemplates.repeatEvery,
+            repeatFirstDay: schema.entryTemplates.repeatFirstDay,
+            repeatMonthEnd: schema.entryTemplates.repeatMonthEnd,
+            repeatWeekend: schema.entryTemplates.repeatWeekend,
             side: schema.entryTemplateLines.side,
             amount: schema.entryTemplateLines.amount,
             accountId: schema.entryTemplateLines.accountId,
@@ -133,6 +146,23 @@ export function postgresEntryTemplatesOn(
           );
           return err(domainError('DEPENDENCY_UNAVAILABLE', 'A stored frequent entry line has no valid Side.'));
         }
+        const repeat = repeatRuleSchema.nullable().safeParse(
+          row.repeatEvery === null
+            ? null
+            : {
+                every: row.repeatEvery,
+                firstDay: row.repeatFirstDay,
+                monthEnd: row.repeatMonthEnd,
+                weekend: row.repeatWeekend,
+              },
+        );
+        if (!repeat.success) {
+          logger.error(
+            { event: 'entry_templates.stored_repeat_invalid', entryTemplateId: row.id },
+            'A stored frequent entry has no valid repeat, so the frequent entries were not read.',
+          );
+          return err(domainError('DEPENDENCY_UNAVAILABLE', 'A stored frequent entry has no valid repeat.'));
+        }
         const line: EntryTemplateLine = {
           account: row.accountId as AccountId | null,
           side: side.data,
@@ -142,7 +172,13 @@ export function postgresEntryTemplatesOn(
         if (last?.id === row.id) {
           templates[templates.length - 1] = { ...last, lines: [...last.lines, line] };
         } else {
-          templates.push({ id: row.id as EntryTemplateId, title: row.title, memo: row.memo, lines: [line] });
+          templates.push({
+            id: row.id as EntryTemplateId,
+            title: row.title,
+            memo: row.memo,
+            lines: [line],
+            repeat: repeat.data,
+          });
         }
       }
       return ok(templates);
@@ -173,6 +209,7 @@ export function postgresEntryTemplatesOn(
             title: template.title,
             memo: template.memo,
             position: (held?.last ?? -1) + 1,
+            ...repeatColumns(template.repeat),
           });
           await transaction.insert(schema.entryTemplateLines).values(lineRows(userId, template));
           return 'added';
@@ -205,7 +242,7 @@ export function postgresEntryTemplatesOn(
           }
           await transaction
             .update(schema.entryTemplates)
-            .set({ title: template.title, memo: template.memo })
+            .set({ title: template.title, memo: template.memo, ...repeatColumns(template.repeat) })
             .where(eq(schema.entryTemplates.id, template.id));
           await transaction
             .delete(schema.entryTemplateLines)

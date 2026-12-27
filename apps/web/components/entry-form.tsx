@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   ENTRY_FORM_FIELDS,
+  REPEAT_FORM_FIELDS,
   type AccountId,
   type ChartOutput,
   type DomainErrorCode,
@@ -53,6 +54,7 @@ import { NeedsMultiLineMark } from './needs-multi-line-mark';
 import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { RepeatFields, type RepeatDraft } from './repeat-fields';
 import { RepeatedEntryDialog } from './repeated-entry-dialog';
 import { FormLock } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
@@ -70,6 +72,7 @@ export type EditedEntry = {
 export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
   readonly template?: FilledByTemplate | undefined;
   readonly entry?: PostedEntry | undefined;
+  readonly repeat: RepeatDraft;
 };
 
 export type EntryFormProps = {
@@ -450,6 +453,12 @@ export function EntryFormShell({
     if (variant.browserChecks && !submitting.reportValidity()) {
       return;
     }
+    const firstDay = submitting.querySelector<HTMLInputElement>(
+      `[${TYPED_DIGITS_ATTRIBUTE}="${REPEAT_FORM_FIELDS.firstDay}"]`,
+    );
+    if (firstDay?.reportValidity() === false) {
+      return;
+    }
     flushSync(() => submitSteps.current?.fill?.());
     const fields = new FormData(submitting);
     submitted.current = fields;
@@ -557,6 +566,7 @@ export function EntryFormShell({
             className={CONTROL}
           />
         </div>
+        {templating === undefined ? null : <RepeatFields initial={templating.repeat} />}
       </div>
     </>
   );

@@ -66,6 +66,7 @@ const template = (debit: AccountId, credit: AccountId): EntryTemplate => ({
     { account: debit, side: 'debit', amount: null },
     { account: credit, side: 'credit', amount: null },
   ],
+  repeat: null,
 });
 
 function useCases() {

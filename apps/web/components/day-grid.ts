@@ -1,5 +1,5 @@
 import { FIRST_CALENDAR_DAY, LAST_CALENDAR_DAY } from '@repo/contracts';
-import { daysAfter, lastDateOfMonth, monthOf, monthsAfter, yearOf } from '@repo/core/entries';
+import { daysAfter, lastDateOfMonth, monthOf, monthsAfter, weekdayOf, yearOf } from '@repo/core/entries';
 import { MONTHS_A_YEAR } from './month-text';
 
 export type DayCell = string | undefined;
@@ -10,10 +10,6 @@ const WEEKS_SHOWN = 6;
 
 const withinCalendar = (day: string): string | undefined =>
   day >= FIRST_CALENDAR_DAY && day <= LAST_CALENDAR_DAY ? day : undefined;
-
-export function weekdayOf(day: string): number {
-  return new Date(day).getUTCDay();
-}
 
 export function monthCells(month: string): readonly DayCell[] {
   const blanks = Array.from<DayCell>({ length: weekdayOf(`${month}-01`) });
