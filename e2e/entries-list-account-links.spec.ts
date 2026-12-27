@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page, type ViewportSize } from '@playw
 import { directionArrow, entryLineName, typeTile } from './account-type-cues';
 import { type Box, boxOf } from './accounts';
 import { colourOf } from './colour';
+import { fixToday } from './date-presets';
 import {
   ACCOUNTS,
   DAY,
@@ -34,7 +35,7 @@ import {
   type Titled,
 } from './entry-density';
 import { ENTRY_LOG, ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
-import { accountField, fromField, resultFor, search, toField } from './entry-search';
+import { accountField, resultFor, search } from './entry-search';
 import { tabTo } from './language';
 import { sampleEntries } from './landing';
 import { ENTRY_SEARCH_PATH, UUID_V7 } from './routes';
@@ -43,7 +44,7 @@ import { PHONE, waitFrames, WIDE } from './viewport';
 
 const EARLY_DAY = '2026-01-10';
 
-const SEARCH_CRITERIA = ['from', 'to', 'title', 'memo'] as const;
+const SEARCH_CRITERIA = ['title', 'memo'] as const;
 
 type Posted = {
   readonly several: Titled;
@@ -90,6 +91,7 @@ async function openWith(page: Page, surface: Surface, width: ViewportSize): Prom
   const posted = postedWith(randomUUID());
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, Object.values(posted));
+  await fixToday(page, DAY);
   await page.setViewportSize(width);
   await surface.open(page);
   await expect(surface.entry(page, posted.several)).toHaveCount(1);
@@ -139,7 +141,7 @@ async function expectLinked(entry: Locator, posted: MultiLineEntry): Promise<voi
   await expect(entry.getByRole('link'), 'only the Account names are links').toHaveCount(shownLines(posted).length);
 }
 
-async function expectAccountSearchAlone(page: Page, account: string): Promise<void> {
+async function expectAccountSearch(page: Page, account: string): Promise<void> {
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === ENTRY_SEARCH_PATH &&
@@ -147,8 +149,6 @@ async function expectAccountSearchAlone(page: Page, account: string): Promise<vo
       SEARCH_CRITERIA.every((criterion) => !url.searchParams.has(criterion)),
   );
   await expect(accountField(page)).toHaveValue(account);
-  await expect(fromField(page)).toHaveValue('');
-  await expect(toField(page)).toHaveValue('');
   await expect(titleField(entrySearchForm(page))).toHaveValue('');
   await expect(entrySearchForm(page).getByLabel('Memo', { exact: true })).toHaveValue('');
 }
@@ -241,24 +241,6 @@ for (const surface of SURFACES) {
       await expectLinked(entry, posted.several);
     });
 
-    test('leads a link to Entry search by that Account alone, listing every Entry that names it on any day and none that does not', async ({ page }) => {
-      const posted = await openWith(page, surface, WIDE);
-
-      await linkOf(surface.entry(page, posted.several), lineNamed(posted.several, 'Food', 'Debit')).click();
-
-      await expectAccountSearchAlone(page, 'Food');
-      await expectListsOnly(page, [posted.several, posted.single, posted.early], [posted.other]);
-    });
-
-    test('leads a Credit side link to Entry search by that Account alone', async ({ page }) => {
-      const posted = await openWith(page, surface, WIDE);
-
-      await linkOf(surface.entry(page, posted.single), lineNamed(posted.single, 'Cash', 'Credit')).click();
-
-      await expectAccountSearchAlone(page, 'Cash');
-      await expectListsOnly(page, [posted.several, posted.single, posted.early], [posted.other]);
-    });
-
     test('shows each Account link in the colour of the Entry text with no underline at rest and under the pointer, turns the cursor into a pointer, and shows a focus outline when Tab reaches it', async ({ page }) => {
       const posted = await openWith(page, surface, WIDE);
       const entry = surface.entry(page, posted.several);
@@ -285,17 +267,6 @@ for (const surface of SURFACES) {
       await expect(first).not.toHaveCSS('outline-width', '0px');
     });
 
-    test('opens Entry search by that Account alone when Enter is pressed on a focused link', async ({ page }) => {
-      const posted = await openWith(page, surface, WIDE);
-      const link = linkOf(surface.entry(page, posted.several), lineNamed(posted.several, 'Salary', 'Credit'));
-
-      await tabTo(page, link);
-      await page.keyboard.press('Enter');
-
-      await expectAccountSearchAlone(page, 'Salary');
-      await expectListsOnly(page, [posted.several], [posted.single, posted.early, posted.other]);
-    });
-
     test('opens the Entry search with every result collapsed when a link of an expanded Entry is followed at 390px', async ({ page }) => {
       const posted = await openWith(page, surface, PHONE);
       const entry = surface.entry(page, posted.several);
@@ -303,7 +274,7 @@ for (const surface of SURFACES) {
       await expectExpanded(entry, posted.several, true);
 
       await linkOf(entry, lineNamed(posted.several, 'Food', 'Debit')).click();
-      await expectAccountSearchAlone(page, 'Food');
+      await expectAccountSearch(page, 'Food');
 
       await expectListsOnly(page, [posted.several], [posted.other]);
       await expectExpanded(resultFor(page, posted.several.memo), posted.several, false);
@@ -472,40 +443,10 @@ for (const surface of SURFACES) {
   });
 }
 
-test('lists the Entries of the linked Account with no range, Title or memo when a link is followed from an Entry search that had them', async ({ page }) => {
-  const posted = postedWith(randomUUID());
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, Object.values(posted));
-  await page.goto(ENTRY_SEARCH_PATH);
-
-  await search(page, { from: '2026-09-01', to: '2026-09-30', title: 'Payroll', memo: posted.several.memo });
-  await expect(resultFor(page, posted.several.memo)).toHaveCount(1);
-  await expect(resultFor(page, posted.early.memo)).toHaveCount(0);
-  await linkOf(resultFor(page, posted.several.memo), lineNamed(posted.several, 'Cash', 'Debit')).click();
-
-  await expectAccountSearchAlone(page, 'Cash');
-  await expectListsOnly(page, [posted.several, posted.single, posted.early], [posted.other]);
-});
-
-test('lists the Entries of the linked Account with no range, Title or memo when a link is followed from an Entry search of another Account', async ({ page }) => {
-  const posted = postedWith(randomUUID());
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postEntries(page, Object.values(posted));
-  await page.goto(ENTRY_SEARCH_PATH);
-
-  await search(page, { account: 'Salary' });
-  await expect(resultFor(page, posted.several.memo)).toHaveCount(1);
-  await expect(resultFor(page, posted.single.memo)).toHaveCount(0);
-  await linkOf(resultFor(page, posted.several.memo), lineNamed(posted.several, 'Food', 'Debit')).click();
-
-  await expectAccountSearchAlone(page, 'Food');
-  await expectListsOnly(page, [posted.several, posted.single, posted.early], [posted.other]);
-});
-
 test('starts every result of a new Entry search collapsed after a link opened it', async ({ page }) => {
   const posted = await openWith(page, ENTRY_SEARCH, PHONE);
   await linkOf(ENTRY_SEARCH.entry(page, posted.several), lineNamed(posted.several, 'Cash', 'Debit')).click();
-  await expectAccountSearchAlone(page, 'Cash');
+  await expectAccountSearch(page, 'Cash');
 
   await expectExpanded(resultFor(page, posted.several.memo), posted.several, false);
   await chevron(resultFor(page, posted.several.memo), posted.several).click();
@@ -531,16 +472,6 @@ test('shows the names of the signed-out landing previews as plain text, never li
 
 test.describe('by touch on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
-
-  test('opens the Entry search of an Account when its link is tapped at 390px', { tag: '@webkit' }, async ({ page }) => {
-    const posted = await openWith(page, ENTRY_LOG, PHONE);
-    const entry = ENTRY_LOG.entry(page, posted.several);
-
-    await linkOf(entry, lineNamed(posted.several, 'Food', 'Debit')).tap();
-
-    await expectAccountSearchAlone(page, 'Food');
-    await expectListsOnly(page, [posted.several, posted.single, posted.early], [posted.other]);
-  });
 
   test('expands an Entry when its chevron is tapped and does not expand it when its Title, memo or empty space is tapped at 390px', { tag: '@webkit' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });

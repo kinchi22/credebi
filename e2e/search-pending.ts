@@ -18,6 +18,7 @@ export type PendingScreen = {
   readonly enterField: (page: Page) => Locator;
   readonly requiredField: (page: Page) => Locator;
   readonly invalid: string;
+  readonly refusedEntry: string;
   readonly fields: Readonly<Record<string, (page: Page) => Locator>>;
   readonly refused: { readonly submitted: string } | { readonly opened: string };
   readonly hasPresets: boolean;
@@ -52,6 +53,7 @@ export const ENTRY_SEARCH_PENDING: PendingScreen = {
   enterField: (page) => entrySearchForm(page).getByLabel('Memo', { exact: true }),
   requiredField: fromField,
   invalid: INVALID_DAY,
+  refusedEntry: '202609',
   fields: { from: fromField, to: toField },
   refused: { submitted: rangePath(ENTRY_SEARCH_PATH, '2026-06-30', '2026-06-01') },
   hasPresets: true,
@@ -66,6 +68,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     enterField: periodTo,
     requiredField: periodFrom,
     invalid: INVALID_DAY,
+    refusedEntry: '',
     fields: { from: periodFrom, to: periodTo },
     refused: { submitted: rangePath(INCOME_STATEMENT_PATH, '2026-06-30', '2026-06-01') },
     hasPresets: true,
@@ -77,6 +80,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     enterField: reportDate,
     requiredField: reportDate,
     invalid: INVALID_DAY,
+    refusedEntry: '',
     fields: { date: reportDate },
     refused: { opened: dated('2026-02-30') },
     hasPresets: false,
@@ -88,6 +92,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     enterField: toMonth,
     requiredField: fromMonth,
     invalid: INVALID_MONTH,
+    refusedEntry: '',
     fields: { from: fromMonth, to: toMonth },
     refused: { submitted: trendRangePath('2026-06', '2026-04') },
     hasPresets: true,
