@@ -64,6 +64,7 @@ colors:
   accent-text: "{colors.mint-deep}"
   accent-text-hover: "{colors.mint-deeper}"
   border: "{colors.fog}"
+  badge: "{colors.fog}"
   type-asset: "{colors.brown}"
   type-asset-tint: "{colors.brown-pale}"
   type-liability: "{colors.violet}"
@@ -290,7 +291,7 @@ a palette colour.
 | `white`       | `#FFFFFF` | panels                                     |
 | `slate`       | `#4A6461` | muted text                                 |
 | `sage`        | `#9FC4BC` | muted text on ink                          |
-| `fog`         | `#E1ECE8` | dividers, panel edges, the Skeleton's blocks |
+| `fog`         | `#E1ECE8` | dividers, panel edges, the Skeleton's blocks, the repeat badge |
 | `mint-fog`    | `#DCF0E9` | the Suggested Band, a touch mintier than `fog` |
 | `steel`       | `#78948F` | control edges                              |
 | `rust`        | `#B4400F` | danger                                     |
@@ -339,7 +340,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `ground-dark`        | `ink`       | the Sidebar's ground, the Landing page's header and hero, and the Selection sheet |
 | `ground-dark-raised` | `ink-raised` | the active Sidebar item              |
 | `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
-| `surface-hover`      | `mist-pale`  | an Entry in the Entries list, a Title suggestion, and a row of the Accounts section, under the pointer or reached by the arrow keys or focus |
+| `surface-hover`      | `mist-pale`  | an Entry in the Entries list, a Title suggestion, and a row of the Accounts section, under the pointer or reached by the arrow keys or focus; a whole row of the frequent entries list under the pointer |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
 | `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
@@ -347,6 +348,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
+| `badge`              | `fog`       | the `Monthly` or `Yearly` badge of a Recurring entry's row |
 | `type-asset`         | `brown`     | the asset icon's stroke on its Band and Tile, and the total assets line |
 | `type-asset-tint`    | `brown-pale` | the Assets Band's and its Tiles' fill |
 | `type-liability`     | `violet`    | the liability icon's stroke on its Band and Tile, and the total liabilities line |
@@ -431,7 +433,8 @@ unit test checks every one:
   `ink`, `slate` and `mint-deeper` on each type tint, which is `text`,
   `text-muted` and `accent-text-hover` on a Band (at least 11.93:1, 5.06:1 and
   5.65:1, each on `magenta-pale`); `ink` on `mint-fog`, which is
-  `text` on a `band-suggested` (12.69:1); `ink`, `slate`, `cobalt` and `gold`
+  `text` on a `band-suggested` (12.69:1); `slate` on `fog`, which is
+  `text-muted` on a `badge`; `ink`, `slate`, `cobalt` and `gold`
   on `mist-pale`, which is `text`, `text-muted`, `debit` and `credit` on
   `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ochre` on
   `mist-pale`, a due Recurring entry's day on a row under the pointer (4.93:1);
@@ -1166,7 +1169,10 @@ outside, or the close icon closes it, and focus returns to the button. Tab and
 Shift+Tab stay inside it. Focus starts on the selected tab.
 
 At its top are two tabs, `Frequent entries` and `Recurring entries`, drawn as the sheet tabs
-are, in the popover and in the sheet. `Frequent entries` holds the templates that do not repeat,
+are, in the popover and in the sheet. Below `wide` the two panels move together on a change of tab
+and follow a finger's drag as the Account sheet's do (see `Account sheet`), except that a drag that
+starts on a grip moves its row alone; the popover neither slides nor follows a drag.
+`Frequent entries` holds the templates that do not repeat,
 `Recurring entries` those that do. The list opens on `Recurring entries` when any is due and on
 `Frequent entries` when none is, decided from today at the press, and remembers no tab. The Left and Right arrows move between the tabs and open each as they reach it, and Tab
 leaves the tabs for the open one's rows. After a save the list shows the tab the saved template
@@ -1186,9 +1192,16 @@ Two-line mode fills. Any other template with a blank amount, and one with no amo
 past 45% of the viewport's height in the sheet. With no template the list says, in `body-sm` and
 `text-muted`, `Manage the entries you post often.` in the Language shown.
 
-A row of `Recurring entries` is the same button and menu with no grip. Under the Title and
-amount, on a line of its own in `body-sm` and `text-muted`, it says `Monthly` or `Yearly` and the
-day of the Occurrence shown in the User's Language, month and day, with the year only when it is
+A row of either tab is tinted `surface-hover` across its whole width, with the `control` radius,
+while the pointer is on any part of it, its grip and `⋯` menu included, and not while a move is
+being saved.
+
+A row of `Recurring entries` is the same button and menu with no grip. Right after the Title, on
+its last line or, only for want of room, on the next, a badge says `Monthly` or `Yearly`, both
+alike: `label` without its capitals, `text-muted` on a `badge` fill with the `control` radius,
+smaller than the Title. The fill is opaque, so a tinted row does not show through it. A screen
+reader hears the Title, the repeat, the amount and the day apart. Under the Title and amount, on a
+line of its own in `body-sm` and `text-muted`, the row says only the day of the Occurrence shown in the User's Language, month and day, with the year only when it is
 not the current one. That is the first Occurrence in a month, or year, after that of the
 latest-dated Entry under its Description (ADR-0043), or the first of all when no Entry is under it
 or none reaches the first Occurrence's month, or year. A day that is today or past is due: it takes
@@ -1196,7 +1209,7 @@ or none reaches the first Occurrence's month, or year. A day that is today or pa
 text hidden from the screen and read by a screen reader. No word shows for it. Today is the
 browser's: until it is known no row is due and the button shows no number. The rows are in order
 of the day shown, earliest first. A Recurring entry with no Occurrence left before the year 10000
-shows `Monthly` or `Yearly` alone, last, and is never due; choosing it keeps the form's Date as any
+shows its badge and no day, is listed last, and is never due; choosing it keeps the form's Date as any
 template does. With none, the tab says
 `Manage the entries you post regularly.` as the other tab says its own.
 
@@ -2346,7 +2359,7 @@ anything else in the Top bar, shows it at once. It hides and shows by sliding
 vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
 summary slides with it. These two, the sheet tabs'
-slide and finger-following drag of both panels, the Entry expansion in the Entries list, the Landing page's opening
+slide and finger-following drag of both panels, the frequent entries list's below `wide` included, the Entry expansion in the Entries list, the Landing page's opening
 Entry, the Line chart's dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing, and the
 plan's summary shares the Top bar's; the Top
