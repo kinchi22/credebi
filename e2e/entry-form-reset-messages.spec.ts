@@ -31,6 +31,7 @@ import {
   openBooksForReset,
   pressReset,
   resetButton,
+  typeLines,
   typeSomething,
 } from './entry-form-reset';
 import { chooseTemplate, fillFormFrom, SALARY_LINES, saveTemplates, uniqueTitle } from './entry-templates';
@@ -69,14 +70,7 @@ test('removes the refusal of an unbalanced Entry', async ({ page }) => {
 for (const mode of MODES) {
   test(`is available again after a save that failed in ${mode}, and removes its refusal`, async ({ page }) => {
     const form = await openBooksForReset(page, mode);
-    if (mode === 'Two-line mode') {
-      await accountChoice(form, 'Debit', 'Food').check();
-      await accountChoice(form, 'Credit', 'Cash').check();
-      await form.getByLabel('Amount').fill('500');
-    } else {
-      await addLine(form, { side: 'Debit', account: 'Food', amount: '500' });
-      await addLine(form, { side: 'Credit', account: 'Cash', amount: '500' });
-    }
+    await typeLines(form, mode, '500');
     await abortServerActions(page, ENTRIES_PATH);
     await submit(form);
     await expect(form.getByRole('alert')).toBeVisible();

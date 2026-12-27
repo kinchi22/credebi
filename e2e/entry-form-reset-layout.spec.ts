@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { BOOKS_OPEN } from './accounts';
+import { BOOKS_OPEN, boxOf } from './accounts';
 import {
   DAY,
   entryForm,
@@ -11,13 +11,14 @@ import {
   pressEntryMenuItem,
   twoLine,
 } from './entries';
-import { resetButton } from './entry-form-reset';
+import { openBooksForReset, resetButton } from './entry-form-reset';
 import {
   addDialog,
   addTemplateButton,
   editTemplateDialog,
   frequentButton,
-  openList,
+  openManaging,
+  rowEdit,
   SAVE_AS_FREQUENT_ENTRY,
   saveAsDialog,
   saveTemplates,
@@ -40,18 +41,12 @@ const WORDING: Readonly<Record<Language, { readonly heading: string; readonly re
 const LANGUAGES: readonly Language[] = ['en', 'ko', 'ja'];
 
 const WIDTHS = [
-  { called: 'a desktop width', viewport: WIDE },
-  { called: '390px', viewport: PHONE },
-  { called: '320px', viewport: { width: 320, height: 700 } },
+  { called: 'a desktop width', viewport: WIDE, mayWrap: false },
+  { called: '390px', viewport: PHONE, mayWrap: true },
+  { called: '320px', viewport: { width: 320, height: 700 }, mayWrap: true },
 ] as const;
 
 const following = (button: Locator): Locator => button.locator('xpath=following::button[1]');
-
-async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox();
-  if (box === null) throw new Error('the element is not on screen');
-  return box;
-}
 
 async function openFormIn(page: Page, language: Language): Promise<Locator> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
@@ -62,15 +57,15 @@ async function openFormIn(page: Page, language: Language): Promise<Locator> {
   return form;
 }
 
-async function expectHeadingRow(page: Page, form: Locator, language: Language): Promise<void> {
+async function expectHeadingRow(page: Page, form: Locator, language: Language, mayWrap: boolean): Promise<void> {
   const wording = WORDING[language];
   const reset = resetButton(form, wording.reset);
   await expect(reset).toBeVisible();
   const [formBox, heading, resetBox, nextBox] = await Promise.all([
-    boxOf(form),
-    boxOf(form.getByRole('heading', { level: 2, name: wording.heading, exact: true })),
-    boxOf(reset),
-    boxOf(following(reset)),
+    boxOf(form, 'the form'),
+    boxOf(form.getByRole('heading', { level: 2, name: wording.heading, exact: true }), 'the heading'),
+    boxOf(reset, 'the reset button'),
+    boxOf(following(reset), 'the button after it'),
   ]);
 
   expect(resetBox.width).toBeCloseTo(36, 0);
@@ -78,8 +73,10 @@ async function expectHeadingRow(page: Page, form: Locator, language: Language): 
   expect(resetBox.x + resetBox.width, 'the button stands before the next one').toBeLessThanOrEqual(nextBox.x + 0.5);
   expect(resetBox.y, 'both buttons share a line').toBeLessThan(nextBox.y + nextBox.height);
   expect(nextBox.y).toBeLessThan(resetBox.y + resetBox.height);
-  const besideHeading = resetBox.y < heading.y + heading.height;
-  if (besideHeading) {
+  const onALineBelow = resetBox.y >= heading.y + heading.height - 0.5;
+  if (!mayWrap || !onALineBelow) {
+    expect(resetBox.y, 'the buttons stand in the heading row').toBeLessThan(heading.y + heading.height);
+    expect(resetBox.y + resetBox.height).toBeGreaterThan(heading.y);
     expect(heading.x + heading.width, 'the heading is not overlapped').toBeLessThanOrEqual(resetBox.x + 0.5);
   }
   for (const box of [heading, resetBox, nextBox]) {
@@ -90,12 +87,12 @@ async function expectHeadingRow(page: Page, form: Locator, language: Language): 
 }
 
 for (const language of LANGUAGES) {
-  for (const { called, viewport } of WIDTHS) {
+  for (const { called, viewport, mayWrap } of WIDTHS) {
     test(`is named ${WORDING[language].reset}, is 36px square and stands in the heading's row without overflow at ${called} in ${language}`, async ({ page }) => {
       const form = await openFormIn(page, language);
       await page.setViewportSize(viewport);
 
-      await expectHeadingRow(page, form, language);
+      await expectHeadingRow(page, form, language, mayWrap);
     });
   }
 }
@@ -107,31 +104,6 @@ for (const { called, viewport } of WIDTHS) {
 
     await expect(following(resetButton(form)).and(frequentButton(page))).toHaveCount(1);
   });
-}
-
-async function openBooks(page: Page, mode: EntryFormMode): Promise<Locator> {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  return openEntryForm(page, mode);
-}
-
-async function openListForChanges(page: Page): Promise<Locator> {
-  const list = await openList(page);
-  const manage = list.getByRole('button', { name: 'Manage', exact: true });
-  if (await manage.isVisible()) {
-    await manage.click();
-    await expect(list.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
-  }
-  return list;
-}
-
-async function pressEdit(list: Locator, title: string): Promise<void> {
-  const shown = list.getByRole('listitem').filter({ hasText: title });
-  const edit = shown.getByRole('button', { name: 'Edit', exact: true });
-  if (await edit.isVisible()) {
-    await edit.click();
-    return;
-  }
-  await pressEntryMenuItem(shown, 'Edit');
 }
 
 const DIALOGS: readonly {
@@ -151,18 +123,18 @@ const DIALOGS: readonly {
   {
     name: 'Add frequent entry',
     open: async (page, mode) => {
-      await openBooks(page, mode);
-      await addTemplateButton(await openListForChanges(page)).click();
+      await openBooksForReset(page, mode);
+      await addTemplateButton(await openManaging(page)).click();
       return addDialog(page);
     },
   },
   {
     name: 'Edit frequent entry',
     open: async (page, mode) => {
-      await openBooks(page, mode);
+      await openBooksForReset(page, mode);
       const title = uniqueTitle('Lunch');
       await saveTemplates(page, mode, [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-      await pressEdit(await openListForChanges(page), title);
+      await rowEdit(await openManaging(page), title).click();
       return editTemplateDialog(page);
     },
   },

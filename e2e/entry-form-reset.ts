@@ -3,11 +3,21 @@ import { dayInBrowser } from './accounts';
 import { shownDay } from './day-input';
 import { fillButton } from './difference-fill';
 import {
+  accountChoice,
   accountTicks,
+  addLine,
   amountShown,
   dateField,
+  expectOffered,
+  fillHeading,
   lineGroups,
+  listedEntry,
+  memoOf,
   openEntryForm,
+  openTitleField,
+  postEntries,
+  submit,
+  titled,
   titleField,
   titleList,
   type AddedAccount,
@@ -16,7 +26,7 @@ import { expectFormEmpty, expectTwoLineFilled, memoField } from './entry-templat
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
 
-export const RESET = 'Reset';
+const RESET = 'Reset';
 
 export const resetButton = (scope: Locator, name: string = RESET): Locator =>
   scope.getByRole('button', { name, exact: true });
@@ -50,11 +60,46 @@ export async function expectAsFirstOpened(
   await expect(resetButton(form)).toBeDisabled();
 }
 
-export async function expectTotalsAtZero(form: Locator): Promise<void> {
+async function expectTotalsAtZero(form: Locator): Promise<void> {
   for (const figure of ['debit-total', 'credit-total', 'difference']) {
     await expect(form.getByTestId(figure)).toHaveText(amountShown('0'));
   }
   await expect(fillButton(form)).toBeDisabled();
+}
+
+export async function typeLines(form: Locator, mode: EntryFormMode, amount: string): Promise<void> {
+  if (mode === 'Two-line mode') {
+    await accountChoice(form, 'Debit', 'Food').check();
+    await accountChoice(form, 'Credit', 'Cash').check();
+    await form.getByLabel('Amount').fill(amount);
+    return;
+  }
+  await addLine(form, { side: 'Debit', account: 'Food', amount });
+  await addLine(form, { side: 'Credit', account: 'Cash', amount });
+}
+
+export async function addEntryOnPastDay(form: Locator, mode: EntryFormMode): Promise<string> {
+  const day = await dayInBrowser(form.page(), -3);
+  const memo = memoOf('Past day');
+  await fillHeading(form, { day, memo });
+  await typeLines(form, mode, '500');
+  await submit(form);
+  await expect(listedEntry(form.page(), memo)).toHaveCount(1);
+  await expect(memoField(form)).toHaveValue('');
+  await expect(dateField(form)).toHaveValue(shownDay(day));
+  return day;
+}
+
+const OFFERED_TITLE = 'Offered title';
+
+export async function openFormOfferingATitle(page: Page, mode: EntryFormMode): Promise<Locator> {
+  await postEntries(page, [titled(OFFERED_TITLE, memoOf('Offers a Title'))]);
+  const form = await openEntryForm(page, mode);
+  await openTitleField(titleField(form));
+  await expectOffered(page, [OFFERED_TITLE]);
+  await page.keyboard.press('Escape');
+  await expect(titleList(page)).toBeHidden();
+  return form;
 }
 
 export async function expectFocusInDescriptionWithNoList(form: Locator): Promise<void> {

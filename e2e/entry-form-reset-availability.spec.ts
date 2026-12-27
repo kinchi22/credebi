@@ -13,7 +13,7 @@ import {
   submit,
   titleField,
 } from './entries';
-import { openBooksForReset, resetButton } from './entry-form-reset';
+import { addEntryOnPastDay, openBooksForReset, resetButton, typeLines } from './entry-form-reset';
 import { fillFormFrom, memoField, saveTemplates, twoLineTemplate, uniqueTitle } from './entry-templates';
 import { holdServerActions, ENTRIES_PATH } from './routes';
 import { MODES } from './sheet-tab-places';
@@ -133,16 +133,7 @@ test('is unavailable again once a Multi-line mode form is emptied by hand', asyn
 
 test('is available on the day kept after Add entry, and unavailable once that day is reset', async ({ page }) => {
   const form = await openBooksForReset(page, 'Two-line mode');
-  const kept = await dayInBrowser(page, -3);
-  const memo = memoOf('Kept day');
-  await fillHeading(form, { day: kept, memo });
-  await accountChoice(form, 'Debit', 'Food').check();
-  await accountChoice(form, 'Credit', 'Cash').check();
-  await form.getByLabel('Amount').fill('500');
-  await submit(form);
-  await expect(listedEntry(page, memo)).toHaveCount(1);
-  await expect(memoField(form)).toHaveValue('');
-  await expect(dateField(form)).toHaveValue(shownDay(kept));
+  await addEntryOnPastDay(form, 'Two-line mode');
 
   await expect(resetButton(form)).toBeEnabled();
   await resetButton(form).click();
@@ -155,9 +146,7 @@ test('is unavailable while the form reads Adding...', async ({ page }) => {
   const form = await openBooksForReset(page, 'Two-line mode');
   const memo = memoOf('Held');
   await memoField(form).fill(memo);
-  await accountChoice(form, 'Debit', 'Food').check();
-  await accountChoice(form, 'Credit', 'Cash').check();
-  await form.getByLabel('Amount').fill('500');
+  await typeLines(form, 'Two-line mode', '500');
   await expect(resetButton(form)).toBeEnabled();
   const held = await holdServerActions(page, ENTRIES_PATH);
 

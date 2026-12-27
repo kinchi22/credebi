@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dayInBrowser } from './accounts';
-import { shownDay } from './day-input';
 import { discardDialog } from './dialog';
 import {
   accountChoice,
@@ -20,11 +19,14 @@ import {
   type Line,
 } from './entries';
 import {
-  expectFocusInDescriptionWithNoList,
+  addEntryOnPastDay,
   expectAsFirstOpened,
+  expectFocusInDescriptionWithNoList,
   openBooksForReset,
+  openFormOfferingATitle,
   pressReset,
   resetButton,
+  typeLines,
   typeSomething,
 } from './entry-form-reset';
 import {
@@ -60,33 +62,27 @@ async function typeEverything(form: Locator, mode: EntryFormMode, day: string): 
   for (const line of ADDED_LINES) await addLine(form, line);
 }
 
-async function typeNewLines(form: Locator, mode: EntryFormMode, amount: string): Promise<void> {
-  if (mode === 'Two-line mode') {
-    await accountChoice(form, 'Debit', 'Food').check();
-    await accountChoice(form, 'Credit', 'Cash').check();
-    await form.getByLabel('Amount').fill(amount);
-    return;
-  }
-  await addLine(form, { side: 'Debit', account: 'Food', amount });
-  await addLine(form, { side: 'Credit', account: 'Cash', amount });
-}
-
-async function expectModeKept(page: Page, mode: EntryFormMode): Promise<void> {
-  await page.reload();
-  await expectAsFirstOpened(entryForm(page), mode);
+async function expectOnlyEntry(page: Page, memo: string): Promise<void> {
+  await expect(listedEntry(page, memo)).toHaveCount(1);
+  await expect(page.getByTestId('entry')).toHaveCount(1);
 }
 
 for (const mode of MODES) {
   test(`empties typed input, returns Date to today, asks nothing and posts nothing, keeping ${mode}`, async ({ page }) => {
-    const form = await openBooksForReset(page, mode);
+    await openBooksForReset(page, mode);
+    const seed = memoOf('Posted before');
+    await postEntries(page, [titled('Posted', seed)]);
+    const form = await openEntryForm(page, mode);
+    await expectOnlyEntry(page, seed);
     await typeEverything(form, mode, await dayInBrowser(page, -3));
 
     await pressReset(form);
 
     await expectAsFirstOpened(form, mode);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByTestId('entry')).toHaveCount(0);
-    await expectModeKept(page, mode);
+    await page.reload();
+    await expectAsFirstOpened(entryForm(page), mode);
+    await expectOnlyEntry(page, seed);
   });
 
   test(`empties what a frequent entry filled in ${mode}, and what was changed after it`, async ({ page }) => {
@@ -113,7 +109,7 @@ for (const mode of MODES) {
 
     const memo = memoOf('After the reset');
     await memoField(form).fill(memo);
-    await typeNewLines(form, mode, '1200');
+    await typeLines(form, mode, '1200');
     await submit(form);
 
     await expectListed(page, memo, await dayInBrowser(page), [
@@ -125,9 +121,8 @@ for (const mode of MODES) {
   });
 
   test(`puts focus in the Description with no list of Titles open after a reset in ${mode}`, async ({ page }) => {
-    const form = await openBooksForReset(page, mode);
-    await postEntries(page, [titled('Offered title', memoOf('Offers a Title'))]);
-    await openEntryForm(page, mode);
+    await openBooksForReset(page, mode);
+    const form = await openFormOfferingATitle(page, mode);
     await typeSomething(form);
 
     await pressReset(form);
@@ -151,15 +146,8 @@ const DAYS_AWAY: readonly { readonly name: string; readonly type: (page: Page, f
   },
   {
     name: 'the day kept after Add entry',
-    type: async (page, form) => {
-      const kept = await dayInBrowser(page, -3);
-      const memo = memoOf('Kept day');
-      await fillHeading(form, { day: kept, memo });
-      await typeNewLines(form, 'Two-line mode', '500');
-      await submit(form);
-      await expect(listedEntry(page, memo)).toHaveCount(1);
-      await expect(memoField(form)).toHaveValue('');
-      await expect(dateField(form)).toHaveValue(shownDay(kept));
+    type: async (_page, form) => {
+      await addEntryOnPastDay(form, 'Two-line mode');
     },
   },
 ];
@@ -202,7 +190,8 @@ test('leaves Entries and frequent entries as they were', async ({ page }) => {
 
 for (const key of ['Enter', 'Space']) {
   test(`is reached with Tab and pressed with ${key}`, async ({ page }) => {
-    const form = await openBooksForReset(page, 'Multi-line mode');
+    await openBooksForReset(page, 'Multi-line mode');
+    const form = await openFormOfferingATitle(page, 'Multi-line mode');
     await accountTick(form, 'Debit', 'Food').check();
     await typeSomething(form);
     await expect(resetButton(form)).toBeEnabled();
