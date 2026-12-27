@@ -81,6 +81,7 @@ export const FIXED_KINDS = [
   'freelance',
   'refund',
   'bankFee',
+  'gym',
 ] as const;
 
 export type FixedKind = (typeof FIXED_KINDS)[number];
@@ -192,6 +193,17 @@ export const EDGE_TEXT_KEYS = [
   'tplSplitTips',
   'tplSplitCard',
   'tplLimitTitle',
+  'rcLastDayTitle',
+  'rcDayThirtyTitle',
+  'rcDayThirtyOneTitle',
+  'rcLeapFirstTitle',
+  'rcLeapSecondTitle',
+  'rcLeapAgainTitle',
+  'rcWeekendAfterTitle',
+  'rcWeekendBeforeTitle',
+  'rcMissedTitle',
+  'rcByHandTitle',
+  'rcAheadTitle',
   'budgetPassedAccount',
   'budgetPassedBill',
   'budgetKeptAccount',

@@ -6,6 +6,7 @@ import {
   type DomainError,
   type Language,
   type Money,
+  type RepeatRule,
   type Result,
   type Side,
 } from '@repo/contracts';
@@ -68,6 +69,7 @@ export type TemplateLine = {
 export type TakenTemplate = {
   readonly title: string;
   readonly memo: string;
+  readonly repeat: RepeatRule | null;
   readonly lines: readonly {
     readonly account: Account | null;
     readonly side: Side;
@@ -107,7 +109,7 @@ export type Book = {
     amount: number,
     extras?: Extras,
   ) => Entry;
-  readonly template: (title: string, memo: string, lines: readonly TemplateLine[]) => void;
+  readonly template: (title: string, memo: string, lines: readonly TemplateLine[], repeat?: RepeatRule) => void;
   readonly remove: (account: Account) => void;
   readonly budget: (month: string, lines: readonly BudgetLine[]) => void;
   readonly end: (account: Account, until: string) => void;
@@ -209,13 +211,14 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
     entry,
     move: (date, title, from, to, amount, extras = {}) =>
       entry(date, title, [debit(from, amount), credit(to, amount)], extras),
-    template: (title, memo, lines) => {
+    template: (title, memo, lines, repeat) => {
       const made = unwrapped(
         templatesOf(
           [
             {
               title,
               memo,
+              ...(repeat === undefined ? {} : { repeat }),
               lines: lines.map((line) => ({
                 account: line.account,
                 side: line.side,
@@ -275,9 +278,10 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
         accounts: accounts.slice(marks.accounts),
         groups: groups.slice(marks.groups),
         entries: ledger.posted().slice(marks.entries),
-        templates: templates.slice(marks.templates).map(({ title, memo, lines }) => ({
+        templates: templates.slice(marks.templates).map(({ title, memo, repeat, lines }) => ({
           title,
           memo,
+          repeat,
           lines: lines.map(({ account, side, amount }) => ({
             account: accounts.find(({ id }) => id === account) ?? null,
             side,
