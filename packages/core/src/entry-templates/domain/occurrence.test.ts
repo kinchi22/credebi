@@ -125,6 +125,12 @@ describe('shownOccurrence after a latest day', () => {
     expect(shown(rule, latestDay)).toBe('INVALID_INPUT');
   });
 
+  it('says why it refuses', () => {
+    const refused = shownOccurrence(monthly('2026-01-15'), '9999-12-01');
+
+    expect(!refused.ok && refused.error.message).toBe('No Occurrence is left before the calendar ends.');
+  });
+
   it('still answers the last Occurrence the calendar holds', () => {
     expect(shown(monthly('2026-01-31', { weekend: 'after' }), '9999-11-30')).toBe('9999-12-31');
     expect(shown(yearly('2026-12-31'), '9998-12-31')).toBe('9999-12-31');

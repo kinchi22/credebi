@@ -9,19 +9,19 @@ export type RecurringRow = {
   readonly due: boolean;
 };
 
+const AFTER_EVERY_DAY = 'none';
+
+const sortKey = (day: string | undefined): string => day ?? AFTER_EVERY_DAY;
+
 function rowOf(template: ListedEntryTemplateOutput, today: string | undefined): readonly RecurringRow[] {
   if (template.repeat === null) {
     return [];
   }
   const shown = shownOccurrence(template.repeat, template.latestEntryDay);
   const day = shown.ok ? shown.value : undefined;
-  const due = day !== undefined && today !== undefined && day <= today;
+  const due = sortKey(day) <= (today ?? '');
   return [{ template, every: template.repeat.every, day, due }];
 }
-
-const AFTER_EVERY_DAY = 'none';
-
-const sortKey = (day: string | undefined): string => day ?? AFTER_EVERY_DAY;
 
 export const recurringRows = (
   templates: readonly ListedEntryTemplateOutput[],

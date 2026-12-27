@@ -5,11 +5,13 @@ import {
   editEntryTemplateInputSchema,
   entryTemplateIdSchema,
   entryTemplateSchema,
+  entryTemplatesSchema,
   moveEntryTemplateInputSchema,
   movedInTemplates,
   placedInTemplates,
   parseEntryTemplateForm,
   toEntryTemplate,
+  toListedEntryTemplate,
 } from './entry-templates';
 import { type AccountId } from './accounts';
 import { domainError } from './errors';
@@ -200,6 +202,26 @@ describe('toEntryTemplate', () => {
 
     expect(entryTemplateSchema.parse(template)).toEqual(template);
     expect(template.lines[1]).toEqual({ account: null, side: 'credit', amount: null });
+  });
+});
+
+describe('toListedEntryTemplate', () => {
+  const listed = {
+    id: entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000a1'),
+    title: 'Rent',
+    memo: '',
+    lines: [{ account: null, side: 'debit', amount: null }],
+    repeat: null,
+  } as const;
+
+  it.each(['2026-11-05', null])('carries the day of the latest Entry, %s, through the list\'s schema', (latestEntryDay) => {
+    const template = toListedEntryTemplate({ ...listed, latestEntryDay });
+
+    expect(entryTemplatesSchema.parse([template])).toEqual([{ ...listed, latestEntryDay }]);
+  });
+
+  it('is refused by the list\'s schema with a day that is not one', () => {
+    expect(entryTemplatesSchema.safeParse([{ ...listed, latestEntryDay: '2026-02-30' }]).success).toBe(false);
   });
 });
 
