@@ -343,7 +343,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
 | `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
-| `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge |
+| `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge, the count of due Recurring entries |
 | `accent-text`        | `mint-deep` | links, accent text on a light ground  |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
@@ -373,7 +373,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, the `Clear amount` icon, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
-| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account |
+| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account, a due Recurring entry's day |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
 | `focus-on-dark`      | `mint`      | the 2px focus ring on a dark ground   |
 | `debit`              | `cobalt`    | a Debit amount or label               |
@@ -433,7 +433,9 @@ unit test checks every one:
   5.65:1, each on `magenta-pale`); `ink` on `mint-fog`, which is
   `text` on a `band-suggested` (12.69:1); `ink`, `slate`, `cobalt` and `gold`
   on `mist-pale`, which is `text`, `text-muted`, `debit` and `credit` on
-  `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ink` on `mint-pale`,
+  `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ochre` on
+  `mist-pale`, a due Recurring entry's day on a row under the pointer (4.93:1);
+  `ink` on `mint-pale`,
   which is `text` on `surface-chosen` (12.94:1); `ink`, `slate`, `cobalt` and
   `gold` on `mint-wash` and on `mint-wash-hover`, which is `text`,
   `text-muted`, `debit` and `credit` on `surface-selected` (13.80:1, 5.85:1,
@@ -854,6 +856,8 @@ three equal segments, each the Language's name in itself -- English, 한국어,
 日本語 -- centred, in that order whatever the page's Language, with no
 drawing and no description. Choosing a Language renders the page in it at
 once.
+It is also each repeat field of the frequent entry dialog (see `Frequent entries`), without the
+drawing and description, its segments wrapping to a further row when they do not fit one.
 Choosing a mode or a Language saves it silently, as the Accounts section
 saves: no confirmation shows. A refused save puts the earlier choice back and
 shows the refusal in `danger` below the strip.
@@ -1147,18 +1151,28 @@ once the form is shown again.
 
 ### Frequent entries
 
-One secondary button named `Frequent entries`, at the right of the `New entry`
+One secondary button named `Frequent & recurring`, at the right of the `New entry`
 heading's row on the entry form, always shown, whether or not the User has a
-template, and absent from `Edit entry`. It opens by click, tap, Enter or Space,
+template, and absent from `Edit entry`. When Recurring entries are due (below), the button
+shows their number after its name, in `figure-sm` on an `accent` fill with the control radius,
+and its accessible name is `Frequent & recurring, <n> due` in the Language shown; with none due
+it shows no number. It opens by click, tap, Enter or Space,
 never by hover. From `wide` up the list is a popover 6px under the button, 320px
-wide, a `surface` panel with a `border` edge and no shadow, named `Frequent
-entries`; below `wide` it is a compact sheet rising from the foot of the page on the
-`ground`, the surface the Date presets use, a `surface` bar holding `Frequent
-entries` and a close icon, with the page above it in view. Escape, a click or tap
+wide, a `surface` panel with a `border` edge and no shadow, named `Frequent &
+recurring`; below `wide` it is a compact sheet rising from the foot of the page on the
+`ground`, the surface the Date presets use, a `surface` bar holding `Frequent &
+recurring` and a close icon, with the page above it in view. Escape, a click or tap
 outside, or the close icon closes it, and focus returns to the button. Tab and
-Shift+Tab stay inside it. Focus starts on `Add`.
+Shift+Tab stay inside it. Focus starts on the selected tab.
 
-Each row is a grip (below), a button holding the Title and amount, and the row's `⋯` menu. The Title is in
+At its top are two tabs, `Frequent entries` and `Recurring entries`, drawn as the sheet tabs
+are, in the popover and in the sheet. `Frequent entries` holds the templates that do not repeat,
+`Recurring entries` those that do. The list opens on `Recurring entries` when any is due and on
+`Frequent entries` when none is, decided from today at the press, and remembers no tab. The Left and Right arrows move between the tabs and open each as they reach it, and Tab
+leaves the tabs for the open one's rows. After a save the list shows the tab the saved template
+is in, and when the row the dialog was opened from is no longer shown, focus goes to `Add`.
+
+Each row of `Frequent entries` is a grip (below), a button holding the Title and amount, and the row's `⋯` menu. The Title is in
 `body-dense`, `text`, and at the end of the same line its amount in `figure`, formatted as the
 app's other amounts are, with no Account or warning, in the User's order, a long Title wrapping
 beside an amount that never leaves the row. The amount stays on the Title's first line, beside a
@@ -1172,15 +1186,31 @@ Two-line mode fills. Any other template with a blank amount, and one with no amo
 past 45% of the viewport's height in the sheet. With no template the list says, in `body-sm` and
 `text-muted`, `Manage the entries you post often.` in the Language shown.
 
+A row of `Recurring entries` is the same button and menu with no grip. Under the Title and
+amount, on a line of its own in `body-sm` and `text-muted`, it says `Monthly` or `Yearly` and the
+day of the Occurrence shown in the User's Language, month and day, with the year only when it is
+not the current one. That is the first Occurrence in a month, or year, after that of the
+latest-dated Entry under its Description (ADR-0043), or the first of all when no Entry is under it
+or none reaches the first Occurrence's month, or year. A day that is today or past is due: it takes
+`warning` and the semibold weight, so colour is not the only sign, and says `Today` or `Overdue` in
+text hidden from the screen and read by a screen reader. No word shows for it. Today is the
+browser's: until it is known no row is due and the button shows no number. The rows are in order
+of the day shown, earliest first. A Recurring entry with no Occurrence left before the year 10000
+shows `Monthly` or `Yearly` alone, last, and is never due; choosing it keeps the form's Date as any
+template does. With none, the tab says
+`Manage the entries you post regularly.` as the other tab says its own.
+
 Pressing a row's button fills; pressing its grip or its menu never does. Choosing a Title closes the list, as Escape does, and fills the
-entry form: the Description, the memo and every line are replaced, the form's Date
-is kept, and nothing is posted. Focus goes to the first blank amount in the form's
+entry form: the Description, the memo and every line are replaced, and nothing is posted. The
+form's Date is kept, except that a Recurring entry fills it with the day its row shows, today,
+past or to come; after `Add entry` the form keeps that day as it keeps any day posted. The form
+shows no mark of which kind filled it. Focus goes to the first blank amount in the form's
 order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
 credit line, both lines taking the amount that either gives, or none; any other
 template leaves the form as it is and shows the `Needs Multi-line mode` mark under the
 Description, whose explanation is worded for a template and links to `Settings`, and
 typing a Description or choosing one clears it. Multi-line mode takes any template. An Account not
-active on the form's Date is filled and marked as the form marks any such line. A template line
+active on the form's Date, after that filling, is filled and marked as the form marks any such line. A template line
 whose Account was removed has none: in Two-line mode its Side is left to choose and the amount is
 still filled; in Multi-line mode the line is left out, and under the Description field a notice in
 `body-dense` and `warning` says so: `A line was left out because its account was removed. Choose
@@ -1213,7 +1243,7 @@ refused as it otherwise is. An empty list shows the notice and `Try again` in pl
 for an empty list, which could be false.
 
 A rule in `border` sets the foot apart, and `Add` stands at its left as a secondary button,
-always shown.
+always shown, on either tab.
 
 Each row ends with the `⋯` Row icon button an Entry's row has, named `Entry actions` in the
 Language shown and described to assistive technology by the row's Title. It opens the Action menu
@@ -1237,8 +1267,8 @@ entry has no account because it was removed. Saving leaves that line out.`, or f
 those lines out.` The notice stays while the dialog is open, and the save is allowed. The dialog
 has no live region: its accessible description is the notice, so it is read when the dialog
 opens. Saving follows the rules for `Add`, with the same
-refusals; the template keeps its place in the list, and may keep its own Description or
-change only its case. A template that is gone answers `This frequent entry is no longer
+refusals; a template that does not repeat keeps its place in the User's order and one that
+repeats is placed by its day, and it may keep its own Description or change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
 with changes opens `Discard unsaved changes?` with the message for changes to a frequent
 entry; unchanged, it closes at once. Either way focus returns to the row's `Entry actions`.
@@ -1250,7 +1280,7 @@ template that is gone included, and the template stays listed. A deleted templat
 the list, and focus goes to `Add` when the row it
 came from has gone. Editing or deleting a template changes no Entry.
 
-A row's grip is always shown, named `Move <Title>` in the Language shown. A grip moves a template as it moves an Account in the
+A grip is always shown, named `Move <Title>` in the Language shown. A grip moves a template as it moves an Account in the
 Accounts section drag (see `Accounts section drag`): a copy of the row, its grip and
 Title on a `surface` fill with an `accent` edge, follows the pointer; the row itself
 stays in place at half opacity and nothing else shifts; a 2px `accent` line marks where
@@ -1258,11 +1288,11 @@ it will land, across the top of the row it will go before or across the foot of 
 row, and a drop does not animate. A template dropped on a row above it goes before that
 row, on a row below it goes after that row, and on itself or on no row it stays. A list
 longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
-the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
+the drop until the move is saved or refused the list of either tab is at 60% opacity, `aria-busy`, with
 every grip, row menu and row button unavailable through `aria-disabled`, so a row cannot fill
 the form and close the list before a refusal is seen, and a press on one keeps the focus in the
 list, where Escape still closes it. A refused or failed move puts the row back
-and says so in an alert above the list, in the Language shown.
+and says so in an alert under the tabs, whichever tab is open by then, in the Language shown.
 
 From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
 moves it past one row, Space or Enter drops it, and Escape puts it back, with focus on the
@@ -1276,21 +1306,32 @@ however long the list, moves nothing. The grip is described to assistive technol
 instructions for Space or Enter, the arrows and Escape, in the Language shown, heard when it takes focus. Screen readers hear the row picked up,
 each place it would land (`before <Title>` or `last in the list`, or that it stays), and
 the drop or the return, in each Language. The order is the same
-after a reload, and a new template goes last.
+after a reload, and a new template that does not repeat goes last.
 
 `Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
 list, which stays open behind it: a press inside the dialog does not dismiss the list.
 It is titled `Add frequent entry`, holds the entry form in the User's Entry form mode
 with no Date, an Account choice among the Accounts active today, and amounts that may
 be blank, and its submit is a primary button reading `Save`, `Saving...` while it
-runs. A refusal shows in place as the entry form's does, naming the reason: a missing
+runs. Under the Memo it holds the repeat fields, in this dialog however it is opened, each a
+radio group drawn as the Segmented control: `Repeat`, with `Does not repeat`, `Every month` and
+`Every year`; and, while it repeats, `First day`, a day field as `Date` is, `Month end`, with
+`Same day number` and `Last day of the month`, `On a weekend`, with `Keep the day`, `Weekday
+before` and `Weekday after`, and in `body-dense` and `text-muted` the line `An entry with the
+same description counts as that month's.`, or `that year's.` `Month end` shows only when its two
+choices would ever differ: a first day that is the last of a month shorter than 31 days for a
+monthly repeat, or February 28 of a common year for a yearly one. `Add` starts with `Does not
+repeat` on `Frequent entries` and with `Every month` and today on `Recurring entries`; `Save as
+frequent entry` starts with `Does not repeat`, and its first day is the Entry's. A first day that
+is blank or not a day holds the save and says so on the field. A refusal shows in place as the entry form's does, naming the reason: a missing
 Description, a Description already used, the limit of 50, an amount that is not a whole
 number above zero, a template that is not balanced when every amount is given, or a
 missing debit or credit. The input is kept
 and the dialog stays open. `Close`, Escape or a click on the scrim closes it at once
 when the form holds what it opened with; with changes it opens `Discard unsaved
 changes?` with the message for an unsaved frequent entry. A saved template closes the
-dialog, returns focus to `Add`, and appears last in the list.
+dialog, returns focus to `Add`, and appears last in `Frequent entries` or, when it repeats, in
+its place by day in `Recurring entries`.
 
 ### Account picker
 
@@ -2062,7 +2103,8 @@ the button when either closes without the Entry going. Focus returns to it as we
 
 `Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
 `Save as frequent entry`, filled with the Entry's Title, memo, lines and amounts and
-without its day. It names no day and never holds a line back for its Account not being active today: an
+with no Date field; a repeat chosen there takes the Entry's day as its first day. It never
+holds a line back for its Account not being active today: an
 Account the Entry names stays chosen, counts in the totals and saves, in both Entry form
 modes, while the Accounts offered to choose from are those active today and the ones the
 Entry names. It opens in Multi-line mode when the Entry has more than one line on
@@ -2071,8 +2113,9 @@ Everything can be changed before saving, an amount cleared included. An Entry wi
 Title opens with the Title empty, and saving needs one. A Title already taken and the
 limit of 50 are refused as they are when adding, with the input kept and the dialog
 open. A successful save closes the dialog, announces it politely to a screen reader
-in the Language shown, a second save from the same row included, returns focus to `Entry actions`, and adds the template last to
-the list on the entry form without a reload. The Entry is unchanged.
+in the Language shown, a second save from the same row included, returns focus to `Entry actions`, and adds the template to
+the list on the entry form without a reload, last in `Frequent entries` or, when it repeats, in
+its place by day in `Recurring entries`. The Entry is unchanged.
 
 The Tab order of an Entry's first row is its Select checkbox, then `Entry
 actions`, one stop where `Edit` and `Delete` were two; the items are reached

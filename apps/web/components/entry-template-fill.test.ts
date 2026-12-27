@@ -31,6 +31,7 @@ const template = (lines: EntryTemplateOutput['lines']): EntryTemplateOutput => (
   title: 'Lunch',
   memo: 'with colleagues',
   lines,
+  repeat: null,
 });
 
 const filled = (mode: 'two-line' | 'multi-line', source: EntryTemplateOutput) => {

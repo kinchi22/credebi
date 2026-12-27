@@ -47,6 +47,7 @@ const draft = (title: string, amount: number | null = 1000): AddEntryTemplateInp
     { account: FOOD, side: 'debit', amount: amount === null ? null : (amount as Money) },
     { account: CASH, side: 'credit', amount: amount === null ? null : (amount as Money) },
   ],
+  repeat: null,
 });
 
 function setup() {
@@ -158,6 +159,7 @@ describe('createAddEntryTemplate', () => {
         { account: FOOD, side: 'debit', amount: 1000 as Money },
         { account: CASH, side: 'credit', amount: 2000 as Money },
       ],
+      repeat: null,
     };
 
     const refused = await add(ADA, unbalanced);
@@ -222,6 +224,8 @@ describe('createEditEntryTemplate', () => {
         { account: FOOD, side: 'debit', amount: null },
         { account: CASH, side: 'credit', amount: null },
       ],
+      repeat: null,
+      latestEntryDay: null,
     });
   });
 
@@ -299,6 +303,7 @@ describe('createEditEntryTemplate', () => {
           { account: null, side: 'debit', amount: null },
           { account: CASH, side: 'credit', amount: null },
         ],
+        repeat: null,
       },
       ENTRY_TEMPLATE_LIMIT,
     );
@@ -311,6 +316,7 @@ describe('createEditEntryTemplate', () => {
         { account: FOOD, side: 'debit', amount: null },
         { account: CASH, side: 'credit', amount: null },
       ],
+      repeat: null,
     });
 
     expect(isOk(edited)).toBe(true);

@@ -1,9 +1,10 @@
-import { and, asc, count, eq, max, sql } from 'drizzle-orm';
+import { and, asc, count, eq, max, ne, sql } from 'drizzle-orm';
 import {
   domainError,
   err,
   ok,
   placedInTemplates,
+  repeatRuleSchema,
   sideSchema,
   type AccountId,
   type DomainError,
@@ -11,15 +12,18 @@ import {
   type Err,
   type Money,
   type MoveEntryTemplateInput,
+  type RepeatRule,
   type Result,
   type UserId,
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
 import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
+import { shownEntry } from '../../entries/adapters/shown-entry';
+import { latestDayByTitle } from '../../entries/domain/title-match';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
-import { type EntryTemplate, type EntryTemplateLine } from '../domain/entry-template';
+import { type EntryTemplate, type EntryTemplateLine, type ListedEntryTemplate } from '../domain/entry-template';
 import { type EntryTemplateRepository } from '../ports/entry-template-repository';
 
 export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
@@ -37,6 +41,13 @@ const lineRows = (userId: UserId, template: EntryTemplate) =>
     amount: line.amount,
     accountId: line.account,
   }));
+
+const repeatColumns = (repeat: RepeatRule | null) => ({
+  repeatEvery: repeat?.every ?? null,
+  repeatFirstDay: repeat?.firstDay ?? null,
+  repeatMonthEnd: repeat?.monthEnd ?? null,
+  repeatWeekend: repeat?.weekend ?? null,
+});
 
 const unheld = (): Err<DomainError> =>
   err(domainError('INVALID_INPUT', "A line names an Account that is not in the User's chart of accounts."));
@@ -76,6 +87,13 @@ const holdsEveryAccount = async (
     template.lines.flatMap((line) => (line.account === null ? [] : [line.account])),
   )) === undefined;
 
+const latestDaysOfTitles = (database: PostgresExecutor, userId: UserId) =>
+  database
+    .select({ title: schema.entries.title, day: max(schema.entries.entryDate) })
+    .from(schema.entries)
+    .where(and(eq(schema.entries.userId, userId), ne(schema.entries.title, ''), shownEntry()))
+    .groupBy(schema.entries.title);
+
 const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
 export function createPostgresEntryTemplateRepository(
@@ -91,14 +109,19 @@ export function postgresEntryTemplatesOn(
   logger: Logger,
 ): EntryTemplateRepository {
   return {
-    list: async (userId: UserId): Promise<Result<readonly EntryTemplate[], DomainError>> => {
+    list: async (userId: UserId): Promise<Result<readonly ListedEntryTemplate[], DomainError>> => {
       let rows;
+      let titled: Awaited<ReturnType<typeof latestDaysOfTitles>> = [];
       try {
         rows = await database
           .select({
             id: schema.entryTemplates.id,
             title: schema.entryTemplates.title,
             memo: schema.entryTemplates.memo,
+            repeatEvery: schema.entryTemplates.repeatEvery,
+            repeatFirstDay: schema.entryTemplates.repeatFirstDay,
+            repeatMonthEnd: schema.entryTemplates.repeatMonthEnd,
+            repeatWeekend: schema.entryTemplates.repeatWeekend,
             side: schema.entryTemplateLines.side,
             amount: schema.entryTemplateLines.amount,
             accountId: schema.entryTemplateLines.accountId,
@@ -114,6 +137,9 @@ export function postgresEntryTemplatesOn(
             asc(schema.entryTemplates.id),
             asc(schema.entryTemplateLines.lineNumber),
           );
+        if (rows.some((row) => row.repeatEvery !== null)) {
+          titled = await latestDaysOfTitles(database, userId);
+        }
       } catch (error) {
         return databaseFailure(
           logger,
@@ -123,7 +149,10 @@ export function postgresEntryTemplatesOn(
         );
       }
 
-      const templates: EntryTemplate[] = [];
+      const latestDayOf = latestDayByTitle(
+        titled.flatMap(({ title, day }) => (day === null ? [] : [{ title, day }])),
+      );
+      const templates: ListedEntryTemplate[] = [];
       for (const row of rows) {
         const side = sideSchema.safeParse(row.side);
         if (!side.success) {
@@ -132,6 +161,23 @@ export function postgresEntryTemplatesOn(
             'A stored frequent entry line has no valid Side, so the frequent entries were not read.',
           );
           return err(domainError('DEPENDENCY_UNAVAILABLE', 'A stored frequent entry line has no valid Side.'));
+        }
+        const repeat = repeatRuleSchema.nullable().safeParse(
+          row.repeatEvery === null
+            ? null
+            : {
+                every: row.repeatEvery,
+                firstDay: row.repeatFirstDay,
+                monthEnd: row.repeatMonthEnd,
+                weekend: row.repeatWeekend,
+              },
+        );
+        if (!repeat.success) {
+          logger.error(
+            { event: 'entry_templates.stored_repeat_invalid', entryTemplateId: row.id },
+            'A stored frequent entry has no valid repeat, so the frequent entries were not read.',
+          );
+          return err(domainError('DEPENDENCY_UNAVAILABLE', 'A stored frequent entry has no valid repeat.'));
         }
         const line: EntryTemplateLine = {
           account: row.accountId as AccountId | null,
@@ -142,7 +188,14 @@ export function postgresEntryTemplatesOn(
         if (last?.id === row.id) {
           templates[templates.length - 1] = { ...last, lines: [...last.lines, line] };
         } else {
-          templates.push({ id: row.id as EntryTemplateId, title: row.title, memo: row.memo, lines: [line] });
+          templates.push({
+            id: row.id as EntryTemplateId,
+            title: row.title,
+            memo: row.memo,
+            lines: [line],
+            repeat: repeat.data,
+            latestEntryDay: repeat.data === null ? null : latestDayOf(row.title),
+          });
         }
       }
       return ok(templates);
@@ -173,6 +226,7 @@ export function postgresEntryTemplatesOn(
             title: template.title,
             memo: template.memo,
             position: (held?.last ?? -1) + 1,
+            ...repeatColumns(template.repeat),
           });
           await transaction.insert(schema.entryTemplateLines).values(lineRows(userId, template));
           return 'added';
@@ -205,7 +259,7 @@ export function postgresEntryTemplatesOn(
           }
           await transaction
             .update(schema.entryTemplates)
-            .set({ title: template.title, memo: template.memo })
+            .set({ title: template.title, memo: template.memo, ...repeatColumns(template.repeat) })
             .where(eq(schema.entryTemplates.id, template.id));
           await transaction
             .delete(schema.entryTemplateLines)

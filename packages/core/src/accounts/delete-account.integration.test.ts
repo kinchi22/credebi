@@ -165,6 +165,7 @@ async function saveTemplate(
       { account: debit.id, side: 'debit', amount: null },
       { account: credit.id, side: 'credit', amount: null },
     ],
+    repeat: null,
   };
   expect(isOk(await templates.add(userId, template, 50))).toBe(true);
   return id;

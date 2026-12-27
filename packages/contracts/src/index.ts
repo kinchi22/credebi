@@ -266,6 +266,10 @@ export type {
   EntryTemplateLineInput,
   EntryTemplateLineOutput,
   EntryTemplateOutput,
+  ListedEntryTemplateOutput,
+  RepeatEvery,
+  RepeatRule,
+  Weekend,
   MoveEntryTemplateInput,
 } from './entry-templates';
 export {
@@ -281,7 +285,13 @@ export {
   movedInTemplates,
   placedInTemplates,
   parseEntryTemplateForm,
+  NO_REPEAT,
+  REPEAT_FORM_FIELDS,
+  repeatEverySchema,
+  repeatRuleSchema,
+  weekendSchema,
   toEntryTemplate,
+  toListedEntryTemplate,
 } from './entry-templates';
 
 export type { BudgetPlanOutput, BudgetQuery, BudgetReportOutput, BudgetSectionOutput, SaveBudgetRequest } from './budget';

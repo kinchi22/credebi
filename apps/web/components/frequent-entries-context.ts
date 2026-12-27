@@ -2,9 +2,15 @@ import { type EntryTemplateOutput } from '@repo/contracts';
 import { createContext } from 'react';
 import { type PickerSurface } from './picker-surface';
 
-export const FrequentEntriesContext = createContext<PickerSurface | undefined>(undefined);
+export type FrequentEntriesControl = {
+  readonly surface: PickerSurface;
+  readonly dueCount: number;
+  readonly onOpen: () => void;
+};
 
-export type TemplateFiller = (template: EntryTemplateOutput) => void;
+export const FrequentEntriesContext = createContext<FrequentEntriesControl | undefined>(undefined);
+
+export type TemplateFiller = (template: EntryTemplateOutput, day?: string) => void;
 
 export type RegisterTemplateFiller = (filler: TemplateFiller) => () => void;
 

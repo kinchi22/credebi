@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { accountIdSchema, insertedAt, type AccountId } from './accounts';
 import { type Brand } from './brand';
+import { calendarDaySchema } from './calendar';
 import { domainError, type DomainError } from './errors';
 import {
   ENTRY_FORM_FIELDS,
@@ -26,10 +27,37 @@ export const entryTemplateLineInputSchema = z.object({
 
 export type EntryTemplateLineInput = z.infer<typeof entryTemplateLineInputSchema>;
 
+export const repeatEverySchema = z.enum(['month', 'year']);
+
+export type RepeatEvery = z.infer<typeof repeatEverySchema>;
+
+export const weekendSchema = z.enum(['stay', 'before', 'after']);
+
+export type Weekend = z.infer<typeof weekendSchema>;
+
+export const repeatRuleSchema = z.object({
+  every: repeatEverySchema,
+  firstDay: calendarDaySchema,
+  monthEnd: z.boolean(),
+  weekend: weekendSchema,
+});
+
+export type RepeatRule = z.infer<typeof repeatRuleSchema>;
+
+export const NO_REPEAT = 'none';
+
+export const REPEAT_FORM_FIELDS = {
+  every: 'repeatEvery',
+  firstDay: 'repeatFirstDay',
+  monthEnd: 'repeatMonthEnd',
+  weekend: 'repeatWeekend',
+} as const;
+
 export const addEntryTemplateInputSchema = z.object({
   title: z.string(),
   memo: z.string(),
   lines: z.array(entryTemplateLineInputSchema),
+  repeat: repeatRuleSchema.nullable(),
 });
 
 export type AddEntryTemplateInput = z.infer<typeof addEntryTemplateInputSchema>;
@@ -87,11 +115,22 @@ export const entryTemplateSchema = z.object({
   title: z.string(),
   memo: z.string(),
   lines: z.array(entryTemplateLineSchema),
+  repeat: repeatRuleSchema.nullable(),
 });
 
 export type EntryTemplateOutput = z.infer<typeof entryTemplateSchema>;
 
-export const entryTemplatesSchema = z.array(entryTemplateSchema);
+export const listedEntryTemplateSchema = entryTemplateSchema.extend({
+  latestEntryDay: calendarDaySchema.nullable(),
+});
+
+export type ListedEntryTemplateOutput = z.infer<typeof listedEntryTemplateSchema>;
+
+export const entryTemplatesSchema = z.array(listedEntryTemplateSchema);
+
+export const toListedEntryTemplate = (
+  template: Parameters<typeof toEntryTemplate>[0] & { readonly latestEntryDay: string | null },
+): ListedEntryTemplateOutput => ({ ...toEntryTemplate(template), latestEntryDay: template.latestEntryDay });
 
 export function toEntryTemplate(template: {
   readonly id: EntryTemplateId;
@@ -102,6 +141,7 @@ export function toEntryTemplate(template: {
     readonly side: Side;
     readonly amount: Money | null;
   }[];
+  readonly repeat: RepeatRule | null;
 }): EntryTemplateOutput {
   return {
     id: template.id,
@@ -112,6 +152,7 @@ export function toEntryTemplate(template: {
       side: line.side,
       amount: line.amount,
     })),
+    repeat: template.repeat,
   };
 }
 
@@ -140,6 +181,22 @@ const badAmount = (): Result<AddEntryTemplateInput, DomainError> =>
 
 const blankOrTypedAmount = z.union([z.literal('').transform((): null => null), typedAmountSchema]);
 
+function repeatOfForm(form: SubmittedFields): Result<RepeatRule | null, DomainError> {
+  const every = form.get(REPEAT_FORM_FIELDS.every);
+  if (every === undefined || every === null || every === NO_REPEAT) {
+    return ok(null);
+  }
+  const rule = repeatRuleSchema.safeParse({
+    every,
+    firstDay: form.get(REPEAT_FORM_FIELDS.firstDay),
+    monthEnd: form.get(REPEAT_FORM_FIELDS.monthEnd) === 'true',
+    weekend: form.get(REPEAT_FORM_FIELDS.weekend),
+  });
+  return rule.success
+    ? ok(rule.data)
+    : err(domainError('INVALID_INPUT', 'The repeat of the frequent entry is incomplete or malformed.'));
+}
+
 export function parseEntryTemplateForm(
   form: SubmittedFields,
 ): Result<AddEntryTemplateInput, DomainError> {
@@ -155,6 +212,10 @@ export function parseEntryTemplateForm(
   if (!parsed.success) {
     return refusedForm();
   }
+  const repeat = repeatOfForm(form);
+  if (!repeat.ok) {
+    return repeat;
+  }
   const lines: EntryTemplateLineInput[] = [];
   for (const { account, side, amount } of parsed.data.lines) {
     const typed = blankOrTypedAmount.safeParse(amount);
@@ -163,5 +224,5 @@ export function parseEntryTemplateForm(
     }
     lines.push({ account, side, amount: typed.data });
   }
-  return ok({ title: parsed.data.title, memo: parsed.data.memo, lines });
+  return ok({ title: parsed.data.title, memo: parsed.data.memo, lines, repeat: repeat.value });
 }

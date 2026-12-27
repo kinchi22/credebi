@@ -28,7 +28,7 @@ export function templatesOf(
   const made: EntryTemplate[] = [];
   for (const { title, memo, lines } of sketches) {
     const template = makeEntryTemplate(
-      { title, memo, lines: lines.map(({ account, side, amount }) => ({ account: account.id, side, amount })) },
+      { title, memo, lines: lines.map(({ account, side, amount }) => ({ account: account.id, side, amount })), repeat: null },
       ids.newEntryTemplateId(),
       names,
     );
