@@ -4,7 +4,7 @@ import { type PickerSurface } from './picker-surface';
 
 export const FrequentEntriesContext = createContext<PickerSurface | undefined>(undefined);
 
-export type TemplateFiller = (template: EntryTemplateOutput) => void;
+export type TemplateFiller = (template: EntryTemplateOutput, day?: string) => void;
 
 export type RegisterTemplateFiller = (filler: TemplateFiller) => () => void;
 
