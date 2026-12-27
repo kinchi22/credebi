@@ -1,7 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { expectOrder, grip } from './accounts';
 import { shownDay } from './day-input';
-import { listedEntry, memoOf, postEntries, submit, titled, titleField } from './entries';
+import { listedEntry, submit, titleField } from './entries';
 import {
   editTemplateDialog,
   fillTemplate,
@@ -15,12 +15,12 @@ import {
   uniqueTitle,
 } from './entry-templates';
 import {
+  enterTitled,
   expectListedRowDay,
   expectOpenOn,
   fillRule,
   firstDayField,
   FREQUENT_TAB,
-  linesOfTemplate,
   monthly,
   openAddOn,
   openTab,
@@ -48,13 +48,6 @@ async function expectNoRuleFields(dialog: Locator): Promise<void> {
   await expect(radioGroup(dialog, 'On a weekend')).toBeHidden();
   await expect(radioGroup(dialog, 'Month end')).toBeHidden();
   await expect(dialog.getByText(HINT)).toBeHidden();
-}
-
-async function postTitled(page: Page, title: string, day: string): Promise<string> {
-  const memo = memoOf('Entered');
-  await postEntries(page, [titled(title, memo, day)]);
-  await page.goto('/entries');
-  return memo;
 }
 
 test('starts Add on Frequent entries with Does not repeat and no other repeat field', async ({ page }) => {
@@ -114,7 +107,21 @@ for (const [monthEnd, next] of [['Same day number', 'Dec 30'], ['Last day of the
     await saveRecurring(page, recurring(title), { ...monthly('2026-11-30'), monthEnd });
     await expectListedRowDay(page, title, 'Nov 30');
 
-    await postTitled(page, title, '2026-11-30');
+    await enterTitled(page, title, '2026-11-30');
+
+    await expectListedRowDay(page, title, next);
+  });
+}
+
+for (const [monthEnd, next] of [['Same day number', 'Feb 28, 2028'], ['Last day of the month', 'Feb 29, 2028']] as const) {
+  test(`follows a yearly first day of February 28, 2027 with ${next} for ${monthEnd}`, async ({ page }) => {
+    test.slow();
+    const title = uniqueTitle('Year end');
+    await startOn(page);
+    await saveRecurring(page, recurring(title), { ...yearly('2027-02-28'), monthEnd });
+    await expectListedRowDay(page, title, 'Feb 28, 2027');
+
+    await enterTitled(page, title, '2027-02-28');
 
     await expectListedRowDay(page, title, next);
   });
@@ -127,9 +134,9 @@ test('uses a shorter month\'s last day, and the User\'s own day again after it',
   await saveRecurring(page, recurring(title), monthly('2027-01-31'));
   await expectListedRowDay(page, title, 'Jan 31, 2027');
 
-  await postTitled(page, title, '2027-01-31');
+  await enterTitled(page, title, '2027-01-31');
   await expectListedRowDay(page, title, 'Feb 28, 2027');
-  await postTitled(page, title, '2027-02-28');
+  await enterTitled(page, title, '2027-02-28');
   await expectListedRowDay(page, title, 'Mar 31, 2027');
 });
 
@@ -140,7 +147,7 @@ test('puts a yearly February 29 on February 28 in other years', async ({ page })
   await saveRecurring(page, recurring(title), yearly('2028-02-29'));
   await expectListedRowDay(page, title, 'Feb 29, 2028');
 
-  await postTitled(page, title, '2028-02-29');
+  await enterTitled(page, title, '2028-02-29');
 
   await expectListedRowDay(page, title, 'Feb 28, 2029');
 });
@@ -181,7 +188,7 @@ test('keeps the unmoved day for the Occurrence after a weekend move', async ({ p
   await startOn(page);
   await saveRecurring(page, recurring(title), { ...monthly('2026-12-12'), weekend: 'Weekday before' });
 
-  await postTitled(page, title, '2026-12-11');
+  await enterTitled(page, title, '2026-12-11');
 
   await expectListedRowDay(page, title, 'Jan 12, 2027');
 });
@@ -191,7 +198,7 @@ test('opens Edit with the saved rule, shows the Occurrence a changed rule gives 
   const title = uniqueTitle('Changed');
   await startOn(page);
   await saveRecurring(page, recurring(title), { ...monthly('2026-11-30'), weekend: 'Weekday after', monthEnd: 'Last day of the month' });
-  const memo = await postTitled(page, title, '2026-10-01');
+  const memo = await enterTitled(page, title, '2026-10-01');
   const list = await openTab(page, RECURRING_TAB);
   await pressRowMenu(list, title, 'Edit');
   const dialog = editTemplateDialog(page);
@@ -247,7 +254,7 @@ test('shows the Recurring entries tab after adding a repeating template from Fre
   const title = uniqueTitle('Lines');
   await startOn(page, TODAY, 'Multi-line mode');
   const dialog = await openAddOn(page, FREQUENT_TAB);
-  await fillTemplate(dialog, { title, memo: '', lines: linesOfTemplate('900') }, 'Multi-line mode');
+  await fillTemplate(dialog, { title, memo: '', lines: recurring(title, '900').lines }, 'Multi-line mode');
   await fillRule(dialog, monthly('2026-12-15'));
   await submit(dialog, 'Save');
   await expect(dialog).toBeHidden();

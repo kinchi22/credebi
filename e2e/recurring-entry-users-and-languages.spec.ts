@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectVisuallyHidden } from './amount-expressions';
 import { fixToday } from './date-presets';
 import { entryForm, memoOf, postEntries, titled, titleField } from './entries';
 import { openList, saveTemplates, titlesShown, uniqueTitle } from './entry-templates';
@@ -6,13 +7,13 @@ import { chooseLanguageAtSettings, type Language } from './language';
 import {
   expectDueCount,
   expectListedRowDay,
-  expectVisuallyHidden,
   monthly,
   openTab,
   radio,
   recurring,
   RECURRING_TAB,
   saveRecurring,
+  shownIn,
   startOn,
   TODAY,
   yearly,
@@ -42,6 +43,7 @@ type Wording = {
   readonly yearHint: string;
   readonly actions: string;
   readonly manage: string;
+  readonly emptyRecurring: string;
 };
 
 const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
@@ -68,6 +70,7 @@ const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     yearHint: '\uB0B4\uC6A9\uC774 \uAC19\uC740 \uAC70\uB798\uAC00 \uC788\uC73C\uBA74 \uADF8 \uD574 \uAC70\uB798\uB85C \uBD05\uB2C8\uB2E4.',
     actions: '\uAC70\uB798 \uC791\uC5C5',
     manage: '\uAD00\uB9AC',
+    emptyRecurring: '\uB9E4\uC6D4 \uB610\uB294 \uB9E4\uB144 \uB0B4\uAC70\uB098 \uBC1B\uB294 \uAC70\uB798\uB97C \uC5EC\uAE30\uC5D0 \uBCF4\uAD00\uD558\uC138\uC694. \uCD94\uAC00\uB97C \uB204\uB974\uAC70\uB098, \uAC70\uB798\uC758 \uBA54\uB274\uC5D0\uC11C \uC790\uC8FC \uC4F0\uB294 \uAC70\uB798\uB85C \uC800\uC7A5\uD55C \uB4A4 \uBC18\uBCF5\uD558\uB3C4\uB85D \uC124\uC815\uD558\uC138\uC694.',
   },
   ja: {
     button: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
@@ -92,6 +95,7 @@ const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     yearHint: '\u540C\u3058\u6458\u8981\u306E\u4ED5\u8A33\u304C\u3042\u308C\u3070\u3001\u305D\u306E\u5E74\u306E\u5206\u3068\u307F\u306A\u3057\u307E\u3059\u3002',
     actions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     manage: '\u7BA1\u7406',
+    emptyRecurring: '\u6BCE\u6708\u307E\u305F\u306F\u6BCE\u5E74\u652F\u6255\u3063\u305F\u308A\u53D7\u3051\u53D6\u3063\u305F\u308A\u3059\u308B\u3082\u306E\u3092\u3053\u3053\u306B\u4FDD\u5B58\u3067\u304D\u307E\u3059\u3002\u300C\u8FFD\u52A0\u300D\u3092\u62BC\u3059\u304B\u3001\u4ED5\u8A33\u306E\u30E1\u30CB\u30E5\u30FC\u304B\u3089\u300C\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3068\u3057\u3066\u4FDD\u5B58\u300D\u3092\u9078\u3093\u3067\u3001\u7E70\u308A\u8FD4\u3057\u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002',
   },
 };
 
@@ -127,7 +131,7 @@ for (const language of ['ko', 'ja'] as const) {
     ] as const) {
       const row = list.getByRole('listitem').filter({ hasText: title });
       await expect(row).toContainText(every);
-      await expect(row).toContainText(day);
+      await expect(row).toContainText(shownIn(day));
       await expect(row.getByRole('button', { name: wording.actions, exact: true })).toBeVisible();
     }
     await expectVisuallyHidden(list.getByRole('listitem').filter({ hasText: missed }).getByText(wording.overdue, { exact: true }));
@@ -157,7 +161,18 @@ for (const language of ['ko', 'ja'] as const) {
     await expect(dialog.getByText(wording.yearHint, { exact: true })).toBeVisible();
   });
 
-  test(`names no Manage in the empty Frequent entries list in ${language}`, async ({ page }) => {
+  test(`explains the empty Recurring entries tab in ${language}`, async ({ page }) => {
+    await startOn(page);
+    await openInLanguage(page, language);
+    await page.getByRole('button', { name: wording.button, exact: true }).click();
+    const list = page.getByRole('dialog', { name: wording.button, exact: true });
+
+    await tabOf(list, wording.recurringTab).click();
+
+    await expect(list.getByText(wording.emptyRecurring, { exact: true })).toBeVisible();
+  });
+
+  test(`offers Add in the empty Frequent entries list with no other button to press first in ${language}`, async ({ page }) => {
     await startOn(page);
     await openInLanguage(page, language);
     await page.getByRole('button', { name: wording.button, exact: true }).click();

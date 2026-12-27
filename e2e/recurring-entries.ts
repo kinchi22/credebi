@@ -1,9 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
+import { expectVisuallyHidden } from './amount-expressions';
 import { colourOf } from './colour';
 import { fixToday } from './date-presets';
 import { shownDay } from './day-input';
-import { accountChoice, dateField, entryForm, escaped, openEntryForm, submit, titleField, type Line } from './entries';
+import { dateField, entryForm, escaped, memoOf, openEntryForm, postEntries, submit, titled } from './entries';
 import {
   addDialog,
   addTemplateButton,
@@ -52,11 +53,6 @@ export const yearly = (first: string): Rule => ({ every: 'Every year', first });
 
 export const recurring = (title: string, amount = '1000'): Template =>
   twoLineTemplate(title, `memo of ${title}`, 'Food', 'Cash', amount);
-
-export const linesOfTemplate = (amount: string): readonly Line[] => [
-  { side: 'Debit', account: 'Food', amount },
-  { side: 'Credit', account: 'Cash', amount },
-];
 
 export const radioGroup = (dialog: Locator, name: string): Locator =>
   dialog.getByRole('radiogroup', { name, exact: true }).or(dialog.getByRole('group', { name, exact: true }));
@@ -116,7 +112,7 @@ export async function saveRecurring(
   await closeList(page);
 }
 
-export const shownIn = (day: string): RegExp => new RegExp(`${escaped(day)}(?!\\d|, \\d|\\u5E74)`);
+export const shownIn = (day: string): RegExp => new RegExp(`(?<!\\d|\\d[\\uB144\\u5E74]\\s?)${escaped(day)}(?!\\d|, \\d)`);
 
 export async function expectRowDay(list: Locator, title: string, day: string): Promise<void> {
   await expect(templateRow(list, title)).toContainText(shownIn(day));
@@ -140,15 +136,10 @@ export async function fillFromRecurring(page: Page, title: string): Promise<void
 export const expectFormDay = (page: Page, day: string): Promise<void> =>
   expect(dateField(entryForm(page))).toHaveValue(shownDay(day));
 
-export async function typeByHand(page: Page, day: string, title: string): Promise<void> {
-  const form = entryForm(page);
-  await dateField(form).fill(day);
-  await titleField(form).fill(title);
-  await titleField(form).press('Tab');
-  await accountChoice(form, 'Debit', 'Transportation').check();
-  await accountChoice(form, 'Credit', 'Cash').check();
-  await form.getByLabel('Amount').fill('777');
-  await submit(form);
+export async function enterTitled(page: Page, title: string, day: string, memo = memoOf('Entered')): Promise<string> {
+  await postEntries(page, [titled(title, memo, day)]);
+  await page.goto('/entries');
+  return memo;
 }
 
 export const dueCountName = (count: number): string => `${LIST_NAME}, ${String(count)} due`;
@@ -161,13 +152,6 @@ export async function expectDueCount(page: Page, count: number): Promise<void> {
 
 export const dayOfRow = (list: Locator, title: string, day: string): Locator =>
   templateRow(list, title).getByText(shownIn(day));
-
-export async function expectVisuallyHidden(word: Locator): Promise<void> {
-  await expect(word).toHaveCount(1);
-  const box = await word.boundingBox();
-  expect(box?.width ?? 0, 'the word takes no room on screen').toBeLessThanOrEqual(1);
-  expect(box?.height ?? 0, 'the word takes no room on screen').toBeLessThanOrEqual(1);
-}
 
 export type DueWord = 'Today' | 'Overdue';
 

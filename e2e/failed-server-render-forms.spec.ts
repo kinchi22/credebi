@@ -29,6 +29,8 @@ import { expectSearchRange, fromField, results, search, searchButton, toField } 
 import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH_QUERIED } from './entry-surfaces';
 import {
   addEntryButton,
+  addTemplateButton,
+  OUT_OF_DATE,
   closeList,
   deleteTemplateDialog,
   editTemplateDialog,
@@ -63,8 +65,6 @@ import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
 import { cancelButton } from './user-deletion';
-
-const NOTICE = 'This list could not be updated just now, so it may be out of date.';
 
 const EMPTY_LIST = /Keep the entries you post often here/;
 
@@ -102,7 +102,7 @@ async function expectCleared(form: Locator, mode: EntryFormMode, day: string): P
   await expect(lineGroups(form)).toHaveCount(0);
 }
 
-const notice = (page: Page): Locator => frequentList(page).getByRole('alert').filter({ hasText: NOTICE });
+const notice = (page: Page): Locator => frequentList(page).getByRole('alert').filter({ hasText: OUT_OF_DATE });
 
 const listTryAgain = (page: Page): Locator =>
   frequentList(page).getByRole('button', { name: 'Try again', exact: true });
@@ -312,9 +312,9 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
     await expectNotice(page);
     await expectMoveSaved(list);
     await expectListedInOrder(list, [opened.first.title, opened.second.title]);
-    await expect(sectionError(page).filter({ hasNotText: NOTICE })).toHaveCount(0);
+    await expect(sectionError(page).filter({ hasNotText: OUT_OF_DATE })).toHaveCount(0);
 
-    const announcements = await countAnnouncements(page, NOTICE);
+    const announcements = await countAnnouncements(page, OUT_OF_DATE);
     await listTryAgain(page).click();
 
     await expect.poll(announcements).toBeGreaterThan(0);
@@ -326,7 +326,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
 
     await expectNoNotice(page);
     await expectListedInOrder(list, change.current(opened, added));
-    await expect(list.locator(':focus')).toHaveCount(1);
+    await expect(addTemplateButton(list)).toBeFocused();
 
     await closeList(page);
     await expectTyped(opened.form, 'Two-line mode', opened.typed);
@@ -334,7 +334,7 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
   });
 }
 
-test('shows the notice at the top of the list after an Entry change, holds Try again while it runs, and keeps focus in the list', async ({ page }) => {
+test('shows the notice at the top of the list after an Entry change, holds Try again while it runs, and ends on Add', async ({ page }) => {
   test.slow();
   const opened = await openWithTemplates(page);
   const { list, faults } = await openStaleList(page, opened);
@@ -350,7 +350,7 @@ test('shows the notice at the top of the list after an Entry change, holds Try a
   await faults.release('entries.form');
 
   await expectNoNotice(page);
-  await expect(list.locator(':focus')).toHaveCount(1);
+  await expect(addTemplateButton(list)).toBeFocused();
   await closeList(page);
   await expectTyped(opened.form, 'Two-line mode', opened.typed);
 });
@@ -441,7 +441,7 @@ test('says the list may be out of date, not that it is empty, after adding the f
 
   await expectNoNotice(page);
   await expectListedInOrder(list, [added]);
-  await expect(list.locator(':focus')).toHaveCount(1);
+  await expect(addTemplateButton(list)).toBeFocused();
   await closeList(page);
   await expectTyped(form, 'Two-line mode', typed);
 });

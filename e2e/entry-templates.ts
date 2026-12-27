@@ -5,6 +5,8 @@ import {
   accountChoices,
   accountTicks,
   addLine,
+  entryMenuButton,
+  pressEntryMenuItem,
   type AddedAccount,
   type Line,
   lineAmount,
@@ -21,7 +23,7 @@ import { waitFrames } from './viewport';
 
 export const LIST_NAME = 'Frequent & recurring';
 
-export const ROW_ACTIONS = 'Entry actions';
+export const OUT_OF_DATE = 'This list could not be updated just now, so it may be out of date.';
 
 const BUTTON_NAME = /^Frequent & recurring(, \d+ due)?$/;
 
@@ -97,25 +99,10 @@ export const addTemplateButton = (list: Locator): Locator =>
 export const templateTitle = (list: Locator, title: string): Locator =>
   list.getByText(title, { exact: true });
 
-export const rowMenuButton = (list: Locator, title: string): Locator =>
-  templateRow(list, title).getByRole('button', { name: ROW_ACTIONS, exact: true });
+export const rowMenuButton = (list: Locator, title: string): Locator => entryMenuButton(templateRow(list, title));
 
-export const rowMenu = (page: Page): Locator => page.getByRole('menu');
-
-export const rowMenuItem = (page: Page, name: string): Locator =>
-  rowMenu(page).getByRole('menuitem', { name, exact: true });
-
-export async function openRowMenu(list: Locator, title: string): Promise<Locator> {
-  await rowMenuButton(list, title).click();
-  const menu = rowMenu(list.page());
-  await expect(menu).toBeVisible();
-  return menu;
-}
-
-export async function pressRowMenu(list: Locator, title: string, name: 'Edit' | 'Delete'): Promise<void> {
-  await openRowMenu(list, title);
-  await rowMenuItem(list.page(), name).click();
-}
+export const pressRowMenu = (list: Locator, title: string, name: 'Edit' | 'Delete'): Promise<void> =>
+  pressEntryMenuItem(templateRow(list, title), name);
 
 export const addDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Add frequent entry', exact: true });

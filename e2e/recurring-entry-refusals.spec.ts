@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { closeDialog, discardChanges } from './dialog';
+import { closeDiscarding } from './dialog';
 import { submit } from './entries';
 import {
   expectRefusedTemplate,
@@ -22,6 +22,8 @@ import {
   type TabName,
 } from './recurring-entries';
 
+const TITLE_TAKEN = 'Another frequent entry already has this Description. Choose a different one.';
+
 async function expectRefusedOn(page: Page, tab: TabName, title: string): Promise<Locator> {
   const dialog = await openAddOn(page, tab);
   await fillTemplate(dialog, recurring(title), 'Two-line mode');
@@ -31,11 +33,6 @@ async function expectRefusedOn(page: Page, tab: TabName, title: string): Promise
   return dialog;
 }
 
-async function closeDiscarding(dialog: Locator): Promise<void> {
-  await closeDialog(dialog);
-  await discardChanges(dialog);
-}
-
 test('refuses a Title that either kind already uses, ignoring case and surrounding spaces', async ({ page }) => {
   test.slow();
   const [often, repeating] = [uniqueTitle('Often'), uniqueTitle('Repeating')];
@@ -43,8 +40,14 @@ test('refuses a Title that either kind already uses, ignoring case and surroundi
   await saveTemplates(page, 'Two-line mode', [recurring(often)]);
   await saveRecurring(page, recurring(repeating), monthly('2026-12-15'));
 
-  await closeDiscarding(await expectRefusedOn(page, RECURRING_TAB, `  ${often.toUpperCase()} `));
-  await closeDiscarding(await expectRefusedOn(page, FREQUENT_TAB, repeating.toLowerCase()));
+  for (const [tab, title] of [
+    [RECURRING_TAB, `  ${often.toUpperCase()} `],
+    [FREQUENT_TAB, repeating.toLowerCase()],
+  ] as const) {
+    const dialog = await expectRefusedOn(page, tab, title);
+    await expect(dialog.getByRole('alert')).toContainText(TITLE_TAKEN);
+    await closeDiscarding(dialog);
+  }
 
   await expect(titlesShown(await openTab(page, FREQUENT_TAB))).toHaveCount(1);
   await expect(titlesShown(await openTab(page, RECURRING_TAB))).toHaveCount(1);

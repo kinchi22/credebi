@@ -80,12 +80,12 @@ test('explains the empty list: what it is for and how to save one', async ({ pag
   const list = await openList(page);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(list.getByText('Save as frequent entry').filter({ visible: true })).toBeVisible();
+  await expect(list.getByText('Save as frequent entry')).toBeVisible();
   await expect(addTemplateButton(list)).toBeVisible();
   await expect(list).not.toContainText('Manage');
 });
 
-test('shows each template as its Title and amount, with no Accounts, a grip and a row menu, Add at the foot and no Manage', async ({ page }) => {
+test('shows each template as its Title and amount, with no Accounts, a grip and a row menu, with Add at the foot', async ({ page }) => {
   test.slow();
   const { first, second } = await startWithTwo(page);
 

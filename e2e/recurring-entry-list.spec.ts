@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN, boxOf, grip } from './accounts';
-import { entryForm, openEntryForm, titleField, amountShown } from './entries';
+import {
+  amountShown,
+  entryForm,
+  entryMenu,
+  entryMenuItem,
+  listedEntry,
+  openEntryForm,
+  openEntryMenu,
+  titleField,
+} from './entries';
+import { expectFormTakesInput } from './loading-indicator';
 import {
   addDialog,
   addTemplateButton,
@@ -14,17 +24,15 @@ import {
   LIST_NAME,
   NO_AMOUNT,
   openList,
-  openRowMenu,
   pressRowMenu,
-  rowMenu,
   rowMenuButton,
-  rowMenuItem,
   saveTemplates,
   templateRow,
   titlesShown,
   uniqueTitle,
 } from './entry-templates';
 import {
+  enterTitled,
   expectOpenOn,
   FREQUENT_TAB,
   monthly,
@@ -41,7 +49,7 @@ import {
 import { arrowDownTo } from './language';
 import { signIn } from './session';
 import { expectTabSelected, tabOf } from './tabs';
-import { expectWithinPhone, PHONE, WIDE } from './viewport';
+import { expectNoSidewaysScroll, PHONE, WIDE } from './viewport';
 
 test('names the button and the list Frequent & recurring, with two tabs, open on Frequent entries while none is due', async ({ page }) => {
   await signIn(page);
@@ -120,7 +128,8 @@ for (const width of [390, 320]) {
     const shown = await boxOf(button, 'the button');
     expect(Math.abs(shown.y + shown.height / 2 - (heading.y + heading.height / 2)), "on the heading's row").toBeLessThan(heading.height);
     expect(shown.x).toBeGreaterThanOrEqual(heading.x + heading.width - 1);
-    await expectWithinPhone(page, button);
+    expect(shown.x + shown.width).toBeLessThanOrEqual(width);
+    await expectNoSidewaysScroll(page);
   });
 }
 
@@ -156,36 +165,50 @@ test('shows each Recurring entry with its Title, amount or dash, monthly or year
   await expect(titlesShown(list)).toHaveCount(0);
 });
 
-for (const tab of TABS) {
-  test(`opens a row's menu of Edit and Delete on ${tab} by keyboard, where Escape closes the menu and not the list`, async ({ page }) => {
+const SURFACES = [['popover', WIDE], ['sheet', PHONE]] as const;
+
+for (const [tab, [surface, viewport]] of TABS.flatMap((tab) => SURFACES.map((shown) => [tab, shown] as const))) {
+  test(`opens a row's menu of Edit and Delete on ${tab} in the ${surface}, which neither Escape nor choosing from it dismisses`, async ({ page }) => {
     test.slow();
     const title = uniqueTitle('Menu');
     await startOn(page);
     if (tab === RECURRING_TAB) await saveRecurring(page, recurring(title), monthly('2026-12-15'));
     else await saveTemplates(page, 'Two-line mode', [recurring(title)]);
+    await page.setViewportSize(viewport);
+    await page.goto('/entries');
+    await expectFormTakesInput(entryForm(page));
     const list = await openTab(page, tab);
     const button = rowMenuButton(list, title);
 
     await button.focus();
     await page.keyboard.press('Enter');
-    await expect(rowMenu(page).getByRole('menuitem')).toHaveText(['Edit', 'Delete']);
-    await arrowDownTo(page, rowMenuItem(page, 'Delete'));
+    await expect(entryMenu(page).getByRole('menuitem')).toHaveText(['Edit', 'Delete']);
+    await arrowDownTo(page, entryMenuItem(page, 'Delete'));
     await page.keyboard.press('Escape');
 
-    await expect(rowMenu(page)).toBeHidden();
+    await expect(entryMenu(page)).toBeHidden();
     await expect(list).toBeVisible();
     await expect(button).toBeFocused();
 
     await page.keyboard.press('Enter');
-    await arrowDownTo(page, rowMenuItem(page, 'Edit'));
+    await arrowDownTo(page, entryMenuItem(page, 'Edit'));
     await page.keyboard.press('Enter');
     await expect(editTemplateDialog(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(editTemplateDialog(page)).toBeHidden();
     await expect(button).toBeFocused();
-  });
+    await expect(list).toBeVisible();
 
-  test(`opens Delete from a row's menu on ${tab}, keeps the row on Cancel, and leaves focus in the list once it is deleted`, async ({ page }) => {
+    await pressRowMenu(list, title, 'Delete');
+    await deleteTemplateDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(deleteTemplateDialog(page)).toBeHidden();
+    await expect(list).toBeVisible();
+  });
+}
+
+for (const tab of TABS) {
+
+  test(`opens Delete from a row's menu on ${tab}, keeps the row on Cancel, and once it is deleted keeps focus in the list and the Entry of its Title`, async ({ page }) => {
     test.slow();
     const [gone, kept] = [uniqueTitle('Gone'), uniqueTitle('Kept')];
     await startOn(page);
@@ -193,6 +216,7 @@ for (const tab of TABS) {
       if (tab === RECURRING_TAB) await saveRecurring(page, recurring(title), monthly('2026-12-15'));
       else await saveTemplates(page, 'Two-line mode', [recurring(title)]);
     }
+    const memo = await enterTitled(page, gone, '2026-12-01');
     const list = await openTab(page, tab);
     const confirm = deleteTemplateDialog(page);
 
@@ -208,6 +232,8 @@ for (const tab of TABS) {
     await expect(list.getByText(gone, { exact: true })).toHaveCount(0);
     await expect(list.getByText(kept, { exact: true })).toBeVisible();
     await expect(list.locator(':focus')).toHaveCount(1);
+    await page.goto('/entries');
+    await expect(listedEntry(page, memo)).toBeVisible();
   });
 }
 
@@ -220,9 +246,9 @@ test('keeps the menu of the last row of a long list wholly usable', async ({ pag
   const list = await openList(page);
   const last = titles.at(-1) ?? '';
 
-  await openRowMenu(list, last);
+  await openEntryMenu(templateRow(list, last));
 
-  for (const item of ['Edit', 'Delete']) await rowMenuItem(page, item).click({ trial: true });
+  for (const item of ['Edit', 'Delete']) await entryMenuItem(page, item).click({ trial: true });
   await expect(list).toBeVisible();
 });
 
@@ -234,7 +260,7 @@ test('fills nothing when the menu of a Recurring row is pressed', async ({ page 
   const form = entryForm(page);
   const list = await openTab(page, RECURRING_TAB);
 
-  await openRowMenu(list, title);
+  await openEntryMenu(templateRow(list, title));
   await page.keyboard.press('Escape');
 
   await expect(list).toBeVisible();
@@ -242,7 +268,7 @@ test('fills nothing when the menu of a Recurring row is pressed', async ({ page 
   await expect(titleField(form)).toHaveValue('');
 });
 
-test('shows Add on both tabs, the grip on Frequent entries alone, and no Manage', async ({ page }) => {
+test('shows Add on both tabs, the grip on Frequent entries alone, with nothing to switch on first', async ({ page }) => {
   test.slow();
   const [often, monthlyTitle] = [uniqueTitle('Often'), uniqueTitle('Monthly one')];
   await startOn(page);

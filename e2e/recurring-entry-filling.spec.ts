@@ -29,6 +29,7 @@ import { fixToday } from './date-presets';
 import { NEEDS_MULTI_LINE_MODE } from './help-tip';
 import {
   chooseRecurring,
+  enterTitled,
   expectFormDay,
   fillFromRecurring,
   monthly,
@@ -47,6 +48,7 @@ test('fills every field and the missed month\'s day, posts nothing until Add ent
   const title = uniqueTitle('Rent');
   const form = await startOn(page);
   await saveRecurring(page, recurring(title, '8000'), monthly('2026-11-05'));
+  const other = await enterTitled(page, uniqueTitle('Other'), '2026-12-01');
 
   await fillFromRecurring(page, title);
 
@@ -55,7 +57,8 @@ test('fills every field and the missed month\'s day, posts nothing until Add ent
   await expectTwoLineFilled(form, { debit: 'Food', credit: 'Cash', amount: '8000' });
   await expectFormDay(page, '2026-11-05');
   await expect(addEntryButton(form)).toBeFocused();
-  await expect(page.getByTestId('entry')).toHaveCount(0);
+  await expect(listedEntry(page, other)).toBeVisible();
+  await expect(page.getByTestId('entry')).toHaveCount(1);
 
   await page.keyboard.press('Enter');
 
@@ -161,6 +164,7 @@ test('marks an Account that is not active on the day filled, and posts nothing',
     { side: 'Credit', account: 'Cash', amount: '600' },
   ];
   await saveRecurring(page, { title, memo: '', lines }, monthly('2026-11-05'));
+  const other = await enterTitled(page, uniqueTitle('Other'), '2026-12-01');
 
   await fillFromRecurring(page, title);
 
@@ -168,7 +172,8 @@ test('marks an Account that is not active on the day filled, and posts nothing',
   await expect(notActiveMark(lineGroup(form, 'Debit', wallet))).toBeVisible();
   await submit(form);
   await expect(form.getByRole('alert')).toBeVisible();
-  await expect(page.getByTestId('entry')).toHaveCount(0);
+  await expect(listedEntry(page, other)).toBeVisible();
+  await expect(page.getByTestId('entry')).toHaveCount(1);
 });
 
 test('fills the rest of one whose Account was removed, with its day', async ({ page }) => {

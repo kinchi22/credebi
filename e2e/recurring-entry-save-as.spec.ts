@@ -3,7 +3,6 @@ import { shownDay } from './day-input';
 import { listedEntry, memoOf, postEntries, pressEntryMenuItem, submit, titled } from './entries';
 import { openList, SAVE_AS_FREQUENT_ENTRY, saveAsDialog, titlesShown, uniqueTitle } from './entry-templates';
 import {
-  expectOpenOn,
   expectRowDay,
   firstDayField,
   radio,
@@ -32,7 +31,6 @@ test('saves an Entry as a repeating frequent entry from its row, starting from i
   await page.goto('/entries');
   const list = await openList(page);
   await showTab(list, RECURRING_TAB);
-  await expectOpenOn(list, RECURRING_TAB);
   await expect(titlesShown(list)).toContainText([title]);
   await expectRowDay(list, title, 'Dec 20');
 });

@@ -9,9 +9,9 @@ import {
   memoOf,
   openEditEntry,
   openEntryForm,
-  postEntries,
   saveEdit,
   submit,
+  submitTwoLineEntry,
   titled,
   titleField,
 } from './entries';
@@ -28,7 +28,7 @@ import {
   saveRecurring,
   startOn,
   TODAY,
-  typeByHand,
+  enterTitled,
   yearly,
   type Rule,
 } from './recurring-entries';
@@ -42,12 +42,6 @@ async function startWithNovemberMissed(page: Page): Promise<string> {
   await expectFormTakesInput(entryForm(page));
   await expectListedRowDay(page, title, 'Nov 5');
   return title;
-}
-
-async function enter(page: Page, title: string, day: string, memo = memoOf('Entered')): Promise<string> {
-  await postEntries(page, [titled(title, memo, day)]);
-  await page.goto('/entries');
-  return memo;
 }
 
 test('moves to December, without a reload, once the missed November is added from the list', async ({ page }) => {
@@ -66,7 +60,11 @@ test('counts an Entry typed by hand, in another case and with another amount and
   test.slow();
   const title = await startWithNovemberMissed(page);
 
-  await typeByHand(page, '2026-11-20', `  ${title.toUpperCase()} `);
+  await submitTwoLineEntry(entryForm(page), {
+    ...titled(`  ${title.toUpperCase()} `, memoOf('By hand'), '2026-11-20'),
+    debitAccount: 'Transportation',
+    amount: '777',
+  });
 
   await expectListedRowDay(page, title, 'Dec 5');
 });
@@ -95,7 +93,7 @@ test('counts no Entry with another Title', async ({ page }) => {
   test.slow();
   const title = await startWithNovemberMissed(page);
 
-  await enter(page, `${title} more`, '2026-11-05');
+  await enterTitled(page, `${title} more`, '2026-11-05');
 
   await expectListedRowDay(page, title, 'Nov 5');
 });
@@ -109,7 +107,7 @@ for (const [name, day, next] of [
     test.slow();
     const title = await startWithNovemberMissed(page);
 
-    await enter(page, title, day);
+    await enterTitled(page, title, day);
 
     await expectListedRowDay(page, title, next);
   });
@@ -125,7 +123,7 @@ for (const [rule, day, next] of [
     await startOn(page);
     await saveRecurring(page, recurring(title), rule);
 
-    await enter(page, title, day);
+    await enterTitled(page, title, day);
 
     await expectListedRowDay(page, title, next);
   });
@@ -134,7 +132,7 @@ for (const [rule, day, next] of [
 test('comes back to the missing month after the Entry is deleted', async ({ page }) => {
   test.slow();
   const title = await startWithNovemberMissed(page);
-  const memo = await enter(page, title, '2026-11-05');
+  const memo = await enterTitled(page, title, '2026-11-05');
   await expectListedRowDay(page, title, 'Dec 5');
 
   await deleteListed(listedEntry(page, memo));
@@ -146,7 +144,7 @@ test('comes back to the missing month after the Entry is deleted', async ({ page
 test('comes back to the missing month after the Entry\'s Title is edited', async ({ page }) => {
   test.slow();
   const title = await startWithNovemberMissed(page);
-  const memo = await enter(page, title, '2026-11-05');
+  const memo = await enterTitled(page, title, '2026-11-05');
   await expectListedRowDay(page, title, 'Dec 5');
 
   const dialog = await openEditEntry(listedEntry(page, memo));
@@ -159,7 +157,7 @@ test('comes back to the missing month after the Entry\'s Title is edited', async
 test('comes back to the missing month after the Entry is moved to another month', async ({ page }) => {
   test.slow();
   const title = await startWithNovemberMissed(page);
-  const memo = await enter(page, title, '2026-11-05');
+  const memo = await enterTitled(page, title, '2026-11-05');
   await expectListedRowDay(page, title, 'Dec 5');
 
   await changeEntryDay(page, memo, '2026-10-05');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { deleteListed, listedEntry, memoOf, postEntries, titled } from './entries';
-import { openList, saveTemplates, uniqueTitle } from './entry-templates';
+import { addTemplateButton, openList, OUT_OF_DATE, saveTemplates, uniqueTitle } from './entry-templates';
 import {
   expectRowDay,
   FREQUENT_TAB,
@@ -13,8 +13,6 @@ import {
   TABS,
 } from './recurring-entries';
 import { injectFaults } from './section-faults';
-
-const NOTICE = 'This list could not be updated just now, so it may be out of date.';
 
 for (const retriedOn of TABS) {
   test(`says on either tab that the list may be out of date, and reads it again with Try again on ${retriedOn}`, async ({ page }) => {
@@ -33,15 +31,15 @@ for (const retriedOn of TABS) {
 
     for (const tab of [FREQUENT_TAB, RECURRING_TAB] as const) {
       await showTab(list, tab);
-      await expect(list.getByRole('alert').filter({ hasText: NOTICE })).toBeVisible();
+      await expect(list.getByRole('alert').filter({ hasText: OUT_OF_DATE })).toBeVisible();
       await expect(list.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
     }
     await showTab(list, retriedOn);
     await faults.set({});
     await list.getByRole('button', { name: 'Try again', exact: true }).click();
 
-    await expect(list.getByRole('alert').filter({ hasText: NOTICE })).toHaveCount(0);
-    await expect(list.locator(':focus')).toHaveCount(1);
+    await expect(list.getByRole('alert').filter({ hasText: OUT_OF_DATE })).toHaveCount(0);
+    await expect(addTemplateButton(list)).toBeFocused();
     await showTab(list, RECURRING_TAB);
     await expectRowDay(list, rent, 'Nov 5');
   });

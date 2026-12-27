@@ -6,8 +6,10 @@ import {
   amountShown,
   DAY,
   entryForm,
+  entryMenuItem,
   listedEntry,
   openEntryForm,
+  openEntryMenu,
   postEntries,
   pressEntryMenuItem,
   submit,
@@ -20,7 +22,7 @@ import {
   fillTemplate,
   reopenList,
   pressRowMenu,
-  rowMenuButton,
+  templateRow,
   SAVE_AS_FREQUENT_ENTRY,
   saveAsDialog,
   saveTemplates,
@@ -91,5 +93,6 @@ test('removes an Account that only a template names, with the template left in t
   await page.goto('/entries');
   const list = await reopenList(page);
   await expect(list.getByText(title, { exact: true })).toBeVisible();
-  await expect(rowMenuButton(list, title)).toBeVisible();
+  await openEntryMenu(templateRow(list, title));
+  await expect(entryMenuItem(page, 'Delete')).toBeVisible();
 });
