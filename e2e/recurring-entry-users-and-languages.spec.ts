@@ -71,7 +71,7 @@ const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     weekendGroup: '\uC8FC\uB9D0\uC774\uBA74',
     weekends: ['\uADF8\uB300\uB85C', '\uC804 \uD3C9\uC77C', '\uB2E4\uC74C \uD3C9\uC77C'],
     monthEndGroup: '\uC6D4\uB9D0',
-    monthEnds: ['\uAC19\uC740 \uB0A0\uC9DC', '\uB9E4\uC6D4 \uB9D0\uC77C'],
+    monthEnds: ['\uAC19\uC740 \uB0A0\uC9DC', '\uADF8\uB2EC \uB9D0\uC77C'],
     monthHint: '\uB0B4\uC6A9\uC774 \uAC19\uC740 \uAC70\uB798\uAC00 \uC788\uC73C\uBA74 \uADF8 \uB2EC \uAC70\uB798\uB85C \uBD05\uB2C8\uB2E4.',
     yearHint: '\uB0B4\uC6A9\uC774 \uAC19\uC740 \uAC70\uB798\uAC00 \uC788\uC73C\uBA74 \uADF8 \uD574 \uAC70\uB798\uB85C \uBD05\uB2C8\uB2E4.',
     actions: '\uAC70\uB798 \uC791\uC5C5',
