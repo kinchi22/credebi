@@ -225,6 +225,7 @@ describe('createEditEntryTemplate', () => {
         { account: CASH, side: 'credit', amount: null },
       ],
       repeat: null,
+      latestEntryDay: null,
     });
   });
 

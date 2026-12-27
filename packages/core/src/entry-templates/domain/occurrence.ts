@@ -1,9 +1,20 @@
-import { type RepeatEvery, type RepeatRule, type Weekend } from '@repo/contracts';
+import {
+  domainError,
+  err,
+  LAST_CALENDAR_DAY,
+  ok,
+  type DomainError,
+  type RepeatEvery,
+  type RepeatRule,
+  type Result,
+  type Weekend,
+} from '@repo/contracts';
 import {
   calendarMonth,
   dateOf,
   daysAfter,
   lastDateOfMonth,
+  monthIndexOf,
   monthOf,
   monthsAfter,
   weekdayOf,
@@ -50,5 +61,14 @@ function offWeekend(day: string, weekend: Weekend): string {
   return monthOf(moved) === monthOf(day) ? moved : daysAfter(day, offsets[OTHER_WAY[weekend]]);
 }
 
-export const occurrenceDay = (rule: RepeatRule, turn: number): string =>
-  offWeekend(scheduledDay(rule, turn), rule.weekend);
+const periodOf = (every: RepeatEvery, day: string): number =>
+  every === 'month' ? monthIndexOf(day) : yearOf(day);
+
+export function shownOccurrence(rule: RepeatRule, latestDay: string | null): Result<string, DomainError> {
+  const first = periodOf(rule.every, rule.firstDay);
+  const turn = latestDay === null ? 0 : Math.max(0, periodOf(rule.every, latestDay) - first + 1);
+  if (first + turn > periodOf(rule.every, LAST_CALENDAR_DAY)) {
+    return err(domainError('INVALID_INPUT', 'No Occurrence is left before the calendar ends.'));
+  }
+  return ok(offWeekend(scheduledDay(rule, turn), rule.weekend));
+}

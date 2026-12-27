@@ -1,4 +1,4 @@
-import { and, asc, count, eq, max, sql } from 'drizzle-orm';
+import { and, asc, count, eq, max, ne, sql } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -18,10 +18,12 @@ import {
 } from '@repo/contracts';
 import { createDatabase, schema } from '@repo/db';
 import { unheldAccount, type PostgresExecutor } from '../../entries/adapters/postgres-entry-repository';
+import { shownEntry } from '../../entries/adapters/shown-entry';
+import { latestDayByTitle } from '../../entries/domain/title-match';
 import { databaseFailure, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from '../../auth/adapters/database-failure';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
-import { type EntryTemplate, type EntryTemplateLine } from '../domain/entry-template';
+import { type EntryTemplate, type EntryTemplateLine, type ListedEntryTemplate } from '../domain/entry-template';
 import { type EntryTemplateRepository } from '../ports/entry-template-repository';
 
 export type PostgresEntryTemplateRepository = EntryTemplateRepository & {
@@ -85,6 +87,13 @@ const holdsEveryAccount = async (
     template.lines.flatMap((line) => (line.account === null ? [] : [line.account])),
   )) === undefined;
 
+const latestDaysOfTitles = (database: PostgresExecutor, userId: UserId) =>
+  database
+    .select({ title: schema.entries.title, day: max(schema.entries.entryDate) })
+    .from(schema.entries)
+    .where(and(eq(schema.entries.userId, userId), ne(schema.entries.title, ''), shownEntry()))
+    .groupBy(schema.entries.title);
+
 const gone = (): DomainError => domainError('NOT_FOUND', 'The frequent entry is no longer here.');
 
 export function createPostgresEntryTemplateRepository(
@@ -100,8 +109,9 @@ export function postgresEntryTemplatesOn(
   logger: Logger,
 ): EntryTemplateRepository {
   return {
-    list: async (userId: UserId): Promise<Result<readonly EntryTemplate[], DomainError>> => {
+    list: async (userId: UserId): Promise<Result<readonly ListedEntryTemplate[], DomainError>> => {
       let rows;
+      let titled: Awaited<ReturnType<typeof latestDaysOfTitles>> = [];
       try {
         rows = await database
           .select({
@@ -127,6 +137,9 @@ export function postgresEntryTemplatesOn(
             asc(schema.entryTemplates.id),
             asc(schema.entryTemplateLines.lineNumber),
           );
+        if (rows.some((row) => row.repeatEvery !== null)) {
+          titled = await latestDaysOfTitles(database, userId);
+        }
       } catch (error) {
         return databaseFailure(
           logger,
@@ -136,7 +149,10 @@ export function postgresEntryTemplatesOn(
         );
       }
 
-      const templates: EntryTemplate[] = [];
+      const latestDayOf = latestDayByTitle(
+        titled.flatMap(({ title, day }) => (day === null ? [] : [{ title, day }])),
+      );
+      const templates: ListedEntryTemplate[] = [];
       for (const row of rows) {
         const side = sideSchema.safeParse(row.side);
         if (!side.success) {
@@ -178,6 +194,7 @@ export function postgresEntryTemplatesOn(
             memo: row.memo,
             lines: [line],
             repeat: repeat.data,
+            latestEntryDay: repeat.data === null ? null : latestDayOf(row.title),
           });
         }
       }

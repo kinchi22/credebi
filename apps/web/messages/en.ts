@@ -740,6 +740,7 @@ export const en = {
   },
   entryTemplates: {
     open: 'Frequent & recurring',
+    openDue: 'Frequent & recurring, {count} due',
     title: 'Frequent & recurring',
     close: 'Close',
     empty: 'Manage the entries you post often.',
@@ -751,6 +752,10 @@ export const en = {
     every: {
       month: 'Monthly',
       year: 'Yearly',
+    },
+    due: {
+      today: 'Today',
+      overdue: 'Overdue',
     },
     repeat: {
       label: 'Repeat',

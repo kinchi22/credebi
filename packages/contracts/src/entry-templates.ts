@@ -120,7 +120,17 @@ export const entryTemplateSchema = z.object({
 
 export type EntryTemplateOutput = z.infer<typeof entryTemplateSchema>;
 
-export const entryTemplatesSchema = z.array(entryTemplateSchema);
+export const listedEntryTemplateSchema = entryTemplateSchema.extend({
+  latestEntryDay: calendarDaySchema.nullable(),
+});
+
+export type ListedEntryTemplateOutput = z.infer<typeof listedEntryTemplateSchema>;
+
+export const entryTemplatesSchema = z.array(listedEntryTemplateSchema);
+
+export const toListedEntryTemplate = (
+  template: Parameters<typeof toEntryTemplate>[0] & { readonly latestEntryDay: string | null },
+): ListedEntryTemplateOutput => ({ ...toEntryTemplate(template), latestEntryDay: template.latestEntryDay });
 
 export function toEntryTemplate(template: {
   readonly id: EntryTemplateId;

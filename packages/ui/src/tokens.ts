@@ -172,6 +172,7 @@ export const textPairs: readonly ColorPair[] = [
   { foreground: 'slate', background: 'mist-pale' },
   { foreground: 'cobalt', background: 'mist-pale' },
   { foreground: 'gold', background: 'mist-pale' },
+  { foreground: 'ochre', background: 'mist-pale' },
   { foreground: 'ink', background: 'mint-pale' },
   { foreground: 'ink', background: 'mint-wash' },
   { foreground: 'slate', background: 'mint-wash' },
