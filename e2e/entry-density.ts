@@ -336,6 +336,7 @@ const isFocused = async (locator: Locator): Promise<boolean> =>
 
 export async function tabToChevronPassingOver(page: Page, entry: Locator, target: Locator): Promise<void> {
   await expect(target).toBeVisible();
+  await expect(entry.getByRole('link').first()).toBeVisible();
   const stops = [
     entryMenuButton(entry),
     target,

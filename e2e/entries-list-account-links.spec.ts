@@ -418,6 +418,7 @@ for (const surface of SURFACES) {
       for (const expanded of [false, true]) {
         if (expanded) await chevron(entry, posted.several).click();
         await expectExpanded(entry, posted.several, expanded);
+        await expect(entry.getByRole('link')).toHaveCount(shownLines(posted.several).length);
         await entryMenuButton(entry).focus();
         await expect(entryMenuButton(entry)).toBeFocused();
 
