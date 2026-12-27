@@ -147,6 +147,27 @@ describe('parseEntryTemplateForm on the repeat', () => {
     expect(repeatOf({ ...rule, repeatMonthEnd: 'false' })).toMatchObject({ monthEnd: false });
   });
 
+  it.each([
+    ['month', 'stay'],
+    ['month', 'after'],
+    ['year', 'before'],
+  ])('takes a repeat every %s with the weekend choice %s', (every, weekend) => {
+    expect(repeatOf({ ...rule, repeatEvery: every, repeatWeekend: weekend })).toMatchObject({ every, weekend });
+  });
+
+  it('reads no rule from a form that answers a field it lacks with null', () => {
+    const fields = submitted(TWO_LINE);
+    const result = parseEntryTemplateForm({ ...fields, get: (name) => fields.get(name) ?? null });
+
+    expect(isOk(result) && result.value.repeat).toBeNull();
+  });
+
+  it('says that the repeat is what was refused', () => {
+    expect(parseEntryTemplateForm(submitted({ ...TWO_LINE, ...rule, repeatEvery: 'week' }))).toEqual(
+      err(domainError('INVALID_INPUT', 'The repeat of the frequent entry is incomplete or malformed.')),
+    );
+  });
+
   it('reads no rule when it does not repeat, whatever else is sent', () => {
     expect(repeatOf({ ...rule, repeatEvery: 'none' })).toBeNull();
     expect(repeatOf({})).toBeNull();

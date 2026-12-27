@@ -4,7 +4,6 @@ import { calendarDay, dateOf, daysAfter, lastDateOfMonth, monthOf, yearOf } from
 const MONTHS_IN_A_TURN: Readonly<Record<RepeatEvery, number>> = { month: 1, year: 12 };
 
 const SHORT_OF_A_LONG_MONTH = 31;
-const FEBRUARY = 2;
 const DATE_OF_COMMON_FEBRUARY = 28;
 const SATURDAY = 6;
 const SUNDAY = 0;
@@ -25,7 +24,7 @@ export function monthEndDiffers(every: RepeatEvery, firstDay: string): boolean {
   }
   return every === 'month'
     ? last < SHORT_OF_A_LONG_MONTH
-    : monthOf(firstDay) === FEBRUARY && last === DATE_OF_COMMON_FEBRUARY;
+    : last === DATE_OF_COMMON_FEBRUARY;
 }
 
 export function scheduledDay({ every, firstDay, monthEnd }: RepeatRule, turn: number): string {
