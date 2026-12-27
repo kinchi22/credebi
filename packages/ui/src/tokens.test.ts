@@ -99,6 +99,7 @@ describe('the declared pairs', () => {
       expect(foregroundsOn(fill)).toEqual(['white']);
     }
     expect(foregroundsOn('mint-fog')).toEqual(['ink']);
+    expect(foregroundsOn('fog')).toEqual(['slate']);
     expect(foregroundsOn('mist-pale')).toEqual(['ink', 'slate', 'cobalt', 'gold', 'ochre']);
     expect(foregroundsOn('mint-wash')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
     expect(foregroundsOn('mint-wash-hover')).toEqual(['ink', 'slate', 'cobalt', 'gold']);
@@ -157,6 +158,7 @@ describe('the semantic tokens', () => {
       'accent-text': 'mint-deep',
       'accent-text-hover': 'mint-deeper',
       border: 'fog',
+      badge: 'fog',
       'type-asset': 'brown',
       'type-asset-tint': 'brown-pale',
       'type-liability': 'violet',
