@@ -286,7 +286,7 @@ a palette colour.
 | `ink-raised`  | `#133F3C` | a raised dark surface, the active Sidebar item |
 | `ink-mid`     | `#103735` | a Sidebar item under the pointer           |
 | `mist`        | `#F2F8F5` | the page ground                            |
-| `mist-pale`   | `#F6FAF8` | an Entry, and a row of the Accounts section, under the pointer |
+| `mist-pale`   | `#F6FAF8` | an Entry, a row of the Accounts section, and a row of the frequent entries list, under the pointer |
 | `frost`       | `#EAF7F2` | text on ink                                |
 | `white`       | `#FFFFFF` | panels                                     |
 | `slate`       | `#4A6461` | muted text                                 |
@@ -434,7 +434,7 @@ unit test checks every one:
   `text-muted` and `accent-text-hover` on a Band (at least 11.93:1, 5.06:1 and
   5.65:1, each on `magenta-pale`); `ink` on `mint-fog`, which is
   `text` on a `band-suggested` (12.69:1); `slate` on `fog`, which is
-  `text-muted` on a `badge`; `ink`, `slate`, `cobalt` and `gold`
+  `text-muted` on a `badge` (5.28:1); `ink`, `slate`, `cobalt` and `gold`
   on `mist-pale`, which is `text`, `text-muted`, `debit` and `credit` on
   `surface-hover` (14.32:1, 6.07:1, 5.57:1 and 5.30:1); `ochre` on
   `mist-pale`, a due Recurring entry's day on a row under the pointer (4.93:1);
@@ -454,7 +454,8 @@ unit test checks every one:
   `mint`, the `focus-on-dark` ring, on `ink`, on `ink-raised` and on `ink-mid`
   (7.66:1 on `ink`), which is also the active Sidebar link's `accent` icon on
   `ground-dark-raised` (5.91:1); `pewter`, the Google sign-in button's edge, on `white` (4.53:1); `rust`, the danger outline button's edge, on `white` (5.71:1);
-  `mint-deep` on `mist-pale`, the `focus` ring on an Entry, or a row of the Accounts section, under the pointer
+  `mint-deep` on `mist-pale`, the `focus` ring on an Entry, a row of the Accounts section, or a row of the
+  frequent entries list, its grip and menu included, under the pointer
   (5.04:1), and on `mint-pale`, a chosen chip's `accent-text` edge on its fill
   (4.55:1), and on `mint-wash` and `mint-wash-hover`, the `focus` ring on a
   selected Entry and on one under the pointer (4.85:1 and 4.76:1).

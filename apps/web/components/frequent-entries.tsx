@@ -130,7 +130,7 @@ type TemplateRowContentProps = {
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onChoose: (template: EntryTemplateOutput) => void;
-  readonly repeats?: string;
+  readonly repeatLabel?: string;
   readonly children?: ReactNode;
 };
 
@@ -141,7 +141,7 @@ function TemplateRowContent({
   onEdit,
   onDelete,
   onChoose,
-  repeats,
+  repeatLabel,
   children,
 }: TemplateRowContentProps): ReactNode {
   const t = useTranslations('entryTemplates');
@@ -157,14 +157,14 @@ function TemplateRowContent({
       >
         <span className="min-w-0 grow basis-12 wrap-anywhere">
           <span id={titleId}>{template.title}</span>
-          {repeats === undefined ? null : (
+          {repeatLabel === undefined ? null : (
             <>
               {' '}
-              <span className={BADGE}>{repeats}</span>
+              <span className={BADGE}>{repeatLabel}</span>
             </>
           )}
         </span>
-        {repeats === undefined ? null : ' '}
+        {repeatLabel === undefined ? null : ' '}
         <TemplateAmount template={template} />
         {children}
       </button>
@@ -251,7 +251,8 @@ function TemplateList({
   useEffect(() => {
     if (saved.current === saves) return;
     saved.current = saves;
-    if (document.activeElement === document.body) {
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.closest('[inert]')) {
       addButton.current?.focus();
     }
   }, [saves]);
@@ -306,7 +307,7 @@ function TemplateList({
                   template={template}
                   titleId={titleIdOf(template)}
                   {...rowProps}
-                  repeats={t(`every.${every}`)}
+                  repeatLabel={t(`every.${every}`)}
                   onChoose={(chosen) => {
                     onChoose(chosen, day);
                   }}

@@ -553,9 +553,9 @@ export function SheetPanels<Tab extends string>({
     strayClicks.current = finishing ? swallowStrayClicks(controlAt(event.target)) : undefined;
     draggedAt.current = undefined;
     const start = { x: event.clientX, y: event.clientY };
-    const startsOnOwnDrag = event.target instanceof Element && event.target.closest(KEEPS_ITS_DRAG) !== null;
+    const startsOnKeptDrag = event.target instanceof Element && event.target.closest(KEEPS_ITS_DRAG) !== null;
     const draggable =
-      !startsOnOwnDrag &&
+      !startsOnKeptDrag &&
       stripShown() &&
       dragMayStart({ start, screenWidth: window.innerWidth, pointerType: event.pointerType });
     if (!draggable) {
