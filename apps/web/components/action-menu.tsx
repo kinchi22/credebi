@@ -33,7 +33,7 @@ export type ActionMenuProps<Id extends string> = {
 
 const PANEL = 'z-10 flex min-w-40 flex-col rounded-control border border-border bg-surface py-1';
 const ANCHORED_PANEL = 'fixed mt-1.5 max-w-[calc(100vw-1rem)]';
-const TOP_LAYER_PANEL = 'inset-auto m-0 mt-1.5';
+const TOP_LAYER_PANEL = 'inset-auto mx-0 mb-0 overflow-visible';
 const OPENED_BY_SCRIPT_ALONE = 'manual';
 const ANCHOR_FALLBACKS = 'flip-block, flip-inline, flip-block flip-inline';
 const ITEM = `flex h-control items-center gap-2 px-3 text-left ${typeClasses['body-sm']} text-text hover:bg-surface-hover focus-visible:bg-surface-hover`;
@@ -123,6 +123,9 @@ export function ActionMenu<Id extends string>({
       role="menu"
       aria-label={menuLabel}
       onKeyDown={moveFocus}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       onClick={(event) => {
         event.stopPropagation();
       }}

@@ -9,7 +9,6 @@ import {
   type EntryTemplateOutput,
   type MoveEntryTemplateInput,
 } from '@repo/contracts';
-import { EllipsisIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   useCallback,
@@ -20,8 +19,8 @@ import {
   useTransition,
   type ReactNode,
 } from 'react';
-import { ActionMenu } from './action-menu';
-import { BUTTON, ROW_ICON_BUTTON } from './control-classes';
+import { BUTTON } from './control-classes';
+import { RowActionMenu } from './row-action-menu';
 import { templateAmountText } from './entry-template-amount';
 import { takesFocusAfterRetry } from './focus-after-retry';
 import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
@@ -43,9 +42,8 @@ import { DANGER_TEXT } from './text-classes';
 import { type OpenableDialog } from './use-modal-dialog';
 
 const POPOVER_WIDTH = 'w-80';
-const MENU_WRAPPER = 'contents';
 const TEMPLATE_ROW =
-  'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+  'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere enabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
@@ -115,7 +113,6 @@ function TemplateList({
   onPickUp,
 }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
-  const rowActions = useTranslations('entryList')('actions');
   const {
     shown: listed,
     held,
@@ -185,6 +182,7 @@ function TemplateList({
                     {grip}
                     <button
                       type="button"
+                      disabled={held}
                       onClick={() => {
                         onChoose(template);
                       }}
@@ -196,26 +194,19 @@ function TemplateList({
                       <TemplateAmount template={template} />
                     </button>
                     <span className="flex shrink-0 items-center pr-2">
-                      <ActionMenu
+                      <RowActionMenu
                         items={[
                           { id: 'edit', label: t('edit') },
                           { id: 'delete', label: t('delete') },
                         ]}
-                        start={0}
                         onChoose={(id, trigger) => {
                           if (trigger === null) return;
                           ({ edit: onEdit, delete: onDelete })[id](template, trigger);
                         }}
-                        menuLabel={rowActions}
-                        triggerLabel={rowActions}
-                        triggerClassName={ROW_ICON_BUTTON}
-                        wrapperClassName={MENU_WRAPPER}
-                        placement={{ edge: 'right', inTopLayer: true }}
+                        inTopLayer
                         disabled={held}
                         describedBy={titleIdOf(template)}
-                      >
-                        <EllipsisIcon />
-                      </ActionMenu>
+                      />
                     </span>
                   </>
                 )}

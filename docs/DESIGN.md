@@ -620,7 +620,7 @@ tokens module, rejects any other.
 
 Two layers stack over the page: a popover, such as a Help tip's panel or a
 menu, or the Budget plan's summary while it is stuck, at `z-10`, and the Top bar at `z-20`, so a popover passes under the bar.
-A modal dialog sits in the browser's top layer, above both. On a touch device
+A modal dialog, and the row menu of the list of Frequent entries, sit in the browser's top layer, above both. On a touch device
 the page behind an open modal dialog stays still, so a swipe over the scrim
 moves nothing; with a mouse it keeps scrolling, since hiding a scrollbar that
 takes space would shift the page and the dialog sideways. Scrolling inside a
@@ -773,10 +773,11 @@ signed out. There is no Sidebar, signed in or not.
 
 ### Action menu
 
-The one menu, the Action menu, that the Language switch and the Entry row actions share: a bare
+The one menu, the Action menu, that the Language switch, the Entry row actions and the rows of
+the list of Frequent entries share: a bare
 button that opens a panel of items, a `surface` fill, a `border` edge and the
 `control` radius, at least 160px wide, with no shadow, at the popovers' `z-10`
-layer. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
+layer, except in the list of Frequent entries, where it is in the top layer, above the sheet. Each item is a row 36px tall in `body-sm`, tinted `surface-hover` under
 the pointer or focus, and a chosen item is semibold behind a 16px check in
 `accent-text`, the other radio items keeping the check's space empty so the
 names line up, and items that cannot be chosen showing none. Assistive technology
@@ -1154,7 +1155,7 @@ entries` and a close icon, with the page above it in view. Escape, a click or ta
 outside, or the close icon closes it, and focus returns to the button. Tab and
 Shift+Tab stay inside it. Focus starts on `Add`.
 
-Each row is a grip, a button holding the Title and amount, and the row's `⋯` menu. The Title is in
+Each row is a grip (below), a button holding the Title and amount, and the row's `⋯` menu. The Title is in
 `body-dense`, `text`, and at the end of the same line its amount in `figure`, formatted as the
 app's other amounts are, with no Account or warning, in the User's order, a long Title wrapping
 beside an amount that never leaves the row. The amount stays on the Title's first line, beside a
@@ -1246,7 +1247,7 @@ template that is gone included, and the template stays listed. A deleted templat
 the list, and focus goes to `Add` when the row it
 came from has gone. Editing or deleting a template changes no Entry.
 
-Each row starts with a grip, always shown, named `Move <Title>` in the Language shown. A grip moves a template as it moves an Account in the
+A row's grip is always shown, named `Move <Title>` in the Language shown. A grip moves a template as it moves an Account in the
 Accounts section drag (see `Accounts section drag`): a copy of the row, its grip and
 Title on a `surface` fill with an `accent` edge, follows the pointer; the row itself
 stays in place at half opacity and nothing else shifts; a 2px `accent` line marks where
@@ -1255,7 +1256,8 @@ row, and a drop does not animate. A template dropped on a row above it goes befo
 row, on a row below it goes after that row, and on itself or on no row it stays. A list
 longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
 the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
-every grip and row menu unavailable. A refused or failed move puts the row back
+every grip, row menu and row button unavailable, so a row cannot fill the form and close
+the list before a refusal is seen. A refused or failed move puts the row back
 and says so in an alert above the list, in the Language shown.
 
 From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
@@ -2523,7 +2525,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 
 | Term           | Meaning |
 | -------------- | ------- |
-| Action menu    | The panel of items that opens from a bare button and is shared by the Language switch and the Entry row actions, described under `Action menu`. Not the Top bar's `Menu` button. |
+| Action menu    | The panel of items that opens from a bare button and is shared by the Language switch, the Entry row actions and the rows of the list of Frequent entries, described under `Action menu`. Not the Top bar's `Menu` button. |
 | Mark           | The Credebi symbol alone, the offset split coin, without any lettering. |
 | Wordmark       | The name "Credebi" drawn as outlined glyphs, as the Wordmark paragraph under `Logo` states, with C and d in the accent colour of its tone. |
 | Lockup         | A fixed arrangement of the Mark and the Wordmark: horizontal or stacked. The Mark alone is also a variant of the logo. |
