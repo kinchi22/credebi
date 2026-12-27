@@ -13,7 +13,6 @@ export function useHeldMove<Shown, Move>(
   readonly held: boolean;
   readonly refusal: DomainErrorCode | undefined;
   readonly move: (move: Move) => void;
-  readonly clearRefusal: () => void;
 } {
   const [shown, showMove] = useOptimistic<Shown, Move>(current, apply);
   const [held, startMove] = useTransition();
@@ -29,9 +28,6 @@ export function useHeldMove<Shown, Move>(
         showMove(input);
         setRefusal(refusalOf(await settledMove(save, input)));
       });
-    },
-    clearRefusal: () => {
-      setRefusal(undefined);
     },
   };
 }

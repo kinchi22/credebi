@@ -4,7 +4,6 @@ import { ROW_ICON_BUTTON } from './control-classes';
 export type RowIconButtonProps = {
   readonly held: boolean;
   readonly label: string;
-  readonly describedBy?: string;
   readonly tabIndex?: -1 | undefined;
   readonly dimmed?: boolean;
   readonly onPress: (opener: HTMLElement) => void;
@@ -14,7 +13,6 @@ export type RowIconButtonProps = {
 export function RowIconButton({
   held,
   label,
-  describedBy,
   tabIndex,
   dimmed = false,
   onPress,
@@ -25,7 +23,6 @@ export function RowIconButton({
       type="button"
       disabled={held}
       aria-label={label}
-      aria-describedby={describedBy}
       tabIndex={tabIndex}
       onClick={(event) => {
         onPress(event.currentTarget);
