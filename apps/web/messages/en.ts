@@ -742,12 +742,9 @@ export const en = {
     open: 'Frequent entries',
     title: 'Frequent entries',
     close: 'Close',
-    empty:
-      'Keep the entries you post often here. Press Manage, then Add, or choose Save as frequent entry from an entry\'s menu.',
+    empty: 'Manage the entries you post often.',
     outOfDate:
       'This list could not be updated just now, so it may be out of date.',
-    manage: 'Manage',
-    done: 'Done',
     saveAs: 'Save as frequent entry',
     saved: 'Saved as a frequent entry.',
     add: 'Add',

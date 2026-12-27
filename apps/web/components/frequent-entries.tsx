@@ -9,7 +9,7 @@ import {
   type EntryTemplateOutput,
   type MoveEntryTemplateInput,
 } from '@repo/contracts';
-import { PencilIcon, TrashIcon } from '@repo/ui';
+import { EllipsisIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   useCallback,
@@ -20,10 +20,10 @@ import {
   useTransition,
   type ReactNode,
 } from 'react';
-import { BUTTON } from './control-classes';
+import { ActionMenu } from './action-menu';
+import { BUTTON, ROW_ICON_BUTTON } from './control-classes';
 import { templateAmountText } from './entry-template-amount';
 import { takesFocusAfterRetry } from './focus-after-retry';
-import { RowIconButton } from './row-icon-button';
 import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import {
   EntryTemplateDialog,
@@ -43,8 +43,9 @@ import { DANGER_TEXT } from './text-classes';
 import { type OpenableDialog } from './use-modal-dialog';
 
 const POPOVER_WIDTH = 'w-80';
+const MENU_WRAPPER = 'contents';
 const TEMPLATE_ROW =
-  'flex w-full flex-wrap items-baseline gap-x-2 px-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+  'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 export type FrequentEntriesProps = {
   readonly templates: readonly EntryTemplateOutput[];
@@ -114,72 +115,37 @@ function TemplateList({
   onPickUp,
 }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
-  const [managing, setManaging] = useState(false);
+  const rowActions = useTranslations('entryList')('actions');
   const {
     shown: listed,
     held,
     refusal: moveRefusal,
     move,
-    clearRefusal,
   } = useHeldMove<readonly EntryTemplateOutput[], MoveEntryTemplateInput>(templates, movedInTemplates, onMove);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const shown = useRef(templates.length);
   const retried = useRef(false);
   const outOfDate = missedRefreshes > 0;
   const titleIds = useId();
   const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
 
-  const rowContent = (template: EntryTemplateOutput, grip: ReactNode): ReactNode => (
-    <>
-      {grip}
-      <span className="flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2">
-        <span id={titleIdOf(template)} className="min-w-0 grow basis-12 text-text wrap-anywhere">
-          {template.title}
-        </span>
-        <TemplateAmount template={template} />
-      </span>
-      <span className="flex shrink-0 items-center gap-2 pr-2">
-        <RowIconButton
-          held={held}
-          describedBy={titleIdOf(template)}
-          label={t('edit')}
-          onPress={(opener) => {
-            onEdit(template, opener);
-          }}
-        >
-          <PencilIcon />
-        </RowIconButton>
-        <RowIconButton
-          held={held}
-          describedBy={titleIdOf(template)}
-          label={t('delete')}
-          onPress={(opener) => {
-            onDelete(template, opener);
-          }}
-        >
-          <TrashIcon />
-        </RowIconButton>
-      </span>
-    </>
-  );
-
   useEffect(() => {
-    toggle.current?.focus();
+    addButton.current?.focus();
   }, []);
 
   useEffect(() => {
     const fewer = templates.length < shown.current;
     shown.current = templates.length;
     if (fewer && document.activeElement === document.body) {
-      toggle.current?.focus();
+      addButton.current?.focus();
     }
   }, [templates.length]);
 
   useEffect(() => {
     if (!retried.current) return;
     retried.current = false;
-    if (missedRefreshes === 0 && takesFocusAfterRetry(document.activeElement, toggle.current)) {
-      toggle.current?.focus();
+    if (missedRefreshes === 0 && takesFocusAfterRetry(document.activeElement, addButton.current)) {
+      addButton.current?.focus();
     }
   }, [missedRefreshes]);
 
@@ -202,7 +168,7 @@ function TemplateList({
       )}
       {templates.length === 0 ? (
         outOfDate ? null : <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
-      ) : managing ? (
+      ) : (
         <TemplateDrag templates={listed} held={held} onPickUp={onPickUp} onMove={move}>
           <ul
             aria-busy={held}
@@ -214,53 +180,60 @@ function TemplateList({
                 template={template}
                 className={`flex items-center gap-2 pl-2 ${typeClasses['body-dense']}`}
               >
-                {(grip) => rowContent(template, grip)}
+                {(grip) => (
+                  <>
+                    {grip}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChoose(template);
+                      }}
+                      className={TEMPLATE_ROW}
+                    >
+                      <span id={titleIdOf(template)} className="min-w-0 grow basis-12 wrap-anywhere">
+                        {template.title}
+                      </span>
+                      <TemplateAmount template={template} />
+                    </button>
+                    <span className="flex shrink-0 items-center pr-2">
+                      <ActionMenu
+                        items={[
+                          { id: 'edit', label: t('edit') },
+                          { id: 'delete', label: t('delete') },
+                        ]}
+                        start={0}
+                        onChoose={(id, trigger) => {
+                          if (trigger === null) return;
+                          ({ edit: onEdit, delete: onDelete })[id](template, trigger);
+                        }}
+                        menuLabel={rowActions}
+                        triggerLabel={rowActions}
+                        triggerClassName={ROW_ICON_BUTTON}
+                        wrapperClassName={MENU_WRAPPER}
+                        placement={{ edge: 'right', inTopLayer: true }}
+                        disabled={held}
+                        describedBy={titleIdOf(template)}
+                      >
+                        <EllipsisIcon />
+                      </ActionMenu>
+                    </span>
+                  </>
+                )}
               </TemplateRow>
             ))}
           </ul>
         </TemplateDrag>
-      ) : (
-        <ul className="flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto">
-          {listed.map((template) => (
-            <li key={template.id} className={`flex items-center gap-2 ${typeClasses['body-dense']}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChoose(template);
-                }}
-                className={TEMPLATE_ROW}
-              >
-                <span className="min-w-0 grow basis-12 wrap-anywhere">{template.title}</span>
-                <TemplateAmount template={template} />
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-        {managing ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              onAdd(event.currentTarget);
-            }}
-            className={BUTTON}
-          >
-            {t('add')}
-          </button>
-        ) : (
-          <span />
-        )}
+      <div className="flex border-t border-border pt-2">
         <button
-          ref={toggle}
+          ref={addButton}
           type="button"
-          onClick={() => {
-            clearRefusal();
-            setManaging(!managing);
+          onClick={(event) => {
+            onAdd(event.currentTarget);
           }}
           className={BUTTON}
         >
-          {managing ? t('done') : t('manage')}
+          {t('add')}
         </button>
       </div>
     </div>

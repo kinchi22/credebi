@@ -1152,26 +1152,23 @@ entries`; below `wide` it is a compact sheet rising from the foot of the page on
 `ground`, the surface the Date presets use, a `surface` bar holding `Frequent
 entries` and a close icon, with the page above it in view. Escape, a click or tap
 outside, or the close icon closes it, and focus returns to the button. Tab and
-Shift+Tab stay inside it. Focus starts on `Manage`.
+Shift+Tab stay inside it. Focus starts on `Add`.
 
-Each row is a Title in `body-dense`, `text`, and at the end of the same line its
-amount in `figure`, formatted as the app's other amounts are, with no Account or
-warning, in the User's order, a long Title wrapping beside an amount that never
-leaves the row. The amount stays on the Title's first line, beside a Title of any length,
-whatever its width: every amount up to 999,999,999 does, managed or not, in the 320px popover
-with a 15px scrollbar and in the sheet at 390px and at 320px. Only when the room beside the
-amount would leave the Title under 3rem (48px) does the amount drop to a line of its own,
-right-aligned, as a managing row does for the largest amount, so a large amount never crushes
-the Title. The amount is the total of one Side when every line gives one; for
-a template of one debit and one credit line, the amount either line gives, the one
-Two-line mode fills. Any other template with a blank amount, and one with no amount
-at all, shows `—`, the em dash a share with no value shows, in every Language. The
-amount shows managed or not, on the Title's first line; while managing it stands before `Edit` and `Delete`. The list scrolls past 320px,
-or past 45% of the viewport's height in the sheet. With no template the list says
-what it is for and how to save one, in `body-sm` and `text-muted`, naming `Manage`,
-`Add` and `Save as frequent entry`.
+Each row is a grip, a button holding the Title and amount, and the row's `⋯` menu. The Title is in
+`body-dense`, `text`, and at the end of the same line its amount in `figure`, formatted as the
+app's other amounts are, with no Account or warning, in the User's order, a long Title wrapping
+beside an amount that never leaves the row. The amount stays on the Title's first line, beside a
+Title of any length, whatever its width: every amount up to 999,999,999 does, in the 320px popover
+with a 15px scrollbar and in the sheet at 390px and at 320px. Only when the room beside the amount
+would leave the Title under 3rem (48px) does the amount drop to a line of its own, right-aligned,
+so a large amount never crushes the Title. The amount is the total of one Side when every line
+gives one; for a template of one debit and one credit line, the amount either line gives, the one
+Two-line mode fills. Any other template with a blank amount, and one with no amount at all, shows
+`—`, the em dash a share with no value shows, in every Language. The list scrolls past 320px, or
+past 45% of the viewport's height in the sheet. With no template the list says, in `body-sm` and
+`text-muted`, `Manage the entries you post often.` in the Language shown.
 
-While the list is not managed each row is a button; managed, its Title is plain text and fills nothing. Choosing a Title closes the list, as Escape does, and fills the
+Pressing a row's button fills; pressing its grip or its menu never does. Choosing a Title closes the list, as Escape does, and fills the
 entry form: the Description, the memo and every line are replaced, the form's Date
 is kept, and nothing is posted. Focus goes to the first blank amount in the form's
 order, otherwise to `Add entry`. Two-line mode takes a template of one debit and one
@@ -1201,25 +1198,27 @@ filled. What a template filled counts as unsaved input in the entry form
 when leaving the page.
 
 When the render after a change could not read the form's section again, the list stays as last
-read and says so at its top, managed or not: `This list could not be updated just now, so it may
+read and says so at its top: `This list could not be updated just now, so it may
 be out of date.` in `body-sm` and `danger`, announced as an alert, with a secondary `Try again`
 button under it. `Try again` renders the page again and is unavailable while that runs, through
 `aria-disabled`, so it keeps focus when the render fails again. A render that fails again keeps
 the notice and announces it again; one that succeeds removes the notice, and after `Try again`
-focus goes to `Manage`, or `Done` while managing, unless the User has moved focus elsewhere since
+focus goes to `Add`, unless the User has moved focus elsewhere since
 pressing it. Templates can still be chosen, edited, deleted and moved, and one already gone is
 refused as it otherwise is. An empty list shows the notice and `Try again` in place of the text
 for an empty list, which could be false.
 
-A rule in `border` sets the foot apart. `Manage` stands at its right as a secondary
-button; pressed, it becomes `Done` in the same place and `Add` appears at the foot's
-left. The list always opens unmanaged, and closing it discards the managing state.
+A rule in `border` sets the foot apart, and `Add` stands at its left as a secondary button,
+always shown.
 
-While managing, each row holds its Title and amount as plain text, not a button, and, at its end, `Edit` and `Delete` drawn as
-the Accounts section draws its row actions: Row icon buttons, a pencil and a trash can, each
-named `Edit` or `Delete`, each described to assistive technology by the row's Title,
-which shows nothing more on screen. A row does not fill the form while managing, and shows no
-action when the list is not managing. `Edit` opens the template dialog titled `Edit
+Each row ends with the `⋯` Row icon button an Entry's row has, named `Entry actions` in the
+Language shown and described to assistive technology by the row's Title. It opens the Action menu
+(see `Entry row actions`), listing `Edit` and `Delete`, right-aligned under the button and above
+the popover or the sheet, so the list's scrolling does not cut it off and a press in it does not
+dismiss the list. Escape closes an open menu first and returns focus to its button; Tab closes it
+and moves on from that button.
+
+`Edit` opens the template dialog titled `Edit
 frequent entry`, drawn as `Add` draws it and over the list, filled with the template: its
 Title, memo and lines, an amount left blank still blank. It opens in the User's Entry form
 mode, and in Multi-line mode when the template has more than one line on a Side, whatever
@@ -1238,18 +1237,16 @@ refusals; the template keeps its place in the list, and may keep its own Descrip
 change only its case. A template that is gone answers `This frequent entry is no longer
 here. Reload the page.` in place, the input kept and the dialog open. Closing the dialog
 with changes opens `Discard unsaved changes?` with the message for changes to a frequent
-entry; unchanged, it closes at once. Either way focus returns to the row's `Edit`, and
-the list stays in managing mode.
+entry; unchanged, it closes at once. Either way focus returns to the row's `Entry actions`.
 
 `Delete` opens the Confirmation dialog titled `Delete frequent entry`, naming the
 template in semibold, with `Cancel` focused and `Delete` as a danger button reading
 `Deleting...` while it runs. A refusal shows in the dialog as the Accounts' do, a
 template that is gone included, and the template stays listed. A deleted template leaves
-the list, which stays in managing mode, and focus returns to `Done` when the row it
+the list, and focus goes to `Add` when the row it
 came from has gone. Editing or deleting a template changes no Entry.
 
-Each managing row starts with a grip, named `Move <Title>` in the Language shown, and no row
-shows one outside managing. A grip moves a template as it moves an Account in the
+Each row starts with a grip, always shown, named `Move <Title>` in the Language shown. A grip moves a template as it moves an Account in the
 Accounts section drag (see `Accounts section drag`): a copy of the row, its grip and
 Title on a `surface` fill with an `accent` edge, follows the pointer; the row itself
 stays in place at half opacity and nothing else shifts; a 2px `accent` line marks where
@@ -1258,21 +1255,21 @@ row, and a drop does not animate. A template dropped on a row above it goes befo
 row, on a row below it goes after that row, and on itself or on no row it stays. A list
 longer than its panel scrolls while a grip is dragged near its edge. Each drop saves; from
 the drop until the move is saved or refused the list is at 60% opacity, `aria-busy`, with
-every grip, `Edit` and `Delete` unavailable. A refused or failed move puts the row back
+every grip and row menu unavailable. A refused or failed move puts the row back
 and says so in an alert above the list, in the Language shown.
 
 From the keyboard, with focus on a grip, Space or Enter picks the row up, each Up or Down arrow
 moves it past one row, Space or Enter drops it, and Escape puts it back, with focus on the
 grip throughout, unless the User has moved focus elsewhere since the drop. Keys pressed at once after
 the pick-up count, however fast they come. Escape while a row is picked up does not close
-the list; once nothing is picked up it does. Closing the list, or `Done`, while a row is
+the list; once nothing is picked up and no menu is open it does. Closing the list while a row is
 picked up puts it back, saves nothing and leaves no key held, as does focus or a press
 leaving the grip, a dialog opened from the list included, and switching to another browser tab.
 A key held down does not repeat Space or Enter. A drop by pointer outside what the list shows,
 however long the list, moves nothing. The grip is described to assistive technology by the
 instructions for Space or Enter, the arrows and Escape, in the Language shown, heard when it takes focus. Screen readers hear the row picked up,
 each place it would land (`before <Title>` or `last in the list`, or that it stays), and
-the drop or the return, in each Language. The order is the same outside managing and
+the drop or the return, in each Language. The order is the same
 after a reload, and a new template goes last.
 
 `Add` opens the template dialog, drawn as `Edit entry` (see `Edit entry dialog`) over the
@@ -2100,8 +2097,8 @@ in the Accounts section, with the Account type in `text-muted` below the
 title and the Account's or group's name, semibold, as the thing. `Delete
 account` of a revenue or expense Account adds, under the name, a line in
 `text-muted` saying that the Account's budgets are deleted with it.
-It is also `Delete frequent entry`, opened by a managing row's `Delete`
-in the list of Frequent entries, whose thing is the template's Title, semibold.
+It is also `Delete frequent entry`, opened by the `Delete` of a row's
+menu in the list of Frequent entries, whose thing is the template's Title, semibold.
 It is also `Revoke connection`, opened by a Connection's
 `Revoke <client name>` in the
 Connections section, whose thing is the MCP client's name, semibold, over
