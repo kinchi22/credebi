@@ -379,6 +379,7 @@ describe('makePostedEntry', () => {
     position: 0,
     activeFrom,
     activeUntil,
+    fixed: false,
   });
 
   const CHART: readonly Account[] = [

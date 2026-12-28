@@ -18,6 +18,7 @@ const account = (
   description: null,
   activeFrom,
   activeUntil,
+  fixed: false,
 });
 
 const BANK = {

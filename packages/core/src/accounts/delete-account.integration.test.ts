@@ -88,6 +88,7 @@ const account = (name: string, position: number): Account => ({
   position,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const expense = (name: string, position: number): Account => ({ ...account(name, position), accountType: 'expense' });

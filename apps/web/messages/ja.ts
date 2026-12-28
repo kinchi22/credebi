@@ -391,6 +391,9 @@ export const ja = {
       putBack: '{name}を元の位置に戻しました',
     },
   },
+  fixedMark: {
+    said: '固定',
+  },
   accountDialog: {
     addTitle: '勘定科目を追加',
     editTitle: '勘定科目を編集',
@@ -398,6 +401,11 @@ export const ja = {
     editGroupTitle: 'グループを編集',
     name: '名前',
     description: '説明',
+    fixed: {
+      expense: '固定費',
+      revenue: '固定収益',
+    },
+    fixedHelp: '毎月の金額がほぼ決まっている場合に選びます。過去の期間のレポートにも反映されます。',
     group: 'グループ',
     noGroup: 'グループなし',
     activeFrom: '使用開始日',

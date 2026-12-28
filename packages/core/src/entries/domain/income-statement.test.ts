@@ -27,6 +27,7 @@ const account = (
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
   ...overrides,
 });
 
@@ -284,6 +285,7 @@ describe('incomeStatement', () => {
     const oldClub = account(6, 'expense', 'Old club', {
       groupId: retired.id,
       activeUntil: '2026-05-31',
+      fixed: false,
     });
     const built = statementOf(
       { accounts: [...STARTING.accounts, oldClub], groups: [empty, retired] },
@@ -298,6 +300,7 @@ describe('incomeStatement', () => {
     const oldClub = account(6, 'expense', 'Old club', {
       groupId: retired.id,
       activeUntil: '2026-05-31',
+      fixed: false,
     });
     const built = statementOf(
       { accounts: [...STARTING.accounts, oldClub], groups: [retired] },

@@ -42,6 +42,7 @@ const account = (
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
   ...more,
 });
 

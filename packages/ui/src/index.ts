@@ -6,6 +6,7 @@ export type { LogoProps } from './logo';
 export type { LogoTone, LogoVariant } from './logo-drawing';
 
 export {
+  AnchorIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   BoltIcon,

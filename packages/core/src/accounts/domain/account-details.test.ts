@@ -34,6 +34,7 @@ const account = (
   position,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account(1, 'asset', 0, 'Cash');
@@ -69,6 +70,7 @@ const draft = (fields: Partial<AccountDetailsInput> = {}): AccountDetailsInput =
   groupId: null,
   activeFrom: '2026-10-09',
   activeUntil: null,
+  fixed: false,
   ...fields,
 });
 
@@ -90,6 +92,7 @@ describe('addedAccount', () => {
         position: 10,
         activeFrom: '2026-10-09',
         activeUntil: '2026-12-31',
+        fixed: false,
       },
     });
   });
@@ -208,6 +211,7 @@ describe('editedAccount', () => {
         description: 'At home',
         activeFrom: '2026-01-01',
         activeUntil: '2026-12-31',
+        fixed: false,
       },
     });
   });
@@ -370,5 +374,35 @@ describe('editedGroup', () => {
     expect(refusal(editedGroup(CHART, NEW_GROUP_ID, groupDraft()))).toMatch(
       /^NOT_FOUND: Account group .+ is not in the User's chart of accounts/,
     );
+  });
+});
+
+describe('whether an Account is fixed', () => {
+  it.each(['revenue', 'expense'] as const)('marks an added %s Account fixed', (accountType) => {
+    const added = addedAccount(chartOf(), accountType, draft({ fixed: true }), NEW_ID);
+
+    expect(added.ok && added.value.fixed).toBe(true);
+  });
+
+  it.each(['asset', 'liability', 'equity'] as const)('refuses to add a fixed %s Account', (accountType) => {
+    expect(refusal(addedAccount(chartOf(), accountType, draft({ fixed: true }), NEW_ID))).toBe(
+      'INVALID_INPUT: Only a revenue or expense Account can be fixed.',
+    );
+  });
+
+  it.each(['asset', 'liability', 'equity'] as const)('refuses to mark a held %s Account fixed', (accountType) => {
+    const held = account(1, accountType, 0, 'Held');
+
+    expect(refusal(editedAccount(chartOf(held), held.id, draft({ fixed: true })))).toBe(
+      'INVALID_INPUT: Only a revenue or expense Account can be fixed.',
+    );
+  });
+
+  it.each([true, false])('takes the mark an edit states, %s', (fixed) => {
+    const held: Account = { ...account(1, 'expense', 0, 'Rent'), fixed: !fixed };
+
+    const edited = editedAccount(chartOf(held), held.id, draft({ fixed }));
+
+    expect(edited.ok && edited.value.fixed).toBe(fixed);
   });
 });

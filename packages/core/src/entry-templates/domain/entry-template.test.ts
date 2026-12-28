@@ -26,6 +26,7 @@ const named = (id: AccountId, name: string): Account => ({
   position: 0,
   activeFrom: '2026-01-01',
   activeUntil: '2026-01-31',
+  fixed: false,
 });
 
 const NAMES = accountNames([named(FOOD, 'Food'), named(CASH, 'Cash'), named(SALARY, 'Salary')]);

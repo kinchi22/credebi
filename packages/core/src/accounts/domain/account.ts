@@ -22,6 +22,7 @@ export type Account = {
   readonly position: number;
   readonly activeFrom: string;
   readonly activeUntil: string | null;
+  readonly fixed: boolean;
 };
 
 export type AccountGroup = {
@@ -124,6 +125,7 @@ export function startingNodes(
     position,
     activeFrom: startsOn,
     activeUntil: null,
+    fixed: false,
   });
 
   const cashAndDeposits = group('asset', 'cashAndDeposits');

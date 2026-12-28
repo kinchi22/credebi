@@ -28,6 +28,7 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
   position: 0,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 
@@ -45,6 +46,7 @@ const renamed = (fields: Partial<EditAccountInput> = {}): EditAccountInput => ({
   groupId: null,
   activeFrom: '2026-08-01',
   activeUntil: '2026-12-31',
+  fixed: false,
   ...fields,
 });
 
@@ -82,6 +84,7 @@ describe('createEditAccount', () => {
       description: 'Cash I carry',
       activeFrom: '2026-08-01',
       activeUntil: '2026-12-31',
+      fixed: false,
     };
 
     expect(await editAccount(ADA, renamed())).toEqual(ok(wallet));

@@ -12,6 +12,7 @@ const CASH: Account = {
   position: 1,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 };
 const CHART: Chart = { accounts: [CASH], groups: [] };
 

@@ -22,6 +22,7 @@ const account = (tail: string, name: string, activeUntil: string | null = null) 
   description: null,
   activeFrom: '2026-01-01',
   activeUntil,
+  fixed: false,
 });
 
 const CHECKING = account('c001', 'Checking');

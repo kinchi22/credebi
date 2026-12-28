@@ -78,6 +78,7 @@ const CASH: Account = {
   position: 0,
   activeFrom: '2026-09-18',
   activeUntil: null,
+  fixed: false,
 };
 const EXPENSES: Account = {
   ...CASH,

@@ -45,6 +45,7 @@ const account = (id: AccountId, accountType: Account['accountType'], name: strin
   position: 0,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const DRAFT: EntryDraft = {

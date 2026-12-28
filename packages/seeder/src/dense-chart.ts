@@ -145,6 +145,7 @@ export function buildDenseChart(
         groupId,
         activeFrom: monthsAfter(startsOn, from),
         activeUntil: until === undefined ? null : daysAfter(monthsAfter(startsOn, until), CLOSED_DAY - 1),
+        fixed: false,
       },
       ids.newAccountId(),
     );

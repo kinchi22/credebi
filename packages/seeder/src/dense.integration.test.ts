@@ -188,7 +188,7 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-complex-en',
       outcome: 'created',
-      parameters: { scenario: 'complex', version: 4, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'complex', version: 5, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(await countsOf()).toEqual({
       users: 1,
@@ -253,7 +253,7 @@ describe('runSeed of the Large Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, ()
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-large-en',
       outcome: 'created',
-      parameters: { scenario: 'large', version: 1, volume: VOLUME },
+      parameters: { scenario: 'large', version: 2, volume: VOLUME },
     });
     expect(books.entries).toHaveLength(VOLUME.entries);
     expect(VOLUME.entries).toBeGreaterThan(ENTRIES_PER_CHUNK * 2);

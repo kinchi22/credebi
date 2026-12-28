@@ -20,6 +20,7 @@ const account = (n: number, name: string, activeFrom: string, activeUntil: strin
   position: n,
   activeFrom,
   activeUntil,
+  fixed: false,
 });
 
 const CASH = account(1, 'Cash', '2026-09-01', null);

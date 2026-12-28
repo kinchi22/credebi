@@ -201,6 +201,7 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
             groupId: placement.group?.id ?? null,
             activeFrom: placement.from ?? startsOn,
             activeUntil: placement.until ?? null,
+            fixed: false,
           },
           ids.newAccountId(),
         ),

@@ -98,6 +98,7 @@ export {
   accountIdSchema,
   accountSchema,
   accountsIn,
+  canBeFixed,
   accountTypeSchema,
   addAccountGroupInputSchema,
   addAccountInputSchema,

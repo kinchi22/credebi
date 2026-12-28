@@ -372,6 +372,9 @@ export const en = {
       putBack: '{name} was put back where it was',
     },
   },
+  fixedMark: {
+    said: 'Fixed',
+  },
   accountDialog: {
     addTitle: 'Add account',
     editTitle: 'Edit account',
@@ -379,6 +382,11 @@ export const en = {
     editGroupTitle: 'Edit group',
     name: 'Name',
     description: 'Description',
+    fixed: {
+      expense: 'Fixed expense',
+      revenue: 'Fixed revenue',
+    },
+    fixedHelp: 'Choose this when the amount is mostly set from month to month. It applies to reports of past periods too.',
     group: 'Group',
     noGroup: 'No group',
     activeFrom: 'Active from',
