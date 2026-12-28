@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { bottom, boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
-import { amountShown, DAY, deleteListed, entryMenuButton, listedHeading, type Heading, type MultiLineEntry } from './entries';
+import { amountShown, DAY, deleteListed, entryForm, entryMenuButton, listedHeading, type Heading, type MultiLineEntry } from './entries';
 import {
   amountIn,
   chevron,
@@ -18,6 +18,7 @@ import {
 import { resultFor, results, search } from './entry-search';
 import { COLD_VISIT_TODAY, ENTRY_SEARCH, ENTRY_SEARCH_COLD_VISIT, SURFACES, type Surface } from './entry-surfaces';
 import { showStatement, statementTable } from './income-statement';
+import { expectFormTakesInput } from './loading-indicator';
 import { amountCell } from './report-tables';
 import {
   abortServerActions,
@@ -460,6 +461,7 @@ for (const surface of SURFACES) {
 
       const other = await page.context().newPage();
       await other.goto('/entries');
+      await expectFormTakesInput(entryForm(other));
       for (const heading of [first, second]) {
         await deleteListed(listedHeading(other, heading));
         await expect(listedHeading(other, heading)).toHaveCount(0);
@@ -498,6 +500,7 @@ for (const surface of SURFACES) {
 
       const other = await page.context().newPage();
       await other.goto('/entries');
+      await expectFormTakesInput(entryForm(other));
       await deleteListed(listedHeading(other, first));
       await expect(listedHeading(other, first)).toHaveCount(0);
 
@@ -545,6 +548,7 @@ test.describe('selecting Entries in Entry search with no query', () => {
 
     const other = await page.context().newPage();
     await other.goto('/entries');
+    await expectFormTakesInput(entryForm(other));
     for (const heading of [refused, unselectedGone]) {
       await deleteListed(listedHeading(other, heading));
       await expect(listedHeading(other, heading)).toHaveCount(0);

@@ -30,6 +30,7 @@ import {
 } from './entries';
 import { BOOKS_OPEN } from './accounts';
 import { closeDialog, discardDialog } from './dialog';
+import { expectFormTakesInput } from './loading-indicator';
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
 import { expectWithinPhone, PHONE } from './viewport';
@@ -244,6 +245,7 @@ test('stops offering a Title once every Entry carrying it is deleted or correcte
   ]);
 
   await page.goto('/entries');
+  await expectFormTakesInput(entryForm(page));
   const dialog = await openEditEntry(listedEntry(page, misspelt));
   await titleField(dialog).fill('Starbucks');
   await saveEdit(dialog);
