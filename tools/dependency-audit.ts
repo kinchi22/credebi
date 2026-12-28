@@ -53,9 +53,12 @@ type Recorded = {
 type OpenIssue = { readonly number: number; readonly body: string };
 
 type Owed = {
-  readonly fields?: { readonly type: boolean; readonly priority: PriorityName; readonly reason: string };
+  readonly type?: boolean;
+  readonly priority?: PriorityName;
   readonly comments: readonly string[];
 };
+
+type Due = { readonly priority: PriorityName; readonly reason: string };
 
 export type AuditDeps = {
   readonly audit: () => string;
@@ -287,60 +290,112 @@ function close(issue: number, reason: string, deps: AuditDeps): void {
   deps.gh(['api', '-X', 'PATCH', route(issue), '-f', 'state=closed', '-f', 'state_reason=completed'], deps.env);
 }
 
-function attempted(what: string, action: () => void, deps: AuditDeps): boolean {
+const priorityOf = (issue: number, deps: AuditDeps): string | undefined => readClassification(issue, deps).priority;
+
+const priorityRank = (priority: string | undefined): number => PRIORITY_NAMES.findIndex((name) => name === priority);
+
+const atLeast = (current: string | undefined, wanted: PriorityName): boolean =>
+  priorityRank(current) !== -1 && priorityRank(current) <= priorityRank(wanted);
+
+function applied(what: string, set: () => void, confirm: () => boolean, deps: AuditDeps): boolean {
   try {
-    action();
+    set();
     return true;
   } catch (error) {
-    deps.log(`Could not set the ${what}: ${String(error)}`);
+    deps.log(`Setting the ${what} failed: ${String(error)}`);
+  }
+  try {
+    return confirm();
+  } catch (error) {
+    deps.log(`The ${what} could not be read back: ${String(error)}`);
     return false;
   }
 }
 
-function settle(issue: OpenIssue, deps: AuditDeps): OpenIssue {
+type Settled = { readonly noted: string | undefined; readonly reason?: string };
+
+function givePriority(issue: number, due: Due, deps: AuditDeps): Settled {
+  const given = applied(
+    'Priority',
+    () => { setPriority(issue, due.priority, deps); },
+    () => priorityOf(issue, deps) === due.priority,
+    deps,
+  );
+  return given ? { noted: undefined, reason: `Priority ${due.priority}: ${due.reason}` } : { noted: due.priority };
+}
+
+function settlePriority(
+  issue: number,
+  owed: PriorityName,
+  due: Due | undefined,
+  recovering: boolean,
+  noted: string | undefined,
+  deps: AuditDeps,
+): Settled {
+  let current: string | undefined;
+  try {
+    current = priorityOf(issue, deps);
+  } catch (error) {
+    deps.log(`The Priority could not be read: ${String(error)}`);
+    return { noted: owed };
+  }
+  if (due === undefined) return { noted };
+  if (current === undefined) return givePriority(issue, due, deps);
+  if (due.priority !== owed) return { noted };
+  if (current === owed) return { noted: undefined, reason: `Priority ${owed}: ${due.reason}` };
+  if (atLeast(current, owed)) return { noted: undefined };
+  return recovering ? { noted: owed } : givePriority(issue, due, deps);
+}
+
+function settle(issue: OpenIssue, due: Due | undefined, recovering: boolean, deps: AuditDeps): OpenIssue {
   const owed = owedBy(issue.body);
   if (owed === undefined) return issue;
-  let body = issue.body;
-  let comments = owed.comments;
-  const { fields } = owed;
-  if (fields !== undefined) {
-    const { type, priority, reason } = fields;
-    const unset = unsetIn(body);
-    const typed = !type || attempted('Issue Type', () => { setType(issue.number, 'Bug', deps); }, deps);
-    const prioritised = attempted(
-      'Priority',
-      () => {
-        const current = readClassification(issue.number, deps).priority;
-        const rank = PRIORITY_NAMES.findIndex((name) => name === current);
-        const wanted = PRIORITY_NAMES.indexOf(priority);
-        if (rank !== -1 && rank < wanted) return;
-        if (rank !== wanted) setPriority(issue.number, priority, deps);
-        comments = [...comments, `Priority ${priority}: ${reason}`];
-      },
-      deps,
-    );
-    body = owing(noting(body, { type: type ? !typed : unset.type, priority: prioritised ? undefined : priority }), { comments });
-    editBody(issue.number, body, deps);
-  }
-  for (const text of comments) comment(issue.number, text, deps);
-  body = owing(body, undefined);
+  const unset = unsetIn(issue.body);
+  const typeUnset =
+    owed.type === true
+      ? !applied(
+          'Issue Type',
+          () => { setType(issue.number, 'Bug', deps); },
+          () => readClassification(issue.number, deps).type === 'Bug',
+          deps,
+        )
+      : unset.type;
+  const { noted, reason } =
+    owed.priority === undefined
+      ? { noted: unset.priority, reason: undefined }
+      : settlePriority(issue.number, owed.priority, due, recovering, unset.priority, deps);
+  for (const text of [...owed.comments, ...(reason === undefined ? [] : [reason])]) comment(issue.number, text, deps);
+  const body = owing(noting(issue.body, { type: typeUnset, priority: noted }), undefined);
   editBody(issue.number, body, deps);
   return { number: issue.number, body };
 }
 
-function openBug(title: string, content: string, priority: PriorityName, reason: string, deps: AuditDeps): void {
-  const body = owing(content, { fields: { type: true, priority, reason }, comments: [] });
+function openBug(title: string, content: string, due: Due, deps: AuditDeps): void {
+  const body = owing(content, { type: true, priority: due.priority, comments: [] });
   const number = Number(
     deps.gh(
       ['api', '-X', 'POST', 'repos/{owner}/{repo}/issues', '-f', `title=${title}`, '-f', `body=${body}`, '--jq', '.number'],
       deps.env,
     ),
   );
-  settle({ number, body }, deps);
+  settle({ number, body }, due, false, deps);
 }
 
-const severityReason = (severity: Reported): string =>
-  `the highest severity of the current findings is ${LABELS[severity]}.`;
+const severityDue = (severity: Reported): Due => ({
+  priority: PRIORITIES[severity],
+  reason: `the highest severity of the current findings is ${LABELS[severity]}.`,
+});
+
+const FAILURE_DUE: Due = { priority: 'P2', reason: 'advisories go unreported while the audit fails.' };
+
+function heldAlready(issue: number, wanted: PriorityName, deps: AuditDeps): boolean {
+  try {
+    return atLeast(priorityOf(issue, deps), wanted);
+  } catch (error) {
+    deps.log(`The Priority could not be read: ${String(error)}`);
+    return false;
+  }
+}
 
 function updateFindings(issue: OpenIssue, findings: readonly Finding[], top: Reported, deps: AuditDeps): void {
   const before = recordedIn(issue.body);
@@ -348,13 +403,16 @@ function updateFindings(issue: OpenIssue, findings: readonly Finding[], top: Rep
   if (changes.length === 0) return;
   const previous = highest(before);
   const rose = previous === undefined || rank(top) > rank(previous);
+  const due = severityDue(top);
+  const held = rose && heldAlready(issue.number, due.priority, deps);
   const owed: Owed = {
-    ...(rose ? { fields: { type: false, priority: PRIORITIES[top], reason: severityReason(top) } } : {}),
+    ...(rose && !held ? { priority: due.priority } : {}),
     comments: [['The findings changed.', '', ...changes].join('\n')],
   };
-  const body = owing(withBlock(issue.body, SECTION_START, SECTION_END, renderSection(findings)), owed);
+  const section = withBlock(issue.body, SECTION_START, SECTION_END, renderSection(findings));
+  const body = owing(held ? noting(section, { ...unsetIn(section), priority: undefined }) : section, owed);
   editBody(issue.number, body, deps);
-  settle({ number: issue.number, body }, deps);
+  settle({ number: issue.number, body }, due, false, deps);
 }
 
 function reportFindings(findings: readonly Finding[], open: readonly OpenIssue[], deps: AuditDeps): void {
@@ -368,7 +426,7 @@ function reportFindings(findings: readonly Finding[], open: readonly OpenIssue[]
   }
   const [current] = reported;
   if (current === undefined) {
-    openBug(FINDINGS_TITLE, `${FINDINGS_MARKER}\n\n${renderSection(findings)}`, PRIORITIES[top], severityReason(top), deps);
+    openBug(FINDINGS_TITLE, `${FINDINGS_MARKER}\n\n${renderSection(findings)}`, severityDue(top), deps);
     return;
   }
   updateFindings(current, findings, top, deps);
@@ -377,7 +435,7 @@ function reportFindings(findings: readonly Finding[], open: readonly OpenIssue[]
 function reportFailure(open: readonly OpenIssue[], deps: AuditDeps): void {
   const failures = open.filter((issue) => issue.body.includes(FAILURE_MARKER));
   if (failures.length > 0) {
-    for (const issue of failures) settle(issue, deps);
+    for (const issue of failures) settle(issue, FAILURE_DUE, true, deps);
     return;
   }
   const body = [
@@ -387,7 +445,7 @@ function reportFailure(open: readonly OpenIssue[], deps: AuditDeps): void {
     '',
     'See "Dependency audit" in `docs/DEPLOYMENT.md`. The next successful audit closes this issue.',
   ].join('\n');
-  openBug(FAILURE_TITLE, body, 'P2', 'advisories go unreported while the audit fails.', deps);
+  openBug(FAILURE_TITLE, body, FAILURE_DUE, deps);
 }
 
 export async function runDependencyAudit(deps: AuditDeps): Promise<{ readonly failed: boolean }> {
@@ -397,9 +455,12 @@ export async function runDependencyAudit(deps: AuditDeps): Promise<{ readonly fa
     reportFailure(listed, deps);
     return { failed: true };
   }
-  const open = listed.map((issue) =>
-    issue.body.includes(FINDINGS_MARKER) || issue.body.includes(FAILURE_MARKER) ? settle(issue, deps) : issue,
-  );
+  const top = highest(findings);
+  const open = listed.map((issue) => {
+    if (issue.body.includes(FAILURE_MARKER)) return settle(issue, FAILURE_DUE, true, deps);
+    if (!issue.body.includes(FINDINGS_MARKER)) return issue;
+    return settle(issue, top === undefined ? undefined : severityDue(top), true, deps);
+  });
   for (const issue of open.filter((candidate) => candidate.body.includes(FAILURE_MARKER))) {
     close(issue.number, `The audit succeeded again: ${deps.runUrl}`, deps);
   }

@@ -34,6 +34,10 @@ function fakeGitHub() {
   const breakOn = (matches: (args: readonly string[]) => boolean): void => {
     breaking = matches;
   };
+  let losing: ((args: readonly string[]) => boolean) | undefined;
+  const loseResponseOn = (matches: (args: readonly string[]) => boolean): void => {
+    losing = matches;
+  };
   const mend = (): void => {
     breaking = undefined;
   };
@@ -70,7 +74,8 @@ function fakeGitHub() {
     if (query.includes('issueFieldValues')) {
       const issue = byNumber(number ?? '');
       const nodes = issue.priority === undefined ? [] : [{ name: issue.priority, field: { id: 'IFSS_kgDOAwkRRQ' } }];
-      return JSON.stringify({ data: { repository: { issue: { issueType: null, issueFieldValues: { nodes } } } } });
+      const type = issue.type === undefined ? null : { name: issue.type };
+      return JSON.stringify({ data: { repository: { issue: { issueType: type, issueFieldValues: { nodes } } } } });
     }
     return `node-${number ?? ''}`;
   };
@@ -107,16 +112,19 @@ function fakeGitHub() {
   const gh = (args: readonly string[], _env: GhEnv): string => {
     if (breaking?.(args) === true) throw new Error('HTTP 502');
     const output = answer(args);
+    if (losing?.(args) === true) throw new Error('HTTP 502');
     if (Buffer.byteLength(output) > 1024 * 1024) throw new Error('gh wrote more output than the buffer holds');
     return output;
   };
 
-  return { gh, issues, refused, open, breakOn, mend };
+  return { gh, issues, refused, open, breakOn, loseResponseOn, mend };
 }
 
 const postsComment = (args: readonly string[]): boolean => args.some((arg) => arg.endsWith('/comments'));
 const editsBody = (args: readonly string[]): boolean => args.includes('PATCH') && args.some((arg) => arg.startsWith('body='));
 const setsPriority = (args: readonly string[]): boolean => args.some((arg) => arg.includes('setIssueFieldValue'));
+const setsType = (args: readonly string[]): boolean => args.some((arg) => arg.includes('updateIssueIssueType'));
+const settlesBody = (args: readonly string[]): boolean => editsBody(args) && !args.some((arg) => arg.includes('dependency-audit:outbox'));
 
 type Severity = 'info' | 'low' | 'moderate' | 'high' | 'critical';
 
@@ -494,16 +502,16 @@ describe('a run cut short by a gh failure', () => {
   });
 
   it.each([
-    ['the body edit', editsBody],
-    ['the comment', postsComment],
-  ])('delivers the reason comment of a new issue after %s fails', async (_name, breaks) => {
+    ['the body edit', editsBody, 2],
+    ['the comment', postsComment, 1],
+  ])('delivers the reason comment of a new issue after %s fails', async (_name, breaks, times) => {
     const { run, only, breakOn, mend } = harness();
     breakOn(breaks);
     await expect(run(report(glob))).rejects.toThrow('HTTP 502');
     mend();
     await run(report(glob));
     await run(report(glob));
-    expect(count(only().comments, 'Priority P2:')).toBe(1);
+    expect(count(only().comments, 'Priority P2:')).toBe(times);
     expect(only()).toMatchObject({ type: 'Bug', priority: 'P2' });
     expect(only().body).not.toContain('could not');
   });
@@ -549,6 +557,82 @@ describe('the note that a field could not be set', () => {
     await run(report(glob, { ...minimist, severity: 'high' }));
     expect(only().body).toContain('could not set the Issue Type of');
     expect(only().body).not.toContain('Priority (');
+  });
+});
+
+describe('a Priority the workflow did not set', () => {
+  const high = report(glob, { ...minimist, severity: 'high' });
+  const critical = report(glob, { ...minimist, severity: 'critical' });
+  const reasons = (comments: readonly string[]): readonly string[] => comments.filter((comment) => comment.startsWith('Priority'));
+
+  it('gets no reason comment when it is already at the wanted value by hand', async () => {
+    const { run, only } = harness();
+    await run(report(glob));
+    only().priority = 'P1';
+    await run(high);
+    expect(only().priority).toBe('P1');
+    expect(reasons(only().comments)).toHaveLength(1);
+  });
+
+  it('gets none either when that run is cut short', async () => {
+    const { run, only, breakOn, mend } = harness();
+    await run(report(glob));
+    only().priority = 'P1';
+    breakOn(settlesBody);
+    await expect(run(high)).rejects.toThrow('HTTP 502');
+    mend();
+    await run(high);
+    expect(reasons(only().comments)).toHaveLength(1);
+  });
+
+  it.each([
+    ['the comment', postsComment],
+    ['the body edit', settlesBody],
+  ])('is not raised again after the owner lowers it and %s had failed', async (_name, breaks) => {
+    const { run, only, breakOn, mend } = harness();
+    await run(report(glob));
+    breakOn(breaks);
+    await expect(run(critical)).rejects.toThrow('HTTP 502');
+    expect(only().priority).toBe('P0');
+    mend();
+    only().priority = 'P2';
+    await run(critical);
+    await run(critical);
+    expect(only().priority).toBe('P2');
+  });
+
+  it('gets no reason naming a severity that has gone since the run was cut short', async () => {
+    const { run, only, breakOn, mend } = harness();
+    await run(report(glob));
+    breakOn(postsComment);
+    await expect(run(critical)).rejects.toThrow('HTTP 502');
+    mend();
+    await run(report(glob));
+    expect(only().comments.join('\n')).not.toContain('Priority P0');
+    expect(only().comments.filter((comment) => comment.startsWith('The findings changed.'))).toHaveLength(2);
+  });
+});
+
+describe('a field GitHub set although its response failed', () => {
+  it.each([
+    ['Issue Type', setsType],
+    ['Priority', setsPriority],
+  ])('is not noted as unset when it is the %s of a new issue', async (_name, lost) => {
+    const { run, only, loseResponseOn } = harness();
+    loseResponseOn(lost);
+    await run(report(glob));
+    expect(only()).toMatchObject({ type: 'Bug', priority: 'P2' });
+    expect(only().body).not.toContain('could not');
+    expect(only().comments).toEqual([expect.stringMatching(/^Priority P2:/)]);
+  });
+
+  it('still gets its reason comment when a Priority is raised', async () => {
+    const { run, only, loseResponseOn } = harness();
+    await run(report(glob));
+    loseResponseOn(setsPriority);
+    await run(report(glob, { ...minimist, severity: 'high' }));
+    expect(only().body).not.toContain('could not');
+    expect(only().comments.at(-1)).toMatch(/^Priority P1:/);
   });
 });
 
