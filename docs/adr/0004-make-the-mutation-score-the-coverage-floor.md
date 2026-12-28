@@ -15,7 +15,7 @@ outside; amended rather than superseded by the owner's choice
 a spec judges of each; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-22, PR #1694, which names the specs that judge the redirect in
 `readOfRequest`; amended rather than superseded by the owner's choice
-**Amended:** 2026-12-28, PR #PRNUM, which says where the floor is judged once CI
+**Amended:** 2026-12-28, PR #1999, which says where the floor is judged once CI
 mutates the surface in shards; amended rather than superseded by the owner's choice
 
 ## Problem
