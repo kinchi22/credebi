@@ -22,14 +22,11 @@ export function scaleOfSection(section: StatementSectionOutput): number {
 }
 
 export function brokenScaleOfSection(section: StatementSectionOutput): number {
-  const amounts = amountsOf(section)
-    .filter((amount) => amount > 0)
-    .toSorted((one, other) => other - one);
+  const amounts = amountsOf(section).toSorted((one, other) => other - one);
   const accounts = accountAmountsOf(section).filter((amount) => amount > 0);
   const scale = amounts.findLast((next, index) => {
-    const above = amounts[index - 1];
+    const above = amounts[index - 1] ?? 0;
     return (
-      above !== undefined &&
       above >= BREAK_RATIO * next &&
       accounts.filter((amount) => amount >= above).length < accounts.filter((amount) => amount <= next).length
     );
