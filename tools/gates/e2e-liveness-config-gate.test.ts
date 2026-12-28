@@ -146,6 +146,26 @@ describe('the strict and advisory E2E configuration', () => {
   });
 });
 
+describe('the worker count', () => {
+  it.each([
+    { mode: 'the strict build', env: { CI: 'true' } },
+    { mode: 'a Feature-specs leg', env: { CI: 'true', E2E_ADVISORY: '1' } },
+    { mode: 'an existing-specs shard', env: { CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+  ])('is three in $mode', ({ env }) => {
+    expect(playwrightConfigFor(env).workers).toBe(3);
+  });
+
+  it.each([
+    { mode: 'a local run', env: {} },
+    { mode: 'a local advisory run', env: { E2E_ADVISORY: '1' } },
+    { mode: 'a local advisory shard', env: { E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+    { mode: 'a liveness run in CI', env: { CI: 'true', E2E_LIVENESS: '1' } },
+    { mode: 'a run in CI against a deployment', env: { CI: 'true', E2E_BASE_URL: 'https://example.com' } },
+  ])("is left to Playwright's default in $mode", ({ env }) => {
+    expect(playwrightConfigFor(env).workers).toBeUndefined();
+  });
+});
+
 describe('the server the specs start', () => {
   const modes = [
     { mode: 'a local run', env: {} },
