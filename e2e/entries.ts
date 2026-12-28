@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
 import { expectFormTakesInput, loadingIndicator } from './loading-indicator';
+import { busySections } from './section-states';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
@@ -273,6 +274,7 @@ export const entryMenuItem = (page: Page, name: string): Locator =>
   entryMenu(page).getByRole('menuitem', { name, exact: true });
 
 export async function openEntryMenu(entry: Locator, actions = 'Entry actions'): Promise<Locator> {
+  await expect(busySections(entry.page())).toHaveCount(0);
   await entryMenuButton(entry, actions).click();
   const menu = entryMenu(entry.page());
   await expect(menu).toBeVisible();
