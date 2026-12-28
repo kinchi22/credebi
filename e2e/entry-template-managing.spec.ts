@@ -20,7 +20,6 @@ import {
   addDialog,
   addTemplateButton,
   deleteTemplateDialog,
-  doneManaging,
   editTemplateDialog,
   expectLinesFilled,
   expectMoveSaved,
@@ -29,9 +28,8 @@ import {
   fillFormFrom,
   fillTemplate,
   openList,
-  openManaging,
-  rowDelete,
-  rowEdit,
+  reopenList,
+  pressRowMenu,
   saveTemplate,
   saveTemplates,
   twoLineTemplate,
@@ -97,9 +95,9 @@ test('edits a template\'s Title, memo and lines, opening the dialog filled with 
   const [title] = await startWithThree(page);
   const renamed = uniqueTitle('Renamed');
   const memo = `edited memo ${randomUUID()}`;
-  const list = await openManaging(page);
+  const list = await reopenList(page);
 
-  await rowEdit(list, title).click();
+  await pressRowMenu(list, title, 'Edit');
   const dialog = editTemplateDialog(page);
   await expect(dialog).toBeVisible();
   await expect(titleField(dialog)).toHaveValue(title);
@@ -109,10 +107,9 @@ test('edits a template\'s Title, memo and lines, opening the dialog filled with 
   await submit(dialog, 'Save');
   await expect(dialog).toBeHidden();
 
-  const after = await openManaging(page);
+  const after = await reopenList(page);
   await expect(after.getByText(title, { exact: true })).toHaveCount(0);
   await expect(after.getByText(renamed, { exact: true })).toBeVisible();
-  await doneManaging(after).click();
   await after.getByText(renamed, { exact: true }).click();
   const form = entryForm(page);
   await expect(memoField(form)).toHaveValue(memo);
@@ -129,8 +126,8 @@ test('opens a template Two-line mode cannot hold in Multi-line mode when editing
   await setEntryFormMode(page, 'Two-line mode');
   await page.goto('/entries');
 
-  const list = await openManaging(page);
-  await rowEdit(list, title).click();
+  const list = await reopenList(page);
+  await pressRowMenu(list, title, 'Edit');
 
   const dialog = editTemplateDialog(page);
   await expect(dialog).toBeVisible();
@@ -142,8 +139,8 @@ test('asks before losing changes to a template, keeps them on Keep editing, and 
   test.slow();
   const [title] = await startWithThree(page);
   const draft = uniqueTitle('Draft');
-  const list = await openManaging(page);
-  await rowEdit(list, title).click();
+  const list = await reopenList(page);
+  await pressRowMenu(list, title, 'Edit');
   const dialog = editTemplateDialog(page);
   await titleField(dialog).fill(draft);
 
@@ -153,7 +150,7 @@ test('asks before losing changes to a template, keeps them on Keep editing, and 
   await closeDialog(dialog);
   await discardChanges(dialog);
 
-  const after = await openManaging(page);
+  const after = await reopenList(page);
   await expect(after.getByText(title, { exact: true })).toBeVisible();
   await expect(after.getByText(draft, { exact: true })).toHaveCount(0);
 });
@@ -161,14 +158,14 @@ test('asks before losing changes to a template, keeps them on Keep editing, and 
 test('closes an unchanged template dialog at once, and an Add dialog holding input asks first', async ({ page }) => {
   test.slow();
   const [title] = await startWithThree(page);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
 
-  await rowEdit(list, title).click();
+  await pressRowMenu(list, title, 'Edit');
   await expect(editTemplateDialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(editTemplateDialog(page)).toBeHidden();
 
-  const again = await openManaging(page);
+  const again = await reopenList(page);
   await addTemplateButton(again).click();
   const dialog = addDialog(page);
   const typed = uniqueTitle('Typed');
@@ -180,21 +177,21 @@ test('closes an unchanged template dialog at once, and an Add dialog holding inp
 test('deletes a template only after confirming, and keeps it when the confirmation is cancelled', async ({ page }) => {
   test.slow();
   const [first, second] = await startWithThree(page);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
 
-  await rowDelete(list, first).click();
+  await pressRowMenu(list, first, 'Delete');
   const confirm = deleteTemplateDialog(page);
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(confirm).toBeHidden();
-  await expect((await openManaging(page)).getByText(first, { exact: true })).toBeVisible();
+  await expect((await reopenList(page)).getByText(first, { exact: true })).toBeVisible();
 
-  await rowDelete(await openManaging(page), first).click();
+  await pressRowMenu(await reopenList(page), first, 'Delete');
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(confirm).toBeHidden();
 
-  const after = await openManaging(page);
+  const after = await reopenList(page);
   await expect(after.getByText(first, { exact: true })).toHaveCount(0);
   await expect(after.getByText(second, { exact: true })).toBeVisible();
 });
@@ -202,7 +199,7 @@ test('deletes a template only after confirming, and keeps it when the confirmati
 test('reorders templates by dragging a grip, saves on each drop, keeps the order after a reload, and puts a new template last', async ({ page }) => {
   test.slow();
   const [first, second, third] = await startWithThree(page);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await expectOrder(list, [first, second, third]);
 
   await drag(page, grip(list, third), grip(list, first));
@@ -215,7 +212,7 @@ test('reorders templates by dragging a grip, saves on each drop, keeps the order
 
   const fourth = uniqueTitle('Delta');
   await saveTemplate(page, twoLineTemplate(fourth, '', 'Food', 'Cash', '4000'), 'Two-line mode');
-  await expectOrder(await openManaging(page), [third, first, second, fourth]);
+  await expectOrder(await reopenList(page), [third, first, second, fourth]);
 
   await page.reload();
   await expectListedInOrder(await openList(page), [third, first, second, fourth]);
@@ -224,7 +221,7 @@ test('reorders templates by dragging a grip, saves on each drop, keeps the order
 test('reorders from the keyboard on the grip with Space and the arrows, announces where the template will land, and puts it back on Escape', async ({ page }) => {
   test.slow();
   const [first, second, third] = await startWithThree(page);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
 
   await grip(list, first).focus();
   await page.keyboard.press('Space');
@@ -258,8 +255,8 @@ test('reorders from the keyboard on the grip with Space and the arrows, announce
 test('tells the User a save failed and keeps the input of the dialog', async ({ page }) => {
   test.slow();
   const [title] = await startWithThree(page);
-  const list = await openManaging(page);
-  await rowEdit(list, title).click();
+  const list = await reopenList(page);
+  await pressRowMenu(list, title, 'Edit');
   const dialog = editTemplateDialog(page);
   await memoField(dialog).fill('kept input');
   await abortServerActions(page, '/entries');
@@ -274,8 +271,8 @@ test('tells the User a save failed and keeps the input of the dialog', async ({ 
 test('tells the User a delete failed and keeps the template listed', async ({ page }) => {
   test.slow();
   const [title, second] = await startWithThree(page);
-  const list = await openManaging(page);
-  await rowDelete(list, title).click();
+  const list = await reopenList(page);
+  await pressRowMenu(list, title, 'Delete');
   const confirm = deleteTemplateDialog(page);
   await abortServerActions(page, '/entries');
 
@@ -293,7 +290,7 @@ test('tells the User a delete failed and keeps the template listed', async ({ pa
 test('tells the User a move failed and keeps the order the list held', async ({ page }) => {
   test.slow();
   const [first, second, third] = await startWithThree(page);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await abortServerActions(page, '/entries');
 
   await drag(page, grip(list, third), grip(list, first));

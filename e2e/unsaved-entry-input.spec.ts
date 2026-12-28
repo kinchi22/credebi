@@ -47,8 +47,8 @@ import {
   addTemplateButton,
   editTemplateDialog,
   memoField,
-  openManaging,
-  rowEdit,
+  reopenList,
+  pressRowMenu,
   saveAsDialog,
   SAVE_AS_FREQUENT_ENTRY,
   saveTemplates,
@@ -704,7 +704,6 @@ type Wording = {
   readonly changed: string;
   readonly both: string;
   readonly frequentEntries: string;
-  readonly manage: string;
   readonly add: string;
   readonly addTitle: string;
   readonly noActiveAccountLink: string;
@@ -729,8 +728,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     fresh: NEW_ENTRY_MESSAGE,
     changed: CHANGED_ENTRY_MESSAGE,
     both: BOTH_MESSAGE,
-    frequentEntries: 'Frequent entries',
-    manage: 'Manage',
+    frequentEntries: 'Frequent & recurring',
     add: 'Add',
     addTitle: 'Add frequent entry',
     noActiveAccountLink: NO_ACTIVE_ACCOUNT_LINK,
@@ -753,8 +751,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     fresh: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uAC70\uB798\uAC00 \uC788\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uB5A0\uB098\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
     changed: '\uAC70\uB798\uC758 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
     both: '\uC218\uC815 \uC911\uC778 \uAC70\uB798\uC640 \uC0C8\uB85C \uC791\uC131 \uC911\uC778 \uAC70\uB798\uAC00 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uB5A0\uB098\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uBAA8\uB450 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
-    frequentEntries: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798',
-    manage: '\uAD00\uB9AC',
+    frequentEntries: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
     add: '\uCD94\uAC00',
     addTitle: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798 \uCD94\uAC00',
     noActiveAccountLink: '\uC124\uC815\uC5D0\uC11C \uACC4\uC815\uC758 \uC0AC\uC6A9 \uAE30\uAC04 \uBC14\uAFB8\uAE30',
@@ -777,8 +774,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     fresh: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u4ED5\u8A33\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u30DA\u30FC\u30B8\u3092\u96E2\u308C\u308B\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
     changed: '\u4ED5\u8A33\u306E\u5909\u66F4\u5185\u5BB9\u304C\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5909\u66F4\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
     both: '\u7DE8\u96C6\u4E2D\u306E\u4ED5\u8A33\u3068\u65B0\u3057\u304F\u5165\u529B\u4E2D\u306E\u4ED5\u8A33\u304C\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u30DA\u30FC\u30B8\u3092\u96E2\u308C\u308B\u3068\u3001\u4E21\u65B9\u306E\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
-    frequentEntries: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33',
-    manage: '\u7BA1\u7406',
+    frequentEntries: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
     add: '\u8FFD\u52A0',
     addTitle: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3092\u8FFD\u52A0',
     noActiveAccountLink: '\u8A2D\u5B9A\u3067\u52D8\u5B9A\u79D1\u76EE\u306E\u4F7F\u7528\u671F\u9593\u3092\u5909\u66F4',
@@ -896,7 +892,6 @@ async function openAddTemplateWithNoActiveAccount(
   await form.getByLabel(wording.memo, { exact: true }).fill(formMemo);
   await page.getByRole('button', { name: wording.frequentEntries, exact: true }).click();
   const list = page.getByRole('dialog', { name: wording.frequentEntries, exact: true });
-  await list.getByRole('button', { name: wording.manage, exact: true }).click();
   await list.getByRole('button', { name: wording.add, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: wording.addTitle, exact: true });
   const link = dialog.getByRole('link', { name: wording.noActiveAccountLink, exact: true });
@@ -988,7 +983,7 @@ const ADD_TEMPLATE: TemplateDialog = {
   open: async (page) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await openEntryForm(page, 'Two-line mode');
-    await addTemplateButton(await openManaging(page)).click();
+    await addTemplateButton(await reopenList(page)).click();
     return addDialog(page);
   },
 };
@@ -1002,7 +997,7 @@ const TEMPLATE_DIALOGS: readonly TemplateDialog[] = [
       await openEntryForm(page, 'Two-line mode');
       const title = uniqueTitle('Lunch');
       await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-      await rowEdit(await openManaging(page), title).click();
+      await pressRowMenu(await reopenList(page), title, 'Edit');
       return editTemplateDialog(page);
     },
   },

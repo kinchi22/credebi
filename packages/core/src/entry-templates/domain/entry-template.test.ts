@@ -39,6 +39,7 @@ const LUNCH: AddEntryTemplateInput = {
     { account: FOOD, side: 'debit', amount: amount(1000) },
     { account: CASH, side: 'credit', amount: amount(1000) },
   ],
+  repeat: null,
 };
 
 const made = (draft: Partial<AddEntryTemplateInput>) => makeEntryTemplate({ ...LUNCH, ...draft }, ID, NAMES);
@@ -59,6 +60,7 @@ describe('makeEntryTemplate', () => {
         { account: FOOD, side: 'debit', amount: 1000 },
         { account: CASH, side: 'credit', amount: 1000 },
       ],
+      repeat: null,
     });
   });
 
@@ -170,5 +172,28 @@ describe('makeEntryTemplate', () => {
     ];
 
     expect(isOk(made({ lines }))).toBe(true);
+  });
+});
+
+describe('makeEntryTemplate on the repeat', () => {
+  const repeatOf = (repeat: AddEntryTemplateInput['repeat']) => {
+    const result = made({ repeat });
+    return isErr(result) ? result.error.code : result.value.repeat;
+  };
+  const rule = { every: 'month', firstDay: '2026-11-30', monthEnd: true, weekend: 'after' } as const;
+
+  it('keeps a rule whole, and none when there is none', () => {
+    expect(repeatOf(rule)).toEqual(rule);
+    expect(repeatOf({ ...rule, monthEnd: false })).toEqual({ ...rule, monthEnd: false });
+    expect(repeatOf(null)).toBeNull();
+  });
+
+  it.each([
+    ['month', '2026-11-29'],
+    ['month', '2027-01-31'],
+    ['year', '2028-02-29'],
+    ['year', '2026-11-30'],
+  ] as const)('clears the last day of the month for a %s rule from %s, which is not offered it', (every, firstDay) => {
+    expect(repeatOf({ ...rule, every, firstDay })).toEqual({ ...rule, every, firstDay, monthEnd: false });
   });
 });

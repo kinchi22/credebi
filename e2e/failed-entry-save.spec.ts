@@ -30,7 +30,7 @@ import {
   fillTemplate,
   memoField,
   openList,
-  openManaging,
+  reopenList,
   twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
@@ -204,7 +204,7 @@ test('keeps Add frequent entry open with its input and focus on Memo each time s
   await openBooks(page, 'Two-line mode');
   const title = uniqueTitle('Lunch');
   const memo = memoOf('Unsent template');
-  await addTemplateButton(await openManaging(page)).click();
+  await addTemplateButton(await reopenList(page)).click();
   const dialog = addDialog(page);
   await fillTemplate(dialog, twoLineTemplate(title, memo, 'Food', 'Cash', AMOUNT), 'Two-line mode');
 

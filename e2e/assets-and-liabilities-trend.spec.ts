@@ -23,7 +23,7 @@ import {
   trendTable,
   trendTooltip,
 } from './assets-and-liabilities-trend';
-import { choosePreset, fixToday } from './date-presets';
+import { AHEAD_OF_THE_SERVER, choosePreset, fixToday } from './date-presets';
 import { entryOn, intoCash, postEntries } from './entries';
 import { chooseLanguageAtSettings, documentLanguage, pageTitle, tabTo } from './language';
 import {
@@ -43,8 +43,6 @@ import { expectWithinPhone, PHONE, WIDE } from './viewport';
 const TODAY = '2026-09-15';
 
 const IN_JUNE = '2026-06-15';
-
-const AHEAD_OF_THE_SERVER = 'Pacific/Kiritimati';
 
 const SIDEBAR_LINKS = [
   'Entries',

@@ -1,15 +1,15 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   movedInTemplates,
   type ChartOutput,
   type EntryFormMode,
   type EntryTemplateOutput,
+  type ListedEntryTemplateOutput,
   type MoveEntryTemplateInput,
 } from '@repo/contracts';
-import { PencilIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   useCallback,
@@ -21,9 +21,9 @@ import {
   type ReactNode,
 } from 'react';
 import { BUTTON } from './control-classes';
+import { RowActionMenu } from './row-action-menu';
 import { templateAmountText } from './entry-template-amount';
 import { takesFocusAfterRetry } from './focus-after-retry';
-import { RowIconButton } from './row-icon-button';
 import { DeleteEntryTemplateDialog, type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
 import {
   EntryTemplateDialog,
@@ -39,15 +39,32 @@ import {
 import { TemplateDrag, TemplateRow, type MoveEntryTemplateAction } from './entry-template-drag';
 import { useHeldMove } from './use-held-move';
 import { PickerPanel, usePickerSurface } from './picker-surface';
+import { localDayOf } from './local-day';
+import { recurringRows, rowDayFormat, type RecurringRow } from './recurring-rows';
+import { SheetPanels, SheetTabs, useSheetTabs } from './sheet';
+import { useBrowserToday } from './use-browser-today';
+import { useWide } from './use-wide';
 import { DANGER_TEXT } from './text-classes';
 import { type OpenableDialog } from './use-modal-dialog';
 
+const TEMPLATE_TABS = ['frequent', 'recurring'] as const;
+
+type TemplateTab = (typeof TEMPLATE_TABS)[number];
+
+const LIST = 'flex max-h-[min(20rem,45dvh)] touch-pan-y flex-col overflow-y-auto';
+
+const ROW = `flex items-center gap-2 rounded-control pl-2 ${typeClasses['body-dense']}`;
+
+const EMPTY = `px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`;
+
 const POPOVER_WIDTH = 'w-80';
 const TEMPLATE_ROW =
-  'flex w-full flex-wrap items-baseline gap-x-2 px-2 py-2 text-left text-text wrap-anywhere hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+  'flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2 text-left text-text wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+
+const BADGE = 'inline-block rounded-control bg-badge px-1.5 whitespace-nowrap text-text-muted text-label font-sans';
 
 export type FrequentEntriesProps = {
-  readonly templates: readonly EntryTemplateOutput[];
+  readonly templates: readonly ListedEntryTemplateOutput[];
   readonly missedRefreshes: number;
   readonly chart: ChartOutput;
   readonly entryFormMode: EntryFormMode;
@@ -72,10 +89,15 @@ type OutOfDateNoticeProps = {
 
 type TemplateListProps = OutOfDateNoticeProps & {
   readonly templates: readonly EntryTemplateOutput[];
+  readonly recurring: readonly RecurringRow[];
+  readonly today: string | undefined;
+  readonly tab: TemplateTab;
+  readonly onShowTab: (tab: TemplateTab) => void;
+  readonly saves: number;
   readonly onAdd: (opener: HTMLButtonElement) => void;
   readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
   readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
-  readonly onChoose: (template: EntryTemplateOutput) => void;
+  readonly onChoose: TemplateFiller;
   readonly onMove: MoveEntryTemplateAction;
   readonly onPickUp: (picked: boolean) => void;
 };
@@ -101,8 +123,90 @@ function OutOfDateNotice({ missedRefreshes, retrying, onRetry }: OutOfDateNotice
   );
 }
 
+type TemplateRowContentProps = {
+  readonly template: EntryTemplateOutput;
+  readonly titleId: string;
+  readonly held: boolean;
+  readonly onEdit: (template: EntryTemplateOutput, opener: HTMLElement) => void;
+  readonly onDelete: (template: EntryTemplateOutput, opener: HTMLElement) => void;
+  readonly onChoose: (template: EntryTemplateOutput) => void;
+  readonly repeatLabel?: string;
+  readonly children?: ReactNode;
+};
+
+function TemplateRowContent({
+  template,
+  titleId,
+  held,
+  onEdit,
+  onDelete,
+  onChoose,
+  repeatLabel,
+  children,
+}: TemplateRowContentProps): ReactNode {
+  const t = useTranslations('entryTemplates');
+  return (
+    <>
+      <button
+        type="button"
+        aria-disabled={held}
+        onClick={() => {
+          if (!held) onChoose(template);
+        }}
+        className={TEMPLATE_ROW}
+      >
+        <span className="min-w-0 grow basis-12 wrap-anywhere">
+          <span id={titleId}>{template.title}</span>
+          {repeatLabel === undefined ? null : (
+            <>
+              {' '}
+              <span className={BADGE}>{repeatLabel}</span>
+            </>
+          )}
+        </span>
+        {repeatLabel === undefined ? null : ' '}
+        <TemplateAmount template={template} />
+        {children}
+      </button>
+      <span className="flex shrink-0 items-center pr-2">
+        <RowActionMenu
+          items={[
+            { id: 'edit', label: t('edit') },
+            { id: 'delete', label: t('delete') },
+          ]}
+          onChoose={(id, trigger) => {
+            if (trigger === null) return;
+            ({ edit: onEdit, delete: onDelete })[id](template, trigger);
+          }}
+          inTopLayer
+          disabled={held}
+          describedBy={titleId}
+        />
+      </span>
+    </>
+  );
+}
+
+function RecurringDay({ day, due, today }: { readonly day: string; readonly due: boolean; readonly today: string | undefined }): ReactNode {
+  const t = useTranslations('entryTemplates.due');
+  const format = useFormatter();
+  return (
+    <>
+      <span className={due ? 'font-semibold text-warning' : undefined}>
+        {format.dateTime(new Date(day), rowDayFormat(day, today))}
+      </span>
+      {due ? <span className="sr-only"> {t(day === today ? 'today' : 'overdue')}</span> : null}
+    </>
+  );
+}
+
 function TemplateList({
   templates,
+  recurring,
+  today,
+  tab,
+  onShowTab,
+  saves,
   missedRefreshes,
   retrying,
   onRetry,
@@ -114,132 +218,140 @@ function TemplateList({
   onPickUp,
 }: TemplateListProps): ReactNode {
   const t = useTranslations('entryTemplates');
-  const [managing, setManaging] = useState(false);
   const {
     shown: listed,
     held,
     refusal: moveRefusal,
     move,
-    clearRefusal,
   } = useHeldMove<readonly EntryTemplateOutput[], MoveEntryTemplateInput>(templates, movedInTemplates, onMove);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const shown = useRef(templates.length);
   const retried = useRef(false);
+  const saved = useRef(saves);
   const outOfDate = missedRefreshes > 0;
-  const titleIds = useId();
-  const titleIdOf = (template: EntryTemplateOutput): string => [titleIds, template.id].join(':');
-
-  const rowContent = (template: EntryTemplateOutput, grip: ReactNode): ReactNode => (
-    <>
-      {grip}
-      <span className="flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-2">
-        <span id={titleIdOf(template)} className="min-w-0 grow basis-12 text-text wrap-anywhere">
-          {template.title}
-        </span>
-        <TemplateAmount template={template} />
-      </span>
-      <span className="flex shrink-0 items-center gap-2 pr-2">
-        <RowIconButton
-          held={held}
-          describedBy={titleIdOf(template)}
-          label={t('edit')}
-          onPress={(opener) => {
-            onEdit(template, opener);
-          }}
-        >
-          <PencilIcon />
-        </RowIconButton>
-        <RowIconButton
-          held={held}
-          describedBy={titleIdOf(template)}
-          label={t('delete')}
-          onPress={(opener) => {
-            onDelete(template, opener);
-          }}
-        >
-          <TrashIcon />
-        </RowIconButton>
-      </span>
-    </>
-  );
+  const ids = useId();
+  const wide = useWide();
+  const titleIdOf = (template: EntryTemplateOutput): string => [ids, template.id].join(':');
+  const tabs = useSheetTabs({ tabs: TEMPLATE_TABS, shown: tab, onShow: onShowTab, idBase: ids });
+  const frequent = listed.filter((template) => template.repeat === null);
 
   useEffect(() => {
-    toggle.current?.focus();
+    root.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus();
   }, []);
 
   useEffect(() => {
     const fewer = templates.length < shown.current;
     shown.current = templates.length;
     if (fewer && document.activeElement === document.body) {
-      toggle.current?.focus();
+      addButton.current?.focus();
     }
   }, [templates.length]);
 
   useEffect(() => {
+    if (saved.current === saves) return;
+    saved.current = saves;
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.closest('[inert]')) {
+      addButton.current?.focus();
+    }
+  }, [saves]);
+
+  useEffect(() => {
     if (!retried.current) return;
     retried.current = false;
-    if (missedRefreshes === 0 && takesFocusAfterRetry(document.activeElement, toggle.current)) {
-      toggle.current?.focus();
+    if (missedRefreshes === 0 && takesFocusAfterRetry(document.activeElement, addButton.current)) {
+      addButton.current?.focus();
     }
   }, [missedRefreshes]);
 
-  return (
-    <div className="flex flex-col gap-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
-      {outOfDate ? (
-        <OutOfDateNotice
-          missedRefreshes={missedRefreshes}
-          retrying={retrying}
-          onRetry={() => {
-            retried.current = true;
-            onRetry();
-          }}
-        />
-      ) : null}
-      {moveRefusal === undefined ? null : (
-        <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
-          {t(`moveRefusals.${moveRefusal}`)}
-        </p>
-      )}
-      {templates.length === 0 ? (
-        outOfDate ? null : <p className={`px-2 pt-1 text-text-muted ${typeClasses['body-sm']}`}>{t('empty')}</p>
-      ) : managing ? (
-        <TemplateDrag templates={listed} held={held} onPickUp={onPickUp} onMove={move}>
-          <ul
-            aria-busy={held}
-            className={`flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto ${held ? 'opacity-60' : ''}`}
-          >
-            {listed.map((template) => (
-              <TemplateRow
-                key={template.id}
-                template={template}
-                className={`flex items-center gap-2 pl-2 ${typeClasses['body-dense']}`}
-              >
-                {(grip) => rowContent(template, grip)}
-              </TemplateRow>
+  const rowProps = { held, onEdit, onDelete, onChoose };
+  const rowClass = `${ROW} ${held ? '' : 'hover:bg-surface-hover'}`;
+  const listProps = { 'aria-busy': held, className: `${LIST} ${held ? 'opacity-60' : ''}` };
+  const visible = (of: TemplateTab): boolean => (wide ? tab === of : tabs.visible(of));
+  const panelProps = (of: TemplateTab) => ({
+    ...tabs.panel(of),
+    className: visible(of) ? 'flex flex-col gap-2' : 'hidden',
+  });
+
+  const panels = (
+    <>
+      <div {...panelProps('frequent')}>
+        {!visible('frequent') ? null : frequent.length === 0 ? (
+          outOfDate ? null : <p className={EMPTY}>{t('empty')}</p>
+        ) : (
+          <TemplateDrag templates={frequent} held={held} onPickUp={onPickUp} onMove={move}>
+            <ul {...listProps}>
+              {frequent.map((template) => (
+                <TemplateRow key={template.id} template={template} className={rowClass}>
+                  {(grip) => (
+                    <>
+                      {grip}
+                      <TemplateRowContent template={template} titleId={titleIdOf(template)} {...rowProps} />
+                    </>
+                  )}
+                </TemplateRow>
+              ))}
+            </ul>
+          </TemplateDrag>
+        )}
+      </div>
+      <div {...panelProps('recurring')}>
+        {!visible('recurring') ? null : recurring.length === 0 ? (
+          outOfDate ? null : <p className={EMPTY}>{t('emptyRecurring')}</p>
+        ) : (
+          <ul {...listProps}>
+            {recurring.map(({ template, every, day, due }) => (
+              <li key={template.id} className={rowClass}>
+                <TemplateRowContent
+                  template={template}
+                  titleId={titleIdOf(template)}
+                  {...rowProps}
+                  repeatLabel={t(`every.${every}`)}
+                  onChoose={(chosen) => {
+                    onChoose(chosen, day);
+                  }}
+                >
+                  {day === undefined ? null : (
+                    <>
+                      {' '}
+                      <span className={`basis-full text-text-muted ${typeClasses['body-sm']}`}>
+                        <RecurringDay day={day} due={due} today={today} />
+                      </span>
+                    </>
+                  )}
+                </TemplateRowContent>
+              </li>
             ))}
           </ul>
-        </TemplateDrag>
-      ) : (
-        <ul className="flex max-h-[min(20rem,45dvh)] flex-col overflow-y-auto">
-          {listed.map((template) => (
-            <li key={template.id} className={`flex items-center gap-2 ${typeClasses['body-dense']}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChoose(template);
-                }}
-                className={TEMPLATE_ROW}
-              >
-                <span className="min-w-0 grow basis-12 wrap-anywhere">{template.title}</span>
-                <TemplateAmount template={template} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-        {managing ? (
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <div ref={root} className="flex flex-col">
+      <SheetTabs {...tabs.strip} label={(of) => t(`tabs.${of}`)} />
+      <div className="flex flex-col gap-2 pt-2 max-wide:px-4 max-wide:pt-3 max-wide:pb-5">
+        {outOfDate ? (
+          <OutOfDateNotice
+            missedRefreshes={missedRefreshes}
+            retrying={retrying}
+            onRetry={() => {
+              retried.current = true;
+              onRetry();
+            }}
+          />
+        ) : null}
+        {moveRefusal === undefined ? null : (
+          <p role="alert" className={`px-2 ${DANGER_TEXT} ${typeClasses['body-sm']}`}>
+            {t(`moveRefusals.${moveRefusal}`)}
+          </p>
+        )}
+        {wide ? <div>{panels}</div> : <SheetPanels {...tabs.area}>{panels}</SheetPanels>}
+        <div className="flex border-t border-border pt-2">
           <button
+            ref={addButton}
             type="button"
             onClick={(event) => {
               onAdd(event.currentTarget);
@@ -248,20 +360,7 @@ function TemplateList({
           >
             {t('add')}
           </button>
-        ) : (
-          <span />
-        )}
-        <button
-          ref={toggle}
-          type="button"
-          onClick={() => {
-            clearRefusal();
-            setManaging(!managing);
-          }}
-          className={BUTTON}
-        >
-          {managing ? t('done') : t('manage')}
-        </button>
+        </div>
       </div>
     </div>
   );
@@ -286,10 +385,19 @@ export function FrequentEntries({
   const deletingDialog = useRef<OpenableDialog>(null);
   const [editing, setEditing] = useState<EntryTemplateOutput>();
   const [deleting, setDeleting] = useState<EntryTemplateOutput>();
+  const [tab, setTab] = useState<TemplateTab>('frequent');
+  const [saves, setSaves] = useState(0);
+  const today = useBrowserToday();
+  const recurring = recurringRows(templates, today);
+  const dueCount = recurring.filter(({ due }) => due).length;
   const filler = useRef<TemplateFiller>(undefined);
   const pickedUp = useRef(false);
   const onPickUp = useCallback((picked: boolean): void => {
     pickedUp.current = picked;
+  }, []);
+  const showSaved = useCallback((repeats: boolean): void => {
+    setTab(repeats ? 'recurring' : 'frequent');
+    setSaves((count) => count + 1);
   }, []);
   const [register] = useState<RegisterTemplateFiller>(() => (next: TemplateFiller) => {
     filler.current = next;
@@ -299,7 +407,16 @@ export function FrequentEntries({
   });
 
   return (
-    <FrequentEntriesContext value={surface}>
+    <FrequentEntriesContext
+      value={{
+        surface,
+        dueCount,
+        onOpen: () => {
+          const due = recurringRows(templates, localDayOf(new Date())).some((row) => row.due);
+          setTab(due ? 'recurring' : 'frequent');
+        },
+      }}
+    >
       <TemplateFillerContext value={register}>{children}</TemplateFillerContext>
       <div
         className="contents"
@@ -318,6 +435,11 @@ export function FrequentEntries({
           {() => (
             <TemplateList
               templates={templates}
+              recurring={recurring}
+              today={today}
+              tab={tab}
+              onShowTab={setTab}
+              saves={saves}
               missedRefreshes={missedRefreshes}
               retrying={retrying}
               onRetry={() => {
@@ -327,9 +449,9 @@ export function FrequentEntries({
               }}
               onPickUp={onPickUp}
               onMove={moveAction}
-              onChoose={(template) => {
+              onChoose={(template, day) => {
                 surface.finish();
-                filler.current?.(template);
+                filler.current?.(template, day);
               }}
               onAdd={(opener) => {
                 setEditing(undefined);
@@ -353,6 +475,8 @@ export function FrequentEntries({
         entryFormMode={entryFormMode}
         action={editing === undefined ? addAction : editAction.bind(null, editing.id)}
         template={editing}
+        startsRepeating={editing === undefined && tab === 'recurring'}
+        onSaved={showSaved}
       />
       <DeleteEntryTemplateDialog ref={deletingDialog} template={deleting} action={deleteAction} />
     </FrequentEntriesContext>

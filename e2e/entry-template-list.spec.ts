@@ -8,14 +8,12 @@ import {
 import { amountShown, editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine } from './entries';
 import {
   addTemplateButton,
-  closeList,
-  doneManaging,
+  EMPTY_FREQUENT,
   expectFormEmpty,
   expectListedInOrder,
   expectRowAmount,
   frequentButton,
   frequentList,
-  manageButton,
   NO_AMOUNT,
   expectRowLacksAmount,
   expectRowWithoutAmount,
@@ -24,12 +22,13 @@ import {
   saveTemplates,
   templateTitle,
   titlesShown,
+  rowMenuButton,
+  LIST_NAME,
   twoLineTemplate,
   uniqueTitle,
-  rowDelete,
-  rowEdit,
 } from './entry-templates';
 import { signIn } from './session';
+import { tabpanelOf } from './tabs';
 import { PHONE, WIDE } from './viewport';
 
 async function startWithTwo(page: Parameters<typeof signIn>[0]): Promise<{ first: string; second: string }> {
@@ -44,7 +43,7 @@ async function startWithTwo(page: Parameters<typeof signIn>[0]): Promise<{ first
   return { first, second };
 }
 
-test('offers a Frequent entries button at the right of the New entry heading, named so, with the list closed until it is pressed', async ({ page }) => {
+test('offers a Frequent & recurring button at the right of the New entry heading, named so, with the list closed until it is pressed', async ({ page }) => {
   await signIn(page);
   await page.goto('/entries');
   const form = entryForm(page);
@@ -52,11 +51,11 @@ test('offers a Frequent entries button at the right of the New entry heading, na
 
   const button = frequentButton(page);
   await expect(button).toBeVisible();
-  await expect(button).toHaveAccessibleName('Frequent entries');
+  await expect(button).toHaveAccessibleName(LIST_NAME);
   await expect(frequentList(page)).toBeHidden();
 
   const heading = await boxOf(page.getByRole('heading', { name: 'New entry', exact: true }), 'the New entry heading');
-  const shown = await boxOf(button, 'the Frequent entries button');
+  const shown = await boxOf(button, 'the Frequent & recurring button');
   expect(shown.x, 'the button is at the right of the heading').toBeGreaterThan(heading.x + heading.width - 1);
   expect(Math.abs(shown.y + shown.height / 2 - (heading.y + heading.height / 2)), 'on the heading\'s row').toBeLessThan(heading.height);
 });
@@ -76,18 +75,19 @@ test('opens and closes the list with the button and Escape, returning focus to t
   await expect(frequentList(page)).toBeVisible();
 });
 
-test('explains the empty list: what it is for and how to save one', async ({ page }) => {
+test('explains the empty list: what it is for', async ({ page }) => {
   await signIn(page);
   await page.goto('/entries');
 
   const list = await openList(page);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(list.getByText('Save as frequent entry')).toBeVisible();
-  await expect(manageButton(list)).toBeVisible();
+  await expect(tabpanelOf(list).getByText(EMPTY_FREQUENT.en, { exact: true })).toBeVisible();
+  await expect(addTemplateButton(list)).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Manage', exact: true })).toHaveCount(0);
 });
 
-test('shows each template as its Title and amount, with no Accounts, and offers Manage but no grip, Edit or Delete', async ({ page }) => {
+test('shows each template as its Title and amount, with no Accounts, a grip and a row menu, with Add at the foot', async ({ page }) => {
   test.slow();
   const { first, second } = await startWithTwo(page);
 
@@ -99,11 +99,15 @@ test('shows each template as its Title and amount, with no Accounts, and offers 
   await expect(list).not.toContainText('Food');
   await expect(list).not.toContainText('Cash');
   await expect(list).not.toContainText('Transportation');
-  await expect(manageButton(list)).toBeVisible();
-  await expect(list.getByRole('button', { name: /^Move /})).toHaveCount(0);
+  for (const title of [first, second]) {
+    await expect(grip(list, title)).toBeVisible();
+    await expect(rowMenuButton(list, title)).toBeVisible();
+  }
   await expect(list.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   await expect(list.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
-  await expect(addTemplateButton(list)).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Manage', exact: true })).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
+  await expect(addTemplateButton(list)).toBeVisible();
 });
 
 test('shows the total of one Side for a template of more than one line on a Side when every amount is given', async ({ page }) => {
@@ -167,25 +171,13 @@ test('shows an em dash for a template of more than one line on a Side with only 
   await expectRowWithoutAmount(list, title);
 });
 
-test('shows the same amount on a managing row', async ({ page }) => {
-  test.slow();
-  const { first, second } = await startWithTwo(page);
-  const list = await openList(page);
-
-  await manageButton(list).click();
-
-  await expect(doneManaging(list)).toBeVisible();
-  await expectRowAmount(list, first, amountShown('1,000'));
-  await expectRowAmount(list, second, amountShown('2,000'));
-});
-
 test('opens the list as a popover anchored to the button from the wide width up', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize(WIDE);
   await page.goto('/entries');
   const list = await openList(page);
 
-  const button = await boxOf(frequentButton(page), 'the Frequent entries button');
+  const button = await boxOf(frequentButton(page), 'the Frequent & recurring button');
   const box = await boxOf(list, 'the list');
   expect(box.x).toBeLessThanOrEqual(button.x + button.width);
   expect(box.x + box.width).toBeGreaterThanOrEqual(button.x);
@@ -207,55 +199,25 @@ test('opens the list as a sheet from the foot of the page below the wide width, 
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
-test('shows Manage with grips, Edit and Delete on each row and Add at the foot, puts Done in place of Manage, and opens unmanaged again', async ({ page }) => {
-  test.slow();
-  const { first, second } = await startWithTwo(page);
-  const list = await openList(page);
-
-  await manageButton(list).click();
-
-  await expect(doneManaging(list)).toBeVisible();
-  await expect(manageButton(list)).toHaveCount(0);
-  await expect(addTemplateButton(list)).toBeVisible();
-  for (const title of [first, second]) {
-    await expect(grip(list, title)).toBeVisible();
-    await expect(rowEdit(list, title)).toBeVisible();
-    await expect(rowDelete(list, title)).toBeVisible();
-  }
-
-  await doneManaging(list).click();
-  await expect(manageButton(list)).toBeVisible();
-  await expect(addTemplateButton(list)).toHaveCount(0);
-  await expect(grip(list, first)).toHaveCount(0);
-
-  await manageButton(list).click();
-  await expect(doneManaging(list)).toBeVisible();
-  await closeList(page);
-  await openList(page);
-  await expect(manageButton(frequentList(page))).toBeVisible();
-  await expect(doneManaging(frequentList(page))).toHaveCount(0);
-});
-
-test('fills nothing while the list is managed, and fills the form once it is not', async ({ page }) => {
+test('fills nothing when a row\'s grip or menu is pressed, and fills the form when its Title is', async ({ page }) => {
   test.slow();
   const { first } = await startWithTwo(page);
   const form = entryForm(page);
   const list = await openList(page);
 
-  await manageButton(list).click();
-  await templateTitle(list, first).click();
+  await grip(list, first).click();
+  await rowMenuButton(list, first).click();
+  await page.keyboard.press('Escape');
 
   await expect(list).toBeVisible();
-  await expect(doneManaging(list)).toBeVisible();
   await expectFormEmpty(form);
 
-  await doneManaging(list).click();
   await templateTitle(list, first).click();
   await expect(list).toBeHidden();
   await expect(titleField(form)).toHaveValue(first);
 });
 
-test('keeps the Frequent entries button out of Edit entry', async ({ page }) => {
+test('keeps the Frequent & recurring button out of Edit entry', async ({ page }) => {
   const memo = `Posted ${randomUUID()}`;
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [twoLine({ day: '2026-09-15', memo })]);
@@ -266,5 +228,5 @@ test('keeps the Frequent entries button out of Edit entry', async ({ page }) => 
 
   await expect(editDialog(page)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Frequent entries', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^Frequent & recurring/ })).toHaveCount(0);
 });

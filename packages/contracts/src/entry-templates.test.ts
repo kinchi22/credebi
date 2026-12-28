@@ -5,11 +5,13 @@ import {
   editEntryTemplateInputSchema,
   entryTemplateIdSchema,
   entryTemplateSchema,
+  entryTemplatesSchema,
   moveEntryTemplateInputSchema,
   movedInTemplates,
   placedInTemplates,
   parseEntryTemplateForm,
   toEntryTemplate,
+  toListedEntryTemplate,
 } from './entry-templates';
 import { type AccountId } from './accounts';
 import { domainError } from './errors';
@@ -54,6 +56,7 @@ describe('parseEntryTemplateForm', () => {
         { account: FOOD, side: 'debit', amount: 1000 },
         { account: CASH, side: 'credit', amount: 1000 },
       ],
+      repeat: null,
     });
   });
 
@@ -128,6 +131,61 @@ describe('parseEntryTemplateForm', () => {
   });
 });
 
+describe('parseEntryTemplateForm on the repeat', () => {
+  const rule = { repeatEvery: 'month', repeatFirstDay: '2026-11-30', repeatWeekend: 'before' };
+  const repeatOf = (fields: Record<string, string>) => {
+    const result = parseEntryTemplateForm(submitted({ ...TWO_LINE, ...fields }));
+    return isOk(result) ? result.value.repeat : result.error.code;
+  };
+
+  it('reads a whole rule, the month end chosen or not', () => {
+    expect(repeatOf({ ...rule, repeatMonthEnd: 'true' })).toEqual({
+      every: 'month',
+      firstDay: '2026-11-30',
+      monthEnd: true,
+      weekend: 'before',
+    });
+    expect(repeatOf(rule)).toMatchObject({ monthEnd: false });
+    expect(repeatOf({ ...rule, repeatMonthEnd: 'false' })).toMatchObject({ monthEnd: false });
+  });
+
+  it.each([
+    ['month', 'stay'],
+    ['month', 'after'],
+    ['year', 'before'],
+  ])('takes a repeat every %s with the weekend choice %s', (every, weekend) => {
+    expect(repeatOf({ ...rule, repeatEvery: every, repeatWeekend: weekend })).toMatchObject({ every, weekend });
+  });
+
+  it('reads no rule from a form that answers a field it lacks with null', () => {
+    const fields = submitted(TWO_LINE);
+    const result = parseEntryTemplateForm({ ...fields, get: (name) => fields.get(name) ?? null });
+
+    expect(isOk(result) && result.value.repeat).toBeNull();
+  });
+
+  it('says that the repeat is what was refused', () => {
+    expect(parseEntryTemplateForm(submitted({ ...TWO_LINE, ...rule, repeatEvery: 'week' }))).toEqual(
+      err(domainError('INVALID_INPUT', 'The repeat of the frequent entry is incomplete or malformed.')),
+    );
+  });
+
+  it('reads no rule when it does not repeat, whatever else is sent', () => {
+    expect(repeatOf({ ...rule, repeatEvery: 'none' })).toBeNull();
+    expect(repeatOf({})).toBeNull();
+  });
+
+  it.each([
+    ['an unknown repeat', { ...rule, repeatEvery: 'week' }],
+    ['no first day', { repeatEvery: 'month', repeatWeekend: 'stay' }],
+    ['a blank first day', { ...rule, repeatFirstDay: '' }],
+    ['a day no month has', { ...rule, repeatFirstDay: '2026-11-31' }],
+    ['no weekend choice', { repeatEvery: 'year', repeatFirstDay: '2026-11-30' }],
+  ])('refuses %s', (_name, fields) => {
+    expect(repeatOf(fields)).toBe('INVALID_INPUT');
+  });
+});
+
 describe('toEntryTemplate', () => {
   it('carries a line whose Account was removed as none, and an amount left blank as none', () => {
     const id = entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000a1');
@@ -139,10 +197,31 @@ describe('toEntryTemplate', () => {
         { account: FOOD as AccountId, side: 'debit', amount: 1000 as Money },
         { account: null, side: 'credit', amount: null },
       ],
+      repeat: null,
     });
 
     expect(entryTemplateSchema.parse(template)).toEqual(template);
     expect(template.lines[1]).toEqual({ account: null, side: 'credit', amount: null });
+  });
+});
+
+describe('toListedEntryTemplate', () => {
+  const listed = {
+    id: entryTemplateIdSchema.parse('01920000-0000-7000-8000-0000000000a1'),
+    title: 'Rent',
+    memo: '',
+    lines: [{ account: null, side: 'debit', amount: null }],
+    repeat: null,
+  } as const;
+
+  it.each(['2026-11-05', null])('carries the day of the latest Entry, %s, through the list\'s schema', (latestEntryDay) => {
+    const template = toListedEntryTemplate({ ...listed, latestEntryDay });
+
+    expect(entryTemplatesSchema.parse([template])).toEqual([{ ...listed, latestEntryDay }]);
+  });
+
+  it('is refused by the list\'s schema with a day that is not one', () => {
+    expect(entryTemplatesSchema.safeParse([{ ...listed, latestEntryDay: '2026-02-30' }]).success).toBe(false);
   });
 });
 
@@ -170,6 +249,7 @@ describe('addEntryTemplateInputSchema', () => {
       title: 'Lunch',
       memo: '',
       lines: [{ account: FOOD, side: 'debit', amount: null }],
+      repeat: null,
     });
 
     expect(parsed.success).toBe(true);
@@ -181,7 +261,7 @@ describe('editEntryTemplateInputSchema and deleteEntryTemplateInputSchema', () =
   const lines = [{ account: FOOD, side: 'debit', amount: null }];
 
   it('needs the id of the template beside what the add input holds', () => {
-    expect(editEntryTemplateInputSchema.safeParse({ id, title: 'Lunch', memo: '', lines }).success).toBe(true);
+    expect(editEntryTemplateInputSchema.safeParse({ id, title: 'Lunch', memo: '', lines, repeat: null }).success).toBe(true);
     expect(editEntryTemplateInputSchema.safeParse({ title: 'Lunch', memo: '', lines }).success).toBe(false);
     expect(editEntryTemplateInputSchema.safeParse({ id: 'nope', title: 'Lunch', memo: '', lines }).success).toBe(false);
   });

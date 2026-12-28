@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { titleKey, titleMatching } from './title-match';
+import { titleKey, latestDayByTitle, titleMatching } from './title-match';
 
 const TITLES = [{ title: 'Groceries' }, { title: 'Salary' }] as const;
 
@@ -30,5 +30,24 @@ describe('titleMatching', () => {
 
   it('finds nothing for a blank Title, even where a blank one is offered', () => {
     expect(titleMatching([...TITLES, { title: '' }], '   ')).toBeUndefined();
+  });
+});
+
+describe('latestDayByTitle', () => {
+  it.each([
+    [['2026-10-05', '2026-11-05']],
+    [['2026-11-05', '2026-10-05']],
+  ])('answers the latest day among the Titles that match, ignoring case and spaces around them: %j', ([first, second]) => {
+    const latest = latestDayByTitle([
+      { title: 'Rent', day: first ?? '' },
+      { title: ' rENT ', day: second ?? '' },
+      { title: 'Rent 2', day: '2027-01-01' },
+    ]);
+
+    expect(latest('RENT  ')).toBe('2026-11-05');
+  });
+
+  it('answers none for a Title no Entry carries', () => {
+    expect(latestDayByTitle([{ title: 'Rent', day: '2026-11-05' }])('Gym')).toBeNull();
   });
 });

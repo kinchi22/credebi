@@ -10,6 +10,7 @@
 **Amended:** 2026-12-20, PR #1564
 **Amended:** 2026-12-21, PR #1661
 **Amended:** 2026-12-24, PR #1776
+**Amended:** 2026-12-27, PR #1956
 
 ## Problem
 
@@ -57,8 +58,10 @@ real one.
 - **A run is one transaction per Seed User, so a reset is atomic.** A Scenario
   may have several Seed Users: most Cases of the Edge Cases share
   `seed-edge-<language>`, and a Case whose result the others would disturb has
-  `seed-edge-<case-id>-<language>`. The command runs each as a run of its own,
-  with its own record. The Seed User is created
+  `seed-edge-<case-id>-<language>`. Cases that are checked together in one list,
+  and whose Entries would disturb the other Cases, share
+  `seed-edge-<group>-<language>`, as the Recurring entry Cases do. The command
+  runs each as a run of its own, with its own record. The Seed User is created
   through core's user repository, bound to the transaction the run opened, with
   the same find-or-add use case, so deleting a Seed User and seeding it again
   commit or roll back together. The user and settings repositories take an
