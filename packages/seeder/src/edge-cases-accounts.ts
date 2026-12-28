@@ -202,3 +202,52 @@ export const SPARSE_TIME_SERIES: OwnCase = {
     ];
   },
 };
+
+export const SCALE_BREAK: OwnCase = {
+  id: 'scale-break',
+  part: 'scale-break',
+  purpose:
+    'One asset far larger than four others, alone in an Account group, and two liabilities far larger than three others, so a Scale break shows in both sections. Held in a Seed User of its own, because any other balance changes where a section breaks.',
+  build: ({ book, text }) => {
+    const property = book.group('asset', text('breakGroup'));
+    const home = book.account('asset', text('breakHome'), { group: property });
+    const deposit = book.account('asset', text('breakDeposit'));
+    const rainyDay = book.account('asset', text('breakRainyDay'));
+    const travel = book.account('asset', text('breakTravel'));
+    const jar = book.account('asset', text('breakJar'));
+    const mortgage = book.account('liability', text('breakMortgage'));
+    const tenant = book.account('liability', text('breakTenantDeposit'));
+    const card = book.account('liability', text('breakCard'));
+    const instalments = book.account('liability', text('breakInstalments'));
+    const friend = book.account('liability', text('breakFriendLoan'));
+    const assets = [
+      [home, 835_000],
+      [deposit, 90_000],
+      [rainyDay, 55_000],
+      [travel, 30_000],
+      [jar, 12_000],
+    ] as const;
+    const liabilities = [
+      [mortgage, 500_000],
+      [tenant, 300_000],
+      [card, 9_000],
+      [instalments, 5_000],
+      [friend, 2_000],
+    ] as const;
+    const day = '2025-03-01';
+    for (const [account, amount] of assets) {
+      book.move(day, text('breakOpening'), account, book.equity, amount);
+    }
+    for (const [account, amount] of liabilities) {
+      book.move(day, text('breakOpening'), book.equity, account, amount);
+    }
+    return [
+      {
+        kind: 'balances',
+        on: '2025-03-31',
+        accounts: [...assets, ...liabilities].map(([account, amount]) => total(account, amount)),
+        groups: [total(property, 835_000)],
+      },
+    ];
+  },
+};

@@ -319,6 +319,18 @@ export const english: Vocabulary = {
     lossPay: 'Pay of the lean month',
     lossRentAccount: 'Planned loss rent',
     lossRent: 'Rent of the lean month',
+    breakGroup: 'Property',
+    breakHome: 'Flat',
+    breakDeposit: 'Term deposit',
+    breakRainyDay: 'Rainy day fund',
+    breakTravel: 'Travel fund for later',
+    breakJar: 'Coin jar',
+    breakMortgage: 'Flat mortgage',
+    breakTenantDeposit: 'Tenant deposit held',
+    breakCard: 'Card bill',
+    breakInstalments: 'Car instalments',
+    breakFriendLoan: 'Loan from a friend',
+    breakOpening: 'Balance brought into the books',
   },  dense: {
     groups: {
       savings: 'Savings',

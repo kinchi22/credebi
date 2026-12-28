@@ -319,6 +319,18 @@ export const japanese: Vocabulary = {
     lossPay: '厳しい月の給与',
     lossRentAccount: '赤字予定の家賃',
     lossRent: '厳しい月の家賃',
+    breakGroup: '不動産',
+    breakHome: 'マンション',
+    breakDeposit: '定期預金',
+    breakRainyDay: 'もしもの備え',
+    breakTravel: '旅行の積立',
+    breakJar: '小銭の貯金箱',
+    breakMortgage: '住宅ローン',
+    breakTenantDeposit: '預かり敷金',
+    breakCard: 'カードの請求',
+    breakInstalments: '車の分割払い',
+    breakFriendLoan: '友人からの借入',
+    breakOpening: '帳簿に移した残高',
   },  dense: {
     groups: {
       savings: '貯蓄',

@@ -1283,13 +1283,16 @@ pnpm db:seed all                                     # every Scenario but Large,
   `zero-budget-with-spending`; `negative-actual`, a refund larger than the
   month's spending; `account-ended-while-budgeted`, which keeps a Budget stored
   for a month after its Account ended, so that the month leaves it out; and
-  `month-planned-at-a-loss`. Ten
-  Cases cannot share it. Four have a Seed User of their own each, `seed-edge-<case-id>-<language>`:
+  `month-planned-at-a-loss`. Eleven
+  Cases cannot share it. Five have a Seed User of their own each, `seed-edge-<case-id>-<language>`:
   `future-and-backdated`, whose days are counted from the reference date and so
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
   in every total after its day; `sparse-time-series`, whose trend sums every
   Account; and `entry-template-limit`, which holds the 50 Entry templates the
-  list allows and no Entry, so that adding another is refused. Six Cases of
+  list allows and no Entry, so that adding another is refused; and `scale-break`,
+  whose one dominant asset, alone in an Account group, and two dominant
+  liabilities give each section of Assets and liabilities a Scale break, which
+  any other balance would move. Six Cases of
   Recurring entries share `seed-edge-recurring-entries-<language>`, so that they
   are seen in one `Recurring entries` list: `recurring-month-end`, the last day
   of the month beside day 30 and day 31; `recurring-leap-yearly`, February 29
@@ -1298,8 +1301,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   `recurring-entered-ahead`, by an Entry dated after the reference date. The
   days of the last three are counted from the reference date. Each states the
   day every row shows and whether it is due as of the reference date. The command
-  seeds the shared Seed User and those five, so one `edge` run touches six Seed
-  Users, and `--reset` resets all six. The Case catalog is
+  seeds the shared Seed User and those six, so one `edge` run touches seven Seed
+  Users, and `--reset` resets all seven. The Case catalog is
   the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
   cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
   version: each Case's id, purpose, Seed User, Accounts, Entries, days and
