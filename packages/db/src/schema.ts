@@ -118,6 +118,7 @@ export const accounts = pgTable(
     activeFrom: date('active_from').notNull(),
     activeUntil: date('active_until'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
+    fixed: boolean('fixed').notNull().default(false),
   },
   (table) => [
     unique('accounts_id_user_id_unique').on(table.id, table.userId),
@@ -130,6 +131,7 @@ export const accounts = pgTable(
       .on(table.userId, sql`lower(${table.name})`)
       .where(sql`${table.removedAt} is null`),
     index('accounts_group_id_idx').on(table.groupId),
+    check('accounts_fixed_revenue_or_expense', sql`not ${table.fixed} or ${table.accountType} in ('revenue', 'expense')`),
   ],
 );
 

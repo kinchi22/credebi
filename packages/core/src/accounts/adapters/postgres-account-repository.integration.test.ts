@@ -187,6 +187,31 @@ describe('createPostgresAccountRepository', () => {
     expect(await repository.readChart(GRACE)).toEqual(ok(chartOf(wallet)));
   });
 
+  it('stores an Account inserted without saying whether it is fixed as variable', async () => {
+    await store(ADA, account(1, 'expense', 0, 'Rent'));
+
+    const stored = await database.execute<{ fixed: boolean }>(sql`select fixed from accounts`);
+
+    expect(stored.rows).toEqual([{ fixed: false }]);
+  });
+
+  it.each(['revenue', 'expense'] as const)('lets a %s Account be marked fixed', async (accountType) => {
+    await store(ADA, account(1, accountType, 0, 'Rent'));
+
+    await database.execute(sql`update accounts set fixed = true`);
+
+    const stored = await database.execute<{ fixed: boolean }>(sql`select fixed from accounts`);
+    expect(stored.rows).toEqual([{ fixed: true }]);
+  });
+
+  it.each(['asset', 'liability', 'equity'] as const)('refuses to mark an Account fixed when its Account type is %s', async (accountType) => {
+    await store(ADA, account(1, accountType, 0, 'Cash'));
+
+    await expect(database.execute(sql`update accounts set fixed = true`)).rejects.toMatchObject({
+      cause: { constraint: 'accounts_fixed_revenue_or_expense' },
+    });
+  });
+
   it('reads an empty chart for a User with no Accounts', async () => {
     expect(await repository.readChart(ADA)).toEqual(ok(chartOf()));
   });

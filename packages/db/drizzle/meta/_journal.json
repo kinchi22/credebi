@@ -148,6 +148,13 @@
       "when": 1798346760704,
       "tag": "0020_entry_templates_repeat",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798429948564,
+      "tag": "0021_accounts_fixed",
+      "breakpoints": true
     }
   ]
 }
