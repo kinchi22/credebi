@@ -2,7 +2,18 @@ import { test, expect, type Locator } from '@playwright/test';
 import { type SheetCase } from './sheet-tab-swipe-cases';
 import { animationsSeen, recordSlides } from './animations';
 import { boxOf } from './accounts';
-import { CAUSE_KINDS, at, expectShowing, firstOf, lastOf, secondOf, showFirst, type Place } from './sheet-tab-places';
+import {
+  CAUSE_KINDS,
+  at,
+  expectShowing,
+  firstOf,
+  keptAt,
+  lastOf,
+  secondOf,
+  showFirst,
+  type Place,
+  type SheetCaseKind,
+} from './sheet-tab-places';
 import {
   ANY_PANEL,
   EDGE_RESISTANCE,
@@ -111,8 +122,8 @@ async function centreOf(panel: Locator): Promise<{ x: number; y: number }> {
 
 export function dragCases(place: Place): readonly SheetCase[] {
   const cases: SheetCase[] = [];
-  const add = (title: string, run: SheetCase['run']): void => {
-    cases.push({ title, run });
+  const add = (title: string, run: SheetCase['run'], kind?: SheetCaseKind): void => {
+    cases.push({ title, run, kind });
   };
   const { name, names } = place;
   const first = firstOf(names);
@@ -292,7 +303,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     expectSettledFrom(seen, outgoingId, outgoingLetGo, rest - width);
     await expectNear(() => leftOf(incoming), rest);
     await expectShowing(root, names, second);
-  });
+  }, 'settle');
 
   add(`finishes a settle of ${name} at once when a new touch lands during it, and takes that touch`, async ({
     page,
@@ -456,7 +467,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       expect(await panelsShown(again)).toBe(1);
       const reshown = panelWith(again, await panelId(again, opened));
       await expectNear(() => leftOf(reshown), rest);
-    });
+    }, 'close during a drag');
 
     add(`opens ${name} without sliding its panels, after it closed on another tab`, async ({ page }) => {
       const root = await place.open(page);
@@ -484,7 +495,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       await expectShowing(root, names, first);
       await swipe(tabpanelOf(root), { dx: LEFT });
       await expectShowing(root, names, second);
-    });
+    }, 'bar swipe');
   }
 
   if (place.chip !== undefined) {
@@ -531,7 +542,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
         const lefts = finite(seen, between);
         expect(Math.max(...lefts) - Math.min(...lefts), 'a panel between the two tabs never moves').toBeLessThan(1);
       }
-    });
+    }, 'non-neighbour tap');
   }
 
   if (place.varies === true) {
@@ -578,7 +589,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       const area = await easing;
       expect(area.some((height) => Math.abs(height - shownHeight) > 2 && Math.abs(height - nextHeight) > 2)).toBe(true);
       expect(Math.abs((area.at(-1) ?? Number.NaN) - nextHeight)).toBeLessThanOrEqual(1);
-    });
+    }, 'panel height');
   }
 
   if (place.scrolls === true) {
@@ -668,9 +679,9 @@ export function dragCases(place: Place): readonly SheetCase[] {
         expect(Math.abs(farthest(none, outgoing, 'first'))).toBeLessThan(1);
         expect(Math.abs(farthest(none, incoming, 'last'))).toBeLessThan(1);
         expect(await animationsSeen(page)).toBe(0);
-      });
+      }, kind.name);
     }
   }
 
-  return cases;
+  return keptAt(place, cases);
 }

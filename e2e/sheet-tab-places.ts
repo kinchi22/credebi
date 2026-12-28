@@ -197,7 +197,30 @@ export type Place = {
   readonly scrolls?: boolean;
   readonly varies?: boolean;
   readonly bar?: boolean;
+  readonly keeps?: readonly SheetCaseKind[];
 };
+
+export type SheetCaseKind =
+  | 'settle'
+  | 'strip swipe'
+  | 'bar swipe'
+  | 'close during a drag'
+  | 'non-neighbour tap'
+  | 'panel height'
+  | CauseName;
+
+type CauseName =
+  | 'a tap'
+  | 'an arrow key'
+  | 'a swipe'
+  | 'the own rules of the form'
+  | 'a submit that finds a Side without an Account';
+
+export const keptAt = <Case extends { readonly kind?: SheetCaseKind | undefined }>(
+  { keeps }: Place,
+  cases: readonly Case[],
+): readonly Case[] =>
+  keeps === undefined ? cases : cases.filter(({ kind }) => kind !== undefined && keeps.includes(kind));
 
 export async function expectShowing(root: Locator, names: readonly string[], shown: string): Promise<void> {
   await expectTabSelected(root, names, shown);
@@ -271,6 +294,17 @@ export async function connectionDialogOnPhone(page: Page): Promise<Locator> {
   return openConnectionDialog(startConnectingButton(page));
 }
 
+const WIRED: readonly SheetCaseKind[] = ['settle'];
+
+const OWN_PICKER: readonly SheetCaseKind[] = [
+  ...WIRED,
+  'strip swipe',
+  'the own rules of the form',
+  'a submit that finds a Side without an Account',
+];
+
+const OWN_SHEET: readonly SheetCaseKind[] = [...WIRED, 'bar swipe', 'close during a drag'];
+
 export const PLACES: readonly Place[] = [
   ...MODES.flatMap((mode): readonly Place[] => {
     const kit = KIT_OF[mode];
@@ -287,6 +321,7 @@ export const PLACES: readonly Place[] = [
         scrolls: true,
         bar: true,
         ...own,
+        ...(mode === 'Two-line mode' ? {} : { keeps: WIRED }),
       },
       {
         name: `the Account sheet of Edit entry at 390px in ${mode}`,
@@ -294,6 +329,7 @@ export const PLACES: readonly Place[] = [
         open: editSheetOnPhone(kit),
         find: findAnAccount,
         bar: true,
+        keeps: WIRED,
       },
       {
         name: `the Account picker at 1024px in ${mode}`,
@@ -302,6 +338,7 @@ export const PLACES: readonly Place[] = [
         find: findAnAccount,
         ...own,
         ...missing,
+        keeps: mode === 'Two-line mode' ? OWN_PICKER : WIRED,
       },
     ];
   }),
@@ -312,6 +349,7 @@ export const PLACES: readonly Place[] = [
     varies: true,
     bar: true,
     reopen: showDatePresets,
+    keeps: [...OWN_SHEET, 'non-neighbour tap', 'panel height'],
   },
   {
     name: 'the Connection dialog at 390px',
@@ -320,11 +358,12 @@ export const PLACES: readonly Place[] = [
     varies: true,
     bar: true,
     reopen: (page) => openConnectionDialog(startConnectingButton(page)),
+    keeps: OWN_SHEET,
   },
 ];
 
 export type CauseKind = {
-  readonly name: string;
+  readonly name: CauseName;
   readonly applies: (place: Place) => boolean;
   readonly prepare?: (place: Place, root: Locator, forward: boolean) => Promise<void>;
   readonly run: (place: Place, root: Locator, forward: boolean, round: number) => Promise<void>;

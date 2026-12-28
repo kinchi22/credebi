@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { expectShowing, firstOf, lastOf, secondOf, showFirst, type Place } from './sheet-tab-places';
+import { expectShowing, firstOf, keptAt, lastOf, secondOf, showFirst, type Place, type SheetCaseKind } from './sheet-tab-places';
 import { LEFT, RIGHT, swipe, type Swipe } from './swipe';
 import { tabOf, tabpanelOf } from './tabs';
 import { PHONE, waitFrames } from './viewport';
@@ -7,12 +7,13 @@ import { PHONE, waitFrames } from './viewport';
 export type SheetCase = {
   readonly title: string;
   readonly run: (args: { readonly page: Page }) => Promise<void>;
+  readonly kind?: SheetCaseKind | undefined;
 };
 
 export function swipeCases(place: Place): readonly SheetCase[] {
   const cases: SheetCase[] = [];
-  const add = (title: string, run: SheetCase['run']): void => {
-    cases.push({ title, run });
+  const add = (title: string, run: SheetCase['run'], kind?: SheetCaseKind): void => {
+    cases.push({ title, run, kind });
   };
   const { name, names } = place;
   const first = firstOf(names);
@@ -92,7 +93,7 @@ export function swipeCases(place: Place): readonly SheetCase[] {
 
     await swipe(tabpanelOf(root), { dx: LEFT });
     await expectShowing(root, names, second);
-  });
+  }, 'strip swipe');
 
   add(`switches tabs in ${name} on a tap, and on the arrow keys, the selected tab and the visible tabpanel agreeing`, async ({ page }) => {
     const root = await place.open(page);
@@ -107,6 +108,5 @@ export function swipeCases(place: Place): readonly SheetCase[] {
     await expectShowing(root, names, second);
   });
 
-
-  return cases;
+  return keptAt(place, cases);
 }
