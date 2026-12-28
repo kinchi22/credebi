@@ -13,7 +13,7 @@ import {
 } from '@repo/contracts';
 import { titleMatching } from '@repo/core/entries';
 import { ENTRY_TEMPLATE_LIMIT } from '@repo/core/entry-templates';
-import { PANEL, PANEL_TITLE } from '@repo/ui';
+import { PANEL, PANEL_TITLE, ResetIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import {
   Fragment,
@@ -41,6 +41,7 @@ import {
   ENTRY_FORM_FRAME,
   ENTRY_FORM_HEADING,
   FIELD_LABEL,
+  ICON_CONTROL,
   PRIMARY_BUTTON,
 } from './control-classes';
 import { FORM_REFUSAL } from './text-classes';
@@ -103,6 +104,7 @@ export type EntryFormParts = {
   readonly submitSteps: Ref<SubmitSteps>;
   readonly amountsOptional: boolean;
   readonly keptAccounts: readonly AccountId[];
+  readonly onRendered: () => void;
 };
 
 export type SubmitSteps = {
@@ -126,6 +128,14 @@ type ShellState = {
 };
 
 const IDLE: ShellState = { result: { outcome: 'idle' }, resetKey: 0, keptDay: undefined };
+
+const RESET = 'reset';
+
+const startedAfresh = (
+  previous: ShellState,
+  result: EntryFormState,
+  keptDay: string | undefined,
+): ShellState => ({ result, resetKey: previous.resetKey + 1, keptDay });
 
 const NO_ACCOUNTS: readonly AccountId[] = [];
 
@@ -320,22 +330,20 @@ export function EntryFormShell({
   children,
 }: EntryFormShellProps): ReactNode {
   const t = useTranslations();
+  const save = async (previous: ShellState, fields: FormData): Promise<ShellState> => {
+    if (holdsExpression(fields.getAll(ENTRY_FORM_FIELDS.amount))) {
+      return { ...previous, result: { outcome: 'rejected', code: 'INVALID_AMOUNT' } };
+    }
+    const result = await answerOf(action, previous.result, fields);
+    if (result.outcome !== 'saved') {
+      return { ...previous, result };
+    }
+    const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
+    return startedAfresh(previous, result, typeof savedDay === 'string' ? savedDay : previous.keptDay);
+  };
   const [{ result: state, resetKey, keptDay }, submitAction, pending] = useActionState(
-    async (previous: ShellState, fields: FormData): Promise<ShellState> => {
-      if (holdsExpression(fields.getAll(ENTRY_FORM_FIELDS.amount))) {
-        return { ...previous, result: { outcome: 'rejected', code: 'INVALID_AMOUNT' } };
-      }
-      const result = await answerOf(action, previous.result, fields);
-      if (result.outcome !== 'saved') {
-        return { ...previous, result };
-      }
-      const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
-      return {
-        result,
-        resetKey: previous.resetKey + 1,
-        keptDay: typeof savedDay === 'string' ? savedDay : previous.keptDay,
-      };
-    },
+    (previous: ShellState, fields: FormData | typeof RESET): ShellState | Promise<ShellState> =>
+      fields === RESET ? startedAfresh(previous, IDLE.result, undefined) : save(previous, fields),
     IDLE,
   );
   const form = useRef<HTMLFormElement>(null);
@@ -392,6 +400,23 @@ export function EntryFormShell({
     [addingEntry, filledDay],
   );
   useUnsavedInput(unsaved);
+  const [holdsChange, setHoldsChange] = useState(false);
+  const [, setTypings] = useState(0);
+  const lookForChange = (): void => {
+    if (addingEntry) {
+      setHoldsChange(
+        holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, today ?? ''),
+      );
+    }
+  };
+  useEffect(lookForChange);
+  const resettable = holdsChange || state.outcome === 'rejected' || templateNotice !== undefined;
+  const reset = (): void => {
+    flushSync(() => {
+      submitAction(RESET);
+    });
+    document.getElementById(`${id}-entry-title`)?.focus();
+  };
   const registerFiller = useContext(TemplateFillerContext);
   const fillFrom: TemplateFiller = (template, occurrenceDay) => {
     if (pending) {
@@ -510,11 +535,22 @@ export function EntryFormShell({
   const heading = (choice: TitleChoice): ReactNode => (
     <>
       {variant.labelledBy === undefined ? (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id={`${id}-title`} className={PANEL_TITLE}>
             {t('entryForm.title')}
           </h2>
-          <FrequentEntriesButton />
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={t('entryForm.reset')}
+              disabled={pending || !resettable}
+              onClick={reset}
+              className={ICON_CONTROL}
+            >
+              <ResetIcon />
+            </button>
+            <FrequentEntriesButton />
+          </div>
         </div>
       ) : null}
 
@@ -598,6 +634,9 @@ export function EntryFormShell({
         ref={form}
         aria-labelledby={variant.labelledBy ?? `${id}-title`}
         onSubmit={submit}
+        onInput={() => {
+          setTypings((count) => count + 1);
+        }}
         noValidate
         className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
       >
@@ -618,6 +657,7 @@ export function EntryFormShell({
                 submitButton,
                 submitSteps,
                 amountsOptional: variant.amountsOptional,
+                onRendered: lookForChange,
                 keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
               })}
             </Fragment>

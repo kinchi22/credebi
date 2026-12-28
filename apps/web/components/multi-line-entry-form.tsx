@@ -25,7 +25,7 @@ import {
 import { isZeroMoney, moneyToMinorUnits } from '@repo/core/money';
 import { TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useImperativeHandle, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useState, type ReactNode } from 'react';
 import { AccountPicker, AddAccountButton, useAccountSheet } from './account-picker';
 import { formatAmount } from './amount';
 import { BUTTON, CLEAR_AMOUNT_ROOM } from './control-classes';
@@ -255,6 +255,7 @@ function MultiLineFields({
   submitSteps,
   amountsOptional,
   keptAccounts,
+  onRendered,
 }: MultiLineFieldsProps): ReactNode {
   const t = useTranslations();
   const [picked, setPicked] = useState<readonly ChosenLine[]>(() =>
@@ -265,6 +266,7 @@ function MultiLineFields({
   const offered = offeredOn(chart, day, keptAccounts);
   const lines = hasDay ? linesOnDay(offered, picked) : linesWithoutDay(picked);
   const hold = useNotActiveHold(day, lines);
+  useEffect(onRendered);
 
   const remove = (side: Side, account: AccountId): void => {
     hold.clear();
