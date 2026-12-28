@@ -1,11 +1,12 @@
 import { useTranslations } from 'next-intl';
-import { type AccountId, type IncomeStatementOutput, type IncomeStatementQuery } from '@repo/contracts';
+import { type AccountId, type IncomeStatementOutput, type IncomeStatementQuery, type Money } from '@repo/contracts';
 import { type ReactNode } from 'react';
 import { type IncomeStatementAnswer } from '../server/income-statement';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath } from '../server/return-path';
+import { FixedIcon } from './fixed-mark';
 import { type KeepCollapsed } from './statement-group';
-import { StatementTables } from './statement-tables';
+import { type SectionPart, StatementTables } from './statement-tables';
 import { DANGER_TEXT } from './text-classes';
 
 export type IncomeStatementTablesProps = {
@@ -17,11 +18,19 @@ export type IncomeStatementTablesProps = {
 export function IncomeStatementTables({ statement, period, keep }: IncomeStatementTablesProps): ReactNode {
   const t = useTranslations('incomeStatement');
   const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
+  const partsOf = (
+    { fixed, variable }: { readonly fixed: Money; readonly variable: Money },
+    fixedLabel: string,
+    variableLabel: string,
+  ): readonly SectionPart[] => [
+    { key: 'fixed', label: fixedLabel, mark: <FixedIcon className="ml-1 align-middle" />, amount: fixed },
+    { key: 'variable', label: variableLabel, amount: variable },
+  ];
 
   return (
     <StatementTables
-      left={{ accountType: 'expense', totalLabel: t('totalExpense'), shareLabel: t('shareOfTotalExpense'), section: statement.expense, hrefOf }}
-      right={{ accountType: 'revenue', totalLabel: t('totalRevenue'), shareLabel: t('shareOfTotalRevenue'), section: statement.revenue, hrefOf }}
+      left={{ accountType: 'expense', totalLabel: t('totalExpense'), shareLabel: t('shareOfTotalExpense'), section: statement.expense, parts: partsOf(statement.expense, t('fixedExpense'), t('variableExpense')), hrefOf }}
+      right={{ accountType: 'revenue', totalLabel: t('totalRevenue'), shareLabel: t('shareOfTotalRevenue'), section: statement.revenue, parts: partsOf(statement.revenue, t('fixedRevenue'), t('variableRevenue')), hrefOf }}
       totals={{
         caption: t('totals'),
         rows: [

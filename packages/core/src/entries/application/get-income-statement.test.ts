@@ -98,10 +98,17 @@ describe('createGetIncomeStatement', () => {
     const statement = await getIncomeStatement({ userId: ADA }, JUNE);
 
     expect(statement.ok && statement.value).toEqual({
-      revenue: { total: 300, rows: [{ kind: 'account', account: SALES.id, name: 'Sales', total: 300 }] },
+      revenue: {
+        total: 300,
+        fixed: 0,
+        variable: 300,
+        rows: [{ kind: 'account', account: SALES.id, name: 'Sales', total: 300, fixed: false }],
+      },
       expense: {
         total: 20,
-        rows: [{ kind: 'account', account: EXPENSES.id, name: 'Expenses', total: 20 }],
+        fixed: 0,
+        variable: 20,
+        rows: [{ kind: 'account', account: EXPENSES.id, name: 'Expenses', total: 20, fixed: false }],
       },
       netIncome: 280,
     });

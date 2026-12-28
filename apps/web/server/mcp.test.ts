@@ -178,10 +178,26 @@ const BUDGET_REPORT: BudgetReport = {
 };
 
 const INCOME_STATEMENT: Result<IncomeStatement, DomainError> = ok({
-  revenue: sectionOf(0, false),
+  revenue: {
+    total: won(0),
+    fixed: won(0),
+    variable: won(0),
+    rows: [
+      {
+        kind: 'group',
+        group: GROUP_ID,
+        name: 'Cash and deposits',
+        collapsed: false,
+        total: won(0),
+        accounts: [{ kind: 'account', account: CASH_ID, name: 'Cash', total: won(0), fixed: true }],
+      },
+    ],
+  },
   expense: {
     total: won(12500),
-    rows: [{ kind: 'account', account: FOOD_ID, name: 'Food', total: won(12500) }],
+    fixed: won(10000),
+    variable: won(2500),
+    rows: [{ kind: 'account', account: FOOD_ID, name: 'Food', total: won(12500), fixed: true }],
   },
   netIncome: won(-12500),
 });
@@ -827,16 +843,18 @@ describe('serveMcp', () => {
     expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: '2026-09-16' }]);
   });
 
-  it('reads the Access token\'s User\'s Income statement for the inclusive range it was given, its groups carrying no collapsed flag', async () => {
+  it('reads the Access token\'s User\'s Income statement for the inclusive range it was given, its Accounts carrying no fixed flag and its groups no collapsed flag', async () => {
     const dependencies = fakes();
     const range = { from: '2026-09-01', to: '2026-09-30' };
 
     const result = await resultOf(await callTool('reader', 'get_income_statement', dependencies, range));
 
-    expect(result['structuredContent']).toEqual({
-      revenue: toolSectionOf(0),
+    expect(result['structuredContent']).toStrictEqual({
+      revenue: { ...toolSectionOf(0), fixed: 0, variable: 0 },
       expense: {
         total: 12500,
+        fixed: 10000,
+        variable: 2500,
         rows: [{ kind: 'account', account: FOOD_ID, name: 'Food', total: 12500 }],
       },
       netIncome: -12500,

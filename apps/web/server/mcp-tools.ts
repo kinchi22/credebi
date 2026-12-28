@@ -28,6 +28,7 @@ import {
   type ChartNodeOutput,
   type AccountOutput,
   type DomainError,
+  type IncomeStatementOutput,
   type Result,
   type Scope,
 } from '@repo/contracts';
@@ -94,8 +95,20 @@ function parsedBy<Contract extends z.ZodType>(
   };
 }
 
-const rowForTool = (row: object) =>
-  Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'collapsed'));
+const without = (omitted: string) => (row: object) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== omitted));
+
+const rowForTool = without('collapsed');
+
+const incomeRowForTool = (row: IncomeStatementOutput['expense']['rows'][number]) =>
+  row.kind === 'account'
+    ? without('fixed')(row)
+    : rowForTool({ ...row, accounts: row.accounts.map(without('fixed')) });
+
+const incomeSectionForTool = ({ rows, ...figures }: IncomeStatementOutput['expense']) => ({
+  ...figures,
+  rows: rows.map(incomeRowForTool),
+});
 
 const sectionForTool = <Section extends { readonly rows: readonly object[] }>({ rows, ...figures }: Section) => ({
   ...figures,
@@ -272,13 +285,13 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'get_income_statement',
     scope: 'read',
     description:
-      "Reads the User's Income statement over a range of days: revenue and expense, each with its total and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. Amounts are in minor units.",
+      "Reads the User's Income statement over a range of days: revenue and expense, each with its total, the fixed and the variable part of that total, and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. The fixed part is what the Accounts marked as fixed add up to, the variable part what the others do. Amounts are in minor units.",
     inputSchema: incomeStatementInputSchema,
     annotations: { readOnlyHint: true },
     handle: async (auth, { getIncomeStatement }, range) =>
       toolResult(await getIncomeStatement(auth, range), (statement) => {
         const { revenue, expense, netIncome } = toIncomeStatement(statement);
-        return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
+        return { revenue: incomeSectionForTool(revenue), expense: incomeSectionForTool(expense), netIncome };
       }),
   }),
   tool({

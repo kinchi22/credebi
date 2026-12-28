@@ -405,9 +405,33 @@ export const statementSectionSchema = z.object({
 
 export type StatementSectionOutput = z.infer<typeof statementSectionSchema>;
 
+const incomeStatementAccountSchema = statementAccountSchema.extend({ fixed: z.boolean() });
+
+type IncomeStatementAccountOutput = z.infer<typeof incomeStatementAccountSchema>;
+
+const incomeStatementGroupSchema = statementGroupSchema.extend({
+  accounts: z.array(incomeStatementAccountSchema),
+});
+
+const incomeStatementRowSchema = z.discriminatedUnion('kind', [
+  incomeStatementAccountSchema,
+  incomeStatementGroupSchema,
+]);
+
+type IncomeStatementRowOutput = z.infer<typeof incomeStatementRowSchema>;
+
+const incomeStatementSectionSchema = z.object({
+  total: moneySchema,
+  fixed: moneySchema,
+  variable: moneySchema,
+  rows: z.array(incomeStatementRowSchema),
+});
+
+type IncomeStatementSectionOutput = z.infer<typeof incomeStatementSectionSchema>;
+
 export const incomeStatementSchema = z.object({
-  revenue: statementSectionSchema,
-  expense: statementSectionSchema,
+  revenue: incomeStatementSectionSchema,
+  expense: incomeStatementSectionSchema,
   netIncome: moneySchema,
 });
 
@@ -468,14 +492,53 @@ const toStatementSection = ({ total, rows }: BuiltStatementSection): StatementSe
   rows: rows.map(toStatementRow),
 });
 
+type BuiltIncomeAccount = BuiltStatementAccount & { readonly fixed: boolean };
+
+type BuiltIncomeRow =
+  | BuiltIncomeAccount
+  | (Omit<Extract<BuiltStatementRow, { readonly kind: 'group' }>, 'accounts'> & {
+      readonly accounts: readonly BuiltIncomeAccount[];
+    });
+
+type BuiltIncomeSection = {
+  readonly total: Money;
+  readonly fixed: Money;
+  readonly variable: Money;
+  readonly rows: readonly BuiltIncomeRow[];
+};
+
+const toIncomeAccount = (row: BuiltIncomeAccount): IncomeStatementAccountOutput => ({
+  ...toStatementAccount(row),
+  fixed: row.fixed,
+});
+
+const toIncomeRow = (row: BuiltIncomeRow): IncomeStatementRowOutput =>
+  row.kind === 'account'
+    ? toIncomeAccount(row)
+    : {
+        kind: row.kind,
+        group: row.group,
+        name: row.name,
+        total: row.total,
+        collapsed: row.collapsed,
+        accounts: row.accounts.map(toIncomeAccount),
+      };
+
+const toIncomeSection = ({ total, fixed, variable, rows }: BuiltIncomeSection): IncomeStatementSectionOutput => ({
+  total,
+  fixed,
+  variable,
+  rows: rows.map(toIncomeRow),
+});
+
 export function toIncomeStatement(statement: {
-  readonly revenue: BuiltStatementSection;
-  readonly expense: BuiltStatementSection;
+  readonly revenue: BuiltIncomeSection;
+  readonly expense: BuiltIncomeSection;
   readonly netIncome: Money;
 }): IncomeStatementOutput {
   return {
-    revenue: toStatementSection(statement.revenue),
-    expense: toStatementSection(statement.expense),
+    revenue: toIncomeSection(statement.revenue),
+    expense: toIncomeSection(statement.expense),
     netIncome: statement.netIncome,
   };
 }

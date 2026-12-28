@@ -182,6 +182,9 @@ export const en = {
     getStarted: 'Get started',
     logIn: 'Log in',
     source: 'View the source on GitHub',
+    sampleAccounts: {
+      rent: 'Rent',
+    },
     sampleTitles: {
       salary: 'October salary',
       groceries: 'Weekend groceries',
@@ -529,8 +532,12 @@ export const en = {
     totals: 'Totals',
     totalRevenue: 'Total revenue',
     shareOfTotalRevenue: 'Share of total revenue',
+    fixedRevenue: 'Fixed revenue',
+    variableRevenue: 'Variable revenue',
     totalExpense: 'Total expenses',
     shareOfTotalExpense: 'Share of total expenses',
+    fixedExpense: 'Fixed expenses',
+    variableExpense: 'Variable expenses',
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',

@@ -12,7 +12,7 @@ import {
   unfoldThreshold,
 } from './entry-unfold';
 
-const { entries } = sampleBooks({ name: (node) => node, title: (title) => title });
+const { entries } = sampleBooks({ name: (node) => node, rent: () => 'rent', title: (title) => title });
 
 const scrolledTo = (open: boolean, y: number, threshold: number): boolean =>
   unfoldedAfterScroll(open, { y, threshold });

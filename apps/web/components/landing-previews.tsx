@@ -24,8 +24,10 @@ const deleteNothing = (): Promise<EntryDeletion> => Promise.resolve({ outcome: '
 function useSampleBooks(): SampleBooks {
   const startingChart = useTranslations('startingChart');
   const titles = useTranslations('landingPage.sampleTitles');
+  const accounts = useTranslations('landingPage.sampleAccounts');
   return sampleBooks({
     name: (node) => startingChart(`${node}.name`),
+    rent: () => accounts('rent'),
     title: (title) => titles(title),
   });
 }
