@@ -412,7 +412,7 @@ proposal, and `/implement-issue`'s loop names the driver as the one who reads
 it and tells a spec waiting for its Task from a regression (#71).
 
 **A job in `ci.yml`, scoped by `if:` to pull requests into `main`.** It was the
-first version of this change, chosen because `Spec isolation` and
+first version of the gate, chosen because `Spec isolation` and
 `Apply migrations` are scoped that way, and review found it fails open. GitHub
 reports a job skipped by `if:` as successful, including to a required check. A
 pull request opened into a milestone skips the job; retargeted to `main` later
