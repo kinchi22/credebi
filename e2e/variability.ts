@@ -93,12 +93,10 @@ export async function expectFixedText(scope: Locator, shown: Language = 'en'): P
   expect(box.width, 'the text is visually hidden').toBeLessThanOrEqual(1);
 }
 
-export const nameIn = (scope: Locator, name: string): Locator => scope.getByText(name, { exact: true }).first();
-
 export async function expectMarkAfterName(scope: Locator, name: string, shown: Language = 'en'): Promise<void> {
   const mark = await expectIcon(scope);
   await expectFixedText(scope, shown);
-  await expectRightAfterName(mark, nameIn(scope, name), 'the anchor icon');
+  await expectRightAfterName(mark, scope, { what: 'the anchor icon', only: name });
 }
 
 export async function expectNoMark(scope: Locator, shown: Language = 'en'): Promise<void> {

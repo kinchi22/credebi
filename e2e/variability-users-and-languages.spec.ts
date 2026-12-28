@@ -42,7 +42,7 @@ for (const language of ['ko', 'ja'] as const) {
     const rowNamed = (name: string | RegExp) =>
       main(page).getByRole('rowheader', typeof name === 'string' ? { name, exact: true } : { name });
 
-    for (const path of [STATEMENT, budgetPath(JUNE)]) {
+    for (const path of [STATEMENT, budgetPath(JUNE), plan]) {
       await page.goto(path);
       for (const type of ['Expenses', 'Revenue'] as const) {
         for (const name of PART_NAMES[language][type]) {
@@ -51,14 +51,6 @@ for (const language of ['ko', 'ja'] as const) {
       }
       await expect(rowNamed(fixedName('Rent', language))).toBeVisible();
     }
-
-    await page.goto(plan);
-    for (const type of ['Expenses', 'Revenue'] as const) {
-      for (const name of PART_NAMES[language][type]) {
-        await expect(rowNamed(name)).toBeVisible();
-      }
-    }
-    await expect(rowNamed(fixedName('Rent', language))).toBeVisible();
 
     await page.goto('/settings');
     const listed = row(accountType(page, 'Expenses', language), 'Rent', language);

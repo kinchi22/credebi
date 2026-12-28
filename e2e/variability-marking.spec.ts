@@ -4,6 +4,7 @@ import {
   accountType,
   activeFrom,
   activeUntil,
+  addedConfirmation,
   addAccount,
   addGroup,
   BOOKS_OPEN,
@@ -170,7 +171,7 @@ test('keeps the checkbox as it was while Add another adds a run of fixed Account
   for (const name of ['Rent', 'Insurance']) {
     await nameField(dialog).fill(name);
     await pressSave(dialog);
-    await expect(dialog.getByRole('status').filter({ hasText: /was added\.$/ })).toHaveText(`${name} was added.`);
+    await expect(addedConfirmation(dialog)).toHaveText(`${name} was added.`);
     await expect(nameField(dialog)).toHaveValue('');
     await expect(fixedCheckbox(dialog, 'Expenses')).toBeChecked();
   }

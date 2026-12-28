@@ -9,7 +9,7 @@ import {
   showSettings,
 } from './accounts';
 import { budgetPath, budgetTable, IN_JUNE, JUNE, openPlan, planBudget, signInForBudget } from './budget';
-import { endedButton, firstAndLastLineOfText } from './ended-account-mark';
+import { endedButton, expectRightAfterName } from './ended-account-mark';
 import {
   accountChoice,
   added,
@@ -34,7 +34,6 @@ import {
   fixedMark,
   fixedName,
   headerOf,
-  nameIn,
   signInWithFixedAccounts,
 } from './variability';
 import { PHONE, WIDE } from './viewport';
@@ -119,6 +118,8 @@ test('puts the icon after a fixed Account and beside each fixed total in the Bud
 
 test('leaves the icon off the Entries list, the Account picker, the Account sheet and the Account combobox', async ({ page }) => {
   await signInWithEntries(page);
+  await showSettings(page);
+  await expectIcon(row(accountType(page, 'Expenses'), 'Rent'));
 
   const form = await openEntryForm(page, 'Two-line mode');
   await expect(listedEntry(page, 'Rent')).toHaveCount(1);
@@ -149,15 +150,10 @@ test('shows both the ended mark and the fixed icon on an ended fixed Account', a
 
   const ended = endedButton(listed, 'Old gym');
   await expect(ended).toBeVisible();
-  const mark = await boxOf(await expectIcon(listed), 'the anchor icon');
+  const mark = await expectIcon(listed);
   await expectFixedText(listed);
-  const lines = await nameIn(listed, 'Old gym').evaluate(firstAndLastLineOfText);
-  if (lines === null) throw new Error('the name has no text on screen');
-  const beside = 12 + (await boxOf(ended, 'the ended button')).width + 8;
-  expect(mark.x - lines.end.right, 'the icon follows the name').toBeGreaterThanOrEqual(-1);
-  expect(mark.x - lines.end.right, 'the icon stands beside the ended mark').toBeLessThanOrEqual(beside);
-  expect(mark.y + mark.height / 2, 'the icon is on the line of the name').toBeGreaterThanOrEqual(lines.end.top);
-  expect(mark.y + mark.height / 2, 'the icon is on the line of the name').toBeLessThanOrEqual(lines.end.bottom);
+  const besideEnded = 12 + (await boxOf(ended, 'the ended button')).width + 8;
+  await expectRightAfterName(mark, listed, { what: 'the anchor icon', only: 'Old gym', within: besideEnded });
 
   await page.goto(STATEMENT);
   await expectMarkAfterName(headerOf(statementTable(page, 'Expenses'), fixedName('Old gym')), 'Old gym');
