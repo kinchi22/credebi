@@ -104,7 +104,6 @@ export type EntryFormParts = {
   readonly submitSteps: Ref<SubmitSteps>;
   readonly amountsOptional: boolean;
   readonly keptAccounts: readonly AccountId[];
-  readonly onRendered: () => void;
 };
 
 export type SubmitSteps = {
@@ -401,15 +400,28 @@ export function EntryFormShell({
   );
   useUnsavedInput(unsaved);
   const [holdsChange, setHoldsChange] = useState(false);
-  const [, setTypings] = useState(0);
-  const lookForChange = (): void => {
-    if (addingEntry) {
-      setHoldsChange(
-        holdsUnsavedInput(fresh.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate, today ?? ''),
-      );
+  useEffect(() => {
+    const element = form.current;
+    if (element === null || !addingEntry) {
+      return undefined;
     }
-  };
-  useEffect(lookForChange);
+    const look = (): void => {
+      setHoldsChange(
+        holdsUnsavedInput(fresh.current, inputOf(element), ENTRY_FORM_FIELDS.entryDate, today ?? ''),
+      );
+    };
+    const lookAfterReactHandlesTheInput = (): void => {
+      setTimeout(look);
+    };
+    const rendered = new MutationObserver(look);
+    rendered.observe(element, { subtree: true, childList: true, attributes: true });
+    element.addEventListener('input', lookAfterReactHandlesTheInput);
+    look();
+    return () => {
+      rendered.disconnect();
+      element.removeEventListener('input', lookAfterReactHandlesTheInput);
+    };
+  }, [addingEntry, today, resetKey]);
   const resettable = holdsChange || state.outcome === 'rejected' || templateNotice !== undefined;
   const reset = (): void => {
     flushSync(() => {
@@ -634,9 +646,6 @@ export function EntryFormShell({
         ref={form}
         aria-labelledby={variant.labelledBy ?? `${id}-title`}
         onSubmit={submit}
-        onInput={() => {
-          setTypings((count) => count + 1);
-        }}
         noValidate
         className={`relative ${ENTRY_FORM_FRAME} ${variant.frame}`}
       >
@@ -657,7 +666,6 @@ export function EntryFormShell({
                 submitButton,
                 submitSteps,
                 amountsOptional: variant.amountsOptional,
-                onRendered: lookForChange,
                 keptAccounts: (templating?.entry ?? variant.template)?.lines.map((line) => line.account) ?? NO_ACCOUNTS,
               })}
             </Fragment>
