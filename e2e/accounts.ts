@@ -26,6 +26,7 @@ export type AccountFields = {
   readonly group?: string;
   readonly activeFrom?: string;
   readonly activeUntil?: string;
+  readonly fixed?: boolean;
 };
 
 export type GroupFields = {
@@ -178,6 +179,7 @@ export async function addAccount(
       groupId,
       activeFrom,
       activeUntil: fields.activeUntil ?? null,
+      fixed: fields.fixed ?? false,
     });
   });
 }

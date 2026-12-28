@@ -84,12 +84,16 @@ test('plans every revenue and expense Account of the month in one place, expense
     'Transportation',
     'Other living expenses',
     'Total expenses',
+    'Fixed expenses',
+    'Variable expenses',
   ]);
   await expect(budgetTable(page, 'Revenue').getByRole('rowheader')).toHaveText([
     'Salary',
     'Pay',
     'Base pay',
     'Total revenue',
+    'Fixed revenue',
+    'Variable revenue',
   ]);
   await expect(budgetTable(page, 'Summary').getByRole('rowheader')).toHaveText([
     'Total revenue',

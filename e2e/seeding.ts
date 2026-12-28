@@ -26,6 +26,7 @@ export type McpAccount = {
   readonly description: string | null;
   readonly activeFrom: string;
   readonly activeUntil: string | null;
+  readonly fixed?: boolean;
 };
 
 export type McpGroup = {

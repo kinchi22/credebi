@@ -12,10 +12,10 @@ export const atZero = (names: readonly string[]): ReportRow[] => names.map((name
 
 export const zeroRows = (first: string, names: readonly string[]): ReportRow[] => atZero([first, ...names]);
 
-export const reportRow = (table: Locator, label: string): Locator =>
+export const reportRow = (table: Locator, label: string | RegExp): Locator =>
   table.getByRole('row').filter({ has: table.page().getByRole('rowheader', { name: label, exact: true }) });
 
-export const amountCell = (table: Locator, label: string): Locator =>
+export const amountCell = (table: Locator, label: string | RegExp): Locator =>
   reportRow(table, label).getByRole('cell').first();
 
 export const accountLink = (page: Page, table: string, name: string): Locator =>

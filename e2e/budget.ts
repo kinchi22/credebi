@@ -90,7 +90,7 @@ export async function barLengths(row: Locator): Promise<{ readonly budget: numbe
   return { budget: rightEdge(track) - origin, actual: (await actualEnd(row)) - origin };
 }
 
-export async function figureCell(table: Locator, row: string, column: BudgetColumn): Promise<Locator> {
+export async function figureCell(table: Locator, row: string | RegExp, column: BudgetColumn): Promise<Locator> {
   const headers = table.getByRole('columnheader');
   await expect(table.getByRole('columnheader', { name: column, exact: true })).toHaveCount(1);
   const index = await headers.evaluateAll(
@@ -102,8 +102,13 @@ export async function figureCell(table: Locator, row: string, column: BudgetColu
   return found.getByRole('rowheader').or(found.getByRole('cell')).nth(index);
 }
 
-export async function expectFigure(table: Locator, row: string, column: BudgetColumn, figure: string): Promise<void> {
-  await expect(await figureCell(table, row, column), `${column} of ${row}`).toHaveAccessibleName(figure);
+export async function expectFigure(
+  table: Locator,
+  row: string | RegExp,
+  column: BudgetColumn,
+  figure: string,
+): Promise<void> {
+  await expect(await figureCell(table, row, column), `${column} of ${String(row)}`).toHaveAccessibleName(figure);
 }
 
 export async function expectFigures(table: Locator, rows: readonly BudgetRow[]): Promise<void> {
@@ -114,6 +119,27 @@ export async function expectFigures(table: Locator, rows: readonly BudgetRow[]):
     await expectFigure(table, name, 'Percentage', percentage);
   }
 }
+
+export const unfixedSummary = (
+  [, budget, actual, difference, percentage]: BudgetRow,
+  [fixed, variable]: readonly [fixed: string, variable: string],
+): readonly BudgetRow[] => [
+  [fixed, '0', '0', '0', NO_PERCENTAGE],
+  [variable, budget, actual, difference, percentage],
+];
+
+export const withUnfixedParts = ([revenue, expense, net]: readonly BudgetRow[]): readonly BudgetRow[] => {
+  if (revenue === undefined || expense === undefined || net === undefined) {
+    throw new Error('the summary has a revenue, an expense and a Net income row');
+  }
+  return [
+    revenue,
+    ...unfixedSummary(revenue, ['Fixed revenue', 'Variable revenue']),
+    expense,
+    ...unfixedSummary(expense, ['Fixed expenses', 'Variable expenses']),
+    net,
+  ];
+};
 
 export async function expectBudgetTable(
   page: Page,
@@ -190,10 +216,13 @@ export const cancelButton = (page: Page): Locator =>
 export const fillButton = (page: Page): Locator =>
   main(page).getByRole('button', { name: 'Fill from last month', exact: true });
 
+const withOrWithoutFixed = (account: string): RegExp =>
+  new RegExp(`^${account.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s*Fixed)?$`);
+
 export const amountField = (page: Page, account: string): Locator =>
   main(page)
     .getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name: account, exact: true }) })
+    .filter({ has: page.getByRole('rowheader', { name: withOrWithoutFixed(account) }) })
     .getByRole('textbox');
 
 export type Amounts = Readonly<Record<string, string>>;

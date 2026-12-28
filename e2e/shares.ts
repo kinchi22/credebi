@@ -7,7 +7,7 @@ export const NO_SHARE = '\u2014';
 
 export type Shares = Readonly<Record<string, string>>;
 
-export const shareCell = (table: Locator, label: string): Locator => reportRow(table, label).getByRole('cell').nth(1);
+export const shareCell = (table: Locator, label: string | RegExp): Locator => reportRow(table, label).getByRole('cell').nth(1);
 
 export async function expectShares(table: Locator, shares: Shares): Promise<void> {
   for (const [label, share] of Object.entries(shares)) {
