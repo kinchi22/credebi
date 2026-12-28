@@ -5,6 +5,7 @@ import {
   budgetPath,
   budgetTable,
   expectBudgetTable,
+  withAllVariableParts,
   expectFigure,
   IN_JUNE,
   JULY,
@@ -49,7 +50,11 @@ type GroupRow = Figures & {
   readonly accounts: readonly AccountRow[];
 };
 
-type Section = Figures & { readonly rows: readonly (AccountRow | GroupRow)[] };
+type Section = Figures & {
+  readonly fixed: Figures;
+  readonly variable: Figures;
+  readonly rows: readonly (AccountRow | GroupRow)[];
+};
 
 type BudgetAnswer = { readonly revenue: Section; readonly expense: Section; readonly netIncome: Figures };
 
@@ -103,8 +108,10 @@ async function groupIdNamed(page: Page, type: AccountType, name: string): Promis
   return idNamed(await withSession(page, (api) => accountGroupIdsByName(api, type)), name, 'Account group');
 }
 
-const asStatementSection = ({ actual, rows }: Section) => ({
+const asStatementSection = ({ actual, fixed, variable, rows }: Section) => ({
   total: actual,
+  fixed: fixed.actual,
+  variable: variable.actual,
   rows: rows.map((row) =>
     row.kind === 'account'
       ? { kind: row.kind, account: row.account, name: row.name, total: row.actual }
@@ -162,6 +169,8 @@ test.describe('get_budget', () => {
       revenue: {
         budget: 3200000,
         actual: 3200000,
+        fixed: { budget: 0, actual: 0 },
+        variable: { budget: 3200000, actual: 3200000 },
         rows: [
           row('Salary', 3000000, 3200000),
           {
@@ -177,6 +186,8 @@ test.describe('get_budget', () => {
       expense: {
         budget: 430000,
         actual: 410000,
+        fixed: { budget: 0, actual: 0 },
+        variable: { budget: 430000, actual: 410000 },
         rows: [
           {
             kind: 'group',
@@ -202,11 +213,11 @@ test.describe('get_budget', () => {
       netIncome: answer.netIncome.actual,
     });
     await page.goto(budgetPath(JUNE));
-    await expectBudgetTable(page, 'Summary', [
+    await expectBudgetTable(page, 'Summary', withAllVariableParts([
       ['Total revenue', '3,200,000', '3,200,000', '0', '100%'],
       ['Total expenses', '430,000', '410,000', '20,000', '95%'],
       ['Net income', '2,770,000', '2,790,000', '20,000', '101%'],
-    ]);
+    ]));
     await expectBudgetTable(page, 'Expenses', [
       ['Living expenses', '430,000', '410,000', '20,000', '95%'],
       ['Food', '350,000', '310,000', '40,000', '89%'],

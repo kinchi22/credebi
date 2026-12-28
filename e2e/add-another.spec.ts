@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   accountType,
+  addedConfirmation,
   type AccountType,
   activeFrom,
   activeUntil,
@@ -38,14 +39,12 @@ const addAnother = (dialog: Locator): Locator =>
 const saveButton = (dialog: Locator): Locator =>
   dialog.getByRole('button', { name: 'Save', exact: true });
 
-const confirmation = (dialog: Locator): Locator => dialog.getByRole('status');
-
 const added = (name: string): string => `${name} was added.`;
 
 async function saveKeepingOpen(dialog: Locator, name: string): Promise<void> {
   await nameField(dialog).fill(name);
   await pressSave(dialog);
-  await expect(confirmation(dialog)).toHaveText(added(name));
+  await expect(addedConfirmation(dialog)).toHaveText(added(name));
   await expect(dialog).toBeVisible();
 }
 
@@ -146,7 +145,7 @@ test('lists both Accounts after two kept-open saves in Add account, and shows on
   await saveKeepingOpen(dialog, 'Visa');
   await saveKeepingOpen(dialog, 'Mastercard');
 
-  await expect(confirmation(dialog)).toHaveText(added('Mastercard'));
+  await expect(addedConfirmation(dialog)).toHaveText(added('Mastercard'));
   await expect(dialog.getByText(added('Visa'))).toHaveCount(0);
   await expectOrder(accountType(page, 'Liabilities'), ['Credit card payable', 'Cards', 'Visa', 'Mastercard']);
 
@@ -320,10 +319,10 @@ test('fits the last row of Add account and Add group, Add another and Save, with
 
     await addAnother(dialog).check();
     await saveKeepingOpen(dialog, `Phone ${kind}`);
-    await expect(confirmation(dialog)).toBeVisible();
+    await expect(addedConfirmation(dialog)).toBeVisible();
     await expectWithinPhone(page, addAnother(dialog));
     await expectWithinPhone(page, saveButton(dialog));
-    await expectWithinPhone(page, confirmation(dialog));
+    await expectWithinPhone(page, addedConfirmation(dialog));
     await expectStartOfLastRow(dialog);
 
     await closeDialog(dialog);

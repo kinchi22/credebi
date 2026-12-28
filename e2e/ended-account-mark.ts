@@ -41,14 +41,15 @@ type Textual = {
   };
 };
 
-export function firstAndLastLineOfText(element: Textual): Lines | null {
+export function firstAndLastLineOfText(element: Textual, only?: string): Lines | null {
   const TEXT_NODE = 3;
   const texts: Textual[] = [];
   const collect = (node: Textual): void => {
     for (const child of Array.from(node.childNodes)) {
       if (child.localName === 'button') continue;
-      if (child.nodeType === TEXT_NODE && (child.textContent ?? '').trim() !== '') texts.push(child);
-      else collect(child);
+      const text = (child.textContent ?? '').trim();
+      if (child.nodeType !== TEXT_NODE) collect(child);
+      else if (text !== '' && text === (only ?? text)) texts.push(child);
     }
   };
   collect(element);
@@ -71,16 +72,22 @@ export function firstAndLastLineOfText(element: Textual): Lines | null {
 
 const NAME_TO_BUTTON = 12;
 
-export async function expectRightAfterName(button: Locator, name: Locator): Promise<void> {
-  const buttonBox = await boxOf(button, 'the ended button');
-  const lines = await name.evaluate(firstAndLastLineOfText);
+type AfterName = { readonly what?: string; readonly only?: string; readonly within?: number };
+
+export async function expectRightAfterName(
+  button: Locator,
+  name: Locator,
+  { what = 'the ended button', only, within = NAME_TO_BUTTON }: AfterName = {},
+): Promise<void> {
+  const buttonBox = await boxOf(button, what);
+  const lines = await name.evaluate(firstAndLastLineOfText, only);
   if (lines === null) throw new Error('the name has no text on screen');
   const line = lines.end;
   const gap = buttonBox.x - line.right;
-  expect(gap, 'the button does not overlap the end of the name').toBeGreaterThanOrEqual(-1);
-  expect(gap, 'the button comes right after the end of the name').toBeLessThanOrEqual(NAME_TO_BUTTON);
-  expect(centre(buttonBox).y, 'the button shares the last line of the name').toBeGreaterThanOrEqual(line.top);
-  expect(centre(buttonBox).y, 'the button shares the last line of the name').toBeLessThanOrEqual(line.bottom);
+  expect(gap, `${what} does not overlap the end of the name`).toBeGreaterThanOrEqual(-1);
+  expect(gap, `${what} comes right after the end of the name`).toBeLessThanOrEqual(within);
+  expect(centre(buttonBox).y, `${what} shares the last line of the name`).toBeGreaterThanOrEqual(line.top);
+  expect(centre(buttonBox).y, `${what} shares the last line of the name`).toBeLessThanOrEqual(line.bottom);
 }
 
 export async function expectEvenSpaceAroundDays(panel: Locator): Promise<void> {

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN, boxOf, type Box } from './accounts';
 import { shownDay } from './day-input';
-import { namedTable, reportRow } from './report-tables';
+import { maybeFixedName, namedTable, reportRow } from './report-tables';
 import { BUDGET_PATH, INCOME_STATEMENT_PATH, rangePath, submitAndAwaitQuery, withQuery } from './routes';
 import { signIn } from './session';
 import { colourOf } from './colour';
@@ -115,6 +115,27 @@ export async function expectFigures(table: Locator, rows: readonly BudgetRow[]):
   }
 }
 
+export const allVariableParts = (
+  [, budget, actual, difference, percentage]: BudgetRow,
+  [fixed, variable]: readonly [fixed: string, variable: string],
+): readonly BudgetRow[] => [
+  [fixed, '0', '0', '0', NO_PERCENTAGE],
+  [variable, budget, actual, difference, percentage],
+];
+
+export const withAllVariableParts = ([revenue, expense, net]: readonly BudgetRow[]): readonly BudgetRow[] => {
+  if (revenue === undefined || expense === undefined || net === undefined) {
+    throw new Error('the summary has a revenue, an expense and a Net income row');
+  }
+  return [
+    revenue,
+    ...allVariableParts(revenue, ['Fixed revenue', 'Variable revenue']),
+    expense,
+    ...allVariableParts(expense, ['Fixed expenses', 'Variable expenses']),
+    net,
+  ];
+};
+
 export async function expectBudgetTable(
   page: Page,
   name: BudgetTableName,
@@ -193,7 +214,7 @@ export const fillButton = (page: Page): Locator =>
 export const amountField = (page: Page, account: string): Locator =>
   main(page)
     .getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name: account, exact: true }) })
+    .filter({ has: page.getByRole('rowheader', { name: maybeFixedName(account) }) })
     .getByRole('textbox');
 
 export type Amounts = Readonly<Record<string, string>>;

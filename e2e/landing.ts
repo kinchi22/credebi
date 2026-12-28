@@ -70,6 +70,9 @@ export async function expectLandingPageIn(page: Page, language: LandingLanguage)
   }
 }
 
+export const incomeStatementPreview = (page: Page): Locator =>
+  page.locator('[inert]').filter({ hasText: 'Net income' }).filter({ visible: true });
+
 export const sampleEntries = (page: Page): Locator => page.getByTestId('entry');
 
 const LINE_AMOUNT = /^\d{1,3}(?:,\d{3})*$/;

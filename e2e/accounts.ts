@@ -26,6 +26,7 @@ export type AccountFields = {
   readonly group?: string;
   readonly activeFrom?: string;
   readonly activeUntil?: string;
+  readonly fixed?: boolean;
 };
 
 export type GroupFields = {
@@ -73,6 +74,9 @@ export const groupField = (dialog: Locator, shown: Language = 'en'): Locator =>
 
 export const chosenGroup = (dialog: Locator, shown: Language = 'en'): Locator =>
   groupField(dialog, shown).locator('option:checked');
+
+export const addedConfirmation = (dialog: Locator): Locator =>
+  dialog.getByRole('status').filter({ hasText: /was added\.$/ });
 
 export const nameField = (dialog: Locator, shown: Language = 'en'): Locator =>
   dialog.getByLabel(textIn(shown).name, { exact: true });
@@ -178,6 +182,7 @@ export async function addAccount(
       groupId,
       activeFrom,
       activeUntil: fields.activeUntil ?? null,
+      fixed: fields.fixed ?? false,
     });
   });
 }

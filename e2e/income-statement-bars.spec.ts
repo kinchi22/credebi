@@ -113,6 +113,10 @@ test('draws no bar for an Account or an Account group at 0 or below, keeping its
         ['Tips', '700', '350.0%'],
       ],
       ['Total revenue', '200'],
+      [
+        ['Fixed revenue', '0', '0.0%'],
+        ['Variable revenue', '200', '100.0%'],
+      ],
     );
     await expectRowsAsRead(
       expenses,
@@ -125,6 +129,10 @@ test('draws no bar for an Account or an Account group at 0 or below, keeping its
         ['Rent', '1,000', '125.0%'],
       ],
       ['Total expenses', '800'],
+      [
+        ['Fixed expenses', '0', '0.0%'],
+        ['Variable expenses', '800', '100.0%'],
+      ],
     );
     await expectProportionalBars(revenue, [['Tips', 700]]);
     await expectProportionalBars(expenses, [['Rent', 1000]]);
@@ -237,6 +245,10 @@ test('reads the columns, cells, rows and names of the tables with bars as withou
       ['Overtime', '2,000', '15.4%'],
     ],
     ['Total revenue', '13,000'],
+    [
+      ['Fixed revenue', '0', '0.0%'],
+      ['Variable revenue', '13,000', '100.0%'],
+    ],
   );
   await expectRowsAsRead(
     statementTable(page, 'Expenses'),
@@ -249,6 +261,10 @@ test('reads the columns, cells, rows and names of the tables with bars as withou
       ['Rent', '1,000', '55.6%'],
     ],
     ['Total expenses', '1,800'],
+    [
+      ['Fixed expenses', '0', '0.0%'],
+      ['Variable expenses', '1,800', '100.0%'],
+    ],
   );
   await expectTotalsAsRead(statementTable(page, 'Totals'), [
     ['Total revenue', '13,000'],

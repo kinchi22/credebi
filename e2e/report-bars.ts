@@ -289,13 +289,19 @@ export async function expectRowsAsRead(
   shareName: string,
   rows: readonly ShownRow[],
   total: ReportRow,
+  belowTotal: readonly ShownRow[] = [],
 ): Promise<void> {
+  const shared = [...rows, ...belowTotal];
   await expectColumnHeaders(table, shareName);
   await expect(table.getByRole('columnheader')).toHaveText(['Account', 'Amount', shareName]);
-  await expect(table.getByRole('row')).toHaveCount(rows.length + 2);
-  await expectRows(table, [...rows.map(([label, amount]) => [label, amount] as const), total]);
-  await expectShares(table, Object.fromEntries(rows.map(([label, , share]) => [label, share])));
-  for (const [label, amount, share] of rows) {
+  await expect(table.getByRole('row')).toHaveCount(shared.length + 2);
+  await expectRows(table, [
+    ...rows.map(([label, amount]) => [label, amount] as const),
+    total,
+    ...belowTotal.map(([label, amount]) => [label, amount] as const),
+  ]);
+  await expectShares(table, Object.fromEntries(shared.map(([label, , share]) => [label, share])));
+  for (const [label, amount, share] of shared) {
     await expect(reportRow(table, label).getByRole('cell'), `the cells of ${label}`).toHaveCount(2);
     await expectCellNames(table, label, [amount, share]);
   }
