@@ -414,12 +414,12 @@ describe('incomeStatement variability', () => {
   it('refuses a part that no amount can hold though the total can', () => {
     const most = Number.MAX_SAFE_INTEGER;
     const more = account(15, 'expense', 'More rent', { fixed: true });
-    const built = incomeStatement({ accounts: [RENT, MEALS, more], groups: [] }, JUNE, [
+    const built = incomeStatement({ accounts: [RENT, EXPENSES, more], groups: [] }, JUNE, [
       sums(RENT, most, 0),
-      sums(MEALS, 0, most),
+      sums(EXPENSES, 0, most),
       sums(more, most, 0),
     ]);
 
-    expect(built.ok).toBe(false);
+    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
   });
 });
