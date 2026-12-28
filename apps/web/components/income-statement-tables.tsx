@@ -4,7 +4,7 @@ import { type ReactNode } from 'react';
 import { type IncomeStatementAnswer } from '../server/income-statement';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath } from '../server/return-path';
-import { FixedIcon } from './fixed-mark';
+import { FixedIconAfterName } from './fixed-mark';
 import { type KeepCollapsed } from './statement-group';
 import { type SectionPart, StatementTables } from './statement-tables';
 import { DANGER_TEXT } from './text-classes';
@@ -23,7 +23,7 @@ export function IncomeStatementTables({ statement, period, keep }: IncomeStateme
     fixedLabel: string,
     variableLabel: string,
   ): readonly SectionPart[] => [
-    { key: 'fixed', label: fixedLabel, mark: <FixedIcon className="ml-1 align-middle" />, amount: fixed },
+    { key: 'fixed', label: fixedLabel, mark: <FixedIconAfterName />, amount: fixed },
     { key: 'variable', label: variableLabel, amount: variable },
   ];
 

@@ -12,11 +12,15 @@ export function FixedIcon({ className = '' }: { readonly className?: string }): 
   );
 }
 
+export function FixedIconAfterName(): ReactNode {
+  return <FixedIcon className="ml-1 align-middle" />;
+}
+
 export function FixedMark(): ReactNode {
   const t = useTranslations();
   return (
     <>
-      <FixedIcon className="ml-1 align-middle" />
+      <FixedIconAfterName />
       <span className="sr-only"> {t('fixedMark.said')}</span>
     </>
   );

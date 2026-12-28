@@ -2423,8 +2423,7 @@ marks an Account group in the Accounts section and the Account sheet; it is
 decoration, and the group keeps its name alone. The anchor, 14px, marks a
 fixed Account after its name in the Accounts section and on the Income
 statement, follows the name of the Income statement's fixed total, and stands
-beside the
-fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
+beside the fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a

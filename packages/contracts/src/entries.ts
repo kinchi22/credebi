@@ -475,17 +475,25 @@ const toStatementAccount = ({
   total,
 }: BuiltStatementAccount): StatementAccountOutput => ({ kind, account, name, total });
 
-const toStatementRow = (row: BuiltStatementRow): StatementRowOutput =>
-  row.kind === 'account'
-    ? toStatementAccount(row)
-    : {
-        kind: row.kind,
-        group: row.group,
-        name: row.name,
-        total: row.total,
-        collapsed: row.collapsed,
-        accounts: row.accounts.map(toStatementAccount),
-      };
+type BuiltStatementGroup<Account> = Omit<Extract<BuiltStatementRow, { readonly kind: 'group' }>, 'accounts'> & {
+  readonly accounts: readonly Account[];
+};
+
+const toRowWith =
+  <Account extends BuiltStatementAccount, Output>(toAccount: (account: Account) => Output) =>
+  (row: Account | BuiltStatementGroup<Account>) =>
+    row.kind === 'account'
+      ? toAccount(row)
+      : {
+          kind: row.kind,
+          group: row.group,
+          name: row.name,
+          total: row.total,
+          collapsed: row.collapsed,
+          accounts: row.accounts.map(toAccount),
+        };
+
+const toStatementRow = toRowWith(toStatementAccount);
 
 const toStatementSection = ({ total, rows }: BuiltStatementSection): StatementSectionOutput => ({
   total,
@@ -494,11 +502,7 @@ const toStatementSection = ({ total, rows }: BuiltStatementSection): StatementSe
 
 type BuiltIncomeAccount = BuiltStatementAccount & { readonly fixed: boolean };
 
-type BuiltIncomeRow =
-  | BuiltIncomeAccount
-  | (Omit<Extract<BuiltStatementRow, { readonly kind: 'group' }>, 'accounts'> & {
-      readonly accounts: readonly BuiltIncomeAccount[];
-    });
+type BuiltIncomeRow = BuiltIncomeAccount | BuiltStatementGroup<BuiltIncomeAccount>;
 
 type BuiltIncomeSection = {
   readonly total: Money;
@@ -512,17 +516,7 @@ const toIncomeAccount = (row: BuiltIncomeAccount): IncomeStatementAccountOutput 
   fixed: row.fixed,
 });
 
-const toIncomeRow = (row: BuiltIncomeRow): IncomeStatementRowOutput =>
-  row.kind === 'account'
-    ? toIncomeAccount(row)
-    : {
-        kind: row.kind,
-        group: row.group,
-        name: row.name,
-        total: row.total,
-        collapsed: row.collapsed,
-        accounts: row.accounts.map(toIncomeAccount),
-      };
+const toIncomeRow: (row: BuiltIncomeRow) => IncomeStatementRowOutput = toRowWith(toIncomeAccount);
 
 const toIncomeSection = ({ total, fixed, variable, rows }: BuiltIncomeSection): IncomeStatementSectionOutput => ({
   total,

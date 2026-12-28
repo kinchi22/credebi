@@ -105,14 +105,12 @@ const incomeRowForTool = (row: IncomeStatementOutput['expense']['rows'][number])
     ? without('fixed')(row)
     : rowForTool({ ...row, accounts: row.accounts.map(without('fixed')) });
 
-const incomeSectionForTool = ({ rows, ...figures }: IncomeStatementOutput['expense']) => ({
+const sectionForTool = <Row extends object, Figures>(
+  { rows, ...figures }: Figures & { readonly rows: readonly Row[] },
+  forTool: (row: Row) => object = rowForTool,
+) => ({
   ...figures,
-  rows: rows.map(incomeRowForTool),
-});
-
-const sectionForTool = <Section extends { readonly rows: readonly object[] }>({ rows, ...figures }: Section) => ({
-  ...figures,
-  rows: rows.map(rowForTool),
+  rows: rows.map((row) => forTool(row)),
 });
 
 const accountForTool = ({ fixed, ...account }: AccountOutput) =>
@@ -291,7 +289,11 @@ const MCP_TOOLS: readonly McpTool[] = [
     handle: async (auth, { getIncomeStatement }, range) =>
       toolResult(await getIncomeStatement(auth, range), (statement) => {
         const { revenue, expense, netIncome } = toIncomeStatement(statement);
-        return { revenue: incomeSectionForTool(revenue), expense: incomeSectionForTool(expense), netIncome };
+        return {
+          revenue: sectionForTool(revenue, incomeRowForTool),
+          expense: sectionForTool(expense, incomeRowForTool),
+          netIncome,
+        };
       }),
   }),
   tool({
