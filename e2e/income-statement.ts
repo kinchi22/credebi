@@ -18,6 +18,7 @@ export const showButton = (page: Page): Locator =>
 
 export async function showStatement(page: Page, from: string, to: string): Promise<void> {
   await expect(periodForm(page)).toBeVisible();
+  await expect(periodFrom(page)).not.toHaveValue('');
   await periodFrom(page).fill(from);
   await periodTo(page).fill(to);
   await submitAndAwaitQuery(page, periodForm(page), showButton(page));

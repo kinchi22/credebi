@@ -6,6 +6,7 @@ import {
   entryMenuButton,
   editDialog,
   entries,
+  expectAccountLinksAndNoLoadingIndicator,
   listedHeading,
   type MultiLineEntry,
   openDelete,
@@ -36,6 +37,7 @@ import {
   type Titled,
 } from './entry-density';
 import { resultFor, search } from './entry-search';
+import { ENTRY_LOG } from './entry-surfaces';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { expectWithinPhone, PHONE, waitFrames, WIDE, WIDE_BELOW_SPLIT, WIDE_BESIDE_SIDEBAR } from './viewport';
@@ -97,7 +99,8 @@ async function openEntriesWith(page: Page, posted: readonly MultiLineEntry[], wi
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await post(page, posted);
   await page.setViewportSize(width);
-  await page.goto('/entries');
+  await ENTRY_LOG.open(page);
+  await expectAccountLinksAndNoLoadingIndicator(page);
 }
 
 test('lays an Entry out at 390px in three header rows: the date with Edit and Delete, the Title with the Entry total, then the memo across the full width', async ({ page }) => {
@@ -351,7 +354,8 @@ async function expectLongKoreanNamesReadable(
 test('keeps each long Korean Account name readable at 390px in the Entries list, compact and expanded, with no horizontal overflow', async ({ page }) => {
   const posted = await postLongKoreanNames(page);
   await page.setViewportSize(PHONE);
-  await page.goto('/entries');
+  await ENTRY_LOG.open(page);
+  await expectAccountLinksAndNoLoadingIndicator(page);
 
   await expectLongKoreanNamesReadable(page, posted, (heading) => listedHeading(page, heading));
 });

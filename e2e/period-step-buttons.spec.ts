@@ -175,6 +175,7 @@ for (const screen of STEP_SCREENS) {
       await page.setViewportSize(PHONE);
       await page.goto(ASSETS_AND_LIABILITIES_PATH);
       await expect(reportDate(page)).toBeVisible();
+      await expect(reportDate(page)).not.toHaveValue('');
       const withoutButtons = await titleToFields(reportDateForm(page), firstLabel(reportDateForm(page)));
 
       await openRange(page, screen, screen.shown);
