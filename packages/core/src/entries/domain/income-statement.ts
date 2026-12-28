@@ -1,4 +1,4 @@
-import { ok, type AccountId, type DomainError, type Money, type Result } from '@repo/contracts';
+import { andThen, ok, type AccountId, type DomainError, type Money, type Result } from '@repo/contracts';
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import { addMoney, negateMoney, sumMoney } from '../../money/domain/money';
@@ -37,12 +37,9 @@ export function fixedAndVariableParts(
   total: Money,
   fixedAmounts: readonly Money[],
 ): Result<{ readonly fixed: Money; readonly variable: Money }, DomainError> {
-  const fixed = sumMoney(fixedAmounts);
-  if (!fixed.ok) {
-    return fixed;
-  }
-  const variable = addMoney(total, negateMoney(fixed.value));
-  return variable.ok ? ok({ fixed: fixed.value, variable: variable.value }) : variable;
+  return andThen(sumMoney(fixedAmounts), (fixed) =>
+    andThen(addMoney(total, negateMoney(fixed)), (variable) => ok({ fixed, variable })),
+  );
 }
 
 function withVariability(

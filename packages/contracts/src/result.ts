@@ -7,3 +7,6 @@ export const err = <E>(error: E): Err<E> => ({ ok: false, error });
 
 export const isOk = <T, E>(result: Result<T, E>): result is Ok<T> => result.ok;
 export const isErr = <T, E>(result: Result<T, E>): result is Err<E> => !result.ok;
+
+export const andThen = <T, U, E>(result: Result<T, E>, next: (value: T) => Result<U, E>): Result<U, E> =>
+  result.ok ? next(result.value) : result;

@@ -1,4 +1,5 @@
 import {
+  andThen,
   domainError,
   err,
   ok,
@@ -183,25 +184,20 @@ function comparedSection(
       });
     }
   }
-  const total = sumMoney(rows.map(({ budget }) => budget));
-  if (!total.ok) {
-    return total;
-  }
-  const parts = fixedAndVariableParts(
-    total.value,
-    accountsIn(rows)
+  return andThen(sumMoney(rows.map(({ budget }) => budget)), (budget) => {
+    const budgetedFixed = accountsIn(rows)
       .filter((row) => row.fixed)
-      .map((row) => row.budget),
-  );
-  return parts.ok
-    ? ok({
-        budget: total.value,
+      .map((row) => row.budget);
+    return andThen(fixedAndVariableParts(budget, budgetedFixed), ({ fixed, variable }) =>
+      ok({
+        budget,
         actual: section.total,
-        fixed: { budget: parts.value.fixed, actual: section.fixed },
-        variable: { budget: parts.value.variable, actual: section.variable },
+        fixed: { budget: fixed, actual: section.fixed },
+        variable: { budget: variable, actual: section.variable },
         rows,
-      })
-    : parts;
+      }),
+    );
+  });
 }
 
 export function compareBudgets(
