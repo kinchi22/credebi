@@ -2072,13 +2072,19 @@ expression, calculated on leaving the field, on Enter and on `Save` as
 no Budget. An invalid one stays as typed and `Save` refuses it as it does other
 text that is not an amount. The column headings `Last month`
 and `Budget` are Regular in `text-muted`. An Account group's row holds its
-subtotal, each section ends in a total row, and the subtotals, totals and
-summary follow what is typed. Group rows and total rows show no last month
-figure, since neither has a Budget: their cell in that column is empty. `Fill
+subtotal, each section has a total row, and below it two rows, always shown,
+the fixed total and then the variable total, named, indented and marked with
+the anchor icon as the Income statement's are, each with its amount alone. The
+subtotals, totals, fixed and variable totals and summary follow what is typed,
+and the summary has no fixed or variable row. A fixed Account's row carries
+the anchor icon and its hidden text after its name. Group rows, total rows and
+the fixed and variable rows show no last month figure, since none has a
+Budget: their cell in that column is empty. `Fill
 from last month` is a secondary button that replaces every amount with last
 month's Budget, saving nothing. In the first month the calendar allows there is
 neither the button, the column of last month nor any visible column heading.
-A total larger than an amount can be reads an em dash,
+A fixed or variable total larger than an amount can be reads an em dash, as a
+total does. A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
 amounts are lowered. `Save` reads `Saving...` and takes no press while it runs,
 and the amounts are locked as the entry form's input is (see `Entry form grid`):
@@ -2421,9 +2427,9 @@ name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
 decoration, and the group keeps its name alone. The anchor, 14px, marks a
-fixed Account after its name in the Accounts section and on the Income
-statement, follows the name of the Income statement's fixed total, and stands
-beside the fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
+fixed Account after its name in the Accounts section, on the Income statement
+and in the Budget plan, follows the name of the fixed total on the last two,
+and stands beside the fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a

@@ -46,14 +46,9 @@ export const budgetReportSchema = z.object({
 export type BudgetReportOutput = z.infer<typeof budgetReportSchema>;
 export type BudgetSectionOutput = z.infer<typeof budgetSectionSchema>;
 
-const planAccountSchema = z.object({
-  kind: z.literal('account'),
-  account: accountIdSchema,
-  name: z.string(),
-  budget: moneySchema,
-  lastBudget: moneySchema,
-  lastActual: moneySchema,
-});
+const planAccountSchema = budgetAccountSchema
+  .omit({ actual: true })
+  .extend({ fixed: z.boolean(), lastBudget: moneySchema, lastActual: moneySchema });
 
 const planGroupSchema = z.object({
   kind: z.literal('group'),
@@ -101,7 +96,7 @@ type BuiltSection = Figures & {
   readonly rows: readonly (BuiltAccount<Figures> | (BuiltGroup<Figures> & { readonly collapsed: boolean }))[];
 };
 
-type PlanFigures = { readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
+type PlanFigures = { readonly fixed: boolean; readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
 
 type BuiltPlanRows = readonly (
   | BuiltAccount<PlanFigures>
