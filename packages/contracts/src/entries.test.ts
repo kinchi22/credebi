@@ -1021,23 +1021,31 @@ describe('toIncomeStatement', () => {
       account: CASH,
       name: 'Sales',
       total: 9500 as Money,
+      fixed: false,
     } as const;
     const travel = { ...sales, name: 'Travel', total: -5000 as Money };
-    const rent = { ...sales, name: 'Rent', total: 3000 as Money };
+    const rent = { ...sales, name: 'Rent', total: 3000 as Money, fixed: true };
 
     expect(
       toIncomeStatement({
-        revenue: { total: 9500 as Money, rows: [sales] },
-        expense: { total: -2000 as Money, rows: [rent, travel] },
+        revenue: { total: 9500 as Money, fixed: 0 as Money, variable: 9500 as Money, rows: [sales] },
+        expense: { total: -2000 as Money, fixed: 3000 as Money, variable: -5000 as Money, rows: [rent, travel] },
         netIncome: 11500 as Money,
       }),
     ).toEqual({
-      revenue: { total: 9500, rows: [{ kind: 'account', account: CASH, name: 'Sales', total: 9500 }] },
+      revenue: {
+        total: 9500,
+        fixed: 0,
+        variable: 9500,
+        rows: [{ kind: 'account', account: CASH, name: 'Sales', total: 9500, fixed: false }],
+      },
       expense: {
         total: -2000,
+        fixed: 3000,
+        variable: -5000,
         rows: [
-          { kind: 'account', account: CASH, name: 'Rent', total: 3000 },
-          { kind: 'account', account: CASH, name: 'Travel', total: -5000 },
+          { kind: 'account', account: CASH, name: 'Rent', total: 3000, fixed: true },
+          { kind: 'account', account: CASH, name: 'Travel', total: -5000, fixed: false },
         ],
       },
       netIncome: 11500,
@@ -1045,14 +1053,16 @@ describe('toIncomeStatement', () => {
   });
   it('carries an Account group with its subtotal, whether it is collapsed and its Accounts in order', () => {
     const food = '01920000-0000-7000-8000-00000000f001' as AccountGroupId;
-    const groceries = { kind: 'account', account: CASH, name: 'Groceries', total: 2000 as Money } as const;
-    const dining = { ...groceries, account: SALES, name: 'Dining', total: 3000 as Money };
+    const groceries = { kind: 'account', account: CASH, name: 'Groceries', total: 2000 as Money, fixed: true } as const;
+    const dining = { ...groceries, account: SALES, name: 'Dining', total: 3000 as Money, fixed: false };
 
     expect(
       toIncomeStatement({
-        revenue: { total: 0 as Money, rows: [] },
+        revenue: { total: 0 as Money, fixed: 0 as Money, variable: 0 as Money, rows: [] },
         expense: {
           total: 5000 as Money,
+          fixed: 2000 as Money,
+          variable: 3000 as Money,
           rows: [
             { kind: 'group', group: food, name: 'Food', total: 5000 as Money, collapsed: false, accounts: [groceries, dining] },
           ],
@@ -1061,6 +1071,8 @@ describe('toIncomeStatement', () => {
       }).expense,
     ).toEqual({
       total: 5000,
+      fixed: 2000,
+      variable: 3000,
       rows: [
         {
           kind: 'group',
@@ -1069,8 +1081,8 @@ describe('toIncomeStatement', () => {
           total: 5000,
           collapsed: false,
           accounts: [
-            { kind: 'account', account: CASH, name: 'Groceries', total: 2000 },
-            { kind: 'account', account: SALES, name: 'Dining', total: 3000 },
+            { kind: 'account', account: CASH, name: 'Groceries', total: 2000, fixed: true },
+            { kind: 'account', account: SALES, name: 'Dining', total: 3000, fixed: false },
           ],
         },
       ],
@@ -1080,8 +1092,8 @@ describe('toIncomeStatement', () => {
 
 describe('incomeStatementSchema', () => {
   const statement = (row: unknown) => ({
-    revenue: { total: 0, rows: [] },
-    expense: { total: 0, rows: [row] },
+    revenue: { total: 0, fixed: 0, variable: 0, rows: [] },
+    expense: { total: 0, fixed: 0, variable: 0, rows: [row] },
     netIncome: 0,
   });
 
@@ -1092,7 +1104,7 @@ describe('incomeStatementSchema', () => {
       name: 'Food',
       total: 2000,
       collapsed: true,
-      accounts: [{ kind: 'account', account: CASH, name: 'Groceries', total: 2000 }],
+      accounts: [{ kind: 'account', account: CASH, name: 'Groceries', total: 2000, fixed: true }],
     };
 
     expect(incomeStatementSchema.parse(statement(group)).expense.rows).toEqual([group]);
@@ -1120,7 +1132,8 @@ describe('incomeStatementSchema', () => {
         { kind: 'group', group: '01920000-0000-7000-8000-00000000f002', name: 'Inner', total: 0, collapsed: false, accounts: [] },
       ],
     }],
-    ['a row of another kind', { kind: 'title', account: CASH, name: 'Rent', total: 0 }],
+    ['a row of another kind', { kind: 'title', account: CASH, name: 'Rent', total: 0, fixed: false }],
+    ['an Account not saying whether it is fixed', { kind: 'account', account: CASH, name: 'Rent', total: 0 }],
   ])('refuses %s', (_case, row) => {
     expect(incomeStatementSchema.safeParse(statement(row)).success).toBe(false);
   });

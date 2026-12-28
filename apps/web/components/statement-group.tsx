@@ -4,6 +4,7 @@ import { type AccountGroupId, type AccountId, type Money } from '@repo/contracts
 import { ChevronIcon } from '@repo/ui';
 import { type ReactNode, useId, useState } from 'react';
 import { AmountRow, type RowBars } from './amount-row';
+import { FixedMark } from './fixed-mark';
 import { useFollowedValue } from './use-followed-value';
 
 const CONTROL = 'flex w-full items-center gap-1 py-2 text-left font-semibold';
@@ -14,6 +15,7 @@ export type StatementGroupAccount = {
   readonly name: string;
   readonly total: Money;
   readonly href: string | undefined;
+  readonly fixed: boolean;
 };
 
 export type KeepCollapsed = (group: AccountGroupId, collapsed: boolean) => Promise<void>;
@@ -89,6 +91,7 @@ export function StatementGroup({ group, name, total, typeTotal, accounts, collap
           id={row.id}
           hidden={!expanded}
           label={row.name}
+          mark={row.fixed ? <FixedMark /> : null}
           amount={row.total}
           shareOf={typeTotal}
           variant="grouped"

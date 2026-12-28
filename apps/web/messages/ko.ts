@@ -199,6 +199,9 @@ export const ko = {
     getStarted: '시작하기',
     logIn: '로그인',
     source: 'GitHub에서 소스 보기',
+    sampleAccounts: {
+      rent: '월세',
+    },
     sampleTitles: {
       salary: '10월 급여',
       groceries: '주말 장보기',
@@ -545,8 +548,12 @@ export const ko = {
     totals: '합계',
     totalRevenue: '수익 합계',
     shareOfTotalRevenue: '수익 합계 대비 비중',
+    fixedRevenue: '고정 수익',
+    variableRevenue: '변동 수익',
     totalExpense: '비용 합계',
     shareOfTotalExpense: '비용 합계 대비 비중',
+    fixedExpense: '고정비',
+    variableExpense: '변동비',
     netIncome: '순이익',
     refused:
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',

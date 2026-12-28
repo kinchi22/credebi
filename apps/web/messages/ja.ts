@@ -200,6 +200,9 @@ export const ja = {
     getStarted: 'はじめる',
     logIn: 'ログイン',
     source: 'GitHubでソースを見る',
+    sampleAccounts: {
+      rent: '家賃',
+    },
     sampleTitles: {
       salary: '10月分の給与',
       groceries: '週末の買い出し',
@@ -547,8 +550,12 @@ export const ja = {
     totals: '合計',
     totalRevenue: '収益合計',
     shareOfTotalRevenue: '収益合計に対する割合',
+    fixedRevenue: '固定収益',
+    variableRevenue: '変動収益',
     totalExpense: '費用合計',
     shareOfTotalExpense: '費用合計に対する割合',
+    fixedExpense: '固定費',
+    variableExpense: '変動費',
     netIncome: '純利益',
     refused:
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',

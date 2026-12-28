@@ -27,13 +27,14 @@ const BARRED_SHARE = 'col-start-3 row-start-1 wide:@[20rem]:col-start-4';
 const BAR_CELL = 'col-span-full row-start-2 mb-2 h-2 wide:@[20rem]:col-start-2 wide:@[20rem]:col-end-3 wide:@[20rem]:row-start-1 wide:@[20rem]:mb-0 wide:@[20rem]:h-6 wide:@[20rem]:pr-3';
 const TOTAL_ROW = 'border-t-2 border-border font-semibold';
 
-export type AmountRowVariant = 'account' | 'group' | 'grouped' | 'total';
+export type AmountRowVariant = 'account' | 'group' | 'grouped' | 'total' | 'part';
 
 export const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: string; readonly label: string }>> = {
   account: { row: ROW, label: `${LABEL} ${LABEL_PADDING} font-normal` },
   group: { row: ROW, label: `${LABEL} font-semibold` },
   grouped: { row: ROW, label: `${LABEL} ${LABEL_PADDING} pl-4 font-normal` },
   total: { row: TOTAL_ROW, label: `${LABEL} ${LABEL_PADDING} font-semibold` },
+  part: { row: 'border-t border-border', label: `${LABEL} ${LABEL_PADDING} pl-4 font-normal` },
 };
 
 export type RowBars = {
@@ -44,6 +45,7 @@ export type RowBars = {
 
 export type AmountRowProps = {
   readonly label: ReactNode;
+  readonly mark?: ReactNode;
   readonly amount: Money | undefined;
   readonly shareOf?: Money;
   readonly blankBeforeAmount?: boolean;
@@ -54,7 +56,7 @@ export type AmountRowProps = {
   readonly bars?: RowBars;
 };
 
-export function AmountRow({ label, amount, shareOf, blankBeforeAmount = false, variant = 'account', href, id, hidden, bars }: AmountRowProps): ReactNode {
+export function AmountRow({ label, mark, amount, shareOf, blankBeforeAmount = false, variant = 'account', href, id, hidden, bars }: AmountRowProps): ReactNode {
   const classes = ROW_CLASSES[variant];
   const barred = bars !== undefined;
   const figureWidths = bars?.figureWidths;
@@ -69,6 +71,7 @@ export function AmountRow({ label, amount, shareOf, blankBeforeAmount = false, v
             {label}
           </Link>
         )}
+        {mark}
       </th>
       {blankBeforeAmount ? <td /> : null}
       {barred ? (

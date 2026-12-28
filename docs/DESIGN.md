@@ -1950,6 +1950,16 @@ It reads with one decimal and a percent sign, and an em dash while its type's
 total is 0. A total row and the `Totals` panel carry none. Each section table
 also has a visually hidden header row naming the name, the amount and the
 Share of that type's total, for assistive technology alone.
+Below the total row of `Expenses` and of `Revenue` stand two rows, always
+shown, the fixed total and then the variable total: `Fixed expenses` and
+`Variable expenses`, `Fixed revenue` and `Variable revenue`. Their names are
+indented 16px and Regular, each has its amount and its Share of the total above
+it, set as an Account row's are, and a hairline parts it from the row above.
+They have no bar and no part in the section's bar scale. The fixed row has the
+anchor icon after its name, as a fixed Account's row has ("Accounts
+section"), without the hidden text, since its name says it. A fixed Account's
+row carries the icon and the text, outside its link. `Assets` and `Liabilities`
+have neither the rows nor the icon.
 Each Account row, Account group row, grouped Account row and `Totals` row has a
 bar for its amount: a plain fill with no track, mark, figure or motion, and
 hidden from assistive technology with its cell and column. An expense bar is
@@ -2411,8 +2421,9 @@ name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
 decoration, and the group keeps its name alone. The anchor, 14px, marks a
-fixed Account after its name in the Accounts section and stands beside the
-fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
+fixed Account after its name in the Accounts section and on the Income
+statement, follows the name of the Income statement's fixed total, and stands
+beside the fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
