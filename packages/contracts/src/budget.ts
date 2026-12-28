@@ -50,6 +50,7 @@ const planAccountSchema = z.object({
   kind: z.literal('account'),
   account: accountIdSchema,
   name: z.string(),
+  fixed: z.boolean(),
   budget: moneySchema,
   lastBudget: moneySchema,
   lastActual: moneySchema,
@@ -101,7 +102,7 @@ type BuiltSection = Figures & {
   readonly rows: readonly (BuiltAccount<Figures> | (BuiltGroup<Figures> & { readonly collapsed: boolean }))[];
 };
 
-type PlanFigures = { readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
+type PlanFigures = { readonly fixed: boolean; readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
 
 type BuiltPlanRows = readonly (
   | BuiltAccount<PlanFigures>

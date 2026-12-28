@@ -17,6 +17,7 @@ export {
   type BudgetSection,
   type PlanAccountRow,
   type PlanGroupRow,
+  type PlannedParts,
   type PlannedTotals,
   type PlanRow,
 } from './domain/budget';
