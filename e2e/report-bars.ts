@@ -124,7 +124,7 @@ export async function expectBarsHidden(table: Locator, labels: readonly string[]
   expect(exposed, 'bars not hidden from assistive technology').toBe(0);
 }
 
-async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
+export async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
   await fontsSettled(table);
   const bar = await barBox(reportRow(table, largest), largest);
   const lefts: number[] = [];
