@@ -17,6 +17,7 @@ import { SCENARIOS, type RunParameters, type ScenarioName } from './scenario';
 import { type Volume } from './volume';
 import { VOCABULARY } from './vocabulary';
 import { isWholeStep } from './whole-step';
+import { startingChartCopy } from './starting-copy';
 import { SPEND_KINDS, type FixedKind } from './vocabulary-types';
 
 const typical = (overrides: Partial<RunParameters> = {}): RunParameters => ({
@@ -380,6 +381,45 @@ describe('the curated vocabulary', () => {
 
 const PINNED_LARGE_VOLUME: Volume = { months: 24, accounts: 60, entries: 2000 };
 
+describe('the fixed Accounts of the Scenarios', () => {
+  const fixedNames = (parameters: RunParameters): readonly string[] =>
+    accountsOf(booksOf(parameters))
+      .filter(({ fixed }) => fixed)
+      .map(({ name }) => name)
+      .toSorted();
+  const salaryOf = (language: Language) => startingChartCopy(language).salary.name;
+
+  it.each(LANGUAGES)('are salary, rent, phone, internet, insurance and subscriptions in the %s Typical books', (language) => {
+    const { accounts } = VOCABULARY[language];
+
+    expect(fixedNames(typical({ language }))).toEqual(
+      [salaryOf(language), accounts.rent, accounts.phone, accounts.internet, accounts.insurance, accounts.subscriptions].toSorted(),
+    );
+  });
+
+  it.each(LANGUAGES)('are salary, internet, phone, insurance and loan interest in the %s Complex and Large books', (language) => {
+    const { accounts } = VOCABULARY[language].dense;
+    const expected = [
+      salaryOf(language),
+      accounts.internet,
+      accounts.phone,
+      accounts.insurance,
+      accounts.mortgageInterest,
+      accounts.carLoanInterest,
+      accounts.studentLoanInterest,
+    ].toSorted();
+
+    expect(fixedNames(typical({ language, scenario: 'complex', version: SCENARIOS.complex.version }))).toEqual(expected);
+    expect(
+      fixedNames(typical({ language, scenario: 'large', version: SCENARIOS.large.version, volume: PINNED_LARGE_VOLUME })),
+    ).toEqual(expected);
+  });
+
+  it('are none in Empty', () => {
+    expect(fixedNames(typical({ scenario: 'empty', version: SCENARIOS.empty.version }))).toEqual([]);
+  });
+});
+
 describe('the frequent entries of the Scenarios', () => {
   const held = (parameters: RunParameters) => {
     const books = booksOf(parameters);
@@ -622,31 +662,31 @@ describe('the digest of a Scenario', () => {
       },
     },
     typical: {
-      7: {
-        en: '21b82a51060916c1e31457c1933540e990ad551aeac969b0e272063ffb4b0cc3',
-        ko: '132512174bd53cb0419c8cb764d2df530ff696571e37bbf0c3ed99583742d479',
-        ja: '74d2ae8de6ac33e837d1ff32aa73261debf803c70dde7a89cfa1a356b8ca30e0',
+      8: {
+        en: 'e22552795cbfe6b7885e76c490906a7898e8ce76b1ca93b35feb80aca13cbea6',
+        ko: '81bbdf2d068d33e7714c0c708557867a56ccfa0b2543b539d4aabb6e132c8532',
+        ja: 'e4db103037766d1d38612374ea8ee6c59db3ad833759eeff8100969dcc224c3c',
       },
     },
     complex: {
-      5: {
-        en: '1df186152f20230b1719106907e4207004ab48c292c4a0c34c878a64e27ad90b',
-        ko: '882e76e6eea4140ed823b8558278aea2b0b418f2cfa872b4484de6abab9bbf06',
-        ja: '3639420d0f60a03961dd1fc5e52aa7120a56aa324649f699ce1c35d8c183ec1a',
+      6: {
+        en: 'db4ebdd56a007b914b5485c7c0e6d556a5e2cd1ee6c54c19121757d117961a55',
+        ko: '92668fc03d07a87d6b5c1ef6cb8c3637bd6a5879e988362d19fb31e080066337',
+        ja: '5a2c7789be7f87cb02b90f67587548337e74e4013c572d999b78f8651d7e97aa',
       },
     },
     large: {
-      2: {
-        en: '08b34cc395fdcc7db164b657773297ec3b8b13e412b6225a8f428308e9123e74',
-        ko: '77bc77e84d3b9e64ae048183828359262bf7fe0a6e0331a7864a1716f04c336d',
-        ja: '8cb25345526c3fc2daba6d88f56398e92c1d6d0f6572467dd87926a8c098ba3f',
+      3: {
+        en: '301e64ba77ee50ba48f396d398b784a6f5cd976c61bd25b8212186c4447b81f1',
+        ko: '918cd85f6a415087132b875cf732663435414a579ca908115c9c534d0fe1d6d0',
+        ja: 'd1310348e46492579a285af715e878779e7d7f1693faca44829fc2089d7d5f9c',
       },
     },
     edge: {
-      7: {
-        en: '90feab093159feaed3fdce4675d4dd3e06e30075be0b2df83bf63e29687340a2',
-        ko: '17ccdb88c66d09684645bbda3b55d556ec6ae89bf6b66c0edde2f8ca8023db6f',
-        ja: '4aea5e667b3362d42fd80376ce2a11ed47f00d541ba1cac9361c6c44ec2c2ad4',
+      8: {
+        en: 'f8ce944ab94d1184502fb83eb0d2489d34454122bc0061de780b25b7979c460e',
+        ko: '827534eeb87418ed28b2f4ec12d716d4a404f8f99442468e16ef5b7506d0e5b5',
+        ja: '9cd28829d1cd163d162c55e6d78df71573c6dc5da1cc1d1a64d7afc07ca74692',
       },
     },
   };

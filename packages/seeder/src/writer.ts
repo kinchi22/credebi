@@ -1,3 +1,4 @@
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   domainError,
   err,
@@ -73,12 +74,16 @@ export async function writeBooks(
     groupIds.set(group.id, issuedId);
   }
   const accountIds = new Map<AccountId, AccountId>();
+  const fixedStartingIds: AccountId[] = [];
   for (const [index, account] of starting.accounts.entries()) {
     const issuedId = issued.accounts[index];
     if (issuedId === undefined) {
       return refused(`No id was issued for the Account "${account.name}".`);
     }
     accountIds.set(account.id, issuedId);
+    if (account.fixed) {
+      fixedStartingIds.push(issuedId);
+    }
   }
   const groups: AccountGroup[] = books.added.groups.map((group) => {
     const id = identifiers.newAccountGroupId();
@@ -146,6 +151,12 @@ export async function writeBooks(
   }
 
   const structure = await scope(async (transaction) => {
+    if (fixedStartingIds.length > 0) {
+      await transaction
+        .update(schema.accounts)
+        .set({ fixed: true })
+        .where(and(eq(schema.accounts.userId, userId), inArray(schema.accounts.id, fixedStartingIds)));
+    }
     if (groups.length > 0) {
       await transaction.insert(schema.accountGroups).values(groups.map((group) => accountGroupRow(userId, group)));
     }
