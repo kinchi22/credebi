@@ -518,6 +518,7 @@ export const ja = {
     shareOfTotalLiabilities: '負債合計に対する割合',
     netWorth: '純資産',
     refused: '資産・負債を表示しませんでした。日付を確認してください。暦の上の一日である必要があります。',
+    scaleBreakNote: '波線で途切れた棒は、実際の比率より短く表示しています。',
   },
   assetsAndLiabilitiesTrendPage: {
     title: '資産・負債の推移',
