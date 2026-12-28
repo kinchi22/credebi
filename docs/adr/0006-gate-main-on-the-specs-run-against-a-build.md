@@ -168,8 +168,10 @@ empty page passes whatever its timeout, and one that cannot hold fails, only
 sooner.
 
 Four workers make the command's parallelism explicit on local machines and CI.
-This is a bound for the empty-page workload, whose time is mostly waiting;
-ordinary app runs continue to use Playwright's worker default.
+This is a bound for the empty-page workload, whose time is mostly waiting. It
+says nothing about the app suite: `E2E build` runs on two workers in every CI
+mode, chosen by the measurements under Consequences, and local app runs keep
+Playwright's worker default.
 
 `pnpm verify:gates:e2e` runs the Chromium regression suite in
 `vitest.e2e-liveness.config.ts`. It exercises rejection of a passing spec and a
@@ -249,6 +251,56 @@ job (ADR-0004), which adds three concurrent jobs to a pull request. Measured on
 pull request ran at once. The 13 and the 26 above were counted before the split.
 Estimated, not observed: two whole pull requests at once would now demand 32
 jobs, above the account's limit of 20.
+
+Amended 2026-12-29: **`E2E build` runs on two workers** in the strict shards, the
+existing-specs shards and the Feature-specs leg (#1983). The rule was the fastest
+of two, three and four workers with no failed and no flaky test in any of five
+full strict runs of four shards, on the standard four-core runner that also
+serves the app and Postgres. Runs went one after another, with the three counts
+interleaved. Wall clock is from the first shard's start to the end of the report
+merge, the slowest step is the longest shard's test step, and failed and flaky
+count tests over the five runs. It was measured twice.
+
+The first round, on `main` at `cb07e0d1` with the gate's own traces (the first
+retry), found no count that met the rule, two included:
+
+| Workers | Wall clock, median (range), s | Slowest step, median, s | Failed | Flaky |
+| ------- | ----------------------------- | ----------------------- | ------ | ----- |
+| 2 | 945 (923 to 1024) | 803 | 0 | 8 |
+| 3 | 850 (781 to 960) | 657 | 0 | 9 |
+| 4 | 919 (683 to 1188) | 665 | 3 | 15 |
+
+The owner kept the rule rather than accept a count no flakier than two, so the
+flaky specs were fixed first (#2002) and all fifteen runs were measured again,
+on `main` at `851a4151`:
+
+| Workers | Wall clock, median (range), s | Slowest step, median, s | Failed | Flaky |
+| ------- | ----------------------------- | ----------------------- | ------ | ----- |
+| 2 | 990 (896 to 1120) | 834 | 0 | 0 |
+| 3 | 839 (790 to 951) | 686 | 0 | 1 |
+| 4 | 762 (667 to 833) | 618 | 0 | 1 |
+
+Two is the only count that met the rule. It is what Playwright picked on that
+runner already, so the decision buys no time; it states the count, so that a
+larger runner or a new default does not change it unmeasured. Three and four
+workers are 15% and 23% faster by median and each missed the rule by one flaky
+test in one run: `landing.spec.ts`, the sample Entry staying open back at the
+top, at three, and `unsaved-entry-input.spec.ts`, a session cookie restored
+after Sign out (#2007), at four.
+
+The second round kept a trace of every failed attempt, flaky ones included, the
+same for all three counts: actions, network and console, without DOM snapshots
+or screenshots. Recording those two changes what is measured. On the shard that
+holds `long-log-expansion.spec.ts`, at three workers and one run each, test time
+was 1542 seconds with no trace, 1882 (+22%) with snapshots and 2763 (+79%) with
+snapshots and screenshots, and with both, its longest test ran past its 90-second
+budget on every attempt. Without them, two runs each with and without the trace
+differed by no more than two runs without it (1895 and 1363 seconds against 1831
+and 1595). The second round's times are therefore not comparable with the first's
+to better than that. The gate's own trace setting is unchanged.
+
+Four shards stay. Six are not measured: they are, if the target of #1978 is
+missed after its cheaper specs.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and

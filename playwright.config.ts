@@ -3,7 +3,7 @@ import { PHONE } from './e2e/viewport.ts';
 import { positiveIntegerFromEnv } from './tools/positive-integer-env.ts';
 
 const DEFAULT_LIVENESS_EXPECT_TIMEOUT = 2000;
-const CI_WORKERS = 3;
+const CI_WORKERS = 2;
 const ADVISORY_ACTION_TIMEOUT = 10_000;
 const ADVISORY_GLOBAL_TIMEOUT = 15 * 60_000;
 const STRICT_GLOBAL_TIMEOUT = 28 * 60_000;

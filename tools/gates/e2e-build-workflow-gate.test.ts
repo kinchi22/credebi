@@ -247,10 +247,10 @@ describe('the E2E build workflow', () => {
     { mode: 'the strict shards', name: '7. test:e2e', env: {} },
     { mode: 'the existing-specs shards', name: '7. test:e2e:advisory (existing shard)', env: { E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
     { mode: 'the Feature-specs leg', name: '7. test:e2e:advisory', env: { E2E_ADVISORY: '1' } },
-  ])('runs $mode on three workers', ({ name, env }) => {
+  ])('runs $mode on two workers', ({ name, env }) => {
     const step = stepNamed(name);
 
-    expect(playwrightConfigFor({ CI: 'true', ...env }).workers).toBe(3);
+    expect(playwrightConfigFor({ CI: 'true', ...env }).workers).toBe(2);
     expect(required(field(step, 'run'), 'the test command')).not.toMatch(/--workers|(^| )-j/);
     expect(step).not.toContain('E2E_BASE_URL');
   });

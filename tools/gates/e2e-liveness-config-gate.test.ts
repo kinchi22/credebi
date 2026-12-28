@@ -151,8 +151,8 @@ describe('the worker count', () => {
     { mode: 'the strict build', env: { CI: 'true' } },
     { mode: 'a Feature-specs leg', env: { CI: 'true', E2E_ADVISORY: '1' } },
     { mode: 'an existing-specs shard', env: { CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
-  ])('is three in $mode', ({ env }) => {
-    expect(playwrightConfigFor(env).workers).toBe(3);
+  ])('is two in $mode', ({ env }) => {
+    expect(playwrightConfigFor(env).workers).toBe(2);
   });
 
   it.each([

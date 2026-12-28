@@ -815,10 +815,13 @@ shard's run itself after 28 minutes,
 failing it and writing its tally and report, and its step has 30: a step that
 runs out fails, where a job that runs out is cancelled, which shows no red and
 sends no failure notification. A step killed at its limit writes no report, so
-Playwright's own limit ends first. The server the specs start keeps an idle
-connection open for 2 minutes longer than that 28-minute limit, because
-Playwright reuses kept-alive connections across tests and a server closing one
-just as a request is sent fails that spec with a connection reset. A shard also
+Playwright's own limit ends first. Every CI run of this workflow's specs, strict
+or advisory, uses two workers, chosen by measurement (ADR-0006); a local run
+keeps Playwright's default, and the liveness run sets its own. The server the
+specs start keeps an idle connection open for 2 minutes longer than that
+28-minute limit, because Playwright reuses kept-alive connections across tests
+and a server closing one just as a request is sent fails that spec with a
+connection reset. A shard also
 stops once 10 of its tests have failed every attempt: a defect that breaks the
 suite widely then shows red in a few minutes, with its tally and report, instead
 of after the budget. A flaky test passes on a retry and does not count. Neither
