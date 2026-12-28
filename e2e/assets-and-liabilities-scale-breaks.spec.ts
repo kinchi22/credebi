@@ -1,38 +1,40 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { TYPE_COLOUR } from './account-type-cues';
 import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
-import { reportTable } from './assets-and-liabilities';
+import { dated, reportTable } from './assets-and-liabilities';
 import { added, entryOn, type LineAccount, memoOf, postEntries, type TwoLineEntry } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import { CATALOGUE, expectSettingsPageIn, type Language, languageChoice } from './language';
 import {
   type BarRow,
   barOf,
+  expectBarFillsColumn,
   expectBarsHidden,
+  expectBarsKeptThroughCollapse,
   expectNoBars,
   expectProportionalBars,
   expectRowsAsRead,
   expectTotalsAsRead,
 } from './report-bars';
-import { collapseGroup, groupControl, reloadUntilExpanded, reportRow } from './report-tables';
-import { ASSETS_AND_LIABILITIES_PATH as REPORT, INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
+import { groupControl, namedTable, reportRow } from './report-tables';
+import { INCOME_STATEMENT_PATH as STATEMENT, SETTINGS_PATH } from './routes';
 import {
-  atBothWidths,
   type BrokenSection,
   expectBarsClearOfFigures,
   expectBrokenSection,
   expectNotes,
   expectPlainSection,
-  mutedBeside,
+  expectWholeBar,
+  type NotedSection,
   type PlainSection,
 } from './scale-breaks';
 import { signIn } from './session';
 import { LONG_ACCOUNT_NAME } from './shares';
-import { expectNoSidewaysScroll, PHONE, WIDE } from './viewport';
+import { atBothWidths, expectNoSidewaysScroll, PHONE, viewportOf, WIDE } from './viewport';
 
 const IN_JUNE = '2026-06-15';
 
-const JUNE_LAST = `${REPORT}?date=2026-06-30`;
+const JUNE_LAST = dated('2026-06-30');
 
 const OPENING = 'Opening balance equity';
 
@@ -42,11 +44,19 @@ const NOTE: Readonly<Record<Language, string>> = {
   ja: '\u6CE2\u7DDA\u3067\u9014\u5207\u308C\u305F\u68D2\u306F\u3001\u5B9F\u969B\u306E\u6BD4\u7387\u3088\u308A\u77ED\u304F\u8868\u793A\u3057\u3066\u3044\u307E\u3059\u3002',
 };
 
-const TOTAL_LABELS: Readonly<Record<Language, { readonly assets: string; readonly liabilities: string }>> = {
-  en: { assets: 'Total assets', liabilities: 'Total liabilities' },
-  ko: { assets: '\uC790\uC0B0 \uD569\uACC4', liabilities: '\uBD80\uCC44 \uD569\uACC4' },
-  ja: { assets: '\u8CC7\u7523\u5408\u8A08', liabilities: '\u8CA0\u50B5\u5408\u8A08' },
+const TOTAL_ASSETS: Readonly<Record<Language, string>> = {
+  en: 'Total assets',
+  ko: '\uC790\uC0B0 \uD569\uACC4',
+  ja: '\u8CC7\u7523\u5408\u8A08',
 };
+
+const TOTALS_NAMES: Readonly<Record<Language, string>> = {
+  en: 'Totals',
+  ko: '\uD569\uACC4',
+  ja: '\u5408\u8A08',
+};
+
+type Bars = Pick<BrokenSection, 'broken' | 'unbroken' | 'scale'>;
 
 const held = (account: LineAccount, amount: string): TwoLineEntry =>
   entryOn(IN_JUNE, memoOf('Held'), account, OPENING, amount);
@@ -68,15 +78,9 @@ const liabilitiesOf = (page: Page): Locator => reportTable(page, 'Liabilities');
 
 const tablesOf = (page: Page): readonly Locator[] => [assetsOf(page), liabilitiesOf(page), reportTable(page, 'Totals')];
 
-const brokenAssets = (
-  page: Page,
-  bars: Pick<BrokenSection, 'broken' | 'unbroken' | 'scale'>,
-): BrokenSection => ({ table: assetsOf(page), colour: TYPE_COLOUR.Assets, total: 'Total assets', ...bars });
+const brokenAssets = (page: Page, bars: Bars): BrokenSection => ({ table: assetsOf(page), colour: TYPE_COLOUR.Assets, total: 'Total assets', ...bars });
 
-const brokenLiabilities = (
-  page: Page,
-  bars: Pick<BrokenSection, 'broken' | 'unbroken' | 'scale'>,
-): BrokenSection => ({ table: liabilitiesOf(page), colour: TYPE_COLOUR.Liabilities, total: 'Total liabilities', ...bars });
+const brokenLiabilities = (page: Page, bars: Bars): BrokenSection => ({ table: liabilitiesOf(page), colour: TYPE_COLOUR.Liabilities, total: 'Total liabilities', ...bars });
 
 const plainAssets = (page: Page, rows: readonly BarRow[]): PlainSection => ({
   table: assetsOf(page),
@@ -92,16 +96,18 @@ const plainLiabilities = (page: Page, rows: readonly BarRow[]): PlainSection => 
   rows,
 });
 
-async function expectNotesUnder(page: Page, ...sections: readonly BrokenSection[]): Promise<void> {
-  const under: { table: Locator; total: string; muted: string }[] = [];
-  for (const { table, total, broken } of sections) {
-    const muted = await mutedBeside(table, broken[0]?.[0] ?? '');
-    under.push({ table, total, muted });
-  }
-  await expectNotes(page, NOTE.en, { tables: tablesOf(page), under });
-}
+const notedAssets = (page: Page): NotedSection => ({ table: assetsOf(page), total: 'Total assets', beside: 'Gold' });
 
-const DOMINANT_ASSETS: Pick<BrokenSection, 'broken' | 'unbroken' | 'scale'> = {
+const notedLiabilities = (page: Page, beside: string): NotedSection => ({
+  table: liabilitiesOf(page),
+  total: 'Total liabilities',
+  beside,
+});
+
+const expectNotesUnder = (page: Page, ...under: readonly NotedSection[]): Promise<void> =>
+  expectNotes(page, NOTE.en, { tables: tablesOf(page), under });
+
+const DOMINANT_ASSETS: Bars = {
   broken: [['Gold', 835]],
   unbroken: [
     ['Cash and deposits', 140],
@@ -112,7 +118,7 @@ const DOMINANT_ASSETS: Pick<BrokenSection, 'broken' | 'unbroken' | 'scale'> = {
   scale: 140,
 };
 
-const DOMINANT_LIABILITIES: Pick<BrokenSection, 'broken' | 'unbroken' | 'scale'> = {
+const DOMINANT_LIABILITIES: Bars = {
   broken: [
     ['Mortgage', 10_000],
     ['Car loan', 1000],
@@ -142,6 +148,20 @@ async function signInWithDominantBalances(page: Page): Promise<void> {
   ]);
 }
 
+async function signInWithDominantAssets(page: Page): Promise<void> {
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await addAssets(page, 'Gold', 'Silver');
+  await addLiabilities(page, 'Mortgage');
+  await postEntries(page, [
+    held(added('Gold'), '835'),
+    held('Cash', '90'),
+    held('Bank deposits', '50'),
+    held(added('Silver'), '25'),
+    owed('Credit card payable', '1000'),
+    owed(added('Mortgage'), '500'),
+  ]);
+}
+
 test('breaks the one dominant asset and each of several dominant liabilities, drawing the other bars in proportion, the longest 24px short of the column, with a muted line under each table', async ({ page }) => {
   test.slow();
   await signInWithDominantBalances(page);
@@ -151,7 +171,7 @@ test('breaks the one dominant asset and each of several dominant liabilities, dr
     const liabilities = brokenLiabilities(page, DOMINANT_LIABILITIES);
     await expectBrokenSection(viewport, assets);
     await expectBrokenSection(viewport, liabilities);
-    await expectNotesUnder(page, assets, liabilities);
+    await expectNotesUnder(page, notedAssets(page), notedLiabilities(page, 'Mortgage'));
   });
 });
 
@@ -202,21 +222,10 @@ test('breaks both a dominant Account group and its equally large Account, and a 
 
 test('breaks the bars of the assets alone when only the assets have a dominant balance', async ({ page }) => {
   test.slow();
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await addAssets(page, 'Gold', 'Silver');
-  await addLiabilities(page, 'Mortgage');
-  await postEntries(page, [
-    held(added('Gold'), '835'),
-    held('Cash', '90'),
-    held('Bank deposits', '50'),
-    held(added('Silver'), '25'),
-    owed('Credit card payable', '1000'),
-    owed(added('Mortgage'), '500'),
-  ]);
+  await signInWithDominantAssets(page);
 
   await atBothWidths(page, JUNE_LAST, async (viewport) => {
-    const assets = brokenAssets(page, DOMINANT_ASSETS);
-    await expectBrokenSection(viewport, assets);
+    await expectBrokenSection(viewport, brokenAssets(page, DOMINANT_ASSETS));
     await expectPlainSection(
       viewport,
       plainLiabilities(page, [
@@ -224,7 +233,7 @@ test('breaks the bars of the assets alone when only the assets have a dominant b
         ['Mortgage', 500],
       ]),
     );
-    await expectNotesUnder(page, assets);
+    await expectNotesUnder(page, notedAssets(page));
   });
 });
 
@@ -259,7 +268,7 @@ test('breaks the bars of the liabilities alone when only the liabilities have a 
         ['Gold', 500],
       ]),
     );
-    await expectNotesUnder(page, liabilities);
+    await expectNotesUnder(page, notedLiabilities(page, 'Mortgage'));
   });
 });
 
@@ -294,7 +303,32 @@ test('draws no break for ordinary balances or where the Accounts above the gap a
         ['Student loan', 50],
       ]),
     );
-    await expectNotes(page, NOTE.en, { tables: tablesOf(page), under: [] });
+    await expectNotesUnder(page);
+  });
+});
+
+test('draws no break where every gap is under five times, though the Accounts above each are fewer than those below', async ({ page }) => {
+  test.slow();
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await addLiabilities(page, 'Mortgage', 'Overdraft', 'Student loan');
+  await postEntries(page, [
+    owed('Credit card payable', '499'),
+    owed(added('Mortgage'), '100'),
+    owed(added('Overdraft'), '90'),
+    owed(added('Student loan'), '80'),
+  ]);
+
+  await atBothWidths(page, JUNE_LAST, async (viewport) => {
+    await expectPlainSection(
+      viewport,
+      plainLiabilities(page, [
+        ['Credit card payable', 499],
+        ['Mortgage', 100],
+        ['Overdraft', 90],
+        ['Student loan', 80],
+      ]),
+    );
+    await expectNotesUnder(page);
   });
 });
 
@@ -333,7 +367,7 @@ test('gives balances of zero and below no bar and no part in deciding the scale 
     await expectBrokenSection(viewport, liabilities);
     await expectNoBars(assetsOf(page), ['Bank deposits', 'Silver']);
     await expectNoBars(liabilitiesOf(page), ['Car loan', 'Student loan']);
-    await expectNotesUnder(page, liabilities);
+    await expectNotesUnder(page, notedLiabilities(page, 'Mortgage'));
   });
 });
 
@@ -364,75 +398,60 @@ test('keeps every bar, break and line while groups are collapsed, after a reload
     ['Silver', 40],
     ['Copper', 25],
   ];
-  const liabilitiesShown: readonly BarRow[] = [
-    ['Credit card payable', 90],
-    ['Family loan', 80],
-  ];
+  const liabilitiesCollapsed: Bars = {
+    broken: [['Loans', 1100]],
+    unbroken: [
+      ['Credit card payable', 90],
+      ['Family loan', 80],
+    ],
+    scale: 100,
+  };
+  const liabilitiesExpanded: Bars = {
+    broken: [...liabilitiesCollapsed.broken, ['Mortgage', 1000]],
+    unbroken: [...liabilitiesCollapsed.unbroken, ['Overdraft', 100]],
+    scale: 100,
+  };
+  const labelsOf = (rows: readonly BarRow[]): readonly string[] => rows.map(([label]) => label);
 
-  const controls = (): readonly [Locator, Locator] => [
-    groupControl(assetsOf(page), 'Cash and deposits'),
-    groupControl(liabilitiesOf(page), 'Loans'),
-  ];
-
-  const assetWidths = async (): Promise<readonly number[]> => {
-    const widths: number[] = [];
-    for (const [label] of assetsShown) {
-      const bar = barOf(reportRow(assetsOf(page), label));
-      await expect(bar, `the bar of ${label}`).toHaveCount(1);
-      widths.push((await bar.boundingBox())?.width ?? Number.NaN);
+  const expectState = async (expanded: boolean): Promise<void> => {
+    const viewport = viewportOf(page);
+    await expectBrokenSection(viewport, brokenLiabilities(page, expanded ? liabilitiesExpanded : liabilitiesCollapsed));
+    if (expanded) {
+      await expectBrokenSection(viewport, brokenAssets(page, { broken: [['Cash', 835]], unbroken: assetsShown, scale: 50 }));
+    } else {
+      await expectProportionalBars(assetsOf(page), assetsShown);
+      for (const [label] of assetsShown) await expectWholeBar(assetsOf(page), label, TYPE_COLOUR.Assets);
     }
-    return widths;
+    await expectNotesUnder(page, notedAssets(page), notedLiabilities(page, 'Loans'));
   };
 
-  const expectState = async (expanded: boolean, before: ReadonlyMap<number, readonly number[]>): Promise<void> => {
-    for (const viewport of [WIDE, PHONE]) {
-      await page.setViewportSize(viewport);
-      const liabilities = brokenLiabilities(page, {
-        broken: [['Loans', 1100], ...(expanded ? [['Mortgage', 1000] as const] : [])],
-        unbroken: [...liabilitiesShown, ...(expanded ? [['Overdraft', 100] as const] : [])],
-        scale: 100,
-      });
-      await expectBrokenSection(viewport, liabilities);
-      if (expanded) {
-        await expectBrokenSection(viewport, brokenAssets(page, { broken: [['Cash', 835]], unbroken: assetsShown, scale: 50 }));
-      } else {
-        await expectProportionalBars(assetsOf(page), assetsShown);
-      }
-      const widths = await assetWidths();
-      for (const [index, width] of (before.get(viewport.width) ?? []).entries()) {
-        expect(widths[index], `the bar of ${assetsShown[index]?.[0] ?? ''} keeps its length`).toBeCloseTo(width, 0);
-      }
-      await expectNotesUnder(page, brokenAssets(page, { broken: [['Gold', 50]], unbroken: [], scale: 50 }), liabilities);
+  await atBothWidths(page, JUNE_LAST, async () => {
+    for (const control of [
+      groupControl(assetsOf(page), 'Cash and deposits'),
+      groupControl(liabilitiesOf(page), 'Loans'),
+    ]) {
+      if ((await control.getAttribute('aria-expanded')) === 'false') await control.click();
+      await expect(control).toHaveAttribute('aria-expanded', 'true');
     }
-  };
 
-  await page.goto(JUNE_LAST);
-  const before = new Map<number, readonly number[]>();
-  for (const viewport of [WIDE, PHONE]) {
-    await page.setViewportSize(viewport);
-    before.set(viewport.width, await assetWidths());
-  }
-  await expectState(true, before);
-
-  await page.setViewportSize(WIDE);
-  await collapseGroup(assetsOf(page), 'Cash and deposits');
-  await collapseGroup(liabilitiesOf(page), 'Loans');
-  await expectState(false, before);
-
-  await reloadUntilExpanded(page, controls()[1], false);
-  await expect(controls()[0]).toHaveAttribute('aria-expanded', 'false');
-  await expectState(false, before);
-
-  for (const control of controls()) {
-    await control.click();
-    await expect(control).toHaveAttribute('aria-expanded', 'true');
-  }
-  await expectState(true, before);
+    await expectBarsKeptThroughCollapse(
+      page,
+      [
+        { table: assetsOf(page), shown: labelsOf(assetsShown), group: { name: 'Cash and deposits', accounts: ['Cash'] } },
+        {
+          table: liabilitiesOf(page),
+          shown: labelsOf([...liabilitiesCollapsed.broken, ...liabilitiesCollapsed.unbroken]),
+          group: { name: 'Loans', accounts: ['Mortgage', 'Overdraft'] },
+        },
+      ],
+      expectState,
+    );
+  });
 });
 
 test('says in each Language what the wave means under a table with a break alone, hidden from assistive technology', async ({ page }) => {
   test.slow();
-  await signInWithDominantBalances(page);
+  await signInWithDominantAssets(page);
 
   let shown: Language = 'en';
   for (const language of ['en', 'ko', 'ja'] as const) {
@@ -445,22 +464,17 @@ test('says in each Language what the wave means under a table with a break alone
     }
     await atBothWidths(page, JUNE_LAST, async () => {
       const { types } = CATALOGUE[language].accounts;
-      const assets = page.getByRole('main').getByRole('table', { name: types.Assets, exact: true });
-      const liabilities = page.getByRole('main').getByRole('table', { name: types.Liabilities, exact: true });
+      const assets = namedTable(page, types.Assets);
       await expect(barOf(reportRow(assets, 'Gold'))).toHaveCount(1);
-      const muted = await mutedBeside(assets, 'Gold');
       await expectNotes(page, NOTE[language], {
-        tables: [assets, liabilities],
-        under: [
-          { table: assets, total: TOTAL_LABELS[language].assets, muted },
-          { table: liabilities, total: TOTAL_LABELS[language].liabilities, muted },
-        ],
+        tables: [assets, namedTable(page, types.Liabilities), namedTable(page, TOTALS_NAMES[language])],
+        under: [{ table: assets, total: TOTAL_ASSETS[language], beside: 'Gold' }],
       });
     });
   }
 });
 
-test('reads amounts, Shares, rows and names as before beside broken bars, covering no figure, with Totals on one linear scale and no sideways scroll at 390px', async ({ page }) => {
+test('reads amounts, Shares, rows and names beside broken bars, covering no figure, with Totals on one linear scale and no sideways scroll at 390px', async ({ page }) => {
   test.slow();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await addAssets(page, 'Gold');
@@ -534,6 +548,9 @@ test('reads amounts, Shares, rows and names as before beside broken bars, coveri
       ['Total assets', 1],
       ['Total liabilities', 10],
     ]);
+    await expectBarFillsColumn(viewport, totals, 'Total liabilities', ['Total assets', 'Total liabilities', 'Net worth']);
+    await expectWholeBar(totals, 'Total assets', TYPE_COLOUR.Assets);
+    await expectWholeBar(totals, 'Total liabilities', TYPE_COLOUR.Liabilities);
     await expectNoBars(totals, ['Net worth']);
     await expectBarsHidden(assets, ['Cash and deposits', 'Cash', 'Bank deposits', 'Gold']);
     await expectBarsHidden(liabilities, ['Credit card payable', LONG_ACCOUNT_NAME, 'Overdraft']);

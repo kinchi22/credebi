@@ -1,10 +1,16 @@
 import { expect, type Locator, type Page, type ViewportSize } from '@playwright/test';
 import { bottom, type Box, boxOf, right } from './accounts';
 import { parseRgb, type Rgb } from './pixel-rules';
-import { barOf, type BarRow, expectBarFillsUpToAmounts, expectBarOverRowWidth } from './report-bars';
+import {
+  barBox,
+  barOf,
+  type BarRow,
+  expectBarFillsColumn,
+  expectProportionalBars,
+  largestOf,
+} from './report-bars';
 import { amountCell, reportRow } from './report-tables';
 import { fontsSettled, shareCell, textBox, textStyle } from './shares';
-import { PHONE, WIDE } from './viewport';
 
 const RESERVED = 24;
 
@@ -31,18 +37,6 @@ export type PlainSection = {
   readonly total: string;
   readonly rows: readonly BarRow[];
 };
-
-export async function atBothWidths(
-  page: Page,
-  path: string,
-  check: (viewport: ViewportSize) => Promise<void>,
-): Promise<void> {
-  for (const viewport of [WIDE, PHONE]) {
-    await page.setViewportSize(viewport);
-    await page.goto(path);
-    await check(viewport);
-  }
-}
 
 const gapSource = (png: string, bar: Rgb): string => `(async () => {
   const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,${png}')).blob());
@@ -73,15 +67,11 @@ const gapSource = (png: string, bar: Rgb): string => `(async () => {
   return { width: bitmap.width, rows };
 })()`;
 
-async function barBoxOf(table: Locator, label: string): Promise<Box> {
-  const bar = barOf(reportRow(table, label));
-  await expect(bar, `the bar of ${label}`).toHaveCount(1);
-  return boxOf(bar, `the bar of ${label}`);
-}
+const barOfLabel = (table: Locator, label: string): Promise<Box> => barBox(reportRow(table, label), label);
 
 async function pixelsOf(table: Locator, label: string, colour: string): Promise<Pixels> {
+  await barOfLabel(table, label);
   const bar = barOf(reportRow(table, label));
-  await expect(bar, `the bar of ${label}`).toHaveCount(1);
   await bar.evaluate((element: { scrollIntoView: (options: { block: string }) => void }) => {
     element.scrollIntoView({ block: 'center' });
   });
@@ -103,22 +93,9 @@ async function expectOneScaleBreak(table: Locator, label: string, colour: string
   }
 }
 
-async function expectWholeBar(table: Locator, label: string, colour: string): Promise<void> {
+export async function expectWholeBar(table: Locator, label: string, colour: string): Promise<void> {
   const { rows } = await pixelsOf(table, label, colour);
   expect(rows.flat(), `the bar of ${label} is whole and in its type's colour`).toEqual([]);
-}
-
-async function expectFillsColumn(
-  viewport: ViewportSize,
-  table: Locator,
-  label: string,
-  labels: readonly string[],
-): Promise<void> {
-  if (viewport.width === WIDE.width) {
-    await expectBarFillsUpToAmounts(table, label, labels);
-  } else {
-    await expectBarOverRowWidth(reportRow(table, label), label);
-  }
 }
 
 export async function expectBrokenSection(viewport: ViewportSize, section: BrokenSection): Promise<void> {
@@ -126,12 +103,12 @@ export async function expectBrokenSection(viewport: ViewportSize, section: Broke
   await fontsSettled(table);
   const [first] = broken;
   if (first === undefined) throw new Error('a broken section has a broken bar');
-  const column = await barBoxOf(table, first[0]);
+  const column = await barOfLabel(table, first[0]);
   const labels = [...broken, ...unbroken].map(([label]) => label);
-  await expectFillsColumn(viewport, table, first[0], [...labels, total]);
+  await expectBarFillsColumn(viewport, table, first[0], [...labels, total]);
 
   for (const [label] of broken) {
-    const box = await barBoxOf(table, label);
+    const box = await barOfLabel(table, label);
     expect(Math.abs(box.x - column.x), `the bar of ${label} starts where the others do`).toBeLessThanOrEqual(1);
     expect(
       Math.abs(box.width - column.width),
@@ -140,7 +117,7 @@ export async function expectBrokenSection(viewport: ViewportSize, section: Broke
     await expectOneScaleBreak(table, label, colour);
   }
   for (const [label, amount] of unbroken) {
-    const box = await barBoxOf(table, label);
+    const box = await barOfLabel(table, label);
     expect(Math.abs(box.x - column.x), `the bar of ${label} starts where the others do`).toBeLessThanOrEqual(1);
     expect(
       Math.abs(box.width - ((column.width - RESERVED) * amount) / scale),
@@ -152,37 +129,27 @@ export async function expectBrokenSection(viewport: ViewportSize, section: Broke
 
 export async function expectPlainSection(viewport: ViewportSize, section: PlainSection): Promise<void> {
   const { table, colour, total, rows } = section;
-  await fontsSettled(table);
-  const largest = rows.reduce((found, each) => (each[1] > found[1] ? each : found));
-  const column = await barBoxOf(table, largest[0]);
-  await expectFillsColumn(viewport, table, largest[0], [...rows.map(([label]) => label), total]);
-  for (const [label, amount] of rows) {
-    const box = await barBoxOf(table, label);
-    expect(Math.abs(box.x - column.x), `the bar of ${label} starts where the others do`).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(box.width - (column.width * amount) / largest[1]),
-      `the bar of ${label} is in proportion to ${largest[0]}'s`,
-    ).toBeLessThanOrEqual(LENGTH_TOLERANCE);
-    await expectWholeBar(table, label, colour);
-  }
+  await expectProportionalBars(table, rows);
+  await expectBarFillsColumn(viewport, table, largestOf(rows), [...rows.map(([label]) => label), total]);
+  for (const [label] of rows) await expectWholeBar(table, label, colour);
 }
 
 const noteOf = (page: Page, copy: string): Locator =>
   page.getByRole('main').getByText(copy, { exact: true }).filter({ visible: true });
 
-export const mutedBeside = async (table: Locator, label: string): Promise<string> =>
-  (await textStyle(shareCell(table, label))).color;
+export type NotedSection = { readonly table: Locator; readonly total: string; readonly beside: string };
 
 export type NoteExpected = {
   readonly tables: readonly Locator[];
-  readonly under: readonly { readonly table: Locator; readonly total: string; readonly muted: string }[];
+  readonly under: readonly NotedSection[];
 };
 
 export async function expectNotes(page: Page, copy: string, { tables, under }: NoteExpected): Promise<void> {
   const notes = noteOf(page, copy);
   await expect(notes, 'one line under each table with a break').toHaveCount(under.length);
   const all = await notes.all();
-  for (const { table, total, muted } of under) {
+  for (const { table, total, beside } of under) {
+    const muted = (await textStyle(shareCell(table, beside))).color;
     const own = await boxOf(table, 'the table with a break');
     const totalBottom = bottom(await boxOf(reportRow(table, total), `the row of ${total}`));
     const ceilings: number[] = [];
@@ -215,7 +182,7 @@ export async function expectNotes(page: Page, copy: string, { tables, under }: N
 export async function expectBarsClearOfFigures(table: Locator, labels: readonly string[]): Promise<void> {
   await fontsSettled(table);
   for (const label of labels) {
-    const bar = await barBoxOf(table, label);
+    const bar = await barOfLabel(table, label);
     for (const cell of [amountCell(table, label), shareCell(table, label)]) {
       const figure = await textBox(cell);
       const clear =

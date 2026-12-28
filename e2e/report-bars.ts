@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type ViewportSize } from '@playwright/test';
 import { bottom, boxOf, centre, type Box, right } from './accounts';
 import {
   amountCell,
@@ -45,10 +45,10 @@ export const barOf = (row: Locator): Locator => row.getByTestId('report-bar').fi
 
 const rowName = (row: Locator): Locator => row.getByRole('rowheader');
 
-const largestOf = (rows: readonly BarRow[]): string =>
+export const largestOf = (rows: readonly BarRow[]): string =>
   rows.reduce((found, each) => (each[1] > found[1] ? each : found))[0];
 
-async function barBox(row: Locator, what: string): Promise<Box> {
+export async function barBox(row: Locator, what: string): Promise<Box> {
   await expect(barOf(row), `the bar of ${what}`).toHaveCount(1);
   return boxOf(barOf(row), `the bar of ${what}`);
 }
@@ -124,7 +124,7 @@ export async function expectBarsHidden(table: Locator, labels: readonly string[]
   expect(exposed, 'bars not hidden from assistive technology').toBe(0);
 }
 
-export async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
+async function expectBarFillsUpToAmounts(table: Locator, largest: string, labels: readonly string[]): Promise<void> {
   await fontsSettled(table);
   const bar = await barBox(reportRow(table, largest), largest);
   const lefts: number[] = [];
@@ -166,19 +166,27 @@ async function expectBarOnRowLine(row: Locator, amount: Locator, what: string): 
   );
 }
 
+export async function expectBarFillsColumn(
+  viewport: ViewportSize,
+  table: Locator,
+  label: string,
+  labels: readonly string[],
+): Promise<void> {
+  if (viewport.width === WIDE.width) {
+    await expectBarFillsUpToAmounts(table, label, labels);
+  } else {
+    await expectBarOverRowWidth(reportRow(table, label), label);
+  }
+}
+
 export async function expectScaledSections(page: Page, path: string, sections: readonly BarSection[]): Promise<void> {
   for (const viewport of [WIDE, PHONE]) {
     await page.setViewportSize(viewport);
     await page.goto(path);
     for (const { table, rows, withoutBar = [], total } of sections) {
       await expectProportionalBars(table, rows);
-      const largest = largestOf(rows);
-      if (viewport === WIDE) {
-        const labels = [...rows.map(([label]) => label), ...withoutBar, ...(total === undefined ? [] : [total])];
-        await expectBarFillsUpToAmounts(table, largest, labels);
-      } else {
-        await expectBarOverRowWidth(reportRow(table, largest), largest);
-      }
+      const labels = [...rows.map(([label]) => label), ...withoutBar, ...(total === undefined ? [] : [total])];
+      await expectBarFillsColumn(viewport, table, largestOf(rows), labels);
     }
   }
 }
@@ -217,7 +225,11 @@ export async function expectBarColours(
   }
 }
 
-export async function expectBarsKeptThroughCollapse(page: Page, sections: readonly CollapsibleSection[]): Promise<void> {
+export async function expectBarsKeptThroughCollapse(
+  page: Page,
+  sections: readonly CollapsibleSection[],
+  expectState: (expanded: boolean) => Promise<void> = () => Promise.resolve(),
+): Promise<void> {
   const shown = sections.map(({ table, shown: labels }) => ({ table, labels }));
   const all = sections.map(({ table, shown: labels, group }) => ({
     table,
@@ -230,6 +242,7 @@ export async function expectBarsKeptThroughCollapse(page: Page, sections: readon
     return widths;
   };
   const before = await measure(all);
+  await expectState(true);
   const expectKept = async (of: typeof shown): Promise<void> => {
     const now = await measure(of);
     for (const [section, { labels }] of of.entries()) {
@@ -243,18 +256,21 @@ export async function expectBarsKeptThroughCollapse(page: Page, sections: readon
     if (group !== undefined) await collapseGroup(table, group.name);
   }
   await expectKept(shown);
+  await expectState(false);
 
   const last = groups.at(-1);
   if (last === undefined) throw new Error('a section has an Account group');
   await reloadUntilExpanded(page, last, false);
   for (const control of groups) await expect(control).toHaveAttribute('aria-expanded', 'false');
   await expectKept(shown);
+  await expectState(false);
 
   for (const control of groups) {
     await control.click();
     await expect(control).toHaveAttribute('aria-expanded', 'true');
   }
   await expectKept(all);
+  await expectState(true);
 }
 
 export async function expectLongNameBars(page: Page, path: string, table: Locator, rows: readonly [BarRow, BarRow]): Promise<void> {
