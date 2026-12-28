@@ -124,9 +124,9 @@ describe('changesActivePeriod', () => {
 
   it('is true when the start day or the end day changes', () => {
     expect(changesActivePeriod(chart, { ...OLD_WALLET, activeFrom: '2026-08-02' })).toBe(true);
-    expect(changesActivePeriod(chart, { ...OLD_WALLET, activeUntil: '2026-08-30', fixed: false })).toBe(true);
-    expect(changesActivePeriod(chart, { ...CASH, activeUntil: '2026-12-31', fixed: false })).toBe(true);
-    expect(changesActivePeriod(chart, { ...OLD_WALLET, activeUntil: null, fixed: false })).toBe(true);
+    expect(changesActivePeriod(chart, { ...OLD_WALLET, activeUntil: '2026-08-30' })).toBe(true);
+    expect(changesActivePeriod(chart, { ...CASH, activeUntil: '2026-12-31' })).toBe(true);
+    expect(changesActivePeriod(chart, { ...OLD_WALLET, activeUntil: null })).toBe(true);
   });
 
   it('is true for an Account the chart does not hold', () => {

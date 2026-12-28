@@ -79,9 +79,9 @@ const group = (
 
 async function store(userId: UserId, stored: Account): Promise<void> {
   await database.execute(
-    sql`insert into accounts (id, user_id, account_type, group_id, name, description, position, active_from, active_until)
+    sql`insert into accounts (id, user_id, account_type, group_id, name, description, position, active_from, active_until, fixed)
         values (${stored.id}, ${userId}, ${stored.accountType}, ${stored.groupId}, ${stored.name}, ${stored.description},
-                ${stored.position}, ${stored.activeFrom}, ${stored.activeUntil})`,
+                ${stored.position}, ${stored.activeFrom}, ${stored.activeUntil}, ${stored.fixed})`,
   );
 }
 
@@ -167,7 +167,7 @@ beforeEach(async () => {
 
 describe('createPostgresAccountRepository', () => {
   it("reads a User's Accounts with their Active periods, by position within the list", async () => {
-    const rent = { ...account(1, 'expense', 1, 'Rent'), description: 'Flat', activeUntil: '2026-12-31', fixed: false };
+    const rent = { ...account(1, 'expense', 1, 'Rent'), description: 'Flat', activeUntil: '2026-12-31' };
     const expenses = account(2, 'expense', 0, 'Expenses');
     const cash = account(3, 'asset', 0, 'Cash');
     for (const stored of [rent, expenses, cash]) {
@@ -193,7 +193,6 @@ describe('createPostgresAccountRepository', () => {
   it("leaves another User's fixed mark as it is", async () => {
     const rent = { ...account(1, 'expense', 0, 'Rent'), fixed: true };
     await store(ADA, rent);
-    await database.execute(sql`update accounts set fixed = true`);
 
     const refused = await repository.updateAccount(GRACE, { ...rent, fixed: false });
 
@@ -213,7 +212,10 @@ describe('createPostgresAccountRepository', () => {
   });
 
   it('stores an Account inserted without saying whether it is fixed as variable', async () => {
-    await store(ADA, account(1, 'expense', 0, 'Rent'));
+    await database.execute(
+      sql`insert into accounts (id, user_id, account_type, name, position, active_from)
+          values (${account(1, 'expense', 0, 'Rent').id}, ${ADA}, 'expense', 'Rent', 0, '2026-09-01')`,
+    );
 
     const stored = await database.execute<{ fixed: boolean }>(sql`select fixed from accounts`);
 
@@ -276,7 +278,7 @@ describe('createPostgresAccountRepository', () => {
 
   it('adds an Account that is read back with the chart, and only with its own User\'s', async () => {
     const cash = account(1, 'asset', 0, 'Cash');
-    const wallet = { ...account(2, 'asset', 1, 'Wallet'), description: 'Cash I carry', activeUntil: '2026-12-31', fixed: false };
+    const wallet = { ...account(2, 'asset', 1, 'Wallet'), description: 'Cash I carry', activeUntil: '2026-12-31' };
     await store(ADA, cash);
 
     expect(await repository.addAccount(ADA, wallet)).toEqual(ok(undefined));
@@ -513,6 +515,18 @@ describe('createPostgresAccountRepository', () => {
     expect(await repository.placeNodes(ADA, placed)).toEqual(ok(undefined));
     expect(await repository.readChart(ADA)).toEqual(ok(placed));
     expect(logged).toEqual([]);
+  });
+
+  it('keeps a fixed Account fixed when it is moved into an Account group', async () => {
+    const living = group(10, 'expense', 0, 'Living');
+    const rent = { ...account(1, 'expense', 1, 'Rent'), fixed: true };
+    await storeGroup(ADA, living);
+    await store(ADA, rent);
+    const moved = { ...rent, groupId: living.id, position: 0 };
+
+    expect(await repository.placeNodes(ADA, { accounts: [moved], groups: [] })).toEqual(ok(undefined));
+
+    expect(await repository.readChart(ADA)).toEqual(ok({ accounts: [moved], groups: [living] }));
   });
 
   it("refuses to place another User's node, or an Account into an Account group of another Account type, as not found, and places nothing", async () => {

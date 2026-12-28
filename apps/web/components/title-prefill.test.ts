@@ -24,7 +24,7 @@ const CHART: ChartOutput = [
   { kind: 'account', account: CASH },
   { kind: 'account', account: EXPENSES },
   { kind: 'account', account: SALES },
-  { kind: 'account', account: { ...OLD_WALLET, activeUntil: '2026-01-31', fixed: false } },
+  { kind: 'account', account: { ...OLD_WALLET, activeUntil: '2026-01-31' } },
 ];
 
 const source = (side: Side, tail: string, amount: number): TitleLine => ({

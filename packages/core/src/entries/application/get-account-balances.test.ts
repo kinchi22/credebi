@@ -30,7 +30,7 @@ const account = (
 });
 
 const CASH = account(1, 'asset', 'Cash');
-const LOAN = account(2, 'liability', 'Loan', { activeUntil: '2026-03-31', fixed: false });
+const LOAN = account(2, 'liability', 'Loan', { activeUntil: '2026-03-31' });
 const CAPITAL = account(3, 'equity', 'Capital');
 const SALARY = account(4, 'revenue', 'Salary');
 const FOOD = account(5, 'expense', 'Food');

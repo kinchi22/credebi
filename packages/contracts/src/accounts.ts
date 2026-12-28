@@ -11,7 +11,7 @@ export const accountIdSchema = uuidV7Schema.transform((id): AccountId => id as A
 export const accountTypeSchema = z.enum(['asset', 'liability', 'equity', 'revenue', 'expense']);
 export type AccountType = z.infer<typeof accountTypeSchema>;
 
-export const canBeFixed = (accountType: AccountType): boolean =>
+export const canBeFixed = (accountType: AccountType): accountType is 'revenue' | 'expense' =>
   accountType === 'revenue' || accountType === 'expense';
 
 export type AccountGroupId = Brand<string, 'AccountGroupId'>;

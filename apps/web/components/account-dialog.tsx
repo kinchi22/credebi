@@ -7,6 +7,7 @@ import {
   type AccountGroupOutput,
   type AccountOutput,
   type AccountType,
+  canBeFixed,
   type DomainErrorCode,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -185,7 +186,7 @@ function AccountFields({
             ))}
         </select>
       </div>
-      {accountType === 'revenue' || accountType === 'expense' ? (
+      {canBeFixed(accountType) ? (
         <FixedField accountType={accountType} defaultChecked={defaults.fixed} />
       ) : null}
       <div className="flex flex-wrap gap-3">

@@ -273,8 +273,8 @@ describe('assetsAndLiabilitiesTrend', () => {
   });
 
   it('counts an Account in every month its Active period overlaps, even by its first day, and from the month after it ends leaves it out', () => {
-    const fund = account(6, 'asset', 'Short fund', { activeUntil: '2026-07-01', fixed: false });
-    const loan = account(7, 'liability', 'Old loan', { activeUntil: '2026-06-15', fixed: false });
+    const fund = account(6, 'asset', 'Short fund', { activeUntil: '2026-07-01' });
+    const loan = account(7, 'liability', 'Old loan', { activeUntil: '2026-06-15' });
 
     expect(
       rowsOf(withAccounts(fund, loan), range('2026-06', '2026-08'), {

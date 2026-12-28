@@ -17,7 +17,7 @@ export function FixedMark(): ReactNode {
   return (
     <>
       <FixedIcon className="ml-1 align-middle" />
-      <span className="sr-only">{t('fixedMark.said')}</span>
+      <span className="sr-only"> {t('fixedMark.said')}</span>
     </>
   );
 }

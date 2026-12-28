@@ -157,7 +157,7 @@ describe('incomeStatement', () => {
   });
 
   it('lists an Account whose Active period overlaps the range by even one day at either end', () => {
-    const endsOnTheFirst = account(6, 'expense', 'Ends on the first', { activeUntil: '2026-06-01', fixed: false });
+    const endsOnTheFirst = account(6, 'expense', 'Ends on the first', { activeUntil: '2026-06-01' });
     const startsOnTheLast = account(7, 'revenue', 'Starts on the last', {
       activeFrom: '2026-06-30',
     });
@@ -173,7 +173,7 @@ describe('incomeStatement', () => {
   });
 
   it('leaves out an Account active only before or only after the range when no sum names it', () => {
-    const endedBefore = account(6, 'expense', 'Ended before', { activeUntil: '2026-05-31', fixed: false });
+    const endedBefore = account(6, 'expense', 'Ended before', { activeUntil: '2026-05-31' });
     const startsAfter = account(7, 'revenue', 'Starts after', { activeFrom: '2026-07-01' });
     const built = statementOf(
       { ...STARTING, accounts: [...STARTING.accounts, endedBefore, startsAfter] },
@@ -184,7 +184,7 @@ describe('incomeStatement', () => {
   });
 
   it('lists an Account the sums name even when its Active period no longer covers the range', () => {
-    const endedBefore = account(6, 'expense', 'Ended before', { activeUntil: '2026-05-31', fixed: false });
+    const endedBefore = account(6, 'expense', 'Ended before', { activeUntil: '2026-05-31' });
     const startsAfter = account(7, 'revenue', 'Starts after', { activeFrom: '2026-07-01' });
     const built = statementOf(
       { ...STARTING, accounts: [...STARTING.accounts, endedBefore, startsAfter] },

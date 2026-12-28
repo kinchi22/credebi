@@ -152,8 +152,8 @@ describe('assetsAndLiabilities', () => {
   });
 
   it('lists an Account on the first and the last day of its Active period', () => {
-    const wallet = account(6, 'asset', 'Wallet', { activeFrom: '2026-06-10', activeUntil: '2026-06-20', fixed: false });
-    const tab = account(7, 'liability', 'Tab', { activeFrom: '2026-06-10', activeUntil: '2026-06-20', fixed: false });
+    const wallet = account(6, 'asset', 'Wallet', { activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
+    const tab = account(7, 'liability', 'Tab', { activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
 
     for (const day of ['2026-06-10', '2026-06-20']) {
       expect(rowsIn(reportOf(withAccounts(wallet, tab), [], day))).toEqual({
@@ -164,8 +164,8 @@ describe('assetsAndLiabilities', () => {
   });
 
   it('leaves out an Account the day before it starts and the day after it ends', () => {
-    const wallet = account(6, 'asset', 'Wallet', { activeFrom: '2026-06-10', activeUntil: '2026-06-20', fixed: false });
-    const tab = account(7, 'liability', 'Tab', { activeFrom: '2026-06-10', activeUntil: '2026-06-20', fixed: false });
+    const wallet = account(6, 'asset', 'Wallet', { activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
+    const tab = account(7, 'liability', 'Tab', { activeFrom: '2026-06-10', activeUntil: '2026-06-20' });
 
     for (const day of ['2026-06-09', '2026-06-21']) {
       expect(rowsIn(reportOf(withAccounts(wallet, tab), [], day))).toEqual({
@@ -257,7 +257,7 @@ describe('assetsAndLiabilities', () => {
   it('leaves out a group with no Account, and one whose every Account is inactive on the day', () => {
     const empty = group(1, 'asset', 'Empty', 8);
     const retired = group(2, 'asset', 'Retired', 9);
-    const oldCard = account(6, 'asset', 'Old card', { groupId: retired.id, activeUntil: '2026-05-31', fixed: false });
+    const oldCard = account(6, 'asset', 'Old card', { groupId: retired.id, activeUntil: '2026-05-31' });
 
     const built = reportOf({ accounts: [...STARTING.accounts, oldCard], groups: [empty, retired] }, [
       sums(oldCard, 600, 0),

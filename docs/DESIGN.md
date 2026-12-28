@@ -2222,36 +2222,36 @@ returns to the edit.
 
 ### Account dialog
 
-`Add account`, `Edit account`, `Add group` and
-`Edit group` are drawn as a confirmation dialog, opened from the Accounts
-section. Its first row holds the title and, below it, the Account type in
-`text-muted`, with a close icon named `Close` at the top right of the panel
-beside them; the form follows, then the status line, then the last row:
-`Save`, a primary button reading `Saving...` while it runs, at its end. It
-has no `Cancel`. Focus starts on Name. Opened from an Account group's row, `Add account`
-has that group chosen in Group; the group is part of what the form opened
-with, so it is no change, and it can be changed or set to `No group`. The
-Band's `+ Account` opens it with `No group`. For a revenue or expense Account,
-and no other Account or any group, a checkbox in `body-sm` stands below Group,
-named `Fixed revenue` or `Fixed expense`, followed by the anchor icon and a
-Help tip that says when to choose it and that reports of past periods change
-too. It opens as the Account is, unchecked in `Add account`, and changing it
-alone is a change. Description is a one-line field drawn
-as Name is, the same height, frame, padding and text position, and Enter in
-it saves the form as Enter in Name does. The status line is one `status` region
-in `text-muted` holding one message at a time: the refusal in `danger`, or
-the confirmation `<name> was added.`. In `Add account` and `Add group` the
-last row starts with an `Add another` checkbox in `body-sm`. It is unchecked
-whenever the dialog opens. It is not part of the form, so toggling it alone
-is no change. `Save` with it checked keeps the dialog open on the same Account
-type: Name and Description clear, an Account keeps the Group, Active from,
-Active until and the fixed checkbox it was saved with, focus returns to Name, and the confirmation
-replaces any refusal. `Edit account` and `Edit group` have no checkbox.
-`Close`, Escape or a click on the scrim closes it at once when the form holds
-what it opened with, and focus returns to the button that opened it; when
-the form holds changes, they open `Discard unsaved changes?` instead. What it opened
-with is taken again from the cleared form after each kept-open save. While it
-saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
+`Add account`, `Edit account`, `Add group` and `Edit group` are drawn as a
+confirmation dialog, opened from the Accounts section. Its first row holds the
+title and, below it, the Account type in `text-muted`, with a close icon named
+`Close` at the top right of the panel beside them; the form follows, then the
+status line, then the last row: `Save`, a primary button reading `Saving...`
+while it runs, at its end. It has no `Cancel`. Focus starts on Name. Opened
+from an Account group's row, `Add account` has that group chosen in Group; the
+group is part of what the form opened with, so it is no change, and it can be
+changed or set to `No group`. The Band's `+ Account` opens it with `No group`.
+For a revenue or expense Account, and no other Account or any group, a
+checkbox in `body-sm` stands below Group, named `Fixed revenue` or
+`Fixed expense`, followed by the anchor icon and a Help tip that says when to
+choose it and that reports of past periods change too. It opens as the Account
+is, unchecked in `Add account`, and changing it alone is a change. Description
+is a one-line field drawn as Name is, the same height, frame, padding and text
+position, and Enter in it saves the form as Enter in Name does. The status
+line is one `status` region in `text-muted` holding one message at a time: the
+refusal in `danger`, or the confirmation `<name> was added.`. In `Add account`
+and `Add group` the last row starts with an `Add another` checkbox in
+`body-sm`. It is unchecked whenever the dialog opens. It is not part of the
+form, so toggling it alone is no change. `Save` with it checked keeps the
+dialog open on the same Account type: Name and Description clear, an Account
+keeps the Group, Active from, Active until and the fixed checkbox it was saved
+with, focus returns to Name, and the confirmation replaces any refusal.
+`Edit account` and `Edit group` have no `Add another`. `Close`, Escape or a
+click on the scrim closes it at once when the form holds what it opened with,
+and focus returns to the button that opened it; when the form holds changes,
+they open `Discard unsaved changes?` instead. What it opened with is taken
+again from the cleared form after each kept-open save. While it saves,
+`Close`, `Add another` and `Save` are disabled and nothing closes it.
 
 ### Discard unsaved changes dialog
 
