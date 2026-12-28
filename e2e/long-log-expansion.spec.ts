@@ -51,10 +51,7 @@ const ENTRIES = '[data-testid="entry"]';
 
 const ENTRIES_AND_LINES = `${ENTRIES}, [data-testid="entry-line"]`;
 
-async function openLongLog(page: Page, surface: Surface): Promise<Locator> {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await postLongLog(page);
-  await page.setViewportSize(PHONE);
+async function openFarDownEntry(page: Page, surface: Surface): Promise<Locator> {
   const list = await surface.open(page);
   await surface.reveal(page, list);
   const entry = surface.entry(page);
@@ -81,74 +78,52 @@ async function expectOnlyOnScreenNamed(page: Page, onScreenBefore: number): Prom
   expect(await animationsRead(page), 'the transition animations could be read').toBe(true);
 }
 
-for (const surface of SURFACES) {
-  test(`shows every line of a Multi-line Entry far down ${surface.name} when it expands at 390px, without reloading the page`, async ({ page }) => {
-    test.slow();
-    const entry = await openLongLog(page, surface);
-    await page.evaluate('window.stayedOnThePage = true');
+async function expectExpansionSlides(page: Page, entry: Locator): Promise<void> {
+  await page.evaluate('window.stayedOnThePage = true');
+  const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
+  const onScreenBelow = await onScreenCount(page, ENTRIES, entry);
+  expect(onScreenBelow, 'Entries are on screen below the Entry that expands').toBeGreaterThan(0);
 
-    await chevron(entry, FAR_DOWN_MULTI_LINE).click();
+  await toggleAndWait(page, entry);
 
-    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
-    await expectDetailed(entry, shownLines(FAR_DOWN_MULTI_LINE), 'stacked');
-    expect(await page.evaluate('window.stayedOnThePage'), 'the page was not reloaded').toBe(true);
-  });
-
-  test(`runs a View Transition when a Multi-line Entry far down ${surface.name} expands at 390px`, async ({ page }) => {
-    test.slow();
-    const entry = await openLongLog(page, surface);
-    const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
-
-    await toggleAndWait(page, entry);
-
-    await expectOnlyOnScreenNamed(page, onScreenBefore);
-    expect(await transitionAnimations(page), 'animations ran on ::view-transition pseudo-elements').toBeGreaterThan(0);
-    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
-  });
-
-  test(`names no more elements for the View Transition than the Entries and lines on screen, and :root, when a Multi-line Entry expands in ${surface.name} at 390px`, async ({ page }) => {
-    test.slow();
-    const entry = await openLongLog(page, surface);
-    const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
-
-    await toggleAndWait(page, entry);
-
-    await expectOnlyOnScreenNamed(page, onScreenBefore);
-  });
-
-  test(`slides every Entry on screen below a Multi-line Entry rather than jumping it when it expands in ${surface.name} at 390px`, async ({ page }) => {
-    test.slow();
-    const entry = await openLongLog(page, surface);
-    const onScreenBefore = await onScreenCount(page, ENTRIES_AND_LINES);
-    const onScreenBelow = await onScreenCount(page, ENTRIES, entry);
-    expect(onScreenBelow, 'Entries are on screen below the Entry that expands').toBeGreaterThan(0);
-
-    await toggleAndWait(page, entry);
-
-    await expectOnlyOnScreenNamed(page, onScreenBefore);
-    const { below, slid } = await belowThatSlid(page);
-    expect(below, 'the Entries on screen below the Entry that expands are in the transition').toBe(onScreenBelow);
-    expect(slid, 'each of them has a group animation that moves it').toBe(below);
-  });
-
-  test(`slides every Entry on screen below a Multi-line Entry, those coming onto the screen included, rather than jumping it when it collapses in ${surface.name} at 390px`, async ({ page }) => {
-    test.slow();
-    const entry = await openLongLog(page, surface);
-    await toggleAndWait(page, entry);
-    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
-    const onScreenBeforeCollapse = await onScreenCount(page, ENTRIES, entry);
-
-    await toggleAndWait(page, entry);
-    await expectExpanded(entry, FAR_DOWN_MULTI_LINE, false);
-
-    const onScreenAfterCollapse = await onScreenCount(page, ENTRIES, entry);
-    expect(onScreenAfterCollapse, 'more Entries are on screen below the Entry once it collapses').toBeGreaterThan(
-      onScreenBeforeCollapse,
-    );
-    const { below, slid } = await belowThatSlid(page);
-    expect(below, 'the Entries on screen below the Entry before and after it collapses are in the transition').toBe(
-      onScreenAfterCollapse,
-    );
-    expect(slid, 'each of them has a group animation that moves it').toBe(below);
-  });
+  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, true);
+  await expectDetailed(entry, shownLines(FAR_DOWN_MULTI_LINE), 'stacked');
+  expect(await page.evaluate('window.stayedOnThePage'), 'the page was not reloaded').toBe(true);
+  await expectOnlyOnScreenNamed(page, onScreenBefore);
+  expect(await transitionAnimations(page), 'animations ran on ::view-transition pseudo-elements').toBeGreaterThan(0);
+  const { below, slid } = await belowThatSlid(page);
+  expect(below, 'the Entries on screen below the Entry that expands are in the transition').toBe(onScreenBelow);
+  expect(slid, 'each of them has a group animation that moves it').toBe(below);
 }
+
+async function expectCollapseSlides(page: Page, entry: Locator): Promise<void> {
+  const onScreenBeforeCollapse = await onScreenCount(page, ENTRIES, entry);
+
+  await toggleAndWait(page, entry);
+  await expectExpanded(entry, FAR_DOWN_MULTI_LINE, false);
+
+  const onScreenAfterCollapse = await onScreenCount(page, ENTRIES, entry);
+  expect(onScreenAfterCollapse, 'more Entries are on screen below the Entry once it collapses').toBeGreaterThan(
+    onScreenBeforeCollapse,
+  );
+  const { below, slid } = await belowThatSlid(page);
+  expect(below, 'the Entries on screen below the Entry before and after it collapses are in the transition').toBe(
+    onScreenAfterCollapse,
+  );
+  expect(slid, 'each of them has a group animation that moves it').toBe(below);
+}
+
+test('expands and collapses a Multi-line Entry far down the Entry log and in an Entry search result at 390px, without reloading the page, in a View Transition that names only what is on screen and slides every Entry below it', async ({ page }) => {
+  test.slow();
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postLongLog(page);
+  await page.setViewportSize(PHONE);
+
+  for (const surface of SURFACES) {
+    await test.step(surface.name, async () => {
+      const entry = await openFarDownEntry(page, surface);
+      await expectExpansionSlides(page, entry);
+      await expectCollapseSlides(page, entry);
+    });
+  }
+});
