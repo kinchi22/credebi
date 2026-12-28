@@ -146,11 +146,12 @@ describe('the frequent entries of the Typical Scenario', () => {
     const stored = await storedTemplates('seed-typical-en');
     expect(books.templates.length).toBeGreaterThanOrEqual(3);
     expect(
-      stored.map(({ title, memo, lines }) => ({ title, memo, lines })),
+      stored.map(({ title, memo, repeat, lines }) => ({ title, memo, repeat, lines })),
     ).toEqual(
-      books.templates.map(({ title, memo, lines }) => ({
+      books.templates.map(({ title, memo, repeat, lines }) => ({
         title,
         memo,
+        repeat,
         lines: lines.map(({ account, side, amount }) => ({
           account: account === null ? null : ids?.get(account),
           side,
@@ -160,6 +161,8 @@ describe('the frequent entries of the Typical Scenario', () => {
     );
     expect(stored.some((template) => template.lines.some((line) => line.amount === null))).toBe(true);
     expect(stored.some((template) => template.lines.length > 2)).toBe(true);
+    expect(stored.some((template) => template.repeat !== null)).toBe(true);
+    expect(stored.some((template) => template.repeat === null)).toBe(true);
   });
 
   it.each(['ko', 'ja'] as const)('words them in %s', async (language) => {
@@ -256,7 +259,7 @@ describe('runSeed of the Typical Scenario', () => {
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-typical-en',
       outcome: 'created',
-      parameters: { scenario: 'typical', version: 5, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'typical', version: 6, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(books.entries.length).toBeGreaterThan(ENTRIES_PER_CHUNK * 5);
     expect(await countsOf()).toEqual({
@@ -458,7 +461,7 @@ describe('runSeed of the Typical Scenario', () => {
     );
 
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('Scenario: typical (version 5)');
+    expect(out.join('\n')).toContain('Scenario: typical (version 6)');
     expect(out.join('\n')).toContain('Created Seed User seed-typical-ko.');
     expect((await countsOf()).entries).toBe(booksFor({ seed: 3, language: 'ko' }).entries.length);
   });

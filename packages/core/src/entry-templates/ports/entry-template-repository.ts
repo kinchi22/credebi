@@ -6,10 +6,10 @@ import {
   type Result,
   type UserId,
 } from '@repo/contracts';
-import { type EntryTemplate } from '../domain/entry-template';
+import { type EntryTemplate, type ListedEntryTemplate } from '../domain/entry-template';
 
 export type EntryTemplateRepository = {
-  readonly list: (userId: UserId) => Promise<Result<readonly EntryTemplate[], DomainError>>;
+  readonly list: (userId: UserId) => Promise<Result<readonly ListedEntryTemplate[], DomainError>>;
   readonly add: (
     userId: UserId,
     template: EntryTemplate,

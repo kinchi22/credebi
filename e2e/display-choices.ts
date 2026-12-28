@@ -11,10 +11,13 @@ import {
   INCOME_STATEMENT_PATH,
   rangePath,
 } from './routes';
+import { linkTo, sidebar } from './sidebar';
 
 export const JUNE_PERIOD = [`${JUNE}-01`, `${JUNE}-30`] as const;
 
 export const JUNE_STATEMENT = rangePath(INCOME_STATEMENT_PATH, ...JUNE_PERIOD);
+
+export const MAY_PERIOD = ['2026-05-01', '2026-05-31'] as const;
 
 export const LIVING_EXPENSES = 'Living expenses';
 
@@ -49,4 +52,14 @@ export async function openTrendWithNetWorthShown(page: Page): Promise<Locator> {
 export async function hideLine(line: Locator): Promise<void> {
   await line.click();
   await expect(line).toHaveAttribute('aria-pressed', 'false');
+}
+
+export async function followSidebarLink(page: Page, path: string): Promise<void> {
+  await linkTo(sidebar(page), path).click();
+  await expect(page).toHaveURL(path);
+}
+
+export async function goBackTo(page: Page, path: string): Promise<void> {
+  await page.goBack();
+  await expect(page).toHaveURL(path);
 }

@@ -44,6 +44,14 @@ export function dateOf(day: string): number {
   return Number(day.slice(8, 10));
 }
 
+export function monthIndexOf(dayOrMonth: string): number {
+  return yearOf(dayOrMonth) * 12 + monthOf(dayOrMonth) - 1;
+}
+
+export function weekdayOf(day: string): number {
+  return new Date(day).getUTCDay();
+}
+
 export function lastDateOfMonth(year: number, monthIndex: number): number {
   return dateOf(calendarDay(year, monthIndex + 1, 0));
 }

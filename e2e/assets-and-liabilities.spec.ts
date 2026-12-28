@@ -25,7 +25,7 @@ import {
   dated,
   expectRefused,
 } from './assets-and-liabilities';
-import { fixToday } from './date-presets';
+import { AHEAD_OF_THE_SERVER, fixToday } from './date-presets';
 import {
   added,
   deleteListed,
@@ -69,8 +69,6 @@ const IN_JUNE = '2026-06-15';
 const JUNE_LAST = '2026-06-30';
 
 const JULY_LAST = '2026-07-31';
-
-const AHEAD_OF_THE_SERVER = 'Pacific/Kiritimati';
 
 const KOREAN_PAGE_NAME = '\uC790\uC0B0\u00B7\uBD80\uCC44';
 

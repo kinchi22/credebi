@@ -23,12 +23,18 @@ export type ActionMenuProps<Id extends string> = {
   readonly triggerLabel?: string;
   readonly triggerClassName: string;
   readonly wrapperClassName: string;
-  readonly placement: { readonly className: string } | { readonly edge: AnchorEdge };
+  readonly placement:
+    | { readonly className: string }
+    | { readonly edge: AnchorEdge; readonly inTopLayer?: boolean };
+  readonly disabled?: boolean;
+  readonly describedBy?: string;
   readonly children: ReactNode;
 };
 
 const PANEL = 'z-10 flex min-w-40 flex-col rounded-control border border-border bg-surface py-1';
 const ANCHORED_PANEL = 'fixed mt-1.5 max-w-[calc(100vw-1rem)]';
+const TOP_LAYER_PANEL = 'inset-auto mx-0 mb-0 overflow-visible';
+const OPENED_BY_SCRIPT_ALONE = 'manual';
 const ANCHOR_FALLBACKS = 'flip-block, flip-inline, flip-block flip-inline';
 const ITEM = `flex h-control items-center gap-2 px-3 text-left ${typeClasses['body-sm']} text-text hover:bg-surface-hover focus-visible:bg-surface-hover`;
 
@@ -41,6 +47,8 @@ export function ActionMenu<Id extends string>({
   triggerClassName,
   wrapperClassName,
   placement,
+  disabled = false,
+  describedBy,
   children,
 }: ActionMenuProps<Id>): ReactNode {
   const [open, setOpen] = useState(false);
@@ -50,6 +58,7 @@ export function ActionMenu<Id extends string>({
   const menuId = useId();
   const anchorName = anchorNameOf(menuId);
   const anchored = 'edge' in placement;
+  const inTopLayer = 'edge' in placement && placement.inTopLayer === true;
 
   const [together] = useState<{ readonly current: Containing }>(() => ({
     current: {
@@ -85,7 +94,11 @@ export function ActionMenu<Id extends string>({
       return;
     }
     if (event.key === 'Tab') {
-      setOpen(false);
+      if (inTopLayer) {
+        close();
+      } else {
+        setOpen(false);
+      }
       return;
     }
     const focused = choices.current.findIndex((choice) => choice === document.activeElement);
@@ -99,15 +112,28 @@ export function ActionMenu<Id extends string>({
 
   const panelElement = (
     <div
-      ref={panel}
+      ref={(element) => {
+        panel.current = element;
+        if (inTopLayer) {
+          element?.showPopover();
+        }
+      }}
+      popover={inTopLayer ? OPENED_BY_SCRIPT_ALONE : undefined}
       id={menuId}
       role="menu"
       aria-label={menuLabel}
       onKeyDown={moveFocus}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       onClick={(event) => {
         event.stopPropagation();
       }}
-      className={`${PANEL} ${'edge' in placement ? ANCHORED_PANEL : placement.className}`}
+      className={[
+        PANEL,
+        'edge' in placement ? ANCHORED_PANEL : placement.className,
+        inTopLayer ? TOP_LAYER_PANEL : '',
+      ].join(' ')}
       style={'edge' in placement ? anchoredBelow(anchorName, placement.edge, ANCHOR_FALLBACKS) : undefined}
     >
       {items.map((item, index) => (
@@ -149,20 +175,22 @@ export function ActionMenu<Id extends string>({
         aria-haspopup
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        aria-describedby={describedBy}
+        aria-disabled={disabled || undefined}
         onClick={() => {
-          setOpen((shown) => !shown);
+          if (!disabled) setOpen((shown) => !shown);
         }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            setOpen(true);
+            if (!disabled) setOpen(true);
           }
         }}
         className={triggerClassName}
       >
         {children}
       </button>
-      {open ? (anchored ? createPortal(panelElement, document.body) : panelElement) : null}
+      {open ? (anchored && !inTopLayer ? createPortal(panelElement, document.body) : panelElement) : null}
     </div>
   );
 }

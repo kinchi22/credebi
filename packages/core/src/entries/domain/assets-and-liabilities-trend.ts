@@ -13,7 +13,7 @@ import { chartInOrder, type Account, type Chart, type ChartNode } from '../../ac
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import { addMoney, MONEY_ZERO } from '../../money/domain/money';
 import { assetsAndLiabilitiesWhere } from './assets-and-liabilities';
-import { calendarDay, calendarMonth, monthOf, monthsRange, yearOf, type DayRange } from './search-range';
+import { calendarDay, calendarMonth, monthIndexOf, monthOf, monthsRange, yearOf, type DayRange } from './search-range';
 import { type AccountSums } from './statement';
 
 export const MOST_RANGE_MONTHS = 600;
@@ -46,14 +46,12 @@ export type AssetsAndLiabilitiesTrend = {
   readonly recorded: boolean;
 };
 
-const indexOf = (month: string): number => yearOf(month) * 12 + monthOf(month) - 1;
-
 const monthAt = (index: number): string =>
   calendarDay(Math.floor(index / 12), index % 12, 1).slice(0, 7);
 
-export const monthAfter = (month: string, count: number): string => monthAt(indexOf(month) + count);
+export const monthAfter = (month: string, count: number): string => monthAt(monthIndexOf(month) + count);
 
-export const monthCountOf = (range: MonthRange): number => indexOf(range.to) - indexOf(range.from) + 1;
+export const monthCountOf = (range: MonthRange): number => monthIndexOf(range.to) - monthIndexOf(range.from) + 1;
 
 export function daysOfRange(range: MonthRange): DayRange {
   return monthsRange(yearOf(range.from), monthOf(range.from) - 1, monthCountOf(range));

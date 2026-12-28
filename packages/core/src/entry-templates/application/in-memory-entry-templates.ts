@@ -16,7 +16,8 @@ export function inMemoryEntryTemplates(): InMemoryEntryTemplates {
 
   return {
     templates: {
-      list: (userId) => Promise.resolve(ok(held(userId))),
+      list: (userId) =>
+        Promise.resolve(ok(held(userId).map((template) => ({ ...template, latestEntryDay: null })))),
       add: (userId, template, limit) => {
         const current = held(userId);
         if (current.length >= limit) {

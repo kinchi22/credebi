@@ -45,7 +45,7 @@ export type EntryListProps = {
   readonly entries: readonly PostedEntry[];
   readonly controls: EntryControls;
   readonly heldOpen?: HeldOpen;
-  readonly accountHref?: (account: AccountId) => string;
+  readonly accountHref?: ((account: AccountId) => string) | undefined;
   readonly standIn?: boolean;
   readonly footer?: ReactNode;
   readonly selection?: RowSelection;

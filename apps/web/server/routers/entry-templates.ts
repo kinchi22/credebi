@@ -6,6 +6,7 @@ import {
   entryTemplatesSchema,
   moveEntryTemplateInputSchema,
   toEntryTemplate,
+  toListedEntryTemplate,
 } from '@repo/contracts';
 import { toTrpcError } from '../domain-error';
 import { router, sessionProcedure } from '../trpc';
@@ -16,7 +17,7 @@ export const entryTemplatesRouter = router({
     if (!result.ok) {
       throw toTrpcError(result.error);
     }
-    return result.value.map(toEntryTemplate);
+    return result.value.map(toListedEntryTemplate);
   }),
 
   add: sessionProcedure

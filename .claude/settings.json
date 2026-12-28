@@ -1,5 +1,8 @@
 {
   "model": "opus",
+  "permissions": {
+    "deny": ["Read(//**/.env)"]
+  },
   "extraKnownMarketplaces": {
     "mattpocock": {
       "source": {

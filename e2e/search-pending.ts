@@ -16,8 +16,9 @@ export type PendingScreen = {
   readonly labels: Readonly<Record<Language, string>>;
   readonly pendingNames: Readonly<Record<Language, string>>;
   readonly enterField: (page: Page) => Locator;
-  readonly requiredField: (page: Page) => Locator;
+  readonly refusingField: (page: Page) => Locator;
   readonly invalid: string;
+  readonly refusedText: string;
   readonly fields: Readonly<Record<string, (page: Page) => Locator>>;
   readonly refused: { readonly submitted: string } | { readonly opened: string };
   readonly hasPresets: boolean;
@@ -50,8 +51,9 @@ export const ENTRY_SEARCH_PENDING: PendingScreen = {
   labels: SEARCH,
   pendingNames: SEARCHING,
   enterField: (page) => entrySearchForm(page).getByLabel('Memo', { exact: true }),
-  requiredField: fromField,
+  refusingField: fromField,
   invalid: INVALID_DAY,
+  refusedText: '202609',
   fields: { from: fromField, to: toField },
   refused: { submitted: rangePath(ENTRY_SEARCH_PATH, '2026-06-30', '2026-06-01') },
   hasPresets: true,
@@ -64,8 +66,9 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     labels: SHOW,
     pendingNames: LOADING,
     enterField: periodTo,
-    requiredField: periodFrom,
+    refusingField: periodFrom,
     invalid: INVALID_DAY,
+    refusedText: '',
     fields: { from: periodFrom, to: periodTo },
     refused: { submitted: rangePath(INCOME_STATEMENT_PATH, '2026-06-30', '2026-06-01') },
     hasPresets: true,
@@ -75,8 +78,9 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     labels: SHOW,
     pendingNames: LOADING,
     enterField: reportDate,
-    requiredField: reportDate,
+    refusingField: reportDate,
     invalid: INVALID_DAY,
+    refusedText: '',
     fields: { date: reportDate },
     refused: { opened: dated('2026-02-30') },
     hasPresets: false,
@@ -86,8 +90,9 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     labels: SHOW,
     pendingNames: LOADING,
     enterField: toMonth,
-    requiredField: fromMonth,
+    refusingField: fromMonth,
     invalid: INVALID_MONTH,
+    refusedText: '',
     fields: { from: fromMonth, to: toMonth },
     refused: { submitted: trendRangePath('2026-06', '2026-04') },
     hasPresets: true,

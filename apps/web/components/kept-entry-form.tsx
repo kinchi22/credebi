@@ -1,6 +1,6 @@
 'use client';
 
-import { type ChartOutput, type EntryFormMode, type EntryTemplateOutput, type OfferedTitle } from '@repo/contracts';
+import { type ChartOutput, type EntryFormMode, type ListedEntryTemplateOutput, type OfferedTitle } from '@repo/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { type SectionRead } from '../server/section-read';
@@ -12,7 +12,7 @@ import { KeptRead } from './kept-read';
 export type KeptEntryFormProps = Pick<EntryFormProps, 'action'> &
   Pick<FrequentEntriesProps, 'addAction' | 'editAction' | 'deleteAction' | 'moveAction'> & {
     readonly read: SectionRead<{
-      readonly templates: readonly EntryTemplateOutput[];
+      readonly templates: readonly ListedEntryTemplateOutput[];
       readonly chart: ChartOutput;
       readonly titles: readonly OfferedTitle[];
       readonly entryFormMode: EntryFormMode;

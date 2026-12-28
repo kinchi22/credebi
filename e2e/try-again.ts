@@ -7,7 +7,7 @@ import { COLD_VISIT_TODAY, ENTRY_LOG } from './entry-surfaces';
 import { type Language } from './language';
 import { ENTRY_SEARCH_PAGE, PAGES, type Seeded } from './progressive-pages';
 import { type FaultSection, type Faults, injectFaults } from './section-faults';
-import { sectionError, statusSaying, tryAgain } from './section-states';
+import { busySections, sectionError, statusSaying, tryAgain } from './section-states';
 import { stallNavigations, waitUntilHydrated, type StalledNavigations } from './search-pending';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
@@ -156,6 +156,7 @@ export async function openFailed(
   const buttons = tryAgain(page, LABELS[language]);
   await expect(sectionError(page)).toHaveCount(sections.length);
   await expect(buttons).toHaveCount(sections.length);
+  await expect(busySections(page)).toHaveCount(0);
   for (const button of await buttons.all()) await waitUntilHydrated(page, button);
   return faults;
 }
