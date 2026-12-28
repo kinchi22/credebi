@@ -15,6 +15,8 @@ outside; amended rather than superseded by the owner's choice
 a spec judges of each; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-22, PR #1694, which names the specs that judge the redirect in
 `readOfRequest`; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-28, PR #PRNUM, which says where the floor is judged once CI
+mutates the surface in shards; amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -63,6 +65,16 @@ apps/web/components/**/*.ts
 !apps/web/components/**/*-classes.ts
 !**/*.test.ts
 ```
+
+Amended 2026-12-28: CI mutates the surface in shards, so no one Stryker run
+sees it whole. Each shard runs with the break threshold off, and the
+`Mutation testing` job judges the floor on the merged report of every shard, with
+the break threshold read from `stryker.config.ts` and counted as Stryker counts:
+killed and timeout over killed, timeout, survived and no coverage. A shard below
+the threshold on its own fails nothing. A shard that did not succeed, or a report
+that does not cover each file exactly once, fails the job, so an unmeasured file
+never reads as tested. `pnpm test:mutation` stays one unsplit run with Stryker's
+own break threshold.
 
 A new feature's `domain/` and `application/`, a new file in `contracts`, a
 testable new file under `apps/web/server`, and a new `.ts` module in

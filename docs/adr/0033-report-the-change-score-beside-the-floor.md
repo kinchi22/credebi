@@ -8,6 +8,7 @@
 **Amended:** 2026-11-27, PR #931, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-15, PR #1400, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-19, PR #1469, amended rather than superseded by the owner's choice
+**Amended:** 2026-12-28, PR #PRNUM, amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -30,6 +31,17 @@ Every pull request's `Mutation testing` job reports its Change score
 the `mutation-report` artifact. The floor is unchanged: thresholds and `mutate`
 in `stryker.config.ts` stay as ADR-0004 decides them, and ADR-0004 is not
 amended.
+
+Amended 2026-12-28: CI mutates the surface in shards, and the report every part
+of this decision reads is the merge of the shards' Stryker JSON reports, written
+where Stryker wrote its own. The merge makes test ids unique across shards, so a
+Regressed mutant names the right test as its killer. The merge writes no report
+when a shard's report is missing or unreadable, a file was given to no shard or
+to two, or a report holds a file its shard was not given, and the change report
+then reads as incomplete. The `Change score` step runs in the `Mutation testing`
+job after the merge, and the `mutation-json` artifact keeps its name and shape,
+so a report kept before this change still serves as a Baseline. The time the
+change report states runs from the start of the first shard.
 
 A Changed mutant is a mutant whose location overlaps a line the pull request
 adds or modifies against its merge base, or any mutant of a file the pull
