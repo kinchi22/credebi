@@ -5,7 +5,7 @@ import {
   budgetPath,
   budgetTable,
   expectBudgetTable,
-  withUnfixedParts,
+  withAllVariableParts,
   expectFigure,
   IN_JUNE,
   JULY,
@@ -213,7 +213,7 @@ test.describe('get_budget', () => {
       netIncome: answer.netIncome.actual,
     });
     await page.goto(budgetPath(JUNE));
-    await expectBudgetTable(page, 'Summary', withUnfixedParts([
+    await expectBudgetTable(page, 'Summary', withAllVariableParts([
       ['Total revenue', '3,200,000', '3,200,000', '0', '100%'],
       ['Total expenses', '430,000', '410,000', '20,000', '95%'],
       ['Net income', '2,770,000', '2,790,000', '20,000', '101%'],

@@ -1,13 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { incomeStatementPreview } from './landing';
 import { WIDE } from './viewport';
-
-const preview = (page: Page): Locator =>
-  page.locator('[inert]').filter({ hasText: 'Net income' }).filter({ visible: true });
 
 const named = (page: Page, name: RegExp): Locator => page.locator('th').filter({ hasText: name });
 
 const tableWith = (page: Page, name: RegExp): Locator =>
-  preview(page).locator('table').filter({ has: named(page, name) });
+  incomeStatementPreview(page).locator('table').filter({ has: named(page, name) });
 
 async function expectFigures(page: Page, table: Locator, name: RegExp, figures: readonly string[]): Promise<void> {
   const row = table.locator('tr').filter({ has: named(page, name) });

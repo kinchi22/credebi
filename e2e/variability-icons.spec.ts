@@ -3,26 +3,41 @@ import {
   accountType,
   addAccount,
   BOOKS_OPEN,
+  boxOf,
   row,
   showEndedAccounts,
   showSettings,
 } from './accounts';
 import { budgetPath, budgetTable, IN_JUNE, JUNE, openPlan, planBudget, signInForBudget } from './budget';
-import { endedButton } from './ended-account-mark';
-import { added, memoOf, postEntries } from './entries';
+import { endedButton, firstAndLastLineOfText } from './ended-account-mark';
+import {
+  accountChoice,
+  added,
+  entries,
+  entryForm,
+  listedEntry,
+  memoOf,
+  openTwoLineAccountSheet,
+  openEntryForm,
+  postEntries,
+} from './entries';
 import { earned, spent, statementTable } from './income-statement';
+import { accountField, accountList, offeredAccount } from './entry-search';
 import { accountLink } from './report-tables';
-import { ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH } from './routes';
+import { ENTRY_SEARCH_PATH, ENTRY_SEARCH_WITH_QUERY, INCOME_STATEMENT_PATH } from './routes';
 import { signIn } from './session';
 import {
+  expectFixedText,
   expectIcon,
   expectMarkAfterName,
   expectNoMark,
   fixedMark,
   fixedName,
   headerOf,
+  nameIn,
   signInWithFixedAccounts,
 } from './variability';
+import { PHONE, WIDE } from './viewport';
 
 const STATEMENT = `${INCOME_STATEMENT_PATH}?from=2026-06-01&to=2026-06-30`;
 
@@ -102,6 +117,27 @@ test('puts the icon after a fixed Account and beside each fixed total in the Bud
   await expectNoMark(headerOf(expenses, 'Total expenses'));
 });
 
+test('leaves the icon off the Entries list, the Account picker, the Account sheet and the Account combobox', async ({ page }) => {
+  await signInWithEntries(page);
+
+  const form = await openEntryForm(page, 'Two-line mode');
+  await expect(listedEntry(page, 'Rent')).toHaveCount(1);
+  await expect(accountChoice(form, 'Debit', 'Rent')).toBeVisible();
+  await expect(fixedMark(entries(page))).toHaveCount(0);
+  await expect(fixedMark(entryForm(page))).toHaveCount(0);
+
+  await page.setViewportSize(PHONE);
+  const sheet = await openTwoLineAccountSheet(form, 'Debit');
+  await expect(accountChoice(sheet, 'Debit', 'Rent')).toBeVisible();
+  await expect(fixedMark(sheet)).toHaveCount(0);
+
+  await page.setViewportSize(WIDE);
+  await page.goto(ENTRY_SEARCH_PATH);
+  await accountField(page).click();
+  await expect(offeredAccount(page, 'Rent', 'Expenses')).toBeVisible();
+  await expect(fixedMark(accountList(page))).toHaveCount(0);
+});
+
 test('shows both the ended mark and the fixed icon on an ended fixed Account', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await addAccount(page, 'Expenses', { name: 'Old gym', activeFrom: BOOKS_OPEN, activeUntil: '2026-06-30', fixed: true });
@@ -111,8 +147,17 @@ test('shows both the ended mark and the fixed icon on an ended fixed Account', a
   await showEndedAccounts(page).check();
   const listed = row(accountType(page, 'Expenses'), 'Old gym');
 
-  await expect(endedButton(listed, 'Old gym')).toBeVisible();
-  await expectIcon(listed);
+  const ended = endedButton(listed, 'Old gym');
+  await expect(ended).toBeVisible();
+  const mark = await boxOf(await expectIcon(listed), 'the anchor icon');
+  await expectFixedText(listed);
+  const lines = await nameIn(listed, 'Old gym').evaluate(firstAndLastLineOfText);
+  if (lines === null) throw new Error('the name has no text on screen');
+  const beside = 12 + (await boxOf(ended, 'the ended button')).width + 8;
+  expect(mark.x - lines.end.right, 'the icon follows the name').toBeGreaterThanOrEqual(-1);
+  expect(mark.x - lines.end.right, 'the icon stands beside the ended mark').toBeLessThanOrEqual(beside);
+  expect(mark.y + mark.height / 2, 'the icon is on the line of the name').toBeGreaterThanOrEqual(lines.end.top);
+  expect(mark.y + mark.height / 2, 'the icon is on the line of the name').toBeLessThanOrEqual(lines.end.bottom);
 
   await page.goto(STATEMENT);
   await expectMarkAfterName(headerOf(statementTable(page, 'Expenses'), fixedName('Old gym')), 'Old gym');

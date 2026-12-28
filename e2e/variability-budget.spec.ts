@@ -7,10 +7,10 @@ import {
   budgetTable,
   expectBudgetTable,
   expectFigure,
-  expectFigures,
   figureCell,
   fillAmounts,
   fillButton,
+  rightEdge,
   IN_JUNE,
   IN_MAY,
   JUNE,
@@ -19,6 +19,7 @@ import {
   planBudget,
   type BudgetRow,
 } from './budget';
+import { boxOf } from './accounts';
 import { backgroundOf } from './colour';
 import { added, memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
@@ -63,41 +64,72 @@ test('shows the fixed and the variable part under Total revenue and Total expens
   await expectBudgetTable(page, 'Summary', JUNE_SUMMARY);
 });
 
-test("draws each part's bar in its type's colour and to the Summary's one scale, its name indented", async ({ page }) => {
-  test.slow();
-  await page.setViewportSize(WIDE);
-  await signInWithPlans(page);
-  await page.goto(budgetPath(JUNE));
-  await expectBudgetTable(page, 'Summary', JUNE_SUMMARY);
+const amountOf = (figure: string | undefined): number => Number(figure?.replaceAll(',', ''));
+
+async function expectPartBars(page: Page, rows: readonly BudgetRow[]): Promise<void> {
   const summary = (name: string) => budgetRow(page, 'Summary', name);
-  const scale = (await barLengths(summary('Total revenue'))).budget / 500_000;
+  const figuresOf = (name: string) => {
+    const [, budget, actual] = rows.find(([each]) => each === name) ?? [];
+    return { budget: amountOf(budget), actual: amountOf(actual) };
+  };
+  const scale = (await barLengths(summary('Total revenue'))).budget / figuresOf('Total revenue').budget;
+  const overColour = await backgroundOf(barPart(summary('Total expenses'), 'over'));
 
   for (const [total, parts] of PARTS) {
-    const colour = await backgroundOf(barPart(summary(total), 'actual').first());
+    const colour = await backgroundOf(barPart(summary(total), 'actual'));
     for (const part of parts) {
-      const budget = Number(JUNE_SUMMARY.find(([name]) => name === part)?.[1].replaceAll(',', ''));
+      const { budget, actual } = figuresOf(part);
       await expect(barPart(summary(part), 'track')).toHaveCount(1);
-      expect((await barLengths(summary(part))).budget, `the Budget bar of ${part}`).toBeCloseTo(budget * scale, -1);
-      expect(await backgroundOf(barPart(summary(part), 'actual').first()), `the bar of ${part}`).toBe(colour);
+      const lengths = await barLengths(summary(part));
+      expect(lengths.budget, `the Budget of ${part}`).toBeCloseTo(budget * scale, -1);
+      expect(lengths.actual, `the actual of ${part}`).toBeCloseTo(actual * scale, -1);
+      expect(await backgroundOf(barPart(summary(part), 'actual')), `the bar of ${part}`).toBe(colour);
+      await expect(barPart(summary(part), 'over'), `the part of ${part} past its Budget`).toHaveCount(
+        actual > budget ? 1 : 0,
+      );
+      if (actual > budget) {
+        const track = await boxOf(barPart(summary(part), 'track'), `the track of ${part}`);
+        const over = await boxOf(barPart(summary(part), 'over'), `the part of ${part} past its Budget`);
+        expect(over.x, `the part of ${part} past its Budget starts at it`).toBeCloseTo(rightEdge(track), -1);
+        expect(over.width).toBeCloseTo((actual - budget) * scale, -1);
+        expect(await backgroundOf(barPart(summary(part), 'over'))).toBe(overColour);
+      }
       const name = await textBox(summary(part).getByRole('rowheader'));
       const totalName = await textBox(summary(total).getByRole('rowheader'));
       expect(name.left, `${part} is indented`).toBeGreaterThan(totalName.left);
     }
   }
+}
+
+test("draws each part's bar in its type's colours, to the Summary's one scale, its name indented", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize(WIDE);
+  await signInWithPlans(page);
+  await page.goto(budgetPath(JUNE));
+  await expectBudgetTable(page, 'Summary', JUNE_SUMMARY);
+
+  await expectPartBars(page, JUNE_SUMMARY);
 });
 
-test('sums each part over several months as the total is summed', async ({ page }) => {
+const TWO_MONTHS_SUMMARY: readonly BudgetRow[] = [
+  ['Total revenue', '500,000', '490,000', '10,000', '98%'],
+  ['Fixed revenue', '400,000', '400,000', '0', '100%'],
+  ['Variable revenue', '100,000', '90,000', '10,000', '90%'],
+  ['Total expenses', '340,000', '350,000', '10,000', '103%'],
+  ['Fixed expenses', '250,000', '250,000', '0', '100%'],
+  ['Variable expenses', '90,000', '100,000', '10,000', '111%'],
+  ['Net income', '160,000', '140,000', '20,000', '88%'],
+];
+
+test('sums each part over several months as the total is summed, with its bar', async ({ page }) => {
   test.slow();
+  await page.setViewportSize(WIDE);
   await signInWithPlans(page);
+  await postEntries(page, [spent(IN_MAY, memoOf('May extra'), '20000')]);
   await page.goto(budgetPath(MAY, JUNE));
 
-  await expectFigures(budgetTable(page, 'Summary'), [
-    ['Total expenses', '340,000', '330,000', '10,000', '97%'],
-    ['Fixed expenses', '250,000', '250,000', '0', '100%'],
-    ['Variable expenses', '90,000', '80,000', '10,000', '89%'],
-    ['Fixed revenue', '400,000', '400,000', '0', '100%'],
-    ['Variable revenue', '100,000', '90,000', '10,000', '90%'],
-  ]);
+  await expectBudgetTable(page, 'Summary', TWO_MONTHS_SUMMARY);
+  await expectPartBars(page, TWO_MONTHS_SUMMARY);
 });
 
 async function expectPlannedParts(

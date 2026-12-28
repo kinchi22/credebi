@@ -9,7 +9,7 @@ import {
   budgetTable,
   expectBudgetPeriod,
   expectBudgetTable,
-  withUnfixedParts,
+  withAllVariableParts,
   expectFigures,
   expectNotPast,
   fillBehind,
@@ -107,7 +107,7 @@ const SUMMED: Tables = {
 };
 
 async function expectTables(page: Page, { summary, expenses, revenue }: Tables): Promise<void> {
-  await expectBudgetTable(page, 'Summary', withUnfixedParts(summary));
+  await expectBudgetTable(page, 'Summary', withAllVariableParts(summary));
   await expectBudgetTable(page, 'Expenses', expenses);
   await expectBudgetTable(page, 'Revenue', revenue);
 }

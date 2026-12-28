@@ -71,16 +71,16 @@ export function firstAndLastLineOfText(element: Textual): Lines | null {
 
 const NAME_TO_BUTTON = 12;
 
-export async function expectRightAfterName(button: Locator, name: Locator): Promise<void> {
-  const buttonBox = await boxOf(button, 'the ended button');
+export async function expectRightAfterName(button: Locator, name: Locator, what = 'the ended button'): Promise<void> {
+  const buttonBox = await boxOf(button, what);
   const lines = await name.evaluate(firstAndLastLineOfText);
   if (lines === null) throw new Error('the name has no text on screen');
   const line = lines.end;
   const gap = buttonBox.x - line.right;
-  expect(gap, 'the button does not overlap the end of the name').toBeGreaterThanOrEqual(-1);
-  expect(gap, 'the button comes right after the end of the name').toBeLessThanOrEqual(NAME_TO_BUTTON);
-  expect(centre(buttonBox).y, 'the button shares the last line of the name').toBeGreaterThanOrEqual(line.top);
-  expect(centre(buttonBox).y, 'the button shares the last line of the name').toBeLessThanOrEqual(line.bottom);
+  expect(gap, `${what} does not overlap the end of the name`).toBeGreaterThanOrEqual(-1);
+  expect(gap, `${what} comes right after the end of the name`).toBeLessThanOrEqual(NAME_TO_BUTTON);
+  expect(centre(buttonBox).y, `${what} shares the last line of the name`).toBeGreaterThanOrEqual(line.top);
+  expect(centre(buttonBox).y, `${what} shares the last line of the name`).toBeLessThanOrEqual(line.bottom);
 }
 
 export async function expectEvenSpaceAroundDays(panel: Locator): Promise<void> {

@@ -6,7 +6,7 @@ import {
   budgetRow,
   budgetTable,
   expectBudgetTable,
-  withUnfixedParts,
+  withAllVariableParts,
   expectFigures,
   IN_JUNE,
   JUNE,
@@ -53,7 +53,7 @@ test('shows the budget, actual, difference and percentage of each Account, Accou
   test.slow();
   await signInWithPlan(page);
 
-  await expectBudgetTable(page, 'Summary', withUnfixedParts([
+  await expectBudgetTable(page, 'Summary', withAllVariableParts([
     ['Total revenue', '3,000,000', '3,200,000', '200,000', '107%'],
     ['Total expenses', '430,000', '410,000', '20,000', '95%'],
     ['Net income', '2,570,000', '2,790,000', '220,000', '109%'],
@@ -72,7 +72,7 @@ test('counts an Account and a month with no budget as a budget of 0, with a dash
   await postEntries(page, [spent(IN_JUNE, memoOf('Unplanned'), '12000')]);
   await page.goto(budgetPath(JUNE));
 
-  await expectBudgetTable(page, 'Summary', withUnfixedParts([
+  await expectBudgetTable(page, 'Summary', withAllVariableParts([
     ['Total revenue', '0', '0', '0', NO_PERCENTAGE],
     ['Total expenses', '0', '12,000', '12,000', NO_PERCENTAGE],
     ['Net income', '0', '-12,000', '12,000', NO_PERCENTAGE],

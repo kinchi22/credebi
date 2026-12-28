@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN, boxOf, type Box } from './accounts';
 import { shownDay } from './day-input';
-import { namedTable, reportRow } from './report-tables';
+import { maybeFixedName, namedTable, reportRow } from './report-tables';
 import { BUDGET_PATH, INCOME_STATEMENT_PATH, rangePath, submitAndAwaitQuery, withQuery } from './routes';
 import { signIn } from './session';
 import { colourOf } from './colour';
@@ -90,7 +90,7 @@ export async function barLengths(row: Locator): Promise<{ readonly budget: numbe
   return { budget: rightEdge(track) - origin, actual: (await actualEnd(row)) - origin };
 }
 
-export async function figureCell(table: Locator, row: string | RegExp, column: BudgetColumn): Promise<Locator> {
+export async function figureCell(table: Locator, row: string, column: BudgetColumn): Promise<Locator> {
   const headers = table.getByRole('columnheader');
   await expect(table.getByRole('columnheader', { name: column, exact: true })).toHaveCount(1);
   const index = await headers.evaluateAll(
@@ -102,13 +102,8 @@ export async function figureCell(table: Locator, row: string | RegExp, column: B
   return found.getByRole('rowheader').or(found.getByRole('cell')).nth(index);
 }
 
-export async function expectFigure(
-  table: Locator,
-  row: string | RegExp,
-  column: BudgetColumn,
-  figure: string,
-): Promise<void> {
-  await expect(await figureCell(table, row, column), `${column} of ${String(row)}`).toHaveAccessibleName(figure);
+export async function expectFigure(table: Locator, row: string, column: BudgetColumn, figure: string): Promise<void> {
+  await expect(await figureCell(table, row, column), `${column} of ${row}`).toHaveAccessibleName(figure);
 }
 
 export async function expectFigures(table: Locator, rows: readonly BudgetRow[]): Promise<void> {
@@ -120,7 +115,7 @@ export async function expectFigures(table: Locator, rows: readonly BudgetRow[]):
   }
 }
 
-export const unfixedSummary = (
+export const allVariableParts = (
   [, budget, actual, difference, percentage]: BudgetRow,
   [fixed, variable]: readonly [fixed: string, variable: string],
 ): readonly BudgetRow[] => [
@@ -128,15 +123,15 @@ export const unfixedSummary = (
   [variable, budget, actual, difference, percentage],
 ];
 
-export const withUnfixedParts = ([revenue, expense, net]: readonly BudgetRow[]): readonly BudgetRow[] => {
+export const withAllVariableParts = ([revenue, expense, net]: readonly BudgetRow[]): readonly BudgetRow[] => {
   if (revenue === undefined || expense === undefined || net === undefined) {
     throw new Error('the summary has a revenue, an expense and a Net income row');
   }
   return [
     revenue,
-    ...unfixedSummary(revenue, ['Fixed revenue', 'Variable revenue']),
+    ...allVariableParts(revenue, ['Fixed revenue', 'Variable revenue']),
     expense,
-    ...unfixedSummary(expense, ['Fixed expenses', 'Variable expenses']),
+    ...allVariableParts(expense, ['Fixed expenses', 'Variable expenses']),
     net,
   ];
 };
@@ -216,13 +211,10 @@ export const cancelButton = (page: Page): Locator =>
 export const fillButton = (page: Page): Locator =>
   main(page).getByRole('button', { name: 'Fill from last month', exact: true });
 
-const withOrWithoutFixed = (account: string): RegExp =>
-  new RegExp(`^${account.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s*Fixed)?$`);
-
 export const amountField = (page: Page, account: string): Locator =>
   main(page)
     .getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name: withOrWithoutFixed(account) }) })
+    .filter({ has: page.getByRole('rowheader', { name: maybeFixedName(account) }) })
     .getByRole('textbox');
 
 export type Amounts = Readonly<Record<string, string>>;

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { bottom, type Box, boxOf } from './accounts';
+import { escaped } from './entries';
 
 export type ReportRow = readonly [label: string, amount: string];
 
@@ -12,10 +13,12 @@ export const atZero = (names: readonly string[]): ReportRow[] => names.map((name
 
 export const zeroRows = (first: string, names: readonly string[]): ReportRow[] => atZero([first, ...names]);
 
+export const maybeFixedName = (name: string): RegExp => new RegExp(`^${escaped(name)}(\\s*Fixed)?$`);
+
 export const reportRow = (table: Locator, label: string | RegExp): Locator =>
   table.getByRole('row').filter({ has: table.page().getByRole('rowheader', { name: label, exact: true }) });
 
-export const amountCell = (table: Locator, label: string | RegExp): Locator =>
+export const amountCell = (table: Locator, label: string): Locator =>
   reportRow(table, label).getByRole('cell').first();
 
 export const accountLink = (page: Page, table: string, name: string): Locator =>

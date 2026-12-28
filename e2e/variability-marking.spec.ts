@@ -14,6 +14,7 @@ import {
   nameField,
   openAdd,
   openEdit,
+  openEditIn,
   openSettings,
   pressSave,
   row,
@@ -28,6 +29,8 @@ import {
   keepEditingButton,
   NEW_ACCOUNT_MESSAGE,
 } from './dialog';
+import { openHelpTip } from './help-tip';
+import { chooseLanguageAtSettings } from './language';
 import { signIn } from './session';
 import { addFixed, anyFixedCheckbox, expectIcon, fixedCheckbox, fixedMark, type MarkedType } from './variability';
 
@@ -76,13 +79,36 @@ test('explains in a Help tip beside the checkbox when to choose fixed and that p
     const checkbox = await boxOf(fixedCheckbox(dialog, type), 'the checkbox');
     const button = await boxOf(tip, 'the Help tip');
     expect(Math.abs(button.y + button.height / 2 - (checkbox.y + checkbox.height / 2))).toBeLessThanOrEqual(6);
-    await tip.click();
-    await expect(dialog.getByText(/month to month/i)).toBeVisible();
+    await openHelpTip(tip, 'month to month');
     await expect(dialog.getByText(/past/i)).toBeVisible();
     await tip.click();
     await close(dialog);
   }
 });
+
+for (const [language, about, script] of [
+  ['ko', /\uC124\uBA85$/, /[\uAC00-\uD7A3]/],
+  ['ja', /\u306B\u3064\u3044\u3066$/, /[\u3041-\u30FF\u4E00-\u9FFF]/],
+] as const) {
+  test(`explains the checkbox in a Help tip worded in ${language}`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    await chooseLanguageAtSettings(page, language);
+
+    for (const [type, name] of MARKED) {
+      const dialog = await openEditIn(page, language, type, name, 'account');
+      await expect(fixedCheckbox(dialog, type, language)).toBeVisible();
+      const tip = dialog.getByRole('button', { name: about });
+      await tip.click();
+      await expect(tip).toHaveAttribute('aria-expanded', 'true');
+      const explanation = dialog.getByRole('status').filter({ hasText: script });
+      await expect(explanation.getByText(script)).toBeVisible();
+      await expect(explanation).not.toContainText(/month|past/i);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    }
+  });
+}
 
 test('offers no such checkbox for an asset, liability or equity Account or for an Account group', async ({ page }) => {
   test.slow();
@@ -144,7 +170,7 @@ test('keeps the checkbox as it was while Add another adds a run of fixed Account
   for (const name of ['Rent', 'Insurance']) {
     await nameField(dialog).fill(name);
     await pressSave(dialog);
-    await expect(dialog.getByRole('status')).toHaveText(`${name} was added.`);
+    await expect(dialog.getByRole('status').filter({ hasText: /was added\.$/ })).toHaveText(`${name} was added.`);
     await expect(nameField(dialog)).toHaveValue('');
     await expect(fixedCheckbox(dialog, 'Expenses')).toBeChecked();
   }

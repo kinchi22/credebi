@@ -38,7 +38,7 @@ const addAnother = (dialog: Locator): Locator =>
 const saveButton = (dialog: Locator): Locator =>
   dialog.getByRole('button', { name: 'Save', exact: true });
 
-const confirmation = (dialog: Locator): Locator => dialog.getByRole('status');
+const confirmation = (dialog: Locator): Locator => dialog.getByRole('status').filter({ hasText: /was added\.$/ });
 
 const added = (name: string): string => `${name} was added.`;
 

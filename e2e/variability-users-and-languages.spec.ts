@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { accountType, addAccount, BOOKS_OPEN, openAdd, openEditIn, row, showSettings } from './accounts';
-import { budgetPath, IN_JUNE, JUNE, main, openPlan } from './budget';
+import { budgetPath, IN_JUNE, JUNE, main, openPlan, planAddress } from './budget';
 import { closeDialog } from './dialog';
 import { added, memoOf, postEntries } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import { chooseLanguageAtSettings } from './language';
 import { INCOME_STATEMENT_PATH, rangePath } from './routes';
-import { accountIdsByName, idNamed, withSession } from './seeding';
+import { accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
 import { signIn } from './session';
 import { LONG_ACCOUNT_NAME } from './shares';
 import { expectNoSidewaysScroll, PHONE } from './viewport';
@@ -37,6 +37,7 @@ for (const language of ['ko', 'ja'] as const) {
   test(`names the rows, the checkbox and the icon's text in ${language}`, async ({ page }) => {
     test.slow();
     await signInWithEntries(page);
+    const plan = await planAddress(page, JUNE);
     await chooseLanguageAtSettings(page, language);
     const rowNamed = (name: string | RegExp) =>
       main(page).getByRole('rowheader', typeof name === 'string' ? { name, exact: true } : { name });
@@ -50,6 +51,14 @@ for (const language of ['ko', 'ja'] as const) {
       }
       await expect(rowNamed(fixedName('Rent', language))).toBeVisible();
     }
+
+    await page.goto(plan);
+    for (const type of ['Expenses', 'Revenue'] as const) {
+      for (const name of PART_NAMES[language][type]) {
+        await expect(rowNamed(name)).toBeVisible();
+      }
+    }
+    await expect(rowNamed(fixedName('Rent', language))).toBeVisible();
 
     await page.goto('/settings');
     const listed = row(accountType(page, 'Expenses', language), 'Rent', language);
@@ -112,21 +121,14 @@ test("shows no User another's marks, and lets none change them", async ({ page, 
   await addAccount(other, 'Expenses', { name: 'Rent', activeFrom: BOOKS_OPEN });
   await postEntries(other, [spent(IN_JUNE, memoOf('Theirs'), '300', added('Rent'))]);
 
-  const refused = await withSession(other, async (api) => {
-    const response = await api.post('/api/trpc/accounts.edit', {
-      data: {
-        id: rent,
-        name: 'Rent',
-        description: '',
-        groupId: null,
-        activeFrom: BOOKS_OPEN,
-        activeUntil: null,
-        fixed: false,
-      },
-    });
-    return !response.ok();
+  const edit = { id: rent, name: 'Rent', description: '', groupId: null, activeFrom: BOOKS_OPEN, activeUntil: null };
+  await withSession(page, (api) => callProcedure(api, 'accounts.edit', { ...edit, fixed: true }));
+
+  const status = await withSession(other, async (api) => {
+    const response = await api.post('/api/trpc/accounts.edit', { data: { ...edit, fixed: false } });
+    return response.status();
   });
-  expect(refused, "another User's Account is not edited").toBe(true);
+  expect(status, "another User's Account is not found").toBe(404);
 
   await other.goto(STATEMENT);
   await expectParts(statementTable(other, 'Expenses'), 'Expenses', ['0', '0.0%'], ['300', '100.0%']);

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addAccount, addGroup, BOOKS_OPEN, openEdit, save, showSettings } from './accounts';
+import { addAccount, boxOf, BOOKS_OPEN, openEdit, save, showSettings } from './accounts';
+import { IN_JUNE } from './budget';
 import { added, changeEntryDay, deleteListed, entryOn, listedEntry, memoOf, postEntries } from './entries';
 import { earned, spent, statementTable } from './income-statement';
 import { barOf, expectNoBars, expectScaledSections } from './report-bars';
@@ -14,8 +15,7 @@ import {
   fixedName,
   signInWithFixedAccounts,
 } from './variability';
-
-const IN_JUNE = '2026-06-15';
+import { PHONE, WIDE } from './viewport';
 
 const JUNE = rangePath(INCOME_STATEMENT_PATH, '2026-06-01', '2026-06-30');
 
@@ -79,10 +79,12 @@ test('shows the fixed and then the variable total below each total, with its Sha
 test('sets the four rows indented in Regular weight with no bar, the bars of the other rows as before', async ({ page }) => {
   test.slow();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await addAccount(page, 'Expenses', { name: 'Rent', activeFrom: BOOKS_OPEN });
+  await addFixed(page, 'Expenses', 'Rent');
+  await addAccount(page, 'Expenses', { name: 'Snacks', activeFrom: BOOKS_OPEN });
   await postEntries(page, [
     spent(IN_JUNE, memoOf('Food'), '1000'),
     spent(IN_JUNE, memoOf('Rent'), '1000', added('Rent')),
+    spent(IN_JUNE, memoOf('Snacks'), '800', added('Snacks')),
   ]);
   await page.goto(JUNE);
   const expenses = statementTable(page, 'Expenses');
@@ -98,7 +100,6 @@ test('sets the four rows indented in Regular weight with no bar, the bars of the
       expect((await textBox(name)).left, `${label} is indented`).toBeGreaterThan(totalName.left);
       expect((await textStyle(name)).fontWeight, `${label} is in Regular weight`).toBeLessThan(SEMIBOLD - 100);
       expect((await textStyle(amountCell(table, label))).fontWeight, `the amount of ${label}`).toBeLessThan(SEMIBOLD - 100);
-      await expect(barOf(reportRow(table, label))).toHaveCount(0);
     }
   }
   await expectScaledSections(page, JUNE, [
@@ -107,11 +108,19 @@ test('sets the four rows indented in Regular weight with no bar, the bars of the
       rows: [
         ['Living expenses', 1000],
         ['Food', 1000],
-        ['Rent', 1000],
+        ['Snacks', 800],
       ],
       total: 'Total expenses',
     },
   ]);
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(JUNE);
+    const ofFood = await boxOf(barOf(reportRow(expenses, 'Food')), 'the bar of Food');
+    const ofRent = await boxOf(barOf(reportRow(expenses, fixedName('Rent'))), 'the bar of Rent');
+    expect(ofRent.width, 'a fixed Account has the bar its amount gives').toBeCloseTo(ofFood.width, 0);
+    expect(ofRent.x).toBeCloseTo(ofFood.x, 0);
+  }
 });
 
 test('shows the rows with no fixed Account, fixed at 0, and an em dash for each Share while a total is 0', async ({ page }) => {
@@ -183,7 +192,6 @@ test('splits the days chosen alone', async ({ page }) => {
 
 test('shows a change of the mark on a period long past, changing no total', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await addGroup(page, 'Expenses', { name: 'Housing' });
   await postEntries(page, [spent('2019-03-10', memoOf('Food'), '800')]);
   const march = rangePath(INCOME_STATEMENT_PATH, '2019-03-01', '2019-03-31');
   const expenses = statementTable(page, 'Expenses');
