@@ -318,6 +318,36 @@ for (const screen of [INCOME_STATEMENT_SCREEN, TREND_SCREEN]) {
         await expect(trigger(page)).toHaveAccessibleName(name);
       }
     });
+
+    test('ignores a malformed or mismatched preset in the URL, and drops a chosen one on a later day without moving the bookmarked days', async ({ page }) => {
+      await page.setViewportSize(WIDE);
+      await startAt(page, screen, LATE_IN_THE_YEAR);
+      await choosePreset(page, 'Relative', relativeName('Last', 12));
+      const preset = queryOf(page).get('preset');
+      expect(preset, 'a chosen preset is carried in the URL').not.toBeNull();
+      const year = inUnit(screen, '2026-01-01', '2026-12-31');
+
+      await page.goto(`${screen.rangePath(...year)}&preset=not-a-preset`);
+      await expect(trigger(page)).toHaveAccessibleName('2026');
+
+      const february = inUnit(screen, '2026-02-01', '2026-02-28');
+      await page.goto(`${screen.rangePath(...february)}&preset=${encodeURIComponent(preset ?? '')}`);
+      await expect(trigger(page)).toHaveAccessibleName('Feb 2026');
+
+      await page.goto(`${screen.rangePath(...screen.custom)}&preset=${encodeURIComponent(preset ?? '')}`);
+      await expect(trigger(page)).toHaveAccessibleName(NO_PRESET);
+
+      await startAt(page, screen, TODAY);
+      await choosePreset(page, 'Relative', relativeName('Last', 6));
+      const bookmark = page.url();
+      const chosen = relativeRange(screen, TODAY, 'Last', 6);
+      await expectRange(page, screen, ...chosen);
+
+      await fixToday(page, screen.unit === 'month' ? '2026-10-01' : '2026-09-16');
+      await page.goto(bookmark);
+      await expectRange(page, screen, ...chosen);
+      await expect(trigger(page)).toHaveAccessibleName(NO_PRESET);
+    });
   });
 }
 
@@ -538,36 +568,6 @@ test.describe(INCOME_STATEMENT_SCREEN.name, () => {
       await expect(presetChoice(dialog, name)).toHaveAccessibleName(current);
       await page.keyboard.press('Escape');
     }
-  });
-
-  test('ignores a malformed or mismatched preset in the URL, and drops a chosen one on a later day without moving the bookmarked days', async ({ page }) => {
-    await page.setViewportSize(WIDE);
-    await startAt(page, screen, LATE_IN_THE_YEAR);
-    await choosePreset(page, 'Relative', relativeName('Last', 12));
-    const preset = queryOf(page).get('preset');
-    expect(preset, 'a chosen preset is carried in the URL').not.toBeNull();
-    const year = inUnit(screen, '2026-01-01', '2026-12-31');
-
-    await page.goto(`${screen.rangePath(...year)}&preset=not-a-preset`);
-    await expect(trigger(page)).toHaveAccessibleName('2026');
-
-    const february = inUnit(screen, '2026-02-01', '2026-02-28');
-    await page.goto(`${screen.rangePath(...february)}&preset=${encodeURIComponent(preset ?? '')}`);
-    await expect(trigger(page)).toHaveAccessibleName('Feb 2026');
-
-    await page.goto(`${screen.rangePath(...screen.custom)}&preset=${encodeURIComponent(preset ?? '')}`);
-    await expect(trigger(page)).toHaveAccessibleName(NO_PRESET);
-
-    await startAt(page, screen, TODAY);
-    await choosePreset(page, 'Relative', relativeName('Last', 6));
-    const bookmark = page.url();
-    const chosen = relativeRange(screen, TODAY, 'Last', 6);
-    await expectRange(page, screen, ...chosen);
-
-    await fixToday(page, screen.unit === 'month' ? '2026-10-01' : '2026-09-16');
-    await page.goto(bookmark);
-    await expectRange(page, screen, ...chosen);
-    await expect(trigger(page)).toHaveAccessibleName(NO_PRESET);
   });
 
   test('opens on the Applied preset tab and its year page, and on the last tab chosen from, else Month', async ({ page }) => {

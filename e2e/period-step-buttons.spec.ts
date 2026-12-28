@@ -171,6 +171,7 @@ for (const screen of STEP_SCREENS) {
         await expectAfterTitle(page);
       }
 
+      await page.setViewportSize(PHONE);
       await page.goto(ASSETS_AND_LIABILITIES_PATH);
       await expect(reportDate(page)).toBeVisible();
       await expect(reportDate(page)).not.toHaveValue('');
@@ -203,13 +204,15 @@ for (const screen of STEP_SCREENS) {
       await expect(previousPeriod(page)).toBeFocused();
 
       for (const { direction, before, limit } of yearLimits(screen)) {
-        await openRange(page, screen, before);
-        const button = direction === 'previous' ? previousPeriod(page) : nextPeriod(page);
+        await test.step(`on the ${direction} button when the step to ${limit.join(' to ')} disables it`, async () => {
+          await openRange(page, screen, before);
+          const button = direction === 'previous' ? previousPeriod(page) : nextPeriod(page);
 
-        await step(page, button, screen, limit);
-        await expect(button).toBeDisabled();
-        await waitFrames(page, LATE_FRAMES);
-        await expect(button).toBeFocused();
+          await step(page, button, screen, limit);
+          await expect(button).toBeDisabled();
+          await waitFrames(page, LATE_FRAMES);
+          await expect(button).toBeFocused();
+        });
       }
     });
 
