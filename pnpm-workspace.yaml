@@ -64,3 +64,10 @@ overrides:
   'drizzle-kit>esbuild': 0.28.2
   'typed-rest-client>qs': ^6.16.1
   '@stryker-mutator/core>minimatch': ^11.0.8
+
+# Advisories accepted rather than fixed, by GHSA id. `pnpm audit` leaves them
+# out, and so does the weekly audit (docs/DEPLOYMENT.md, "Dependency audit").
+# Keep it EMPTY by default: each entry states beside it why the advisory is
+# accepted and when to remove it.
+auditConfig:
+  ignoreGhsas: []
