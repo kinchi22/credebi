@@ -161,6 +161,7 @@ export function buildTypicalChart(
           placement.until === undefined
             ? null
             : monthDay(startsOn, placement.until.month, placement.until.day),
+        fixed: false,
       },
       ids.newAccountId(),
     );

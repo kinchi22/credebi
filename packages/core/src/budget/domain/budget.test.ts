@@ -42,6 +42,7 @@ const account = (
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
   ...more,
 });
 
@@ -49,7 +50,7 @@ const CASH = account(1, 'asset', 'Cash');
 const SALARY = account(2, 'revenue', 'Salary');
 const FOOD = account(3, 'expense', 'Food', { groupId: LIVING, position: 0 });
 const BUS = account(4, 'expense', 'Bus', { groupId: LIVING, position: 1 });
-const ENDED = account(5, 'expense', 'Ended', { activeUntil: '2026-05-31' });
+const ENDED = account(5, 'expense', 'Ended', { activeUntil: '2026-05-31', fixed: false });
 const LATER = account(6, 'expense', 'Later', { activeFrom: '2026-07-01' });
 const GROUP: AccountGroup = {
   id: LIVING,
@@ -151,8 +152,8 @@ describe('compareBudgets', () => {
 
 describe('compareBudgets over several months', () => {
   const OCTOBER_TO_DECEMBER = { from: '2025-10-01', to: '2025-12-31' };
-  const singleDay = { ...account(1, 'expense', 'Food'), activeFrom: '2025-11-30', activeUntil: '2025-11-30' };
-  const ended = { ...singleDay, activeFrom: '2025-01-01', activeUntil: '2025-11-15' };
+  const singleDay = { ...account(1, 'expense', 'Food'), activeFrom: '2025-11-30', activeUntil: '2025-11-30', fixed: false };
+  const ended = { ...singleDay, activeFrom: '2025-01-01', activeUntil: '2025-11-15', fixed: false };
 
   const comparedFor = (held: Account) => {
     const chart = { accounts: [held], groups: [] };
@@ -236,7 +237,7 @@ describe('budgetPlan', () => {
   });
 
   it('leaves out a group none of whose Accounts is active in the month', () => {
-    const chart = { accounts: [{ ...FOOD, activeUntil: '2026-05-31' }], groups: [GROUP] };
+    const chart = { accounts: [{ ...FOOD, activeUntil: '2026-05-31', fixed: false }], groups: [GROUP] };
 
     expect(budgetPlan(chart, JUNE, [], null)).toEqual({ revenue: [], expense: [], hasLastMonth: false });
   });

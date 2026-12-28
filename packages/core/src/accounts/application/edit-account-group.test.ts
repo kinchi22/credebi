@@ -42,6 +42,7 @@ const ABC_BANK: Account = {
   position: 0,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 };
 
 const renamed = (fields: Partial<EditAccountGroupInput> = {}): EditAccountGroupInput => ({

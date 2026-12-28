@@ -52,7 +52,7 @@ const CONNECTION_ID = '01920000-0000-7000-8000-0000000000e1' as ConnectionId;
 
 const UNAVAILABLE = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
 
-const CASH: ChartNode = {
+const CASH: Extract<ChartNode, { kind: 'account' }> = {
   kind: 'account',
   account: {
     id: '01920000-0000-7000-8000-0000000000a1' as AccountId,
@@ -63,10 +63,11 @@ const CASH: ChartNode = {
     position: 0,
     activeFrom: '2026-01-01',
     activeUntil: null,
+    fixed: false,
   },
 };
 
-const CARDS: ChartNode = {
+const CARDS: Extract<ChartNode, { kind: 'group' }> = {
   kind: 'group',
   group: {
     id: '01920000-0000-7000-8000-0000000000b1' as AccountGroupId,
@@ -86,6 +87,7 @@ const CARDS: ChartNode = {
       position: 0,
       activeFrom: '2026-01-01',
       activeUntil: '2026-12-31',
+      fixed: false,
     },
   ],
 };
@@ -678,6 +680,32 @@ describe('serveMcp', () => {
     expect(result['isError']).toBeUndefined();
     expect(result['content']).toEqual([{ type: 'text', text: JSON.stringify({ chart }) }]);
     expect(dependencies.charted).toEqual([{ userId: USER_ID, scopes: ['read'] }]);
+  });
+
+  it.each([
+    ['revenue', true],
+    ['revenue', false],
+    ['expense', true],
+    ['expense', false],
+  ] as const)('says of a listed %s Account that its fixed mark is %s, alone or in an Account group', async (accountType, fixed) => {
+    const marked = { ...CASH.account, accountType, fixed };
+    const inGroup = { ...CARDS, accounts: [{ ...marked, groupId: CARDS.group.id }] };
+    const dependencies = fakes({ chart: ok([{ kind: 'account', account: marked }, inGroup]) });
+
+    const result = await resultOf(await callTool('reader', 'list_accounts', dependencies));
+
+    expect(result['structuredContent']).toMatchObject({
+      chart: [{ account: { fixed } }, { accounts: [{ fixed }] }],
+    });
+  });
+
+  it('says in the description of list_accounts that a revenue or expense Account says whether it is fixed', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string; description: string }[]).find(
+      (tool) => tool.name === 'list_accounts',
+    );
+    expect(listed?.description).toMatch(/revenue or expense Account.*fixed/);
   });
 
   it('searches the Access token\'s User\'s Entries by the Search criteria it was given', async () => {

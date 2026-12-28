@@ -33,6 +33,7 @@ const account = (
   position: n,
   activeFrom: '2001-01-01',
   activeUntil: null,
+  fixed: false,
   ...overrides,
 });
 
@@ -40,7 +41,7 @@ const CASH = account(1, 'asset', 'Cash');
 const PAYABLE = account(2, 'liability', 'Accounts payable');
 const CAPITAL = account(3, 'equity', 'Capital');
 const EXPENSES = account(5, 'expense', 'Expenses');
-const OLD_LOAN = account(6, 'liability', 'Old loan', { activeUntil: '2026-06-15' });
+const OLD_LOAN = account(6, 'liability', 'Old loan', { activeUntil: '2026-06-15', fixed: false });
 const CHART = [CASH, PAYABLE, CAPITAL, EXPENSES, OLD_LOAN];
 
 const JUNE_TO_AUGUST = { from: '2026-06', to: '2026-08' };

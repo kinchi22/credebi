@@ -259,7 +259,7 @@ describe('runSeed of the Typical Scenario', () => {
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-typical-en',
       outcome: 'created',
-      parameters: { scenario: 'typical', version: 6, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'typical', version: 7, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(books.entries.length).toBeGreaterThan(ENTRIES_PER_CHUNK * 5);
     expect(await countsOf()).toEqual({
@@ -461,7 +461,7 @@ describe('runSeed of the Typical Scenario', () => {
     );
 
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('Scenario: typical (version 6)');
+    expect(out.join('\n')).toContain('Scenario: typical (version 7)');
     expect(out.join('\n')).toContain('Created Seed User seed-typical-ko.');
     expect((await countsOf()).entries).toBe(booksFor({ seed: 3, language: 'ko' }).entries.length);
   });

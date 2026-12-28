@@ -58,6 +58,7 @@ const account = (
   position,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const chartOf = (...accounts: Account[]): Chart => ({ accounts, groups: [] });
@@ -166,7 +167,7 @@ beforeEach(async () => {
 
 describe('createPostgresAccountRepository', () => {
   it("reads a User's Accounts with their Active periods, by position within the list", async () => {
-    const rent = { ...account(1, 'expense', 1, 'Rent'), description: 'Flat', activeUntil: '2026-12-31' };
+    const rent = { ...account(1, 'expense', 1, 'Rent'), description: 'Flat', activeUntil: '2026-12-31', fixed: false };
     const expenses = account(2, 'expense', 0, 'Expenses');
     const cash = account(3, 'asset', 0, 'Cash');
     for (const stored of [rent, expenses, cash]) {
@@ -175,6 +176,30 @@ describe('createPostgresAccountRepository', () => {
 
     expect(await repository.readChart(ADA)).toEqual(ok(chartOf(expenses, cash, rent)));
     expect(logged).toEqual([]);
+  });
+
+  it('keeps the fixed mark an Account is added with, and each one an update states', async () => {
+    const rent = { ...account(1, 'expense', 0, 'Rent'), fixed: true };
+    await repository.addAccount(ADA, rent);
+
+    expect(await repository.readChart(ADA)).toEqual(ok(chartOf(rent)));
+    for (const fixed of [false, true]) {
+      await repository.updateAccount(ADA, { ...rent, fixed });
+
+      expect(await repository.readChart(ADA)).toEqual(ok(chartOf({ ...rent, fixed })));
+    }
+  });
+
+  it("leaves another User's fixed mark as it is", async () => {
+    const rent = { ...account(1, 'expense', 0, 'Rent'), fixed: true };
+    await store(ADA, rent);
+    await database.execute(sql`update accounts set fixed = true`);
+
+    const refused = await repository.updateAccount(GRACE, { ...rent, fixed: false });
+
+    expect(isErr(refused) && refused.error.code).toBe('NOT_FOUND');
+    expect(await repository.readChart(ADA)).toEqual(ok(chartOf(rent)));
+    expect(await repository.readChart(GRACE)).toEqual(ok(chartOf()));
   });
 
   it("never reads another User's Accounts", async () => {
@@ -251,7 +276,7 @@ describe('createPostgresAccountRepository', () => {
 
   it('adds an Account that is read back with the chart, and only with its own User\'s', async () => {
     const cash = account(1, 'asset', 0, 'Cash');
-    const wallet = { ...account(2, 'asset', 1, 'Wallet'), description: 'Cash I carry', activeUntil: '2026-12-31' };
+    const wallet = { ...account(2, 'asset', 1, 'Wallet'), description: 'Cash I carry', activeUntil: '2026-12-31', fixed: false };
     await store(ADA, cash);
 
     expect(await repository.addAccount(ADA, wallet)).toEqual(ok(undefined));
@@ -270,6 +295,7 @@ describe('createPostgresAccountRepository', () => {
       description: 'Cash I carry',
       activeFrom: '2026-08-01',
       activeUntil: '2026-12-31',
+      fixed: false,
     };
 
     expect(await repository.updateAccount(ADA, wallet)).toEqual(ok(undefined));

@@ -25,11 +25,12 @@ const account = (
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
   ...overrides,
 });
 
 const CASH = account(1, 'asset', 'Cash');
-const LOAN = account(2, 'liability', 'Loan', { activeUntil: '2026-03-31' });
+const LOAN = account(2, 'liability', 'Loan', { activeUntil: '2026-03-31', fixed: false });
 const CAPITAL = account(3, 'equity', 'Capital');
 const SALARY = account(4, 'revenue', 'Salary');
 const FOOD = account(5, 'expense', 'Food');

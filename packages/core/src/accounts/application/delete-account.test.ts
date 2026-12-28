@@ -34,6 +34,7 @@ const account = (n: number, name: string, position: number): Account => ({
   position,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const BANK: AccountGroup = {
@@ -163,6 +164,7 @@ describe('createDeleteAccount', () => {
       groupId: null,
       activeFrom: '2026-10-14',
       activeUntil: null,
+      fixed: false,
     });
 
     expect(added.ok && added.value.id).toBe(NEW_FLOAT_ID);

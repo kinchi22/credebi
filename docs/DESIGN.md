@@ -944,6 +944,11 @@ accessible name is `Ended, <Account>` in the Language shown, it is disabled
 while a move saves, and only the name changes colour, with no strikethrough
 and no reduced opacity. The copy that follows the pointer in a drag has no
 icon. An Account group is never marked.
+A fixed Account has, right after its name and before the archive-box button of
+an ended one, the anchor icon, 14px in `text-muted`, 4px after the name and
+outside any link. It is not a control and has no tooltip, and visually hidden
+text after it says `Fixed` in the Language shown. A variable Account has
+neither.
 
 ### Accounts section drag
 
@@ -2226,7 +2231,12 @@ beside them; the form follows, then the status line, then the last row:
 has no `Cancel`. Focus starts on Name. Opened from an Account group's row, `Add account`
 has that group chosen in Group; the group is part of what the form opened
 with, so it is no change, and it can be changed or set to `No group`. The
-Band's `+ Account` opens it with `No group`. Description is a one-line field drawn
+Band's `+ Account` opens it with `No group`. For a revenue or expense Account,
+and no other Account or any group, a checkbox in `body-sm` stands below Group,
+named `Fixed revenue` or `Fixed expense`, followed by the anchor icon and a
+Help tip that says when to choose it and that reports of past periods change
+too. It opens as the Account is, unchecked in `Add account`, and changing it
+alone is a change. Description is a one-line field drawn
 as Name is, the same height, frame, padding and text position, and Enter in
 it saves the form as Enter in Name does. The status line is one `status` region
 in `text-muted` holding one message at a time: the refusal in `danger`, or
@@ -2234,8 +2244,8 @@ the confirmation `<name> was added.`. In `Add account` and `Add group` the
 last row starts with an `Add another` checkbox in `body-sm`. It is unchecked
 whenever the dialog opens. It is not part of the form, so toggling it alone
 is no change. `Save` with it checked keeps the dialog open on the same Account
-type: Name and Description clear, an Account keeps the Group, Active from and
-Active until it was saved with, focus returns to Name, and the confirmation
+type: Name and Description clear, an Account keeps the Group, Active from,
+Active until and the fixed checkbox it was saved with, focus returns to Name, and the confirmation
 replaces any refusal. `Edit account` and `Edit group` have no checkbox.
 `Close`, Escape or a click on the scrim closes it at once when the form holds
 what it opened with, and focus returns to the button that opened it; when
@@ -2400,7 +2410,9 @@ technology, so a control holding one is named by its text or its accessible
 name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
-decoration, and the group keeps its name alone. The plus icon, a 16px cross, is
+decoration, and the group keeps its name alone. The anchor, 14px, marks a
+fixed Account after its name in the Accounts section and stands beside the
+fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a

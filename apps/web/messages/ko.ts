@@ -389,6 +389,9 @@ export const ko = {
       putBack: '{name}을(를) 원래 자리로 되돌렸습니다',
     },
   },
+  fixedMark: {
+    said: '고정',
+  },
   accountDialog: {
     addTitle: '계정 추가',
     editTitle: '계정 수정',
@@ -396,6 +399,11 @@ export const ko = {
     editGroupTitle: '그룹 수정',
     name: '이름',
     description: '설명',
+    fixed: {
+      expense: '고정비',
+      revenue: '고정 수익',
+    },
+    fixedHelp: '달마다 금액이 거의 정해져 있으면 선택하세요. 지난 기간의 보고서에도 적용됩니다.',
     group: '그룹',
     noGroup: '그룹 없음',
     activeFrom: '사용 시작일',

@@ -106,7 +106,7 @@ describe('runSeed of the Empty Scenario', () => {
       ids: [...accountRows, ...groupRows].map(({ id }) => id).toSorted(),
       parameters: {
         scenario: 'empty',
-        version: 1,
+        version: 2,
         seed: 7,
         referenceDate: '2026-02-28',
         language: 'en',
@@ -118,7 +118,7 @@ describe('runSeed of the Empty Scenario', () => {
     expect(user?.email).toBe('seed-empty-en@test.invalid');
     expect(JSON.parse(user?.name ?? 'null')).toEqual({
       scenario: 'empty',
-      version: 1,
+      version: 2,
       seed: 7,
       referenceDate: '2026-02-28',
       language: 'en',
@@ -573,7 +573,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     const text = out.join('\n');
-    expect(text).toContain('Scenario: empty (version 1)');
+    expect(text).toContain('Scenario: empty (version 2)');
     expect(text).toContain('Seed: 9');
     expect(text).toContain('Reference date: 2026-03-01');
     expect(text).toContain('Language: ja');

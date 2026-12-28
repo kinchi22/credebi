@@ -35,6 +35,7 @@ const CASH: Account = {
   position: 0,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 };
 
 const ABC_BANK: Account = {

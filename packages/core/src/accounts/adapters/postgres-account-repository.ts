@@ -27,7 +27,7 @@ export type PostgresAccountRepository = AccountRepository & {
   readonly close: () => Promise<void>;
 };
 
-type AccountRow = Omit<typeof schema.accounts.$inferSelect, 'userId' | 'removedAt' | 'fixed'>;
+type AccountRow = Omit<typeof schema.accounts.$inferSelect, 'userId' | 'removedAt'>;
 
 type GroupRow = Omit<typeof schema.accountGroups.$inferSelect, 'userId'>;
 
@@ -62,6 +62,7 @@ export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): 
               position: schema.accounts.position,
               activeFrom: schema.accounts.activeFrom,
               activeUntil: schema.accounts.activeUntil,
+              fixed: schema.accounts.fixed,
             })
             .from(schema.accounts)
             .where(and(eq(schema.accounts.userId, userId), isNull(schema.accounts.removedAt)))
@@ -151,6 +152,7 @@ export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): 
             position: account.position,
             activeFrom: account.activeFrom,
             activeUntil: account.activeUntil,
+            fixed: account.fixed,
           })
           .where(heldAccount(userId, account.id))
           .returning({ id: schema.accounts.id });

@@ -4,6 +4,7 @@ import {
   accountIdSchema,
   accountSchema,
   accountsIn,
+  canBeFixed,
   accountTypeSchema,
   addAccountGroupInputSchema,
   addAccountInputSchema,
@@ -38,6 +39,7 @@ const CASH_ACCOUNT = {
   description: null,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 } as const;
 
 describe('accountIdSchema', () => {
@@ -421,6 +423,7 @@ describe('parseAccountForm', () => {
         groupId: BANK,
         activeFrom: '2026-10-09',
         activeUntil: '2026-12-31',
+        fixed: false,
       },
     });
   });
@@ -430,11 +433,11 @@ describe('parseAccountForm', () => {
 
     expect(parseAccountForm(form({ ...open, activeUntil: '' }))).toEqual({
       ok: true,
-      value: { ...open, groupId: null, activeUntil: null },
+      value: { ...open, groupId: null, activeUntil: null, fixed: false },
     });
     expect(parseAccountForm(form(open))).toEqual({
       ok: true,
-      value: { ...open, groupId: null, activeUntil: null },
+      value: { ...open, groupId: null, activeUntil: null, fixed: false },
     });
   });
 
@@ -529,6 +532,7 @@ describe('addAccountInputSchema and editAccountInputSchema', () => {
     groupId: BANK,
     activeFrom: '2026-10-09',
     activeUntil: null,
+    fixed: false,
   };
 
   it('takes an Account type to add an Account under, and an Account id to edit one', () => {
@@ -596,6 +600,7 @@ describe('an Account whose Active period has a day in the year 0000', () => {
     groupId: null,
     activeFrom: '2026-09-01',
     activeUntil: null,
+    fixed: false,
   } as const;
 
   it('is refused when it starts in the year 0000', () => {
@@ -610,5 +615,23 @@ describe('an Account whose Active period has a day in the year 0000', () => {
     expect(
       addAccountInputSchema.safeParse({ ...NEW_ACCOUNT, activeFrom: '0001-01-01', activeUntil: '9999-12-31' }).success,
     ).toBe(true);
+  });
+});
+
+describe('canBeFixed', () => {
+  it('holds for revenue and expense Accounts alone', () => {
+    expect(accountTypeSchema.options.filter(canBeFixed)).toEqual(['revenue', 'expense']);
+  });
+});
+
+describe('the fixed checkbox of an Account form', () => {
+  const open = { name: 'Rent', description: '', activeFrom: '2026-10-09' };
+
+  it('reads a checked checkbox as fixed and an absent one as variable', () => {
+    const checked = parseAccountForm(form({ ...open, fixed: 'on' }));
+    const unchecked = parseAccountForm(form(open));
+
+    expect(checked.ok && checked.value.fixed).toBe(true);
+    expect(unchecked.ok && unchecked.value.fixed).toBe(false);
   });
 });

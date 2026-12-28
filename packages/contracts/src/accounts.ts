@@ -11,6 +11,9 @@ export const accountIdSchema = uuidV7Schema.transform((id): AccountId => id as A
 export const accountTypeSchema = z.enum(['asset', 'liability', 'equity', 'revenue', 'expense']);
 export type AccountType = z.infer<typeof accountTypeSchema>;
 
+export const canBeFixed = (accountType: AccountType): boolean =>
+  accountType === 'revenue' || accountType === 'expense';
+
 export type AccountGroupId = Brand<string, 'AccountGroupId'>;
 export const accountGroupIdSchema = uuidV7Schema.transform(
   (id): AccountGroupId => id as AccountGroupId,
@@ -24,6 +27,7 @@ export const accountSchema = z.object({
   description: z.string().nullable(),
   activeFrom: calendarDaySchema,
   activeUntil: calendarDaySchema.nullable(),
+  fixed: z.boolean(),
 });
 
 export type AccountOutput = z.infer<typeof accountSchema>;
@@ -75,6 +79,7 @@ type StoredAccount = {
   readonly description: string | null;
   readonly activeFrom: string;
   readonly activeUntil: string | null;
+  readonly fixed: boolean;
 };
 
 type StoredGroup = {
@@ -100,6 +105,7 @@ const toAccount = (account: StoredAccount): AccountOutput => ({
   description: account.description,
   activeFrom: account.activeFrom,
   activeUntil: account.activeUntil,
+  fixed: account.fixed,
 });
 
 export function toChart(outline: readonly StoredNode[]): ChartOutput {
@@ -169,6 +175,7 @@ const accountDetailsSchema = z.object({
   groupId: accountGroupIdSchema.nullable(),
   activeFrom: calendarDaySchema,
   activeUntil: calendarDaySchema.nullable(),
+  fixed: z.boolean(),
 });
 
 export type AccountDetailsInput = z.infer<typeof accountDetailsSchema>;
@@ -351,6 +358,7 @@ export const ACCOUNT_FORM_FIELDS = {
   group: 'group',
   activeFrom: 'activeFrom',
   activeUntil: 'activeUntil',
+  fixed: 'fixed',
 } as const;
 
 type SubmittedForm = {
@@ -366,6 +374,7 @@ export function parseAccountForm(form: SubmittedForm): Result<AccountDetailsInpu
     groupId: noneIfEmpty(form.get(ACCOUNT_FORM_FIELDS.group)),
     activeFrom: form.get(ACCOUNT_FORM_FIELDS.activeFrom),
     activeUntil: noneIfEmpty(form.get(ACCOUNT_FORM_FIELDS.activeUntil)),
+    fixed: form.get(ACCOUNT_FORM_FIELDS.fixed) !== null,
   });
   return parsed.success
     ? ok(parsed.data)

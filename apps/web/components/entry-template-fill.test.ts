@@ -13,6 +13,7 @@ const account = (tail: string, name: string) => ({
   description: null,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account('c001', 'Cash');
@@ -149,7 +150,7 @@ describe('fillFromTemplate in Multi-line mode', () => {
 
 describe('the Accounts an edited template keeps', () => {
   it('are offered on today although one of them is not active today', () => {
-    const wallet = { ...account('c004', 'Old wallet'), activeUntil: '2026-01-31' };
+    const wallet = { ...account('c004', 'Old wallet'), activeUntil: '2026-01-31', fixed: false };
     const chart: ChartOutput = [CASH, wallet].map((each) => ({ kind: 'account', account: each }));
     const source = template([line('debit', wallet, 5), line('credit', CASH, 5)]);
     const result = fillFromTemplate('two-line', source, chart);

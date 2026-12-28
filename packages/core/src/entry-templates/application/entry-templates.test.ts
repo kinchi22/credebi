@@ -38,6 +38,7 @@ const account = (id: AccountId, name: string): Account => ({
   position: 0,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const draft = (title: string, amount: number | null = 1000): AddEntryTemplateInput => ({
@@ -325,7 +326,7 @@ describe('createEditEntryTemplate', () => {
 
   it('saves a line naming an Account that has ended, as the chart still holds it', async () => {
     const { accounts, hold } = inMemoryAccounts();
-    hold(ADA_ID, [{ ...account(FOOD, 'Food'), activeUntil: '2026-02-01' }, account(CASH, 'Cash')]);
+    hold(ADA_ID, [{ ...account(FOOD, 'Food'), activeUntil: '2026-02-01', fixed: false }, account(CASH, 'Cash')]);
     const { templates, held } = inMemoryEntryTemplates();
     const add = createAddEntryTemplate({ templates, accounts, newEntryTemplateId: () => idOf(1) });
     const edit = createEditEntryTemplate({ templates, accounts });

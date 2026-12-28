@@ -1,4 +1,5 @@
 import {
+  canBeFixed,
   domainError,
   err,
   ok,
@@ -21,7 +22,7 @@ type Described = {
   readonly description: string | null;
 };
 
-type AccountDetails = Pick<Account, 'name' | 'description' | 'activeFrom' | 'activeUntil'>;
+type AccountDetails = Pick<Account, 'name' | 'description' | 'activeFrom' | 'activeUntil' | 'fixed'>;
 
 type Place = Pick<Account, 'groupId' | 'position'>;
 
@@ -48,6 +49,7 @@ function checkDescribed(draft: AccountGroupDetailsInput): Result<Described, Doma
 
 function checkDetails(
   draft: AccountDetailsInput,
+  accountType: AccountType,
   others: readonly Account[],
 ): Result<AccountDetails, DomainError> {
   const described = checkDescribed(draft);
@@ -59,12 +61,21 @@ function checkDetails(
     return invalid('An Active period cannot end before it starts.');
   }
 
+  if (draft.fixed && !canBeFixed(accountType)) {
+    return invalid('Only a revenue or expense Account can be fixed.');
+  }
+
   const { name } = described.value;
   if (others.some((other) => sameName(other.name, name))) {
     return err(domainError('NAME_TAKEN', `Another Account is named "${name}".`));
   }
 
-  return ok({ ...described.value, activeFrom: draft.activeFrom, activeUntil: draft.activeUntil });
+  return ok({
+    ...described.value,
+    activeFrom: draft.activeFrom,
+    activeUntil: draft.activeUntil,
+    fixed: draft.fixed,
+  });
 }
 
 function checkGroupDetails(
@@ -133,7 +144,7 @@ export function addedAccount(
   draft: AccountDetailsInput,
   id: AccountId,
 ): Result<Account, DomainError> {
-  const details = checkDetails(draft, chart.accounts);
+  const details = checkDetails(draft, accountType, chart.accounts);
   if (!details.ok) {
     return details;
   }
@@ -155,6 +166,7 @@ export function editedAccount(
 
   const details = checkDetails(
     draft,
+    account.accountType,
     chart.accounts.filter((other) => other.id !== id),
   );
   if (!details.ok) {

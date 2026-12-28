@@ -615,38 +615,38 @@ describe('the Budgets of a Scenario', () => {
 describe('the digest of a Scenario', () => {
   const PINNED: Readonly<Record<ScenarioName, Readonly<Record<number, Readonly<Record<Language, string>>>>>> = {
     empty: {
-      1: {
-        en: 'eddb332b3e3a87d8532b6e1585594f15c9608a10d50bfb8d21113e4a071120e5',
-        ko: 'a21889eab1efd35dccb416b83d3a3608121fc42075a4bcead288ab2eea54e771',
-        ja: 'fcc9de1edaa7dddf231fc63ac0a7ca52a2a66ab77c60b2faa7479c6276f72829',
+      2: {
+        en: 'c7042095e976df1b38ef819c6cc6f2d46fa38eaee5b518398964e9560d27236b',
+        ko: 'a2cce4e50b3e77c08eef27923d61dc4a11c81021b053493a8c4a59cf9cbe0b2d',
+        ja: '4b1139df566f197962c2a52ea79607dd2e8fb4f25682476bf5b4ddf1fc1dfb5c',
       },
     },
     typical: {
-      6: {
-        en: 'c563ff017b98e7bb823ce535e99687c3b3c4ae4bcd3dcfeecc10e84d3a49d5ea',
-        ko: 'fc5f626c4019b01d7f7928a6ead126db5b4483bc28f4a1d6ce947fc7b8d69cc5',
-        ja: 'dae99aeb813078d65a01663b8f3795b798988f92cc3d8bf80cc484d928c72493',
+      7: {
+        en: '21b82a51060916c1e31457c1933540e990ad551aeac969b0e272063ffb4b0cc3',
+        ko: '132512174bd53cb0419c8cb764d2df530ff696571e37bbf0c3ed99583742d479',
+        ja: '74d2ae8de6ac33e837d1ff32aa73261debf803c70dde7a89cfa1a356b8ca30e0',
       },
     },
     complex: {
-      4: {
-        en: '6f765165918a7f52cf8c39e21b5cb4044c1a6a800d11141983ad0e4929d520af',
-        ko: '4c99c5372267a05935e384f08a63b15df561c78d01446171351233f920d5023d',
-        ja: 'cb9e8b132fe7270d9255c4011431d599634d2aff70b079046662bf2c4f3fba72',
+      5: {
+        en: '1df186152f20230b1719106907e4207004ab48c292c4a0c34c878a64e27ad90b',
+        ko: '882e76e6eea4140ed823b8558278aea2b0b418f2cfa872b4484de6abab9bbf06',
+        ja: '3639420d0f60a03961dd1fc5e52aa7120a56aa324649f699ce1c35d8c183ec1a',
       },
     },
     large: {
-      1: {
-        en: '51843b51ed098b315ef5bc11ec494a3d09addd0a8d685581aaf90d050243796a',
-        ko: 'af39ed72918c0f2349083bb2d1ab164191c633a11513b0f7b664ad94c8ef8a39',
-        ja: 'e6e302b66c79e194f65dff353cf087b1828d9e372f71700c4be2a508bba08d40',
+      2: {
+        en: '08b34cc395fdcc7db164b657773297ec3b8b13e412b6225a8f428308e9123e74',
+        ko: '77bc77e84d3b9e64ae048183828359262bf7fe0a6e0331a7864a1716f04c336d',
+        ja: '8cb25345526c3fc2daba6d88f56398e92c1d6d0f6572467dd87926a8c098ba3f',
       },
     },
     edge: {
-      6: {
-        en: '0397b464d789b4fb0e53e6971ccec0ea16b73b3168c858b500cf61dca3c00709',
-        ko: 'ae69e76cf04b46c11db5f64a6188a4c28fcc17fff75270a7cefe8f0d2e3135bb',
-        ja: 'cafeab00200164ce8890a10b43bb1beb8910ea6db5eef3593d18900bd331c9cb',
+      7: {
+        en: '90feab093159feaed3fdce4675d4dd3e06e30075be0b2df83bf63e29687340a2',
+        ko: '17ccdb88c66d09684645bbda3b55d556ec6ae89bf6b66c0edde2f8ca8023db6f',
+        ja: '4aea5e667b3362d42fd80376ce2a11ed47f00d541ba1cac9361c6c44ec2c2ad4',
       },
     },
   };

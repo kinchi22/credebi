@@ -33,6 +33,7 @@ const CASH: Account = {
   position: 0,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 };
 
 const WALLET: AddAccountInput = {
@@ -42,6 +43,7 @@ const WALLET: AddAccountInput = {
   groupId: null,
   activeFrom: '2026-10-09',
   activeUntil: null,
+  fixed: false,
 };
 
 const BANK: AccountGroup = {
@@ -81,6 +83,7 @@ describe('createAddAccount', () => {
       position: 1,
       activeFrom: '2026-10-09',
       activeUntil: null,
+      fixed: false,
     };
 
     expect(await addAccount(ADA, WALLET)).toEqual(ok(wallet));

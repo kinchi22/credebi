@@ -161,6 +161,7 @@ function chartOf(copy: SampleCopy): ChartOutput {
     description: null,
     activeFrom: ACTIVE_FROM,
     activeUntil: null,
+    fixed: false,
   });
   return chartSchema.parse(
     CHART.map((node) =>

@@ -28,6 +28,7 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
   position: 0,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 
@@ -45,6 +46,7 @@ const renamed = (fields: Partial<EditAccountInput> = {}): EditAccountInput => ({
   groupId: null,
   activeFrom: '2026-08-01',
   activeUntil: '2026-12-31',
+  fixed: false,
   ...fields,
 });
 
@@ -82,6 +84,7 @@ describe('createEditAccount', () => {
       description: 'Cash I carry',
       activeFrom: '2026-08-01',
       activeUntil: '2026-12-31',
+      fixed: false,
     };
 
     expect(await editAccount(ADA, renamed())).toEqual(ok(wallet));
@@ -109,7 +112,7 @@ describe('createEditAccount', () => {
   it('refuses an Active period that ends before it starts, and changes nothing', async () => {
     const { editAccount, getChart } = useCases();
 
-    const edited = await editAccount(ADA, renamed({ activeUntil: '2026-07-31' }));
+    const edited = await editAccount(ADA, renamed({ activeUntil: '2026-07-31', fixed: false }));
 
     expect(!edited.ok && edited.error.code).toBe('INVALID_INPUT');
     expect(await getChart(ADA)).toEqual(ok(ungrouped(CASH, SALES)));
@@ -121,7 +124,7 @@ describe('createEditAccount', () => {
     showInEntry(CASH.id, '2026-09-20');
 
     const startsLater = await editAccount(ADA, renamed({ activeFrom: '2026-09-11' }));
-    const endsSooner = await editAccount(ADA, renamed({ activeUntil: '2026-09-19' }));
+    const endsSooner = await editAccount(ADA, renamed({ activeUntil: '2026-09-19', fixed: false }));
 
     expect(!startsLater.ok && startsLater.error.code).toBe('IN_USE');
     expect(!endsSooner.ok && endsSooner.error.code).toBe('IN_USE');
@@ -135,7 +138,7 @@ describe('createEditAccount', () => {
 
     const edited = await editAccount(
       ADA,
-      renamed({ activeFrom: '2026-09-10', activeUntil: '2026-09-20' }),
+      renamed({ activeFrom: '2026-09-10', activeUntil: '2026-09-20', fixed: false }),
     );
 
     expect(edited.ok && edited.value.activeUntil).toBe('2026-09-20');
@@ -147,7 +150,7 @@ describe('createEditAccount', () => {
 
     const edited = await editAccount(
       ADA,
-      renamed({ activeFrom: CASH.activeFrom, activeUntil: CASH.activeUntil }),
+      renamed({ activeFrom: CASH.activeFrom, activeUntil: CASH.activeUntil, fixed: false }),
     );
 
     expect(edited.ok && edited.value.name).toBe('Wallet');
@@ -157,7 +160,7 @@ describe('createEditAccount', () => {
     const { editAccount, showInEntry } = useCases();
     showInEntry(CASH.id, '2026-01-15');
 
-    const edited = await editAccount(ADA, renamed({ activeFrom: '2026-08-01', activeUntil: null }));
+    const edited = await editAccount(ADA, renamed({ activeFrom: '2026-08-01', activeUntil: null, fixed: false }));
 
     expect(!edited.ok && edited.error.code).toBe('IN_USE');
   });
@@ -166,7 +169,7 @@ describe('createEditAccount', () => {
     const { editAccount, hideInEntry } = useCases();
     hideInEntry(CASH.id);
 
-    const edited = await editAccount(ADA, renamed({ activeFrom: '2030-01-01', activeUntil: null }));
+    const edited = await editAccount(ADA, renamed({ activeFrom: '2030-01-01', activeUntil: null, fixed: false }));
 
     expect(edited.ok && edited.value.activeFrom).toBe('2030-01-01');
   });

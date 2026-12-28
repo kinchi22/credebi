@@ -7,6 +7,7 @@ import {
 import {
   assetsAndLiabilitiesQuerySchema,
   budgetQuerySchema,
+  canBeFixed,
   correctEntryInputSchema,
   createEntryInputSchema,
   deleteEntryInputSchema,
@@ -24,6 +25,8 @@ import {
   toChart,
   toIncomeStatement,
   toPostedEntry,
+  type ChartNodeOutput,
+  type AccountOutput,
   type DomainError,
   type Result,
   type Scope,
@@ -98,6 +101,14 @@ const sectionForTool = <Section extends { readonly rows: readonly object[] }>({ 
   ...figures,
   rows: rows.map(rowForTool),
 });
+
+const accountForTool = ({ fixed, ...account }: AccountOutput) =>
+  canBeFixed(account.accountType) ? { ...account, fixed } : account;
+
+const nodeForTool = (node: ChartNodeOutput) =>
+  node.kind === 'account'
+    ? { ...node, account: accountForTool(node.account) }
+    : { ...node, accounts: node.accounts.map(accountForTool) };
 
 function toolResult<T>(
   result: Result<T, DomainError>,
@@ -224,11 +235,11 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'list_accounts',
     scope: 'read',
     description:
-      "Lists the User's Chart of accounts in order: each Account, alone or inside its Account group, with its id, name, description, Account type and Active period.",
+      "Lists the User's Chart of accounts in order: each Account, alone or inside its Account group, with its id, name, description, Account type and Active period. A revenue or expense Account also says whether it is fixed, mostly the same amount from month to month, or variable.",
     inputSchema: z.object({}),
     annotations: { readOnlyHint: true },
     handle: async (auth, { getChart }) =>
-      toolResult(await getChart(auth), (chart) => ({ chart: toChart(chart) })),
+      toolResult(await getChart(auth), (chart) => ({ chart: toChart(chart).map(nodeForTool) })),
   }),
   tool({
     name: 'search_entries',

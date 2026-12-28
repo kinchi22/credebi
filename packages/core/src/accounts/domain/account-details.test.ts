@@ -34,6 +34,7 @@ const account = (
   position,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account(1, 'asset', 0, 'Cash');
@@ -69,6 +70,7 @@ const draft = (fields: Partial<AccountDetailsInput> = {}): AccountDetailsInput =
   groupId: null,
   activeFrom: '2026-10-09',
   activeUntil: null,
+  fixed: false,
   ...fields,
 });
 
@@ -78,7 +80,7 @@ const refusal = (result: Result<unknown, DomainError>): string =>
 describe('addedAccount', () => {
   it('makes an Account of the Account type, with the id it is given and the details it was given', () => {
     expect(
-      addedAccount(CHART, 'expense', draft({ description: 'Cash I carry', activeUntil: '2026-12-31' }), NEW_ID),
+      addedAccount(CHART, 'expense', draft({ description: 'Cash I carry', activeUntil: '2026-12-31', fixed: false }), NEW_ID),
     ).toEqual({
       ok: true,
       value: {
@@ -90,6 +92,7 @@ describe('addedAccount', () => {
         position: 10,
         activeFrom: '2026-10-09',
         activeUntil: '2026-12-31',
+        fixed: false,
       },
     });
   });
@@ -172,10 +175,10 @@ describe('addedAccount', () => {
   });
 
   it('takes an Active period of one day, or with no end, and refuses one that ends before it starts', () => {
-    expect(addedAccount(CHART, 'asset', draft({ activeUntil: '2026-10-09' }), NEW_ID).ok).toBe(true);
-    expect(addedAccount(CHART, 'asset', draft({ activeUntil: null }), NEW_ID).ok).toBe(true);
+    expect(addedAccount(CHART, 'asset', draft({ activeUntil: '2026-10-09', fixed: false }), NEW_ID).ok).toBe(true);
+    expect(addedAccount(CHART, 'asset', draft({ activeUntil: null, fixed: false }), NEW_ID).ok).toBe(true);
     expect(
-      refusal(addedAccount(CHART, 'asset', draft({ activeUntil: '2026-10-08' }), NEW_ID)),
+      refusal(addedAccount(CHART, 'asset', draft({ activeUntil: '2026-10-08', fixed: false }), NEW_ID)),
     ).toMatch(/^INVALID_INPUT: An Active period cannot end before it starts/);
   });
 
@@ -187,7 +190,7 @@ describe('addedAccount', () => {
 
   it('checks the name rules before whether a name is taken', () => {
     expect(
-      refusal(addedAccount(CHART, 'asset', draft({ name: 'Cash', activeUntil: '2026-01-01' }), NEW_ID)),
+      refusal(addedAccount(CHART, 'asset', draft({ name: 'Cash', activeUntil: '2026-01-01', fixed: false }), NEW_ID)),
     ).toMatch(/^INVALID_INPUT: An Active period cannot end/);
   });
 });
@@ -198,7 +201,7 @@ describe('editedAccount', () => {
       editedAccount(
         CHART,
         SAFE.id,
-        draft({ name: ' Vault ', description: 'At home', activeFrom: '2026-01-01', activeUntil: '2026-12-31' }),
+        draft({ name: ' Vault ', description: 'At home', activeFrom: '2026-01-01', activeUntil: '2026-12-31', fixed: false }),
       ),
     ).toEqual({
       ok: true,
@@ -208,6 +211,7 @@ describe('editedAccount', () => {
         description: 'At home',
         activeFrom: '2026-01-01',
         activeUntil: '2026-12-31',
+        fixed: false,
       },
     });
   });
@@ -233,7 +237,7 @@ describe('editedAccount', () => {
   it('holds an edit to the same rules as an addition', () => {
     expect(refusal(editedAccount(CHART, CASH.id, draft({ name: ' ' })))).toMatch(/^INVALID_INPUT: A name must be 1 to 40 characters/);
     expect(
-      refusal(editedAccount(CHART, CASH.id, draft({ activeFrom: '2026-10-09', activeUntil: '2026-10-01' }))),
+      refusal(editedAccount(CHART, CASH.id, draft({ activeFrom: '2026-10-09', activeUntil: '2026-10-01', fixed: false }))),
     ).toMatch(/^INVALID_INPUT: An Active period cannot end before it starts/);
   });
 
@@ -370,5 +374,35 @@ describe('editedGroup', () => {
     expect(refusal(editedGroup(CHART, NEW_GROUP_ID, groupDraft()))).toMatch(
       /^NOT_FOUND: Account group .+ is not in the User's chart of accounts/,
     );
+  });
+});
+
+describe('whether an Account is fixed', () => {
+  it.each(['revenue', 'expense'] as const)('marks an added %s Account fixed', (accountType) => {
+    const added = addedAccount(chartOf(), accountType, draft({ fixed: true }), NEW_ID);
+
+    expect(added.ok && added.value.fixed).toBe(true);
+  });
+
+  it.each(['asset', 'liability', 'equity'] as const)('refuses to add a fixed %s Account', (accountType) => {
+    expect(refusal(addedAccount(chartOf(), accountType, draft({ fixed: true }), NEW_ID))).toBe(
+      'INVALID_INPUT: Only a revenue or expense Account can be fixed.',
+    );
+  });
+
+  it.each(['asset', 'liability', 'equity'] as const)('refuses to mark a held %s Account fixed', (accountType) => {
+    const held = account(1, accountType, 0, 'Held');
+
+    expect(refusal(editedAccount(chartOf(held), held.id, draft({ fixed: true })))).toBe(
+      'INVALID_INPUT: Only a revenue or expense Account can be fixed.',
+    );
+  });
+
+  it.each([true, false])('takes the mark an edit states, %s', (fixed) => {
+    const held: Account = { ...account(1, 'expense', 0, 'Rent'), fixed: !fixed };
+
+    const edited = editedAccount(chartOf(held), held.id, draft({ fixed }));
+
+    expect(edited.ok && edited.value.fixed).toBe(fixed);
   });
 });

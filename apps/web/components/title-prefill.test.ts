@@ -12,6 +12,7 @@ const account = (tail: string, name: string) => ({
   description: null,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account('c001', 'Cash');
@@ -23,7 +24,7 @@ const CHART: ChartOutput = [
   { kind: 'account', account: CASH },
   { kind: 'account', account: EXPENSES },
   { kind: 'account', account: SALES },
-  { kind: 'account', account: { ...OLD_WALLET, activeUntil: '2026-01-31' } },
+  { kind: 'account', account: { ...OLD_WALLET, activeUntil: '2026-01-31', fixed: false } },
 ];
 
 const source = (side: Side, tail: string, amount: number): TitleLine => ({

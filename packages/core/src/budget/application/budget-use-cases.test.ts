@@ -32,6 +32,7 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account(1, 'asset', 'Cash');
@@ -317,7 +318,7 @@ describe('the Budget use cases', () => {
   it('drops the stored amount of an Account whose Active period no longer reaches the month', async () => {
     const { dependencies, plan, save } = await books();
     await save(ada, { month: '2026-06', amounts: foodBudget(100) });
-    const ended = { ...FOOD, activeUntil: '2026-05-31' };
+    const ended = { ...FOOD, activeUntil: '2026-05-31', fixed: false };
     await dependencies.accounts.updateAccount(ADA, ended);
 
     await save(ada, { month: '2026-06', amounts: [] });
@@ -328,7 +329,7 @@ describe('the Budget use cases', () => {
 
   it('saves the rest of a plan once the amount of an Account ended since it was opened is cleared', async () => {
     const { dependencies, save, plan } = await books();
-    const ended = { ...FOOD, activeUntil: '2026-05-31' };
+    const ended = { ...FOOD, activeUntil: '2026-05-31', fixed: false };
     await dependencies.accounts.updateAccount(ADA, ended);
 
     const refused = await save(ada, { month: '2026-06', amounts: foodBudget(100) });

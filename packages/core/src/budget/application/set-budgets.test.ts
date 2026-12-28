@@ -18,6 +18,7 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account(1, 'asset', 'Cash');
@@ -25,7 +26,7 @@ const SALARY = account(2, 'revenue', 'Salary');
 const FOOD = account(3, 'expense', 'Food');
 const BUS = account(4, 'expense', 'Bus');
 const PET = account(5, 'expense', 'Pet');
-const ENDED = { ...account(6, 'expense', 'Ended'), activeUntil: '2026-05-31' };
+const ENDED = { ...account(6, 'expense', 'Ended'), activeUntil: '2026-05-31', fixed: false };
 const LATER = { ...account(7, 'expense', 'Later'), activeFrom: '2026-07-01' };
 const THEIRS = account(8, 'expense', 'Theirs');
 
