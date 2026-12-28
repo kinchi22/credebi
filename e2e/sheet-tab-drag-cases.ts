@@ -122,7 +122,7 @@ async function centreOf(panel: Locator): Promise<{ x: number; y: number }> {
 
 export function dragCases(place: Place): readonly SheetCase[] {
   const cases: SheetCase[] = [];
-  const add = (title: string, run: SheetCase['run'], kind?: SheetCaseKind): void => {
+  const add = (title: string, run: SheetCase['run'], kind: SheetCaseKind): void => {
     cases.push({ title, run, kind });
   };
   const { name, names } = place;
@@ -156,7 +156,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await drag.release();
     await expectShowing(root, names, first);
     await expectNear(() => leftOf(shown), rest);
-  });
+  }, 'shared');
 
   add(`shows the previous panel of ${name} beside the shown one, to its left, while a drag towards it is held`, async ({
     page,
@@ -177,7 +177,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await expectTabSelected(root, names, last);
     await drag.cancel();
     await expectNear(() => leftOf(shown), rest);
-  });
+  }, 'shared');
 
   add(`switches ${name} on a slow release well past a third of the panel area's width and returns on one well short of it`, async ({
     page,
@@ -204,7 +204,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       await swipe(tabpanelOf(root), { dx: past, over: slowOver(past) });
       await expectShowing(root, names, first);
     });
-  });
+  }, 'shared');
 
   add(`switches ${name} on a flick short of a third of the width, and returns on a flick back however far the finger had gone`, async ({
     page,
@@ -223,7 +223,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
 
     await swipe(tabpanelOf(root), { dx: -FLICK_PX, over: FLICK_MS });
     await expectShowing(root, names, second);
-  });
+  }, 'shared');
 
   add(`gives a quarter as far as the finger past the first tab of ${name}, shows no other panel, and returns on release`, async ({
     page,
@@ -241,7 +241,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await drag.release();
     await expectNear(() => leftOf(shown), rest);
     await expectShowing(root, names, first);
-  });
+  }, 'shared');
 
   add(`gives a quarter as far as the finger past the last tab of ${name}, shows no other panel, and returns on release`, async ({
     page,
@@ -260,7 +260,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await drag.release();
     await expectNear(() => leftOf(shown), rest);
     await expectShowing(root, names, last);
-  });
+  }, 'shared');
 
   add(`settles the panels of ${name} from where the finger left them, to a return and to a switch`, async ({
     page,
@@ -326,7 +326,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await expectTabSelected(root, names, second);
     await touch.cancel();
     await expectNear(() => leftOf(next), rest);
-  });
+  }, 'shared');
 
   add(`ignores a gesture of ${name} that is mostly vertical when it has moved 10px, to its end, and keeps one that locked as horizontal locked however it moves`, async ({
     page,
@@ -354,7 +354,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await sideways.cancel();
     await expectNear(() => leftOf(shown), rest);
     await expectShowing(root, names, first);
-  });
+  }, 'shared');
 
   add(`returns ${name} to the shown tab for a cancelled gesture and for a second finger, and switches nothing`, async ({
     page,
@@ -381,7 +381,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     await touched.release();
     await waitFrames(page, 20);
     await expectShowing(root, names, first);
-  });
+  }, 'shared');
 
   add(`exposes only the selected tab's panel of ${name} to focus, a press and assistive technology while the next one is visible beside it`, async ({
     page,
@@ -401,7 +401,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     expect(await panelsExposed(root)).toBe(1);
     await expectUnreachable(next);
     await drag.cancel();
-  });
+  }, 'shared');
 
   add(`follows nothing and switches immediately in ${name} when the User prefers reduced motion, on the same rules at release`, async ({
     page,
@@ -440,7 +440,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
     expect(finite(seen, nextId).length, 'the incoming panel was watched').toBeGreaterThan(0);
     expect(Math.abs(farthest(seen, nextId, 'last'))).toBeLessThan(1);
     expect(await animationsSeen(page)).toBe(0);
-  });
+  }, 'shared');
 
   if (place.reopen !== undefined) {
     const reopen = place.reopen;
@@ -481,7 +481,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       const seen = await watching;
       expect(finite(seen, ANY_PANEL).length, 'the panel was on screen while the sheet opened').toBeGreaterThan(0);
       expect(Math.abs(farthest(seen, ANY_PANEL, 'last'))).toBeLessThan(1);
-    });
+    }, 'open without sliding');
   }
 
   if (place.bar === true) {
@@ -519,7 +519,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       await tabOf(root, first).click();
       await expectShowing(root, names, first);
       await expect(account).toBeChecked();
-    });
+    }, 'shared');
   }
 
   if (names.length > 2) {
@@ -637,7 +637,7 @@ export function dragCases(place: Place): readonly SheetCase[] {
       await tabOf(again, second).click();
       await expectShowing(again, names, second);
       expect(await scrollOf(panelWith(again, await panelId(again, second)))).toBe(0);
-    });
+    }, 'shared');
   }
 
   for (const kind of CAUSE_KINDS.filter((each) => each.applies(place))) {

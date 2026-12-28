@@ -82,8 +82,6 @@ export type Kit = {
   readonly fillAmounts: (scope: Locator, draft: Draft) => Promise<void>;
   readonly expectAmounts: (scope: Locator, draft: Draft) => Promise<void>;
   readonly draftOf: (outcome: Outcome, memo: string) => Draft;
-  readonly own?: Own;
-  readonly missing?: Missing;
 };
 
 export const chooseOnSide: Own = async (root, forward, round) => {
@@ -128,8 +126,6 @@ export const TWO_LINE: Kit = {
           refusal: /description/i,
         }
       : { title: DRAFT_TITLE, memo, debit: NEW_AMOUNT, credit: NEW_AMOUNT },
-  own: chooseOnSide,
-  missing: leaveASideMissing,
 };
 
 export const MULTI_LINE: Kit = {
@@ -197,14 +193,18 @@ export type Place = {
   readonly scrolls?: boolean;
   readonly varies?: boolean;
   readonly bar?: boolean;
-  readonly keeps?: readonly SheetCaseKind[];
+  readonly keeps?: readonly KeptKind[];
 };
 
-export type SheetCaseKind =
+export type SheetCaseKind = 'shared' | KeptKind;
+
+type KeptKind =
   | 'settle'
+  | 'tab by tab swipe'
   | 'strip swipe'
   | 'bar swipe'
   | 'close during a drag'
+  | 'open without sliding'
   | 'non-neighbour tap'
   | 'panel height'
   | CauseName;
@@ -216,11 +216,11 @@ type CauseName =
   | 'the own rules of the form'
   | 'a submit that finds a Side without an Account';
 
-export const keptAt = <Case extends { readonly kind?: SheetCaseKind | undefined }>(
+export const keptAt = <Case extends { readonly kind: SheetCaseKind }>(
   { keeps }: Place,
   cases: readonly Case[],
 ): readonly Case[] =>
-  keeps === undefined ? cases : cases.filter(({ kind }) => kind !== undefined && keeps.includes(kind));
+  keeps === undefined ? cases : cases.filter(({ kind }) => kind !== 'shared' && keeps.includes(kind));
 
 export async function expectShowing(root: Locator, names: readonly string[], shown: string): Promise<void> {
   await expectTabSelected(root, names, shown);
@@ -294,52 +294,60 @@ export async function connectionDialogOnPhone(page: Page): Promise<Locator> {
   return openConnectionDialog(startConnectingButton(page));
 }
 
-const WIRED: readonly SheetCaseKind[] = ['settle'];
+export const REPRESENTATIVE_KIT = TWO_LINE;
 
-const OWN_PICKER: readonly SheetCaseKind[] = [
-  ...WIRED,
+const KEPT_WIRING: readonly KeptKind[] = ['settle'];
+
+const KEPT_AT_PICKER: readonly KeptKind[] = [
+  ...KEPT_WIRING,
   'strip swipe',
   'the own rules of the form',
   'a submit that finds a Side without an Account',
 ];
 
-const OWN_SHEET: readonly SheetCaseKind[] = [...WIRED, 'bar swipe', 'close during a drag'];
+const KEPT_AT_REMOUNTING_SHEET: readonly KeptKind[] = [
+  ...KEPT_WIRING,
+  'strip swipe',
+  'bar swipe',
+  'close during a drag',
+  'open without sliding',
+];
 
 export const PLACES: readonly Place[] = [
   ...MODES.flatMap((mode): readonly Place[] => {
     const kit = KIT_OF[mode];
-    const own = kit.own === undefined ? {} : { own: kit.own };
-    const missing = kit.missing === undefined ? {} : { missing: kit.missing };
+    const representative = kit === REPRESENTATIVE_KIT;
+    const entrySheet: Place = {
+      name: `the Account sheet of the entry form at 390px in ${mode}`,
+      names: SIDES,
+      open: accountSheetOnPhone(kit),
+    };
+    const picker: Place = {
+      name: `the Account picker at 1024px in ${mode}`,
+      names: SIDES,
+      open: pickerBelowSplit(kit),
+    };
     return [
-      {
-        name: `the Account sheet of the entry form at 390px in ${mode}`,
-        names: SIDES,
-        open: accountSheetOnPhone(kit),
-        find: findAnAccount,
-        reopen: (page) => kit.openSheet(entryForm(page)),
-        chip: kit.chip,
-        scrolls: true,
-        bar: true,
-        ...own,
-        ...(mode === 'Two-line mode' ? {} : { keeps: WIRED }),
-      },
+      representative
+        ? {
+            ...entrySheet,
+            find: findAnAccount,
+            reopen: (page) => kit.openSheet(entryForm(page)),
+            chip: kit.chip,
+            scrolls: true,
+            bar: true,
+            own: chooseOnSide,
+          }
+        : { ...entrySheet, keeps: KEPT_WIRING },
       {
         name: `the Account sheet of Edit entry at 390px in ${mode}`,
         names: SIDES,
         open: editSheetOnPhone(kit),
-        find: findAnAccount,
-        bar: true,
-        keeps: WIRED,
+        keeps: KEPT_WIRING,
       },
-      {
-        name: `the Account picker at 1024px in ${mode}`,
-        names: SIDES,
-        open: pickerBelowSplit(kit),
-        find: findAnAccount,
-        ...own,
-        ...missing,
-        keeps: mode === 'Two-line mode' ? OWN_PICKER : WIRED,
-      },
+      representative
+        ? { ...picker, find: findAnAccount, own: chooseOnSide, missing: leaveASideMissing, keeps: KEPT_AT_PICKER }
+        : { ...picker, keeps: KEPT_WIRING },
     ];
   }),
   {
@@ -349,16 +357,15 @@ export const PLACES: readonly Place[] = [
     varies: true,
     bar: true,
     reopen: showDatePresets,
-    keeps: [...OWN_SHEET, 'non-neighbour tap', 'panel height'],
+    keeps: [...KEPT_AT_REMOUNTING_SHEET, 'tab by tab swipe', 'non-neighbour tap', 'panel height'],
   },
   {
     name: 'the Connection dialog at 390px',
     names: MCP_CLIENTS,
     open: connectionDialogOnPhone,
-    varies: true,
     bar: true,
     reopen: (page) => openConnectionDialog(startConnectingButton(page)),
-    keeps: OWN_SHEET,
+    keeps: KEPT_AT_REMOUNTING_SHEET,
   },
 ];
 

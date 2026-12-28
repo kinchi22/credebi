@@ -30,7 +30,7 @@ import {
   KIT_OF,
   MODES,
   PLACES,
-  TWO_LINE,
+  REPRESENTATIVE_KIT,
   accountSheetOnPhone,
   editDialogOnPhone,
   expectShowing,
@@ -44,10 +44,10 @@ for (const place of PLACES) {
   for (const { title, run } of swipeCases(place)) test(title, run);
 }
 
-const REPRESENTATIVE_MODE = TWO_LINE.mode;
+const { mode: representativeMode } = REPRESENTATIVE_KIT;
 
-test(`switches at the edges of the ratio and the screen edges of a swipe in the Account sheet at 390px in ${REPRESENTATIVE_MODE}, and not one step inside them`, async ({ page }) => {
-  const root = await accountSheetOnPhone(TWO_LINE)(page);
+test(`switches at the edges of the ratio and the screen edges of a swipe in the Account sheet at 390px in ${representativeMode}, and not one step inside them`, async ({ page }) => {
+  const root = await accountSheetOnPhone(REPRESENTATIVE_KIT)(page);
   const panel = tabpanelOf(root);
   const right = PHONE.width - 25;
   const inside = PHONE.width - 24;
@@ -75,21 +75,25 @@ test(`switches at the edges of the ratio and the screen edges of a swipe in the 
   await expectShowing(root, SIDES, 'Debit');
 });
 
-test(`lets a swipe that starts on an Account at 390px in ${REPRESENTATIVE_MODE} switch tabs without choosing it, and a tap still choose it`, async ({ page }) => {
-  const root = await accountSheetOnPhone(TWO_LINE)(page);
-  const chip = TWO_LINE.chip(root);
-  const panel = tabpanelOf(root);
+for (const mode of MODES) {
+  const kit = KIT_OF[mode];
 
-  await swipe(chip, { dx: LEFT, click: true }, panel);
-  await expectShowing(root, SIDES, 'Credit');
-  await tabOf(root, 'Debit').click();
-  await expectShowing(root, SIDES, 'Debit');
-  await expect(chip).not.toBeChecked();
+  test(`lets a swipe that starts on an Account at 390px in ${mode} switch tabs without choosing it, and a tap still choose it`, async ({ page }) => {
+    const root = await accountSheetOnPhone(kit)(page);
+    const chip = kit.chip(root);
+    const panel = tabpanelOf(root);
 
-  await tap(chip, panel);
-  await selectTab(root, 'Debit');
-  await expect(chip).toBeChecked();
-});
+    await swipe(chip, { dx: LEFT, click: true }, panel);
+    await expectShowing(root, SIDES, 'Credit');
+    await tabOf(root, 'Debit').click();
+    await expectShowing(root, SIDES, 'Debit');
+    await expect(chip).not.toBeChecked();
+
+    await tap(chip, panel);
+    await selectTab(root, 'Debit');
+    await expect(chip).toBeChecked();
+  });
+}
 
 type ContextKit = {
   readonly fresh: boolean;
@@ -221,7 +225,7 @@ test('keeps the own tab switches of the form at 390px in Two-line mode: choosing
 });
 
 test('shows the Credit tab by a swipe at 1024px in the Account picker beside the form, and the Debit tab again, keeping the Account chosen', async ({ page }) => {
-  const form = await pickerBelowSplit(TWO_LINE)(page);
+  const form = await pickerBelowSplit(REPRESENTATIVE_KIT)(page);
 
   await accountChoice(form, 'Debit', 'Food').check();
   await expectShowing(form, SIDES, 'Credit');
@@ -230,10 +234,10 @@ test('shows the Credit tab by a swipe at 1024px in the Account picker beside the
   await expect(accountChoice(form, 'Debit', 'Food')).toBeChecked();
 });
 
-test(`ignores a swipe on either Side of the Account picker at 1280px in ${REPRESENTATIVE_MODE}, where both Sides show side by side, and slides nothing, while the same swipe switches at 1024px`, async ({ page }) => {
+test(`ignores a swipe on either Side of the Account picker at 1280px in ${representativeMode}, where both Sides show side by side, and slides nothing, while the same swipe switches at 1024px`, async ({ page }) => {
   await signIn(page);
   await page.setViewportSize(WIDE);
-  const form = await openEntryForm(page, REPRESENTATIVE_MODE);
+  const form = await openEntryForm(page, representativeMode);
   const panels = tabpanelOf(form);
   await expect(panels).toHaveCount(2);
   await expect(panels.nth(0)).toBeVisible();
