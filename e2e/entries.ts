@@ -126,7 +126,7 @@ export const entries = (page: Page): Locator => page.getByRole('region', { name:
 
 export const entryForm = (page: Page): Locator => page.getByRole('form', { name: 'New entry' });
 
-export async function expectEntryListHydrated(page: Page): Promise<void> {
+export async function expectAccountLinksAndNoLoadingIndicator(page: Page): Promise<void> {
   await expect(page.getByTestId('entry').getByRole('link').first()).toBeVisible();
   await expect(loadingIndicator(page)).toHaveCount(0);
 }

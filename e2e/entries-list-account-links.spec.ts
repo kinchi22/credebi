@@ -11,8 +11,9 @@ import {
   entryMenuButton,
   entryMenuItem,
   editDialog,
+  entryForm,
   entrySearchForm,
-  expectEntryListHydrated,
+  expectAccountLinksAndNoLoadingIndicator,
   type Heading,
   type MultiLineEntry,
   postEntries,
@@ -38,6 +39,7 @@ import {
 import { ENTRY_LOG, ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
 import { accountField, resultFor, search } from './entry-search';
 import { tabTo } from './language';
+import { expectFormTakesInput } from './loading-indicator';
 import { sampleEntries } from './landing';
 import { ENTRY_SEARCH_PATH, UUID_V7 } from './routes';
 import { signIn, BOOKS_OPEN } from './session';
@@ -88,7 +90,8 @@ async function openWith(page: Page, surface: Surface, width: ViewportSize): Prom
   await surface.open(page);
   await expect(surface.entry(page, posted.several)).toHaveCount(1);
   await expect(surface.entry(page, posted.several)).toBeVisible();
-  await expectEntryListHydrated(page);
+  await expectAccountLinksAndNoLoadingIndicator(page);
+  if (surface === ENTRY_LOG) await expectFormTakesInput(entryForm(page));
   return posted;
 }
 

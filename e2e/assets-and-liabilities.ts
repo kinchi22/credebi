@@ -20,6 +20,7 @@ export const reportDatePickerButton = (page: Page): Locator =>
 
 export async function showReport(page: Page, day: string): Promise<void> {
   await expect(reportDateForm(page)).toBeVisible();
+  await expect(reportDate(page)).not.toHaveValue('');
   await reportDate(page).fill(day);
   await submitAndAwaitQuery(page, reportDateForm(page), showButton(page));
 }
