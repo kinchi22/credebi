@@ -319,6 +319,18 @@ export const korean: Vocabulary = {
     lossPay: '빠듯한 달 급여',
     lossRentAccount: '적자 계획 월세',
     lossRent: '빠듯한 달 월세',
+    breakGroup: '부동산',
+    breakHome: '아파트',
+    breakDeposit: '정기예금',
+    breakRainyDay: '비상금',
+    breakTravel: '여행 적립금',
+    breakJar: '동전 저금통',
+    breakMortgage: '주택담보대출',
+    breakTenantDeposit: '받은 임대보증금',
+    breakCard: '카드 대금',
+    breakInstalments: '자동차 할부금',
+    breakFriendLoan: '친구에게 빌린 돈',
+    breakOpening: '장부에 옮긴 잔액',
   },  dense: {
     groups: {
       savings: '저축',

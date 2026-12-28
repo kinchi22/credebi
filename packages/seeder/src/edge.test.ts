@@ -85,6 +85,7 @@ const CASE_IDS = [
   'recurring-missed-month',
   'recurring-entered-by-hand',
   'recurring-entered-ahead',
+  'scale-break',
 ];
 
 describe('the Edge Cases books', () => {
@@ -288,6 +289,65 @@ describe('the Edge Cases books', () => {
       const days = caseOf('future-and-backdated').days;
 
       expect(days).toEqual(['2025-10-30', '2025-11-09', '2026-12-05', '2027-04-03']);
+    });
+
+    describe.each(LANGUAGES)('the Scale break Case in %s', (language) => {
+      const { parts, cases } = edgeOf({ language });
+      const found = must(
+        cases.find((each) => each.id === 'scale-break'),
+        'the Scale break Case',
+      );
+      const books = must(
+        parts.find((each) => each.part === 'scale-break'),
+        'the books of its Seed User',
+      ).books;
+      const balances = must(
+        found.expected.find((expectation) => expectation.kind === 'balances'),
+        'its balances',
+      );
+      const held = (accountType: 'asset' | 'liability') =>
+        (balances.accounts ?? [])
+          .map(({ of, total: amount }) => ({
+            account: must(
+              accountsOf(books).find((account) => account.id === of.id),
+              of.name,
+            ),
+            amount,
+          }))
+          .filter(({ account }) => account.accountType === accountType)
+          .toSorted((first, second) => second.amount - first.amount);
+      const ratiosToNext = (amounts: readonly number[]) =>
+        amounts.slice(1).map((amount, index) => must(amounts[index], 'the larger amount') / amount);
+
+      it.each([
+        ['asset', 1, 4],
+        ['liability', 2, 3],
+      ] as const)(
+        'holds %s balances of which %i are at least 5 times each of the %i others, those close enough for no other break',
+        (accountType, dominant, others) => {
+          const amounts = held(accountType).map(({ amount }) => amount);
+          const ratios = ratiosToNext(amounts);
+
+          expect(amounts).toHaveLength(dominant + others);
+          expect(ratios[dominant - 1]).toBeGreaterThanOrEqual(5);
+          for (const ratio of ratios.toSpliced(dominant - 1, 1)) {
+            expect(ratio).toBeLessThan(5);
+            expect(ratio).toBeGreaterThanOrEqual(1.5);
+          }
+        },
+      );
+
+      it('holds its dominant asset alone in an Account group whose total it states', () => {
+        const [dominant, ...small] = held('asset');
+        const [group] = balances.groups ?? [];
+
+        expect(group?.total).toBe(dominant?.amount);
+        expect(dominant?.account.groupId).toBe(group?.of.id);
+        expect(small.map(({ account }) => account.groupId)).not.toContain(group?.of.id);
+        expect(formatCatalog([['edge', 7]], [found], 'Header')).toContain(
+          `Account groups: ${String(group?.of.name)} ${String(dominant?.amount)}`,
+        );
+      });
     });
 
     it('reach the largest and smallest amount, four lines in an Entry, and the longest Title and memo', () => {
