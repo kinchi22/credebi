@@ -178,6 +178,12 @@ file never reads as tested. A file with no mutant is absent from a report and is
 not an error. `pnpm test:mutation` stays one unsplit run with Stryker's own break
 threshold.
 
+The code that judges the floor, `tools/mutation-shards.ts`,
+`tools/mutation-run.ts` and the counting in `tools/change-score.ts`, is not an
+owned path, so a pull request into a milestone can change it without the owner's
+review. The owner accepts this. The threshold stays in `stryker.config.ts`, which
+is owned.
+
 ## Consequences
 
 These are permanently outside every automated coverage gate, covered by the
