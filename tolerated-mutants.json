@@ -16,41 +16,5 @@
     "reason": "Nothing branches on the message text of an INVALID_INPUT error, so asserting its wording would be a brittle test for no behaviour. ADR-0004.",
     "recorded": "2026-11-24",
     "revisitBy": "2027-05-24"
-  },
-  {
-    "file": "packages/core/src/budget/domain/budget.ts",
-    "mutator": "BlockStatement",
-    "original": "{\n    return total;\n  }",
-    "replacement": "{}",
-    "reason": "Equivalent: without this guard the missing amount of a failed sum makes the next addMoney answer the same INVALID_INPUT error as the sum of the budgets, so no result differs.",
-    "recorded": "2026-12-28",
-    "revisitBy": "2027-06-28"
-  },
-  {
-    "file": "packages/core/src/budget/domain/budget.ts",
-    "mutator": "ConditionalExpression",
-    "original": "!total.ok",
-    "replacement": "false",
-    "reason": "Equivalent: without this guard the missing amount of a failed sum makes the next addMoney answer the same INVALID_INPUT error as the sum of the budgets, so no result differs.",
-    "recorded": "2026-12-28",
-    "revisitBy": "2027-06-28"
-  },
-  {
-    "file": "packages/core/src/entries/domain/income-statement.ts",
-    "mutator": "BlockStatement",
-    "original": "{\n    return fixed;\n  }",
-    "replacement": "{}",
-    "reason": "Equivalent: without this guard the missing amount of a failed sum makes the next addMoney answer the same INVALID_INPUT error as the sum of the fixed amounts, so no result differs.",
-    "recorded": "2026-12-28",
-    "revisitBy": "2027-06-28"
-  },
-  {
-    "file": "packages/core/src/entries/domain/income-statement.ts",
-    "mutator": "ConditionalExpression",
-    "original": "!fixed.ok",
-    "replacement": "false",
-    "reason": "Equivalent: without this guard the missing amount of a failed sum makes the next addMoney answer the same INVALID_INPUT error as the sum of the fixed amounts, so no result differs.",
-    "recorded": "2026-12-28",
-    "revisitBy": "2027-06-28"
   }
 ]
