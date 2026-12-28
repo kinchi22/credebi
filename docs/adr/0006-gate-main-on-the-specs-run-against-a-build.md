@@ -13,6 +13,7 @@
 **Amended:** 2026-12-06, PR #1203
 **Amended:** 2026-12-07, PR #1206
 **Amended:** 2026-12-07, PR #1221
+**Amended:** 2026-12-28, PR #1999
 
 ## Problem
 
@@ -241,6 +242,13 @@ request with four shards, counted from the jobs of the CI and `E2E build` runs
 of #1206. Estimated, not observed: two whole pull requests at once would demand
 26 jobs with four shards and 22 with two, above the account's limit of 20, so
 some jobs would wait.
+
+Amended 2026-12-28: `Mutation testing` runs as four shard legs and an aggregate
+job (ADR-0004), which adds three concurrent jobs to a pull request. Measured on
+#1999, counted from the job times of its CI and `E2E build` runs: 16 jobs of one
+pull request ran at once. The 13 and the 26 above were counted before the split.
+Estimated, not observed: two whole pull requests at once would now demand 32
+jobs, above the account's limit of 20.
 
 Measured on the first CI run of this change: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and

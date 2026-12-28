@@ -102,7 +102,6 @@ describe('what a Markdown-only pull request skips in ci.yml', () => {
   it.each([
     ['gates', 'Gates'],
     ['integration', 'Integration'],
-    ['mutation', 'Mutation testing'],
   ])('skips %s by if, under its required name', (id, name) => {
     const job = jobBlock(ci, id);
 

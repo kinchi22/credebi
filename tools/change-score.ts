@@ -316,7 +316,7 @@ const parseTestNames = (testFiles: unknown): ReadonlyMap<string, string> => {
 };
 
 const parseStrykerReport = (text: string | undefined): Parsed<StrykerReport> => {
-  if (text === undefined) return { ok: false, reason: 'Stryker wrote no JSON report' };
+  if (text === undefined) return { ok: false, reason: 'neither Stryker nor the merge of the shard reports wrote a JSON report' };
 
   let json: unknown;
   try {
@@ -570,9 +570,9 @@ const overlaps = (mutant: Mutant, lines: ReadonlySet<number>): boolean => {
   return false;
 };
 
-const count = (mutants: readonly Mutant[]): Counts => {
+export const count = (mutants: readonly { readonly status: string }[]): Counts => {
   const of = (...statuses: readonly Finished[]): number =>
-    mutants.filter((mutant) => statuses.includes(mutant.status)).length;
+    mutants.filter((mutant) => (statuses as readonly string[]).includes(mutant.status)).length;
   return {
     killed: of('Killed'),
     survived: of('Survived'),
@@ -583,7 +583,7 @@ const count = (mutants: readonly Mutant[]): Counts => {
   };
 };
 
-const scoredOf = ({ killed, timeout, survived, noCoverage }: Counts): number =>
+export const scoredOf = ({ killed, timeout, survived, noCoverage }: Counts): number =>
   killed + timeout + survived + noCoverage;
 
 const scoreOf = (counts: Counts): number | null => {
@@ -971,7 +971,7 @@ export function buildChangeReport(input: ChangeReportInput): ChangeReport {
 
 const percent = (score: number): string => `${score.toFixed(2)}%`;
 
-const formatElapsed = (ms: number | undefined): string => {
+export const formatElapsed = (ms: number | undefined): string => {
   if (ms === undefined) return 'unknown';
   const seconds = Math.round(ms / 1000);
   const minutes = Math.floor(seconds / 60);
@@ -1340,6 +1340,16 @@ export function renderChangeReport(report: ChangeReport): string {
   );
   return lines.join('\n');
 }
+
+export const narrowedStrykerConfig = (
+  mutate: readonly string[],
+  jsonReport: string,
+): Record<string, unknown> => ({
+  ...stryker,
+  mutate,
+  jsonReporter: { fileName: jsonReport },
+  thresholds: { high: stryker.thresholds.high, low: stryker.thresholds.low },
+});
 
 export const LOCAL_BASE = 'origin/main';
 export const LOCAL_REPORT_DIR = 'reports/mutation-changed';

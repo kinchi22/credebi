@@ -211,6 +211,7 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `packages/seeder`            | Its pure modules: unit tests, unmeasured. Its run function and CLI: `*.integration.test.ts` against a real Postgres. |
 | `tools/test-upgrade.ts`      | Its pure decision module, `tools/upgrade-report.ts`: unit tests in `tools/gates/`, run by `verify:gates`. The command itself: `tools/test-upgrade.integration.test.ts`, which starts its own Postgres, so it runs under `pnpm test:integration` and is unmeasured. It runs a whole upgrade for a passing migration, a failed comparison beside a broken write path, a failing second migration and a declared change of balances. A rejection by one of the upgrade fixtures alone is proved only by `pnpm verify:gates:upgrade`, which `Gate liveness` runs and neither `pnpm gates` nor `pnpm gates:local` does. |
 | `tools/operational-events/send-samples.ts` | The manual command that sends a sample of every application-side Operational event to `#test` (`pnpm alerts:sample`), through the app's own delivery code. Its messages come from `sampleMessage`, unit tested in `packages/core`. The command itself has no test of its own: the Owner runs it once as UAT. |
+| `tools/mutation-run.ts` | The shard, merge and floor commands of `Mutation testing`. Their pure module, `tools/mutation-shards.ts`, which splits the files, merges the reports and judges the floor: unit tests in `tools/gates/`, run by `verify:gates`. The commands have no test of their own: `Mutation testing` runs them on every pull request, and the workflow's jobs are held by gate tests. |
 | `tools/db-constraints.ts` | Its pure comparison module, `tools/constraints-comparison.ts`: constraint sets in, problems out, unit tests in `tools/gates/`, run by `verify:gates`. The command itself has no test of its own: `Integration` runs it on the real migrations and `pnpm verify:gates:constraints` runs it on a migration that drops a foreign key. |
 | `tools/read-json-records.ts` | The plain-object guard for reading JSON: unit tests in `tools/gates/`, run by `verify:gates`. |
 | `tools/books-comparison.ts`, `tools/books-records.ts` | The comparison of a migration's rows before and after (ADR-0039). The decision, records and snapshots in, problems out: unit tests in `tools/gates/`, run by `verify:gates`. Taking a record: `tools/books-records.integration.test.ts`, against a real Postgres of its own, run by `pnpm test:integration` and unmeasured. |
@@ -241,6 +242,21 @@ the browser suite in `vitest.e2e-liveness.config.ts`, or, for the
 and the mutation runner runs the unit config. ADR-0004 carries the reasoning, the numbers and the
 limits; the config is an owned path below, so the exclusion list cannot grow
 without the owner seeing it.
+
+In CI the surface is mutated in shards, four of them (`MUTATION_SHARDS`, set in
+the `Mutation testing plan` job). The files the `mutate` patterns select are
+sorted by path and dealt to the shards in turn, so a run needs no earlier report
+and splits the same way every time. A shard runs the Stryker configuration on its
+own files with the break threshold off, and uploads its JSON report, its list of
+files, its time and its HTML report. `Mutation testing` is the aggregate over
+them: it merges the JSON reports into one, making test ids unique because each
+shard numbers its own, and judges the floor on the merged report with the break
+threshold of `stryker.config.ts`, counted as Stryker counts. It fails when a
+shard did not succeed, and as incomplete, naming the reason, when a shard's
+report is missing or unreadable, a file was given to no shard or to two, or a
+report holds a file its shard was not given. The job summary shows each shard's
+Stryker time and marks the slowest. There is no merged HTML report.
+`pnpm test:mutation` stays one unsplit run.
 
 Beside the floor, every pull request's `Mutation testing` job reports its
 Change score, the score of its Changed mutants alone, against a target of 95,
