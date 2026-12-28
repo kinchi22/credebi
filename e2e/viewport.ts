@@ -12,6 +12,18 @@ export const TABLET_PORTRAIT = { width: 768, height: 1024 } as const;
 
 export const WIDE_BESIDE_SIDEBAR = { width: 800, height: 900 } as const;
 
+export async function atBothWidths(
+  page: Page,
+  path: string,
+  check: (viewport: ViewportSize) => Promise<void>,
+): Promise<void> {
+  for (const viewport of [WIDE, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    await check(viewport);
+  }
+}
+
 export function viewportOf(page: Page): ViewportSize {
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error('the page has no viewport');

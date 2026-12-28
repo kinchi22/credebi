@@ -220,8 +220,8 @@ async function check(
         return;
       }
       const sections = [result.value.assets, result.value.liabilities];
-      const { accounts: named = [], absent = [] } = expectation;
-      for (const { of, total } of named) {
+      const { accounts: named = [], groups = [], absent = [] } = expectation;
+      for (const { of, total } of [...named, ...groups]) {
         expect(located(sections, real(of))?.row.total, of.name).toBe(total);
       }
       for (const of of absent) {
@@ -480,7 +480,7 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists', 'exists']);
+    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists', 'exists', 'exists']);
     expect((await database.execute(sql`select count(*)::int as entries from entries`)).rows).toEqual(before.rows);
   });
 
@@ -496,8 +496,8 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset', 'reset']);
+    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset', 'reset', 'reset']);
     const users = await database.execute<{ count: number }>(sql`select count(*)::int as count from users`);
-    expect(users.rows).toEqual([{ count: 18 }]);
+    expect(users.rows).toEqual([{ count: 21 }]);
   });
 });
