@@ -195,6 +195,12 @@ async function check(
       if (expectation.netIncome !== undefined) {
         expect(netIncome).toBe(expectation.netIncome);
       }
+      if (expectation.fixedExpense !== undefined) {
+        expect(expense.fixed).toBe(expectation.fixedExpense);
+      }
+      if (expectation.variableExpense !== undefined) {
+        expect(expense.variable).toBe(expectation.variableExpense);
+      }
       for (const { of, share } of shares) {
         const found = must(located(sections, real(of)), of.name);
         const actual = shareOfTotal(found.row.total, found.section.total);

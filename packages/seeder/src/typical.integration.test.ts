@@ -259,7 +259,7 @@ describe('runSeed of the Typical Scenario', () => {
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-typical-en',
       outcome: 'created',
-      parameters: { scenario: 'typical', version: 7, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'typical', version: 8, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(books.entries.length).toBeGreaterThan(ENTRIES_PER_CHUNK * 5);
     expect(await countsOf()).toEqual({
@@ -269,6 +269,20 @@ describe('runSeed of the Typical Scenario', () => {
       entries: books.entries.length,
       lines: books.entries.reduce((sum, entry) => sum + entry.lines.length, 0),
     });
+  });
+
+  it('stores as fixed the Accounts the books mark, the starting salary among them', async () => {
+    await runSeed(typical(), dependencies);
+
+    const books = booksFor();
+    const marked = [...books.starting.accounts, ...books.added.accounts].filter(({ fixed }) => fixed);
+    const stored = await database
+      .select({ name: schema.accounts.name })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.fixed, true));
+
+    expect(stored.map(({ name }) => name).toSorted()).toEqual(marked.map(({ name }) => name).toSorted());
+    expect(stored.map(({ name }) => name)).toContain('Salary');
   });
 
   it('writes only balanced Entries, each with its entered at and every line inside its Account Active period', async () => {
@@ -461,7 +475,7 @@ describe('runSeed of the Typical Scenario', () => {
     );
 
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('Scenario: typical (version 7)');
+    expect(out.join('\n')).toContain('Scenario: typical (version 8)');
     expect(out.join('\n')).toContain('Created Seed User seed-typical-ko.');
     expect((await countsOf()).entries).toBe(booksFor({ seed: 3, language: 'ko' }).entries.length);
   });

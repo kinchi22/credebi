@@ -1133,6 +1133,13 @@ pnpm db:seed all                                     # every Scenario but Large,
   start late and end early. Its amounts follow the Language: whole dollars in
   `en`, won in `ko` and yen in `ja`.
 
+  Some revenue and expense Accounts are fixed. In Typical they are the salary,
+  rent, phone plan, internet, insurance and subscriptions Accounts. In Complex
+  and Large they are the salary, internet, phone plan and insurance Accounts and
+  the mortgage, car loan and student loan interest Accounts. Every other Account
+  of those Scenarios is variable, and Empty holds no fixed one. Edge Cases marks
+  Accounts only in its `fixed-and-variable` Case.
+
   Typical holds six Entry templates and Complex five, listed in the order below,
   worded in the Language of the Seed User and naming Accounts of its own books.
   Typical's are the salary, of three lines with every amount blank, the rent
@@ -1226,7 +1233,9 @@ pnpm db:seed all                                     # every Scenario but Large,
   lines, Corrections, deletions by Reversal, Active period boundaries, empty
   Account groups and ungrouped Accounts, zero and negative balances, a zero
   denominator and Shares below 0% and above 100%, long and multilingual text,
-  duplicate Titles and days, ordering, and ordering after a Correction, and four
+  duplicate Titles and days, ordering, ordering after a Correction, the fixed and
+  variable split (`fixed-and-variable`, whose refund takes the fixed total below
+  zero), and four
   Cases of Entry templates in the shared Seed User's `Frequent entries`:
   `blank-amount-template`, one with every amount blank and one with a debit given
   and a credit blank; `ended-account-template`, which names an Account whose
