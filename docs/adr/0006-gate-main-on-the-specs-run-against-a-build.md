@@ -257,10 +257,11 @@ Amended 2026-12-29: **`E2E build` runs on two workers** in the strict shards, th
 existing-specs shards and the Feature-specs leg (#1983). The rule was the fastest
 of two, three and four workers with no failed and no flaky test in any of five
 full strict runs of four shards, on the standard four-core runner that also
-serves the app and Postgres. Runs went one after another, with the three counts
-interleaved. Wall clock is from the first shard's start to the end of the report
-merge, the slowest step is the longest shard's test step, and failed and flaky
-count tests over the five runs. It was measured twice.
+serves the app and Postgres. A sweep is those fifteen runs, one after another,
+with the three counts interleaved. Wall clock is from the first shard's start to
+the end of the report merge, the slowest step is the longest shard's test step,
+and failed and flaky count tests over the five runs. It was measured in two
+rounds, the second because the first found no count that met the rule.
 
 The first round, on `main` at `cb07e0d1` with the gate's own traces (the first
 retry), found no count that met the rule, two included:
@@ -271,9 +272,9 @@ retry), found no count that met the rule, two included:
 | 3 | 850 (781 to 960) | 657 | 0 | 9 |
 | 4 | 919 (683 to 1188) | 665 | 3 | 15 |
 
-The owner kept the rule rather than accept a count no flakier than two, so the
-flaky specs were fixed first (#2002) and all fifteen runs were measured again,
-on `main` at `851a4151`:
+The owner kept the rule rather than accept a count no flakier than two. #2003
+fixed the flaky specs it could, #2002 stays open for the rest, and the second
+round measured `main` at `851a4151`. The count comes from this sweep:
 
 | Workers | Wall clock, median (range), s | Slowest step, median, s | Failed | Flaky |
 | ------- | ----------------------------- | ----------------------- | ------ | ----- |
@@ -289,21 +290,40 @@ test in one run: `landing.spec.ts`, the sample Entry staying open back at the
 top, at three, and `unsaved-entry-input.spec.ts`, a session cookie restored
 after Sign out (#2007), at four.
 
-The second round kept a trace of every failed attempt, flaky ones included, the
-same for all three counts: actions, network and console, without DOM snapshots
-or screenshots. Recording those two changes what is measured. On the shard that
-holds `long-log-expansion.spec.ts`, at three workers and one run each, test time
-was 1542 seconds with no trace, 1882 (+22%) with snapshots and 2763 (+79%) with
-snapshots and screenshots, and with both, its longest test ran past its 90-second
-budget on every attempt. Without them, two runs each with and without the trace
-differed by no more than two runs without it (1895 and 1363 seconds against 1831
-and 1595). The second round's times are therefore not comparable with the first's
-to better than that. The gate's own trace setting is unchanged.
+The sweep taken (run 52301636639) kept a trace of every failed attempt, flaky
+ones included, the same for all three counts: actions, network and console,
+without DOM snapshots or screenshots. Two earlier sweeps of the second round
+recorded more and were discarded, because recording changes what is measured.
+The first (52272344641) kept snapshots and screenshots, the second (52288576367)
+snapshots alone:
+
+| Workers | Snapshots and screenshots: clean runs, failed, flaky | Snapshots: clean runs, failed, flaky | Taken: clean runs, failed, flaky |
+| ------- | ----------- | --------- | --------- |
+| 2 | 5 of 5, 0, 0 | 4 of 5, 0, 1 | 5 of 5, 0, 0 |
+| 3 | 2 of 5, 3, 3 | 4 of 5, 1, 0 | 4 of 5, 0, 1 |
+| 4 | 0 of 5, 4, 4 | 0 of 5, 7, 6 | 4 of 5, 0, 1 |
+
+The Entry search test of `long-log-expansion.spec.ts` ran past its 90-second
+budget with snapshots and screenshots in three runs of five at three workers and
+all five at four, and with snapshots alone in one and four; never at two. Other
+tests failed or flaked there too, and whether recording played a part in those
+is not known. Among them `select-entries.spec.ts:485` was flaky once at two
+workers, with snapshots alone.
+
+Both discarded sweeps were still running beside the one taken, so 13 of its 15
+runs overlapped one of them. Each shard had a runner of its own.
+
+The cost of recording, as test time of the shard that holds
+`long-log-expansion.spec.ts` at three workers: 1542 seconds with no trace, 1882
+(+22%) with snapshots and 2763 (+79%) with snapshots and screenshots, one run
+each. For the trace that was kept, two runs with it averaged 1629 seconds (1895
+and 1363) and two without it 1713 (1831 and 1595), so its cost does not show
+above the spread between runs. The gate's own trace setting is unchanged.
 
 Four shards stay. Six are not measured: they are, if the target of #1978 is
 missed after its cheaper specs.
 
-Measured on the first CI run of this change: in `E2E build`, the chromium
+Measured on the first CI run of the change that added `E2E build`: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and
 none retried; in `Gate liveness`, the chromium install took 22 seconds and the
 liveness run 32. Locally the same build takes 70 seconds and the liveness run 36.
@@ -322,7 +342,7 @@ the two rejection fixtures add their own browser setup and report processing.
 
 The gate is a repository setting as much as a file. `E2E build` blocked nothing
 until the owner added it to the `main` ruleset's required checks, which was done
-by hand after this change merged, on 2026-09-14. At the same time every required
+by hand after that change merged, on 2026-09-14. At the same time every required
 check in that ruleset was restricted to GitHub Actions as its source, as the
 `milestone` ruleset's already were: with "any source", GitHub's documentation
 says anyone with write access, or a GitHub App allowed to write checks or commit

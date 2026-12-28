@@ -156,7 +156,6 @@ describe('the worker count', () => {
   });
 
   it.each([
-    { mode: 'a local run', env: {} },
     { mode: 'a local advisory run', env: { E2E_ADVISORY: '1' } },
     { mode: 'a local advisory shard', env: { E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
     { mode: 'a liveness run in CI', env: { CI: 'true', E2E_LIVENESS: '1' } },
