@@ -1,6 +1,6 @@
 import { type AccountGroupId, type AccountId, type Money, type StatementSectionOutput } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { barLength, brokenScaleOfSection, figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
+import { barLength, figureWidthsOf, isBroken, scaleOfAmounts, scaleOfSection, scaleWithBreaksOfSection } from './report-bar';
 
 const money = (minorUnits: number): Money => minorUnits as Money;
 
@@ -47,15 +47,27 @@ describe('the scale of a section', () => {
 const ungrouped = (...amounts: readonly number[]) =>
   section(0, amounts.map((amount, index) => account(`Account ${String(index)}`, amount)));
 
+const brokenScaleOfSection = (of: StatementSectionOutput): number => scaleWithBreaksOfSection(of).scale;
+
 describe('the scale of a section that may break its bars', () => {
-  it.each([
-    { amounts: [835, 90, 50, 25], scale: 90 },
-    { amounts: [10_000, 1000, 100, 90, 80], scale: 100 },
-    { amounts: [1000, 900, 800, 5], scale: 1000 },
-    { amounts: [1_000_000, 1], scale: 1_000_000 },
-    { amounts: [100, 80, 60, 1, 1, 1, 1], scale: 1 },
-  ])('is $scale for the amounts $amounts', ({ amounts, scale }) => {
+  const EXAMPLES = [
+    { amounts: [835, 90, 50, 25], scale: 90, broken: [835] },
+    { amounts: [10_000, 1000, 100, 90, 80], scale: 100, broken: [10_000, 1000] },
+    { amounts: [1000, 900, 800, 5], scale: 1000, broken: [] },
+    { amounts: [1_000_000, 1], scale: 1_000_000, broken: [] },
+    { amounts: [100, 80, 60, 1, 1, 1, 1], scale: 1, broken: [100, 80, 60] },
+  ];
+
+  it.each(EXAMPLES)('is $scale for the amounts $amounts', ({ amounts, scale }) => {
     expect(brokenScaleOfSection(ungrouped(...amounts))).toBe(scale);
+  });
+
+  it.each(EXAMPLES)('leaves no unbroken amount above the scale, for $amounts', ({ amounts, broken }) => {
+    const { scale, hasBreak } = scaleWithBreaksOfSection(ungrouped(...amounts));
+    const unbroken = amounts.filter((amount) => !isBroken(money(amount), scale));
+    expect(amounts.filter((amount) => isBroken(money(amount), scale))).toEqual(broken);
+    expect(Math.max(...unbroken)).toBe(scale);
+    expect(hasBreak).toBe(broken.length > 0);
   });
 
   it('breaks at exactly 5 times the next amount and not just under', () => {
@@ -91,7 +103,6 @@ describe('the scale of a section that may break its bars', () => {
 
   it('decides with the Accounts of a Collapsed group', () => {
     const living = group('Living', 120, [['Cash', 90], ['Bank', 30]]);
-    expect(living.collapsed).toBe(true);
     expect(brokenScaleOfSection(section(0, [account('Gold', 835), living]))).toBe(120);
   });
 

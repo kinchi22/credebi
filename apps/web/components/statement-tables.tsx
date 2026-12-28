@@ -9,11 +9,12 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
 import { SUBGRID } from './budget-row-classes';
-import { brokenScaleOfSection, figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
+import { figureWidthsOf, scaleOfAmounts, scaleOfSection, scaleWithBreaksOfSection } from './report-bar';
 import { type ReportAccountType } from './report-bar-classes';
 import { type StatementColumn, totalsUnder } from './statement-columns';
 import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { type KeepCollapsed, StatementGroup } from './statement-group';
+import { MUTED_TEXT } from './text-classes';
 import { Band } from './type-band';
 
 const TABLE = `grid w-full [--name-column:min(166px,40%)] ${typeClasses['body-sm']}`;
@@ -21,7 +22,6 @@ const SECTION_COLUMNS =
   'grid-cols-[minmax(0,1fr)_auto_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto_auto]';
 const TOTALS_COLUMNS = 'grid-cols-[minmax(0,1fr)_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto]';
 const CAPTION = `col-span-full mb-2 text-left ${PANEL_TITLE}`;
-const SCALE_BREAK_NOTE = `mt-2 text-text-muted ${typeClasses['body-sm']}`;
 export const STATEMENT_COLUMNS = 'flex flex-col gap-4 split:grid split:grid-cols-2 split:grid-rows-[auto_1fr] split:items-start';
 
 type Placement = { readonly left: string; readonly right: string; readonly totals: string };
@@ -47,18 +47,19 @@ export type StatementSectionTable = {
   readonly hrefOf?: (account: AccountId) => string;
 };
 
+export type ScaleBreaks = { readonly note: string };
+
 type SectionTableProps = StatementSectionTable & {
   readonly placement: string;
   readonly keep: KeepCollapsed;
-  readonly scaleBreakNote: string | undefined;
+  readonly scaleBreaks: ScaleBreaks | undefined;
 };
 
-function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep, scaleBreakNote }: SectionTableProps): ReactNode {
+function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep, scaleBreaks }: SectionTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
-  const largest = scaleOfSection(section);
-  const scale = scaleBreakNote === undefined ? largest : brokenScaleOfSection(section);
-  const hasBreak = scale < largest;
+  const { scale, hasBreak } =
+    scaleBreaks === undefined ? { scale: scaleOfSection(section), hasBreak: false } : scaleWithBreaksOfSection(section);
   const bars = { kind: accountType, scale, hasBreak, figureWidths: figureWidthsOf(section) };
   return (
     <div className={`${PANEL} @container ${placement}`}>
@@ -116,8 +117,8 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
         </tfoot>
       </table>
       {hasBreak ? (
-        <p aria-hidden="true" className={SCALE_BREAK_NOTE}>
-          {scaleBreakNote}
+        <p aria-hidden="true" className={`mt-2 ${MUTED_TEXT}`}>
+          {scaleBreaks?.note}
         </p>
       ) : null}
     </div>
@@ -135,17 +136,17 @@ export type StatementTablesProps = {
   readonly right: StatementSectionTable;
   readonly totals: StatementTotalsTable;
   readonly keep: KeepCollapsed;
-  readonly scaleBreakNote?: string;
+  readonly scaleBreaks?: ScaleBreaks;
 };
 
-export function StatementTables({ left, right, totals, keep, scaleBreakNote }: StatementTablesProps): ReactNode {
+export function StatementTables({ left, right, totals, keep, scaleBreaks }: StatementTablesProps): ReactNode {
   const placement = PLACEMENT[totalsUnder(left.section, right.section)];
   const scale = scaleOfAmounts([...totals.rows, totals.result].map(({ amount }) => amount));
 
   return (
     <div className={STATEMENT_COLUMNS}>
-      <SectionTable {...left} placement={placement.left} keep={keep} scaleBreakNote={scaleBreakNote} />
-      <SectionTable {...right} placement={placement.right} keep={keep} scaleBreakNote={scaleBreakNote} />
+      <SectionTable {...left} placement={placement.left} keep={keep} scaleBreaks={scaleBreaks} />
+      <SectionTable {...right} placement={placement.right} keep={keep} scaleBreaks={scaleBreaks} />
       <div className={`${PANEL} @container ${placement.totals}`}>
         <table className={`${TABLE} ${TOTALS_COLUMNS}`}>
           <caption className={CAPTION}>{totals.caption}</caption>
