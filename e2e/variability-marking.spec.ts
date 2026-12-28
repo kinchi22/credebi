@@ -80,7 +80,7 @@ test('explains in a Help tip beside the checkbox when to choose fixed and that p
     const checkbox = await boxOf(fixedCheckbox(dialog, type), 'the checkbox');
     const button = await boxOf(tip, 'the Help tip');
     expect(Math.abs(button.y + button.height / 2 - (checkbox.y + checkbox.height / 2))).toBeLessThanOrEqual(6);
-    await openHelpTip(tip, 'month to month');
+    await openHelpTip(tip, 'known in advance');
     await expect(dialog.getByText(/past/i)).toBeVisible();
     await tip.click();
     await close(dialog);
