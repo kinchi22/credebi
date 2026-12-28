@@ -66,16 +66,6 @@ apps/web/components/**/*.ts
 !**/*.test.ts
 ```
 
-Amended 2026-12-28: CI mutates the surface in shards, so no one Stryker run
-sees it whole. Each shard runs with the break threshold off, and the
-`Mutation testing` job judges the floor on the merged report of every shard, with
-the break threshold read from `stryker.config.ts` and counted as Stryker counts:
-killed and timeout over killed, timeout, survived and no coverage. A shard below
-the threshold on its own fails nothing. A shard that did not succeed, or a report
-that does not cover each file exactly once, fails the job, so an unmeasured file
-never reads as tested. `pnpm test:mutation` stays one unsplit run with Stryker's
-own break threshold.
-
 A new feature's `domain/` and `application/`, a new file in `contracts`, a
 testable new file under `apps/web/server`, and a new `.ts` module in
 `packages/ui/src` or `apps/web/components` are therefore measured the moment
@@ -175,6 +165,18 @@ package, importing by relative path. Tests in `core` that exercise contracts cod
 prove nothing about it here, which is the correct shape anyway -- a package's own
 tests are what measure it -- but it is why `result.ts` and `errors.ts` scored 0
 while being executed by every other suite in the repository.
+
+Amended 2026-12-28: CI mutates the surface in shards, so no one Stryker run
+sees it whole. Each shard runs with the break threshold off, and the
+`Mutation testing` job judges the floor on the merged report of every shard, with
+the break threshold read from `stryker.config.ts` and counted as Stryker counts:
+killed and timeout over killed, timeout, survived and no coverage. A shard below
+the threshold on its own fails nothing. The job fails when a shard did not
+succeed, a shard's report is missing or unreadable, a file was given to no shard
+or to two, or a report holds a file its shard was not given, so an unmeasured
+file never reads as tested. A file with no mutant is absent from a report and is
+not an error. `pnpm test:mutation` stays one unsplit run with Stryker's own break
+threshold.
 
 ## Consequences
 

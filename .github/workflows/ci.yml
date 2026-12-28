@@ -11,8 +11,9 @@ env:
 
 jobs:
   # See classify-changed-files.yml. Each heavy job below skips on a
-  # Markdown-only pull request, and !cancelled() lets it run when the
-  # classification itself failed.
+  # Markdown-only pull request, and !cancelled(), or always() on the
+  # `Mutation testing` aggregate, lets it run when the classification itself
+  # failed.
   classify:
     uses: ./.github/workflows/classify-changed-files.yml
     permissions:
@@ -219,6 +220,13 @@ jobs:
           pattern: mutation-shard-*
           path: mutation-shards
           merge-multiple: true
+      - name: Say that the plan did not succeed
+        if: ${{ needs.mutation-plan.result != 'success' }}
+        run: |
+          echo "**Incomplete:** the Mutation testing plan job ended in $PLAN_RESULT, so there is no shard count to merge." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+        env:
+          PLAN_RESULT: ${{ needs.mutation-plan.result }}
       - name: Merge the shard reports
         run: node tools/mutation-run.ts merge "$SHARDS" mutation-shards
         env:
@@ -314,7 +322,7 @@ jobs:
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:build
 
-      # Stryker, so the same flood as `5. test:mutation`; see there.
+      # Stryker, so the same flood as `Mutate the files of this shard`; see there.
       - name: Mutation threshold fixture
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation

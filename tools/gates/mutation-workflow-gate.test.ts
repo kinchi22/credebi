@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '../run-command';
@@ -63,8 +64,8 @@ describe('the Mutation testing jobs', () => {
     }).stdout;
 
     expect(ci.match(/MUTATION_SHARDS: \d+\n/g)).toHaveLength(1);
-    expect(count).toBe(4);
-    expect(JSON.parse(output)).toEqual([1, 2, 3, 4]);
+    expect(count).toBeGreaterThan(1);
+    expect(JSON.parse(output)).toEqual(Array.from({ length: count }, (_, index) => index + 1));
     expect(plan).toContain('echo "total=$MUTATION_SHARDS" >> "$GITHUB_OUTPUT"\n');
     expect(shard).toContain('\n      fail-fast: false\n');
     expect(shard).toContain('\n        shard: ${{ fromJSON(needs.mutation-plan.outputs.shards) }}\n');
@@ -75,6 +76,28 @@ describe('the Mutation testing jobs', () => {
     expect(measure).toContain('run: env -u GITHUB_STEP_SUMMARY node tools/mutation-run.ts shard "$SHARD" "$SHARDS"\n');
     expect(measure).toContain('SHARD: ${{ matrix.shard }}\n');
     expect(measure).toContain('SHARDS: ${{ needs.mutation-plan.outputs.total }}');
+  });
+
+  it('states in the job summary why it cannot merge when the plan did not succeed', () => {
+    const reason = stepNamed(aggregateSteps, 'Say that the plan did not succeed');
+    const command = required(/\brun: \|\n([\s\S]*?)\n {8}env:/.exec(reason)?.[1], 'the command of the reason');
+    const condition = required(/\bif: \$\{\{ (.+) \}\}/.exec(reason)?.[1], 'the if of the reason');
+    const directory = mkdtempSync(path.join(tmpdir(), 'mutation-plan-'));
+    const summary = path.join(directory, 'summary.md');
+
+    for (const result of ['success', 'failure', 'cancelled', 'skipped']) {
+      expect(truthy(evaluate(condition, { needs: { 'mutation-plan': { result } } }))).toBe(result !== 'success');
+    }
+    const run = spawnSync('sh', ['-c', command], { env: { PLAN_RESULT: 'failure', GITHUB_STEP_SUMMARY: summary } });
+
+    expect(run.status).not.toBe(0);
+    expect(readFileSync(summary, 'utf8')).toBe(
+      '**Incomplete:** the Mutation testing plan job ended in failure, so there is no shard count to merge.\n',
+    );
+    expect(aggregateSteps.indexOf(reason)).toBeLessThan(
+      aggregateSteps.indexOf(stepNamed(aggregateSteps, 'Merge the shard reports')),
+    );
+    rmSync(directory, { recursive: true, force: true });
   });
 
   it('uploads what a shard wrote whatever happened, under a name of its own', () => {

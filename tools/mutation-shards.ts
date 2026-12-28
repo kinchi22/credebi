@@ -1,3 +1,4 @@
+import { count, formatElapsed, scoredOf } from './change-score.ts';
 import { isRecord } from './read-json-records.ts';
 
 export type Thresholds = { readonly high: number; readonly low: number; readonly break: number };
@@ -137,10 +138,9 @@ export type Floor = {
 };
 
 export function judgeFloor(report: Pick<MergedReport, 'files'>, breakThreshold: number): Floor {
-  const statuses = Object.values(report.files).flatMap(({ mutants }) => mutants.map(({ status }) => status));
-  const of = (...counted: readonly string[]): number => statuses.filter((status) => counted.includes(status)).length;
-  const detected = of('Killed', 'Timeout');
-  const valid = detected + of('Survived', 'NoCoverage');
+  const counts = count(Object.values(report.files).flatMap(({ mutants }) => mutants));
+  const detected = counts.killed + counts.timeout;
+  const valid = scoredOf(counts);
   const score = (detected / valid) * 100;
   return { passed: !(score < breakThreshold), score, detected, valid };
 }
@@ -163,8 +163,6 @@ export function shardTimes(inputs: readonly ShardInput[]): ShardTimes {
   };
 }
 
-const duration = (seconds: number): string => `${String(Math.floor(seconds / 60))}m ${String(Math.round(seconds % 60))}s`;
-
 export function renderShardTimes({ shards }: ShardTimes): string {
   const slowest = Math.max(...shards.flatMap(({ seconds }) => seconds ?? []));
   return [
@@ -173,8 +171,8 @@ export function renderShardTimes({ shards }: ShardTimes): string {
     '| Shard | Stryker time |',
     '| --- | ---: |',
     ...shards.map(({ shard, seconds }) => {
-      if (seconds === undefined) return `| ${String(shard)} | unknown |`;
-      return `| ${String(shard)} | ${duration(seconds)}${seconds === slowest ? ', **slowest**' : ''} |`;
+      const time = formatElapsed(seconds === undefined ? undefined : seconds * 1000);
+      return `| ${String(shard)} | ${time}${seconds === slowest ? ', **slowest**' : ''} |`;
     }),
     '',
     '',

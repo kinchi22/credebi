@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import stryker from '../stryker.config.ts';
-import { inSurface, STRYKER_JSON } from './change-score.ts';
+import { appendToSummaries } from './advisory-summary.ts';
+import { inSurface, narrowedStrykerConfig, STRYKER_JSON } from './change-score.ts';
 import { judgeFloor, mergeShards, renderShardTimes, shardTimes, splitFiles, type ShardInput } from './mutation-shards.ts';
 import { parsePositiveInteger } from './positive-integer-env.ts';
 import { git } from './run-advisory-specs.ts';
@@ -18,15 +19,10 @@ const surfaceFiles = (): readonly string[] => {
   return listed.stdout.split('\0').filter((file) => file !== '' && inSurface(file, stryker.mutate));
 };
 
-const count = (text: string | undefined): number => {
+const positiveArgument = (text: string | undefined): number => {
   const value = parsePositiveInteger(text ?? '');
   if (value === undefined) throw new Error(USAGE);
   return value;
-};
-
-const appendTo = (variable: string, text: string): void => {
-  const file = process.env[variable];
-  if (file !== undefined && file !== '') appendFileSync(file, text);
 };
 
 function runShard(shard: number, shards: number): number {
@@ -42,13 +38,7 @@ function runShard(shard: number, shards: number): number {
   writeManifest();
   writeFileSync(
     at('.config.json'),
-    JSON.stringify({
-      ...stryker,
-      mutate: files,
-      htmlReporter: { fileName: at('.html') },
-      jsonReporter: { fileName: at('.mutation.json') },
-      thresholds: { high: stryker.thresholds.high, low: stryker.thresholds.low },
-    }),
+    JSON.stringify({ ...narrowedStrykerConfig(files, at('.mutation.json')), htmlReporter: { fileName: at('.html') } }),
   );
   const { status } = spawnSync('pnpm', ['exec', 'stryker', 'run', at('.config.json')], { stdio: 'inherit' });
   writeManifest(Math.floor(Date.now() / 1000) - startedAt);
@@ -64,14 +54,17 @@ function runMerge(shards: number, directory: string): number {
     return { shard: at + 1, manifest: readIfThere(`${file}.json`), report: readIfThere(`${file}.mutation.json`) };
   });
   const times = shardTimes(inputs);
-  appendTo('GITHUB_STEP_SUMMARY', renderShardTimes(times));
+  appendToSummaries(renderShardTimes(times));
   console.log(renderShardTimes(times));
-  if (times.startedAt !== undefined) appendTo('GITHUB_ENV', `MUTATION_STARTED_AT=${String(times.startedAt)}\n`);
+  const environment = process.env['GITHUB_ENV'];
+  if (times.startedAt !== undefined && environment !== undefined && environment !== '') {
+    appendFileSync(environment, `MUTATION_STARTED_AT=${String(times.startedAt)}\n`);
+  }
 
   const merged = mergeShards({ files: surfaceFiles(), inputs, thresholds: stryker.thresholds });
   if (!merged.ok) {
     const line = `**Incomplete:** ${merged.reason}. The shard reports were not merged.`;
-    appendTo('GITHUB_STEP_SUMMARY', `${line}\n\n`);
+    appendToSummaries(`${line}\n\n`);
     console.error(line);
     return 1;
   }
@@ -96,8 +89,8 @@ function runFloor(): number {
 }
 
 const main = ([command, first, second]: readonly string[]): number => {
-  if (command === 'shard') return runShard(count(first), count(second));
-  if (command === 'merge' && second !== undefined) return runMerge(count(first), second);
+  if (command === 'shard') return runShard(positiveArgument(first), positiveArgument(second));
+  if (command === 'merge' && second !== undefined) return runMerge(positiveArgument(first), second);
   if (command === 'floor') return runFloor();
   console.error(USAGE);
   return 2;

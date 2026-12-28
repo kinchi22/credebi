@@ -194,7 +194,7 @@ describe('the times of the shards', () => {
   it('shows a shard that recorded no time as unknown', () => {
     const times = shardTimes([{ shard: 1, manifest: undefined, report: undefined }, shard(2, [], undefined, 9)]);
 
-    expect(renderShardTimes(times)).toContain('| 1 | unknown |\n| 2 | 0m 9s, **slowest** |');
+    expect(renderShardTimes(times)).toContain('| 1 | unknown |\n| 2 | 9s, **slowest** |');
   });
 
   it('dates the start of the run from the first shard to start', () => {
