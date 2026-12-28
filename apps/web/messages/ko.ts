@@ -406,7 +406,7 @@ export const ko = {
       expense: '고정비',
       revenue: '고정 수익',
     },
-    fixedHelp: '달마다 금액이 거의 정해져 있으면 선택하세요. 지난 기간의 보고서에도 적용됩니다.',
+    fixedHelp: '금액이 사전에 대체로 정해져 있는 경우 선택하세요. 설정을 변경하면 과거 보고서에도 반영됩니다.',
     group: '그룹',
     noGroup: '그룹 없음',
     activeFrom: '사용 시작일',
