@@ -611,6 +611,7 @@ export const ja = {
     entryTitle: '摘要',
     memo: 'メモ',
     chooseAccount: '勘定科目を選択してください',
+    reset: 'リセット',
     submit: '仕訳を追加',
     pending: '追加中...',
     unbalanced,
