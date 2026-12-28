@@ -316,7 +316,7 @@ describe('the Edge Cases books', () => {
           }))
           .filter(({ account }) => account.accountType === accountType)
           .toSorted((first, second) => second.amount - first.amount);
-      const gaps = (amounts: readonly number[]) =>
+      const ratiosToNext = (amounts: readonly number[]) =>
         amounts.slice(1).map((amount, index) => must(amounts[index], 'the larger amount') / amount);
 
       it.each([
@@ -326,7 +326,7 @@ describe('the Edge Cases books', () => {
         'holds %s balances of which %i are at least 5 times each of the %i others, those close enough for no other break',
         (accountType, dominant, others) => {
           const amounts = held(accountType).map(({ amount }) => amount);
-          const ratios = gaps(amounts);
+          const ratios = ratiosToNext(amounts);
 
           expect(amounts).toHaveLength(dominant + others);
           expect(ratios[dominant - 1]).toBeGreaterThanOrEqual(5);

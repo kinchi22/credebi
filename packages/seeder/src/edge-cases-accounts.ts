@@ -207,7 +207,7 @@ export const SCALE_BREAK: OwnCase = {
   id: 'scale-break',
   part: 'scale-break',
   purpose:
-    'One asset far larger than four others, alone in an Account group, and two liabilities far larger than three others, so a Scale break shows in both sections. Held in a Seed User of its own, because any other balance changes where a section breaks.',
+    'One asset far larger than four others, alone in an Account group, and two liabilities far larger than three others, so a Scale break shows in both sections. Held in a Seed User of its own, because another balance could change where a section breaks or what it is scaled to.',
   build: ({ book, text }) => {
     const property = book.group('asset', text('breakGroup'));
     const home = book.account('asset', text('breakHome'), { group: property });

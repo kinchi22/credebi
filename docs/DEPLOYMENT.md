@@ -1289,10 +1289,10 @@ pnpm db:seed all                                     # every Scenario but Large,
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
   in every total after its day; `sparse-time-series`, whose trend sums every
   Account; and `entry-template-limit`, which holds the 50 Entry templates the
-  list allows and no Entry, so that adding another is refused; and `scale-break`,
+  list allows and no Entry, so that adding another is refused, and `scale-break`,
   whose one dominant asset, alone in an Account group, and two dominant
-  liabilities give each section of Assets and liabilities a Scale break, which
-  any other balance would move. Six Cases of
+  liabilities give each section of Assets and liabilities a Scale break, whose
+  place or scale another balance could change. Six Cases of
   Recurring entries share `seed-edge-recurring-entries-<language>`, so that they
   are seen in one `Recurring entries` list: `recurring-month-end`, the last day
   of the month beside day 30 and day 31; `recurring-leap-yearly`, February 29
