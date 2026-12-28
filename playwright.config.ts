@@ -47,7 +47,12 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
   maxFailures: isStrictCI ? 10 : 0,
-  globalTimeout: isStrictCI ? STRICT_GLOBAL_TIMEOUT : isAdvisoryLeg ? ADVISORY_GLOBAL_TIMEOUT : 0,
+  globalTimeout:
+    isStrictCI || isAdvisoryShard
+      ? STRICT_GLOBAL_TIMEOUT
+      : isAdvisoryLeg
+        ? ADVISORY_GLOBAL_TIMEOUT
+        : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
     ...(isStrictCI || isAdvisoryShard

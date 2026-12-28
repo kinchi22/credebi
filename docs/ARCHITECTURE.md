@@ -707,11 +707,11 @@ done
 exit 1
 ```
 
-The Feature-specs leg and each existing-specs shard have a 20-minute budget,
-preparation included, run each test once with no retry, wait at most 10 seconds
-for an action (`actionTimeout`, a constant of `playwright.config.ts` for every
-advisory run, so a spec for an element the app does not have yet fails in 10
-seconds, not after the whole test timeout; the strict `E2E build` and the
+The Feature-specs leg has a 20-minute budget and each existing-specs shard 35,
+preparation included. Both run each test once with no retry, wait at most 10
+seconds for an action (`actionTimeout`, a constant of `playwright.config.ts` for
+every advisory run, so a spec for an element the app does not have yet fails in
+10 seconds, not after the whole test timeout; the strict `E2E build` and the
 liveness run keep their own), and keep the trace of a failed first attempt;
 `fail-fast: false` keeps one leg's failure or timeout from cancelling another. A
 leg checks out the whole history, which brings `origin/main`. A missing base
@@ -734,9 +734,9 @@ The existing specs run in shards because one runner with two workers could not
 finish the suite inside its budget as it grew. A shard runs `pnpm
 test:e2e:advisory existing --shard n/4`: it computes the selection from the
 merge-base, runs its share through Playwright's `--shard`, which splits by test,
-and writes a blob report, judging nothing. A shard keeps the order the strict
-shards follow, Playwright's own limit of 15 minutes below its step's 17 below its
-job's 20, so a shard that runs out of time stops through Playwright, still
+and writes a blob report, judging nothing. A shard has the strict shards'
+limits, Playwright's own of 28 minutes below its step's 30 below its job's 35,
+so a shard that runs out of time stops through Playwright, still
 writes its blob report and fails, where a job that ran out would be cancelled and
 leave nothing. A shard uploads its blob report as
 `advisory-existing-blob-report-n` whatever its run did, unless its step was
@@ -762,6 +762,10 @@ reported -- and any test counted `not run` in the tally are inconclusive:
 neither a pass nor a regression, and the check fails so it is never read as one.
 A whole-group run, which is what `pnpm test:e2e:advisory existing` does locally
 with no shard, needs no aggregation.
+
+Add shards when a shard's test step, advisory or strict, takes more than 20
+minutes: its limits leave no more than about 10 above that. No automatic warning
+is built.
 
 Run 47681481253, a push of commit 8c404b8 to a temporary milestone branch
 (82 existing spec files, no Feature spec), measured the sharding: the four

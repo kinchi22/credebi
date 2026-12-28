@@ -93,11 +93,11 @@ describe('the strict and advisory E2E configuration', () => {
     },
   );
 
-  it('stops an advisory run in CI through Playwright after 15 minutes, and no other run', () => {
+  it('stops an existing-specs shard through Playwright after 28 minutes and the Feature-specs leg after 15', () => {
     const shard = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' });
     const feature = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' });
 
-    expect(shard.globalTimeout).toBe(15 * 60_000);
+    expect(shard.globalTimeout).toBe(28 * 60_000);
     expect(feature.globalTimeout).toBe(15 * 60_000);
     expect(shard.maxFailures).toBe(0);
     expect(shard.retries).toBe(0);
