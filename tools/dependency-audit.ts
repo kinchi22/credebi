@@ -4,7 +4,7 @@ import type { GhEnv, GhRunner } from './gh.ts';
 import { githubRunUrl } from './github-run-url.ts';
 import { isRecord } from './read-json-records.ts';
 import { REPO_ROOT, runCommand } from './run-command.ts';
-import { processGh, readClassification, setPriority, setType, type PriorityName } from './tracker.ts';
+import { PRIORITY_NAMES, processGh, readClassification, setPriority, setType, type PriorityName } from './tracker.ts';
 
 const ATTEMPTS = 3;
 const RETRY_DELAY_MS = 30_000;
@@ -15,6 +15,10 @@ const FINDINGS_MARKER = '<!-- dependency-audit:findings -->';
 const FAILURE_MARKER = '<!-- dependency-audit:failure -->';
 const SECTION_START = '<!-- dependency-audit:start -->';
 const SECTION_END = '<!-- dependency-audit:end -->';
+const NOTE_START = '<!-- dependency-audit:note -->';
+const NOTE_END = '<!-- dependency-audit:note-end -->';
+const OUTBOX_START = '<!-- dependency-audit:outbox ';
+const OUTBOX_END = ' -->';
 const DATA_LINE = /<!-- dependency-audit:data ([A-Za-z0-9+/=]+) -->/;
 
 const FINDINGS_TITLE = 'Vulnerable workspace dependencies';
@@ -43,10 +47,15 @@ type Recorded = {
   readonly severity: Reported;
   readonly patched: string;
   readonly versions: string;
-  readonly paths: string;
+  readonly pathsDigest: string;
 };
 
 type OpenIssue = { readonly number: number; readonly body: string };
+
+type Owed = {
+  readonly fields?: { readonly type: boolean; readonly priority: PriorityName; readonly reason: string };
+  readonly comments: readonly string[];
+};
 
 export type AuditDeps = {
   readonly audit: () => string;
@@ -68,7 +77,7 @@ const listOf = (value: unknown): readonly unknown[] => {
 };
 
 const recordOf = (value: unknown): Record<string, unknown> => {
-  if (!isRecord(value) || Array.isArray(value)) throw new Error('the audit output has an unexpected shape');
+  if (!isRecord(value)) throw new Error('the audit output has an unexpected shape');
   return value;
 };
 
@@ -93,7 +102,7 @@ function parseAdvisory(value: unknown): Finding | undefined {
     name: textOf(advisory['module_name']),
     ghsa: textOf(advisory['github_advisory_id']),
     url: textOf(advisory['url']),
-    patched: [textOf(advisory['patched_versions'])],
+    patched: advisory['patched_versions'] === undefined || advisory['patched_versions'] === null ? [] : [textOf(advisory['patched_versions'])],
     versions: resolved.map((entry) => textOf(entry['version'])),
     paths: resolved.flatMap((entry) => listOf(entry['paths']).map(textOf)),
   };
@@ -141,7 +150,7 @@ const record = (finding: Finding): Recorded => ({
   severity: finding.severity,
   patched: finding.patched.join(' | '),
   versions: finding.versions.join(', '),
-  paths: createHash('sha256').update(finding.paths.join('\n')).digest('hex').slice(0, 16),
+  pathsDigest: createHash('sha256').update(finding.paths.join('\n')).digest('hex').slice(0, 16),
 });
 
 function renderFinding(finding: Finding): string {
@@ -150,7 +159,7 @@ function renderFinding(finding: Finding): string {
     `### ${code(finding.name)}: ${LABELS[finding.severity]}, [${finding.ghsa}](${finding.url})`,
     '',
     `- Resolved versions: ${finding.versions.map(code).join(', ')}`,
-    `- Reported patched range, to verify: ${finding.patched.map(code).join(', ')}`,
+    `- Reported patched range, to verify: ${finding.patched.length === 0 ? 'none published' : finding.patched.map(code).join(', ')}`,
     '- Dependency paths:',
     ...finding.paths.slice(0, LISTED_PATHS).map((entry) => `  - ${code(entry)}`),
     ...(omitted > 0 ? [`  - and ${String(omitted)} more, listed by ${code('pnpm audit')}`] : []),
@@ -158,7 +167,7 @@ function renderFinding(finding: Finding): string {
 }
 
 function renderSection(findings: readonly Finding[]): string {
-  const data = Buffer.from(JSON.stringify(findings.map(record))).toString('base64');
+  const data = encode(findings.map(record));
   return [
     SECTION_START,
     `<!-- dependency-audit:data ${data} -->`,
@@ -171,29 +180,57 @@ function renderSection(findings: readonly Finding[]): string {
   ].join('\n');
 }
 
-function sectionOf(body: string): { readonly start: number; readonly end: number } | undefined {
-  const start = body.indexOf(SECTION_START);
-  const end = body.indexOf(SECTION_END, start);
-  return start === -1 || end === -1 ? undefined : { start, end: end + SECTION_END.length };
+const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64');
+
+const decode = (data: string): unknown => JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+
+function blockOf(body: string, opening: string, closing: string): { readonly start: number; readonly end: number } | undefined {
+  const start = body.indexOf(opening);
+  const end = body.indexOf(closing, start + opening.length);
+  return start === -1 || end === -1 ? undefined : { start, end: end + closing.length };
 }
+
+function withBlock(body: string, opening: string, closing: string, content: string | undefined): string {
+  const found = blockOf(body, opening, closing);
+  if (found === undefined) return content === undefined ? body : `${body}\n\n${content}`;
+  const before = body.slice(0, found.start);
+  const after = body.slice(found.end);
+  return content === undefined ? `${before.replace(/(?:\r?\n)+$/, '')}${after}` : `${before}${content}${after}`;
+}
+
+function owedBy(body: string): Owed | undefined {
+  const found = blockOf(body, OUTBOX_START, OUTBOX_END);
+  return found === undefined ? undefined : (decode(body.slice(found.start + OUTBOX_START.length, found.end - OUTBOX_END.length)) as Owed);
+}
+
+const owing = (body: string, owed: Owed | undefined): string =>
+  withBlock(body, OUTBOX_START, OUTBOX_END, owed === undefined ? undefined : `${OUTBOX_START}${encode(owed)}${OUTBOX_END}`);
 
 function recordedIn(body: string): readonly Recorded[] {
-  const section = sectionOf(body);
+  const section = blockOf(body, SECTION_START, SECTION_END);
   if (section === undefined) return [];
   const data = DATA_LINE.exec(body.slice(section.start, section.end))?.[1];
-  return data === undefined ? [] : (JSON.parse(Buffer.from(data, 'base64').toString('utf8')) as readonly Recorded[]);
+  return data === undefined ? [] : (decode(data) as readonly Recorded[]);
 }
 
-function replaceSection(body: string, section: string): string {
-  const found = sectionOf(body);
-  if (found === undefined) return `${body}\n\n${section}`;
-  return `${body.slice(0, found.start)}${section}${body.slice(found.end)}`;
+type Unset = { readonly type: boolean; readonly priority: string | undefined };
+
+function unsetIn(body: string): Unset {
+  const found = blockOf(body, NOTE_START, NOTE_END);
+  const note = found === undefined ? '' : body.slice(found.start, found.end);
+  return { type: note.includes('Issue Type'), priority: /Priority \((P\d)\)/.exec(note)?.[1] };
+}
+
+function noting(body: string, { type, priority }: Unset): string {
+  const fields = [...(type ? ['Issue Type'] : []), ...(priority === undefined ? [] : [`Priority (${priority})`])];
+  const note = `${NOTE_START}\nThe workflow could not set the ${fields.join(' and ')} of this issue. Set it by hand.\n${NOTE_END}`;
+  return withBlock(body, NOTE_START, NOTE_END, fields.length === 0 ? undefined : note);
 }
 
 const CHANGEABLE = [
   ['severity', 'severity'],
   ['versions', 'resolved versions'],
-  ['paths', 'dependency paths'],
+  ['pathsDigest', 'dependency paths'],
   ['patched', 'patched range'],
 ] as const;
 
@@ -221,7 +258,7 @@ const highest = (findings: readonly { readonly severity: Reported }[]): Reported
 
 function listOpenIssues(deps: AuditDeps): readonly OpenIssue[] {
   const pages = JSON.parse(
-    deps.gh(['api', '--paginate', '--slurp', 'repos/{owner}/{repo}/issues?state=open&per_page=100'], deps.env),
+    deps.gh(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues?state=open&per_page=100&creator=${encodeURIComponent(WORKFLOW_AUTHOR)}`], deps.env),
   ) as readonly (readonly {
     readonly number: number;
     readonly body: string | null;
@@ -260,38 +297,46 @@ function attempted(what: string, action: () => void, deps: AuditDeps): boolean {
   }
 }
 
-const unsetNote = (fields: string): string =>
-  `The workflow could not set the ${fields} of this issue. Set it by hand.`;
+function settle(issue: OpenIssue, deps: AuditDeps): OpenIssue {
+  const owed = owedBy(issue.body);
+  if (owed === undefined) return issue;
+  let body = issue.body;
+  let comments = owed.comments;
+  const { fields } = owed;
+  if (fields !== undefined) {
+    const { type, priority, reason } = fields;
+    const unset = unsetIn(body);
+    const typed = !type || attempted('Issue Type', () => { setType(issue.number, 'Bug', deps); }, deps);
+    const prioritised = attempted(
+      'Priority',
+      () => {
+        const current = readClassification(issue.number, deps).priority;
+        const rank = PRIORITY_NAMES.findIndex((name) => name === current);
+        const wanted = PRIORITY_NAMES.indexOf(priority);
+        if (rank !== -1 && rank < wanted) return;
+        if (rank !== wanted) setPriority(issue.number, priority, deps);
+        comments = [...comments, `Priority ${priority}: ${reason}`];
+      },
+      deps,
+    );
+    body = owing(noting(body, { type: type ? !typed : unset.type, priority: prioritised ? undefined : priority }), { comments });
+    editBody(issue.number, body, deps);
+  }
+  for (const text of comments) comment(issue.number, text, deps);
+  body = owing(body, undefined);
+  editBody(issue.number, body, deps);
+  return { number: issue.number, body };
+}
 
-function openBug(title: string, body: string, priority: PriorityName, reason: string, deps: AuditDeps): void {
-  const issue = Number(
+function openBug(title: string, content: string, priority: PriorityName, reason: string, deps: AuditDeps): void {
+  const body = owing(content, { fields: { type: true, priority, reason }, comments: [] });
+  const number = Number(
     deps.gh(
       ['api', '-X', 'POST', 'repos/{owner}/{repo}/issues', '-f', `title=${title}`, '-f', `body=${body}`, '--jq', '.number'],
       deps.env,
     ),
   );
-  const typed = attempted('Issue Type', () => { setType(issue, 'Bug', deps); }, deps);
-  const prioritised = attempted('Priority', () => { setPriority(issue, priority, deps); }, deps);
-  const unset = [...(typed ? [] : ['Issue Type']), ...(prioritised ? [] : [`Priority (${priority})`])];
-  if (unset.length > 0) editBody(issue, `${body}\n\n${unsetNote(unset.join(' and '))}`, deps);
-  if (prioritised) comment(issue, `Priority ${priority}: ${reason}`, deps);
-}
-
-type Raise = 'raised' | 'kept' | 'refused';
-
-function raisePriority(issue: number, priority: PriorityName, deps: AuditDeps): Raise {
-  let outcome: Raise = 'kept';
-  const done = attempted(
-    'Priority',
-    () => {
-      const current = readClassification(issue, deps).priority;
-      if (current !== undefined && current <= priority) return;
-      setPriority(issue, priority, deps);
-      outcome = 'raised';
-    },
-    deps,
-  );
-  return done ? outcome : 'refused';
+  settle({ number, body }, deps);
 }
 
 const severityReason = (severity: Reported): string =>
@@ -302,14 +347,14 @@ function updateFindings(issue: OpenIssue, findings: readonly Finding[], top: Rep
   const changes = describeChanges(before, findings.map(record));
   if (changes.length === 0) return;
   const previous = highest(before);
-  const priority = PRIORITIES[top];
   const rose = previous === undefined || rank(top) > rank(previous);
-  const raise = rose ? raisePriority(issue.number, priority, deps) : 'kept';
-  const body = replaceSection(issue.body, renderSection(findings));
-  const note = unsetNote(`Priority (${priority})`);
-  editBody(issue.number, raise === 'refused' && !body.includes(note) ? `${body}\n\n${note}` : body, deps);
-  comment(issue.number, ['The findings changed.', '', ...changes].join('\n'), deps);
-  if (raise === 'raised') comment(issue.number, `Priority ${priority}: ${severityReason(top)}`, deps);
+  const owed: Owed = {
+    ...(rose ? { fields: { type: false, priority: PRIORITIES[top], reason: severityReason(top) } } : {}),
+    comments: [['The findings changed.', '', ...changes].join('\n')],
+  };
+  const body = owing(withBlock(issue.body, SECTION_START, SECTION_END, renderSection(findings)), owed);
+  editBody(issue.number, body, deps);
+  settle({ number: issue.number, body }, deps);
 }
 
 function reportFindings(findings: readonly Finding[], open: readonly OpenIssue[], deps: AuditDeps): void {
@@ -330,7 +375,11 @@ function reportFindings(findings: readonly Finding[], open: readonly OpenIssue[]
 }
 
 function reportFailure(open: readonly OpenIssue[], deps: AuditDeps): void {
-  if (open.some((issue) => issue.body.includes(FAILURE_MARKER))) return;
+  const failures = open.filter((issue) => issue.body.includes(FAILURE_MARKER));
+  if (failures.length > 0) {
+    for (const issue of failures) settle(issue, deps);
+    return;
+  }
   const body = [
     FAILURE_MARKER,
     '',
@@ -343,11 +392,14 @@ function reportFailure(open: readonly OpenIssue[], deps: AuditDeps): void {
 
 export async function runDependencyAudit(deps: AuditDeps): Promise<{ readonly failed: boolean }> {
   const findings = await readFindings(deps);
-  const open = listOpenIssues(deps);
+  const listed = listOpenIssues(deps);
   if (findings === undefined) {
-    reportFailure(open, deps);
+    reportFailure(listed, deps);
     return { failed: true };
   }
+  const open = listed.map((issue) =>
+    issue.body.includes(FINDINGS_MARKER) || issue.body.includes(FAILURE_MARKER) ? settle(issue, deps) : issue,
+  );
   for (const issue of open.filter((candidate) => candidate.body.includes(FAILURE_MARKER))) {
     close(issue.number, `The audit succeeded again: ${deps.runUrl}`, deps);
   }

@@ -832,7 +832,9 @@ was. Read the linked run, fix the cause or wait for the registry, and run the
 workflow again. The next successful audit closes it.
 
 When the body says the Issue Type or Priority could not be set, set it with
-`node tools/tracker.ts`.
+`node tools/tracker.ts` and delete the note; a later run that sets the field
+removes it by itself. A run that stops on a GitHub error delivers what it still
+owes, a comment or the note, on the next run, which can repeat a comment.
 
 **Accepting an advisory** that will not be fixed: add its GHSA id to
 `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, with a comment giving the

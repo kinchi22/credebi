@@ -29,6 +29,14 @@ type Issue = {
 function fakeGitHub() {
   const issues: Issue[] = [];
   const refused = { type: false, priority: false };
+  let breaking: ((args: readonly string[]) => boolean) | undefined;
+
+  const breakOn = (matches: (args: readonly string[]) => boolean): void => {
+    breaking = matches;
+  };
+  const mend = (): void => {
+    breaking = undefined;
+  };
 
   const open = (title: string, body: string, author: string): Issue => {
     const issue: Issue = { number: issues.length + 1, title, body, author, state: 'open', type: undefined, priority: undefined, comments: [], edits: 0 };
@@ -67,14 +75,15 @@ function fakeGitHub() {
     return `node-${number ?? ''}`;
   };
 
-  const gh = (args: readonly string[], _env: GhEnv): string => {
+  const answer = (args: readonly string[]): string => {
     if (args[1] === 'graphql') return graphql(args);
     const route = args.find((arg) => arg.startsWith('repos/')) ?? '';
     const method = args.includes('-X') ? args[args.indexOf('-X') + 1] : 'GET';
     const [, , , , number, sub] = route.split('?')[0]?.split('/') ?? [];
     if (method === 'GET') {
+      const creator = new URLSearchParams(route.split('?')[1]).get('creator');
       const listed = issues
-        .filter((issue) => issue.state === 'open')
+        .filter((issue) => issue.state === 'open' && (creator === null || issue.author === creator))
         .map((issue) => ({ number: issue.number, body: issue.body, user: { login: issue.author } }));
       return JSON.stringify([listed, [{ number: 900, body: null, user: { login: BOT } }]]);
     }
@@ -95,8 +104,19 @@ function fakeGitHub() {
     return '';
   };
 
-  return { gh, issues, refused, open };
+  const gh = (args: readonly string[], _env: GhEnv): string => {
+    if (breaking?.(args) === true) throw new Error('HTTP 502');
+    const output = answer(args);
+    if (Buffer.byteLength(output) > 1024 * 1024) throw new Error('gh wrote more output than the buffer holds');
+    return output;
+  };
+
+  return { gh, issues, refused, open, breakOn, mend };
 }
+
+const postsComment = (args: readonly string[]): boolean => args.some((arg) => arg.endsWith('/comments'));
+const editsBody = (args: readonly string[]): boolean => args.includes('PATCH') && args.some((arg) => arg.startsWith('body='));
+const setsPriority = (args: readonly string[]): boolean => args.some((arg) => arg.includes('setIssueFieldValue'));
 
 type Severity = 'info' | 'low' | 'moderate' | 'high' | 'critical';
 
@@ -288,14 +308,14 @@ describe('the weekly dependency audit with findings', () => {
     expect(only().body).toContain('GHSA-glob');
   });
 
-  it('says so in the body when a Priority cannot be raised, once', async () => {
+  it('says so in the body when a Priority cannot be raised, naming the latest one once', async () => {
     const { run, only, refused } = harness();
     await run(report(glob));
     refused.priority = true;
     await run(report(glob, { ...minimist, severity: 'high' }));
     await run(report(glob, { ...minimist, severity: 'critical' }));
     await run(report(glob, { ...minimist, severity: 'critical' }));
-    expect(only().body).toContain('could not set the Priority (P1)');
+    expect(only().body).not.toContain('Priority (P1)');
     expect(only().body).toContain('could not set the Priority (P0)');
     expect(only().body.match(/could not set the Priority \(P0\)/g)).toHaveLength(1);
   });
@@ -369,8 +389,9 @@ describe('the weekly dependency audit that fails', () => {
   it('keeps one failure issue open over repeated failures', async () => {
     const { run, only } = harness();
     await run(AUDIT_ERROR);
+    const { body, edits } = only();
     await run(AUDIT_ERROR);
-    expect(only().edits).toBe(0);
+    expect(only()).toMatchObject({ body, edits });
   });
 
   it('leaves the findings issue untouched', async () => {
@@ -390,6 +411,154 @@ describe('the weekly dependency audit that fails', () => {
     await run(AUDIT_ERROR);
     await run(output);
     expect(issues[0]).toMatchObject({ state: 'closed', comments: [expect.stringMatching(/^Priority P2:/), expect.stringContaining(RUN_URL)] });
+  });
+});
+
+describe('an advisory with no published fix', () => {
+  const unpatched = (patched: null | undefined, severity: Severity): string => {
+    const parsed = JSON.parse(report({ ...glob, severity }, { ...minimist, severity: 'high' })) as { advisories: Record<string, Record<string, unknown>> };
+    Object.assign(parsed.advisories['0'] ?? {}, { patched_versions: patched });
+    return JSON.stringify(parsed);
+  };
+
+  it.each([
+    ['null', null],
+    ['absent', undefined],
+  ])('is a finding whose patched range is none published when it is %s', async (_name, patched) => {
+    const { run, only } = harness();
+    expect(await run(unpatched(patched, 'moderate'))).toEqual({ failed: false, attempts: 1 });
+    expect(only().body).toContain('GHSA-glob');
+    expect(only().body).toContain('Reported patched range, to verify: none published');
+  });
+
+  it.each([
+    ['null', null],
+    ['absent', undefined],
+  ])('does not fail the audit or get reported when Low and %s', async (_name, patched) => {
+    const { run, only } = harness();
+    expect(await run(unpatched(patched, 'low'))).toEqual({ failed: false, attempts: 1 });
+    expect(only().title).not.toBe('Weekly dependency audit failed');
+    expect(only().body).not.toContain('GHSA-glob');
+  });
+});
+
+describe('a run cut short by a gh failure', () => {
+  const changed = report(glob, minimist);
+  const severe = report(glob, { ...minimist, severity: 'critical' });
+  const count = (comments: readonly string[], start: string): number => comments.filter((comment) => comment.startsWith(start)).length;
+
+  it.each([
+    ['the change comment', postsComment],
+    ['the body edit', editsBody],
+  ])('delivers the change comment on the next run after %s fails', async (_name, breaks) => {
+    const { run, only, breakOn, mend } = harness();
+    await run(report(glob));
+    breakOn(breaks);
+    await expect(run(changed)).rejects.toThrow('HTTP 502');
+    mend();
+    await run(changed);
+    await run(changed);
+    expect(count(only().comments, 'The findings changed.')).toBe(1);
+    expect(only().body).toContain('GHSA-mini');
+  });
+
+  it('delivers the change comment before closing when the findings have gone meanwhile', async () => {
+    const { run, only, breakOn, mend } = harness();
+    await run(report(glob));
+    breakOn(postsComment);
+    await expect(run(changed)).rejects.toThrow('HTTP 502');
+    mend();
+    await run(CLEAN);
+    expect(count(only().comments, 'The findings changed.')).toBe(1);
+    expect(only().state).toBe('closed');
+  });
+
+  it.each([
+    ['the comment', postsComment],
+    ['the Priority', setsPriority],
+  ])('still raises the Priority with its reason when %s fails', async (_name, breaks) => {
+    const { run, only, breakOn, mend } = harness();
+    await run(report(glob));
+    breakOn(breaks);
+    await run(severe).catch(() => undefined);
+    mend();
+    await run(severe);
+    await run(report(glob, { ...minimist, severity: 'critical' }, { name: 'qs', ghsa: 'GHSA-qs', severity: 'low' }));
+    expect(count(only().comments, 'The findings changed.')).toBe(1);
+    if (breaks === postsComment) {
+      expect(only().priority).toBe('P0');
+      expect(count(only().comments, 'Priority P0:')).toBe(1);
+    } else {
+      expect(only().body).toContain('could not set the Priority (P0)');
+    }
+  });
+
+  it.each([
+    ['the body edit', editsBody],
+    ['the comment', postsComment],
+  ])('delivers the reason comment of a new issue after %s fails', async (_name, breaks) => {
+    const { run, only, breakOn, mend } = harness();
+    breakOn(breaks);
+    await expect(run(report(glob))).rejects.toThrow('HTTP 502');
+    mend();
+    await run(report(glob));
+    await run(report(glob));
+    expect(count(only().comments, 'Priority P2:')).toBe(1);
+    expect(only()).toMatchObject({ type: 'Bug', priority: 'P2' });
+    expect(only().body).not.toContain('could not');
+  });
+
+  it('delivers the note of a new issue whose fields could not be set', async () => {
+    const { run, only, refused, breakOn, mend } = harness();
+    Object.assign(refused, { type: true, priority: true });
+    breakOn(editsBody);
+    await expect(run(report(glob))).rejects.toThrow('HTTP 502');
+    mend();
+    await run(report(glob));
+    expect(only().body).toContain('could not set the Issue Type and Priority (P2)');
+  });
+
+  it('delivers the reason comment of a failure issue', async () => {
+    const { run, only, breakOn, mend } = harness();
+    breakOn(postsComment);
+    await expect(run(AUDIT_ERROR)).rejects.toThrow('HTTP 502');
+    mend();
+    await run(AUDIT_ERROR);
+    expect(count(only().comments, 'Priority P2:')).toBe(1);
+  });
+});
+
+describe('the note that a field could not be set', () => {
+  it('goes once a later run has set the Priority, keeping the text around it', async () => {
+    const { run, only, refused } = harness();
+    refused.priority = true;
+    await run(report(glob));
+    only().body = `${only().body}\n\nKeep this.`;
+    refused.priority = false;
+    await run(report(glob, { ...minimist, severity: 'high' }));
+    expect(only().priority).toBe('P1');
+    expect(only().body).not.toContain('could not');
+    expect(only().body).toContain('Keep this.');
+  });
+
+  it('still names the Issue Type after the Priority alone is set', async () => {
+    const { run, only, refused } = harness();
+    Object.assign(refused, { type: true, priority: true });
+    await run(report(glob));
+    refused.priority = false;
+    await run(report(glob, { ...minimist, severity: 'high' }));
+    expect(only().body).toContain('could not set the Issue Type of');
+    expect(only().body).not.toContain('Priority (');
+  });
+});
+
+describe('many open issues', () => {
+  it('does not stop the audit finding its own', async () => {
+    const { run, open, issues } = harness();
+    for (let index = 0; index < 200; index += 1) open('Other', 'x'.repeat(10_000), 'someone');
+    await run(report(glob));
+    await run(CLEAN);
+    expect(issues.at(-1)).toMatchObject({ author: BOT, state: 'closed' });
   });
 });
 
