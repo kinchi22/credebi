@@ -389,7 +389,7 @@ export const en = {
       expense: 'Fixed expense',
       revenue: 'Fixed revenue',
     },
-    fixedHelp: 'Choose this when the amount is mostly set from month to month. It applies to reports of past periods too.',
+    fixedHelp: 'Select this if the amount is generally known in advance. Changes to this setting also affect past reports.',
     group: 'Group',
     noGroup: 'No group',
     activeFrom: 'Active from',

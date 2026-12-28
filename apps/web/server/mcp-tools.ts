@@ -249,7 +249,7 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'list_accounts',
     scope: 'read',
     description:
-      "Lists the User's Chart of accounts in order: each Account, alone or inside its Account group, with its id, name, description, Account type and Active period. A revenue or expense Account also says whether it is fixed, mostly the same amount from month to month, or variable.",
+      "Lists the User's Chart of accounts in order: each Account, alone or inside its Account group, with its id, name, description, Account type and Active period. A revenue or expense Account also says whether it is fixed, its amount generally known in advance, or variable.",
     inputSchema: z.object({}),
     annotations: { readOnlyHint: true },
     handle: async (auth, { getChart }) =>
