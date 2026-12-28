@@ -594,6 +594,7 @@ export const en = {
     entryTitle: 'Description',
     memo: 'Memo',
     chooseAccount: 'Choose an account',
+    reset: 'Reset',
     submit: 'Add entry',
     pending: 'Adding...',
     unbalanced: 'Debits and credits must balance. Check the amount on each side.',

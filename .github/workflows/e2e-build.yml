@@ -108,7 +108,7 @@ jobs:
       && 'E2E build (advisory, Feature specs)'
       || format('E2E build (shard {0}/4)', matrix.shard) }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.suite == 'strict' && 35 || 20 }}
+    timeout-minutes: ${{ matrix.suite == 'feature' && 20 || 35 }}
     permissions:
       contents: read
       actions: read
@@ -231,12 +231,12 @@ jobs:
 
       # An existing-specs shard runs its share of the selection through
       # Playwright's `--shard`, judges nothing and writes a blob report. The
-      # command stops Playwright at 15 minutes, this step at 17 and the job at
-      # 20, so a shard that runs out of time still leaves its report.
+      # command stops Playwright at 28 minutes, this step at 30 and the job at
+      # 35, so a shard that runs out of time still leaves its report.
       - name: 7. test:e2e:advisory (existing shard)
         id: shard
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && matrix.suite == 'existing' }}
-        timeout-minutes: 17
+        timeout-minutes: 30
         run: pnpm test:e2e:advisory existing --shard "$SHARD/4" --base origin/main
         env:
           SHARD: ${{ matrix.shard }}

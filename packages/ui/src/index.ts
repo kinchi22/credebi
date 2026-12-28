@@ -31,6 +31,7 @@ export {
   PieIcon,
   PlusIcon,
   ReceiptIcon,
+  ResetIcon,
   RisingLineIcon,
   SearchIcon,
   SignOutIcon,

@@ -609,6 +609,7 @@ export const ko = {
     entryTitle: '내용',
     memo: '메모',
     chooseAccount: '계정을 선택해주세요',
+    reset: '초기화',
     submit: '거래 추가',
     pending: '추가 중...',
     unbalanced,

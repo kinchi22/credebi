@@ -32,6 +32,7 @@ import {
 import { ENTRY_LOG } from './entry-surfaces';
 import { memoField, reopenList, titlesShown, uniqueTitle } from './entry-templates';
 import { chooseLanguageAtSettings } from './language';
+import { expectFormTakesInput } from './loading-indicator';
 import { recordServerActionIds } from './routes';
 import { signIn } from './session';
 import { waitFrames } from './viewport';
@@ -145,6 +146,7 @@ for (const { language, name, label } of [
     await page.goto(ENTRY_LOG.path);
     const form = page.locator('form').filter({ has: page.getByLabel(label, { exact: true }) });
     const field = form.getByLabel(label, { exact: true });
+    await expectFormTakesInput(form);
 
     await field.fill('1200+');
     await form.locator('button[type="submit"]').click();

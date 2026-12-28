@@ -800,6 +800,52 @@ own delivery code, and prints the severity of each.
   its API key and the verified sender in Vercel, and read the logs for the
   reason. The Message is not kept.
 
+## Dependency audit
+
+`.github/workflows/dependency-audit.yml` audits the lockfile on `main`,
+development dependencies included, every Monday at 00:00 UTC. GitHub may start a
+scheduled run hours late. To run it by hand, after a fix or a newly published
+advisory:
+
+```bash
+gh workflow run dependency-audit.yml
+```
+
+It is not a check on any pull request, uses only the workflow's own token and
+only detects: nothing is fixed, overridden or dismissed. `tools/dependency-audit.ts`
+keeps two issues, each a Bug that it recognises by a hidden marker in the body
+and by its own authorship, so keep the marker.
+
+**`Vulnerable workspace dependencies`** is open while an advisory of Moderate
+severity or higher affects the lockfile. Work it as a Bug: update or override the
+dependency, checking the reported patched range against the advisory, which can
+omit a fixed release. The pull request goes to `main`. A run after the findings
+change rewrites the marked section alone and comments what changed, so notes
+written outside it survive. The highest severity sets its Priority -- Critical
+`P0`, High `P1`, Moderate `P2` -- and a later run raises it and never lowers it.
+A run with no finding closes the issue. Closing it by hand while a finding
+remains opens a new one on the next run.
+
+**`Weekly dependency audit failed`** means three attempts gave no usable result,
+so nothing is known about the dependencies; the findings issue is left as it
+was. Read the linked run, fix the cause or wait for the registry, and run the
+workflow again. The next successful audit closes it.
+
+When the body says the Issue Type or Priority could not be set, set it with
+`node tools/tracker.ts` and delete the note; a later run that sets the field
+removes it by itself.
+
+A run that a GitHub error stops fails, and the next one does the same work again,
+since the findings are recorded in the issue last. So a comment can repeat or a
+reason comment be missing, a Priority you lowered between the two runs can be
+raised again, and a change that is gone by then is never commented on.
+
+**Accepting an advisory** that will not be fixed: add its GHSA id to
+`auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, with a comment giving the
+reason and the condition for removing it, in a pull request the owner approves.
+A local `pnpm audit` then leaves it out too. Dismissing a Dependabot alert has no
+effect here.
+
 ## Rollback and incidents
 
 **Candidate smoke fails, or `Production ready` fails before a migration.**

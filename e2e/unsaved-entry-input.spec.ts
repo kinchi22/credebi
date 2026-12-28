@@ -77,7 +77,8 @@ import {
 } from './routes';
 import { SESSION_COOKIE, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
-import { menu, sidebar } from './sidebar';
+import { warningsRaisedBy, type Closing } from './leaving';
+import { menu, settingsLinkInSidebar, sidebar, sidebarItem } from './sidebar';
 import { PHONE } from './viewport';
 
 test.use({ trace: 'retain-on-first-failure' });
@@ -117,17 +118,6 @@ async function openBooks(
   await expect(listedEntry(page, seed)).toHaveCount(1);
   return { form, seed };
 }
-
-async function sidebarItem(page: Page, find: (navigation: Locator) => Locator): Promise<Locator> {
-  if (await menu(page).isVisible()) {
-    await menu(page).click();
-    await expect(sidebar(page)).toBeVisible();
-  }
-  return find(sidebar(page));
-}
-
-const settingsLinkInSidebar = (page: Page): Promise<Locator> =>
-  sidebarItem(page, (navigation) => navigation.getByRole('link', { name: 'Settings', exact: true }));
 
 const entriesLinkInSidebar = (page: Page): Promise<Locator> =>
   sidebarItem(page, (navigation) => navigation.getByRole('link', { name: 'Entries', exact: true }));
@@ -1014,25 +1004,7 @@ const TEMPLATE_DIALOGS: readonly TemplateDialog[] = [
   },
 ];
 
-type Closing = 'closing the tab' | 'reloading the page';
-
 const CLOSINGS: readonly Closing[] = ['closing the tab', 'reloading the page'];
-
-async function warningsRaisedBy(page: Page, closing: Closing): Promise<readonly string[]> {
-  const raised: string[] = [];
-  page.on('dialog', (dialog) => {
-    raised.push(dialog.type());
-    void dialog.accept();
-  });
-  if (closing === 'reloading the page') {
-    await page.reload();
-    await expect(entryForm(page)).toBeVisible();
-    return raised;
-  }
-  await page.close({ runBeforeUnload: true });
-  await expect.poll(() => page.isClosed()).toBe(true);
-  return raised;
-}
 
 for (const closing of CLOSINGS) {
   test.describe(`the browser's own warning on ${closing}`, () => {

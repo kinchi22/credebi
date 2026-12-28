@@ -124,8 +124,10 @@ runs them in `E2E build` and `Gate liveness`. ADR-0006.
 `pnpm gates` prints one line per step, and at the first failure only that
 step's tail and the path of its full log; every step's output is under
 `reports/gates/`. `pnpm gates:local` runs the same list without `pnpm test:mutation`
-and `pnpm verify:gates:mutation`, which CI's required `Mutation testing` job
-still runs, except on a Markdown-only pull request (`docs/agents/harnesses.md`).
+and `pnpm verify:gates:mutation`. CI covers both, except on a Markdown-only pull
+request (`docs/agents/harnesses.md`): it mutates the same surface in shards that
+the required `Mutation testing` job merges and judges, and `Gate liveness
+fixtures` runs `pnpm verify:gates:mutation`.
 
 `pnpm test:mutation:changed [--base <ref> | --file <path>...]` is not a gate, but it gives
 the verdict CI's `Mutation testing` job gives (ADR-0042): it

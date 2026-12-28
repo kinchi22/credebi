@@ -58,6 +58,15 @@ export function BoltIcon(): ReactNode {
   );
 }
 
+export function ResetIcon(): ReactNode {
+  return (
+    <StrokeIcon size={20}>
+      <path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5" />
+      <path d="M4 4v4.5h4.5" />
+    </StrokeIcon>
+  );
+}
+
 export function CloseIcon(): ReactNode {
   return (
     <StrokeIcon size={20}>
