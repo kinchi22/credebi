@@ -40,6 +40,7 @@ function fakeGitHub() {
   };
   const mend = (): void => {
     breaking = undefined;
+    losing = undefined;
   };
 
   const open = (title: string, body: string, author: string): Issue => {
@@ -85,6 +86,9 @@ function fakeGitHub() {
     const route = args.find((arg) => arg.startsWith('repos/')) ?? '';
     const method = args.includes('-X') ? args[args.indexOf('-X') + 1] : 'GET';
     const [, , , , number, sub] = route.split('?')[0]?.split('/') ?? [];
+    if (method === 'GET' && sub === 'comments') {
+      return byNumber(number ?? '').comments.flatMap((comment) => comment.match(/<!-- dependency-audit:step [^>]*-->/g) ?? []).join('\n');
+    }
     if (method === 'GET') {
       const creator = new URLSearchParams(route.split('?')[1]).get('creator');
       const listed = issues
@@ -124,7 +128,7 @@ const postsComment = (args: readonly string[]): boolean => args.some((arg) => ar
 const editsBody = (args: readonly string[]): boolean => args.includes('PATCH') && args.some((arg) => arg.startsWith('body='));
 const setsPriority = (args: readonly string[]): boolean => args.some((arg) => arg.includes('setIssueFieldValue'));
 const setsType = (args: readonly string[]): boolean => args.some((arg) => arg.includes('updateIssueIssueType'));
-const settlesBody = (args: readonly string[]): boolean => editsBody(args) && !args.some((arg) => arg.includes('dependency-audit:outbox'));
+const readsPriority = (args: readonly string[]): boolean => args.some((arg) => arg.includes('issueFieldValues'));
 
 type Severity = 'info' | 'low' | 'moderate' | 'high' | 'critical';
 
@@ -470,14 +474,14 @@ describe('a run cut short by a gh failure', () => {
     expect(only().body).toContain('GHSA-mini');
   });
 
-  it('delivers the change comment before closing when the findings have gone meanwhile', async () => {
+  it('closes, saying so once, when the findings have gone meanwhile', async () => {
     const { run, only, breakOn, mend } = harness();
     await run(report(glob));
-    breakOn(postsComment);
-    await expect(run(changed)).rejects.toThrow('HTTP 502');
+    breakOn((args) => args.includes('state=closed'));
+    await expect(run(CLEAN)).rejects.toThrow('HTTP 502');
     mend();
     await run(CLEAN);
-    expect(count(only().comments, 'The findings changed.')).toBe(1);
+    expect(count(only().comments, 'The audit of')).toBe(1);
     expect(only().state).toBe('closed');
   });
 
@@ -502,16 +506,16 @@ describe('a run cut short by a gh failure', () => {
   });
 
   it.each([
-    ['the body edit', editsBody, 2],
-    ['the comment', postsComment, 1],
-  ])('delivers the reason comment of a new issue after %s fails', async (_name, breaks, times) => {
+    ['the body edit', editsBody],
+    ['the comment', postsComment],
+  ])('delivers the reason comment of a new issue after %s fails', async (_name, breaks) => {
     const { run, only, breakOn, mend } = harness();
     breakOn(breaks);
     await expect(run(report(glob))).rejects.toThrow('HTTP 502');
     mend();
     await run(report(glob));
     await run(report(glob));
-    expect(count(only().comments, 'Priority P2:')).toBe(times);
+    expect(count(only().comments, 'Priority P2:')).toBe(1);
     expect(only()).toMatchObject({ type: 'Bug', priority: 'P2' });
     expect(only().body).not.toContain('could not');
   });
@@ -562,7 +566,6 @@ describe('the note that a field could not be set', () => {
 
 describe('a Priority the workflow did not set', () => {
   const high = report(glob, { ...minimist, severity: 'high' });
-  const critical = report(glob, { ...minimist, severity: 'critical' });
   const reasons = (comments: readonly string[]): readonly string[] => comments.filter((comment) => comment.startsWith('Priority'));
 
   it('gets no reason comment when it is already at the wanted value by hand', async () => {
@@ -578,38 +581,22 @@ describe('a Priority the workflow did not set', () => {
     const { run, only, breakOn, mend } = harness();
     await run(report(glob));
     only().priority = 'P1';
-    breakOn(settlesBody);
+    breakOn(editsBody);
     await expect(run(high)).rejects.toThrow('HTTP 502');
     mend();
     await run(high);
     expect(reasons(only().comments)).toHaveLength(1);
   });
 
-  it.each([
-    ['the comment', postsComment],
-    ['the body edit', settlesBody],
-  ])('is not raised again after the owner lowers it and %s had failed', async (_name, breaks) => {
+  it('gets none when the only read of the Priority fails', async () => {
     const { run, only, breakOn, mend } = harness();
     await run(report(glob));
-    breakOn(breaks);
-    await expect(run(critical)).rejects.toThrow('HTTP 502');
-    expect(only().priority).toBe('P0');
+    only().priority = 'P1';
+    breakOn(readsPriority);
+    await expect(run(high)).rejects.toThrow('HTTP 502');
     mend();
-    only().priority = 'P2';
-    await run(critical);
-    await run(critical);
-    expect(only().priority).toBe('P2');
-  });
-
-  it('gets no reason naming a severity that has gone since the run was cut short', async () => {
-    const { run, only, breakOn, mend } = harness();
-    await run(report(glob));
-    breakOn(postsComment);
-    await expect(run(critical)).rejects.toThrow('HTTP 502');
-    mend();
-    await run(report(glob));
-    expect(only().comments.join('\n')).not.toContain('Priority P0');
-    expect(only().comments.filter((comment) => comment.startsWith('The findings changed.'))).toHaveLength(2);
+    await run(high);
+    expect(reasons(only().comments)).toHaveLength(1);
   });
 });
 
@@ -633,6 +620,168 @@ describe('a field GitHub set although its response failed', () => {
     await run(report(glob, { ...minimist, severity: 'high' }));
     expect(only().body).not.toContain('could not');
     expect(only().comments.at(-1)).toMatch(/^Priority P1:/);
+  });
+});
+
+type Moment = 'before it takes effect' | 'after it takes effect';
+type Then = 'the same findings' | 'a lower severity' | 'a higher severity' | 'the Priority set back' | 'the Priority set lower';
+
+const THEN: readonly Then[] = ['the same findings', 'a lower severity', 'a higher severity', 'the Priority set back', 'the Priority set lower'];
+
+const at = (severity: Severity): string => report(glob, { ...minimist, severity });
+
+const RANK = ['P0', 'P1', 'P2', 'P3'];
+
+async function cutShort(before: string | undefined, interrupted: string, call: number, moment: Moment) {
+  const github = harness();
+  if (before !== undefined) await github.run(before);
+  let calls = 0;
+  const nth = (): boolean => {
+    calls += 1;
+    return calls === call + 1;
+  };
+  if (moment === 'before it takes effect') github.breakOn(nth);
+  else github.loseResponseOn(nth);
+  const threw = await github.run(interrupted).then(
+    () => false,
+    () => true,
+  );
+  github.mend();
+  return { github, absorbed: calls > call && !threw };
+}
+
+const table = Array.from({ length: 12 }, (_, call) =>
+  (['before it takes effect', 'after it takes effect'] as const).flatMap((moment) => THEN.map((then) => [call, moment, then] as const)),
+).flat();
+
+function assertSettled(issue: Issue, reasonsBefore: readonly string[]): void {
+  expect(issue).toMatchObject({ state: 'open', type: 'Bug' });
+  expect(issue.body).not.toContain('could not');
+  const reasons = issue.comments.filter((comment) => comment.startsWith('Priority'));
+  expect(new Set(reasons).size).toBe(reasons.length);
+  expect(reasons.slice(0, reasonsBefore.length)).toEqual(reasonsBefore);
+}
+
+async function assertNotedAsItStands(github: ReturnType<typeof harness>, findings: string): Promise<void> {
+  const issue = github.only();
+  expect(issue.body.includes('Issue Type')).toBe(issue.type === undefined);
+  expect(issue.body.includes('Priority (P1)')).toBe(issue.priority !== 'P1');
+  await assertSilent(github, findings);
+}
+
+async function assertSilent(github: ReturnType<typeof harness>, findings: string): Promise<void> {
+  const settled = structuredClone(github.issues);
+  await github.run(findings);
+  expect(github.issues).toEqual(settled);
+}
+
+describe.each(table)('an update whose gh call %i fails %s, then %s', (call, moment, then) => {
+  it('settles the issue against the current findings and then stays silent', async () => {
+    const { github, absorbed } = await cutShort(report(glob), at('high'), call, moment);
+    if (absorbed) return assertNotedAsItStands(github, at('high'));
+    const announced = github.issues[0]?.comments.some((comment) => comment.startsWith('The findings changed.')) ?? false;
+    const issue = github.issues[0] as Issue;
+    const priority = issue.priority;
+    const reasons = issue.comments.filter((comment) => comment.startsWith('Priority'));
+    const explained = reasons.some((comment) => comment.startsWith('Priority P1:'));
+    const next = then === 'a lower severity' ? at('moderate') : then === 'a higher severity' ? at('critical') : at('high');
+    if (then === 'the Priority set back') issue.priority = 'P2';
+    if (then === 'the Priority set lower') issue.priority = 'P3';
+
+    await github.run(next);
+
+    assertSettled(issue, reasons);
+    const added = issue.comments.filter((comment) => comment.startsWith('Priority')).slice(reasons.length).map((comment) => comment.slice(0, 11));
+    if (then === 'the same findings') {
+      expect(issue.priority).toBe('P1');
+      expect(issue.comments.filter((comment) => comment.startsWith('Priority P1:'))).toHaveLength(1);
+      expect(issue.comments.some((comment) => comment.startsWith('The findings changed.') && comment.includes('GHSA-mini'))).toBe(true);
+    }
+    if (then === 'a lower severity') {
+      expect(issue.priority).toBe(priority);
+      expect(added).toEqual([]);
+    }
+    if (then === 'a higher severity') {
+      expect(issue.priority).toBe('P0');
+      expect(added).toEqual(['Priority P0']);
+    }
+    if (then === 'the Priority set back') {
+      expect(issue.priority).toBe(explained ? 'P2' : 'P1');
+    }
+    if (then === 'the Priority set lower') {
+      expect(issue.priority).toBe(announced ? 'P3' : 'P1');
+      if (announced) expect(added).toEqual([]);
+    }
+    expect(RANK).toContain(issue.priority);
+    await assertSilent(github, next);
+  });
+});
+
+describe.each(table)('an opening whose gh call %i fails %s, then %s', (call, moment, then) => {
+  it('settles one issue against the current findings and then stays silent', async () => {
+    const { github, absorbed } = await cutShort(undefined, at('high'), call, moment);
+    if (absorbed) return assertNotedAsItStands(github, at('high'));
+    const existing = github.issues[0];
+    const priority = existing?.priority;
+    const reasons = existing?.comments.filter((comment) => comment.startsWith('Priority')) ?? [];
+    const explained = reasons.length > 0;
+    const next = then === 'a lower severity' ? at('moderate') : then === 'a higher severity' ? at('critical') : at('high');
+    const lowered = then === 'the Priority set back' ? 'P2' : then === 'the Priority set lower' ? 'P3' : undefined;
+    if (existing !== undefined && lowered !== undefined) existing.priority = lowered;
+
+    await github.run(next);
+
+    const issue = github.only();
+    assertSettled(issue, reasons);
+    if (then === 'the same findings') expect(issue.priority).toBe('P1');
+    if (then === 'a lower severity') expect(issue.priority).toBe(priority ?? 'P2');
+    if (then === 'a higher severity') expect(issue.priority).toBe('P0');
+    if (lowered !== undefined && existing !== undefined) expect(issue.priority).toBe(lowered);
+    if (lowered !== undefined && existing !== undefined && !explained) {
+      expect(issue.comments.filter((comment) => comment.startsWith('Priority'))).toEqual([]);
+    }
+    await assertSilent(github, next);
+  });
+});
+
+describe('a raise owed by a run cut short before the severity changed', () => {
+  const critical = report(glob, { ...minimist, severity: 'critical' });
+  const high = report(glob, { ...minimist, severity: 'high' });
+
+  it('is settled against the current findings when setting and announcing it both failed', async () => {
+    const { run, only, refused, breakOn, mend } = harness();
+    await run(report(glob));
+    refused.priority = true;
+    breakOn(postsComment);
+    await expect(run(critical)).rejects.toThrow('HTTP 502');
+    mend();
+    refused.priority = false;
+    await run(high);
+    expect(only().priority).toBe('P1');
+    expect(only().comments.join('\n')).not.toContain('Priority P0');
+  });
+
+  it('is settled against the current findings when the last edit lost its response', async () => {
+    const { run, only, loseResponseOn, mend } = harness();
+    await run(report(glob));
+    loseResponseOn(editsBody);
+    await expect(run(critical)).rejects.toThrow('HTTP 502');
+    mend();
+    await run(high);
+    expect(only().priority).toBe('P0');
+    expect(only().body).not.toContain('could not');
+  });
+});
+
+describe('a Priority that can be neither read nor set', () => {
+  it('is noted on a new issue and does not stop later findings', async () => {
+    const { run, only, refused, breakOn } = harness();
+    refused.priority = true;
+    breakOn(readsPriority);
+    await run(report(glob));
+    await run(report(glob, { ...minimist, severity: 'critical' }));
+    expect(only().body).toContain('could not set the Priority (P0)');
+    expect(only().body).toContain('GHSA-mini');
   });
 });
 

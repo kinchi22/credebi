@@ -833,8 +833,10 @@ workflow again. The next successful audit closes it.
 
 When the body says the Issue Type or Priority could not be set, set it with
 `node tools/tracker.ts` and delete the note; a later run that sets the field
-removes it by itself. A run that stops on a GitHub error delivers what it still
-owes, a comment or the note, on the next run, which can repeat a comment.
+removes it by itself. The findings are recorded in the issue last, so a run that stops on a GitHub
+error is done again by the next one against the current findings. The hidden
+marker in each comment keeps it from posting a comment, or raising a Priority,
+twice, so keep those comments.
 
 **Accepting an advisory** that will not be fixed: add its GHSA id to
 `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, with a comment giving the
