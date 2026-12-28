@@ -9,7 +9,7 @@ import {
 } from '@repo/core/entries';
 import { moneyToMinorUnits, sumMoney } from '@repo/core/money';
 import { type LogicalBooks } from './books';
-import { generateEdge, OWN_CASES, SHARED_CASES, type EdgeBooks } from './edge';
+import { generateEdge, OWN_CASES, RECURRING_CASES, SHARED_CASES, type EdgeBooks } from './edge';
 import { EDGE_PARTS, formatCatalog, type Case, type EdgePart } from './edge-catalog';
 import { fitted } from './edge-cases-text';
 import { digestOfScenario, generateBooks, seedUserParts } from './generate';
@@ -79,6 +79,12 @@ const CASE_IDS = [
   'negative-actual',
   'account-ended-while-budgeted',
   'month-planned-at-a-loss',
+  'recurring-month-end',
+  'recurring-leap-yearly',
+  'recurring-weekend-held-in-month',
+  'recurring-missed-month',
+  'recurring-entered-by-hand',
+  'recurring-entered-ahead',
 ];
 
 describe('the Edge Cases books', () => {
@@ -103,17 +109,19 @@ describe('the Edge Cases books', () => {
 
     expect(ids.toSorted()).toEqual(CASE_IDS.toSorted());
     expect(new Set(ids).size).toBe(ids.length);
-    expect(SHARED_CASES.length + OWN_CASES.length).toBe(CASE_IDS.length);
+    expect(SHARED_CASES.length + OWN_CASES.length + RECURRING_CASES.length).toBe(CASE_IDS.length);
   });
 
-  it('put every Case in the shared Seed User unless it names a Seed User of its own', () => {
+  it('put every Case in the shared Seed User unless it has one of its own or is a Recurring one', () => {
     const { cases } = edgeOf({ language: 'ko' });
 
     for (const each of cases) {
       const own = OWN_CASES.find(({ id }) => id === each.id);
-      expect(each.seedUser).toBe(own === undefined ? 'seed-edge-ko' : `seed-edge-${own.id}-ko`);
+      const recurring = RECURRING_CASES.some(({ id }) => id === each.id);
+      const part = recurring ? 'recurring-entries' : own?.id;
+      expect(each.seedUser).toBe(part === undefined ? 'seed-edge-ko' : `seed-edge-${part}-ko`);
     }
-    expect(EDGE_PARTS).toEqual(OWN_CASES.map(({ part }) => part));
+    expect(EDGE_PARTS).toEqual([...OWN_CASES.map(({ part }) => part), 'recurring-entries']);
     expect(seedUserParts('edge')).toEqual([undefined, ...EDGE_PARTS]);
     expect(seedUserParts('typical')).toEqual([undefined]);
   });
@@ -400,6 +408,50 @@ describe('the Edge Cases books', () => {
       expect(text).toContain('Entry search from "2024-02-29", to "2024-02-29", account "Test spending", latest day first');
       expect(text.endsWith('\n')).toBe(false);
     });
+  });
+});
+
+describe('the Recurring entry Cases', () => {
+  const rowsOf = (id: string, referenceDate: string) =>
+    must(
+      edgeOf({ referenceDate }).cases.find((each) => each.id === id),
+      `the Case ${id}`,
+    ).expected.flatMap((expectation) =>
+      expectation.kind === 'recurring' ? expectation.rows.map(({ day, due }) => [day, due]) : [],
+    );
+
+  it.each([
+    ['recurring-month-end', [['2025-12-31', true], ['2025-12-30', true], ['2026-02-28', true]]],
+    ['recurring-leap-yearly', [['2025-02-28', true], ['2026-02-28', true], ['2028-02-29', false]]],
+    ['recurring-weekend-held-in-month', [['2026-10-30', true], ['2027-05-03', false]]],
+    ['recurring-missed-month', [['2026-11-01', true]]],
+    ['recurring-entered-by-hand', [['2027-01-01', false]]],
+    ['recurring-entered-ahead', [['2027-03-01', false]]],
+  ])('%s states the day shown and whether it is due', (id, rows) => {
+    expect(rowsOf(id, '2026-12-04')).toEqual(rows);
+  });
+
+  it('counts the days of the missed, hand-entered and dated-ahead Cases from the reference date', () => {
+    expect(rowsOf('recurring-missed-month', '2030-03-15')).toEqual([['2030-02-01', true]]);
+    expect(rowsOf('recurring-entered-by-hand', '2030-03-15')).toEqual([['2030-04-01', false]]);
+    expect(rowsOf('recurring-entered-ahead', '2030-03-15')).toEqual([['2030-06-01', false]]);
+  });
+
+  it.each(['2020-01-15', '2026-02-28', '2031-12-31'])('are generated on %s', (referenceDate) => {
+    expect(generateEdge(parameters({ referenceDate })).ok).toBe(true);
+  });
+
+  it('are printed with their rules and expected results', () => {
+    const text = formatCatalog(
+      [['edge', 6]],
+      edgeOf().cases.filter((each) => each.id === 'recurring-month-end'),
+      'Header',
+    );
+
+    expect(text).toContain('Seed User: seed-edge-recurring-entries-en');
+    expect(text).toContain('every month from 2025-11-30, last day of the month, weekend stay');
+    expect(text).toContain('Recurring entries on 2026-12-04');
+    expect(text).toContain('shows 2025-12-31, due');
   });
 });
 

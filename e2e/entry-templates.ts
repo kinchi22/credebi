@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { row } from './accounts';
 import {
   accountChoice,
   accountChoices,
   accountTicks,
   addLine,
+  entryMenuButton,
+  pressEntryMenuItem,
   type AddedAccount,
   type Line,
   lineAmount,
@@ -17,9 +18,26 @@ import {
   type LineAccount,
 } from './entries';
 import { liveRegions, type EntryFormMode } from './settings';
+import { selectTab } from './tabs';
 import { waitFrames } from './viewport';
 
-export const FREQUENT_ENTRIES = 'Frequent entries';
+export const LIST_NAME = 'Frequent & recurring';
+
+export const EMPTY_FREQUENT = {
+  en: 'Manage the entries you post often.',
+  ko: '\uC790\uC8FC \uC785\uB825\uD558\uB294 \uAC70\uB798\uB97C \uAD00\uB9AC\uD558\uC138\uC694.',
+  ja: '\u3088\u304F\u5165\u529B\u3059\u308B\u4ED5\u8A33\u3092\u7BA1\u7406\u3067\u304D\u307E\u3059\u3002',
+} as const;
+
+export const EMPTY_RECURRING = {
+  en: 'Manage the entries you post regularly.',
+  ko: '\uC8FC\uAE30\uC801\uC778 \uAC70\uB798\uB97C \uAD00\uB9AC\uD558\uC138\uC694.',
+  ja: '\u5B9A\u671F\u7684\u306A\u4ED5\u8A33\u3092\u7BA1\u7406\u3067\u304D\u307E\u3059\u3002',
+} as const;
+
+export const OUT_OF_DATE = 'This list could not be updated just now, so it may be out of date.';
+
+const BUTTON_NAME = /^Frequent & recurring(, \d+ due)?$/;
 
 export const SAVE_AS_FREQUENT_ENTRY = 'Save as frequent entry';
 
@@ -57,10 +75,10 @@ export const twoLineTemplate = (
 });
 
 export const frequentButton = (page: Page): Locator =>
-  page.getByRole('button', { name: FREQUENT_ENTRIES, exact: true });
+  page.getByRole('button', { name: BUTTON_NAME });
 
 export const frequentList = (page: Page): Locator =>
-  page.getByRole('dialog', { name: FREQUENT_ENTRIES, exact: true });
+  page.getByRole('dialog', { name: LIST_NAME, exact: true });
 
 export const NO_AMOUNT = '\u2014';
 
@@ -87,23 +105,16 @@ export async function expectRowLacksAmount(list: Locator, title: string, amount:
   await expect.poll(() => amountTextOf(list, title)).not.toMatch(amount);
 }
 
-export const manageButton = (list: Locator): Locator =>
-  list.getByRole('button', { name: 'Manage', exact: true });
-
-export const doneManaging = (list: Locator): Locator =>
-  list.getByRole('button', { name: 'Done', exact: true });
-
 export const addTemplateButton = (list: Locator): Locator =>
   list.getByRole('button', { name: 'Add', exact: true });
 
 export const templateTitle = (list: Locator, title: string): Locator =>
   list.getByText(title, { exact: true });
 
-export const rowEdit = (list: Locator, title: string): Locator =>
-  row(list, title).getByRole('button', { name: 'Edit', exact: true });
+export const rowMenuButton = (list: Locator, title: string): Locator => entryMenuButton(templateRow(list, title));
 
-export const rowDelete = (list: Locator, title: string): Locator =>
-  row(list, title).getByRole('button', { name: 'Delete', exact: true });
+export const pressRowMenu = (list: Locator, title: string, name: 'Edit' | 'Delete'): Promise<void> =>
+  pressEntryMenuItem(templateRow(list, title), name);
 
 export const addDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Add frequent entry', exact: true });
@@ -135,13 +146,11 @@ export async function closeList(page: Page): Promise<void> {
   await expect(list).toBeHidden();
 }
 
-export async function openManaging(page: Page): Promise<Locator> {
+export async function reopenList(page: Page): Promise<Locator> {
   await waitFrames(page, 10);
   const list = frequentList(page);
   if (!(await list.isVisible())) await frequentButton(page).click();
   await expect(list).toBeVisible();
-  if (!(await doneManaging(list).isVisible())) await manageButton(list).click();
-  await expect(doneManaging(list)).toBeVisible();
   return list;
 }
 
@@ -168,7 +177,8 @@ export async function expectRefusedTemplate(dialog: Locator): Promise<void> {
 }
 
 export async function saveTemplate(page: Page, template: Template, mode: EntryFormMode): Promise<void> {
-  const list = await openManaging(page);
+  const list = await reopenList(page);
+  await selectTab(list, 'Frequent entries');
   await addTemplateButton(list).click();
   const dialog = addDialog(page);
   await expect(dialog).toBeVisible();

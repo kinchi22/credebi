@@ -165,10 +165,11 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
     const books = booksFor(complex());
     const stored = await storedTemplates('seed-complex-en');
     expect(books.templates.length).toBeGreaterThanOrEqual(3);
-    expect(stored.map(({ title, memo, lines }) => ({ title, memo, lines }))).toEqual(
-      books.templates.map(({ title, memo, lines }) => ({
+    expect(stored.map(({ title, memo, repeat, lines }) => ({ title, memo, repeat, lines }))).toEqual(
+      books.templates.map(({ title, memo, repeat, lines }) => ({
         title,
         memo,
+        repeat,
         lines: lines.map(({ account, side, amount }) => ({
           account: account === null ? null : ids?.get(account),
           side,
@@ -187,7 +188,7 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-complex-en',
       outcome: 'created',
-      parameters: { scenario: 'complex', version: 3, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'complex', version: 4, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(await countsOf()).toEqual({
       users: 1,

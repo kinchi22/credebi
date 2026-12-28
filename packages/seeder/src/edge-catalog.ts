@@ -1,10 +1,11 @@
-import { type AccountGroupId, type AccountId, type Side } from '@repo/contracts';
+import { type AccountGroupId, type AccountId, type RepeatRule, type Side } from '@repo/contracts';
 
 export const EDGE_PARTS = [
   'future-and-backdated',
   'large-amounts',
   'sparse-time-series',
   'entry-template-limit',
+  'recurring-entries',
 ] as const;
 
 export type EdgePart = (typeof EDGE_PARTS)[number];
@@ -86,6 +87,7 @@ export type ExpectedTemplateLine = {
 export type ExpectedTemplate = {
   readonly title: string;
   readonly memo: string;
+  readonly repeat?: RepeatRule | null;
   readonly lines: readonly ExpectedTemplateLine[];
 };
 
@@ -94,6 +96,18 @@ export type TemplatesExpectation = {
   readonly templates: readonly ExpectedTemplate[];
   readonly listed?: number;
   readonly refusesAnother?: boolean;
+};
+
+export type ExpectedRecurring = {
+  readonly title: string;
+  readonly day: string;
+  readonly due: boolean;
+};
+
+export type RecurringExpectation = {
+  readonly kind: 'recurring';
+  readonly on: string;
+  readonly rows: readonly ExpectedRecurring[];
 };
 
 export type Figures = {
@@ -128,6 +142,7 @@ export type Expectation =
   | TrendExpectation
   | SearchExpectation
   | TemplatesExpectation
+  | RecurringExpectation
   | BudgetExpectation;
 
 export type Case = {
@@ -179,8 +194,11 @@ const describeTemplateLines = (lines: readonly ExpectedTemplateLine[]): string =
     )
     .join(', ');
 
-export const describeTemplate = ({ title, memo, lines }: ExpectedTemplate): string =>
-  `${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}: ${describeTemplateLines(lines)}`;
+const describeRepeat = ({ every, firstDay, monthEnd, weekend }: RepeatRule): string =>
+  `every ${every} from ${firstDay}${monthEnd ? ', last day of the month' : ''}, weekend ${weekend}`;
+
+export const describeTemplate = ({ title, memo, repeat = null, lines }: ExpectedTemplate): string =>
+  `${JSON.stringify(title)}${memo === '' ? '' : ` (${JSON.stringify(memo)})`}${repeat === null ? '' : ` [${describeRepeat(repeat)}]`}: ${describeTemplateLines(lines)}`;
 
 const describeFigures = ({ budget, actual, percentage }: Figures): string =>
   `budget ${String(budget)} actual ${String(actual)} ${percentage === null ? 'no percentage' : `${String(percentage)}%`}`;
@@ -226,6 +244,13 @@ export function describeExpectation(expectation: Expectation): readonly string[]
       return [
         `Frequent entries${expectation.listed === undefined ? '' : `, ${String(expectation.listed)} listed`}${expectation.refusesAnother === true ? ', another refused as over the limit' : ''}`,
         ...expectation.templates.map((template) => `  ${describeTemplate(template)}`),
+      ];
+    case 'recurring':
+      return [
+        `Recurring entries on ${expectation.on}`,
+        ...expectation.rows.map(
+          ({ title, day, due }) => `  ${JSON.stringify(title)} shows ${day}, ${due ? 'due' : 'not due'}`,
+        ),
       ];
     case 'budget':
       return [

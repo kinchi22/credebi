@@ -223,6 +223,8 @@ const NON_TEXT_INPUTS = ['radio', 'checkbox', 'button', 'submit', 'reset', 'imag
 
 const TEXT_ENTRY = `textarea, [contenteditable], input:not(${NON_TEXT_INPUTS})`;
 
+const KEEPS_ITS_DRAG = `${TEXT_ENTRY}, [data-own-drag]`;
+
 type Gesture = {
   readonly pointerId: number;
   readonly start: SwipePoint;
@@ -551,9 +553,9 @@ export function SheetPanels<Tab extends string>({
     strayClicks.current = finishing ? swallowStrayClicks(controlAt(event.target)) : undefined;
     draggedAt.current = undefined;
     const start = { x: event.clientX, y: event.clientY };
-    const startsInTextEntry = event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null;
+    const startsOnKeptDrag = event.target instanceof Element && event.target.closest(KEEPS_ITS_DRAG) !== null;
     const draggable =
-      !startsInTextEntry &&
+      !startsOnKeptDrag &&
       stripShown() &&
       dragMayStart({ start, screenWidth: window.innerWidth, pointerType: event.pointerType });
     if (!draggable) {

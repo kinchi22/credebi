@@ -255,6 +255,7 @@ export function TemplateRow({
           activatorRef={activatorRef}
           listeners={listeners}
           data-template-grip={template.id}
+          data-own-drag
           {...attributes}
         />,
       )}

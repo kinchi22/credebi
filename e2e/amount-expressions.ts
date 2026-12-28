@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { LARGEST_AMOUNT } from './difference-fill';
-import { addDialog, addTemplateButton, openManaging } from './entry-templates';
+import { addDialog, addTemplateButton, reopenList } from './entry-templates';
 import {
   accountChoice,
   accountTick,
@@ -104,7 +104,7 @@ export async function openFrequentEntry(
   title: string,
 ): Promise<Locator> {
   await openForm(page, mode);
-  const list = await openManaging(page);
+  const list = await reopenList(page);
   await addTemplateButton(list).click();
   const dialog = addDialog(page);
   await titleField(dialog).fill(title);
@@ -117,9 +117,9 @@ export async function openFrequentEntry(
   return dialog;
 }
 
-export async function expectVisuallyHidden(status: Locator): Promise<void> {
-  await expect(status).toHaveCount(1);
-  const box = await status.boundingBox();
-  expect(box?.width ?? 0, 'the status takes no visible width').toBeLessThanOrEqual(1);
-  expect(box?.height ?? 0, 'the status takes no visible height').toBeLessThanOrEqual(1);
+export async function expectVisuallyHidden(text: Locator): Promise<void> {
+  await expect(text).toHaveCount(1);
+  const box = await text.boundingBox();
+  expect(box?.width ?? 0, 'the text takes no visible width').toBeLessThanOrEqual(1);
+  expect(box?.height ?? 0, 'the text takes no visible height').toBeLessThanOrEqual(1);
 }

@@ -78,7 +78,7 @@ status in the ADR itself.
 | [ADR-0040: Delete a User by one cascading delete](adr/0040-delete-a-user-by-one-cascading-delete.md) | Accepted |
 | [ADR-0041: Leave Resend out of the healthcheck](adr/0041-leave-resend-out-of-the-healthcheck.md) | Accepted |
 | [ADR-0042: Block a pull request on its Change score](adr/0042-block-a-pull-request-on-its-change-score.md) | Accepted |
-| [ADR-0043: Tell whether an Occurrence was entered from the Entries](adr/0043-tell-whether-an-occurrence-was-entered-from-the-entries.md) | Deferred |
+| [ADR-0043: Tell whether an Occurrence was entered from the Entries](adr/0043-tell-whether-an-occurrence-was-entered-from-the-entries.md) | Accepted |
 
 ## Package layout
 
@@ -308,8 +308,19 @@ restores a page from its own cache, so without the refresh a visit with a query
 shows its groups or trend lines as first rendered, not as last chosen; a visit
 with no query asks again. When nothing was kept there is no newer choice to
 read, and a refresh could replace the page as the User left it with a missed
-section or a redirect to sign-in. A User who leaves and returns before the save
-has finished still sees the earlier state until a reload.
+section or a redirect to sign-in. The refresh does not remount a group or the
+trend chart, so each, while mounted, follows the value it is given: when that
+differs from the one it was last given, it takes the new one, and a choice made
+on another device is taken up the same way. While a save it sent is unanswered,
+it records the given value as the last given and does not show it, then or when
+the answer comes: a visit with no query asks again after each kept choice, and
+that answer can predate the next toggle. A refused or failed save ends the wait
+too. The read that follows a kept save brings the choice, and after a refused
+one the page stays as toggled, with one accepted limit: when a second toggle is
+made before the page has taken up the refresh that follows the first save, and
+only the second save is refused or fails, the page falls back to the choice last
+kept. A User who leaves and returns before the save has finished sees the earlier
+state until the save and that read have finished.
 
 A read is not a write. Entry search and the three reports -- the Income
 statement, Assets and liabilities and its trend -- each have a `GET` form, so
@@ -349,9 +360,10 @@ calls the same procedures as the render path: `entries.search`,
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an
 absent query is defaulted: one that is present but empty, malformed or
-repeated is refused on the render path. Pressing Search or Show puts the range
-or day into the query, and from there the page reads it on the render path as
-above.
+repeated is refused on the render path. An empty From or To in Entry search's
+query is not such a case: it is no bound on that end. Pressing Search or Show
+puts the range or day into the query, and from there the page reads it on the
+render path as above.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and

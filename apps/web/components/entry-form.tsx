@@ -3,12 +3,12 @@
 import { useTranslations } from 'next-intl';
 import {
   ENTRY_FORM_FIELDS,
+  REPEAT_FORM_FIELDS,
   type AccountId,
   type ChartOutput,
   type DomainErrorCode,
   type EntryFormMode,
   type PostedEntry,
-  type EntryTemplateOutput,
   type OfferedTitle,
 } from '@repo/contracts';
 import { titleMatching } from '@repo/core/entries';
@@ -48,11 +48,12 @@ import { TitleCombobox } from './title-combobox';
 import { DayInput } from './day-input';
 import { fillFromTemplate, type TemplateFill } from './entry-template-fill';
 import { FrequentEntriesButton } from './frequent-entries-button';
-import { TemplateFillerContext } from './frequent-entries-context';
+import { TemplateFillerContext, type TemplateFiller } from './frequent-entries-context';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
 import { noticeOfFill, type TemplateNotice } from './template-notice';
 import { holdsOwnInput } from './template-fill-question';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { RepeatFields, type RepeatDraft } from './repeat-fields';
 import { RepeatedEntryDialog } from './repeated-entry-dialog';
 import { FormLock } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
@@ -70,6 +71,7 @@ export type EditedEntry = {
 export type TemplateBeingSaved = Omit<EditedEntry, 'entry'> & {
   readonly template?: FilledByTemplate | undefined;
   readonly entry?: PostedEntry | undefined;
+  readonly repeat: RepeatDraft;
 };
 
 export type EntryFormProps = {
@@ -391,7 +393,7 @@ export function EntryFormShell({
   );
   useUnsavedInput(unsaved);
   const registerFiller = useContext(TemplateFillerContext);
-  const fillFrom = (template: EntryTemplateOutput): void => {
+  const fillFrom: TemplateFiller = (template, occurrenceDay) => {
     if (pending) {
       return;
     }
@@ -403,6 +405,9 @@ export function EntryFormShell({
     const apply = (): void => {
       setTemplateNotice(noticeOfFill(mode, template.title, result));
       setTypedTitle(result.title);
+      if (occurrenceDay !== undefined) {
+        setDay(occurrenceDay);
+      }
       setFilling({ count: (filling?.count ?? 0) + 1, fill: result });
     };
     if (holdsOwnInput(fresh.current, lastFilled.current, inputOf(form.current), ENTRY_FORM_FIELDS.entryDate)) {
@@ -448,6 +453,12 @@ export function EntryFormShell({
     const submitting = event.currentTarget;
     flushSync(() => submitSteps.current?.calculate());
     if (variant.browserChecks && !submitting.reportValidity()) {
+      return;
+    }
+    const firstDay = submitting.querySelector<HTMLInputElement>(
+      `[${TYPED_DIGITS_ATTRIBUTE}="${REPEAT_FORM_FIELDS.firstDay}"]`,
+    );
+    if (firstDay?.reportValidity() === false) {
       return;
     }
     flushSync(() => submitSteps.current?.fill?.());
@@ -557,6 +568,7 @@ export function EntryFormShell({
             className={CONTROL}
           />
         </div>
+        {templating === undefined ? null : <RepeatFields initial={templating.repeat} />}
       </div>
     </>
   );

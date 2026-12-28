@@ -21,6 +21,7 @@ export {
   makeDayRange,
   monthOf,
   monthsAfter,
+  weekdayOf,
   yearOf,
 } from './domain/search-range';
 export type { DayRange } from './domain/search-range';

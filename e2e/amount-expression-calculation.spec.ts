@@ -29,8 +29,8 @@ import {
 import {
   editTemplateDialog,
   memoField,
-  openManaging,
-  rowEdit,
+  reopenList,
+  pressRowMenu,
   uniqueTitle,
 } from './entry-templates';
 import { largestShadeDifferenceSource } from './pixel-rules';
@@ -140,7 +140,7 @@ async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<Arrange
     memo: memoField(dialog),
     expectSaved: async () => {
       await expect(dialog).toBeHidden();
-      await rowEdit(await openManaging(page), title).click();
+      await pressRowMenu(await reopenList(page), title, 'Edit');
       const saved = editTemplateDialog(page);
       for (const { field, amount } of amounts) {
         await expect(field(saved)).toHaveValue(amount);

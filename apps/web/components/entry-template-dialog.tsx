@@ -5,14 +5,18 @@ import {
   type ChartOutput,
   type EntryFormMode,
   type EntryTemplateOutput,
+  NO_REPEAT,
+  REPEAT_FORM_FIELDS,
   type PostedEntry,
 } from '@repo/contracts';
-import { useCallback, type ReactNode, type Ref } from 'react';
+import { useCallback, useRef, type ReactNode, type Ref } from 'react';
 import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
 import { formModeFor } from './entry-lines';
 import { fillFromTemplate } from './entry-template-fill';
+import { type RepeatDraft } from './repeat-fields';
+import { useBrowserToday } from './use-browser-today';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type AddEntryTemplateAction = EntryFormAction;
@@ -29,7 +33,8 @@ export type EntryTemplateDialogProps = {
   readonly action: EntryFormAction;
   readonly entry?: PostedEntry | undefined;
   readonly template?: EntryTemplateOutput | undefined;
-  readonly onSaved?: () => void;
+  readonly startsRepeating?: boolean | undefined;
+  readonly onSaved?: (repeats: boolean) => void;
   readonly ref: Ref<OpenableDialog>;
 };
 
@@ -54,7 +59,7 @@ const NOTHING_TO_ANNOUNCE = (): void => undefined;
 type TemplateFormProps = Omit<EntryTemplateDialogProps, 'ref' | 'onSaved'> & {
   readonly titleId: string;
   readonly close: () => void;
-  readonly onSaved: () => void;
+  readonly onSaved: (repeats: boolean) => void;
 };
 
 function TemplateForm({
@@ -63,6 +68,7 @@ function TemplateForm({
   action,
   entry,
   template,
+  startsRepeating,
   titleId,
   close,
   onSaved,
@@ -71,20 +77,36 @@ function TemplateForm({
   const mode = source === undefined ? entryFormMode : formModeFor(source, entryFormMode);
   const EntryForm = FORM_BY_MODE[mode];
   const filled = template === undefined ? undefined : fillFromTemplate(mode, template, chart);
+  const today = useBrowserToday();
+  const repeat: RepeatDraft = template?.repeat ?? {
+    every: startsRepeating === true ? 'month' : NO_REPEAT,
+    firstDay: entry?.entryDate ?? today ?? '',
+    monthEnd: false,
+    weekend: 'stay',
+  };
+  const repeats = useRef(false);
+  const saving: EntryFormAction = useCallback(
+    (previous, form) => {
+      repeats.current = form.get(REPEAT_FORM_FIELDS.every) !== NO_REPEAT;
+      return action(previous, form);
+    },
+    [action],
+  );
   const saved = useCallback(() => {
     close();
-    onSaved();
+    onSaved(repeats.current);
   }, [close, onSaved]);
 
   return (
     <EntryForm
-      action={action}
+      action={saving}
       chart={chart}
       titles={NO_TITLES}
       templating={{
         entry,
         template: filled?.outcome === 'filled' ? filled : undefined,
         titleId,
+        repeat,
         onSaved: saved,
       }}
     />
@@ -97,6 +119,7 @@ export function EntryTemplateDialog({
   action,
   entry,
   template,
+  startsRepeating,
   onSaved = NOTHING_TO_ANNOUNCE,
   ref,
 }: EntryTemplateDialogProps): ReactNode {
@@ -119,6 +142,7 @@ export function EntryTemplateDialog({
           action={action}
           entry={entry}
           template={template}
+          startsRepeating={startsRepeating}
           titleId={titleId}
           close={close}
           onSaved={onSaved}
