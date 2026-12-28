@@ -1211,8 +1211,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   amounts follow the Language, as Typical's do. Large is the only Scenario that
   commits in chunks, in four steps of a transaction each: the Seed User with its
   starting Chart of accounts (a reset deletes the old Seed User in this step), then
-  the Account groups and Accounts the Scenario adds, then the Entries 400 at a
-  time, then the run record. A run that stops part-way leaves a Seed User with no
+  the Account groups and Accounts the Scenario adds, with the mark on its fixed
+  starting Accounts, then the Entries 400 at a time, then the run record. A run that stops part-way leaves a Seed User with no
   run record, which the next run reports as incomplete and refuses until
   `--reset`. The
   months, Accounts and Entries are part of the run record, so another volume is

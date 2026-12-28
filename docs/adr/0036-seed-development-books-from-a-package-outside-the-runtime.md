@@ -70,8 +70,8 @@ real one.
   exception: its books are too many for one transaction, so it commits in four
   steps, each in a transaction of its own. First the Seed User with its starting
   Chart of accounts, and the delete of a Seed User that is reset. Second the
-  Account groups and Accounts the Scenario adds. Third the Entries, 400 at a
-  time. Last the run record. An interrupted run therefore leaves a Seed User
+  Account groups and Accounts the Scenario adds, with the mark on its fixed
+  starting Accounts. Third the Entries, 400 at a time. Last the run record. An interrupted run therefore leaves a Seed User
   with no run record, which the next run reports as incomplete and refuses until
   it is reset. A reset deletes the Seed User and creates it again in the first
   step, so that step is atomic as every other Scenario's run is.

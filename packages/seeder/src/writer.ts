@@ -74,12 +74,16 @@ export async function writeBooks(
     groupIds.set(group.id, issuedId);
   }
   const accountIds = new Map<AccountId, AccountId>();
+  const fixedStartingIds: AccountId[] = [];
   for (const [index, account] of starting.accounts.entries()) {
     const issuedId = issued.accounts[index];
     if (issuedId === undefined) {
       return refused(`No id was issued for the Account "${account.name}".`);
     }
     accountIds.set(account.id, issuedId);
+    if (account.fixed) {
+      fixedStartingIds.push(issuedId);
+    }
   }
   const groups: AccountGroup[] = books.added.groups.map((group) => {
     const id = identifiers.newAccountGroupId();
@@ -96,10 +100,6 @@ export async function writeBooks(
     accountIds.set(account.id, id);
     accounts.push({ ...account, id, groupId });
   }
-
-  const fixedStartingIds = starting.accounts
-    .filter((account) => account.fixed)
-    .flatMap((account) => accountIds.get(account.id) ?? []);
 
   const entryIds = new Map<EntryId, EntryId>();
   const entries: { readonly entry: Entry; readonly reverses: EntryId | null }[] = [];
