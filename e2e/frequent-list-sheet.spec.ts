@@ -53,6 +53,7 @@ test('moves a row by a drag of its grip on a phone, sliding no panel and changin
   expect(await leftOf(shown), 'the panel does not follow a finger on a grip').toBeCloseTo(rest, 0);
   await expect(other).toBeHidden();
   await touch.to(0, up);
+  await waitFrames(page, 10);
   await touch.release();
 
   await expectOrder(list, [third, first, second]);

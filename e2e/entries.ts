@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType, accountIdsByName, callProcedure, idNamed, withSession } from './seeding';
-import { expectFormTakesInput } from './loading-indicator';
+import { expectFormTakesInput, loadingIndicator } from './loading-indicator';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
@@ -125,6 +125,11 @@ export const titled = (
 export const entries = (page: Page): Locator => page.getByRole('region', { name: 'Entries' });
 
 export const entryForm = (page: Page): Locator => page.getByRole('form', { name: 'New entry' });
+
+export async function expectEntryListHydrated(page: Page): Promise<void> {
+  await expect(page.getByTestId('entry').getByRole('link').first()).toBeVisible();
+  await expect(loadingIndicator(page)).toHaveCount(0);
+}
 
 export const entrySearchForm = (page: Page): Locator =>
   page.getByRole('form', { name: 'Search entries' });

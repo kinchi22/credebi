@@ -12,6 +12,7 @@ import {
   entryMenuItem,
   editDialog,
   entrySearchForm,
+  expectEntryListHydrated,
   type Heading,
   type MultiLineEntry,
   postEntries,
@@ -87,6 +88,7 @@ async function openWith(page: Page, surface: Surface, width: ViewportSize): Prom
   await surface.open(page);
   await expect(surface.entry(page, posted.several)).toHaveCount(1);
   await expect(surface.entry(page, posted.several)).toBeVisible();
+  await expectEntryListHydrated(page);
   return posted;
 }
 
