@@ -27,7 +27,7 @@ export type PostgresAccountRepository = AccountRepository & {
   readonly close: () => Promise<void>;
 };
 
-type AccountRow = Omit<typeof schema.accounts.$inferSelect, 'userId' | 'removedAt'>;
+type AccountRow = Omit<typeof schema.accounts.$inferSelect, 'userId' | 'removedAt' | 'fixed'>;
 
 type GroupRow = Omit<typeof schema.accountGroups.$inferSelect, 'userId'>;
 
