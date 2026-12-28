@@ -19,13 +19,12 @@ export function parseBudgetQuery(query: SearchQuery): Result<BudgetQuery, Domain
 
 const figuresSchema = z.object({ budget: moneySchema, actual: moneySchema });
 
-const budgetAccountSchema = figuresSchema
-  .extend({
-    kind: z.literal('account'),
-    account: accountIdSchema,
-    name: z.string(),
-  })
-  .extend({ fixed: z.boolean() });
+const budgetAccountSchema = figuresSchema.extend({
+  kind: z.literal('account'),
+  account: accountIdSchema,
+  name: z.string(),
+  fixed: z.boolean(),
+});
 
 const budgetGroupSchema = figuresSchema.extend({
   kind: z.literal('group'),
@@ -50,14 +49,9 @@ export const budgetReportSchema = z.object({
 export type BudgetReportOutput = z.infer<typeof budgetReportSchema>;
 export type BudgetSectionOutput = z.infer<typeof budgetSectionSchema>;
 
-const planAccountSchema = z.object({
-  kind: z.literal('account'),
-  account: accountIdSchema,
-  name: z.string(),
-  budget: moneySchema,
-  lastBudget: moneySchema,
-  lastActual: moneySchema,
-});
+const planAccountSchema = budgetAccountSchema
+  .omit({ actual: true })
+  .extend({ lastBudget: moneySchema, lastActual: moneySchema });
 
 const planGroupSchema = z.object({
   kind: z.literal('group'),
@@ -92,18 +86,14 @@ type BuiltAccount<Extra> = {
   readonly name: string;
 } & Extra;
 
-type BuiltGroup<Extra> = {
-  readonly kind: 'group';
-  readonly group: AccountGroupId;
-  readonly name: string;
-  readonly accounts: readonly BuiltAccount<Extra>[];
-} & Extra;
-
 type Figures = { readonly budget: Money; readonly actual: Money };
 
 type BuiltBudgetAccount = BuiltAccount<Figures & { readonly fixed: boolean }>;
 
-type BuiltBudgetGroup = Omit<BuiltGroup<Figures>, 'accounts'> & {
+type BuiltBudgetGroup = Figures & {
+  readonly kind: 'group';
+  readonly group: AccountGroupId;
+  readonly name: string;
   readonly collapsed: boolean;
   readonly accounts: readonly BuiltBudgetAccount[];
 };
@@ -114,7 +104,7 @@ type BuiltSection = Figures & {
   readonly rows: readonly (BuiltBudgetAccount | BuiltBudgetGroup)[];
 };
 
-type PlanFigures = { readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
+type PlanFigures = { readonly fixed: boolean; readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };
 
 type BuiltPlanRows = readonly (
   | BuiltAccount<PlanFigures>

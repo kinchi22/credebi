@@ -101,7 +101,7 @@ const without = (omitted: string) => (row: object) =>
 
 const rowForTool = without('collapsed');
 
-const markedRowForTool = (
+const unmarkedRowForTool = (
   row: IncomeStatementOutput['expense']['rows'][number] | BudgetReportOutput['expense']['rows'][number],
 ) =>
   row.kind === 'account'
@@ -293,8 +293,8 @@ const MCP_TOOLS: readonly McpTool[] = [
       toolResult(await getIncomeStatement(auth, range), (statement) => {
         const { revenue, expense, netIncome } = toIncomeStatement(statement);
         return {
-          revenue: sectionForTool(revenue, markedRowForTool),
-          expense: sectionForTool(expense, markedRowForTool),
+          revenue: sectionForTool(revenue, unmarkedRowForTool),
+          expense: sectionForTool(expense, unmarkedRowForTool),
           netIncome,
         };
       }),
@@ -310,8 +310,8 @@ const MCP_TOOLS: readonly McpTool[] = [
       toolResult(await getBudgetReport(auth, { from: month, to: month }), (report) => {
         const { revenue, expense, netIncome } = toBudgetReport(report);
         return {
-          revenue: sectionForTool(revenue, markedRowForTool),
-          expense: sectionForTool(expense, markedRowForTool),
+          revenue: sectionForTool(revenue, unmarkedRowForTool),
+          expense: sectionForTool(expense, unmarkedRowForTool),
           netIncome,
         };
       }),

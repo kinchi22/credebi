@@ -9,6 +9,7 @@ import {
   planAccounts,
   plannedTotals,
   type PlanAccountRow,
+  type PlannedParts,
   type PlanRow,
   type PlannedTotals,
 } from '@repo/core/budget';
@@ -25,6 +26,7 @@ import { AmountRow, ROW_CLASSES, type AmountRowVariant } from './amount-row';
 import { PLAN_COLUMNS } from './budget-row-classes';
 import { calculatedText, type ZeroAmount } from './calculated-amount';
 import { CalculatingInput } from './calculating-input';
+import { FixedIconAfterName, FixedMark } from './fixed-mark';
 import { BUTTON, PRIMARY_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { focusAfterLock } from './focus-after-lock';
@@ -56,6 +58,7 @@ const REVENUE: AccountType = 'revenue';
 const GROUP_NAME = 'block py-2';
 const GROUP: AmountRowVariant = 'group';
 const TOTAL: AmountRowVariant = 'total';
+const PART: AmountRowVariant = 'part';
 const ZERO: ZeroAmount = 'accepted';
 
 type Typed = ReadonlyMap<AccountId, string>;
@@ -133,6 +136,7 @@ function AmountFieldRow({ row, typed, onType, withLastMonth, grouped = false }: 
     <tr className={classes.row}>
       <th scope="row" className={classes.label}>
         {row.name}
+        {row.fixed ? <FixedMark /> : null}
       </th>
       {withLastMonth ? <td className={LAST_MONTH_CELL}>{formatAmount(row.lastActual)}</td> : null}
       <td className={AMOUNT_CELL}>
@@ -158,6 +162,9 @@ type PlanTableProps = {
   readonly accountType: AccountType;
   readonly totalLabel: string;
   readonly total: Money | undefined;
+  readonly fixedLabel: string;
+  readonly variableLabel: string;
+  readonly parts: PlannedParts;
   readonly withLastMonth: boolean;
   readonly rows: readonly PlanRow[];
   readonly totals: PlannedTotals;
@@ -165,7 +172,7 @@ type PlanTableProps = {
   readonly onType: (account: AccountId, text: string) => void;
 };
 
-function PlanTable({ accountType, totalLabel, total, withLastMonth, rows, totals, typed, onType }: PlanTableProps): ReactNode {
+function PlanTable({ accountType, totalLabel, total, fixedLabel, variableLabel, parts, withLastMonth, rows, totals, typed, onType }: PlanTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
   return (
@@ -195,6 +202,14 @@ function PlanTable({ accountType, totalLabel, total, withLastMonth, rows, totals
         </tbody>
         <tfoot>
           <AmountRow label={totalLabel} blankBeforeAmount={withLastMonth} amount={total} variant={TOTAL} />
+          <AmountRow
+            label={fixedLabel}
+            mark={<FixedIconAfterName />}
+            blankBeforeAmount={withLastMonth}
+            amount={parts.fixed}
+            variant={PART}
+          />
+          <AmountRow label={variableLabel} blankBeforeAmount={withLastMonth} amount={parts.variable} variant={PART} />
         </tfoot>
       </table>
     </div>
@@ -328,6 +343,9 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 accountType={EXPENSE}
                 totalLabel={t('totalExpense')}
                 total={totals.expense}
+                fixedLabel={t('fixedExpense')}
+                variableLabel={t('variableExpense')}
+                parts={totals.parts.expense}
                 withLastMonth={plan.hasLastMonth}
                 rows={plan.expense}
                 totals={totals}
@@ -338,6 +356,9 @@ export function BudgetPlanForm({ month, plan, save }: BudgetPlanFormProps): Reac
                 accountType={REVENUE}
                 totalLabel={t('totalRevenue')}
                 total={totals.revenue}
+                fixedLabel={t('fixedRevenue')}
+                variableLabel={t('variableRevenue')}
+                parts={totals.parts.revenue}
                 withLastMonth={plan.hasLastMonth}
                 rows={plan.revenue}
                 totals={totals}

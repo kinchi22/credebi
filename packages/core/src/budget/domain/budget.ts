@@ -11,7 +11,7 @@ import {
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
 import {
-  partsOfTotal,
+  fixedAndVariableParts,
   type IncomeStatement,
   type IncomeStatementAccount,
   type IncomeStatementSection,
@@ -65,6 +65,7 @@ export type PlanAccountRow = {
   readonly kind: 'account';
   readonly account: AccountId;
   readonly name: string;
+  readonly fixed: boolean;
   readonly budget: Money;
   readonly lastBudget: Money;
   readonly lastActual: Money;
@@ -93,11 +94,17 @@ export type LastMonth = {
   readonly statement: IncomeStatement;
 };
 
+export type PlannedParts = {
+  readonly fixed: Money | undefined;
+  readonly variable: Money | undefined;
+};
+
 export type PlannedTotals = {
   readonly revenue: Money | undefined;
   readonly expense: Money | undefined;
   readonly netIncome: Money | undefined;
   readonly groups: ReadonlyMap<AccountGroupId, Money | undefined>;
+  readonly parts: Readonly<Record<'revenue' | 'expense', PlannedParts>>;
 };
 
 const BUDGETED_TYPES: readonly Account['accountType'][] = ['revenue', 'expense'];
@@ -177,17 +184,18 @@ function comparedSection(
     }
   }
   const total = sumMoney(rows.map(({ budget }) => budget));
-  const parts = total.ok
-    ? partsOfTotal(
-        total.value,
-        accountsIn(rows)
-          .filter((row) => row.fixed)
-          .map((row) => row.budget),
-      )
-    : total;
+  if (!total.ok) {
+    return total;
+  }
+  const parts = fixedAndVariableParts(
+    total.value,
+    accountsIn(rows)
+      .filter((row) => row.fixed)
+      .map((row) => row.budget),
+  );
   return parts.ok
     ? ok({
-        budget: parts.value.total,
+        budget: total.value,
         actual: section.total,
         fixed: { budget: parts.value.fixed, actual: section.fixed },
         variable: { budget: parts.value.variable, actual: section.variable },
@@ -257,10 +265,11 @@ export function budgetPlan(
   const offered = (accountType: Account['accountType'], accounts: readonly Account[]): PlanAccountRow[] =>
     accounts
       .filter((account) => account.accountType === accountType && isBudgetable(account, month))
-      .map(({ id, name }) => ({
+      .map(({ id, name, fixed }) => ({
         kind: 'account',
         account: id,
         name,
+        fixed,
         budget: inForce.get(id) ?? MONEY_ZERO,
         lastBudget: lastInForce.get(id) ?? MONEY_ZERO,
         lastActual: actuals.get(id) ?? MONEY_ZERO,
@@ -334,10 +343,21 @@ export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, 
         return subtotal;
       }),
     );
+  const partsOf = (rows: readonly PlanRow[]): PlannedParts => {
+    const partOf = (fixed: boolean): Money | undefined =>
+      shownTotal(summed(accountsIn(rows).filter((row) => row.fixed === fixed).map(amountOf)));
+    return { fixed: partOf(true), variable: partOf(false) };
+  };
   const revenue = totalOf(plan.revenue);
   const expense = totalOf(plan.expense);
   const netIncome = summed([revenue, expense.ok ? ok(negateMoney(expense.value)) : expense]);
-  return { revenue: shownTotal(revenue), expense: shownTotal(expense), netIncome: shownTotal(netIncome), groups };
+  return {
+    revenue: shownTotal(revenue),
+    expense: shownTotal(expense),
+    netIncome: shownTotal(netIncome),
+    groups,
+    parts: { revenue: partsOf(plan.revenue), expense: partsOf(plan.expense) },
+  };
 }
 
 export function checkedAmounts(
