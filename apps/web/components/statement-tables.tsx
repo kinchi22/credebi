@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
 import { SUBGRID } from './budget-row-classes';
-import { figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
+import { brokenScaleOfSection, figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
 import { type ReportAccountType } from './report-bar-classes';
 import { type StatementColumn, totalsUnder } from './statement-columns';
 import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
@@ -21,6 +21,7 @@ const SECTION_COLUMNS =
   'grid-cols-[minmax(0,1fr)_auto_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto_auto]';
 const TOTALS_COLUMNS = 'grid-cols-[minmax(0,1fr)_auto] wide:@[20rem]:grid-cols-[minmax(0,var(--name-column))_minmax(0,1fr)_auto]';
 const CAPTION = `col-span-full mb-2 text-left ${PANEL_TITLE}`;
+const SCALE_BREAK_NOTE = `mt-2 text-text-muted ${typeClasses['body-sm']}`;
 export const STATEMENT_COLUMNS = 'flex flex-col gap-4 split:grid split:grid-cols-2 split:grid-rows-[auto_1fr] split:items-start';
 
 type Placement = { readonly left: string; readonly right: string; readonly totals: string };
@@ -46,12 +47,19 @@ export type StatementSectionTable = {
   readonly hrefOf?: (account: AccountId) => string;
 };
 
-type SectionTableProps = StatementSectionTable & { readonly placement: string; readonly keep: KeepCollapsed };
+type SectionTableProps = StatementSectionTable & {
+  readonly placement: string;
+  readonly keep: KeepCollapsed;
+  readonly scaleBreakNote: string | undefined;
+};
 
-function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep }: SectionTableProps): ReactNode {
+function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep, scaleBreakNote }: SectionTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
-  const bars = { kind: accountType, scale: scaleOfSection(section), figureWidths: figureWidthsOf(section) };
+  const largest = scaleOfSection(section);
+  const scale = scaleBreakNote === undefined ? largest : brokenScaleOfSection(section);
+  const hasBreak = scale < largest;
+  const bars = { kind: accountType, scale, hasBreak, figureWidths: figureWidthsOf(section) };
   return (
     <div className={`${PANEL} @container ${placement}`}>
       <table className={`${TABLE} ${SECTION_COLUMNS}`}>
@@ -107,6 +115,11 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
           <AmountRow label={totalLabel} amount={section.total} variant="total" bars={{ ...bars, kind: 'none' }} />
         </tfoot>
       </table>
+      {hasBreak ? (
+        <p aria-hidden="true" className={SCALE_BREAK_NOTE}>
+          {scaleBreakNote}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -122,16 +135,17 @@ export type StatementTablesProps = {
   readonly right: StatementSectionTable;
   readonly totals: StatementTotalsTable;
   readonly keep: KeepCollapsed;
+  readonly scaleBreakNote?: string;
 };
 
-export function StatementTables({ left, right, totals, keep }: StatementTablesProps): ReactNode {
+export function StatementTables({ left, right, totals, keep, scaleBreakNote }: StatementTablesProps): ReactNode {
   const placement = PLACEMENT[totalsUnder(left.section, right.section)];
   const scale = scaleOfAmounts([...totals.rows, totals.result].map(({ amount }) => amount));
 
   return (
     <div className={STATEMENT_COLUMNS}>
-      <SectionTable {...left} placement={placement.left} keep={keep} />
-      <SectionTable {...right} placement={placement.right} keep={keep} />
+      <SectionTable {...left} placement={placement.left} keep={keep} scaleBreakNote={scaleBreakNote} />
+      <SectionTable {...right} placement={placement.right} keep={keep} scaleBreakNote={scaleBreakNote} />
       <div className={`${PANEL} @container ${placement.totals}`}>
         <table className={`${TABLE} ${TOTALS_COLUMNS}`}>
           <caption className={CAPTION}>{totals.caption}</caption>

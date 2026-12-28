@@ -31,6 +31,7 @@ function AssetsAndLiabilitiesTables({ report, day, keep }: AssetsAndLiabilitiesT
         result: { label: t('netWorth'), amount: report.netWorth },
       }}
       keep={keep}
+      scaleBreakNote={t('scaleBreakNote')}
     />
   );
 }

@@ -500,6 +500,7 @@ export const en = {
     shareOfTotalLiabilities: 'Share of total liabilities',
     netWorth: 'Net worth',
     refused: 'That report was not shown. Check the date: it must be a single calendar day.',
+    scaleBreakNote: 'Bars with a wave are cut short and not to scale.',
   },
   assetsAndLiabilitiesTrendPage: {
     title: 'Assets and liabilities trend',
