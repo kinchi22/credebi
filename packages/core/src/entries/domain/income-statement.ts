@@ -33,6 +33,18 @@ export type IncomeStatement = {
   readonly netIncome: Money;
 };
 
+export function partsOfTotal(
+  total: Money,
+  fixedAmounts: readonly Money[],
+): Result<{ readonly fixed: Money; readonly variable: Money }, DomainError> {
+  const fixed = sumMoney(fixedAmounts);
+  if (!fixed.ok) {
+    return fixed;
+  }
+  const variable = addMoney(total, negateMoney(fixed.value));
+  return variable.ok ? ok({ fixed: fixed.value, variable: variable.value }) : variable;
+}
+
 function withVariability(
   { total, rows }: StatementSection,
   fixedAccounts: ReadonlySet<AccountId>,
@@ -44,19 +56,14 @@ function withVariability(
   const markedRows = rows.map((row) =>
     row.kind === 'account' ? marked(row) : { ...row, accounts: row.accounts.map(marked) },
   );
-  const fixed = sumMoney(
+  const parts = partsOfTotal(
+    total,
     markedRows
       .flatMap((row) => (row.kind === 'account' ? [row] : row.accounts))
       .filter((row) => row.fixed)
       .map((row) => row.total),
   );
-  if (!fixed.ok) {
-    return fixed;
-  }
-  const variable = addMoney(total, negateMoney(fixed.value));
-  return variable.ok
-    ? ok({ total, fixed: fixed.value, variable: variable.value, rows: markedRows })
-    : variable;
+  return parts.ok ? ok({ total, ...parts.value, rows: markedRows }) : parts;
 }
 
 export function incomeStatement(

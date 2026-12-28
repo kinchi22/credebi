@@ -156,10 +156,18 @@ const ASSETS_AND_LIABILITIES: Result<AssetsAndLiabilities, DomainError> = ok({
 const LIVING_ID = '01920000-0000-7000-8000-0000000000b2' as AccountGroupId;
 
 const BUDGET_REPORT: BudgetReport = {
-  revenue: { budget: 0 as Money, actual: 0 as Money, rows: [] },
+  revenue: {
+    budget: 0 as Money,
+    actual: 0 as Money,
+    fixed: { budget: 0 as Money, actual: 0 as Money },
+    variable: { budget: 0 as Money, actual: 0 as Money },
+    rows: [],
+  },
   expense: {
     budget: 30000 as Money,
     actual: 12500 as Money,
+    fixed: { budget: 20000 as Money, actual: 10000 as Money },
+    variable: { budget: 10000 as Money, actual: 2500 as Money },
     rows: [
       {
         kind: 'group',
@@ -169,9 +177,10 @@ const BUDGET_REPORT: BudgetReport = {
         budget: 30000 as Money,
         actual: 12500 as Money,
         accounts: [
-          { kind: 'account', account: FOOD_ID, name: 'Food', budget: 30000 as Money, actual: 12500 as Money },
+          { kind: 'account', account: FOOD_ID, name: 'Food', fixed: true, budget: 30000 as Money, actual: 12500 as Money },
         ],
       },
+      { kind: 'account', account: CASH_ID, name: 'Rent', fixed: true, budget: 0 as Money, actual: 0 as Money },
     ],
   },
   netIncome: { budget: -30000 as Money, actual: -12500 as Money },
@@ -635,6 +644,7 @@ describe('serveMcp', () => {
     const text = JSON.stringify(listed);
     expect(text.match(/one calendar month/g)).toHaveLength(1);
     expect(text).toMatch(/budget is what the User planned/);
+    expect(text).toMatch(/fixed part is what the Accounts marked as fixed/);
     expect(text).toMatch(/actual is what its Entries of that month add up to/);
     expect(text.match(/0 if none is set/g)).toHaveLength(1);
     expect(text.match(/minor units/g)).toHaveLength(1);
@@ -862,16 +872,24 @@ describe('serveMcp', () => {
     expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: range }]);
   });
 
-  it('reads the Access token\'s User\'s Budgets and actuals for the month it was given, its groups carrying no collapsed flag', async () => {
+  it('reads the Access token\'s User\'s Budgets and actuals for the month it was given, its Accounts carrying no fixed flag and its groups no collapsed flag', async () => {
     const dependencies = fakes();
 
     const result = await resultOf(await callTool('reader', 'get_budget', dependencies, { month: '2026-09' }));
 
     expect(result['structuredContent']).toStrictEqual({
-      revenue: { budget: 0, actual: 0, rows: [] },
+      revenue: {
+        budget: 0,
+        actual: 0,
+        fixed: { budget: 0, actual: 0 },
+        variable: { budget: 0, actual: 0 },
+        rows: [],
+      },
       expense: {
         budget: 30000,
         actual: 12500,
+        fixed: { budget: 20000, actual: 10000 },
+        variable: { budget: 10000, actual: 2500 },
         rows: [
           {
             kind: 'group',
@@ -881,6 +899,7 @@ describe('serveMcp', () => {
             actual: 12500,
             accounts: [{ kind: 'account', account: FOOD_ID, name: 'Food', budget: 30000, actual: 12500 }],
           },
+          { kind: 'account', account: CASH_ID, name: 'Rent', budget: 0, actual: 0 },
         ],
       },
       netIncome: { budget: -30000, actual: -12500 },

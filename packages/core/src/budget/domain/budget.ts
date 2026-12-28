@@ -10,9 +10,13 @@ import {
 } from '@repo/contracts';
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
-import { type IncomeStatement } from '../../entries/domain/income-statement';
+import {
+  partsOfTotal,
+  type IncomeStatement,
+  type IncomeStatementAccount,
+  type IncomeStatementSection,
+} from '../../entries/domain/income-statement';
 import { calendarMonth, type DayRange } from '../../entries/domain/search-range';
-import { type StatementSection } from '../../entries/domain/statement';
 import { readAmountText } from '../../money/domain/amount-expression';
 import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
 
@@ -34,6 +38,7 @@ export type BudgetAccountRow = BudgetFigures & {
   readonly kind: 'account';
   readonly account: AccountId;
   readonly name: string;
+  readonly fixed: boolean;
 };
 
 export type BudgetGroupRow = BudgetFigures & {
@@ -45,6 +50,8 @@ export type BudgetGroupRow = BudgetFigures & {
 };
 
 export type BudgetSection = BudgetFigures & {
+  readonly fixed: BudgetFigures;
+  readonly variable: BudgetFigures;
   readonly rows: readonly (BudgetAccountRow | BudgetGroupRow)[];
 };
 
@@ -137,13 +144,14 @@ function budgetsSummed(
 }
 
 function comparedSection(
-  section: StatementSection,
+  section: IncomeStatementSection,
   budgeted: ReadonlyMap<AccountId, Money>,
 ): Result<BudgetSection, DomainError> {
-  const compared = ({ account, name, total }: { account: AccountId; name: string; total: Money }): BudgetAccountRow => ({
+  const compared = ({ account, name, total, fixed }: IncomeStatementAccount): BudgetAccountRow => ({
     kind: 'account',
     account,
     name,
+    fixed,
     budget: budgeted.get(account) ?? MONEY_ZERO,
     actual: total,
   });
@@ -169,7 +177,24 @@ function comparedSection(
     }
   }
   const total = sumMoney(rows.map(({ budget }) => budget));
-  return total.ok ? ok({ budget: total.value, actual: section.total, rows }) : total;
+  if (!total.ok) {
+    return total;
+  }
+  const parts = partsOfTotal(
+    total.value,
+    accountsIn(rows)
+      .filter((row) => row.fixed)
+      .map((row) => row.budget),
+  );
+  return parts.ok
+    ? ok({
+        budget: total.value,
+        actual: section.total,
+        fixed: { budget: parts.value.fixed, actual: section.fixed },
+        variable: { budget: parts.value.variable, actual: section.variable },
+        rows,
+      })
+    : parts;
 }
 
 export function compareBudgets(
