@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { CATALOGUE, type Language } from './language';
 
 export const SIGNED_IN_PAGES = ['/entries', '/entries/search', '/settings'] as const;
@@ -9,3 +9,14 @@ export const sidebar = (page: Page, shown: Language = 'en'): Locator =>
 export const linkTo = (navigation: Locator, path: string): Locator => navigation.locator(`a[href="${path}"]`);
 
 export const menu = (page: Page): Locator => page.getByRole('button', { name: 'Menu', exact: true });
+
+export async function sidebarItem(page: Page, find: (navigation: Locator) => Locator): Promise<Locator> {
+  if (await menu(page).isVisible()) {
+    await menu(page).click();
+    await expect(sidebar(page)).toBeVisible();
+  }
+  return find(sidebar(page));
+}
+
+export const settingsLinkInSidebar = (page: Page): Promise<Locator> =>
+  sidebarItem(page, (navigation) => navigation.getByRole('link', { name: 'Settings', exact: true }));

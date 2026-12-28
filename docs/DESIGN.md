@@ -1154,6 +1154,21 @@ leave the years 0001 to 9999, is shown at half opacity and does nothing, and kee
 press the focus stays on the button pressed
 once the form is shown again.
 
+### Entry form reset
+
+An Icon button named `Reset`, holding a 20px counter-clockwise arrow, in the `New entry`
+heading's row on the entry form, directly before the frequent entries button at every
+width, and absent from `Edit entry` and the frequent entry dialogs. Where the row is too
+narrow for the heading and both buttons, the two buttons go together to a line below the
+heading, still at the right. One press, with no question, returns the form to how it is
+when first opened in the User's Entry form mode: every input, line, mark, notice and
+refusal gone, the totals and the Difference at 0, and the Date today, whatever day was
+there, the one kept after `Add entry` included. Focus then goes to the Description, with
+its list of Titles closed. It is available exactly when a press would change something:
+any input, any message, or a Date that is not today. The Account picker's search text
+does not count. It is unavailable while the form saves. A reset form holds no unsaved
+input.
+
 ### Frequent entries
 
 One secondary button named `Frequent & recurring`, at the right of the `New entry`
@@ -1712,7 +1727,7 @@ as it was.
 
 A secondary button holding a stroke icon in place of text,
 with an accessible name: square and 36px, as tall as the Input beside it, as
-`Choose a period` is.
+`Choose a period` is. It is at 50% opacity while unavailable.
 
 ### Row icon button
 
