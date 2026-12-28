@@ -411,6 +411,19 @@ describe('incomeStatement variability', () => {
     expect(sectionOf(STARTING, [sums(EXPENSES, 900, 0)])).toMatchObject({ total: 900, fixed: 0, variable: 900 });
   });
 
+  it('refuses a variable part that no amount can hold though the total and the fixed part can', () => {
+    const most = Number.MAX_SAFE_INTEGER;
+    const refunded = account(15, 'expense', 'Refunded', { fixed: true, position: 0 });
+    const more = account(16, 'expense', 'More');
+    const built = incomeStatement({ accounts: [refunded, EXPENSES, more], groups: [] }, JUNE, [
+      sums(refunded, 0, most),
+      sums(EXPENSES, most, 0),
+      sums(more, most, 0),
+    ]);
+
+    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+  });
+
   it('refuses a part that no amount can hold though the total can', () => {
     const most = Number.MAX_SAFE_INTEGER;
     const more = account(15, 'expense', 'More rent', { fixed: true });

@@ -36,13 +36,13 @@ export type IncomeStatement = {
 export function partsOfTotal(
   total: Money,
   fixedAmounts: readonly Money[],
-): Result<{ readonly fixed: Money; readonly variable: Money }, DomainError> {
+): Result<{ readonly total: Money; readonly fixed: Money; readonly variable: Money }, DomainError> {
   const fixed = sumMoney(fixedAmounts);
+  const variable = sumMoney([total, ...fixedAmounts.map(negateMoney)]);
   if (!fixed.ok) {
     return fixed;
   }
-  const variable = addMoney(total, negateMoney(fixed.value));
-  return variable.ok ? ok({ fixed: fixed.value, variable: variable.value }) : variable;
+  return variable.ok ? ok({ total, fixed: fixed.value, variable: variable.value }) : variable;
 }
 
 function withVariability(
@@ -63,7 +63,7 @@ function withVariability(
       .filter((row) => row.fixed)
       .map((row) => row.total),
   );
-  return parts.ok ? ok({ total, ...parts.value, rows: markedRows }) : parts;
+  return parts.ok ? ok({ ...parts.value, rows: markedRows }) : parts;
 }
 
 export function incomeStatement(

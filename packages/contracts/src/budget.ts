@@ -19,12 +19,13 @@ export function parseBudgetQuery(query: SearchQuery): Result<BudgetQuery, Domain
 
 const figuresSchema = z.object({ budget: moneySchema, actual: moneySchema });
 
-const budgetAccountSchema = figuresSchema.extend({
-  kind: z.literal('account'),
-  account: accountIdSchema,
-  name: z.string(),
-  fixed: z.boolean(),
-});
+const budgetAccountSchema = figuresSchema
+  .extend({
+    kind: z.literal('account'),
+    account: accountIdSchema,
+    name: z.string(),
+  })
+  .extend({ fixed: z.boolean() });
 
 const budgetGroupSchema = figuresSchema.extend({
   kind: z.literal('group'),

@@ -177,18 +177,17 @@ function comparedSection(
     }
   }
   const total = sumMoney(rows.map(({ budget }) => budget));
-  if (!total.ok) {
-    return total;
-  }
-  const parts = partsOfTotal(
-    total.value,
-    accountsIn(rows)
-      .filter((row) => row.fixed)
-      .map((row) => row.budget),
-  );
+  const parts = total.ok
+    ? partsOfTotal(
+        total.value,
+        accountsIn(rows)
+          .filter((row) => row.fixed)
+          .map((row) => row.budget),
+      )
+    : total;
   return parts.ok
     ? ok({
-        budget: total.value,
+        budget: parts.value.total,
         actual: section.total,
         fixed: { budget: parts.value.fixed, actual: section.fixed },
         variable: { budget: parts.value.variable, actual: section.variable },
