@@ -71,6 +71,7 @@ describe('toBudgetPlan', () => {
     kind: 'account' as const,
     account,
     name: 'Food',
+    fixed: true,
     budget: money(5),
     lastBudget: money(7),
     lastActual: money(-2),
