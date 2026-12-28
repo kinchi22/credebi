@@ -129,6 +129,35 @@ export const SHARES_BEYOND_RANGE: SharedCase = {
   },
 };
 
+export const FIXED_AND_VARIABLE: SharedCase = {
+  id: 'fixed-and-variable',
+  purpose:
+    'An Account group holding a fixed and a variable Account, and a fixed Account outside it, where a refund larger than the fixed spending takes the fixed total below zero.',
+  build: ({ book, text, common: { wallet } }) => {
+    const group = book.group('expense', text('splitGroup'));
+    const rent = book.account('expense', text('fixedSpending'), { group, fixed: true });
+    const meals = book.account('expense', text('variableSpending'), { group });
+    const insurance = book.account('expense', text('looseFixedSpending'), { fixed: true });
+    book.move('2026-01-03', text('fixedBill'), rent, wallet, 40);
+    book.move('2026-01-09', text('variableBill'), meals, wallet, 90);
+    book.move('2026-01-11', text('looseFixedBill'), insurance, wallet, 30);
+    book.move('2026-01-20', text('looseFixedRefund'), wallet, insurance, 100);
+    return [
+      {
+        kind: 'income',
+        from: '2026-01-01',
+        to: '2026-01-31',
+        accounts: [total(rent, 40), total(meals, 90), total(insurance, -70)],
+        groups: [total(group, 130)],
+        ungrouped: [insurance],
+        expense: 60,
+        fixedExpense: -30,
+        variableExpense: 90,
+      },
+    ];
+  },
+};
+
 export const LARGE_AMOUNTS: OwnCase = {
   id: 'large-amounts',
   part: 'large-amounts',

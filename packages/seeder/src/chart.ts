@@ -19,6 +19,7 @@ import {
   type StartingGroupNode,
 } from '@repo/core/accounts';
 import { daysAfter, monthsAfter } from '@repo/core/entries';
+import { withFixedSalary } from './fixed-salary';
 import { type LogicalIds } from './logical-ids';
 import { startingChartCopy } from './starting-copy';
 import { VOCABULARY } from './vocabulary';
@@ -37,6 +38,7 @@ type Placement = {
   readonly group: AddedGroupKey | StartingGroupNode | null;
   readonly fromMonth: number;
   readonly until?: { readonly month: number; readonly day: number };
+  readonly fixed?: true;
 };
 
 const GROUP_TYPES: Readonly<Record<AddedGroupKey, AccountType>> = {
@@ -67,17 +69,17 @@ const PLACEMENTS: readonly Placement[] = [
   { key: 'freelanceIncome', accountType: 'revenue', group: null, fromMonth: 0 },
   { key: 'diningOut', accountType: 'expense', group: 'livingExpenses', fromMonth: 0 },
   { key: 'cafe', accountType: 'expense', group: 'livingExpenses', fromMonth: 0 },
-  { key: 'rent', accountType: 'expense', group: 'housing', fromMonth: 0 },
+  { key: 'rent', accountType: 'expense', group: 'housing', fromMonth: 0, fixed: true },
   { key: 'utilities', accountType: 'expense', group: 'housing', fromMonth: 0 },
-  { key: 'phone', accountType: 'expense', group: 'housing', fromMonth: 0 },
-  { key: 'internet', accountType: 'expense', group: 'housing', fromMonth: 0 },
+  { key: 'phone', accountType: 'expense', group: 'housing', fromMonth: 0, fixed: true },
+  { key: 'internet', accountType: 'expense', group: 'housing', fromMonth: 0, fixed: true },
   { key: 'clothing', accountType: 'expense', group: 'lifestyle', fromMonth: 0 },
   { key: 'entertainment', accountType: 'expense', group: 'lifestyle', fromMonth: 0 },
-  { key: 'subscriptions', accountType: 'expense', group: 'lifestyle', fromMonth: 0 },
+  { key: 'subscriptions', accountType: 'expense', group: 'lifestyle', fromMonth: 0, fixed: true },
   { key: 'gifts', accountType: 'expense', group: 'lifestyle', fromMonth: 0 },
   { key: 'travel', accountType: 'expense', group: 'lifestyle', fromMonth: 0 },
   { key: 'medical', accountType: 'expense', group: 'health', fromMonth: 0 },
-  { key: 'insurance', accountType: 'expense', group: 'health', fromMonth: 0 },
+  { key: 'insurance', accountType: 'expense', group: 'health', fromMonth: 0, fixed: true },
   { key: 'payrollDeductions', accountType: 'expense', group: 'health', fromMonth: 0 },
   { key: 'taxi', accountType: 'expense', group: null, fromMonth: 0 },
   { key: 'bankFees', accountType: 'expense', group: null, fromMonth: 0 },
@@ -117,7 +119,7 @@ export function buildTypicalChart(
   ids: LogicalIds,
 ): Result<TypicalChart, DomainError> {
   const vocabulary = VOCABULARY[language];
-  const nodes = startingNodes(startsOn, startingChartCopy(language), ids);
+  const nodes = withFixedSalary(startingNodes(startsOn, startingChartCopy(language), ids));
   const starting = nodes.chart;
 
   let chart: Chart = starting;
@@ -161,7 +163,7 @@ export function buildTypicalChart(
           placement.until === undefined
             ? null
             : monthDay(startsOn, placement.until.month, placement.until.day),
-        fixed: false,
+        fixed: placement.fixed ?? false,
       },
       ids.newAccountId(),
     );

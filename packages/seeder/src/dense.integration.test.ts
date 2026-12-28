@@ -188,7 +188,7 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-complex-en',
       outcome: 'created',
-      parameters: { scenario: 'complex', version: 5, seed: 1, referenceDate: '2026-12-04', language: 'en' },
+      parameters: { scenario: 'complex', version: 6, seed: 1, referenceDate: '2026-12-04', language: 'en' },
     });
     expect(await countsOf()).toEqual({
       users: 1,
@@ -197,6 +197,20 @@ describe('runSeed of the Complex Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, 
       lines: books.entries.reduce((sum, entry) => sum + entry.lines.length, 0),
     });
     expect(books.entries.length).toBe(8000);
+  });
+
+  it('stores as fixed the Accounts the books mark, the starting salary among them', async () => {
+    await runSeed(complex(), dependencies);
+
+    const books = booksFor(complex());
+    const marked = [...books.starting.accounts, ...books.added.accounts].filter(({ fixed }) => fixed);
+    const stored = await database
+      .select({ name: schema.accounts.name })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.fixed, true));
+
+    expect(stored.map(({ name }) => name).toSorted()).toEqual(marked.map(({ name }) => name).toSorted());
+    expect(stored.map(({ name }) => name)).toContain('Salary');
   });
 
   it('reads as net worth the opening balances plus the net income of the books, loans partly repaid', async () => {
@@ -253,7 +267,7 @@ describe('runSeed of the Large Scenario', { timeout: DENSE_SEEDING_TIMEOUT }, ()
     expect(result.ok && result.value).toMatchObject({
       identifier: 'seed-large-en',
       outcome: 'created',
-      parameters: { scenario: 'large', version: 2, volume: VOLUME },
+      parameters: { scenario: 'large', version: 3, volume: VOLUME },
     });
     expect(books.entries).toHaveLength(VOLUME.entries);
     expect(VOLUME.entries).toBeGreaterThan(ENTRIES_PER_CHUNK * 2);
