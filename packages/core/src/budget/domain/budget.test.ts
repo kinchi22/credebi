@@ -92,6 +92,8 @@ describe('compareBudgets', () => {
     expect(report.expense).toEqual({
       budget: 430,
       actual: 410,
+      fixed: { budget: 0, actual: 0 },
+      variable: { budget: 430, actual: 410 },
       rows: [
         {
           kind: 'group',
@@ -101,14 +103,38 @@ describe('compareBudgets', () => {
           budget: 430,
           actual: 410,
           accounts: [
-            { kind: 'account', account: FOOD.id, name: 'Food', budget: 350, actual: 310 },
-            { kind: 'account', account: BUS.id, name: 'Bus', budget: 80, actual: 100 },
+            { kind: 'account', account: FOOD.id, name: 'Food', fixed: false, budget: 350, actual: 310 },
+            { kind: 'account', account: BUS.id, name: 'Bus', fixed: false, budget: 80, actual: 100 },
           ],
         },
       ],
     });
     expect(report.revenue.budget).toBe(3000);
     expect(report.netIncome).toEqual({ budget: 2570, actual: 2790 });
+  });
+
+  const RENTED = account(9, 'expense', 'Rented', { fixed: true });
+  const PAY = account(10, 'revenue', 'Pay', { fixed: true });
+  const MIXED: Chart = { accounts: [{ ...FOOD, fixed: true }, BUS, RENTED, SALARY, PAY], groups: [GROUP] };
+
+  it('splits each section into its fixed and variable parts, in Budget and in actual, inside and outside a group', () => {
+    const budgets = [FOOD, BUS, RENTED, SALARY, PAY].map((held, index) => budget(held, (index + 1) * 100));
+    const sums = sumsOf([[FOOD, 10, 0], [BUS, 20, 0], [RENTED, 0, 50], [SALARY, 0, 700], [PAY, 0, 900]]);
+    const statement = valueOf(incomeStatement(MIXED, JUNE, sums));
+
+    const report = valueOf(compareBudgets(MIXED, statement, inMonth('2026-06', budgets)));
+
+    expect(report.expense).toMatchObject({
+      budget: 600,
+      actual: -20,
+      fixed: { budget: 400, actual: -40 },
+      variable: { budget: 200, actual: 20 },
+    });
+    expect(report.revenue).toMatchObject({
+      fixed: { budget: 500, actual: 900 },
+      variable: { budget: 400, actual: 700 },
+      rows: [{ account: SALARY.id, fixed: false }, { account: PAY.id, fixed: true }],
+    });
   });
 
   it('counts an Account with no budget as 0 and plans a loss as a negative Net income', () => {
@@ -176,6 +202,8 @@ describe('compareBudgets over several months', () => {
     expect(valueOf(compareBudgets({ accounts: [], groups: [] }, statement, orphaned)).expense).toEqual({
       budget: 0,
       actual: 0,
+      fixed: { budget: 0, actual: 0 },
+      variable: { budget: 0, actual: 0 },
       rows: [],
     });
   });

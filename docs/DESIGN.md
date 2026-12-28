@@ -2011,7 +2011,14 @@ single month and only then, `Plan budget`, a primary button at the right, opens
 that month's plan; over several months nothing stands in its place. Then come
 three panels in one column, 16px apart: `Summary` (`Total revenue`,
 `Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
-with their type's Band. No section has a total row. Each row holds a name, a
+with their type's Band. Below `Total revenue` in `Summary` stand `Fixed revenue`
+and `Variable revenue`, and below `Total expenses` stand `Fixed expenses` and
+`Variable expenses`, always shown, their names indented 16px and Regular. Each
+has its Budget, actual, bar, difference and percentage as the other rows do, its
+bar in its type's colours and on the `Summary`'s one scale. `Net income` is not
+split. The fixed row has the anchor icon after its name, without the hidden text,
+since its name says it. A fixed Account's row in `Expenses` and `Revenue`
+carries the icon and the text, outside its link. No section has a total row. Each row holds a name, a
 Budget, a bar with the actual, a difference and a percentage, the figures in
 `figure-sm`, the percentage in `figure`, never wrapped. The column headings `Budget`, `Actual`,
 `Difference` and `Percentage` are visually hidden, for assistive technology.
@@ -2042,7 +2049,7 @@ those past its Budget semibold as on any row.
 
 From `wide` up every bar of a section, group subtotals included, is drawn to
 one scale, the largest Budget or actual in it, so the longest fills the column;
-the three `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
+the `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
 tall, the Budget mark, stands at the Budget's end. The actual is written inside
 its bar's end, or beside the bar when it does not fit, and the Budget mark never
 crosses it: when it would, the figure moves past the mark or before it, to the
@@ -2427,9 +2434,10 @@ name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
 decoration, and the group keeps its name alone. The anchor, 14px, marks a
-fixed Account after its name in the Accounts section, on the Income statement
-and in the Budget plan, follows the name of the fixed total on the last two,
-and stands beside the fixed checkbox of an Account dialog. The plus icon, a 16px cross, is
+fixed Account after its name in the Accounts section, on the Income statement,
+on the Budget page and in the Budget plan, follows the name of a fixed total on
+the last three, and stands beside the fixed checkbox of an Account dialog. The
+plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a

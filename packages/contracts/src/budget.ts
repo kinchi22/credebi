@@ -23,6 +23,7 @@ const budgetAccountSchema = figuresSchema.extend({
   kind: z.literal('account'),
   account: accountIdSchema,
   name: z.string(),
+  fixed: z.boolean(),
 });
 
 const budgetGroupSchema = figuresSchema.extend({
@@ -34,6 +35,8 @@ const budgetGroupSchema = figuresSchema.extend({
 });
 
 const budgetSectionSchema = figuresSchema.extend({
+  fixed: figuresSchema,
+  variable: figuresSchema,
   rows: z.array(z.discriminatedUnion('kind', [budgetAccountSchema, budgetGroupSchema])),
 });
 
@@ -48,7 +51,7 @@ export type BudgetSectionOutput = z.infer<typeof budgetSectionSchema>;
 
 const planAccountSchema = budgetAccountSchema
   .omit({ actual: true })
-  .extend({ fixed: z.boolean(), lastBudget: moneySchema, lastActual: moneySchema });
+  .extend({ lastBudget: moneySchema, lastActual: moneySchema });
 
 const planGroupSchema = z.object({
   kind: z.literal('group'),
@@ -83,17 +86,22 @@ type BuiltAccount<Extra> = {
   readonly name: string;
 } & Extra;
 
-type BuiltGroup<Extra> = {
+type Figures = { readonly budget: Money; readonly actual: Money };
+
+type BuiltBudgetAccount = BuiltAccount<Figures & { readonly fixed: boolean }>;
+
+type BuiltBudgetGroup = Figures & {
   readonly kind: 'group';
   readonly group: AccountGroupId;
   readonly name: string;
-  readonly accounts: readonly BuiltAccount<Extra>[];
-} & Extra;
-
-type Figures = { readonly budget: Money; readonly actual: Money };
+  readonly collapsed: boolean;
+  readonly accounts: readonly BuiltBudgetAccount[];
+};
 
 type BuiltSection = Figures & {
-  readonly rows: readonly (BuiltAccount<Figures> | (BuiltGroup<Figures> & { readonly collapsed: boolean }))[];
+  readonly fixed: Figures;
+  readonly variable: Figures;
+  readonly rows: readonly (BuiltBudgetAccount | BuiltBudgetGroup)[];
 };
 
 type PlanFigures = { readonly fixed: boolean; readonly budget: Money; readonly lastBudget: Money; readonly lastActual: Money };

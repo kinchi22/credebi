@@ -27,6 +27,7 @@ import {
   toPostedEntry,
   type ChartNodeOutput,
   type AccountOutput,
+  type BudgetReportOutput,
   type DomainError,
   type IncomeStatementOutput,
   type Result,
@@ -100,7 +101,9 @@ const without = (omitted: string) => (row: object) =>
 
 const rowForTool = without('collapsed');
 
-const incomeRowForTool = (row: IncomeStatementOutput['expense']['rows'][number]) =>
+const unmarkedRowForTool = (
+  row: IncomeStatementOutput['expense']['rows'][number] | BudgetReportOutput['expense']['rows'][number],
+) =>
   row.kind === 'account'
     ? without('fixed')(row)
     : rowForTool({ ...row, accounts: row.accounts.map(without('fixed')) });
@@ -290,8 +293,8 @@ const MCP_TOOLS: readonly McpTool[] = [
       toolResult(await getIncomeStatement(auth, range), (statement) => {
         const { revenue, expense, netIncome } = toIncomeStatement(statement);
         return {
-          revenue: sectionForTool(revenue, incomeRowForTool),
-          expense: sectionForTool(expense, incomeRowForTool),
+          revenue: sectionForTool(revenue, unmarkedRowForTool),
+          expense: sectionForTool(expense, unmarkedRowForTool),
           netIncome,
         };
       }),
@@ -300,13 +303,17 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'get_budget',
     scope: 'read',
     description:
-      "Reads the User's Budgets for one calendar month beside its actuals: revenue and expense, each with its budget, its actual and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. A budget is what the User planned for an Account, 0 if none is set; an actual is what its Entries of that month add up to. Amounts are in minor units.",
+      "Reads the User's Budgets for one calendar month beside its actuals: revenue and expense, each with its budget, its actual, the budget and the actual of the fixed and of the variable part, and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. A budget is what the User planned for an Account, 0 if none is set; an actual is what its Entries of that month add up to. The fixed part is what the Accounts marked as fixed add up to, the variable part what the others do. Amounts are in minor units.",
     inputSchema: budgetQuerySchema,
     annotations: { readOnlyHint: true },
     handle: async (auth, { getBudgetReport }, { month }) =>
       toolResult(await getBudgetReport(auth, { from: month, to: month }), (report) => {
         const { revenue, expense, netIncome } = toBudgetReport(report);
-        return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
+        return {
+          revenue: sectionForTool(revenue, unmarkedRowForTool),
+          expense: sectionForTool(expense, unmarkedRowForTool),
+          netIncome,
+        };
       }),
   }),
   tool({
