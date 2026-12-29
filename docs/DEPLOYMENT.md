@@ -219,6 +219,11 @@ Entry search with no query or of a report asked for with a query has no
 visit logs the same way. The line of the search that Entry search with no query
 makes, through a Server Action, has a `digest`. ADR-0018.
 
+A connection the database drops while it is idle or held by a transaction
+writes no line of its own, since no request has failed by the drop alone and a
+connection code on an `error` line counts as `Database unreachable`; a request
+it does fail is logged as above.
+
 ## Releasing
 
 Every push to `main` is a release. Vercel builds its Production deployment at
