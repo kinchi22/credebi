@@ -60,6 +60,7 @@ allowBuilds:
 # @stryker-mutator/core holds minimatch to ~10.2.4, which stops below the patched
 # 11.0.8. Remove this once Stryker's own range accepts 11.0.8 or later.
 overrides:
+  '@a2ui/react>zod': npm:zod@3.25.76
   '@esbuild-kit/core-utils>esbuild': 0.28.2
   'drizzle-kit>esbuild': 0.28.2
   'typed-rest-client>qs': ^6.16.1
