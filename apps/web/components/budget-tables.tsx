@@ -5,11 +5,12 @@ import { daysOfRange, MOST_RANGE_MONTHS } from '@repo/core/entries';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { type BudgetAnswer } from '../server/budget';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath, BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
 import { drawsBar, scaleOf, type BarKind } from './budget-bar';
+import { budgetColumnWidthsOf } from './budget-figures';
 import { SUBGRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
 import { PRIMARY_BUTTON } from './control-classes';
@@ -20,6 +21,16 @@ import { Band } from './type-band';
 
 const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:grid-cols-[minmax(0,min(150px,30%))_auto_1fr_auto] ${typeClasses['body-sm']}`;
 const CAPTION = 'col-span-full mb-2 text-left';
+
+const columnStyleOf = (report: BudgetReportOutput): CSSProperties => {
+  const { budget, actual, difference, percentage } = budgetColumnWidthsOf(report);
+  return {
+    '--budget-width': `${String(budget)}ch`,
+    '--actual-width': `${String(actual)}px`,
+    '--difference-width': `${String(difference)}ch`,
+    '--percentage-width': `${String(percentage)}ch`,
+  } as CSSProperties;
+};
 
 const EXPENSE = 'expense' as const;
 const REVENUE = 'revenue' as const;
@@ -170,7 +181,7 @@ export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
   const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" style={columnStyleOf(report)}>
       {range.from === range.to ? (
         <Link
           href={pathWithQuery(BUDGET_PLAN_PATH, { month: range.from })}

@@ -108,8 +108,7 @@ export function WideBar({ kind, bar, text, thickness }: BarProps): ReactNode {
     <div
       ref={box}
       data-testid={bar === undefined ? undefined : 'budget-bar'}
-      className={`${BAR} ${BAR_THICKNESS[thickness].height} ${BAR_THICKNESS[thickness].line} @container max-wide:hidden`}
-      style={{ minWidth: figure }}
+      className={`${BAR} ${BAR_THICKNESS[thickness].height} ${BAR_THICKNESS[thickness].line} @container min-w-(--actual-width) max-wide:hidden`}
     >
       {bar === undefined ? null : <BarParts bar={bar} kind={kind} />}
       {places.map(({ place, shown }) => (
