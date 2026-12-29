@@ -93,6 +93,12 @@ describe('offeredOn', () => {
     expect(offeredOn(CHART, { from: '2026-10-01', to: '2026-10-02' }).ids).toEqual(new Set([CASH.id, NEW_BANK.id]));
   });
 
+  it('offers an Account that ends long after the range', () => {
+    const lease = account('c004', 'Lease', '2026-01-01', '2099-12-31');
+    const offered = offeredOn([{ kind: 'account', account: lease }], { from: '2026-09-30', to: '2026-10-01' });
+    expect(offered.ids).toEqual(new Set([lease.id]));
+  });
+
   it('keeps a group with the Accounts of it active on the day', () => {
     expect(offeredOn(CHART, '2026-10-05').chart).toEqual([
       { kind: 'account', account: CASH },

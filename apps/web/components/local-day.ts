@@ -1,3 +1,4 @@
+import { dayOf } from '@repo/core/accounts';
 import { type DayRange } from '@repo/core/entries';
 import { yearText } from './month-text';
 
@@ -11,9 +12,7 @@ const HOUR = 3_600_000;
 const WESTMOST_OFFSET = -12 * HOUR;
 const EASTMOST_OFFSET = 14 * HOUR;
 
-const utcDayAt = (instant: number): string => new Date(instant).toISOString().slice(0, 'YYYY-MM-DD'.length);
-
 export const daysOnEarthAt = (now: Date): DayRange => ({
-  from: utcDayAt(now.getTime() + WESTMOST_OFFSET),
-  to: utcDayAt(now.getTime() + EASTMOST_OFFSET),
+  from: dayOf(new Date(now.getTime() + WESTMOST_OFFSET)),
+  to: dayOf(new Date(now.getTime() + EASTMOST_OFFSET)),
 });
