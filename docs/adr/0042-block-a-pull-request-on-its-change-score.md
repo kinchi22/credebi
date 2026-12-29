@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-19
-**Amended:** 2026-12-29, PR #PRNUM, which says the `milestone` ruleset now
+**Amended:** 2026-12-29, PR #2046, which says the `milestone` ruleset now
 enforces the owner's review of a register entry; amended rather than superseded
 by the owner's choice
 

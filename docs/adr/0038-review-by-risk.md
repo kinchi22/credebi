@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-05
 **Amended:** 2026-12-05, PR #1137
-**Amended:** 2026-12-29, PR #PRNUM, which adds the hand-written constraints
+**Amended:** 2026-12-29, PR #2046, which adds the hand-written constraints
 to the list of owned paths; amended rather than superseded
 by the owner's choice
 

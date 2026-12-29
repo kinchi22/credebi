@@ -17,7 +17,7 @@ a spec judges of each; amended rather than superseded by the owner's choice
 `readOfRequest`; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-28, PR #1999, which says where the floor is judged once CI
 mutates the surface in shards; amended rather than superseded by the owner's choice
-**Amended:** 2026-12-29, PR #PRNUM, which records that the `milestone`
+**Amended:** 2026-12-29, PR #2046, which records that the `milestone`
 ruleset was found without code owner review and has it again; amended rather than superseded
 by the owner's choice
 

@@ -7,7 +7,7 @@
 **Amended:** 2026-09-29, PR #139
 **Amended:** 2026-11-15, PR #716
 **Amended:** 2026-12-05, PR #1116
-**Amended:** 2026-12-29, PR #PRNUM, which lands a sync from `main` as a
+**Amended:** 2026-12-29, PR #2046, which lands a sync from `main` as a
 pull request the owner bypass-merges; amended rather than superseded
 by the owner's choice
 
