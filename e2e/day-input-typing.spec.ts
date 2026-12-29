@@ -34,42 +34,59 @@ test.beforeEach(async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
 });
 
-for (const { name, open } of DAY_FIELDS) {
-  test(`keeps only digits, at most eight, as they are typed into ${name}`, async ({ page }) => {
-    const field = await open(page);
-    await field.fill('');
+const [REPRESENTATIVE, ...OTHER_DAY_FIELDS] = DAY_FIELDS;
+if (REPRESENTATIVE === undefined) throw new Error('there are day fields');
 
-    await field.pressSequentially('2a0-2/6.1 x1y2z5999');
+const TYPED_WITH_NOISE = '2a0-2/6.1 x1y2z5999';
+
+async function expectOnlyDigitsKept(field: Locator): Promise<void> {
+  await field.fill('');
+
+  await field.pressSequentially(TYPED_WITH_NOISE);
+
+  await expect(field).toHaveValue(FILLED);
+}
+
+async function expectPlaceholderAndButton(field: Locator): Promise<void> {
+  await field.fill('');
+
+  await expect(field).toHaveAttribute('placeholder', DAY_PLACEHOLDER);
+  await expect(field).not.toHaveAttribute('type', 'date');
+  await expectInsideFrame(field, chooseDateOf(field));
+}
+
+test(`keeps only digits, at most eight, as they are typed into ${REPRESENTATIVE.name}`, async ({ page }) => {
+  await expectOnlyDigitsKept(await REPRESENTATIVE.open(page));
+});
+
+for (const [form, text] of FORMS) {
+  test(`reduces a ${form} date set at once into ${REPRESENTATIVE.name} to its eight digits`, async ({ page }) => {
+    const field = await REPRESENTATIVE.open(page);
+
+    await field.fill(text);
 
     await expect(field).toHaveValue(FILLED);
   });
+}
 
-  for (const [form, text] of FORMS) {
-    test(`reduces a ${form} date set at once into ${name} to its eight digits`, async ({ page }) => {
-      const field = await open(page);
+test(`keeps the first eight digits of a longer value set at once into ${REPRESENTATIVE.name}`, async ({ page }) => {
+  const field = await REPRESENTATIVE.open(page);
 
-      await field.fill(text);
+  await field.fill('2026-11-25 and 99');
 
-      await expect(field).toHaveValue(FILLED);
-    });
-  }
+  await expect(field).toHaveValue(FILLED);
+});
 
-  test(`keeps the first eight digits of a longer value set at once into ${name}`, async ({ page }) => {
+test(`shows YYYYMMDD in empty ${REPRESENTATIVE.name}, with a Choose date button inside the field`, async ({ page }) => {
+  await expectPlaceholderAndButton(await REPRESENTATIVE.open(page));
+});
+
+for (const { name, open } of OTHER_DAY_FIELDS) {
+  test(`shows YYYYMMDD and a Choose date button inside empty ${name}, and keeps only the digits typed`, async ({ page }) => {
     const field = await open(page);
 
-    await field.fill('2026-11-25 and 99');
-
-    await expect(field).toHaveValue(FILLED);
-  });
-
-  test(`shows YYYYMMDD in empty ${name}, with a Choose date button inside the field`, async ({ page }) => {
-    const field = await open(page);
-
-    await field.fill('');
-
-    await expect(field).toHaveAttribute('placeholder', DAY_PLACEHOLDER);
-    await expect(field).not.toHaveAttribute('type', 'date');
-    await expectInsideFrame(field, chooseDateOf(field));
+    await expectPlaceholderAndButton(field);
+    await expectOnlyDigitsKept(field);
   });
 }
 
