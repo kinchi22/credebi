@@ -81,6 +81,7 @@ the test-collection gate excludes this directory too.
 | Fixture                                     | Gate that must fail                         |
 | ------------------------------------------- | ------------------------------------------- |
 | `violations/apps/web/server/deep-import.ts` | typecheck (exports)                         |
+| `violations/tools/extensionless-relative-import.ts` | typecheck (a node-run script's relative import without its extension) |
 | `server-only/client-imports-server.tsx`     | build (server-only)                         |
 | `mutation/`                                 | Stryker threshold                           |
 | `migration/schema-with-a-table.ts`          | migration drift (`pnpm db:drift`)           |
