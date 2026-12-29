@@ -9,7 +9,7 @@ import { FORM_BY_MODE } from './entry-form-by-mode';
 import { FrequentEntries, type FrequentEntriesProps } from './frequent-entries';
 import { KeptRead } from './kept-read';
 
-export type KeptEntryFormProps = Pick<EntryFormProps, 'action'> &
+export type KeptEntryFormProps = Pick<EntryFormProps, 'action' | 'possibleDays'> &
   Pick<FrequentEntriesProps, 'addAction' | 'editAction' | 'deleteAction' | 'moveAction'> & {
     readonly read: SectionRead<{
       readonly templates: readonly ListedEntryTemplateOutput[];
@@ -19,7 +19,7 @@ export type KeptEntryFormProps = Pick<EntryFormProps, 'action'> &
     }>;
   };
 
-export function KeptEntryForm({ read, action, ...templateActions }: KeptEntryFormProps): ReactNode {
+export function KeptEntryForm({ read, action, possibleDays, ...templateActions }: KeptEntryFormProps): ReactNode {
   const t = useTranslations();
   return (
     <KeptRead read={read} name={t('entryForm.title')}>
@@ -33,7 +33,7 @@ export function KeptEntryForm({ read, action, ...templateActions }: KeptEntryFor
             entryFormMode={entryFormMode}
             {...templateActions}
           >
-            <EntryForm action={action} chart={chart} titles={titles} />
+            <EntryForm action={action} chart={chart} titles={titles} possibleDays={possibleDays} />
           </FrequentEntries>
         );
       }}
