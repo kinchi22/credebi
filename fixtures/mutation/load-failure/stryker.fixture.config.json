@@ -1,0 +1,14 @@
+{
+  "packageManager": "pnpm",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "vitest": { "configFile": "fixtures/mutation/load-failure/vitest.fixture.config.ts" },
+  "ignorePatterns": [".stryker-tmp*"],
+  "symlinkNodeModules": false,
+  "mutate": ["fixtures/mutation/load-failure/subject.ts"],
+  "coverageAnalysis": "perTest",
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": { "fileName": "reports/mutation-fixture/load-failure.json" },
+  "thresholds": { "high": 100, "low": 90, "break": null },
+  "tempDirName": ".stryker-tmp-fixture-load-failure"
+}

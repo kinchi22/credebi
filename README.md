@@ -207,7 +207,7 @@ these commands assert each one still fails:
 ```bash
 pnpm verify:gates            # lint, typecheck, dep-cruise, supply chain, and the test surface
 pnpm verify:gates:build      # server-only, via a real next build
-pnpm verify:gates:mutation   # Stryker threshold, via a mock-only test
+pnpm verify:gates:mutation   # Stryker threshold and load failures, via fixtures
 pnpm verify:gates:migration  # migration drift, via an unmigrated schema change
 pnpm verify:gates:upgrade    # migration upgrade, via migrations that lose data or break the previous code (needs Docker)
 pnpm verify:gates:constraints  # schema constraints, via a migration that drops a foreign key (needs Docker)

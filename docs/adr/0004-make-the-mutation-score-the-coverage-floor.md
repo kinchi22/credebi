@@ -20,6 +20,8 @@ mutates the surface in shards; amended rather than superseded by the owner's cho
 **Amended:** 2026-12-29, PR #2046, which records that the `milestone`
 ruleset was found without code owner review and has it again; amended rather than superseded
 by the owner's choice
+**Amended:** 2026-12-29, PR #2052, which says what else `fixtures/mutation/` proves;
+amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -242,8 +244,9 @@ behaviour, which is what step 7's i18n catalogue would do, that changes.
 An exclusion is still an escape hatch, and what closes it is a person rather than
 a gate: nothing proves an excluded file is genuinely unimportable, that a hook
 shell or a request shell holds no logic, or that a class-string module holds
-only classes. The owner reviews the list, and `fixtures/mutation/` proves only
-that the threshold itself is alive.
+only classes. The owner reviews the list. `fixtures/mutation/` proves nothing
+about it: it proves that the threshold itself is alive and, since 2026-12-29, how
+a load failure is classified (ADR-0033).
 
 One of the five is unimportable for a reason that could change without anyone
 touching it. `trpc.ts` reaches the composition root through
