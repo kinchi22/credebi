@@ -212,7 +212,7 @@ test('links to the Income statement from the Sidebar of every signed-in page, af
     await page.goto(path);
     await expect(statementLink(page)).toBeVisible();
     const names = await sidebar(page).getByRole('link').allTextContents();
-    expect(names.slice(0, 3)).toEqual(['Entries', 'Entry search', 'Income statement']);
+    expect(names.slice(0, 4)).toEqual(['Entries', 'Assistant', 'Entry search', 'Income statement']);
     expect(names.slice(-2)).toEqual(['Settings', 'Contact']);
   }
 

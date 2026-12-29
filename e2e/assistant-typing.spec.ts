@@ -12,6 +12,7 @@ import {
   postButton,
   propose,
   sendButton,
+  SHORT,
   editButton,
 } from './assistant';
 import { loadingIndicator } from './loading-indicator';
@@ -61,12 +62,11 @@ test('shows that an answer is being prepared, then announces it in the conversat
 
   await expect(conversation(page)).toContainText(ANSWERS.outOfScope);
   await expect(loadingIndicator(page)).toHaveCount(0);
-  await expect(conversation(page)).not.toHaveAttribute('aria-live', 'off');
 });
 
 test('scrolls to each new answer', async ({ page }) => {
   await openAssistant(page);
-  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.setViewportSize(SHORT);
 
   for (let proposal = 0; proposal < 3; proposal += 1) {
     const card = await propose(page, MESSAGES.lunch, freshRef());

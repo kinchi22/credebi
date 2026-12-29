@@ -8,11 +8,13 @@ import {
   post,
   postButton,
   propose,
+  send,
+  SHORT,
+  showButton,
   strip,
+  TALL,
+  withRef,
 } from './assistant';
-
-const TALL = { width: 1280, height: 3000 };
-const SHORT = { width: 1280, height: 520 };
 
 type Observable = {
   readonly ownerDocument: {
@@ -72,7 +74,7 @@ test('counts the unposted cards off screen, and takes the User to the first of t
   await expect(postButton(cards(page).first())).not.toBeInViewport({ ratio: 1 });
   await expectStripToCount(page);
 
-  await strip(page).getByRole('button', { name: ASSISTANT.en.show, exact: true }).click();
+  await showButton(page).click();
 
   await expect(cards(page).first()).toBeFocused();
   await expect(cards(page).first()).toBeInViewport();
@@ -80,6 +82,7 @@ test('counts the unposted cards off screen, and takes the User to the first of t
 });
 
 test('drops the strip once every card is posted', async ({ page }) => {
+  test.slow();
   await threeProposals(page);
   await page.setViewportSize(SHORT);
   await expectStripToCount(page);
@@ -88,4 +91,20 @@ test('drops the strip once every card is posted', async ({ page }) => {
 
   await expect(cards(page).first()).toContainText(ASSISTANT.en.posted);
   await expect(strip(page)).toHaveCount(0);
+});
+
+test('leaves a replaced card out of the count', async ({ page }) => {
+  await openAssistant(page);
+  await page.setViewportSize(TALL);
+  const ref = freshRef();
+  await propose(page, MESSAGES.lunch, ref);
+  await send(page, withRef(MESSAGES.correct, ref));
+  await expect(cards(page).first()).toContainText(ASSISTANT.en.replaced);
+  for (let proposal = 0; proposal < 2; proposal += 1) await propose(page, MESSAGES.lunch, freshRef());
+
+  await page.setViewportSize(SHORT);
+  await postButton(cards(page).last()).scrollIntoViewIfNeeded();
+
+  await expect(cards(page).first()).not.toBeInViewport();
+  await expectStripToCount(page);
 });

@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { createDatabase } from '@repo/db';
 import { signUpAfterChoosing, type Language } from './language';
-import { emailOf } from './user-deletion';
+import { editDialog, listedEntry } from './entries';
+import { sectionError } from './section-states';
 import { BOOKS_OPEN, freshIdentifier, signIn } from './session';
+import { emailOf } from './user-deletion';
 
 export const ASSISTANT_PATH = '/assistant';
 
@@ -14,6 +16,12 @@ export const MESSAGE_CHARACTER_LIMIT = 2000;
 export const CONVERSATION_MESSAGE_LIMIT = 30;
 
 export const DAILY_MESSAGE_LIMIT = 50;
+
+export const SHORT = { width: 1280, height: 520 } as const;
+
+export const TALL = { width: 1280, height: 3000 } as const;
+
+export const ALREADY_POSTED = 'This entry was already posted.';
 
 export const MESSAGES = {
   lunch: 'Lunch 9,000 in cash',
@@ -49,6 +57,7 @@ export const ANSWERS = {
   unmatched: 'I can record entries for you.',
   korean: '\uC544\uB798 \uB0B4\uC6A9\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.',
   japanese: '\u4E0B\u306E\u5185\u5BB9\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002',
+  postedChange: 'A posted entry cannot be changed here. Change it in Entries.',
   question: 'How did you pay for lunch?',
   choice: 'Paid with',
 } as const;
@@ -64,7 +73,6 @@ export type AssistantText = {
   readonly proposed: string;
   readonly posted: string;
   readonly replaced: string;
-  readonly alreadyPosted: string;
   readonly post: string;
   readonly edit: string;
   readonly debit: string;
@@ -85,7 +93,6 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     proposed: 'Proposed. Not in your books yet.',
     posted: 'Posted to your books',
     replaced: 'Replaced by a new proposal',
-    alreadyPosted: 'This entry was already posted.',
     post: 'Post',
     edit: 'Edit',
     debit: 'Debit',
@@ -104,7 +111,6 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     proposed: '\uC81C\uC548\uC785\uB2C8\uB2E4. \uC544\uC9C1 \uC7A5\uBD80\uC5D0 \uC5C6\uC2B5\uB2C8\uB2E4.',
     posted: '\uC7A5\uBD80\uC5D0 \uB4F1\uB85D\uD588\uC2B5\uB2C8\uB2E4',
     replaced: '\uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uB00C\uC5C8\uC2B5\uB2C8\uB2E4',
-    alreadyPosted: '\uC774\uBBF8 \uB4F1\uB85D\uD55C \uAC70\uB798\uC785\uB2C8\uB2E4.',
     post: '\uB4F1\uB85D',
     edit: '\uC218\uC815',
     debit: '\uCC28\uBCC0',
@@ -119,11 +125,10 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: '\u4F1A\u8A71',
     examples: '\u5165\u529B\u4F8B',
     newConversation: '\u65B0\u3057\u3044\u4F1A\u8A71',
-    tryAgain: '\u518D\u8A66\u884C',
+    tryAgain: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
     proposed: '\u63D0\u6848\u3067\u3059\u3002\u307E\u3060\u5E33\u7C3F\u306B\u306F\u3042\u308A\u307E\u305B\u3093\u3002',
     posted: '\u5E33\u7C3F\u306B\u767B\u9332\u3057\u307E\u3057\u305F',
     replaced: '\u65B0\u3057\u3044\u63D0\u6848\u306B\u7F6E\u304D\u63DB\u308F\u308A\u307E\u3057\u305F',
-    alreadyPosted: '\u3053\u306E\u4ED5\u8A33\u306F\u767B\u9332\u6E08\u307F\u3067\u3059\u3002',
     post: '\u767B\u9332',
     edit: '\u7DE8\u96C6',
     debit: '\u501F\u65B9',
@@ -137,55 +142,83 @@ export const freshRef = (): string => randomUUID();
 
 export const withRef = (message: string, ref: string): string => `${message} #${ref}`;
 
-async function runSql(statement: string): Promise<readonly Record<string, unknown>[]> {
+type SqlResult = { readonly rows: readonly Record<string, unknown>[]; readonly rowCount: number | null };
+
+async function runSql(statement: string): Promise<SqlResult> {
   const url = process.env['DATABASE_URL'] ?? '';
   expect(url, 'the Assistant specs need the DATABASE_URL the app runs against').not.toBe('');
   const { database, close } = createDatabase(url);
   try {
-    const result = await database.execute(statement);
-    return result.rows;
+    const { rows, rowCount } = await database.execute(statement);
+    return { rows, rowCount };
   } finally {
     await close();
   }
 }
 
+async function writeRows(statement: string, count: number): Promise<SqlResult> {
+  const result = await runSql(statement);
+  expect(result.rowCount, `${statement} writes ${String(count)} rows`).toBe(count);
+  return result;
+}
+
 const userOf = (identifier: string): string => `(SELECT id FROM users WHERE email = '${emailOf(identifier)}')`;
 
 export async function grantAccess(identifier: string): Promise<void> {
-  await runSql(`INSERT INTO assistant_access (user_id) SELECT id FROM users WHERE email = '${emailOf(identifier)}'`);
+  await writeRows(
+    `INSERT INTO assistant_access (user_id) SELECT id FROM users WHERE email = '${emailOf(identifier)}'`,
+    1,
+  );
 }
 
 export async function revokeAccess(identifier: string): Promise<void> {
-  await runSql(`DELETE FROM assistant_access WHERE user_id = ${userOf(identifier)}`);
+  await writeRows(`DELETE FROM assistant_access WHERE user_id = ${userOf(identifier)}`, 1);
 }
 
-export async function recordMessagesSent(identifier: string, count: number): Promise<void> {
-  await runSql(
-    `INSERT INTO assistant_messages (user_id, sent_at) SELECT id, now() FROM users, generate_series(1, ${String(count)}) WHERE email = '${emailOf(identifier)}'`,
+export async function recordMessagesSent(identifier: string, count: number): Promise<number> {
+  const oldest = await writeRows(
+    `INSERT INTO assistant_messages (user_id, sent_at) SELECT id, date_trunc('minute', now()) - interval '23 hours' FROM users WHERE email = '${emailOf(identifier)}' RETURNING extract(epoch FROM sent_at) * 1000 AS sent_at`,
+    1,
   );
+  await writeRows(
+    `INSERT INTO assistant_messages (user_id, sent_at) SELECT id, now() - make_interval(secs => ago) FROM users, generate_series(1, ${String(count - 1)}) AS ago WHERE email = '${emailOf(identifier)}'`,
+    count - 1,
+  );
+  return Number(oldest.rows[0]?.['sent_at']);
 }
 
 export async function ageMessagesSent(identifier: string): Promise<void> {
-  await runSql(
-    `UPDATE assistant_messages SET sent_at = now() - interval '24 hours 1 minute' WHERE user_id = ${userOf(identifier)}`,
+  const { rowCount } = await runSql(
+    `UPDATE assistant_messages SET sent_at = sent_at - interval '25 hours' WHERE user_id = ${userOf(identifier)}`,
   );
+  expect(rowCount).toBeGreaterThanOrEqual(DAILY_MESSAGE_LIMIT - 1);
 }
 
 export async function userIdOf(identifier: string): Promise<string> {
-  const rows = await runSql(`SELECT id FROM users WHERE email = '${emailOf(identifier)}'`);
+  const { rows } = await runSql(`SELECT id FROM users WHERE email = '${emailOf(identifier)}'`);
   expect(rows, 'one User signed up with the identifier').toHaveLength(1);
   return String(rows[0]?.['id']);
 }
 
 export async function rowsOfUser(table: 'assistant_access' | 'assistant_messages', userId: string): Promise<number> {
-  const rows = await runSql(`SELECT 1 FROM ${table} WHERE user_id = '${userId}'`);
+  const { rows } = await runSql(`SELECT 1 FROM ${table} WHERE user_id = '${userId}'`);
   return rows.length;
 }
 
 export async function endAccount(identifier: string, name: string): Promise<void> {
-  await runSql(
+  await writeRows(
     `UPDATE accounts SET active_until = '2000-01-02' WHERE name = '${name}' AND user_id = ${userOf(identifier)}`,
+    1,
   );
+}
+
+export type BookLine = readonly [side: 'debit' | 'credit', account: string, amount: number];
+
+export async function expectBookLines(ref: string, lines: readonly BookLine[]): Promise<void> {
+  const { rows } = await runSql(
+    `SELECT entry_lines.side, accounts.name, entry_lines.amount FROM entries JOIN entry_lines ON entry_lines.entry_id = entries.id JOIN accounts ON accounts.id = entry_lines.account_id WHERE entries.memo LIKE '%${ref}%' ORDER BY entry_lines.side, accounts.name`,
+  );
+  expect(rows.map((row) => [row['side'], row['name'], Number(row['amount'])])).toEqual(lines);
 }
 
 export const main = (page: Page): Locator => page.getByRole('main');
@@ -213,29 +246,35 @@ export const postButton = (card: Locator, shown: Language = 'en'): Locator =>
 export const editButton = (card: Locator, shown: Language = 'en'): Locator =>
   card.getByRole('button', { name: ASSISTANT[shown].edit, exact: true });
 
-export const entriesLink = (card: Locator): Locator => card.locator('a[href="/entries"]');
-
-export const contactLinkInMain = (page: Page): Locator => main(page).locator('a[href="/contact"]');
-
 export const cardLine = (card: Locator, account: string): Locator =>
   card.getByRole('listitem').filter({ hasText: account });
 
-export const accountOptions = (page: Page, label: string = ANSWERS.choice): Locator =>
-  conversation(page).getByRole('group', { name: label, exact: true });
+export const accountOptions = (page: Page): Locator =>
+  conversation(page).getByRole('group', { name: ANSWERS.choice, exact: true });
 
 export const accountOption = (page: Page, account: string): Locator =>
   accountOptions(page).getByRole('button', { name: account, exact: true });
 
-export const failure = (page: Page): Locator => main(page).getByRole('alert');
+export const failureSaying = (page: Page, text: string): Locator => sectionError(page).filter({ hasText: text });
 
-export const tryAgain = (page: Page): Locator =>
-  main(page).getByRole('button', { name: ASSISTANT.en.tryAgain, exact: true });
+export const examples = (page: Page, shown: Language = 'en'): Locator =>
+  main(page).getByRole('list', { name: ASSISTANT[shown].examples, exact: true }).getByRole('button');
 
-export const newConversation = (page: Page): Locator =>
-  main(page).getByRole('button', { name: ASSISTANT.en.newConversation, exact: true });
+export const newConversation = (page: Page, shown: Language = 'en'): Locator =>
+  main(page).getByRole('button', { name: ASSISTANT[shown].newConversation, exact: true });
 
-export const strip = (page: Page): Locator =>
-  main(page).getByRole('group', { name: ASSISTANT.en.strip, exact: true });
+export const strip = (page: Page, shown: Language = 'en'): Locator =>
+  main(page).getByRole('group', { name: ASSISTANT[shown].strip, exact: true });
+
+export const showButton = (page: Page, shown: Language = 'en'): Locator =>
+  strip(page, shown).getByRole('button', { name: ASSISTANT[shown].show, exact: true });
+
+export async function openCardEdit(card: Locator): Promise<Locator> {
+  await editButton(card).click();
+  const dialog = editDialog(card.page());
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
 
 export async function send(page: Page, message: string, shown: Language = 'en'): Promise<void> {
   await messageBox(page, shown).fill(message);
@@ -279,7 +318,7 @@ export async function openAssistantIn(page: Page, language: Language): Promise<v
 export async function expectInBooks(page: Page, ref: string, count: number, presentRef?: string): Promise<void> {
   const books = await page.context().newPage();
   await books.goto('/entries');
-  if (presentRef !== undefined) await expect(books.getByTestId('entry').filter({ hasText: presentRef })).toHaveCount(1);
-  await expect(books.getByTestId('entry').filter({ hasText: ref })).toHaveCount(count);
+  if (presentRef !== undefined) await expect(listedEntry(books, presentRef)).toHaveCount(1);
+  await expect(listedEntry(books, ref)).toHaveCount(count);
   await books.close();
 }

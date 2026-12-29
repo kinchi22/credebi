@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   accountOption,
   accountOptions,
@@ -7,17 +7,16 @@ import {
   cardOf,
   cards,
   conversation,
-  failure,
   freshRef,
   messageBox,
   MESSAGES,
   openAssistant,
   send,
-  tryAgain,
   withRef,
 } from './assistant';
 import { amountShown } from './entries';
 import { pressUntilFocused } from './language';
+import { sectionError, tryAgain } from './section-states';
 
 const OFFERED = ['Cash', 'Bank deposits', 'Credit card payable'];
 
@@ -80,7 +79,7 @@ for (const { name, message } of [
 
     await send(page, withRef(message, freshRef()));
 
-    await expect(failure(page)).toHaveText(/\S/);
+    await expect(sectionError(page)).toHaveText(/\S/);
     await expect(tryAgain(page)).toBeVisible();
     await expect(conversation(page)).not.toContainText(ANSWERS.question);
     await expect(accountOptions(page)).toHaveCount(0);
@@ -94,5 +93,22 @@ test('draws the screen the model gets right on a second try', async ({ page }) =
 
   await expect(conversation(page)).toContainText(ANSWERS.question);
   await expect(accountOption(page, 'Cash')).toBeVisible();
-  await expect(failure(page)).toHaveCount(0);
+  await expect(sectionError(page)).toHaveCount(0);
 });
+
+for (const { way, answer } of [
+  { way: 'by a press', answer: (page: Page) => accountOption(page, 'Cash').click() },
+  { way: 'in words', answer: (page: Page) => send(page, MESSAGES.withCash) },
+]) {
+  test(`leaves a screen answered ${way} no longer usable`, async ({ page }) => {
+    await openAssistant(page);
+    const ref = freshRef();
+    await send(page, withRef(MESSAGES.which, ref));
+    await expect(accountOptions(page).getByRole('button', { disabled: false })).toHaveCount(OFFERED.length);
+
+    await answer(page);
+
+    await expect(cardOf(page, ref)).toHaveCount(1);
+    await expect(accountOptions(page).getByRole('button', { disabled: false })).toHaveCount(0);
+  });
+}

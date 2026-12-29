@@ -3,8 +3,10 @@ import {
   ASSISTANT,
   ASSISTANT_PATH,
   ASSISTANT_URL,
-  contactLinkInMain,
+  ANSWERS,
   conversation,
+  examples,
+  MESSAGES,
   grantAccess,
   heading,
   main,
@@ -16,7 +18,7 @@ import {
 } from './assistant';
 import { legalHeading } from './legal-pages';
 import { pageTitle } from './language';
-import { ENTRIES_PATH, PRIVACY_PATH, SIGN_IN_URL } from './routes';
+import { CONTACT_PATH, ENTRIES_PATH, PRIVACY_PATH, SIGN_IN_URL } from './routes';
 import { freshIdentifier, signIn, submitTestSignIn } from './session';
 import { linkTo, menu, sidebar } from './sidebar';
 import { deleteUser } from './user-deletion';
@@ -33,7 +35,7 @@ test('explains to a User without access who it is open to, with a way to Contact
   await expect(heading(page)).toBeVisible();
   await expect(page).toHaveTitle(pageTitle(ASSISTANT.en.name));
   await expect(main(page)).toContainText(/selected users/i);
-  await expect(contactLinkInMain(page)).toBeVisible();
+  await expect(linkTo(main(page), CONTACT_PATH)).toBeVisible();
   await expect(main(page).getByRole('textbox')).toHaveCount(0);
 });
 
@@ -57,11 +59,10 @@ test('shows a User with access a message field, what is sent to Anthropic, and a
   await expect(main(page)).toContainText('Anthropic');
   await expect(main(page).locator(`a[href="${PRIVACY_PATH}"]`)).toBeVisible();
   await expect(conversation(page)).toBeAttached();
-  const examples = main(page).getByRole('list', { name: ASSISTANT.en.examples, exact: true }).getByRole('button');
-  await expect(examples).toHaveCount(3);
+  await expect(examples(page)).toHaveCount(3);
 
-  const sentence = (await examples.first().innerText()).trim();
-  await examples.first().click();
+  const sentence = (await examples(page).first().innerText()).trim();
+  await examples(page).first().click();
 
   await expect(messageBox(page)).toHaveValue(sentence);
   await expect(conversation(page)).not.toContainText(sentence);
@@ -69,13 +70,13 @@ test('shows a User with access a message field, what is sent to Anthropic, and a
 
 test('keeps the conversation nowhere, so a reload starts it again', async ({ page }) => {
   await openAssistant(page);
-  await send(page, 'Hello');
-  await expect(conversation(page)).toContainText('I can record entries for you.');
+  await send(page, MESSAGES.unmatched);
+  await expect(conversation(page)).toContainText(ANSWERS.unmatched);
 
   await page.reload();
 
   await expect(messageBox(page)).toBeVisible();
-  await expect(conversation(page)).not.toContainText('Hello');
+  await expect(conversation(page)).not.toContainText(MESSAGES.unmatched);
 });
 
 test('sends a signed-out visitor to sign in, and back once they do', async ({ page }) => {
@@ -105,8 +106,8 @@ test('deletes the access and the usage record with the User who deletes their da
   await signIn(page, { identifier });
   await grantAccess(identifier);
   await page.goto(ASSISTANT_PATH);
-  await send(page, 'Hello');
-  await expect(conversation(page)).toContainText('I can record entries for you.');
+  await send(page, MESSAGES.unmatched);
+  await expect(conversation(page)).toContainText(ANSWERS.unmatched);
   const userId = await userIdOf(identifier);
   expect(await rowsOfUser('assistant_access', userId)).toBe(1);
   expect(await rowsOfUser('assistant_messages', userId)).toBe(1);

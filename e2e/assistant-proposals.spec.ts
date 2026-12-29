@@ -17,9 +17,16 @@ import {
   freshRef,
   cardOf,
   expectInBooks,
+  examples,
+  heading,
+  newConversation,
+  SHORT,
+  showButton,
+  strip,
 } from './assistant';
 import { amountShown, listedEntry } from './entries';
 import { AHEAD_OF_THE_SERVER } from './date-presets';
+import { tryAgain } from './section-states';
 
 const NOW = new Date('2026-03-10T11:00:00Z');
 const TODAY = '2026-03-11';
@@ -68,9 +75,14 @@ test('proposes a purchase split over several Accounts as one Entry', async ({ pa
 
   await expect(cards(page)).toHaveCount(1);
   await expect(card.getByRole('listitem')).toHaveCount(3);
-  await expect(cardLine(card, 'Food')).toContainText(amountShown('30,000'));
-  await expect(cardLine(card, 'Transportation')).toContainText(amountShown('1,500'));
-  await expect(cardLine(card, 'Credit card payable')).toContainText(amountShown('31,500'));
+  for (const [account, side, amount] of [
+    ['Food', ASSISTANT.en.debit, '30,000'],
+    ['Transportation', ASSISTANT.en.debit, '1,500'],
+    ['Credit card payable', ASSISTANT.en.credit, '31,500'],
+  ] as const) {
+    await expect(cardLine(card, account)).toContainText(side);
+    await expect(cardLine(card, account)).toContainText(amountShown(amount));
+  }
 });
 
 test('proposes several transactions in one message as separate Entries, each posted on its own', async ({ page }) => {
@@ -148,5 +160,26 @@ for (const { language, message, answer, title, debit, credit, amount } of LANGUA
 
     await expect(card).not.toContainText(ASSISTANT[language].proposed);
     await expectInBooks(page, ref, 1);
+  });
+}
+
+for (const { language, message } of LANGUAGES) {
+  test(`names the page and its controls in ${language}`, async ({ page }) => {
+    await openAssistantIn(page, language);
+    const ref = freshRef();
+    await expect(heading(page, language)).toBeVisible();
+    await expect(examples(page, language)).toHaveCount(3);
+
+    await send(page, withRef(MESSAGES.providerDown, freshRef()), language);
+    await expect(tryAgain(page, ASSISTANT[language].tryAgain)).toBeVisible();
+    await propose(page, message, ref, language);
+    await send(page, withRef(MESSAGES.correct, ref), language);
+    await expect(cards(page, language).first()).toContainText(ASSISTANT[language].replaced);
+    await propose(page, message, freshRef(), language);
+    await page.setViewportSize(SHORT);
+
+    await expect(strip(page, language)).toBeVisible();
+    await expect(showButton(page, language)).toBeVisible();
+    await expect(newConversation(page, language)).toBeVisible();
   });
 }
