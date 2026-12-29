@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client';
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   subject = createDatabase(databaseUrl);
   const { $client: pool } = subject.database as Database & { $client: Pool };
   connectionClosed = new Promise((resolve) => {
-    pool.once('connect', (client) => {
+    pool.once('connect', (client: PoolClient) => {
       client.once('end', resolve);
     });
   });
