@@ -79,6 +79,7 @@ status in the ADR itself.
 | [ADR-0041: Leave Resend out of the healthcheck](adr/0041-leave-resend-out-of-the-healthcheck.md) | Accepted |
 | [ADR-0042: Block a pull request on its Change score](adr/0042-block-a-pull-request-on-its-change-score.md) | Accepted |
 | [ADR-0043: Tell whether an Occurrence was entered from the Entries](adr/0043-tell-whether-an-occurrence-was-entered-from-the-entries.md) | Accepted |
+| [ADR-0044: Keep the books out of the model's hands](adr/0044-keep-the-books-out-of-the-models-hands.md) | Accepted |
 
 ## Package layout
 
