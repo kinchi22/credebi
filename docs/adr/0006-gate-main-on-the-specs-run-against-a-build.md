@@ -348,12 +348,12 @@ that sets its own trace, as `unsaved-entry-input.spec.ts` does, keeps it.
 Advisory runs, the liveness run, local runs and runs against a deployment, the
 smoke runs among them, keep their traces as before.
 
-Amended 2026-12-29: **neither six nor eight shards meets the target of #1978,
-and four stay** (#2041). The target is a median of 10 minutes and a maximum of
-12 from the start of the workflow to the end of `E2E build`, waiting for a
-runner included. Six and eight strict shards, on two workers, each ran five full
+Amended 2026-12-29: **four shards stay, and the target of #1978 is the running
+time of `E2E build`** (#2041). The shard counts were measured against the target
+then set, a median of 10 minutes and a maximum of 12 from the start of the
+workflow to the end of `E2E build`, waiting for a runner included. Six and eight strict shards, on two workers, each ran five full
 strict runs one after another on `main` at `1e2235e3`, all successful, with no
-failed and no flaky test. Total is the time the target judges. Running only is
+failed and no flaky test. Total is the time that target judged. Running only is
 the classification, the longest shard job and the aggregate, without their
 waits.
 
@@ -379,13 +379,16 @@ One pull request into `main` peaks at 16 jobs with four shards, observed on
 #1999. Estimated, not observed: 18 with six and 20 with eight, the whole limit,
 so overlapping pull requests would wait longer for each other.
 
-For comparison, the 11 successful strict runs on four shards since the cheaper
-specs merged (52436011926 to 52465850456) took 20m47s in total by median and
-31m50s at most, and 13m26s by median and 15m12s at most running only. In 8 of
-them a shard waited more than three minutes for a runner.
+The owner decided to keep four shards: six and eight missed the target then
+set, and eight would, by estimate, take one pull request to the account's limit.
 
-The owner decided to keep four shards. The target itself is open for discussion
-on #1978.
+The owner then changed the target to the running time, waits excluded: a median
+of at most 14 minutes and a maximum of at most 16. The waits come from the
+account's limit of 20 concurrent jobs and are not judged. The 11 successful
+strict runs on four shards since the cheaper specs merged (52436011926 to
+52465850456), Markdown-only runs left out, meet it: 13m26s by median and 15m12s
+at most. Their total was 20m47s by median and 31m50s at most, and in 8 of them a
+shard waited more than three minutes for a runner.
 
 Measured on the first CI run of the change that added `E2E build`: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and

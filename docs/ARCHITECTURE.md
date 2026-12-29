@@ -795,10 +795,12 @@ neither a pass nor a regression, and the check fails so it is never read as one.
 A whole-group run, which is what `pnpm test:e2e:advisory existing` does locally
 with no shard, needs no aggregation.
 
-When a shard's test step, advisory or strict, passes 8 minutes, make the slowest
-files cheaper or add shards: 8 is the strict run's 10-minute target (#1978) less
-about 2 of preparation and merging. No automatic warning is built. To see where
-the time goes, the job summary of a strict run of `E2E build`, and of the
+When a shard's test step, advisory or strict, passes 13 minutes, make the slowest
+files cheaper or add shards: 13 is the maximum of 16 minutes of running time that
+#1978 allows a strict run, less about 2.5 of preparation and merging. ADR-0006
+declined six and eight shards, eight because by estimate it takes one pull request
+to the account's limit of 20 concurrent jobs, so weigh that before adding any. No
+automatic warning is built. To see where the time goes, the job summary of a strict run of `E2E build`, and of the
 advisory existing-specs aggregate, shows each shard's test time, the slowest
 marked, and the ten slowest spec files with their test counts and times.
 `tools/e2e-time-summary.ts` writes it from the blob reports that arrived; it
