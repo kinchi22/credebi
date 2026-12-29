@@ -603,6 +603,7 @@ export const ja = {
     previousMonth: '前の月',
     nextMonth: '次の月',
     chooseMonthAndYear: '年月を選択',
+    today: '今日',
     close: '閉じる',
     weekdays: {
       sun: '日',

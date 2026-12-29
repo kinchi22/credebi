@@ -63,6 +63,7 @@ export function DayInput({
       popoverLabel={t('calendar')}
       closeLabel={t('close')}
       panelClassName={DAY_PANEL}
+      keptInViewport
       fallbackStart={today}
       picker={(start, chosen, pick) => <DayPicker start={start} chosen={chosen} today={today} onPick={pick} />}
     />

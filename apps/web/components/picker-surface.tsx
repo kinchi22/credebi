@@ -12,11 +12,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { anchorNameOf, anchoredBelow, setAnchor } from './anchor';
+import { anchorNameOf, anchoredAtViewportFoot, anchoredBelow, GAP_TO_ANCHOR, setAnchor } from './anchor';
 import { CloseButton } from './close-button';
 import { POPOVER_FRAME } from './control-classes';
 import { SheetBar } from './sheet';
 import { useDismissOutside, type Containing } from './use-dismiss-outside';
+import { useFitsNeitherSide } from './use-fits-neither-side';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 import { useWide, WIDE_QUERY } from './use-wide';
 
@@ -28,6 +29,7 @@ export type PickerSurface = {
   readonly anchorName: string;
   readonly sheet: ModalDialog;
   readonly floating: boolean;
+  readonly keptInViewport: boolean;
   readonly popoverStart: string | undefined;
   readonly sheetStart: string | undefined;
   readonly controls: string;
@@ -55,13 +57,15 @@ function useClosedWhenNarrow(close: () => void): void {
   }, [close]);
 }
 
-export type PickerSurfaceOptions = {
-  readonly floating: boolean;
-};
+export type PickerSurfaceOptions =
+  | { readonly floating: true }
+  | { readonly floating: false; readonly keptInViewport: boolean };
 
-const ANCHORED: PickerSurfaceOptions = { floating: false };
+const ANCHORED: PickerSurfaceOptions = { floating: false, keptInViewport: false };
 
-export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED): PickerSurface {
+export function usePickerSurface(options: PickerSurfaceOptions = ANCHORED): PickerSurface {
+  const { floating } = options;
+  const keptInViewport = !options.floating && options.keptInViewport;
   const wide = useWide();
   const sheet = useModalDialog({ closesWhenWide: true, modal: !floating });
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -184,6 +188,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
     anchorName,
     sheet,
     floating,
+    keptInViewport,
     popoverStart,
     sheetStart,
     controls,
@@ -218,11 +223,22 @@ type PopoverProps = {
   readonly className: string;
   readonly floating: boolean;
   readonly anchorName: string;
+  readonly keptInViewport: boolean;
   readonly bind: (element: HTMLElement | null) => void;
   readonly children: ReactNode;
 };
 
-function Popover({ id, label, className, floating, anchorName, bind, children }: PopoverProps): ReactNode {
+function Popover({ id, label, className, floating, anchorName, keptInViewport, bind, children }: PopoverProps): ReactNode {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const bindPlaced = useCallback(
+    (placedElement: HTMLDivElement | null): void => {
+      setElement(placedElement);
+      bind(placedElement);
+    },
+    [bind],
+  );
+  const atViewportFoot = useFitsNeitherSide(keptInViewport ? element : null);
+  const fallbacks = floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline';
   const panel = (
     <div
       id={id}
@@ -237,13 +253,13 @@ function Popover({ id, label, className, floating, anchorName, bind, children }:
 
   const placed = (
     <div
-      ref={bind}
-      className={`${floating ? 'absolute' : 'fixed'} z-10 mt-1.5 max-w-[calc(100vw-1rem)]`}
-      style={anchoredBelow(
-        anchorName,
-        'left',
-        floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline',
-      )}
+      ref={bindPlaced}
+      className={`${floating ? 'absolute' : 'fixed'} z-10 max-w-[calc(100vw-1rem)]`}
+      style={
+        atViewportFoot
+          ? anchoredAtViewportFoot(anchorName, 'left', 'flip-inline')
+          : { ...anchoredBelow(anchorName, 'left', fallbacks), marginTop: GAP_TO_ANCHOR }
+      }
     >
       {panel}
     </div>
@@ -268,11 +284,11 @@ export function PickerPanel({
   className,
   children,
 }: PickerPanelProps): ReactNode {
-  const { popoverStart, anchorName, bindPopover, sheetStart, sheet, floating, controls, titleId } = surface;
+  const { popoverStart, anchorName, bindPopover, sheetStart, sheet, floating, keptInViewport, controls, titleId } = surface;
   return (
     <>
       {popoverStart === undefined ? null : (
-        <Popover id={controls} label={popoverLabel ?? label} className={className} floating={floating} anchorName={anchorName} bind={bindPopover}>
+        <Popover id={controls} label={popoverLabel ?? label} className={className} floating={floating} anchorName={anchorName} keptInViewport={keptInViewport} bind={bindPopover}>
           {children(popoverStart)}
         </Popover>
       )}
