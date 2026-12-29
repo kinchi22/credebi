@@ -7,7 +7,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useId, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { barOf, drawsBar, scaleOf, type BarScale } from './budget-bar';
-import { BAR_FILL, PAST_TEXT } from './budget-bar-classes';
+import { BAR_FILL, BAR_THICKNESS, PAST_TEXT, type BarThickness } from './budget-bar-classes';
 import { OnBar, PhoneBar, WideBar } from './budget-bar-view';
 import { BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { FixedMark } from './fixed-mark';
@@ -16,7 +16,7 @@ import { GroupToggle, useGroupExpansion, type KeepCollapsed } from './statement-
 import { ACCOUNT_LINK } from './text-classes';
 
 const FIGURE = `whitespace-nowrap ${typeClasses['figure-sm']}`;
-const ON_BAR_ROW = 'col-start-1 col-end-[-1] row-start-2 h-6 mb-2 wide:row-start-1 wide:row-end-3 wide:mb-0';
+const ON_BAR_ROW = 'col-start-1 col-end-[-1] row-start-2 mb-2 wide:row-start-1 wide:row-end-3 wide:mb-0';
 const BUDGET_CELL = `${FIGURE} ${ON_BAR_ROW} order-1 relative text-right wide:order-none wide:static wide:col-start-2 wide:col-end-3 wide:h-auto`;
 const ACTUAL_CELL = `${FIGURE} ${ON_BAR_ROW} wide:col-start-3 wide:col-end-4`;
 const DIFFERENCE_CELL = `${FIGURE} col-start-2 row-start-1 text-right leading-4 wide:col-start-4 wide:self-end`;
@@ -37,9 +37,10 @@ export type FigureCellsProps = {
   readonly figures: BudgetFigures;
   readonly bars: BarScale;
   readonly subtotal?: boolean;
+  readonly account?: boolean;
 };
 
-export function FigureCells({ figures, bars: { kind, scale }, subtotal = false }: FigureCellsProps): ReactNode {
+export function FigureCells({ figures, bars: { kind, scale }, subtotal = false, account = false }: FigureCellsProps): ReactNode {
   const drawn = drawsBar(kind, figures);
   const wide = drawn ? barOf(figures, scale) : undefined;
   const phone = drawn ? barOf(figures, scaleOf([figures])) : undefined;
@@ -47,21 +48,23 @@ export function FigureCells({ figures, bars: { kind, scale }, subtotal = false }
   const weight = subtotal ? 'font-medium' : '';
   const budget = formatAmount(figures.budget);
   const actual = formatAmount(figures.actual);
+  const thickness: BarThickness = account ? 'account' : 'sum';
+  const { height, phoneLine } = BAR_THICKNESS[thickness];
   return (
     <>
-      <td className={`${BUDGET_CELL} ${weight}`}>
-        <span className="max-wide:absolute max-wide:top-0 max-wide:right-2 max-wide:leading-6">{budget}</span>
+      <td className={`${BUDGET_CELL} ${height} ${weight}`}>
+        <span className={`max-wide:absolute max-wide:top-0 max-wide:right-2 ${phoneLine}`}>{budget}</span>
         {phone === undefined ? null : (
           <span className="wide:hidden">
-            <OnBar end={phone.end}>
+            <OnBar end={phone.end} thickness={thickness}>
               <span className="absolute top-0 right-2">{budget}</span>
             </OnBar>
           </span>
         )}
       </td>
-      <td className={`${ACTUAL_CELL} ${weight}`}>
-        <WideBar kind={kind} bar={wide} text={actual} />
-        <PhoneBar kind={kind} bar={phone} text={actual} />
+      <td className={`${ACTUAL_CELL} ${height} ${weight}`}>
+        <WideBar kind={kind} bar={wide} text={actual} thickness={thickness} />
+        <PhoneBar kind={kind} bar={phone} text={actual} thickness={thickness} />
       </td>
       <td className={`${DIFFERENCE_CELL} ${past ? `${PAST_TEXT[kind]} ${PAST_WEIGHT}` : `text-text-muted ${weight}`}`}>
         {amountText(differenceOf(figures))}
@@ -96,7 +99,7 @@ export function BudgetAccountRow({ bars, name, href, fixed, id, hidden, grouped 
         </Link>
         {fixed ? <FixedMark /> : null}
       </th>
-      <FigureCells figures={figures} bars={bars} />
+      <FigureCells figures={figures} bars={bars} account />
     </tr>
   );
 }
