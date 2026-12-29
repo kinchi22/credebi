@@ -6,6 +6,8 @@ import {
   budgetRow,
   budgetTable,
   expectFigures,
+  figureCell,
+  IN_MAY,
   JULY,
   JUNE,
   IN_JUNE,
@@ -23,6 +25,7 @@ import {
 import { memoOf, postEntries } from './entries';
 import { earned, spent } from './income-statement';
 import { collapseGroup, groupControl, reloadUntilExpanded } from './report-tables';
+import { fontsSettled, textBox } from './shares';
 import { expectNoSidewaysScroll, PHONE, TABLET_PORTRAIT, WIDE } from './viewport';
 
 const TOLERANCE = 1;
@@ -35,7 +38,7 @@ type Budgets = Readonly<Record<BudgetTableName, readonly (readonly [name: string
 
 type Shown = {
   readonly budgets: Budgets;
-  readonly summaryBars: number;
+  readonly netIncomeHasBar: boolean;
 };
 
 type Columns = { readonly start: number; readonly end: number; readonly budgetEnd: number };
@@ -67,7 +70,7 @@ const LARGE_REVENUE: Shown = {
     Expenses: expenseBudgets('0', '0', '0'),
     Revenue: [['Salary', '1,312,739']],
   },
-  summaryBars: 7,
+  netIncomeHasBar: true,
 };
 
 const LARGE_EXPENSE: Shown = {
@@ -76,11 +79,11 @@ const LARGE_EXPENSE: Shown = {
     Expenses: expenseBudgets('987,654,321', '987,654,321', '0'),
     Revenue: [['Salary', '100']],
   },
-  summaryBars: 6,
+  netIncomeHasBar: false,
 };
 
-const barsOf = ({ budgets, summaryBars }: Shown, table: BudgetTableName): number =>
-  table === 'Summary' ? summaryBars : budgets[table].length;
+const barsOf = ({ budgets, netIncomeHasBar }: Shown, table: BudgetTableName): number =>
+  budgets[table].length - (table === 'Summary' && !netIncomeHasBar ? 1 : 0);
 
 function expectOneEdge(edges: readonly number[], what: string): number {
   expect(Math.max(...edges) - Math.min(...edges), what).toBeLessThanOrEqual(TOLERANCE);
@@ -167,7 +170,7 @@ const COLLAPSIBLE: Shown = {
     Expenses: expenseBudgets('1,000,001', '1,000,000', '1'),
     Revenue: [['Salary', '3,000,000']],
   },
-  summaryBars: 7,
+  netIncomeHasBar: true,
 };
 
 const COLLAPSED: Shown = {
@@ -219,13 +222,16 @@ const HUGE_ROWS: Readonly<Record<BudgetTableName, readonly BudgetRow[]>> = {
   Revenue: [['Salary', '90,000,000,000', '25,000,000,000', '65,000,000,000', '28%']],
 };
 
+const budgetsOf = (rows: readonly BudgetRow[]): Budgets['Summary'] =>
+  rows.map(([name, budget]) => [name, budget] as const);
+
 const HUGE: Shown = {
   budgets: {
-    Summary: summaryBudgets('90,000,000,000', '800,000', '89,999,200,000'),
-    Expenses: expenseBudgets('800,000', '800,000', '0'),
-    Revenue: [['Salary', '90,000,000,000']],
+    Summary: budgetsOf(HUGE_ROWS.Summary),
+    Expenses: budgetsOf(HUGE_ROWS.Expenses),
+    Revenue: budgetsOf(HUGE_ROWS.Revenue),
   },
-  summaryBars: 7,
+  netIncomeHasBar: true,
 };
 
 const NAMED = [
@@ -234,9 +240,12 @@ const NAMED = [
   ['Revenue', 'Salary'],
 ] as const;
 
-async function nameWidths(page: Page): Promise<readonly number[]> {
+async function nameWidths(
+  page: Page,
+  named: readonly (readonly [table: BudgetTableName, name: string])[],
+): Promise<readonly number[]> {
   return Promise.all(
-    NAMED.map(async ([table, name]) => {
+    named.map(async ([table, name]) => {
       const heading = budgetRow(page, table, name).getByRole('rowheader');
       return (await boxOf(heading, `the name of ${name}`)).width;
     }),
@@ -244,20 +253,19 @@ async function nameWidths(page: Page): Promise<readonly number[]> {
 }
 
 async function expectUnclipped(page: Page, table: BudgetTableName): Promise<void> {
-  const whole = await boxOf(budgetTable(page, table), `the ${table} table`);
-  for (const [name, budget, actual, difference, percentage] of HUGE_ROWS[table]) {
-    const bar = await boxOf(budgetBar(budgetRow(page, table, name)), `the bar of ${name}`);
-    const placed = [
-      ['Budget', budget, whole.x, bar.x],
-      ['Actual', actual, bar.x, rightEdge(bar)],
-      ['Difference', difference, rightEdge(bar), rightEdge(whole)],
-      ['Percentage', percentage, rightEdge(bar), rightEdge(whole)],
-    ] as const;
-    for (const [column, figure, from, to] of placed) {
+  await fontsSettled(budgetTable(page, table));
+  for (const [name] of HUGE_ROWS[table]) {
+    const heading = budgetRow(page, table, name).getByRole('rowheader');
+    const named = await boxOf(heading, `the name of ${name}`);
+    for (const column of ['Budget', 'Actual', 'Difference', 'Percentage'] as const) {
       const what = `the ${column} of ${name} in ${table}`;
-      const text = await boxOf(await shownFigure(budgetTable(page, table), name, column, figure), what);
-      expect(text.x, `${what} starts within its column`).toBeGreaterThanOrEqual(from - TOLERANCE);
-      expect(rightEdge(text), `${what} ends within its column`).toBeLessThanOrEqual(to + TOLERANCE);
+      const text = await textBox(await figureCell(budgetTable(page, table), name, column));
+      expect(text.lines, `${what} is on one line`).toBe(1);
+      expect(text.left, `${what} starts within its column`).toBeGreaterThanOrEqual(text.cell.left - TOLERANCE);
+      expect(text.right, `${what} ends within its column`).toBeLessThanOrEqual(text.cell.right + TOLERANCE);
+      if (column === 'Budget') {
+        expect(text.left, `${what} is clear of its name`).toBeGreaterThanOrEqual(rightEdge(named) - TOLERANCE);
+      }
     }
   }
 }
@@ -274,13 +282,13 @@ test('keeps the three tables aligned at 768px when the amounts narrow the names,
 
   await page.goto(budgetPath(JULY));
   await expectFigures(budgetTable(page, 'Revenue'), [['Salary', '0', '0', '0', NO_PERCENTAGE]]);
-  const roomy = await nameWidths(page);
+  const roomy = await nameWidths(page, NAMED);
 
   await page.goto(budgetPath(JUNE));
   for (const table of TABLES) {
     await expectFigures(budgetTable(page, table), HUGE_ROWS[table]);
   }
-  const narrowed = await nameWidths(page);
+  const narrowed = await nameWidths(page, NAMED);
   for (const [index, width] of narrowed.entries()) {
     expect(width, 'the long amounts narrow the names').toBeLessThan((roomy[index] ?? 0) - TOLERANCE);
   }
@@ -299,5 +307,49 @@ test('starts the bars of the three tables together at 390px, with no horizontal 
 
   const boxes = await barBoxes(page, LARGE_REVENUE);
   expectOneEdge(boxes.map((box) => box.x), 'the bars start at one position');
+  await expectNoSidewaysScroll(page);
+});
+
+const SAME_EXPENSES: readonly BudgetRow[] = [['Food', '800,000', '160,000', '640,000', '20%']];
+
+const EXPENSE_NAMES = [
+  ['Expenses', 'Living expenses'],
+  ['Expenses', 'Food'],
+  ['Expenses', 'Transportation'],
+  ['Expenses', 'Other living expenses'],
+] as const;
+
+const REVENUE_NAMES = [['Revenue', 'Salary']] as const;
+
+test('narrows no name in Expenses at 390px for the long difference and percentage of another table', async ({ page }) => {
+  test.slow();
+  await signInForBudget(page);
+  await postEntries(page, [
+    spent(IN_MAY, memoOf('May market'), '160000'),
+    spent(IN_JUNE, memoOf('June market'), '160000'),
+    earned(IN_JUNE, memoOf('Pay'), '25000000000'),
+  ]);
+  await planBudget(page, MAY, { Food: '800000' });
+  await planBudget(page, JUNE, { Food: '800000', Salary: '1' });
+  await page.setViewportSize(PHONE);
+
+  await page.goto(budgetPath(MAY));
+  await expectFigures(budgetTable(page, 'Expenses'), SAME_EXPENSES);
+  await expectFigures(budgetTable(page, 'Revenue'), [['Salary', '0', '0', '0', NO_PERCENTAGE]]);
+  await fontsSettled(budgetTable(page, 'Expenses'));
+  const expenses = await nameWidths(page, EXPENSE_NAMES);
+  const revenue = await nameWidths(page, REVENUE_NAMES);
+
+  await page.goto(budgetPath(JUNE));
+  await expectFigures(budgetTable(page, 'Expenses'), SAME_EXPENSES);
+  await expectFigures(budgetTable(page, 'Revenue'), [
+    ['Salary', '1', '25,000,000,000', '24,999,999,999', '2500000000000%'],
+  ]);
+  await fontsSettled(budgetTable(page, 'Expenses'));
+  const [narrowed = Number.NaN] = await nameWidths(page, REVENUE_NAMES);
+  expect(narrowed, 'the long amounts narrow the names of their own table').toBeLessThan((revenue[0] ?? 0) - TOLERANCE);
+  for (const [index, width] of (await nameWidths(page, EXPENSE_NAMES)).entries()) {
+    expect(Math.abs(width - (expenses[index] ?? 0)), 'the names in Expenses are as wide as before').toBeLessThanOrEqual(TOLERANCE);
+  }
   await expectNoSidewaysScroll(page);
 });
