@@ -502,6 +502,10 @@ const SEEDED_TABLES: Record<string, (n: string, user: string) => ReturnType<type
     sql`insert into request_keys (user_id, key, entry_id, connection_id)
         values (${user}, 'key', ${`01920000-0000-7000-8000-00000000a${n}03`},
                 ${`01920000-0000-7000-8000-00000000a${n}04`})`,
+  assistant_access: (_n, user) =>
+    sql`insert into assistant_access (user_id) values (${user})`,
+  assistant_messages: (_n, user) =>
+    sql`insert into assistant_messages (user_id, sent_at) values (${user}, now())`,
 };
 
 describe('removing a User', () => {
