@@ -14,7 +14,7 @@ export type StoredSession = Session & {
   readonly slides: boolean;
 };
 
-export const SESSION_LIFETIME_DAYS = 30;
+const SESSION_LIFETIME_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIFETIME_MS = SESSION_LIFETIME_DAYS * DAY_MS;

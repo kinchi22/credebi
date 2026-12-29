@@ -1,7 +1,7 @@
 export { SIGNED_OUT, requireUser } from './domain/auth-context';
 export type { AuthContext } from './domain/auth-context';
 
-export { SESSION_LIFETIME_DAYS, assessSession, sessionExpiry } from './domain/session';
+export { assessSession, sessionExpiry } from './domain/session';
 export type {
   Session,
   SessionState,
