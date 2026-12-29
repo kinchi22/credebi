@@ -5,6 +5,7 @@ import {
   budgetPath,
   budgetRow,
   budgetTable,
+  figureCell,
   IN_JUNE,
   JUNE,
   planBudget,
@@ -94,10 +95,12 @@ async function expectAsTall(page: Page, named: Named | ShownAccount, as: Named |
   expect(Math.abs(difference), `the bar of ${named[1]} is as tall as that of ${as[1]}`).toBeLessThanOrEqual(TOLERANCE);
 }
 
-async function expectWithinBar(page: Page, account: ShownAccount, figure: string): Promise<void> {
-  const [, name] = account;
+async function expectWithinBar(page: Page, account: ShownAccount, column: 'Budget' | 'Actual'): Promise<void> {
+  const [table, name, budget, actual] = account;
+  const figure = column === 'Budget' ? budget : actual;
   const bar = await trackOf(page, account);
-  const shown = rowOf(page, account).getByText(figure, { exact: true }).filter({ visible: true });
+  const cell = await figureCell(budgetTable(page, table), name, column);
+  const shown = cell.getByText(figure, { exact: true }).filter({ visible: true });
   await expect(shown.first(), `${figure} of ${name}`).toBeVisible();
   for (const each of await shown.all()) {
     const text = await boxOf(each, `${figure} of ${name}`);
@@ -187,7 +190,7 @@ test("keeps the figures on an Account's bar within its height, the Budget mark r
 
   await page.setViewportSize(WIDE);
   for (const account of ACCOUNTS) {
-    await expectWithinBar(page, account, account[3]);
+    await expectWithinBar(page, account, 'Actual');
   }
   for (const [group, account] of [
     [GROUPS[0], WITHIN],
@@ -209,7 +212,7 @@ test("keeps the figures on an Account's bar within its height, the Budget mark r
 
   await page.setViewportSize(PHONE);
   for (const account of ACCOUNTS) {
-    await expectWithinBar(page, account, account[2]);
-    await expectWithinBar(page, account, account[3]);
+    await expectWithinBar(page, account, 'Budget');
+    await expectWithinBar(page, account, 'Actual');
   }
 });
