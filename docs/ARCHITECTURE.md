@@ -732,7 +732,9 @@ preparation included. Both run each test once with no retry, wait at most 10
 seconds for an action (`actionTimeout`, a constant of `playwright.config.ts` for
 every advisory run, so a spec for an element the app does not have yet fails in
 10 seconds, not after the whole test timeout; the strict `E2E build` and the
-liveness run keep their own), and keep the trace of a failed first attempt;
+liveness run keep their own), and keep the trace of a failed first attempt,
+where the strict `E2E build` shards keep those of failed attempts and retries,
+without DOM snapshots or screenshots (ADR-0006);
 `fail-fast: false` keeps one leg's failure or timeout from cancelling another. A
 leg checks out the whole history, which brings `origin/main`. A missing base
 reference, an unresolved merge-base or a failed Git command fails the leg before
@@ -783,13 +785,14 @@ neither a pass nor a regression, and the check fails so it is never read as one.
 A whole-group run, which is what `pnpm test:e2e:advisory existing` does locally
 with no shard, needs no aggregation.
 
-Add shards when a shard's test step, advisory or strict, takes more than 20
-minutes: its limits leave no more than about 10 above that. No automatic warning
-is built. To see where the time goes, the job summary of a strict run of `E2E
-build`, and of the advisory existing-specs aggregate, shows each shard's test
-time, the slowest marked, and the ten slowest spec files with their test counts
-and times. `tools/e2e-time-summary.ts` writes it from the blob reports that
-arrived; it changes no result and sends no alert.
+When a shard's test step, advisory or strict, passes 8 minutes, make the slowest
+files cheaper or add shards: 8 is the strict run's 10-minute target (#1978) less
+about 2 of preparation and merging. No automatic warning is built. To see where
+the time goes, the job summary of a strict run of `E2E build`, and of the
+advisory existing-specs aggregate, shows each shard's test time, the slowest
+marked, and the ten slowest spec files with their test counts and times.
+`tools/e2e-time-summary.ts` writes it from the blob reports that arrived; it
+changes no result and sends no alert.
 
 Run 47681481253, a push of commit 8c404b8 to a temporary milestone branch
 (82 existing spec files, no Feature spec), measured the sharding: the four
@@ -884,6 +887,14 @@ ADR-0029.
 A spec of a criterion a milestone does not yet meet goes in a spec file of its
 own, never appended to an existing one: the advisory run classifies by file, so
 an appended test would be read as a regression rather than as progress.
+
+Behaviour that several places share is stated in full at one representative
+place, but only if the code shows that they share its implementation. Every other
+place keeps one test that it is wired up, and tests of what differs there;
+behaviour a place implements itself is stated in full there. Tests of criteria
+the app already meets that share an expensive set-up are merged into one that
+keeps every assertion; a spec of a criterion not yet met keeps its own file, as
+above.
 
 An absence is asserted only after a presence: after the list it would be
 missing from has visibly rendered, or after the same question has been shown to
