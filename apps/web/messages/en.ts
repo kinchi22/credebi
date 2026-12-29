@@ -113,6 +113,7 @@ export const en = {
         google: 'The email address, name, and unique identifier (Google ID) associated with the Google account used to sign in.',
         books: 'Bookkeeping accounts, transaction records, budgets, and service settings.',
         clients: 'Information about connected MCP clients and their granted access permissions.',
+        assistant: 'Whether the user has access to the Assistant, and the time of each message sent to it.',
       },
     },
     why: {
@@ -122,6 +123,7 @@ export const en = {
         google: 'User identification, authentication, and responding to inquiries.',
         books: 'Storing and accessing bookkeeping records and providing financial reports.',
         clients: 'Enabling access through MCP clients and managing their connections.',
+        assistant: 'Opening the Assistant to users who have access and applying its usage limits.',
       },
     },
     processors: {
@@ -137,8 +139,8 @@ export const en = {
     },
     assistant: {
       heading: 'Assistant',
-      sent: 'For users who can use the Assistant, what is sent to Anthropic to prepare answers is: the messages and proposed entries of the conversation, the current date, the names, descriptions and types of your accounts, and which accounts you usually use for a description that a message mentions. Balances, past transaction records, your name and your email address are not sent.',
-      kept: 'Credebi does not store the conversation. It stores whether you have access to the Assistant and the time of each message, to apply usage limits.',
+      sent: 'For users with access to the Assistant, the following is sent to Anthropic to prepare answers: the messages and proposed entries of the current conversation, including entries already posted from it; the current date; the names, descriptions and types of the user\'s bookkeeping accounts; and which of those accounts the user usually uses for a transaction that a message mentions. Balances, other past transaction records, the user\'s name and email address are not sent.',
+      kept: 'Credebi does not store the conversation. The time of a message is kept for 24 hours to apply usage limits, and is deleted when the user next sends a message after that.',
     },
     cookies: {
       heading: 'Use of Cookies',
@@ -257,7 +259,7 @@ export const en = {
     },
     conversationLabel: 'Conversation',
     messageLabel: 'Message',
-    disclosure: 'What you write here, and the names of your accounts, are sent to Anthropic to prepare answers. <privacy>Privacy Policy</privacy>',
+    disclosure: 'What you write in this conversation, today\'s date, and your accounts\' names, descriptions and types, including those you usually use for what you mention, are sent to Anthropic to prepare answers. <privacy>Privacy Policy</privacy>',
     noAccess: 'The Assistant is open to selected users for now.',
     contact: 'Contact',
     unavailable: 'The Assistant is not available right now.',

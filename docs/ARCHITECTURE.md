@@ -508,7 +508,8 @@ same way.
   then: `HeldUntilHydrated` marks its content `inert` in the server's HTML and
   drops that, and its loading indicator, once the browser has hydrated it. The
   indicator's 300ms delay is CSS, so it works before any JavaScript runs. The
-  entry form, the Entry search form and the Budget plan are held. A form that
+  entry form, the Entry search form, the Budget plan and the Assistant's message
+  field are held. A form that
   keeps its text, as the Contact page's does, and one whose only typed fields are
   dates or months, as the report forms and the Budget period form are, are not. If the JavaScript never loads, a held form stays
   held.

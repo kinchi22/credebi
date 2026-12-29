@@ -1100,25 +1100,36 @@ snapshot restore (see "After a snapshot restore"). It is rehearsed again wheneve
 Every signed-in User sees the Assistant at `/assistant`, and only a User with a
 row in `assistant_access` can converse. There is no screen for it. Run these on
 the database of the deployment, in Neon's SQL editor or with psql and the direct
-URL, with the User's email address. A change takes effect on the User's next
-request, without a deployment.
+URL. A change takes effect on the User's next request, without a deployment.
+
+An email address is not unique among Users, so first list the Users who have it,
+and choose one by id:
 
 ```sql
--- grant
-INSERT INTO assistant_access (user_id)
-SELECT id FROM users WHERE email = 'user@example.com'
-ON CONFLICT DO NOTHING
-RETURNING user_id;
+SELECT users.id, users.name, users.created_at,
+  assistant_access.user_id IS NOT NULL AS has_access
+FROM users
+LEFT JOIN assistant_access ON assistant_access.user_id = users.id
+WHERE users.email = 'user@example.com';
+```
 
--- revoke
-DELETE FROM assistant_access
-WHERE user_id IN (SELECT id FROM users WHERE email = 'user@example.com')
+To grant access, with that id:
+
+```sql
+INSERT INTO assistant_access (user_id) VALUES ('<user id>')
+ON CONFLICT DO NOTHING
 RETURNING user_id;
 ```
 
-An email address is not unique among Users, so each statement reaches every User
-with that address. It returns one `user_id` for each row it changed: none means
-that no User has the address, or that the access already was as asked.
+To revoke it:
+
+```sql
+DELETE FROM assistant_access WHERE user_id = '<user id>'
+RETURNING user_id;
+```
+
+The grant and the revoke each return the `user_id` they changed, and no row when
+the access already was as asked.
 
 On Production the Assistant also needs `ANTHROPIC_API_KEY`. Without it every
 User reads that the Assistant is unavailable, and the rest of the app works.

@@ -657,8 +657,8 @@ light ground is 36px tall, `controlHeight` in the tokens module and
 `h-control` from `--height-control` in the stylesheet, at every width. The
 exceptions are the Landing page's Get started, a primary button 48px tall
 wherever it stands, on the hero's `ground-dark` as on the `ground`, and the
-Contact page's message field, a textarea with no fixed height, which its 8 rows
-set. Below
+message fields of the Contact page and the Assistant page, textareas with no
+fixed height, which their 8 rows and 2 rows set. Below
 `wide`, a typed control's text is 16px, `controlFontSize` in the tokens module
 and `text-control` from `--text-control` in the stylesheet, so a phone does not
 zoom in on focus; a date or an amount keeps IBM Plex Mono and its tabular
@@ -1031,7 +1031,9 @@ one above the other, the conversation, and at the foot of the page the `Message`
 field. Pressing an example puts its sentence in the field and focuses it,
 sending nothing. Under the field, always shown, a line in `text-muted` says what
 is sent to Anthropic and links to the Privacy policy; the field names it as its
-description. A User without access, and every User while the Assistant is
+description. The field is held until the page is hydrated, under the Loading
+indicator. The Skeleton is a line over a block: it cannot know whether the
+conversation or a card will arrive, so it draws neither. A User without access, and every User while the Assistant is
 unavailable, sees a panel card in the place of all of that: a sentence saying
 that the Assistant is open to selected users for now, over a link to Contact, or
 one saying that it is not available. Neither has a field.
@@ -2422,8 +2424,8 @@ sets the same way.
 ### Input
 
 `surface` fill, `text`, a `border-control` edge, the `control`
-radius, 36px tall, except the Contact page's message field, whose 8 rows set
-its height. The spec's component properties have no border colour, so
+radius, 36px tall, except the message fields of the Contact page and the
+Assistant page, whose 8 rows and 2 rows set their height. The spec's component properties have no border colour, so
 the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,

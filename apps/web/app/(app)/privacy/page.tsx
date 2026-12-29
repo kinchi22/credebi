@@ -28,12 +28,12 @@ export default async function PrivacyPage(): Promise<ReactNode> {
       <LegalSection
         heading={t('collected.heading')}
         paragraphs={[t('collected.intro')]}
-        items={[t('collected.items.google'), t('collected.items.books'), t('collected.items.clients')]}
+        items={[t('collected.items.google'), t('collected.items.books'), t('collected.items.clients'), t('collected.items.assistant')]}
       />
       <LegalSection
         heading={t('why.heading')}
         paragraphs={[t('why.intro')]}
-        items={[t('why.items.google'), t('why.items.books'), t('why.items.clients')]}
+        items={[t('why.items.google'), t('why.items.books'), t('why.items.clients'), t('why.items.assistant')]}
       />
       <LegalSection
         heading={t('processors.heading')}

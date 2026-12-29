@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { FIELD, FIELD_LABEL, BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { HeldUntilHydrated } from './held-until-hydrated';
 import { LINK, MUTED_TEXT } from './text-classes';
 
 const EXAMPLES = ['lunch', 'salary', 'card'] as const;
@@ -37,19 +38,23 @@ export function AssistantConversation(): ReactNode {
       </div>
       <div role="log" aria-label={t('conversationLabel')} className="flex flex-1 flex-col gap-3" />
       <div className="flex flex-col gap-1">
-        <label className={FIELD}>
-          <span className={FIELD_LABEL}>{t('messageLabel')}</span>
-          <textarea
-            ref={field}
-            rows={2}
-            value={message}
-            aria-describedby={disclosureId}
-            onChange={(event) => {
-              setMessage(event.currentTarget.value);
-            }}
-            className={`${TEXTAREA_CONTROL} resize-none`}
-          />
-        </label>
+        <div className="relative">
+          <HeldUntilHydrated>
+            <label className={FIELD}>
+              <span className={FIELD_LABEL}>{t('messageLabel')}</span>
+              <textarea
+                ref={field}
+                rows={2}
+                value={message}
+                aria-describedby={disclosureId}
+                onChange={(event) => {
+                  setMessage(event.currentTarget.value);
+                }}
+                className={`${TEXTAREA_CONTROL} resize-none`}
+              />
+            </label>
+          </HeldUntilHydrated>
+        </div>
         <p id={disclosureId} className={MUTED_TEXT}>
           {t.rich('disclosure', {
             privacy: (chunks) => (
