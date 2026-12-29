@@ -431,8 +431,8 @@ through to its post-Promotion run.
 
 ## Discord notifications
 
-Release outcomes from CI, and failures of the Production app, reach the Owner
-in Discord as Operational events. CI sends its own from
+Release outcomes from CI, and failures and Registrations of the Production app,
+reach the Owner in Discord as Operational events. CI sends its own from
 `tools/discord-notify.ts`, which stays one file with no installed dependencies;
 the app sends its own from the `operational-events` feature of
 `packages/core`. Delivery is best-effort. GitHub Actions and Vercel's logs are
@@ -683,9 +683,9 @@ its failure reaches the hook.
 `oauth.token_failed` and `request.failed` go through a logger built from the
 two webhooks and the deployment alone, read on the first failure and never at import,
 so a deployment whose other variables are missing or invalid still reports them;
-`mcp.tool_failed`, `mcp.access_token_failed` and every line an adapter or a
-refusal writes (`mcp.access_token_not_live`, `oauth.token_invalid_grant`, the
-Google lines) need a valid environment. The
+`mcp.tool_failed`, `mcp.access_token_failed`, sign-in's `auth.user_registered`
+and every line an adapter or a refusal writes (`mcp.access_token_not_live`,
+`oauth.token_invalid_grant`, the Google lines) need a valid environment. The
 hook takes the same logger, so it shares the counts and the suppression of the
 process; where there is no request scope it awaits the send, bounded by the
 3-second timeout, and an error there never replaces the original one.

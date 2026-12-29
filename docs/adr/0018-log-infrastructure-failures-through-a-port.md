@@ -34,7 +34,8 @@ included, copies all of it.
   same fields under the same rules as an `error` line, and is written at its own
   level. `fields` carries an `event`, a stable
   dotted name such as `entries.search_failed`. Adapters take a logger as an argument, as
-  they take a connection string.
+  they take a connection string, and a use case that reports, as sign-in does,
+  takes it in its dependencies.
 - **The compiler keeps raw errors out.** A field holds a string, a number, a
   boolean or an `ErrorDescription`, and `ErrorDescription` is branded, so only
   `describeError` makes one. Unbranded, an `Error` would pass for a description,
@@ -74,8 +75,9 @@ included, copies all of it.
   to stderr, synchronously: the level as a label, the time as ISO 8601, and no
   `pid` or `hostname`. Core never imports pino.
 - `packages/core/src/logging` is the second shared module beside `money`, with a
-  domain and a port and no adapter. Every adapter reports a failure the same
-  way, and what may be logged is a rule worth measuring rather than repeating.
+  domain and a port and no adapter. Every adapter, use case and entry point
+  reports the same way, and what may be logged is a rule worth measuring rather
+  than repeating.
 
 ## Consequences
 

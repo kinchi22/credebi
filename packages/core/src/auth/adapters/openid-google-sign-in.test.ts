@@ -40,7 +40,7 @@ const logger: Logger = {
     logged.push(fields);
   },
   info: (fields) => {
-    levels.push('warn');
+    levels.push('info');
     logged.push(fields);
   },
 };

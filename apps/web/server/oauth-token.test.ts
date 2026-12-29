@@ -52,7 +52,7 @@ function exchanging(
         lines.push({ level: 'warn', fields, message });
       },
       info: (fields, message) => {
-        lines.push({ level: 'warn', fields, message });
+        lines.push({ level: 'info', fields, message });
       },
     },
     exchangeCode: (exchange) => {

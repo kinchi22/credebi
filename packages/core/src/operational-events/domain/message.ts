@@ -69,7 +69,7 @@ function errorValue(error: ErrorDescription): string | undefined {
 
 export function buildMessage({ event, count, suppressed, at, source, log }: MessageInput): Message {
   const { severity, summary, windowMs } = CATALOG[event];
-  const failure = severity !== 'info';
+  const informational = severity === 'info';
   const fields: EmbedField[] = [
     { name: 'Severity', value: severity, inline: true },
   ];
@@ -78,7 +78,7 @@ export function buildMessage({ event, count, suppressed, at, source, log }: Mess
   }
   const commit = shortCommit(source.commit);
   if (commit !== undefined) fields.push({ name: 'Commit', value: `\`${commit}\``, inline: true });
-  if (failure) {
+  if (!informational) {
     fields.push({ name: 'Count', value: `${String(count)} in ${minutesOf(windowMs)}`, inline: true });
   }
   if (suppressed > 0) {
@@ -95,7 +95,7 @@ export function buildMessage({ event, count, suppressed, at, source, log }: Mess
   const error = log?.error;
   const described = error === undefined ? undefined : errorValue(error);
   if (described !== undefined) fields.push({ name: 'Error', value: described });
-  if (failure) fields.push({ name: 'Logs', value: RETENTION_NOTE });
+  if (!informational) fields.push({ name: 'Logs', value: RETENTION_NOTE });
   const deployment = source.deploymentUrl ?? '';
   if (DEPLOYMENT.test(deployment)) {
     fields.push({ name: 'Deployment', value: `[Deployment](${deployment})` });

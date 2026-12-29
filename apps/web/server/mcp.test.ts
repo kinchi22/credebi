@@ -228,6 +228,7 @@ type Fakes = McpDependencies & {
   readonly logged: LogFields[];
   readonly warned: LogFields[];
   readonly warnings: string[];
+  readonly informed: LogFields[];
   readonly charted: AuthContext[];
   readonly asked: { readonly auth: AuthContext; readonly query: unknown }[];
   readonly drafts: {
@@ -272,6 +273,7 @@ function fakes({
   const logged: LogFields[] = [];
   const warned: LogFields[] = [];
   const warnings: string[] = [];
+  const informed: LogFields[] = [];
   return {
     logged,
     logger: {
@@ -282,13 +284,13 @@ function fakes({
         warned.push(fields);
         warnings.push(message);
       },
-      info: (fields, message) => {
-        warned.push(fields);
-        warnings.push(message);
+      info: (fields) => {
+        informed.push(fields);
       },
     },
     warned,
     warnings,
+    informed,
     charted,
     deleted,
     corrected,

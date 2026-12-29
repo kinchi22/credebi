@@ -32,7 +32,7 @@ export function createTally(): Tally {
 
       state.hits = [...state.hits.filter((hit) => at - hit < windowMs), at];
 
-      if (at < state.suppressedUntil) {
+      if (suppressionMs > 0 && at < state.suppressedUntil) {
         state.suppressed += 1;
         return undefined;
       }

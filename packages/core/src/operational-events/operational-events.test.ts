@@ -863,6 +863,17 @@ describe('a Registration', () => {
     expect(posted.map(({ url }) => url)).toEqual([EVENTS_WEBHOOK, EVENTS_WEBHOOK]);
   });
 
+  it('sends both of two Registrations when the clock steps back between them', async () => {
+    const { watched, posted, advance, flush } = harness();
+
+    watched.info(registered, 'A User registered.');
+    advance(-MINUTE);
+    watched.info(registered, 'A User registered.');
+    await flush();
+
+    expect(posted).toHaveLength(2);
+  });
+
   it('says that it happened, when and where, and no count, log note or User data', async () => {
     const { watched, posted, flush } = harness();
 
