@@ -13,7 +13,7 @@ export type ReportError = {
   readonly location?: { readonly file: string; readonly line: number };
 };
 
-export type ReportResult = { readonly status: string; readonly errors: readonly ReportError[] };
+export type ReportResult = { readonly status: string; readonly errors: readonly ReportError[]; readonly duration?: number };
 
 export type ReportSpec = {
   readonly title: string;

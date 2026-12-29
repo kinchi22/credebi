@@ -441,6 +441,15 @@ jobs:
             test-results/advisory-existing
           if-no-files-found: ignore
 
+      # Where the time went, per shard and per spec file, over the blob reports
+      # that arrived, whatever the specs did. It only reports: neither a failure
+      # nor a hang here changes the result of the check.
+      - name: Show the test time
+        continue-on-error: true
+        timeout-minutes: 3
+        if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') && always() && (env.STRICT == 'true' || env.AGGREGATE == 'true') }}
+        run: node tools/e2e-time-summary.ts all-blob-reports
+
       - name: Require every shard to pass
         if: ${{ always() && env.STRICT == 'true' }}
         run: test "$LEGS" = success
