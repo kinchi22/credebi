@@ -4,6 +4,8 @@ const main = (page: Page): Locator => page.getByRole('main');
 
 export const busySections = (page: Page): Locator => page.locator('[aria-busy="true"]');
 
+export const visibleBusySections = (page: Page): Locator => busySections(page).filter({ visible: true });
+
 export async function openSettled(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await page.waitForLoadState('networkidle');
