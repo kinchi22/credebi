@@ -318,7 +318,18 @@ The cost of recording, as test time of the shard that holds
 (+22%) with snapshots and 2763 (+79%) with snapshots and screenshots, one run
 each. For the trace that was kept, two runs with it averaged 1629 seconds (1895
 and 1363) and two without it 1713 (1831 and 1595), so its cost does not show
-above the spread between runs. The gate's own trace setting is unchanged.
+above the spread between runs. That sweep left the gate's own trace setting as
+it was, the first retry.
+
+Amended 2026-12-29: **the strict shards record a trace of every attempt**, with
+actions, network and console, and without DOM snapshots or screenshots (#2031).
+It replaces the trace of the first retry, which gave a flaky test a trace of the
+attempt that passed and none of the attempt that failed, so several causes in
+#2002 could not be found. A retry no longer records DOM snapshots, and the owner
+accepts that. A spec file that sets its own trace, as
+`unsaved-entry-input.spec.ts` does, keeps it. Advisory runs, the liveness run,
+local runs and runs against a deployment, the smoke runs among them, keep their
+traces as before.
 
 Four shards stay. Six are not measured: they are, if the target of #1978 is
 missed after its cheaper specs.

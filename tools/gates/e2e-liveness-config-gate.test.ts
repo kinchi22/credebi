@@ -57,11 +57,11 @@ describe('the E2E liveness configuration', () => {
 });
 
 describe('the strict and advisory E2E configuration', () => {
-  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, records a trace on the first retry and writes a blob report for merging', () => {
+  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, records a trace of every attempt and writes a blob report for merging', () => {
     const config = playwrightConfigFor({ CI: 'true' });
 
     expect(config.retries).toBe(2);
-    expect(config.use?.trace).toBe('on-first-retry');
+    expect(config.use?.trace).toEqual({ mode: 'on', snapshots: false, screenshots: false });
     expect(config.maxFailures).toBe(10);
     expect(config.globalTimeout).toBe(28 * 60_000);
     expect(config.reporter).toEqual([['github'], ['blob']]);
@@ -75,6 +75,13 @@ describe('the strict and advisory E2E configuration', () => {
     expect(config.globalTimeout).toBe(0);
     expect(config.use?.trace).toBe('on-first-retry');
     expect(config.reporter).toEqual([['list']]);
+  });
+
+  it.each([
+    { mode: 'a liveness run in CI', env: { CI: 'true', E2E_LIVENESS: '1' } },
+    { mode: 'a run in CI against a deployment', env: { CI: 'true', E2E_BASE_URL: 'https://example.com' } },
+  ])('records a trace only on the first retry in $mode', ({ env }) => {
+    expect(playwrightConfigFor(env).use?.trace).toBe('on-first-retry');
   });
 
   it.each([
