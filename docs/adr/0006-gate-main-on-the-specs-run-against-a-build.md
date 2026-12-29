@@ -445,5 +445,4 @@ passes it.
 
 **E2E liveness in `pnpm gates`.** It needs a browser installed; its original
 three-spec run took about 36 seconds. `test:e2e`, the suite it checks, is outside
-`pnpm gates` already, and a liveness script is there only when the check it
-proves is.
+`pnpm gates` already.

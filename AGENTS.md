@@ -141,9 +141,10 @@ pnpm gates
 An Implementer runs `pnpm gates:local` instead, which is the same list without
 the full mutation run and `verify:gates:mutation`. In CI, `Mutation testing`
 runs the full mutation run and `Gate liveness fixtures` runs
-`verify:gates:mutation`, and the pull request body says so. A
-Markdown-only pull request is the exception; the term in
-`docs/agents/harnesses.md` says what stands as evidence.
+`verify:gates:mutation`. The pull request body says that the full mutation run
+is left to CI's `Mutation testing`. A Markdown-only pull request is the
+exception; the term in `docs/agents/harnesses.md` says what stands as
+evidence.
 
 If a gate fails in a way that looks wrong, the gate is probably right. Do not
 weaken a rule to make a change pass without saying so explicitly in the PR.

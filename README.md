@@ -115,23 +115,13 @@ Run in this order; any failure blocks a merge.
 | 7 | `pnpm test:e2e`              | Playwright against a production build; in CI, `E2E build` on every pull request into `main`, where the ruleset requires it |
 | 8 | `pnpm jscpd`                 | Duplication threshold                                  |
 
-`pnpm gates` runs everything in this table except E2E. A liveness script (see
-"Gate liveness" below) is in it only when the check it proves is there, so it
-leaves out these:
-
-- `pnpm verify:gates:e2e`, which runs the specs against an empty page and fails
-  unless every one of them fails: it needs a browser, and `pnpm test:e2e` is
-  outside too.
-- `pnpm verify:gates:e2e:union`: it judges the evidence of CI's shards.
-- `pnpm verify:gates:upgrade`: it takes 3 to 5 minutes in CI, and
-  `pnpm test:upgrade` is outside too.
-- `pnpm verify:gates:constraints`: `pnpm db:constraints`, a step of
-  `Integration`, is outside too.
-
-E2E and `pnpm verify:gates:e2e` need browsers
+`pnpm gates` runs everything in this table except E2E. It also leaves out the
+liveness scripts `pnpm verify:gates:e2e`, `pnpm verify:gates:e2e:union`,
+`pnpm verify:gates:upgrade` and `pnpm verify:gates:constraints`; ADR-0006 gives
+the reasons. `pnpm test:e2e` and `pnpm verify:gates:e2e` need browsers
 (`pnpm exec playwright install chromium webkit`): a spec tagged `@webkit` runs in
 mobile WebKit as well as Chromium (ADR-0029). CI runs them in `E2E build` and
-`Gate liveness`. ADR-0006.
+`Gate liveness`.
 
 `pnpm gates` prints one line per step, and at the first failure only that
 step's tail and the path of its full log; every step's output is under
@@ -221,12 +211,13 @@ pnpm verify:gates:mutation   # Stryker threshold, via a mock-only test
 pnpm verify:gates:migration  # migration drift, via an unmigrated schema change
 pnpm verify:gates:upgrade    # migration upgrade, via migrations that lose data or break the previous code (needs Docker)
 pnpm verify:gates:constraints  # schema constraints, via a migration that drops a foreign key (needs Docker)
-pnpm verify:gates:e2e        # every E2E spec fails against an empty page (needs chromium)
+pnpm verify:gates:e2e        # every E2E spec fails against an empty page (needs chromium and webkit)
 ```
 
 They run in CI on every PR, under the one required check `Gate liveness`, which
-aggregates a fixtures job and the shard legs of the E2E liveness run. See
-`fixtures/README.md`.
+aggregates a fixtures job and the shard legs of the E2E liveness run. On a
+Markdown-only pull request (`docs/agents/harnesses.md`), only
+`pnpm verify:gates` runs. See `fixtures/README.md`.
 
 ## Supply chain
 
