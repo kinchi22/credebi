@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signOutInAnotherTab } from './language';
-import { busySections } from './section-states';
+import { openSettled } from './section-states';
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_WITHOUT_QUERY,
@@ -36,12 +36,6 @@ const LINKS = [
   { name: 'Settings', from: ENTRIES_PATH, path: SETTINGS_PATH, url: SETTINGS_URL },
   { name: 'Contact', from: ENTRIES_PATH, path: CONTACT_PATH, url: CONTACT_URL },
 ] as const;
-
-async function openSettled(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await page.waitForLoadState('networkidle');
-  await expect(busySections(page)).toHaveCount(0);
-}
 
 const recordDocumentLoads = (page: Page): readonly string[] => {
   const loaded: string[] = [];

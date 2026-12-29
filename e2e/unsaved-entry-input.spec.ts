@@ -75,7 +75,7 @@ import {
   SETTINGS_URL,
   UUID_V7,
 } from './routes';
-import { SESSION_COOKIE, signIn } from './session';
+import { hasSession, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { warningsRaisedBy, type Closing } from './leaving';
 import { menu, settingsLinkInSidebar, sidebar, sidebarItem } from './sidebar';
@@ -133,9 +133,6 @@ async function expectEntrySearchByAccount(page: Page): Promise<void> {
     (url) => url.pathname === ENTRY_SEARCH_PATH && UUID_V7.test(url.searchParams.get('account') ?? ''),
   );
 }
-
-const hasSession = async (page: Page): Promise<boolean> =>
-  (await page.context().cookies()).some((cookie) => cookie.name === SESSION_COOKIE);
 
 async function expectSignedOut(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(ENTRIES_URL);
