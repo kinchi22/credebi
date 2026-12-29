@@ -31,6 +31,11 @@ Baseline needs an ADR of its own.
   Baseline's data, not on a spec.
 - Partial implementations count as support when the parts used work; caniuse
   marks Safari 26 and Firefox 147-150 partial for anchor positioning.
+- A script measures whether the day picker's popover fits on either side of its
+  field, and stands it against the viewport's foot when it fits on neither. The
+  browser's own fallbacks are not enough there: a browser keeps the last one
+  that worked while that one still fits, and a fallback at the viewport's foot
+  nearly always does, so the popover would stay there after a side fits again.
 
 ## Rejected alternatives
 

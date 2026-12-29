@@ -2,7 +2,7 @@ import { type CSSProperties } from 'react';
 
 export type AnchorEdge = 'left' | 'right';
 
-const GAP_TO_ANCHOR = 6;
+export const GAP_TO_ANCHOR = 6;
 
 export const fitsUnderOrAbove = (
   anchor: { readonly top: number; readonly bottom: number },

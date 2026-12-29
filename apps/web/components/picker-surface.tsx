@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { anchorNameOf, anchoredAtViewportFoot, anchoredBelow, setAnchor } from './anchor';
+import { anchorNameOf, anchoredAtViewportFoot, anchoredBelow, GAP_TO_ANCHOR, setAnchor } from './anchor';
 import { CloseButton } from './close-button';
 import { POPOVER_FRAME } from './control-classes';
 import { SheetBar } from './sheet';
@@ -254,11 +254,11 @@ function Popover({ id, label, className, floating, anchorName, keptInViewport, b
   const placed = (
     <div
       ref={bindPlaced}
-      className={`${floating ? 'absolute' : 'fixed'} z-10 mt-1.5 max-w-[calc(100vw-1rem)]`}
+      className={`${floating ? 'absolute' : 'fixed'} z-10 max-w-[calc(100vw-1rem)]`}
       style={
         atViewportFoot
           ? anchoredAtViewportFoot(anchorName, 'left', 'flip-inline')
-          : anchoredBelow(anchorName, 'left', fallbacks)
+          : { ...anchoredBelow(anchorName, 'left', fallbacks), marginTop: GAP_TO_ANCHOR }
       }
     >
       {panel}
