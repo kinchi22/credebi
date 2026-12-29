@@ -13,6 +13,7 @@ import {
   MESSAGES,
   openAssistant,
   openCardEdit,
+  pageLink,
   post,
   postButton,
   propose,
@@ -22,7 +23,7 @@ import {
 import { amountShown, saveEdit } from './entries';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
 import { warningsRaisedBy } from './leaving';
-import { ENTRIES_URL } from './routes';
+import { ENTRIES_PATH, ENTRIES_URL } from './routes';
 import { linkTo, sidebar } from './sidebar';
 
 test('changes the card, and posts nothing, when the entry form is saved', async ({ page }) => {
@@ -86,6 +87,7 @@ test('never replaces a posted card, and points to Entries', async ({ page }) => 
   await send(page, withRef(MESSAGES.correct, ref));
 
   await expect(conversation(page)).toContainText(ANSWERS.postedChange);
+  await expect(pageLink(page, ENTRIES_PATH)).toHaveAccessibleName('Entries');
   await expect(cards(page)).toHaveCount(1);
   await expect(card).toContainText(ASSISTANT.en.posted);
   await expect(card).toContainText(amountShown('9,000'));

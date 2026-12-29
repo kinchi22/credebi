@@ -4,6 +4,7 @@ import { createDatabase } from '@repo/db';
 import { signUpAfterChoosing, type Language } from './language';
 import { editDialog, listedEntry } from './entries';
 import { sectionError } from './section-states';
+import { linkTo } from './sidebar';
 import { BOOKS_OPEN, freshIdentifier, signIn } from './session';
 import { emailOf } from './user-deletion';
 
@@ -41,6 +42,7 @@ export const MESSAGES = {
   unmatched: 'Hello',
   screenUnknown: 'Snack 1,000, broken screen',
   screenMissing: 'Snack 1,000, missing child',
+  screenUnknownPage: 'Snack 1,000, unknown page',
   screenRetry: 'Snack 1,000, screen fixed on retry',
   unbalanced: 'Snack 1,000, unbalanced',
   unbalancedRetry: 'Snack 1,000, balanced on retry',
@@ -248,6 +250,9 @@ export const editButton = (card: Locator, shown: Language = 'en'): Locator =>
 
 export const cardLine = (card: Locator, account: string): Locator =>
   card.getByRole('listitem').filter({ hasText: account });
+
+export const pageLink = (page: Page, path: string): Locator =>
+  linkTo(conversation(page), path).and(page.locator(':not(article *, [role="article"] *)'));
 
 export const accountOptions = (page: Page): Locator =>
   conversation(page).getByRole('group', { name: ANSWERS.choice, exact: true });

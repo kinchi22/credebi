@@ -73,6 +73,7 @@ test('proposes what is clear while asking about the rest', async ({ page }) => {
 for (const { name, message } of [
   { name: 'an unknown component', message: MESSAGES.screenUnknown },
   { name: 'a missing child', message: MESSAGES.screenMissing },
+  { name: 'a link to a page outside the list', message: MESSAGES.screenUnknownPage },
 ]) {
   test(`shows the failure message, and no part of the screen, when the screen has ${name}`, async ({ page }) => {
     await openAssistant(page);
@@ -83,6 +84,7 @@ for (const { name, message } of [
     await expect(tryAgain(page)).toBeVisible();
     await expect(conversation(page)).not.toContainText(ANSWERS.question);
     await expect(accountOptions(page)).toHaveCount(0);
+    await expect(conversation(page).getByRole('link')).toHaveCount(0);
   });
 }
 

@@ -20,12 +20,15 @@ import {
   examples,
   heading,
   newConversation,
+  pageLink,
   SHORT,
   showButton,
   strip,
 } from './assistant';
 import { amountShown, listedEntry } from './entries';
 import { AHEAD_OF_THE_SERVER } from './date-presets';
+import { CATALOGUE } from './language';
+import { INCOME_STATEMENT_PATH, INCOME_STATEMENT_WITHOUT_QUERY, SETTINGS_PATH, SETTINGS_URL } from './routes';
 import { tryAgain } from './section-states';
 
 const NOW = new Date('2026-03-10T11:00:00Z');
@@ -118,13 +121,16 @@ test('asks for a missing amount and proposes once it is given', async ({ page })
   await expect(cardLine(cardOf(page, ref), 'Food')).toContainText(amountShown('9,000'));
 });
 
-test('says that no Account fits, and proposes nothing', async ({ page }) => {
+test('says that no Account fits, links to Settings, and proposes nothing', async ({ page }) => {
   await openAssistant(page);
 
   await send(page, MESSAGES.noAccount);
 
   await expect(conversation(page)).toContainText(ANSWERS.noAccount);
   await expect(cards(page)).toHaveCount(0);
+  await expect(pageLink(page, SETTINGS_PATH)).toHaveAccessibleName(CATALOGUE.en.settings);
+  await pageLink(page, SETTINGS_PATH).click();
+  await expect(page).toHaveURL(SETTINGS_URL);
 });
 
 test('says what it cannot do yet and where to do it', async ({ page }) => {
@@ -134,6 +140,9 @@ test('says what it cannot do yet and where to do it', async ({ page }) => {
 
   await expect(conversation(page)).toContainText(ANSWERS.outOfScope);
   await expect(cards(page)).toHaveCount(0);
+  await expect(pageLink(page, INCOME_STATEMENT_PATH)).toHaveAccessibleName('Income statement');
+  await pageLink(page, INCOME_STATEMENT_PATH).click();
+  await expect(page).toHaveURL(INCOME_STATEMENT_WITHOUT_QUERY);
 });
 
 const LANGUAGES = [
@@ -181,5 +190,17 @@ for (const { language, message } of LANGUAGES) {
     await expect(strip(page, language)).toBeVisible();
     await expect(showButton(page, language)).toBeVisible();
     await expect(newConversation(page, language)).toBeVisible();
+  });
+}
+
+for (const { language } of LANGUAGES) {
+  test(`names a linked page in ${language}`, async ({ page }) => {
+    await openAssistantIn(page, language);
+
+    await send(page, MESSAGES.noAccount, language);
+
+    await expect(
+      conversation(page, language).getByRole('link', { name: CATALOGUE[language].settings, exact: true }),
+    ).toHaveAttribute('href', SETTINGS_PATH);
   });
 }
