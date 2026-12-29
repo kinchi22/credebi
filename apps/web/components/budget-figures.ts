@@ -12,7 +12,7 @@ export type BudgetTexts = {
 
 export type BudgetColumnWidths = {
   readonly budget: number;
-  readonly actual: number;
+  readonly actualPixels: number;
   readonly difference: number;
   readonly percentage: number;
 };
@@ -34,11 +34,14 @@ export function budgetTextsOf(figures: BudgetFigures): BudgetTexts {
   };
 }
 
+export const figuresOfRows = (rows: BudgetSectionOutput['rows']): readonly BudgetFigures[] =>
+  rows.flatMap((row) => (row.kind === 'group' ? [row, ...row.accounts] : [row]));
+
 const figuresOfSection = (section: BudgetSectionOutput): readonly BudgetFigures[] => [
   section,
   section.fixed,
   section.variable,
-  ...section.rows.flatMap((row) => (row.kind === 'group' ? [row, ...row.accounts] : [row])),
+  ...figuresOfRows(section.rows),
 ];
 
 export function budgetColumnWidthsOf({ revenue, expense, netIncome }: BudgetReportOutput): BudgetColumnWidths {
@@ -46,7 +49,7 @@ export function budgetColumnWidthsOf({ revenue, expense, netIncome }: BudgetRepo
   const longest = (column: keyof BudgetTexts): number => Math.max(...texts.map((text) => text[column].length));
   return {
     budget: longest('budget'),
-    actual: Math.max(...texts.map(({ actual }) => figureWidth(actual))),
+    actualPixels: Math.max(...texts.map(({ actual }) => figureWidth(actual))),
     difference: longest('difference'),
     percentage: longest('percentage'),
   };

@@ -10,7 +10,7 @@ import { type BudgetAnswer } from '../server/budget';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath, BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
 import { drawsBar, scaleOf, type BarKind } from './budget-bar';
-import { budgetColumnWidthsOf } from './budget-figures';
+import { budgetColumnWidthsOf, figuresOfRows } from './budget-figures';
 import { SUBGRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
 import { PRIMARY_BUTTON } from './control-classes';
@@ -23,10 +23,10 @@ const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:gr
 const CAPTION = 'col-span-full mb-2 text-left';
 
 const columnStyleOf = (report: BudgetReportOutput): CSSProperties => {
-  const { budget, actual, difference, percentage } = budgetColumnWidthsOf(report);
+  const { budget, actualPixels, difference, percentage } = budgetColumnWidthsOf(report);
   return {
     '--budget-width': `${String(budget)}ch`,
-    '--actual-width': `${String(actual)}px`,
+    '--actual-width': `${String(actualPixels)}px`,
     '--difference-width': `${String(difference)}ch`,
     '--percentage-width': `${String(percentage)}ch`,
   } as CSSProperties;
@@ -113,7 +113,7 @@ function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps)
   const t = useTranslations('statementTable');
   const bars = {
     kind: accountType,
-    scale: scaleOf(section.rows.flatMap((row) => (row.kind === 'group' ? [row, ...row.accounts] : [row]))),
+    scale: scaleOf(figuresOfRows(section.rows)),
   };
   return (
     <div className={PANEL}>

@@ -2064,11 +2064,12 @@ From `wide` up a row is one line: the name, the Budget, the bar filling what is
 left, and the difference in small figures, in `text-muted`, above the percentage.
 The three panels share these columns, so every bar's column starts and ends at
 one position and every Budget ends at one right edge. The Budget, the
-difference, the percentage and the bar's column are each at least as wide as the
-longest of its figures over every row of the three panels, collapsed rows
-included, so collapsing a group moves no column; the widths follow the period
-shown. Where room runs short the names narrow by the same amount in each. Below
-`wide` no width is reserved. Below `wide` a
+difference and the percentage are each at least as wide as the longest of them
+over every row of the three panels, collapsed rows included, measured in
+semibold whether or not a row is past its Budget, so that neither a past row nor
+collapsing a group moves a column; the widths follow the period shown. Where
+room runs short the names narrow by the same amount in each. These widths, and
+the bar column's below, are reserved from `wide` up only. Below `wide` a
 row is two lines: the name, difference and percentage, over a bar as wide as
 the row, so it stays within the screen at 390px.
 
@@ -2100,7 +2101,8 @@ its bar's end, or beside the bar when it does not fit, and the Budget mark never
 crosses it: when it would, the figure moves past the mark or before it, to the
 column's start, or gives up its gap, and never leaves the column. It reads in
 `text` over the track and `surface` over the filled part, so it may stand across
-the bar's end. The bar's column is never narrower than the widest actual of the three panels; only
+the bar's end. The bar's column is never narrower than the widest actual of the three panels, collapsed rows
+included; only
 a column too narrow to hold a figure clear of the mark lets the two meet. Until the column is measured, and without JavaScript, the
 figure stands where that holds at whatever width the column turns out to have.
 

@@ -76,6 +76,13 @@ describe('the room the Budget page reserves for its figures', () => {
     expect(widths.difference).toBe('1,000,000'.length);
   });
 
+  it('counts the minus sign of a negative actual and of its percentage', () => {
+    const widths = budgetColumnWidthsOf(report({ expense: section([account('Refund', 1, -250_000)]) }));
+
+    expect(widths.actualPixels).toBeCloseTo('-250,000'.length * 7.2);
+    expect(widths.percentage).toBe('-25000000%'.length);
+  });
+
   it('counts the totals, the fixed and variable parts and Net income, which only Summary shows', () => {
     const none = figures(0, 0);
     const wide = figures(12_345_678, 0);
@@ -99,6 +106,6 @@ describe('the room the Budget page reserves for its figures', () => {
       }),
     );
 
-    expect(widths.actual).toBeCloseTo(7 * 7.2);
+    expect(widths.actualPixels).toBeCloseTo(7 * 7.2);
   });
 });

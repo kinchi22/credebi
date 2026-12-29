@@ -18,8 +18,8 @@ const FIGURE = `whitespace-nowrap ${typeClasses['figure-sm']}`;
 const ON_BAR_ROW = 'col-start-1 col-end-[-1] row-start-2 mb-2 wide:row-start-1 wide:row-end-3 wide:mb-0';
 const BUDGET_CELL = `${FIGURE} ${ON_BAR_ROW} wide:min-w-(--budget-width) order-1 relative text-right wide:order-none wide:static wide:col-start-2 wide:col-end-3 wide:h-auto`;
 const ACTUAL_CELL = `${FIGURE} ${ON_BAR_ROW} wide:col-start-3 wide:col-end-4`;
-const DIFFERENCE_CELL = `${FIGURE} wide:min-w-(--difference-width) col-start-2 row-start-1 text-right leading-4 wide:col-start-4 wide:self-end`;
-const PERCENTAGE_CELL = `whitespace-nowrap ${typeClasses.figure} wide:min-w-(--percentage-width) col-start-3 row-start-1 text-right leading-4 wide:col-start-4 wide:row-start-2 wide:self-start`;
+const DIFFERENCE_CELL = `${FIGURE} wide:min-w-(--difference-width) wide:font-semibold col-start-2 row-start-1 text-right leading-4 wide:col-start-4 wide:self-end`;
+const PERCENTAGE_CELL = `whitespace-nowrap ${typeClasses.figure} wide:min-w-(--percentage-width) wide:font-semibold col-start-3 row-start-1 text-right leading-4 wide:col-start-4 wide:row-start-2 wide:self-start`;
 
 const PAST_WEIGHT = 'font-semibold';
 const PAST_PERCENTAGE = `-mx-1 rounded-control px-1 text-surface ${PAST_WEIGHT}`;
@@ -36,7 +36,7 @@ export function FigureCells({ figures, bars: { kind, scale }, subtotal = false, 
   const wide = drawn ? barOf(figures, scale) : undefined;
   const phone = drawn ? barOf(figures, scaleOf([figures])) : undefined;
   const past = figures.actual > figures.budget;
-  const weight = subtotal ? 'font-medium' : '';
+  const weight = subtotal ? 'font-medium' : 'font-normal';
   const { budget, actual, difference, percentage } = budgetTextsOf(figures);
   const thickness: BarThickness = account ? 'account' : 'sum';
   const { height, phoneLine } = BAR_THICKNESS[thickness];
@@ -56,11 +56,11 @@ export function FigureCells({ figures, bars: { kind, scale }, subtotal = false, 
         <WideBar kind={kind} bar={wide} text={actual} thickness={thickness} />
         <PhoneBar kind={kind} bar={phone} text={actual} thickness={thickness} />
       </td>
-      <td className={`${DIFFERENCE_CELL} ${past ? `${PAST_TEXT[kind]} ${PAST_WEIGHT}` : `text-text-muted ${weight}`}`}>
-        {difference}
+      <td className={`${DIFFERENCE_CELL} ${past ? PAST_TEXT[kind] : 'text-text-muted'}`}>
+        <span className={past ? PAST_WEIGHT : weight}>{difference}</span>
       </td>
-      <td className={`${PERCENTAGE_CELL} ${weight}`}>
-        {past ? <span className={`${PAST_PERCENTAGE} ${BAR_FILL[kind].within}`}>{percentage}</span> : percentage}
+      <td className={PERCENTAGE_CELL}>
+        <span className={past ? `${PAST_PERCENTAGE} ${BAR_FILL[kind].within}` : weight}>{percentage}</span>
       </td>
     </>
   );
