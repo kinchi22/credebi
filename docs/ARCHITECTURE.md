@@ -575,7 +575,9 @@ Ownership does two different jobs depending on where a pull request lands. Into
 `main`, where an approval is required anyway, it decides *whose*: a change under
 an owned path needs the code owner's. Into `milestone/**`, where no approval is
 required, it is the entire rule -- an owned path or a Spec correction is
-reviewed, and everything else merges unattended, behind the gates.
+reviewed, and everything else merges unattended, behind the gates. Both rulesets
+require the code owner's review, so GitHub refuses the merge of an owned path
+without it, on a milestone as on `main`.
 
 Schema changes, auth and permission logic, money and `apps/web/server/container.ts`
 were on this list and came off it. ADR-0002 says why, and ends the lint exemption
@@ -598,7 +600,7 @@ whose every criterion the app already meets has no milestone: its specs go to
 | specs -> `milestone/x`      | the Driver, against the Feature | the Feature-specs advisory check on the pull request, red by design; the two advisory checks on the merge | e2e only |
 | migration -> `milestone/x`  | the owner, as code owner of `packages/db/drizzle/` | as for a feature | no specs |
 | feature -> `milestone/x`    | nobody      | the Feature-specs advisory check on the pull request, compared with the milestone; the two advisory checks on the merge | no specs |
-| `main` -> `milestone/x`     | the owner, who pushes it: a merge commit, not a pull request | the two advisory checks, on the push | exempt |
+| `main` -> `milestone/x`     | the owner, who bypass-merges it as a merge commit | as for a feature | exempt only from a head named `main` |
 | `milestone/x` -> `main`     | the owner, like every pull request into `main` | green, required | exempt |
 | specs -> `main`, for a Feature whose every criterion the app already meets | the owner, like every pull request into `main` | green, required | e2e only |
 | spec correction -> `milestone/x` | the owner, enforced by `Spec correction` | as for a feature | e2e only |
@@ -614,15 +616,23 @@ Nothing forces product code through this route. A pull request straight into
 fix with no criterion behind it. What stops a behaviour from arriving with no
 specification is the approval on that pull request, not a rule about paths.
 
-Every pull request onto a milestone is squashed, and the `milestone/**` ruleset
-allows no other merge method, so a feature branch cannot land as a merge
-commit. That is why a sync from `main` is not a pull request. A squashed sync
-copies `main`'s commits without making them ancestors of the milestone, and
-the first later edit to a file they touched conflicts when the milestone meets
-`main`: `milestone/authentication` did exactly that, over one ADR. The owner, the
-one bypass actor on that ruleset, syncs instead with `git merge origin/main` and
-a push, and only when the milestone needs something from `main`. Most
-milestones need no sync at all: they branch from `main` and return to it soon.
+Every pull request onto a milestone is squashed, except a sync from `main`,
+which lands as a merge commit. A squashed sync copies `main`'s commits without
+making them ancestors of the milestone, and the first later edit to a file they
+touched conflicts when the milestone meets `main`: `milestone/authentication`
+did exactly that, over one ADR. The `milestone/**` ruleset therefore allows both
+methods, and what squashes every other pull request is the Driver's
+`gh pr merge --squash`, not the ruleset.
+
+A sync is a pull request from a branch that has merged `main` into the
+milestone. It usually carries `e2e/` beside everything else, so `Spec isolation`
+fails it, and no approval clears that. The check exempts a head named `main`,
+but `main` cannot be brought up to date with a milestone that has moved on, as
+the ruleset requires. Exempting a branch by a `sync/` name would let any pull
+request change a spec beside the code it judges. So the owner, the one bypass
+actor on that ruleset, for pull requests only, reads the other required checks
+and bypass-merges it. A milestone is synced only when it needs something from
+`main`. Most need no sync at all: they branch from `main` and return to it soon.
 
 A milestone carries its own migration. The schema change and its generated SQL
 land on the milestone in a pull request of their own, after the specs and before
@@ -844,8 +854,10 @@ one approval, a code owner's where one applies, and seven checks -- `Gates`,
 `Integration`, `Mutation testing`, `Gate liveness`, `Spec isolation`,
 `E2E build` and `Migration upgrade`; and `milestone/**`, which requires the first five,
 `Migration upgrade` and `Spec correction`, with
-"Require branches to be up to date" on, and no approval, allows squash alone,
-and lets the owner bypass it to push a sync. A `Spec correction` pass can go
+"Require branches to be up to date" on, and no approval except a code owner's
+where one applies, allows squash and merge commits, and lets the owner bypass it
+to merge a sync, for pull requests only. Both dismiss an approval once new
+commits are pushed. A `Spec correction` pass can go
 stale when a sibling's specs land, and the up-to-date requirement closes that.
 ADR-0038.
 That is how the suite is required on the trunk alone: it is a line in the first

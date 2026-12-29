@@ -2,6 +2,9 @@
 
 **Status:** Accepted
 **Date:** 2026-12-19
+**Amended:** 2026-12-29, PR #PRNUM, which says the `milestone` ruleset now
+enforces the owner's review of a register entry; amended rather than superseded
+by the owner's choice
 
 ## Problem
 
@@ -55,9 +58,9 @@ were error message strings, the kind the register tolerates.
   it in `stryker.config.ts`, which the owner reviews. There is no bypass label.
 - Identical mutants in one file cannot be tolerated, since an entry matching more
   than one mutant is stale. Revisit ADR-0034 if one ever blocks a pull request.
-- A register entry on a milestone is reviewed through the Driver's
-  `## Needs owner`, since the `milestone` ruleset does not enforce it; code owner
-  review on the pull request into `main` does.
+- A register entry on a milestone needs the owner's review as code owner, which
+  the `milestone` ruleset enforces. The Driver's `## Needs owner` says what to
+  judge.
 - An open milestone gets no grace period: it is first judged when it merges
   `main` or at its integration pull request.
 

@@ -7,6 +7,9 @@
 **Amended:** 2026-09-29, PR #139
 **Amended:** 2026-11-15, PR #716
 **Amended:** 2026-12-05, PR #1116
+**Amended:** 2026-12-29, PR #PRNUM, which lands a sync from `main` as a
+pull request the owner bypass-merges; amended rather than superseded
+by the owner's choice
 
 ## Problem
 
@@ -96,11 +99,11 @@ behaviour it describes, on a milestone branch:
    approves (ADR-0038); for a Feature with no milestone, that pull request goes
    to `main`.
 4. `main` is merged into the milestone only when the milestone needs something
-   from it, and not by pull request: every pull request onto a milestone is
-   squashed, and a squashed sync leaves the first later edit to a file it
-   touched to conflict when the milestone meets `main`. The owner, the one
-   bypass actor on the `milestone/**` ruleset, syncs with
-   `git merge origin/main` and a push (`docs/ARCHITECTURE.md`).
+   from it, in a pull request that lands as a merge commit: a squashed sync
+   leaves the first later edit to a file it touched to conflict when the
+   milestone meets `main`. `Spec isolation` fails a sync that carries both
+   sides, so the owner, the one bypass actor on the `milestone/**` ruleset, for
+   pull requests only, bypass-merges it (`docs/ARCHITECTURE.md`).
 5. `milestone/<name> -> main` is the integration pull request. Every spec is
    green by then, and the owner approves it -- as they approve everything that
    reaches `main`.
@@ -118,8 +121,8 @@ branch takes no direct pushes and no force pushes either: everything above
 except the owner's sync arrives as a reviewed or checked pull request. (Since
 step 3 of the rollout there are two rulesets rather than one -- `main` on the
 default branch, `milestone` on `refs/heads/milestone/**` -- and both block
-force pushes and require a pull request, which only the owner's sync bypasses,
-so this still holds.)
+force pushes and require a pull request. The owner's sync is a pull request too,
+and the only one that bypasses the checks.)
 
 ### The isolation rule
 
