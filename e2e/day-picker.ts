@@ -1,10 +1,22 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { boxOf, type Box } from './accounts';
+import { bottom, boxOf, type Box } from './accounts';
+import { reportDate, reportDateForm } from './assets-and-liabilities';
 import { gridMonth } from './assets-and-liabilities-trend';
+import { fixToday } from './date-presets';
+import { chooseDate } from './day-input';
 import { type Language } from './language';
+import { ASSETS_AND_LIABILITIES_PATH } from './routes';
 import { waitFrames } from './viewport';
 
 export const SURFACE_CHOSEN = 'rgb(219, 243, 235)';
+
+export const TODAY = '2026-09-15';
+
+export const LANGUAGES = ['en', 'ko', 'ja'] as const;
+
+export const SHEET_TOLERANCE = 2;
+
+export const REPORT_WITHOUT_QUERY = /\/assets-and-liabilities$/;
 
 export const previousMonth = (page: Page): Locator =>
   page.getByRole('button', { name: 'Previous month', exact: true });
@@ -43,6 +55,18 @@ export async function expectPickerClosed(page: Page): Promise<void> {
   await expect(gridMonth(page, 'Jan 2026')).toHaveCount(0);
 }
 
+export async function openReport(page: Page, day?: string): Promise<void> {
+  await fixToday(page, TODAY);
+  await page.goto(ASSETS_AND_LIABILITIES_PATH);
+  await expect(reportDateForm(page)).toBeVisible();
+  if (day !== undefined) await reportDate(page).fill(day);
+}
+
+export async function openPicker(page: Page): Promise<void> {
+  await chooseDate(reportDateForm(page)).click();
+  await expect(previousMonth(page)).toBeVisible();
+}
+
 export async function weekdayHeaders(page: Page, firstWeekday: string): Promise<readonly string[]> {
   const picker = page
     .locator('*')
@@ -76,13 +100,20 @@ const MONTH_BUTTONS = [
   { name: 'Next month', locate: nextMonth },
 ] as const;
 
-const placesOfMonthButtons = (page: Page): Promise<readonly Box[]> =>
-  Promise.all(MONTH_BUTTONS.map(({ name, locate }) => boxOf(locate(page), `the ${name} button`)));
+type Control = { readonly name: string; readonly locate: (page: Page) => Locator };
 
-export async function expectMonthButtonsStayThroughMonths(page: Page, from: string, months: readonly string[]): Promise<void> {
+const placesOf = (page: Page, controls: readonly Control[]): Promise<readonly Box[]> =>
+  Promise.all(controls.map(({ name, locate }) => boxOf(locate(page), name)));
+
+async function expectStayThroughMonths(
+  page: Page,
+  controls: readonly Control[],
+  from: string,
+  months: readonly string[],
+): Promise<void> {
   await expect(monthHeading(page, from)).toBeVisible();
   await waitFrames(page, 10);
-  const first = await placesOfMonthButtons(page);
+  const first = await placesOf(page, controls);
   const steps = [
     ...months.map((month) => ({ month, press: nextMonth })),
     ...[...months.slice(0, -1).reverse(), from].map((month) => ({ month, press: previousMonth })),
@@ -91,14 +122,39 @@ export async function expectMonthButtonsStayThroughMonths(page: Page, from: stri
     await press(page).click();
     await expect(monthHeading(page, month)).toBeVisible();
     await waitFrames(page, 10);
-    const now = await placesOfMonthButtons(page);
-    for (const [index, { name }] of MONTH_BUTTONS.entries()) {
+    const now = await placesOf(page, controls);
+    for (const [index, { name }] of controls.entries()) {
       for (const edge of ['x', 'y', 'width', 'height'] as const) {
         expect(
           Math.abs((now[index]?.[edge] ?? Number.NaN) - (first[index]?.[edge] ?? Number.NaN)),
-          `the ${name} button's ${edge} on ${month} is where it was on ${from}`,
+          `${name}'s ${edge} on ${month} is where it was on ${from}`,
         ).toBeLessThanOrEqual(STILL_TOLERANCE);
       }
     }
   }
+}
+
+export const expectMonthButtonsStayThroughMonths = (page: Page, from: string, months: readonly string[]): Promise<void> =>
+  expectStayThroughMonths(
+    page,
+    MONTH_BUTTONS.map(({ name, locate }) => ({ name: `the ${name} button`, locate })),
+    from,
+    months,
+  );
+
+export const expectTodayStaysThroughMonths = (page: Page, from: string, months: readonly string[]): Promise<void> =>
+  expectStayThroughMonths(page, [{ name: 'Today', locate: (shown) => todayButton(shown) }], from, months);
+
+export async function expectTodayUnderTheDays(page: Page, days: number): Promise<void> {
+  await expect(dayCells(page)).toHaveCount(days);
+  const today = await boxOf(todayButton(page), 'Today');
+  for (const day of await dayCells(page).all()) {
+    expect(bottom(await boxOf(day, 'a day cell'))).toBeLessThanOrEqual(today.y + STILL_TOLERANCE);
+  }
+}
+
+export async function expectTodayAsWideAsTheGrid(page: Page): Promise<void> {
+  const grid = await boxOf(dayPicker(page), 'the day grid');
+  const today = await boxOf(todayButton(page), 'Today');
+  expect(Math.abs(today.width - grid.width)).toBeLessThanOrEqual(SHEET_TOLERANCE);
 }
