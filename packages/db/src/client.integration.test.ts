@@ -92,3 +92,50 @@ describe('createDatabase when the database ends a connection', () => {
     expect(await backendOf(subject.database)).not.toBe(dropped);
   });
 });
+
+describe('createDatabase when a transaction cannot begin', () => {
+  it('rejects without running the callback, drops each such connection and serves the next query', async () => {
+    const { $client: pool } = subject.database as Database & { $client: Pool };
+    const closed: Promise<void>[] = [];
+    pool.on('connect', (client: PoolClient) => {
+      closed.push(
+        new Promise((resolve) => {
+          client.once('end', resolve);
+        }),
+      );
+    });
+    let callbacksRun = 0;
+
+    for (let attempt = 0; attempt < pool.options.max; attempt += 1) {
+      pool.once('acquire', (client: PoolClient) => {
+        client.query('select pg_terminate_backend(pg_backend_pid())').catch(() => undefined);
+      });
+
+      const transaction = subject.database.transaction(() => {
+        callbacksRun += 1;
+        return Promise.resolve();
+      });
+
+      await expect(transaction).rejects.toThrow(Error);
+    }
+
+    expect(callbacksRun).toBe(0);
+    expect(pool.totalCount).toBe(0);
+    await Promise.all(closed);
+    expect(uncaught).toEqual([]);
+    await expect(backendOf(subject.database)).resolves.toBeGreaterThan(0);
+  });
+
+  it('rejects with the error its callback throws and reuses the healthy connection', async () => {
+    const failure = new Error('refused by the callback');
+    let used = 0;
+
+    const transaction = subject.database.transaction(async (tx) => {
+      used = await backendOf(tx);
+      throw failure;
+    });
+
+    await expect(transaction).rejects.toBe(failure);
+    expect(await backendOf(subject.database)).toBe(used);
+  });
+});
