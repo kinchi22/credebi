@@ -785,7 +785,11 @@ with no shard, needs no aggregation.
 
 Add shards when a shard's test step, advisory or strict, takes more than 20
 minutes: its limits leave no more than about 10 above that. No automatic warning
-is built.
+is built. To see where the time goes, the job summary of a strict run of `E2E
+build`, and of the advisory existing-specs aggregate, shows each shard's test
+time, the slowest marked, and the ten slowest spec files with their test counts
+and times. `tools/e2e-time-summary.ts` writes it from the blob reports that
+arrived; it changes no result and sends no alert.
 
 Run 47681481253, a push of commit 8c404b8 to a temporary milestone branch
 (82 existing spec files, no Feature spec), measured the sharding: the four

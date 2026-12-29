@@ -351,7 +351,10 @@ describe('the required E2E build result', () => {
   });
 
   describe('as the existing-specs aggregate on a milestone push', () => {
-    const aggregateSteps = resultSteps.filter((step) => field(step, 'if')?.includes('AGGREGATE') === true);
+    const aggregateSteps = resultSteps.filter((step) => {
+      const condition = field(step, 'if') ?? '';
+      return condition.includes('AGGREGATE') && !condition.includes('STRICT');
+    });
     const judge = resultStep('name: Judge the existing specs\n');
     const publish = resultStep('name: Publish the judgement to the check run\n');
     const blobs = required(aggregateSteps.find((step) => step.includes('uses: actions/download-artifact@')), 'the blob download');
@@ -412,6 +415,22 @@ describe('the required E2E build result', () => {
         ]);
       }
     });
+  });
+
+  it('shows the test time after the reports arrive, on strict events and milestone pushes, without changing the result', () => {
+    const time = resultStep('name: Show the test time\n');
+    const events = ['a pull request into main', 'a push to main', 'a pull request into a milestone', 'a push to a milestone'] as const;
+    const downloads = resultSteps.filter((step) => step.includes('uses: actions/download-artifact@'));
+
+    expect(field(time, 'run')).toBe('node tools/e2e-time-summary.ts all-blob-reports');
+    expect(downloads.map((step) => field(step, 'path'))).toEqual(['all-blob-reports', 'all-blob-reports']);
+    for (const step of downloads) expect(resultSteps.indexOf(time)).toBeGreaterThan(resultSteps.indexOf(step));
+    expect(resultSteps.indexOf(time)).toBeGreaterThan(resultSteps.indexOf(resultStep('name: Judge the existing specs\n')));
+    expect(field(time, 'continue-on-error')).toBe('true');
+    expect(Number(field(time, 'timeout-minutes'))).toBeLessThan(10);
+    expect(field(time, 'id')).toBeUndefined();
+    expect(events.map((event) => resultRuns(time, event, 'failure', false, 'failure'))).toEqual([true, true, false, true]);
+    expect(events.map((event) => resultRuns(time, event, 'success', true))).toEqual([false, false, false, false]);
   });
 
   it('merges every shard blob report into one HTML report and uploads it whatever the shards did, skipping it for Markdown alone', () => {
