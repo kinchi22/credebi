@@ -23,19 +23,32 @@ export const AT_THE_LIMIT = `${'1+'.repeat(49)}10`;
 
 export const PAST_THE_LIMIT = `${'1+'.repeat(50)}1`;
 
+export const UNFINISHED_SUM = { called: 'an unfinished sum', typed: '1200+' } as const;
+
+export const RESULT_TOO_LARGE = { called: 'a result too large for an amount', typed: `${LARGEST_AMOUNT}+1` } as const;
+
+export const COMES_TO_ZERO = { called: 'an expression that comes to 0', typed: '500-500' } as const;
+
+export const PLAIN_PAST_THE_LARGEST = {
+  called: 'a plain number one past the largest amount',
+  typed: String(BigInt(LARGEST_AMOUNT) + 1n),
+} as const;
+
+export const PLAIN_DECIMAL = { called: 'a plain decimal', typed: '12.5' } as const;
+
 export const INVALID_EXPRESSIONS = [
-  { called: 'an unfinished sum', typed: '1200+' },
+  UNFINISHED_SUM,
   { called: 'a multiplication with no operator', typed: '2(3+4)' },
   { called: 'a number ending in a point', typed: '1.*2' },
   { called: 'a grouped number in a sum', typed: '1,200+350' },
   { called: 'a division by zero', typed: '1200/0' },
   { called: 'a negative result', typed: '100-500' },
-  { called: 'a result too large for an amount', typed: `${LARGEST_AMOUNT}+1` },
+  RESULT_TOO_LARGE,
   { called: 'an expression of 101 characters', typed: PAST_THE_LIMIT },
 ] as const;
 
 export const ZERO_EXPRESSIONS = [
-  { called: 'an expression that comes to 0', typed: '500-500' },
+  COMES_TO_ZERO,
   { called: 'an expression that rounds to 0', typed: '1/3' },
 ] as const;
 
@@ -45,12 +58,12 @@ export const SPACED_EXPRESSIONS = [
 ] as const;
 
 export const OVERSIZED_PLAIN_AMOUNTS = [
-  { called: 'a plain number one past the largest amount', typed: String(BigInt(LARGEST_AMOUNT) + 1n) },
+  PLAIN_PAST_THE_LARGEST,
   { called: 'a plain number of 101 digits', typed: '9'.repeat(101) },
 ] as const;
 
 export const NOT_WHOLE_NUMBERS = [
-  { called: 'a plain decimal', typed: '12.5' },
+  PLAIN_DECIMAL,
   { called: 'a plain grouped number', typed: '1,200' },
 ] as const;
 
