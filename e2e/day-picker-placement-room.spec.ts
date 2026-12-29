@@ -4,7 +4,7 @@ import { gridMonth } from './assets-and-liabilities-trend';
 import { fixToday } from './date-presets';
 import { chooseDateOf, frameOf } from './day-input';
 import { expectWhollyInViewport, monthHeading, TODAY, todayButton } from './day-picker';
-import { DAY, listedEntry, openEntryForm, postEntries, twoLine } from './entries';
+import { dateField, DAY, listedEntry, openEntryForm, postEntries, twoLine } from './entries';
 import { firstDayField, openAddOn, RECURRING_TAB } from './recurring-entries';
 import { signIn } from './session';
 import { scrollToEnd, scrollToTop, viewportOf, waitFrames, WIDE } from './viewport';
@@ -20,6 +20,8 @@ const SHORT = { width: WIDE.width, height: 450 } as const;
 const NEAR_THE_TOP = 20;
 
 const ENTRIES_TO_SCROLL_PAST = 30;
+
+const memoBelowTheForm = (index: number): string => `Below the form ${String(index)}`;
 
 const calendar = (page: Page): Locator => page.getByRole('dialog', { name: 'Calendar', exact: true });
 
@@ -57,12 +59,17 @@ async function expectSixUnderOrAbove(page: Page, field: Locator): Promise<void> 
   ).toBeLessThanOrEqual(TOLERANCE);
 }
 
+async function expectWholeDayPickerInViewport(page: Page): Promise<void> {
+  await expectWhollyInViewport(page);
+  await expect(todayButton(page)).toBeInViewport({ ratio: 1 });
+}
+
 async function openWhereNeitherSideFits(page: Page, field: Locator): Promise<void> {
   await chooseDateOf(field).click();
   await expect(todayButton(page)).toBeVisible();
   await settle(page);
   await expectFittingNeitherSide(page, field);
-  await expectWhollyInViewport(page);
+  await expectWholeDayPickerInViewport(page);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -92,7 +99,7 @@ test.describe("from a Recurring entry's first day, where the popover fits on nei
     await expect(todayButton(page)).toBeVisible();
     await settle(page);
 
-    await expectWhollyInViewport(page);
+    await expectWholeDayPickerInViewport(page);
   });
 
   test('puts the popover 6px under the field once the window grows enough for it', async ({ page }) => {
@@ -105,14 +112,14 @@ test.describe("from a Recurring entry's first day, where the popover fits on nei
   });
 });
 
-test('keeps a popover that fitted on neither side on the screen, and 6px from its field where a side fits, as the page scrolls', async ({ page }) => {
+test('keeps the popover on the screen when the page scrolls away and back, and puts it 6px under the field where it fits there', async ({ page }) => {
   await page.setViewportSize(SHORT);
   await postEntries(
     page,
-    Array.from({ length: ENTRIES_TO_SCROLL_PAST }, (_, index) => twoLine({ day: DAY, memo: `Below the form ${String(index)}` })),
+    Array.from({ length: ENTRIES_TO_SCROLL_PAST }, (_, index) => twoLine({ day: DAY, memo: memoBelowTheForm(index) })),
   );
-  const field = (await openEntryForm(page, 'Two-line mode')).getByLabel('Date', { exact: true });
-  await expect(listedEntry(page, 'Below the form 29')).toBeVisible();
+  const field = dateField(await openEntryForm(page, 'Two-line mode'));
+  await expect(listedEntry(page, memoBelowTheForm(ENTRIES_TO_SCROLL_PAST - 1))).toBeVisible();
   await openWhereNeitherSideFits(page, field);
 
   await scrollToEnd(page);
@@ -121,7 +128,7 @@ test('keeps a popover that fitted on neither side on the screen, and 6px from it
   await scrollToTop(page);
   await settle(page);
 
-  await expectWhollyInViewport(page);
+  await expectWholeDayPickerInViewport(page);
 
   const distance = (await frameOf(field)).y - NEAR_THE_TOP;
   await page.evaluate(`window.scrollBy(0, ${String(distance)})`);
@@ -138,5 +145,5 @@ test('keeps a popover that fitted on neither side on the screen, and 6px from it
   await scrollToTop(page);
   await settle(page);
 
-  await expectWhollyInViewport(page);
+  await expectWholeDayPickerInViewport(page);
 });
