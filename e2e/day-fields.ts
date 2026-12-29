@@ -5,6 +5,7 @@ import { reportDate } from './assets-and-liabilities';
 import { DAY, listedEntry, openEditEntry, openEntryForm, postEntries, twoLine } from './entries';
 import { fromField, toField } from './entry-search';
 import { periodFrom, periodTo } from './income-statement';
+import { firstDayField, openAddOn, RECURRING_TAB } from './recurring-entries';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
 
 export type DayField = {
@@ -27,6 +28,14 @@ export const DAY_FIELDS: readonly DayField[] = [
       await page.goto('/entries');
       const dialog = await openEditEntry(listedEntry(page, memo));
       return dialog.getByLabel('Date', { exact: true });
+    },
+  },
+  {
+    name: "a Recurring entry's first day",
+    inDialog: true,
+    open: async (page: Page): Promise<Locator> => {
+      await openEntryForm(page, 'Two-line mode');
+      return firstDayField(await openAddOn(page, RECURRING_TAB));
     },
   },
   {

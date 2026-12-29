@@ -27,6 +27,9 @@ export const dayCells = (page: Page): Locator =>
 export const monthHeading = (page: Page, month: string): Locator =>
   dayPicker(page).getByRole('button').filter({ hasText: month });
 
+export const todayButton = (page: Page, name = 'Today'): Locator =>
+  page.getByRole('button', { name, exact: true });
+
 export const pickerSheet = (page: Page): Locator => page.getByRole('dialog', { name: 'Choose date', exact: true });
 
 export async function expectPickerOn(page: Page, month: string, focusedDay: number): Promise<void> {
