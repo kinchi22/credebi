@@ -9,6 +9,23 @@ export function SkeletonLine({ className }: { readonly className: string }): Rea
   return <SkeletonBlock className={`h-4 ${className}`} />;
 }
 
+export function SkeletonOverContent({
+  className = '',
+  block,
+  children,
+}: {
+  readonly className?: string;
+  readonly block: ReactNode;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <div className={`relative flex flex-col ${className}`}>
+      <div className="invisible contents">{children}</div>
+      {block}
+    </div>
+  );
+}
+
 export function SkeletonRow(): ReactNode {
   return (
     <div className="flex min-h-control items-center gap-3">

@@ -424,13 +424,20 @@ same way.
   does not wait for the read it asks for. A form that also needs data, as the
   entry form needs the chart of accounts and titles and the Entry search form
   needs them for its account choices, has its own Skeleton and does not wait
-  for what stands below it.
+  for what stands below it. What stands below either form does wait for it
+  (below).
 - **One boundary per data dependency.** Each section that waits for data has a
   Suspense boundary, whose fallback is that section's Skeleton, and an error
-  boundary, and `LoadingSection` pairs the two. The exception is the search form
-  on Entry search with a query: its error boundary is its own, but its Suspense
-  boundary also holds the results, whose `LoadingSection` sits inside it, and
-  falls back to both Skeletons ("Keyed by query"). Boundaries follow data
+  boundary, and `LoadingSection` pairs the two. The exceptions are the entry
+  form on Entries and the search form on Entry search with a query ("Keyed by
+  query"). Each has an error boundary of its own, around the form alone, but its Suspense boundary
+  also holds what stands below it, the Entries list or the results, whose
+  `LoadingSection` sits inside it, and falls back to both Skeletons. React
+  cannot reveal the inner boundary before the outer one, so the list or the
+  results are never shown before the form, which does not wait for them, and a
+  failed form does not hide them. A form's height can depend on what its
+  Skeleton cannot know, so without this its arrival would move what a User can
+  already see. Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its period and one, on its own page, for the
@@ -486,10 +493,8 @@ same way.
   today. The Entry search form waits on data: with a
   query, one Suspense boundary keyed by the query, whose fallback is both
   Skeletons, holds the form and then the Entry search results in a
-  `LoadingSection` of their own, keyed by the query too. React cannot reveal
-  that boundary before the one around it, so the Entry search results are never
-  shown before the form, and the form does not wait for them. The form's error
-  boundary is around the form alone, so its failure does not hide them. The
+  `LoadingSection` of their own, keyed by the query too ("One boundary per data
+  dependency" says what that order gives). The
   router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
