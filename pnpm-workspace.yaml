@@ -56,7 +56,18 @@ allowBuilds:
 # releases. Remove the drizzle-kit entry once its own range reaches 0.28.1 or
 # later. core-utils is deprecated and 3.3.2 is its last release, so remove its
 # entry once drizzle-kit drops @esbuild-kit/esm-loader.
+#
+# @stryker-mutator/core holds minimatch to ~10.2.4, which stops below the patched
+# 11.0.8. Remove this once Stryker's own range accepts 11.0.8 or later.
 overrides:
   '@esbuild-kit/core-utils>esbuild': 0.28.2
   'drizzle-kit>esbuild': 0.28.2
   'typed-rest-client>qs': ^6.16.1
+  '@stryker-mutator/core>minimatch': ^11.0.8
+
+# Advisories accepted rather than fixed, by GHSA id. `pnpm audit` leaves them
+# out, and so does the weekly audit (docs/DEPLOYMENT.md, "Dependency audit").
+# Keep it EMPTY by default: each entry states beside it why the advisory is
+# accepted and when to remove it.
+auditConfig:
+  ignoreGhsas: []

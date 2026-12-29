@@ -327,6 +327,18 @@ export const english: Vocabulary = {
     variableBill: 'Variable bill',
     looseFixedBill: 'Fixed bill outside any group',
     looseFixedRefund: 'Refund past the fixed spending',
+    breakGroup: 'Property',
+    breakHome: 'Flat',
+    breakDeposit: 'Term deposit',
+    breakRainyDay: 'Rainy day fund',
+    breakTravel: 'Travel fund',
+    breakJar: 'Coin jar',
+    breakMortgage: 'Flat mortgage',
+    breakTenantDeposit: 'Tenant deposit held',
+    breakCard: 'Card bill',
+    breakInstalments: 'Car installments',
+    breakFriendLoan: 'Loan from a friend',
+    breakOpening: 'Balance brought into the books',
   },  dense: {
     groups: {
       savings: 'Savings',

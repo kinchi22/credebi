@@ -800,6 +800,52 @@ own delivery code, and prints the severity of each.
   its API key and the verified sender in Vercel, and read the logs for the
   reason. The Message is not kept.
 
+## Dependency audit
+
+`.github/workflows/dependency-audit.yml` audits the lockfile on `main`,
+development dependencies included, every Monday at 00:00 UTC. GitHub may start a
+scheduled run hours late. To run it by hand, after a fix or a newly published
+advisory:
+
+```bash
+gh workflow run dependency-audit.yml
+```
+
+It is not a check on any pull request, uses only the workflow's own token and
+only detects: nothing is fixed, overridden or dismissed. `tools/dependency-audit.ts`
+keeps two issues, each a Bug that it recognises by a hidden marker in the body
+and by its own authorship, so keep the marker.
+
+**`Vulnerable workspace dependencies`** is open while an advisory of Moderate
+severity or higher affects the lockfile. Work it as a Bug: update or override the
+dependency, checking the reported patched range against the advisory, which can
+omit a fixed release. The pull request goes to `main`. A run after the findings
+change rewrites the marked section alone and comments what changed, so notes
+written outside it survive. The highest severity sets its Priority -- Critical
+`P0`, High `P1`, Moderate `P2` -- and a later run raises it and never lowers it.
+A run with no finding closes the issue. Closing it by hand while a finding
+remains opens a new one on the next run.
+
+**`Weekly dependency audit failed`** means three attempts gave no usable result,
+so nothing is known about the dependencies; the findings issue is left as it
+was. Read the linked run, fix the cause or wait for the registry, and run the
+workflow again. The next successful audit closes it.
+
+When the body says the Issue Type or Priority could not be set, set it with
+`node tools/tracker.ts` and delete the note; a later run that sets the field
+removes it by itself.
+
+A run that a GitHub error stops fails, and the next one does the same work again,
+since the findings are recorded in the issue last. So a comment can repeat or a
+reason comment be missing, a Priority you lowered between the two runs can be
+raised again, and a change that is gone by then is never commented on.
+
+**Accepting an advisory** that will not be fixed: add its GHSA id to
+`auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, with a comment giving the
+reason and the condition for removing it, in a pull request the owner approves.
+A local `pnpm audit` then leaves it out too. Dismissing a Dependabot alert has no
+effect here.
+
 ## Rollback and incidents
 
 **Candidate smoke fails, or `Production ready` fails before a migration.**
@@ -1246,13 +1292,16 @@ pnpm db:seed all                                     # every Scenario but Large,
   `zero-budget-with-spending`; `negative-actual`, a refund larger than the
   month's spending; `account-ended-while-budgeted`, which keeps a Budget stored
   for a month after its Account ended, so that the month leaves it out; and
-  `month-planned-at-a-loss`. Ten
-  Cases cannot share it. Four have a Seed User of their own each, `seed-edge-<case-id>-<language>`:
+  `month-planned-at-a-loss`. Eleven
+  Cases cannot share it. Five have a Seed User of their own each, `seed-edge-<case-id>-<language>`:
   `future-and-backdated`, whose days are counted from the reference date and so
   move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
   in every total after its day; `sparse-time-series`, whose trend sums every
   Account; and `entry-template-limit`, which holds the 50 Entry templates the
-  list allows and no Entry, so that adding another is refused. Six Cases of
+  list allows and no Entry, so that adding another is refused, and `scale-break`,
+  whose one dominant asset, alone in an Account group, and two dominant
+  liabilities give each section of Assets and liabilities a Scale break, whose
+  place or scale another balance could change. Six Cases of
   Recurring entries share `seed-edge-recurring-entries-<language>`, so that they
   are seen in one `Recurring entries` list: `recurring-month-end`, the last day
   of the month beside day 30 and day 31; `recurring-leap-yearly`, February 29
@@ -1261,8 +1310,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   `recurring-entered-ahead`, by an Entry dated after the reference date. The
   days of the last three are counted from the reference date. Each states the
   day every row shows and whether it is due as of the reference date. The command
-  seeds the shared Seed User and those five, so one `edge` run touches six Seed
-  Users, and `--reset` resets all six. The Case catalog is
+  seeds the shared Seed User and those six, so one `edge` run touches seven Seed
+  Users, and `--reset` resets all seven. The Case catalog is
   the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
   cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
   version: each Case's id, purpose, Seed User, Accounts, Entries, days and

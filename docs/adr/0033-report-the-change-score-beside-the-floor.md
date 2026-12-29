@@ -8,6 +8,7 @@
 **Amended:** 2026-11-27, PR #931, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-15, PR #1400, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-19, PR #1469, amended rather than superseded by the owner's choice
+**Amended:** 2026-12-28, PR #1999, amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -27,9 +28,18 @@ sequence on a push to `main` waited for `Gates` and `Integration` only.
 
 Every pull request's `Mutation testing` job reports its Change score
 (`docs/GLOSSARY.md`) beside the whole-surface score, in the job summary and in
-the `mutation-report` artifact. The floor is unchanged: thresholds and `mutate`
-in `stryker.config.ts` stay as ADR-0004 decides them, and ADR-0004 is not
-amended.
+the `mutation-report` artifact. The Change score leaves the floor unchanged:
+thresholds and `mutate` in `stryker.config.ts` stay as ADR-0004 decides them.
+
+Amended 2026-12-28: CI mutates the surface in shards, and the report every part
+of this decision reads is the merge of the shards' Stryker JSON reports, written
+where Stryker wrote its own. The merge makes test ids unique across shards, so a
+Regressed mutant names the right test as its killer. The merge writes no report
+when a shard's report is missing or unreadable, a file was given to no shard or
+to two, or a report holds a file its shard was not given, and the change report
+then reads as incomplete. The `mutation-json` artifact keeps its name and shape,
+so a report kept before this change still serves as a Baseline. The time the
+change report states runs from the start of the first shard.
 
 A Changed mutant is a mutant whose location overlaps a line the pull request
 adds or modifies against its merge base, or any mutant of a file the pull
@@ -58,8 +68,8 @@ The target of 95 is shown beside the Change score and fails nothing itself;
 ADR-0042 adds a verdict on the untriaged Changed mutants, which fails a pull
 request. The reporter failing to run fails the step, because a report
 that silently stops being produced is the failure this exists to prevent. The
-step runs after Stryker under `if: always()` inside the existing job, so the
-required check keeps its name in both rulesets.
+step runs under `if: always()` inside the `Mutation testing` job, after the merge
+of the shard reports, so the required check keeps its name in both rulesets.
 
 One pure function, `buildChangeReport` in `tools/change-score.ts`, decides the
 report from the Stryker JSON text, the raw `git diff -U0 -M` text against the
@@ -166,7 +176,7 @@ errors or ignored shows its counts, not N/A, which is kept for a change with no
 Changed mutant at all.
 
 The checkout of the `Mutation testing` job fetches the full history, which
-costs seconds on a job that runs about eight minutes. Release waits that much
+costs seconds on each run of the job. Release waits that much
 longer on a push to `main`.
 
 Advisory meant a pull request could merge with a low Change score, until the

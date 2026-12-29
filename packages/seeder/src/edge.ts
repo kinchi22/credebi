@@ -7,6 +7,7 @@ import {
   EMPTY_GROUPS_AND_UNGROUPED,
   FIXED_AND_VARIABLE,
   LARGE_AMOUNTS,
+  SCALE_BREAK,
   SHARES_BEYOND_RANGE,
   SPARSE_TIME_SERIES,
   ZERO_AND_NEGATIVE_BALANCES,
@@ -92,6 +93,7 @@ export const OWN_CASES: readonly OwnCase[] = [
   LARGE_AMOUNTS,
   SPARSE_TIME_SERIES,
   ENTRY_TEMPLATE_LIMIT_CASE,
+  SCALE_BREAK,
 ];
 
 export const RECURRING_CASES: readonly SharedCase[] = [
@@ -113,6 +115,7 @@ const startsOnOf = (part: EdgePart, referenceDate: string): string =>
     'large-amounts': '2024-01-01',
     'sparse-time-series': '2020-01-01',
     'entry-template-limit': '2024-01-01',
+    'scale-break': '2024-01-01',
     'recurring-entries': earlierDay(SHARED_STARTS_ON, monthsAfter(calendarMonth(referenceDate).from, -2)),
   })[part];
 

@@ -1159,6 +1159,21 @@ leave the years 0001 to 9999, is shown at half opacity and does nothing, and kee
 press the focus stays on the button pressed
 once the form is shown again.
 
+### Entry form reset
+
+An Icon button named `Reset`, holding a 20px counter-clockwise arrow, in the `New entry`
+heading's row on the entry form, directly before the frequent entries button at every
+width, and absent from `Edit entry` and the frequent entry dialogs. Where the row is too
+narrow for the heading and both buttons, the two buttons go together to a line below the
+heading, still at the right. One press, with no question, returns the form to how it is
+when first opened in the User's Entry form mode: every input, line, mark, notice and
+refusal gone, the totals and the Difference at 0, and the Date today, whatever day was
+there, the one kept after `Add entry` included. Focus then goes to the Description, with
+its list of Titles closed. It is available exactly when a press would change something:
+any input, any message, or a Date that is not today. The Account picker's search text
+does not count. It is unavailable while the form saves. A reset form holds no unsaved
+input.
+
 ### Frequent entries
 
 One secondary button named `Frequent & recurring`, at the right of the `New entry`
@@ -1717,7 +1732,7 @@ as it was.
 
 A secondary button holding a stroke icon in place of text,
 with an accessible name: square and 36px, as tall as the Input beside it, as
-`Choose a period` is.
+`Choose a period` is. It is at 50% opacity while unavailable.
 
 ### Row icon button
 
@@ -1998,6 +2013,24 @@ bars and placement rule for `Totals`; `Assets` and `Liabilities` open with their
 types' Bands as `Revenue` and `Expenses` do. Below `split`, stack `Assets`, `Liabilities`
 and `Totals` in that order. From `split` up, put `Assets` on the left and
 `Liabilities` on the right; equal row counts place `Totals` below `Liabilities`.
+
+`Assets` and `Liabilities`, unlike the Income statement, each scale their bars
+to the smaller balances when a few are far larger. Over the amounts above 0 of
+the section's Account rows and Account group rows, the Accounts of a collapsed
+group included and the total left out, taken from the largest, a gap is where
+an amount is at least 5 times the next. A gap counts when fewer Accounts with an
+amount above 0 stand above it than below it; Account groups are not counted.
+The amount below the lowest such gap is the section's scale, and with no such
+gap the scale is the largest amount and the bars are drawn as above. An amount
+above the scale has a Scale break. In a section with one, 24px at the end of
+the bar's column is reserved at every width: an unbroken bar is its amount over
+the scale of the column less those 24px, and a broken bar fills the column, with
+one gap between two parallel wavy edges inside the 24px, then a short tail with
+a straight end. The panel shows through the gap, on the 24px and the 8px bar
+alike. Under the total row of such a section a line in `body-sm` and
+`text-muted`, hidden from assistive technology as the bars are, says that bars
+with a wave are cut short and not to scale, whether or not a collapsed group
+hides the broken bar. `Totals` has no Scale break.
 
 ### Budget page
 
@@ -2628,6 +2661,7 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 
 | Term           | Meaning |
 | -------------- | ------- |
+| Scale break    | The wave-shaped gap in the bar of an amount above its section's scale, standing for the length left out. |
 | Action menu    | The panel of items that opens from a bare button and is shared by the Language switch, the Entry row actions and the rows of the list of Frequent entries, described under `Action menu`. Not the Top bar's `Menu` button. |
 | Mark           | The Credebi symbol alone, the offset split coin, without any lettering. |
 | Wordmark       | The name "Credebi" drawn as outlined glyphs, as the Wordmark paragraph under `Logo` states, with C and d in the accent colour of its tone. |

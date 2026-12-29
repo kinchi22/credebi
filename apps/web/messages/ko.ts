@@ -531,6 +531,7 @@ export const ko = {
     shareOfTotalLiabilities: '부채 합계 대비 비중',
     netWorth: '순자산',
     refused: '자산·부채를 표시하지 않았습니다. 날짜를 확인하세요. 달력상의 하루여야 합니다.',
+    scaleBreakNote: '물결로 끊긴 막대는 실제 비율보다 짧게 표시됩니다.',
   },
   assetsAndLiabilitiesTrendPage: {
     title: '자산·부채 추이',
@@ -628,6 +629,7 @@ export const ko = {
     entryTitle: '내용',
     memo: '메모',
     chooseAccount: '계정을 선택해주세요',
+    reset: '초기화',
     submit: '거래 추가',
     pending: '추가 중...',
     unbalanced,

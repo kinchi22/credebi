@@ -93,11 +93,11 @@ describe('the strict and advisory E2E configuration', () => {
     },
   );
 
-  it('stops an advisory run in CI through Playwright after 15 minutes, and no other run', () => {
+  it('stops an existing-specs shard through Playwright after 28 minutes and the Feature-specs leg after 15', () => {
     const shard = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' });
     const feature = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1' });
 
-    expect(shard.globalTimeout).toBe(15 * 60_000);
+    expect(shard.globalTimeout).toBe(28 * 60_000);
     expect(feature.globalTimeout).toBe(15 * 60_000);
     expect(shard.maxFailures).toBe(0);
     expect(shard.retries).toBe(0);
@@ -143,6 +143,25 @@ describe('the strict and advisory E2E configuration', () => {
     expect(advisory.timeout).toBe(strict.timeout);
     expect(advisory.expect).toEqual(strict.expect);
     expect(advisory.webServer).toEqual(strict.webServer);
+  });
+});
+
+describe('the worker count', () => {
+  it.each([
+    { mode: 'the strict build', env: { CI: 'true' } },
+    { mode: 'a Feature-specs leg', env: { CI: 'true', E2E_ADVISORY: '1' } },
+    { mode: 'an existing-specs shard', env: { CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+  ])('is two in $mode', ({ env }) => {
+    expect(playwrightConfigFor(env).workers).toBe(2);
+  });
+
+  it.each([
+    { mode: 'a local advisory run', env: { E2E_ADVISORY: '1' } },
+    { mode: 'a local advisory shard', env: { E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+    { mode: 'a liveness run in CI', env: { CI: 'true', E2E_LIVENESS: '1' } },
+    { mode: 'a run in CI against a deployment', env: { CI: 'true', E2E_BASE_URL: 'https://example.com' } },
+  ])("is left to Playwright's default in $mode", ({ env }) => {
+    expect(playwrightConfigFor(env).workers).toBeUndefined();
   });
 });
 

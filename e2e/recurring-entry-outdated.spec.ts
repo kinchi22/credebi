@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { deleteListed, listedEntry, memoOf, postEntries, titled } from './entries';
 import { addTemplateButton, openList, OUT_OF_DATE, saveTemplates, uniqueTitle } from './entry-templates';
+import { ENTRY_LOG } from './entry-surfaces';
 import {
   expectRowDay,
   FREQUENT_TAB,
@@ -23,7 +24,7 @@ for (const retriedOn of TABS) {
     await saveTemplates(page, 'Two-line mode', [recurring(often)]);
     await saveRecurring(page, recurring(rent), monthly('2026-11-05'));
     await postEntries(page, [titled(rent, memo, '2026-11-05')]);
-    await page.goto('/entries');
+    await ENTRY_LOG.open(page);
     const faults = await injectFaults(page, { 'entries.form': 'fail' });
     await deleteListed(listedEntry(page, memo));
     await expect(listedEntry(page, memo)).toHaveCount(0);

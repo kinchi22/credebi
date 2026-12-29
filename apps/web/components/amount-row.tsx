@@ -40,6 +40,7 @@ export const ROW_CLASSES: Readonly<Record<AmountRowVariant, { readonly row: stri
 export type RowBars = {
   readonly kind: ReportBarKind | 'none';
   readonly scale: number;
+  readonly hasBreak?: boolean;
   readonly figureWidths?: FigureWidths;
 };
 
@@ -77,7 +78,7 @@ export function AmountRow({ label, mark, amount, shareOf, blankBeforeAmount = fa
       {barred ? (
         <td aria-hidden="true" className={BAR_CELL}>
           {bars.kind === 'none' || amount === undefined ? null : (
-            <ReportBar variant={bars.kind} amount={amount} scale={bars.scale} />
+            <ReportBar variant={bars.kind} amount={amount} scale={bars.scale} hasBreak={bars.hasBreak} />
           )}
         </td>
       ) : null}

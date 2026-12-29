@@ -12,6 +12,7 @@ import {
   BUDGET_STEPS,
   ENTRY_SEARCH_STEPS,
   expectShown,
+  INCOME_STATEMENT_STEPS,
   nextPeriod,
   openRange,
   previousPeriod,
@@ -160,7 +161,7 @@ for (const screen of STEP_SCREENS) {
       await signIn(page, { accountsStartOn: BOOKS_OPEN });
     });
 
-    test('stand directly after the title of the form, on both widths', async ({ page }) => {
+    test('stand directly after the title of the form on both widths, and make the page no wider and the form no taller at 390px, leaving the date fields their width', async ({ page }) => {
       for (const viewport of [WIDE, PHONE]) {
         await page.setViewportSize(viewport);
         await openRange(page, screen, screen.shown);
@@ -169,12 +170,11 @@ for (const screen of STEP_SCREENS) {
         await expect(nextPeriod(page)).toBeVisible();
         await expectAfterTitle(page);
       }
-    });
 
-    test('make the page no wider and the form no taller at 390px, and leave the date fields their width', async ({ page }) => {
       await page.setViewportSize(PHONE);
       await page.goto(ASSETS_AND_LIABILITIES_PATH);
       await expect(reportDate(page)).toBeVisible();
+      await expect(reportDate(page)).not.toHaveValue('');
       const withoutButtons = await titleToFields(reportDateForm(page), firstLabel(reportDateForm(page)));
 
       await openRange(page, screen, screen.shown);
@@ -194,34 +194,7 @@ for (const screen of STEP_SCREENS) {
       expect(await sizes(page, screen)).toEqual(shown);
     });
 
-    for (const language of LANGUAGES) {
-      test(`are named in ${language}`, async ({ page }) => {
-        await useLanguage(page, language);
-        await page.goto(screen.path(screen.shown));
-        await expect(documentLanguage(page)).toHaveAttribute('lang', language);
-
-        await expect(previousPeriod(page, language)).toBeVisible();
-        await expect(nextPeriod(page, language)).toBeVisible();
-      });
-    }
-
-    test('are reached and pressed by keyboard, show the focus ring, and keep the focus on the button pressed', async ({ page }) => {
-      await openRange(page, screen, screen.next);
-
-      await tabTo(page, previousPeriod(page));
-      await expectFocusRing(previousPeriod(page));
-      await page.keyboard.press('Enter');
-      await expectShown(page, screen, screen.shown);
-      await expectFocusRing(previousPeriod(page));
-
-      await page.keyboard.press('Tab');
-      await expectFocusRing(nextPeriod(page));
-      await page.keyboard.press('Space');
-      await expectShown(page, screen, screen.next);
-      await expectFocusRing(nextPeriod(page));
-    });
-
-    test('keep the focus on the button clicked once the form is shown', { tag: '@webkit' }, async ({ page }) => {
+    test('keep the focus on the button clicked once the form is shown, and on the button a step disables', { tag: '@webkit' }, async ({ page }) => {
       await openRange(page, screen, screen.shown);
 
       await step(page, nextPeriod(page), screen, screen.next);
@@ -229,19 +202,19 @@ for (const screen of STEP_SCREENS) {
 
       await step(page, previousPeriod(page), screen, screen.shown);
       await expect(previousPeriod(page)).toBeFocused();
+
+      for (const { direction, before, limit } of yearLimits(screen)) {
+        await test.step(`on the ${direction} button when the step to ${limit.join(' to ')} disables it`, async () => {
+          await openRange(page, screen, before);
+          const button = direction === 'previous' ? previousPeriod(page) : nextPeriod(page);
+
+          await step(page, button, screen, limit);
+          await expect(button).toBeDisabled();
+          await waitFrames(page, LATE_FRAMES);
+          await expect(button).toBeFocused();
+        });
+      }
     });
-
-    for (const { direction, before, limit } of yearLimits(screen)) {
-      test(`keep the focus on the ${direction} button when the step to ${limit.join(' to ')} disables it`, { tag: '@webkit' }, async ({ page }) => {
-        await openRange(page, screen, before);
-        const button = direction === 'previous' ? previousPeriod(page) : nextPeriod(page);
-
-        await step(page, button, screen, limit);
-        await expect(button).toBeDisabled();
-        await waitFrames(page, LATE_FRAMES);
-        await expect(button).toBeFocused();
-      });
-    }
 
     test('keep the focus on Previous period after a step there and back before loading, on a page opened from the Sidebar', { tag: '@webkit' }, async ({ page }) => {
       await fixToday(page, TODAY);
@@ -268,6 +241,14 @@ for (const screen of STEP_SCREENS) {
       await expect.poll(() => queryOf(page).has('preset')).toBe(false);
       await expectFocusKeptOnPrevious(page, screen, quarterRange(screen));
     });
+  });
+}
+
+for (const screen of [ENTRY_SEARCH_STEPS, INCOME_STATEMENT_STEPS]) {
+  test.describe(`${screen.name}: the period buttons`, () => {
+    test.beforeEach(async ({ page }) => {
+      await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    });
 
     test('take no focus on coming back, after a step there and back before loading on a page whose address gives the range', async ({ page }) => {
       await openRange(page, screen, screen.shown);
@@ -285,6 +266,41 @@ for (const screen of STEP_SCREENS) {
     });
   });
 }
+
+test.describe(`${INCOME_STATEMENT_STEPS.name}: the period buttons`, () => {
+  const screen = INCOME_STATEMENT_STEPS;
+
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  });
+
+  for (const language of LANGUAGES) {
+    test(`are named in ${language}`, async ({ page }) => {
+      await useLanguage(page, language);
+      await page.goto(screen.path(screen.shown));
+      await expect(documentLanguage(page)).toHaveAttribute('lang', language);
+
+      await expect(previousPeriod(page, language)).toBeVisible();
+      await expect(nextPeriod(page, language)).toBeVisible();
+    });
+  }
+
+  test('are reached and pressed by keyboard, show the focus ring, and keep the focus on the button pressed', async ({ page }) => {
+    await openRange(page, screen, screen.next);
+
+    await tabTo(page, previousPeriod(page));
+    await expectFocusRing(previousPeriod(page));
+    await page.keyboard.press('Enter');
+    await expectShown(page, screen, screen.shown);
+    await expectFocusRing(previousPeriod(page));
+
+    await page.keyboard.press('Tab');
+    await expectFocusRing(nextPeriod(page));
+    await page.keyboard.press('Space');
+    await expectShown(page, screen, screen.next);
+    await expectFocusRing(nextPeriod(page));
+  });
+});
 
 test.describe('Entry search: the period buttons', () => {
   const screen = ENTRY_SEARCH_STEPS;

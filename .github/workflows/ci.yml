@@ -11,8 +11,9 @@ env:
 
 jobs:
   # See classify-changed-files.yml. Each heavy job below skips on a
-  # Markdown-only pull request, and !cancelled() lets it run when the
-  # classification itself failed.
+  # Markdown-only pull request, and !cancelled(), or always() on the
+  # `Mutation testing` aggregate, lets it run when the classification itself
+  # failed.
   classify:
     uses: ./.github/workflows/classify-changed-files.yml
     permissions:
@@ -135,12 +136,70 @@ jobs:
         run: pnpm test:upgrade --base HEAD^1
 
   # Section 6, gate 5. Split out because it is slow and independent of the rest.
-  mutation:
-    name: Mutation testing
-    needs: classify
+  # `Mutation testing` is the aggregate over one leg per shard and the plan that
+  # fixes how many shards there are. ADR-0004, ADR-0033.
+  mutation-plan:
+    name: Mutation testing plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      MUTATION_SHARDS: 4
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+    steps:
+      - id: plan
+        run: |
+          echo "shards=$(node -e 'console.log(JSON.stringify(Array.from({length: Number(process.env.MUTATION_SHARDS)}, (_, i) => i + 1)))')" >> "$GITHUB_OUTPUT"
+          echo "total=$MUTATION_SHARDS" >> "$GITHUB_OUTPUT"
+
+  # A shard mutates its own files with the break threshold off: the floor is
+  # the whole surface's, so the aggregate judges it.
+  mutation-shard:
+    name: Mutation testing (shard ${{ matrix.shard }}/${{ needs.mutation-plan.outputs.total }})
+    needs: [classify, mutation-plan]
     if: ${{ !cancelled() && !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutation-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Vitest adds its `github-actions` reporter whenever `GITHUB_ACTIONS` is
+      # set, and that reporter appends a "Vitest Test Report" to the job summary
+      # at the end of every run. Stryker runs Vitest once per mutant, so the
+      # summary becomes hundreds of reports of runs that failed on purpose.
+      # Unsetting the path turns only the summary off; the workers' stdout, where
+      # the annotations go, never reaches the log anyway.
+      - name: Mutate the files of this shard
+        run: env -u GITHUB_STEP_SUMMARY node tools/mutation-run.ts shard "$SHARD" "$SHARDS"
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.mutation-plan.outputs.total }}
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: mutation-shard-${{ matrix.shard }}
+          path: reports/mutation-shard
+          overwrite: true
+          if-no-files-found: warn
+
+  # `always()` rather than `!cancelled()`: a skipped required check counts as
+  # passed, so a cancelled run must still reach the verdict and fail it.
+  mutation:
+    name: Mutation testing
+    needs: [classify, mutation-plan, mutation-shard]
+    if: ${{ always() && !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
@@ -156,16 +215,25 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Record the start of the mutation run
-        run: echo "MUTATION_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
-      # Vitest adds its `github-actions` reporter whenever `GITHUB_ACTIONS` is
-      # set, and that reporter appends a "Vitest Test Report" to the job summary
-      # at the end of every run. Stryker runs Vitest once per mutant, so the
-      # summary becomes hundreds of reports of runs that failed on purpose.
-      # Unsetting the path turns only the summary off; the workers' stdout, where
-      # the annotations go, never reaches the log anyway.
-      - name: 5. test:mutation
-        run: env -u GITHUB_STEP_SUMMARY pnpm test:mutation
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: mutation-shard-*
+          path: mutation-shards
+          merge-multiple: true
+      - name: Say that the plan did not succeed
+        if: ${{ needs.mutation-plan.result != 'success' }}
+        run: |
+          echo "**Incomplete:** the Mutation testing plan job ended in $PLAN_RESULT, so there is no shard count to merge." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+        env:
+          PLAN_RESULT: ${{ needs.mutation-plan.result }}
+      - name: Merge the shard reports
+        run: node tools/mutation-run.ts merge "$SHARDS" mutation-shards
+        env:
+          SHARDS: ${{ needs.mutation-plan.outputs.total }}
+      - name: Judge the floor
+        if: always()
+        run: node tools/mutation-run.ts floor
       # ADR-0033, ADR-0034, ADR-0042. The Change score, beside the whole-surface
       # score, in the job summary and the artifact, then the Module score of
       # every Module. On a push to main it reports the whole table, with no diff
@@ -176,7 +244,7 @@ jobs:
       # report fails a pull request too, so does an invalid register, and so
       # does failing to reach the API for the Baseline of a pull request. Regressed
       # mutants and Module scores stay advisory. The summary and the artifact are
-      # written before the step fails. It runs when Stryker failed too, so a
+      # written before the step fails. It runs when a shard failed too, so a
       # broken or partial run reads as incomplete rather than as nothing.
       - name: Change score
         if: always()
@@ -201,6 +269,11 @@ jobs:
             reports/mutation/change-report.json
           retention-days: 90
           if-no-files-found: warn
+      - name: Require every shard to pass
+        if: ${{ always() }}
+        run: test "$SHARDS_RESULT" = success
+        env:
+          SHARDS_RESULT: ${{ needs.mutation-shard.result }}
 
   # Section 9. Kept in CI permanently: a rule that dies later must surface here,
   # not months afterwards when someone notices the gate never fired. ADR-0006.
@@ -249,7 +322,7 @@ jobs:
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: pnpm verify:gates:build
 
-      # Stryker, so the same flood as `5. test:mutation`; see there.
+      # Stryker, so the same flood as `Mutate the files of this shard`; see there.
       - name: Mutation threshold fixture
         if: ${{ !(needs.classify.result == 'success' && needs.classify.outputs.markdown_only == 'true') }}
         run: env -u GITHUB_STEP_SUMMARY pnpm verify:gates:mutation

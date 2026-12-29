@@ -12,6 +12,7 @@ import {
   LOCAL_STRYKER_LOG,
   LOCAL_STRYKER_JSON,
   TOLERATED_REGISTER,
+  narrowedStrykerConfig,
   planLocalRun,
   renderChangeReport,
   type ChangeReport,
@@ -80,13 +81,7 @@ const measure = async (): Promise<{ readonly report: ChangeReport; readonly stry
     const config = `${LOCAL_REPORT_DIR}/stryker.config.json`;
     writeFileSync(
       config,
-      JSON.stringify({
-        ...stryker,
-        mutate: plan.mutate,
-        reporters: ['json'],
-        jsonReporter: { fileName: LOCAL_STRYKER_JSON },
-        thresholds: { high: stryker.thresholds.high, low: stryker.thresholds.low },
-      }),
+      JSON.stringify({ ...narrowedStrykerConfig(plan.mutate, LOCAL_STRYKER_JSON), reporters: ['json'] }),
     );
     const { status } = await runToLog({
       command: 'pnpm',

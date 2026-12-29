@@ -515,6 +515,7 @@ export const en = {
     shareOfTotalLiabilities: 'Share of total liabilities',
     netWorth: 'Net worth',
     refused: 'That report was not shown. Check the date: it must be a single calendar day.',
+    scaleBreakNote: 'Bars with a wave are cut short and not to scale.',
   },
   assetsAndLiabilitiesTrendPage: {
     title: 'Assets and liabilities trend',
@@ -613,6 +614,7 @@ export const en = {
     entryTitle: 'Description',
     memo: 'Memo',
     chooseAccount: 'Choose an account',
+    reset: 'Reset',
     submit: 'Add entry',
     pending: 'Adding...',
     unbalanced: 'Debits and credits must balance. Check the amount on each side.',
