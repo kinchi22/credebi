@@ -11,7 +11,11 @@ export function proxy(request: NextRequest): NextResponse {
   headers.set(REQUESTED_PATH_HEADER, requestedPath(request.nextUrl));
   const response = NextResponse.next({ request: { headers } });
   const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (token !== undefined && renewsSessionCookie(request.method, request.nextUrl.pathname)) {
+  const destination = request.headers.get('sec-fetch-dest');
+  if (
+    token !== undefined &&
+    renewsSessionCookie(request.method, request.nextUrl.pathname, destination)
+  ) {
     response.cookies.set(SESSION_COOKIE, token, SESSION_COOKIE_OPTIONS);
   }
   return response;

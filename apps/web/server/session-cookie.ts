@@ -1,5 +1,4 @@
 import { pendingSignInSchema, type PendingSignInInput } from '@repo/contracts';
-import { SESSION_LIFETIME_DAYS } from '@repo/core';
 import { z } from 'zod';
 
 export const SESSION_COOKIE = 'session';
@@ -11,7 +10,7 @@ export const SESSION_COOKIE_OPTIONS = {
   secure: true,
   sameSite: 'lax',
   path: '/',
-  maxAge: SESSION_LIFETIME_DAYS * DAY_SECONDS,
+  maxAge: 400 * DAY_SECONDS,
 } as const;
 
 export const PENDING_SIGN_IN_COOKIE = 'sign_in_pending';
@@ -52,8 +51,12 @@ export function decodePendingSignIn(value: string | undefined): PendingSignInCoo
   return parsed.success ? parsed.data : undefined;
 }
 
-export function renewsSessionCookie(method: string, pathname: string): boolean {
-  if (method !== 'GET' && method !== 'HEAD') {
+export function renewsSessionCookie(
+  method: string,
+  pathname: string,
+  destination: string | null,
+): boolean {
+  if ((method !== 'GET' && method !== 'HEAD') || destination !== 'document') {
     return false;
   }
   return !['/sign-in', '/auth'].some(

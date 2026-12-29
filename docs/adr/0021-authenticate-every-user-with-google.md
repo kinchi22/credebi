@@ -74,13 +74,22 @@ Core 3.1.3.7 lets TLS stand in for it; the adapter asks, with
 - A session lasts 30 days and slides: a request in its second half extends it.
   A Session whose User has no Identity does not slide; that User is the smoke
   User below. A page cannot set a cookie while it renders, so Next's proxy
-  (`apps/web/proxy.ts`) sets the cookie again for 30 days on every read request
-  that carries it, and the cookie slides with the Session. It reads no
+  (`apps/web/proxy.ts`) sets the cookie again on every document load that
+  carries it: a `GET` or `HEAD` with `Sec-Fetch-Dest: document`. It reads no
   session: the table decides whether the token still signs anyone in. It also
   forwards each request's path and query to the render in a request header, so
   the signed-in layout can send a signed-out request to sign-in and back. Writes, and
   anything under `/sign-in` or `/auth`, set or clear the cookie themselves and
   are left alone.
+- The cookie lasts 400 days, the longest Chrome keeps one, and each sign-in and
+  renewal starts them again. Its lifetime is not the Session's: a User who works
+  in one tab without a document load is not renewed for as long, while the
+  Session slides on the server alone.
+- No other response renews it, because one still in flight when the User signs
+  out or is deleted would put the removed cookie back, and could overwrite the
+  cookie of a new sign-in. Known limit: a document load in flight then, in
+  another tab for example, can still do so, since a cookie has no conditional
+  set. The effect is a dead cookie or, at worst, one more sign-in.
 - Signing out deletes the row, so it takes effect at once, and any session can be
   ended from the database.
 - OAuth `state` and the PKCE verifier live in a short-lived cookie of their own
