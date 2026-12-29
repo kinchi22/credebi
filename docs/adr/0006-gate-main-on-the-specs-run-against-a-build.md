@@ -128,9 +128,10 @@ constraints fixtures one after another because some probes edit source files in
 place; and
 `liveness-shard`, one matrix leg per shard, which runs the empty-page specs for
 its shard and uploads its evidence whatever its outcome. A cancelled, failed,
-timed-out or skipped job, or a missing evidence file, fails the aggregate. The
-Markdown-only classification, with its fail-closed fallback, applies to every
-step each job inherited from the single job it replaces. Like `E2E build`'s
+timed-out or skipped job, or a missing evidence file, fails the aggregate. On a
+pull request classified Markdown-only, with a fail-closed fallback, the shard
+legs run no step, the fixtures job runs only its setup and `pnpm verify:gates`,
+and the aggregate only requires every job to have succeeded. Like `E2E build`'s
 required result, the aggregate needs every leg and fails unless all succeeded;
 unlike it, it runs under `always()` rather than `!cancelled()`, and it also
 needs the plan and the fixtures job.

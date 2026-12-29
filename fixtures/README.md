@@ -97,7 +97,7 @@ the test-collection gate excludes this directory too.
 
 The two E2E liveness fixtures import the shared Playwright configuration and run
 in `vitest.e2e-liveness.config.ts`, which is called by `pnpm verify:gates:e2e`
-after Chromium is installed. Each fixture run selects its spec explicitly with
+after Chromium and WebKit are installed. Each fixture run selects its spec explicitly with
 `E2E_LIVENESS_FIXTURE`; the fixture configuration has no default spec.
 
 The two `e2e-projects/` fixtures import the shared Playwright configuration

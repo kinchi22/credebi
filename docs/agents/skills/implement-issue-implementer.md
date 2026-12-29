@@ -38,9 +38,8 @@ remote branch.
 6. **Gate.** `pnpm gates:local` passes. It is `pnpm gates` without the full
    mutation run and `verify:gates:mutation`. In CI, `Mutation testing` runs the
    full mutation run and `Gate liveness fixtures` runs `verify:gates:mutation`.
-   On a Markdown-only pull request the local
-   run is the evidence that `pnpm gates` passes. Judge it as the classifier
-   does, from the files the pull request changes against its base; running the
+   On a Markdown-only pull request the local run is the evidence that
+   `pnpm gates` passes. Judge it as the classifier does, from the files the pull request changes against its base; running the
    classifier script is not required. The pull request body says
    which case it is in: for a Markdown-only pull request, that CI skipped
    `Gates`, `Integration` and `Mutation testing` and that `pnpm gates:local`
