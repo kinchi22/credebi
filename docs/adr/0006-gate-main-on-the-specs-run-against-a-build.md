@@ -15,6 +15,7 @@
 **Amended:** 2026-12-07, PR #1221
 **Amended:** 2026-12-28, PR #1999
 **Amended:** 2026-12-29, PR #2023
+**Amended:** 2026-12-29, PR #2040
 
 ## Problem
 
@@ -291,8 +292,8 @@ top, at three, and `unsaved-entry-input.spec.ts`, a session cookie restored
 after Sign out (#2007), at four.
 
 The sweep taken (run 52301636639) kept a trace of every failed attempt, flaky
-ones included, the same for all three counts: actions, network and console,
-without DOM snapshots or screenshots. Two earlier sweeps of the second round
+ones included, the same for all three counts: actions and console, without DOM
+snapshots or screenshots. Two earlier sweeps of the second round
 recorded more and were discarded, because recording changes what is measured.
 The first (52272344641) kept snapshots and screenshots, the second (52288576367)
 snapshots alone:
@@ -318,7 +319,20 @@ The cost of recording, as test time of the shard that holds
 (+22%) with snapshots and 2763 (+79%) with snapshots and screenshots, one run
 each. For the trace that was kept, two runs with it averaged 1629 seconds (1895
 and 1363) and two without it 1713 (1831 and 1595), so its cost does not show
-above the spread between runs. The gate's own trace setting is unchanged.
+above the spread between runs. That sweep left the gate's own trace setting as
+it was, the first retry.
+
+Amended 2026-12-29: **the strict shards record every attempt**, with actions and
+console, and without DOM snapshots or screenshots, and keep the traces of failed
+attempts and of retries (`retain-on-failure-and-retries`), the owner's decision
+(#2031). A test that passed at once leaves none. It replaces the trace of the
+first retry, which gave a flaky test a trace of the attempt that passed and none
+of the attempt that failed, so several causes in #2002 could not be found. The
+owner accepts that a retry no longer records DOM snapshots and that no trace
+holds network, which Playwright 1.62.1 records only with snapshots. A spec file
+that sets its own trace, as `unsaved-entry-input.spec.ts` does, keeps it.
+Advisory runs, the liveness run, local runs and runs against a deployment, the
+smoke runs among them, keep their traces as before.
 
 Four shards stay. Six are not measured: they are, if the target of #1978 is
 missed after its cheaper specs.
