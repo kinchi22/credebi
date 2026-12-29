@@ -49,7 +49,7 @@ test('keeps the session cookie removed when a response requested before Sign out
   await signOutInAnotherTab(page);
   await expect.poll(() => hasSession(page)).toBe(false);
 
-  const received = page.waitForEvent('requestfinished', (finished) => finished === request);
+  const received = page.waitForResponse((response) => response.request() === request);
   held.release();
   await received;
 
