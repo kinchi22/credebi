@@ -1,9 +1,7 @@
 import { type EntryTemplateOutput, type Money } from '@repo/contracts';
 import { sumMoney } from '@repo/core/money';
-import { formatAmount } from './amount';
+import { formatAmount, NO_AMOUNT } from './amount';
 import { hasOneLinePerSide } from './entry-lines';
-
-const NO_AMOUNT = String.fromCodePoint(0x2014);
 
 export const amountEitherLineGives = (template: EntryTemplateOutput): Money | undefined =>
   template.lines.find((line) => line.amount !== null)?.amount ?? undefined;

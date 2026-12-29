@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { type Money } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
 import { type ReactNode } from 'react';
-import { formatAmount } from './amount';
+import { formatAmount, NO_AMOUNT } from './amount';
 import { SUBGRID } from './budget-row-classes';
 import { type FigureWidths } from './report-bar';
 import { type ReportBarKind } from './report-bar-classes';
@@ -11,7 +11,6 @@ import { shareOfTotal } from '@repo/core/entries';
 import { formatShare } from './share';
 import { ACCOUNT_LINK } from './text-classes';
 
-export const NO_AMOUNT = '\u2014';
 const ROW = 'border-b border-border last:border-b-0';
 const LABEL = 'pr-3 text-left wrap-anywhere';
 const LABEL_PADDING = 'py-2';
