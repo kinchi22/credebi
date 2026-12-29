@@ -323,7 +323,9 @@ above the spread between runs. That sweep left the gate's own trace setting as
 it was, the first retry.
 
 Amended 2026-12-29: **the strict shards record a trace of every attempt**, with
-actions, network and console, and without DOM snapshots or screenshots (#2031).
+actions and console, and without DOM snapshots or screenshots (#2031). It holds
+no network: Playwright 1.62 records network only when it records DOM snapshots,
+so the traces of the sweep above held none either, whatever that account says.
 It replaces the trace of the first retry, which gave a flaky test a trace of the
 attempt that passed and none of the attempt that failed, so several causes in
 #2002 could not be found. A retry no longer records DOM snapshots, and the owner
