@@ -1,6 +1,6 @@
 import { accountsIn, type AccountId, type AccountOutput, type ChartOutput, type Side } from '@repo/contracts';
-import { isActiveOn } from '@repo/core/accounts';
-import { draftLinesInOrder } from '@repo/core/entries';
+import { isActiveWithin } from '@repo/core/accounts';
+import { draftLinesInOrder, type DayRange } from '@repo/core/entries';
 
 export type Offered = {
   readonly chart: ChartOutput;
@@ -9,14 +9,15 @@ export type Offered = {
 
 function chartOn(
   chart: ChartOutput,
-  day: string | undefined,
+  days: string | DayRange | undefined,
   kept: ReadonlySet<AccountId>,
 ): ChartOutput {
-  if (day === undefined || day === '') {
+  if (days === undefined || days === '') {
     return chart;
   }
+  const range = typeof days === 'string' ? { from: days, to: days } : days;
   return chart.flatMap((node): ChartOutput => {
-    const offers = (account: AccountOutput): boolean => isActiveOn(account, day) || kept.has(account.id);
+    const offers = (account: AccountOutput): boolean => isActiveWithin(account, range) || kept.has(account.id);
     if (node.kind === 'account') {
       return offers(node.account) ? [node] : [];
     }
@@ -27,10 +28,10 @@ function chartOn(
 
 export function offeredOn(
   chart: ChartOutput,
-  day: string | undefined,
+  days: string | DayRange | undefined,
   kept: readonly AccountId[] = [],
 ): Offered {
-  const offered = chartOn(chart, day, new Set(kept));
+  const offered = chartOn(chart, days, new Set(kept));
   return { chart: offered, ids: new Set(accountsIn(offered).map((account) => account.id)) };
 }
 

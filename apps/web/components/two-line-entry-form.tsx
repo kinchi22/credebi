@@ -77,6 +77,7 @@ function TwoLineFields({
   id,
   filled,
   day,
+  offeredDays,
   chart,
   entry,
   hasDay,
@@ -98,7 +99,7 @@ function TwoLineFields({
   const [needsMultiLine, setNeedsMultiLine] = useState<string>();
   const sheet = useAccountSheet();
   const cuedName = useCuedAccountName();
-  const offered = offeredOn(chart, day, keptAccounts);
+  const offered = offeredOn(chart, offeredDays, keptAccounts);
   const named = namedLines(picked);
   const lines = hasDay ? linesOnDay(offered, named) : linesWithoutDay(named);
   const hold = useNotActiveHold(day, lines);
@@ -205,7 +206,7 @@ function TwoLineFields({
   );
 }
 
-export function TwoLineEntryForm({ action, chart, titles, editing, templating }: EntryFormProps): ReactNode {
+export function TwoLineEntryForm({ action, chart, titles, editing, templating, possibleDays }: EntryFormProps): ReactNode {
   return (
     <EntryFormShell
       action={action}
@@ -213,6 +214,7 @@ export function TwoLineEntryForm({ action, chart, titles, editing, templating }:
       titles={titles}
       editing={editing}
       templating={templating}
+      possibleDays={possibleDays}
       mode={entryFormModeSchema.enum['two-line']}
     >
       {(parts) => <TwoLineFields {...parts} chart={chart} />}

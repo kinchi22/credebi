@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localDayOf } from './local-day';
+import { daysOnEarthAt, localDayOf } from './local-day';
 
 describe('localDayOf', () => {
   it('writes the day as year, month and day', () => {
@@ -22,5 +22,17 @@ describe('localDayOf', () => {
 
   it('keeps the local day at the first minute of it', () => {
     expect(localDayOf(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31');
+  });
+});
+
+describe('daysOnEarthAt', () => {
+  it('spans two days from the day at UTC-12 to the day at UTC+14', () => {
+    expect(daysOnEarthAt(new Date('2026-03-01T09:59:59.999Z'))).toEqual({ from: '2026-02-28', to: '2026-03-01' });
+    expect(daysOnEarthAt(new Date('2026-03-01T12:00:00.000Z'))).toEqual({ from: '2026-03-01', to: '2026-03-02' });
+  });
+
+  it('spans three days while the earliest place is a day behind and the latest a day ahead', () => {
+    expect(daysOnEarthAt(new Date('2026-12-31T10:00:00.000Z'))).toEqual({ from: '2026-12-30', to: '2027-01-01' });
+    expect(daysOnEarthAt(new Date('2026-12-31T11:59:59.999Z'))).toEqual({ from: '2026-12-30', to: '2027-01-01' });
   });
 });
