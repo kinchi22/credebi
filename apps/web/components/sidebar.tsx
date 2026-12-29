@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   BudgetIcon,
+  ChatIcon,
   EnvelopeIcon,
   ListIcon,
   Logo,
@@ -26,6 +27,7 @@ import {
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
+  ASSISTANT_PATH,
   BUDGET_PATH,
   BUDGET_PLAN_PATH,
   CONTACT_PATH,
@@ -56,6 +58,7 @@ type SidebarLink = (typeof LINKS)[number] | typeof CONTACT_LINK;
 
 const LINKS = [
   { href: SIGNED_IN_HOME, label: 'sidebar.entries', icon: <ListIcon /> },
+  { href: ASSISTANT_PATH, label: 'sidebar.assistant', icon: <ChatIcon /> },
   { href: ENTRY_SEARCH_PATH, label: 'sidebar.entrySearch', icon: <SearchIcon size={18} /> },
   { href: INCOME_STATEMENT_PATH, label: 'sidebar.incomeStatement', icon: <StatementIcon /> },
   { href: BUDGET_PATH, label: 'sidebar.budget', icon: <BudgetIcon /> },

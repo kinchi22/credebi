@@ -72,3 +72,6 @@ export type { PostgresEntryTemplateRepository } from './entry-templates/adapters
 
 export { createPostgresBudgetRepository, postgresBudgetsOn } from './budget/adapters/postgres-budget-repository';
 export type { PostgresBudgetRepository } from './budget/adapters/postgres-budget-repository';
+
+export { createPostgresAssistantAccess } from './assistant/adapters/postgres-assistant-access';
+export type { PostgresAssistantAccess } from './assistant/adapters/postgres-assistant-access';

@@ -307,3 +307,6 @@ export {
   toBudgetPlan,
   toBudgetReport,
 } from './budget';
+
+export { assistantStateSchema } from './assistant';
+export type { AssistantState } from './assistant';

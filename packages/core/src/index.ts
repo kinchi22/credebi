@@ -243,3 +243,10 @@ export {
   type SetBudgets,
   type SaveBudgetDependencies,
 } from './budget/index';
+
+export {
+  createGetAssistantState,
+  type AssistantAccess,
+  type GetAssistantState,
+  type GetAssistantStateDependencies,
+} from './assistant/index';
