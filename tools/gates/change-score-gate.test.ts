@@ -515,6 +515,7 @@ describe('an incomplete run', () => {
     expect(report.state).toBe('incomplete');
     expect(renderChangeReport(report)).toContain('Incomplete');
     expect(renderChangeReport(report)).not.toMatch(/\d%/);
+    expect(renderChangeReport(report)).toContain('neither Stryker nor the merge of the shard reports wrote a JSON report');
   });
 
   it('is incomplete when the report is not JSON', () => {

@@ -228,6 +228,18 @@ export const EDGE_TEXT_KEYS = [
   'variableBill',
   'looseFixedBill',
   'looseFixedRefund',
+  'breakGroup',
+  'breakHome',
+  'breakDeposit',
+  'breakRainyDay',
+  'breakTravel',
+  'breakJar',
+  'breakMortgage',
+  'breakTenantDeposit',
+  'breakCard',
+  'breakInstalments',
+  'breakFriendLoan',
+  'breakOpening',
 ] as const;
 
 export type EdgeTextKey = (typeof EDGE_TEXT_KEYS)[number];

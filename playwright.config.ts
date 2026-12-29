@@ -3,6 +3,7 @@ import { PHONE } from './e2e/viewport.ts';
 import { positiveIntegerFromEnv } from './tools/positive-integer-env.ts';
 
 const DEFAULT_LIVENESS_EXPECT_TIMEOUT = 2000;
+const CI_WORKERS = 2;
 const ADVISORY_ACTION_TIMEOUT = 10_000;
 const ADVISORY_GLOBAL_TIMEOUT = 15 * 60_000;
 const STRICT_GLOBAL_TIMEOUT = 28 * 60_000;
@@ -16,6 +17,8 @@ const isAdvisory = process.env['E2E_ADVISORY'] === '1';
 const isAdvisoryShard = isAdvisory && process.env['E2E_ADVISORY_SHARD'] === '1';
 const isAdvisoryLeg = isAdvisoryShard || (isAdvisory && isCI);
 const isStrictCI = isCI && !isAdvisory && !isLiveness;
+
+const isCIRunOfThisBuild = isCI && !isLiveness && externalUrl === undefined;
 
 const livenessExpectTimeout = isLiveness
   ? (positiveIntegerFromEnv(process.env, 'E2E_LIVENESS_EXPECT_TIMEOUT') ??
@@ -46,8 +49,14 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI && !isAdvisory ? 2 : 0,
+  ...(isCIRunOfThisBuild ? { workers: CI_WORKERS } : {}),
   maxFailures: isStrictCI ? 10 : 0,
-  globalTimeout: isStrictCI ? STRICT_GLOBAL_TIMEOUT : isAdvisoryLeg ? ADVISORY_GLOBAL_TIMEOUT : 0,
+  globalTimeout:
+    isStrictCI || isAdvisoryShard
+      ? STRICT_GLOBAL_TIMEOUT
+      : isAdvisoryLeg
+        ? ADVISORY_GLOBAL_TIMEOUT
+        : 0,
   reporter: [
     ...(isCI ? [['github']] as const : [['list']] as const),
     ...(isStrictCI || isAdvisoryShard

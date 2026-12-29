@@ -5,6 +5,7 @@ export const EDGE_PARTS = [
   'large-amounts',
   'sparse-time-series',
   'entry-template-limit',
+  'scale-break',
   'recurring-entries',
 ] as const;
 
@@ -47,6 +48,7 @@ export type BalancesExpectation = {
   readonly kind: 'balances';
   readonly on: string;
   readonly accounts?: readonly Total[];
+  readonly groups?: readonly Total[];
   readonly absent?: readonly Ref[];
 };
 
@@ -235,6 +237,7 @@ export function describeExpectation(expectation: Expectation): readonly string[]
       return [
         `Assets and liabilities on ${expectation.on}`,
         ...(expectation.accounts === undefined ? [] : [`  Balances: ${amounts(expectation.accounts)}`]),
+        ...(expectation.groups === undefined ? [] : [`  Account groups: ${amounts(expectation.groups)}`]),
         ...(expectation.absent === undefined ? [] : [`  Not shown: ${names(expectation.absent)}`]),
       ];
     case 'trend':

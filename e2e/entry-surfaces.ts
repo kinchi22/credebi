@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { fixToday } from './date-presets';
-import { entries, type Heading, listedHeading } from './entries';
+import { entries, entryForm, type Heading, listedHeading } from './entries';
 import { expectShown, loadNext, LOG_PAGE, openLogWith, showMoreControl, shownEntries } from './entry-log-pages';
 import { resultFor, results, search } from './entry-search';
 import {
@@ -12,6 +12,7 @@ import {
   showMoreResults,
   shownResults,
 } from './entry-search-pages';
+import { expectFormTakesInput } from './loading-indicator';
 import { ENTRIES_URL, ENTRY_SEARCH_PATH } from './routes';
 
 export type Surface = {
@@ -36,6 +37,7 @@ export const ENTRY_LOG: Surface = {
   open: async (page) => {
     await page.goto('/entries');
     await expect(entries(page)).toBeVisible();
+    await expectFormTakesInput(entryForm(page));
   },
   openBulk: openLogWith,
   entry: listedHeading,

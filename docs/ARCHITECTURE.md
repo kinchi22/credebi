@@ -209,8 +209,9 @@ Raise the TypeScript major only together with `typescript-eslint`.
 | `packages/contracts`         | Unit tests, pure. Measured since ADR-0004.             |
 | `packages/ui`                | Its pure `.ts` modules, such as the design tokens: unit tests, measured. Its `.tsx` components: Playwright, where the app renders them. |
 | `packages/seeder`            | Its pure modules: unit tests, unmeasured. Its run function and CLI: `*.integration.test.ts` against a real Postgres. |
-| `tools/test-upgrade.ts`      | Its pure decision module, `tools/upgrade-report.ts`: unit tests in `tools/gates/`, run by `verify:gates`. The command itself: `tools/test-upgrade.integration.test.ts`, which starts its own Postgres, so it runs under `pnpm test:integration` and is unmeasured. |
+| `tools/test-upgrade.ts`      | Its pure decision module, `tools/upgrade-report.ts`: unit tests in `tools/gates/`, run by `verify:gates`. The command itself: `tools/test-upgrade.integration.test.ts`, which starts its own Postgres, so it runs under `pnpm test:integration` and is unmeasured. It runs a whole upgrade for a passing migration, a failed comparison beside a broken write path, a failing second migration and a declared change of balances. A rejection by one of the upgrade fixtures alone is proved only by `pnpm verify:gates:upgrade`, which `Gate liveness` runs and neither `pnpm gates` nor `pnpm gates:local` does. |
 | `tools/operational-events/send-samples.ts` | The manual command that sends a sample of every application-side Operational event to `#test` (`pnpm alerts:sample`), through the app's own delivery code. Its messages come from `sampleMessage`, unit tested in `packages/core`. The command itself has no test of its own: the Owner runs it once as UAT. |
+| `tools/mutation-run.ts` | The shard, merge and floor commands of `Mutation testing`. Their pure module, `tools/mutation-shards.ts`, which splits the files, merges the reports and judges the floor: unit tests in `tools/gates/`, run by `verify:gates`. The commands have no test of their own: `Mutation testing` runs them on every pull request, and the workflow's jobs are held by gate tests. |
 | `tools/db-constraints.ts` | Its pure comparison module, `tools/constraints-comparison.ts`: constraint sets in, problems out, unit tests in `tools/gates/`, run by `verify:gates`. The command itself has no test of its own: `Integration` runs it on the real migrations and `pnpm verify:gates:constraints` runs it on a migration that drops a foreign key. |
 | `tools/read-json-records.ts` | The plain-object guard for reading JSON: unit tests in `tools/gates/`, run by `verify:gates`. |
 | `tools/books-comparison.ts`, `tools/books-records.ts` | The comparison of a migration's rows before and after (ADR-0039). The decision, records and snapshots in, problems out: unit tests in `tools/gates/`, run by `verify:gates`. Taking a record: `tools/books-records.integration.test.ts`, against a real Postgres of its own, run by `pnpm test:integration` and unmeasured. |
@@ -241,6 +242,21 @@ the browser suite in `vitest.e2e-liveness.config.ts`, or, for the
 and the mutation runner runs the unit config. ADR-0004 carries the reasoning, the numbers and the
 limits; the config is an owned path below, so the exclusion list cannot grow
 without the owner seeing it.
+
+In CI the surface is mutated in shards, four of them (`MUTATION_SHARDS`, set in
+the `Mutation testing plan` job). The files the `mutate` patterns select are
+sorted by path and dealt to the shards in turn, so a run needs no earlier report
+and splits the same way every time. A shard runs the Stryker configuration on its
+own files with the break threshold off, and uploads its JSON report, its list of
+files, its time and its HTML report. `Mutation testing` is the aggregate over
+them: it merges the JSON reports into one, making test ids unique because each
+shard numbers its own, and judges the floor on the merged report with the break
+threshold of `stryker.config.ts`, counted as Stryker counts. It fails when a
+shard did not succeed, and as incomplete, naming the reason, when a shard's
+report is missing or unreadable, a file was given to no shard or to two, or a
+report holds a file its shard was not given. The job summary shows each shard's
+Stryker time and marks the slowest. There is no merged HTML report.
+`pnpm test:mutation` stays one unsplit run.
 
 Beside the floor, every pull request's `Mutation testing` job reports its
 Change score, the score of its Changed mutants alone, against a target of 95,
@@ -707,11 +723,11 @@ done
 exit 1
 ```
 
-The Feature-specs leg and each existing-specs shard have a 20-minute budget,
-preparation included, run each test once with no retry, wait at most 10 seconds
-for an action (`actionTimeout`, a constant of `playwright.config.ts` for every
-advisory run, so a spec for an element the app does not have yet fails in 10
-seconds, not after the whole test timeout; the strict `E2E build` and the
+The Feature-specs leg has a 20-minute budget and each existing-specs shard 35,
+preparation included. Both run each test once with no retry, wait at most 10
+seconds for an action (`actionTimeout`, a constant of `playwright.config.ts` for
+every advisory run, so a spec for an element the app does not have yet fails in
+10 seconds, not after the whole test timeout; the strict `E2E build` and the
 liveness run keep their own), and keep the trace of a failed first attempt;
 `fail-fast: false` keeps one leg's failure or timeout from cancelling another. A
 leg checks out the whole history, which brings `origin/main`. A missing base
@@ -734,9 +750,9 @@ The existing specs run in shards because one runner with two workers could not
 finish the suite inside its budget as it grew. A shard runs `pnpm
 test:e2e:advisory existing --shard n/4`: it computes the selection from the
 merge-base, runs its share through Playwright's `--shard`, which splits by test,
-and writes a blob report, judging nothing. A shard keeps the order the strict
-shards follow, Playwright's own limit of 15 minutes below its step's 17 below its
-job's 20, so a shard that runs out of time stops through Playwright, still
+and writes a blob report, judging nothing. A shard has the strict shards'
+limits, Playwright's own of 28 minutes below its step's 30 below its job's 35,
+so a shard that runs out of time stops through Playwright, still
 writes its blob report and fails, where a job that ran out would be cancelled and
 leave nothing. A shard uploads its blob report as
 `advisory-existing-blob-report-n` whatever its run did, unless its step was
@@ -762,6 +778,10 @@ reported -- and any test counted `not run` in the tally are inconclusive:
 neither a pass nor a regression, and the check fails so it is never read as one.
 A whole-group run, which is what `pnpm test:e2e:advisory existing` does locally
 with no shard, needs no aggregation.
+
+Add shards when a shard's test step, advisory or strict, takes more than 20
+minutes: its limits leave no more than about 10 above that. No automatic warning
+is built.
 
 Run 47681481253, a push of commit 8c404b8 to a temporary milestone branch
 (82 existing spec files, no Feature spec), measured the sharding: the four
@@ -795,10 +815,13 @@ shard's run itself after 28 minutes,
 failing it and writing its tally and report, and its step has 30: a step that
 runs out fails, where a job that runs out is cancelled, which shows no red and
 sends no failure notification. A step killed at its limit writes no report, so
-Playwright's own limit ends first. The server the specs start keeps an idle
-connection open for 2 minutes longer than that 28-minute limit, because
-Playwright reuses kept-alive connections across tests and a server closing one
-just as a request is sent fails that spec with a connection reset. A shard also
+Playwright's own limit ends first. Every CI run of this workflow's specs, strict
+or advisory, uses two workers, chosen by measurement (ADR-0006); a local run
+keeps Playwright's default, and the liveness run sets its own. The server the
+specs start keeps an idle connection open for 2 minutes longer than that
+28-minute limit, because Playwright reuses kept-alive connections across tests
+and a server closing one just as a request is sent fails that spec with a
+connection reset. A shard also
 stops once 10 of its tests have failed every attempt: a defect that breaks the
 suite widely then shows red in a few minutes, with its tally and report, instead
 of after the budget. A flaky test passes on a retry and does not count. Neither

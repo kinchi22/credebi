@@ -10,6 +10,7 @@ import {
   openEntryMenu,
   titleField,
 } from './entries';
+import { resetButton } from './entry-form-reset';
 import { expectFormTakesInput } from './loading-indicator';
 import {
   addDialog,
@@ -111,8 +112,13 @@ for (const [name, viewport] of [['a popover under the button from the wide width
   });
 }
 
-for (const width of [390, 320]) {
-  test(`fits the button, with its count, beside the heading at ${String(width)}px`, async ({ page }) => {
+const HEADING_ROW_FITS = [
+  { width: 390, where: 'beside the heading', mayGoBelow: false },
+  { width: 320, where: 'beside the heading or below it with Reset', mayGoBelow: true },
+] as const;
+
+for (const { width, where, mayGoBelow } of HEADING_ROW_FITS) {
+  test(`fits the button, with its count, ${where} at ${String(width)}px`, async ({ page }) => {
     test.slow();
     const title = uniqueTitle('Rent');
     await startOn(page);
@@ -124,8 +130,14 @@ for (const width of [390, 320]) {
     await expect(button).toContainText('1');
     const heading = await boxOf(page.getByRole('heading', { name: 'New entry', exact: true }), 'the heading');
     const shown = await boxOf(button, 'the button');
-    expect(Math.abs(shown.y + shown.height / 2 - (heading.y + heading.height / 2)), "on the heading's row").toBeLessThan(heading.height);
-    expect(shown.x).toBeGreaterThanOrEqual(heading.x + heading.width - 1);
+    if (mayGoBelow && shown.y >= heading.y + heading.height - 0.5) {
+      const reset = await boxOf(resetButton(entryForm(page)), 'the reset button');
+      expect(reset.y, 'on a line with Reset').toBeLessThan(shown.y + shown.height);
+      expect(shown.y).toBeLessThan(reset.y + reset.height);
+    } else {
+      expect(Math.abs(shown.y + shown.height / 2 - (heading.y + heading.height / 2)), "on the heading's row").toBeLessThan(heading.height);
+      expect(shown.x).toBeGreaterThanOrEqual(heading.x + heading.width - 1);
+    }
     expect(shown.x + shown.width).toBeLessThanOrEqual(width);
     await expectNoSidewaysScroll(page);
   });

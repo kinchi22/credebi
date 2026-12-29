@@ -166,9 +166,9 @@ describe('the E2E build workflow', () => {
     expect(runs(publish, 'feature', 'cancelled')).toBe(false);
   });
 
-  it('gives the strict leg a 35-minute budget and each advisory leg its own 20, preparation included, and lets neither cancel the other', () => {
+  it('gives the strict and existing-specs shards a 35-minute budget and the Feature-specs leg 20, preparation included', () => {
     const budget = required(/\n {4}timeout-minutes: (.+)\n/.exec(job)?.[1], 'the job budget');
-    expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 20, 20]);
+    expect(['strict', 'existing', 'feature'].map((suite) => interpolate(budget, { matrix: { suite } }))).toEqual([35, 35, 20]);
   });
 
   it('keeps Playwright limit below step limit below job limit on the Feature-specs leg', () => {
@@ -186,9 +186,9 @@ describe('the E2E build workflow', () => {
     const step = stepNamed('7. test:e2e:advisory (existing shard)');
     const playwright = playwrightConfigFor({ CI: 'true', E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' }).globalTimeout;
 
-    expect(playwright).toBe(15 * 60_000);
-    expect(Number(field(step, 'timeout-minutes'))).toBe(17);
-    expect(interpolate(budget, { matrix: { suite: 'existing', shard } })).toBe(20);
+    expect(playwright).toBe(28 * 60_000);
+    expect(Number(field(step, 'timeout-minutes'))).toBe(30);
+    expect(interpolate(budget, { matrix: { suite: 'existing', shard } })).toBe(35);
   });
 
   it('lets Playwright stop a strict run and write its report before its 30-minute step fails, inside the job budget', () => {
@@ -241,6 +241,18 @@ describe('the E2E build workflow', () => {
       expect(field(advisory, key)).toBe(field(strict, key));
     }
     expect(advisory).not.toMatch(/E2E_LIVENESS|E2E_ADVISORY|--retries|--timeout|--workers|--max-failures/);
+  });
+
+  it.each([
+    { mode: 'the strict shards', name: '7. test:e2e', env: {} },
+    { mode: 'the existing-specs shards', name: '7. test:e2e:advisory (existing shard)', env: { E2E_ADVISORY: '1', E2E_ADVISORY_SHARD: '1' } },
+    { mode: 'the Feature-specs leg', name: '7. test:e2e:advisory', env: { E2E_ADVISORY: '1' } },
+  ])('runs $mode on two workers', ({ name, env }) => {
+    const step = stepNamed(name);
+
+    expect(playwrightConfigFor({ CI: 'true', ...env }).workers).toBe(2);
+    expect(required(field(step, 'run'), 'the test command')).not.toMatch(/--workers|(^| )-j/);
+    expect(step).not.toContain('E2E_BASE_URL');
   });
 
   it('uploads each leg under an artifact name of its own', () => {

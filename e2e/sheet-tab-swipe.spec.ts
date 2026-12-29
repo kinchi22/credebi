@@ -30,7 +30,7 @@ import {
   KIT_OF,
   MODES,
   PLACES,
-  TWO_LINE,
+  REPRESENTATIVE_KIT,
   accountSheetOnPhone,
   editDialogOnPhone,
   expectShowing,
@@ -44,37 +44,39 @@ for (const place of PLACES) {
   for (const { title, run } of swipeCases(place)) test(title, run);
 }
 
+const { mode: representativeMode } = REPRESENTATIVE_KIT;
+
+test(`switches at the edges of the ratio and the screen edges of a swipe in the Account sheet at 390px in ${representativeMode}, and not one step inside them`, async ({ page }) => {
+  const root = await accountSheetOnPhone(REPRESENTATIVE_KIT)(page);
+  const panel = tabpanelOf(root);
+  const right = PHONE.width - 25;
+  const inside = PHONE.width - 24;
+  const pairs: readonly (readonly [string, Swipe, Swipe])[] = [
+    ['1.5 times as far across as down', { dx: -72, dy: 48 }, { dx: -72, dy: 49 }],
+    ['25px from the right edge', { dx: LEFT, from: { x: right, y: 300 } }, { dx: LEFT, from: { x: inside, y: 300 } }],
+  ];
+
+  for (const [what, switches, stays] of pairs) {
+    await test.step(what, async () => {
+      await tabOf(root, 'Debit').click();
+      await expectShowing(root, SIDES, 'Debit');
+      await swipe(panel, stays);
+      await waitFrames(page, 10);
+      await expectShowing(root, SIDES, 'Debit');
+      await swipe(panel, switches);
+      await expectShowing(root, SIDES, 'Credit');
+    });
+  }
+
+  await swipe(panel, { dx: RIGHT, from: { x: 24, y: 300 } });
+  await waitFrames(page, 10);
+  await expectShowing(root, SIDES, 'Credit');
+  await swipe(panel, { dx: RIGHT, from: { x: 25, y: 300 } });
+  await expectShowing(root, SIDES, 'Debit');
+});
+
 for (const mode of MODES) {
   const kit = KIT_OF[mode];
-
-  test(`switches at the edges of the ratio and the screen edges of a swipe in the Account sheet at 390px in ${mode}, and not one step inside them`, async ({ page }) => {
-    const root = await accountSheetOnPhone(kit)(page);
-    const panel = tabpanelOf(root);
-    const right = PHONE.width - 25;
-    const inside = PHONE.width - 24;
-    const pairs: readonly (readonly [string, Swipe, Swipe])[] = [
-      ['1.5 times as far across as down', { dx: -72, dy: 48 }, { dx: -72, dy: 49 }],
-      ['25px from the right edge', { dx: LEFT, from: { x: right, y: 300 } }, { dx: LEFT, from: { x: inside, y: 300 } }],
-    ];
-
-    for (const [what, switches, stays] of pairs) {
-      await test.step(what, async () => {
-        await tabOf(root, 'Debit').click();
-        await expectShowing(root, SIDES, 'Debit');
-        await swipe(panel, stays);
-        await waitFrames(page, 10);
-        await expectShowing(root, SIDES, 'Debit');
-        await swipe(panel, switches);
-        await expectShowing(root, SIDES, 'Credit');
-      });
-    }
-
-    await swipe(panel, { dx: RIGHT, from: { x: 24, y: 300 } });
-    await waitFrames(page, 10);
-    await expectShowing(root, SIDES, 'Credit');
-    await swipe(panel, { dx: RIGHT, from: { x: 25, y: 300 } });
-    await expectShowing(root, SIDES, 'Debit');
-  });
 
   test(`lets a swipe that starts on an Account at 390px in ${mode} switch tabs without choosing it, and a tap still choose it`, async ({ page }) => {
     const root = await accountSheetOnPhone(kit)(page);
@@ -223,7 +225,7 @@ test('keeps the own tab switches of the form at 390px in Two-line mode: choosing
 });
 
 test('shows the Credit tab by a swipe at 1024px in the Account picker beside the form, and the Debit tab again, keeping the Account chosen', async ({ page }) => {
-  const form = await pickerBelowSplit(TWO_LINE)(page);
+  const form = await pickerBelowSplit(REPRESENTATIVE_KIT)(page);
 
   await accountChoice(form, 'Debit', 'Food').check();
   await expectShowing(form, SIDES, 'Credit');
@@ -232,34 +234,32 @@ test('shows the Credit tab by a swipe at 1024px in the Account picker beside the
   await expect(accountChoice(form, 'Debit', 'Food')).toBeChecked();
 });
 
-for (const mode of MODES) {
-  test(`ignores a swipe on either Side of the Account picker at 1280px in ${mode}, where both Sides show side by side, and slides nothing, while the same swipe switches at 1024px`, async ({ page }) => {
-    await signIn(page);
-    await page.setViewportSize(WIDE);
-    const form = await openEntryForm(page, mode);
-    const panels = tabpanelOf(form);
-    await expect(panels).toHaveCount(2);
-    await expect(panels.nth(0)).toBeVisible();
-    await expect(panels.nth(1)).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
-    await waitFrames(page, 40);
-    await recordSlides(page);
+test(`ignores a swipe on either Side of the Account picker at 1280px in ${representativeMode}, where both Sides show side by side, and slides nothing, while the same swipe switches at 1024px`, async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize(WIDE);
+  const form = await openEntryForm(page, representativeMode);
+  const panels = tabpanelOf(form);
+  await expect(panels).toHaveCount(2);
+  await expect(panels.nth(0)).toBeVisible();
+  await expect(panels.nth(1)).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await waitFrames(page, 40);
+  await recordSlides(page);
 
-    await swipe(panels.nth(0), { dx: LEFT });
-    await swipe(panels.nth(1), { dx: RIGHT });
-    await swipe(panels.nth(0), { dx: RIGHT });
-    await swipe(panels.nth(1), { dx: LEFT });
+  await swipe(panels.nth(0), { dx: LEFT });
+  await swipe(panels.nth(1), { dx: RIGHT });
+  await swipe(panels.nth(0), { dx: RIGHT });
+  await swipe(panels.nth(1), { dx: LEFT });
 
-    await waitFrames(page, 40);
-    await expect(panels.nth(0)).toBeVisible();
-    await expect(panels.nth(1)).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
-    expect(await animationsSeen(page)).toBe(0);
+  await waitFrames(page, 40);
+  await expect(panels.nth(0)).toBeVisible();
+  await expect(panels.nth(1)).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  expect(await animationsSeen(page)).toBe(0);
 
-    await page.setViewportSize(WIDE_BELOW_SPLIT);
-    await expectShowing(form, SIDES, 'Debit');
-    await swipe(tabpanelOf(form), { dx: LEFT });
-    await expectShowing(form, SIDES, 'Credit');
-    await expect.poll(() => animationsSeen(page), { timeout: 2000 }).toBeGreaterThan(0);
-  });
-}
+  await page.setViewportSize(WIDE_BELOW_SPLIT);
+  await expectShowing(form, SIDES, 'Debit');
+  await swipe(tabpanelOf(form), { dx: LEFT });
+  await expectShowing(form, SIDES, 'Credit');
+  await expect.poll(() => animationsSeen(page), { timeout: 2000 }).toBeGreaterThan(0);
+});

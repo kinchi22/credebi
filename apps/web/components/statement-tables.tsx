@@ -12,11 +12,12 @@ import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
 import { FixedMark } from './fixed-mark';
 import { SUBGRID } from './budget-row-classes';
-import { figureWidthsOf, scaleOfAmounts, scaleOfSection } from './report-bar';
+import { figureWidthsOf, scaleOfAmounts, scaleOfSection, scaleWithBreaksOfSection } from './report-bar';
 import { type ReportAccountType } from './report-bar-classes';
 import { type StatementColumn, totalsUnder } from './statement-columns';
 import { SkeletonLine, SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { type KeepCollapsed, StatementGroup } from './statement-group';
+import { MUTED_TEXT } from './text-classes';
 import { Band } from './type-band';
 
 const TABLE = `grid w-full [--name-column:min(166px,40%)] ${typeClasses['body-sm']}`;
@@ -63,12 +64,20 @@ export type StatementSectionTable = {
   readonly hrefOf?: (account: AccountId) => string;
 };
 
-type SectionTableProps = StatementSectionTable & { readonly placement: string; readonly keep: KeepCollapsed };
+export type ScaleBreaks = { readonly note: string };
 
-function SectionTable({ accountType, totalLabel, shareLabel, section, parts = [], hrefOf, placement, keep }: SectionTableProps): ReactNode {
+type SectionTableProps = StatementSectionTable & {
+  readonly placement: string;
+  readonly keep: KeepCollapsed;
+  readonly scaleBreaks: ScaleBreaks | undefined;
+};
+
+function SectionTable({ accountType, totalLabel, shareLabel, section, parts = [], hrefOf, placement, keep, scaleBreaks }: SectionTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
-  const bars = { kind: accountType, scale: scaleOfSection(section), figureWidths: figureWidthsOf(section) };
+  const { scale, hasBreak } =
+    scaleBreaks === undefined ? { scale: scaleOfSection(section), hasBreak: false } : scaleWithBreaksOfSection(section);
+  const bars = { kind: accountType, scale, hasBreak, figureWidths: figureWidthsOf(section) };
   return (
     <div className={`${PANEL} @container ${placement}`}>
       <table className={`${TABLE} ${SECTION_COLUMNS}`}>
@@ -137,6 +146,11 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, parts = []
           ))}
         </tfoot>
       </table>
+      {hasBreak ? (
+        <p aria-hidden="true" className={`mt-2 ${MUTED_TEXT}`}>
+          {scaleBreaks?.note}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -152,16 +166,17 @@ export type StatementTablesProps = {
   readonly right: StatementSectionTable;
   readonly totals: StatementTotalsTable;
   readonly keep: KeepCollapsed;
+  readonly scaleBreaks?: ScaleBreaks;
 };
 
-export function StatementTables({ left, right, totals, keep }: StatementTablesProps): ReactNode {
+export function StatementTables({ left, right, totals, keep, scaleBreaks }: StatementTablesProps): ReactNode {
   const placement = PLACEMENT[totalsUnder(left.section, right.section)];
   const scale = scaleOfAmounts([...totals.rows, totals.result].map(({ amount }) => amount));
 
   return (
     <div className={STATEMENT_COLUMNS}>
-      <SectionTable {...left} placement={placement.left} keep={keep} />
-      <SectionTable {...right} placement={placement.right} keep={keep} />
+      <SectionTable {...left} placement={placement.left} keep={keep} scaleBreaks={scaleBreaks} />
+      <SectionTable {...right} placement={placement.right} keep={keep} scaleBreaks={scaleBreaks} />
       <div className={`${PANEL} @container ${placement.totals}`}>
         <table className={`${TABLE} ${TOTALS_COLUMNS}`}>
           <caption className={CAPTION}>{totals.caption}</caption>

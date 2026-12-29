@@ -27,8 +27,6 @@ export type Scope = (typeof SCOPES)[number];
 
 export const ACCESS_TOKEN_SECONDS = 3600;
 
-export const CODE_SECONDS = 60;
-
 export const LOOPBACK_HOST = '127.0.0.1';
 
 export const SCOPE_SHOWN: Readonly<Record<Scope, RegExp>> = {

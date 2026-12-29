@@ -16,6 +16,7 @@ import {
 import { BOOKS_OPEN } from './accounts';
 import { amountField, budgetTable, expectFigure, expectView, JUNE, main, openPlan, saveButton, signInForBudget } from './budget';
 import {
+  dateField,
   DAY,
   expectListed,
   fillHeading,
@@ -372,14 +373,15 @@ test('saves the plan at once on Enter on a plain amount', async ({ page }) => {
 
 const RASTER_NOISE_SHADES = 2;
 
-const shotOf = (form: Locator): Promise<Buffer> => form.screenshot({ animations: 'disabled', caret: 'hide' });
+const shotOf = (form: Locator): Promise<Buffer> =>
+  form.screenshot({ animations: 'disabled', caret: 'hide', mask: [dateField(form)] });
 
 async function shotAfterFirstCapture(form: Locator): Promise<Buffer> {
   await shotOf(form);
   return shotOf(form);
 }
 
-test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }) => {
+test('shows nothing new in the entry form after Enter calculates an expression', async ({ page }, testInfo) => {
   const { form } = await startTwoLineEntry(page);
   await onlyAmount(form).fill(TWO_LINE_AMOUNT.amount);
   await parkPointer(page);
@@ -389,7 +391,19 @@ test('shows nothing new in the entry form after Enter calculates an expression',
   await onlyAmount(form).press('Enter');
 
   await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
-  await expect
-    .poll(async () => page.evaluate<number>(largestShadeDifferenceSource(plain, await shotOf(form))))
-    .toBeLessThanOrEqual(RASTER_NOISE_SHADES);
+  let calculated: Buffer | undefined;
+  try {
+    await expect
+      .poll(async () => {
+        calculated = await shotOf(form);
+        return page.evaluate<number>(largestShadeDifferenceSource(plain, calculated));
+      })
+      .toBeLessThanOrEqual(RASTER_NOISE_SHADES);
+  } catch (failure) {
+    await testInfo.attach('before the expression', { body: plain, contentType: 'image/png' });
+    if (calculated !== undefined) {
+      await testInfo.attach('after Enter', { body: calculated, contentType: 'image/png' });
+    }
+    throw failure;
+  }
 });
