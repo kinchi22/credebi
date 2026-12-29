@@ -13,3 +13,10 @@ export const PAST_TEXT: Readonly<Record<BarKind, string>> = {
   expense: 'text-bar-expense',
   net: 'text-bar-net',
 };
+
+export type BarThickness = 'sum' | 'account';
+
+export const BAR_THICKNESS: Readonly<Record<BarThickness, { readonly height: string; readonly line: string; readonly phoneLine: string }>> = {
+  sum: { height: 'h-6', line: 'leading-6', phoneLine: 'max-wide:leading-6' },
+  account: { height: 'h-4', line: 'leading-4', phoneLine: 'max-wide:leading-4' },
+};
