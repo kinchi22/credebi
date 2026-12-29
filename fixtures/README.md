@@ -23,6 +23,10 @@ dependency-cruiser config, jscpd config, and Vitest unit project all exclude it.
 `mutation/subject.test.ts` and `mutation/load-failure/subject.test.ts` are run by
 Stryker fixtures with configs of their own, so the test-collection gate excludes
 this directory too.
+The two run at once, so neither may walk the other's temporary directory, which
+is deleted under it: both ignore `.stryker-tmp*`, and both leave
+`symlinkNodeModules` off, whose search for `node_modules` reads no ignore
+pattern.
 
 ## ESLint
 

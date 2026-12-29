@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -38,8 +38,8 @@ const statusOf = (mutants, mutatorName, replacement) =>
     ?.status ?? 'absent';
 
 const checkLoadFailure = ({ status, output }) => {
-  if (status !== 0) {
-    fail('Stryker did not finish on the load-failure fixture.', output);
+  if (status !== 0 || !existsSync(LOAD_FAILURE_REPORT)) {
+    fail('Stryker did not finish on the load-failure fixture, or wrote no report.', output);
     return;
   }
 

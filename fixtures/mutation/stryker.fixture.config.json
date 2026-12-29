@@ -3,6 +3,8 @@
   "plugins": ["@stryker-mutator/vitest-runner"],
   "testRunner": "vitest",
   "vitest": { "configFile": "fixtures/mutation/vitest.fixture.config.ts" },
+  "ignorePatterns": [".stryker-tmp*"],
+  "symlinkNodeModules": false,
   "mutate": ["fixtures/mutation/subject.ts"],
   "coverageAnalysis": "perTest",
   "reporters": ["clear-text"],
