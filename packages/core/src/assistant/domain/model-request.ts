@@ -9,10 +9,8 @@ import {
 } from '@repo/contracts';
 import { type Account } from '../../accounts/domain/account';
 import { isActiveOn } from '../../accounts/domain/active-period';
-import { offeredTitles, type TitledEntry } from '../../entries/domain/offered-titles';
+import { firstSuggested, offeredTitles, type TitledEntry } from '../../entries/domain/offered-titles';
 import { titleKey } from '../../entries/domain/title-match';
-
-const SUGGESTED_PER_SIDE = 3;
 
 export type ModelAccount = {
   readonly alias: string;
@@ -90,8 +88,7 @@ function modelTurns(turns: readonly ConversationTurn[], aliases: Aliases): reado
 
 function suggestedIn(message: string, titled: readonly TitledEntry[], aliases: Aliases): readonly SuggestedByTitle[] {
   const said = titleKey(message);
-  const aliased = (ids: readonly AccountId[]): readonly string[] =>
-    ids.flatMap((id) => aliases.get(id) ?? []).slice(0, SUGGESTED_PER_SIDE);
+  const aliased = (ids: readonly AccountId[]): readonly string[] => firstSuggested(ids, (id) => aliases.get(id));
   return offeredTitles(titled)
     .filter(({ title }) => said.includes(titleKey(title)))
     .map(({ title, suggested }) => ({ title, debit: aliased(suggested.debit), credit: aliased(suggested.credit) }));

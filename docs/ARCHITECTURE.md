@@ -312,6 +312,14 @@ Writes go through Server Actions, not through a tRPC client. The action calls
 the same use case underneath; only the transport differs. `/api/trpc` stays for
 clients outside this app.
 
+The Assistant's `sendToAssistant` is the one that calls a model, and the call
+writes nothing. The browser holds the conversation and sends all of it, the
+proposed entries included, with its calendar day. The action parses it against
+`assistantConversationSchema`, which bounds it, and the use case checks access,
+rebuilds what the model receives, and calls the model port up to 4 times before
+it answers. It answers a reply, never a redirect or a refresh, so the
+conversation stays on the page.
+
 The reason is reversibility rather than preference. A tRPC client can be added
 later on top of routers that already exist, and it costs a provider and a
 hydration boundary to remove again. Until something needs a client-side cache or

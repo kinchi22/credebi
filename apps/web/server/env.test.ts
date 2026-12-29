@@ -15,7 +15,7 @@ const parsed = (databaseUrl: string): unknown => ({
   google: { clientId: GOOGLE.GOOGLE_CLIENT_ID, clientSecret: GOOGLE.GOOGLE_CLIENT_SECRET },
   resend: null,
   assistantAvailable: true,
-    assistantScripted: true,
+  assistantScripted: true,
   testSignIn: false,
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },

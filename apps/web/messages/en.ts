@@ -271,6 +271,7 @@ export const en = {
     strip: '{count, plural, one {# unposted proposal is off screen.} other {# unposted proposals are off screen.}}',
     show: 'Show',
     failed: 'That message could not be answered. Send it again.',
+    signedOut: 'You are signed out. Sign in again to send a message.',
   },
   entriesPage: {
     title: 'Entries',

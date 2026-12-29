@@ -1,4 +1,5 @@
 import { domainError, err, ok, type DomainError, type Result, type Side } from '@repo/contracts';
+import { daysAfter } from '../../entries/domain/search-range';
 import { type ModelCard, type ModelLine, type ModelRequest, type RefusedAnswer } from '../domain/model-request';
 import { type AssistantModel } from '../ports/assistant-model';
 
@@ -67,8 +68,6 @@ const lunchOf = (scene: Scene, food = 'Food', cash = 'Cash', title = 'Lunch', am
 const snack = (scene: Scene, paid: number): ScriptedEntry =>
   entryOf(scene, 'Snack', [['Food', 1000]], [['Cash', paid]]);
 
-const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
-
 const root = (...children: readonly string[]): object => ({ id: 'root', component: 'Stack', children });
 
 const question = (component: string): object => ({ id: 'say', component, text: 'How did you pay for lunch?' });
@@ -111,7 +110,7 @@ const SCRIPT: ReadonlyMap<string, Answering> = new Map<string, Answering>([
   [
     'Yesterday, taxi 8,000 in cash',
     answering((scene) => [
-      proposing(entryOf(scene, 'Taxi', [['Transportation', 8000]], [['Cash', 8000]], dayBefore(scene.request.today))),
+      proposing(entryOf(scene, 'Taxi', [['Transportation', 8000]], [['Cash', 8000]], daysAfter(scene.request.today, -1))),
     ]),
   ],
   [

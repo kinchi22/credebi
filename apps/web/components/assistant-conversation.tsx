@@ -56,12 +56,14 @@ function ConversationItem({ item }: { readonly item: Item }): ReactNode {
   return <p className={`${look} whitespace-pre-wrap wrap-anywhere ${typeClasses.body}`}>{item.text}</p>;
 }
 
+const PROBLEM_COPY = { failed: 'failed', unavailable: 'unavailable', signed_out: 'signedOut' } as const;
+
 function ProblemNotice({ problem }: { readonly problem: Problem }): ReactNode {
   const t = useTranslations('assistantPage');
   if (problem !== 'no_access') {
     return (
       <p role="alert" className={DANGER_TEXT}>
-        {t(problem === 'failed' ? 'failed' : 'unavailable')}
+        {t(PROBLEM_COPY[problem])}
       </p>
     );
   }
@@ -184,7 +186,7 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
                   className={`${TEXTAREA_CONTROL} resize-none`}
                 />
               </label>
-              <button type="submit" disabled={pending} className={`${PRIMARY_BUTTON} shrink-0`}>
+              <button type="submit" aria-disabled={pending} className={`${PRIMARY_BUTTON} shrink-0 aria-disabled:opacity-50`}>
                 {t('send')}
               </button>
             </form>

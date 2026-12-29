@@ -277,7 +277,7 @@ export const ja = {
     },
     conversationLabel: '会話',
     messageLabel: 'メッセージ',
-    disclosure: 'この会話に入力した内容、会話内の提案、今日の日付、勘定科目の名称・説明・区分（言及した取引で普段使っている勘定科目を含む）は、回答を作成するためにAnthropicに送信されます。<privacy>プライバシーポリシー</privacy>',
+    disclosure: 'この会話に入力した内容、会話内の提案された仕訳、今日の日付、勘定科目の名称・説明・区分（言及した取引で普段使っている勘定科目を含む）は、回答を作成するためにAnthropicに送信されます。<privacy>プライバシーポリシー</privacy>',
     noAccess: 'アシスタントは現在、一部の利用者のみご利用いただけます。',
     contact: 'お問い合わせ',
     unavailable: '現在、アシスタントはご利用いただけません。',
@@ -289,6 +289,7 @@ export const ja = {
     strip: '画面外に未登録の提案が{count}件あります。',
     show: '表示',
     failed: 'メッセージに回答できませんでした。もう一度送信してください。',
+    signedOut: 'ログアウトしています。メッセージを送信するには、もう一度ログインしてください。',
   },
   entriesPage: {
     title: '仕訳',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantConversationSchema, assistantReplySchema, assistantStateSchema, modelAnswerSchema } from './assistant';
+import { ASSISTANT_LIMITS, assistantConversationSchema, assistantReplySchema, assistantStateSchema, modelAnswerSchema } from './assistant';
 
 describe('assistantStateSchema', () => {
   it('accepts each state the Assistant page can be in', () => {
@@ -114,6 +114,7 @@ describe('a reply of the Assistant', () => {
     { outcome: 'answered', text: 'Here.', proposals: [proposal] },
     { outcome: 'failed' },
     { outcome: 'no_access' },
+    { outcome: 'signed_out' },
     { outcome: 'unavailable' },
   ])('can be $outcome', (reply) => {
     expect(assistantReplySchema.parse(reply)).toEqual(reply);
@@ -123,5 +124,37 @@ describe('a reply of the Assistant', () => {
     const reply = { outcome: 'answered', text: '', proposals: [{ day: '2026-03-10' }] };
 
     expect(assistantReplySchema.safeParse(reply).success).toBe(false);
+  });
+});
+
+describe('the bounds of a conversation', () => {
+  const { turns, cards, lines, text, cardText } = ASSISTANT_LIMITS;
+  const said = (length: number) => ({ kind: 'said', text: 'x'.repeat(length) });
+  const many = <Item>(count: number, item: Item): readonly Item[] => Array.from({ length: count }, () => item);
+  const withCard = (more: object) => conversationOf({ ...card, ...more }, said(1)).success;
+
+  it.each([
+    ['turns', (over: number) => conversationOf(...many(turns + over, said(1))).success],
+    ['proposed entries', (over: number) => conversationOf(...many(cards + over, card), said(1)).success],
+    ['lines of a proposed entry', (over: number) => withCard({ lines: many(lines + over, card.lines[0]) })],
+    ['characters said', (over: number) => conversationOf(said(text + over)).success],
+    ['characters answered', (over: number) => conversationOf({ kind: 'answered', text: 'x'.repeat(text + over) }, said(1)).success],
+    ['characters of a Title', (over: number) => withCard({ title: 'x'.repeat(cardText + over) })],
+    ['characters of a memo', (over: number) => withCard({ memo: 'x'.repeat(cardText + over) })],
+  ])('are reached, and not passed, by the %s', (_, accepted) => {
+    expect(accepted(0)).toBe(true);
+    expect(accepted(1)).toBe(false);
+  });
+
+  it('hold a memo and a Title of any length the books take', () => {
+    expect(cardText).toBeGreaterThanOrEqual(2 * 200);
+  });
+
+  it('hold the answers of the model too', () => {
+    const answering = (more: object) =>
+      modelAnswerSchema.safeParse({ stop_reason: 'tool_use', content: [proposing({ entries: [{ ...entry, ...more }] })] }).success;
+
+    expect(answering({ lines: many(lines, entry.lines[0]) })).toBe(true);
+    expect(answering({ lines: many(lines + 1, entry.lines[0]) })).toBe(false);
   });
 });

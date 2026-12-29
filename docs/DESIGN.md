@@ -1038,9 +1038,11 @@ panel card at the right, at most 85% of the width; the Assistant's words, in
 answer scrolls the region to its end, and a region at its end stays there when
 its height changes. The conversation is a log, so a screen reader hears what is
 added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
-sends nothing. While an answer is awaited, `Send` is disabled and the Loading
-indicator turns under the conversation. A message that could not be answered
-leaves a line in `danger` there saying to send it again, and one refused for
+sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
+keeps focus and ignores presses, and the Loading indicator turns under the
+conversation. A message that could not be answered
+leaves a line in `danger` there saying to send it again, one refused because
+the session ended says to sign in again, and one refused for
 access leaves what a User without access reads, with the link to Contact.
 Under the field, always shown, a line in `text-muted` says what is sent to
 Anthropic and links to the Privacy policy; the field names it as its
@@ -2510,7 +2512,8 @@ A 2px ring on every focusable element: `focus` on a light ground,
 `focus-on-dark` on a dark one, 2px outside its edge. A focused Input adds a
 3px `accent` halo at 25%, `ring-3 ring-accent/25`, around its edge and under
 the ring. The halo is decoration beside the ring, which alone carries the focus,
-so it has no contrast pair.
+so it has no contrast pair. A Proposed entry card is the exception: its ring is
+`text`, so that a focused proposal does not look posted.
 
 ### Pointer
 

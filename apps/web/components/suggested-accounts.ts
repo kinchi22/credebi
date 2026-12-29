@@ -4,9 +4,8 @@ import {
   type OfferedTitle,
   type Side,
 } from '@repo/contracts';
+import { firstSuggested } from '@repo/core/entries';
 import { type Offered } from './lines-on-day';
-
-export const SUGGESTED_PER_SIDE = 3;
 
 export type Suggested = Readonly<Record<Side, readonly AccountOutput[]>>;
 
@@ -17,12 +16,6 @@ export function suggestedOn(title: OfferedTitle | undefined, offered: Offered): 
     return NOTHING_SUGGESTED;
   }
   const byId = new Map(accountsIn(offered.chart).map((account) => [account.id, account]));
-  const on = (side: Side): readonly AccountOutput[] =>
-    title.suggested[side]
-      .flatMap((id) => {
-        const account = byId.get(id);
-        return account === undefined ? [] : [account];
-      })
-      .slice(0, SUGGESTED_PER_SIDE);
+  const on = (side: Side): readonly AccountOutput[] => firstSuggested(title.suggested[side], (id) => byId.get(id));
   return { debit: on('debit'), credit: on('credit') };
 }

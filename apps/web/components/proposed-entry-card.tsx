@@ -25,9 +25,13 @@ export function ProposedEntryCard({ entry }: { readonly entry: ProposedEntry }):
         <time dateTime={entry.day} className={`${typeClasses.date} text-text-muted`}>
           {entry.day}
         </time>{' '}
-        <span id={titleId} className="font-semibold wrap-anywhere">
-          {entry.title}
-        </span>{' '}
+        {entry.title === '' ? null : (
+          <>
+            <span id={titleId} className="font-semibold wrap-anywhere">
+              {entry.title}
+            </span>{' '}
+          </>
+        )}
         <span className="min-w-0 wrap-anywhere text-text-muted">{entry.memo}</span>
       </p>
       <ul className={`flex flex-col gap-1 border-y border-border py-2 ${typeClasses['body-sm']}`}>

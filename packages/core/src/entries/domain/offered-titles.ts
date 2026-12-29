@@ -3,6 +3,20 @@ import { titleKey } from './title-match';
 
 export const TITLE_WINDOW_YEARS = 2;
 
+const SUGGESTED_PER_SIDE = 3;
+
+export function firstSuggested<Held>(
+  ranked: readonly AccountId[],
+  held: (id: AccountId) => Held | undefined,
+): readonly Held[] {
+  return ranked
+    .flatMap((id) => {
+      const found = held(id);
+      return found === undefined ? [] : [found];
+    })
+    .slice(0, SUGGESTED_PER_SIDE);
+}
+
 export type TitledLine = {
   readonly account: AccountId;
   readonly side: Side;

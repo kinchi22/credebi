@@ -309,11 +309,11 @@ export {
 } from './budget';
 
 export {
+  ASSISTANT_LIMITS,
   assistantConversationSchema,
   assistantReplySchema,
   assistantStateSchema,
   modelAnswerSchema,
-  proposedEntrySchema,
 } from './assistant';
 export type {
   AssistantConversationInput,

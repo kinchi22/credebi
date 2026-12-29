@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_LIMITS,
   domainError,
   err,
   ok,
@@ -14,6 +15,7 @@ import {
 import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
 import { type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
+import { type User } from '../../auth/domain/user';
 import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { createPostEntry } from '../../entries/application/post-entry';
 import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
@@ -196,22 +198,47 @@ describe('what the model is sent', () => {
     ]);
   });
 
-  it('holds no balance, past Entry, id, name of the User or email address', async () => {
-    const { send, post, calls } = assistant({});
+  it('holds no balance, past Entry, id, name of the User or email address, on any call', async () => {
+    const user: User = { id: ADA_ID, email: 'ada@example.com', name: 'Ada Lovelace', createdAt: new Date() };
+    const stored = inMemoryEntries();
+    const entries: SendAssistantMessageDependencies['entries'] = {
+      ...stored.entries,
+      titledEntries: async (userId, since) => {
+        const titled = await stored.entries.titledEntries(userId, since);
+        return titled.ok ? ok(titled.value.map((entry) => ({ ...entry, user }))) : titled;
+      },
+    };
+    const { send, post, calls } = assistant({
+      entries,
+      chart: CHART.map((held) => ({ ...held, user })),
+      answers: [proposing(unbalanced), proposing(lunch({ day: '2025-12-31' })), proposing(lunch())],
+    });
     await post(ADA, {
       entryDate: '2026-03-01',
       title: 'Secret dinner',
-      memo: 'ada@example.com Ada Lovelace',
+      memo: 'a memo of the past',
       lines: [
         { account: FOOD, side: 'debit', amount: 123456 as Money },
         { account: CASH, side: 'credit', amount: 123456 as Money },
       ],
     });
+    await stored.entries.save(ADA_ID, {
+      id: '01920000-0000-7000-8000-00000000e001' as EntryId,
+      entryDate: '2026-03-01',
+      title: 'Secret supper',
+      memo: 'another memo of the past',
+      lines: [],
+      total: 654321 as Money,
+      createdAt: new Date('2026-03-01T00:00:00Z'),
+      enteredAt: new Date('2026-03-01T00:00:00Z'),
+    });
 
-    await send(ADA, conversation('Lunch'));
+    await send(ADA, conversation('Lunch with Secret supper'));
 
-    const sent = JSON.stringify(calls[0]?.request);
-    for (const secret of ['Secret dinner', 'ada@example.com', 'Ada Lovelace', '123456', '2026-03-01', ADA_ID, CASH, FOOD]) {
+    expect(calls).toHaveLength(3);
+    const sent = JSON.stringify(calls);
+    expect(sent).toContain('Secret supper');
+    for (const secret of [user.email, user.name, 'a memo of the past', 'memo of the past', '123456', '654321', '2026-03-01', ADA_ID, CASH, FOOD]) {
       expect(sent).not.toContain(secret);
     }
   });
@@ -357,6 +384,27 @@ describe('the answer a User gets', () => {
 
     expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome: 'failed' }));
     expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['nothing but empty words', saying('')],
+    ['nothing but blank words', saying(' \n ')],
+    ['more words than a conversation holds', saying('x'.repeat(ASSISTANT_LIMITS.text + 1))],
+    ['more entries than a conversation holds', proposing(...Array.from({ length: ASSISTANT_LIMITS.cards + 1 }, () => lunch()))],
+  ])('fails on an answer of %s', async (_, answer) => {
+    expect(await replyTo({ answers: [answer] }, 'Lunch')).toEqual({ outcome: 'failed' });
+  });
+
+  it('gives words as long as a conversation holds, without the blanks around them', async () => {
+    const words = 'x'.repeat(ASSISTANT_LIMITS.text);
+
+    expect(await replyTo({ answers: [saying(`  ${words} `)] }, 'Lunch')).toMatchObject({ text: words });
+  });
+
+  it('gives as many entries as a conversation holds', async () => {
+    const entries = Array.from({ length: ASSISTANT_LIMITS.cards }, () => lunch());
+
+    expect(await replyTo({ answers: [proposing(...entries)] }, 'Lunch')).toMatchObject({ outcome: 'answered' });
   });
 
   it('fails when the model cannot be reached', async () => {

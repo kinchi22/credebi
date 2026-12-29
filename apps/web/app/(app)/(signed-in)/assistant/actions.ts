@@ -1,6 +1,7 @@
 'use server';
 
 import { assistantConversationSchema, type AssistantReply } from '@repo/contracts';
+import { refusedReply } from '../../../../server/assistant-reply';
 import { createContext } from '../../../../server/context';
 import { fromTrpcError } from '../../../../server/domain-error';
 import { createCaller } from '../../../../server/root-router';
@@ -14,7 +15,6 @@ export async function sendToAssistant(conversation: unknown): Promise<AssistantR
   try {
     return await createCaller(await createContext()).assistant.send(input.data);
   } catch (thrown) {
-    fromTrpcError(thrown);
-    return { outcome: 'failed' };
+    return refusedReply(fromTrpcError(thrown));
   }
 }

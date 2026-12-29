@@ -1,4 +1,4 @@
-import { type AssistantConversationInput, type ConversationTurn, type ProposedEntry } from '@repo/contracts';
+import { ASSISTANT_LIMITS, type AssistantConversationInput, type ConversationTurn, type ProposedEntry } from '@repo/contracts';
 
 type Keyed = { readonly key: number };
 
@@ -38,7 +38,9 @@ function turnOf(item: Item): ConversationTurn {
   };
 }
 
+const fits = (item: Item): boolean => item.kind !== 'said' || item.text.length <= ASSISTANT_LIMITS.text;
+
 export const conversationOf = (items: readonly Item[], today: string): AssistantConversationInput => ({
   today,
-  turns: items.map(turnOf),
+  turns: items.filter((item, index) => index === items.length - 1 || fits(item)).map(turnOf),
 });

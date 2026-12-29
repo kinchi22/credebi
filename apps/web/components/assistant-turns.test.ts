@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AccountId, type Money, type ProposedEntry } from '@repo/contracts';
+import { ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry } from '@repo/contracts';
 import { conversationOf, saidItem, withAnswer, type Item } from './assistant-turns';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
@@ -33,6 +33,18 @@ describe('the conversation on the page', () => {
 
   it('adds no words for an answer that has none', () => {
     expect(withAnswer([], { text: '', proposals: [entry] })).toEqual([{ key: 0, kind: 'proposed', entry }]);
+  });
+
+  it('leaves out an earlier message longer than a conversation holds, so a later one is answered', () => {
+    const long = 'x'.repeat(ASSISTANT_LIMITS.text + 1);
+    const held = 'y'.repeat(ASSISTANT_LIMITS.text);
+    const items = saidItem(saidItem(saidItem([], long), held), 'Lunch');
+
+    expect(conversationOf(items, '2026-03-11').turns).toEqual([
+      { kind: 'said', text: held },
+      { kind: 'said', text: 'Lunch' },
+    ]);
+    expect(conversationOf(saidItem([], long), '2026-03-11').turns).toEqual([{ kind: 'said', text: long }]);
   });
 
   it('sends the day, what was said and answered, and each proposed entry without the names of its Accounts', () => {

@@ -1,4 +1,5 @@
 import {
+  ASSISTANT_LIMITS,
   modelAnswerSchema,
   ok,
   type AssistantConversationInput,
@@ -21,7 +22,7 @@ import { proposedEntryOf } from '../domain/proposed-entry';
 import { type AssistantModel } from '../ports/assistant-model';
 import { createGetAssistantState, type GetAssistantStateDependencies } from './get-assistant-state';
 
-export const MODEL_CALL_LIMIT = 4;
+const MODEL_CALL_LIMIT = 4;
 
 export type SendAssistantMessageDependencies = GetAssistantStateDependencies & {
   readonly accounts: AccountRepository;
@@ -41,7 +42,16 @@ type Asked = AliasedRequest & { readonly chart: readonly Account[] };
 const FAILED: AssistantReply = { outcome: 'failed' };
 
 const textOf = ({ content }: ModelAnswer): string =>
-  content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
+  content
+    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+    .join('\n')
+    .trim();
+
+function replyOf(text: string, proposals: readonly ProposedEntry[]): AssistantReply {
+  const empty = text === '' && proposals.length === 0;
+  const tooMuch = text.length > ASSISTANT_LIMITS.text || proposals.length > ASSISTANT_LIMITS.cards;
+  return empty || tooMuch ? FAILED : { outcome: 'answered', text, proposals: [...proposals] };
+}
 
 const entriesOf = ({ content }: ModelAnswer): readonly ModelEntry[] =>
   content.flatMap((block) => (block.type === 'tool_use' ? block.input.entries : []));
@@ -108,7 +118,7 @@ export function createSendAssistantMessage({
       }
       const proposals = checked(answer.data, question);
       if (proposals.ok) {
-        return { outcome: 'answered', text: textOf(answer.data), proposals: [...proposals.value] };
+        return replyOf(textOf(answer.data), proposals.value);
       }
       refused.push({ answer: answer.data, reason: proposals.error.message });
     }
