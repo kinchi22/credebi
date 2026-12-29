@@ -23,6 +23,8 @@ export const SHORT = { width: 1280, height: 520 } as const;
 
 export const TALL = { width: 1280, height: 3000 } as const;
 
+export const PROPOSALS_TALLER_THAN_SHORT = 5;
+
 export const ALREADY_POSTED = 'This entry was already posted.';
 
 export const MESSAGES = {
@@ -105,7 +107,7 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     strip: 'Unposted proposals',
     show: 'Show',
     discardTitle: 'Discard unsaved changes?',
-    unposted: 'You have a proposed entry that is not posted. If you continue, it will be discarded.',
+    unposted: 'Anything proposed and not posted will be discarded if you continue.',
   },
   ko: {
     name: '\uC5B4\uC2DC\uC2A4\uD134\uD2B8',

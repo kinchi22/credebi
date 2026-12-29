@@ -8,6 +8,7 @@ import {
   post,
   postButton,
   propose,
+  PROPOSALS_TALLER_THAN_SHORT,
   send,
   SHORT,
   showButton,
@@ -54,21 +55,23 @@ async function expectStripToCount(page: Page): Promise<void> {
   }).toPass();
 }
 
-async function threeProposals(page: Page): Promise<void> {
+async function manyProposals(page: Page): Promise<void> {
   await openAssistant(page);
   await page.setViewportSize(TALL);
-  for (let proposal = 0; proposal < 3; proposal += 1) await propose(page, MESSAGES.lunch, freshRef());
+  for (let proposal = 0; proposal < PROPOSALS_TALLER_THAN_SHORT; proposal += 1) await propose(page, MESSAGES.lunch, freshRef());
 }
 
 test('shows no strip while every unposted card has its Post button on screen', async ({ page }) => {
-  await threeProposals(page);
+  test.slow();
+  await manyProposals(page);
 
   for (const card of await cards(page).all()) await expect(postButton(card)).toBeInViewport({ ratio: 1 });
   await expect(strip(page)).toHaveCount(0);
 });
 
 test('counts the unposted cards off screen, and takes the User to the first of them', async ({ page }) => {
-  await threeProposals(page);
+  test.slow();
+  await manyProposals(page);
   await page.setViewportSize(SHORT);
   await postButton(cards(page).last()).scrollIntoViewIfNeeded();
   await expect(postButton(cards(page).first())).not.toBeInViewport({ ratio: 1 });
@@ -83,7 +86,7 @@ test('counts the unposted cards off screen, and takes the User to the first of t
 
 test('drops the strip once every card is posted', async ({ page }) => {
   test.slow();
-  await threeProposals(page);
+  await manyProposals(page);
   await page.setViewportSize(SHORT);
   await expectStripToCount(page);
 
@@ -94,13 +97,14 @@ test('drops the strip once every card is posted', async ({ page }) => {
 });
 
 test('leaves a replaced card out of the count', async ({ page }) => {
+  test.slow();
   await openAssistant(page);
   await page.setViewportSize(TALL);
   const ref = freshRef();
   await propose(page, MESSAGES.lunch, ref);
   await send(page, withRef(MESSAGES.correct, ref));
   await expect(cards(page).first()).toContainText(ASSISTANT.en.replaced);
-  for (let proposal = 0; proposal < 2; proposal += 1) await propose(page, MESSAGES.lunch, freshRef());
+  for (let proposal = 0; proposal < PROPOSALS_TALLER_THAN_SHORT - 1; proposal += 1) await propose(page, MESSAGES.lunch, freshRef());
 
   await page.setViewportSize(SHORT);
   await postButton(cards(page).last()).scrollIntoViewIfNeeded();

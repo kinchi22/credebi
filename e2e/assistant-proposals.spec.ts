@@ -21,6 +21,7 @@ import {
   heading,
   newConversation,
   pageLink,
+  PROPOSALS_TALLER_THAN_SHORT,
   SHORT,
   showButton,
   strip,
@@ -192,7 +193,7 @@ for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }
     await propose(page, message, ref, language);
     await send(page, withRef(MESSAGES.correct, ref), language);
     await expect(cards(page, language).first()).toContainText(ASSISTANT[language].replaced);
-    for (let proposal = 0; proposal < 3; proposal += 1) await propose(page, message, freshRef(), language);
+    for (let proposal = 0; proposal < PROPOSALS_TALLER_THAN_SHORT - 1; proposal += 1) await propose(page, message, freshRef(), language);
     await page.setViewportSize(SHORT);
 
     await expect(strip(page, language)).toBeVisible();
