@@ -21,14 +21,20 @@ const recordUncaught = (error: unknown) => {
 let subject: ReturnType<typeof createDatabase>;
 let connectionClosed: Promise<void>;
 
+const poolOf = (database: Database): Pool => (database as Database & { $client: Pool }).$client;
+
+const closureOf = (client: PoolClient): Promise<void> =>
+  new Promise((resolve) => {
+    client.once('end', resolve);
+  });
+
 beforeEach(() => {
   uncaught.length = 0;
   process.on('uncaughtException', recordUncaught);
   subject = createDatabase(databaseUrl);
-  const { $client: pool } = subject.database as Database & { $client: Pool };
   connectionClosed = new Promise((resolve) => {
-    pool.once('connect', (client: PoolClient) => {
-      client.once('end', resolve);
+    poolOf(subject.database).once('connect', (client: PoolClient) => {
+      void closureOf(client).then(resolve);
     });
   });
 });
@@ -95,14 +101,10 @@ describe('createDatabase when the database ends a connection', () => {
 
 describe('createDatabase when a transaction cannot begin', () => {
   it('rejects without running the callback, drops each such connection and serves the next query', async () => {
-    const { $client: pool } = subject.database as Database & { $client: Pool };
+    const pool = poolOf(subject.database);
     const closed: Promise<void>[] = [];
     pool.on('connect', (client: PoolClient) => {
-      closed.push(
-        new Promise((resolve) => {
-          client.once('end', resolve);
-        }),
-      );
+      closed.push(closureOf(client));
     });
     let callbacksRun = 0;
 
@@ -116,12 +118,32 @@ describe('createDatabase when a transaction cannot begin', () => {
         return Promise.resolve();
       });
 
-      await expect(transaction).rejects.toThrow(Error);
+      await expect(transaction).rejects.toThrow('Failed query: begin');
     }
 
     expect(callbacksRun).toBe(0);
     expect(pool.totalCount).toBe(0);
     await Promise.all(closed);
+    expect(uncaught).toEqual([]);
+    await expect(backendOf(subject.database)).resolves.toBeGreaterThan(0);
+  });
+
+  it('drops a connection that is still alive without running the callback and serves the next query', async () => {
+    const pool = poolOf(subject.database);
+    pool.once('acquire', (client: PoolClient) => {
+      client.query('begin; select 1 / 0').catch(() => undefined);
+    });
+    let callbacksRun = 0;
+
+    const transaction = subject.database.transaction(() => {
+      callbacksRun += 1;
+      return Promise.resolve();
+    });
+
+    await expect(transaction).rejects.toThrow('Failed query: begin');
+    expect(callbacksRun).toBe(0);
+    expect(pool.totalCount).toBe(0);
+    await connectionClosed;
     expect(uncaught).toEqual([]);
     await expect(backendOf(subject.database)).resolves.toBeGreaterThan(0);
   });
