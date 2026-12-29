@@ -887,9 +887,12 @@ own, never appended to an existing one: the advisory run classifies by file, so
 an appended test would be read as a regression rather than as progress.
 
 Behaviour that several places share is stated in full at one representative
-place, where the code shows one implementation behind them. Every other place
-keeps one test that it is wired up, and tests of what differs there. Tests that
-share an expensive set-up are merged into one that keeps every assertion.
+place, but only if the code shows that they share its implementation. Every other
+place keeps one test that it is wired up, and tests of what differs there;
+behaviour a place implements itself is stated in full there. Tests of criteria
+the app already meets that share an expensive set-up are merged into one that
+keeps every assertion; a spec of a criterion not yet met keeps its own file, as
+above.
 
 An absence is asserted only after a presence: after the list it would be
 missing from has visibly rendered, or after the same question has been shown to
