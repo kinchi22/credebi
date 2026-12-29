@@ -348,3 +348,21 @@ export const requestKeys = pgTable(
     index('request_keys_connection_id_idx').on(table.connectionId),
   ],
 );
+
+export const assistantAccess = pgTable('assistant_access', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const assistantMessages = pgTable(
+  'assistant_messages',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('assistant_messages_user_id_sent_at_idx').on(table.userId, table.sentAt)],
+);
