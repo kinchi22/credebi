@@ -63,6 +63,7 @@ export type SectionView = {
   readonly controls?: (page: Page) => Locator;
   readonly frame?: (page: Page) => Locator;
   readonly empty?: (page: Page) => Locator;
+  readonly holdsBack?: readonly FaultSection[];
 };
 
 export type Filter = {
@@ -136,6 +137,7 @@ const ENTRIES_PAGE: PageView = {
       content: (page) => entryForm(page),
       controls: (page) => firstControl(entryForm(page)),
       frame: (page) => entryForm(page),
+      holdsBack: ['entries.list'],
     },
     {
       id: 'entries.list',
@@ -265,6 +267,10 @@ export const REPORT_PAGES: readonly ReportPageView[] = [
 ];
 
 export const PAGES: readonly PageView[] = [ENTRIES_PAGE, SETTINGS_PAGE, ...REPORT_PAGES];
+
+export const skeletonsWhileHeld = (held: SectionView): number => 1 + (held.holdsBack?.length ?? 0);
+
+export const holdsBack = (held: SectionView, other: SectionView): boolean => held.holdsBack?.includes(other.id) === true;
 
 export const heading = (page: Page, view: PageView): Locator =>
   page.getByRole('heading', { level: 1, name: view.heading, exact: true });
