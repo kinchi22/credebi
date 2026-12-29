@@ -1,4 +1,5 @@
 import {
+  andThen,
   domainError,
   err,
   ok,
@@ -10,9 +11,13 @@ import {
 } from '@repo/contracts';
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
-import { type IncomeStatement } from '../../entries/domain/income-statement';
+import {
+  fixedAndVariableParts,
+  type IncomeStatement,
+  type IncomeStatementAccount,
+  type IncomeStatementSection,
+} from '../../entries/domain/income-statement';
 import { calendarMonth, type DayRange } from '../../entries/domain/search-range';
-import { type StatementSection } from '../../entries/domain/statement';
 import { readAmountText } from '../../money/domain/amount-expression';
 import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
 
@@ -34,6 +39,7 @@ export type BudgetAccountRow = BudgetFigures & {
   readonly kind: 'account';
   readonly account: AccountId;
   readonly name: string;
+  readonly fixed: boolean;
 };
 
 export type BudgetGroupRow = BudgetFigures & {
@@ -45,6 +51,8 @@ export type BudgetGroupRow = BudgetFigures & {
 };
 
 export type BudgetSection = BudgetFigures & {
+  readonly fixed: BudgetFigures;
+  readonly variable: BudgetFigures;
   readonly rows: readonly (BudgetAccountRow | BudgetGroupRow)[];
 };
 
@@ -58,6 +66,7 @@ export type PlanAccountRow = {
   readonly kind: 'account';
   readonly account: AccountId;
   readonly name: string;
+  readonly fixed: boolean;
   readonly budget: Money;
   readonly lastBudget: Money;
   readonly lastActual: Money;
@@ -86,11 +95,17 @@ export type LastMonth = {
   readonly statement: IncomeStatement;
 };
 
+export type PlannedParts = {
+  readonly fixed: Money | undefined;
+  readonly variable: Money | undefined;
+};
+
 export type PlannedTotals = {
   readonly revenue: Money | undefined;
   readonly expense: Money | undefined;
   readonly netIncome: Money | undefined;
   readonly groups: ReadonlyMap<AccountGroupId, Money | undefined>;
+  readonly parts: Readonly<Record<'revenue' | 'expense', PlannedParts>>;
 };
 
 const BUDGETED_TYPES: readonly Account['accountType'][] = ['revenue', 'expense'];
@@ -137,13 +152,14 @@ function budgetsSummed(
 }
 
 function comparedSection(
-  section: StatementSection,
+  section: IncomeStatementSection,
   budgeted: ReadonlyMap<AccountId, Money>,
 ): Result<BudgetSection, DomainError> {
-  const compared = ({ account, name, total }: { account: AccountId; name: string; total: Money }): BudgetAccountRow => ({
+  const compared = ({ account, name, total, fixed }: IncomeStatementAccount): BudgetAccountRow => ({
     kind: 'account',
     account,
     name,
+    fixed,
     budget: budgeted.get(account) ?? MONEY_ZERO,
     actual: total,
   });
@@ -168,8 +184,20 @@ function comparedSection(
       });
     }
   }
-  const total = sumMoney(rows.map(({ budget }) => budget));
-  return total.ok ? ok({ budget: total.value, actual: section.total, rows }) : total;
+  return andThen(sumMoney(rows.map(({ budget }) => budget)), (budget) => {
+    const budgetedFixed = accountsIn(rows)
+      .filter((row) => row.fixed)
+      .map((row) => row.budget);
+    return andThen(fixedAndVariableParts(budget, budgetedFixed), ({ fixed, variable }) =>
+      ok({
+        budget,
+        actual: section.total,
+        fixed: { budget: fixed, actual: section.fixed },
+        variable: { budget: variable, actual: section.variable },
+        rows,
+      }),
+    );
+  });
 }
 
 export function compareBudgets(
@@ -233,10 +261,11 @@ export function budgetPlan(
   const offered = (accountType: Account['accountType'], accounts: readonly Account[]): PlanAccountRow[] =>
     accounts
       .filter((account) => account.accountType === accountType && isBudgetable(account, month))
-      .map(({ id, name }) => ({
+      .map(({ id, name, fixed }) => ({
         kind: 'account',
         account: id,
         name,
+        fixed,
         budget: inForce.get(id) ?? MONEY_ZERO,
         lastBudget: lastInForce.get(id) ?? MONEY_ZERO,
         lastActual: actuals.get(id) ?? MONEY_ZERO,
@@ -310,10 +339,21 @@ export function plannedTotals(plan: PlanSections, typed: ReadonlyMap<AccountId, 
         return subtotal;
       }),
     );
+  const partsOf = (rows: readonly PlanRow[]): PlannedParts => {
+    const partOf = (fixed: boolean): Money | undefined =>
+      shownTotal(summed(accountsIn(rows).filter((row) => row.fixed === fixed).map(amountOf)));
+    return { fixed: partOf(true), variable: partOf(false) };
+  };
   const revenue = totalOf(plan.revenue);
   const expense = totalOf(plan.expense);
   const netIncome = summed([revenue, expense.ok ? ok(negateMoney(expense.value)) : expense]);
-  return { revenue: shownTotal(revenue), expense: shownTotal(expense), netIncome: shownTotal(netIncome), groups };
+  return {
+    revenue: shownTotal(revenue),
+    expense: shownTotal(expense),
+    netIncome: shownTotal(netIncome),
+    groups,
+    parts: { revenue: partsOf(plan.revenue), expense: partsOf(plan.expense) },
+  };
 }
 
 export function checkedAmounts(

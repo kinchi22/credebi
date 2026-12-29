@@ -199,6 +199,9 @@ export const ko = {
     getStarted: '시작하기',
     logIn: '로그인',
     source: 'GitHub에서 소스 보기',
+    sampleAccounts: {
+      rent: '월세',
+    },
     sampleTitles: {
       salary: '10월 급여',
       groceries: '주말 장보기',
@@ -389,6 +392,9 @@ export const ko = {
       putBack: '{name}을(를) 원래 자리로 되돌렸습니다',
     },
   },
+  fixedMark: {
+    said: '고정',
+  },
   accountDialog: {
     addTitle: '계정 추가',
     editTitle: '계정 수정',
@@ -396,6 +402,11 @@ export const ko = {
     editGroupTitle: '그룹 수정',
     name: '이름',
     description: '설명',
+    fixed: {
+      expense: '고정비',
+      revenue: '고정 수익',
+    },
+    fixedHelp: '금액이 사전에 대체로 정해져 있는 경우 선택하세요. 설정을 변경하면 과거 보고서에도 반영됩니다.',
     group: '그룹',
     noGroup: '그룹 없음',
     activeFrom: '사용 시작일',
@@ -483,7 +494,11 @@ export const ko = {
     lastMonth: '지난달 실적',
     fill: '지난달 예산 가져오기',
     totalRevenue: '수익 합계',
+    fixedRevenue: '고정 수익',
+    variableRevenue: '변동 수익',
     totalExpense: '비용 합계',
+    fixedExpense: '고정비',
+    variableExpense: '변동비',
     netIncome: '순이익',
     plan: '예산 계획',
     save: '저장',
@@ -538,8 +553,12 @@ export const ko = {
     totals: '합계',
     totalRevenue: '수익 합계',
     shareOfTotalRevenue: '수익 합계 대비 비중',
+    fixedRevenue: '고정 수익',
+    variableRevenue: '변동 수익',
     totalExpense: '비용 합계',
     shareOfTotalExpense: '비용 합계 대비 비중',
+    fixedExpense: '고정비',
+    variableExpense: '변동비',
     netIncome: '순이익',
     refused:
       '손익계산서를 표시하지 않았습니다. 날짜 범위를 확인하세요. 각 날짜는 달력상의 날짜여야 하며, 시작일은 종료일보다 늦을 수 없습니다.',

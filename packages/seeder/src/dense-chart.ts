@@ -20,6 +20,7 @@ import {
 import { daysAfter, monthsAfter } from '@repo/core/entries';
 import { completeRecord } from './chart';
 import { CAR_MONTH } from './dense-schedule';
+import { withFixedSalary } from './fixed-salary';
 import { type LogicalIds } from './logical-ids';
 import { startingChartCopy } from './starting-copy';
 import { VOCABULARY } from './vocabulary';
@@ -49,6 +50,7 @@ type Placement = {
   readonly accountType: AccountType;
   readonly group: DenseGroupKey | null;
   readonly fromMonth?: number;
+  readonly fixed?: true;
 };
 
 const PLACEMENTS: readonly Placement[] = [
@@ -66,14 +68,14 @@ const PLACEMENTS: readonly Placement[] = [
   { key: 'dividendIncome', accountType: 'revenue', group: null },
   { key: 'interestIncome', accountType: 'revenue', group: null },
   { key: 'bonus', accountType: 'revenue', group: null },
-  { key: 'mortgageInterest', accountType: 'expense', group: 'bills' },
-  { key: 'carLoanInterest', accountType: 'expense', group: 'bills', fromMonth: CAR_MONTH },
-  { key: 'studentLoanInterest', accountType: 'expense', group: 'bills' },
+  { key: 'mortgageInterest', accountType: 'expense', group: 'bills', fixed: true },
+  { key: 'carLoanInterest', accountType: 'expense', group: 'bills', fromMonth: CAR_MONTH, fixed: true },
+  { key: 'studentLoanInterest', accountType: 'expense', group: 'bills', fixed: true },
   { key: 'propertyTax', accountType: 'expense', group: 'bills' },
   { key: 'utilities', accountType: 'expense', group: 'bills' },
-  { key: 'internet', accountType: 'expense', group: 'bills' },
-  { key: 'phone', accountType: 'expense', group: 'bills' },
-  { key: 'insurance', accountType: 'expense', group: 'bills' },
+  { key: 'internet', accountType: 'expense', group: 'bills', fixed: true },
+  { key: 'phone', accountType: 'expense', group: 'bills', fixed: true },
+  { key: 'insurance', accountType: 'expense', group: 'bills', fixed: true },
   { key: 'maintenance', accountType: 'expense', group: 'bills' },
 ];
 
@@ -106,7 +108,7 @@ export function buildDenseChart(
   { months, accounts }: DenseShape,
 ): Result<DenseChart, DomainError> {
   const vocabulary = VOCABULARY[language].dense;
-  const nodes = startingNodes(startsOn, startingChartCopy(language), ids);
+  const nodes = withFixedSalary(startingNodes(startsOn, startingChartCopy(language), ids));
   const starting = nodes.chart;
   let chart: Chart = starting;
 
@@ -135,6 +137,7 @@ export function buildDenseChart(
     groupId: AccountGroupId | null,
     from: number,
     until: number | undefined,
+    fixed: boolean,
   ): Result<Account, DomainError> => {
     const account = addedAccount(
       chart,
@@ -145,6 +148,7 @@ export function buildDenseChart(
         groupId,
         activeFrom: monthsAfter(startsOn, from),
         activeUntil: until === undefined ? null : daysAfter(monthsAfter(startsOn, until), CLOSED_DAY - 1),
+        fixed,
       },
       ids.newAccountId(),
     );
@@ -162,6 +166,7 @@ export function buildDenseChart(
       placement.group === null ? null : groups.value[placement.group].id,
       placement.fromMonth ?? 0,
       undefined,
+      placement.fixed ?? false,
     );
     if (!account.ok) {
       return account;
@@ -185,6 +190,7 @@ export function buildDenseChart(
       index % UNGROUPED_EVERY === UNGROUPED_EVERY - 1 ? null : lifestyle,
       variant && index % LATE_EVERY === LATE_EVERY - 1 ? Math.floor(months * LATE_SHARE) : 0,
       variant && index % CLOSED_EVERY === CLOSED_EVERY - 1 ? Math.floor(months * CLOSED_SHARE) : undefined,
+      false,
     );
     if (!account.ok) {
       return account;

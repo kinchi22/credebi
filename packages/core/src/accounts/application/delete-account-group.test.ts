@@ -40,6 +40,7 @@ const VISA: Account = {
   position: 0,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 };
 
 function useCases() {

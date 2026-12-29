@@ -58,6 +58,10 @@ glossary holds the definitions.
 | Net income | Net income | 순이익 | 純利益 |
 | Budget | Budget | 예산 | 予算 |
 | Total expenses | Total expenses | 비용 합계 | 費用合計 |
+| Fixed and variable expenses, on the Income statement, the Budget page and the Budget plan | Fixed expenses, Variable expenses | 고정비, 변동비 | 固定費, 変動費 |
+| Fixed and variable revenue, on the Income statement, the Budget page and the Budget plan | Fixed revenue, Variable revenue | 고정 수익, 변동 수익 | 固定収益, 変動収益 |
+| Fixed Account, its checkbox | Fixed expense, Fixed revenue | 고정비, 고정 수익 | 固定費, 固定収益 |
+| Fixed Account, the anchor icon's hidden text | Fixed | 고정 | 固定 |
 | Share | Share of total ... | ... 합계 대비 비중 | ...合計に対する割合 |
 | Assets and liabilities | Assets and liabilities | 자산·부채 | 資産・負債 |
 | Assets and liabilities trend | Assets and liabilities trend | 자산·부채 추이 | 資産・負債の推移 |

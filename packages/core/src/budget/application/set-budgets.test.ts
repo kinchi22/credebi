@@ -18,6 +18,7 @@ const account = (n: number, accountType: Account['accountType'], name: string): 
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account(1, 'asset', 'Cash');

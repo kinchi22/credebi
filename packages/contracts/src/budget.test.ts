@@ -52,13 +52,14 @@ const money = (amount: number): Money => amount as Money;
 
 describe('toBudgetReport', () => {
   const figures = { budget: money(100), actual: money(-20) };
-  const row = { kind: 'account' as const, account, name: 'Food', ...figures };
+  const row = { kind: 'account' as const, account, name: 'Food', fixed: true, ...figures };
+  const parts = { fixed: figures, variable: { budget: money(0), actual: money(3) } };
 
   it('carries every figure of each section, group and Account, and nothing more', () => {
     const grouped = { kind: 'group' as const, group, name: 'Living', collapsed: true, ...figures, accounts: [row] };
     const report = {
-      revenue: { ...figures, rows: [row] },
-      expense: { ...figures, rows: [grouped] },
+      revenue: { ...figures, ...parts, rows: [row] },
+      expense: { ...figures, ...parts, rows: [grouped] },
       netIncome: figures,
     };
 
@@ -71,6 +72,7 @@ describe('toBudgetPlan', () => {
     kind: 'account' as const,
     account,
     name: 'Food',
+    fixed: true,
     budget: money(5),
     lastBudget: money(7),
     lastActual: money(-2),

@@ -944,6 +944,11 @@ accessible name is `Ended, <Account>` in the Language shown, it is disabled
 while a move saves, and only the name changes colour, with no strikethrough
 and no reduced opacity. The copy that follows the pointer in a drag has no
 icon. An Account group is never marked.
+A fixed Account has, right after its name and before the archive-box button of
+an ended one, the anchor icon, 14px in `text-muted`, 4px after the name and
+outside any link. It is not a control and has no tooltip, and visually hidden
+text after it says `Fixed` in the Language shown. A variable Account has
+neither.
 
 ### Accounts section drag
 
@@ -1960,6 +1965,16 @@ It reads with one decimal and a percent sign, and an em dash while its type's
 total is 0. A total row and the `Totals` panel carry none. Each section table
 also has a visually hidden header row naming the name, the amount and the
 Share of that type's total, for assistive technology alone.
+Below the total row of `Expenses` and of `Revenue` stand two rows, always
+shown, the fixed total and then the variable total: `Fixed expenses` and
+`Variable expenses`, `Fixed revenue` and `Variable revenue`. Their names are
+indented 16px and Regular, each has its amount and its Share of the total above
+it, set as an Account row's are, and a hairline parts it from the row above.
+They have no bar and no part in the section's bar scale. The fixed row has the
+anchor icon after its name, as a fixed Account's row has ("Accounts
+section"), without the hidden text, since its name says it. A fixed Account's
+row carries the icon and the text, outside its link. `Assets` and `Liabilities`
+have neither the rows nor the icon.
 Each Account row, Account group row, grouped Account row and `Totals` row has a
 bar for its amount: a plain fill with no track, mark, figure or motion, and
 hidden from assistive technology with its cell and column. An expense bar is
@@ -2029,7 +2044,14 @@ single month and only then, `Plan budget`, a primary button at the right, opens
 that month's plan; over several months nothing stands in its place. Then come
 three panels in one column, 16px apart: `Summary` (`Total revenue`,
 `Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
-with their type's Band. No section has a total row. Each row holds a name, a
+with their type's Band. Below `Total revenue` in `Summary` stand `Fixed revenue`
+and `Variable revenue`, and below `Total expenses` stand `Fixed expenses` and
+`Variable expenses`, always shown, their names indented 16px and Regular. Each
+has its Budget, actual, bar, difference and percentage as the other rows do, its
+bar in its type's colours and on the `Summary`'s one scale. `Net income` is not
+split. The fixed row has the anchor icon after its name, without the hidden text,
+since its name says it. A fixed Account's row in `Expenses` and `Revenue`
+carries the icon and the text, outside its link. No section has a total row. Each row holds a name, a
 Budget, a bar with the actual, a difference and a percentage, the figures in
 `figure-sm`, the percentage in `figure`, never wrapped. The column headings `Budget`, `Actual`,
 `Difference` and `Percentage` are visually hidden, for assistive technology.
@@ -2060,7 +2082,7 @@ those past its Budget semibold as on any row.
 
 From `wide` up every bar of a section, group subtotals included, is drawn to
 one scale, the largest Budget or actual in it, so the longest fills the column;
-the three `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
+the `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
 tall, the Budget mark, stands at the Budget's end. The actual is written inside
 its bar's end, or beside the bar when it does not fit, and the Budget mark never
 crosses it: when it would, the figure moves past the mark or before it, to the
@@ -2090,13 +2112,19 @@ expression, calculated on leaving the field, on Enter and on `Save` as
 no Budget. An invalid one stays as typed and `Save` refuses it as it does other
 text that is not an amount. The column headings `Last month`
 and `Budget` are Regular in `text-muted`. An Account group's row holds its
-subtotal, each section ends in a total row, and the subtotals, totals and
-summary follow what is typed. Group rows and total rows show no last month
-figure, since neither has a Budget: their cell in that column is empty. `Fill
+subtotal, each section has a total row, and below it two rows, always shown,
+the fixed total and then the variable total, named, indented and marked with
+the anchor icon as the Income statement's are, each with its amount alone. The
+subtotals, totals, fixed and variable totals and summary follow what is typed,
+and the summary has no fixed or variable row. A fixed Account's row carries
+the anchor icon and its hidden text after its name. Group rows, total rows and
+the fixed and variable rows show no last month figure, since none has a
+Budget: their cell in that column is empty. `Fill
 from last month` is a secondary button that replaces every amount with last
 month's Budget, saving nothing. In the first month the calendar allows there is
 neither the button, the column of last month nor any visible column heading.
-A total larger than an amount can be reads an em dash,
+A fixed or variable total larger than an amount can be reads an em dash, as a
+total does. A total larger than an amount can be reads an em dash,
 and `danger` text beside the buttons says why and nothing is saved until the
 amounts are lowered. `Save` reads `Saving...` and takes no press while it runs,
 and the amounts are locked as the entry form's input is (see `Entry form grid`):
@@ -2250,31 +2278,36 @@ returns to the edit.
 
 ### Account dialog
 
-`Add account`, `Edit account`, `Add group` and
-`Edit group` are drawn as a confirmation dialog, opened from the Accounts
-section. Its first row holds the title and, below it, the Account type in
-`text-muted`, with a close icon named `Close` at the top right of the panel
-beside them; the form follows, then the status line, then the last row:
-`Save`, a primary button reading `Saving...` while it runs, at its end. It
-has no `Cancel`. Focus starts on Name. Opened from an Account group's row, `Add account`
-has that group chosen in Group; the group is part of what the form opened
-with, so it is no change, and it can be changed or set to `No group`. The
-Band's `+ Account` opens it with `No group`. Description is a one-line field drawn
-as Name is, the same height, frame, padding and text position, and Enter in
-it saves the form as Enter in Name does. The status line is one `status` region
-in `text-muted` holding one message at a time: the refusal in `danger`, or
-the confirmation `<name> was added.`. In `Add account` and `Add group` the
-last row starts with an `Add another` checkbox in `body-sm`. It is unchecked
-whenever the dialog opens. It is not part of the form, so toggling it alone
-is no change. `Save` with it checked keeps the dialog open on the same Account
-type: Name and Description clear, an Account keeps the Group, Active from and
-Active until it was saved with, focus returns to Name, and the confirmation
-replaces any refusal. `Edit account` and `Edit group` have no checkbox.
-`Close`, Escape or a click on the scrim closes it at once when the form holds
-what it opened with, and focus returns to the button that opened it; when
-the form holds changes, they open `Discard unsaved changes?` instead. What it opened
-with is taken again from the cleared form after each kept-open save. While it
-saves, `Close`, `Add another` and `Save` are disabled and nothing closes it.
+`Add account`, `Edit account`, `Add group` and `Edit group` are drawn as a
+confirmation dialog, opened from the Accounts section. Its first row holds the
+title and, below it, the Account type in `text-muted`, with a close icon named
+`Close` at the top right of the panel beside them; the form follows, then the
+status line, then the last row: `Save`, a primary button reading `Saving...`
+while it runs, at its end. It has no `Cancel`. Focus starts on Name. Opened
+from an Account group's row, `Add account` has that group chosen in Group; the
+group is part of what the form opened with, so it is no change, and it can be
+changed or set to `No group`. The Band's `+ Account` opens it with `No group`.
+For a revenue or expense Account, and no other Account or any group, a
+checkbox in `body-sm` stands below Group, named `Fixed revenue` or
+`Fixed expense`, followed by the anchor icon and a Help tip that says when to
+choose it and that reports of past periods change too. It opens as the Account
+is, unchecked in `Add account`, and changing it alone is a change. Description
+is a one-line field drawn as Name is, the same height, frame, padding and text
+position, and Enter in it saves the form as Enter in Name does. The status
+line is one `status` region in `text-muted` holding one message at a time: the
+refusal in `danger`, or the confirmation `<name> was added.`. In `Add account`
+and `Add group` the last row starts with an `Add another` checkbox in
+`body-sm`. It is unchecked whenever the dialog opens. It is not part of the
+form, so toggling it alone is no change. `Save` with it checked keeps the
+dialog open on the same Account type: Name and Description clear, an Account
+keeps the Group, Active from, Active until and the fixed checkbox it was saved
+with, focus returns to Name, and the confirmation replaces any refusal.
+`Edit account` and `Edit group` have no `Add another`. `Close`, Escape or a
+click on the scrim closes it at once when the form holds what it opened with,
+and focus returns to the button that opened it; when the form holds changes,
+they open `Discard unsaved changes?` instead. What it opened with is taken
+again from the cleared form after each kept-open save. While it saves,
+`Close`, `Add another` and `Save` are disabled and nothing closes it.
 
 ### Discard unsaved changes dialog
 
@@ -2433,7 +2466,11 @@ technology, so a control holding one is named by its text or its accessible
 name. The archive box, a 16px lidded box, marks an ended Account in the
 Accounts section, on the button that shows its Active period. The folder icon
 marks an Account group in the Accounts section and the Account sheet; it is
-decoration, and the group keeps its name alone. The plus icon, a 16px cross, is
+decoration, and the group keeps its name alone. The anchor, 14px, marks a
+fixed Account after its name in the Accounts section, on the Income statement,
+on the Budget page and in the Budget plan, follows the name of a fixed total on
+the last three, and stands beside the fixed checkbox of an Account dialog. The
+plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
 Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a

@@ -51,10 +51,14 @@ export async function expectStatement(page: Page, statement: Statement): Promise
   await expectRows(statementTable(page, 'Revenue'), [
     ...statement.revenue,
     ['Total revenue', statement.totalRevenue],
+    ['Fixed revenue', '0'],
+    ['Variable revenue', statement.totalRevenue],
   ]);
   await expectRows(statementTable(page, 'Expenses'), [
     ...statement.expenses,
     ['Total expenses', statement.totalExpense],
+    ['Fixed expenses', '0'],
+    ['Variable expenses', statement.totalExpense],
   ]);
   await expectRows(statementTable(page, 'Totals'), [
     ['Total revenue', statement.totalRevenue],

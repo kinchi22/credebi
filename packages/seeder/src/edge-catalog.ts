@@ -37,6 +37,8 @@ export type IncomeExpectation = {
   readonly revenue?: number;
   readonly expense?: number;
   readonly netIncome?: number;
+  readonly fixedExpense?: number;
+  readonly variableExpense?: number;
   readonly shares?: readonly Share[];
   readonly absent?: readonly Ref[];
   readonly ungrouped?: readonly Ref[];
@@ -168,10 +170,13 @@ const share = (value: number | undefined): string =>
 const names = (refs: readonly Ref[]): string => refs.map(({ name }) => name).join(', ');
 
 function incomeLines(expectation: IncomeExpectation): readonly string[] {
-  const { accounts, groups, revenue, expense, netIncome, shares, absent, ungrouped } = expectation;
+  const { accounts, groups, revenue, expense, netIncome, fixedExpense, variableExpense, shares, absent, ungrouped } =
+    expectation;
   const totals = [
     revenue === undefined ? undefined : `total revenue ${String(revenue)}`,
     expense === undefined ? undefined : `total expense ${String(expense)}`,
+    fixedExpense === undefined ? undefined : `fixed expense ${String(fixedExpense)}`,
+    variableExpense === undefined ? undefined : `variable expense ${String(variableExpense)}`,
     netIncome === undefined ? undefined : `Net income ${String(netIncome)}`,
   ].filter((part) => part !== undefined);
   return [

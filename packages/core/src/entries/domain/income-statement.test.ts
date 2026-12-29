@@ -27,6 +27,7 @@ const account = (
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
   ...overrides,
 });
 
@@ -75,6 +76,7 @@ const row = (of: Account, total: number) => ({
   account: of.id,
   name: of.name,
   total,
+  fixed: of.fixed,
 });
 
 const namesIn = (built: IncomeStatement | undefined) => ({
@@ -96,13 +98,13 @@ describe('incomeStatement', () => {
   it('totals a revenue Account as its credits less its debits', () => {
     const built = statementOf(STARTING, [sums(SALES, 3000, 12500)]);
 
-    expect(built?.revenue).toEqual({ total: 9500, rows: [row(SALES, 9500)] });
+    expect(built?.revenue).toEqual({ total: 9500, fixed: 0, variable: 9500, rows: [row(SALES, 9500)] });
   });
 
   it('totals an expense Account as its debits less its credits', () => {
     const built = statementOf(STARTING, [sums(EXPENSES, 4000, 1000)]);
 
-    expect(built?.expense).toEqual({ total: 3000, rows: [row(EXPENSES, 3000)] });
+    expect(built?.expense).toEqual({ total: 3000, fixed: 0, variable: 3000, rows: [row(EXPENSES, 3000)] });
   });
 
   it('shows a total that comes out below zero as negative, never clamped', () => {
@@ -122,24 +124,24 @@ describe('incomeStatement', () => {
     ]);
 
     expect(built).toEqual({
-      revenue: { total: 10000, rows: [row(SALES, 10000)] },
-      expense: { total: 6500, rows: [row(EXPENSES, 4000), row(travel, 2500)] },
+      revenue: { total: 10000, fixed: 0, variable: 10000, rows: [row(SALES, 10000)] },
+      expense: { total: 6500, fixed: 0, variable: 6500, rows: [row(EXPENSES, 4000), row(travel, 2500)] },
       netIncome: 3500,
     });
   });
 
   it('lists every revenue and expense Account active in the range at zero, with both sections at zero, when nothing is summed', () => {
     expect(statementOf(STARTING, [])).toEqual({
-      revenue: { total: 0, rows: [row(SALES, 0)] },
-      expense: { total: 0, rows: [row(EXPENSES, 0)] },
+      revenue: { total: 0, fixed: 0, variable: 0, rows: [row(SALES, 0)] },
+      expense: { total: 0, fixed: 0, variable: 0, rows: [row(EXPENSES, 0)] },
       netIncome: 0,
     });
   });
 
   it('shows both sections, empty and at zero, for a chart with no revenue or expense Account', () => {
     expect(statementOf({ accounts: [CASH], groups: [] }, [])).toEqual({
-      revenue: { total: 0, rows: [] },
-      expense: { total: 0, rows: [] },
+      revenue: { total: 0, fixed: 0, variable: 0, rows: [] },
+      expense: { total: 0, fixed: 0, variable: 0, rows: [] },
       netIncome: 0,
     });
   });
@@ -191,8 +193,8 @@ describe('incomeStatement', () => {
     );
 
     expect(built).toEqual({
-      revenue: { total: 300, rows: [row(SALES, 0), row(startsAfter, 300)] },
-      expense: { total: 700, rows: [row(EXPENSES, 0), row(endedBefore, 700)] },
+      revenue: { total: 300, fixed: 0, variable: 300, rows: [row(SALES, 0), row(startsAfter, 300)] },
+      expense: { total: 700, fixed: 0, variable: 700, rows: [row(EXPENSES, 0), row(endedBefore, 700)] },
       netIncome: -400,
     });
   });
@@ -207,6 +209,8 @@ describe('incomeStatement', () => {
 
     expect(built?.expense).toEqual({
       total: 6000,
+      fixed: 0,
+      variable: 6000,
       rows: [
         row(EXPENSES, 1000),
         {
@@ -284,6 +288,7 @@ describe('incomeStatement', () => {
     const oldClub = account(6, 'expense', 'Old club', {
       groupId: retired.id,
       activeUntil: '2026-05-31',
+      fixed: false,
     });
     const built = statementOf(
       { accounts: [...STARTING.accounts, oldClub], groups: [empty, retired] },
@@ -298,6 +303,7 @@ describe('incomeStatement', () => {
     const oldClub = account(6, 'expense', 'Old club', {
       groupId: retired.id,
       activeUntil: '2026-05-31',
+      fixed: false,
     });
     const built = statementOf(
       { accounts: [...STARTING.accounts, oldClub], groups: [retired] },
@@ -337,5 +343,110 @@ describe('incomeStatement', () => {
 
       expect(!built.ok && built.error.code).toBe('INVALID_INPUT');
     }
+  });
+});
+
+const sectionOf = (chart: Chart, named: readonly AccountSums[]) => statementOf(chart, named)?.expense;
+
+const RENT = account(11, 'expense', 'Rent', { fixed: true });
+const PHONE = account(12, 'expense', 'Phone', { fixed: true, groupId: FOOD.id, position: 0 });
+const MEALS = account(13, 'expense', 'Meals', { groupId: FOOD.id, position: 1 });
+const RETAINER = account(14, 'revenue', 'Retainer', { fixed: true });
+
+const marksIn = (built: IncomeStatement | undefined) =>
+  [...(built?.revenue.rows ?? []), ...(built?.expense.rows ?? [])].flatMap((listed) =>
+    (listed.kind === 'group' ? listed.accounts : [listed]).map(({ name, fixed }) => [name, fixed]),
+  );
+
+describe('incomeStatement variability', () => {
+  const chart: Chart = { accounts: [SALES, RETAINER, RENT, PHONE, MEALS], groups: [FOOD] };
+
+  it('says of every Account row, grouped or not, whether it is fixed', () => {
+    expect(marksIn(statementOf(chart, []))).toEqual([
+      ['Sales', false],
+      ['Retainer', true],
+      ['Phone', true],
+      ['Meals', false],
+      ['Rent', true],
+    ]);
+  });
+
+  it('splits each section into its fixed and variable totals over its grouped and ungrouped Accounts', () => {
+    const built = statementOf(chart, [
+      sums(SALES, 0, 100),
+      sums(RETAINER, 0, 400),
+      sums(RENT, 150, 0),
+      sums(PHONE, 30, 0),
+      sums(MEALS, 120, 0),
+    ]);
+
+    expect(built?.revenue).toMatchObject({ total: 500, fixed: 400, variable: 100 });
+    expect(built?.expense).toMatchObject({ total: 300, fixed: 180, variable: 120 });
+  });
+
+  it('counts the Accounts of a collapsed group as it does those of an open one', () => {
+    const collapsed: Chart = { ...chart, groups: [{ ...FOOD, collapsed: true }] };
+
+    expect(sectionOf(collapsed, [sums(PHONE, 30, 0), sums(MEALS, 120, 0)])).toMatchObject({ fixed: 30, variable: 120 });
+  });
+
+  it('lets a refund take the fixed total below zero, the parts still adding up to the total', () => {
+    expect(sectionOf(chart, [sums(RENT, 0, 500), sums(MEALS, 1500, 0)])).toMatchObject({
+      total: 1000,
+      fixed: -500,
+      variable: 1500,
+    });
+  });
+
+  it('gives parts of 0 where nothing was spent, and parts that offset where the total is 0', () => {
+    expect(sectionOf(chart, [])).toMatchObject({ total: 0, fixed: 0, variable: 0 });
+    expect(sectionOf(chart, [sums(RENT, 100, 0), sums(MEALS, 0, 100)])).toMatchObject({
+      total: 0,
+      fixed: 100,
+      variable: -100,
+    });
+  });
+
+  it('gives a fixed total of 0 with no fixed Account', () => {
+    expect(sectionOf(STARTING, [sums(EXPENSES, 900, 0)])).toMatchObject({ total: 900, fixed: 0, variable: 900 });
+  });
+
+  it('answers parts that amounts can hold though several fixed Accounts offset the whole way to the limit', () => {
+    const most = Number.MAX_SAFE_INTEGER;
+    const refunded = account(15, 'expense', 'Refunded', { fixed: true, position: 0 });
+    const paid = account(16, 'expense', 'Paid', { fixed: true, position: 1 });
+    const more = account(17, 'expense', 'More', { position: 2 });
+    const built = sectionOf({ accounts: [refunded, paid, more], groups: [] }, [
+      sums(refunded, 0, most),
+      sums(paid, most, 0),
+      sums(more, most, 0),
+    ]);
+
+    expect(built).toMatchObject({ total: most, fixed: 0, variable: most });
+  });
+
+  it('refuses a variable part that no amount can hold though the total and the fixed part can', () => {
+    const most = Number.MAX_SAFE_INTEGER;
+    const refunded = account(15, 'expense', 'Refunded', { fixed: true, position: 0 });
+    const more = account(16, 'expense', 'More');
+    const built = incomeStatement({ accounts: [refunded, EXPENSES, more], groups: [] }, JUNE, [
+      sums(refunded, 0, most),
+      sums(EXPENSES, most, 0),
+      sums(more, most, 0),
+    ]);
+
+    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+  });
+
+  it('refuses a part that no amount can hold though the total can', () => {
+    const most = Number.MAX_SAFE_INTEGER;
+    const more = account(15, 'expense', 'More rent', { fixed: true });
+    const built = incomeStatement({ accounts: [RENT, EXPENSES, more], groups: [] }, JUNE, [
+      sums(RENT, most, 0),
+      sums(EXPENSES, 0, most),
+      sums(more, most, 0),
+    ]);
+
+    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
   });
 });

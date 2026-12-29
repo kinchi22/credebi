@@ -42,6 +42,7 @@ export type Placement = {
   readonly from?: string;
   readonly until?: string;
   readonly description?: string;
+  readonly fixed?: boolean;
 };
 
 export type Line = {
@@ -201,6 +202,7 @@ export function createBook({ seed, startsOn, referenceDate, language }: BookSetu
             groupId: placement.group?.id ?? null,
             activeFrom: placement.from ?? startsOn,
             activeUntil: placement.until ?? null,
+            fixed: placement.fixed ?? false,
           },
           ids.newAccountId(),
         ),

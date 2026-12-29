@@ -10,6 +10,7 @@ import { barOf, drawsBar, scaleOf, type BarScale } from './budget-bar';
 import { BAR_FILL, PAST_TEXT } from './budget-bar-classes';
 import { OnBar, PhoneBar, WideBar } from './budget-bar-view';
 import { BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
+import { FixedMark } from './fixed-mark';
 import { NO_AMOUNT } from './amount-row';
 import { GroupToggle, useGroupExpansion, type KeepCollapsed } from './statement-group';
 import { ACCOUNT_LINK } from './text-classes';
@@ -76,6 +77,7 @@ export type BudgetAccountFigures = BudgetFigures & {
   readonly account: AccountId;
   readonly name: string;
   readonly href: string;
+  readonly fixed: boolean;
 };
 
 type AccountRowProps = BudgetAccountFigures & {
@@ -85,13 +87,14 @@ type AccountRowProps = BudgetAccountFigures & {
   readonly grouped?: boolean;
 };
 
-export function BudgetAccountRow({ bars, name, href, id, hidden, grouped = false, ...figures }: AccountRowProps): ReactNode {
+export function BudgetAccountRow({ bars, name, href, fixed, id, hidden, grouped = false, ...figures }: AccountRowProps): ReactNode {
   return (
     <tr id={id} hidden={hidden} className={BUDGET_ROW}>
       <th scope="row" className={`${BUDGET_NAME} py-2 font-normal ${grouped ? 'pl-4' : ''}`}>
         <Link href={href} className={ACCOUNT_LINK}>
           {name}
         </Link>
+        {fixed ? <FixedMark /> : null}
       </th>
       <FigureCells figures={figures} bars={bars} />
     </tr>

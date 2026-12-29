@@ -132,6 +132,8 @@ test("keeps a User's Collapsed groups through a reload, leaving and returning an
     'Transportation',
     'Other living expenses',
     'Total expenses',
+    'Fixed expenses',
+    'Variable expenses',
   ]);
 
   await linkTo(sidebar(page), REPORT).click();

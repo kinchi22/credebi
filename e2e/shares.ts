@@ -143,7 +143,7 @@ const measureOf = (cell: DomNode): { readonly style: TextStyle; readonly box: Te
   };
 };
 
-const mutedColour = (cell: DomNode): string => {
+export const mutedColour = (cell: DomNode): string => {
   const probe = cell.ownerDocument.createElement('span');
   probe.style.color = 'var(--color-text-muted)';
   cell.ownerDocument.body.append(probe);

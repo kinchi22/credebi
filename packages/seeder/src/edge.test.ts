@@ -85,6 +85,7 @@ const CASE_IDS = [
   'recurring-missed-month',
   'recurring-entered-by-hand',
   'recurring-entered-ahead',
+  'fixed-and-variable',
   'scale-break',
 ];
 
@@ -222,6 +223,33 @@ describe('the Edge Cases books', () => {
         parts.find((each) => each.part === part),
         'the books of the Seed User',
       ).books.entries;
+
+    it('hold a grouped fixed and variable Account and an ungrouped fixed one, whose refund takes the fixed total below zero', () => {
+      const shared = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      ).books;
+      const names = VOCABULARY.en.edge;
+      const found = (name: string) =>
+        must(
+          accountsOf(shared).find((account) => account.name === name),
+          `the Account ${name}`,
+        );
+      const rent = found(names.fixedSpending);
+      const variable = found(names.variableSpending);
+      const insurance = found(names.looseFixedSpending);
+      const group = must(
+        shared.added.groups.find(({ name }) => name === names.splitGroup),
+        'the group of the split',
+      );
+
+      expect([rent.fixed, variable.fixed, insurance.fixed]).toEqual([true, false, true]);
+      expect([rent.groupId, variable.groupId, insurance.groupId]).toEqual([group.id, group.id, null]);
+      expect(accountsOf(shared).filter(({ fixed }) => fixed)).toEqual([rent, insurance]);
+      expect(formatCatalog([['edge', 8]], [caseOf('fixed-and-variable')], 'Header')).toContain(
+        'total expense 60, fixed expense -30, variable expense 90',
+      );
+    });
 
     it('link each Reversal to the Entry it reverses, with the sides swapped, on the same day', () => {
       const entries = entriesOf(undefined);

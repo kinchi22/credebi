@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { type AccountId, type BudgetReportOutput, type BudgetSectionOutput } from '@repo/contracts';
+import { type BudgetFigures } from '@repo/core/budget';
 import { daysOfRange, MOST_RANGE_MONTHS } from '@repo/core/entries';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -8,10 +9,11 @@ import { useId, type ReactNode } from 'react';
 import { type BudgetAnswer } from '../server/budget';
 import { type Shown } from '../server/report-outcome';
 import { accountSearchPath, BUDGET_PLAN_PATH, pathWithQuery } from '../server/return-path';
-import { drawsBar, scaleOf } from './budget-bar';
+import { drawsBar, scaleOf, type BarKind } from './budget-bar';
 import { SUBGRID, BUDGET_NAME, BUDGET_ROW } from './budget-row-classes';
 import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
 import { PRIMARY_BUTTON } from './control-classes';
+import { FixedIconAfterName } from './fixed-mark';
 import { type KeepCollapsed } from './statement-group';
 import { DANGER_TEXT } from './text-classes';
 import { Band } from './type-band';
@@ -38,12 +40,33 @@ function BudgetHead({ name }: { readonly name: string }): ReactNode {
   );
 }
 
+type SummaryRow = {
+  readonly kind: BarKind;
+  readonly label: string;
+  readonly mark?: ReactNode;
+  readonly figures: BudgetFigures;
+  readonly part?: boolean;
+};
+
 function SummaryTable({ report }: { readonly report: BudgetReportOutput }): ReactNode {
   const t = useTranslations('budget');
-  const rows = [
-    { kind: REVENUE, label: t('totalRevenue'), figures: report.revenue },
-    { kind: EXPENSE, label: t('totalExpense'), figures: report.expense },
-    { kind: 'net' as const, label: t('netIncome'), figures: report.netIncome },
+  const sectionRows = (
+    kind: typeof REVENUE | typeof EXPENSE,
+    label: string,
+    fixedLabel: string,
+    variableLabel: string,
+  ): readonly SummaryRow[] => {
+    const section = report[kind];
+    return [
+      { kind, label, figures: section },
+      { kind, label: fixedLabel, mark: <FixedIconAfterName />, figures: section.fixed, part: true },
+      { kind, label: variableLabel, figures: section.variable, part: true },
+    ];
+  };
+  const rows: readonly SummaryRow[] = [
+    ...sectionRows(REVENUE, t('totalRevenue'), t('fixedRevenue'), t('variableRevenue')),
+    ...sectionRows(EXPENSE, t('totalExpense'), t('fixedExpense'), t('variableExpense')),
+    { kind: 'net', label: t('netIncome'), figures: report.netIncome },
   ];
   const scale = scaleOf(rows.filter(({ kind, figures }) => drawsBar(kind, figures)).map(({ figures }) => figures));
   return (
@@ -52,10 +75,11 @@ function SummaryTable({ report }: { readonly report: BudgetReportOutput }): Reac
         <caption className={`${CAPTION} ${PANEL_TITLE}`}>{t('summary')}</caption>
         <BudgetHead name={t('summary')} />
         <tbody className={SUBGRID}>
-          {rows.map(({ kind, label, figures }) => (
+          {rows.map(({ kind, label, mark, figures, part = false }) => (
             <tr key={label} className={BUDGET_ROW}>
-              <th scope="row" className={`${BUDGET_NAME} py-2 font-semibold`}>
+              <th scope="row" className={`${BUDGET_NAME} py-2 ${part ? 'pl-4 font-normal' : 'font-semibold'}`}>
                 {label}
+                {mark}
               </th>
               <FigureCells figures={figures} bars={{ kind, scale }} />
             </tr>
@@ -95,6 +119,7 @@ function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps)
                 bars={bars}
                 account={row.account}
                 name={row.name}
+                fixed={row.fixed}
                 budget={row.budget}
                 actual={row.actual}
                 href={hrefOf(row.account)}
@@ -108,9 +133,10 @@ function SectionTable({ accountType, section, hrefOf, keep }: SectionTableProps)
                 collapsed={row.collapsed}
                 budget={row.budget}
                 actual={row.actual}
-                accounts={row.accounts.map(({ account, name, budget, actual }) => ({
+                accounts={row.accounts.map(({ account, name, fixed, budget, actual }) => ({
                   account,
                   name,
+                  fixed,
                   budget,
                   actual,
                   href: hrefOf(account),

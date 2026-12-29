@@ -7,6 +7,7 @@ import {
   type AccountGroupOutput,
   type AccountOutput,
   type AccountType,
+  canBeFixed,
   type DomainErrorCode,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -32,7 +33,9 @@ import {
 import { useChangeGuard } from './use-change-guard';
 import { CloseButton } from './close-button';
 import { DiscardChanges } from './discard-changes';
+import { FixedIcon } from './fixed-mark';
 import { type MoveChange } from './held-move';
+import { HelpTip } from './help-tip';
 import { type ModalDialog } from './use-modal-dialog';
 import { MUTED_TEXT, DANGER_TEXT } from './text-classes';
 import { DayInput } from './day-input';
@@ -73,6 +76,7 @@ type AccountDefaults = {
   readonly groupId: string;
   readonly activeFrom: string | undefined;
   readonly activeUntil: string;
+  readonly fixed: boolean;
 };
 
 type Kept = {
@@ -94,6 +98,7 @@ const accountDefaultsFrom = (form: FormData): AccountDefaults => ({
   groupId: textOf(form, ACCOUNT_FORM_FIELDS.group),
   activeFrom: textOf(form, ACCOUNT_FORM_FIELDS.activeFrom),
   activeUntil: textOf(form, ACCOUNT_FORM_FIELDS.activeUntil),
+  fixed: form.has(ACCOUNT_FORM_FIELDS.fixed),
 });
 
 const UNSAVED: ChartChange = { outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' };
@@ -128,6 +133,27 @@ function saverOf(
     : edit.bind(null, target.editing.id);
 }
 
+function FixedField({
+  accountType,
+  defaultChecked,
+}: {
+  readonly accountType: 'revenue' | 'expense';
+  readonly defaultChecked: boolean;
+}): ReactNode {
+  const t = useTranslations('accountDialog');
+  const name = t(`fixed.${accountType}`);
+  return (
+    <div className={`relative flex items-center gap-1 ${typeClasses['body-sm']}`}>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name={ACCOUNT_FORM_FIELDS.fixed} value={ACCOUNT_FORM_FIELDS.fixed} defaultChecked={defaultChecked} />
+        {name}
+      </label>
+      <FixedIcon />
+      <HelpTip message={name}>{t('fixedHelp')}</HelpTip>
+    </div>
+  );
+}
+
 function AccountFields({
   defaults,
   accountType,
@@ -160,6 +186,9 @@ function AccountFields({
             ))}
         </select>
       </div>
+      {canBeFixed(accountType) ? (
+        <FixedField accountType={accountType} defaultChecked={defaults.fixed} />
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <div className={`${FIELD} min-w-0 flex-1`}>
           <label htmlFor={`${groupId}-active-from`}>{t('accountDialog.activeFrom')}</label>
@@ -256,6 +285,7 @@ function AccountForm({
     groupId: account?.groupId ?? initialGroupId ?? '',
     activeFrom: account?.activeFrom ?? today,
     activeUntil: account?.activeUntil ?? '',
+    fixed: account?.fixed ?? false,
   };
 
   return (

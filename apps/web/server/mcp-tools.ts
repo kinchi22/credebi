@@ -7,6 +7,7 @@ import {
 import {
   assetsAndLiabilitiesQuerySchema,
   budgetQuerySchema,
+  canBeFixed,
   correctEntryInputSchema,
   createEntryInputSchema,
   deleteEntryInputSchema,
@@ -24,7 +25,11 @@ import {
   toChart,
   toIncomeStatement,
   toPostedEntry,
+  type ChartNodeOutput,
+  type AccountOutput,
+  type BudgetReportOutput,
   type DomainError,
+  type IncomeStatementOutput,
   type Result,
   type Scope,
 } from '@repo/contracts';
@@ -91,13 +96,33 @@ function parsedBy<Contract extends z.ZodType>(
   };
 }
 
-const rowForTool = (row: object) =>
-  Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'collapsed'));
+const without = (omitted: string) => (row: object) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== omitted));
 
-const sectionForTool = <Section extends { readonly rows: readonly object[] }>({ rows, ...figures }: Section) => ({
+const rowForTool = without('collapsed');
+
+const unmarkedRowForTool = (
+  row: IncomeStatementOutput['expense']['rows'][number] | BudgetReportOutput['expense']['rows'][number],
+) =>
+  row.kind === 'account'
+    ? without('fixed')(row)
+    : rowForTool({ ...row, accounts: row.accounts.map(without('fixed')) });
+
+const sectionForTool = <Row extends object, Figures>(
+  { rows, ...figures }: Figures & { readonly rows: readonly Row[] },
+  forTool: (row: Row) => object = rowForTool,
+) => ({
   ...figures,
-  rows: rows.map(rowForTool),
+  rows: rows.map((row) => forTool(row)),
 });
+
+const accountForTool = ({ fixed, ...account }: AccountOutput) =>
+  canBeFixed(account.accountType) ? { ...account, fixed } : account;
+
+const nodeForTool = (node: ChartNodeOutput) =>
+  node.kind === 'account'
+    ? { ...node, account: accountForTool(node.account) }
+    : { ...node, accounts: node.accounts.map(accountForTool) };
 
 function toolResult<T>(
   result: Result<T, DomainError>,
@@ -224,11 +249,11 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'list_accounts',
     scope: 'read',
     description:
-      "Lists the User's Chart of accounts in order: each Account, alone or inside its Account group, with its id, name, description, Account type and Active period.",
+      "Lists the User's Chart of accounts in order: each Account, alone or inside its Account group, with its id, name, description, Account type and Active period. A revenue or expense Account also says whether it is fixed, its amount generally known in advance, or variable.",
     inputSchema: z.object({}),
     annotations: { readOnlyHint: true },
     handle: async (auth, { getChart }) =>
-      toolResult(await getChart(auth), (chart) => ({ chart: toChart(chart) })),
+      toolResult(await getChart(auth), (chart) => ({ chart: toChart(chart).map(nodeForTool) })),
   }),
   tool({
     name: 'search_entries',
@@ -261,26 +286,34 @@ const MCP_TOOLS: readonly McpTool[] = [
     name: 'get_income_statement',
     scope: 'read',
     description:
-      "Reads the User's Income statement over a range of days: revenue and expense, each with its total and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. Amounts are in minor units.",
+      "Reads the User's Income statement over a range of days: revenue and expense, each with its total, the fixed and the variable part of that total, and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. The fixed part is what the Accounts marked as fixed add up to, the variable part what the others do. Amounts are in minor units.",
     inputSchema: incomeStatementInputSchema,
     annotations: { readOnlyHint: true },
     handle: async (auth, { getIncomeStatement }, range) =>
       toolResult(await getIncomeStatement(auth, range), (statement) => {
         const { revenue, expense, netIncome } = toIncomeStatement(statement);
-        return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
+        return {
+          revenue: sectionForTool(revenue, unmarkedRowForTool),
+          expense: sectionForTool(expense, unmarkedRowForTool),
+          netIncome,
+        };
       }),
   }),
   tool({
     name: 'get_budget',
     scope: 'read',
     description:
-      "Reads the User's Budgets for one calendar month beside its actuals: revenue and expense, each with its budget, its actual and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. A budget is what the User planned for an Account, 0 if none is set; an actual is what its Entries of that month add up to. Amounts are in minor units.",
+      "Reads the User's Budgets for one calendar month beside its actuals: revenue and expense, each with its budget, its actual, the budget and the actual of the fixed and of the variable part, and its rows in Chart of accounts order, an Account group with its Accounts, and the net income. A budget is what the User planned for an Account, 0 if none is set; an actual is what its Entries of that month add up to. The fixed part is what the Accounts marked as fixed add up to, the variable part what the others do. Amounts are in minor units.",
     inputSchema: budgetQuerySchema,
     annotations: { readOnlyHint: true },
     handle: async (auth, { getBudgetReport }, { month }) =>
       toolResult(await getBudgetReport(auth, { from: month, to: month }), (report) => {
         const { revenue, expense, netIncome } = toBudgetReport(report);
-        return { revenue: sectionForTool(revenue), expense: sectionForTool(expense), netIncome };
+        return {
+          revenue: sectionForTool(revenue, unmarkedRowForTool),
+          expense: sectionForTool(expense, unmarkedRowForTool),
+          netIncome,
+        };
       }),
   }),
   tool({

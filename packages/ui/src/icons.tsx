@@ -217,6 +217,15 @@ export function ArchiveBoxIcon(): ReactNode {
   );
 }
 
+export function AnchorIcon(): ReactNode {
+  return (
+    <StrokeIcon size={14}>
+      <circle cx="12" cy="5" r="2" />
+      <path d="M12 7v14M8 11h8M4 13a8 8 0 0 0 16 0" />
+    </StrokeIcon>
+  );
+}
+
 export function ChevronIcon(): ReactNode {
   return (
     <StrokeIcon size={16}>

@@ -13,9 +13,11 @@ const JUNE = { from: '2026-06-01', to: '2026-06-30' };
 const STATEMENT = incomeStatementSchema.parse({
   revenue: {
     total: 9500,
-    rows: [{ kind: 'account', account: '01920000-0000-7000-8000-00000000c004', name: 'Sales', total: 9500 }],
+    fixed: 0,
+    variable: 9500,
+    rows: [{ kind: 'account', account: '01920000-0000-7000-8000-00000000c004', name: 'Sales', total: 9500, fixed: false }],
   },
-  expense: { total: 0, rows: [] },
+  expense: { total: 0, fixed: 0, variable: 0, rows: [] },
   netIncome: 9500,
 });
 

@@ -26,6 +26,7 @@ import { sampleBooks, type SampleBooks } from './sample-books';
 const byPath = (): SampleBooks =>
   sampleBooks({
     name: (node) => `startingChart.${node}.name`,
+    rent: () => 'landingPage.sampleAccounts.rent',
     title: (title) => `landingPage.sampleTitles.${title}`,
   });
 
@@ -178,15 +179,31 @@ describe('sampleBooks', () => {
     }
   });
 
-  it('lays out the starting Chart of accounts a new User is given, all but Opening balance equity', async () => {
+  it('lays out the starting Chart of accounts a new User is given, all but Opening balance equity, with a Rent Account added', async () => {
     const starting = startingOutline(await newUsersChart());
     const openingBalanceEquity = CATALOGUES.en.startingChart.openingBalanceEquity.name;
     const sample = sampleBooks({
       name: (node) => CATALOGUES.en.startingChart[node].name,
+      rent: () => CATALOGUES.en.landingPage.sampleAccounts.rent,
       title: (title) => CATALOGUES.en.landingPage.sampleTitles[title],
     });
     expect(starting.map(({ name }) => name)).toContain(openingBalanceEquity);
-    expect(sampleOutline(sample.chart)).toEqual(starting.filter(({ name }) => name !== openingBalanceEquity));
+    const rent = { accountType: 'expense', name: CATALOGUES.en.landingPage.sampleAccounts.rent };
+    const given = sampleOutline(sample.chart).map((node) =>
+      node.kind === 'group' ? { ...node, accounts: node.accounts.filter(({ name }) => name !== rent.name) } : node,
+    );
+    expect(given).toEqual(starting.filter(({ name }) => name !== openingBalanceEquity));
+    expect(accountsIn(sample.chart)).toContainEqual(expect.objectContaining(rent));
+  });
+
+  it('splits the Income statement with a fixed Salary and a fixed Rent taken out of Other living expenses, its totals unchanged', () => {
+    const { chart, statement } = byPath();
+    expect(accountsIn(chart).filter(({ fixed }) => fixed).map(({ name }) => name)).toEqual([
+      'startingChart.salary.name',
+      'landingPage.sampleAccounts.rent',
+    ]);
+    expect(statement.expense).toMatchObject({ total: 1_003_800, fixed: 450_000, variable: 553_800 });
+    expect(statement.revenue).toMatchObject({ total: 3_200_000, fixed: 3_200_000, variable: 0 });
   });
 
   it('places each Account in a group under that group and every other Account under none, with no memo on any Entry', () => {
@@ -199,7 +216,11 @@ describe('sampleBooks', () => {
   });
 
   it('reads names from the copy it is given', () => {
-    const given = sampleBooks({ name: (node) => `name of ${node}`, title: (title) => `title of ${title}` });
+    const given = sampleBooks({
+      name: (node) => `name of ${node}`,
+      rent: () => 'name of rent',
+      title: (title) => `title of ${title}`,
+    });
     expect(namesIn(given).every((name) => name.startsWith('name of ') || name.startsWith('title of '))).toBe(true);
     expect(given.entries.every((entry) => entry.title.startsWith('title of '))).toBe(true);
   });

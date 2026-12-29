@@ -5,6 +5,7 @@ import { type EntryCorrection, type LogicalBooks } from './books';
 import {
   ACTIVE_PERIOD_BOUNDARIES,
   EMPTY_GROUPS_AND_UNGROUPED,
+  FIXED_AND_VARIABLE,
   LARGE_AMOUNTS,
   SCALE_BREAK,
   SHARES_BEYOND_RANGE,
@@ -84,6 +85,7 @@ export const SHARED_CASES: readonly SharedCase[] = [
   NEGATIVE_ACTUAL,
   ACCOUNT_ENDED_WHILE_BUDGETED,
   MONTH_PLANNED_AT_A_LOSS,
+  FIXED_AND_VARIABLE,
 ];
 
 export const OWN_CASES: readonly OwnCase[] = [

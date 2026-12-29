@@ -13,6 +13,7 @@ const account = (tail: string, name: string) => ({
   description: null,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const CASH = account('c001', 'Cash');

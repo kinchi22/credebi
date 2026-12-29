@@ -62,6 +62,7 @@ export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): 
               position: schema.accounts.position,
               activeFrom: schema.accounts.activeFrom,
               activeUntil: schema.accounts.activeUntil,
+              fixed: schema.accounts.fixed,
             })
             .from(schema.accounts)
             .where(and(eq(schema.accounts.userId, userId), isNull(schema.accounts.removedAt)))
@@ -151,6 +152,7 @@ export function postgresAccountsOn(database: PostgresExecutor, logger: Logger): 
             position: account.position,
             activeFrom: account.activeFrom,
             activeUntil: account.activeUntil,
+            fixed: account.fixed,
           })
           .where(heldAccount(userId, account.id))
           .returning({ id: schema.accounts.id });

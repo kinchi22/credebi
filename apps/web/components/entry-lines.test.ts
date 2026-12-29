@@ -86,6 +86,7 @@ const account = (id: string, accountType: AccountOutput['accountType']): Account
   description: null,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 describe('accountTypesIn', () => {

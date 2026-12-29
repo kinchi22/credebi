@@ -52,7 +52,7 @@ const CONNECTION_ID = '01920000-0000-7000-8000-0000000000e1' as ConnectionId;
 
 const UNAVAILABLE = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
 
-const CASH: ChartNode = {
+const CASH: Extract<ChartNode, { kind: 'account' }> = {
   kind: 'account',
   account: {
     id: '01920000-0000-7000-8000-0000000000a1' as AccountId,
@@ -63,10 +63,11 @@ const CASH: ChartNode = {
     position: 0,
     activeFrom: '2026-01-01',
     activeUntil: null,
+    fixed: false,
   },
 };
 
-const CARDS: ChartNode = {
+const CARDS: Extract<ChartNode, { kind: 'group' }> = {
   kind: 'group',
   group: {
     id: '01920000-0000-7000-8000-0000000000b1' as AccountGroupId,
@@ -86,6 +87,7 @@ const CARDS: ChartNode = {
       position: 0,
       activeFrom: '2026-01-01',
       activeUntil: '2026-12-31',
+      fixed: false,
     },
   ],
 };
@@ -154,32 +156,57 @@ const ASSETS_AND_LIABILITIES: Result<AssetsAndLiabilities, DomainError> = ok({
 const LIVING_ID = '01920000-0000-7000-8000-0000000000b2' as AccountGroupId;
 
 const BUDGET_REPORT: BudgetReport = {
-  revenue: { budget: 0 as Money, actual: 0 as Money, rows: [] },
+  revenue: {
+    budget: 0 as Money,
+    actual: 0 as Money,
+    fixed: { budget: 0 as Money, actual: 0 as Money },
+    variable: { budget: 0 as Money, actual: 0 as Money },
+    rows: [],
+  },
   expense: {
     budget: 30000 as Money,
     actual: 12500 as Money,
+    fixed: { budget: 20000 as Money, actual: 10000 as Money },
+    variable: { budget: 10000 as Money, actual: 2500 as Money },
     rows: [
       {
         kind: 'group',
         group: LIVING_ID,
         name: 'Living',
         collapsed: true,
-        budget: 30000 as Money,
-        actual: 12500 as Money,
+        budget: 20000 as Money,
+        actual: 10000 as Money,
         accounts: [
-          { kind: 'account', account: FOOD_ID, name: 'Food', budget: 30000 as Money, actual: 12500 as Money },
+          { kind: 'account', account: FOOD_ID, name: 'Food', fixed: true, budget: 20000 as Money, actual: 10000 as Money },
         ],
       },
+      { kind: 'account', account: CASH_ID, name: 'Rent', fixed: false, budget: 10000 as Money, actual: 2500 as Money },
     ],
   },
   netIncome: { budget: -30000 as Money, actual: -12500 as Money },
 };
 
 const INCOME_STATEMENT: Result<IncomeStatement, DomainError> = ok({
-  revenue: sectionOf(0, false),
+  revenue: {
+    total: won(0),
+    fixed: won(0),
+    variable: won(0),
+    rows: [
+      {
+        kind: 'group',
+        group: GROUP_ID,
+        name: 'Cash and deposits',
+        collapsed: false,
+        total: won(0),
+        accounts: [{ kind: 'account', account: CASH_ID, name: 'Cash', total: won(0), fixed: true }],
+      },
+    ],
+  },
   expense: {
     total: won(12500),
-    rows: [{ kind: 'account', account: FOOD_ID, name: 'Food', total: won(12500) }],
+    fixed: won(10000),
+    variable: won(2500),
+    rows: [{ kind: 'account', account: FOOD_ID, name: 'Food', total: won(12500), fixed: true }],
   },
   netIncome: won(-12500),
 });
@@ -617,6 +644,7 @@ describe('serveMcp', () => {
     const text = JSON.stringify(listed);
     expect(text.match(/one calendar month/g)).toHaveLength(1);
     expect(text).toMatch(/budget is what the User planned/);
+    expect(text).toMatch(/fixed part is what the Accounts marked as fixed/);
     expect(text).toMatch(/actual is what its Entries of that month add up to/);
     expect(text.match(/0 if none is set/g)).toHaveLength(1);
     expect(text.match(/minor units/g)).toHaveLength(1);
@@ -678,6 +706,32 @@ describe('serveMcp', () => {
     expect(result['isError']).toBeUndefined();
     expect(result['content']).toEqual([{ type: 'text', text: JSON.stringify({ chart }) }]);
     expect(dependencies.charted).toEqual([{ userId: USER_ID, scopes: ['read'] }]);
+  });
+
+  it.each([
+    ['revenue', true],
+    ['revenue', false],
+    ['expense', true],
+    ['expense', false],
+  ] as const)('says of a listed %s Account that its fixed mark is %s, alone or in an Account group', async (accountType, fixed) => {
+    const marked = { ...CASH.account, accountType, fixed };
+    const inGroup = { ...CARDS, accounts: [{ ...marked, groupId: CARDS.group.id }] };
+    const dependencies = fakes({ chart: ok([{ kind: 'account', account: marked }, inGroup]) });
+
+    const result = await resultOf(await callTool('reader', 'list_accounts', dependencies));
+
+    expect(result['structuredContent']).toMatchObject({
+      chart: [{ account: { fixed } }, { accounts: [{ fixed }] }],
+    });
+  });
+
+  it('says in the description of list_accounts that a revenue or expense Account says whether it is fixed', async () => {
+    const result = await resultOf(await serving()(mcpCall('reader', 'tools/list')));
+
+    const listed = (result['tools'] as { name: string; description: string }[]).find(
+      (tool) => tool.name === 'list_accounts',
+    );
+    expect(listed?.description).toMatch(/revenue or expense Account.*fixed/);
   });
 
   it('searches the Access token\'s User\'s Entries by the Search criteria it was given', async () => {
@@ -799,16 +853,18 @@ describe('serveMcp', () => {
     expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: '2026-09-16' }]);
   });
 
-  it('reads the Access token\'s User\'s Income statement for the inclusive range it was given, its groups carrying no collapsed flag', async () => {
+  it('reads the Access token\'s User\'s Income statement for the inclusive range it was given, its Accounts carrying no fixed flag and its groups no collapsed flag', async () => {
     const dependencies = fakes();
     const range = { from: '2026-09-01', to: '2026-09-30' };
 
     const result = await resultOf(await callTool('reader', 'get_income_statement', dependencies, range));
 
-    expect(result['structuredContent']).toEqual({
-      revenue: toolSectionOf(0),
+    expect(result['structuredContent']).toStrictEqual({
+      revenue: { ...toolSectionOf(0), fixed: 0, variable: 0 },
       expense: {
         total: 12500,
+        fixed: 10000,
+        variable: 2500,
         rows: [{ kind: 'account', account: FOOD_ID, name: 'Food', total: 12500 }],
       },
       netIncome: -12500,
@@ -816,25 +872,34 @@ describe('serveMcp', () => {
     expect(dependencies.asked).toEqual([{ auth: { userId: USER_ID, scopes: ['read'] }, query: range }]);
   });
 
-  it('reads the Access token\'s User\'s Budgets and actuals for the month it was given, its groups carrying no collapsed flag', async () => {
+  it('reads the Access token\'s User\'s Budgets and actuals for the month it was given, its Accounts carrying no fixed flag and its groups no collapsed flag', async () => {
     const dependencies = fakes();
 
     const result = await resultOf(await callTool('reader', 'get_budget', dependencies, { month: '2026-09' }));
 
     expect(result['structuredContent']).toStrictEqual({
-      revenue: { budget: 0, actual: 0, rows: [] },
+      revenue: {
+        budget: 0,
+        actual: 0,
+        fixed: { budget: 0, actual: 0 },
+        variable: { budget: 0, actual: 0 },
+        rows: [],
+      },
       expense: {
         budget: 30000,
         actual: 12500,
+        fixed: { budget: 20000, actual: 10000 },
+        variable: { budget: 10000, actual: 2500 },
         rows: [
           {
             kind: 'group',
             group: LIVING_ID,
             name: 'Living',
-            budget: 30000,
-            actual: 12500,
-            accounts: [{ kind: 'account', account: FOOD_ID, name: 'Food', budget: 30000, actual: 12500 }],
+            budget: 20000,
+            actual: 10000,
+            accounts: [{ kind: 'account', account: FOOD_ID, name: 'Food', budget: 20000, actual: 10000 }],
           },
+          { kind: 'account', account: CASH_ID, name: 'Rent', budget: 10000, actual: 2500 },
         ],
       },
       netIncome: { budget: -30000, actual: -12500 },

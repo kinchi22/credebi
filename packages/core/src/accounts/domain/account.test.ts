@@ -32,6 +32,7 @@ const account = (
   position,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 describe('ACCOUNT_TYPES', () => {
@@ -117,6 +118,7 @@ describe('startingChart', () => {
       position,
       activeFrom: '2026-09-18',
       activeUntil: null,
+      fixed: false,
     });
     expect(chart).toEqual({
       groups: [

@@ -9,6 +9,7 @@ import {
   budgetTable,
   expectBudgetPeriod,
   expectBudgetTable,
+  withAllVariableParts,
   expectFigures,
   expectNotPast,
   fillBehind,
@@ -106,7 +107,7 @@ const SUMMED: Tables = {
 };
 
 async function expectTables(page: Page, { summary, expenses, revenue }: Tables): Promise<void> {
-  await expectBudgetTable(page, 'Summary', summary);
+  await expectBudgetTable(page, 'Summary', withAllVariableParts(summary));
   await expectBudgetTable(page, 'Expenses', expenses);
   await expectBudgetTable(page, 'Revenue', revenue);
 }
@@ -250,9 +251,9 @@ test('shows the Accounts, order and Account groups the Income statement shows fo
   }
 
   await page.goto(PERIOD_STATEMENT);
-  await expect(statementTable(page, 'Expenses').getByRole('rowheader').last()).toHaveText('Total expenses');
+  await expect(statementTable(page, 'Expenses').getByRole('rowheader').last()).toHaveText('Variable expenses');
   const namesOfStatement = async (name: 'Expenses' | 'Revenue'): Promise<string[]> =>
-    (await statementTable(page, name).getByRole('rowheader').allTextContents()).slice(0, -1);
+    (await statementTable(page, name).getByRole('rowheader').allTextContents()).slice(0, -3);
   const expenses = await namesOfStatement('Expenses');
   const revenue = await namesOfStatement('Revenue');
   expect(expenses).toEqual([

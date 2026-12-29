@@ -12,6 +12,7 @@ const account = (tail: string, name: string, groupId: AccountGroupId | null = nu
   description: null,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const group = (tail: string, name: string) => ({

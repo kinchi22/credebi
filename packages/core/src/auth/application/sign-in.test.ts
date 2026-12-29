@@ -178,6 +178,7 @@ const EXISTING_CHART: Chart = {
     position: 0,
     activeFrom: '2025-01-01',
     activeUntil: null,
+    fixed: false,
   })),
 };
 
@@ -315,6 +316,7 @@ describe('createTestSignIn', () => {
       position,
       activeFrom: '2026-09-18',
       activeUntil: null,
+      fixed: false,
     });
     expect([...users.charts.entries()]).toEqual([
       [

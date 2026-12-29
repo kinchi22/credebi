@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "fixed" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_fixed_revenue_or_expense" CHECK (not "accounts"."fixed" or "accounts"."account_type" in ('revenue', 'expense'));

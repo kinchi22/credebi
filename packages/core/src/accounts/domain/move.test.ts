@@ -26,6 +26,7 @@ const account = (
   position,
   activeFrom: '2026-09-01',
   activeUntil: null,
+  fixed: false,
 });
 
 const group = (

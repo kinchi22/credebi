@@ -1,5 +1,5 @@
 export type { Ok, Err, Result } from './result';
-export { ok, err, isOk, isErr } from './result';
+export { ok, err, isOk, isErr, andThen } from './result';
 
 export type { DomainError, DomainErrorCode } from './errors';
 export { DOMAIN_ERROR_CODES, domainError } from './errors';
@@ -98,6 +98,7 @@ export {
   accountIdSchema,
   accountSchema,
   accountsIn,
+  canBeFixed,
   accountTypeSchema,
   addAccountGroupInputSchema,
   addAccountInputSchema,

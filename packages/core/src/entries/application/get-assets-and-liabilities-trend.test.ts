@@ -33,6 +33,7 @@ const account = (
   position: n,
   activeFrom: '2001-01-01',
   activeUntil: null,
+  fixed: false,
   ...overrides,
 });
 

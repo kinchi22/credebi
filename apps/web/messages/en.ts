@@ -182,6 +182,9 @@ export const en = {
     getStarted: 'Get started',
     logIn: 'Log in',
     source: 'View the source on GitHub',
+    sampleAccounts: {
+      rent: 'Rent',
+    },
     sampleTitles: {
       salary: 'October salary',
       groceries: 'Weekend groceries',
@@ -372,6 +375,9 @@ export const en = {
       putBack: '{name} was put back where it was',
     },
   },
+  fixedMark: {
+    said: 'Fixed',
+  },
   accountDialog: {
     addTitle: 'Add account',
     editTitle: 'Edit account',
@@ -379,6 +385,11 @@ export const en = {
     editGroupTitle: 'Edit group',
     name: 'Name',
     description: 'Description',
+    fixed: {
+      expense: 'Fixed expense',
+      revenue: 'Fixed revenue',
+    },
+    fixedHelp: 'Select this if the amount is generally known in advance. Changes to this setting also affect past reports.',
     group: 'Group',
     noGroup: 'No group',
     activeFrom: 'Active from',
@@ -467,7 +478,11 @@ export const en = {
     lastMonth: 'Last month',
     fill: 'Fill from last month',
     totalRevenue: 'Total revenue',
+    fixedRevenue: 'Fixed revenue',
+    variableRevenue: 'Variable revenue',
     totalExpense: 'Total expenses',
+    fixedExpense: 'Fixed expenses',
+    variableExpense: 'Variable expenses',
     netIncome: 'Net income',
     plan: 'Plan budget',
     save: 'Save',
@@ -522,8 +537,12 @@ export const en = {
     totals: 'Totals',
     totalRevenue: 'Total revenue',
     shareOfTotalRevenue: 'Share of total revenue',
+    fixedRevenue: 'Fixed revenue',
+    variableRevenue: 'Variable revenue',
     totalExpense: 'Total expenses',
     shareOfTotalExpense: 'Share of total expenses',
+    fixedExpense: 'Fixed expenses',
+    variableExpense: 'Variable expenses',
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',

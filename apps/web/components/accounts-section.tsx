@@ -24,6 +24,7 @@ import {
   type ChartChange,
   type AccountDialogTarget,
 } from './account-dialog';
+import { FixedMark } from './fixed-mark';
 import { PanelIconButton } from './help-tip';
 import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
 import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading, useRowReveal } from './chart-drag';
@@ -128,6 +129,7 @@ function AccountRow({
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="relative wrap-anywhere">
                 <span className={ended ? 'text-text-muted' : undefined}>{account.name}</span>
+                {account.fixed ? <FixedMark /> : null}
                 {ended ? (
                   <PanelIconButton
                     label={t('accountsSection.ended', { name: account.name })}

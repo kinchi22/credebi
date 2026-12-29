@@ -16,6 +16,7 @@ import {
 import { calendarMonth, incomeStatement, monthAfter } from '@repo/core/entries';
 
 type SampleAccount =
+  | 'rent'
   | 'cash'
   | 'bankDeposits'
   | 'creditCardPayable'
@@ -29,7 +30,8 @@ type SampleGroup = 'cashAndDeposits' | 'livingExpenses';
 type SampleTitle = 'salary' | 'groceries' | 'teamDinner' | 'subwayFare';
 
 export type SampleCopy = {
-  readonly name: (node: SampleAccount | SampleGroup) => string;
+  readonly name: (node: Exclude<SampleAccount, 'rent'> | SampleGroup) => string;
+  readonly rent: () => string;
   readonly title: (title: SampleTitle) => string;
 };
 
@@ -51,7 +53,10 @@ const ACCOUNTS: Readonly<Record<SampleAccount, Placed>> = {
   food: { id: '01900000-0000-7000-8000-000000000005', accountType: 'expense' },
   transportation: { id: '01900000-0000-7000-8000-000000000006', accountType: 'expense' },
   otherLivingExpenses: { id: '01900000-0000-7000-8000-000000000007', accountType: 'expense' },
+  rent: { id: '01900000-0000-7000-8000-000000000008', accountType: 'expense' },
 };
+
+const FIXED: readonly SampleAccount[] = ['salary', 'rent'];
 
 const GROUPS: Readonly<Record<SampleGroup, Placed>> = {
   cashAndDeposits: { id: '01900000-0000-7000-9000-000000000001', accountType: 'asset' },
@@ -66,7 +71,7 @@ const CHART: readonly ChartNode[] = [
   { kind: 'group', group: 'cashAndDeposits', accounts: ['cash', 'bankDeposits'] },
   { kind: 'account', account: 'creditCardPayable' },
   { kind: 'account', account: 'salary' },
-  { kind: 'group', group: 'livingExpenses', accounts: ['food', 'transportation', 'otherLivingExpenses'] },
+  { kind: 'group', group: 'livingExpenses', accounts: ['food', 'transportation', 'rent', 'otherLivingExpenses'] },
 ];
 
 const ACTIVE_FROM = '2025-01-01';
@@ -130,7 +135,8 @@ const PERIOD_SUMS: readonly SampleLine[] = [
   ['salary', 'credit', 3_200_000],
   ['food', 'debit', 412_300],
   ['transportation', 'debit', 68_500],
-  ['otherLivingExpenses', 'debit', 523_000],
+  ['rent', 'debit', 450_000],
+  ['otherLivingExpenses', 'debit', 73_000],
 ];
 
 const STATEMENT_DAY = '2026-10-01';
@@ -152,15 +158,19 @@ const TREND: readonly (readonly [number, number, number])[] = [
   [29_996_200, 800_000, 29_196_200],
 ];
 
+const nameOf = (copy: SampleCopy, account: SampleAccount): string =>
+  account === 'rent' ? copy.rent() : copy.name(account);
+
 function chartOf(copy: SampleCopy): ChartOutput {
   const account = (key: SampleAccount, group: SampleGroup | null): object => ({
     id: ACCOUNTS[key].id,
     accountType: ACCOUNTS[key].accountType,
     groupId: group === null ? null : GROUPS[group].id,
-    name: copy.name(key),
+    name: nameOf(copy, key),
     description: null,
     activeFrom: ACTIVE_FROM,
     activeUntil: null,
+    fixed: FIXED.includes(key),
   });
   return chartSchema.parse(
     CHART.map((node) =>
@@ -184,7 +194,7 @@ const entriesOf = (copy: SampleCopy): readonly PostedEntry[] =>
       memo: '',
       lines: entry.lines.map(([account, side, amount]) => ({
         account: ACCOUNTS[account].id,
-        accountName: copy.name(account),
+        accountName: nameOf(copy, account),
         side,
         amount,
       })),

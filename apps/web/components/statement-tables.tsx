@@ -1,6 +1,8 @@
 import {
   type AccountId,
   type Money,
+  type StatementAccountOutput,
+  type StatementGroupOutput,
   type StatementSectionOutput,
 } from '@repo/contracts';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
@@ -8,6 +10,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { AmountRow } from './amount-row';
+import { FixedMark } from './fixed-mark';
 import { SUBGRID } from './budget-row-classes';
 import { figureWidthsOf, scaleOfAmounts, scaleOfSection, scaleWithBreaksOfSection } from './report-bar';
 import { type ReportAccountType } from './report-bar-classes';
@@ -39,11 +42,25 @@ export const PLACEMENT: Readonly<Record<StatementColumn, Placement>> = {
   },
 };
 
+type ShownAccount = StatementAccountOutput & { readonly fixed?: boolean };
+
+type ShownRow = ShownAccount | (Omit<StatementGroupOutput, 'accounts'> & { accounts: ShownAccount[] });
+
+type ShownSection = Omit<StatementSectionOutput, 'rows'> & { readonly rows: ShownRow[] };
+
+export type SectionPart = {
+  readonly key: string;
+  readonly label: ReactNode;
+  readonly mark?: ReactNode;
+  readonly amount: Money;
+};
+
 export type StatementSectionTable = {
   readonly accountType: ReportAccountType;
   readonly totalLabel: string;
   readonly shareLabel: string;
-  readonly section: StatementSectionOutput;
+  readonly section: ShownSection;
+  readonly parts?: readonly SectionPart[];
   readonly hrefOf?: (account: AccountId) => string;
 };
 
@@ -55,7 +72,7 @@ type SectionTableProps = StatementSectionTable & {
   readonly scaleBreaks: ScaleBreaks | undefined;
 };
 
-function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, placement, keep, scaleBreaks }: SectionTableProps): ReactNode {
+function SectionTable({ accountType, totalLabel, shareLabel, section, parts = [], hrefOf, placement, keep, scaleBreaks }: SectionTableProps): ReactNode {
   const id = useId();
   const t = useTranslations('statementTable');
   const { scale, hasBreak } =
@@ -87,6 +104,7 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
               <AmountRow
                 key={row.account}
                 label={row.name}
+                mark={row.fixed === true ? <FixedMark /> : null}
                 amount={row.total}
                 shareOf={section.total}
                 href={hrefOf?.(row.account)}
@@ -102,10 +120,11 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
                 collapsed={row.collapsed}
                 keep={keep}
                 bars={bars}
-                accounts={row.accounts.map(({ account, name, total }) => ({
+                accounts={row.accounts.map(({ account, name, total, fixed = false }) => ({
                   account,
                   name,
                   total,
+                  fixed,
                   href: hrefOf?.(account),
                 }))}
               />
@@ -114,6 +133,17 @@ function SectionTable({ accountType, totalLabel, shareLabel, section, hrefOf, pl
         </tbody>
         <tfoot className={SUBGRID}>
           <AmountRow label={totalLabel} amount={section.total} variant="total" bars={{ ...bars, kind: 'none' }} />
+          {parts.map(({ key, label, mark, amount }) => (
+            <AmountRow
+              key={key}
+              label={label}
+              mark={mark}
+              amount={amount}
+              shareOf={section.total}
+              variant="part"
+              bars={{ ...bars, kind: 'none' }}
+            />
+          ))}
         </tfoot>
       </table>
       {hasBreak ? (

@@ -42,6 +42,7 @@ const account = (
   position: n,
   activeFrom: '2026-01-01',
   activeUntil: null,
+  fixed: false,
   ...more,
 });
 
@@ -91,6 +92,8 @@ describe('compareBudgets', () => {
     expect(report.expense).toEqual({
       budget: 430,
       actual: 410,
+      fixed: { budget: 0, actual: 0 },
+      variable: { budget: 430, actual: 410 },
       rows: [
         {
           kind: 'group',
@@ -100,14 +103,38 @@ describe('compareBudgets', () => {
           budget: 430,
           actual: 410,
           accounts: [
-            { kind: 'account', account: FOOD.id, name: 'Food', budget: 350, actual: 310 },
-            { kind: 'account', account: BUS.id, name: 'Bus', budget: 80, actual: 100 },
+            { kind: 'account', account: FOOD.id, name: 'Food', fixed: false, budget: 350, actual: 310 },
+            { kind: 'account', account: BUS.id, name: 'Bus', fixed: false, budget: 80, actual: 100 },
           ],
         },
       ],
     });
     expect(report.revenue.budget).toBe(3000);
     expect(report.netIncome).toEqual({ budget: 2570, actual: 2790 });
+  });
+
+  const RENTED = account(9, 'expense', 'Rented', { fixed: true });
+  const PAY = account(10, 'revenue', 'Pay', { fixed: true });
+  const MIXED: Chart = { accounts: [{ ...FOOD, fixed: true }, BUS, RENTED, SALARY, PAY], groups: [GROUP] };
+
+  it('splits each section into its fixed and variable parts, in Budget and in actual, inside and outside a group', () => {
+    const budgets = [FOOD, BUS, RENTED, SALARY, PAY].map((held, index) => budget(held, (index + 1) * 100));
+    const sums = sumsOf([[FOOD, 10, 0], [BUS, 20, 0], [RENTED, 0, 50], [SALARY, 0, 700], [PAY, 0, 900]]);
+    const statement = valueOf(incomeStatement(MIXED, JUNE, sums));
+
+    const report = valueOf(compareBudgets(MIXED, statement, inMonth('2026-06', budgets)));
+
+    expect(report.expense).toMatchObject({
+      budget: 600,
+      actual: -20,
+      fixed: { budget: 400, actual: -40 },
+      variable: { budget: 200, actual: 20 },
+    });
+    expect(report.revenue).toMatchObject({
+      fixed: { budget: 500, actual: 900 },
+      variable: { budget: 400, actual: 700 },
+      rows: [{ account: SALARY.id, fixed: false }, { account: PAY.id, fixed: true }],
+    });
   });
 
   it('counts an Account with no budget as 0 and plans a loss as a negative Net income', () => {
@@ -175,6 +202,8 @@ describe('compareBudgets over several months', () => {
     expect(valueOf(compareBudgets({ accounts: [], groups: [] }, statement, orphaned)).expense).toEqual({
       budget: 0,
       actual: 0,
+      fixed: { budget: 0, actual: 0 },
+      variable: { budget: 0, actual: 0 },
       rows: [],
     });
   });
@@ -220,18 +249,27 @@ describe('budgetPlan', () => {
 
     expect(plan).toEqual({
         hasLastMonth: false,
-        revenue: [{ kind: 'account', account: SALARY.id, name: 'Salary', budget: 0, lastBudget: 0, lastActual: 0 }],
+        revenue: [{ kind: 'account', account: SALARY.id, name: 'Salary', fixed: false, budget: 0, lastBudget: 0, lastActual: 0 }],
         expense: [
           {
             kind: 'group',
             group: LIVING,
             name: 'Living',
             accounts: [
-              { kind: 'account', account: FOOD.id, name: 'Food', budget: 350, lastBudget: 0, lastActual: 0 },
-              { kind: 'account', account: BUS.id, name: 'Bus', budget: 0, lastBudget: 0, lastActual: 0 },
+              { kind: 'account', account: FOOD.id, name: 'Food', fixed: false, budget: 350, lastBudget: 0, lastActual: 0 },
+              { kind: 'account', account: BUS.id, name: 'Bus', fixed: false, budget: 0, lastBudget: 0, lastActual: 0 },
             ],
           },
         ],
+    });
+  });
+
+  it('says which Accounts are fixed, grouped or not', () => {
+    const chart = { accounts: [{ ...SALARY, fixed: true }, { ...FOOD, fixed: true }, BUS], groups: [GROUP] };
+
+    expect(budgetPlan(chart, JUNE, [], null)).toMatchObject({
+      revenue: [{ fixed: true }],
+      expense: [{ accounts: [{ fixed: true }, { fixed: false }] }],
     });
   });
 
@@ -311,6 +349,7 @@ describe('plannedTotals', () => {
       expense: 7000,
       netIncome: -2000,
       groups: new Map([[LIVING, 7000]]),
+      parts: { revenue: { fixed: 0, variable: 5000 }, expense: { fixed: 0, variable: 7000 } },
     });
   });
 
@@ -323,7 +362,7 @@ describe('plannedTotals', () => {
   it('counts a valid expression as the amount it comes to', () => {
     const totals = plannedTotals(plan(), new Map([[SALARY.id, '3000+2000'], [FOOD.id, '400*10'], [BUS.id, '1000+500*2']]));
 
-    expect(totals).toEqual({ revenue: 5000, expense: 6000, netIncome: -1000, groups: new Map([[LIVING, 6000]]) });
+    expect(totals).toMatchObject({ revenue: 5000, expense: 6000, netIncome: -1000, groups: new Map([[LIVING, 6000]]) });
   });
 
   it.each(['1200+', '100-500', '1/0', '1 200+1'])('counts the invalid expression %j as nothing', (text) => {
@@ -346,13 +385,54 @@ describe('plannedTotals', () => {
   it('has no total, rather than 0, for a section and group whose amounts add up past the limit', () => {
     const totals = plannedTotals(plan(), new Map([[FOOD.id, HUGE], [BUS.id, '1'], [SALARY.id, '5']]));
 
-    expect(totals).toEqual({ revenue: 5, expense: undefined, netIncome: undefined, groups: new Map([[LIVING, undefined]]) });
+    expect(totals).toMatchObject({ revenue: 5, expense: undefined, netIncome: undefined, groups: new Map([[LIVING, undefined]]) });
   });
 
   it('has no total for one amount that is itself past the limit', () => {
     const totals = plannedTotals(plan(), new Map([[SALARY.id, '99999999999999999999']]));
 
     expect(totals).toMatchObject({ revenue: undefined, expense: 0, netIncome: undefined });
+  });
+});
+
+describe('plannedTotals of the fixed and the variable part', () => {
+  const RENT = account(8, 'expense', 'Rent', { fixed: true });
+  const LEASE = account(9, 'expense', 'Lease', { fixed: true, groupId: LIVING, position: 2 });
+  const RETAINER = account(10, 'revenue', 'Retainer', { fixed: true });
+  const chart = { accounts: [SALARY, RETAINER, RENT, FOOD, LEASE], groups: [GROUP] };
+  const totalsOf = (typed: readonly [Account, string][]) =>
+    plannedTotals(budgetPlan(chart, JUNE, [], null), new Map(typed.map(([named, text]) => [named.id, text])));
+
+  it('sums the fixed and the variable Accounts of each section apart, grouped or not', () => {
+    const totals = totalsOf([[SALARY, '900'], [RETAINER, '8000'], [RENT, '5000'], [LEASE, '30+20'], [FOOD, '700']]);
+
+    expect(totals.parts).toEqual({
+      revenue: { fixed: 8000, variable: 900 },
+      expense: { fixed: 5050, variable: 700 },
+    });
+  });
+
+  const HUGE = String(Number.MAX_SAFE_INTEGER);
+
+  it('has no fixed part, as no total, when its amounts add up past the limit, the variable part kept', () => {
+    const totals = totalsOf([[RENT, HUGE], [LEASE, HUGE], [FOOD, '5']]);
+
+    expect(totals.expense).toBeUndefined();
+    expect(totals.parts.expense).toEqual({ fixed: undefined, variable: 5 });
+    expect(totals.parts.revenue).toEqual({ fixed: 0, variable: 0 });
+  });
+
+  it('keeps both parts when only the two together are past the limit', () => {
+    const totals = totalsOf([[RENT, HUGE], [FOOD, '5']]);
+
+    expect(totals.expense).toBeUndefined();
+    expect(totals.parts.expense).toEqual({ fixed: Number.MAX_SAFE_INTEGER, variable: 5 });
+  });
+
+  it('has no variable part when its amounts add up past the limit, the fixed part kept', () => {
+    const totals = totalsOf([[SALARY, `${HUGE}+1`], [RETAINER, '3']]);
+
+    expect(totals.parts.revenue).toEqual({ fixed: 3, variable: undefined });
   });
 });
 

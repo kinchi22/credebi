@@ -6,6 +6,7 @@ import {
   budgetRow,
   budgetTable,
   expectBudgetTable,
+  withAllVariableParts,
   expectFigures,
   IN_JUNE,
   JUNE,
@@ -52,11 +53,11 @@ test('shows the budget, actual, difference and percentage of each Account, Accou
   test.slow();
   await signInWithPlan(page);
 
-  await expectBudgetTable(page, 'Summary', [
+  await expectBudgetTable(page, 'Summary', withAllVariableParts([
     ['Total revenue', '3,000,000', '3,200,000', '200,000', '107%'],
     ['Total expenses', '430,000', '410,000', '20,000', '95%'],
     ['Net income', '2,570,000', '2,790,000', '220,000', '109%'],
-  ]);
+  ]));
   await expectBudgetTable(page, 'Expenses', [
     ['Living expenses', '430,000', '410,000', '20,000', '95%'],
     ['Food', '350,000', '310,000', '40,000', '89%'],
@@ -71,11 +72,11 @@ test('counts an Account and a month with no budget as a budget of 0, with a dash
   await postEntries(page, [spent(IN_JUNE, memoOf('Unplanned'), '12000')]);
   await page.goto(budgetPath(JUNE));
 
-  await expectBudgetTable(page, 'Summary', [
+  await expectBudgetTable(page, 'Summary', withAllVariableParts([
     ['Total revenue', '0', '0', '0', NO_PERCENTAGE],
     ['Total expenses', '0', '12,000', '12,000', NO_PERCENTAGE],
     ['Net income', '0', '-12,000', '12,000', NO_PERCENTAGE],
-  ]);
+  ]));
   await expectFigures(budgetTable(page, 'Expenses'), [['Food', '0', '12,000', '12,000', NO_PERCENTAGE]]);
 });
 
@@ -92,9 +93,9 @@ test('shows the Accounts, order and Account groups the Income statement shows fo
   await addAccount(page, 'Expenses', { name: 'Starts after', activeFrom: '2026-07-01' });
 
   await page.goto(JUNE_STATEMENT);
-  await expect(statementTable(page, 'Expenses').getByRole('rowheader').last()).toHaveText('Total expenses');
+  await expect(statementTable(page, 'Expenses').getByRole('rowheader').last()).toHaveText('Variable expenses');
   const namesOfStatement = async (name: 'Expenses' | 'Revenue'): Promise<string[]> =>
-    (await statementTable(page, name).getByRole('rowheader').allTextContents()).slice(0, -1);
+    (await statementTable(page, name).getByRole('rowheader').allTextContents()).slice(0, -3);
   const expenses = await namesOfStatement('Expenses');
   const revenue = await namesOfStatement('Revenue');
   expect(expenses).toEqual([

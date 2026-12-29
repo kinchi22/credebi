@@ -200,6 +200,9 @@ export const ja = {
     getStarted: 'はじめる',
     logIn: 'ログイン',
     source: 'GitHubでソースを見る',
+    sampleAccounts: {
+      rent: '家賃',
+    },
     sampleTitles: {
       salary: '10月分の給与',
       groceries: '週末の買い出し',
@@ -391,6 +394,9 @@ export const ja = {
       putBack: '{name}を元の位置に戻しました',
     },
   },
+  fixedMark: {
+    said: '固定',
+  },
   accountDialog: {
     addTitle: '勘定科目を追加',
     editTitle: '勘定科目を編集',
@@ -398,6 +404,11 @@ export const ja = {
     editGroupTitle: 'グループを編集',
     name: '名前',
     description: '説明',
+    fixed: {
+      expense: '固定費',
+      revenue: '固定収益',
+    },
+    fixedHelp: '金額がおおむね事前に決まっている場合に選択してください。この設定を変更すると、過去のレポートにも反映されます。',
     group: 'グループ',
     noGroup: 'グループなし',
     activeFrom: '使用開始日',
@@ -485,7 +496,11 @@ export const ja = {
     lastMonth: '先月の実績',
     fill: '先月の予算を反映',
     totalRevenue: '収益合計',
+    fixedRevenue: '固定収益',
+    variableRevenue: '変動収益',
     totalExpense: '費用合計',
+    fixedExpense: '固定費',
+    variableExpense: '変動費',
     netIncome: '純利益',
     plan: '予算を立てる',
     save: '保存',
@@ -540,8 +555,12 @@ export const ja = {
     totals: '合計',
     totalRevenue: '収益合計',
     shareOfTotalRevenue: '収益合計に対する割合',
+    fixedRevenue: '固定収益',
+    variableRevenue: '変動収益',
     totalExpense: '費用合計',
     shareOfTotalExpense: '費用合計に対する割合',
+    fixedExpense: '固定費',
+    variableExpense: '変動費',
     netIncome: '純利益',
     refused:
       '損益計算書を表示しませんでした。日付の範囲を確認してください。各日付は暦の上の日付で、開始日を終了日より後にはできません。',
