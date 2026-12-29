@@ -14,13 +14,13 @@ describe('SESSION_COOKIE', () => {
     expect(SESSION_COOKIE).toBe('session');
   });
 
-  it('is out of reach of scripts, sent over TLS, survives a return from Google, and lasts 30 days', () => {
+  it('is out of reach of scripts, sent over TLS, survives a return from Google, and lasts 400 days', () => {
     expect(SESSION_COOKIE_OPTIONS).toStrictEqual({
       httpOnly: true,
       secure: true,
       sameSite: 'lax',
       path: '/',
-      maxAge: 2_592_000,
+      maxAge: 34_560_000,
     });
   });
 });
@@ -66,11 +66,10 @@ describe('renewsSessionCookie', () => {
     ['GET', '/entries'],
     ['HEAD', '/entries'],
     ['GET', '/'],
-    ['GET', '/api/trpc/entries.search'],
     ['GET', '/sign-inside'],
     ['GET', '/authors'],
-  ])('renews it on %s %s', (method, pathname) => {
-    expect(renewsSessionCookie(method, pathname)).toBe(true);
+  ])('renews it on a document %s %s', (method, pathname) => {
+    expect(renewsSessionCookie(method, pathname, 'document')).toBe(true);
   });
 
   it.each([
@@ -80,7 +79,14 @@ describe('renewsSessionCookie', () => {
     ['GET', '/sign-in/google'],
     ['GET', '/auth'],
     ['GET', '/auth/callback/google'],
-  ])('leaves it to %s %s', (method, pathname) => {
-    expect(renewsSessionCookie(method, pathname)).toBe(false);
+  ])('leaves it to a document %s %s', (method, pathname) => {
+    expect(renewsSessionCookie(method, pathname, 'document')).toBe(false);
   });
+
+  it.each(['empty', 'iframe', '', null])(
+    'does not renew it where the destination is %j',
+    (destination) => {
+      expect(renewsSessionCookie('GET', '/entries', destination)).toBe(false);
+    },
+  );
 });
