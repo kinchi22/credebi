@@ -601,6 +601,7 @@ export const ko = {
     previousMonth: '이전 달',
     nextMonth: '다음 달',
     chooseMonthAndYear: '연월 선택',
+    today: '오늘',
     close: '닫기',
     weekdays: {
       sun: '일',

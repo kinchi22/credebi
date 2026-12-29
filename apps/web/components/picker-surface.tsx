@@ -21,6 +21,8 @@ import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 import { useWide, WIDE_QUERY } from './use-wide';
 
 const FLOATING_SHEET = 'fixed inset-x-0 bottom-0 z-20';
+const UNDER_OR_ABOVE = 'flip-inline, flip-block, flip-block flip-inline';
+const OR_AT_THE_VIEWPORT_FOOT = `${UNDER_OR_ABOVE}, --viewport-foot, --viewport-foot flip-inline`;
 
 export type PickerSurface = {
   readonly bindTrigger: (element: HTMLButtonElement | null) => void;
@@ -218,11 +220,13 @@ type PopoverProps = {
   readonly className: string;
   readonly floating: boolean;
   readonly anchorName: string;
+  readonly keptInViewport: boolean;
   readonly bind: (element: HTMLElement | null) => void;
   readonly children: ReactNode;
 };
 
-function Popover({ id, label, className, floating, anchorName, bind, children }: PopoverProps): ReactNode {
+function Popover({ id, label, className, floating, anchorName, keptInViewport, bind, children }: PopoverProps): ReactNode {
+  const anchoredFallbacks = keptInViewport ? OR_AT_THE_VIEWPORT_FOOT : UNDER_OR_ABOVE;
   const panel = (
     <div
       id={id}
@@ -239,11 +243,7 @@ function Popover({ id, label, className, floating, anchorName, bind, children }:
     <div
       ref={bind}
       className={`${floating ? 'absolute' : 'fixed'} z-10 mt-1.5 max-w-[calc(100vw-1rem)]`}
-      style={anchoredBelow(
-        anchorName,
-        'left',
-        floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline',
-      )}
+      style={anchoredBelow(anchorName, 'left', floating ? 'flip-inline' : anchoredFallbacks)}
     >
       {panel}
     </div>
@@ -257,6 +257,7 @@ export type PickerPanelProps = {
   readonly popoverLabel?: string;
   readonly closeLabel: string;
   readonly className: string;
+  readonly keptInViewport?: boolean | undefined;
   readonly children: (start: string) => ReactNode;
 };
 
@@ -266,13 +267,14 @@ export function PickerPanel({
   popoverLabel,
   closeLabel,
   className,
+  keptInViewport = false,
   children,
 }: PickerPanelProps): ReactNode {
   const { popoverStart, anchorName, bindPopover, sheetStart, sheet, floating, controls, titleId } = surface;
   return (
     <>
       {popoverStart === undefined ? null : (
-        <Popover id={controls} label={popoverLabel ?? label} className={className} floating={floating} anchorName={anchorName} bind={bindPopover}>
+        <Popover id={controls} label={popoverLabel ?? label} className={className} floating={floating} anchorName={anchorName} keptInViewport={keptInViewport} bind={bindPopover}>
           {children(popoverStart)}
         </Popover>
       )}

@@ -6,7 +6,8 @@ import { ChevronIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { TODAY_MARK } from './control-classes';
+import { BUTTON, TODAY_MARK } from './control-classes';
+import { localDayOf } from './local-day';
 import { useFormLocked } from './use-form-lock';
 import { DAY_STEPS, monthCells, sameDayIn, steppedDayByMonths, WEEKDAYS } from './day-grid';
 import { MonthGrid } from './month-grid';
@@ -64,79 +65,95 @@ function DayGrid({ start, chosen, today, onPick, onChooseMonth }: DayGridProps):
     buttons.current[dateOf(next)]?.focus();
   };
 
+  const pick = (day: string): void => {
+    if (!locked) {
+      onPick(day);
+    }
+  };
+
   return (
-    <div className="grid grid-cols-7 gap-1" onKeyDown={move}>
-      <button
-        type="button"
-        aria-label={t('previousMonth')}
-        aria-disabled={previousMonth === undefined}
-        onClick={() => {
-          if (previousMonth === undefined) {
-            buttons.current[dateOf(active)]?.focus();
-          } else {
-            setActive(previousMonth);
-          }
-        }}
-        className={`${STEP_BUTTON} aria-disabled:opacity-50 justify-self-start`}
-      >
-        <span className="inline-flex rotate-180">
+    <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-7 gap-1" onKeyDown={move}>
+        <button
+          type="button"
+          aria-label={t('previousMonth')}
+          aria-disabled={previousMonth === undefined}
+          onClick={() => {
+            if (previousMonth === undefined) {
+              buttons.current[dateOf(active)]?.focus();
+            } else {
+              setActive(previousMonth);
+            }
+          }}
+          className={`${STEP_BUTTON} aria-disabled:opacity-50 justify-self-start`}
+        >
+          <span className="inline-flex rotate-180">
+            <ChevronIcon />
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-label={`${monthText(month)} ${t('chooseMonthAndYear')}`}
+          onClick={() => {
+            onChooseMonth(active);
+          }}
+          className={`${HEADING} col-span-5 justify-self-center`}
+        >
+          {monthText(month)}
+        </button>
+        <button
+          type="button"
+          aria-label={t('nextMonth')}
+          aria-disabled={nextMonth === undefined}
+          onClick={() => {
+            if (nextMonth === undefined) {
+              buttons.current[dateOf(active)]?.focus();
+            } else {
+              setActive(nextMonth);
+            }
+          }}
+          className={`${STEP_BUTTON} aria-disabled:opacity-50 justify-self-end`}
+        >
           <ChevronIcon />
-        </span>
-      </button>
+        </button>
+        {WEEKDAYS.map((weekday) => (
+          <span key={weekday} className={WEEKDAY}>
+            {t(`weekdays.${weekday}`)}
+          </span>
+        ))}
+        {monthCells(month).map((cell, index) =>
+          cell === undefined ? (
+            <span key={`blank-${String(index)}`} className="h-9" />
+          ) : (
+            <button
+              key={cell}
+              ref={(element) => {
+                buttons.current[dateOf(cell)] = element;
+              }}
+              type="button"
+              aria-current={cell === today ? 'date' : undefined}
+              aria-disabled={locked}
+              tabIndex={cell === active ? 0 : -1}
+              onClick={() => {
+                pick(cell);
+              }}
+              className={`${dayClass(cell === today, cell === chosen)} aria-disabled:opacity-50`}
+            >
+              {dateOf(cell)}
+            </button>
+          ),
+        )}
+      </div>
       <button
         type="button"
-        aria-label={`${monthText(month)} ${t('chooseMonthAndYear')}`}
+        aria-disabled={locked}
         onClick={() => {
-          onChooseMonth(active);
+          pick(localDayOf(new Date()));
         }}
-        className={`${HEADING} col-span-5 justify-self-center`}
+        className={BUTTON}
       >
-        {monthText(month)}
+        {t('today')}
       </button>
-      <button
-        type="button"
-        aria-label={t('nextMonth')}
-        aria-disabled={nextMonth === undefined}
-        onClick={() => {
-          if (nextMonth === undefined) {
-            buttons.current[dateOf(active)]?.focus();
-          } else {
-            setActive(nextMonth);
-          }
-        }}
-        className={`${STEP_BUTTON} aria-disabled:opacity-50 justify-self-end`}
-      >
-        <ChevronIcon />
-      </button>
-      {WEEKDAYS.map((weekday) => (
-        <span key={weekday} className={WEEKDAY}>
-          {t(`weekdays.${weekday}`)}
-        </span>
-      ))}
-      {monthCells(month).map((cell, index) =>
-        cell === undefined ? (
-          <span key={`blank-${String(index)}`} className="h-9" />
-        ) : (
-          <button
-            key={cell}
-            ref={(element) => {
-              buttons.current[dateOf(cell)] = element;
-            }}
-            type="button"
-            aria-current={cell === today ? 'date' : undefined}
-            aria-disabled={locked}
-            tabIndex={cell === active ? 0 : -1}
-            onClick={() => {
-              if (!locked) {
-                onPick(cell);
-              }
-            }}
-            className={`${dayClass(cell === today, cell === chosen)} aria-disabled:opacity-50`}
-          >
-            {dateOf(cell)}
-          </button>
-        ),
-      )}
     </div>
   );
 }

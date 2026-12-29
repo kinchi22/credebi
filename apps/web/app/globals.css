@@ -153,6 +153,12 @@
   }
 }
 
+@position-try --viewport-foot {
+  top: auto;
+  bottom: 0;
+  margin-block: 0;
+}
+
 @keyframes chart-dot-pop {
   0% {
     transform: scale(0.5);

@@ -36,6 +36,7 @@ export type DigitFieldProps = {
   readonly popoverLabel?: string | undefined;
   readonly closeLabel: string;
   readonly panelClassName: string;
+  readonly keptInViewport?: boolean | undefined;
   readonly fallbackStart: string | undefined;
   readonly picker: (start: string, chosen: string | undefined, pick: (iso: string) => void) => ReactNode;
 };
@@ -75,6 +76,7 @@ export function DigitField({
   popoverLabel,
   closeLabel,
   panelClassName,
+  keptInViewport,
   fallbackStart,
   picker,
 }: DigitFieldProps): ReactNode {
@@ -189,6 +191,7 @@ export function DigitField({
           popoverLabel={popoverLabel ?? buttonLabel}
           closeLabel={closeLabel}
           className={panelClassName}
+          keptInViewport={keptInViewport}
         >
           {(start) => picker(start, chosen, pick)}
         </PickerPanel>
