@@ -674,11 +674,17 @@ async function expectLastEntryClearOfOpenSheet(page: Page, surface: Surface): Pr
   const entry = surface.entry(page, last);
   const sheetTop = (await boxOf(sheet(page), 'the Selection sheet')).y;
   expect(bottom(await boxOf(entry, 'the last Entry')), 'the last Entry starts out behind the sheet').toBeGreaterThan(sheetTop);
-  await scrollToEnd(page);
-
-  const entryBox = await boxOf(entry, 'the last Entry');
-  const sheetBox = await boxOf(sheet(page), 'the Selection sheet');
-  expect(bottom(entryBox), 'the last Entry ends above the Selection sheet').toBeLessThanOrEqual(sheetBox.y);
+  await expect
+    .poll(
+      async () => {
+        await scrollToEnd(page);
+        const entryBox = await boxOf(entry, 'the last Entry');
+        const sheetBox = await boxOf(sheet(page), 'the Selection sheet');
+        return bottom(entryBox) - sheetBox.y;
+      },
+      { message: 'the last Entry ends above the Selection sheet' },
+    )
+    .toBeLessThanOrEqual(0);
 
   await chevron(entry, last).tap();
   await expect(chevron(entry, last)).toHaveAttribute('aria-expanded', 'true');
