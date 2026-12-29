@@ -2,22 +2,25 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import {
   chooseLines,
+  COMES_TO_ZERO,
   INVALID_EXPRESSIONS,
   MULTI_LINE_AMOUNTS,
-  NOT_WHOLE_NUMBERS,
   onlyAmount,
   openForm,
   openFrequentEntry,
   OVERSIZED_PLAIN_AMOUNTS,
+  PLAIN_DECIMAL,
+  PLAIN_PAST_THE_LARGEST,
   REFUSED_AMOUNT,
+  RESULT_TOO_LARGE,
   SPACED_EXPRESSIONS,
   startTwoLineEntry,
+  UNFINISHED_SUM,
   ZERO_EXPRESSIONS,
 } from './amount-expressions';
 import { amountField, expectAmounts, JUNE, main, openPlan, planBudget, saveButton, signInForBudget } from './budget';
 import { expectRefusedAs, validationMessage } from './day-input';
 import { closeDiscarding } from './dialog';
-import { LARGEST_AMOUNT } from './difference-fill';
 import {
   DAY,
   lineAmount,
@@ -51,14 +54,7 @@ const FRAMES_TO_REPORT = 10;
 
 const SPACED_AND_OVERSIZED = [...SPACED_EXPRESSIONS, ...OVERSIZED_PLAIN_AMOUNTS];
 
-const [UNFINISHED_SUM] = INVALID_EXPRESSIONS;
-const [COMES_TO_ZERO] = ZERO_EXPRESSIONS;
-const [PLAIN_DECIMAL] = NOT_WHOLE_NUMBERS;
-const [PLAIN_PAST_THE_LARGEST] = OVERSIZED_PLAIN_AMOUNTS;
-
 const REFUSED_IN_AN_ENTRY = [UNFINISHED_SUM, COMES_TO_ZERO, PLAIN_DECIMAL, PLAIN_PAST_THE_LARGEST];
-
-const RESULT_TOO_LARGE = `${LARGEST_AMOUNT}+1`;
 
 async function expectRefusedAmount(field: Locator, typed: string): Promise<void> {
   await expect(field).toHaveJSProperty('validationMessage', REFUSED_AMOUNT);
@@ -243,7 +239,7 @@ async function refusalShownByPlan(page: Page, alerts: readonly string[]): Promis
 
 for (const { called, typed, alerts } of [
   { ...UNFINISHED_SUM, alerts: [INVALID_PLAN_AMOUNT] },
-  { called: 'a result too large for an amount', typed: RESULT_TOO_LARGE, alerts: [INVALID_PLAN_AMOUNT, PLAN_TOO_LARGE] },
+  { ...RESULT_TOO_LARGE, alerts: [INVALID_PLAN_AMOUNT, PLAN_TOO_LARGE] },
 ]) {
   test(`refuses ${called} in the Budget plan with its own message, keeping it as typed and saving nothing`, async ({ page }) => {
     await signInForBudget(page);

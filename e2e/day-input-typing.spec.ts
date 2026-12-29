@@ -82,7 +82,7 @@ test(`shows YYYYMMDD in empty ${REPRESENTATIVE.name}, with a Choose date button 
 });
 
 for (const { name, open } of OTHER_DAY_FIELDS) {
-  test(`shows YYYYMMDD and a Choose date button inside empty ${name}, and keeps only the digits typed`, async ({ page }) => {
+  test(`shows YYYYMMDD and a Choose date button inside empty ${name}, and keeps only the digits typed, at most eight`, async ({ page }) => {
     const field = await open(page);
 
     await expectPlaceholderAndButton(field);

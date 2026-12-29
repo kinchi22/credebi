@@ -55,7 +55,7 @@ type Arranged = {
   readonly expectSaved: () => Promise<void>;
 };
 
-type ArrangedEntry = Arranged & { readonly memo: Locator };
+type ArrangedNewEntry = Arranged & { readonly memo: Locator };
 
 type Surface = {
   readonly name: string;
@@ -82,7 +82,7 @@ const listedLines = (mode: EntryFormMode): readonly { account: string; amount: s
       ]
     : MULTI_LINE_AMOUNTS.map(({ account, amount }) => ({ account, amount: grouped(amount) }));
 
-async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<ArrangedEntry> {
+async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<ArrangedNewEntry> {
   let form: Locator;
   let memo: string;
   if (mode === 'Two-line mode') {
@@ -103,7 +103,7 @@ async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<Arrange
   };
 }
 
-async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<ArrangedEntry> {
+async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<Arranged> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   const memo = memoOf('Edited amount expression');
   const before =
@@ -121,7 +121,6 @@ async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<Arrang
     announcedIn: dialog,
     amounts: mode === 'Two-line mode' ? TWO_LINE : multiLine(),
     save: dialog.getByRole('button', { name: 'Save', exact: true }),
-    memo: memoField(dialog),
     expectSaved: async () => {
       await expect(dialog).toBeHidden();
       await expectListed(page, memo, DAY, listedLines(mode));
@@ -129,7 +128,7 @@ async function arrangeEditEntry(page: Page, mode: EntryFormMode): Promise<Arrang
   };
 }
 
-async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<ArrangedEntry> {
+async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<Arranged> {
   const title = uniqueTitle('Expression');
   const dialog = await openFrequentEntry(page, mode, title);
   const amounts = mode === 'Two-line mode' ? TWO_LINE : multiLine();
@@ -138,7 +137,6 @@ async function arrangeTemplate(page: Page, mode: EntryFormMode): Promise<Arrange
     announcedIn: dialog,
     amounts,
     save: dialog.getByRole('button', { name: 'Save', exact: true }),
-    memo: memoField(dialog),
     expectSaved: async () => {
       await expect(dialog).toBeHidden();
       await pressRowMenu(await reopenList(page), title, 'Edit');
@@ -183,6 +181,8 @@ const REPRESENTATIVE: Surface = {
   arrange: (page) => arrangeNewEntry(page, 'Two-line mode'),
 };
 
+const BUDGET_PLAN: Surface = { name: 'the Budget plan', arrange: arrangeBudget };
+
 const SURFACES: readonly Surface[] = [
   REPRESENTATIVE,
   { name: 'the entry form in Multi-line mode', arrange: (page) => arrangeNewEntry(page, 'Multi-line mode') },
@@ -190,7 +190,7 @@ const SURFACES: readonly Surface[] = [
     { name: `Edit entry in ${mode}`, arrange: (page: Page) => arrangeEditEntry(page, mode) },
     { name: `the frequent entry dialog in ${mode}`, arrange: (page: Page) => arrangeTemplate(page, mode) },
   ]),
-  { name: 'the Budget plan', arrange: arrangeBudget },
+  BUDGET_PLAN,
 ];
 
 const EXAMPLES = [
@@ -280,26 +280,28 @@ for (const { name, arrange } of SURFACES) {
   });
 }
 
-test(`calculates on a first Enter, announcing the amount and sending nothing, and saves on a second in ${REPRESENTATIVE.name}`, async ({ page }) => {
-  const { scope, announcedIn, amounts, expectSaved } = await REPRESENTATIVE.arrange(page);
-  for (const { field, amount } of amounts) {
-    await field(scope).fill(amount);
-  }
-  const [{ field, typed, amount }] = amounts;
-  await field(scope).fill(typed);
-  const sent = recordServerActionIds(page);
+for (const { name, arrange } of [REPRESENTATIVE, BUDGET_PLAN]) {
+  test(`calculates on a first Enter, announcing the amount and sending nothing, and saves on a second in ${name}`, async ({ page }) => {
+    const { scope, announcedIn, amounts, expectSaved } = await arrange(page);
+    for (const { field, amount } of amounts) {
+      await field(scope).fill(amount);
+    }
+    const [{ field, typed, amount }] = amounts;
+    await field(scope).fill(typed);
+    const sent = recordServerActionIds(page);
 
-  await field(scope).press('Enter');
+    await field(scope).press('Enter');
 
-  await expect(field(scope)).toHaveValue(amount);
-  await expect(field(scope)).toBeFocused();
-  await expectVisuallyHidden(announcedIn.getByRole('status').filter({ hasText: amountAnnounced(amount) }));
-  expect(sent().size).toBe(0);
+    await expect(field(scope)).toHaveValue(amount);
+    await expect(field(scope)).toBeFocused();
+    await expectVisuallyHidden(announcedIn.getByRole('status').filter({ hasText: amountAnnounced(amount) }));
+    expect(sent().size).toBe(0);
 
-  await field(scope).press('Enter');
+    await field(scope).press('Enter');
 
-  await expectSaved();
-});
+    await expectSaved();
+  });
+}
 
 test(`calculates without saving while Enter is held on an expression in ${REPRESENTATIVE.name}`, async ({ page }) => {
   const { scope, amounts, expectSaved } = await REPRESENTATIVE.arrange(page);
