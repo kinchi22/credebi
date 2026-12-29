@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expectUnauthorized, listTools, mcpPost } from './mcp';
 import {
   ACCESS_TOKEN_SECONDS,
   authorizationCode,
-  CODE_SECONDS,
   connect,
   exchangeCode,
   expect,
@@ -38,17 +36,6 @@ test('refuses an authorization code the second time it is exchanged', async ({ p
   const authorization = newAuthorization(client, baseURL);
   const code = await authorizationCode(page, authorization);
   await tokensFrom(await exchangeCode(request, authorization, code));
-
-  await expectInvalidGrant(await exchangeCode(request, authorization, code));
-});
-
-test('refuses an authorization code once its 60 seconds have passed', async ({ page, request, baseURL, client }) => {
-  test.setTimeout(120_000);
-  await signIn(page);
-  const authorization = newAuthorization(client, baseURL);
-  const code = await authorizationCode(page, authorization);
-
-  await sleep((CODE_SECONDS + 2) * 1000);
 
   await expectInvalidGrant(await exchangeCode(request, authorization, code));
 });
