@@ -586,6 +586,7 @@ export const en = {
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
     chooseMonthAndYear: 'Choose month and year',
+    today: 'Today',
     close: 'Close',
     weekdays: {
       sun: 'S',

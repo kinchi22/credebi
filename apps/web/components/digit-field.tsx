@@ -36,6 +36,7 @@ export type DigitFieldProps = {
   readonly popoverLabel?: string | undefined;
   readonly closeLabel: string;
   readonly panelClassName: string;
+  readonly keptInViewport?: boolean | undefined;
   readonly fallbackStart: string | undefined;
   readonly picker: (start: string, chosen: string | undefined, pick: (iso: string) => void) => ReactNode;
 };
@@ -75,13 +76,14 @@ export function DigitField({
   popoverLabel,
   closeLabel,
   panelClassName,
+  keptInViewport = false,
   fallbackStart,
   picker,
 }: DigitFieldProps): ReactNode {
   const field = useRef<HTMLInputElement>(null);
   const locked = useFormLocked();
   const hydrated = useHydrated();
-  const surface = usePickerSurface();
+  const surface = usePickerSurface({ floating: false, keptInViewport });
   const { bindRoot, bindTrigger, rootProps } = surface;
   const [typed, setTyped] = useState<Typed>({ digits: unit.digitsOf(value), caret: undefined });
   const [kept, setKept] = useState(value);
