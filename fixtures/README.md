@@ -92,13 +92,16 @@ the test-collection gate excludes this directory too.
 | `migration/drops-a-foreign-key.sql`         | schema constraints (`pnpm verify:gates:constraints`) |
 | `e2e-liveness/no-assertions.spec.ts`        | E2E liveness (passes against an empty page) |
 | `e2e-liveness/browser-failure.spec.ts`      | E2E liveness (browser never launches)       |
+| `e2e-liveness/failing-a.spec.ts` and `failing-b.spec.ts` | none: E2E liveness must accept them (both fail against an empty page, run as two shards whose union it judges) |
 | `e2e-projects/tagged.spec.ts`               | Playwright projects (listed in mobile WebKit as well as Chromium) |
 | `e2e-projects/untagged.spec.ts`             | Playwright projects (listed in Chromium alone) |
 
-The two E2E liveness fixtures import the shared Playwright configuration and run
-in `vitest.e2e-liveness.config.ts`, which is called by `pnpm verify:gates:e2e`
-after Chromium and WebKit are installed. Each fixture run selects its spec explicitly with
-`E2E_LIVENESS_FIXTURE`; the fixture configuration has no default spec.
+The four E2E liveness fixtures run under a Playwright configuration of their own,
+which imports the shared one. The tests that run them are in
+`vitest.e2e-liveness.config.ts`, which is called by `pnpm verify:gates:e2e` after
+Chromium and WebKit are installed. Each fixture run selects its specs explicitly
+with `E2E_LIVENESS_FIXTURE`, a file name or a pattern such as
+`failing-*.spec.ts`; the fixture configuration has no default.
 
 The two `e2e-projects/` fixtures import the shared Playwright configuration
 under a test directory of their own, and `e2e-projects-gate.test.ts` lists
