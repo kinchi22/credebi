@@ -11,7 +11,7 @@ import {
   type PostedEntry,
   type OfferedTitle,
 } from '@repo/contracts';
-import { titleMatching } from '@repo/core/entries';
+import { titleMatching, type DayRange } from '@repo/core/entries';
 import { ENTRY_TEMPLATE_LIMIT } from '@repo/core/entry-templates';
 import { PANEL, PANEL_TITLE, ResetIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -81,6 +81,7 @@ export type EntryFormProps = {
   readonly titles: readonly OfferedTitle[];
   readonly editing?: EditedEntry | undefined;
   readonly templating?: TemplateBeingSaved | undefined;
+  readonly possibleDays?: DayRange | undefined;
 };
 
 export type TitleChoice = {
@@ -95,6 +96,7 @@ export type EntryFormParts = {
   readonly id: string;
   readonly filled: FilledByTemplate | undefined;
   readonly day: string | undefined;
+  readonly offeredDays: string | DayRange | undefined;
   readonly entry: PostedEntry | undefined;
   readonly hasDay: boolean;
   readonly matchedTitle: OfferedTitle | undefined;
@@ -325,6 +327,7 @@ export function EntryFormShell({
   titles,
   editing,
   templating,
+  possibleDays,
   mode,
   children,
 }: EntryFormShellProps): ReactNode {
@@ -658,6 +661,7 @@ export function EntryFormShell({
                 id,
                 filled,
                 day,
+                offeredDays: day ?? possibleDays,
                 entry: variant.entry,
                 hasDay: variant.hasDay,
                 matchedTitle,

@@ -85,6 +85,14 @@ describe('offeredOn', () => {
     expect(offered.ids).toEqual(new Set([CASH.id, OLD_WALLET.id]));
   });
 
+  it('offers the Accounts active on at least one day of a range, and no others', () => {
+    expect(offeredOn(CHART, { from: '2026-09-30', to: '2026-10-01' }).ids).toEqual(
+      new Set([CASH.id, OLD_WALLET.id, NEW_BANK.id]),
+    );
+    expect(offeredOn(CHART, { from: '2026-08-30', to: '2026-08-31' }).ids).toEqual(new Set([CASH.id]));
+    expect(offeredOn(CHART, { from: '2026-10-01', to: '2026-10-02' }).ids).toEqual(new Set([CASH.id, NEW_BANK.id]));
+  });
+
   it('keeps a group with the Accounts of it active on the day', () => {
     expect(offeredOn(CHART, '2026-10-05').chart).toEqual([
       { kind: 'account', account: CASH },
