@@ -1,8 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { reportDate, reportDateForm, reportDatePickerButton } from './assets-and-liabilities';
 import { gridMonth } from './assets-and-liabilities-trend';
-import { fixToday } from './date-presets';
 import { DAY_FIELDS, DAY_FIELDS_IN_DIALOGS } from './day-fields';
 import { chooseDate, chooseDateOf } from './day-input';
 import {
@@ -11,40 +10,24 @@ import {
   dayCells,
   expectPickerClosed,
   expectPickerOn,
+  LANGUAGES,
   monthHeading,
   nextMonth,
+  openPicker,
+  openReport,
   pickerSheet,
   previousMonth,
+  REPORT_WITHOUT_QUERY,
+  SHEET_TOLERANCE,
   SUNDAY_FIRST,
   weekdayHeaders,
 } from './day-picker';
 import { discardDialog } from './dialog';
 import { chooseLanguageAtSettings, documentLanguage } from './language';
-import { ASSETS_AND_LIABILITIES_PATH } from './routes';
 import { signIn } from './session';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
-const TODAY = '2026-09-15';
-
-const LANGUAGES = ['en', 'ko', 'ja'] as const;
-
 const POPOVER_GAP = 24;
-
-const SHEET_TOLERANCE = 2;
-
-const REPORT_WITHOUT_QUERY = /\/assets-and-liabilities$/;
-
-async function openReport(page: Page, day?: string): Promise<void> {
-  await fixToday(page, TODAY);
-  await page.goto(ASSETS_AND_LIABILITIES_PATH);
-  await expect(reportDateForm(page)).toBeVisible();
-  if (day !== undefined) await reportDate(page).fill(day);
-}
-
-async function openPicker(page: Page): Promise<void> {
-  await chooseDate(reportDateForm(page)).click();
-  await expect(previousMonth(page)).toBeVisible();
-}
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
