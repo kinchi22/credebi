@@ -732,7 +732,9 @@ preparation included. Both run each test once with no retry, wait at most 10
 seconds for an action (`actionTimeout`, a constant of `playwright.config.ts` for
 every advisory run, so a spec for an element the app does not have yet fails in
 10 seconds, not after the whole test timeout; the strict `E2E build` and the
-liveness run keep their own), and keep the trace of a failed first attempt;
+liveness run keep their own), and keep the trace of a failed first attempt,
+where the strict `E2E build` shards keep those of failed attempts and retries,
+without DOM snapshots or screenshots (ADR-0006);
 `fail-fast: false` keeps one leg's failure or timeout from cancelling another. A
 leg checks out the whole history, which brings `origin/main`. A missing base
 reference, an unresolved merge-base or a failed Git command fails the leg before

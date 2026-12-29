@@ -292,8 +292,8 @@ top, at three, and `unsaved-entry-input.spec.ts`, a session cookie restored
 after Sign out (#2007), at four.
 
 The sweep taken (run 52301636639) kept a trace of every failed attempt, flaky
-ones included, the same for all three counts: actions, network and console,
-without DOM snapshots or screenshots. Two earlier sweeps of the second round
+ones included, the same for all three counts: actions and console, without DOM
+snapshots or screenshots. Two earlier sweeps of the second round
 recorded more and were discarded, because recording changes what is measured.
 The first (52272344641) kept snapshots and screenshots, the second (52288576367)
 snapshots alone:
@@ -322,17 +322,17 @@ and 1363) and two without it 1713 (1831 and 1595), so its cost does not show
 above the spread between runs. That sweep left the gate's own trace setting as
 it was, the first retry.
 
-Amended 2026-12-29: **the strict shards record a trace of every attempt**, with
-actions and console, and without DOM snapshots or screenshots (#2031). It holds
-no network: Playwright 1.62 records network only when it records DOM snapshots,
-so the traces of the sweep above held none either, whatever that account says.
-It replaces the trace of the first retry, which gave a flaky test a trace of the
-attempt that passed and none of the attempt that failed, so several causes in
-#2002 could not be found. A retry no longer records DOM snapshots, and the owner
-accepts that. A spec file that sets its own trace, as
-`unsaved-entry-input.spec.ts` does, keeps it. Advisory runs, the liveness run,
-local runs and runs against a deployment, the smoke runs among them, keep their
-traces as before.
+Amended 2026-12-29: **the strict shards record every attempt**, with actions and
+console, and without DOM snapshots or screenshots, and keep the traces of failed
+attempts and of retries (`retain-on-failure-and-retries`), the owner's decision
+(#2031). A test that passed at once leaves none. It replaces the trace of the
+first retry, which gave a flaky test a trace of the attempt that passed and none
+of the attempt that failed, so several causes in #2002 could not be found. The
+owner accepts that a retry no longer records DOM snapshots and that no trace
+holds network, which Playwright 1.62.1 records only with snapshots. A spec file
+that sets its own trace, as `unsaved-entry-input.spec.ts` does, keeps it.
+Advisory runs, the liveness run, local runs and runs against a deployment, the
+smoke runs among them, keep their traces as before.
 
 Four shards stay. Six are not measured: they are, if the target of #1978 is
 missed after its cheaper specs.

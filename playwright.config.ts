@@ -20,7 +20,7 @@ const isStrictCI = isCI && !isAdvisory && !isLiveness;
 
 const isCIRunOfThisBuild = isCI && !isLiveness && externalUrl === undefined;
 
-const isStrictRunOfThisBuild = isCIRunOfThisBuild && !isAdvisory;
+const isGateRun = isCIRunOfThisBuild && !isAdvisory;
 
 const livenessExpectTimeout = isLiveness
   ? (positiveIntegerFromEnv(process.env, 'E2E_LIVENESS_EXPECT_TIMEOUT') ??
@@ -78,8 +78,8 @@ export default defineConfig({
         : {}),
     trace: isAdvisory
       ? 'retain-on-first-failure'
-      : isStrictRunOfThisBuild
-        ? { mode: 'on', snapshots: false, screenshots: false }
+      : isGateRun
+        ? { mode: 'retain-on-failure-and-retries', snapshots: false, screenshots: false }
         : 'on-first-retry',
     ...protectionBypass,
   },

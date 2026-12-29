@@ -57,11 +57,15 @@ describe('the E2E liveness configuration', () => {
 });
 
 describe('the strict and advisory E2E configuration', () => {
-  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, records a trace of every attempt and writes a blob report for merging', () => {
+  it('retries a failing test twice in CI, stops after ten tests fail every attempt or after 28 minutes, keeps the traces of failed attempts and retries and writes a blob report for merging', () => {
     const config = playwrightConfigFor({ CI: 'true' });
 
     expect(config.retries).toBe(2);
-    expect(config.use?.trace).toEqual({ mode: 'on', snapshots: false, screenshots: false });
+    expect(config.use?.trace).toEqual({
+      mode: 'retain-on-failure-and-retries',
+      snapshots: false,
+      screenshots: false,
+    });
     expect(config.maxFailures).toBe(10);
     expect(config.globalTimeout).toBe(28 * 60_000);
     expect(config.reporter).toEqual([['github'], ['blob']]);
