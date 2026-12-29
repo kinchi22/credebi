@@ -1,0 +1,20 @@
+'use server';
+
+import { assistantConversationSchema, type AssistantReply } from '@repo/contracts';
+import { createContext } from '../../../../server/context';
+import { fromTrpcError } from '../../../../server/domain-error';
+import { createCaller } from '../../../../server/root-router';
+
+export async function sendToAssistant(conversation: unknown): Promise<AssistantReply> {
+  const input = assistantConversationSchema.safeParse(conversation);
+  if (!input.success) {
+    return { outcome: 'failed' };
+  }
+
+  try {
+    return await createCaller(await createContext()).assistant.send(input.data);
+  } catch (thrown) {
+    fromTrpcError(thrown);
+    return { outcome: 'failed' };
+  }
+}

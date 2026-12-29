@@ -91,6 +91,7 @@ export type Env = {
   };
   readonly resend: Resend | null;
   readonly assistantAvailable: boolean;
+  readonly assistantScripted: boolean;
   readonly testSignIn: boolean;
   readonly sectionFaults: boolean;
   readonly deployment: DeploymentIdentity;
@@ -138,7 +139,9 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
 
   const resend = parseResend(record);
 
-  const assistantAvailable = record['VERCEL_ENV'] !== 'production' || optional(record, 'ANTHROPIC_API_KEY') !== null;
+  const assistantKey = optional(record, 'ANTHROPIC_API_KEY');
+  const assistantAvailable = record['VERCEL_ENV'] !== 'production' || assistantKey !== null;
+  const assistantScripted = record['VERCEL_ENV'] !== 'production' && assistantKey === null;
 
   const { deployment, alertsWebhook, eventsWebhook } = parseOperationalEnv(record);
 
@@ -147,6 +150,7 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     google,
     resend,
     assistantAvailable,
+    assistantScripted,
     testSignIn,
     sectionFaults,
     deployment,

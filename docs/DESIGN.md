@@ -1025,18 +1025,51 @@ message stack inside the card, the button before the message.
 
 `/assistant`, reached from the Assistant link in the Sidebar, directly below
 `Entries`. The `Assistant` heading is the page heading, and under it is one
-column at most 672px wide. A User with access sees, from the top: one line in
-`text-muted` saying what to type, three example sentences as secondary buttons,
-one above the other, the conversation, and at the foot of the page the `Message`
-field. Pressing an example puts its sentence in the field and focuses it,
-sending nothing. Under the field, always shown, a line in `text-muted` says what
-is sent to Anthropic and links to the Privacy policy; the field names it as its
+column at most 672px wide, filling the height the heading leaves. A User with
+access sees, from the top: a region that scrolls, the strip when there is one,
+and at the foot of the page the `Message` field with the primary `Send` button
+at its right. There is no second pane at any width. An empty region holds one
+line in `text-muted` saying what to type and three example sentences as
+secondary buttons, one above the other. Pressing an example puts its sentence
+in the field and focuses it, sending nothing. Once a message is sent they are
+gone, and the region holds the conversation in order: what the User said, on a
+panel card at the right, at most 85% of the width; the Assistant's words, in
+`text` on the `ground`; and a card for each Proposed entry. A new message or
+answer scrolls the region to its end, and a region at its end stays there when
+its height changes. The conversation is a log, so a screen reader hears what is
+added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
+sends nothing. While an answer is awaited, `Send` is disabled and the Loading
+indicator turns under the conversation. A message that could not be answered
+leaves a line in `danger` there saying to send it again, and one refused for
+access leaves what a User without access reads, with the link to Contact.
+Under the field, always shown, a line in `text-muted` says what is sent to
+Anthropic and links to the Privacy policy; the field names it as its
 description. The field is held until the page is hydrated, under the Loading
 indicator. The Skeleton is a line over a block: it cannot know whether the
-conversation or a card will arrive, so it draws neither. A User without access, and every User while the Assistant is
-unavailable, sees a panel card in the place of all of that: a sentence saying
-that the Assistant is open to selected users for now, over a link to Contact, or
-one saying that it is not available. Neither has a field.
+conversation or a card will arrive, so it draws neither. A User without access,
+and every User while the Assistant is unavailable, sees a panel card in the
+place of all of that: a sentence saying that the Assistant is open to selected
+users for now, over a link to Contact, or one saying that it is not available.
+Neither has a field.
+
+### Proposed entry card
+
+What the Assistant offers to post, drawn so it cannot be taken for an Entry in
+the books: a `border-control` dashed edge, the panel radius and no fill, so the
+`ground` shows through. From the top: `Proposed. Not in your books yet.` in
+`body-sm`, semibold, `text-muted`; the day, the Title in semibold and the memo;
+between two `border` hairlines, one row for each line with its Side in the
+Side's colour, its Account's name and its amount; and at the foot, at the
+right, the secondary `Edit` and the primary `Post`, both disabled: neither acts
+yet. The card is named by its Title, or by its label when it has none. Its
+focus ring is `text`, 2px wide and 2px outside the edge.
+
+### Strip of proposals off screen
+
+A panel card between the conversation and the field, saying how many Proposed
+entries have a `Post` button that is not fully visible, with a secondary `Show`
+button that scrolls to the first of them and focuses its card. With none there
+is no strip.
 
 ### Connection dialog
 
@@ -2549,7 +2582,8 @@ naming what is loading; every block is hidden from assistive technology.
 
 ### Loading indicator
 
-What a form shows while it is held until hydrated, so that nothing typed is
+What a form shows while it is held until hydrated, and what the Assistant page
+shows while an answer is awaited. On a form it is there so that nothing typed is
 lost. The form stays visible under a translucent `surface` layer that covers
 all of it, with one 24px icon, an open ring in `text`, turning in the centre.
 The layer appears 300ms after the form is shown and not before, so an ordinary

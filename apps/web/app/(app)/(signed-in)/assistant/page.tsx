@@ -5,6 +5,7 @@ import { AssistantSection } from '../../../../components/assistant-section';
 import { AssistantSkeleton } from '../../../../components/assistant-skeleton';
 import { LoadingSection } from '../../../../components/loading-section';
 import { PAGE_HEADING } from '../../../../components/text-classes';
+import { sendToAssistant } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function AssistantPage(): Promise<ReactNode> {
     <>
       <h1 className={PAGE_HEADING}>{t('title')}</h1>
       <LoadingSection name={t('title')} skeleton={<AssistantSkeleton />}>
-        <AssistantSection />
+        <AssistantSection send={sendToAssistant} />
       </LoadingSection>
     </>
   );

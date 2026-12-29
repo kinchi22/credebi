@@ -308,5 +308,19 @@ export {
   toBudgetReport,
 } from './budget';
 
-export { assistantStateSchema } from './assistant';
-export type { AssistantState } from './assistant';
+export {
+  assistantConversationSchema,
+  assistantReplySchema,
+  assistantStateSchema,
+  modelAnswerSchema,
+  proposedEntrySchema,
+} from './assistant';
+export type {
+  AssistantConversationInput,
+  AssistantReply,
+  AssistantState,
+  ConversationTurn,
+  ModelAnswer,
+  ModelEntry,
+  ProposedEntry,
+} from './assistant';

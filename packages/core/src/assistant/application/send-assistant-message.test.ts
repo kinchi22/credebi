@@ -1,0 +1,380 @@
+import { describe, expect, it } from 'vitest';
+import {
+  domainError,
+  err,
+  ok,
+  type AccountId,
+  type AssistantConversationInput,
+  type AssistantReply,
+  type ConversationTurn,
+  type EntryId,
+  type Money,
+  type UserId,
+} from '@repo/contracts';
+import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
+import { type Account } from '../../accounts/domain/account';
+import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
+import { inMemoryEntries } from '../../entries/application/in-memory-entries';
+import { createPostEntry } from '../../entries/application/post-entry';
+import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
+import { type AssistantModel } from '../ports/assistant-model';
+import { createSendAssistantMessage } from './send-assistant-message';
+
+const ADA_ID = '01920000-0000-7000-8000-0000000000a1' as UserId;
+const ADA: AuthContext = { userId: ADA_ID };
+
+const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
+const FOOD = '01920000-0000-7000-8000-00000000c002' as AccountId;
+const BANK = '01920000-0000-7000-8000-00000000c003' as AccountId;
+const CARD = '01920000-0000-7000-8000-00000000c004' as AccountId;
+const COIN = '01920000-0000-7000-8000-00000000c005' as AccountId;
+const LATER = '01920000-0000-7000-8000-00000000c006' as AccountId;
+
+const TODAY = '2026-03-10';
+
+const account = (id: AccountId, accountType: Account['accountType'], name: string, more: Partial<Account> = {}): Account => ({
+  id,
+  accountType,
+  groupId: null,
+  name,
+  description: null,
+  position: 0,
+  activeFrom: '2026-01-01',
+  activeUntil: null,
+  fixed: false,
+  ...more,
+});
+
+const CHART: readonly Account[] = [
+  account(CASH, 'asset', 'Cash', { description: 'Notes and coins' }),
+  account(BANK, 'asset', 'Bank'),
+  account(CARD, 'liability', 'Card'),
+  account(COIN, 'asset', 'Old jar', { activeUntil: '2026-03-09' }),
+  account(LATER, 'asset', 'New jar', { activeFrom: '2026-03-11' }),
+  account(FOOD, 'expense', 'Food'),
+];
+
+const line = (alias: string, side: 'debit' | 'credit', amount: number) => ({ account: alias, side, amount });
+
+const proposing = (...entries: readonly object[]) => ({
+  stop_reason: 'tool_use',
+  content: [{ type: 'tool_use', name: 'propose_entries', input: { entries } }],
+});
+
+const lunch = (more: object = {}) => ({
+  day: TODAY,
+  title: 'Lunch',
+  memo: 'with Kim',
+  lines: [line('a4', 'debit', 9000), line('a1', 'credit', 9000)],
+  ...more,
+});
+
+const unbalanced = lunch({ lines: [line('a4', 'debit', 9000), line('a1', 'credit', 8000)] });
+
+const saying = (text: string) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+
+type Call = { readonly request: ModelRequest; readonly refused: readonly RefusedAnswer[] };
+
+function scripted(...answers: readonly unknown[]): { readonly model: AssistantModel; readonly calls: Call[] } {
+  const calls: Call[] = [];
+  return {
+    calls,
+    model: {
+      answer: (request, refused) => {
+        calls.push({ request, refused: [...refused] });
+        return Promise.resolve(ok(answers[Math.min(calls.length, answers.length) - 1]));
+      },
+    },
+  };
+}
+
+type Books = {
+  readonly answers?: readonly unknown[];
+  readonly model?: AssistantModel;
+  readonly granted?: boolean;
+  readonly available?: boolean;
+  readonly chart?: readonly Account[];
+};
+
+function assistant({ answers = [saying('Hello.')], model, granted = true, available = true, chart = CHART }: Books = {}) {
+  const accounts = inMemoryAccounts();
+  accounts.hold(ADA_ID, chart);
+  const books = inMemoryEntries();
+  const script = scripted(...answers);
+  let sequence = 0;
+  const newEntryId = (): EntryId => `01920000-0000-7000-8000-${String((sequence += 1)).padStart(12, '0')}` as EntryId;
+  const now = () => new Date('2026-03-10T12:00:00Z');
+  const send = createSendAssistantMessage({
+    access: { isGranted: () => Promise.resolve(ok(granted)) },
+    available,
+    accounts: accounts.accounts,
+    entries: books.entries,
+    model: model ?? script.model,
+    newEntryId,
+    now,
+  });
+  const post = createPostEntry({
+    entries: books.entries,
+    accounts: accounts.accounts,
+    unitOfWork: books.unitOfWork,
+    newEntryId,
+    now,
+  });
+  return { send, post, calls: script.calls, books };
+}
+
+const conversation = (...turns: readonly (string | ConversationTurn)[]): AssistantConversationInput => ({
+  today: TODAY,
+  turns: turns.map((turn) => (typeof turn === 'string' ? { kind: 'said', text: turn } : turn)),
+});
+
+const replyTo = async (books: Books, ...turns: readonly (string | ConversationTurn)[]): Promise<AssistantReply> => {
+  const reply = await assistant(books).send(ADA, conversation(...turns));
+  if (!reply.ok) throw new Error(reply.error.message);
+  return reply.value;
+};
+
+const requestFor = async (books: Books, ...turns: readonly (string | ConversationTurn)[]): Promise<ModelRequest> => {
+  const { send, calls } = assistant(books);
+  await send(ADA, conversation(...turns));
+  const [first] = calls;
+  if (first === undefined) throw new Error('The model was not called.');
+  return first.request;
+};
+
+const card: ConversationTurn = {
+  kind: 'proposed',
+  day: TODAY,
+  title: 'Taxi',
+  memo: 'home',
+  lines: [
+    { account: FOOD, side: 'debit', amount: 100 as Money },
+    { account: COIN, side: 'credit', amount: 100 as Money },
+  ],
+};
+
+describe('what the model is sent', () => {
+  it('lists the Accounts active on the User\'s day under aliases, with name, description and type', async () => {
+    const request = await requestFor({}, 'Lunch');
+
+    expect(request.today).toBe(TODAY);
+    expect(request.accounts).toEqual([
+      { alias: 'a1', name: 'Cash', description: 'Notes and coins', accountType: 'asset' },
+      { alias: 'a2', name: 'Bank', description: null, accountType: 'asset' },
+      { alias: 'a3', name: 'Card', description: null, accountType: 'liability' },
+      { alias: 'a4', name: 'Food', description: null, accountType: 'expense' },
+    ]);
+  });
+
+  it('holds the conversation in order, each proposed entry as it stands and by alias', async () => {
+    const request = await requestFor({}, 'Taxi 100', { kind: 'answered', text: 'Here.' }, card, card, 'Again');
+
+    const sent = {
+      from: 'card',
+      day: TODAY,
+      title: 'Taxi',
+      memo: 'home',
+      lines: [
+        { account: 'a4', side: 'debit', amount: 100 },
+        { account: null, side: 'credit', amount: 100 },
+      ],
+    };
+    expect(request.turns).toEqual([
+      { from: 'user', text: 'Taxi 100' },
+      { from: 'assistant', text: 'Here.' },
+      { ...sent, card: 'c1' },
+      { ...sent, card: 'c2' },
+      { from: 'user', text: 'Again' },
+    ]);
+  });
+
+  it('holds no balance, past Entry, id, name of the User or email address', async () => {
+    const { send, post, calls } = assistant({});
+    await post(ADA, {
+      entryDate: '2026-03-01',
+      title: 'Secret dinner',
+      memo: 'ada@example.com Ada Lovelace',
+      lines: [
+        { account: FOOD, side: 'debit', amount: 123456 as Money },
+        { account: CASH, side: 'credit', amount: 123456 as Money },
+      ],
+    });
+
+    await send(ADA, conversation('Lunch'));
+
+    const sent = JSON.stringify(calls[0]?.request);
+    for (const secret of ['Secret dinner', 'ada@example.com', 'Ada Lovelace', '123456', '2026-03-01', ADA_ID, CASH, FOOD]) {
+      expect(sent).not.toContain(secret);
+    }
+  });
+
+  it('adds the Suggested accounts of a Title the latest message contains', async () => {
+    const { send, post, calls } = assistant({});
+    const posted = (title: string, debit: AccountId, credit: AccountId) =>
+      post(ADA, {
+        entryDate: '2026-03-01',
+        title,
+        memo: '',
+        lines: [
+          { account: debit, side: 'debit', amount: 1 as Money },
+          { account: credit, side: 'credit', amount: 1 as Money },
+        ],
+      });
+    await posted('Starbucks', FOOD, CARD);
+    await posted('Starbucks', FOOD, CARD);
+    await posted('Starbucks', FOOD, CASH);
+    await posted('Starbucks', FOOD, BANK);
+    await posted('Starbucks', CASH, FOOD);
+    await posted('Taxi', BANK, CASH);
+
+    await send(ADA, conversation('Taxi', 'coffee at STARBUCKS today'));
+
+    const [suggested, ...others] = calls[0]?.request.suggested ?? [];
+    expect(others).toEqual([]);
+    expect(suggested?.title).toBe('Starbucks');
+    expect(suggested?.debit).toEqual(['a4', 'a1']);
+    expect(suggested?.credit).toHaveLength(3);
+    expect(suggested?.credit[0]).toBe('a3');
+  });
+
+  it('suggests no Account that is not active on the day', async () => {
+    const { send, post, calls } = assistant({});
+    await post(ADA, {
+      entryDate: '2026-03-01',
+      title: 'Jar',
+      memo: '',
+      lines: [
+        { account: FOOD, side: 'debit', amount: 1 as Money },
+        { account: COIN, side: 'credit', amount: 1 as Money },
+      ],
+    });
+
+    await send(ADA, conversation('Jar 5'));
+
+    expect(calls[0]?.request.suggested).toEqual([{ title: 'Jar', debit: ['a4'], credit: [] }]);
+  });
+});
+
+describe('the answer a User gets', () => {
+  it('gives the words and each proposed entry, with the Accounts its aliases stand for', async () => {
+    const answer = {
+      stop_reason: 'tool_use',
+      content: [
+        { type: 'text', text: 'Here they are.' },
+        ...proposing(lunch({ title: '  Lunch ', memo: ' with Kim ' })).content,
+        ...proposing(lunch({ title: 'Dinner' })).content,
+      ],
+    };
+
+    const reply = await replyTo({ answers: [answer] }, 'Lunch');
+
+    const lines = [
+      { account: FOOD, accountName: 'Food', side: 'debit', amount: 9000 },
+      { account: CASH, accountName: 'Cash', side: 'credit', amount: 9000 },
+    ];
+    expect(reply).toEqual({
+      outcome: 'answered',
+      text: 'Here they are.',
+      proposals: [
+        { day: TODAY, title: 'Lunch', memo: 'with Kim', lines },
+        { day: TODAY, title: 'Dinner', memo: 'with Kim', lines },
+      ],
+    });
+  });
+
+  it('gives words alone when nothing is proposed', async () => {
+    const answer = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'How much?' }, { type: 'text', text: 'And when?' }] };
+
+    expect(await replyTo({ answers: [answer] }, 'Lunch')).toEqual({
+      outcome: 'answered',
+      text: 'How much?\nAnd when?',
+      proposals: [],
+    });
+  });
+
+  it('puts nothing in the books', async () => {
+    const { send, books } = assistant({ answers: [proposing(lunch())] });
+
+    await send(ADA, conversation('Lunch'));
+
+    expect(books.rows).toEqual([]);
+  });
+
+  it.each([
+    ['names an alias of no Account', lunch({ lines: [line('a9', 'debit', 1), line('a1', 'credit', 1)] }), 'a9'],
+    ['names an Account by its id', lunch({ lines: [line(FOOD, 'debit', 1), line('a1', 'credit', 1)] }), FOOD],
+    ['does not balance', unbalanced, 'differ'],
+    ['has an Account not active on its day', lunch({ day: '2025-12-31' }), 'not active'],
+  ])('sends a proposal that %s back to the model with the reason', async (_, entry, reason) => {
+    const { send, calls } = assistant({ answers: [proposing(entry), proposing(lunch())] });
+
+    const reply = await send(ADA, conversation('Lunch'));
+
+    expect(reply.ok && reply.value.outcome).toBe('answered');
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.refused.map((refusal) => refusal.answer)).toEqual([proposing(entry)]);
+    expect(calls[1]?.refused[0]?.reason).toContain(reason);
+  });
+
+  it('refuses the whole answer when one of its entries is refused', async () => {
+    const reply = await replyTo({ answers: [proposing(lunch(), unbalanced)] }, 'Lunch');
+
+    expect(reply).toEqual({ outcome: 'failed' });
+  });
+
+  it('shows the answer that is right on the fourth call', async () => {
+    const bad = proposing(unbalanced);
+    const { send, calls } = assistant({ answers: [bad, bad, bad, proposing(lunch())] });
+
+    const reply = await send(ADA, conversation('Lunch'));
+
+    expect(reply.ok && reply.value.outcome).toBe('answered');
+    expect(calls).toHaveLength(4);
+    expect(calls[3]?.refused).toHaveLength(3);
+  });
+
+  it('fails after 4 calls for a message', async () => {
+    const { send, calls } = assistant({ answers: [proposing(unbalanced)] });
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome: 'failed' }));
+    expect(calls).toHaveLength(4);
+  });
+
+  it.each([
+    ['cut off', { ...proposing(lunch()), stop_reason: 'max_tokens' }],
+    ['refused', { ...proposing(lunch()), stop_reason: 'refusal' }],
+    ['off its schema', { stop_reason: 'tool_use', content: [...proposing(lunch()).content, { type: 'tool_use', name: 'post', input: {} }] }],
+  ])('fails on an answer that was %s, using none of its tool calls', async (_, answer) => {
+    const { send, calls } = assistant({ answers: [answer, proposing(lunch())] });
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome: 'failed' }));
+    expect(calls).toHaveLength(1);
+  });
+
+  it('fails when the model cannot be reached', async () => {
+    const model: AssistantModel = { answer: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'down'))) };
+
+    expect(await replyTo({ model }, 'Lunch')).toEqual({ outcome: 'failed' });
+  });
+});
+
+describe('who is answered', () => {
+  it.each([
+    ['no access', { granted: false }, 'no_access'],
+    ['the Assistant off', { available: false }, 'unavailable'],
+  ] as const)('calls no model for a User with %s', async (_, books, outcome) => {
+    const { send, calls } = assistant(books);
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome }));
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a signed-out request without calling the model', async () => {
+    const { send, calls } = assistant({});
+
+    const reply = await send(SIGNED_OUT, conversation('Lunch'));
+
+    expect(reply.ok ? reply.value : reply.error.code).toBe('UNAUTHENTICATED');
+    expect(calls).toEqual([]);
+  });
+});

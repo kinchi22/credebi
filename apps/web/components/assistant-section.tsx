@@ -5,13 +5,13 @@ import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
 import { ASSISTANT_PATH, CONTACT_PATH } from '../server/return-path';
 import { readOfRequest } from '../server/signed-in-read-request';
-import { AssistantConversation } from './assistant-conversation';
+import { AssistantConversation, type SendToAssistantAction } from './assistant-conversation';
 import { LINK } from './text-classes';
 
-export async function AssistantSection(): Promise<ReactNode> {
+export async function AssistantSection({ send }: { readonly send: SendToAssistantAction }): Promise<ReactNode> {
   const state = await readOfRequest(ASSISTANT_PATH, (caller) => caller.assistant.state());
   if (state === 'conversation') {
-    return <AssistantConversation />;
+    return <AssistantConversation send={send} />;
   }
   const t = await getTranslations('assistantPage');
   return (

@@ -75,3 +75,4 @@ export type { PostgresBudgetRepository } from './budget/adapters/postgres-budget
 
 export { createPostgresAssistantAccess } from './assistant/adapters/postgres-assistant-access';
 export type { PostgresAssistantAccess } from './assistant/adapters/postgres-assistant-access';
+export { createScriptedAssistantModel } from './assistant/adapters/scripted-assistant-model';

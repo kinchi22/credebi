@@ -15,6 +15,7 @@ const parsed = (databaseUrl: string): unknown => ({
   google: { clientId: GOOGLE.GOOGLE_CLIENT_ID, clientSecret: GOOGLE.GOOGLE_CLIENT_SECRET },
   resend: null,
   assistantAvailable: true,
+    assistantScripted: true,
   testSignIn: false,
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },
@@ -53,6 +54,7 @@ describe('parseEnv', () => {
       }),
     ).toEqual({
       ...(parsed(VALID) as object),
+      assistantScripted: false,
       resend: {
         apiKey: 're_secret',
         contactEmail: 'owner@example.com',
@@ -407,4 +409,19 @@ describe('parseEnv and the Assistant', () => {
       expect(parseEnv({ DATABASE_URL: VALID, ...GOOGLE, VERCEL_ENV: vercelEnv }).assistantAvailable).toBe(true);
     },
   );
+
+  it.each([undefined, 'preview', 'development'])(
+    'answers with the scripted model when VERCEL_ENV is %o and there is no key',
+    (vercelEnv) => {
+      const env = parseEnv({ DATABASE_URL: VALID, ...GOOGLE, VERCEL_ENV: vercelEnv, ANTHROPIC_API_KEY: ' ' });
+
+      expect(env.assistantScripted).toBe(true);
+    },
+  );
+
+  it('never answers with the scripted model on Production, or where there is a key', () => {
+    expect(parseEnv(production).assistantScripted).toBe(false);
+    expect(parseEnv({ ...production, ANTHROPIC_API_KEY: 'sk-ant-secret' }).assistantScripted).toBe(false);
+    expect(parseEnv({ DATABASE_URL: VALID, ...GOOGLE, ANTHROPIC_API_KEY: 'sk-ant-secret' }).assistantScripted).toBe(false);
+  });
 });

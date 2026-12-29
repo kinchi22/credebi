@@ -2,3 +2,8 @@ export { createGetAssistantState } from './application/get-assistant-state';
 export type { GetAssistantState, GetAssistantStateDependencies } from './application/get-assistant-state';
 
 export type { AssistantAccess } from './ports/assistant-access';
+export { createSendAssistantMessage, MODEL_CALL_LIMIT } from './application/send-assistant-message';
+export type { SendAssistantMessage, SendAssistantMessageDependencies } from './application/send-assistant-message';
+
+export type { AssistantModel } from './ports/assistant-model';
+export type { ModelRequest, RefusedAnswer } from './domain/model-request';
