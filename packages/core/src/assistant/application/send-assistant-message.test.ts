@@ -317,6 +317,14 @@ describe('the answer a User gets', () => {
     });
   });
 
+  it('keeps the words on either side of a proposal one line apart', async () => {
+    const [before] = saying('Here.').content;
+    const [after] = saying('Anything else?').content;
+    const answer = { stop_reason: 'tool_use', content: [before, ...proposing(lunch()).content, after] };
+
+    expect(await replyTo({ answers: [answer] }, 'Lunch')).toMatchObject({ text: 'Here.\nAnything else?' });
+  });
+
   it('gives words alone when nothing is proposed', async () => {
     const answer = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'How much?' }, { type: 'text', text: 'And when?' }] };
 
