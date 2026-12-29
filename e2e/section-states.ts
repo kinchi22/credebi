@@ -4,6 +4,12 @@ const main = (page: Page): Locator => page.getByRole('main');
 
 export const busySections = (page: Page): Locator => page.locator('[aria-busy="true"]');
 
+export async function openSettled(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+  await expect(busySections(page)).toHaveCount(0);
+}
+
 export const loadingMessages = (scope: Page | Locator): Locator => scope.getByRole('status');
 
 export const statusSaying = (page: Page, text: string | RegExp): Locator =>

@@ -4,6 +4,9 @@ import { ENTRIES_URL, SIGN_IN_PATH } from './routes';
 
 export const SESSION_COOKIE = 'session';
 
+export const hasSession = async (page: Page): Promise<boolean> =>
+  (await page.context().cookies()).some((cookie) => cookie.name === SESSION_COOKIE);
+
 export const BOOKS_OPEN = '2000-01-01';
 
 export const freshIdentifier = (): string => `e2e-${randomUUID()}`;
