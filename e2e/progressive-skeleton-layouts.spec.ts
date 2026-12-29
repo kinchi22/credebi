@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { expectShell, PAGES, signInWithSeededEntries } from './progressive-pages';
 import { injectFaults, type FaultModes } from './section-faults';
-import { busySections, skeletonBlocks } from './section-states';
+import { skeletonBlocks, visibleBusySections } from './section-states';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
 const LAYOUTS = [
@@ -45,7 +45,7 @@ for (const view of PAGES) {
       await page.goto(view.path, { waitUntil: 'commit' });
 
       await expectShell(page, view);
-      const busy = busySections(page);
+      const busy = visibleBusySections(page);
       await expect(busy).toHaveCount(view.sections.length);
       for (const section of await busy.all()) {
         await expect(skeletonBlocks(section).first()).toBeVisible();

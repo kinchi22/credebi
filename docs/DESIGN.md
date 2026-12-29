@@ -2502,11 +2502,19 @@ liabilities, the Assets Band's icon, each at 18px rather than 16px.
 The stand-in a section shows until its data arrives. Its blocks
 are `skeleton` (`fog`) with the `control` radius, laid out in the section's
 own frame: the panel, the table header, the row height and the field layout
-it will have, so the content takes its place without the page moving. The
-exception is the search form on Entry search, whose height depends on the
-Account names and the Applied preset, which its Skeleton cannot know: what
-stands below it may move when the form arrives, so with a query the Entry
-search results are not shown before it ("Entry search form"). The
+it will have, so the content takes its place without the page moving. On
+Settings, Entry form mode, Language and Delete your data take their height from
+the section's own text, laid out but neither visible nor exposed to assistive
+technology, with the blocks drawn over it, since the text wraps differently by
+Language and width.
+
+Some content has a height its Skeleton cannot know. The entry form's depends on
+the User's Entry form mode and, from `wide` up, on their Accounts, and the
+search form's on Entry search on the Account names and the Applied preset: what
+stands below either may move when it arrives, so the Entries list is not shown
+before the entry form, nor, with a query, the Entry search results before the
+search form ("Entry search form"). Accounts and Connections on Settings draw
+three rows, their count being unknown, so what stands below them may move. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a

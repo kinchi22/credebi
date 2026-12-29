@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { boxOf } from './accounts';
-import { PAGES, signInWithSeededEntries } from './progressive-pages';
+import { PAGES, signInWithSeededEntries, skeletonsWhileHeld } from './progressive-pages';
 import { injectFaults } from './section-faults';
 import { busySections } from './section-states';
 
@@ -16,8 +16,8 @@ for (const view of PAGES) {
       await page.goto(view.path, { waitUntil: 'commit' });
 
       const busy = busySections(page);
-      await expect(busy).toHaveCount(1);
-      const skeletonTop = (await boxOf(busy, 'the Skeleton')).y;
+      await expect(busy).toHaveCount(skeletonsWhileHeld(held));
+      const skeletonTop = (await boxOf(busy.first(), 'the Skeleton')).y;
 
       await faults.release(held.id);
 

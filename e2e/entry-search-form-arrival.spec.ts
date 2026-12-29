@@ -1,32 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { entrySearchForm } from './entries';
 import { resultFor } from './entry-search';
+import { expectEntriesOnlyEverShownWithForm, letAnUnfaultedVisitFinishElsewhere, watchEntriesAgainstForm } from './form-arrival';
 import { expectNoMatchCount } from './match-count';
 import { ENTRY_SEARCH_PAGE, signInWithSeededEntries, type Seeded } from './progressive-pages';
 import { injectFaults, type FaultModes, type Faults } from './section-faults';
 import { busySections, sectionError, skeletonBlocks } from './section-states';
-
-const SHOWN = '__entrySearchResultsShown';
-
-async function watchResultsAgainstForm(page: Page, memo: string): Promise<void> {
-  await page.addInitScript(`(() => {
-    const seen = { withForm: false, withoutForm: false };
-    window[${JSON.stringify(SHOWN)}] = seen;
-    const visible = (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible';
-    const isSearchForm = (form) => document.getElementById(form.getAttribute('aria-labelledby'))?.textContent === 'Search entries';
-    new MutationObserver(() => {
-      const results = Array.from(document.querySelectorAll('[data-testid="entry"]'));
-      if (!results.some((row) => (row.textContent ?? '').includes(${JSON.stringify(memo)}) && visible(row))) return;
-      const forms = Array.from(document.querySelectorAll('form[aria-labelledby]'));
-      if (forms.some((form) => isSearchForm(form) && visible(form))) seen.withForm = true;
-      else seen.withoutForm = true;
-    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-  })()`);
-}
-
-async function expectResultsOnlyEverShownWithForm(page: Page): Promise<void> {
-  expect(await page.evaluate(`window[${JSON.stringify(SHOWN)}]`)).toEqual({ withForm: true, withoutForm: false });
-}
 
 type Opened = {
   readonly faults: Faults;
@@ -40,7 +19,7 @@ type Visit = {
 
 async function signInWithEntriesAndFaults(page: Page): Promise<Seeded & { readonly faults: Faults }> {
   const seeded = await signInWithSeededEntries(page);
-  await watchResultsAgainstForm(page, ENTRY_SEARCH_PAGE.second.figure(seeded));
+  await watchEntriesAgainstForm(page, 'Search entries', ENTRY_SEARCH_PAGE.second.figure(seeded));
   return { ...seeded, faults: await injectFaults(page) };
 }
 
@@ -68,19 +47,10 @@ const VISITS: readonly Visit[] = [
   },
 ];
 
-async function letAnUnfaultedVisitFinishElsewhere(page: Page, faults: Faults, memo: string): Promise<void> {
-  await faults.set({});
-  const elsewhere = await page.context().newPage();
-  await elsewhere.goto(page.url());
-  await expect(entrySearchForm(elsewhere)).toBeVisible();
-  await expect(resultFor(elsewhere, memo)).toBeVisible();
-  await elsewhere.close();
-}
-
 for (const visit of VISITS) {
   test(`keeps the Results in their Skeleton while the search form is held on ${visit.name}, and shows both once it is released`, async ({ page }) => {
     const { faults, memo } = await visit.open(page, { 'entry-search.form': 'hold' });
-    await letAnUnfaultedVisitFinishElsewhere(page, faults, memo);
+    await letAnUnfaultedVisitFinishElsewhere(page, faults, [entrySearchForm, (elsewhere) => resultFor(elsewhere, memo)]);
 
     await expect(busySections(page)).toHaveCount(2);
     for (const section of await busySections(page).all()) {
@@ -95,7 +65,7 @@ for (const visit of VISITS) {
     await expect(entrySearchForm(page)).toBeVisible();
     await expect(resultFor(page, memo)).toBeVisible();
     await expect(busySections(page)).toHaveCount(0);
-    await expectResultsOnlyEverShownWithForm(page);
+    await expectEntriesOnlyEverShownWithForm(page);
   });
 
   test(`never shows the Results without the search form on ${visit.name}`, async ({ page }) => {
@@ -104,7 +74,7 @@ for (const visit of VISITS) {
     await expect(resultFor(page, memo)).toBeVisible();
     await expect(entrySearchForm(page)).toBeVisible();
     await expect(busySections(page)).toHaveCount(0);
-    await expectResultsOnlyEverShownWithForm(page);
+    await expectEntriesOnlyEverShownWithForm(page);
   });
 
   test(`shows the search form without waiting for the Results on ${visit.name}`, async ({ page }) => {
