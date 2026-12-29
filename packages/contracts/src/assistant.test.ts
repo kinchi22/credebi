@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantConversationSchema, assistantStateSchema, modelAnswerSchema } from './assistant';
+import { assistantConversationSchema, assistantReplySchema, assistantStateSchema, modelAnswerSchema } from './assistant';
 
 describe('assistantStateSchema', () => {
   it('accepts each state the Assistant page can be in', () => {
@@ -103,5 +103,25 @@ describe('an answer of the model', () => {
     ['gives a fraction of an amount', { stop_reason: 'tool_use', content: [proposing({ entries: [{ ...entry, lines: [{ ...entry.lines[0], amount: 1.5 }] }] })] }],
   ])('is not read when it %s', (_, answer) => {
     expect(modelAnswerSchema.safeParse(answer).success).toBe(false);
+  });
+});
+
+describe('a reply of the Assistant', () => {
+  const lines = [{ account: ACCOUNT, accountName: 'Cash', side: 'credit', amount: 9000 }];
+  const proposal = { day: '2026-03-10', title: 'Lunch', memo: '', lines };
+
+  it.each([
+    { outcome: 'answered', text: 'Here.', proposals: [proposal] },
+    { outcome: 'failed' },
+    { outcome: 'no_access' },
+    { outcome: 'unavailable' },
+  ])('can be $outcome', (reply) => {
+    expect(assistantReplySchema.parse(reply)).toEqual(reply);
+  });
+
+  it('holds each proposed entry whole', () => {
+    const reply = { outcome: 'answered', text: '', proposals: [{ day: '2026-03-10' }] };
+
+    expect(assistantReplySchema.safeParse(reply).success).toBe(false);
   });
 });

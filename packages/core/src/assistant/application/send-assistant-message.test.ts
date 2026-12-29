@@ -18,7 +18,7 @@ import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { createPostEntry } from '../../entries/application/post-entry';
 import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
 import { type AssistantModel } from '../ports/assistant-model';
-import { createSendAssistantMessage } from './send-assistant-message';
+import { createSendAssistantMessage, type SendAssistantMessageDependencies } from './send-assistant-message';
 
 const ADA_ID = '01920000-0000-7000-8000-0000000000a1' as UserId;
 const ADA: AuthContext = { userId: ADA_ID };
@@ -88,7 +88,7 @@ function scripted(...answers: readonly unknown[]): { readonly model: AssistantMo
   };
 }
 
-type Books = {
+type Books = Partial<Pick<SendAssistantMessageDependencies, 'access' | 'accounts' | 'entries'>> & {
   readonly answers?: readonly unknown[];
   readonly model?: AssistantModel;
   readonly granted?: boolean;
@@ -96,7 +96,14 @@ type Books = {
   readonly chart?: readonly Account[];
 };
 
-function assistant({ answers = [saying('Hello.')], model, granted = true, available = true, chart = CHART }: Books = {}) {
+function assistant({
+  answers = [saying('Hello.')],
+  model,
+  granted = true,
+  available = true,
+  chart = CHART,
+  ...broken
+}: Books = {}) {
   const accounts = inMemoryAccounts();
   accounts.hold(ADA_ID, chart);
   const books = inMemoryEntries();
@@ -112,6 +119,7 @@ function assistant({ answers = [saying('Hello.')], model, granted = true, availa
     model: model ?? script.model,
     newEntryId,
     now,
+    ...broken,
   });
   const post = createPostEntry({
     entries: books.entries,
@@ -359,6 +367,20 @@ describe('the answer a User gets', () => {
 });
 
 describe('who is answered', () => {
+  const failure = err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'));
+  const failing = () => Promise.resolve(failure);
+
+  it.each([
+    ['access', { access: { isGranted: failing } }],
+    ['the Chart of accounts', { accounts: { ...inMemoryAccounts().accounts, readChart: failing } }],
+    ['the past Entries', { entries: { ...inMemoryEntries().entries, titledEntries: failing } }],
+  ])('passes on the failure, calling no model, when %s cannot be read', async (_, broken) => {
+    const { send, calls } = assistant(broken);
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(failure);
+    expect(calls).toEqual([]);
+  });
+
   it.each([
     ['no access', { granted: false }, 'no_access'],
     ['the Assistant off', { available: false }, 'unavailable'],
