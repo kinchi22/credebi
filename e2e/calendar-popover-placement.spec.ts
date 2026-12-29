@@ -2,12 +2,12 @@ import { expect, test, type Locator, type Page, type ViewportSize } from '@playw
 import { activeUntil, BOOKS_OPEN, bottom, openAdd } from './accounts';
 import { fixToday } from './date-presets';
 import { chooseDateOf, frameOf, shownDay } from './day-input';
-import { dayCell, dayPicker, previousMonth } from './day-picker';
+import { dayCell, dayPicker, expectWhollyInViewport, previousMonth } from './day-picker';
 import { fromField, toField } from './entry-search';
 import { periodTo } from './income-statement';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { expectNoSidewaysScroll, viewportOf, waitFrames, WIDE } from './viewport';
+import { expectNoSidewaysScroll, waitFrames, WIDE } from './viewport';
 
 const TODAY = '2026-09-15';
 
@@ -34,15 +34,6 @@ async function openPickerOf(page: Page, field: Locator): Promise<void> {
   await chooseDateOf(field).click();
   await expect(previousMonth(page)).toBeVisible();
   await waitFrames(page, 10);
-}
-
-async function expectWhollyInViewport(page: Page): Promise<void> {
-  const box = await frameOf(dayPicker(page));
-  const { width, height } = viewportOf(page);
-  expect(box.x, 'the picker starts inside the left edge of the viewport').toBeGreaterThanOrEqual(-TOLERANCE);
-  expect(box.x + box.width, `the picker ends inside the right edge of the ${String(width)}px viewport`).toBeLessThanOrEqual(width + TOLERANCE);
-  expect(box.y, 'the picker starts inside the top of the viewport').toBeGreaterThanOrEqual(-TOLERANCE);
-  expect(box.y + box.height, `the picker ends inside the foot of the ${String(height)}px viewport`).toBeLessThanOrEqual(height + TOLERANCE);
 }
 
 async function expectSixUnder(page: Page, field: Locator): Promise<void> {
