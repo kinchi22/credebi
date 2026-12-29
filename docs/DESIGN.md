@@ -657,8 +657,8 @@ light ground is 36px tall, `controlHeight` in the tokens module and
 `h-control` from `--height-control` in the stylesheet, at every width. The
 exceptions are the Landing page's Get started, a primary button 48px tall
 wherever it stands, on the hero's `ground-dark` as on the `ground`, and the
-Contact page's message field, a textarea with no fixed height, which its 8 rows
-set. Below
+message fields of the Contact page and the Assistant page, textareas with no
+fixed height, which their 8 rows and 2 rows set. Below
 `wide`, a typed control's text is 16px, `controlFontSize` in the tokens module
 and `text-control` from `--text-control` in the stylesheet, so a phone does not
 zoom in on focus; a date or an amount keeps IBM Plex Mono and its tabular
@@ -1020,6 +1020,23 @@ field the primary `Send` button sits at the right, and the confirmation in
 `text-muted` or the refusal in `danger` sits at its left, taking the row's
 remaining width. Below `wide` the field, its count, the button and then the
 message stack inside the card, the button before the message.
+
+### Assistant page
+
+`/assistant`, reached from the Assistant link in the Sidebar, directly below
+`Entries`. The `Assistant` heading is the page heading, and under it is one
+column at most 672px wide. A User with access sees, from the top: one line in
+`text-muted` saying what to type, three example sentences as secondary buttons,
+one above the other, the conversation, and at the foot of the page the `Message`
+field. Pressing an example puts its sentence in the field and focuses it,
+sending nothing. Under the field, always shown, a line in `text-muted` says what
+is sent to Anthropic and links to the Privacy policy; the field names it as its
+description. The field is held until the page is hydrated, under the Loading
+indicator. The Skeleton is a line over a block: it cannot know whether the
+conversation or a card will arrive, so it draws neither. A User without access, and every User while the Assistant is
+unavailable, sees a panel card in the place of all of that: a sentence saying
+that the Assistant is open to selected users for now, over a link to Contact, or
+one saying that it is not available. Neither has a field.
 
 ### Connection dialog
 
@@ -2407,8 +2424,8 @@ sets the same way.
 ### Input
 
 `surface` fill, `text`, a `border-control` edge, the `control`
-radius, 36px tall, except the Contact page's message field, whose 8 rows set
-its height. The spec's component properties have no border colour, so
+radius, 36px tall, except the message fields of the Contact page and the
+Assistant page, whose 8 rows and 2 rows set their height. The spec's component properties have no border colour, so
 the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
@@ -2422,7 +2439,7 @@ wide from `wide` up, padded 20px above, 16px below and 12px at the sides. The
 logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
-radius: `Entries` a list, `Entry search` a magnifier, `Income statement` a
+radius: `Entries` a list, `Assistant` a speech bubble, `Entry search` a magnifier, `Income statement` a
 sheet, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
@@ -2492,7 +2509,7 @@ Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
 falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
-Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
+Sidebar link and Sign out leads with an 18px icon -- a list, a speech bubble, a magnifier, a
 sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
 magnifier is the Account picker's search icon and the wallet, for Assets and
 liabilities, the Assets Band's icon, each at 18px rather than 16px.

@@ -131,6 +131,7 @@ export const ja = {
         google: 'ログインに使用するGoogleアカウントのメールアドレス、氏名および固有の識別子（Google ID）',
         books: '利用者が登録した勘定科目、取引履歴、予算およびサービスの設定情報',
         clients: '利用者が接続したMCPクライアントの情報および付与したアクセス権限',
+        assistant: 'アシスタントの利用権限の有無と、アシスタントにメッセージを送信した日時',
       },
     },
     why: {
@@ -140,6 +141,7 @@ export const ja = {
         google: '利用者の識別、ログインおよびお問い合わせへの回答',
         books: '帳簿データの保存・閲覧および財務情報の提供',
         clients: 'MCPクライアントを通じたサービスの利用および接続の管理',
+        assistant: '利用権限のある利用者へのアシスタントの提供と、利用上限の適用',
       },
     },
     processors: {
@@ -150,7 +152,13 @@ export const ja = {
         vercel: 'Vercel：サービスのホスティング',
         neon: 'Neon：データベースの運用',
         resend: 'Resend：お問い合わせ内容のメール送信',
+        anthropic: 'Anthropic：アシスタントの回答の作成',
       },
+    },
+    assistant: {
+      heading: 'アシスタント',
+      sent: 'アシスタントの利用権限がある利用者については、回答を作成するために次の情報をAnthropicに送信します。現在の会話のメッセージと提案された仕訳（その会話で登録済みの仕訳を含む）、今日の日付、帳簿の勘定科目の名称・説明・区分、メッセージで触れた取引に普段使っている勘定科目。残高、その他の過去の取引記録、利用者の氏名、メールアドレスは送信しません。',
+      kept: 'Credebiは会話の内容を保存しません。メッセージの送信日時は利用上限を適用するために24時間保管し、それ以降に利用者が次のメッセージを送信したときに削除します。',
     },
     cookies: {
       heading: 'Cookieの使用',
@@ -248,6 +256,7 @@ export const ja = {
     ariaLabel: 'サイドバー',
     menu: 'メニュー',
     entries: '仕訳',
+    assistant: 'アシスタント',
     entrySearch: '仕訳検索',
     incomeStatement: '損益計算書',
     budget: '予算',
@@ -256,6 +265,22 @@ export const ja = {
     settings: '設定',
     contact: 'お問い合わせ',
     signOut: 'ログアウト',
+  },
+  assistantPage: {
+    title: 'アシスタント',
+    introduction: '買い物や給料の受け取りなど、あったことを普段の言葉で入力してください。',
+    examplesLabel: '入力例',
+    examples: {
+      lunch: '昼食 900円 現金',
+      salary: '給料 300,000円 銀行振込',
+      card: 'コーヒー 450円 カード払い',
+    },
+    conversationLabel: '会話',
+    messageLabel: 'メッセージ',
+    disclosure: 'この会話に入力した内容、今日の日付、勘定科目の名称・説明・区分（言及した取引で普段使っている勘定科目を含む）は、回答を作成するためにAnthropicに送信されます。<privacy>プライバシーポリシー</privacy>',
+    noAccess: 'アシスタントは現在、一部の利用者のみご利用いただけます。',
+    contact: 'お問い合わせ',
+    unavailable: '現在、アシスタントはご利用いただけません。',
   },
   entriesPage: {
     title: '仕訳',

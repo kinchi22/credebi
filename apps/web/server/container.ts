@@ -59,6 +59,7 @@ import {
   createGetEntrySearch,
   createSearchEntries,
   createDeleteUser,
+  createGetAssistantState,
   createGetUserEmail,
   createSendMessageToTheOwner,
   createSignOut,
@@ -111,6 +112,7 @@ import {
   type GetEntrySearch,
   type SearchEntries,
   type DeleteUser,
+  type GetAssistantState,
   type GetUserEmail,
   type SendMessageToTheOwner,
   type SignOut,
@@ -121,6 +123,7 @@ import {
   createOpenIdGoogleSignIn,
   createPostgresAuthorizationCodeRepository,
   createPostgresAccountRepository,
+  createPostgresAssistantAccess,
   createPostgresBudgetRepository,
   createPostgresConnectionRepository,
   createPostgresChartViewRepository,
@@ -201,6 +204,7 @@ export type Container = {
   readonly sectionFaults: SectionFaults;
   readonly signOut: SignOut;
   readonly deleteUser: DeleteUser;
+  readonly getAssistantState: GetAssistantState;
   readonly getUserEmail: GetUserEmail;
   readonly sendMessageToTheOwner: SendMessageToTheOwner;
   readonly beginAuthorization: BeginAuthorization;
@@ -229,6 +233,7 @@ export function createContainer({
   databaseUrl,
   google,
   resend,
+  assistantAvailable,
   testSignIn,
   sectionFaults,
   deployment,
@@ -347,6 +352,10 @@ export function createContainer({
     sectionFaults: sectionFaults ? createSectionFaults(sharedLatches()) : noSectionFaults,
     signOut: createSignOut({ sessions, hashSessionToken }),
     deleteUser: createDeleteUser({ users }),
+    getAssistantState: createGetAssistantState({
+      access: createPostgresAssistantAccess(databaseUrl, logger),
+      available: assistantAvailable,
+    }),
     getUserEmail: createGetUserEmail({ users }),
     sendMessageToTheOwner: createSendMessageToTheOwner({
       users,

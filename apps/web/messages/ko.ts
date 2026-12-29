@@ -130,6 +130,7 @@ export const ko = {
         google: '로그인에 사용하는 Google 계정의 이메일 주소, 이름 및 고유 식별자(Google ID)',
         books: '이용자가 등록한 계정과목과 거래 내역, 예산 및 서비스 설정',
         clients: '이용자가 연결한 MCP 클라이언트 정보와 부여한 접근 권한',
+        assistant: '어시스턴트 이용 권한 여부와 어시스턴트에 메시지를 보낸 시각',
       },
     },
     why: {
@@ -139,6 +140,7 @@ export const ko = {
         google: '이용자 식별, 로그인 및 문의에 대한 답변',
         books: '장부 기록의 저장·조회 및 재무 정보 제공',
         clients: 'MCP 클라이언트를 통한 서비스 이용 및 연결 관리',
+        assistant: '권한이 있는 이용자에게 어시스턴트 제공 및 이용 한도 적용',
       },
     },
     processors: {
@@ -149,7 +151,13 @@ export const ko = {
         vercel: 'Vercel: 서비스 호스팅',
         neon: 'Neon: 데이터베이스 운영',
         resend: 'Resend: 문의 메시지의 이메일 전송',
+        anthropic: 'Anthropic: 어시스턴트의 답변 생성',
       },
+    },
+    assistant: {
+      heading: '어시스턴트',
+      sent: '어시스턴트 이용 권한이 있는 이용자의 경우, 답변을 만들기 위해 Anthropic에 다음 정보를 전송합니다. 현재 대화의 메시지와 제안된 거래(해당 대화에서 이미 등록한 거래 포함), 오늘 날짜, 장부 계정과목의 이름·설명·유형, 메시지에 언급한 거래에 평소 사용하는 계정과목. 잔액, 그 밖의 지난 거래 내역, 이용자의 이름과 이메일 주소는 전송하지 않습니다.',
+      kept: 'Credebi는 대화 내용을 저장하지 않습니다. 메시지를 보낸 시각은 이용 한도를 적용하기 위해 24시간 동안 보관하며, 그 이후 이용자가 다음 메시지를 보낼 때 삭제합니다.',
     },
     cookies: {
       heading: '쿠키 사용',
@@ -247,6 +255,7 @@ export const ko = {
     ariaLabel: '사이드바',
     menu: '메뉴',
     entries: '거래 입력',
+    assistant: '어시스턴트',
     entrySearch: '거래 검색',
     incomeStatement: '손익계산서',
     budget: '예산',
@@ -255,6 +264,22 @@ export const ko = {
     settings: '설정',
     contact: '문의하기',
     signOut: '로그아웃',
+  },
+  assistantPage: {
+    title: '어시스턴트',
+    introduction: '물건을 산 일이나 급여를 받은 일처럼, 있었던 일을 평소 쓰는 말로 적어 주세요.',
+    examplesLabel: '예시',
+    examples: {
+      lunch: '점심 9,000원 현금',
+      salary: '급여 3,000,000원 통장 입금',
+      card: '커피 4,500원 카드 결제',
+    },
+    conversationLabel: '대화',
+    messageLabel: '메시지',
+    disclosure: '이 대화에 쓴 내용, 오늘 날짜, 계정의 이름·설명·유형(언급한 거래에 평소 사용하는 계정 포함)은 답변을 만들기 위해 Anthropic에 전송됩니다. <privacy>개인정보 처리방침</privacy>',
+    noAccess: '어시스턴트는 현재 선정된 일부 이용자에게만 열려 있습니다.',
+    contact: '문의하기',
+    unavailable: '지금은 어시스턴트를 이용할 수 없습니다.',
   },
   entriesPage: {
     title: '거래 입력',

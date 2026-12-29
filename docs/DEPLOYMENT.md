@@ -1095,6 +1095,46 @@ Promoting an older Production deployment on Hobby is not observed
 ([Vercel project](#vercel-project)), nor is whether instant restore survives a
 snapshot restore (see "After a snapshot restore"). It is rehearsed again whenever the Neon plan or the procedure changes.
 
+## The Assistant
+
+Every signed-in User sees the Assistant at `/assistant`, and only a User with a
+row in `assistant_access` can converse. There is no screen for it. Run these on
+the database of the deployment, in Neon's SQL editor or with psql and the direct
+URL. A change takes effect on the User's next request, without a deployment.
+
+An email address is not unique among Users, so first list the Users who have it,
+and choose one by id:
+
+```sql
+SELECT users.id, users.name, users.created_at,
+  assistant_access.user_id IS NOT NULL AS has_access
+FROM users
+LEFT JOIN assistant_access ON assistant_access.user_id = users.id
+WHERE users.email = 'user@example.com';
+```
+
+To grant access, with that id:
+
+```sql
+INSERT INTO assistant_access (user_id) VALUES ('<user id>')
+ON CONFLICT DO NOTHING
+RETURNING user_id;
+```
+
+To revoke it:
+
+```sql
+DELETE FROM assistant_access WHERE user_id = '<user id>'
+RETURNING user_id;
+```
+
+The grant and the revoke each return the `user_id` they changed, and no row when
+the access already was as asked.
+
+On Production the Assistant also needs `ANTHROPIC_API_KEY`. Without it every
+User reads that the Assistant is unavailable, and the rest of the app works.
+Removing the key and redeploying turns the Assistant off.
+
 ## Local development database
 
 `docker-compose.yml` at the repo root runs Postgres 18 for local work only. It
@@ -1146,6 +1186,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel Preview + Production (the secret marked Sensitive), and local `.env`; placeholders in the `test:e2e` step of `E2E build` | The Google OAuth client. Required everywhere, like `DATABASE_URL`; only Production and a local server can finish a Google sign-in. ADR-0021 |
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
 | `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL` | Vercel Production (the key marked Sensitive), and optionally local `.env` | Resend's API key, the Owner's mailbox and the verified sender address of a Message to the owner. All three are required on Production. Elsewhere an unset key selects the recording Mailer, which sends nothing. ADR-0041 |
+| `ANTHROPIC_API_KEY` | Vercel Production only (marked Sensitive) | The key the Assistant calls its model with. Unset or blank on Production, the Assistant is unavailable and nothing else is affected. Elsewhere it needs no key. See [The Assistant](#the-assistant) |
 | `DISCORD_ALERTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#alerts`, to which the app sends its Alerts. Unset or malformed, sending of Alerts is off and no request fails. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` and `info` events. Unset or malformed, sending of both is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_TEST_WEBHOOK_URL` | Local `.env` for `pnpm alerts:sample`, and the `Discord test` workflow | The Discord webhook of `#test`, to which samples are sent |
