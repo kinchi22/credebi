@@ -17,8 +17,22 @@ export function createDatabase(connectionString: string): {
   pool.on('connect', (client) => {
     client.on('error', ignoreDroppedConnection);
   });
+  const config = { schema };
+  const database = drizzle(pool, config);
+  database.transaction = async (run, transactionConfig) => {
+    const client = await pool.connect();
+    let hasBegun = false;
+    try {
+      return await drizzle(client, config).transaction((transaction) => {
+        hasBegun = true;
+        return run(transaction);
+      }, transactionConfig);
+    } finally {
+      client.release(!hasBegun);
+    }
+  };
   return {
-    database: drizzle(pool, { schema }),
+    database,
     close: async () => {
       await pool.end();
     },
