@@ -48,7 +48,7 @@ describe('the E2E test time summary', () => {
   it('lists each shard in order with its test count and the time of every attempt, marking the slowest', () => {
     expect(rowsUnder(summarizeTestTime(shards), SHARD_HEADER)).toEqual([
       '| 1 | 2 | 2.0 s |',
-      '| 2 (slowest) | 2 | 10.5 s |',
+      '| 2 | 2 | 10.5 s, **slowest** |',
     ]);
   });
 
@@ -113,7 +113,7 @@ describe('e2e-time-summary.ts, run over the blob reports of shards', () => {
     return { status: result.status, stderr: result.stderr, summary: readFileSync(summaryFile, 'utf8') };
   };
 
-  it('appends the time of each shard that reported to the step summary and names a blob it cannot read', () => {
+  it('appends the time of each shard that reported to the step summary and names with its reason each blob it leaves out', () => {
     symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(sandbox, 'node_modules'));
     mkdirSync(path.join(sandbox, 'e2e'));
     mkdirSync(blobs);
@@ -130,16 +130,18 @@ describe('e2e-time-summary.ts, run over the blob reports of shards', () => {
     });
     expect(shard.status, shard.stdout + shard.stderr).toBe(0);
     for (const file of readdirSync(path.join(sandbox, 'blob-report'))) {
-      copyFileSync(path.join(sandbox, 'blob-report', file), path.join(blobs, file));
+      copyFileSync(path.join(sandbox, 'blob-report', file), path.join(blobs, file.replace('report-', 'report-890ef5e-')));
     }
     writeFileSync(path.join(blobs, 'report-1.zip'), 'not a zip');
+    writeFileSync(path.join(blobs, 'report.zip'), 'not a zip');
 
     const result = summarize(blobs);
 
     expect(result.status, result.stderr).toBe(0);
-    expect(rowsUnder(result.summary, SHARD_HEADER)).toEqual([expect.stringMatching(/^\| 2 \(slowest\) \| 1 \| \d+\.\d s \|$/)]);
+    expect(rowsUnder(result.summary, SHARD_HEADER)).toEqual([expect.stringMatching(/^\| 2 \| 1 \| \d+\.\d s, \*\*slowest\*\* \|$/)]);
     expect(rowsUnder(result.summary, FILE_HEADER)).toEqual([expect.stringMatching(/^\| `timed\.spec\.ts` \| 1 \| /)]);
-    expect(result.summary).toContain('Unreadable blob report: report-1.zip');
+    expect(result.summary).toMatch(/^Unreadable blob report: report-1\.zip \(exit status [1-9].*\)$/m);
+    expect(result.summary).toContain('Blob report left out: report.zip (its name carries no shard number)');
   });
 
   it('says that no shard reported when the directory is missing', () => {

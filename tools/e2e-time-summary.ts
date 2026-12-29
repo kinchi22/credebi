@@ -1,10 +1,9 @@
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appendToSummaries } from './advisory-summary.ts';
-import { bin } from './run-command.ts';
-import { type LivenessReport, type ReportSpec, type ReportSuite, specsIn } from './verify-e2e-liveness.ts';
+import { blobArchives, mergeBlobs } from './blob-reports.ts';
+import { type ReportSpec, type ReportSuite, specsIn } from './verify-e2e-liveness.ts';
 
 const SLOWEST_FILES = 10;
 
@@ -24,12 +23,12 @@ const totalOf = (specs: readonly ReportSpec[]): Total => {
   };
 };
 
-const row = (label: string, { tests, milliseconds }: Total): string =>
-  `| ${label} | ${String(tests)} | ${(milliseconds / 1000).toFixed(1)} s |`;
+const row = (label: string, { tests, milliseconds }: Total, mark = ''): string =>
+  `| ${label} | ${String(tests)} | ${(milliseconds / 1000).toFixed(1)} s${mark} |`;
 
 const table = (heading: string, rows: readonly string[]): readonly string[] => [
   `| ${heading} | Tests | Test time |`,
-  '| --- | --- | --- |',
+  '| --- | ---: | ---: |',
   ...rows,
   '',
 ];
@@ -42,7 +41,7 @@ const shardTable = (shards: readonly ShardReport[]): readonly string[] => {
   return table(
     'Shard',
     totals.map(({ shard, total }) =>
-      row(`${String(shard)}${total.milliseconds === slowest ? ' (slowest)' : ''}`, total),
+      row(String(shard), total, total.milliseconds === slowest ? ', **slowest**' : ''),
     ),
   );
 };
@@ -67,34 +66,39 @@ export function summarizeTestTime(shards: readonly ShardReport[]): string {
   return ['### E2E test time', '', ...body].join('\n');
 }
 
-const reportOfBlob = (blob: string): LivenessReport | undefined => {
+type Read = { readonly suites: readonly ReportSuite[] } | { readonly reason: string };
+
+const readBlob = (blob: string): Read => {
   const scratch = mkdtempSync(path.join(tmpdir(), 'e2e-time-'));
   try {
-    const reportFile = path.join(scratch, 'report.json');
-    const alone = mkdtempSync(path.join(scratch, 'blob-'));
+    const alone = path.join(scratch, 'blob');
+    mkdirSync(alone);
     copyFileSync(blob, path.join(alone, path.basename(blob)));
-    const merged = spawnSync(bin('playwright'), ['merge-reports', '--reporter', 'json', alone], {
-      stdio: 'ignore',
-      env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile },
-    });
-    return merged.status === 0 ? (JSON.parse(readFileSync(reportFile, 'utf8')) as LivenessReport) : undefined;
+    const merge = mergeBlobs(
+      { cwd: process.cwd(), reporter: 'json', env: process.env, reportFile: path.join(scratch, 'report.json') },
+      alone,
+    );
+    if (merge.ok) return { suites: merge.report.suites };
+    return { reason: merge.unreadable[0]?.reason ?? merge.problem };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 };
 
 function summarizeBlobs(directory: string): string {
-  const archives = existsSync(directory) ? readdirSync(directory).filter((entry) => entry.endsWith('.zip')).sort() : [];
   const shards: ShardReport[] = [];
-  const unreadable: string[] = [];
-  for (const archive of archives) {
+  const leftOut: string[] = [];
+  for (const archive of blobArchives(directory)) {
     const shard = SHARD_OF_BLOB.exec(archive)?.[1];
-    const report = shard === undefined ? undefined : reportOfBlob(path.join(directory, archive));
-    if (report === undefined) unreadable.push(archive);
-    else shards.push({ shard: Number(shard), suites: report.suites });
+    if (shard === undefined) {
+      leftOut.push(`Blob report left out: ${archive} (its name carries no shard number)`);
+      continue;
+    }
+    const read = readBlob(path.join(directory, archive));
+    if ('reason' in read) leftOut.push(`Unreadable blob report: ${archive} (${read.reason})`);
+    else shards.push({ shard: Number(shard), suites: read.suites });
   }
-  const damaged = unreadable.length === 0 ? '' : `Unreadable blob report: ${unreadable.join(', ')}\n`;
-  return `${summarizeTestTime(shards)}\n${damaged}`;
+  return [summarizeTestTime(shards), ...leftOut, ''].join('\n');
 }
 
 if (import.meta.main) {
