@@ -16,6 +16,7 @@
 **Amended:** 2026-12-28, PR #1999
 **Amended:** 2026-12-29, PR #2023
 **Amended:** 2026-12-29, PR #2040
+**Amended:** 2026-12-29, PR #2047
 
 ## Problem
 
@@ -122,13 +123,15 @@ no problems. The other jobs are `liveness-plan`, which sets the shard count in
 one place (`LIVENESS_SHARDS`, four, as measured in the Consequences) and
 emits the matrix;
 `liveness-fixtures`, which runs the fixture and shape gates, the server-only
-build, mutation threshold, migration drift and migration upgrade fixtures one
-after another because some probes edit source files in place; and
+build, mutation threshold, migration drift, migration upgrade and migration
+constraints fixtures one after another because some probes edit source files in
+place; and
 `liveness-shard`, one matrix leg per shard, which runs the empty-page specs for
 its shard and uploads its evidence whatever its outcome. A cancelled, failed,
-timed-out or skipped job, or a missing evidence file, fails the aggregate. The
-Markdown-only classification, with its fail-closed fallback, applies to every
-step each job inherited from the single job it replaces. Like `E2E build`'s
+timed-out or skipped job, or a missing evidence file, fails the aggregate. On a
+pull request classified Markdown-only, with a fail-closed fallback, the shard
+legs run no step, the fixtures job runs only its setup and `pnpm verify:gates`,
+and the aggregate only requires every job to have succeeded. Like `E2E build`'s
 required result, the aggregate needs every leg and fails unless all succeeded;
 unlike it, it runs under `always()` rather than `!cancelled()`, and it also
 needs the plan and the fixtures job.
@@ -187,8 +190,18 @@ fixtures retain the browser suite's five-minute test timeout. Configuration
 tests check the liveness action limit, the assertion-timeout default and
 ordinary local and external defaults without browser timing fixtures.
 
-**Neither `test:e2e` nor `verify:gates:e2e` is in `pnpm gates`.** Both need a
-browser, and CI is already the stronger claim (ADR-0002).
+**A liveness script is in `pnpm gates` only when the check it proves is there.**
+The same rule keeps `verify:gates:mutation` out of `pnpm gates:local`, which
+does not run `test:mutation`. `pnpm gates` leaves out these:
+
+| Script | Reason |
+| --- | --- |
+| `verify:gates:e2e` | Needs a browser; `test:e2e`, the check it proves, is outside too |
+| `verify:gates:e2e:union` | Judges the evidence of CI's shards |
+| `verify:gates:upgrade` | Takes 3 to 5 minutes in CI; `test:upgrade`, the check it proves, is outside too |
+| `verify:gates:constraints` | `db:constraints`, the check it proves, is a step of `Integration` and outside too |
+
+`test:e2e` needs a browser, and CI is already the stronger claim (ADR-0002).
 
 ## Consequences
 
@@ -445,6 +458,6 @@ feature work built against it, until the milestone was finished.
 **"Every spec failed" as the whole liveness rule.** The run with no browser
 passes it.
 
-**Liveness in `pnpm gates`.** Every other `verify:gates:*` script is there, but
-this one needs a browser installed; its original three-spec run took about
-36 seconds. `test:e2e`, the suite it checks, is outside `pnpm gates` already.
+**E2E liveness in `pnpm gates`.** It needs a browser installed; its original
+three-spec run took about 36 seconds. `test:e2e`, the suite it checks, is outside
+`pnpm gates` already.
