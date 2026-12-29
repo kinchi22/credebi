@@ -1,15 +1,16 @@
 'use client';
 
 import { languageSchema, type Language } from '@repo/contracts';
-import { PANEL_FRAME } from '@repo/ui';
-import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { useId, type ChangeEvent, type ReactNode } from 'react';
 import {
   CHOSEN_SEGMENT,
+  LANGUAGE_OPTION,
+  LANGUAGE_SEGMENT,
   LEGEND,
-  SEGMENT,
+  SEGMENT_GROUP,
   SEGMENT_RADIO,
+  SETTINGS_CHOICE_WIDTH,
   SETTINGS_ROW,
   UNCHOSEN_SEGMENT,
 } from './control-classes';
@@ -34,11 +35,9 @@ export function LanguageChoice({ chosen, action }: LanguageChoiceProps): ReactNo
     <div className="flex flex-col gap-2">
       <fieldset className={SETTINGS_ROW}>
         <legend className={`float-left p-0 ${LEGEND}`}>{t('language.label')}</legend>
-        <div
-          className={`grid auto-cols-fr grid-flow-col self-stretch p-0.5 ${PANEL_FRAME} wide:max-w-2xl wide:flex-1 wide:self-auto`}
-        >
+        <div className={`${SEGMENT_GROUP} ${SETTINGS_CHOICE_WIDTH}`}>
           {languageSchema.options.map((language) => (
-            <label key={language} lang={language} className={`relative flex ${typeClasses['body-sm']}`}>
+            <label key={language} lang={language} className={LANGUAGE_OPTION}>
               <input
                 type="radio"
                 name={id}
@@ -49,7 +48,7 @@ export function LanguageChoice({ chosen, action }: LanguageChoiceProps): ReactNo
                 className={SEGMENT_RADIO}
               />
               <span
-                className={`flex-1 text-center ${SEGMENT} ${selected === language ? `font-semibold ${CHOSEN_SEGMENT}` : UNCHOSEN_SEGMENT}`}
+                className={`${LANGUAGE_SEGMENT} ${selected === language ? `font-semibold ${CHOSEN_SEGMENT}` : UNCHOSEN_SEGMENT}`}
               >
                 {t(`language.names.${language}`)}
               </span>
