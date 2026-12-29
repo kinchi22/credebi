@@ -32,6 +32,7 @@ test-results/
 # loud. Committing it would be quiet, and quiet is the worse failure.
 .stryker-tmp/
 .stryker-tmp-fixture/
+.stryker-tmp-fixture-load-failure/
 .next-server-only-probe/
 apps/web/app/(app)/server-only-probe/
 

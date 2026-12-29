@@ -205,7 +205,7 @@ these commands assert each one still fails:
 ```bash
 pnpm verify:gates            # lint, typecheck, dep-cruise, supply chain, and the test surface
 pnpm verify:gates:build      # server-only, via a real next build
-pnpm verify:gates:mutation   # Stryker threshold, via a mock-only test
+pnpm verify:gates:mutation   # Stryker threshold and load failures, via fixtures
 pnpm verify:gates:migration  # migration drift, via an unmigrated schema change
 pnpm verify:gates:e2e        # every E2E spec fails against an empty page (needs chromium)
 ```

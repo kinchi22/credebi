@@ -20,8 +20,9 @@ instead of passing unnoticed.
 
 Nothing here is part of the product build: the root ESLint config, tsconfig,
 dependency-cruiser config, jscpd config, and Vitest unit project all exclude it.
-`mutation/subject.test.ts` is run by the Stryker fixture with its own config, so
-the test-collection gate excludes this directory too.
+`mutation/subject.test.ts` and `mutation/load-failure/subject.test.ts` are run by
+Stryker fixtures with configs of their own, so the test-collection gate excludes
+this directory too.
 
 ## ESLint
 
@@ -83,6 +84,7 @@ the test-collection gate excludes this directory too.
 | `violations/apps/web/server/deep-import.ts` | typecheck (exports)                         |
 | `server-only/client-imports-server.tsx`     | build (server-only)                         |
 | `mutation/`                                 | Stryker threshold                           |
+| `mutation/load-failure/`                    | Stryker reports a load failure as an error  |
 | `migration/schema-with-a-table.ts`          | migration drift (`pnpm db:drift`)           |
 | `migration/upgrade-not-null-column.sql`     | migration upgrade (`pnpm verify:gates:upgrade`) |
 | `migration/upgrade-deletes-entry-lines.sql` | migration upgrade, comparison of rows (`pnpm verify:gates:upgrade`) |

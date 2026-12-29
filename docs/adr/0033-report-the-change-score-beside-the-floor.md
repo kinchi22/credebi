@@ -78,6 +78,19 @@ Markdown. The command in the same file runs git, reads and writes the files and
 appends to the job summary, and is not tested on its own. Later work on the
 Change score builds on that function rather than beside it.
 
+Amended 2026-12-29: a mutant under which a test file fails to load, with no
+failed test elsewhere, is a runtime error, outside the score. A load failure is
+no evidence that an assertion caught the mutant. Stryker reports it so from
+10.1.0; before that the runner read only collected tests and recorded it as
+survived, which module-level Zod schemas hit most. A mutant that also fails a
+test is still Killed. What this gives up is that such a mutant counts neither for
+nor against a change, so a change whose every Changed mutant fails at load has a
+verdict of not applicable. Counting them as detected in this repository's tools
+was rejected: they would be told from other runtime errors by message text, and
+the score would differ from Stryker's. So was patching or wrapping the older
+runner. `pnpm verify:gates:mutation` runs a fixture through Stryker that holds
+such a mutant as an error and a mutant no test notices as survived.
+
 A person can read the same Change score before a pull request exists.
 `pnpm test:mutation:changed` takes the diff against a base, by default the merge
 base with `origin/main`, up to the working tree, so committed, staged and
