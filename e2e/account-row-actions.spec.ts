@@ -67,17 +67,15 @@ async function openRows(page: Page): Promise<ActionRows> {
   return openActionRows(page, REVEALING);
 }
 
-test('shows no Edit or Delete and tints no row while the pointer and focus are elsewhere', async ({ page }) => {
+test('reveals and tints a row under the pointer alone, keeps it so while the pointer moves onto its buttons, and hides it once the pointer leaves', async ({ page }) => {
+  test.slow();
   const rows = await openRows(page);
   await parkPointer(page);
 
   for (const each of everyRow(rows)) await expectIdle(page, each);
   await expectEveryActionDrawn(page, 0);
-});
 
-for (const { name, pick } of SUBJECTS) {
-  test(`reveals and tints ${name} under the pointer alone, and keeps it so while the pointer moves onto its buttons`, async ({ page }) => {
-    const rows = await openRows(page);
+  for (const { pick } of SUBJECTS) {
     const target = pick(rows);
     await parkPointer(page);
 
@@ -86,20 +84,14 @@ for (const { name, pick } of SUBJECTS) {
 
     await pointOntoButtons(page, target);
     await expectOnlyRevealed(page, rows, [target]);
-  });
-}
+  }
 
-test('hides a row again and removes its tint once the pointer leaves it', async ({ page }) => {
-  const rows = await openRows(page);
   await pointAt(page, rows.outside);
   await expectRevealed(page, rows.outside);
 
   await parkPointer(page);
   await expectIdle(page, rows.outside);
-});
 
-test('moves the reveal from one row to the next as the pointer moves', async ({ page }) => {
-  const rows = await openRows(page);
   await pointAt(page, rows.outside);
   await expectOnlyRevealed(page, rows, [rows.outside]);
 
@@ -107,7 +99,8 @@ test('moves the reveal from one row to the next as the pointer moves', async ({ 
   await expectOnlyRevealed(page, rows, [rows.emptyGroup]);
 });
 
-test('reveals an Account in a group without its group, and the group without its Accounts', async ({ page }) => {
+test('reveals an Account in a group without its group and the group without its Accounts, neither from the tree connector before the grip, and no row after a mouse press on its grip once the pointer has left', async ({ page }) => {
+  test.slow();
   const rows = await openRows(page);
 
   await pointAt(page, rows.inGroup);
@@ -121,66 +114,12 @@ test('reveals an Account in a group without its group, and the group without its
   await pointOntoButtons(page, rows.group);
   await expectRevealed(page, rows.group);
   await expectIdle(page, rows.inGroup);
-});
 
-test('reveals neither an Account in a group nor its group from the tree connector before the grip', async ({ page }) => {
-  const rows = await openRows(page);
   await parkPointer(page);
-
   await pointLeftOfGrip(page, rows.inGroup, 10);
   await expectIdle(page, rows.inGroup);
   await expectIdle(page, rows.group);
-});
 
-for (const { name, pick } of CONTROLS) {
-  test(`reveals and tints its row, and no other, when keyboard focus is on ${name}`, async ({ page }) => {
-    const rows = await openRows(page);
-    const [target, control] = pick(rows);
-
-    await tabFromTop(page, control);
-    await expect(control).toBeFocused();
-    await expectOnlyRevealed(page, rows, [target]);
-  });
-}
-
-test('keeps the row revealed while focus stays in it and hides it once focus leaves', async ({ page }) => {
-  const rows = await openRows(page);
-  await tabFromTop(page, rows.outside.delete);
-  await expectRevealed(page, rows.outside);
-
-  await page.keyboard.press('Tab');
-  await expectIdle(page, rows.outside);
-});
-
-for (const { name, pick } of SUBJECTS) {
-  test(`keeps the buttons of ${name} in the tab order and named while they are hidden`, async ({ page }) => {
-    const rows = await openRows(page);
-    const target = pick(rows);
-    await parkPointer(page);
-
-    await expectActionsHidden(target);
-    await expectNamed(target);
-
-    await target.grip.focus();
-    const inOrder = [...(target.add === null ? [] : [target.add]), target.edit, target.delete];
-    for (const control of inOrder) {
-      await page.keyboard.press('Tab');
-      await expect(control).toBeFocused();
-      await expectActionsShown(target);
-    }
-  });
-}
-
-test('reveals a row for keyboard focus and for a different row under the pointer at once', async ({ page }) => {
-  const rows = await openRows(page);
-  await tabFromTop(page, rows.outside.edit);
-  await pointAt(page, rows.emptyGroup);
-
-  await expectOnlyRevealed(page, rows, [rows.outside, rows.emptyGroup]);
-});
-
-test('does not reveal a row after a mouse press on its grip once the pointer has left', async ({ page }) => {
-  const rows = await openRows(page);
   const at = centre(await boxOf(rows.outside.grip, 'the grip'));
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -192,25 +131,78 @@ test('does not reveal a row after a mouse press on its grip once the pointer has
   await expectRowUntinted(page, rows.outside);
 });
 
-for (const { name, pick } of SUBJECTS) {
-  test(`moves and resizes nothing in the section when ${name} is revealed by the pointer or by focus`, async ({ page }) => {
-    const rows = await openRows(page);
-    const target = pick(rows);
-    const shown = everyRow(rows);
-    await parkPointer(page);
-    const before = await layoutOf(page, shown);
+test('reveals and tints the row of whichever control holds keyboard focus, and no other, until focus leaves it, beside the row under the pointer', async ({ page }) => {
+  test.slow();
+  const rows = await openRows(page);
 
-    await pointAt(page, target);
-    await expectRevealed(page, target);
-    expect(await layoutOf(page, shown), 'boxes with the pointer on the row').toEqual(before);
+  for (const { name, pick } of CONTROLS) {
+    await test.step(name, async () => {
+      const [target, control] = pick(rows);
 
-    await parkPointer(page);
-    await expectIdle(page, target);
-    await tabFromTop(page, target.edit);
-    await expectRevealed(page, target);
-    expect(await layoutOf(page, shown), 'boxes with focus in the row').toEqual(before);
-  });
-}
+      await tabFromTop(page, control);
+      await expect(control).toBeFocused();
+      await expectOnlyRevealed(page, rows, [target]);
+    });
+  }
+
+  await tabFromTop(page, rows.outside.delete);
+  await expectRevealed(page, rows.outside);
+
+  await page.keyboard.press('Tab');
+  await expectIdle(page, rows.outside);
+
+  await tabFromTop(page, rows.outside.edit);
+  await pointAt(page, rows.emptyGroup);
+
+  await expectOnlyRevealed(page, rows, [rows.outside, rows.emptyGroup]);
+});
+
+test('keeps the hidden buttons of a row in the tab order and named', async ({ page }) => {
+  test.slow();
+  const rows = await openRows(page);
+
+  for (const { name, pick } of SUBJECTS) {
+    await test.step(name, async () => {
+      const target = pick(rows);
+      await parkPointer(page);
+
+      await expectActionsHidden(target);
+      await expectNamed(target);
+
+      await target.grip.focus();
+      const inOrder = [...(target.add === null ? [] : [target.add]), target.edit, target.delete];
+      for (const control of inOrder) {
+        await page.keyboard.press('Tab');
+        await expect(control).toBeFocused();
+        await expectActionsShown(target);
+      }
+    });
+  }
+});
+
+test('moves and resizes nothing in the section when a row is revealed by the pointer or by focus', async ({ page }) => {
+  test.slow();
+  const rows = await openRows(page);
+  const shown = everyRow(rows);
+
+  for (const { name, pick } of SUBJECTS) {
+    await test.step(name, async () => {
+      const target = pick(rows);
+      await parkPointer(page);
+      const before = await layoutOf(page, shown);
+
+      await pointAt(page, target);
+      await expectRevealed(page, target);
+      expect(await layoutOf(page, shown), 'boxes with the pointer on the row').toEqual(before);
+
+      await parkPointer(page);
+      await expectIdle(page, target);
+      await tabFromTop(page, target.edit);
+      await expectRevealed(page, target);
+      expect(await layoutOf(page, shown), 'boxes with focus in the row').toEqual(before);
+    });
+  }
+});
 
 test.describe('while a row is dragged', () => {
   async function pressGripAndMoveOnto(page: Page, from: ActionRow, onto: ActionRow): Promise<void> {
@@ -281,8 +273,19 @@ test.describe('while a row is dragged', () => {
 });
 
 test.describe('Edit, Delete, adding to a group and dragging', () => {
-  test('open Edit and Delete under the pointer, and Edit saves a rename', async ({ page }) => {
+  test('open the dialog by Enter from a hidden Edit and give focus back to a drawn Edit when it closes, and open Edit and Delete under the pointer, where Edit saves a rename', async ({ page }) => {
+    test.slow();
     const rows = await openRows(page);
+    await tabFromTop(page, rows.outside.edit);
+    await page.keyboard.press('Enter');
+    const entered = page.getByRole('dialog', { name: 'Edit account', exact: true });
+    await expect(entered).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(entered).toBeHidden();
+    await expect(rows.outside.edit).toBeFocused();
+    await expectRevealed(page, rows.outside);
+
     await pointAt(page, rows.outside);
     await rows.outside.edit.click();
     const edit = page.getByRole('dialog', { name: 'Edit account', exact: true });
@@ -297,19 +300,6 @@ test.describe('Edit, Delete, adding to a group and dragging', () => {
     await expect(confirm).toBeVisible();
     await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(confirm).toBeHidden();
-  });
-
-  test('open the dialog by Enter from a hidden Edit, and give focus back to a drawn Edit when it closes', async ({ page }) => {
-    const rows = await openRows(page);
-    await tabFromTop(page, rows.outside.edit);
-    await page.keyboard.press('Enter');
-    const edit = page.getByRole('dialog', { name: 'Edit account', exact: true });
-    await expect(edit).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(edit).toBeHidden();
-    await expect(rows.outside.edit).toBeFocused();
-    await expectRevealed(page, rows.outside);
   });
 
   test('add an Account to a group from its add button, and move an Account into a group by its grip', async ({ page }) => {

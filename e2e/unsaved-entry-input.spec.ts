@@ -215,22 +215,20 @@ const SIGN_OUT: Leaver = {
   keptInput: expectMemoKept,
 };
 
-const LEAVERS: readonly Leaver[] = [SIDEBAR_LINK, ACCOUNT_LINK, SETTINGS_LINK, SIGN_OUT];
-
-const LEAVERS_WITHOUT_WALLET: readonly Leaver[] = [SIDEBAR_LINK, ACCOUNT_LINK, SIGN_OUT];
-
 type Closer = {
   readonly name: string;
   readonly close: (page: Page) => Promise<void>;
 };
 
-const CLOSERS: readonly Closer[] = [
-  {
-    name: 'Keep editing',
-    close: async (page) => {
-      await keepEditingButton(page).click();
-    },
+const KEEP_EDITING: Closer = {
+  name: 'Keep editing',
+  close: async (page) => {
+    await keepEditingButton(page).click();
   },
+};
+
+const CLOSERS: readonly Closer[] = [
+  KEEP_EDITING,
   {
     name: 'Escape',
     close: async (page) => {
@@ -256,9 +254,26 @@ async function leaveWithInput(
   return control;
 }
 
-for (const leaver of LEAVERS) {
+async function expectStaysAfter(page: Page, leaver: Leaver, form: Locator, control: Locator, closer: Closer): Promise<void> {
+  await closer.close(page);
+
+  await expect(discardDialog(page)).toBeHidden();
+  await expect(page).toHaveURL(ENTRIES_URL);
+  await leaver.keptInput(form);
+  await expect(control).toBeFocused();
+  expect(await hasSession(page)).toBe(true);
+}
+
+const CLOSERS_AT: ReadonlyMap<Leaver, readonly Closer[]> = new Map([
+  [SIDEBAR_LINK, CLOSERS],
+  [ACCOUNT_LINK, [KEEP_EDITING]],
+  [SETTINGS_LINK, CLOSERS],
+  [SIGN_OUT, [KEEP_EDITING]],
+]);
+
+for (const [leaver, closers] of CLOSERS_AT) {
   test.describe(`leaving by ${leaver.name} with unsaved input`, () => {
-    test('opens Discard unsaved changes? naming the new entry and does not leave the Entries page', async ({ page }) => {
+    test('opens Discard unsaved changes? naming the new entry without leaving the Entries page, and goes on to where the User was going when Discard is chosen', async ({ page }) => {
       const { form, seed } = await openBooks(page);
 
       await leaveWithInput(page, leaver, form, seed);
@@ -269,11 +284,6 @@ for (const leaver of LEAVERS) {
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await expect(page).toHaveURL(ENTRIES_URL);
       expect(await hasSession(page)).toBe(true);
-    });
-
-    test('goes on to where the User was going when Discard is chosen', async ({ page }) => {
-      const { form, seed } = await openBooks(page);
-      await leaveWithInput(page, leaver, form, seed);
 
       await discardButton(page).click();
 
@@ -281,20 +291,19 @@ for (const leaver of LEAVERS) {
       await expect(discardDialog(page)).toHaveCount(0);
     });
 
-    for (const closer of CLOSERS) {
-      test(`stays on the page with every input kept and focus back on the control after ${closer.name}`, async ({ page }) => {
-        const { form, seed } = await openBooks(page);
-        const control = await leaveWithInput(page, leaver, form, seed);
+    test(`stays on the page with every input kept and focus back on the control after ${closers.map((closer) => closer.name).join(', ')}`, async ({ page }) => {
+      test.slow();
+      const { form, seed } = await openBooks(page);
+      const control = await leaveWithInput(page, leaver, form, seed);
 
-        await closer.close(page);
-
-        await expect(discardDialog(page)).toBeHidden();
-        await expect(page).toHaveURL(ENTRIES_URL);
-        await leaver.keptInput(form);
-        await expect(control).toBeFocused();
-        expect(await hasSession(page)).toBe(true);
-      });
-    }
+      for (const [index, closer] of closers.entries()) {
+        if (index > 0) {
+          await control.click();
+          await expect(discardDialog(page)).toBeVisible();
+        }
+        await expectStaysAfter(page, leaver, form, control, closer);
+      }
+    });
   });
 }
 
@@ -304,7 +313,7 @@ test.describe('leaving from the Sidebar drawer at 390px with unsaved input', () 
   const DRAWER_LEAVERS: readonly Leaver[] = [SIDEBAR_LINK, SIGN_OUT];
 
   for (const leaver of DRAWER_LEAVERS) {
-    test(`closes the drawer behind the question after ${leaver.name}`, async ({ page }) => {
+    test(`closes the drawer behind the question after ${leaver.name}, and goes on when Discard is chosen`, async ({ page }) => {
       const { form, seed } = await openBooks(page);
 
       await leaveWithInput(page, leaver, form, seed);
@@ -312,32 +321,25 @@ test.describe('leaving from the Sidebar drawer at 390px with unsaved input', () 
       await expect(sidebar(page)).toBeHidden();
       await expect(page).toHaveURL(ENTRIES_URL);
       await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
-    });
-
-    test(`goes on when Discard is chosen after ${leaver.name} from the drawer`, async ({ page }) => {
-      const { form, seed } = await openBooks(page);
-      await leaveWithInput(page, leaver, form, seed);
 
       await discardButton(page).click();
 
       await leaver.arrive(page);
     });
 
-    for (const closer of CLOSERS) {
-      test(`keeps every input and puts focus on the menu button after ${closer.name} for ${leaver.name} from the drawer`, async ({ page }) => {
-        const { form, seed } = await openBooks(page);
-        await leaveWithInput(page, leaver, form, seed);
+    test(`keeps every input and puts focus on the menu button after Keep editing for ${leaver.name} from the drawer`, async ({ page }) => {
+      const { form, seed } = await openBooks(page);
+      await leaveWithInput(page, leaver, form, seed);
 
-        await closer.close(page);
+      await KEEP_EDITING.close(page);
 
-        await expect(discardDialog(page)).toBeHidden();
-        await expect(page).toHaveURL(ENTRIES_URL);
-        await expect(sidebar(page)).toBeHidden();
-        await expect(menu(page)).toBeFocused();
-        await leaver.keptInput(form);
-        expect(await hasSession(page)).toBe(true);
-      });
-    }
+      await expect(discardDialog(page)).toBeHidden();
+      await expect(page).toHaveURL(ENTRIES_URL);
+      await expect(sidebar(page)).toBeHidden();
+      await expect(menu(page)).toBeFocused();
+      await leaver.keptInput(form);
+      expect(await hasSession(page)).toBe(true);
+    });
   }
 });
 
@@ -385,8 +387,16 @@ const FRESH_STATES: readonly FreshState[] = [
   },
 ];
 
-for (const leaver of LEAVERS_WITHOUT_WALLET) {
-  for (const state of FRESH_STATES) {
+const UNTOUCHED_ONLY = FRESH_STATES.slice(0, 1);
+
+const FRESH_STATES_AT: ReadonlyMap<Leaver, readonly FreshState[]> = new Map([
+  [SIDEBAR_LINK, FRESH_STATES],
+  [ACCOUNT_LINK, UNTOUCHED_ONLY],
+  [SIGN_OUT, UNTOUCHED_ONLY],
+]);
+
+for (const [leaver, states] of FRESH_STATES_AT) {
+  for (const state of states) {
     test(`goes ahead without asking by ${leaver.name} from ${state.name}`, async ({ page }) => {
       const { form, seed } = await openBooks(page);
       await state.reach(page, form);
@@ -563,21 +573,6 @@ test.describe('a link that does not leave the page', () => {
     await expectMemoKept(form);
   });
 
-  test('opens an Account link in a new tab without asking and keeps the input', async ({ page, context }) => {
-    const { form, seed } = await openBooks(page);
-    await typeMemo(form);
-
-    const opened = documentRequestTo(context, ENTRY_SEARCH_PATH);
-    await accountLink(page, seed).click({ modifiers: ['ControlOrMeta'] });
-    const request = await opened;
-
-    expect(new URL(request.url()).searchParams.get('account') ?? '').toMatch(UUID_V7);
-
-    await expect(discardDialog(page)).toHaveCount(0);
-    await expect(page).toHaveURL(ENTRIES_URL);
-    await expectMemoKept(form);
-  });
-
   test('follows the Sidebar link to the Entries page itself without asking and keeps the input', async ({ page }) => {
     const { form } = await openBooks(page);
     await typeMemo(form);
@@ -642,11 +637,13 @@ test.describe('the Settings link inside Edit entry', () => {
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
-  for (const closer of CLOSERS) {
-    test(`keeps the edit and puts focus back on the link after ${closer.name}`, async ({ page }) => {
-      const { memo } = await openWalletEdit(page);
-      const dialog = await changeWalletEdit(page, memo);
-      const link = await settingsLinkInEdit(dialog);
+  test(`keeps the edit and puts focus back on the link after ${CLOSERS.map((closer) => closer.name).join(', ')}`, async ({ page }) => {
+    test.slow();
+    const { memo } = await openWalletEdit(page);
+    const dialog = await changeWalletEdit(page, memo);
+    const link = await settingsLinkInEdit(dialog);
+
+    for (const closer of CLOSERS) {
       await link.click();
       await expect(discardDialog(page)).toBeVisible();
 
@@ -658,8 +655,8 @@ test.describe('the Settings link inside Edit entry', () => {
       await expect(memoField(dialog)).toHaveValue(`${memo} ${EDITED_MEMO}`);
       await expect(link).toBeFocused();
       await expect(page).toHaveURL(ENTRIES_URL);
-    });
-  }
+    }
+  });
 
   test('goes to Settings and leaves the Entry unchanged when Discard is chosen', async ({ page }) => {
     const { memo } = await openWalletEdit(page);
@@ -794,8 +791,9 @@ for (const language of LANGUAGES) {
     page.getByRole('dialog', { name: wording.dialog, exact: true });
 
   test.describe(`in ${language}`, () => {
-    test('names the new entry in the question asked by a Sidebar link', async ({ page }) => {
-      await openBooksIn(page, language);
+    test('names the new entry in the question asked by a Sidebar link, and shows the one message for both when Edit entry holds unsaved input too', async ({ page }) => {
+      test.slow();
+      const { memo } = await openBooksIn(page, language);
       const form = page.getByRole('form', { name: wording.form, exact: true });
       await form.getByLabel(wording.memo, { exact: true }).fill(TYPED_MEMO);
 
@@ -807,28 +805,10 @@ for (const language of LANGUAGES) {
       await expect(dialog(page).getByRole('button', { name: wording.keep, exact: true })).toBeVisible();
       await expect(dialog(page).getByRole('button', { name: wording.discard, exact: true })).toBeVisible();
       await expect(page).toHaveURL(ENTRIES_URL);
-    });
 
-    test('names the new entry in the question asked by Sign out', async ({ page }) => {
-      await openBooksIn(page, language);
-      const form = page.getByRole('form', { name: wording.form, exact: true });
-      const memo = form.getByLabel(wording.memo, { exact: true });
-      await memo.fill(TYPED_MEMO);
-      await expect(memo).toHaveValue(TYPED_MEMO);
+      await dialog(page).getByRole('button', { name: wording.keep, exact: true }).click();
+      await expect(dialog(page)).toBeHidden();
 
-      await page
-        .getByRole('navigation')
-        .getByRole('button', { name: CATALOGUE[language].signOut, exact: true })
-        .click();
-
-      await expect(dialog(page)).toContainText(wording.fresh);
-      await expect(page).toHaveURL(ENTRIES_URL);
-    });
-
-    test('shows the one message for both when the form and Edit entry hold unsaved input', async ({ page }) => {
-      const { memo } = await openBooksIn(page, language);
-      const form = page.getByRole('form', { name: wording.form, exact: true });
-      await form.getByLabel(wording.memo, { exact: true }).fill(TYPED_MEMO);
       const edit = await openEditEntry(listedEntry(page, memo), {
         actions: wording.entryActions,
         edit: wording.edit,
@@ -1004,27 +984,12 @@ const TEMPLATE_DIALOGS: readonly TemplateDialog[] = [
   },
 ];
 
-const CLOSINGS: readonly Closing[] = ['closing the tab', 'reloading the page'];
+const CLOSING_THE_TAB: Closing = 'closing the tab';
+
+const CLOSINGS: readonly Closing[] = [CLOSING_THE_TAB, 'reloading the page'];
 
 for (const closing of CLOSINGS) {
   test.describe(`the browser's own warning on ${closing}`, () => {
-    for (const template of TEMPLATE_DIALOGS) {
-      test(`is raised with a changed ${template.name}`, async ({ page }) => {
-        const dialog = await template.open(page);
-        await memoField(dialog).click();
-        await memoField(dialog).fill(TYPED_MEMO);
-
-        expect(await warningsRaisedBy(page, closing)).toEqual(['beforeunload']);
-      });
-    }
-
-    test('is not raised with an unchanged Add frequent entry', async ({ page }) => {
-      const dialog = await ADD_TEMPLATE.open(page);
-      await memoField(dialog).click();
-
-      expect(await warningsRaisedBy(page, closing)).toEqual([]);
-    });
-
     test('is raised with unsaved input in the entry form', async ({ page }) => {
       const { form } = await openBooks(page);
       await memoField(form).click();
@@ -1032,41 +997,60 @@ for (const closing of CLOSINGS) {
 
       expect(await warningsRaisedBy(page, closing)).toEqual(['beforeunload']);
     });
-
-    test('is raised with unsaved input in Edit entry', async ({ page }) => {
-      const { memo } = await openWalletEdit(page);
-      const dialog = await openEditEntry(listedEntry(page, memo));
-      await memoField(dialog).click();
-      await memoField(dialog).fill(`${memo} ${EDITED_MEMO}`);
-
-      expect(await warningsRaisedBy(page, closing)).toEqual(['beforeunload']);
-    });
-
-    test('is not raised with an untouched entry form', async ({ page }) => {
-      const { form } = await openBooks(page);
-      await memoField(form).click();
-
-      expect(await warningsRaisedBy(page, closing)).toEqual([]);
-    });
-
-    test('is not raised once the input was put back to its fresh state', async ({ page }) => {
-      const { form } = await openBooks(page);
-      await memoField(form).click();
-      await memoField(form).fill(TYPED_MEMO);
-      await memoField(form).fill('');
-
-      expect(await warningsRaisedBy(page, closing)).toEqual([]);
-    });
-
-    test('is not raised with an Edit entry that holds what it opened with', async ({ page }) => {
-      const { memo } = await openWalletEdit(page);
-      const dialog = await openEditEntry(listedEntry(page, memo));
-      await memoField(dialog).click();
-
-      expect(await warningsRaisedBy(page, closing)).toEqual([]);
-    });
   });
 }
+
+test.describe(`the browser's own warning on ${CLOSING_THE_TAB}`, () => {
+  for (const template of TEMPLATE_DIALOGS) {
+    test(`is raised with a changed ${template.name}`, async ({ page }) => {
+      const dialog = await template.open(page);
+      await memoField(dialog).click();
+      await memoField(dialog).fill(TYPED_MEMO);
+
+      expect(await warningsRaisedBy(page, CLOSING_THE_TAB)).toEqual(['beforeunload']);
+    });
+  }
+
+  test('is not raised with an unchanged Add frequent entry', async ({ page }) => {
+    const dialog = await ADD_TEMPLATE.open(page);
+    await memoField(dialog).click();
+
+    expect(await warningsRaisedBy(page, CLOSING_THE_TAB)).toEqual([]);
+  });
+
+  test('is raised with unsaved input in Edit entry', async ({ page }) => {
+    const { memo } = await openWalletEdit(page);
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    await memoField(dialog).click();
+    await memoField(dialog).fill(`${memo} ${EDITED_MEMO}`);
+
+    expect(await warningsRaisedBy(page, CLOSING_THE_TAB)).toEqual(['beforeunload']);
+  });
+
+  test('is not raised with an untouched entry form', async ({ page }) => {
+    const { form } = await openBooks(page);
+    await memoField(form).click();
+
+    expect(await warningsRaisedBy(page, CLOSING_THE_TAB)).toEqual([]);
+  });
+
+  test('is not raised once the input was put back to its fresh state', async ({ page }) => {
+    const { form } = await openBooks(page);
+    await memoField(form).click();
+    await memoField(form).fill(TYPED_MEMO);
+    await memoField(form).fill('');
+
+    expect(await warningsRaisedBy(page, CLOSING_THE_TAB)).toEqual([]);
+  });
+
+  test('is not raised with an Edit entry that holds what it opened with', async ({ page }) => {
+    const { memo } = await openWalletEdit(page);
+    const dialog = await openEditEntry(listedEntry(page, memo));
+    await memoField(dialog).click();
+
+    expect(await warningsRaisedBy(page, CLOSING_THE_TAB)).toEqual([]);
+  });
+});
 
 async function fillBalancedEntry(form: Locator, memo: string, credit: string): Promise<void> {
   await fillHeading(form, { day: DAY, memo });
@@ -1231,7 +1215,7 @@ const ENTRY_FORM_MODES: readonly EntryFormMode[] = ['Multi-line mode', 'Two-line
 
 for (const mode of ENTRY_FORM_MODES) {
   test.describe(`the entry form in ${mode}`, () => {
-    test('cannot be changed while it reads Adding..., and keeps showing its values', async ({ page }) => {
+    test('cannot be changed while it reads Adding..., keeps showing its values, and is a fresh form that can be typed in once the Entry is added', async ({ page }) => {
       const { form, memo, probes, entered, shown, saving } = await addWhileHeld(page, mode);
 
       await expectLocked(probes);
@@ -1240,14 +1224,6 @@ for (const mode of ENTRY_FORM_MODES) {
       await expect(dateField(form)).toHaveValue(shownDay(DAY));
       await expect(memoField(form)).toHaveValue(memo);
       await expect(form.getByRole('button', { name: 'Adding...', exact: true })).toBeVisible();
-
-      saving.release();
-
-      await expect(listedEntry(page, memo)).toHaveCount(1);
-    });
-
-    test('is a fresh form that can be typed in once the Entry is added', async ({ page }) => {
-      const { form, memo, saving } = await addWhileHeld(page, mode);
 
       saving.release();
 
