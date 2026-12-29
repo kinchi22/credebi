@@ -3,6 +3,9 @@
 **Status:** Accepted
 **Date:** 2026-12-05
 **Amended:** 2026-12-05, PR #1137
+**Amended:** 2026-12-29, PR #2046, which adds the hand-written constraints
+to the list of owned paths; amended rather than superseded
+by the owner's choice
 
 ## Problem
 
@@ -24,8 +27,9 @@ review whatever its risk.
 Human review is decided by risk, not by path alone.
 
 - `e2e/` leaves the owned paths. The Human review surface is
-  `packages/db/drizzle/`, `.github/`, `stryker.config.ts` and
-  `tolerated-mutants.json`, plus every Spec correction.
+  `packages/db/drizzle/`, `packages/db/src/hand-written-constraints.sql`,
+  `.github/`, `stryker.config.ts` and `tolerated-mutants.json`, plus every Spec
+  correction.
 - A milestone's first specs pull request is reviewed by the Driver, in a fresh
   context, against the Feature's body and its test seams, and merges without
   the owner.

@@ -17,6 +17,9 @@ a spec judges of each; amended rather than superseded by the owner's choice
 `readOfRequest`; amended rather than superseded by the owner's choice
 **Amended:** 2026-12-28, PR #1999, which says where the floor is judged once CI
 mutates the surface in shards; amended rather than superseded by the owner's choice
+**Amended:** 2026-12-29, PR #2046, which records that the `milestone`
+ruleset was found without code owner review and has it again; amended rather than superseded
+by the owner's choice
 **Amended:** 2026-12-29, PR #2052, which says what else `fixtures/mutation/` proves;
 amended rather than superseded by the owner's choice
 
@@ -120,7 +123,9 @@ reviewer, on a milestone branch too, where nothing else does.
 What enforces that is the rulesets rather than `CODEOWNERS` on its own, which only
 requests a reviewer: both set `require_code_owner_review` -- `main` alongside one
 required approval, `milestone/**` alongside none. That is a repository setting, like
-the required checks, so nothing in this repository tests it.
+the required checks, so nothing in this repository tests it: on 2026-12-28 the
+`milestone` ruleset was found with no pull-request rule at all, and until it was
+put back on 2026-12-29 only the Driver's stop held an owned path there (#2008).
 
 Ownership is cheap because the surface is patterns. A milestone that adds a
 feature adds `core/src/x/{domain,application}` (matched), `contracts/src/x.ts`

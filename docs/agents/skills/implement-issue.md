@@ -369,8 +369,9 @@ own merge or stop. A stop is:
   kinds that kept returning, and the approach of the rebuild if there was one.
 - **The frontier is empty but Tasks are open**, with nothing in flight to
   unblock them: they are blocked, assigned or not Ready. Say which, and by what.
-- **The milestone needs something from `main`.** The owner syncs it (a merge
-  commit they push, `docs/ARCHITECTURE.md`); a pull request cannot.
+- **The milestone needs something from `main`.** The owner syncs it, in a
+  pull request they bypass-merge as a merge commit (`docs/ARCHITECTURE.md`); the
+  Driver cannot merge it.
 
 A pull request into `main` awaiting the owner's approval is no stop. Its Task
 stays in flight, counting toward the limit, until it merges, and the Driver
