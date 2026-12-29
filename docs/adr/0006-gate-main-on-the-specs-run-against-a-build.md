@@ -347,8 +347,44 @@ that sets its own trace, as `unsaved-entry-input.spec.ts` does, keeps it.
 Advisory runs, the liveness run, local runs and runs against a deployment, the
 smoke runs among them, keep their traces as before.
 
-Four shards stay. Six are not measured: they are, if the target of #1978 is
-missed after its cheaper specs.
+Amended 2026-12-29: **neither six nor eight shards meets the target of #1978,
+and four stay** (#2041). The target is a median of 10 minutes and a maximum of
+12 from the start of the workflow to the end of `E2E build`, waiting for a
+runner included. Six and eight strict shards, on two workers, each ran five full
+strict runs one after another on `main` at `1e2235e3`, all successful, with no
+failed and no flaky test. Total is the time the target judges. Running only is
+the classification, the longest shard job and the aggregate, without their
+waits.
+
+| Shards | Total, median (range) | Running only, median (range) |
+| ------ | --------------------- | ---------------------------- |
+| 6 | 16m17s (12m40s to 19m42s) | 10m49s (9m35s to 11m41s) |
+| 8 | 9m28s (8m46s to 16m18s) | 8m47s (8m05s to 9m21s) |
+
+| Run | 6 shards: total, running only | 8 shards: total, running only |
+| --- | ----------------------------- | ----------------------------- |
+| 1 | 18m40s, 11m41s | 16m18s, 9m21s |
+| 2 | 19m42s, 10m49s | 9m28s, 8m05s |
+| 3 | 16m17s, 10m57s | 8m46s, 8m26s |
+| 4 | 12m40s, 9m35s | 9m24s, 8m47s |
+| 5 | 14m24s, 10m21s | 9m39s, 9m09s |
+
+The load was not the same for the two counts. All six-shard runs, and eight-shard
+runs 1 and 2, reached the account's limit of 20 concurrent jobs. Eight-shard
+runs 3 to 5 ran almost alone, with a peak of 10, 8 and 8 jobs of this
+repository. Only run 1 of eight passed the maximum, and it waited for runners.
+
+One pull request into `main` peaks at 16 jobs with four shards, observed on
+#1999. Estimated, not observed: 18 with six and 20 with eight, the whole limit,
+so overlapping pull requests would wait longer for each other.
+
+For comparison, the 11 successful strict runs on four shards since the cheaper
+specs merged (52436011926 to 52465850456) took 20m47s in total by median and
+31m50s at most, and 13m26s by median and 15m12s at most running only. In 8 of
+them a shard waited more than three minutes for a runner.
+
+The owner decided to keep four shards. The target itself is open for discussion
+on #1978.
 
 Measured on the first CI run of the change that added `E2E build`: in `E2E build`, the chromium
 install took 24 seconds, `pnpm build` 10 and `pnpm test:e2e` 4, three passed and
