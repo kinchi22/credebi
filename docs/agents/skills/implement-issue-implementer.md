@@ -36,8 +36,9 @@ remote branch.
    and `git branch --show-current` is your Task's branch. On a mismatch change
    nothing and return it to the Driver.
 6. **Gate.** `pnpm gates:local` passes. It is `pnpm gates` without the full
-   mutation run and the verification that reads its report, which CI's required
-   `Mutation testing` job runs. On a Markdown-only pull request the local
+   mutation run and `verify:gates:mutation`. In CI, `Mutation testing` runs the
+   full mutation run and `Gate liveness fixtures` runs `verify:gates:mutation`.
+   On a Markdown-only pull request the local
    run is the evidence that `pnpm gates` passes. Judge it as the classifier
    does, from the files the pull request changes against its base; running the
    classifier script is not required. The pull request body says
