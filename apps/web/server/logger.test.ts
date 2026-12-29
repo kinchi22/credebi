@@ -63,6 +63,23 @@ describe('createLogger at the warn level', () => {
   });
 });
 
+describe('createLogger at the info level', () => {
+  it('writes a line at level info with the same shape as an error line', () => {
+    const { lines, destination } = capture();
+
+    createLogger(destination).info({ event: 'auth.user_registered' }, 'A User registered.');
+
+    expect(lines()).toEqual([
+      {
+        level: 'info',
+        time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) as unknown,
+        event: 'auth.user_registered',
+        msg: 'A User registered.',
+      },
+    ]);
+  });
+});
+
 describe('LogFields', () => {
   it('takes an error only as describeError describes it', () => {
     const raw = Object.assign(new Error('Failed query: insert into "entries"\nparams: Secret memo'), {

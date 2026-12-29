@@ -262,6 +262,7 @@ export function createContainer({
     newSessionToken,
     hashSessionToken,
     now: () => new Date(),
+    logger,
   };
   const googleSignIn = createOpenIdGoogleSignIn(google, logger);
   const clientDocuments = createHttpClientDocuments({ allowHttpLoopback: testSignIn });

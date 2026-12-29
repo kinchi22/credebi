@@ -282,6 +282,10 @@ function fakes({
         warned.push(fields);
         warnings.push(message);
       },
+      info: (fields, message) => {
+        warned.push(fields);
+        warnings.push(message);
+      },
     },
     warned,
     warnings,
@@ -1376,7 +1380,7 @@ const listen = (token: string, signal?: AbortSignal) =>
 
 const chartNeverSettles = (): McpDependencies => ({ ...fakes(), getChart: () => new Promise(() => undefined) });
 
-const SILENT: Logger = { error: () => undefined, warn: () => undefined };
+const SILENT: Logger = { error: () => undefined, warn: () => undefined, info: () => undefined };
 
 const PLAN = {
   month: '2026-06',

@@ -19,6 +19,7 @@ import {
   type StartingChartCopy,
   type StartingNode,
 } from '../../accounts/domain/account';
+import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { DEFAULT_SETTINGS, type Settings } from '../../settings/domain/settings';
 import { type SettingsRepository } from '../../settings/ports/settings-repository';
 import { SIGNED_OUT, type AuthContext } from '../domain/auth-context';
@@ -218,6 +219,18 @@ function world(
   let accountCount = 0;
   let groupCount = 0;
   let tokenCount = 0;
+  const lines: { level: keyof Logger; fields: LogFields }[] = [];
+  const logger: Logger = {
+    error: (fields) => {
+      lines.push({ level: 'error', fields });
+    },
+    warn: (fields) => {
+      lines.push({ level: 'warn', fields });
+    },
+    info: (fields) => {
+      lines.push({ level: 'info', fields });
+    },
+  };
   const dependencies: SignInDependencies = {
     users,
     sessions,
@@ -241,6 +254,7 @@ function world(
     },
     hashSessionToken: hash,
     now: () => clock,
+    logger,
     ...overrides,
   };
   const resolveDependencies = {
@@ -251,6 +265,7 @@ function world(
   return {
     users,
     sessions,
+    lines,
     advance: (milliseconds: number): void => {
       clock = new Date(clock.getTime() + milliseconds);
     },
@@ -673,6 +688,7 @@ describe('createFinishGoogleSignIn', () => {
       newSessionToken: () => 'token-9' as SessionToken,
       hashSessionToken: hash,
       now: () => NOW,
+      logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
       google: google({ ...ADA, email: 'ada@lovelace.test', name: undefined }),
     });
     issued(await renamed(CALLBACK, PENDING, 'en'));
@@ -735,6 +751,7 @@ describe('createFinishGoogleSignIn', () => {
       newSessionToken: () => 'token-1' as SessionToken,
       hashSessionToken: hash,
       now: () => NOW,
+      logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
       google: google({ ...ADA, email: undefined }),
     });
 
@@ -884,5 +901,83 @@ describe('createSignOut', () => {
     const result = await signOut('token-1');
 
     expect(isErr(result) && result.error).toEqual(UNAVAILABLE);
+  });
+});
+
+describe('a Registration', () => {
+  const REGISTERED = { level: 'info', fields: { event: 'auth.user_registered' } };
+
+  it.each(['test', 'google'] as const)('is one info line holding the event name alone, by %s sign-in', async (way) => {
+    const { testSignIn, finishGoogleSignIn, lines } = world();
+
+    issued(await (way === 'test' ? testSignIn('e2e-1', 'ko') : finishGoogleSignIn(CALLBACK, PENDING, 'ko')));
+
+    expect(lines).toStrictEqual([REGISTERED]);
+  });
+
+  it('is written before the Session is stored', async () => {
+    const atStore: number[] = [];
+    const counted: (() => number)[] = [];
+    const sessions: SessionStore = {
+      ...inMemorySessions(),
+      add: () => {
+        atStore.push(counted[0]?.() ?? -1);
+        return Promise.resolve(ok(undefined));
+      },
+    };
+    const { testSignIn, lines } = world({ sessions });
+    counted.push(() => lines.length);
+
+    issued(await testSignIn('e2e-1', 'en'));
+
+    expect(atStore).toEqual([1]);
+  });
+
+  it('is written even when the Session cannot be stored', async () => {
+    const { testSignIn, lines } = world({ sessions: { ...inMemorySessions(), add: failing } });
+
+    const result = await testSignIn('e2e-1', 'en');
+
+    expect(isErr(result)).toBe(true);
+    expect(lines).toStrictEqual([REGISTERED]);
+  });
+
+  it('is not written again when an existing User signs in', async () => {
+    const { testSignIn, lines } = world();
+
+    issued(await testSignIn('e2e-1', 'en'));
+    issued(await testSignIn('e2e-1', 'en'));
+
+    expect(lines).toStrictEqual([REGISTERED]);
+  });
+
+  it('is not written by the sign-in that loses a race for a new Identity', async () => {
+    const store = inMemoryUsers();
+    let finds = 0;
+    const users: UserStore = {
+      ...store,
+      findByIdentity: (identity) => {
+        finds += 1;
+        return finds === 1 ? Promise.resolve(ok(undefined)) : store.findByIdentity(identity);
+      },
+      add: async (user, identity, chart, userSettings) => {
+        await store.add(user, identity, chart, userSettings);
+        return err(domainError('CONFLICT', 'That Identity has a User.'));
+      },
+    };
+    const { testSignIn, lines } = world({ users });
+
+    issued(await testSignIn('e2e-1', 'en'));
+
+    expect(lines).toEqual([]);
+  });
+
+  it('is not written for a User that could not be added', async () => {
+    const { testSignIn, lines } = world({ users: { ...inMemoryUsers(), add: failing } });
+
+    const result = await testSignIn('e2e-1', 'en');
+
+    expect(isErr(result)).toBe(true);
+    expect(lines).toEqual([]);
   });
 });

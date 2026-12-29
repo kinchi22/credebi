@@ -35,6 +35,9 @@ export async function summarizeMain(
     warn: (fields, message) => {
       streams.error(`${message} ${JSON.stringify(fields)}`);
     },
+    info: (fields, message) => {
+      streams.error(`${message} ${JSON.stringify(fields)}`);
+    },
   };
   const summary = await summarizeBooks(databaseUrl, date, logger);
   if (!summary.ok) {

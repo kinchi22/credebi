@@ -105,6 +105,7 @@ async function newUsersChart(): Promise<StartingChart> {
     newSessionToken: () => 'session' as SessionToken,
     hashSessionToken: (token) => `hash of ${token}` as SessionTokenHash,
     now: () => new Date('2026-10-01T09:00:00.000Z'),
+    logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
   });
   const signedIn = await signIn('new-user', 'en');
   const [chart] = added;

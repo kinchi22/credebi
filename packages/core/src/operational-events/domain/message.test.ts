@@ -29,6 +29,18 @@ describe('sampleMessage of Authentication refusals', () => {
   });
 });
 
+describe('sampleMessage of User registered', () => {
+  it('is an info message with no count and no note about the logs', () => {
+    const { embeds } = sampleMessage('User registered', AT, 'test');
+
+    expect(embeds[0].color).toBe(0x3498db);
+    expect(embeds[0].fields).toEqual([
+      { name: 'Severity', value: 'info', inline: true },
+      { name: 'Environment', value: 'test', inline: true },
+    ]);
+  });
+});
+
 describe('buildMessage', () => {
   const base = {
     event: 'Database unreachable',

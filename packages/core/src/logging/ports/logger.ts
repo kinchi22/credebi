@@ -10,4 +10,5 @@ export type LogFields = {
 export type Logger = {
   readonly error: (fields: LogFields, message: string) => void;
   readonly warn: (fields: LogFields, message: string) => void;
+  readonly info: (fields: LogFields, message: string) => void;
 };

@@ -22,7 +22,7 @@ set it up and operate it.
 | Smoke tag        | `{ tag: '@smoke' }` on a spec, the allowlist the Smoke run filters by. Only a read may carry it: an untagged spec never runs against Production. |
 | Smoke User       | The User the Smoke run reads Production as. It has no Identity, owns a fixed set of Entries, and its one Session is the `SMOKE_SESSION_TOKEN` secret. ADR-0021. |
 | Operational event | Something that happened in a release in CI or in the Production app that the Owner should know about, sent to the Owner in Discord as one compact message. Best-effort: the authoritative record is GitHub Actions for CI and Vercel's logs for the app. |
-| Alert            | An Operational event of severity `alert`: one that needs the Owner to act, such as a failed Production migration, a failed smoke run, a failed Deployment Check or a Production app that cannot reach its database. Sent to `#alerts`. Every other Operational event goes to `#events`: an `info` one is informational, and a `warning` one, application-side only, is a record and not a call to act, such as a burst of refused authentication. |
+| Alert            | An Operational event of severity `alert`: one that needs the Owner to act, such as a failed Production migration, a failed smoke run, a failed Deployment Check or a Production app that cannot reach its database. Sent to `#alerts`. Every other Operational event goes to `#events`: an `info` one is informational, such as a completed Promotion or a Registration, and a `warning` one, application-side only, is a record and not a call to act, such as a burst of refused authentication. |
 
 ## Connecting Vercel
 
@@ -546,7 +546,7 @@ the catalog to `#test` and to no other channel.
 ### Application-side events
 
 The Production app sends an Operational event when it sees a failure worth the
-Owner's attention. Counts are kept in memory, per function instance, over a
+Owner's attention, and for each Registration. Counts are kept in memory, per function instance, over a
 sliding window.
 
 | Event                      | Sent when                                                                       | Severity  | Channel   |
@@ -557,13 +557,15 @@ sliding window.
 | Google sign-in unavailable | 3 occurrences in 5 minutes, or the first time Google refuses the app's credentials | `alert`   | `#alerts` |
 | Message delivery failed    | the first occurrence                                                            | `alert`   | `#alerts` |
 | Authentication refusals    | 20 occurrences in 10 minutes                                                    | `warning` | `#events` |
+| User registered            | every occurrence                                                                | `info`    | `#events` |
 
 `warning` is the severity of an application-side event that is a record, not a
 call to act. It goes to `#events`, left on the default so that it is no push
 notification, and its embed has a colour of its own. Refusals are a `warning`
-because an outsider can provoke them with a request of their own. The CI
-notifier's catalog keeps `alert` and `info`, and `#events` receives both `info`
-and `warning`.
+because an outsider can provoke them with a request of their own. `info` is the
+severity of an informational event, on the application side as in CI, and has the
+colour the CI notifier gives it. The CI notifier's catalog keeps `alert` and
+`info`, and `#events` receives both `info` and `warning`.
 
 Each `error` line the app writes is classified in this order, the first rule
 that applies deciding:
@@ -616,6 +618,13 @@ endpoint (`oauth.token_invalid_grant`). Not counted: a User cancelling at Google
 nowhere, and an expired Session, which is logged nowhere either. No refusal line
 carries a token, an IP address or a User id. A `warn` line never counts towards
 an Alert, and an `error` line never counts as a refusal.
+
+Each `info` line is classified apart too, and only one is an event:
+`auth.user_registered` is `User registered`. Sign-in writes it as soon as it has
+created a User, before the Session is stored, with no field but the event name.
+An existing User's sign-in writes none, and neither does the seeder. Any other
+`info` line is no event, an `info` line never counts towards an Alert or a
+refusal, and the same name on an `error` or `warn` line is no Registration.
 
 An unexpected exception is logged once, at the entry point that sees it, and
 counts once however many places it passes through: `trpc.procedure_failed` for
@@ -681,8 +690,10 @@ hook takes the same logger, so it shares the counts and the suppression of the
 process; where there is no request scope it awaits the send, bounded by the
 3-second timeout, and an error there never replaces the original one.
 
-After an attempt to send, delivered or not, the event is suppressed for one
-hour in that function instance, so an outage does not flood the channel and a
+Suppression is a property of each event. `User registered` has none, so every
+Registration is sent; a message lost to Discord's rate limit is logged as a
+failed delivery. For every other event, after an attempt to send, delivered or
+not, the event is suppressed for one hour in that function instance, so an outage does not flood the channel and a
 Discord outage does not cause a retry per error. The next message says how many
 occurrences were suppressed. Suppression is per event, so Google refusing the
 credentials of the app, which is `Google sign-in unavailable`, sends nothing of
@@ -699,11 +710,12 @@ Each message is one embed in the shape the CI notifier uses, with the count and
 window, the number suppressed, the log event name, the route template or page
 file path of a failed request (never a real path or query string), the error's
 class name and code, a note that logs are kept for one hour, the short commit
-SHA and the deployment link. It never carries an error message, a URL, a real
+SHA and the deployment link. An `info` message carries no count, window or note
+about the logs, which are for a failure. A message never carries an error message, a URL, a real
 path, an id or any User data, and mentions are disabled.
 
 Only Production sends. Set `DISCORD_ALERTS_WEBHOOK_URL`, for Alerts, and
-`DISCORD_EVENTS_WEBHOOK_URL`, for warnings, in Vercel's Production environment,
+`DISCORD_EVENTS_WEBHOOK_URL`, for warnings and informational events, in Vercel's Production environment,
 marked Sensitive, and redeploy: sending is on. Either works without the other;
 with one missing, events of its severity are not sent. Remove them and
 redeploy: sending is off. An unset or malformed value (not an `https://`
@@ -712,7 +724,7 @@ development and E2E runs send nothing even when they are set.
 
 To check delivery without causing a failure, run `pnpm alerts:sample` with
 `DISCORD_TEST_WEBHOOK_URL` set in `.env`. It sends a sample of every
-application-side event, `warning` ones included, to `#test` through the app's
+application-side event, `warning` and `info` ones included, to `#test` through the app's
 own delivery code, and prints the severity of each.
 
 ### Troubleshooting
@@ -1135,7 +1147,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
 | `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL` | Vercel Production (the key marked Sensitive), and optionally local `.env` | Resend's API key, the Owner's mailbox and the verified sender address of a Message to the owner. All three are required on Production. Elsewhere an unset key selects the recording Mailer, which sends nothing. ADR-0041 |
 | `DISCORD_ALERTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#alerts`, to which the app sends its Alerts. Unset or malformed, sending of Alerts is off and no request fails. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
-| `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` events. Unset or malformed, sending of warnings is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
+| `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` and `info` events. Unset or malformed, sending of both is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_TEST_WEBHOOK_URL` | Local `.env` for `pnpm alerts:sample`, and the `Discord test` workflow | The Discord webhook of `#test`, to which samples are sent |
 | `E2E_SECTION_FAULTS` | Local `.env` and the `test:e2e` step of `E2E build`; never Vercel | Set to anything non-empty, a request carrying the `credebi-faults` cookie has the sections it names held or failed, and `POST /api/e2e/faults/<token>/<section>/release` frees a hold. `parseEnv` refuses it when `VERCEL_ENV` is `production`. ADR-0035 |
 | `SMOKE_SESSION_TOKEN` | GitHub repository secret, read by the three smoke runs | The Smoke User's session token, presented as the `session` cookie. See [Authentication](#authentication) |

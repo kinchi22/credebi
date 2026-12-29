@@ -32,7 +32,7 @@ function connectionError(code: string): ReturnType<typeof describeError> {
 }
 
 type Options = {
-  only?: 'alert' | 'warning';
+  only?: 'alert' | 'events';
   reply?: (signal: AbortSignal) => Promise<Response>;
   schedule?: (task: () => Promise<void>) => void;
   timeoutMs?: number;
@@ -50,6 +50,9 @@ function harness(options: Options = {}) {
     warn: (fields, message) => {
       written.push({ fields, message });
     },
+    info: (fields, message) => {
+      written.push({ fields, message });
+    },
   };
   const fakeFetch: typeof fetch = (input, init) => {
     posted.push({ url: input as string, body: parse(init?.body as string) });
@@ -60,7 +63,7 @@ function harness(options: Options = {}) {
     logger,
     tally: createTally(),
     deliveries: {
-      ...(options.only === 'warning'
+      ...(options.only === 'events'
         ? {}
         : {
             alert: createDiscordWebhook({
@@ -71,7 +74,10 @@ function harness(options: Options = {}) {
           }),
       ...(options.only === 'alert'
         ? {}
-        : { warning: createDiscordWebhook({ url: EVENTS_WEBHOOK, fetch: fakeFetch }) }),
+        : {
+            warning: createDiscordWebhook({ url: EVENTS_WEBHOOK, fetch: fakeFetch }),
+            info: createDiscordWebhook({ url: EVENTS_WEBHOOK, fetch: fakeFetch }),
+          }),
     },
     schedule:
       options.schedule ??
@@ -773,7 +779,7 @@ describe('authentication refusals', () => {
     expect(alertsOnly.posted.map(({ url }) => url)).toEqual([WEBHOOK]);
     expect(alertsOnly.written.map(({ fields }) => fields.event)).not.toContain('operational_events.delivery_failed');
 
-    const eventsOnly = harness({ only: 'warning' });
+    const eventsOnly = harness({ only: 'events' });
     for (let index = 0; index < 20; index += 1) eventsOnly.watched.warn(refusal, 'refused');
     eventsOnly.watched.error({ event: 'entries.stored_entry_invalid' }, 'broken');
     await eventsOnly.flush();
@@ -833,5 +839,110 @@ describe('Google refusing the app credentials', () => {
     await flush();
 
     expect(posted).toEqual([]);
+  });
+});
+
+describe('a Registration', () => {
+  const registered = { event: 'auth.user_registered' };
+
+  it('writes an info line to the inner Logger as it is', () => {
+    const { watched, written } = harness();
+
+    watched.info(registered, 'A User registered.');
+
+    expect(written).toEqual([{ fields: registered, message: 'A User registered.' }]);
+  });
+
+  it('sends one message to the events webhook for each of two in a row', async () => {
+    const { watched, posted, flush } = harness();
+
+    watched.info(registered, 'A User registered.');
+    watched.info(registered, 'A User registered.');
+    await flush();
+
+    expect(posted.map(({ url }) => url)).toEqual([EVENTS_WEBHOOK, EVENTS_WEBHOOK]);
+  });
+
+  it('says that it happened, when and where, and no count, log note or User data', async () => {
+    const { watched, posted, flush } = harness();
+
+    watched.info({ ...registered, email: 'ada@example.com' }, 'ada@example.com registered.');
+    await flush();
+
+    expect(posted.map(({ body }) => body)).toEqual([
+      {
+        embeds: [
+          {
+            title: 'User registered',
+            description: 'A new User registered.',
+            color: 0x3498db,
+            timestamp: '2027-01-15T08:00:00.000Z',
+            fields: [
+              { name: 'Severity', value: 'info', inline: true },
+              { name: 'Environment', value: 'production', inline: true },
+              { name: 'Commit', value: '`abcdef0`', inline: true },
+              { name: 'Log event', value: '`auth.user_registered`' },
+              { name: 'Deployment', value: '[Deployment](https://credebi-abc.vercel.app)' },
+            ],
+          },
+        ],
+        allowed_mentions: { parse: [] },
+      },
+    ]);
+  });
+
+  it('sends nothing without the events webhook', async () => {
+    const { watched, posted, written, flush } = harness({ only: 'alert' });
+
+    watched.info(registered, 'A User registered.');
+    await flush();
+
+    expect(posted).toEqual([]);
+    expect(written).toHaveLength(1);
+  });
+
+  it('logs a refused delivery and never passes it to the caller', async () => {
+    const { watched, written, flush } = harness({
+      reply: () => Promise.resolve(new Response(null, { status: 429 })),
+    });
+
+    watched.info(registered, 'A User registered.');
+    await flush();
+
+    expect(written.map(({ fields }) => fields.event)).toEqual([
+      'auth.user_registered',
+      'operational_events.delivery_failed',
+    ]);
+  });
+
+  it.each(['auth.google_sign_in_refused', 'health.probe_unreachable', 'entries.stored_entry_invalid', 'anything.else'])(
+    'is the only event an info line can be, so %s on one sends nothing however often',
+    async (event) => {
+      const { watched, posted, flush } = harness();
+
+      for (let index = 0; index < 30; index += 1) watched.info({ event }, 'noted');
+      await flush();
+
+      expect(posted).toEqual([]);
+    },
+  );
+
+  it('does not count an info line towards Authentication refusals', async () => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 19; index += 1) watched.warn({ event: 'mcp.access_token_not_live' }, 'x');
+    watched.info({ event: 'mcp.access_token_not_live' }, 'x');
+    await flush();
+
+    expect(posted).toEqual([]);
+  });
+
+  it.each(['error', 'warn'] as const)('is not reported by a %s line of the same name', async (level) => {
+    const { watched, posted, flush } = harness();
+
+    for (let index = 0; index < 30; index += 1) watched[level](registered, 'noted');
+    await flush();
+
+    expect(posted.map(({ body }) => body.embeds[0]?.title)).not.toContain('User registered');
   });
 });

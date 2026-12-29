@@ -21,6 +21,9 @@ function choosing(keep: KeptChoice<Hidden>['keep'] = () => Promise.resolve()) {
     warn: (fields, message) => {
       logged.push({ fields, message });
     },
+    info: (fields, message) => {
+      logged.push({ fields, message });
+    },
   };
   const choice: KeptChoice<Hidden> = {
     schema: shownSchema,

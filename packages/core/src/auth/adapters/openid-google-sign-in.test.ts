@@ -39,6 +39,10 @@ const logger: Logger = {
     levels.push('warn');
     logged.push(fields);
   },
+  info: (fields) => {
+    levels.push('warn');
+    logged.push(fields);
+  },
 };
 
 let server: Server;

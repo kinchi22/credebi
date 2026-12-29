@@ -1,4 +1,5 @@
 import { domainError, err, ok, type DomainError, type Language, type Result } from '@repo/contracts';
+import { type Logger } from '../../logging/ports/logger';
 import { sessionExpiry, type SessionToken, type SessionTokenHash } from '../domain/session';
 import { googleSignIn, testSignIn, type SignInClaims } from '../domain/user';
 import { type GoogleSignIn, type PendingSignIn } from '../ports/google-sign-in';
@@ -13,6 +14,7 @@ export type SignInDependencies = FindOrAddUserDependencies & {
   readonly sessions: SessionRepository;
   readonly newSessionToken: () => SessionToken;
   readonly hashSessionToken: (token: string) => SessionTokenHash;
+  readonly logger: Logger;
 };
 
 export type IssuedSession = {
@@ -69,6 +71,9 @@ async function signIn(
   const user = await createFindOrAddUser(dependencies)(claims, request);
   if (!user.ok) {
     return user;
+  }
+  if (user.value.created) {
+    dependencies.logger.info({ event: 'auth.user_registered' }, 'A User registered.');
   }
 
   const { sessions, newSessionToken, hashSessionToken, now } = dependencies;

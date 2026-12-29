@@ -27,10 +27,11 @@ included, copies all of it.
 
 ## Decision
 
-- **A `Logger` port** in `packages/core/src/logging/ports`, with two methods,
-  `error(fields, message)` and `warn(fields, message)`, the second added by
-  #1488. A `warn` line takes the same fields under the same rules as an `error`
-  line, and is written at level `warn`. `fields` carries an `event`, a stable
+- **A `Logger` port** in `packages/core/src/logging/ports`, with three methods,
+  `error(fields, message)`, `warn(fields, message)`, added by #1488, and
+  `info(fields, message)`, added by #2071. A `warn` or `info` line takes the
+  same fields under the same rules as an `error` line, and is written at its own
+  level. `fields` carries an `event`, a stable
   dotted name such as `entries.search_failed`. Adapters take a logger as an argument, as
   they take a connection string.
 - **The compiler keeps raw errors out.** A field holds a string, a number, a
@@ -55,7 +56,9 @@ included, copies all of it.
   Google's own answer at the token endpoint produces it, never anything a
   callback URL carries. No
   refusal line carries a token, an IP address or a User id, and the responses
-  to clients do not change.
+  to clients do not change. A Registration is an `info`
+  (`auth.user_registered`), written by sign-in with no field but the event name,
+  so it names nobody.
 - **A request that fails on the server is logged too**, through Next's
   `onRequestError` hook in `apps/web/instrumentation.ts`, as `request.failed`:
   the method, `routePath`, `routeType`, `renderSource`, the digest Next prints,
@@ -104,9 +107,10 @@ where it lives. It takes its logger from `getReportingLogger` in the composition
 root, which reads the environment on the first failure and never at import, so
 the build needs no `DATABASE_URL`.
 
-Synchronous writes to stderr cost a system call per line. Only failures and
-authentication refusals are logged, so the cost lands on requests that are
-already failing or refused.
+Synchronous writes to stderr cost a system call per line. Only failures,
+authentication refusals and Registrations are logged, so the cost lands on
+requests that are already failing or refused, and once on a User's first
+sign-in.
 
 The adapters' integration tests pass a recording logger and assert the event,
 the code and, for a refused write, that the memo is absent. The pino logger has
@@ -117,8 +121,8 @@ field. Nothing tests that the platform keeps stderr.
 A field cannot hold a nested object. When one is needed, the value type grows
 by a named, branded shape, as `ErrorDescription` did.
 
-Adding a logged event means naming it and choosing its fields in the adapter;
-the port does not grow a method until a third level is needed.
+Adding a logged event means naming it and choosing its fields where it is
+written; the port does not grow a method until another level is needed.
 
 ## Rejected alternatives
 

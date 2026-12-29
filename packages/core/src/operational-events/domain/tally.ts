@@ -1,4 +1,4 @@
-import { CATALOG, SUPPRESSION_MS, type OperationalEventName } from './catalog';
+import { CATALOG, type OperationalEventName } from './catalog';
 
 export type Occurrence = {
   readonly event: OperationalEventName;
@@ -21,7 +21,7 @@ export function createTally(): Tally {
 
   return {
     record: (event, at, override) => {
-      const { threshold: cataloged, windowMs } = CATALOG[event];
+      const { threshold: cataloged, windowMs, suppressionMs } = CATALOG[event];
       const threshold = override ?? cataloged;
       const state = states.get(event) ?? {
         hits: new Array<number>(),
@@ -41,7 +41,7 @@ export function createTally(): Tally {
       const occurrence = { event, count: state.hits.length, suppressed: state.suppressed };
       state.hits.length = 0;
       state.suppressed = 0;
-      state.suppressedUntil = at + SUPPRESSION_MS;
+      state.suppressedUntil = at + suppressionMs;
       return occurrence;
     },
   };

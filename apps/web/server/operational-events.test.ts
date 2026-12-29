@@ -34,6 +34,9 @@ function setup(alertsWebhook: string | null, tally = createTally(), eventsWebhoo
     warn: (fields) => {
       lines.push(fields);
     },
+    info: (fields) => {
+      lines.push(fields);
+    },
   };
   const logger = withOperationalEvents(inner, {
     alertsWebhook,
@@ -96,8 +99,8 @@ describe('withOperationalEvents', () => {
       posted.push(init?.body as string);
       return Promise.resolve(new Response(null, { status: 204 }));
     };
-    const first = withOperationalEvents({ error: () => undefined, warn: () => undefined }, { ...options, fetch: fetchTo });
-    const second = withOperationalEvents({ error: () => undefined, warn: () => undefined }, { ...options, fetch: fetchTo });
+    const first = withOperationalEvents({ error: () => undefined, warn: () => undefined, info: () => undefined }, { ...options, fetch: fetchTo });
+    const second = withOperationalEvents({ error: () => undefined, warn: () => undefined, info: () => undefined }, { ...options, fetch: fetchTo });
     const failure = { event: 'health.probe_unreachable' };
 
     first.error(failure, 'down');
@@ -132,6 +135,18 @@ describe('withOperationalEvents and the events webhook', () => {
     expect(posted[0]?.body).toContain('Authentication refusals');
   });
 
+  it('posts a Registration to the events webhook, and nowhere without it', async () => {
+    const withEvents = setup(WEBHOOK, createTally(), EVENTS);
+    withEvents.logger.info({ event: 'auth.user_registered' }, 'A User registered.');
+    await withEvents.flush();
+    const withoutEvents = setup(WEBHOOK);
+    withoutEvents.logger.info({ event: 'auth.user_registered' }, 'A User registered.');
+    await withoutEvents.flush();
+
+    expect(withEvents.posted.map(({ url }) => url)).toEqual([EVENTS]);
+    expect(withoutEvents.posted).toEqual([]);
+  });
+
   it('posts an Alert to the alerts webhook when only that one is set', async () => {
     const { logger, posted, flush, fail } = setup(WEBHOOK);
 
@@ -164,7 +179,7 @@ describe('afterOrAwaited', () => {
     const posted: string[] = [];
     const { schedule, settled } = afterOrAwaited();
     const logger = withOperationalEvents(
-      { error: () => undefined, warn: () => undefined },
+      { error: () => undefined, warn: () => undefined, info: () => undefined },
       {
         alertsWebhook: WEBHOOK,
         eventsWebhook: null,

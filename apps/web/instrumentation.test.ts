@@ -18,6 +18,9 @@ vi.mock('./server/logger', () => ({
     warn: (fields: Record<string, unknown>) => {
       lines.written.push(fields);
     },
+    info: (fields: Record<string, unknown>) => {
+      lines.written.push(fields);
+    },
   }),
 }));
 
