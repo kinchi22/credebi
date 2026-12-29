@@ -28,8 +28,15 @@ import {
 import { amountShown, listedEntry } from './entries';
 import { AHEAD_OF_THE_SERVER } from './date-presets';
 import { CATALOGUE } from './language';
-import { INCOME_STATEMENT_PATH, INCOME_STATEMENT_WITHOUT_QUERY, SETTINGS_PATH, SETTINGS_URL } from './routes';
+import {
+  ENTRIES_PATH,
+  INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_WITHOUT_QUERY,
+  SETTINGS_PATH,
+  SETTINGS_URL,
+} from './routes';
 import { tryAgain } from './section-states';
+import { linkTo, sidebar } from './sidebar';
 
 const NOW = new Date('2026-03-10T11:00:00Z');
 const TODAY = '2026-03-11';
@@ -103,7 +110,7 @@ test('proposes several transactions in one message as separate Entries, each pos
   await expect(coffee).toContainText(ASSISTANT.en.proposed);
   await expectInBooks(page, ref, 1);
   const books = await page.context().newPage();
-  await books.goto('/entries');
+  await books.goto(ENTRIES_PATH);
   await expect(listedEntry(books, ref)).toContainText('Salary');
   await expect(listedEntry(books, ref)).not.toContainText('Coffee');
 });
@@ -172,8 +179,9 @@ for (const { language, message, answer, title, debit, credit, amount } of LANGUA
   });
 }
 
-for (const { language, message } of LANGUAGES) {
+for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }, ...LANGUAGES] as const) {
   test(`names the page and its controls in ${language}`, async ({ page }) => {
+    test.slow();
     await openAssistantIn(page, language);
     const ref = freshRef();
     await expect(heading(page, language)).toBeVisible();
@@ -184,12 +192,18 @@ for (const { language, message } of LANGUAGES) {
     await propose(page, message, ref, language);
     await send(page, withRef(MESSAGES.correct, ref), language);
     await expect(cards(page, language).first()).toContainText(ASSISTANT[language].replaced);
-    await propose(page, message, freshRef(), language);
+    for (let proposal = 0; proposal < 3; proposal += 1) await propose(page, message, freshRef(), language);
     await page.setViewportSize(SHORT);
 
     await expect(strip(page, language)).toBeVisible();
     await expect(showButton(page, language)).toBeVisible();
     await expect(newConversation(page, language)).toBeVisible();
+
+    await linkTo(sidebar(page, language), ENTRIES_PATH).click();
+
+    await expect(page.getByRole('dialog', { name: ASSISTANT[language].discardTitle, exact: true })).toContainText(
+      ASSISTANT[language].unposted,
+    );
   });
 }
 

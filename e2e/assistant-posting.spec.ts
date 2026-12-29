@@ -113,6 +113,10 @@ test('says the Entry was already posted when a card changed after a lost answer 
   await expect(card).toContainText(ALREADY_POSTED);
   await expect(linkTo(card, ENTRIES_PATH)).toBeVisible();
   await expectInBooks(page, ref, 1);
+  await expectBookLines(ref, [
+    ['credit', 'Cash', 9000],
+    ['debit', 'Food', 9000],
+  ]);
 });
 
 test('shows a refusal on the card with its values kept, and posts once they are fixed', async ({ page }) => {

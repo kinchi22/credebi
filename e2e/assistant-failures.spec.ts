@@ -96,7 +96,7 @@ test('asks before New conversation drops a card that is not posted', async ({ pa
   const card = await propose(page, MESSAGES.lunch, ref);
 
   await newConversation(page).click();
-  await expect(discardDialog(page)).toBeVisible();
+  await expect(discardDialog(page)).toContainText(ASSISTANT.en.unposted);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
   await expect(card).toContainText(ASSISTANT.en.proposed);

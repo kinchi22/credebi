@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { createDatabase } from '@repo/db';
 import { signUpAfterChoosing, type Language } from './language';
 import { editDialog, listedEntry } from './entries';
+import { ENTRIES_PATH } from './routes';
 import { sectionError } from './section-states';
 import { linkTo } from './sidebar';
 import { BOOKS_OPEN, freshIdentifier, signIn } from './session';
@@ -81,6 +82,8 @@ export type AssistantText = {
   readonly credit: string;
   readonly strip: string;
   readonly show: string;
+  readonly discardTitle: string;
+  readonly unposted: string;
 };
 
 export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
@@ -101,6 +104,8 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     credit: 'Credit',
     strip: 'Unposted proposals',
     show: 'Show',
+    discardTitle: 'Discard unsaved changes?',
+    unposted: 'You have a proposed entry that is not posted. If you continue, it will be discarded.',
   },
   ko: {
     name: '\uC5B4\uC2DC\uC2A4\uD134\uD2B8',
@@ -119,6 +124,8 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     credit: '\uB300\uBCC0',
     strip: '\uB4F1\uB85D\uD558\uC9C0 \uC54A\uC740 \uC81C\uC548',
     show: '\uBCF4\uAE30',
+    discardTitle: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
+    unposted: '\uB4F1\uB85D\uD558\uC9C0 \uC54A\uC740 \uC81C\uC548\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC81C\uC548\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
   },
   ja: {
     name: '\u30A2\u30B7\u30B9\u30BF\u30F3\u30C8',
@@ -137,6 +144,8 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     credit: '\u8CB8\u65B9',
     strip: '\u672A\u767B\u9332\u306E\u63D0\u6848',
     show: '\u8868\u793A',
+    discardTitle: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
+    unposted: '\u767B\u9332\u3057\u3066\u3044\u306A\u3044\u63D0\u6848\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u63D0\u6848\u306F\u5931\u308F\u308C\u307E\u3059\u3002',
   },
 };
 
@@ -322,7 +331,7 @@ export async function openAssistantIn(page: Page, language: Language): Promise<v
 
 export async function expectInBooks(page: Page, ref: string, count: number, presentRef?: string): Promise<void> {
   const books = await page.context().newPage();
-  await books.goto('/entries');
+  await books.goto(ENTRIES_PATH);
   if (presentRef !== undefined) await expect(listedEntry(books, presentRef)).toHaveCount(1);
   await expect(listedEntry(books, ref)).toHaveCount(count);
   await books.close();

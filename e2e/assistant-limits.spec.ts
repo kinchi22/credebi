@@ -68,7 +68,10 @@ const clockTime = (instant: number): RegExp => {
     .format(instant)
     .split(':')
     .map(Number);
-  return new RegExp(`(?<!\\d)0?(?:${String(hour)}|${String(hour % 12 || 12)}):${String(minute).padStart(2, '0')}(?!\\d)`);
+  const minutes = String(minute).padStart(2, '0');
+  const twentyFourHour = `${String(hour).padStart(2, '0')}:${minutes}(?!\\d)(?!\\s*[ap]\\.?m)`;
+  const twelveHour = `0?${String(hour % 12 || 12)}:${minutes}\\s*${hour < 12 ? 'a' : 'p'}\\.?m`;
+  return new RegExp(`(?<![\\d:])(?:${twentyFourHour}|${twelveHour})`, 'i');
 };
 
 test.describe('where the User is hours away from the server', () => {

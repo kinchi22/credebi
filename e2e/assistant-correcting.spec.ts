@@ -103,10 +103,10 @@ test('asks before leaving with a card that is not posted', async ({ page }) => {
   await openAssistant(page);
   const ref = freshRef();
   const card = await propose(page, MESSAGES.lunch, ref);
-  const leave = linkTo(sidebar(page), '/entries');
+  const leave = linkTo(sidebar(page), ENTRIES_PATH);
 
   await leave.click();
-  await expect(discardDialog(page)).toBeVisible();
+  await expect(discardDialog(page)).toContainText(ASSISTANT.en.unposted);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
   await expect(card).toContainText(ASSISTANT.en.proposed);
@@ -132,7 +132,7 @@ test('lets the User leave once every card is posted or replaced', async ({ page 
   await post(cardOf(page, ref).last());
   await expect(conversation(page)).toContainText(ASSISTANT.en.replaced);
 
-  await linkTo(sidebar(page), '/entries').click();
+  await linkTo(sidebar(page), ENTRIES_PATH).click();
 
   await expect(page).toHaveURL(ENTRIES_URL);
   await expect(discardDialog(page)).toHaveCount(0);
