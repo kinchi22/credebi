@@ -2064,14 +2064,15 @@ From `wide` up a row is one line: the name, the Budget, the bar filling what is
 left, and the difference in small figures, in `text-muted`, above the percentage.
 The three panels share these columns, so every bar's column starts and ends at
 one position and every Budget ends at one right edge. The Budget, the
-difference and the percentage are each at least as wide as the longest of them
-over every row of the three panels, collapsed rows included, measured in
-semibold whether or not a row is past its Budget, so that neither a past row nor
-collapsing a group moves a column; the widths follow the period shown. Where
-room runs short the names narrow by the same amount in each. These widths, and
-the bar column's below, are reserved from `wide` up only. Below `wide` a
-row is two lines: the name, difference and percentage, over a bar as wide as
-the row, so it stays within the screen at 390px.
+difference and the percentage are each at least as wide as the longest of its
+own figures over every row of the three panels, collapsed rows included, the
+difference and the percentage measured in semibold whether or not a row is past
+its Budget. So neither a past row nor collapsing a group moves a column; the
+widths follow the period shown. Where room runs short the names narrow by the
+same amount in each. These widths, and the bar column's below, are reserved
+from `wide` up only. Below `wide` a row is two lines: the name, difference and
+percentage, over a bar as wide as the row, so it stays within the screen at
+390px.
 
 A sum's bar, an Account group's or a `Summary` row's, is 24px tall, and an
 Account's bar 16px, in an Account group or not, at every width: a thick bar is a
