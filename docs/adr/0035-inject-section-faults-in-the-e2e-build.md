@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-28
+**Amended:** 2026-12-30, PR #2087
 
 ## Problem
 
@@ -24,8 +25,21 @@ a code path that exists only to be exercised by the specs.
   or failed. The value is `<token>;<section>:<mode>,...` percent-encoded, the
   token a fresh UUID per spec and the mode `hold` or `fail`. The sections are a
   closed list kept as literals in `apps/web/server/section-faults.ts` and, apart,
-  in `e2e/section-faults.ts`, which also repeats the cookie name; a drift fails
-  the specs.
+  in `e2e/section-faults.ts`, which also repeats the cookie name.
+- A drift between the two lists of sections is caught in each direction by a
+  different check. A section the specs name and the app does not makes a fault
+  the app ignores, so the spec that holds or fails it fails. A section the app
+  has and the specs' `FaultSection` type does not name fails `pnpm typecheck`,
+  which names it: `tools/gates/section-faults-listed.ts` assigns the app's list
+  to that type, so neither side imports the other. Only names are compared, not
+  whether a spec holds or fails the section, so neither check catches a name
+  only the specs have that no spec holds or fails.
+- A new section is therefore named in the specs first. For a removed one, the
+  specs stop holding or failing it before the app drops it, since such a spec
+  fails from then on, and its name leaves `FaultSection` last, in a later pull
+  request. A renamed one does both: the specs name the new name, they stop
+  holding or failing the old one, the app takes the new name in place of the
+  old, and the old name leaves `FaultSection` last.
 - A held read waits on an in-process latch per token and section. `POST
   /api/e2e/faults/<token>/<section>/release` opens it, and an open latch stays
   open. A failed read throws. The spec lifts a failure by removing the section
@@ -48,7 +62,8 @@ The latch lives in one process. That holds for the E2E build, which is a single
 `next start`, and would not for a deployment with several instances; nothing
 else turns it on.
 
-The section list and the cookie name are stated twice, so changing either means editing both sides.
+The section list and the cookie name are stated twice, so changing either means
+editing both sides. A drift in the cookie name fails the specs.
 
 ## Rejected alternatives
 
