@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectShell, PAGES, signInWithSeededEntries, skeletonsWhileHeld } from './progressive-pages';
 import { injectFaults } from './section-faults';
-import { busySections, expectOnlyLoadingMessageExposed, loadingMessages, skeletonBlocks } from './section-states';
+import { expectOnlyLoadingMessageExposed, loadingMessages, skeletonBlocks, visibleBusySections } from './section-states';
 
 for (const view of PAGES) {
   for (const held of view.sections) {
@@ -12,7 +12,7 @@ for (const view of PAGES) {
       await page.goto(view.path, { waitUntil: 'commit' });
 
       await expectShell(page, view);
-      const busy = busySections(page);
+      const busy = visibleBusySections(page);
       await expect(busy).toHaveCount(skeletonsWhileHeld(held));
       for (const section of await busy.all()) {
         await expect(loadingMessages(section)).toHaveCount(1);
