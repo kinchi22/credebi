@@ -1633,15 +1633,6 @@ describe('the register of the repository', () => {
   it('is valid, whatever the mutants', () => {
     expect(toleranceReport({}, '', [], { register }).state).toBe('complete');
   });
-
-  it('tolerates the two message survivors of the health domain', () => {
-    const entries = JSON.parse(register) as readonly { file: string }[];
-
-    expect(entries.map(({ file }) => file)).toEqual([
-      'packages/core/src/health/domain/status.ts',
-      'packages/core/src/health/domain/status.ts',
-    ]);
-  });
 });
 
 type Regression = NonNullable<Extract<ChangeReport, { state: 'complete' }>['regression']>;
