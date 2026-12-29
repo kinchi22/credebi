@@ -1,11 +1,10 @@
 'use client';
 
-import { PANEL_FRAME } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CloseButton } from './close-button';
-import { BOTTOM_SHEET, BUTTON, CHOSEN_SEGMENT, CONTROL, SEGMENT, UNCHOSEN_SEGMENT } from './control-classes';
+import { BOTTOM_SHEET, BUTTON, CHOSEN_SEGMENT, CONTROL, SEGMENT, SEGMENT_GROUP, UNCHOSEN_SEGMENT } from './control-classes';
 import { SheetBar, SheetPanels, SheetTabs, useSheetTabs, type TabsLook } from './sheet';
 import { LINK, MUTED_TEXT } from './text-classes';
 import { type ModalDialog } from './use-modal-dialog';
@@ -31,7 +30,7 @@ const COPIED_FOR_MS = 2000;
 const SEGMENT_TAB = `flex-1 text-center ${SEGMENT} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`;
 
 const SEGMENT_TABS: TabsLook = {
-  strip: `grid auto-cols-fr grid-flow-col p-0.5 ${PANEL_FRAME}`,
+  strip: SEGMENT_GROUP,
   idle: `${SEGMENT_TAB} ${UNCHOSEN_SEGMENT}`,
   shown: `${SEGMENT_TAB} font-semibold ${CHOSEN_SEGMENT}`,
 };
