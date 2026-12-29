@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectShell, PAGES, signInWithSeededEntries } from './progressive-pages';
+import { expectShell, holdsBack, PAGES, signInWithSeededEntries } from './progressive-pages';
 import { injectFaults } from './section-faults';
 import { busySections } from './section-states';
 
@@ -10,7 +10,12 @@ for (const view of PAGES) {
         [first, second],
         [second, first],
       ] as const) {
-        test(`${view.name}: resolves ${earlier.id} and ${later.id} independently when ${earlier.id} is released first`, async ({ page }) => {
+        const heldBack = holdsBack(later, earlier);
+        const outcome = heldBack
+          ? `keeps ${earlier.id} in its Skeleton until ${later.id} is released when ${earlier.id} is released first`
+          : `resolves ${earlier.id} and ${later.id} independently when ${earlier.id} is released first`;
+
+        test(`${view.name}: ${outcome}`, async ({ page }) => {
           const seeded = await signInWithSeededEntries(page);
           const faults = await injectFaults(page, { [first.id]: 'hold', [second.id]: 'hold' });
 
@@ -21,13 +26,15 @@ for (const view of PAGES) {
 
           await faults.release(earlier.id);
 
-          await expect(earlier.content(page, seeded)).toBeVisible();
-          await expect(busySections(page)).toHaveCount(1);
+          if (heldBack) await expect(earlier.content(page, seeded)).toBeHidden();
+          else await expect(earlier.content(page, seeded)).toBeVisible();
+          await expect(busySections(page)).toHaveCount(heldBack ? 2 : 1);
           await expect(later.content(page, seeded)).toHaveCount(0);
 
           await faults.release(later.id);
 
           await expect(later.content(page, seeded)).toBeVisible();
+          await expect(earlier.content(page, seeded)).toBeVisible();
           await expect(busySections(page)).toHaveCount(0);
         });
       }
