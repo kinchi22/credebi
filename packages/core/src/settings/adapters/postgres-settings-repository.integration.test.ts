@@ -24,6 +24,9 @@ const logger: Logger = {
   warn: (fields) => {
     logged.push(fields);
   },
+  info: (fields) => {
+    logged.push(fields);
+  },
 };
 
 const repository = createPostgresSettingsRepository(databaseUrl, logger);

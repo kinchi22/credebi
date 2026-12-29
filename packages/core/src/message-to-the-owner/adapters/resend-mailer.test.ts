@@ -24,6 +24,9 @@ const logger: Logger = {
   warn: (fields, message) => {
     logged.push({ fields, message });
   },
+  info: (fields, message) => {
+    logged.push({ fields, message });
+  },
 };
 
 const email = { replyTo: 'user@example.com', subject: 'Message from Ada', text: 'Hello\n' };

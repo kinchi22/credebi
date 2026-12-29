@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTally } from './tally';
+import { CATALOG, OPERATIONAL_EVENT_NAMES, type OperationalEventName } from './catalog';
+import { createTally, type Tally } from './tally';
 
 const MINUTE = 60_000;
 const EVENT = 'Database unreachable';
@@ -74,5 +75,37 @@ describe('createTally', () => {
       expect(tally.record(refusals, index * 1000)).toBeUndefined();
     }
     expect(tally.record(refusals, 19_000)).toEqual({ event: refusals, count: 20, suppressed: 0 });
+  });
+});
+
+describe('suppression', () => {
+  const HOUR = 60 * MINUTE;
+
+  function occur(tally: Tally, event: OperationalEventName, at: number) {
+    const earlier = Array.from({ length: CATALOG[event].threshold - 1 }, () => tally.record(event, at));
+    return [...earlier, tally.record(event, at)].at(-1);
+  }
+
+  it.each(OPERATIONAL_EVENT_NAMES.filter((name) => name !== 'User registered'))(
+    'holds %s back for exactly an hour',
+    (event) => {
+      const tally = createTally();
+
+      expect(occur(tally, event, 0)).toMatchObject({ event });
+      expect(occur(tally, event, HOUR - 1)).toBeUndefined();
+      expect(tally.record(event, HOUR)).toMatchObject({ event });
+    },
+  );
+
+  it.each([
+    ['at the same instant', 0],
+    ['after the clock steps back', -1],
+    ['after the clock steps back an hour', -HOUR],
+  ])('never holds User registered back, %s', (_case, step) => {
+    const tally = createTally();
+    const registered = { event: 'User registered', count: 1, suppressed: 0 };
+
+    expect(tally.record('User registered', HOUR)).toEqual(registered);
+    expect(tally.record('User registered', HOUR + step)).toEqual(registered);
   });
 });

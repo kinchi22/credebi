@@ -15,6 +15,10 @@ function recorder() {
       lines.push(fields);
       messages.push(message);
     },
+    info: (fields, message) => {
+      lines.push(fields);
+      messages.push(message);
+    },
   };
   return { logger, lines, messages };
 }

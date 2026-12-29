@@ -57,6 +57,27 @@ describe('createContainer and refusals', () => {
   });
 });
 
+describe('createContainer and a Registration', () => {
+  it('schedules one send after the response on Production with only the events webhook set', () => {
+    const container = createContainer(
+      parseEnv({
+        DATABASE_URL: UNREACHABLE,
+        GOOGLE_CLIENT_ID: 'id',
+        GOOGLE_CLIENT_SECRET: 'secret',
+        VERCEL_ENV: 'production',
+        RESEND_API_KEY: 'key',
+        CONTACT_EMAIL: 'owner@example.com',
+        CONTACT_FROM_EMAIL: 'noreply@example.com',
+        DISCORD_EVENTS_WEBHOOK_URL: 'https://discord.com/api/webhooks/2/events',
+      }),
+    );
+
+    container.logger.info({ event: 'auth.user_registered' }, 'A User registered.');
+
+    expect(scheduled.tasks).toHaveLength(1);
+  });
+});
+
 describe('createContainer', () => {
   it('schedules an Alert after the response when the database stays unreachable on Production', async () => {
     const { getHealth } = containerWith('https://discord.com/api/webhooks/1/token');

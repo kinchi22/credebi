@@ -13,6 +13,7 @@ async function readingSection(read: () => Promise<unknown>): Promise<LogFields[]
       lines.push(fields);
     },
     warn: () => undefined,
+    info: () => undefined,
   };
   const readSection = createReadSection(
     () => logger,

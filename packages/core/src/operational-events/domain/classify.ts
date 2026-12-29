@@ -45,6 +45,8 @@ const REQUEST_LEVEL: ReadonlySet<string> = new Set([
   'oauth.token_failed',
 ]);
 
+const USER_REGISTERED = 'auth.user_registered';
+
 export const GOOGLE_CLIENT_REJECTED = 'auth.google_client_rejected';
 
 const REFUSALS: ReadonlySet<string> = new Set([
@@ -88,4 +90,8 @@ export function thresholdOf(line: LogLine): number | undefined {
 
 export function classifyRefusal(line: LogLine): OperationalEventName | undefined {
   return REFUSALS.has(line.event) ? 'Authentication refusals' : undefined;
+}
+
+export function classifyInformation(line: LogLine): OperationalEventName | undefined {
+  return line.event === USER_REGISTERED ? 'User registered' : undefined;
 }

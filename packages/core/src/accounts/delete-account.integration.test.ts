@@ -41,6 +41,7 @@ if (databaseUrl === undefined) {
 const logger: Logger = {
   error: () => undefined,
   warn: () => undefined,
+  info: () => undefined,
 };
 
 const users = createPostgresUserRepository(databaseUrl, logger);

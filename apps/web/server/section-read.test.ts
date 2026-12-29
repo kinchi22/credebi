@@ -33,6 +33,7 @@ function reading(headers: Record<string, string> = DOCUMENT): {
       lines.push({ fields, message });
     },
     warn: () => undefined,
+    info: () => undefined,
   };
   const settled = async (): Promise<void> => {
     await Promise.resolve();

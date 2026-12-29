@@ -29,12 +29,16 @@ if (databaseUrl === undefined) {
 
 const NOW = new Date('2026-12-04T10:00:00.000Z');
 const logged: LogFields[] = [];
+const informed: LogFields[] = [];
 const logger: Logger = {
   error: (fields) => {
     logged.push(fields);
   },
   warn: (fields) => {
     logged.push(fields);
+  },
+  info: (fields) => {
+    informed.push(fields);
   },
 };
 
@@ -50,6 +54,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await database.execute(sql`truncate table users cascade`);
   logged.length = 0;
+  informed.length = 0;
 });
 
 const dependencies: SeedDependencies = {
@@ -194,6 +199,13 @@ describe('runSeed of the Empty Scenario', () => {
     expect(!result.ok && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged.length).toBeGreaterThan(0);
   });
+});
+
+it('writes no info line while seeding a Scenario, so no Seed User is a Registration', async () => {
+  const report = await runSeed(request(), dependencies);
+
+  expect(report.ok).toBe(true);
+  expect(informed).toEqual([]);
 });
 
 async function accountOf(userId: string): Promise<string> {
@@ -525,6 +537,7 @@ describe('signing in as a Seed User', () => {
     ...uuidIdentifiers,
     newSessionToken,
     hashSessionToken,
+    logger,
     now: () => NOW,
   });
   const resolveSession = createResolveSession({ sessions, hashSessionToken, now: () => NOW });

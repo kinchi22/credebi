@@ -37,7 +37,9 @@ export function withOperationalEvents(
     logger,
     deliveries: {
       ...(alertsWebhook === null ? {} : { alert: deliver(alertsWebhook) }),
-      ...(eventsWebhook === null ? {} : { warning: deliver(eventsWebhook) }),
+      ...(eventsWebhook === null
+        ? {}
+        : { warning: deliver(eventsWebhook), info: deliver(eventsWebhook) }),
     },
     schedule,
     now: () => new Date(),

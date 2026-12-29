@@ -1,7 +1,7 @@
 import { describeError } from '../../logging/domain/describe-error';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { type OperationalEventName, CATALOG, type Severity } from '../domain/catalog';
-import { classify, classifyRefusal, DELIVERY_FAILED, thresholdOf, type LogLine } from '../domain/classify';
+import { classify, classifyInformation, classifyRefusal, DELIVERY_FAILED, thresholdOf, type LogLine } from '../domain/classify';
 import { buildMessage, type Source } from '../domain/message';
 import { type Tally } from '../domain/tally';
 import { type Delivery, type Scheduler } from '../ports/delivery';
@@ -74,6 +74,10 @@ export function createOperationalEventLogger({
     warn: (fields, message) => {
       logger.warn(fields, message);
       watch(fields, classifyRefusal);
+    },
+    info: (fields, message) => {
+      logger.info(fields, message);
+      watch(fields, classifyInformation);
     },
   };
 }

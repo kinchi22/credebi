@@ -23,6 +23,9 @@ const logger: Logger = {
   warn: (fields) => {
     logged.push(fields);
   },
+  info: (fields) => {
+    logged.push(fields);
+  },
 };
 
 const repository = createPostgresChartViewRepository(databaseUrl, logger);

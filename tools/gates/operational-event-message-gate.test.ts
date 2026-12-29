@@ -30,6 +30,25 @@ const FROM_CI = buildPayload(
   AT,
 );
 
+const REGISTRATION = buildMessage({
+  event: 'User registered',
+  count: 1,
+  suppressed: 0,
+  at: AT,
+  source: { environment: 'production', commit: null, deploymentUrl: null },
+});
+
+const PROMOTION = buildPayload(
+  {
+    event: 'Promotion completed',
+    severity: 'info',
+    summary: 'Promotion completed.',
+    runUrl: 'https://github.com/owner/repo/actions/runs/1',
+    environment: 'production',
+  },
+  AT,
+);
+
 function shared(fields: readonly { name: string }[]) {
   return fields.filter((field) => SHARED.includes(field.name));
 }
@@ -37,6 +56,10 @@ function shared(fields: readonly { name: string }[]) {
 describe('the application message and the CI notifier message', () => {
   it('colour an Alert the same', () => {
     expect(FROM_APP.embeds[0].color).toBe(FROM_CI.embeds[0].color);
+  });
+
+  it('colour an informational event the same', () => {
+    expect(REGISTRATION.embeds[0].color).toBe(PROMOTION.embeds[0].color);
   });
 
   it('carry the same shared fields, with the same names, values, flags and order', () => {

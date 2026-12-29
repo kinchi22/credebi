@@ -94,6 +94,9 @@ describe('createOnRequestError', () => {
       warn: () => {
         order.push('logged');
       },
+      info: () => {
+        order.push('logged');
+      },
     };
     const hook = createOnRequestError(logger, async () => {
       await Promise.resolve();
@@ -111,6 +114,9 @@ describe('createOnRequestError', () => {
         logged.push({ fields, message });
       },
       warn: (fields, message) => {
+        logged.push({ fields, message });
+      },
+      info: (fields, message) => {
         logged.push({ fields, message });
       },
     };

@@ -228,6 +228,7 @@ type Fakes = McpDependencies & {
   readonly logged: LogFields[];
   readonly warned: LogFields[];
   readonly warnings: string[];
+  readonly informed: LogFields[];
   readonly charted: AuthContext[];
   readonly asked: { readonly auth: AuthContext; readonly query: unknown }[];
   readonly drafts: {
@@ -272,6 +273,7 @@ function fakes({
   const logged: LogFields[] = [];
   const warned: LogFields[] = [];
   const warnings: string[] = [];
+  const informed: LogFields[] = [];
   return {
     logged,
     logger: {
@@ -282,9 +284,13 @@ function fakes({
         warned.push(fields);
         warnings.push(message);
       },
+      info: (fields) => {
+        informed.push(fields);
+      },
     },
     warned,
     warnings,
+    informed,
     charted,
     deleted,
     corrected,
@@ -1376,7 +1382,7 @@ const listen = (token: string, signal?: AbortSignal) =>
 
 const chartNeverSettles = (): McpDependencies => ({ ...fakes(), getChart: () => new Promise(() => undefined) });
 
-const SILENT: Logger = { error: () => undefined, warn: () => undefined };
+const SILENT: Logger = { error: () => undefined, warn: () => undefined, info: () => undefined };
 
 const PLAN = {
   month: '2026-06',
