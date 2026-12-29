@@ -258,6 +258,10 @@ report holds a file its shard was not given. The job summary shows each shard's
 Stryker time and marks the slowest. There is no merged HTML report.
 `pnpm test:mutation` stays one unsplit run.
 
+When a shard's Stryker step passes 8 minutes, add a shard or make the tests of
+the costliest mutants cheaper. The rule blocks nothing and sends no alert: the
+job summary's shard times are where growth is seen.
+
 Beside the floor, every pull request's `Mutation testing` job reports its
 Change score, the score of its Changed mutants alone, against a target of 95,
 and a Module score for each Module of the surface: the changed Modules open,
