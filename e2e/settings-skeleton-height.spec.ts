@@ -27,7 +27,6 @@ async function topBelowTheSections(page: Page, language: Language): Promise<numb
 for (const language of LANGUAGES) {
   for (const section of SECTIONS) {
     test(`keeps what is below ${section.name} in place when it replaces its Skeleton in ${LANGUAGE_NAMES[language]}`, async ({ page }) => {
-      test.slow();
       await signIn(page);
       if (language !== 'en') await chooseLanguageAtSettings(page, language);
 

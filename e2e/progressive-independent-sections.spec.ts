@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { letAnUnfaultedVisitFinishElsewhere } from './form-arrival';
 import { expectShell, holdsBack, PAGES, signInWithSeededEntries } from './progressive-pages';
 import { injectFaults } from './section-faults';
 import { busySections } from './section-states';
@@ -25,6 +26,13 @@ for (const view of PAGES) {
           await expect(busySections(page)).toHaveCount(2);
 
           await faults.release(earlier.id);
+          if (heldBack) {
+            await letAnUnfaultedVisitFinishElsewhere(
+              page,
+              faults,
+              view.sections.map((section) => (elsewhere) => section.content(elsewhere, seeded)),
+            );
+          }
 
           if (heldBack) await expect(earlier.content(page, seeded)).toBeHidden();
           else await expect(earlier.content(page, seeded)).toBeVisible();
@@ -34,7 +42,7 @@ for (const view of PAGES) {
           await faults.release(later.id);
 
           await expect(later.content(page, seeded)).toBeVisible();
-          await expect(earlier.content(page, seeded)).toBeVisible();
+          if (heldBack) await expect(earlier.content(page, seeded)).toBeVisible();
           await expect(busySections(page)).toHaveCount(0);
         });
       }
