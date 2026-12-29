@@ -2065,7 +2065,11 @@ left, and the difference in small figures, in `text-muted`, above the percentage
 row is two lines: the name, difference and percentage, over a bar as wide as
 the row, so it stays within the screen at 390px.
 
-A bar is 24px tall: a track as long as the Budget and the actual over it, in
+A sum's bar, an Account group's or a `Summary` row's, is 24px tall, and an
+Account's bar 16px, in an Account group or not, at every width: a thick bar is a
+sum, a thin one an Account. From `wide` up a row keeps its height and an
+Account's bar stands in its vertical middle; below `wide` an Account's row is
+8px shorter. A bar is a track as long as the Budget and the actual over it, in
 `bar-expense`, `bar-revenue` or `bar-net`, the part past the Budget in the
 matching `-over` shade. The track is a tint of the bar's kind,
 `bar-expense-track`, `bar-revenue-track` or `bar-net-track`. A row is past its
@@ -2082,8 +2086,9 @@ those past its Budget semibold as on any row.
 
 From `wide` up every bar of a section, group subtotals included, is drawn to
 one scale, the largest Budget or actual in it, so the longest fills the column;
-the `Summary` bars have a scale of their own. A 2px `bar-mark`, 28px
-tall, the Budget mark, stands at the Budget's end. The actual is written inside
+the `Summary` bars have a scale of their own. A 2px `bar-mark`, the Budget
+mark, stands at the Budget's end and reaches 2px past the bar above and below,
+so it is 28px tall on a sum's bar and 20px on an Account's. The actual is written inside
 its bar's end, or beside the bar when it does not fit, and the Budget mark never
 crosses it: when it would, the figure moves past the mark or before it, to the
 column's start, or gives up its gap, and never leaves the column. It reads in
