@@ -12,17 +12,16 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { anchorNameOf, anchoredBelow, setAnchor } from './anchor';
+import { anchorNameOf, anchoredAtViewportFoot, anchoredBelow, setAnchor } from './anchor';
 import { CloseButton } from './close-button';
 import { POPOVER_FRAME } from './control-classes';
 import { SheetBar } from './sheet';
 import { useDismissOutside, type Containing } from './use-dismiss-outside';
+import { useFitsNeitherSide } from './use-fits-neither-side';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 import { useWide, WIDE_QUERY } from './use-wide';
 
 const FLOATING_SHEET = 'fixed inset-x-0 bottom-0 z-20';
-const UNDER_OR_ABOVE = 'flip-inline, flip-block, flip-block flip-inline';
-const OR_AT_THE_VIEWPORT_FOOT = `${UNDER_OR_ABOVE}, --viewport-foot, --viewport-foot flip-inline`;
 
 export type PickerSurface = {
   readonly bindTrigger: (element: HTMLButtonElement | null) => void;
@@ -30,6 +29,7 @@ export type PickerSurface = {
   readonly anchorName: string;
   readonly sheet: ModalDialog;
   readonly floating: boolean;
+  readonly keptInViewport: boolean;
   readonly popoverStart: string | undefined;
   readonly sheetStart: string | undefined;
   readonly controls: string;
@@ -57,13 +57,15 @@ function useClosedWhenNarrow(close: () => void): void {
   }, [close]);
 }
 
-export type PickerSurfaceOptions = {
-  readonly floating: boolean;
-};
+export type PickerSurfaceOptions =
+  | { readonly floating: true }
+  | { readonly floating: false; readonly keptInViewport: boolean };
 
-const ANCHORED: PickerSurfaceOptions = { floating: false };
+const ANCHORED: PickerSurfaceOptions = { floating: false, keptInViewport: false };
 
-export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED): PickerSurface {
+export function usePickerSurface(options: PickerSurfaceOptions = ANCHORED): PickerSurface {
+  const { floating } = options;
+  const keptInViewport = !options.floating && options.keptInViewport;
   const wide = useWide();
   const sheet = useModalDialog({ closesWhenWide: true, modal: !floating });
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -186,6 +188,7 @@ export function usePickerSurface({ floating }: PickerSurfaceOptions = ANCHORED):
     anchorName,
     sheet,
     floating,
+    keptInViewport,
     popoverStart,
     sheetStart,
     controls,
@@ -226,7 +229,16 @@ type PopoverProps = {
 };
 
 function Popover({ id, label, className, floating, anchorName, keptInViewport, bind, children }: PopoverProps): ReactNode {
-  const anchoredFallbacks = keptInViewport ? OR_AT_THE_VIEWPORT_FOOT : UNDER_OR_ABOVE;
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const bindPlaced = useCallback(
+    (placedElement: HTMLDivElement | null): void => {
+      setElement(placedElement);
+      bind(placedElement);
+    },
+    [bind],
+  );
+  const atViewportFoot = useFitsNeitherSide(keptInViewport ? element : null);
+  const fallbacks = floating ? 'flip-inline' : 'flip-inline, flip-block, flip-block flip-inline';
   const panel = (
     <div
       id={id}
@@ -241,9 +253,13 @@ function Popover({ id, label, className, floating, anchorName, keptInViewport, b
 
   const placed = (
     <div
-      ref={bind}
+      ref={bindPlaced}
       className={`${floating ? 'absolute' : 'fixed'} z-10 mt-1.5 max-w-[calc(100vw-1rem)]`}
-      style={anchoredBelow(anchorName, 'left', floating ? 'flip-inline' : anchoredFallbacks)}
+      style={
+        atViewportFoot
+          ? anchoredAtViewportFoot(anchorName, 'left', 'flip-inline')
+          : anchoredBelow(anchorName, 'left', fallbacks)
+      }
     >
       {panel}
     </div>
@@ -257,7 +273,6 @@ export type PickerPanelProps = {
   readonly popoverLabel?: string;
   readonly closeLabel: string;
   readonly className: string;
-  readonly keptInViewport?: boolean | undefined;
   readonly children: (start: string) => ReactNode;
 };
 
@@ -267,10 +282,9 @@ export function PickerPanel({
   popoverLabel,
   closeLabel,
   className,
-  keptInViewport = false,
   children,
 }: PickerPanelProps): ReactNode {
-  const { popoverStart, anchorName, bindPopover, sheetStart, sheet, floating, controls, titleId } = surface;
+  const { popoverStart, anchorName, bindPopover, sheetStart, sheet, floating, keptInViewport, controls, titleId } = surface;
   return (
     <>
       {popoverStart === undefined ? null : (
