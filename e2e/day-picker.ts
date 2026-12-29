@@ -3,10 +3,10 @@ import { bottom, boxOf, type Box } from './accounts';
 import { reportDate, reportDateForm } from './assets-and-liabilities';
 import { gridMonth } from './assets-and-liabilities-trend';
 import { fixToday } from './date-presets';
-import { chooseDate } from './day-input';
+import { chooseDate, frameOf } from './day-input';
 import { type Language } from './language';
 import { ASSETS_AND_LIABILITIES_PATH } from './routes';
-import { waitFrames } from './viewport';
+import { viewportOf, waitFrames } from './viewport';
 
 export const SURFACE_CHOSEN = 'rgb(219, 243, 235)';
 
@@ -65,6 +65,15 @@ export async function openReport(page: Page, day?: string): Promise<void> {
 export async function openPicker(page: Page): Promise<void> {
   await chooseDate(reportDateForm(page)).click();
   await expect(previousMonth(page)).toBeVisible();
+}
+
+export async function expectWhollyInViewport(page: Page): Promise<void> {
+  const box = await frameOf(dayPicker(page));
+  const { width, height } = viewportOf(page);
+  expect(box.x, 'the picker starts inside the left edge of the viewport').toBeGreaterThanOrEqual(-STILL_TOLERANCE);
+  expect(box.x + box.width, `the picker ends inside the right edge of the ${String(width)}px viewport`).toBeLessThanOrEqual(width + STILL_TOLERANCE);
+  expect(box.y, 'the picker starts inside the top of the viewport').toBeGreaterThanOrEqual(-STILL_TOLERANCE);
+  expect(box.y + box.height, `the picker ends inside the foot of the ${String(height)}px viewport`).toBeLessThanOrEqual(height + STILL_TOLERANCE);
 }
 
 export async function weekdayHeaders(page: Page, firstWeekday: string): Promise<readonly string[]> {

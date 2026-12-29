@@ -1,17 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activeUntil, BOOKS_OPEN, openAdd } from './accounts';
+import { activeUntil, BOOKS_OPEN, bottom, openAdd } from './accounts';
 import { reportDate, reportDateForm, reportDatePickerButton } from './assets-and-liabilities';
 import { gridMonth } from './assets-and-liabilities-trend';
 import { AHEAD_OF_THE_SERVER, fixToday } from './date-presets';
 import { DAY_FIELDS } from './day-fields';
-import { chooseDate, chooseDateOf, shownDay } from './day-input';
+import { chooseDate, chooseDateOf, frameOf, shownDay } from './day-input';
 import {
   dayCell,
+  dayPicker,
   expectPickerClosed,
   expectPickerOn,
   expectTodayAsWideAsTheGrid,
   expectTodayStaysThroughMonths,
   expectTodayUnderTheDays,
+  expectWhollyInViewport,
   LANGUAGES,
   monthHeading,
   nextMonth,
@@ -25,9 +27,10 @@ import {
 } from './day-picker';
 import { fillTwoLineEntry, openEntryForm, twoLine } from './entries';
 import { chooseLanguageAtSettings, documentLanguage } from './language';
+import { firstDayField, openAddOn, RECURRING_TAB } from './recurring-entries';
 import { ASSETS_AND_LIABILITIES_PATH, holdServerActions, SETTINGS_PATH } from './routes';
 import { signIn } from './session';
-import { expectWithinPhone, PHONE, WIDE } from './viewport';
+import { expectWithinPhone, PHONE, viewportOf, waitFrames, WIDE } from './viewport';
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
@@ -196,6 +199,30 @@ test('keeps Today in place from month to month in a popover', async ({ page }) =
   await expect(todayButton(page)).toBeVisible();
 
   await expectTodayStaysThroughMonths(page, '2026/01', MONTHS_UP_TO_SIX_WEEKS);
+});
+
+test("shows the whole popover, Today pressable, where it fits neither under nor above a Recurring entry's first day", async ({ page }) => {
+  await fixToday(page, TODAY);
+  await openEntryForm(page, 'Two-line mode');
+  const field = firstDayField(await openAddOn(page, RECURRING_TAB));
+  await field.fill('20250304');
+
+  await chooseDateOf(field).click();
+  await expect(todayButton(page)).toBeVisible();
+  await waitFrames(page, 10);
+
+  const frame = await frameOf(field);
+  const { height } = await frameOf(dayPicker(page));
+  expect(height, 'the picker does not fit above the field').toBeGreaterThan(frame.y);
+  expect(height, 'the picker does not fit under the field').toBeGreaterThan(viewportOf(page).height - bottom(frame));
+  await expectWhollyInViewport(page);
+  await expect(todayButton(page)).toBeInViewport({ ratio: 1 });
+
+  await todayButton(page).click();
+
+  await expectPickerClosed(page);
+  await expect(field).toHaveValue(TODAY_DIGITS);
+  await expect(chooseDateOf(field)).toBeFocused();
 });
 
 test.describe('with Today in the sheet on a phone', () => {
