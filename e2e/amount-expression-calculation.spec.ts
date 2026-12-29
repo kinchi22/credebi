@@ -16,6 +16,7 @@ import {
 import { BOOKS_OPEN } from './accounts';
 import { amountField, budgetTable, expectFigure, expectView, JUNE, main, openPlan, saveButton, signInForBudget } from './budget';
 import {
+  dateField,
   DAY,
   expectListed,
   fillHeading,
@@ -373,7 +374,7 @@ test('saves the plan at once on Enter on a plain amount', async ({ page }) => {
 const RASTER_NOISE_SHADES = 2;
 
 const shotOf = (form: Locator): Promise<Buffer> =>
-  form.screenshot({ animations: 'disabled', caret: 'hide', mask: [form.getByLabel('Date')] });
+  form.screenshot({ animations: 'disabled', caret: 'hide', mask: [dateField(form)] });
 
 async function shotAfterFirstCapture(form: Locator): Promise<Buffer> {
   await shotOf(form);
@@ -390,7 +391,7 @@ test('shows nothing new in the entry form after Enter calculates an expression',
   await onlyAmount(form).press('Enter');
 
   await expect(onlyAmount(form)).toHaveValue(TWO_LINE_AMOUNT.amount);
-  let calculated = plain;
+  let calculated: Buffer | undefined;
   try {
     await expect
       .poll(async () => {
@@ -400,7 +401,9 @@ test('shows nothing new in the entry form after Enter calculates an expression',
       .toBeLessThanOrEqual(RASTER_NOISE_SHADES);
   } catch (failure) {
     await testInfo.attach('before the expression', { body: plain, contentType: 'image/png' });
-    await testInfo.attach('after Enter', { body: calculated, contentType: 'image/png' });
+    if (calculated !== undefined) {
+      await testInfo.attach('after Enter', { body: calculated, contentType: 'image/png' });
+    }
     throw failure;
   }
 });
