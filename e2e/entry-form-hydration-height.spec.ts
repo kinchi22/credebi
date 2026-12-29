@@ -3,30 +3,35 @@ import { addAccount, boxOf, dayInBrowser } from './accounts';
 import { fixToday } from './date-presets';
 import { shownDay } from './day-input';
 import {
-  ACCOUNT_TYPES,
-  ACCOUNTS,
+  accountChart,
   accountChoices,
-  accountSheet,
+  ACCOUNTS,
   accountTicks,
-  addAccountButton,
-  chooseAccountButton,
   dateField,
   entryForm,
   entryOn,
+  listedEntry,
   memoOf,
+  openAccountSheet,
+  openTwoLineAccountSheet,
   postEntries,
   SIDES,
-  typeGroupName,
   type PickRole,
   type Side,
 } from './entries';
 import { holdScripts } from './hydration';
 import { loadingIndicator } from './loading-indicator';
+import { ENTRIES_PATH } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
-import { PHONE, WIDE } from './viewport';
+import { selectTab } from './tabs';
 
-const WIDTHS = [390, 768, 1024, 1280] as const;
+const VIEWPORTS = [
+  { width: 390, inSheet: true, sidesTabbed: true },
+  { width: 768, inSheet: false, sidesTabbed: true },
+  { width: 1024, inSheet: false, sidesTabbed: true },
+  { width: 1280, inSheet: false, sidesTabbed: false },
+] as const;
 
 const HEIGHT = 900;
 
@@ -38,22 +43,12 @@ type ModeUnderTest = {
   readonly mode: EntryFormMode;
   readonly role: PickRole;
   readonly picker: (scope: Page | Locator, side: Side) => Locator;
-  readonly openSheet: (form: Locator) => Locator;
+  readonly openSheet: (form: Locator, side: Side) => Promise<Locator>;
 };
 
 const MODES: readonly ModeUnderTest[] = [
-  {
-    mode: 'Two-line mode',
-    role: 'radio',
-    picker: accountChoices,
-    openSheet: (form) => chooseAccountButton(form, 'Debit'),
-  },
-  {
-    mode: 'Multi-line mode',
-    role: 'checkbox',
-    picker: accountTicks,
-    openSheet: (form) => addAccountButton(form, 'Debit'),
-  },
+  { mode: 'Two-line mode', role: 'radio', picker: accountChoices, openSheet: openTwoLineAccountSheet },
+  { mode: 'Multi-line mode', role: 'checkbox', picker: accountTicks, openSheet: openAccountSheet },
 ];
 
 async function signInWithEndedAndNotStartedAccounts(page: Page, mode: EntryFormMode): Promise<string> {
@@ -68,9 +63,9 @@ async function signInWithEndedAndNotStartedAccounts(page: Page, mode: EntryFormM
   return today;
 }
 
-async function topOfTheFirstEntry(page: Page): Promise<number> {
-  await page.evaluate('document.fonts.ready.then(() => true)');
-  return (await boxOf(page.getByTestId('entry').first(), 'the first Entry')).y;
+async function topOf(entry: Locator): Promise<number> {
+  await entry.page().evaluate('document.fonts.ready.then(() => true)');
+  return (await boxOf(entry, 'the listed Entry')).y;
 }
 
 async function expectHydratedWithTheDayKnown(page: Page, today: string): Promise<void> {
@@ -79,30 +74,32 @@ async function expectHydratedWithTheDayKnown(page: Page, today: string): Promise
 }
 
 async function expectOffers(picker: Locator, role: PickRole, names: readonly string[]): Promise<void> {
-  const chart = picker.getByRole('group', { name: typeGroupName(ACCOUNT_TYPES) });
+  const chart = accountChart(picker);
   await expect(chart.getByRole(role)).toHaveCount(names.length);
   for (const name of names) await expect(chart.getByRole(role, { name, exact: true })).toHaveCount(1);
 }
 
 for (const under of MODES) {
-  test(`keeps the first Entry in place when the entry form hydrates in ${under.mode}`, async ({ page }) => {
+  test(`keeps the listed Entry in place when the entry form hydrates in ${under.mode}`, async ({ page }) => {
     const today = await signInWithEndedAndNotStartedAccounts(page, under.mode);
-    await postEntries(page, [entryOn(today, memoOf('Listed'), 'Food', 'Cash', '12500')]);
+    const memo = memoOf('Listed');
+    await postEntries(page, [entryOn(today, memo, 'Food', 'Cash', '12500')]);
+    const entry = listedEntry(page, memo);
 
-    for (const width of WIDTHS) {
+    for (const { width } of VIEWPORTS) {
       await page.setViewportSize({ width, height: HEIGHT });
       const scripts = await holdScripts(page);
-      await page.goto('/entries', { waitUntil: 'commit' });
+      await page.goto(ENTRIES_PATH, { waitUntil: 'commit' });
       await expect(entryForm(page)).toBeVisible();
-      await expect(page.getByTestId('entry').first()).toBeVisible();
+      await expect(entry).toBeVisible();
       await expect(loadingIndicator(page)).toHaveCount(1);
-      const before = await topOfTheFirstEntry(page);
+      const before = await topOf(entry);
 
       await scripts.release();
       await expectHydratedWithTheDayKnown(page, today);
       await page.waitForLoadState('networkidle');
 
-      const moved = (await topOfTheFirstEntry(page)) - before;
+      const moved = (await topOf(entry)) - before;
       expect.soft(Math.abs(moved), `moved ${String(moved)}px at ${String(width)}px`).toBeLessThanOrEqual(1);
     }
   });
@@ -117,17 +114,16 @@ for (const under of MODES) {
     await addAccount(page, 'Expenses', { name: 'Starts tomorrow', activeFrom: tomorrow });
     const active = [...ACCOUNTS, 'Ends today', 'Starts today'];
 
-    await page.setViewportSize(WIDE);
-    await page.goto('/entries');
-    await expectHydratedWithTheDayKnown(page, today);
-    for (const side of SIDES) {
-      await expectOffers(under.picker(entryForm(page), side), under.role, active);
+    for (const { width, inSheet, sidesTabbed } of VIEWPORTS) {
+      await page.setViewportSize({ width, height: HEIGHT });
+      await page.goto(ENTRIES_PATH);
+      await expectHydratedWithTheDayKnown(page, today);
+      const form = entryForm(page);
+      const scope = inSheet ? await under.openSheet(form, 'Debit') : form;
+      for (const side of SIDES) {
+        if (sidesTabbed) await selectTab(scope, side);
+        await expectOffers(under.picker(scope, side), under.role, active);
+      }
     }
-
-    await page.setViewportSize(PHONE);
-    await page.goto('/entries');
-    await expectHydratedWithTheDayKnown(page, today);
-    await under.openSheet(entryForm(page)).click();
-    await expectOffers(under.picker(accountSheet(page), 'Debit'), under.role, active);
   });
 }
