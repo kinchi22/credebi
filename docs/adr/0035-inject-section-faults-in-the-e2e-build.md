@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-28
+**Amended:** 2026-12-30, PR #2087
 
 ## Problem
 
@@ -31,11 +32,14 @@ a code path that exists only to be exercised by the specs.
   has and the specs' `FaultSection` type does not name fails `pnpm typecheck`,
   which names it: `tools/gates/section-faults-listed.ts` assigns the app's list
   to that type, so neither side imports the other. Only names are compared, not
-  whether a spec holds or fails the section.
-- A new section is therefore named in the specs first. A removed one leaves the
-  app first, and its name leaves the specs in a later pull request. A renamed
-  one does both: the specs name the new name, the app takes it in place of the
-  old one, and the old name leaves the specs last.
+  whether a spec holds or fails the section, so neither check catches a name
+  only the specs have that no spec holds or fails.
+- A new section is therefore named in the specs first. For a removed one, the
+  specs stop holding or failing it before the app drops it, since such a spec
+  fails from then on, and its name leaves `FaultSection` last, in a later pull
+  request. A renamed one does both: the specs name the new name, they stop
+  holding or failing the old one, the app takes the new name in place of the
+  old, and the old name leaves `FaultSection` last.
 - A held read waits on an in-process latch per token and section. `POST
   /api/e2e/faults/<token>/<section>/release` opens it, and an open latch stays
   open. A failed read throws. The spec lifts a failure by removing the section
