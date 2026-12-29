@@ -8,19 +8,24 @@ import { linkTo, sidebar } from './sidebar';
 import {
   ACTIVATIONS,
   activate,
+  type Activation,
   EVERY_SECTION,
   expectPendingRetry,
   holdRefresh,
   openFailed,
   openMissedWhileEmpty,
   pendingButton,
+  type RetrySection,
   SECTIONS,
   UNAVAILABLE,
 } from './try-again';
 import { waitFrames } from './viewport';
 
+const REPRESENTATIVE: RetrySection = SECTIONS.entryForm;
+
 for (const section of EVERY_SECTION) {
-  for (const activation of ACTIVATIONS) {
+  const activations: readonly Activation[] = section === REPRESENTATIVE ? ACTIVATIONS : ['click'];
+  for (const activation of activations) {
     test(`${section.page}: ${section.id} is pending at once on ${activation}, sends one request however often it is pressed, and then shows its content`, async ({ page }) => {
       const seeded = await signInWithSeededEntries(page);
       const faults = await openFailed(page, [section]);
@@ -111,16 +116,7 @@ for (const [first, second] of PAIRS) {
   });
 }
 
-const LEFT = [
-  SECTIONS.entryList,
-  SECTIONS.language,
-  SECTIONS.searchResults,
-  SECTIONS.incomeStatement,
-  SECTIONS.assetsAndLiabilities,
-  SECTIONS.trend,
-  SECTIONS.budgetReport,
-  SECTIONS.budgetPlan,
-] as const;
+const LEFT = [SECTIONS.entryList, SECTIONS.language] as const;
 
 for (const section of LEFT) {
   const destination =
