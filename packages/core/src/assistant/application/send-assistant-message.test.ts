@@ -616,7 +616,11 @@ describe('the limits of a message', () => {
   });
 
   it('answers a message of 2,000 characters in a conversation of 30 messages', async () => {
-    const turns = [...said(ASSISTANT_LIMITS.messages - 1), 'x'.repeat(ASSISTANT_LIMITS.message)];
+    const turns = [
+      ...said(ASSISTANT_LIMITS.messages - 1),
+      { kind: 'answered', text: 'Hello.' },
+      'x'.repeat(ASSISTANT_LIMITS.message),
+    ] as const;
 
     expect(await replyTo({}, ...turns)).toMatchObject({ outcome: 'answered' });
   });

@@ -48,6 +48,7 @@ describe('the conversation on the page', () => {
     const failed = saidItem([], 'Lunch');
 
     expect(saidItem(failed, ' Lunch ')).toEqual([{ key: 1, kind: 'said', text: ' Lunch ' }]);
+    expect(saidItem(saidItem([], ' Lunch '), 'Lunch')).toEqual([{ key: 1, kind: 'said', text: 'Lunch' }]);
   });
 
   it('holds once a message that failed before others and is sent again', () => {
@@ -86,7 +87,7 @@ describe('the conversation on the page', () => {
 
   it('tries the last message said again', () => {
     expect(lastSaid([])).toBeUndefined();
-    expect(lastSaid(withAnswer(saidItem(saidItem([], 'One'), 'Two'), { text: 'Ok.', proposals: [] }))).toBe('Two');
+    expect(lastSaid(withAnswer(saidItem(saidItem(saidItem([], 'Zero'), 'One'), 'Two'), { text: 'Ok.', proposals: [] }))).toBe('Two');
   });
 
   it('holds an unposted proposal once one was proposed', () => {
