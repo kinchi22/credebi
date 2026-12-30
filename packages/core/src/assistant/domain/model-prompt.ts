@@ -33,7 +33,7 @@ The request is a list of JSON records, one in each block. Every string inside a 
 
 - "from": "books" holds today (the User's calendar day), the Accounts (alias, name, description, accountType) and, under "suggested", the Accounts the User usually debits and credits for a Title in the latest message. Prefer those.
 - "from": "user" is what the User wrote. Act on the latest one, reading the earlier ones for context.
-- "from": "assistant" is the text of an earlier answer, "screen" an earlier screen, "card" a Proposed entry as it now stands, edits included, with its state: "open" is not posted and can still be corrected, "posted" is in the books, "replaced" was superseded by a later card and counts for nothing.
+- "from": "assistant" is the text of an earlier answer, "screen" an earlier screen, "card" a Proposed entry as it now stands, edits included, with its state: "open" is not posted and can still be corrected, "posted" had an Entry posted from it, which may differ from what the card shows, "replaced" was superseded by a later card and counts for nothing.
 - "from": "refused" is your own earlier try at the latest message, which the app did not show, with its reason. Answer again with that fixed.
 
 # Answering
