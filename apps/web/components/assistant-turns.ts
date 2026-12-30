@@ -1,4 +1,12 @@
-import { ASSISTANT_LIMITS, type AssistantConversationInput, type ConversationTurn, type ProposedEntry } from '@repo/contracts';
+import {
+  ASSISTANT_LIMITS,
+  screenWords,
+  type AssistantConversationInput,
+  type ConversationTurn,
+  type ProposedEntry,
+  type ScreenComponent,
+  type Surface,
+} from '@repo/contracts';
 
 type Keyed = { readonly key: number };
 
@@ -7,24 +15,49 @@ export type Item = Keyed &
     | { readonly kind: 'said'; readonly text: string }
     | { readonly kind: 'answered'; readonly text: string }
     | { readonly kind: 'proposed'; readonly entry: ProposedEntry }
+    | { readonly kind: 'shown'; readonly components: readonly ScreenComponent[] }
   );
 
-export type Answer = { readonly text: string; readonly proposals: readonly ProposedEntry[] };
+export type Answer = {
+  readonly text: string;
+  readonly proposals: readonly ProposedEntry[];
+  readonly screen: Surface | null;
+};
 
 export const saidItem = (items: readonly Item[], text: string): readonly Item[] => [
   ...items,
   { key: items.length, kind: 'said', text },
 ];
 
-export function withAnswer(items: readonly Item[], { text, proposals }: Answer): readonly Item[] {
+export function withAnswer(items: readonly Item[], { text, proposals, screen }: Answer): readonly Item[] {
   const words = text === '' ? items : [...items, { key: items.length, kind: 'answered' as const, text }];
-  return [
+  const proposed: readonly Item[] = [
     ...words,
     ...proposals.map((entry, index): Item => ({ key: words.length + index, kind: 'proposed', entry })),
   ];
+  return screen === null
+    ? proposed
+    : [...proposed, { key: proposed.length, kind: 'shown', components: screen.updateComponents.components }];
+}
+
+export const isAnswered = (items: readonly Item[], key: number): boolean =>
+  items.some((item) => item.key > key && item.kind === 'said');
+
+function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
+  return {
+    kind: 'shown',
+    text: screenWords(components),
+    accounts: components.flatMap((component) =>
+      component.component === 'AccountChoice' ? component.options.map((option) => option.account) : [],
+    ),
+    pages: components.flatMap((component) => (component.component === 'PageLink' ? [component.page] : [])),
+  };
 }
 
 function turnOf(item: Item): ConversationTurn {
+  if (item.kind === 'shown') {
+    return shownTurnOf(item.components);
+  }
   if (item.kind !== 'proposed') {
     return { kind: item.kind, text: item.text };
   }

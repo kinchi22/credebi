@@ -90,7 +90,14 @@ describe('an answer of the model', () => {
     expect(modelAnswerSchema.safeParse(answer).success).toBe(true);
   });
 
+  it('may show a screen, whose components are judged apart from the answer', () => {
+    const show = { type: 'tool_use', name: 'show_screen', input: { components: [{ component: 'Banner' }] } };
+
+    expect(modelAnswerSchema.safeParse({ stop_reason: 'tool_use', content: [show] }).success).toBe(true);
+  });
+
   it.each([
+    ['shows a screen with no list of components', { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'show_screen', input: {} }] }],
     ['was cut off', { stop_reason: 'max_tokens', content: [proposing({ entries: [entry] })] }],
     ['was refused', { stop_reason: 'refusal', content: [{ type: 'text', text: 'No.' }] }],
     ['is empty', { stop_reason: 'end_turn', content: [] }],
@@ -111,7 +118,19 @@ describe('a reply of the Assistant', () => {
   const proposal = { day: '2026-03-10', title: 'Lunch', memo: '', lines };
 
   it.each([
-    { outcome: 'answered', text: 'Here.', proposals: [proposal] },
+    { outcome: 'answered', text: 'Here.', proposals: [proposal], screen: null },
+    {
+      outcome: 'answered',
+      text: '',
+      proposals: [],
+      screen: {
+        version: '1.0',
+        updateComponents: {
+          surfaceId: 'answer',
+          components: [{ id: 'root', component: 'PageLink', page: 'settings' }],
+        },
+      },
+    },
     { outcome: 'failed' },
     { outcome: 'no_access' },
     { outcome: 'signed_out' },
@@ -134,7 +153,12 @@ describe('the bounds of a conversation', () => {
   const many = <Item>(count: number, item: Item): readonly Item[] => Array.from({ length: count }, () => item);
   const withCard = (more: object) => conversationOf({ ...card, ...more }, said(1)).success;
 
+  const shown = { kind: 'shown', text: 'Which?', accounts: [ACCOUNT], pages: ['settings'] };
+
   it.each([
+    ['characters shown', (over: number) => conversationOf({ ...shown, text: 'x'.repeat(text + over) }, said(1)).success],
+    ['Accounts shown', (over: number) => conversationOf({ ...shown, accounts: many(120 + over, ACCOUNT) }, said(1)).success],
+    ['pages shown', (over: number) => conversationOf({ ...shown, pages: many(20 + over, 'settings') }, said(1)).success],
     ['turns', (over: number) => conversationOf(...many(turns + over, said(1))).success],
     ['proposed entries', (over: number) => conversationOf(...many(cards + over, card), said(1)).success],
     ['lines of a proposed entry', (over: number) => withCard({ lines: many(lines + over, card.lines[0]) })],
@@ -147,8 +171,8 @@ describe('the bounds of a conversation', () => {
     expect(accepted(1)).toBe(false);
   });
 
-  it('are not reached by 30 messages, each answered in words and with as many entries as an answer holds', () => {
-    const answered = [said(2000), { kind: 'answered', text: 'x' }, ...many(ASSISTANT_LIMITS.entries, card)];
+  it('are not reached by 30 messages, each answered in words, with a screen and with as many entries as an answer holds', () => {
+    const answered = [said(2000), { kind: 'answered', text: 'x' }, ...many(ASSISTANT_LIMITS.entries, card), shown];
     const earlier = many(29, answered).flat();
 
     expect(conversationOf(...earlier, said(2000)).success).toBe(true);

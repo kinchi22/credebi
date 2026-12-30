@@ -12,6 +12,7 @@ import {
   type ModelEntry,
   type ProposedEntry,
   type Result,
+  type ScreenComponent,
   type UserId,
 } from '@repo/contracts';
 import { type Account } from '../../accounts/domain/account';
@@ -19,6 +20,7 @@ import { type AccountRepository } from '../../accounts/ports/account-repository'
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { offeredSince } from '../../entries/domain/offered-titles';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
+import { generatedScreenOf } from '../domain/generated-screen';
 import { modelRequestOf, type AliasedRequest, type RefusedAnswer } from '../domain/model-request';
 import { proposedEntryOf } from '../domain/proposed-entry';
 import { type AssistantModel } from '../ports/assistant-model';
@@ -50,7 +52,23 @@ const textOf = ({ content }: ModelAnswer): string =>
     .trim();
 
 const entriesOf = ({ content }: ModelAnswer): readonly ModelEntry[] =>
-  content.flatMap((block) => (block.type === 'tool_use' ? block.input.entries : []));
+  content.flatMap((block) => (block.type === 'tool_use' && block.name === 'propose_entries' ? block.input.entries : []));
+
+const screensOf = ({ content }: ModelAnswer): readonly (readonly unknown[])[] =>
+  content.flatMap((block) => (block.type === 'tool_use' && block.name === 'show_screen' ? [block.input.components] : []));
+
+type Checked = {
+  readonly proposals: readonly ProposedEntry[];
+  readonly screen: readonly ScreenComponent[] | null;
+};
+
+function screenOf(answer: ModelAnswer, { accountOf, chart }: Asked): Result<Checked['screen'], DomainError> {
+  const [components, ...others] = screensOf(answer);
+  if (others.length > 0) {
+    return err(domainError('INVALID_INPUT', 'Show one screen at a time.'));
+  }
+  return components === undefined ? ok(null) : generatedScreenOf(components, accountOf, chart);
+}
 
 const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));
 
@@ -70,8 +88,19 @@ function checkSize(text: string, entries: readonly ModelEntry[]): Result<void, D
     : ok(undefined);
 }
 
-function replyOf(text: string, proposals: readonly ProposedEntry[]): AssistantReply {
-  return text === '' && proposals.length === 0 ? FAILED : { outcome: 'answered', text, proposals: [...proposals] };
+function replyOf(text: string, { proposals, screen }: Checked): AssistantReply {
+  if (text === '' && proposals.length === 0 && screen === null) {
+    return FAILED;
+  }
+  return {
+    outcome: 'answered',
+    text,
+    proposals: [...proposals],
+    screen:
+      screen === null
+        ? null
+        : { version: '1.0', updateComponents: { surfaceId: 'answer', components: [...screen] } },
+  };
 }
 
 const givenUp = (refusal: DomainError['code'] | undefined): AssistantReply =>
@@ -106,10 +135,8 @@ export function createSendAssistantMessage({
     });
   };
 
-  const checked = (
-    answer: ModelAnswer,
-    { accountOf, chart }: Asked,
-  ): Result<readonly ProposedEntry[], DomainError> => {
+  const checked = (answer: ModelAnswer, question: Asked): Result<Checked, DomainError> => {
+    const { accountOf, chart } = question;
     const entries = entriesOf(answer);
     const sized = checkSize(textOf(answer), entries);
     if (!sized.ok) {
@@ -128,7 +155,8 @@ export function createSendAssistantMessage({
       }
       proposals.push(proposed.value);
     }
-    return ok(proposals);
+    const screen = screenOf(answer, question);
+    return screen.ok ? ok({ proposals, screen: screen.value }) : screen;
   };
 
   const answered = async (question: Asked): Promise<AssistantReply> => {
@@ -143,12 +171,12 @@ export function createSendAssistantMessage({
       if (!answer.success) {
         return FAILED;
       }
-      const proposals = checked(answer.data, question);
-      if (proposals.ok) {
-        return replyOf(textOf(answer.data), proposals.value);
+      const shown = checked(answer.data, question);
+      if (shown.ok) {
+        return replyOf(textOf(answer.data), shown.value);
       }
-      refusal = proposals.error.code;
-      refused.push({ answer: answer.data, reason: proposals.error.message });
+      refusal = shown.error.code;
+      refused.push({ answer: answer.data, reason: shown.error.message });
     }
     return givenUp(refusal);
   };

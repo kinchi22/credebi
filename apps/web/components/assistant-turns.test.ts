@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry } from '@repo/contracts';
-import { conversationOf, saidItem, withAnswer, type Item } from './assistant-turns';
+import { ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry, type Surface } from '@repo/contracts';
+import { conversationOf, isAnswered, saidItem, withAnswer, type Item } from './assistant-turns';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
 
@@ -10,6 +10,50 @@ const entry: ProposedEntry = {
   memo: 'with Kim',
   lines: [{ account: CASH, accountName: 'Cash', side: 'credit', amount: 9000 as Money }],
 };
+
+const surface: Surface = {
+  version: '1.0',
+  updateComponents: {
+    surfaceId: 'answer',
+    components: [
+      { id: 'root', component: 'Stack', children: ['say', 'pick', 'go'] },
+      { id: 'say', component: 'Say', text: 'How did you pay?' },
+      {
+        id: 'pick',
+        component: 'AccountChoice',
+        label: 'Paid with',
+        options: [{ account: CASH, accountName: 'Cash' }],
+        value: { '@path': '/account' },
+        onChoose: { event: { name: 'choose_account', context: { account: { '@path': '/account' } } } },
+      },
+      { id: 'go', component: 'PageLink', page: 'settings' },
+    ],
+  },
+};
+
+describe('a screen in the conversation', () => {
+  const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: surface });
+
+  it('comes after the proposed entries of its answer', () => {
+    expect(items.map((item) => item.kind)).toEqual(['said', 'proposed', 'shown']);
+  });
+
+  it('is sent as its words, the Accounts it offers and the pages it links to', () => {
+    expect(conversationOf(saidItem(items, 'Cash'), '2026-03-11').turns[2]).toEqual({
+      kind: 'shown',
+      text: 'How did you pay?\nPaid with',
+      accounts: [CASH],
+      pages: ['settings'],
+    });
+  });
+
+  it('is answered once anything is said after it', () => {
+    const [shown] = items.slice(-1);
+
+    expect(isAnswered(items, shown?.key ?? 0)).toBe(false);
+    expect(isAnswered(saidItem(items, 'With cash'), shown?.key ?? 0)).toBe(true);
+  });
+});
 
 describe('the conversation on the page', () => {
   it('adds what was said after what is there', () => {
@@ -22,7 +66,7 @@ describe('the conversation on the page', () => {
   });
 
   it('adds the words of an answer and then each proposed entry', () => {
-    const items = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry, entry] });
+    const items = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry, entry], screen: null });
 
     expect(items.slice(1)).toEqual([
       { key: 1, kind: 'answered', text: 'Here.' },
@@ -32,7 +76,7 @@ describe('the conversation on the page', () => {
   });
 
   it('adds no words for an answer that has none', () => {
-    expect(withAnswer([], { text: '', proposals: [entry] })).toEqual([{ key: 0, kind: 'proposed', entry }]);
+    expect(withAnswer([], { text: '', proposals: [entry], screen: null })).toEqual([{ key: 0, kind: 'proposed', entry }]);
   });
 
   it('leaves out an earlier message longer than a conversation holds, so a later one is answered', () => {
@@ -48,7 +92,7 @@ describe('the conversation on the page', () => {
   });
 
   it('sends the day, what was said and answered, and each proposed entry without the names of its Accounts', () => {
-    const items: readonly Item[] = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry] });
+    const items: readonly Item[] = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry], screen: null });
 
     expect(conversationOf(saidItem(items, 'Thanks'), '2026-03-11')).toEqual({
       today: '2026-03-11',

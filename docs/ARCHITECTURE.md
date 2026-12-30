@@ -320,11 +320,13 @@ cannot see.
 
 The Assistant's `sendToAssistant` is the one that calls a model, and the call
 writes nothing. The browser holds the conversation and sends it, the
-proposed entries included and an earlier message over the bound left out, with
+proposed entries and generated screens included and an earlier message over the
+bound left out, with
 its calendar day. The action parses it against
 `assistantConversationSchema`, which bounds it, and the use case checks access,
 rebuilds what the model receives, and calls the model port up to 4 times before
-it answers. It answers a reply, never a redirect or a refresh, so the
+it answers, sending back an answer whose proposal or generated screen it
+refuses. It answers a reply, never a redirect or a refresh, so the
 conversation stays on the page.
 
 `useFormStatus` and `useActionState` cover pending state and form errors, so a

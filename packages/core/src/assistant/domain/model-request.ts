@@ -2,6 +2,7 @@ import {
   type AccountId,
   type AccountType,
   type AssistantConversationInput,
+  type AssistantPage,
   type ConversationTurn,
   type ModelAnswer,
   type Money,
@@ -34,10 +35,18 @@ export type ModelCard = {
   readonly lines: readonly ModelLine[];
 };
 
+export type ModelScreen = {
+  readonly from: 'screen';
+  readonly text: string;
+  readonly accounts: readonly (string | null)[];
+  readonly pages: readonly AssistantPage[];
+};
+
 export type ModelTurn =
   | { readonly from: 'user'; readonly text: string }
   | { readonly from: 'assistant'; readonly text: string }
-  | ModelCard;
+  | ModelCard
+  | ModelScreen;
 
 export type SuggestedByTitle = {
   readonly title: string;
@@ -72,6 +81,13 @@ function modelTurns(turns: readonly ConversationTurn[], aliases: Aliases): reado
         return { from: 'user', text: turn.text };
       case 'answered':
         return { from: 'assistant', text: turn.text };
+      case 'shown':
+        return {
+          from: 'screen',
+          text: turn.text,
+          accounts: turn.accounts.map((account) => aliases.get(account) ?? null),
+          pages: turn.pages,
+        };
       case 'proposed':
         cards += 1;
         return {
