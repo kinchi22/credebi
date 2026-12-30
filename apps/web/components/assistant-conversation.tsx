@@ -8,17 +8,13 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type Submi
 import {
   NEW_CONVERSATION,
   afterReply,
-  conversationOf,
-  fitsTheAction,
   holdsUnposted,
   isAnswered,
   keepingPostings,
   openProposals,
-  refusalOf,
-  refusedUnsent,
   resumption,
-  sending,
   settled,
+  submissionOf,
   type Item,
   type Posting,
   type Refused,
@@ -138,7 +134,6 @@ function useConversation(send: SendToAssistantAction, draft: () => string, giveB
   const [pending, setPending] = useState(false);
 
   const answer = async (text: string, input: AssistantConversationInput): Promise<void> => {
-    setConversation(sending(conversation, text));
     setPending(true);
     const reply = await send(input).catch((): AssistantReply => ({ outcome: 'failed' }));
     setPending(false);
@@ -150,12 +145,9 @@ function useConversation(send: SendToAssistantAction, draft: () => string, giveB
   };
 
   const say = (text: string): boolean => {
-    const input = conversationOf(sending(conversation, text).items, localDayOf(new Date()));
-    const refusal = refusalOf(conversation.items, text) ?? (fitsTheAction(input) ? undefined : 'conversation_full');
-    if (refusal !== undefined) {
-      setConversation(refusedUnsent(conversation, refusal));
-      return false;
-    }
+    const { input, update } = submissionOf(conversation, text, localDayOf(new Date()));
+    setConversation(update);
+    if (input === null) return false;
     void answer(text, input);
     return true;
   };

@@ -23,6 +23,7 @@ import {
   saidItem,
   sending,
   settled,
+  submissionOf,
   withAnswer,
   type Conversation,
   type Item,
@@ -322,6 +323,40 @@ describe('what a reply does to the conversation', () => {
       ...failed,
       problem: { outcome: 'message_too_long' },
     });
+  });
+});
+
+describe('what sending does to the conversation', () => {
+  const drawn: Conversation = {
+    items: withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null }),
+    problem: null,
+    retry: null,
+  };
+  const current: Conversation = { ...drawn, items: settled(drawn.items, 'card-1', 'posted') };
+
+  it('adds the message to what the conversation holds by then, keeping a post that settled just before', () => {
+    const { input, update } = submissionOf(drawn, 'Taxi', '2026-03-11');
+
+    expect(update(current)).toEqual(sending(current, 'Taxi'));
+    expect(openProposals(update(current).items)).toBe(0);
+    expect(input).toEqual(conversationOf(sending(drawn, 'Taxi').items, '2026-03-11'));
+  });
+
+  it.each([
+    ['message_too_long', 'x'.repeat(ASSISTANT_LIMITS.message + 1)],
+    ['conversation_full', 'Taxi'],
+  ] as const)('sends nothing refused as %s, and keeps a post that settled just before', (refusal, text) => {
+    const long: Conversation = {
+      ...drawn,
+      items: withAnswer(drawn.items, { text: 'x'.repeat(ASSISTANT_LIMITS.body), proposals: [], screen: null }),
+    };
+    const before = refusal === 'conversation_full' ? long : drawn;
+    const settledSince = { ...before, items: settled(before.items, 'card-1', 'posted') };
+    const { input, update } = submissionOf(before, text, '2026-03-11');
+
+    expect(input).toBeNull();
+    expect(update(settledSince)).toEqual(refusedUnsent(settledSince, refusal));
+    expect(openProposals(update(settledSince).items)).toBe(0);
   });
 });
 

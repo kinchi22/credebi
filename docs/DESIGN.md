@@ -1086,6 +1086,9 @@ so it cannot be taken for a Proposed entry card.
   other buttons, and a name too long for one line wraps inside it, growing it.
   Pressing one sends that name as a message.
 - A page link is a Link, named as the Sidebar names the page.
+- An Account choice pressed where the message would not be sent, in a full
+  conversation, leaves the line naming `New conversation`. The buttons stay
+  usable and nothing goes in the field.
 
 A screen is answered once anything is sent after it, by a press or in words.
 The buttons of an answered screen stay, `aria-disabled`, so the one pressed

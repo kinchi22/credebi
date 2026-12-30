@@ -332,8 +332,7 @@ generated screen it refuses. The count is one transaction that locks the User's
 single conditional insert lets them pass the limit. Before that it takes a key
 share lock on the `users` row, the order User deletion locks them in, or
 counting and deleting at once deadlock. It answers a reply, never a redirect or
-a refresh, so the
-conversation stays on the page.
+a refresh, so the conversation stays on the page.
 
 The Assistant's other action, `postProposedEntry`, is what `Post` on a card
 sends. The model takes no part, and the use case checks access before it posts

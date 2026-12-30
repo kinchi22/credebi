@@ -139,6 +139,19 @@ export const refusedUnsent = (before: Conversation, refusal: Refusal): Conversat
   problem: { outcome: refusal },
 });
 
+export type Submission = {
+  readonly input: AssistantConversationInput | null;
+  readonly update: (current: Conversation) => Conversation;
+};
+
+export function submissionOf(drawn: Conversation, text: string, today: string): Submission {
+  const input = conversationOf(sending(drawn, text).items, today);
+  const refusal = refusalOf(drawn.items, text) ?? (fitsTheAction(input) ? undefined : 'conversation_full');
+  return refusal === undefined
+    ? { input, update: (current) => sending(current, text) }
+    : { input: null, update: (current) => refusedUnsent(current, refusal) };
+}
+
 const REACHED_A_LIMIT: readonly Refused['outcome'][] = ['message_too_long', 'conversation_full', 'daily_limit'];
 
 function returnedToTheField(before: Conversation, text: string, problem: Refused): Conversation {
