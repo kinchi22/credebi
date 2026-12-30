@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addOldWallet, boxOf, OLD_WALLET } from './accounts';
+import { addOldWallet, boxOf, OLD_WALLET, WALLET_ENDED } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
 import { shownDay } from './day-input';
-import { clickScrim, closeDialog, discardChanges, discardDialog, keepEditing } from './dialog';
+import { clickScrim, closeDialog, closeDiscarding, discardChanges, discardDialog, keepEditing } from './dialog';
 import {
   anyBulkEditDialog,
   bulkEdit,
@@ -14,45 +14,45 @@ import {
   clearRadio,
   clearText,
   dayBox,
+  expectRefusalOmitting,
+  expectRefusalSaying,
+  inSecondPage,
   leaveButton,
-  named,
   nothingWillChange,
   offeredReplacement,
   onBothSidesAlready,
   openBulkEdit,
-  refusal,
   replaceable,
   replaceAccount,
   rowButton,
-  save,
   saveButton,
-  select,
   selectAndEdit,
   setRadio,
   setText,
   textBox,
-  toReplace,
+  replacedAccounts,
   willChange,
-  withBox,
+  replacementBox,
 } from './edit-selected-entries';
 import {
   amountShown,
   DAY,
   deleteListed,
+  editMemo,
   expectListed,
   listedEntry,
   listedHeading,
   postEntries,
+  saveEdit,
   type Heading,
   type TwoLineEntry,
 } from './entries';
 import { entryMemo } from './entry-density';
-import { results, search } from './entry-search';
-import { ENTRY_LOG, SURFACES, type Surface } from './entry-surfaces';
+import { ENTRY_LOG, ENTRY_SEARCH, SURFACES, type Surface } from './entry-surfaces';
 import { showStatement, statementTable } from './income-statement';
 import { tabTo } from './language';
 import { amountCell } from './report-tables';
-import { abortServerActions, ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH } from './routes';
+import { abortServerActions, ASSETS_AND_LIABILITIES_PATH, INCOME_STATEMENT_PATH } from './routes';
 import {
   actions,
   announced,
@@ -60,10 +60,12 @@ import {
   checkboxOf,
   countShown,
   entries3,
+  entryName,
   expectSelection,
   headingOf,
   openWith,
   reachByKeyboard,
+  selectByMemo,
   selectedBoxes,
   sheet,
   toggleFromKeyboard,
@@ -74,8 +76,6 @@ import { liveRegions } from './settings';
 import { expectWithinPhone, PHONE } from './viewport';
 
 const EARLIER_DAY = '2026-08-20';
-
-const WALLET_ENDED_DAY = '2026-10-05';
 
 const BEFORE_WALLET = '2026-08-10';
 
@@ -88,31 +88,41 @@ const shownAs = (debit: string, credit: string, amount: string): readonly { acco
 
 async function expectDone(page: Page, surface: Surface, dialog: Locator, changed: number): Promise<void> {
   await expect(dialog).toBeHidden();
-  await expect(sheet(page)).toHaveCount(0);
-  await expect(selectedBoxes(page)).toHaveCount(0);
   await expect(announced(page, changedCount(changed))).not.toHaveCount(0);
   await expect(surface.shown(page).first()).toBeVisible();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(selectedBoxes(page)).toHaveCount(0);
 }
 
-async function expectOrderByMemo(page: Page, surface: Surface, memos: readonly string[]): Promise<void> {
-  await expect(surface.shown(page)).toHaveText(memos.map((memo) => new RegExp(memo)));
-}
+type Elsewhere = {
+  readonly change: string;
+  readonly apply: (other: Page, heading: Heading) => Promise<void>;
+  readonly expectLeft: (page: Page, heading: Heading) => Promise<void>;
+};
 
-async function searchEverything(page: Page): Promise<void> {
-  await page.goto(ENTRY_SEARCH_PATH);
-  await search(page, {});
-  await expect(results(page)).toBeVisible();
-}
+const elsewhereMemo = (heading: Heading): string => `${heading.memo} elsewhere`;
 
-async function deleteElsewhere(page: Page, headings: readonly Heading[]): Promise<void> {
-  const other = await page.context().newPage();
-  await other.goto('/entries');
-  for (const heading of headings) {
-    await deleteListed(listedHeading(other, heading));
-    await expect(listedHeading(other, heading)).toHaveCount(0);
-  }
-  await other.close();
-}
+const deleteThere = async (other: Page, heading: Heading): Promise<void> => {
+  await deleteListed(listedHeading(other, heading));
+  await expect(listedHeading(other, heading)).toHaveCount(0);
+};
+
+const ELSEWHERE: readonly Elsewhere[] = [
+  {
+    change: 'deleted',
+    apply: deleteThere,
+    expectLeft: async (page, heading) => {
+      await expect(listedHeading(page, heading)).toHaveCount(0);
+    },
+  },
+  {
+    change: 'edited',
+    apply: (other, heading) => editMemo(other, heading.memo, elsewhereMemo(heading)),
+    expectLeft: async (page, heading) => {
+      await expect(listedEntry(page, elsewhereMemo(heading))).toHaveCount(1);
+    },
+  },
+];
 
 function testOpening(surface: Surface): void {
   test('offers the edit beside Delete for one selected Entry and for several, and opens a dialog with every change left unchanged', async ({ page }) => {
@@ -121,7 +131,7 @@ function testOpening(surface: Surface): void {
     await openWith(page, surface, [foodForCash(first), foodForCash(second), foodForCash(third)]);
     await expect(sheet(page)).toHaveCount(0);
 
-    await select(page, surface, [first]);
+    await selectByMemo(page, surface, [first]);
     const one = bulkEdit(page, 1);
     await expect(one).toBeVisible();
     const editBox = await boxOf(one, 'the edit button');
@@ -173,7 +183,7 @@ function testSaving(surface: Surface): void {
 
     await page.goto('/entries');
     await expect(listedEntry(page, memo)).toHaveCount(2);
-    await searchEverything(page);
+    await ENTRY_SEARCH.open(page);
     await expect(listedEntry(page, memo)).toHaveCount(2);
     await expect(listedEntry(page, third.memo)).toHaveCount(1);
     await expect(listedEntry(page, first.memo)).toHaveCount(0);
@@ -196,55 +206,81 @@ function testRefusals(surface: Surface): void {
     await surface.open(page);
 
     const dialog = await selectAndEdit(page, surface, [titled, untitled, unaffected]);
-    await changeDay(dialog, WALLET_ENDED_DAY);
+    await changeDay(dialog, WALLET_ENDED);
     await saveButton(dialog).click();
 
-    await expect(refusal(dialog)).toContainText(/not active/i);
-    await expect(refusal(dialog)).toContainText(OLD_WALLET.added);
-    await expect(refusal(dialog)).toContainText(named(titled));
-    await expect(refusal(dialog)).toContainText(named(untitled));
-    await expect(refusal(dialog)).not.toContainText(named(unaffected));
-    await expect(dayBox(dialog)).toHaveValue(shownDay(WALLET_ENDED_DAY));
+    await expectRefusalSaying(dialog, /not active/i, OLD_WALLET.added, entryName(titled), entryName(untitled));
+    await expectRefusalOmitting(dialog, entryName(unaffected));
+    await expect(dayBox(dialog)).toHaveValue(shownDay(WALLET_ENDED));
 
-    await closeDialog(dialog);
-    await discardChanges(dialog);
+    await closeDiscarding(dialog);
     await expectSelection(page, [titled, untitled, unaffected], []);
     await page.goto('/entries');
     for (const heading of [titled, untitled, unaffected]) {
       await expect(listedHeading(page, heading)).toContainText(DAY);
     }
-    await expect(listedEntry(page, WALLET_ENDED_DAY)).toHaveCount(0);
+    await expect(listedEntry(page, WALLET_ENDED)).toHaveCount(0);
   });
 
-  test('names a selected Entry deleted in a second page, drops it from the selection, posts nothing, and edits the rest when saved again', async ({ page }) => {
+  for (const { change, apply, expectLeft } of ELSEWHERE) {
+    test(`names a selected Entry ${change} in a second page, drops it from the selection, posts nothing, and edits the rest when saved again`, async ({ page }) => {
+      test.slow();
+      const run = randomUUID();
+      const { first, second, third } = entries3(run);
+      await openWith(page, surface, [foodForCash(first), foodForCash(second), foodForCash(third)]);
+      const memo = `Noted ${run}`;
+      const dialog = await selectAndEdit(page, surface, [first, second, third]);
+      await setText(dialog, 'memo', memo);
+      await inSecondPage(page, (other) => apply(other, first));
+
+      await saveButton(dialog).click();
+
+      const remaining = anyBulkEditDialog(page);
+      await expectRefusalSaying(remaining, entryName(first));
+      await expectRefusalOmitting(remaining, entryName(second), entryName(third));
+      await expect(bulkEditDialog(page, 2)).toBeVisible();
+      await expect(textBox(remaining, 'memo')).toHaveValue(memo);
+      await expect(willChange(remaining, 2, 2)).toBeVisible();
+      await inSecondPage(page, async (other) => {
+        await expect(listedEntry(other, second.memo)).toHaveCount(1);
+        await expect(listedEntry(other, third.memo)).toHaveCount(1);
+        await expect(listedEntry(other, memo)).toHaveCount(0);
+      });
+
+      await saveButton(remaining).click();
+      await expectDone(page, surface, anyBulkEditDialog(page), 2);
+      await expect(listedEntry(page, memo)).toHaveCount(2);
+      await expectLeft(page, first);
+    });
+  }
+
+  test('closes the dialog, ends selection mode and announces the Entries, posting nothing, when every selected Entry is gone', async ({ page }) => {
     test.slow();
     const run = randomUUID();
     const { first, second, third } = entries3(run);
     await openWith(page, surface, [foodForCash(first), foodForCash(second), foodForCash(third)]);
     const memo = `Noted ${run}`;
-    const dialog = await selectAndEdit(page, surface, [first, second, third]);
+    const dialog = await selectAndEdit(page, surface, [first, second]);
     await setText(dialog, 'memo', memo);
-    await deleteElsewhere(page, [first]);
+    await inSecondPage(page, async (other) => {
+      await deleteThere(other, first);
+      await editMemo(other, second.memo, elsewhereMemo(second));
+    });
 
     await saveButton(dialog).click();
 
-    const remaining = anyBulkEditDialog(page);
-    await expect(refusal(remaining)).toContainText(named(first));
-    await expect(refusal(remaining)).not.toContainText(named(second));
-    await expect(bulkEditDialog(page, 2)).toBeVisible();
-    await expect(textBox(remaining, 'memo')).toHaveValue(memo);
-    await expect(willChange(remaining, 2, 2)).toBeVisible();
-
-    const other = await page.context().newPage();
-    await other.goto('/entries');
-    await expect(listedEntry(other, second.memo)).toHaveCount(1);
-    await expect(listedEntry(other, third.memo)).toHaveCount(1);
-    await expect(listedEntry(other, memo)).toHaveCount(0);
-    await other.close();
-
-    await saveButton(remaining).click();
-    await expectDone(page, surface, anyBulkEditDialog(page), 2);
-    await expect(listedEntry(page, memo)).toHaveCount(2);
+    await expect(anyBulkEditDialog(page)).toHaveCount(0);
+    for (const heading of [first, second]) {
+      await expect(announced(page, entryName(heading))).not.toHaveCount(0);
+    }
+    await expect(surface.entry(page, third)).toHaveCount(1);
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(selectedBoxes(page)).toHaveCount(0);
+    await inSecondPage(page, async (other) => {
+      await expect(listedEntry(other, third.memo)).toHaveCount(1);
+      await expect(listedEntry(other, elsewhereMemo(second))).toHaveCount(1);
+      await expect(listedEntry(other, memo)).toHaveCount(0);
+    });
   });
 
   test('posts nothing, keeps the input and the selection and says the edit failed when saving fails for another reason', async ({ page }) => {
@@ -259,24 +295,22 @@ function testRefusals(surface: Surface): void {
 
     await saveButton(dialog).click();
 
-    await expect(refusal(dialog)).toContainText(/edit failed/i);
+    await expectRefusalSaying(dialog, /edit failed/i);
     await expect(textBox(dialog, 'memo')).toHaveValue(memo);
     await expect(willChange(dialog, 2, 2)).toBeVisible();
-    const other = await page.context().newPage();
-    await other.goto('/entries');
-    await expect(listedEntry(other, first.memo)).toHaveCount(1);
-    await expect(listedEntry(other, second.memo)).toHaveCount(1);
-    await expect(listedEntry(other, memo)).toHaveCount(0);
-    await other.close();
+    await inSecondPage(page, async (other) => {
+      await expect(listedEntry(other, first.memo)).toHaveCount(1);
+      await expect(listedEntry(other, second.memo)).toHaveCount(1);
+      await expect(listedEntry(other, memo)).toHaveCount(0);
+    });
 
-    await closeDialog(dialog);
-    await discardChanges(dialog);
+    await closeDiscarding(dialog);
     await expectSelection(page, [first, second], []);
 
     failure.release();
     const again = await openBulkEdit(page, 2);
     await setText(again, 'memo', memo);
-    await save(again);
+    await saveEdit(again);
     await expect(listedEntry(page, memo)).toHaveCount(2);
   });
 
@@ -336,7 +370,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
 
     const byDay = await selectAndEdit(page, ENTRY_LOG, [first, second]);
     await changeDay(byDay, EARLIER_DAY);
-    await save(byDay);
+    await saveEdit(byDay);
     for (const heading of [first, second]) {
       await expect(listedHeading(page, heading)).toContainText(EARLIER_DAY);
       await expect(listedHeading(page, heading)).toContainText(heading.title ?? '');
@@ -346,7 +380,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     const title = `Renamed ${run.slice(0, 8)}`;
     const byTitle = await selectAndEdit(page, ENTRY_LOG, [moved(first), moved(second)]);
     await setText(byTitle, 'description', title);
-    await save(byTitle);
+    await saveEdit(byTitle);
     for (const heading of [first, second]) {
       await expect(listedHeading(page, heading)).toContainText(title);
       await expect(listedHeading(page, heading)).toContainText(EARLIER_DAY);
@@ -356,7 +390,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     const memo = `Noted ${run}`;
     const byMemo = await selectAndEdit(page, ENTRY_LOG, [retitled(first), retitled(second)]);
     await setText(byMemo, 'memo', memo);
-    await save(byMemo);
+    await saveEdit(byMemo);
     await expect(listedEntry(page, memo)).toHaveCount(2);
     for (const index of [0, 1]) {
       await expect(listedEntry(page, memo).nth(index)).toContainText(title);
@@ -382,13 +416,14 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await setRadio(dialog, 'description').check();
     await textBox(dialog, 'description').fill('Typed');
     await textBox(dialog, 'description').fill('');
+    await setRadio(dialog, 'memo').check();
     await textBox(dialog, 'memo').fill('');
     await expect(nothingWillChange(dialog)).toBeVisible();
     await expect(saveButton(dialog)).toBeDisabled();
 
     await dayBox(dialog).fill(EARLIER_DAY);
     await expect(willChange(dialog, 2, 2)).toBeVisible();
-    await save(dialog);
+    await saveEdit(dialog);
 
     for (const [heading, amount] of [[first, '1,000'], [second, '2,000']] as const) {
       await expectListed(page, heading.memo, EARLIER_DAY, shownAs('Food', 'Cash', amount));
@@ -405,7 +440,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await clearText(dialog, 'description');
     await expect(clearRadio(dialog, 'description')).toBeChecked();
     await expect(willChange(dialog, 2, 2)).toBeVisible();
-    await save(dialog);
+    await saveEdit(dialog);
 
     await page.reload();
     for (const heading of [first, second]) {
@@ -423,7 +458,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await clearText(dialog, 'memo');
     await expect(clearRadio(dialog, 'memo')).toBeChecked();
     await expect(willChange(dialog, 2, 2)).toBeVisible();
-    await save(dialog);
+    await saveEdit(dialog);
 
     await page.reload();
     for (const heading of [first, second]) {
@@ -447,7 +482,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
 
     const dialog = await selectAndEdit(page, ENTRY_LOG, [first, second, third]);
     await rowButton(dialog, 'Replace an account').click();
-    await expect(toReplace(dialog).getByRole('radio')).toHaveCount(3);
+    await expect(replacedAccounts(dialog).getByRole('radio')).toHaveCount(3);
     await expect(replaceable(dialog, 'Cash', 3)).toBeVisible();
     await expect(replaceable(dialog, 'Food', 2)).toBeVisible();
     await expect(replaceable(dialog, 'Transportation', 1)).toBeVisible();
@@ -456,7 +491,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await expect(willChange(dialog, 2, 3)).toBeVisible();
     await setText(dialog, 'memo', memo);
     await expect(willChange(dialog, 3, 3)).toBeVisible();
-    await save(dialog);
+    await saveEdit(dialog);
 
     const edited = listedEntry(page, memo);
     await expect(edited).toHaveCount(3);
@@ -519,17 +554,17 @@ test.describe('the changes of an edit of the selected Entries', () => {
     const run = randomUUID();
     const { first, second, third } = entries3(run);
     await openWith(page, ENTRY_LOG, [foodForCash(first), foodForCash(second), foodForCash(third)]);
-    await expectOrderByMemo(page, ENTRY_LOG, [third.memo, second.memo, first.memo]);
+    await ENTRY_LOG.expectShown(page, [third.memo, second.memo, first.memo]);
 
     const dialog = await selectAndEdit(page, ENTRY_LOG, [first, second]);
     await changeDay(dialog, EARLIER_DAY);
     await setText(dialog, 'description', `Renamed ${run.slice(0, 8)}`);
-    await save(dialog);
+    await saveEdit(dialog);
 
     await expect(listedHeading(page, second)).toContainText(EARLIER_DAY);
-    await expectOrderByMemo(page, ENTRY_LOG, [third.memo, second.memo, first.memo]);
+    await ENTRY_LOG.expectShown(page, [third.memo, second.memo, first.memo]);
     await page.reload();
-    await expectOrderByMemo(page, ENTRY_LOG, [third.memo, second.memo, first.memo]);
+    await ENTRY_LOG.expectShown(page, [third.memo, second.memo, first.memo]);
   });
 
   test('shows the new day and Account in the reports after saving', async ({ page }) => {
@@ -545,7 +580,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     const dialog = await selectAndEdit(page, ENTRY_LOG, [first, second, third]);
     await changeDay(dialog, EARLIER_DAY);
     await replaceAccount(dialog, 'Cash', 3, 'Credit card payable');
-    await save(dialog);
+    await saveEdit(dialog);
 
     await page.goto(INCOME_STATEMENT_PATH);
     await showStatement(page, BOOKS_OPEN, '2026-08-31');
@@ -568,20 +603,18 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await replaceAccount(dialog, 'Cash', 2, OLD_WALLET.added);
     await saveButton(dialog).click();
 
-    await expect(refusal(dialog)).toContainText(/not active/i);
-    await expect(refusal(dialog)).toContainText(named(before));
-    await expect(refusal(dialog)).not.toContainText(named(inUse));
+    await expectRefusalSaying(dialog, /not active/i, entryName(before));
+    await expectRefusalOmitting(dialog, entryName(inUse));
     await expect(replaceable(dialog, 'Cash', 2)).toBeChecked();
-    await expect(withBox(dialog)).toHaveValue(OLD_WALLET.added);
+    await expect(replacementBox(dialog)).toHaveValue(OLD_WALLET.added);
     await expect(willChange(dialog, 2, 2)).toBeVisible();
-    const other = await page.context().newPage();
-    await other.goto('/entries');
-    for (const heading of [inUse, before]) await expect(listedHeading(other, heading)).toContainText('Cash');
-    await expect(listedEntry(other, OLD_WALLET.added)).toHaveCount(0);
-    await other.close();
+    await inSecondPage(page, async (other) => {
+      for (const heading of [inUse, before]) await expect(listedHeading(other, heading)).toContainText('Cash');
+      await expect(listedEntry(other, OLD_WALLET.added)).toHaveCount(0);
+    });
 
     await chooseReplacement(dialog, 'Bank deposits');
-    await save(dialog);
+    await saveEdit(dialog);
     for (const heading of [inUse, before]) {
       await expect(listedHeading(page, heading)).toContainText('Bank deposits');
     }
@@ -606,25 +639,22 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await setText(dialog, 'memo', memo);
     await saveButton(dialog).click();
 
-    await expect(refusal(dialog)).toContainText(/both/i);
-    await expect(refusal(dialog)).toContainText(named(spending));
-    await expect(refusal(dialog)).not.toContainText(named(transfer));
-    await expect(refusal(dialog)).not.toContainText(named(already));
+    await expectRefusalSaying(dialog, /both/i, entryName(spending));
+    await expectRefusalOmitting(dialog, entryName(transfer), entryName(already));
     await expect(textBox(dialog, 'memo')).toHaveValue(memo);
-    await expect(withBox(dialog)).toHaveValue('Cash');
+    await expect(replacementBox(dialog)).toHaveValue('Cash');
 
     await leaveButton(dialog, 'accounts').click();
     await rowButton(dialog, 'Replace an account').click();
     await replaceable(dialog, 'Bank deposits', 1).check();
     await chooseReplacement(dialog, 'Cash');
     await saveButton(dialog).click();
-    await expect(refusal(dialog)).toContainText(/both/i);
-    await expect(refusal(dialog)).toContainText(named(transfer));
-    await expect(refusal(dialog)).not.toContainText(named(spending));
-    await closeDialog(dialog);
-    await discardChanges(dialog);
+    await expectRefusalSaying(dialog, /both/i, entryName(transfer));
+    await expectRefusalOmitting(dialog, entryName(spending));
+    await closeDiscarding(dialog);
     await expectSelection(page, [transfer, spending, already], []);
     await page.goto('/entries');
+    await expect(listedHeading(page, transfer)).toHaveCount(1);
     await expect(listedEntry(page, memo)).toHaveCount(0);
   });
 
@@ -641,20 +671,17 @@ test.describe('the changes of an edit of the selected Entries', () => {
     ]);
     const dialog = await selectAndEdit(page, ENTRY_LOG, [transfer, gone, fine]);
     await replaceAccount(dialog, 'Bank deposits', 2, 'Cash');
-    await deleteElsewhere(page, [gone]);
+    await inSecondPage(page, (other) => deleteThere(other, gone));
 
     await saveButton(dialog).click();
 
     const remaining = anyBulkEditDialog(page);
-    await expect(refusal(remaining)).toContainText(named(gone));
-    await expect(refusal(remaining)).toContainText(named(transfer));
-    await expect(refusal(remaining)).toContainText(/both/i);
-    await expect(refusal(remaining)).not.toContainText(named(fine));
+    await expectRefusalSaying(remaining, entryName(gone), entryName(transfer), /both/i);
+    await expectRefusalOmitting(remaining, entryName(fine));
     await expect(bulkEditDialog(page, 2)).toBeVisible();
-    await expect(withBox(remaining)).toHaveValue('Cash');
+    await expect(replacementBox(remaining)).toHaveValue('Cash');
 
-    await closeDialog(remaining);
-    await discardChanges(remaining);
+    await closeDiscarding(remaining);
     await expectSelection(page, [transfer, fine], []);
     await page.goto('/entries');
     await expect(listedHeading(page, fine)).toContainText('Bank deposits');
@@ -679,22 +706,24 @@ test.describe('the changes of an edit of the selected Entries', () => {
 
     await tabTo(page, rowButton(dialog, 'Change memo'));
     await page.keyboard.press('Enter');
+    await tabTo(page, setRadio(dialog, 'memo'));
+    await page.keyboard.press('Space');
     await tabTo(page, textBox(dialog, 'memo'));
     await page.keyboard.type(memo);
 
     await tabTo(page, rowButton(dialog, 'Replace an account'));
     await page.keyboard.press('Enter');
-    await tabTo(page, toReplace(dialog).getByRole('radio').first());
+    await tabTo(page, replacedAccounts(dialog).getByRole('radio').first());
     await page.keyboard.press('Space');
     const food = replaceable(dialog, 'Food', 2);
     for (let press = 0; press < 2 && !(await food.isChecked()); press += 1) await page.keyboard.press('ArrowRight');
     await expect(food).toBeChecked();
-    await tabTo(page, withBox(dialog));
+    await tabTo(page, replacementBox(dialog));
     await page.keyboard.type('Transportation');
     await expect(offeredReplacement(dialog, 'Transportation')).toBeVisible();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(withBox(dialog)).toHaveValue('Transportation');
+    await expect(replacementBox(dialog)).toHaveValue('Transportation');
     await expect(willChange(dialog, 2, 2)).toBeVisible();
 
     await tabTo(page, saveButton(dialog));
@@ -729,14 +758,15 @@ test.describe('editing the selected Entries on a phone', () => {
       await rowButton(dialog, 'Change date').tap();
       await dayBox(dialog).fill(EARLIER_DAY);
       await rowButton(dialog, 'Change memo').tap();
+      await setRadio(dialog, 'memo').check();
       await textBox(dialog, 'memo').fill(memo);
       await rowButton(dialog, 'Replace an account').tap();
-      await toReplace(dialog).getByText('Food', { exact: true }).tap();
+      await replacedAccounts(dialog).getByText('Food').first().tap();
       await expect(replaceable(dialog, 'Food', 2)).toBeChecked();
-      await withBox(dialog).tap();
-      await withBox(dialog).fill('Transportation');
+      await replacementBox(dialog).tap();
+      await replacementBox(dialog).fill('Transportation');
       await offeredReplacement(dialog, 'Transportation').tap();
-      await expect(withBox(dialog)).toHaveValue('Transportation');
+      await expect(replacementBox(dialog)).toHaveValue('Transportation');
       await expectWithinPhone(page, dialog);
       await expect(willChange(dialog, 2, 2)).toBeVisible();
       await saveButton(dialog).tap();
