@@ -341,9 +341,9 @@ describe('what Edit on a card shows', () => {
   });
 
   it('shows nothing about a card on what is not one', () => {
-    const awaited = { ...idle, answering: true, opening: true, problem: failed, posting: ['card-1'] };
+    const awaited = { ...idle, opening: true, problem: failed, posting: ['card-1'] };
 
-    expect(cardEditingOf(at(items, 0), awaited)).toEqual({ waits: true, opening: true, problem: null });
+    expect(cardEditingOf(at(items, 0), awaited)).toEqual({ waits: false, opening: true, problem: null });
   });
 
   it('waits for an answer, and for the books while any card is opening', () => {
