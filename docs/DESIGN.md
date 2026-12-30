@@ -1042,7 +1042,9 @@ sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
 keeps focus and ignores presses, and the Loading indicator turns under the
 conversation. A message that could not be answered
 leaves a line in `danger` there saying to send it again, one refused because
-the session ended says to sign in again, and one refused for
+the session ended says to sign in again, one too large for the
+Assistant says to ask for less, to record it in Entries or to reload, and one
+refused for
 access leaves what a User without access reads, with the link to Contact.
 Under the field, always shown, a line in `text-muted` says what is sent to
 Anthropic and links to the Privacy policy; the field names it as its

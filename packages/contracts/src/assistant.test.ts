@@ -115,6 +115,7 @@ describe('a reply of the Assistant', () => {
     { outcome: 'failed' },
     { outcome: 'no_access' },
     { outcome: 'signed_out' },
+    { outcome: 'too_large' },
     { outcome: 'unavailable' },
   ])('can be $outcome', (reply) => {
     expect(assistantReplySchema.parse(reply)).toEqual(reply);
@@ -146,15 +147,10 @@ describe('the bounds of a conversation', () => {
     expect(accepted(1)).toBe(false);
   });
 
-  it('hold a memo and a Title of any length the books take', () => {
-    expect(cardText).toBeGreaterThanOrEqual(2 * 200);
-  });
+  it('are not reached by 30 messages, each answered in words and with as many entries as an answer holds', () => {
+    const answered = [said(2000), { kind: 'answered', text: 'x' }, ...many(ASSISTANT_LIMITS.entries, card)];
+    const earlier = many(29, answered).flat();
 
-  it('hold the answers of the model too', () => {
-    const answering = (more: object) =>
-      modelAnswerSchema.safeParse({ stop_reason: 'tool_use', content: [proposing({ entries: [{ ...entry, ...more }] })] }).success;
-
-    expect(answering({ lines: many(lines, entry.lines[0]) })).toBe(true);
-    expect(answering({ lines: many(lines + 1, entry.lines[0]) })).toBe(false);
+    expect(conversationOf(...earlier, said(2000)).success).toBe(true);
   });
 });

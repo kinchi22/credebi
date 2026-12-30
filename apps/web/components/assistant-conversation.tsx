@@ -56,7 +56,7 @@ function ConversationItem({ item }: { readonly item: Item }): ReactNode {
   return <p className={`${look} whitespace-pre-wrap wrap-anywhere ${typeClasses.body}`}>{item.text}</p>;
 }
 
-const PROBLEM_COPY = { failed: 'failed', unavailable: 'unavailable', signed_out: 'signedOut' } as const;
+const PROBLEM_COPY = { failed: 'failed', unavailable: 'unavailable', signed_out: 'signedOut', too_large: 'tooLarge' } as const;
 
 function ProblemNotice({ problem }: { readonly problem: Problem }): ReactNode {
   const t = useTranslations('assistantPage');

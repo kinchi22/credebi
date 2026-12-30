@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ASSISTANT_LIMITS,
+  assistantConversationSchema,
   domainError,
   err,
   ok,
@@ -16,6 +17,7 @@ import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts'
 import { type Account } from '../../accounts/domain/account';
 import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
 import { type User } from '../../auth/domain/user';
+import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../entries/domain/entry';
 import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { createPostEntry } from '../../entries/application/post-entry';
 import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
@@ -238,7 +240,7 @@ describe('what the model is sent', () => {
     expect(calls).toHaveLength(3);
     const sent = JSON.stringify(calls);
     expect(sent).toContain('Secret supper');
-    for (const secret of [user.email, user.name, 'a memo of the past', 'memo of the past', '123456', '654321', '2026-03-01', ADA_ID, CASH, FOOD]) {
+    for (const secret of [user.email, user.name, 'Secret dinner', 'a memo of the past', 'memo of the past', '123456', '654321', '2026-03-01', ADA_ID, CASH, FOOD]) {
       expect(sent).not.toContain(secret);
     }
   });
@@ -397,8 +399,6 @@ describe('the answer a User gets', () => {
   it.each([
     ['nothing but empty words', saying('')],
     ['nothing but blank words', saying(' \n ')],
-    ['more words than a conversation holds', saying('x'.repeat(ASSISTANT_LIMITS.text + 1))],
-    ['more entries than a conversation holds', proposing(...Array.from({ length: ASSISTANT_LIMITS.cards + 1 }, () => lunch()))],
   ])('fails on an answer of %s', async (_, answer) => {
     expect(await replyTo({ answers: [answer] }, 'Lunch')).toEqual({ outcome: 'failed' });
   });
@@ -409,10 +409,60 @@ describe('the answer a User gets', () => {
     expect(await replyTo({ answers: [saying(`  ${words} `)] }, 'Lunch')).toMatchObject({ text: words });
   });
 
-  it('gives as many entries as a conversation holds', async () => {
-    const entries = Array.from({ length: ASSISTANT_LIMITS.cards }, () => lunch());
+  const lunches = (count: number) => Array.from({ length: count }, () => lunch());
 
-    expect(await replyTo({ answers: [proposing(...entries)] }, 'Lunch')).toMatchObject({ outcome: 'answered' });
+  const split = (count: number) =>
+    lunch({
+      lines: [
+        ...Array.from({ length: count - 1 }, () => line('a4', 'debit', 1)),
+        line('a1', 'credit', count - 1),
+      ],
+    });
+
+  it('gives as many entries, and lines of an entry, as an answer holds', async () => {
+    const many = proposing(...lunches(ASSISTANT_LIMITS.entries - 1), split(ASSISTANT_LIMITS.lines));
+
+    expect(await replyTo({ answers: [many] }, 'Lunch')).toMatchObject({ outcome: 'answered' });
+  });
+
+  it.each([
+    ['more words than an answer holds', saying('x'.repeat(ASSISTANT_LIMITS.text + 1)), '5000 characters'],
+    ['more entries than an answer holds', proposing(...lunches(ASSISTANT_LIMITS.entries + 1)), 'another message'],
+    ['an entry of more lines than one holds', proposing(split(ASSISTANT_LIMITS.lines + 1)), 'in Entries'],
+  ])('sends an answer of %s back to the model, then says it is too large', async (_, answer, reason) => {
+    const { send, calls } = assistant({ answers: [answer] });
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome: 'too_large' }));
+    expect(calls).toHaveLength(4);
+    expect(calls[1]?.refused[0]?.reason).toContain(reason);
+  });
+
+  it('shows the answer the model makes small enough', async () => {
+    const answers = [proposing(split(ASSISTANT_LIMITS.lines + 1)), proposing(lunch())];
+
+    expect(await replyTo({ answers }, 'Lunch')).toMatchObject({ outcome: 'answered' });
+  });
+
+  it('takes back in the conversation the longest Title and memo the books take', async () => {
+    const longest = lunch({ title: '\u{20BB7}'.repeat(TITLE_MAX_LENGTH), memo: '\u{20BB7}'.repeat(MEMO_MAX_LENGTH) });
+    const reply = await replyTo({ answers: [proposing(longest)] }, 'Lunch');
+    const [proposed] = reply.outcome === 'answered' ? reply.proposals : [];
+
+    const sentBack = assistantConversationSchema.safeParse({
+      today: TODAY,
+      turns: [
+        {
+          kind: 'proposed',
+          day: proposed?.day,
+          title: proposed?.title,
+          memo: proposed?.memo,
+          lines: proposed?.lines.map(({ account, side, amount }) => ({ account, side, amount })),
+        },
+        { kind: 'said', text: 'Thanks' },
+      ],
+    });
+
+    expect(sentBack.success).toBe(true);
   });
 
   it('fails when the model cannot be reached', async () => {

@@ -272,6 +272,7 @@ export const en = {
     show: 'Show',
     failed: 'That message could not be answered. Send it again.',
     signedOut: 'You are signed out. Sign in again to send a message.',
+    tooLarge: 'That is more than the Assistant can take. Ask for fewer entries at a time, or record it in Entries. Reloading the page starts a new conversation.',
   },
   entriesPage: {
     title: 'Entries',

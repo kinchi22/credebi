@@ -2,18 +2,24 @@ import { z } from 'zod';
 import { accountIdSchema } from './accounts';
 import { calendarDaySchema } from './calendar';
 import { postedLineSchema, sideSchema } from './entries';
-import { MESSAGE_MAX_LENGTH } from './message-to-the-owner';
 import { moneySchema } from './money';
 
 export const assistantStateSchema = z.enum(['conversation', 'no_access', 'unavailable']);
 
 export type AssistantState = z.infer<typeof assistantStateSchema>;
 
+const MESSAGES_IN_A_CONVERSATION = 30;
+
+const ENTRIES_IN_AN_ANSWER = 20;
+
+const SAID_AND_ANSWERED = 2;
+
 export const ASSISTANT_LIMITS = {
-  turns: 200,
-  cards: 100,
+  entries: ENTRIES_IN_AN_ANSWER,
+  cards: MESSAGES_IN_A_CONVERSATION * ENTRIES_IN_AN_ANSWER,
+  turns: MESSAGES_IN_A_CONVERSATION * (SAID_AND_ANSWERED + ENTRIES_IN_AN_ANSWER),
   lines: 50,
-  text: MESSAGE_MAX_LENGTH,
+  text: 5000,
   cardText: 400,
 } as const;
 
@@ -69,6 +75,7 @@ export const assistantReplySchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('no_access') }),
   z.object({ outcome: z.literal('unavailable') }),
   z.object({ outcome: z.literal('signed_out') }),
+  z.object({ outcome: z.literal('too_large') }),
 ]);
 
 export type AssistantReply = z.infer<typeof assistantReplySchema>;
@@ -83,7 +90,7 @@ const modelEntrySchema = z.strictObject({
   day: calendarDaySchema,
   title: z.string(),
   memo: z.string(),
-  lines: z.array(modelLineSchema).max(ASSISTANT_LIMITS.lines),
+  lines: z.array(modelLineSchema),
   replaces: z.string().optional(),
 });
 

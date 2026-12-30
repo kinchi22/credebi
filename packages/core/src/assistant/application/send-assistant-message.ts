@@ -1,5 +1,7 @@
 import {
   ASSISTANT_LIMITS,
+  domainError,
+  err,
   modelAnswerSchema,
   ok,
   type AssistantConversationInput,
@@ -47,14 +49,33 @@ const textOf = ({ content }: ModelAnswer): string =>
     .join('\n')
     .trim();
 
-function replyOf(text: string, proposals: readonly ProposedEntry[]): AssistantReply {
-  const empty = text === '' && proposals.length === 0;
-  const tooMuch = text.length > ASSISTANT_LIMITS.text || proposals.length > ASSISTANT_LIMITS.cards;
-  return empty || tooMuch ? FAILED : { outcome: 'answered', text, proposals: [...proposals] };
-}
-
 const entriesOf = ({ content }: ModelAnswer): readonly ModelEntry[] =>
   content.flatMap((block) => (block.type === 'tool_use' ? block.input.entries : []));
+
+const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));
+
+function checkSize(text: string, entries: readonly ModelEntry[]): Result<void, DomainError> {
+  if (text.length > ASSISTANT_LIMITS.text) {
+    return tooLarge(`An answer holds at most ${String(ASSISTANT_LIMITS.text)} characters.`);
+  }
+  if (entries.length > ASSISTANT_LIMITS.entries) {
+    return tooLarge(
+      `At most ${String(ASSISTANT_LIMITS.entries)} entries are proposed at once. Propose fewer and tell the User to ask for the rest in another message.`,
+    );
+  }
+  return entries.some((entry) => entry.lines.length > ASSISTANT_LIMITS.lines)
+    ? tooLarge(
+        `A proposed entry holds at most ${String(ASSISTANT_LIMITS.lines)} lines. Do not propose it, and tell the User to record it in Entries.`,
+      )
+    : ok(undefined);
+}
+
+function replyOf(text: string, proposals: readonly ProposedEntry[]): AssistantReply {
+  return text === '' && proposals.length === 0 ? FAILED : { outcome: 'answered', text, proposals: [...proposals] };
+}
+
+const givenUp = (refusal: DomainError['code'] | undefined): AssistantReply =>
+  refusal === 'LIMIT_REACHED' ? { outcome: 'too_large' } : FAILED;
 
 export function createSendAssistantMessage({
   access,
@@ -89,8 +110,13 @@ export function createSendAssistantMessage({
     answer: ModelAnswer,
     { accountOf, chart }: Asked,
   ): Result<readonly ProposedEntry[], DomainError> => {
+    const entries = entriesOf(answer);
+    const sized = checkSize(textOf(answer), entries);
+    if (!sized.ok) {
+      return sized;
+    }
     const proposals: ProposedEntry[] = [];
-    for (const entry of entriesOf(answer)) {
+    for (const entry of entries) {
       const stamped = now();
       const proposed = proposedEntryOf(entry, accountOf, chart, {
         id: newEntryId(),
@@ -107,6 +133,7 @@ export function createSendAssistantMessage({
 
   const answered = async (question: Asked): Promise<AssistantReply> => {
     const refused: RefusedAnswer[] = [];
+    let refusal: DomainError['code'] | undefined;
     while (refused.length < MODEL_CALL_LIMIT) {
       const raw = await model.answer(question.request, refused);
       if (!raw.ok) {
@@ -120,9 +147,10 @@ export function createSendAssistantMessage({
       if (proposals.ok) {
         return replyOf(textOf(answer.data), proposals.value);
       }
+      refusal = proposals.error.code;
       refused.push({ answer: answer.data, reason: proposals.error.message });
     }
-    return FAILED;
+    return givenUp(refusal);
   };
 
   return async (auth, conversation) => {

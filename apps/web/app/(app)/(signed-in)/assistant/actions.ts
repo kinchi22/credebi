@@ -9,7 +9,7 @@ import { createCaller } from '../../../../server/root-router';
 export async function sendToAssistant(conversation: unknown): Promise<AssistantReply> {
   const input = assistantConversationSchema.safeParse(conversation);
   if (!input.success) {
-    return { outcome: 'failed' };
+    return { outcome: 'too_large' };
   }
 
   try {
