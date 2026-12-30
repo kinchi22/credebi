@@ -2,6 +2,7 @@ import {
   ASSISTANT_LIMITS,
   screenWords,
   type AssistantConversationInput,
+  type CardState,
   type ConversationTurn,
   type ProposedEntry,
   type ScreenComponent,
@@ -18,7 +19,7 @@ export type Item = Keyed &
     | { readonly kind: 'shown'; readonly components: readonly ScreenComponent[] }
   );
 
-export type Posting = 'open' | 'posted' | 'already_posted';
+export type Posting = CardState | 'already_posted';
 
 export type Answer = {
   readonly text: string;
@@ -34,7 +35,14 @@ export const saidItem = (items: readonly Item[], text: string): readonly Item[] 
 ];
 
 export function withAnswer(items: readonly Item[], { text, proposals, screen }: Answer): readonly Item[] {
-  const words = text === '' ? items : [...items, { key: nextKey(items), kind: 'answered' as const, text }];
+  const replaced = new Set(proposals.map((entry) => entry.replaces));
+  const current = items.map(
+    (item): Item =>
+      item.kind === 'proposed' && item.posting === 'open' && replaced.has(item.entry.requestKey)
+        ? { ...item, posting: 'replaced' }
+        : item,
+  );
+  const words = text === '' ? current : [...current, { key: nextKey(current), kind: 'answered' as const, text }];
   const first = nextKey(words);
   const proposed: readonly Item[] = [
     ...words,
@@ -61,8 +69,13 @@ function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
 export const settled = (items: readonly Item[], key: number, posting: Posting): readonly Item[] =>
   items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
 
-export const openProposals = (items: readonly Item[]): number =>
-  items.filter((item) => item.kind === 'proposed' && item.posting === 'open').length;
+export const edited = (items: readonly Item[], key: number, entry: ProposedEntry): readonly Item[] =>
+  items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, entry } : item));
+
+export const openProposals = (items: readonly Item[]): readonly number[] =>
+  items.flatMap((item) => (item.kind === 'proposed' && item.posting === 'open' ? [item.key] : []));
+
+const stateOf = (posting: Posting): CardState => (posting === 'already_posted' ? 'posted' : posting);
 
 function turnOf(item: Item): ConversationTurn {
   if (item.kind === 'shown') {
@@ -71,9 +84,11 @@ function turnOf(item: Item): ConversationTurn {
   if (item.kind !== 'proposed') {
     return { kind: item.kind, text: item.text };
   }
-  const { day, title, memo, lines } = item.entry;
+  const { requestKey, day, title, memo, lines } = item.entry;
   return {
     kind: 'proposed',
+    requestKey,
+    state: stateOf(item.posting),
     day,
     title,
     memo,

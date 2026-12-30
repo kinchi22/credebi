@@ -3,14 +3,15 @@
 import { CheckIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { type AssistantPostInput, type AssistantPostReply, type ProposedEntry } from '@repo/contracts';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { leavesAnEntry } from '../server/assistant-reply';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { formatAmount } from './amount';
 import { type Posting } from './assistant-turns';
+import { editableCard } from './card-edit';
 import { BUTTON, PRIMARY_BUTTON } from './control-classes';
+import { GuardedLink } from './guarded-link';
 import { NoAccessNotice } from './no-access-notice';
 import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, LINK } from './text-classes';
@@ -19,13 +20,13 @@ export type PostProposedEntryAction = (proposed: AssistantPostInput) => Promise<
 
 type Problem = Exclude<AssistantPostReply['outcome'], 'posted' | 'already_posted'>;
 
-const CARD =
-  'flex scroll-m-1 flex-col gap-2 rounded-panel border p-3 focus:outline-2 focus:outline-offset-2 focus:outline-text';
+const CARD = 'flex scroll-m-1 rounded-panel focus:outline-2 focus:outline-offset-2 focus:outline-text';
 
 const CARD_LOOK: Readonly<Record<Posting, string>> = {
-  open: 'border-dashed border-border-control',
-  already_posted: 'border-dashed border-border-control',
-  posted: 'border-solid border-accent-text bg-surface',
+  open: 'flex-col gap-2 border border-dashed border-border-control p-3',
+  already_posted: 'flex-col gap-2 border border-dashed border-border-control p-3',
+  posted: 'flex-col gap-2 border border-solid border-accent-text bg-surface p-3',
+  replaced: 'flex-wrap items-baseline gap-x-3 text-text-muted',
 };
 
 const PROBLEM_COPY = {
@@ -57,7 +58,8 @@ function usePost(
 ): CardPosting {
   const card = useRef<HTMLElement>(null);
   const inFlight = useRef(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [refusal, setRefusal] = useState<{ readonly entry: ProposedEntry; readonly problem: Problem }>();
+  const problem = refusal?.entry === entry ? refusal.problem : null;
   const [pending, setPending] = useState(false);
 
   const keepFocus = (): void => {
@@ -71,7 +73,7 @@ function usePost(
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
-    setProblem(null);
+    setRefusal(undefined);
     const reply = await post(inputOf(entry)).catch((): AssistantPostReply => ({ outcome: 'failed' }));
     inFlight.current = false;
     setPending(false);
@@ -79,14 +81,14 @@ function usePost(
       keepFocus();
       onSettled(reply.outcome);
     } else {
-      setProblem(reply.outcome);
+      setRefusal({ entry, problem: reply.outcome });
     }
   };
 
   return { card, problem, pending, submit };
 }
 
-function PostingLabel({ posting, id }: { readonly posting: Posting; readonly id: string }): ReactNode {
+function PostingLabel({ posting, id }: { readonly posting: Exclude<Posting, 'replaced'>; readonly id: string }): ReactNode {
   const t = useTranslations('assistantPage');
   const look = `font-semibold ${typeClasses['body-sm']}`;
   if (posting === 'posted') {
@@ -116,20 +118,34 @@ function PostProblem({ problem }: { readonly problem: Problem }): ReactNode {
   );
 }
 
-function Foot({ posting, pending, onPost }: { readonly posting: Posting; readonly pending: boolean; readonly onPost: () => void }): ReactNode {
+type FootProps = {
+  readonly posting: Posting;
+  readonly pending: boolean;
+  readonly onEdit: (opener: HTMLElement) => void;
+  readonly onPost: () => void;
+};
+
+function Foot({ posting, pending, onEdit, onPost }: FootProps): ReactNode {
   const t = useTranslations('assistantPage');
   if (posting !== 'open') {
     return (
       <p className={`text-right ${typeClasses['body-sm']}`}>
-        <Link href={SIGNED_IN_HOME} className={LINK}>
+        <GuardedLink href={SIGNED_IN_HOME} className={LINK}>
           {t('viewEntries')}
-        </Link>
+        </GuardedLink>
       </p>
     );
   }
   return (
     <div className="flex justify-end gap-2">
-      <button type="button" disabled className={BUTTON}>
+      <button
+        type="button"
+        aria-disabled={pending}
+        onClick={(event) => {
+          if (!pending) onEdit(event.currentTarget);
+        }}
+        className={`${BUTTON} aria-disabled:opacity-50`}
+      >
         {t('edit')}
       </button>
       <button type="button" data-post aria-disabled={pending} onClick={onPost} className={`${PRIMARY_BUTTON} aria-disabled:opacity-50`}>
@@ -139,15 +155,67 @@ function Foot({ posting, pending, onPost }: { readonly posting: Posting; readonl
   );
 }
 
+function ReplacedLine({ entry, titleId, labelId }: { readonly entry: ProposedEntry; readonly titleId: string; readonly labelId: string }): ReactNode {
+  const t = useTranslations('assistantPage');
+  return (
+    <>
+      <s className={`flex min-w-0 flex-wrap gap-x-3 ${typeClasses['body-sm']}`}>
+        {entry.title === '' ? null : (
+          <span id={titleId} className="wrap-anywhere">
+            {entry.title}
+          </span>
+        )}{' '}
+        <span className={typeClasses.figure}>{formatAmount(editableCard(entry).total)}</span>
+      </s>{' '}
+      <p id={labelId} className={typeClasses['body-sm']}>
+        {t('replaced')}
+      </p>
+    </>
+  );
+}
+
+function CardBody({ entry }: { readonly entry: ProposedEntry }): ReactNode {
+  const t = useTranslations();
+  return (
+    <ul className={`flex flex-col gap-1 border-y border-border py-2 ${typeClasses['body-sm']}`}>
+      {entry.lines.map((line, index) => (
+        <li key={index} className="flex items-baseline gap-x-3">
+          <span className={`shrink-0 font-medium ${SIDE_TONE[line.side].text}`}>{t(`sides.${line.side}`)}</span>{' '}
+          <span className="min-w-0 grow wrap-anywhere">{line.accountName}</span>{' '}
+          <span className={`shrink-0 font-medium ${typeClasses.figure}`}>{formatAmount(line.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CardHead({ entry, titleId }: { readonly entry: ProposedEntry; readonly titleId: string }): ReactNode {
+  return (
+    <p className={`flex flex-wrap items-baseline gap-x-3 ${typeClasses['body-sm']}`}>
+      <time dateTime={entry.day} className={`${typeClasses.date} text-text-muted`}>
+        {entry.day}
+      </time>{' '}
+      {entry.title === '' ? null : (
+        <>
+          <span id={titleId} className="font-semibold wrap-anywhere">
+            {entry.title}
+          </span>{' '}
+        </>
+      )}
+      <span className="min-w-0 wrap-anywhere text-text-muted">{entry.memo}</span>
+    </p>
+  );
+}
+
 type ProposedEntryCardProps = {
   readonly entry: ProposedEntry;
   readonly posting: Posting;
+  readonly onEdit: (opener: HTMLElement) => void;
   readonly post: PostProposedEntryAction;
   readonly onSettled: (posting: Posting) => void;
 };
 
-export function ProposedEntryCard({ entry, posting, post, onSettled }: ProposedEntryCardProps): ReactNode {
-  const t = useTranslations();
+export function ProposedEntryCard({ entry, posting, onEdit, post, onSettled }: ProposedEntryCardProps): ReactNode {
   const labelId = useId();
   const titleId = useId();
   const { card, problem, pending, submit } = usePost(entry, post, onSettled);
@@ -159,37 +227,24 @@ export function ProposedEntryCard({ entry, posting, post, onSettled }: ProposedE
       aria-labelledby={entry.title === '' ? labelId : titleId}
       className={`${CARD} ${CARD_LOOK[posting]}`}
     >
-      <PostingLabel posting={posting} id={labelId} />
-      <p className={`flex flex-wrap items-baseline gap-x-3 ${typeClasses['body-sm']}`}>
-        <time dateTime={entry.day} className={`${typeClasses.date} text-text-muted`}>
-          {entry.day}
-        </time>{' '}
-        {entry.title === '' ? null : (
-          <>
-            <span id={titleId} className="font-semibold wrap-anywhere">
-              {entry.title}
-            </span>{' '}
-          </>
-        )}
-        <span className="min-w-0 wrap-anywhere text-text-muted">{entry.memo}</span>
-      </p>
-      <ul className={`flex flex-col gap-1 border-y border-border py-2 ${typeClasses['body-sm']}`}>
-        {entry.lines.map((line, index) => (
-          <li key={index} className="flex items-baseline gap-x-3">
-            <span className={`shrink-0 font-medium ${SIDE_TONE[line.side].text}`}>{t(`sides.${line.side}`)}</span>{' '}
-            <span className="min-w-0 grow wrap-anywhere">{line.accountName}</span>{' '}
-            <span className={`shrink-0 font-medium ${typeClasses.figure}`}>{formatAmount(line.amount)}</span>
-          </li>
-        ))}
-      </ul>
-      {problem === null ? null : <PostProblem problem={problem} />}
-      <Foot
-        posting={posting}
-        pending={pending}
-        onPost={() => {
-          void submit();
-        }}
-      />
+      {posting === 'replaced' ? (
+        <ReplacedLine entry={entry} titleId={titleId} labelId={labelId} />
+      ) : (
+        <>
+          <PostingLabel posting={posting} id={labelId} />
+          <CardHead entry={entry} titleId={titleId} />
+          <CardBody entry={entry} />
+          {problem === null ? null : <PostProblem problem={problem} />}
+          <Foot
+            posting={posting}
+            pending={pending}
+            onEdit={onEdit}
+            onPost={() => {
+              void submit();
+            }}
+          />
+        </>
+      )}
     </article>
   );
 }

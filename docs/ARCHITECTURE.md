@@ -327,7 +327,9 @@ its calendar day. The action parses it against
 rebuilds what the model receives, and calls the model port up to 4 times before
 it answers, sending back an answer whose proposal or generated screen it
 refuses. It answers a reply, never a redirect or a refresh, so the
-conversation stays on the page.
+conversation stays on the page. Saving a Proposed entry in the entry form sends
+nothing: the browser checks it by the domain's rules, against the chart the page
+was read with, and `Post` checks it again.
 
 The Assistant's other action, `postProposedEntry`, is what `Post` on a card
 sends. The model takes no part, and the use case checks access before it posts

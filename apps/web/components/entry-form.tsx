@@ -59,12 +59,13 @@ import { RepeatedEntryDialog } from './repeated-entry-dialog';
 import { FormLock } from './use-form-lock';
 import { useLeaveGuard, useUnsavedInput } from './leave-guard';
 import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
+import { type EditableEntry } from './entry-lines';
 import { currentEntries, holdsUnsavedInput, startingEntries, type CurrentField, type FormInput } from './unsaved-input';
 
 export type { EntryFormAction, EntryFormState } from './entry-form-answer';
 
 export type EditedEntry = {
-  readonly entry: PostedEntry;
+  readonly entry: EditableEntry;
   readonly titleId: string;
   readonly onSaved: (form: HTMLFormElement | null) => void;
 };
@@ -95,7 +96,7 @@ export type EntryFormParts = {
   readonly id: string;
   readonly filled: FilledByTemplate | undefined;
   readonly day: string | undefined;
-  readonly entry: PostedEntry | undefined;
+  readonly entry: EditableEntry | undefined;
   readonly hasDay: boolean;
   readonly matchedTitle: OfferedTitle | undefined;
   readonly heading: (title: TitleChoice) => ReactNode;
@@ -214,7 +215,7 @@ const newEntryRefusal =
   };
 
 type FormVariant = {
-  readonly entry: PostedEntry | undefined;
+  readonly entry: EditableEntry | undefined;
   readonly labelledBy: string | undefined;
   readonly frame: string;
   readonly submit: string;

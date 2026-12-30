@@ -67,9 +67,10 @@ describe('the scripted model', () => {
   });
 
   it('corrects the latest proposed entry as it stands', async () => {
-    const card = (name: string, memo: string): ModelTurn => ({
+    const card = (name: string, memo: string, state: 'open' | 'posted' | 'replaced' = 'open'): ModelTurn => ({
       from: 'card',
       card: name,
+      state,
       day: '2026-02-02',
       title: 'Tea',
       memo,
@@ -79,9 +80,19 @@ describe('the scripted model', () => {
       ],
     });
 
-    expect(await entries(request(card('c1', 'old'), card('c2', 'edited'), 'Make it 10,000 #new'))).toEqual([
+    const turns = [card('c1', 'old'), card('c2', 'edited'), card('c3', 'gone', 'replaced'), card('c4', 'booked', 'posted')];
+
+    expect(await entries(request(...turns, 'Make it 10,000 #new'))).toEqual([
       { day: '2026-02-02', title: 'Tea', memo: 'edited', replaces: 'c2', lines: lines([['a4', 10_000]], [['a1', 10_000]]) },
     ]);
+  });
+
+  it('points to Entries when no card is open', async () => {
+    const posted: ModelTurn = { from: 'card', card: 'c1', state: 'posted', day: '2026-02-02', title: '', memo: '', lines: [] };
+    const sent = JSON.stringify(await read(request(posted, 'Make it 10,000')));
+
+    expect(sent).toContain('Change it in Entries.');
+    expect(sent).not.toContain('propose_entries');
   });
 
   it.each([

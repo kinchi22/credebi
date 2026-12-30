@@ -327,6 +327,7 @@ export type {
   AssistantPostReply,
   AssistantReply,
   AssistantState,
+  CardState,
   ConversationTurn,
   ModelAnswer,
   ModelComponent,

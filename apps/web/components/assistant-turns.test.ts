@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASSISTANT_CATALOG_ID, ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry, type Surface } from '@repo/contracts';
-import { conversationOf, isAnswered, openProposals, saidItem, settled, withAnswer, type Item } from './assistant-turns';
+import { conversationOf, edited, isAnswered, openProposals, saidItem, settled, withAnswer, type Item } from './assistant-turns';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
 
@@ -95,8 +95,8 @@ describe('the conversation on the page', () => {
     const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, entry, entry], screen: null });
     const posted = settled(settled(items, 1, 'posted'), 2, 'already_posted');
 
-    expect(openProposals(items)).toBe(3);
-    expect(openProposals(posted)).toBe(1);
+    expect(openProposals(items)).toEqual([1, 2, 3]);
+    expect(openProposals(posted)).toEqual([3]);
     expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry, posting: 'posted' });
     expect(posted[3]).toEqual(items[3]);
     expect(settled(items, 0, 'posted')).toEqual(items);
@@ -124,6 +124,8 @@ describe('the conversation on the page', () => {
         { kind: 'answered', text: 'Here.' },
         {
           kind: 'proposed',
+          requestKey: 'card-1',
+          state: 'open',
           day: '2026-03-10',
           title: 'Lunch',
           memo: 'with Kim',
@@ -132,5 +134,45 @@ describe('the conversation on the page', () => {
         { kind: 'said', text: 'Thanks' },
       ],
     });
+  });
+});
+
+describe('a card that changes', () => {
+  const second: ProposedEntry = { ...entry, requestKey: 'card-2' };
+  const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, second], screen: null });
+  const replacement: ProposedEntry = { ...entry, requestKey: 'card-3', replaces: 'card-2' };
+  const postings = (list: readonly Item[]) => list.flatMap((item) => (item.kind === 'proposed' ? [item.posting] : []));
+
+  it('is replaced when a new proposal names it, leaving the others as they are', () => {
+    const after = withAnswer(saidItem(items, 'Make it 10,000'), { text: 'Here.', proposals: [replacement], screen: null });
+
+    expect(postings(after)).toEqual(['open', 'replaced', 'open']);
+    expect(openProposals(after)).toEqual([1, 5]);
+    expect(after.map((item) => item.key)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('stays posted when a later proposal names it', () => {
+    const after = withAnswer(settled(items, 2, 'posted'), { text: '', proposals: [replacement], screen: null });
+
+    expect(postings(after)).toEqual(['open', 'posted', 'open']);
+  });
+
+  it('shows what was saved on it, and keeps the others', () => {
+    const saved: ProposedEntry = { ...second, memo: 'edited' };
+    const after = edited(items, 2, saved);
+
+    expect(after.map((item) => (item.kind === 'proposed' ? item.entry : item.kind))).toEqual(['said', entry, saved]);
+    expect(edited(items, 0, saved)).toEqual(items);
+  });
+
+  it.each([
+    ['open', 'open'],
+    ['posted', 'posted'],
+    ['already_posted', 'posted'],
+    ['replaced', 'replaced'],
+  ] as const)('is sent as %s in the state %s', (posting, state) => {
+    const sent = conversationOf(saidItem(settled(items, 1, posting), 'Thanks'), '2026-03-11').turns[1];
+
+    expect(sent).toMatchObject({ kind: 'proposed', requestKey: 'card-1', state });
   });
 });

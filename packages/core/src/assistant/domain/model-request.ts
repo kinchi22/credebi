@@ -3,6 +3,7 @@ import {
   type AccountType,
   type AssistantConversationInput,
   type AssistantPage,
+  type CardState,
   type ConversationTurn,
   type ModelAnswer,
   type Money,
@@ -29,6 +30,7 @@ export type ModelLine = {
 export type ModelCard = {
   readonly from: 'card';
   readonly card: string;
+  readonly state: CardState;
   readonly day: string;
   readonly title: string;
   readonly memo: string;
@@ -66,12 +68,22 @@ export type RefusedAnswer = {
   readonly reason: string;
 };
 
+export type AliasedCard = {
+  readonly requestKey: string;
+  readonly state: CardState;
+};
+
 export type AliasedRequest = {
   readonly request: ModelRequest;
   readonly accountOf: ReadonlyMap<string, AccountId>;
+  readonly cardOf: ReadonlyMap<string, AliasedCard>;
 };
 
 type Aliases = ReadonlyMap<AccountId, string>;
+
+const cardAlias = (ordinal: number): string => `c${String(ordinal)}`;
+
+const proposedIn = (turns: readonly ConversationTurn[]) => turns.filter((turn) => turn.kind === 'proposed');
 
 function modelTurns(turns: readonly ConversationTurn[], aliases: Aliases): readonly ModelTurn[] {
   let cards = 0;
@@ -92,7 +104,8 @@ function modelTurns(turns: readonly ConversationTurn[], aliases: Aliases): reado
         cards += 1;
         return {
           from: 'card',
-          card: `c${String(cards)}`,
+          card: cardAlias(cards),
+          state: turn.state,
           day: turn.day,
           title: turn.title,
           memo: turn.memo,
@@ -122,6 +135,9 @@ export function modelRequestOf(
   const latest = turns.findLast((turn) => turn.kind === 'said');
   return {
     accountOf: new Map(offered.map(({ account, alias }) => [alias, account.id])),
+    cardOf: new Map(
+      proposedIn(turns).map(({ requestKey, state }, index) => [cardAlias(index + 1), { requestKey, state }]),
+    ),
     request: {
       today,
       accounts: offered.map(({ account: { name, description, accountType }, alias }) => ({

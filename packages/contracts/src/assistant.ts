@@ -42,8 +42,14 @@ const saidSchema = z.strictObject({ kind: z.literal('said'), text: wordsSchema.m
 
 const answeredSchema = z.strictObject({ kind: z.literal('answered'), text: wordsSchema });
 
+const cardStateSchema = z.enum(['open', 'posted', 'replaced']);
+
+export type CardState = z.infer<typeof cardStateSchema>;
+
 const proposedSchema = z.strictObject({
   kind: z.literal('proposed'),
+  requestKey: requestKeySchema,
+  state: cardStateSchema,
   day: calendarDaySchema,
   title: cardTextSchema,
   memo: cardTextSchema,
@@ -93,7 +99,7 @@ export const assistantConversationSchema = z.strictObject({
 
 export type AssistantConversationInput = z.infer<typeof assistantConversationSchema>;
 
-export const assistantPostSchema = proposedSchema.omit({ kind: true }).extend({ requestKey: requestKeySchema });
+export const assistantPostSchema = proposedSchema.omit({ kind: true, state: true });
 
 export type AssistantPostInput = z.infer<typeof assistantPostSchema>;
 
@@ -115,6 +121,7 @@ export const proposedEntrySchema = z.object({
   memo: z.string(),
   lines: z.array(postedLineSchema),
   requestKey: requestKeySchema,
+  replaces: requestKeySchema.optional(),
 });
 
 export type ProposedEntry = z.infer<typeof proposedEntrySchema>;

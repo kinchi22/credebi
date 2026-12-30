@@ -1086,9 +1086,24 @@ the books: a `border-control` dashed edge, the panel radius and no fill, so the
 `body-sm`, semibold, `text-muted`; the day, the Title in semibold and the memo;
 between two `border` hairlines, one row for each line with its Side in the
 Side's colour, its Account's name and its amount; and at the foot, at the
-right, the secondary `Edit`, disabled, since it does not act yet, and the
-primary `Post`. The card is named by its Title, or by its label when it has
+right, the secondary `Edit` and the primary `Post`. The card is named by its Title, or by its label when it has
 none. Its focus ring is `text`, 2px wide and 2px outside the edge.
+
+`Edit` opens the entry form in the dialog of `Edit entry`, titled and saved as
+there and asking the same question before it drops a change. The form follows
+the entry form mode, and takes the multi-line one for more than one line on a
+Side. Saving changes the card and posts nothing, and the line about a post that
+did not go through goes away. `Edit` is `aria-disabled` while a post is
+awaited.
+
+A card a new proposal took the place of shrinks to one line with no edge and no
+fill, in `body-sm`, `text-muted`: its Title and amount struck through, then
+`Replaced by a new proposal`. It has no `Edit` and no `Post`, and the strip does
+not count it. A posted card is never replaced.
+
+While a card is neither posted nor replaced, leaving the page asks
+`Discard unsaved changes?`, saying that what was proposed and not posted will be
+discarded, and a reload gives the browser's warning.
 
 `Post` puts what the card shows into the books, and is `aria-disabled` while
 its answer is awaited, so it keeps focus and ignores presses. A posted card

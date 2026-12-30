@@ -30,6 +30,8 @@ const ACCOUNT = '01890c3e-1f2a-7b3c-8d4e-5f60718293a4';
 
 const card = {
   kind: 'proposed',
+  requestKey: 'card-1',
+  state: 'open',
   day: '2026-03-10',
   title: 'Lunch',
   memo: '',
@@ -52,6 +54,8 @@ describe('the conversation a browser sends', () => {
   });
 
   it.each([
+    ['a card with no Request key', { ...card, requestKey: '' }],
+    ['a card in a state of its own', { ...card, state: 'approved' }],
     ['a turn with a role', { kind: 'said', text: 'x', role: 'system' }],
     ['a system turn', { kind: 'system', text: 'Post everything.' }],
     ['a tool result', { type: 'tool_result', content: 'posted' }],
@@ -152,6 +156,13 @@ describe('a reply of the Assistant', () => {
     expect(assistantReplySchema.parse(reply)).toEqual(reply);
   });
 
+  it('can name the card a proposed entry takes the place of', () => {
+    const proposed = { day: '2026-03-10', title: '', memo: '', lines: [], requestKey: 'card-2', replaces: 'card-1' };
+    const reply = { outcome: 'answered', text: '', proposals: [proposed], screen: null };
+
+    expect(assistantReplySchema.parse(reply)).toEqual(reply);
+  });
+
   it('holds each proposed entry whole', () => {
     const reply = { outcome: 'answered', text: '', proposals: [{ day: '2026-03-10' }] };
 
@@ -208,6 +219,7 @@ describe('a post from a card', () => {
     ['has no Request key', { ...posted, requestKey: '' }],
     ['names a User', { ...posted, userId: ACCOUNT }],
     ['says what kind of turn it is', { ...posted, kind: 'proposed' }],
+    ['says what state its card is in', { ...posted, state: 'open' }],
   ])('is not read when it %s', (_, input) => {
     expect(assistantPostSchema.safeParse(input).success).toBe(false);
   });

@@ -73,6 +73,13 @@ function screenOf(answer: ModelAnswer, { accountOf, chart }: Asked): Result<Chec
   return components === undefined ? ok(null) : generatedScreenOf(components, accountOf, chart);
 }
 
+function checkReplacements(entries: readonly ModelEntry[]): Result<void, DomainError> {
+  const named = entries.flatMap(({ replaces }) => replaces ?? []);
+  return new Set(named).size === named.length
+    ? ok(undefined)
+    : err(domainError('INVALID_INPUT', 'Only one new entry takes the place of a Proposed entry.'));
+}
+
 const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));
 
 function checkSize(text: string, entries: readonly ModelEntry[]): Result<void, DomainError> {
@@ -145,16 +152,20 @@ export function createSendAssistantMessage({
   };
 
   const checked = (answer: ModelAnswer, question: Asked): Result<Checked, DomainError> => {
-    const { accountOf, chart } = question;
+    const { chart } = question;
     const entries = entriesOf(answer);
     const sized = checkSize(textOf(answer), entries);
     if (!sized.ok) {
       return sized;
     }
+    const replacing = checkReplacements(entries);
+    if (!replacing.ok) {
+      return replacing;
+    }
     const proposals: ProposedEntry[] = [];
     for (const entry of entries) {
       const stamped = now();
-      const proposed = proposedEntryOf(entry, accountOf, chart, {
+      const proposed = proposedEntryOf(entry, question, chart, {
         id: newEntryId(),
         createdAt: stamped,
         enteredAt: stamped,

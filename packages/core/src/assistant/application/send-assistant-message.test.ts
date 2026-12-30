@@ -177,8 +177,10 @@ const requestFor = async (books: Books, ...turns: readonly (string | Conversatio
   return first.request;
 };
 
-const card: ConversationTurn = {
+const card: Extract<ConversationTurn, { kind: 'proposed' }> = {
   kind: 'proposed',
+  requestKey: 'card-taxi',
+  state: 'open',
   day: TODAY,
   title: 'Taxi',
   memo: 'home',
@@ -217,8 +219,8 @@ describe('what the model is sent', () => {
     expect(request.turns).toEqual([
       { from: 'user', text: 'Taxi 100' },
       { from: 'assistant', text: 'Here.' },
-      { ...sent, card: 'c1' },
-      { ...sent, card: 'c2' },
+      { ...sent, card: 'c1', state: 'open' },
+      { ...sent, card: 'c2', state: 'open' },
       { from: 'user', text: 'Again' },
     ]);
   });
@@ -485,6 +487,8 @@ describe('the answer a User gets', () => {
       turns: [
         {
           kind: 'proposed',
+          requestKey: proposed?.requestKey,
+          state: 'open',
           day: proposed?.day,
           title: proposed?.title,
           memo: proposed?.memo,
@@ -501,6 +505,50 @@ describe('the answer a User gets', () => {
     const model: AssistantModel = { answer: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'down'))) };
 
     expect(await replyTo({ model }, 'Lunch')).toEqual({ outcome: 'failed' });
+  });
+});
+
+describe('a proposal that replaces a card', () => {
+  const second = { ...card, requestKey: 'card-second' };
+
+  it('names the card the model names by its Request key', async () => {
+    const reply = await replyTo({ answers: [proposing(lunch({ replaces: 'c2' }), lunch())] }, card, second, 'Make it 10,000');
+
+    const replaced = reply.outcome === 'answered' ? reply.proposals.map((proposal) => proposal.replaces) : [];
+    expect(replaced).toEqual(['card-second', undefined]);
+  });
+
+  it('is sent the state of each card', async () => {
+    const request = await requestFor({}, { ...card, state: 'posted' }, { ...second, state: 'replaced' }, 'Again');
+
+    expect(request.turns.flatMap((turn) => (turn.from === 'card' ? [[turn.card, turn.state]] : []))).toEqual([
+      ['c1', 'posted'],
+      ['c2', 'replaced'],
+    ]);
+  });
+
+  it.each([
+    ['a posted card', 'posted', 'c1'],
+    ['a replaced card', 'replaced', 'c1'],
+    ['no card of the conversation', 'open', 'c2'],
+  ] as const)('is refused when it names %s', async (_, state, replaces) => {
+    const { send, calls } = assistant({ answers: [proposing(lunch({ replaces }))] });
+
+    const reply = await send(ADA, conversation({ ...card, state }, 'Make it 10,000'));
+
+    expect(reply).toEqual(ok({ outcome: 'failed' }));
+    expect(calls[1]?.refused[0]?.reason).toContain(`"${replaces}"`);
+    expect(calls[1]?.refused[0]?.reason).toContain('Entries');
+  });
+
+  it('is refused when two entries take the place of one card', async () => {
+    const twice = proposing(lunch({ replaces: 'c1' }), lunch({ replaces: 'c1' }));
+    const { send, calls } = assistant({ answers: [twice, proposing(lunch({ replaces: 'c1' }))] });
+
+    const reply = await send(ADA, conversation(card, 'Make it 10,000'));
+
+    expect(reply.ok && reply.value.outcome).toBe('answered');
+    expect(calls[1]?.refused[0]?.reason).toContain('one new entry');
   });
 });
 
