@@ -700,7 +700,12 @@ describe('the limits of a message', () => {
           resolve(value);
         };
       });
-      return { read: () => released, release: () => release() };
+      return {
+        read: () => released,
+        release: () => {
+          release();
+        },
+      };
     };
 
     const chart = () => inMemoryAccounts().accounts;

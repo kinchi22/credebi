@@ -195,6 +195,12 @@ describe('what a reply does to the conversation', () => {
     expect(returned).toBe(' Lunch ');
   });
 
+  it('drops the other try of a message sent again with fewer blanks and refused', () => {
+    const blank = after(NEW_CONVERSATION, ' Lunch ', { outcome: 'failed' }).conversation;
+
+    expect(after(blank, 'Lunch', daily).conversation.retry).toBeNull();
+  });
+
   it('keeps the other try of a failed message when a later one is refused', () => {
     const { conversation, returned } = after(failed, 'Taxi', daily);
 
