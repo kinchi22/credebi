@@ -19,6 +19,7 @@ const request: ModelRequest = {
     {
       from: 'card',
       card: 'c1',
+      state: 'open',
       day: '2026-02-02',
       title: 'Hidden title',
       memo: 'hidden memo',

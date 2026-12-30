@@ -353,12 +353,13 @@ received: `assistant.model_called` for a usable answer and
 `assistant.model_failed` for one cut off, refused or off its schema, both with
 the token counts. A call that got no answer has no token counts, logs the kind
 of its failure (the name of the error caught, the code of its innermost cause,
-and the HTTP status and error type, where there are any) and never its message, as `assistant.model_failed`,
-`assistant.key_refused` or `assistant.credit_spent`. A refused key (401 or 403) and spent credit (402, the spend cap's
-error code, or a 400 whose message says the credit balance or a usage limit is
-reached, which is all Anthropic gives to tell it from a bad request) are `error`
-lines and an Alert. Every other failure is a `warn` line, which counts towards
-no Operational event.
+and the HTTP status and error type, where there are any) and never its message,
+as `assistant.model_failed`, `assistant.key_refused` or
+`assistant.credit_spent`. A refused key (401 or 403) and spent credit (402, the
+spend cap's error code, or a 400 whose message says the credit balance or a
+usage limit is reached, which is all Anthropic gives to tell it from a bad
+request) are `error` lines and an Alert. Every other failure is a `warn` line,
+which counts towards no Operational event.
 
 The Assistant's other action, `postProposedEntry`, is what `Post` on a card
 sends. The model takes no part, and the use case checks access before it posts
