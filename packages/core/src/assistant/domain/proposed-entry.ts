@@ -40,6 +40,6 @@ export function proposedEntryOf(
   if (!made.ok) {
     return made;
   }
-  const { entryDate, title, memo, lines } = made.value;
-  return ok({ day: entryDate, title, memo, lines: [...lines] });
+  const { id, entryDate, title, memo, lines } = made.value;
+  return ok({ day: entryDate, title, memo, lines: [...lines], requestKey: id });
 }

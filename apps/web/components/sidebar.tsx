@@ -24,21 +24,11 @@ import {
   useId,
   useRef,
 } from 'react';
-import {
-  ASSETS_AND_LIABILITIES_PATH,
-  ASSETS_AND_LIABILITIES_TREND_PATH,
-  ASSISTANT_PATH,
-  BUDGET_PATH,
-  BUDGET_PLAN_PATH,
-  CONTACT_PATH,
-  ENTRY_SEARCH_PATH,
-  INCOME_STATEMENT_PATH,
-  SETTINGS_PATH,
-  SIGNED_IN_HOME,
-} from '../server/return-path';
+import { BUDGET_PATH, BUDGET_PLAN_PATH } from '../server/return-path';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { useLeaveGuard } from './leave-guard';
+import { SIGNED_IN_PAGES } from './signed-in-pages';
 import { TOP_BAR_HEIGHT, TOP_BAR_TIMING } from './top-bar-classes';
 import { useModalDialog } from './use-modal-dialog';
 import { useTopBarShown } from './use-top-bar-shown';
@@ -57,21 +47,17 @@ type SidebarNavProps = SidebarProps & {
 type SidebarLink = (typeof LINKS)[number] | typeof CONTACT_LINK;
 
 const LINKS = [
-  { href: SIGNED_IN_HOME, label: 'sidebar.entries', icon: <ListIcon /> },
-  { href: ASSISTANT_PATH, label: 'sidebar.assistant', icon: <ChatIcon /> },
-  { href: ENTRY_SEARCH_PATH, label: 'sidebar.entrySearch', icon: <SearchIcon size={18} /> },
-  { href: INCOME_STATEMENT_PATH, label: 'sidebar.incomeStatement', icon: <StatementIcon /> },
-  { href: BUDGET_PATH, label: 'sidebar.budget', icon: <BudgetIcon /> },
-  { href: ASSETS_AND_LIABILITIES_PATH, label: 'sidebar.assetsAndLiabilities', icon: <WalletIcon size={18} /> },
-  {
-    href: ASSETS_AND_LIABILITIES_TREND_PATH,
-    label: 'sidebar.assetsAndLiabilitiesTrend',
-    icon: <RisingLineIcon size={16} />,
-  },
-  { href: SETTINGS_PATH, label: 'sidebar.settings', icon: <SlidersIcon /> },
+  { ...SIGNED_IN_PAGES.entries, icon: <ListIcon /> },
+  { ...SIGNED_IN_PAGES.assistant, icon: <ChatIcon /> },
+  { ...SIGNED_IN_PAGES.entry_search, icon: <SearchIcon size={18} /> },
+  { ...SIGNED_IN_PAGES.income_statement, icon: <StatementIcon /> },
+  { ...SIGNED_IN_PAGES.budget, icon: <BudgetIcon /> },
+  { ...SIGNED_IN_PAGES.assets_and_liabilities, icon: <WalletIcon size={18} /> },
+  { ...SIGNED_IN_PAGES.assets_and_liabilities_trend, icon: <RisingLineIcon size={16} /> },
+  { ...SIGNED_IN_PAGES.settings, icon: <SlidersIcon /> },
 ] as const;
 
-const CONTACT_LINK = { href: CONTACT_PATH, label: 'sidebar.contact', icon: <EnvelopeIcon /> } as const;
+const CONTACT_LINK = { ...SIGNED_IN_PAGES.contact, icon: <EnvelopeIcon /> } as const;
 
 const LOGO_HEIGHT = 40;
 const BAR_LOGO_HEIGHT = 32;

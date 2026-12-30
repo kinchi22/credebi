@@ -6,12 +6,15 @@ import { type ReactNode } from 'react';
 import { ASSISTANT_PATH, CONTACT_PATH } from '../server/return-path';
 import { readOfRequest } from '../server/signed-in-read-request';
 import { AssistantConversation, type SendToAssistantAction } from './assistant-conversation';
+import { type PostProposedEntryAction } from './proposed-entry-card';
 import { LINK } from './text-classes';
 
-export async function AssistantSection({ send }: { readonly send: SendToAssistantAction }): Promise<ReactNode> {
+type AssistantSectionProps = { readonly send: SendToAssistantAction; readonly post: PostProposedEntryAction };
+
+export async function AssistantSection({ send, post }: AssistantSectionProps): Promise<ReactNode> {
   const state = await readOfRequest(ASSISTANT_PATH, (caller) => caller.assistant.state());
   if (state === 'conversation') {
-    return <AssistantConversation send={send} />;
+    return <AssistantConversation send={send} post={post} />;
   }
   const t = await getTranslations('assistantPage');
   return (

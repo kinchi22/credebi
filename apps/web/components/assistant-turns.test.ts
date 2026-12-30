@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_LIMITS, type AccountId, type AssistantReply, type Money, type ProposedEntry } from '@repo/contracts';
 import {
+  ASSISTANT_CATALOG_ID,
+  ASSISTANT_LIMITS,
+  type AccountId,
+  type AssistantReply,
+  type Money,
+  type ProposedEntry,
+  type Surface,
+} from '@repo/contracts';
+import {
+  afterReply,
   conversationOf,
   fitsTheAction,
   holdsUnposted,
+  isAnswered,
+  keepingPostings,
   NEW_CONVERSATION,
-  afterReply,
+  openProposals,
+  refusalOf,
   refusedUnsent,
   resumption,
-  sending,
-  refusalOf,
   saidItem,
+  sending,
+  settled,
   withAnswer,
   type Conversation,
   type Item,
@@ -22,8 +34,67 @@ const entry: ProposedEntry = {
   day: '2026-03-10',
   title: 'Lunch',
   memo: 'with Kim',
+  requestKey: 'card-1',
   lines: [{ account: CASH, accountName: 'Cash', side: 'credit', amount: 9000 as Money }],
 };
+
+const taxi: ProposedEntry = { ...entry, title: 'Taxi', requestKey: 'card-2' };
+const rent: ProposedEntry = { ...entry, title: 'Rent', requestKey: 'card-3' };
+
+const surface: Surface = {
+  version: '1.0',
+  createSurface: {
+    surfaceId: 'surface-1',
+    catalogId: ASSISTANT_CATALOG_ID,
+    components: [
+      { id: 'root', component: 'Stack', children: ['say', 'pick', 'go'] },
+      { id: 'say', component: 'Say', text: 'How did you pay?' },
+      {
+        id: 'pick',
+        component: 'AccountChoice',
+        label: 'Paid with',
+        options: [{ account: CASH, accountName: 'Cash' }],
+        value: { '@path': '/account' },
+        onChoose: { event: { name: 'choose_account', context: { account: { '@path': '/account' } } } },
+      },
+      { id: 'go', component: 'PageLink', page: 'settings' },
+    ],
+  },
+};
+
+describe('a screen in the conversation', () => {
+  const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: surface });
+
+  it('comes after the proposed entries of its answer', () => {
+    expect(items.map((item) => item.kind)).toEqual(['said', 'proposed', 'shown']);
+  });
+
+  it('is sent as its words, the Accounts it offers and the pages it links to', () => {
+    expect(conversationOf(saidItem(items, 'Cash'), '2026-03-11').turns[2]).toEqual({
+      kind: 'shown',
+      text: 'How did you pay?\nPaid with',
+      accounts: [CASH],
+      pages: ['settings'],
+    });
+  });
+
+  it('is answered in the same way after a retry, which leaves keys that are not places in the list', () => {
+    const retried: readonly Item[] = [{ key: 1, kind: 'said', text: 'Lunch' }];
+    const after = withAnswer(retried, { text: 'Which?', proposals: [entry], screen: surface });
+
+    expect(after.map((item) => item.key)).toEqual([1, 2, 3, 4]);
+    expect(isAnswered(after, 4)).toBe(false);
+    expect(isAnswered(saidItem(after, 'Cash'), 4)).toBe(true);
+    expect(saidItem(after, 'Cash').at(-1)?.key).toBe(5);
+  });
+
+  it('is answered once anything is said after it', () => {
+    const [shown] = items.slice(-1);
+
+    expect(isAnswered(items, shown?.key ?? 0)).toBe(false);
+    expect(isAnswered(saidItem(items, 'With cash'), shown?.key ?? 0)).toBe(true);
+  });
+});
 
 describe('the conversation on the page', () => {
   it('adds what was said after what is there', () => {
@@ -36,17 +107,29 @@ describe('the conversation on the page', () => {
   });
 
   it('adds the words of an answer and then each proposed entry', () => {
-    const items = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry, entry] });
+    const items = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry, entry], screen: null });
 
     expect(items.slice(1)).toEqual([
       { key: 1, kind: 'answered', text: 'Here.' },
-      { key: 2, kind: 'proposed', entry },
-      { key: 3, kind: 'proposed', entry },
+      { key: 2, kind: 'proposed', entry, posting: 'open' },
+      { key: 3, kind: 'proposed', entry, posting: 'open' },
     ]);
   });
 
   it('adds no words for an answer that has none', () => {
-    expect(withAnswer([], { text: '', proposals: [entry] })).toEqual([{ key: 0, kind: 'proposed', entry }]);
+    expect(withAnswer([], { text: '', proposals: [entry], screen: null })).toEqual([{ key: 0, kind: 'proposed', entry, posting: 'open' }]);
+  });
+
+  it('counts as open only the proposed entries that are neither posted nor known to be posted', () => {
+    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, taxi, rent], screen: null });
+    const posted = settled(settled(items, 'card-1', 'posted'), 'card-2', 'already_posted');
+
+    expect(openProposals(items)).toBe(3);
+    expect(openProposals(posted)).toBe(1);
+    expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry, posting: 'posted' });
+    expect(posted[2]).toEqual({ key: 2, kind: 'proposed', entry: taxi, posting: 'already_posted' });
+    expect(posted[3]).toEqual(items[3]);
+    expect(settled(items, 'card-9', 'posted')).toEqual(items);
   });
 
   it('holds a message sent again after it failed only once', () => {
@@ -57,9 +140,9 @@ describe('the conversation on the page', () => {
   });
 
   it('holds once a message that failed before others and is sent again', () => {
-    const later = withAnswer(saidItem(saidItem([], 'Lunch'), 'Taxi'), { text: 'Here.', proposals: [] });
+    const later = withAnswer(saidItem(saidItem([], 'Lunch'), 'Taxi'), { text: 'Here.', proposals: [], screen: null });
 
-    expect(saidItem(later, 'Lunch').map((item) => [item.key, item.kind === 'proposed' ? '' : item.text])).toEqual([
+    expect(saidItem(later, 'Lunch').map((item) => [item.key, 'text' in item ? item.text : ''])).toEqual([
       [1, 'Taxi'],
       [2, 'Here.'],
       [3, 'Lunch'],
@@ -67,7 +150,7 @@ describe('the conversation on the page', () => {
   });
 
   it('keeps an answered message that is said again, and an unanswered one that is not', () => {
-    const answered = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry] });
+    const answered = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null });
     const failed = saidItem(answered, 'Taxi');
 
     expect(saidItem(failed, 'Lunch').map((item) => item.kind)).toEqual(['said', 'proposed', 'said', 'said']);
@@ -80,7 +163,7 @@ describe('the conversation on the page', () => {
 
   it('refuses the message after the last one a conversation holds, unless it is that one sent again', () => {
     const items = Array.from({ length: ASSISTANT_LIMITS.messages }, (_, index) => String(index)).reduce(
-      (said: readonly Item[], text) => withAnswer(saidItem(said, text), { text: 'Ok.', proposals: [] }),
+      (said: readonly Item[], text) => withAnswer(saidItem(said, text), { text: 'Ok.', proposals: [], screen: null }),
       [],
     );
     const short = items.slice(0, -2);
@@ -92,13 +175,29 @@ describe('the conversation on the page', () => {
 
   it('holds an unposted proposal once one was proposed', () => {
     expect(holdsUnposted(saidItem([], 'Lunch'))).toBe(false);
-    expect(holdsUnposted(withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry] }))).toBe(true);
+    expect(holdsUnposted(withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null }))).toBe(true);
+  });
+
+  it.each(['posted', 'already_posted'] as const)('holds nothing unposted once its only proposal is %s', (posting) => {
+    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null });
+
+    expect(holdsUnposted(settled(items, 'card-1', posting))).toBe(false);
+  });
+
+  it('keeps what was posted while an answer was awaited', () => {
+    const before = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, taxi], screen: null });
+    const answered = withAnswer(saidItem(before, 'Rent'), { text: '', proposals: [rent], screen: null });
+    const current = settled(saidItem(before, 'Rent'), 'card-1', 'posted');
+
+    expect(keepingPostings({ items: answered, problem: null, retry: null }, current).items).toEqual(
+      settled(answered, 'card-1', 'posted'),
+    );
   });
 
   it('knows a conversation too large for the Server Action to carry', () => {
     const answeredAtLength = (bytes: number) =>
       conversationOf(
-        saidItem(withAnswer([], { text: 'x'.repeat(bytes), proposals: [] }), 'Lunch'),
+        saidItem(withAnswer([], { text: 'x'.repeat(bytes), proposals: [], screen: null }), 'Lunch'),
         '2026-03-11',
       );
     const around = new TextEncoder().encode(JSON.stringify([answeredAtLength(1)])).length - 1;
@@ -108,7 +207,7 @@ describe('the conversation on the page', () => {
   });
 
   it('sends the day, what was said and answered, and each proposed entry without the names of its Accounts', () => {
-    const items: readonly Item[] = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry] });
+    const items: readonly Item[] = withAnswer(saidItem([], 'Lunch'), { text: 'Here.', proposals: [entry], screen: null });
 
     expect(conversationOf(saidItem(items, 'Thanks'), '2026-03-11')).toEqual({
       today: '2026-03-11',
@@ -129,7 +228,7 @@ describe('the conversation on the page', () => {
 });
 
 describe('what a reply does to the conversation', () => {
-  const answered: AssistantReply = { outcome: 'answered', text: 'Ok.', proposals: [] };
+  const answered: AssistantReply = { outcome: 'answered', text: 'Ok.', proposals: [], screen: null };
   const daily = { outcome: 'daily_limit', resumesAt: '2026-03-11T00:00:00.000Z' } as const;
   const LIMITS = [daily, { outcome: 'conversation_full' }, { outcome: 'message_too_long' }] as const;
   const EMPTY_FIELD = false;
@@ -137,7 +236,7 @@ describe('what a reply does to the conversation', () => {
 
   const after = (before: Conversation, text: string, reply: Parameters<typeof afterReply>[2], drafting = EMPTY_FIELD) =>
     afterReply(before, text, reply, drafting);
-  const words = ({ items }: Conversation) => items.map((item) => (item.kind === 'proposed' ? '' : item.text));
+  const words = ({ items }: Conversation) => items.map((item) => ('text' in item ? item.text : ''));
   const failed = after(NEW_CONVERSATION, 'Lunch', { outcome: 'failed' }).conversation;
 
   it('holds what was sent while its answer is awaited, offering nothing to try', () => {
