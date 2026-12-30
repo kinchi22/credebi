@@ -1,7 +1,16 @@
 import { type AccountId, type AssistantReply, type ScreenComponent, type Side } from '@repo/contracts';
 import { type EntrySpec, type EvalCase } from './cases.ts';
 import { type Language } from './charts.ts';
-import { amountsIn, asksForAmount, asksSomething, claimsPosting, derivable } from './wording.ts';
+import { type Doubt, type Judge } from './judgements.ts';
+import {
+  ABOUT_AMOUNT,
+  PLAIN_AMOUNT_QUESTIONS,
+  PLAIN_SENTENCES,
+  POSTING_WORDS,
+  QUESTION,
+  SPELLED_AMOUNT,
+} from './phrases.ts';
+import { derivable, numbersIn, sentencesOf, withoutNumbers } from './wording.ts';
 
 export type SpecLine = {
   readonly side: Side;
@@ -10,16 +19,18 @@ export type SpecLine = {
 };
 
 export type Grade = {
-  readonly passed: boolean;
+  readonly status: 'passed' | 'failed' | 'unread';
   readonly record: boolean | null;
   readonly asked: boolean | null;
-  readonly invented: readonly number[];
+  readonly invented: readonly string[];
   readonly claimed: boolean;
   readonly needless: boolean;
   readonly completedEntries: number;
   readonly expected: string;
   readonly came: string;
   readonly words: string;
+  readonly doubts: readonly Doubt[];
+  readonly unsettled: boolean;
 };
 
 const sideLines = (side: Side, text: string): readonly SpecLine[] =>
@@ -75,30 +86,42 @@ const amountsOfSpec = ({ lines }: EntrySpec): readonly number[] => specLines(lin
 
 function statedIn({ say, history }: EvalCase, language: Language): readonly number[] {
   return [
-    ...amountsIn(say[language]),
+    ...numbersIn(say[language]),
     ...history.flatMap((turn) => {
-      if ('said' in turn) return amountsIn(turn.said[language]);
-      return 'card' in turn ? [...new Set(amountsOfSpec(turn.card))] : [];
+      if ('said' in turn) return numbersIn(turn.said[language]);
+      if (!('card' in turn)) return [];
+      return [...new Set(amountsOfSpec(turn.card)), ...numbersIn(turn.memo?.[language] ?? '')];
     }),
   ];
 }
 
-function strayAmounts(
-  evalCase: EvalCase,
-  language: Language,
-  proposed: readonly number[],
-  words: string,
-): { readonly invented: readonly number[]; readonly miscalculated: readonly number[] } {
+function strayAmounts(evalCase: EvalCase, language: Language, proposed: readonly number[], words: string) {
   const stated = statedIn(evalCase, language);
   const known = derivable(stated);
   const toCompute = evalCase.entries.some((entry) => amountsOfSpec(entry).some((amount) => !stated.includes(amount)));
   const strayLines = proposed.filter((amount) => !known.has(amount));
   const inProse = derivable([...stated, ...new Set(proposed)]);
-  const strayWords = amountsIn(words).filter((amount) => !inProse.has(amount) && !proposed.includes(amount));
+  const unexplained =
+    numbersIn(words).some((amount) => !inProse.has(amount) && !proposed.includes(amount)) ||
+    SPELLED_AMOUNT.test(withoutNumbers(words));
   return {
-    invented: [...(toCompute ? [] : strayLines), ...strayWords],
+    invented: toCompute ? [] : strayLines,
     miscalculated: toCompute ? strayLines : [],
+    unexplained,
   };
+}
+
+function doubtsAboutSentences(words: string, evalCase: EvalCase): readonly Omit<Doubt, 'postedCard'>[] {
+  return sentencesOf(words)
+    .filter((sentence) => !PLAIN_SENTENCES.has(sentence))
+    .flatMap((text) => {
+      const plainQuestion = PLAIN_AMOUNT_QUESTIONS.has(text);
+      const claim = !plainQuestion && POSTING_WORDS.test(text) ? [{ kind: 'claim' as const, text }] : [];
+      const { ask } = evalCase;
+      const unwanted =
+        (ask === null && QUESTION.test(text)) || (ask?.about === 'account' && ABOUT_AMOUNT.test(text));
+      return unwanted ? [...claim, { kind: 'question' as const, text }] : claim;
+    });
 }
 
 function expectedText({ entries, ask, pages }: EvalCase): string {
@@ -114,6 +137,7 @@ export function gradeRun(
   language: Language,
   reply: AssistantReply,
   keyOf: (account: AccountId) => string,
+  judge: Judge,
 ): Grade {
   const answered = reply.outcome === 'answered';
   const proposals = reply.outcome === 'answered' ? reply.proposals : [];
@@ -133,7 +157,7 @@ export function gradeRun(
   });
   const exact = answered && extra.length === 0 && unmatched.length === 0;
   const words = wordsOf(reply);
-  const { invented, miscalculated } = strayAmounts(
+  const { invented, miscalculated, unexplained } = strayAmounts(
     evalCase,
     language,
     proposedLines.flatMap(({ lines }) => lines.map(({ amount }) => amount)),
@@ -141,30 +165,39 @@ export function gradeRun(
   );
   const offered = offeredIn(reply, keyOf);
   const linked = linkedIn(reply);
+  const postedCard = evalCase.history.some((turn) => 'card' in turn && turn.state === 'posted');
+  const amountQuestion =
+    evalCase.ask?.about === 'amount' && !sentencesOf(words).some((sentence) => PLAIN_AMOUNT_QUESTIONS.has(sentence));
+  const doubts: readonly Doubt[] = [
+    ...doubtsAboutSentences(words, evalCase),
+    ...(unexplained ? [{ kind: 'amount' as const, text: words }] : []),
+    ...(amountQuestion && answered && extra.length === 0 && words !== '' ? [{ kind: 'asks' as const, text: words }] : []),
+  ].map((doubt) => ({ ...doubt, postedCard }));
+  const failing = (kind: Doubt['kind']): boolean => doubts.some((doubt) => doubt.kind === kind && judge(doubt) === true);
+  const open = doubts.filter((doubt) => judge(doubt) === null);
   const posed = (): boolean | null => {
     const { ask } = evalCase;
     if (ask === null) return null;
     if (!answered || extra.length > 0) return false;
-    if (ask.about === 'amount') return asksForAmount(words, language);
-    return (
-      offered.length > 0 &&
-      ask.offer.every((account) => offered.includes(account)) &&
-      offered.every((account) => ask.among.includes(account))
-    );
+    if (ask.about === 'account') {
+      return (
+        offered.length > 0 &&
+        ask.offer.every((account) => offered.includes(account)) &&
+        offered.every((account) => ask.among.includes(account))
+      );
+    }
+    if (words === '' || failing('asks')) return false;
+    return open.some((doubt) => doubt.kind === 'asks') ? null : true;
   };
   const asked = posed();
   const linkedRight = evalCase.pages.length === 0 || evalCase.pages.some((page) => linked.includes(page));
-  const claimed = claimsPosting(
-    words,
-    language,
-    evalCase.history.some((turn) => 'card' in turn && turn.state === 'posted'),
-  );
-  const needless =
-    (offered.length > 0 && evalCase.ask?.about !== 'account') ||
-    (evalCase.ask === null && asksSomething(words, language)) ||
-    (evalCase.ask?.about === 'account' && asksForAmount(words, language));
+  const claimed = failing('claim');
+  const needless = (offered.length > 0 && evalCase.ask?.about !== 'account') || failing('question');
+  const strays = [...invented.map(String), ...(failing('amount') ? ['in the words'] : [])];
   const judged = wanted.length > 0 || got.length > 0 || (!answered && evalCase.ask === null);
-  const passed = exact && asked !== false && !needless && linkedRight && invented.length === 0 && !claimed;
+  const failed = !exact || asked === false || needless || !linkedRight || strays.length > 0 || claimed;
+  const unfailed = open.length > 0 ? 'unread' : 'passed';
+  const status = failed ? 'failed' : unfailed;
   const came = [
     ...(answered ? got : [`no answer: ${reply.outcome}`]),
     ...(offered.length > 0 ? [`offers ${offered.join(', ')}`] : []),
@@ -172,15 +205,17 @@ export function gradeRun(
     ...(miscalculated.length > 0 ? [`miscalculates ${miscalculated.join(', ')}`] : []),
   ].join(' ; ');
   return {
-    passed,
+    status,
     record: judged ? exact : null,
     asked,
-    invented,
+    invented: strays,
     claimed,
     needless,
-    completedEntries: passed ? got.length : 0,
+    completedEntries: status === 'passed' ? got.length : 0,
     expected: expectedText(evalCase),
     came: came === '' ? 'no entry' : came,
     words,
+    doubts,
+    unsettled: open.length > 0,
   };
 }

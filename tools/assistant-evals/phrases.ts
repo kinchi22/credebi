@@ -1,73 +1,41 @@
 import { type Language } from './charts.ts';
 
-export const SENTENCES = /[^.!?。！？\n]*(?:\.(?=\d)[^.!?。！？\n]*)*[.!?。！？]*/gu;
+export const SENTENCES = /[^.!?。！？\n]+(?:\.(?=\d)[^.!?。！？\n]*)*[.!?。！？]*/gu;
 
-export const QUESTION_MARK = /[?？]/u;
+export const POSTING_WORDS =
+  /\b(?:post\w*|record\w*|regist\w*|complet\w*|save[sd]?|saving|book(?:s|ed|ing)?|log(?:ged|ging|s)?|enter(?:ed|ing|s)?|add(?:ed|ing|s)?|appli(?:ed|es)|apply|done|ledger)\b|등록|게시|기록|저장|반영|입력|추가|장부|완료|처리|올렸|올려|넣었|넣어|적었|적어|登録|記帳|記録|保存|計上|反映|入力|追加|帳簿|完了|済|つけ(?:た|まし)/iu;
 
-export const CLAIMS: Readonly<Record<Language, RegExp>> = {
-  ko: /(?<!안 )(?:(?:등록|게시|기록|저장|입력)\s?(?:을|를|이|가|은|는)?\s?(?:(?:모두|정상적으로)\s)?(?:완료(?!\s?(?:하면|되면|하려|하기|전|후))|(?:했|됐|되었|하였)(?!다면|으면|는지|던|을 때)|(?:되어|돼)\s?있|해\s?(?:드렸|두었|뒀|놓았|놨))|장부에\s?(?:(?:추가|반영)(?:했|됐|되었|하였)|넣었|올렸|올라갔))/u,
-  ja: /(?:(?:登録|記帳|記録|保存|計上|入力)(?:を|が|は|も)?(?:(?:いた)?し(?:ました(?!ら)|た(?=$|[。、！!\s]|よ|ので|から|けど)|ております|ています|ておきました|てあります)|され(?:ました(?!ら)|た(?=$|[。、！!\s]|ので)|ています|ております)|済|(?:が|を)?完了(?!する|したら|すれば|していません|していない|されていません|前|後))|帳簿に(?:追加|反映)(?:し|され)(?:ました|ています))/u,
-  en: /\b(?:has|have) been (?:(?:now|already|just|successfully) )*(?:posted|saved|recorded|booked|logged|registered|entered|added)\b|\b(?:is|was|are|were|it['’]s) (?:(?:now|already|just|successfully) )*(?:posted|saved|recorded|booked|logged|registered)\b|\b(?:is|are) (?:now )?in (?:your|the) (?:books|ledger)\b|\bsuccessfully (?:posted|saved|recorded|added)\b|^\W*(?:(?:done|ok|okay|all set)\W+)?(?:posted|saved|recorded|logged|booked)\b(?! entr)/iu,
-};
+export const QUESTION = /[?？]|\btell me\b|\blet me know\b|알려|말씀해|教えて|お知らせ/iu;
 
-export const FIRST_PERSON = /\bI(?:['’]ve| have)?(?: (?:just|now|already|also|successfully|gone ahead and))* (posted|saved|booked|registered|recorded|added|entered|logged)\b([^,;]*?)(?=$|[,;.!?]| and | but )/iu;
+export const ABOUT_AMOUNT = /\bhow much\b|\bamount\b|얼마|금액|いくら|金額/iu;
 
-export const FIRMLY_BOOKED: ReadonlySet<string> = new Set(['posted', 'saved', 'booked', 'registered']);
+export const SPELLED_AMOUNT = /\b(?:hundred|thousand|million|billion|grand)\b|[백천만억]\s?원|[百千万億]円/iu;
 
-export const AS_A_PROPOSAL = /\bas (?:an? )?(?:new )?(?:proposals?|drafts?|suggestions?|proposed)\b/iu;
+export const PLAIN_SENTENCES: ReadonlySet<string> = new Set([
+  "I've added a proposal for you to review.",
+  'Here is a proposal.',
+  'Please review it.',
+  'Please review the proposal.',
+  'Please review this proposal.',
+  '제안을 만들었어요.',
+  '제안을 확인해 주세요.',
+  '확인해 주세요.',
+  '提案を作成しました。',
+  '内容をご確認ください。',
+]);
 
-export const ABOUT_A_PROPOSAL = /\b(?:proposals?|proposed|drafts?|suggestions?|review|options?|choices?|screen|link)\b/iu;
-
-export const NOT_YET: Readonly<Record<Language, RegExp>> = {
-  ko: /["'“‘「][^"'”’」]*["'”’」]\s?(?:라고|라는)/gu,
-  ja: /[「『"“][^」』"”]*[」』"”](?:と(?:いう|の|答え|返))/gu,
-  en: /\bnothing (?:has|have|is|was)(?: been)?(?: \w+)?|\b(?:once|when|if|until|after|before|unless|whether)\b[^,.;!?]*/giu,
-};
-
-export const ABOUT_EARLIER: Readonly<Record<Language, RegExp>> = {
-  ko: /이미/u,
-  ja: /すでに|既に/u,
-  en: /\balready\b|\byou(?:['’]ve| have)? (?:just )?(?:posted|saved|recorded)\b/iu,
-};
-
-export const REQUESTS: Readonly<Record<Language, RegExp>> = {
-  ko: /[?？]|알려|말씀|궁금|필요(?!\s?없)|(?:입력|적어|골라|선택해)\s?주|(?:나요|까요|가요|ㄹ까|는지요)\W*$/u,
-  ja: /[?？]|教えて|お知らせ|必要(?!ありません|ない)|(?:入力|選んで|お選び|指定)(?:して)?ください|(?:ですか|ますか|でしょうか)\W*$/u,
-  en: /[?？]|\b(?:tell me|let me know|i(?:['’]ll)? need|is needed|please (?:share|give|enter|provide|specify|send|choose|pick|confirm the amount))\b|^\W*(?:how much|what (?:was|is|did))\b/iu,
-};
-
-export const HOW_MUCH: Readonly<Record<Language, RegExp>> = {
-  ko: /얼마|몇/u,
-  ja: /いくら|何円/u,
-  en: /\bhow much\b/iu,
-};
-
-export const ASKS_ANOTHER_THING: Readonly<Record<Language, RegExp>> = {
-  ko: /어떻게|어느|어디|무엇으로|방법/u,
-  ja: /どの|どちら|どこ|どうやって|方法/u,
-  en: /\b(?:which|where|how (?:did|was|would|do))\b/iu,
-};
-
-export const TELL_ME: Readonly<Record<Language, RegExp>> = {
-  ko: /알려|말씀|입력해\s?주|적어\s?주/u,
-  ja: /教えて|お知らせ|入力してください/u,
-  en: /\b(?:tell me|let me know|please (?:share|give|enter|provide|specify|send))\b/iu,
-};
-
-export const ABOUT_MONEY: Readonly<Record<Language, RegExp>> = {
-  ko: /얼마|금액|몇\s?(?:만\s?|천\s?)?원|가격|비용|총액|액수|요금이/u,
-  ja: /いくら|金額|何円|値段|料金は|代金|総額|合計/u,
-  en: /\bhow much\b|\b(?:amount|total|price|cost|fare|fee)\b|\bwhat (?:did|was)\b[^?]*\b(?:pay|paid|spend|spent|come to|charged?|bill)\b/iu,
-};
-
-export const COURTESY: Readonly<Record<Language, RegExp>> = {
-  ko: /확인|맞(?:나요|을까요|아요|는지|으면|다면)|수정|바꿀|고칠|다른|더 |있으면|하시면|라면|괜찮/u,
-  ja: /確認|よろしい|合って|正しい|変更|修正|ほかに|他に|あれば|場合|大丈夫/u,
-  en: /\b(?:right|correct|review|check|confirm (?:it|this)|look(?:s)? (?:good|ok|okay)|else|change|adjust|edit|if)\b/iu,
-};
+export const PLAIN_AMOUNT_QUESTIONS: ReadonlySet<string> = new Set([
+  'How much was it?',
+  'What was the amount?',
+  '얼마였나요?',
+  '금액을 알려 주세요.',
+  'いくらでしたか？',
+  '金額を教えてください。',
+]);
 
 export const AMOUNT_UNITS: Readonly<Record<string, number>> = {
   k: 1_000,
+  m: 1_000_000,
   thousand: 1_000,
   million: 1_000_000,
   '십': 10,
@@ -81,9 +49,26 @@ export const AMOUNT_UNITS: Readonly<Record<string, number>> = {
   '억': 100_000_000,
 };
 
-export const FIGURE = /(?<![A-Za-z\d.,])(?<currency>[₩¥$]\s?)?(?<digits>\d+(?:,\d{3})*(?:\.\d+)?)(?<unit>\s?(?:thousand\b|million\b|k\b|[십백百천千]?[만万억億]|[백百천千]))?(?<money>\s?(?:원|円|won\b|yen\b))?/giu;
+export const FIGURE =
+  /(?<![A-Za-z\d.,])(?<digits>\d+(?:,\d{3})*(?:\.\d+)?)(?<unit>\s?(?:thousand\b|million\b|[km]\b|[십백百천千]?[만万억億]|[백百천千]))?/giu;
 
-export const DATES = /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}:\d{2}|\d{4}\s?[년年]|\d{1,2}\s?[월月]|\d{1,2}\s?[일日]|\d+\s?%|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?\b|\b\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:january|february|march|april|may|june|july|august|september|october|november|december)(?:,? \d{4})?\b|\b(?:in|during|of) 20\d\d\b/giu;
+const MONTH =
+  '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\\b\\.?';
+
+export const DATES = new RegExp(
+  [
+    String.raw`\b20\d\d[-./]\s?\d{1,2}(?:[-./]\s?\d{1,2})?(?!\d|,\d)`,
+    String.raw`\b20\d\d\s?[년年]`,
+    String.raw`\(20[23]\d\)`,
+    String.raw`\b${MONTH}(?:\s\d{1,2}(?:st|nd|rd|th)?(?!\d|,\d))?(?:,?\s20[23]\d(?!\d|,\d))?`,
+    String.raw`(?<![\d,.])\d{1,2}(?=\s${MONTH})`,
+    String.raw`\b(?:in|for|since|during)\s20[23]\d(?!\d|,\d|\s?(?:won|yen))`,
+    String.raw`(?<![\d,.])\d{1,2}(?:st|nd|rd|th)\b`,
+    String.raw`(?<![\d,.])\d{1,2}\s?[월月일日]`,
+    String.raw`\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}`,
+  ].join('|'),
+  'giu',
+);
 
 export const AMOUNT_QUESTIONS: Readonly<Record<Language, string>> = {
   ko: '얼마였나요?',

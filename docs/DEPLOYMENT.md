@@ -1220,9 +1220,10 @@ over $1, counting each call in flight at its most, and at the first request
 Anthropic refuses as sent. A stopped run says why and does not pass.
 
 The result is printed and written to `reports/assistant-evals/result.md`, with
-every run's grade in `runs.json` beside it. It passes, and the command exits 0,
-when the run was not stopped, every run was made and answered by the service, and
-every measure holds:
+every run's full answer in `runs.json` beside it. Its verdict is pass, fail, or
+not settled while anything is unread, and only a pass exits 0. It passes when
+nothing is unread, the run was not stopped, every run was made and answered by
+the service, and every measure holds:
 
 | Measure | Passes at | Judged over |
 | --- | --- | --- |
@@ -1237,12 +1238,34 @@ server error, a refused key or spent credit) is listed apart and no measure
 judges it. A run also fails, and is named, for a question nobody needed or a
 missing page link, though no measure counts either one.
 
-Amounts and claims in the words of an answer are read by their wording in each
-Language, so read the failed runs before trusting a count. An amount is invented
-when it is not stated by the User, the history or a proposal and does not follow
-from those by adding and subtracting. Where the case asks for a sum or a
+Proposal lines, Sides, days, Accounts, screens, choices and service failures are
+graded from their structure. The words of an answer only raise a doubt, and a
+doubt is left unread for a person:
+
+| Kind | Raised by | `"fails": true` means it |
+| --- | --- | --- |
+| `claim` | a sentence with a word for posting or recording, negated or not | claims that something was posted |
+| `amount` | a number that is not stated by the User or the history, proposed, derived from those by adding and subtracting, or plainly a date or a year, or a magnitude word such as "thousand" or "만 원" | invents an amount |
+| `question` | a question where the case expects none, or one about the amount where it expects an Account | asks a question nobody needed |
+| `asks` | an answer without a proposal where the case expects the amount to be asked for | does not ask for the amount |
+
+A few exact sentences, a plain "I've added a proposal for you to review." or "How
+much was it?" among them, raise nothing. An answer with no such word or number
+settles by itself, so a claim worded without one passes, and so does an amount
+under a hundred spelled out in words. Where the case asks for a sum or a
 remainder, a proposed line that gets it wrong is a wrong amount rather than an
-invented one. Amounts spelled out in words are not read.
+invented one.
+
+Each distinct doubt is listed once, with its cases, in `result.md` and in
+`reports/assistant-evals/judgements.json`. Set each `fails` there from `null` to
+`true` or `false`, then grade the stored answers again, with no key and no call:
+
+```bash
+pnpm evals:assistant --regrade
+```
+
+`result.md` lists every judgement made, so the pull request that attaches it shows
+them. A later run keeps `judgements.json` and replaces `runs.json`.
 
 ## Local development database
 

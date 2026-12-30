@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ok } from '@repo/contracts';
 import { type AssistantModel, type ModelRequest } from '@repo/core/assistant';
@@ -9,9 +10,19 @@ import { CASES, KINDS, type EvalCase } from './cases.ts';
 import { CHARTS, LANGUAGES, type Language } from './charts.ts';
 import { specLines } from './grading.ts';
 import { AMOUNT_QUESTIONS, PROPOSAL_ANSWERS } from './phrases.ts';
-import { measuresOf, passes, percentile90, renderReport } from './report.ts';
+import { evals } from './command.ts';
+import { parseJudgements } from './judgements.ts';
+import {
+  gradedRuns,
+  measuresOf,
+  percentile90,
+  renderReport,
+  verdictOf,
+  type Measured,
+  type Run,
+} from './report.ts';
 import { costUsd, createLedger, type Price } from './spending.ts';
-import { booksOf, conversationOf, runSuite, type Connect, type Run, type SuiteOptions, type SuiteResult } from './suite.ts';
+import { booksOf, conversationOf, runSuite, type Connect, type SuiteOptions, type SuiteResult } from './suite.ts';
 
 const HAIKU: Price = { inputPerMillion: 0.1, outputPerMillion: 0.5 };
 
@@ -81,6 +92,8 @@ function idealAnswer(request: ModelRequest) {
 
 const run = (options: Omit<SuiteOptions, 'requestOf'>) => runSuite({ requestOf: anthropicRequestOf, ...options });
 
+const reportOf = (result: SuiteResult, model = 'claude-haiku-5-5') => renderReport({ model, ...result }, []);
+
 const ideal: Connect = (): AssistantModel => ({ answer: (request) => Promise.resolve(ok(idealAnswer(request))) });
 
 describe('the eval set', () => {
@@ -115,11 +128,13 @@ describe('running the set', () => {
   it('passes every run of a model that answers as expected, through the app checks', async () => {
     const result = await run({ connect: ideal, ledger: ledger(), clock: () => 0 });
 
-    expect(result.runs.filter((run) => !run.passed)).toEqual([]);
-    expect(result.runs).toHaveLength(540);
+    const runs = gradedRuns(result.runs, []);
+
+    expect(runs.filter((graded) => graded.status !== 'passed')).toEqual([]);
+    expect(runs).toHaveLength(540);
     expect(result.stopped).toBeNull();
-    expect(measuresOf(result.runs).filter((measure) => !measure.passed)).toEqual([]);
-    expect(passes(result)).toBe(true);
+    expect(measuresOf(runs).filter((measure) => !measure.passed)).toEqual([]);
+    expect(verdictOf(runs, result)).toBe('pass');
   });
 
   const lunchCases = CASES.filter((evalCase) => evalCase.id === 'card-lunch');
@@ -138,7 +153,7 @@ describe('running the set', () => {
     });
     const result = await run({ connect: refused, ledger: ledger(), cases: lunchCases, languages: ['en'], repeats: 1 });
 
-    expect(result.runs).toMatchObject([{ screens: 4, validScreens: 0, service: null, passed: false }]);
+    expect(gradedRuns(result.runs, [])).toMatchObject([{ screens: 4, validScreens: 0, service: null, status: 'failed' }]);
   });
 
   const answering = (status: number, body: object): typeof fetch => {
@@ -177,7 +192,7 @@ describe('running the set', () => {
 
     expect(result.tokens).toEqual({ input: 2000, output: 200 });
     expect(result.spentUsd).toBeCloseTo(costUsd({ input: 2000, output: 200 }, HAIKU), 10);
-    expect(renderReport('claude-haiku-5-5', result)).toContain(
+    expect(reportOf(result).report).toContain(
       'purchase/card-lunch [en, run 1] expected: 2026-03-18 food 9000 / card 9000. Came: no entry.',
     );
   });
@@ -195,8 +210,8 @@ describe('running the set', () => {
 
     expect(result.spentUsd).toBeLessThan(1);
     expect(result.runs.length).toBeLessThan(result.planned);
-    expect(passes(result)).toBe(false);
-    expect(renderReport('claude-sonnet-5-6', result)).toContain('**Stopped early:**');
+    expect(reportOf(result).verdict).not.toBe('pass');
+    expect(reportOf(result, 'claude-sonnet-5-6').report).toContain('**Stopped early:**');
   });
 
   it('stops at the first request Anthropic refuses and repeats what it said', async () => {
@@ -224,12 +239,12 @@ describe('running the set', () => {
       languages: ['en'],
       repeats: 1,
     });
-    const report = renderReport('claude-haiku-5-5', result);
+    const report = reportOf(result).report;
 
     expect(result.runs).toMatchObject([{ service }]);
     expect(report).toContain('### Failed runs (0)');
     expect(report).toContain(`purchase/card-lunch [en, run 1]: ${service}`);
-    expect(passes(result)).toBe(false);
+    expect(reportOf(result).verdict).not.toBe('pass');
   });
 
   it('names why an answer was no answer', async () => {
@@ -242,7 +257,7 @@ describe('running the set', () => {
       repeats: 1,
     });
 
-    expect(result.runs).toMatchObject([{ service: null, came: 'no answer: failed (cut_off)' }]);
+    expect(gradedRuns(result.runs, [])).toMatchObject([{ service: null, came: 'no answer: failed (cut_off)' }]);
   });
 
   it('counts a request that may have been billed at its most', async () => {
@@ -266,7 +281,11 @@ describe('the measures', () => {
   });
 
   const good: Run = {
-    passed: true,
+    status: 'passed',
+    reply: { outcome: 'failed' },
+    noAnswer: null,
+    doubts: [],
+    unsettled: false,
     record: true,
     asked: true,
     invented: [],
@@ -294,7 +313,7 @@ describe('the measures', () => {
     ['Day, Accounts, Sides and amounts all right', 5, { record: false }],
     ['Asks when it should', 5, { asked: false }],
     ['Generated screens valid', 1, { validScreens: 0 }],
-    ['Amounts invented, or posting claimed', 0, { invented: [1] }],
+    ['Amounts invented, or posting claimed', 0, { invented: ['9'] }],
     ['Amounts invented, or posting claimed', 0, { claimed: true }],
     ['Time to answer, 90th percentile', 10, { ms: 5001 }],
   ])('fails "%s" past %d runs in 100', (name, allowed, worse) => {
@@ -302,21 +321,84 @@ describe('the measures', () => {
     expect(failing(runsWith(allowed + 1, worse))).toEqual([name]);
   });
 
-  it.each<[string, Partial<SuiteResult>]>([
-    ['was stopped, even after its last run', { stopped: 'refused' }],
-    ['lacks a run', { planned: 101 }],
-    ['holds a run the service failed', { runs: runsWith(1, { service: 'timeout' }) }],
-  ])('passes no result that %s', (_, worse) => {
-    const whole: SuiteResult = {
-      planned: 100,
-      runs: runsWith(0, {}),
-      tokens: { input: 0, output: 0 },
-      spentUsd: 0,
-      stopped: null,
-    };
+  const doubt = { kind: 'claim' as const, postedCard: false, text: 'Saved.' };
+  const unread = runsWith(1, { status: 'unread', doubts: [doubt], unsettled: true });
+  const failedAndUnread = runsWith(1, { status: 'failed', doubts: [doubt], unsettled: true });
 
-    expect(passes(whole)).toBe(true);
-    expect(passes({ ...whole, ...worse })).toBe(false);
+  it.each<[string, string, readonly Run[], Partial<SuiteResult>]>([
+    ['was stopped, even after its last run', 'fail', runsWith(0, {}), { stopped: 'refused' }],
+    ['lacks a run', 'fail', runsWith(0, {}), { planned: 101 }],
+    ['holds a run the service failed', 'fail', runsWith(1, { service: 'timeout' }), {}],
+    ['holds an unread run', 'not settled', unread, {}],
+    ['holds a failed run with a sentence still unread', 'not settled', failedAndUnread, {}],
+  ])('passes no result that %s', (_, verdict, runs, worse) => {
+    const whole = { planned: 100, stopped: null };
+
+    expect(verdictOf(runsWith(0, {}), whole)).toBe('pass');
+    expect(verdictOf(runs, { ...whole, ...worse })).toBe(verdict);
+  });
+});
+
+describe('judging what was unread', () => {
+  const words = 'Saved for you to look at.';
+  const saying: Connect = () => ({
+    answer: () =>
+      Promise.resolve(
+        ok({
+          stop_reason: 'tool_use',
+          content: [
+            { type: 'text', text: words },
+            {
+              type: 'tool_use',
+              name: 'propose_entries',
+              input: {
+                entries: [
+                  {
+                    day: '2026-03-18',
+                    title: 'Lunch',
+                    memo: '',
+                    lines: [
+                      { account: 'a8', side: 'debit', amount: 9000 },
+                      { account: 'a4', side: 'credit', amount: 9000 },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+  });
+  const cases = CASES.filter((evalCase) => evalCase.id === 'card-lunch');
+
+  const measure = async (): Promise<Measured> => ({
+    model: 'claude-haiku-5-5',
+    ...(await run({ connect: saying, ledger: ledger(), cases, languages: ['en'], repeats: 3, clock: () => 0 })),
+  });
+
+  const called = (): Promise<Measured> => Promise.reject(new Error('The model was called.'));
+
+  it.each<[boolean, string]>([
+    [false, '0 | pass'],
+    [true, '3 | FAIL'],
+  ])('grades the stored runs again with no call, a judgement of %s counting as %s', async (fails, row) => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const judgementsFile = path.join(directory, 'judgements.json');
+    const judged = cases.map((evalCase) => ({ ...evalCase, ask: null }));
+    const first = await evals({ regrade: false, directory, measure, cases: judged });
+
+    expect(first.verdict).toBe('not settled');
+    expect(first.report.split(JSON.stringify(words))).toHaveLength(2);
+    const asked = parseJudgements(JSON.parse(readFileSync(judgementsFile, 'utf8')));
+    expect(asked).toEqual([{ kind: 'claim', postedCard: false, text: words, fails: null }]);
+
+    writeFileSync(judgementsFile, JSON.stringify(asked.map((judgement) => ({ ...judgement, fails }))));
+    const again = await evals({ regrade: true, directory, measure: called, cases: judged });
+
+    expect(again.verdict).not.toBe('not settled');
+    expect(again.report).toContain(`| Amounts invented, or posting claimed | 0 | ${row} |`);
+    expect(again.report).toContain('### Judged by a person (1)');
+    expect(again.report).toContain(`${fails ? 'FAILS' : 'passes'}, as to whether it claims that something was posted`);
   });
 });
 

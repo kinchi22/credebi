@@ -9,6 +9,7 @@ import {
   userIdSchema,
   type AccountId,
   type AssistantConversationInput,
+  type AssistantReply,
   type ConversationTurn,
   type Money,
 } from '@repo/contracts';
@@ -26,26 +27,28 @@ import { type Logger } from '@repo/core/logging';
 import { money } from '@repo/core/money';
 import { CASES, TODAY, type EvalCase, type Turn } from './cases.ts';
 import { CHARTS, LANGUAGES, type Language } from './charts.ts';
-import { cardKey, gradeRun, specLines, type Grade } from './grading.ts';
+import { cardKey, specLines } from './grading.ts';
 import { type Ledger, type Tokens } from './spending.ts';
 
 export type Connect = (logger: Logger, fetching: typeof fetch) => AssistantModel;
 
 export type RequestOf = (request: ModelRequest, refused: readonly RefusedAnswer[]) => object;
 
-export type Run = Grade & {
+export type Answered = {
   readonly caseId: string;
-  readonly service: string | null;
   readonly language: Language;
   readonly repeat: number;
+  readonly reply: AssistantReply;
   readonly ms: number;
   readonly screens: number;
   readonly validScreens: number;
+  readonly service: string | null;
+  readonly noAnswer: string | null;
 };
 
 export type SuiteResult = {
   readonly planned: number;
-  readonly runs: readonly Run[];
+  readonly runs: readonly Answered[];
   readonly tokens: Tokens;
   readonly spentUsd: number;
   readonly stopped: string | null;
@@ -66,6 +69,8 @@ export type SuiteOptions = {
 const USER = userIdSchema.parse('01920000-0000-7000-8000-00000000aaaa');
 const NOW = new Date(`${TODAY}T12:00:00Z`);
 const OVERHEAD_TOKENS = 2000;
+
+export const caseIdOf = ({ kind, id }: EvalCase): string => `${kind}/${id}`;
 
 const numbered = (ordinal: number): string => `01920000-0000-7000-8000-${String(ordinal).padStart(12, '0')}`;
 
@@ -246,7 +251,7 @@ async function runJob(
   { evalCase, language, repeat }: Job,
   options: SuiteOptions,
   halt: Halt,
-): Promise<{ readonly run: Run | null; readonly tokens: Tokens }> {
+): Promise<{ readonly run: Answered | null; readonly tokens: Tokens }> {
   const { clock = () => performance.now() } = options;
   const books = booksOf(evalCase, language);
   const observed: Observed = {
@@ -279,20 +284,20 @@ async function runJob(
   await Promise.all(observed.calls);
   if (!sent.ok) throw new Error(sent.error.message);
   if (observed.refused) return { run: null, tokens: observed.tokens };
-  const grade = gradeRun(evalCase, language, sent.value, books.keyOf);
-  const cause = sent.value.outcome === 'answered' || observed.noAnswer === null ? '' : ` (${observed.noAnswer})`;
+  const reply = sent.value;
+  const unanswered = reply.outcome !== 'answered';
   return {
     tokens: observed.tokens,
     run: {
-      ...grade,
-      came: `${grade.came}${cause}`,
-      service: sent.value.outcome === 'answered' ? null : observed.service,
-      caseId: `${evalCase.kind}/${evalCase.id}`,
+      caseId: caseIdOf(evalCase),
       language,
       repeat,
+      reply,
       ms,
       screens: observed.screens,
       validScreens: observed.validScreens,
+      service: unanswered ? observed.service : null,
+      noAnswer: unanswered ? observed.noAnswer : null,
     },
   };
 }
@@ -306,7 +311,7 @@ export async function runSuite(options: SuiteOptions): Promise<SuiteResult> {
     }
   }
   const planned = jobs.length;
-  const runs: Run[] = [];
+  const runs: Answered[] = [];
   const halt: Halt = { reason: null };
   let tokens: Tokens = { input: 0, output: 0 };
   const work = async (): Promise<void> => {

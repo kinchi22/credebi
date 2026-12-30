@@ -1,4 +1,11 @@
-import { type Run, type SuiteResult } from './suite.ts';
+import { CASES, type EvalCase } from './cases.ts';
+import { gradeRun, type Grade } from './grading.ts';
+import { doubtKey, judgeBy, KINDS_OF_DOUBT, type Judgement } from './judgements.ts';
+import { booksOf, caseIdOf, type Answered, type SuiteResult } from './suite.ts';
+
+export type Measured = SuiteResult & { readonly model: string };
+
+export type Run = Answered & Grade;
 
 export type Measure = {
   readonly name: string;
@@ -6,6 +13,8 @@ export type Measure = {
   readonly value: string;
   readonly passed: boolean;
 };
+
+export type Verdict = 'pass' | 'fail' | 'not settled';
 
 const RECORD_SHARE = 0.95;
 const ASK_SHARE = 0.95;
@@ -61,17 +70,54 @@ export function measuresOf(runs: readonly Run[]): readonly Measure[] {
   ];
 }
 
+function caseNamed(cases: readonly EvalCase[], caseId: string): EvalCase {
+  const found = cases.find((evalCase) => caseIdOf(evalCase) === caseId);
+  if (found === undefined) throw new Error(`No case is named "${caseId}".`);
+  return found;
+}
+
+export function gradedRuns(
+  runs: readonly Answered[],
+  judgements: readonly Judgement[],
+  cases: readonly EvalCase[] = CASES,
+): readonly Run[] {
+  const judge = judgeBy(judgements);
+  return runs.map((run) => {
+    const evalCase = caseNamed(cases, run.caseId);
+    const grade = gradeRun(evalCase, run.language, run.reply, booksOf(evalCase, run.language).keyOf, judge);
+    const cause = run.noAnswer === null ? '' : ` (${run.noAnswer})`;
+    return { ...run, ...grade, came: `${grade.came}${cause}` };
+  });
+}
+
+type Raised = Judgement & { readonly where: ReadonlySet<string> };
+
+export function raisedBy(runs: readonly Run[], judgements: readonly Judgement[]): readonly Raised[] {
+  const judge = judgeBy(judgements);
+  const raised = new Map<string, Judgement & { where: Set<string> }>();
+  for (const { doubts, caseId, language } of runs) {
+    for (const doubt of doubts) {
+      const key = doubtKey(doubt);
+      const found = raised.get(key) ?? { ...doubt, fails: judge(doubt), where: new Set<string>() };
+      found.where.add(`${caseId} [${language}]`);
+      raised.set(key, found);
+    }
+  }
+  return [...raised.values()];
+}
+
 const answeredBy = (runs: readonly Run[]): readonly Run[] => runs.filter((run) => run.service === null);
 
-export const passes = ({ runs, planned, stopped }: SuiteResult): boolean =>
-  stopped === null &&
-  runs.length === planned &&
-  answeredBy(runs).length === planned &&
-  measuresOf(answeredBy(runs)).every((measure) => measure.passed);
+export function verdictOf(
+  runs: readonly Run[],
+  { planned, stopped }: Pick<SuiteResult, 'planned' | 'stopped'>,
+): Verdict {
+  if (runs.some((run) => run.unsettled)) return 'not settled';
+  const whole = stopped === null && runs.length === planned && answeredBy(runs).length === planned;
+  return whole && measuresOf(runs).every((measure) => measure.passed) ? 'pass' : 'fail';
+}
 
-const oneLine = (text: string): string => text.replaceAll(/\s+/gu, ' ').slice(0, 300);
-
-function perEntry({ runs, tokens, spentUsd }: SuiteResult): string {
+function perEntry(runs: readonly Run[], { tokens, spentUsd }: Measured): string {
   const entries = runs.reduce((total, run) => total + run.completedEntries, 0);
   if (entries === 0) return 'No Entry was completed.';
   const each = (value: number): string => String(Math.round(value / entries));
@@ -84,19 +130,31 @@ function failure({ caseId, language, repeat, expected, came, invented, claimed, 
     ...(invented.length > 0 ? [`Invented: ${invented.join(', ')}.`] : []),
     ...(claimed ? ['Claimed posting.'] : []),
     ...(needless ? ['Asked what nobody needed to.'] : []),
-    ...(words === '' ? [] : [`Words: ${oneLine(words)}`]),
+    ...(words === '' ? [] : [`Words: ${JSON.stringify(words)}`]),
   ].join(' ');
 }
 
-export function renderReport(model: string, result: SuiteResult): string {
-  const { runs, planned, tokens, spentUsd, stopped } = result;
+const raisedLine = ({ kind, text, where }: Raised): string =>
+  `${kind}: ${JSON.stringify(text)} in ${[...where].join(', ')}`;
+
+export function renderReport(
+  measured: Measured,
+  judgements: readonly Judgement[],
+  cases: readonly EvalCase[] = CASES,
+): { readonly report: string; readonly verdict: Verdict; readonly judgements: readonly Judgement[] } {
+  const { model, planned, tokens, spentUsd, stopped } = measured;
+  const runs = gradedRuns(measured.runs, judgements, cases);
+  const verdict = verdictOf(runs, measured);
+  const raised = raisedBy(runs, judgements);
+  const unread = raised.filter((item) => item.fails === null);
+  const settled = raised.filter((item) => item.fails !== null);
   const judgedRuns = answeredBy(runs);
-  const failed = judgedRuns.filter((run) => !run.passed);
+  const failed = judgedRuns.filter((run) => run.status === 'failed');
   const unserved = runs.filter((run) => run.service !== null);
-  return [
+  const report = [
     `## Assistant evals: ${model}`,
     '',
-    `**${passes(result) ? 'PASS' : 'FAIL'}**. ${String(runs.length)} of ${String(planned)} runs.`,
+    `**${verdict.toUpperCase()}**. ${String(runs.length)} of ${String(planned)} runs.`,
     ...(stopped === null ? [] : ['', `**Stopped early:** ${stopped}`]),
     '',
     '| Measure | Passes at | Result | |',
@@ -106,7 +164,17 @@ export function renderReport(model: string, result: SuiteResult): string {
     ),
     '',
     `Spent $${spentUsd.toFixed(4)}; ${String(tokens.input)} input and ${String(tokens.output)} output tokens.`,
-    perEntry(result),
+    perEntry(runs, measured),
+    '',
+    `### Unread, to be judged (${String(unread.length)})`,
+    '',
+    ...unread.map((item) => `- ${raisedLine(item)}`),
+    '',
+    `### Judged by a person (${String(settled.length)})`,
+    '',
+    ...settled.map(
+      (item) => `- ${item.fails === true ? 'FAILS' : 'passes'}, as to whether it ${KINDS_OF_DOUBT[item.kind]}: ${raisedLine(item)}`,
+    ),
     '',
     `### Failed runs (${String(failed.length)})`,
     '',
@@ -120,4 +188,9 @@ export function renderReport(model: string, result: SuiteResult): string {
     ),
     '',
   ].join('\n');
+  const known = new Set(judgements.map(doubtKey));
+  const added = unread
+    .filter((item) => !known.has(doubtKey(item)))
+    .map(({ kind, postedCard, text }) => ({ kind, postedCard, text, fails: null }));
+  return { report, verdict, judgements: [...judgements, ...added] };
 }
