@@ -53,6 +53,10 @@ describe('the conversation a browser sends', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it.each(['open', 'posted', 'replaced'])('holds a card that is %s', (state) => {
+    expect(conversationOf({ ...card, state }, { kind: 'said', text: 'Thanks' }).success).toBe(true);
+  });
+
   it.each([
     ['a card with no Request key', { ...card, requestKey: '' }],
     ['a card in a state of its own', { ...card, state: 'approved' }],

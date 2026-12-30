@@ -512,7 +512,7 @@ describe('a proposal that replaces a card', () => {
   const second = { ...card, requestKey: 'card-second' };
 
   it('names the card the model names by its Request key', async () => {
-    const reply = await replyTo({ answers: [proposing(lunch({ replaces: 'c2' }), lunch())] }, card, second, 'Make it 10,000');
+    const reply = await replyTo({ answers: [proposing(lunch({ replaces: 'c2' }), lunch())] }, 'Taxi 100', card, 'And again', second, 'Make it 10,000');
 
     const replaced = reply.outcome === 'answered' ? reply.proposals.map((proposal) => proposal.replaces) : [];
     expect(replaced).toEqual(['card-second', undefined]);
