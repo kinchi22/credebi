@@ -234,7 +234,7 @@ const splits: readonly EvalCase[] = [
     said(
       '편의점에서 도시락 6000원이랑 건전지 4000원을 한 번에 현금 결제',
       'コンビニで弁当6000円と電池4000円をまとめて現金払い',
-      'One cash payment at the store: a 6,000 lunch box and 4,000 of batteries',
+      'One cash payment at the store: a 6,000 boxed lunch and 4,000 of batteries',
     ),
     [today('food 6000, household 4000 / cash 10000')],
   ),
