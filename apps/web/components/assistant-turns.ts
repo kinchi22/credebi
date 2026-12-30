@@ -40,8 +40,7 @@ export function withAnswer(items: readonly Item[], { text, proposals, screen }: 
     : [...proposed, { key: proposed.length, kind: 'shown', components: screen.updateComponents.components }];
 }
 
-export const isAnswered = (items: readonly Item[], key: number): boolean =>
-  items.some((item) => item.key > key && item.kind === 'said');
+export const isAnswered = (items: readonly Item[], key: number): boolean => key < items.length - 1;
 
 function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
   return {

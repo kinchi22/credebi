@@ -70,7 +70,7 @@ function arranged(components: readonly ModelComponent[]): Result<void, DomainErr
 function drawn(
   component: ModelComponent,
   accountOf: ReadonlyMap<string, AccountId>,
-  names: ReadonlyMap<AccountId, string>,
+  accounts: readonly Account[],
 ): Result<ScreenComponent, DomainError> {
   if (component.component !== 'AccountChoice') {
     return ok(component);
@@ -83,12 +83,12 @@ function drawn(
   }
   const options: { account: AccountId; accountName: string }[] = [];
   for (const alias of component.options) {
-    const account = accountOf.get(alias);
-    const accountName = account === undefined ? undefined : names.get(account);
-    if (account === undefined || accountName === undefined) {
+    const id = accountOf.get(alias);
+    const account = accounts.find((held) => held.id === id);
+    if (account === undefined) {
       return refused(`no Account has the alias "${alias}".`);
     }
-    options.push({ account, accountName });
+    options.push({ account: account.id, accountName: account.name });
   }
   return ok({ ...component, options });
 }
@@ -109,10 +109,9 @@ export function generatedScreenOf(
   if (!tree.ok) {
     return tree;
   }
-  const names = new Map(accounts.map((account) => [account.id, account.name]));
   const screen: ScreenComponent[] = [];
   for (const component of read.value) {
-    const result = drawn(component, accountOf, names);
+    const result = drawn(component, accountOf, accounts);
     if (!result.ok) {
       return result;
     }

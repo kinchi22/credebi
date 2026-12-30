@@ -116,6 +116,14 @@ describe('a generated screen', () => {
     expect(reasonFor(...components)).toContain(reason);
   });
 
+  it('tells the model which component is wrong, and where in it', () => {
+    const reason = reasonFor(stack('root', 'pick'), choice({ value: { '@path': 7 }, tone: 'loud' }));
+
+    expect(reason).toContain('component 2 is not in the catalog');
+    expect(reason).toContain('value.@path: ');
+    expect(reason).toContain('; ');
+  });
+
   const many = (count: number) => {
     const ids = Array.from({ length: count - 1 }, (_, index) => `s${String(index)}`);
     return [stack('root', ...ids), ...ids.map((id) => say(id, 'x'))];
@@ -124,6 +132,11 @@ describe('a generated screen', () => {
   it('takes as many components, and words, as a screen holds', () => {
     expect(read(...many(ASSISTANT_LIMITS.components)).ok).toBe(true);
     expect(read(stack('root', 'say'), say('say', 'x'.repeat(ASSISTANT_LIMITS.text))).ok).toBe(true);
+  });
+
+  it('tells the model how much a screen holds', () => {
+    expect(reasonFor(...many(ASSISTANT_LIMITS.components + 1))).toContain('at most 20 components');
+    expect(reasonFor(stack('root', 'say'), say('say', 'x'.repeat(ASSISTANT_LIMITS.text + 1)))).toContain('5000 characters');
   });
 
   it.each([
