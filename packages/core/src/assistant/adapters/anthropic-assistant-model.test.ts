@@ -250,6 +250,7 @@ describe('a failed call to Claude', () => {
           event: `assistant.${outcome}`,
           model: 'claude-haiku-5-5',
           outcome,
+          errorName: expect.stringMatching(/Error$/u) as string,
           status,
           errorType: type,
           durationMs: expect.any(Number) as number,
@@ -309,6 +310,23 @@ describe('a failed call to Claude', () => {
 
     expect(await ask()).toEqual(unreachable);
     expect(lines.map(({ level, fields }) => [level, fields['outcome']])).toEqual([['warn', 'provider_error']]);
+  });
+
+  it('tells a lost connection from a fault in reading the answer, by name and code', async () => {
+    const reset = Object.assign(new Error('read ECONNRESET Coffee'), { code: 'ECONNRESET' });
+    const lost = model(() => Promise.reject(new TypeError('fetch failed', { cause: reset })));
+    const unread = model(() => reply(200, { ...answered, content: 'Coffee' }));
+
+    await lost.ask();
+    await unread.ask();
+
+    expect(lost.lines.map(({ fields }) => [fields['errorName'], fields['errorCode']])).toEqual([
+      ['APIConnectionError', 'ECONNRESET'],
+    ]);
+    expect(unread.lines.map(({ fields }) => [fields['errorName'], fields['errorCode']])).toEqual([
+      ['TypeError', undefined],
+    ]);
+    expect(JSON.stringify([...lost.lines, ...unread.lines])).not.toContain('Coffee');
   });
 });
 

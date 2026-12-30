@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-13
+**Amended:** 2026-12-30, PR #2114
 
 ## Problem
 
@@ -23,6 +24,10 @@ ADR-0020's rule, for two reasons:
 
 A failed delivery is reported where it happens: the Resend adapter logs it
 through the `Logger` port and the User is told sending failed.
+
+The Assistant's model provider, Anthropic, is not a named component either, for
+the same two reasons: a check is a paid call, and its outage breaks only the
+Assistant.
 
 ## Consequences
 

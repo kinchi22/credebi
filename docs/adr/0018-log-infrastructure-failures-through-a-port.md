@@ -6,6 +6,7 @@
 **Amended:** 2026-12-19, PR #1540
 **Amended:** 2026-12-25, PR #1794
 **Amended:** 2026-12-29, PR #2077
+**Amended:** 2026-12-30, PR #2114
 
 ## Problem
 
@@ -60,7 +61,14 @@ included, copies all of it.
   refusal line carries a token, an IP address or a User id, and the responses
   to clients do not change. A Registration is an `info`
   (`auth.user_registered`), written by sign-in with no field but the event name,
-  so it names nobody.
+  so it names nobody. Each call of the Assistant to its model is one line with
+  the model, the duration and an outcome code, and the token counts where it
+  was answered: a usable answer is an `info` (`assistant.model_called`), a
+  refused key or spent credit an `error` (`assistant.key_refused`,
+  `assistant.credit_spent`), and any other failure a `warn`
+  (`assistant.model_failed`). A failed call is described by its error's name
+  and code, the HTTP status and the provider's error type, never by
+  `describeError` whole, since the message can quote what was sent.
 - **A request that fails on the server is logged too**, through Next's
   `onRequestError` hook in `apps/web/instrumentation.ts`, as `request.failed`:
   the method, `routePath`, `routeType`, `renderSource`, the digest Next prints,
@@ -111,9 +119,9 @@ root, which reads the environment on the first failure and never at import, so
 the build needs no `DATABASE_URL`.
 
 Synchronous writes to stderr cost a system call per line. Only failures,
-authentication refusals and Registrations are logged, so the cost lands on
-requests that are already failing or refused, and once on a User's first
-sign-in.
+authentication refusals, Registrations and the Assistant's model calls are
+logged, so the cost lands on requests that are already failing or refused, once
+on a User's first sign-in, and on a message whose model call costs far more.
 
 The adapters' integration tests pass a recording logger and assert the event,
 the code and, for a refused write, that the memo is absent. The pino logger has

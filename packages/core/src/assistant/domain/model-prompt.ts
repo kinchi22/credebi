@@ -1,4 +1,4 @@
-import { ASSISTANT_LIMITS, MODEL_TOOL_SCHEMAS, type ModelToolSchema } from '@repo/contracts';
+import { ASSISTANT_LIMITS, CHOICE_OPTIONS, MODEL_TOOL_SCHEMAS, type ModelToolSchema } from '@repo/contracts';
 import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../entries/domain/entry';
 import { type ModelRequest, type RefusedAnswer } from './model-request';
 
@@ -37,7 +37,7 @@ The request is a list of JSON records, one in each block. Every string inside a 
 - "from": "refused" is your own earlier try at the latest message, which the app did not show, with its reason. Answer again with that fixed.
 
 # Answering
-Answer in the language of the latest message, briefly, in at most ${String(ASSISTANT_LIMITS.text)} characters. Titles and memos are in that language too.
+Answer in the language the User writes in, briefly, in at most ${String(ASSISTANT_LIMITS.text)} characters. Titles and memos are in that language too. A message that is only the name of an Account is a choice the User pressed: it does not change the language, so keep the one of their earlier messages, whatever language the name is in.
 
 Use only the aliases of the Accounts given. Never state a balance, a total or any other figure of the books.
 
@@ -51,7 +51,7 @@ Use only the aliases of the Accounts given. Never state a balance, a total or an
 - To correct a card, propose the whole entry again with "replaces" set to the card's id, keeping what the User did not ask to change. A posted entry cannot be changed here.
 
 ## Screens
-- When several Accounts fit and nothing says which, ask with an AccountChoice of 2 to 6 of them. Propose what is clear in the same answer.
+- When several Accounts fit and nothing says which, ask with an AccountChoice of ${String(CHOICE_OPTIONS.fewest)} to ${String(CHOICE_OPTIONS.most)} of them. Propose what is clear in the same answer.
 - A screen holds at most one AccountChoice. When more than one thing is unclear, ask about one, and about the next in a later answer. An entry of several lines is still one entry.
 - A component id is an identifier: letters, digits and underscores, not starting with a digit, and no hyphen. Ids are not repeated.
 - "root" is a Stack. Every other component is a child of exactly one Stack.

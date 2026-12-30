@@ -68,7 +68,7 @@ const assistantPageSchema = z.enum([
 
 export type AssistantPage = z.infer<typeof assistantPageSchema>;
 
-const CHOICE_OPTIONS = { fewest: 2, most: 6 } as const;
+export const CHOICE_OPTIONS = { fewest: 2, most: 6 } as const;
 
 const shownSchema = z.strictObject({
   kind: z.literal('shown'),
@@ -264,7 +264,6 @@ const MODEL_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
   'items',
   'enum',
   'const',
-  'anyOf',
   'required',
   'additionalProperties',
   'format',

@@ -1,5 +1,6 @@
 import Anthropic, { APIConnectionTimeoutError, APIError, APIUserAbortError } from '@anthropic-ai/sdk';
 import { domainError, err, modelAnswerSchema, ok } from '@repo/contracts';
+import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
 import { MODEL_TOOLS, modelRecords, SYSTEM_PROMPT } from '../domain/model-prompt';
 import { type AssistantModel } from '../ports/assistant-model';
@@ -75,6 +76,8 @@ export function createAnthropicAssistantModel({
       model: MODEL,
       outcome,
       durationMs,
+      errorName: error instanceof Error ? error.name : typeof error,
+      errorCode: describeError(error).code,
       status: answer?.status,
       errorType: answer?.type ?? undefined,
     };

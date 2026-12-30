@@ -617,7 +617,8 @@ Each `warn` line is classified apart, and only three events count, as
 (`auth.google_sign_in_refused`), a presented Access token that is not live
 (`mcp.access_token_not_live`) and an `invalid_grant` answer from the token
 endpoint (`oauth.token_invalid_grant`). Not counted: a User cancelling at Google
-(`auth.google_sign_in_cancelled`), an MCP request with no token, which is logged
+(`auth.google_sign_in_cancelled`), a model call that gave no usable answer
+(`assistant.model_failed`), an MCP request with no token, which is logged
 nowhere, and an expired Session, which is logged nowhere either. No refusal line
 carries a token, an IP address or a User id. A `warn` line never counts towards
 an Alert, and an `error` line never counts as a refusal.
@@ -821,12 +822,16 @@ own delivery code, and prints the severity of each.
   reason. The Message is not kept.
 - **Assistant refused.** Anthropic refused the Assistant's calls, so no User
   gets an answer; the rest of the app works. The log event in the message says
-  why. `assistant.key_refused`: the key is revoked, expired, mistyped or not
-  allowed to call the model, so replace it, as "The Anthropic key" says.
-  `assistant.credit_spent`: the credit of the plan or the spend limit of the
-  workspace is used up. Requests stop until it is renewed or you raise the
-  limit; to stop offering the Assistant meanwhile, remove the key. Do not buy
-  credit or turn on auto-reload to clear the Alert unless you mean to spend it.
+  why. `assistant.key_refused`: Anthropic did not accept the key (401: revoked,
+  expired or mistyped) or did not permit the request (403), so check the key
+  and its workspace in the Console and replace it, as "The Anthropic key" says.
+  `assistant.credit_spent`: the organization's credit, or a spend limit of the
+  workspace or the organization, is used up. Requests stop until the next
+  monthly credits arrive or the limit resets, or you raise the limit; to stop
+  offering the Assistant meanwhile, remove the key. Do not buy credit or turn
+  on auto-reload to clear the Alert unless you mean to spend money. A model the
+  key cannot use is answered 404, which is a warning in the logs
+  (`assistant.model_failed`) and no Alert.
 
 ## Dependency audit
 
@@ -1124,6 +1129,10 @@ LEFT JOIN assistant_access ON assistant_access.user_id = users.id
 WHERE users.email = 'user@example.com';
 ```
 
+Before anyone but the Owner gets access, the Owner confirms with Anthropic that
+the credits of a Claude plan may serve an app other people use: the credit terms
+limit credits to the account holder and do not mention such an app.
+
 To grant access, with that id:
 
 ```sql
@@ -1152,15 +1161,26 @@ no key to CI or to Preview.
 
 ### The Anthropic key
 
-The key belongs to a workspace of its own, so that the Assistant's spending has
-a ceiling and nothing else shares it.
+The Assistant is paid for by the monthly API credits of the Owner's Claude plan,
+which Max, Ultra and Team plans include
+([Anthropic's page](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)).
+The credits belong to a whole Console organization, the one linked to the plan:
+everything that organization runs on the Claude Platform draws from the same
+balance, and they expire at the end of each billing cycle. A workspace of its
+own has no credit of its own; its spend limit is what caps the Assistant's share.
+Credit bought in that organization is spent once the plan's is used up, so use
+an organization with none, or requests go on at your cost.
 
-1. In the Claude Console, create a workspace for Credebi Production and set its
-   monthly spend limit.
-2. Fund it from the credits of your Claude plan alone: buy no credit, and leave
-   auto-reload off, so that requests stop when the credit is spent.
-3. Create an API key in that workspace.
-4. Add it as `ANTHROPIC_API_KEY` to Vercel's Production environment alone,
+1. Claim the credits, if not yet claimed: on claude.ai, open Settings >
+   Billing (on a Team plan, Organization settings > Billing), and in "API
+   credits" link the Console organization and accept the terms. You need the
+   Admin or Billing role in that organization. A plan links to one organization,
+   and changing it takes Anthropic's support.
+2. In the Console, check that the organization holds no purchased credit and
+   that auto-reload is off, so that requests stop when the credit is spent.
+3. Create a workspace for Credebi Production and set its monthly spend limit.
+4. Create an API key in that workspace.
+5. Add it as `ANTHROPIC_API_KEY` to Vercel's Production environment alone,
    marked Sensitive, and redeploy.
 
 To rotate it, create a second key in the same workspace, replace the variable,
@@ -1170,9 +1190,12 @@ To turn the Assistant off, remove the variable and redeploy. Delete the key in
 the Console too when it may have leaked.
 
 What to do when Anthropic refuses the key or the credit is in "The Owner's
-response to an Alert or a warning". Each call logs `assistant.model_called`, or
-`assistant.model_failed` with its `outcome`, with the model, the token counts
-and the duration, and nothing of the conversation.
+response to an Alert or a warning". Each call logs one line with the model, the
+duration and an `outcome`, and nothing of the conversation:
+`assistant.model_called` for an answer, `assistant.model_failed` for a failure,
+`assistant.key_refused` or `assistant.credit_spent` for the two that raise the
+Alert. The token counts, which are what a call cost, are on the lines of the
+calls Anthropic answered; a call that failed without an answer has none.
 
 ## Local development database
 

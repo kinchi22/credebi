@@ -320,6 +320,7 @@ export {
   modelComponentSchema,
   screenWords,
   MODEL_TOOL_SCHEMAS,
+  CHOICE_OPTIONS,
 } from './assistant';
 export type {
   ModelToolSchema,
