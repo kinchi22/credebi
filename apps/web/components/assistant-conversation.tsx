@@ -1,19 +1,33 @@
 'use client';
 
-import { type AssistantConversationInput, type AssistantReply, type ProposedEntry } from '@repo/contracts';
+import { ASSISTANT_LIMITS, type AssistantConversationInput, type AssistantReply, type ProposedEntry } from '@repo/contracts';
 import { PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { conversationOf, edited, isAnswered, openProposals, saidItem, settled, withAnswer, type Item, type Posting } from './assistant-turns';
+import {
+  NEW_CONVERSATION,
+  afterReply,
+  edited,
+  holdsUnposted,
+  isAnswered,
+  keepingCards,
+  openProposals,
+  resumption,
+  settled,
+  submissionOf,
+  type Item,
+  type Posting,
+  type Refused,
+} from './assistant-turns';
 import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
 import { GeneratedScreen } from './generated-screen';
 import { GuardedLink } from './guarded-link';
 import { HeldUntilHydrated } from './held-until-hydrated';
-import { useUnsavedInput, type UnsavedInput } from './leave-guard';
+import { useLeaveGuard, useUnsavedInput, type UnsavedInput } from './leave-guard';
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
 import { NoAccessNotice } from './no-access-notice';
@@ -26,8 +40,6 @@ import { useScrollToEnd } from './use-scroll-to-end';
 const EXAMPLES = ['lunch', 'salary', 'card'] as const;
 
 const UNPOSTED_PROPOSALS: UnsavedInput = { kind: 'proposal', dirty: () => true, holdsTraversals: true };
-
-type Problem = Exclude<AssistantReply['outcome'], 'answered'>;
 
 export type SendToAssistantAction = (conversation: AssistantConversationInput) => Promise<AssistantReply>;
 
@@ -60,7 +72,7 @@ type ConversationItemProps = {
   readonly editing: CardEditing;
   readonly onEdit: (key: number, opener: HTMLElement) => void;
   readonly post: PostProposedEntryAction;
-  readonly onSettled: (key: number, posting: Posting) => void;
+  readonly onSettled: (card: { readonly key: number; readonly requestKey: string }, posting: Posting) => void;
   readonly answered: boolean;
   readonly onChoose: (accountName: string) => void;
 };
@@ -80,7 +92,7 @@ function ConversationItem({ item, editing, onEdit, post, onSettled, answered, on
         }}
         post={post}
         onSettled={(posting) => {
-          onSettled(item.key, posting);
+          onSettled({ key: item.key, requestKey: item.entry.requestKey }, posting);
         }}
       />
     );
@@ -89,18 +101,29 @@ function ConversationItem({ item, editing, onEdit, post, onSettled, answered, on
   return <p className={`${look} whitespace-pre-wrap wrap-anywhere ${typeClasses.body}`}>{item.text}</p>;
 }
 
-const PROBLEM_COPY = { failed: 'failed', unavailable: 'unavailable', signed_out: 'signedOut', too_large: 'tooLarge' } as const;
+const PROBLEM_COPY = {
+  failed: 'failed',
+  unavailable: 'unavailable',
+  signed_out: 'signedOut',
+  too_large: 'tooLarge',
+  conversation_full: 'conversationFull',
+} as const;
 
-function ProblemNotice({ problem }: { readonly problem: Problem }): ReactNode {
+function ProblemNotice({ problem }: { readonly problem: Refused }): ReactNode {
   const t = useTranslations('assistantPage');
-  if (problem !== 'no_access') {
-    return (
-      <p role="alert" className={DANGER_TEXT}>
-        {t(PROBLEM_COPY[problem])}
-      </p>
-    );
+  const locale = useLocale();
+  if (problem.outcome === 'no_access') {
+    return <NoAccessNotice />;
   }
-  return <NoAccessNotice />;
+  return (
+    <p role="alert" className={DANGER_TEXT}>
+      {problem.outcome === 'daily_limit'
+        ? t('dailyLimit', { limit: ASSISTANT_LIMITS.dailyMessages, ...resumption(problem.resumesAt, new Date(), locale) })
+        : problem.outcome === 'message_too_long'
+          ? t('messageTooLong', { limit: ASSISTANT_LIMITS.message })
+          : t(PROBLEM_COPY[problem.outcome])}
+    </p>
+  );
 }
 
 function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
@@ -148,36 +171,42 @@ function useCardEditor(loadBooks: LoadCardBooksAction) {
   return { editor, dialog, open, opening: openingKey !== undefined, editingOf };
 }
 
-function useConversation(send: SendToAssistantAction) {
-  const [items, setItems] = useState<readonly Item[]>([]);
-  const [problem, setProblem] = useState<Problem | null>(null);
+function useConversation(send: SendToAssistantAction, draft: () => string, giveBack: (text: string) => void) {
+  const [conversation, setConversation] = useState(NEW_CONVERSATION);
   const [pending, setPending] = useState(false);
 
-  const say = async (text: string): Promise<void> => {
-    const asked = saidItem(items, text);
-    setItems(asked);
-    setProblem(null);
+  const answer = async (text: string, input: AssistantConversationInput): Promise<void> => {
     setPending(true);
-    const reply = await send(conversationOf(asked, localDayOf(new Date()))).catch(
-      (): AssistantReply => ({ outcome: 'failed' }),
-    );
+    const reply = await send(input).catch((): AssistantReply => ({ outcome: 'failed' }));
     setPending(false);
-    if (reply.outcome === 'answered') {
-      setItems((current) => withAnswer(current, reply));
-    } else {
-      setProblem(reply.outcome);
+    const after = afterReply(conversation, text, reply, draft() !== '');
+    setConversation((current) => keepingCards(after.conversation, current.items));
+    if (after.returned !== null) {
+      giveBack(after.returned);
     }
   };
 
-  const settle = (key: number, posting: Posting): void => {
-    setItems((current) => settled(current, key, posting));
+  const say = (text: string): boolean => {
+    const { input, update } = submissionOf(conversation, text, localDayOf(new Date()));
+    setConversation(update);
+    if (input === null) return false;
+    void answer(text, input);
+    return true;
+  };
+
+  const clear = (): void => {
+    setConversation(NEW_CONVERSATION);
+  };
+
+  const settle = (card: { readonly key: number; readonly requestKey: string }, posting: Posting): void => {
+    setConversation((current) => ({ ...current, items: settled(current.items, card, posting) }));
   };
 
   const edit = (key: number, entry: ProposedEntry): void => {
-    setItems((current) => edited(current, key, entry));
+    setConversation((current) => ({ ...current, items: edited(current.items, key, entry) }));
   };
 
-  return { items, problem, pending, say, settle, edit };
+  return { ...conversation, pending, say, clear, settle, edit };
 }
 
 type AssistantConversationProps = {
@@ -188,23 +217,43 @@ type AssistantConversationProps = {
 
 export function AssistantConversation({ loadBooks, send, post }: AssistantConversationProps): ReactNode {
   const t = useTranslations('assistantPage');
-  const { items, problem, pending, say, settle, edit } = useConversation(send);
+  const discardCopy = useTranslations('discardChanges');
   const [message, setMessage] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
+  const { items, problem, retry, pending, say, clear, settle, edit } = useConversation(
+    send,
+    () => field.current?.value ?? '',
+    setMessage,
+  );
+  const guard = useLeaveGuard();
+  const unposted = holdsUnposted(items);
+  useUnsavedInput(unposted ? UNPOSTED_PROPOSALS : undefined);
   const region = useRef<HTMLDivElement>(null);
   const disclosureId = useId();
   const onScroll = useScrollToEnd(region, items.length, problem, pending);
-  const unposted = openProposals(items);
-  const offScreen = useOffScreenProposals(region, unposted);
+  const offScreen = useOffScreenProposals(region, openProposals(items));
   const { editor, dialog: editorDialog, open: openEditor, opening, editingOf } = useCardEditor(loadBooks);
   const editing = items.find((item) => item.key === editor?.key);
   const waiting = pending || opening;
-  useUnsavedInput(unposted.length === 0 ? undefined : UNPOSTED_PROPOSALS);
+  const speak = (text: string): boolean => !opening && say(text);
+
+  const startOver = (): void => {
+    clear();
+    field.current?.focus();
+  };
+
+  const askToStartOver = (button: HTMLElement): void => {
+    if (waiting) return;
+    if (unposted) {
+      guard.ask(() => button, discardCopy('proposal'), startOver);
+      return;
+    }
+    startOver();
+  };
 
   const submit = (): void => {
     if (waiting || message.trim() === '') return;
-    setMessage('');
-    void say(message);
+    if (say(message)) setMessage('');
   };
 
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -215,6 +264,18 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
 
   return (
     <div className="flex w-full max-w-2xl flex-1 flex-col gap-3">
+      {items.length === 0 ? null : (
+        <button
+          type="button"
+          aria-disabled={waiting}
+          className={`${BUTTON} shrink-0 self-end`}
+          onClick={(event) => {
+            askToStartOver(event.currentTarget);
+          }}
+        >
+          {t('newConversation')}
+        </button>
+      )}
       <div className="relative min-h-40 flex-1">
         <div ref={region} onScroll={onScroll} className="absolute -inset-1 flex flex-col gap-3 overflow-y-auto p-1">
           {items.length === 0 ? (
@@ -238,7 +299,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
                 onSettled={settle}
                 answered={isAnswered(items, item.key)}
                 onChoose={(accountName) => {
-                  if (!opening) void say(accountName);
+                  speak(accountName);
                 }}
               />
             ))}
@@ -249,6 +310,19 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
             </div>
           ) : null}
           {problem === null ? null : <ProblemNotice problem={problem} />}
+          {retry === null ? null : (
+            <button
+              type="button"
+              aria-disabled={opening}
+              className={`${BUTTON} shrink-0 self-start`}
+              onClick={() => {
+                field.current?.focus();
+                speak(retry);
+              }}
+            >
+              {t('tryAgain')}
+            </button>
+          )}
         </div>
       </div>
       {editor !== undefined && editing?.kind === 'proposed' ? (

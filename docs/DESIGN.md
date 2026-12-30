@@ -1026,8 +1026,9 @@ message stack inside the card, the button before the message.
 `/assistant`, reached from the Assistant link in the Sidebar, directly below
 `Entries`. The `Assistant` heading is the page heading, and under it is one
 column at most 672px wide, filling the height the heading leaves. A User with
-access sees, from the top: a region that scrolls, the strip when there is one,
-and at the foot of the page the `Message` field with the primary `Send` button
+access sees, from the top: the secondary `New conversation` button at the right,
+once anything is in the conversation, a region that scrolls, the strip when there
+is one, and at the foot of the page the `Message` field with the primary `Send` button
 at its right. There is no second pane at any width. An empty region holds one
 line in `text-muted` saying what to type and three example sentences as
 secondary buttons, one above the other. Pressing an example puts its sentence
@@ -1042,11 +1043,23 @@ added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
 sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
 keeps focus and ignores presses, and the Loading indicator turns under the
 conversation. A message that could not be answered
-leaves a line in `danger` there saying to send it again, one refused because
-the session ended says to sign in again, one too large for the
-Assistant says to ask for less, to record it in Entries or to reload, and one
-refused for
-access leaves what a User without access reads, with the link to Contact.
+stays in the conversation and leaves a line in `danger` there over the secondary
+`Try again`, which sends it again; sending the same words again holds them once.
+One refused because the session ended says to sign in again, one too large for
+the Assistant says to ask for less, to record it in Entries or to start a new
+conversation, and one refused for access leaves what a User without access reads,
+with the link to Contact. A message over 2,000 characters, one past 30 in a
+conversation and one past 50 in 24 hours are refused, sent again or not: each
+leaves the conversation, returns to the field and leaves a line in `danger`
+naming the limit or `New conversation`. At the daily limit the line says that it
+was reached, that the message was not sent, and the time of day, on a 24-hour
+clock, at which it can be, named as tomorrow's when it is, and once that time
+has passed, that it can be sent now. When the field holds something else by
+then, the message stays in the conversation over `Try again` instead. A message
+the page does not send stays in the field, and leaves the `Try again` of a
+failed one. While an answer is awaited `New conversation` is `aria-disabled`.
+With a proposal neither posted nor replaced it first asks `Discard unsaved changes?`, and so does
+leaving the page; once cleared, the field takes focus.
 Under the field, always shown, a line in `text-muted` says what is sent to
 Anthropic and links to the Privacy policy; the field names it as its
 description. The field is held until the page is hydrated, under the Loading
@@ -1073,6 +1086,9 @@ so it cannot be taken for a Proposed entry card.
   other buttons, and a name too long for one line wraps inside it, growing it.
   Pressing one sends that name as a message.
 - A page link is a Link, named as the Sidebar names the page.
+- An Account choice pressed where the message would not be sent, in a full
+  conversation, leaves the line naming `New conversation`. The buttons stay
+  usable and nothing goes in the field.
 
 A screen is answered once anything is sent after it, by a press or in words.
 The buttons of an answered screen stay, `aria-disabled`, so the one pressed
@@ -1095,7 +1111,8 @@ the entry form mode, and takes the multi-line one for more than one line on a
 Side. Saving changes the card and posts nothing, and the line about a post that
 did not go through goes away. `Edit` reads the chart, the Titles and the entry
 form mode when it is pressed, so the form offers what the books hold then. While
-it does, `Send` and every `Edit` and `Post` are `aria-disabled`. When they cannot
+it does, `Send`, `Try again`, `New conversation` and every `Edit` and `Post` are
+`aria-disabled`. When they cannot
 be read, a line in `danger` on the card says to press `Edit` again, or to sign in
 again. `Edit` is also `aria-disabled` while an answer is awaited, as `Send` is,
 and while its card's post is.
@@ -1106,10 +1123,6 @@ fill, in `body-sm`, `text-muted`: its Title and amount struck through, then
 not count it. A posted card is never replaced: a new proposal for a card posted
 while its answer was awaited arrives as already posted, since it has the Request
 key that card was posted with.
-
-While a card is neither posted nor replaced, leaving the page asks
-`Discard unsaved changes?`, saying that what was proposed and not posted will be
-discarded, and a reload gives the browser's warning.
 
 `Post` puts what the card shows into the books, and is `aria-disabled` while
 its answer is awaited, so it keeps focus and ignores presses. A posted card
@@ -2448,12 +2461,6 @@ Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
 
-Over the Assistant page it is also the question asked before leaving with a
-Proposed entry neither posted nor replaced: following a link, pressing
-`Sign out`, and going back or forward. Its message is `Anything proposed and not
-posted will be discarded if you continue.`, or the one naming unsaved changes in
-general when something else is unsaved too.
-
 Over the Entries page it is also the question asked before leaving with
 unsaved input in the entry form: following a link or pressing `Sign out`. Its
 message is the one for an unsaved new entry, below. `Discard`
@@ -2468,6 +2475,13 @@ frequent entry. If you continue, it will be discarded.` for the new one and `You
 changes to this frequent entry have not been saved. If you continue, they will be
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
+
+The Assistant asks it for a proposal neither posted nor replaced, on following
+a link, pressing `Sign out`, the browser's back and forward buttons, and `New
+conversation`: `Anything proposed and not posted will be discarded if you
+continue.` With something else unsaved too, leaving the page asks the one that
+names unsaved changes in general. The browser's own warning covers a reload and
+a closed tab.
 
 The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
 `Sign out`, and the browser's back and forward buttons or a jump through its
@@ -2512,7 +2526,7 @@ question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or an
-open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
+open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input, and while the Assistant holds a proposal not posted. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.

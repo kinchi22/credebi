@@ -1,6 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_CATALOG_ID, ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry, type Surface } from '@repo/contracts';
-import { conversationOf, edited, isAnswered, openProposals, saidItem, settled, withAnswer, type Item } from './assistant-turns';
+import {
+  ASSISTANT_CATALOG_ID,
+  ASSISTANT_LIMITS,
+  type AccountId,
+  type AssistantReply,
+  type Money,
+  type ProposedEntry,
+  type Surface,
+} from '@repo/contracts';
+import {
+  afterReply,
+  conversationOf,
+  edited,
+  fitsTheAction,
+  holdsUnposted,
+  isAnswered,
+  keepingCards,
+  NEW_CONVERSATION,
+  openProposals,
+  refusalOf,
+  refusedUnsent,
+  resumption,
+  saidItem,
+  sending,
+  settled,
+  submissionOf,
+  withAnswer,
+  type Conversation,
+  type Item,
+} from './assistant-turns';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
 
@@ -11,6 +39,9 @@ const entry: ProposedEntry = {
   requestKey: 'card-1',
   lines: [{ account: CASH, accountName: 'Cash', side: 'credit', amount: 9000 as Money }],
 };
+
+const taxi: ProposedEntry = { ...entry, title: 'Taxi', requestKey: 'card-2' };
+const rent: ProposedEntry = { ...entry, title: 'Rent', requestKey: 'card-3' };
 
 const surface: Surface = {
   version: '1.0',
@@ -92,26 +123,89 @@ describe('the conversation on the page', () => {
   });
 
   it('counts as open only the proposed entries that are neither posted nor known to be posted', () => {
-    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: ['a', 'b', 'c'].map((requestKey) => ({ ...entry, requestKey })), screen: null });
-    const posted = settled(settled(items, 1, 'posted'), 2, 'already_posted');
+    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, taxi, rent], screen: null });
+    const posted = settled(settled(items, { key: 1, requestKey: 'card-1' }, 'posted'), { key: 2, requestKey: 'card-2' }, 'already_posted');
 
     expect(openProposals(items)).toEqual([1, 2, 3]);
     expect(openProposals(posted)).toEqual([3]);
-    expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry: { ...entry, requestKey: 'a' }, posting: 'posted' });
+    expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry, posting: 'posted' });
+    expect(posted[2]).toEqual({ key: 2, kind: 'proposed', entry: taxi, posting: 'already_posted' });
     expect(posted[3]).toEqual(items[3]);
-    expect(settled(items, 0, 'posted')).toEqual(items);
+    expect(settled(items, { key: 9, requestKey: 'card-9' }, 'posted')).toEqual(items);
   });
 
-  it('leaves out an earlier message longer than a conversation holds, so a later one is answered', () => {
-    const long = 'x'.repeat(ASSISTANT_LIMITS.text + 1);
-    const held = 'y'.repeat(ASSISTANT_LIMITS.text);
-    const items = saidItem(saidItem(saidItem([], long), held), 'Lunch');
+  it('holds a message sent again after it failed only once', () => {
+    const failed = saidItem([], 'Lunch');
 
-    expect(conversationOf(items, '2026-03-11').turns).toEqual([
-      { kind: 'said', text: held },
-      { kind: 'said', text: 'Lunch' },
+    expect(saidItem(failed, ' Lunch ')).toEqual([{ key: 1, kind: 'said', text: ' Lunch ' }]);
+    expect(saidItem(saidItem([], ' Lunch '), 'Lunch')).toEqual([{ key: 1, kind: 'said', text: 'Lunch' }]);
+  });
+
+  it('holds once a message that failed before others and is sent again', () => {
+    const later = withAnswer(saidItem(saidItem([], 'Lunch'), 'Taxi'), { text: 'Here.', proposals: [], screen: null });
+
+    expect(saidItem(later, 'Lunch').map((item) => [item.key, 'text' in item ? item.text : ''])).toEqual([
+      [1, 'Taxi'],
+      [2, 'Here.'],
+      [3, 'Lunch'],
     ]);
-    expect(conversationOf(saidItem([], long), '2026-03-11').turns).toEqual([{ kind: 'said', text: long }]);
+  });
+
+  it('keeps an answered message that is said again, and an unanswered one that is not', () => {
+    const answered = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null });
+    const failed = saidItem(answered, 'Taxi');
+
+    expect(saidItem(failed, 'Lunch').map((item) => item.kind)).toEqual(['said', 'proposed', 'said', 'said']);
+  });
+
+  it('refuses a message longer than the limit, and takes one at it', () => {
+    expect(refusalOf([], 'x'.repeat(ASSISTANT_LIMITS.message))).toBeUndefined();
+    expect(refusalOf([], 'x'.repeat(ASSISTANT_LIMITS.message + 1))).toBe('message_too_long');
+  });
+
+  it('refuses the message after the last one a conversation holds, unless it is that one sent again', () => {
+    const items = Array.from({ length: ASSISTANT_LIMITS.messages }, (_, index) => String(index)).reduce(
+      (said: readonly Item[], text) => withAnswer(saidItem(said, text), { text: 'Ok.', proposals: [], screen: null }),
+      [],
+    );
+    const short = items.slice(0, -2);
+
+    expect(refusalOf(short, 'More')).toBeUndefined();
+    expect(refusalOf(items, 'More')).toBe('conversation_full');
+    expect(refusalOf(saidItem(short, 'Last'), 'Last')).toBeUndefined();
+  });
+
+  it('holds an unposted proposal once one was proposed', () => {
+    expect(holdsUnposted(saidItem([], 'Lunch'))).toBe(false);
+    expect(holdsUnposted(withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null }))).toBe(true);
+  });
+
+  it.each(['posted', 'already_posted'] as const)('holds nothing unposted once its only proposal is %s', (posting) => {
+    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null });
+
+    expect(holdsUnposted(settled(items, { key: 1, requestKey: 'card-1' }, posting))).toBe(false);
+  });
+
+  it('keeps what was posted while an answer was awaited', () => {
+    const before = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, taxi], screen: null });
+    const answered = withAnswer(saidItem(before, 'Rent'), { text: '', proposals: [rent], screen: null });
+    const current = settled(saidItem(before, 'Rent'), { key: 1, requestKey: 'card-1' }, 'posted');
+
+    expect(keepingCards({ items: answered, problem: null, retry: null }, current).items).toEqual(
+      settled(answered, { key: 1, requestKey: 'card-1' }, 'posted'),
+    );
+  });
+
+  it('knows a conversation too large for the Server Action to carry', () => {
+    const answeredAtLength = (bytes: number) =>
+      conversationOf(
+        saidItem(withAnswer([], { text: 'x'.repeat(bytes), proposals: [], screen: null }), 'Lunch'),
+        '2026-03-11',
+      );
+    const around = new TextEncoder().encode(JSON.stringify([answeredAtLength(1)])).length - 1;
+
+    expect(fitsTheAction(answeredAtLength(ASSISTANT_LIMITS.body - around))).toBe(true);
+    expect(fitsTheAction(answeredAtLength(ASSISTANT_LIMITS.body - around + 1))).toBe(false);
   });
 
   it('sends the day, what was said and answered, and each proposed entry without the names of its Accounts', () => {
@@ -154,7 +248,7 @@ describe('a card that changes', () => {
   it.each(['posted', 'already_posted'] as const)(
     'stays %s when its correction arrives after it, and the correction is shown as already posted',
     (posting) => {
-      const after = withAnswer(settled(items, 2, posting), { text: '', proposals: [replacement], screen: null });
+      const after = withAnswer(settled(items, { key: 2, requestKey: 'card-2' }, posting), { text: '', proposals: [replacement], screen: null });
 
       expect(postings(after)).toEqual(['open', posting, 'already_posted']);
       expect(openProposals(after)).toEqual([1]);
@@ -164,8 +258,38 @@ describe('a card that changes', () => {
   it('leaves its correction already posted when it turns out posted after being replaced', () => {
     const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
 
-    expect(postings(settled(corrected, 2, 'posted'))).toEqual(['open', 'posted', 'already_posted']);
-    expect(postings(settled(corrected, 1, 'posted'))).toEqual(['posted', 'replaced', 'open']);
+    expect(postings(settled(corrected, { key: 2, requestKey: 'card-2' }, 'posted'))).toEqual(['open', 'posted', 'already_posted']);
+    expect(postings(settled(corrected, { key: 1, requestKey: 'card-1' }, 'posted'))).toEqual(['posted', 'replaced', 'open']);
+  });
+
+  it('settles only the card that was posted, not one with the same key or place in another conversation', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+
+    expect(postings(settled(corrected, { key: 3, requestKey: 'card-2' }, 'posted'))).toEqual(['open', 'replaced', 'posted']);
+    expect(settled(items, { key: 2, requestKey: 'card-of-another-conversation' }, 'posted')).toEqual(items);
+  });
+
+  it('stays replaced, and shows what was saved on it, when an answer is taken in', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+    const saved = edited(items, 1, { ...entry, memo: 'saved since' });
+
+    const kept = keepingCards({ items: corrected, problem: null, retry: null }, saved).items;
+
+    expect(postings(kept)).toEqual(['open', 'replaced', 'open']);
+    expect(kept.flatMap((item) => (item.kind === 'proposed' ? [item.entry.memo] : []))).toEqual([
+      'saved since',
+      entry.memo,
+      'corrected',
+    ]);
+  });
+
+  it('shows its correction as already posted when it was posted while the correction was awaited', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+    const posted = settled(items, { key: 2, requestKey: 'card-2' }, 'posted');
+
+    const kept = keepingCards({ items: corrected, problem: null, retry: null }, posted).items;
+
+    expect(postings(kept)).toEqual(['open', 'posted', 'already_posted']);
   });
 
   it('shows what was saved on it, and keeps the others', () => {
@@ -177,7 +301,7 @@ describe('a card that changes', () => {
   });
 
   it('keeps a card that is no longer open as it was', () => {
-    const booked = settled(items, 2, 'posted');
+    const booked = settled(items, { key: 2, requestKey: 'card-2' }, 'posted');
 
     expect(edited(booked, 2, { ...second, memo: 'late' })).toEqual(booked);
   });
@@ -188,8 +312,166 @@ describe('a card that changes', () => {
     ['already_posted', 'posted'],
     ['replaced', 'replaced'],
   ] as const)('is sent as %s in the state %s', (posting, state) => {
-    const sent = conversationOf(saidItem(settled(items, 1, posting), 'Thanks'), '2026-03-11').turns[1];
+    const sent = conversationOf(saidItem(settled(items, { key: 1, requestKey: 'card-1' }, posting), 'Thanks'), '2026-03-11').turns[1];
 
     expect(sent).toMatchObject({ kind: 'proposed', requestKey: 'card-1', state });
+  });
+});
+
+describe('what a reply does to the conversation', () => {
+  const answered: AssistantReply = { outcome: 'answered', text: 'Ok.', proposals: [], screen: null };
+  const daily = { outcome: 'daily_limit', resumesAt: '2026-03-11T00:00:00.000Z' } as const;
+  const LIMITS = [daily, { outcome: 'conversation_full' }, { outcome: 'message_too_long' }] as const;
+  const EMPTY_FIELD = false;
+  const DRAFTING = true;
+
+  const after = (before: Conversation, text: string, reply: Parameters<typeof afterReply>[2], drafting = EMPTY_FIELD) =>
+    afterReply(before, text, reply, drafting);
+  const words = ({ items }: Conversation) => items.map((item) => ('text' in item ? item.text : ''));
+  const failed = after(NEW_CONVERSATION, 'Lunch', { outcome: 'failed' }).conversation;
+
+  it('holds what was sent while its answer is awaited, offering nothing to try', () => {
+    const waiting = sending(failed, 'Taxi');
+
+    expect(words(waiting)).toEqual(['Lunch', 'Taxi']);
+    expect(waiting.problem).toBeNull();
+    expect(waiting.retry).toBeNull();
+  });
+
+  it('adds an answer, and returns nothing to the field', () => {
+    const { conversation, returned } = after(failed, 'Lunch', answered);
+
+    expect(words(conversation)).toEqual(['Lunch', 'Ok.']);
+    expect(conversation.problem).toBeNull();
+    expect(conversation.retry).toBeNull();
+    expect(returned).toBeNull();
+  });
+
+  it('keeps a message that could not be answered, and offers to try it again', () => {
+    const { conversation, returned } = after(NEW_CONVERSATION, 'Lunch', { outcome: 'failed' });
+
+    expect(words(conversation)).toEqual(['Lunch']);
+    expect(conversation.problem).toEqual({ outcome: 'failed' });
+    expect(conversation.retry).toBe('Lunch');
+    expect(returned).toBeNull();
+  });
+
+  it.each(['no_access', 'unavailable', 'signed_out', 'too_large'] as const)(
+    'keeps the message and offers no other try after %s',
+    (outcome) => {
+      const { conversation, returned } = after(failed, 'Taxi', { outcome });
+
+      expect(words(conversation)).toEqual(['Lunch', 'Taxi']);
+      expect(conversation.problem).toEqual({ outcome });
+      expect(conversation.retry).toBeNull();
+      expect(returned).toBeNull();
+    },
+  );
+
+  it.each(LIMITS)('returns a message refused as $outcome to the field, and out of the conversation', (reply) => {
+    const { conversation, returned } = after(NEW_CONVERSATION, 'Lunch', reply);
+
+    expect(conversation.items).toEqual([]);
+    expect(conversation.problem).toEqual(reply);
+    expect(conversation.retry).toBeNull();
+    expect(returned).toBe('Lunch');
+  });
+
+  it.each(LIMITS)('returns a message sent again and refused as $outcome to the field', (reply) => {
+    const { conversation, returned } = after(failed, ' Lunch ', reply);
+
+    expect(conversation.items).toEqual([]);
+    expect(conversation.retry).toBeNull();
+    expect(returned).toBe(' Lunch ');
+  });
+
+  it('drops the other try of a message sent again with fewer blanks and refused', () => {
+    const blank = after(NEW_CONVERSATION, ' Lunch ', { outcome: 'failed' }).conversation;
+
+    expect(after(blank, 'Lunch', daily).conversation.retry).toBeNull();
+  });
+
+  it('keeps the other try of a failed message when a later one is refused', () => {
+    const { conversation, returned } = after(failed, 'Taxi', daily);
+
+    expect(words(conversation)).toEqual(['Lunch']);
+    expect(conversation.retry).toBe('Lunch');
+    expect(returned).toBe('Taxi');
+  });
+
+  it('keeps a refused message with another try while the field holds something else', () => {
+    const { conversation, returned } = after(failed, 'Lunch', daily, DRAFTING);
+
+    expect(words(conversation)).toEqual(['Lunch']);
+    expect(conversation.problem).toEqual(daily);
+    expect(conversation.retry).toBe('Lunch');
+    expect(returned).toBeNull();
+  });
+
+  it('leaves the conversation and the other try as they are when a message is not sent', () => {
+    expect(refusedUnsent(failed, 'message_too_long')).toEqual({
+      ...failed,
+      problem: { outcome: 'message_too_long' },
+    });
+  });
+});
+
+describe('what sending does to the conversation', () => {
+  const drawn: Conversation = {
+    items: withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null }),
+    problem: null,
+    retry: null,
+  };
+  const current: Conversation = { ...drawn, items: settled(drawn.items, { key: 1, requestKey: 'card-1' }, 'posted') };
+
+  it('adds the message to what the conversation holds by then, keeping a post that settled just before', () => {
+    const { input, update } = submissionOf(drawn, 'Taxi', '2026-03-11');
+
+    expect(update(current)).toEqual(sending(current, 'Taxi'));
+    expect(openProposals(update(current).items)).toEqual([]);
+    expect(input).toEqual(conversationOf(sending(drawn, 'Taxi').items, '2026-03-11'));
+  });
+
+  it.each([
+    ['message_too_long', 'x'.repeat(ASSISTANT_LIMITS.message + 1)],
+    ['conversation_full', 'Taxi'],
+  ] as const)('sends nothing refused as %s, and keeps a post that settled just before', (refusal, text) => {
+    const long: Conversation = {
+      ...drawn,
+      items: withAnswer(drawn.items, { text: 'x'.repeat(ASSISTANT_LIMITS.body), proposals: [], screen: null }),
+    };
+    const before = refusal === 'conversation_full' ? long : drawn;
+    const settledSince = { ...before, items: settled(before.items, { key: 1, requestKey: 'card-1' }, 'posted') };
+    const { input, update } = submissionOf(before, text, '2026-03-11');
+
+    expect(input).toBeNull();
+    expect(update(settledSince)).toEqual(refusedUnsent(settledSince, refusal));
+    expect(openProposals(update(settledSince).items)).toEqual([]);
+  });
+});
+
+describe('when another message can be sent', () => {
+  const noon = new Date(2026, 2, 10, 12, 0);
+
+  it.each(['en', 'ko', 'ja'])('gives the time on a 24-hour clock in %s', (locale) => {
+    expect(resumption(new Date(2026, 2, 10, 21, 5).toISOString(), noon, locale)).toEqual({
+      day: 'today',
+      time: '21:05',
+    });
+  });
+
+  it.each([
+    ['this minute', new Date(2026, 2, 10, 12, 0)],
+    ['earlier today', new Date(2026, 2, 10, 11, 55)],
+    ['on a day gone by', new Date(2026, 2, 9, 23, 55)],
+  ])('says the time has passed when it is %s', (_, at) => {
+    expect(resumption(at.toISOString(), noon, 'en').day).toBe('passed');
+  });
+
+  it('names tomorrow when the time is on the next day of the User', () => {
+    expect(resumption(new Date(2026, 2, 11, 0, 0).toISOString(), noon, 'en')).toEqual({
+      day: 'tomorrow',
+      time: '00:00',
+    });
   });
 });

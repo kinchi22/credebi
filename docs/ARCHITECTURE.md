@@ -319,19 +319,24 @@ a second consumer, the actions path adds no dependency and no wiring that gates
 cannot see.
 
 The Assistant's `sendToAssistant` is the one that calls a model, and the call
-writes nothing. The browser holds the conversation and sends it, the
-proposed entries and generated screens included and an earlier message over the
-bound left out, with
-its calendar day. The action parses it against
+writes nothing to the books, only the time of the message it counts. The browser
+holds the conversation and sends it, the proposed entries and generated screens
+included, with its calendar day. A conversation too large for a Server Action's
+1 MB body is not sent. The action parses it against
 `assistantConversationSchema`, which bounds it, and the use case checks access,
-rebuilds what the model receives, and calls the model port up to 4 times before
-it answers, sending back an answer whose proposal or generated screen it
-refuses. It answers a reply, never a redirect or a refresh, so the
-conversation stays on the page. Pressing `Edit` on a card reads the chart, the
-Titles and the entry form mode through `loadCardBooks`, a Server Action, so the
-page itself reads the Assistant's state alone. Saving in the entry form sends
-nothing: the browser checks the Proposed entry by the domain's rules against
-that chart, and `Post` checks it again.
+refuses a message or a conversation over its limit, rebuilds what the model
+receives, counts the message, and calls the model port up to 4 times before it
+answers, all within 60 seconds, sending back an answer whose proposal or
+generated screen it refuses. The count is one transaction that locks the User's
+`assistant_access` row, so parallel messages are counted one after another: a
+single conditional insert lets them pass the limit. Before that it takes a key
+share lock on the `users` row, the order User deletion locks them in, or
+counting and deleting at once deadlock. It answers a reply, never a redirect or
+a refresh, so the conversation stays on the page. Pressing `Edit` on a card
+reads the chart, the Titles and the entry form mode through `loadCardBooks`, a
+Server Action, so the page itself reads the Assistant's state alone. Saving in
+the entry form sends nothing: the browser checks the Proposed entry by the
+domain's rules against that chart, and `Post` checks it again.
 
 The Assistant's other action, `postProposedEntry`, is what `Post` on a card
 sends. The model takes no part, and the use case checks access before it posts

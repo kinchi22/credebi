@@ -26,6 +26,10 @@ export const ASSISTANT_LIMITS = {
   lines: 50,
   text: 5000,
   cardText: 400,
+  message: 2000,
+  messages: MESSAGES_IN_A_CONVERSATION,
+  dailyMessages: 50,
+  body: 1_000_000,
 } as const;
 
 const wordsSchema = z.string().max(ASSISTANT_LIMITS.text);
@@ -213,6 +217,9 @@ export const assistantReplySchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('unavailable') }),
   z.object({ outcome: z.literal('signed_out') }),
   z.object({ outcome: z.literal('too_large') }),
+  z.object({ outcome: z.literal('message_too_long') }),
+  z.object({ outcome: z.literal('conversation_full') }),
+  z.object({ outcome: z.literal('daily_limit'), resumesAt: z.iso.datetime() }),
 ]);
 
 export type AssistantReply = z.infer<typeof assistantReplySchema>;
