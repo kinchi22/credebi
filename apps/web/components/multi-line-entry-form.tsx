@@ -244,6 +244,7 @@ function MultiLineFields({
   id,
   filled,
   day,
+  offeredDays,
   chart,
   entry,
   hasDay,
@@ -261,7 +262,7 @@ function MultiLineFields({
   );
   const sheet = useAccountSheet();
   const accountTypes = accountTypesIn(chart);
-  const offered = offeredOn(chart, day, keptAccounts);
+  const offered = offeredOn(chart, offeredDays, keptAccounts);
   const lines = hasDay ? linesOnDay(offered, picked) : linesWithoutDay(picked);
   const hold = useNotActiveHold(day, lines);
 
@@ -377,7 +378,7 @@ function MultiLineFields({
   );
 }
 
-export function MultiLineEntryForm({ action, chart, titles, editing, templating }: EntryFormProps): ReactNode {
+export function MultiLineEntryForm({ action, chart, titles, editing, templating, possibleDays }: EntryFormProps): ReactNode {
   return (
     <EntryFormShell
       action={action}
@@ -385,6 +386,7 @@ export function MultiLineEntryForm({ action, chart, titles, editing, templating 
       titles={titles}
       editing={editing}
       templating={templating}
+      possibleDays={possibleDays}
       mode={entryFormModeSchema.enum['multi-line']}
     >
       {(parts) => <MultiLineFields {...parts} chart={chart} />}

@@ -18,6 +18,7 @@ import { type MoveEntryTemplateAction } from './entry-template-drag';
 import { KeptEntryForm } from './kept-entry-form';
 import { KeptEntryLog, type LoadEntryLogAction, type RereadEntryLogAction } from './entry-log';
 import { type EntryRowActions } from './entry-list';
+import { daysOnEarthAt } from './local-day';
 
 const logOfRequest = cache(() => readOfRequest(SIGNED_IN_HOME, (caller) => caller.entries.log()));
 
@@ -48,6 +49,7 @@ export async function EntriesFormSection({
     <KeptEntryForm
       read={read}
       action={action}
+      possibleDays={daysOnEarthAt(new Date())}
       addAction={addTemplate}
       editAction={editTemplate}
       deleteAction={deleteTemplate}
