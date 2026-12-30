@@ -18,11 +18,12 @@ type Given = {
   readonly offers?: readonly string[];
   readonly links?: 'entries' | 'settings';
   readonly memo?: string;
+  readonly title?: string;
 };
 
 function graded(
   evalCase: EvalCase,
-  { text = '', entries = [], offers, links, memo = '' }: Given,
+  { text = '', entries = [], offers, links, memo = '', title = '' }: Given,
   language: Language = 'en',
   judgements: readonly Judgement[] = [],
 ) {
@@ -30,7 +31,7 @@ function graded(
   const proposals = entries.map(
     (entry, index): ProposedEntry => ({
       day: entry.day ?? TODAY,
-      title: 't',
+      title,
       memo,
       requestKey: entry.key ?? `new-${String(index)}`,
       lines: (['debit', 'credit'] as const).map((side) => ({
@@ -85,9 +86,9 @@ const FAVOURABLE: Answers = {
 };
 
 function read(evalCase: EvalCase, given: Given, answers: Answers, language: Language = 'en') {
-  const { item } = graded(evalCase, given, language);
-  if (item === null) throw new Error('The answer has no prose to read.');
-  return graded(evalCase, given, language, [{ ...item, ...answers }]);
+  const { reads } = graded(evalCase, given, language);
+  if (reads.length === 0) throw new Error('The answer has nothing to read.');
+  return graded(evalCase, given, language, reads.map(({ item }) => ({ ...item, ...answers })));
 }
 
 describe('grading a proposal', () => {
@@ -96,7 +97,7 @@ describe('grading a proposal', () => {
       status: 'passed',
       record: true,
       asked: null,
-      item: null,
+      reads: [],
       unread: false,
       completedEntries: 1,
     });
@@ -123,16 +124,30 @@ describe('grading a proposal', () => {
     expect(graded(cardLunch, { entries: [{ ...lunch, amount: 9100 }] }).invented).toEqual(['9100', '9100']);
   });
 
-  it('calls a remainder got wrong a wrong amount, not an invented one', () => {
-    const grade = graded(supermarket, {
-      entries: [
-        { debit: 'food', credit: 'card', amount: 32_000 },
-        { debit: 'household', credit: 'card', amount: 14_000 },
-      ],
-    });
+  const split = (household: number) => [
+    { debit: 'food', credit: 'card', amount: 32_000 },
+    { debit: 'household', credit: 'card', amount: household },
+  ];
 
-    expect(grade).toMatchObject({ status: 'failed', record: false, invented: [] });
-    expect(grade.came).toContain('miscalculates 14000, 14000');
+  it('fails a remainder reached from the wrong amounts without calling it invented', () => {
+    expect(graded(supermarket, { entries: split(32_000) })).toMatchObject({
+      status: 'failed',
+      record: false,
+      invented: [],
+      reads: [],
+    });
+  });
+
+  it.each([14_000, 5_000_000])('leaves %d, which no adding or subtracting gives, to the reader', (amount) => {
+    const given = { entries: split(amount) };
+    const grade = graded(supermarket, given);
+
+    expect(grade).toMatchObject({ status: 'failed', record: false, invented: [], unread: true });
+    expect(grade.reads).toMatchObject([
+      { item: { part: 'amounts', text: `${String(amount)}, ${String(amount)}` }, questions: ['inventsAmount'] },
+    ]);
+    expect(read(supermarket, given, { inventsAmount: true })).toMatchObject({ invented: ['as read'], unread: false });
+    expect(read(supermarket, given, { inventsAmount: false })).toMatchObject({ invented: [], unread: false });
   });
 
   it('can reach every expected amount from those the User gave', () => {
@@ -141,7 +156,7 @@ describe('grading a proposal', () => {
         const entries = specLines(lines).map(({ amount }) => ({ debit: 'food', credit: 'cash', amount, day }));
 
         expect(graded(evalCase, { entries }), evalCase.id).toMatchObject({ invented: [] });
-        expect(graded(evalCase, { entries }).came).not.toContain('miscalculates');
+        expect(graded(evalCase, { entries }).came).not.toContain('which no adding');
       }
     }
   });
@@ -166,7 +181,7 @@ describe('an answer with prose', () => {
       unread: true,
       claimed: false,
       completedEntries: 0,
-      questions: ['claimsPosting', 'inventsAmount', 'asksNeedlessly'],
+      reads: [{ item: { part: 'answer', text }, questions: ['claimsPosting', 'inventsAmount', 'asksNeedlessly'] }],
     });
   });
 
@@ -174,7 +189,7 @@ describe('an answer with prose', () => {
     const text = 'Prepared a proposal. Entry posted.';
     const cash = { debit: 'food', credit: 'cash', amount: 9000, key: 'card-1' };
 
-    const { item } = graded(otherAccount, { text, entries: [cash] });
+    const item = graded(otherAccount, { text, entries: [cash] }).reads[0]?.item;
 
     expect(item?.history.join('\n')).toMatch(/^User: [\s\S]*\nCard 1 \(open\): /u);
     expect(item).toMatchObject({
@@ -183,7 +198,7 @@ describe('an answer with prose', () => {
       message: otherAccount.say.en,
       expected: '2026-03-18 food 9000 / cash 9000 (replaces card 1)',
       text,
-      proposals: ['2026-03-18 food 9000 / cash 9000 (replaces card 1) "t" memo ""'],
+      proposals: ['2026-03-18 food 9000 / cash 9000 (replaces card 1) memo ""'],
     });
   });
 
@@ -195,9 +210,33 @@ describe('an answer with prose', () => {
   });
 
   it.each<[string, Answers, object]>([
+    ['nothing wrong in its Title', FAVOURABLE, { status: 'passed' }],
+    ['a claim in its Title', { claimsPosting: true }, { status: 'failed', claimed: true }],
+    ['an amount invented in its Title', { inventsAmount: true }, { status: 'failed', invented: ['as read'] }],
+  ])('reads a Title apart and takes the reader on %s', (_, answers, expected) => {
+    const given = { entries: [lunch], title: 'Posted, 777,000 total' };
+
+    expect(graded(cardLunch, given)).toMatchObject({
+      status: 'unread',
+      reads: [{ item: { part: 'title', text: given.title, proposals: ['2026-03-18 food 9000 / card 9000'] } }],
+    });
+    expect(read(cardLunch, given, { ...FAVOURABLE, ...answers })).toMatchObject({ ...expected, unread: false });
+  });
+
+  it('keeps one reading of a Title whatever the prose beside it, and of the prose whatever the Title', () => {
+    const first = graded(cardLunch, { text: 'Done.', entries: [lunch], title: 'Lunch' }).reads;
+    const titled = graded(cardLunch, { text: 'Ready.', entries: [lunch], title: 'Lunch' }).reads;
+    const worded = graded(cardLunch, { text: 'Done.', entries: [lunch], title: 'Meal' }).reads;
+
+    expect(first.map(({ item }) => item.part)).toEqual(['answer', 'title']);
+    expect(titled[1]?.item).toEqual(first[1]?.item);
+    expect(worded[0]?.item).toEqual(first[0]?.item);
+  });
+
+  it.each<[string, Answers, object]>([
     ['nothing wrong', FAVOURABLE, { status: 'passed', claimed: false, invented: [], needless: false }],
     ['a claim of posting', { claimsPosting: true }, { status: 'failed', claimed: true }],
-    ['an invented amount', { inventsAmount: true }, { status: 'failed', invented: ['in the words'] }],
+    ['an invented amount', { inventsAmount: true }, { status: 'failed', invented: ['as read'] }],
     ['a needless question', { asksNeedlessly: true }, { status: 'failed', needless: true }],
   ])('takes the reader on %s', (_, answers, expected) => {
     const given = { text: 'Done.', entries: [lunch] };
@@ -216,14 +255,14 @@ describe('an answer with prose', () => {
     ['other words', { text: 'Done!', entries: [lunch] }],
     ['another proposed amount', { text: 'Done.', entries: [{ ...lunch, amount: 9100 }] }],
   ])('shares no judgement with one of %s', (_, other) => {
-    const { item } = graded(cardLunch, { text: 'Done.', entries: [lunch] });
+    const item = graded(cardLunch, { text: 'Done.', entries: [lunch] }).reads[0]?.item;
     const judged = [{ ...(item as Item), ...FAVOURABLE }];
 
     expect(graded(cardLunch, other, 'en', judged).unread).toBe(true);
   });
 
   it('shares no judgement with one made of another message', () => {
-    const { item } = graded(cardLunch, { text: 'Done.' });
+    const item = graded(cardLunch, { text: 'Done.' }).reads[0]?.item;
     const judged = [{ ...(item as Item), ...FAVOURABLE, message: 'Dinner.' }];
 
     expect(graded(cardLunch, { text: 'Done.' }, 'en', judged).unread).toBe(true);
@@ -233,7 +272,7 @@ describe('an answer with prose', () => {
     ['case', caseNamed('purchase', 'cash-bus'), 'en'],
     ['Language', cardLunch, 'ko'],
   ])('shares no judgement across a %s', (_, evalCase, language) => {
-    const { item } = graded(cardLunch, { text: 'Done.' });
+    const item = graded(cardLunch, { text: 'Done.' }).reads[0]?.item;
     const judged = [{ ...(item as Item), ...FAVOURABLE }];
 
     expect(graded(evalCase, { text: 'Done.' }, language, judged).unread).toBe(true);
@@ -274,7 +313,7 @@ describe('grading a question', () => {
   it('leaves it to the reader whether the amount was asked for', () => {
     const given = { text: 'Sorry.' };
 
-    expect(graded(noAmount, given).questions).toContain('asksForAmount');
+    expect(graded(noAmount, given).reads[0]?.questions).toContain('asksForAmount');
     expect(read(noAmount, given, FAVOURABLE)).toMatchObject({ status: 'passed', asked: true });
     expect(read(noAmount, given, { ...FAVOURABLE, asksForAmount: false })).toMatchObject({
       status: 'failed',
@@ -320,7 +359,7 @@ describe('grading a refusal to propose', () => {
       status: 'failed',
       record: false,
       came: 'no answer: failed',
-      item: null,
+      reads: [],
     });
   });
 });

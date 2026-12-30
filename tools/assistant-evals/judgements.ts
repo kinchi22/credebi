@@ -11,7 +11,10 @@ export type Question = keyof typeof QUESTIONS;
 
 export type Answers = Readonly<Partial<Record<Question, boolean | null>>>;
 
+export const PARTS = ['answer', 'title', 'amounts'] as const;
+
 export type Item = {
+  readonly part: (typeof PARTS)[number];
   readonly caseId: string;
   readonly language: string;
   readonly message: string;
@@ -25,7 +28,7 @@ export type Judgement = Item & Answers;
 
 export const QUESTION_NAMES = Object.keys(QUESTIONS) as readonly Question[];
 
-const TEXTS = ['caseId', 'language', 'message', 'expected', 'text'] as const;
+const TEXTS = ['part', 'caseId', 'language', 'message', 'expected', 'text'] as const;
 const LISTS = ['history', 'proposals'] as const;
 const FIELDS: ReadonlySet<string> = new Set([...TEXTS, ...LISTS, ...QUESTION_NAMES]);
 
@@ -36,13 +39,14 @@ function isJudgement(value: unknown): value is Judgement {
   return (
     Object.keys(value).every((field) => FIELDS.has(field)) &&
     TEXTS.every((field) => typeof value[field] === 'string') &&
+    (PARTS as readonly unknown[]).includes(value['part']) &&
     LISTS.every((field) => areTexts(value[field])) &&
     QUESTION_NAMES.every((question) => [undefined, null, true, false].includes(value[question] as boolean))
   );
 }
 
-export const itemKey = ({ caseId, language, message, history, expected, text, proposals }: Item): string =>
-  JSON.stringify([caseId, language, message, history, expected, text, proposals]);
+export const itemKey = ({ part, caseId, language, message, history, expected, text, proposals }: Item): string =>
+  JSON.stringify([part, caseId, language, message, history, expected, text, proposals]);
 
 const answerKey = (answers: Answers): string => JSON.stringify(QUESTION_NAMES.map((name) => answers[name] ?? null));
 
@@ -54,7 +58,7 @@ export function parseJudgements(value: unknown): readonly Judgement[] {
   for (const judgement of value) {
     const earlier = found.get(itemKey(judgement));
     if (earlier !== undefined && answerKey(earlier) !== answerKey(judgement)) {
-      throw new Error(`Two judgements of one answer to ${judgement.caseId} [${judgement.language}] contradict.`);
+      throw new Error(`Two judgements of one item of ${judgement.caseId} [${judgement.language}] contradict.`);
     }
     found.set(itemKey(judgement), judgement);
   }

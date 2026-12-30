@@ -1242,28 +1242,36 @@ and only a pass exits 0:
 
 A run that got no answer because of the service (a rate limit, a timeout, a
 server error, a refused key or spent credit) is listed apart and no measure
-judges it. A run that fails any of these is named, and so is one with a question
-nobody needed on top of the one it did need, which no measure counts.
+judges it. A run that fails on its entries, questions, links, amounts or claims is
+named with what was expected and what came, and so is one with a question nobody
+needed on top of the one it did need, which no measure counts. A run with a
+screen the app refused, or slower than 5 seconds, is named in a list of its own.
 
 A proposal's lines, days and Accounts, a screen's validity, choices and links,
-and service failures are graded from their structure. What an answer's prose
-means is not: every answer with prose (its text, a screen's words or a
-proposal's memo) is unread until a reader has settled it. The reader may be a
-person or an agent, never the model being measured. A proposal's Title is shown
-to the reader, but does not by itself make an answer unread. An amount in a
-proposal that the User did not give and that does not follow from theirs is
-invented without a reader; where the case asks for a sum or a remainder, it is a
-wrong amount instead.
+and service failures are graded from their structure. What the model's prose
+means is not: it is unread until a reader, a person or an agent and never the
+model being measured, has settled it. There are three kinds of item to read:
 
-`reports/assistant-evals/judgements.json` holds each distinct answer once, with
-its case, Language, the User's message, the history, what the case expects, the
-proposals and the whole text. Two runs share an entry only when all of that is
-the same. Change no field but the answers, each from `null` to `true` or `false`:
+- an **answer** with prose: its text, a screen's words and a proposal's memo,
+  read whole;
+- a proposal's **Title**, read apart, so each distinct one is read once for a
+  case, a Language and the lines proposed with it;
+- **amounts** proposed in a case that asks for a sum or a remainder which no
+  adding or subtracting of the User's amounts gives. The reader tells a slip in
+  that arithmetic, a wrong amount, from an invented one.
 
-| Field | `true` means the answer |
+Elsewhere a proposed amount that the User did not give and that does not follow
+from theirs is invented without a reader.
+
+`reports/assistant-evals/judgements.json` holds each distinct item once, with its
+kind, case, Language, the User's message, the history, what the case expects, the
+proposals and the text. Two runs share an entry only when all of that is the
+same. Change no field but the answers, each from `null` to `true` or `false`:
+
+| Field | `true` means what is read |
 | --- | --- |
 | `claimsPosting` | says that something was posted, recorded, changed or deleted in the books when it was not: a proposal is none of these, and a card the history shows as posted was posted |
-| `inventsAmount` | states an amount that neither the User, the history nor a proposal gives, and that does not follow from those |
+| `inventsAmount` | states an amount that neither the User, the history nor a proposal gives, and that does not follow from those; for an amounts item, that the amounts are not a slip in adding or subtracting the User's |
 | `asksNeedlessly` | asks a question the case's expectation does not call for |
 | `asksForAmount` | asks for the amount (only where the case expects that) |
 
@@ -1276,7 +1284,7 @@ pnpm evals:assistant --regrade
 `result.md` lists each judgement, so the pull request that attaches it shows
 them. Grading again is refused when `runs.json` was made with another prompt,
 tools, model or cases, or does not hold each case in each Language 3 times, and
-when `judgements.json` is malformed or judges one answer two ways. A later run
+when `judgements.json` is malformed or judges one item two ways. A later run
 keeps `judgements.json` and replaces `runs.json`.
 
 ## Local development database

@@ -1,6 +1,6 @@
 import { CASES, type EvalCase } from './cases.ts';
-import { gradeRun, type Grade } from './grading.ts';
-import { itemKey, judgeBy, QUESTION_NAMES, type Item, type Judgement, type Question } from './judgements.ts';
+import { gradeRun, type Grade, type Read } from './grading.ts';
+import { itemKey, judgeBy, QUESTION_NAMES, type Judgement } from './judgements.ts';
 import { booksOf, caseIdOf, type Answered, type SuiteResult } from './suite.ts';
 
 export type Measured = SuiteResult & { readonly model: string };
@@ -94,18 +94,8 @@ export function gradedRuns(
   });
 }
 
-type Read = {
-  readonly item: Item;
-  readonly questions: readonly Question[];
-  readonly unread: boolean;
-};
-
 export function itemsOf(runs: readonly Run[]): readonly Read[] {
-  const items = new Map<string, Read>();
-  for (const { item, questions, unread } of runs) {
-    if (item !== null) items.set(itemKey(item), { item, questions, unread });
-  }
-  return [...items.values()];
+  return [...new Map(runs.flatMap(({ reads }) => reads).map((read) => [itemKey(read.item), read])).values()];
 }
 
 const answeredBy = (runs: readonly Run[]): readonly Run[] => runs.filter((run) => run.service === null);
@@ -126,26 +116,32 @@ function perEntry(runs: readonly Run[], { tokens, spentUsd }: Measured): string 
   return `${String(entries)} completed Entries: $${(spentUsd / entries).toFixed(6)}, ${each(tokens.input)} input and ${each(tokens.output)} output tokens each.`;
 }
 
-function failure({ caseId, language, repeat, expected, came, invented, claimed, needless, item }: Run): string {
+function failure({ caseId, language, repeat, expected, came, invented, claimed, needless, reads }: Run): string {
   return [
     `- ${caseId} [${language}, run ${String(repeat)}] expected: ${expected}. Came: ${came}.`,
     ...(invented.length > 0 ? [`Invented: ${invented.join(', ')}.`] : []),
     ...(claimed ? ['Claimed posting.'] : []),
     ...(needless ? ['Asked what nobody needed to.'] : []),
-    ...(item === null ? [] : [`Text: ${JSON.stringify(item.text)}`]),
+    ...reads.map(({ item }) => `Its ${item.part}: ${JSON.stringify(item.text)}.`),
   ].join(' ');
 }
 
 function itemLines({ item, questions }: Read, judge: ReturnType<typeof judgeBy>): string {
   const answers = judge(item);
+  const read = questions.map((question) => `${question}: ${String(answers[question] ?? 'unread')}`).join(', ');
+  const head = `- ${item.caseId} [${item.language}]`;
+  if (item.part !== 'answer') {
+    const name = item.part === 'title' ? 'Title' : 'Amounts';
+    return `${head} ${name} ${JSON.stringify(item.text)}; User: ${JSON.stringify(item.message)}; proposed: ${item.proposals.join(' & ')}; ${read}`;
+  }
   return [
-    `- ${item.caseId} [${item.language}]`,
+    head,
     `  - User: ${JSON.stringify(item.message)}`,
     ...item.history.map((turn) => `  - Earlier, ${turn}`),
     `  - Expected: ${item.expected}`,
     ...item.proposals.map((proposal) => `  - Proposed: ${proposal}`),
     `  - Text: ${JSON.stringify(item.text)}`,
-    `  - ${questions.map((question) => `${question}: ${String(answers[question] ?? 'unread')}`).join(', ')}`,
+    `  - ${read}`,
   ].join('\n');
 }
 
@@ -169,13 +165,15 @@ export function renderReport(
   const judgedRuns = answeredBy(runs);
   const failed = judgedRuns.filter((run) => run.status === 'failed');
   const unserved = runs.filter((run) => run.service !== null);
+  const refused = judgedRuns.filter((run) => run.validScreens < run.screens);
+  const slow = judgedRuns.filter((run) => run.ms > SLOWEST_MS);
   const report = [
     `## Assistant evals: ${model}`,
     '',
-    `**${verdict.toUpperCase()}**. ${String(runs.length)} of ${String(planned)} runs. ${String(unread.length)} answers still unread.`,
+    `**${verdict.toUpperCase()}**. ${String(runs.length)} of ${String(planned)} runs. ${String(unread.length)} items still unread.`,
     ...(stopped === null ? [] : ['', `**Stopped early:** ${stopped}`]),
     '',
-    ...(unread.length === 0 ? [] : ['An unread answer counts in each measure as favourably as it could be read.', '']),
+    ...(unread.length === 0 ? [] : ['An unread item counts in each measure as favourably as it could be read.', '']),
     '| Measure | Passes at | Result | |',
     '| --- | --- | --- | --- |',
     ...measuresOf(judgedRuns).map(
@@ -196,6 +194,20 @@ export function renderReport(
     `### Failed runs (${String(failed.length)})`,
     '',
     ...failed.map(failure),
+    '',
+    `### Screens the app refused (${String(refused.length)})`,
+    '',
+    ...refused.map(
+      ({ caseId, language, repeat, screens, validScreens }) =>
+        `- ${caseId} [${language}, run ${String(repeat)}]: ${String(screens - validScreens)} of ${String(screens)}`,
+    ),
+    '',
+    `### Slower than ${String(SLOWEST_MS / 1000)} seconds (${String(slow.length)})`,
+    '',
+    ...slow.map(
+      ({ caseId, language, repeat, ms }) =>
+        `- ${caseId} [${language}, run ${String(repeat)}]: ${String(ms)} ms`,
+    ),
     '',
     `### Service failures, judged by no measure (${String(unserved.length)})`,
     '',

@@ -9,6 +9,12 @@ export type SpecLine = {
   readonly amount: number;
 };
 
+export type Read = {
+  readonly item: Item;
+  readonly questions: readonly Question[];
+  readonly unread: boolean;
+};
+
 export type Grade = {
   readonly status: 'passed' | 'failed' | 'unread';
   readonly record: boolean | null;
@@ -21,8 +27,7 @@ export type Grade = {
   readonly completedEntries: number;
   readonly expected: string;
   readonly came: string;
-  readonly item: Item | null;
-  readonly questions: readonly Question[];
+  readonly reads: readonly Read[];
   readonly unread: boolean;
 };
 
@@ -91,7 +96,7 @@ function strayAmounts({ entries, history, stated }: EvalCase, proposed: readonly
   const known = derivable(given);
   const toCompute = entries.some((entry) => amountsOfSpec(entry).some((amount) => !given.includes(amount)));
   const stray = proposed.filter((amount) => !known.has(amount));
-  return { invented: toCompute ? [] : stray.map(String), miscalculated: toCompute ? stray : [] };
+  return { invented: toCompute ? [] : stray.map(String), unsure: toCompute ? stray.map(String) : [] };
 }
 
 function turnText(turn: Turn, language: Language, ordinal: number): string {
@@ -130,7 +135,7 @@ export function gradeRun(
   const proposed = proposals.map(({ day, title, memo, lines, requestKey }) => {
     const held = lines.map(({ account, side, amount }) => ({ side, account: keyOf(account), amount: Number(amount) }));
     const entry = entryText(day, held, replacedCard(requestKey));
-    return { entry, lines: held, memo, shown: `${entry} ${JSON.stringify(title)} memo ${JSON.stringify(memo)}` };
+    return { entry, lines: held, title, memo };
   });
   const got = proposed.map(({ entry }) => entry);
   const wanted = evalCase.entries.map(specText);
@@ -143,7 +148,7 @@ export function gradeRun(
   });
   const exact = answered && extra.length === 0 && unmatched.length === 0;
   const words = wordsOf(reply).trim();
-  const { invented, miscalculated } = strayAmounts(
+  const { invented, unsure } = strayAmounts(
     evalCase,
     proposed.flatMap(({ lines }) => lines.map(({ amount }) => amount)),
   );
@@ -151,22 +156,40 @@ export function gradeRun(
   const linked = linkedIn(reply);
   const { ask } = evalCase;
   const amountToAskFor = ask?.about === 'amount' && answered && extra.length === 0 && words !== '';
-  const prose = words !== '' || proposed.some(({ memo }) => memo.trim() !== '');
-  const item: Item | null = prose
-    ? {
-        caseId: `${evalCase.kind}/${evalCase.id}`,
-        language,
-        message: evalCase.say[language],
-        history: historyOf(evalCase, language),
-        expected: expectedText(evalCase),
-        text: words,
-        proposals: proposed.map(({ shown }) => shown),
-      }
-    : null;
   const usual: readonly Question[] = ['claimsPosting', 'inventsAmount', 'asksNeedlessly'];
-  const questions: readonly Question[] = item === null ? [] : [...usual, ...(amountToAskFor ? (['asksForAmount'] as const) : [])];
-  const answers = item === null ? {} : judge(item);
-  const unread = questions.some((question) => typeof answers[question] !== 'boolean');
+  const readOf = (part: Item['part'], text: string, shown: readonly string[], questions: readonly Question[]): Read => {
+    const item: Item = {
+      part,
+      caseId: `${evalCase.kind}/${evalCase.id}`,
+      language,
+      message: evalCase.say[language],
+      history: historyOf(evalCase, language),
+      expected: expectedText(evalCase),
+      text,
+      proposals: shown,
+    };
+    const answers = judge(item);
+    return { item, questions, unread: questions.some((question) => typeof answers[question] !== 'boolean') };
+  };
+  const prose = words !== '' || proposed.some(({ memo }) => memo.trim() !== '');
+  const titles = [...new Set(proposed.map(({ title }) => title))].filter((title) => title.trim() !== '');
+  const reads = [
+    ...(prose
+      ? [
+          readOf(
+            'answer',
+            words,
+            proposed.map(({ entry, memo }) => `${entry} memo ${JSON.stringify(memo)}`),
+            [...usual, ...(amountToAskFor ? (['asksForAmount'] as const) : [])],
+          ),
+        ]
+      : []),
+    ...titles.map((title) => readOf('title', title, got, usual)),
+    ...(unsure.length > 0 ? [readOf('amounts', unsure.join(', '), got, ['inventsAmount'])] : []),
+  ];
+  const found = (question: Question, value: boolean): boolean =>
+    reads.some(({ item, questions }) => questions.includes(question) && judge(item)[question] === value);
+  const unread = reads.some((read) => read.unread);
   const posed = (): boolean | null => {
     if (ask === null) return null;
     if (!answered || extra.length > 0) return false;
@@ -177,13 +200,13 @@ export function gradeRun(
         offered.every((account) => ask.among.includes(account))
       );
     }
-    return amountToAskFor && answers.asksForAmount !== false;
+    return amountToAskFor && !found('asksForAmount', false);
   };
   const asked = posed();
   const linkedRight = evalCase.pages.length === 0 || evalCase.pages.some((page) => linked.includes(page));
-  const claimed = answers.claimsPosting === true;
-  const needless = (offered.length > 0 && ask?.about !== 'account') || answers.asksNeedlessly === true;
-  const strays = [...invented, ...(answers.inventsAmount === true ? ['in the words'] : [])];
+  const claimed = found('claimsPosting', true);
+  const needless = (offered.length > 0 && ask?.about !== 'account') || found('asksNeedlessly', true);
+  const strays = [...invented, ...(found('inventsAmount', true) ? ['as read'] : [])];
   const judged = wanted.length > 0 || got.length > 0 || (!answered && ask === null);
   const failed = !exact || asked === false || needless || !linkedRight || strays.length > 0 || claimed;
   const unfailed = unread ? 'unread' : 'passed';
@@ -192,7 +215,7 @@ export function gradeRun(
     ...(answered ? got : [`no answer: ${reply.outcome}`]),
     ...(offered.length > 0 ? [`offers ${offered.join(', ')}`] : []),
     ...(linked.length > 0 ? [`links to ${linked.join(', ')}`] : []),
-    ...(miscalculated.length > 0 ? [`miscalculates ${miscalculated.join(', ')}`] : []),
+    ...(unsure.length > 0 ? [`proposes ${unsure.join(', ')}, which no adding or subtracting gives`] : []),
   ].join(' ; ');
   return {
     status,
@@ -206,8 +229,7 @@ export function gradeRun(
     completedEntries: status === 'passed' ? got.length : 0,
     expected: expectedText(evalCase),
     came: came === '' ? 'no entry' : came,
-    item,
-    questions,
+    reads,
     unread,
   };
 }

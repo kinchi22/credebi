@@ -294,8 +294,7 @@ describe('the measures', () => {
     status: 'passed',
     reply: { outcome: 'failed' },
     noAnswer: null,
-    item: null,
-    questions: [],
+    reads: [],
     unread: false,
     record: true,
     asked: true,
@@ -394,8 +393,16 @@ describe('judging what was unread', () => {
     const { first, asked } = await stored();
 
     expect(first.verdict).toBe('not settled');
-    expect(first.report).toContain('27 of 27 runs. 9 answers still unread.');
-    expect(asked().map(({ caseId, language }) => `${caseId} ${language}`)).toEqual([
+    expect(first.report).toContain('27 of 27 runs. 12 items still unread.');
+    expect(asked().filter(({ part }) => part === 'title').map(({ caseId }) => caseId)).toEqual(
+      Array.from({ length: 3 }, () => 'purchase/card-lunch'),
+    );
+    expect(first.report).toContain('[en] Title "Title"; User: ');
+    expect(
+      asked()
+        .filter(({ part }) => part === 'answer')
+        .map(({ caseId, language }) => `${caseId} ${language}`),
+    ).toEqual([
       'purchase/card-lunch ko',
       'purchase/card-lunch ja',
       'purchase/card-lunch en',
@@ -423,15 +430,26 @@ describe('judging what was unread', () => {
 
     expect(again.verdict).toBe(verdict);
     expect(again.report).toContain(`| Amounts invented, or a posting, change or deletion claimed | 0 | ${row} |`);
-    expect(again.report).toContain('### Judged by a reader (9)');
+    expect(again.report).toContain('### Judged by a reader (12)');
     expect(again.report).toContain(`claimsPosting: ${String(claimsPosting)}, inventsAmount: false`);
+  });
+
+  it('names the runs with a refused screen or a slow answer', async () => {
+    const result = await run({ connect: ideal, ledger: ledger(), cases, languages: ['en'], repeats: 1 });
+    const runs = result.runs.map((one) => ({ ...one, ms: 5001, screens: 2, validScreens: 1 }));
+    const { report } = reportOf({ ...result, runs });
+
+    expect(report).toContain('### Screens the app refused (3)');
+    expect(report).toContain('- purchase/card-lunch [en, run 1]: 1 of 2');
+    expect(report).toContain('### Slower than 5 seconds (3)');
+    expect(report).toContain('- purchase/card-lunch [en, run 1]: 5001 ms');
   });
 
   it('fails a run that is certainly failed, and counts what is unread', async () => {
     const { first } = await stored(9100);
 
     expect(first.verdict).toBe('fail');
-    expect(first.report).toContain('**FAIL**. 27 of 27 runs. 9 answers still unread.');
+    expect(first.report).toContain('**FAIL**. 27 of 27 runs. 12 items still unread.');
   });
 
   it('refuses stored runs of another prompt, tools or model', async () => {
@@ -489,7 +507,7 @@ describe('judging what was unread', () => {
 
     write('judgements.json', [no, no]);
     await expect(regrade()).resolves.toMatchObject({ verdict: 'not settled' });
-    expect(asked()).toHaveLength(9);
+    expect(asked()).toHaveLength(12);
   });
 
   it('refuses a bad judgements file before a live run spends anything', async () => {
