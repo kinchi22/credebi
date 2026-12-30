@@ -345,7 +345,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
 | `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge, the count of due Recurring entries |
-| `accent-text`        | `mint-deep` | links, accent text on a light ground  |
+| `accent-text`        | `mint-deep` | links, accent text on a light ground, a posted card's edge |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
 | `badge`              | `fog`       | the `Monthly` or `Yearly` badge of a Recurring entry's row |
@@ -657,8 +657,8 @@ light ground is 36px tall, `controlHeight` in the tokens module and
 `h-control` from `--height-control` in the stylesheet, at every width. The
 exceptions are the Landing page's Get started, a primary button 48px tall
 wherever it stands, on the hero's `ground-dark` as on the `ground`, and the
-Contact page's message field, a textarea with no fixed height, which its 8 rows
-set. Below
+message fields of the Contact page and the Assistant page, textareas with no
+fixed height, which their 8 rows and 2 rows set. Below
 `wide`, a typed control's text is 16px, `controlFontSize` in the tokens module
 and `text-control` from `--text-control` in the stylesheet, so a phone does not
 zoom in on focus; a date or an amount keeps IBM Plex Mono and its tabular
@@ -1020,6 +1020,136 @@ field the primary `Send` button sits at the right, and the confirmation in
 `text-muted` or the refusal in `danger` sits at its left, taking the row's
 remaining width. Below `wide` the field, its count, the button and then the
 message stack inside the card, the button before the message.
+
+### Assistant page
+
+`/assistant`, reached from the Assistant link in the Sidebar, directly below
+`Entries`. The `Assistant` heading is the page heading, and under it is one
+column at most 672px wide, filling the height the heading leaves. A User with
+access sees, from the top: the secondary `New conversation` button at the right,
+once anything is in the conversation, a region that scrolls, the strip when there
+is one, and at the foot of the page the `Message` field with the primary `Send` button
+at its right. There is no second pane at any width. An empty region holds one
+line in `text-muted` saying what to type and three example sentences as
+secondary buttons, one above the other. Pressing an example puts its sentence
+in the field and focuses it, sending nothing. Once a message is sent they are
+gone, and the region holds the conversation in order: what the User said, on a
+panel card at the right, at most 85% of the width; the Assistant's words, in
+`text` on the `ground`; a card for each Proposed entry; and the generated screen of
+an answer, after its cards. A new message or
+answer scrolls the region to its end, and a region at its end stays there when
+its height changes. The conversation is a log, so a screen reader hears what is
+added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
+sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
+keeps focus and ignores presses, and the Loading indicator turns under the
+conversation. A message that could not be answered
+stays in the conversation and leaves a line in `danger` there over the secondary
+`Try again`, which sends it again; sending the same words again holds them once.
+One refused because the session ended says to sign in again, one too large for
+the Assistant says to ask for less, to record it in Entries or to start a new
+conversation, and one refused for access leaves what a User without access reads,
+with the link to Contact. A message over 2,000 characters, one past 30 in a
+conversation and one past 50 in 24 hours are refused, sent again or not: each
+leaves the conversation, returns to the field and leaves a line in `danger`
+naming the limit or `New conversation`. At the daily limit the line says that it
+was reached, that the message was not sent, and the time of day, on a 24-hour
+clock, at which it can be, named as tomorrow's when it is, and once that time
+has passed, that it can be sent now. When the field holds something else by
+then, the message stays in the conversation over `Try again` instead. A message
+the page does not send stays in the field, and leaves the `Try again` of a
+failed one. While an answer is awaited `New conversation` is `aria-disabled`.
+With a proposal neither posted nor replaced it first asks `Discard unsaved changes?`, and so does
+leaving the page; once cleared, the field takes focus.
+Under the field, always shown, a line in `text-muted` says what is sent to
+Anthropic and links to the Privacy policy; the field names it as its
+description. The field is held until the page is hydrated, under the Loading
+indicator. The Skeleton is a line over a block: it cannot know whether the
+conversation or a card will arrive, so it draws neither. A User without access,
+and every User while the Assistant is unavailable, sees a panel card in the
+place of all of that: a sentence saying that the Assistant is open to selected
+users for now, over a link to Contact, or one saying that it is not available.
+Neither has a field.
+
+### Generated screen
+
+What the Assistant arranges from four components of the app. It sits in the
+conversation like the Assistant's words, on the `ground` with no edge or fill,
+so it cannot be taken for a Proposed entry card.
+
+- A stack puts what it holds in one column, at the left, 8px apart.
+- A text is drawn as the Assistant's words are. Markup in it is shown as typed.
+- A screen holds at most one Account choice, so a second thing that is unclear
+  is asked about in the next answer.
+- An Account choice is a group named by its label, in `body-sm`, medium,
+  `text-muted`, over one secondary button for each Account, side by side and
+  wrapping. A button says the Account's name alone. It is at least as tall as
+  other buttons, and a name too long for one line wraps inside it, growing it.
+  The group's label wraps too, a long unbroken one included.
+  Pressing one sends that name as a message.
+- A page link is a Link, named as the Sidebar names the page.
+- An Account choice pressed where the message would not be sent, in a full
+  conversation, leaves the line naming `New conversation`. The buttons stay
+  usable and nothing goes in the field.
+
+A screen is answered once anything is sent after it, by a press or in words.
+The buttons of an answered screen stay, `aria-disabled`, so the one pressed
+keeps focus. A page link stays usable.
+
+### Proposed entry card
+
+What the Assistant offers to post, drawn so it cannot be taken for an Entry in
+the books: a `border-control` dashed edge, the panel radius and no fill, so the
+`ground` shows through. From the top: `Proposed. Not in your books yet.` in
+`body-sm`, semibold, `text-muted`; the day, the Title in semibold and the memo;
+between two `border` hairlines, one row for each line with its Side in the
+Side's colour, its Account's name and its amount; and at the foot, at the
+right, the secondary `Edit` and the primary `Post`. The card is named by its Title, or by its label when it has
+none. Its focus ring is `text`, 2px wide and 2px outside the edge.
+
+`Edit` opens the entry form in the dialog of `Edit entry`, titled and saved as
+there and asking the same question before it drops a change. The form follows
+the entry form mode, and takes the multi-line one for more than one line on a
+Side. Saving changes the card and posts nothing, and the line about a post that
+did not go through goes away. `Edit` reads the chart, the Titles and the entry
+form mode when it is pressed, so the form offers what the books hold then. While
+it does, `Send`, `Try again`, `New conversation`, every Account choice and every
+`Edit` and `Post` are `aria-disabled`. When they cannot be read, a line in
+`danger` on the card says to press `Edit` again, or to sign in again; the line
+goes once the card is posted or replaced. `Edit` is also `aria-disabled` while an
+answer is awaited, as `Send` is, and while a post with its card's Request key is,
+its own or that of a card it replaced, so a form is never open on a card that
+stops being open.
+
+A card a new proposal took the place of shrinks to one line with no edge and no
+fill, in `body-sm`, `text-muted`: its Title and amount struck through, then
+`Replaced by a new proposal`. It has no `Edit` and no `Post`, and the strip does
+not count it. A posted card is never replaced: a new proposal for a card posted
+while its answer was awaited arrives as already posted, since it has the Request
+key that card was posted with.
+
+`Post` puts what the card shows into the books, and is `aria-disabled` while
+its answer is awaited, so it keeps focus and ignores presses. A posted card
+has a solid `accent-text` edge and the `surface` fill; its label is a check and
+`Posted to your books`, in `accent-text`; and in place of `Edit` and `Post` it
+has a link to Entries, `View in Entries`. Focus stays on the card, and the
+conversation's log announces the change. Posting does not scroll the
+conversation: only a new message or answer does. A card whose Entry turns out to have
+been posted already, with other content or as an Entry since deleted or
+corrected, keeps the dashed edge and no fill,
+since what it shows is not what the books hold; its label says the entry was
+already posted, over the same link. A post that does not go through leaves a
+line in `danger` above the foot, with the card's values kept and `Post` still
+there: that something went wrong, so it may or may not be posted and pressing
+`Post` again posts it once; that the books refused it, that
+the session ended, or that the Assistant is unavailable. One refused for
+access leaves what a User without access reads, with the link to Contact.
+
+### Strip of proposals off screen
+
+A panel card between the conversation and the field, saying how many Proposed
+entries have a `Post` button that is not fully visible, with a secondary `Show`
+button that scrolls to the first of them and focuses its card. With none there
+is no strip.
 
 ### Connection dialog
 
@@ -2349,6 +2479,13 @@ changes to this frequent entry have not been saved. If you continue, they will b
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
 
+The Assistant asks it for a proposal neither posted nor replaced, on following
+a link, pressing `Sign out`, the browser's back and forward buttons, and `New
+conversation`: `Anything proposed and not posted will be discarded if you
+continue.` With something else unsaved too, leaving the page asks the one that
+names unsaved changes in general. The browser's own warning covers a reload and
+a closed tab.
+
 The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
 `Sign out`, and the browser's back and forward buttons or a jump through its
 history, while an amount differs from the saved one, filled or typed. Its message is `Your changes to this budget plan have not
@@ -2392,7 +2529,7 @@ question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or an
-open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
+open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input, and while the Assistant holds a proposal not posted. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.
@@ -2407,8 +2544,8 @@ sets the same way.
 ### Input
 
 `surface` fill, `text`, a `border-control` edge, the `control`
-radius, 36px tall, except the Contact page's message field, whose 8 rows set
-its height. The spec's component properties have no border colour, so
+radius, 36px tall, except the message fields of the Contact page and the
+Assistant page, whose 8 rows and 2 rows set their height. The spec's component properties have no border colour, so
 the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
@@ -2422,7 +2559,7 @@ wide from `wide` up, padded 20px above, 16px below and 12px at the sides. The
 logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
-radius: `Entries` a list, `Entry search` a magnifier, `Income statement` a
+radius: `Entries` a list, `Assistant` a speech bubble, `Entry search` a magnifier, `Income statement` a
 sheet, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
@@ -2460,7 +2597,8 @@ A 2px ring on every focusable element: `focus` on a light ground,
 `focus-on-dark` on a dark one, 2px outside its edge. A focused Input adds a
 3px `accent` halo at 25%, `ring-3 ring-accent/25`, around its edge and under
 the ring. The halo is decoration beside the ring, which alone carries the focus,
-so it has no contrast pair.
+so it has no contrast pair. A Proposed entry card is the exception: its ring is
+`text`, so that a focused proposal does not look posted.
 
 ### Pointer
 
@@ -2492,7 +2630,7 @@ Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
 falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
-Sidebar link and Sign out leads with an 18px icon -- a list, a magnifier, a
+Sidebar link and Sign out leads with an 18px icon -- a list, a speech bubble, a magnifier, a
 sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
 magnifier is the Account picker's search icon and the wallet, for Assets and
 liabilities, the Assets Band's icon, each at 18px rather than 16px.
@@ -2532,7 +2670,8 @@ naming what is loading; every block is hidden from assistive technology.
 
 ### Loading indicator
 
-What a form shows while it is held until hydrated, so that nothing typed is
+What a form shows while it is held until hydrated, and what the Assistant page
+shows while an answer is awaited. On a form it is there so that nothing typed is
 lost. The form stays visible under a translucent `surface` layer that covers
 all of it, with one 24px icon, an open ring in `text`, turning in the centre.
 The layer appears 300ms after the form is shown and not before, so an ordinary

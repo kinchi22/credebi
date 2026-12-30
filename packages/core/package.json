@@ -18,12 +18,14 @@
     "./message-to-the-owner": "./src/message-to-the-owner/index.ts",
     "./budget": "./src/budget/index.ts",
     "./charts": "./src/charts/index.ts",
-    "./operational-events": "./src/operational-events/index.ts"
+    "./operational-events": "./src/operational-events/index.ts",
+    "./assistant": "./src/assistant/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@repo/contracts": "workspace:*",
     "@repo/db": "workspace:*",
     "drizzle-orm": "^0.45.0",

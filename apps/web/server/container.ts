@@ -59,6 +59,9 @@ import {
   createGetEntrySearch,
   createSearchEntries,
   createDeleteUser,
+  createGetAssistantState,
+  createSendAssistantMessage,
+  createPostProposedEntry,
   createGetUserEmail,
   createSendMessageToTheOwner,
   createSignOut,
@@ -111,6 +114,10 @@ import {
   type GetEntrySearch,
   type SearchEntries,
   type DeleteUser,
+  type GetAssistantState,
+  type AssistantModel,
+  type SendAssistantMessage,
+  type PostProposedEntry,
   type GetUserEmail,
   type SendMessageToTheOwner,
   type SignOut,
@@ -120,7 +127,10 @@ import {
   createHttpClientDocuments,
   createOpenIdGoogleSignIn,
   createPostgresAuthorizationCodeRepository,
+  createAnthropicAssistantModel,
   createPostgresAccountRepository,
+  createPostgresAssistantAccess,
+  createPostgresAssistantUsage,
   createPostgresBudgetRepository,
   createPostgresConnectionRepository,
   createPostgresChartViewRepository,
@@ -133,6 +143,7 @@ import {
   createPostgresUnitOfWork,
   createPostgresUserRepository,
   createRecordingMailer,
+  createScriptedAssistantModel,
   createResendMailer,
   hashAccessToken,
   hashAuthorizationCode,
@@ -201,6 +212,9 @@ export type Container = {
   readonly sectionFaults: SectionFaults;
   readonly signOut: SignOut;
   readonly deleteUser: DeleteUser;
+  readonly getAssistantState: GetAssistantState;
+  readonly sendAssistantMessage: SendAssistantMessage;
+  readonly postProposedEntry: PostProposedEntry;
   readonly getUserEmail: GetUserEmail;
   readonly sendMessageToTheOwner: SendMessageToTheOwner;
   readonly beginAuthorization: BeginAuthorization;
@@ -216,6 +230,17 @@ export type Container = {
 const noTestSignIn: TestSignIn = () =>
   Promise.resolve(err(domainError('NOT_FOUND', 'There is no test sign-in here.')));
 
+const noAssistantModel: AssistantModel = {
+  answer: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'There is no model to answer.'))),
+};
+
+function assistantModelOf(key: string | null, scripted: boolean, logger: Logger): AssistantModel {
+  if (key !== null) {
+    return createAnthropicAssistantModel({ apiKey: key, logger });
+  }
+  return scripted ? createScriptedAssistantModel() : noAssistantModel;
+}
+
 const sectionLatches = globalThis as typeof globalThis & {
   __credebiSectionLatches?: Map<string, Latch>;
 };
@@ -229,6 +254,9 @@ export function createContainer({
   databaseUrl,
   google,
   resend,
+  assistantAvailable,
+  assistantScripted,
+  assistantKey,
   testSignIn,
   sectionFaults,
   deployment,
@@ -270,6 +298,15 @@ export function createContainer({
   const connections = createPostgresConnectionRepository(databaseUrl, logger);
   const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
   const accountRemoval = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
+  const assistantAccess = createPostgresAssistantAccess(databaseUrl, logger);
+  const assistantUsage = createPostgresAssistantUsage(databaseUrl, logger);
+  const postEntry = createPostEntry({
+    entries,
+    accounts,
+    unitOfWork,
+    newEntryId: () => entryIdSchema.parse(uuidv7()),
+    now: () => new Date(),
+  });
 
   return {
     logger,
@@ -278,13 +315,7 @@ export function createContainer({
       now: () => new Date(),
       deployment,
     }),
-    postEntry: createPostEntry({
-      entries,
-      accounts,
-      unitOfWork,
-      newEntryId: () => entryIdSchema.parse(uuidv7()),
-      now: () => new Date(),
-    }),
+    postEntry,
     searchEntries: createSearchEntries({ entries, accounts }),
     getEntryLog: createGetEntryLog({ entries }),
     getEntrySearch: createGetEntrySearch({ entries, accounts }),
@@ -347,6 +378,22 @@ export function createContainer({
     sectionFaults: sectionFaults ? createSectionFaults(sharedLatches()) : noSectionFaults,
     signOut: createSignOut({ sessions, hashSessionToken }),
     deleteUser: createDeleteUser({ users }),
+    getAssistantState: createGetAssistantState({
+      access: assistantAccess,
+      available: assistantAvailable,
+    }),
+    sendAssistantMessage: createSendAssistantMessage({
+      access: assistantAccess,
+      available: assistantAvailable,
+      accounts,
+      entries,
+      model: assistantModelOf(assistantKey, assistantScripted, logger),
+      usage: assistantUsage,
+      newEntryId: () => entryIdSchema.parse(uuidv7()),
+      newSurfaceId: () => uuidv7(),
+      now: () => new Date(),
+    }),
+    postProposedEntry: createPostProposedEntry({ access: assistantAccess, available: assistantAvailable, postEntry }),
     getUserEmail: createGetUserEmail({ users }),
     sendMessageToTheOwner: createSendMessageToTheOwner({
       users,

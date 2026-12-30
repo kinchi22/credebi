@@ -1,5 +1,6 @@
 import { createCallerFactory, router } from './trpc';
 import { accountsRouter } from './routers/accounts';
+import { assistantRouter } from './routers/assistant';
 import { authRouter } from './routers/auth';
 import { budgetRouter } from './routers/budget';
 import { chartsRouter } from './routers/charts';
@@ -13,6 +14,7 @@ export const appRouter = router({
   health: healthRouter,
   auth: authRouter,
   accounts: accountsRouter,
+  assistant: assistantRouter,
   entries: entriesRouter,
   entryTemplates: entryTemplatesRouter,
   settings: settingsRouter,

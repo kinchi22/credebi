@@ -1,6 +1,7 @@
 import { type AccountId } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_PATH,
   BUDGET_PATH,
   BUDGET_PLAN_PATH,
   CONTACT_PATH,
@@ -44,6 +45,13 @@ describe('CONTACT_PATH', () => {
   it('is where a signed-out visitor returns to after signing in', () => {
     expect(CONTACT_PATH).toBe('/contact');
     expect(returnPath(CONTACT_PATH)).toBe('/contact');
+  });
+});
+
+describe('ASSISTANT_PATH', () => {
+  it('is an address a signed-out visitor to the Assistant comes back to', () => {
+    expect(ASSISTANT_PATH).toBe('/assistant');
+    expect(returnPath(ASSISTANT_PATH)).toBe('/assistant');
   });
 });
 

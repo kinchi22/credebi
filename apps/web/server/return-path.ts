@@ -18,6 +18,8 @@ export const ASSETS_AND_LIABILITIES_PATH = '/assets-and-liabilities';
 
 export const ASSETS_AND_LIABILITIES_TREND_PATH = '/assets-and-liabilities/trend';
 
+export const ASSISTANT_PATH = '/assistant';
+
 export const SETTINGS_PATH = '/settings';
 
 export const CONTACT_PATH = '/contact';

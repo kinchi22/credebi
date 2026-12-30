@@ -556,6 +556,7 @@ sliding window.
 | Server errors              | 3 occurrences in 5 minutes                                                      | `alert`   | `#alerts` |
 | Google sign-in unavailable | 3 occurrences in 5 minutes, or the first time Google refuses the app's credentials | `alert`   | `#alerts` |
 | Message delivery failed    | the first occurrence                                                            | `alert`   | `#alerts` |
+| Assistant refused          | the first occurrence                                                            | `alert`   | `#alerts` |
 | Authentication refusals    | 20 occurrences in 10 minutes                                                    | `warning` | `#events` |
 | User registered            | every occurrence                                                                | `info`    | `#events` |
 
@@ -580,7 +581,9 @@ that applies deciding:
    delivery of a Message to the owner (`message_to_the_owner.delivery_failed`)
    is `Message delivery failed`, whatever error they carry. Google refusing the
    credentials of the app (`auth.google_client_rejected`) is `Google sign-in
-   unavailable` too, and sends on its first occurrence.
+   unavailable` too, and sends on its first occurrence. Anthropic refusing the
+   Assistant's key (`assistant.key_refused`) or its credit
+   (`assistant.credit_spent`) is `Assistant refused`.
 4. A connection error code is `Database unreachable` on an adapter line, and
    counts towards no event on a request-level line (`request.failed`,
    `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
@@ -614,7 +617,8 @@ Each `warn` line is classified apart, and only three events count, as
 (`auth.google_sign_in_refused`), a presented Access token that is not live
 (`mcp.access_token_not_live`) and an `invalid_grant` answer from the token
 endpoint (`oauth.token_invalid_grant`). Not counted: a User cancelling at Google
-(`auth.google_sign_in_cancelled`), an MCP request with no token, which is logged
+(`auth.google_sign_in_cancelled`), a model call that gave no usable answer
+(`assistant.model_failed`), an MCP request with no token, which is logged
 nowhere, and an expired Session, which is logged nowhere either. No refusal line
 carries a token, an IP address or a User id. A `warn` line never counts towards
 an Alert, and an `error` line never counts as a refusal.
@@ -816,6 +820,18 @@ own delivery code, and prints the severity of each.
   a User tried to contact you and you did not receive it. Check Resend's status,
   its API key and the verified sender in Vercel, and read the logs for the
   reason. The Message is not kept.
+- **Assistant refused.** Anthropic refused the Assistant's calls, so no User
+  gets an answer; the rest of the app works. The log event in the message says
+  why. `assistant.key_refused`: Anthropic did not accept the key (401: revoked,
+  expired or mistyped) or did not permit the request (403), so check the key
+  and its workspace in the Console and replace it, as "The Anthropic key" says.
+  `assistant.credit_spent`: the organization's credit, or a spend limit of the
+  workspace or the organization, is used up. Requests stop until the next
+  monthly credits arrive or the limit resets, or you raise the limit; to stop
+  offering the Assistant meanwhile, remove the key. Do not buy credit or turn
+  on auto-reload to clear the Alert unless you mean to spend money. A model the
+  key cannot use is answered 404, which is a warning in the logs
+  (`assistant.model_failed`) and no Alert.
 
 ## Dependency audit
 
@@ -1095,6 +1111,94 @@ Promoting an older Production deployment on Hobby is not observed
 ([Vercel project](#vercel-project)), nor is whether instant restore survives a
 snapshot restore (see "After a snapshot restore"). It is rehearsed again whenever the Neon plan or the procedure changes.
 
+## The Assistant
+
+Every signed-in User sees the Assistant at `/assistant`, and only a User with a
+row in `assistant_access` can converse. There is no screen for it. Run these on
+the database of the deployment, in Neon's SQL editor or with psql and the direct
+URL. A change takes effect on the User's next request, without a deployment.
+
+An email address is not unique among Users, so first list the Users who have it,
+and choose one by id:
+
+```sql
+SELECT users.id, users.name, users.created_at,
+  assistant_access.user_id IS NOT NULL AS has_access
+FROM users
+LEFT JOIN assistant_access ON assistant_access.user_id = users.id
+WHERE users.email = 'user@example.com';
+```
+
+Before anyone but the Owner gets access, the Owner confirms with Anthropic that
+the credits of a Claude plan may serve an app other people use: the credit terms
+limit credits to the account holder and do not mention such an app.
+
+To grant access, with that id:
+
+```sql
+INSERT INTO assistant_access (user_id) VALUES ('<user id>')
+ON CONFLICT DO NOTHING
+RETURNING user_id;
+```
+
+To revoke it:
+
+```sql
+DELETE FROM assistant_access WHERE user_id = '<user id>'
+RETURNING user_id;
+```
+
+The grant and the revoke each return the `user_id` they changed, and no row when
+the access already was as asked.
+
+On Production the Assistant also needs `ANTHROPIC_API_KEY`. Without it every
+User reads that the Assistant is unavailable, and the rest of the app works.
+
+Anywhere but Production, with no key, a scripted model answers: it knows a fixed
+set of sample messages, such as `Lunch 9,000 in cash`, and calls nothing. With a
+key, Claude Haiku 5.5 answers there too and every message costs money, so give
+no key to CI or to Preview.
+
+### The Anthropic key
+
+The Assistant is paid for by the monthly API credits of the Owner's Claude plan,
+which Max, Ultra and Team plans include
+([Anthropic's page](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)).
+The credits belong to a whole Console organization, the one linked to the plan:
+everything that organization runs on the Claude Platform draws from the same
+balance, and they expire at the end of each billing cycle. A workspace of its
+own has no credit of its own; its spend limit is what caps the Assistant's share.
+Credit bought in that organization is spent once the plan's is used up, so use
+an organization with none, or requests go on at your cost.
+
+1. Claim the credits, if not yet claimed: on claude.ai, open Settings >
+   Billing (on a Team plan, Organization settings > Billing), and in "API
+   credits" link the Console organization and accept the terms. A new
+   subscriber can claim after 7 days on the plan. On a Team plan only its
+   Primary Owner or an Owner can claim. You also need the Admin or Billing role
+   in the Console organization. A plan links to one organization, and changing
+   it takes Anthropic's support.
+2. In the Console, check that the organization holds no purchased credit and
+   that auto-reload is off, so that requests stop when the credit is spent.
+3. Create a workspace for Credebi Production and set its monthly spend limit.
+4. Create an API key in that workspace.
+5. Add it as `ANTHROPIC_API_KEY` to Vercel's Production environment alone,
+   marked Sensitive, and redeploy.
+
+To rotate it, create a second key in the same workspace, replace the variable,
+redeploy, send a message in the Assistant, then delete the old key.
+
+To turn the Assistant off, remove the variable and redeploy. Delete the key in
+the Console too when it may have leaked.
+
+What to do when Anthropic refuses the key or the credit is in "The Owner's
+response to an Alert or a warning". Each call logs one line with the model, the
+duration and an `outcome`, and nothing of the conversation:
+`assistant.model_called` for an answer, `assistant.model_failed` for a failure,
+`assistant.key_refused` or `assistant.credit_spent` for the two that raise the
+Alert. The token counts, which are what a call cost, are on the lines of the
+calls Anthropic answered; a call that failed without an answer has none.
+
 ## Local development database
 
 `docker-compose.yml` at the repo root runs Postgres 18 for local work only. It
@@ -1146,6 +1250,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel Preview + Production (the secret marked Sensitive), and local `.env`; placeholders in the `test:e2e` step of `E2E build` | The Google OAuth client. Required everywhere, like `DATABASE_URL`; only Production and a local server can finish a Google sign-in. ADR-0021 |
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
 | `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL` | Vercel Production (the key marked Sensitive), and optionally local `.env` | Resend's API key, the Owner's mailbox and the verified sender address of a Message to the owner. All three are required on Production. Elsewhere an unset key selects the recording Mailer, which sends nothing. ADR-0041 |
+| `ANTHROPIC_API_KEY` | Vercel Production only (marked Sensitive) | The key the Assistant calls its model with. Unset or blank on Production, the Assistant is unavailable and nothing else is affected. Elsewhere it needs no key. See [The Assistant](#the-assistant) |
 | `DISCORD_ALERTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#alerts`, to which the app sends its Alerts. Unset or malformed, sending of Alerts is off and no request fails. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` and `info` events. Unset or malformed, sending of both is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_TEST_WEBHOOK_URL` | Local `.env` for `pnpm alerts:sample`, and the `Discord test` workflow | The Discord webhook of `#test`, to which samples are sent |

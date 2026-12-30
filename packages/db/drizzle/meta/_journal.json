@@ -155,6 +155,13 @@
       "when": 1798429948564,
       "tag": "0021_accounts_fixed",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798572564279,
+      "tag": "0022_assistant_access_and_messages",
+      "breakpoints": true
     }
   ]
 }

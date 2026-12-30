@@ -147,3 +147,4 @@ export type { TransactionalWork, UnitOfWork } from './ports/unit-of-work';
 
 export { selectionSummary } from './domain/selection-summary';
 export type { SelectedEntry, SelectionSummary } from './domain/selection-summary';
+export { firstSuggested } from './domain/offered-titles';

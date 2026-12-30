@@ -72,3 +72,11 @@ export type { PostgresEntryTemplateRepository } from './entry-templates/adapters
 
 export { createPostgresBudgetRepository, postgresBudgetsOn } from './budget/adapters/postgres-budget-repository';
 export type { PostgresBudgetRepository } from './budget/adapters/postgres-budget-repository';
+
+export { createPostgresAssistantAccess } from './assistant/adapters/postgres-assistant-access';
+export type { PostgresAssistantAccess } from './assistant/adapters/postgres-assistant-access';
+export { createPostgresAssistantUsage } from './assistant/adapters/postgres-assistant-usage';
+export type { PostgresAssistantUsage } from './assistant/adapters/postgres-assistant-usage';
+export { createAnthropicAssistantModel } from './assistant/adapters/anthropic-assistant-model';
+export type { AnthropicAssistantModelOptions } from './assistant/adapters/anthropic-assistant-model';
+export { createScriptedAssistantModel } from './assistant/adapters/scripted-assistant-model';

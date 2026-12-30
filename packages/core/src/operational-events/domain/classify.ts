@@ -30,6 +30,7 @@ const GOOGLE_UNAVAILABLE: ReadonlySet<string> = new Set([
   'auth.google_exchange_failed',
 ]);
 const MESSAGE_DELIVERY_FAILED = 'message_to_the_owner.delivery_failed';
+const ASSISTANT_REFUSED: ReadonlySet<string> = new Set(['assistant.key_refused', 'assistant.credit_spent']);
 const FAILED_HEALTH_PROBE = 'health.probe_unreachable';
 const STORED_DATA_INVALID = /^[a-z]+\.stored_[a-z_]+$/;
 
@@ -69,6 +70,7 @@ function ownEvent(event: string): OperationalEventName | undefined {
   if (GOOGLE_UNAVAILABLE.has(event)) return 'Google sign-in unavailable';
   if (event === GOOGLE_CLIENT_REJECTED) return 'Google sign-in unavailable';
   if (event === MESSAGE_DELIVERY_FAILED) return 'Message delivery failed';
+  if (ASSISTANT_REFUSED.has(event)) return 'Assistant refused';
   return undefined;
 }
 

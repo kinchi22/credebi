@@ -46,6 +46,7 @@ const IN_JUNE = '2026-06-15';
 
 const SIDEBAR_LINKS = [
   'Entries',
+  'Assistant',
   'Entry search',
   'Income statement',
   'Budget',

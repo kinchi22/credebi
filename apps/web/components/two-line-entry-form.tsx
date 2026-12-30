@@ -9,7 +9,6 @@ import {
   type AccountOutput,
   type ChartOutput,
   type OfferedTitle,
-  type PostedEntry,
   type Side,
 } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -31,7 +30,7 @@ import {
   type EntryFormParts,
   type EntryFormProps,
 } from './entry-form';
-import { linesOn } from './entry-lines';
+import { linesOn, type EditableEntry } from './entry-lines';
 import { NeedsMultiLineMark } from './needs-multi-line-mark';
 import { isLine, linesOnDay, linesWithoutDay, offeredOn, type NamedLine } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
@@ -52,7 +51,7 @@ const prefilledChoice = (chart: ChartOutput, lines: readonly PrefilledLine[]): A
 
 const accountOn = (
   chart: ChartOutput,
-  entry: PostedEntry,
+  entry: EditableEntry,
   side: Side,
 ): AccountOutput | undefined => accountById(chart, linesOn(entry, side)[0]?.account);
 
@@ -64,7 +63,7 @@ const namedLines = (choice: AccountChoice): readonly NamedLine[] =>
       : [{ side, account: account.id, accountName: account.name }];
   });
 
-const choiceOf = (chart: ChartOutput, entry: PostedEntry | undefined): AccountChoice =>
+const choiceOf = (chart: ChartOutput, entry: EditableEntry | undefined): AccountChoice =>
   entry === undefined
     ? NOTHING_CHOSEN
     : { debit: accountOn(chart, entry, 'debit'), credit: accountOn(chart, entry, 'credit') };

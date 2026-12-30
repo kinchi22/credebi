@@ -14,6 +14,9 @@ const parsed = (databaseUrl: string): unknown => ({
   databaseUrl,
   google: { clientId: GOOGLE.GOOGLE_CLIENT_ID, clientSecret: GOOGLE.GOOGLE_CLIENT_SECRET },
   resend: null,
+  assistantAvailable: true,
+  assistantScripted: true,
+  assistantKey: null,
   testSignIn: false,
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },
@@ -46,11 +49,14 @@ describe('parseEnv', () => {
         RESEND_API_KEY: 're_secret',
         CONTACT_EMAIL: 'owner@example.com',
         CONTACT_FROM_EMAIL: 'contact@credebi.example',
+        ANTHROPIC_API_KEY: 'sk-ant-secret',
         PATH: '/usr/bin',
         VERCEL_ENV: 'production',
       }),
     ).toEqual({
       ...(parsed(VALID) as object),
+      assistantScripted: false,
+      assistantKey: 'sk-ant-secret',
       resend: {
         apiKey: 're_secret',
         contactEmail: 'owner@example.com',
@@ -372,5 +378,66 @@ describe('parseOperationalEnv', () => {
       parseOperationalEnv({ VERCEL_ENV: 'production', DISCORD_ALERTS_WEBHOOK_URL: 'nope' })
         .alertsWebhook,
     ).toBeNull();
+  });
+});
+
+describe('parseEnv and the Assistant', () => {
+  it.each([undefined, 'preview', 'production'])('hands on the key when VERCEL_ENV is %o', (vercelEnv) => {
+    const env = parseEnv({
+      DATABASE_URL: VALID,
+      ...GOOGLE,
+      RESEND_API_KEY: 're_secret',
+      CONTACT_EMAIL: 'owner@example.com',
+      CONTACT_FROM_EMAIL: 'noreply@example.com',
+      VERCEL_ENV: vercelEnv,
+      ANTHROPIC_API_KEY: ' sk-ant-secret ',
+    });
+
+    expect(env.assistantKey).toBe('sk-ant-secret');
+  });
+
+  const production = {
+    DATABASE_URL: VALID,
+    ...GOOGLE,
+    VERCEL_ENV: 'production',
+    RESEND_API_KEY: 're_secret',
+    CONTACT_EMAIL: 'owner@example.com',
+    CONTACT_FROM_EMAIL: 'contact@credebi.example',
+  };
+
+  it('has the Assistant available on Production with a key', () => {
+    expect(parseEnv({ ...production, ANTHROPIC_API_KEY: 'sk-ant-secret' }).assistantAvailable).toBe(true);
+  });
+
+  it.each([undefined, '', '   '])(
+    'has the Assistant unavailable on Production when the key is %o, and reads the rest all the same',
+    (key) => {
+      const env = parseEnv({ ...production, ANTHROPIC_API_KEY: key });
+
+      expect(env.assistantAvailable).toBe(false);
+      expect(env.databaseUrl).toBe(VALID);
+    },
+  );
+
+  it.each([undefined, 'preview', 'development'])(
+    'has the Assistant available without a key when VERCEL_ENV is %o',
+    (vercelEnv) => {
+      expect(parseEnv({ DATABASE_URL: VALID, ...GOOGLE, VERCEL_ENV: vercelEnv }).assistantAvailable).toBe(true);
+    },
+  );
+
+  it.each([undefined, 'preview', 'development'])(
+    'answers with the scripted model when VERCEL_ENV is %o and there is no key',
+    (vercelEnv) => {
+      const env = parseEnv({ DATABASE_URL: VALID, ...GOOGLE, VERCEL_ENV: vercelEnv, ANTHROPIC_API_KEY: ' ' });
+
+      expect(env.assistantScripted).toBe(true);
+    },
+  );
+
+  it('never answers with the scripted model on Production, or where there is a key', () => {
+    expect(parseEnv(production).assistantScripted).toBe(false);
+    expect(parseEnv({ ...production, ANTHROPIC_API_KEY: 'sk-ant-secret' }).assistantScripted).toBe(false);
+    expect(parseEnv({ DATABASE_URL: VALID, ...GOOGLE, ANTHROPIC_API_KEY: 'sk-ant-secret' }).assistantScripted).toBe(false);
   });
 });

@@ -59,7 +59,7 @@ export function EntryActions({
         chart={chart}
         titles={titles}
         entryFormMode={entryFormMode}
-        action={editEntry}
+        action={editEntry.bind(null, entry.id)}
       />
       <EntryTemplateDialog
         ref={savingAsTemplate}

@@ -11,7 +11,7 @@ import { chooseLanguage } from '../sign-in/actions';
 
 export const dynamic = 'force-dynamic';
 
-const EFFECTIVE_ON = '2026-12-25';
+const EFFECTIVE_ON = '2026-12-30';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -28,12 +28,12 @@ export default async function PrivacyPage(): Promise<ReactNode> {
       <LegalSection
         heading={t('collected.heading')}
         paragraphs={[t('collected.intro')]}
-        items={[t('collected.items.google'), t('collected.items.books'), t('collected.items.clients')]}
+        items={[t('collected.items.google'), t('collected.items.books'), t('collected.items.clients'), t('collected.items.assistant')]}
       />
       <LegalSection
         heading={t('why.heading')}
         paragraphs={[t('why.intro')]}
-        items={[t('why.items.google'), t('why.items.books'), t('why.items.clients')]}
+        items={[t('why.items.google'), t('why.items.books'), t('why.items.clients'), t('why.items.assistant')]}
       />
       <LegalSection
         heading={t('processors.heading')}
@@ -43,8 +43,10 @@ export default async function PrivacyPage(): Promise<ReactNode> {
           t('processors.items.vercel'),
           t('processors.items.neon'),
           t('processors.items.resend'),
+          t('processors.items.anthropic'),
         ]}
       />
+      <LegalSection heading={t('assistant.heading')} paragraphs={[t('assistant.sent'), t('assistant.kept')]} />
       <LegalSection
         heading={t('cookies.heading')}
         paragraphs={[t('cookies.intro')]}
