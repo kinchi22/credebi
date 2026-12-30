@@ -2,11 +2,13 @@ import {
   ASSISTANT_LIMITS,
   screenWords,
   type AssistantConversationInput,
+  type AssistantReply,
   type ConversationTurn,
   type ProposedEntry,
   type ScreenComponent,
   type Surface,
 } from '@repo/contracts';
+import { localDayOf } from './local-day';
 
 type Keyed = { readonly key: number };
 
@@ -28,10 +30,25 @@ export type Answer = {
 
 const nextKey = (items: readonly Item[]): number => (items.at(-1)?.key ?? -1) + 1;
 
-export const saidItem = (items: readonly Item[], text: string): readonly Item[] => [
-  ...items,
-  { key: nextKey(items), kind: 'said', text },
-];
+const unanswered = (items: readonly Item[], index: number): boolean => {
+  const next = items[index + 1];
+  return next === undefined || next.kind === 'said';
+};
+
+export function saidItem(items: readonly Item[], text: string): readonly Item[] {
+  const kept = items.filter(
+    (item, index) => item.kind !== 'said' || item.text.trim() !== text.trim() || !unanswered(items, index),
+  );
+  return [...kept, { key: nextKey(items), kind: 'said', text }];
+}
+
+export type Refusal = 'message_too_long' | 'conversation_full';
+
+export function refusalOf(items: readonly Item[], text: string): Refusal | undefined {
+  if (text.length > ASSISTANT_LIMITS.message) return 'message_too_long';
+  const said = saidItem(items, text).filter((item) => item.kind === 'said');
+  return said.length > ASSISTANT_LIMITS.messages ? 'conversation_full' : undefined;
+}
 
 export function withAnswer(items: readonly Item[], { text, proposals, screen }: Answer): readonly Item[] {
   const words = text === '' ? items : [...items, { key: nextKey(items), kind: 'answered' as const, text }];
@@ -58,11 +75,15 @@ function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
   };
 }
 
-export const settled = (items: readonly Item[], key: number, posting: Posting): readonly Item[] =>
-  items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
+export const settled = (items: readonly Item[], requestKey: string, posting: Posting): readonly Item[] =>
+  items.map((item) =>
+    item.kind === 'proposed' && item.entry.requestKey === requestKey ? { ...item, posting } : item,
+  );
 
 export const openProposals = (items: readonly Item[]): number =>
   items.filter((item) => item.kind === 'proposed' && item.posting === 'open').length;
+
+export const holdsUnposted = (items: readonly Item[]): boolean => openProposals(items) > 0;
 
 function turnOf(item: Item): ConversationTurn {
   if (item.kind === 'shown') {
@@ -81,9 +102,89 @@ function turnOf(item: Item): ConversationTurn {
   };
 }
 
-const fits = (item: Item): boolean => item.kind !== 'said' || item.text.length <= ASSISTANT_LIMITS.text;
-
 export const conversationOf = (items: readonly Item[], today: string): AssistantConversationInput => ({
   today,
-  turns: items.filter((item, index) => index === items.length - 1 || fits(item)).map(turnOf),
+  turns: items.map(turnOf),
 });
+
+export const fitsTheAction = (conversation: AssistantConversationInput): boolean =>
+  new TextEncoder().encode(JSON.stringify([conversation])).length <= ASSISTANT_LIMITS.body;
+
+export type Refused = Exclude<AssistantReply, { readonly outcome: 'answered' }>;
+
+export type Conversation = {
+  readonly items: readonly Item[];
+  readonly problem: Refused | null;
+  readonly retry: string | null;
+};
+
+export const NEW_CONVERSATION: Conversation = { items: [], problem: null, retry: null };
+
+export const keepingPostings = (after: Conversation, current: readonly Item[]): Conversation => ({
+  ...after,
+  items: current.reduce(
+    (items, item) => (item.kind === 'proposed' ? settled(items, item.entry.requestKey, item.posting) : items),
+    after.items,
+  ),
+});
+
+export const sending = ({ items }: Conversation, text: string): Conversation => ({
+  items: saidItem(items, text),
+  problem: null,
+  retry: null,
+});
+
+export const refusedUnsent = (before: Conversation, refusal: Refusal): Conversation => ({
+  ...before,
+  problem: { outcome: refusal },
+});
+
+export type Submission = {
+  readonly input: AssistantConversationInput | null;
+  readonly update: (current: Conversation) => Conversation;
+};
+
+export function submissionOf(drawn: Conversation, text: string, today: string): Submission {
+  const input = conversationOf(sending(drawn, text).items, today);
+  const refusal = refusalOf(drawn.items, text) ?? (fitsTheAction(input) ? undefined : 'conversation_full');
+  return refusal === undefined
+    ? { input, update: (current) => sending(current, text) }
+    : { input: null, update: (current) => refusedUnsent(current, refusal) };
+}
+
+const REACHED_A_LIMIT: readonly Refused['outcome'][] = ['message_too_long', 'conversation_full', 'daily_limit'];
+
+function returnedToTheField(before: Conversation, text: string, problem: Refused): Conversation {
+  const others = saidItem(before.items, text).slice(0, -1);
+  const retry = before.retry?.trim() === text.trim() ? null : before.retry;
+  return { items: others, problem, retry };
+}
+
+export function afterReply(
+  before: Conversation,
+  text: string,
+  reply: AssistantReply,
+  drafting: boolean,
+): { readonly conversation: Conversation; readonly returned: string | null } {
+  const sent = saidItem(before.items, text);
+  if (reply.outcome === 'answered') {
+    return { conversation: { items: withAnswer(sent, reply), problem: null, retry: null }, returned: null };
+  }
+  const limited = REACHED_A_LIMIT.includes(reply.outcome);
+  if (limited && !drafting) {
+    return { conversation: returnedToTheField(before, text, reply), returned: text };
+  }
+  const retry = limited || reply.outcome === 'failed' ? text : null;
+  return { conversation: { items: sent, problem: reply, retry }, returned: null };
+}
+
+export function resumption(
+  resumesAt: string,
+  now: Date,
+  locale: string,
+): { readonly day: 'passed' | 'today' | 'tomorrow'; readonly time: string } {
+  const at = new Date(resumesAt);
+  const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const ahead = localDayOf(at) === localDayOf(now) ? 'today' : 'tomorrow';
+  return { day: at <= now ? 'passed' : ahead, time: clock.format(at) };
+}

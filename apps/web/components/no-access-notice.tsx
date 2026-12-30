@@ -1,8 +1,8 @@
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { CONTACT_PATH } from '../server/return-path';
+import { GuardedLink } from './guarded-link';
 import { LINK } from './text-classes';
 
 export function NoAccessNotice(): ReactNode {
@@ -10,9 +10,9 @@ export function NoAccessNotice(): ReactNode {
   return (
     <div role="alert" className={`flex flex-col items-start gap-1 ${typeClasses['body-sm']}`}>
       <p>{t('noAccess')}</p>
-      <Link href={CONTACT_PATH} className={LINK}>
+      <GuardedLink href={CONTACT_PATH} className={LINK}>
         {t('contact')}
-      </Link>
+      </GuardedLink>
     </div>
   );
 }

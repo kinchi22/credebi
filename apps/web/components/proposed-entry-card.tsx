@@ -3,7 +3,6 @@
 import { CheckIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { type AssistantPostInput, type AssistantPostReply, type ProposedEntry } from '@repo/contracts';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { leavesAnEntry } from '../server/assistant-reply';
@@ -11,6 +10,7 @@ import { SIGNED_IN_HOME } from '../server/return-path';
 import { formatAmount } from './amount';
 import { type Posting } from './assistant-turns';
 import { BUTTON, PRIMARY_BUTTON } from './control-classes';
+import { GuardedLink } from './guarded-link';
 import { NoAccessNotice } from './no-access-notice';
 import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, LINK } from './text-classes';
@@ -121,9 +121,9 @@ function Foot({ posting, pending, onPost }: { readonly posting: Posting; readonl
   if (posting !== 'open') {
     return (
       <p className={`text-right ${typeClasses['body-sm']}`}>
-        <Link href={SIGNED_IN_HOME} className={LINK}>
+        <GuardedLink href={SIGNED_IN_HOME} className={LINK}>
           {t('viewEntries')}
-        </Link>
+        </GuardedLink>
       </p>
     );
   }
