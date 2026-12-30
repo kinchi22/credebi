@@ -5,13 +5,12 @@ import {
   type ChartOutput,
   type EntryFormMode,
   type OfferedTitle,
-  type PostedEntry,
 } from '@repo/contracts';
 import { type ReactNode, type Ref } from 'react';
-import { type EntryFormState } from './entry-form';
+import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
-import { formModeFor } from './entry-lines';
+import { formModeFor, type EditableEntry } from './entry-lines';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type EditEntryAction = (
@@ -21,11 +20,11 @@ export type EditEntryAction = (
 ) => Promise<EntryFormState>;
 
 export type EditEntryProps = {
-  readonly entry: PostedEntry;
+  readonly entry: EditableEntry;
   readonly chart: ChartOutput;
   readonly titles: readonly OfferedTitle[];
   readonly entryFormMode: EntryFormMode;
-  readonly action: EditEntryAction;
+  readonly action: EntryFormAction;
   readonly ref: Ref<OpenableDialog>;
 };
 
@@ -45,7 +44,7 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: 
     >
       {(titleId, close) => (
         <EntryForm
-          action={action.bind(null, entry.id)}
+          action={action}
           chart={chart}
           titles={titles}
           editing={{ entry, titleId, onSaved: close }}

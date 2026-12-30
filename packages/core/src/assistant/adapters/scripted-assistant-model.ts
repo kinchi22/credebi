@@ -87,7 +87,7 @@ const link = (text: string, page: string): Block =>
   shown(root('say', 'go'), { id: 'say', component: 'Say', text }, { id: 'go', component: 'PageLink', page });
 
 const openCard = ({ turns }: ModelRequest): ModelCard | undefined =>
-  turns.findLast((turn): turn is ModelCard => turn.from === 'card');
+  turns.findLast((turn): turn is ModelCard => turn.from === 'card' && turn.state === 'open');
 
 const withAmount =
   (amount: number) =>

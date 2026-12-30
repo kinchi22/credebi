@@ -332,7 +332,11 @@ generated screen it refuses. The count is one transaction that locks the User's
 single conditional insert lets them pass the limit. Before that it takes a key
 share lock on the `users` row, the order User deletion locks them in, or
 counting and deleting at once deadlock. It answers a reply, never a redirect or
-a refresh, so the conversation stays on the page.
+a refresh, so the conversation stays on the page. Pressing `Edit` on a card
+reads the chart, the Titles and the entry form mode through `loadCardBooks`, a
+Server Action, so the page itself reads the Assistant's state alone. Saving in
+the entry form sends nothing: the browser checks the Proposed entry by the
+domain's rules against that chart, and `Post` checks it again.
 
 With `ANTHROPIC_API_KEY` set, the model port is
 `createAnthropicAssistantModel`, which calls Claude Haiku 5.5 at low effort with
@@ -505,17 +509,17 @@ same way.
   counts the attempt that keys it, and a read that fails again inserts it anew.
   The other failures mount a new Section error.
 - **What was shown stays.** The entry form, the Entries list, the search form
-  on Entry search with a query, the Entry search results and Entry search with
-  no query do not let a failed read reach the error boundary, which would
-  unmount what they show and whatever was typed there. `readSection`, in
-  `apps/web/server/section-read-request.ts`, throws Next's own redirects on,
-  logs any other failure as `request.failed` and answers that the read was
-  missed. That line matches the request-error hook's but for the `digest`, and
-  Next prints no error of its own for it. `KeptRead` holds the last data it was
-  given and counts each miss as a missed refresh, on which the paged list
-  rereads what it shows and the Frequent entries list says it may be out of
-  date. The two forms show what they were last given, with nothing said. The
-  Section error shows when nothing was given yet, on a first visit or a new
+  on Entry search with a query, the Entry search results, Entry search with no
+  query and the Assistant page do not let a failed read reach the error
+  boundary, which would unmount what they show and whatever was typed there.
+  `readSection`, in `apps/web/server/section-read-request.ts`, throws Next's
+  own redirects on, logs any other failure as `request.failed` and answers that
+  the read was missed. That line matches the request-error hook's but for the
+  `digest`, and Next prints no error of its own for it. `KeptRead` holds the
+  last data it was given and counts each miss as a missed refresh, on which the
+  paged list rereads what it shows and the Frequent entries list says it may be
+  out of date. The two forms show what they were last given, with nothing said.
+  The Section error shows when nothing was given yet, on a first visit or a new
   query, and when a render is missed while the Entries list shows no Entry. On
   Entry search with no query only the Settings, accounts and titles go through
   `readSection`. The search is a Server Action: its failure is thrown, reaches

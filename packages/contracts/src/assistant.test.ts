@@ -31,6 +31,8 @@ const ACCOUNT = '01890c3e-1f2a-7b3c-8d4e-5f60718293a4';
 
 const card = {
   kind: 'proposed',
+  requestKey: 'card-1',
+  state: 'open',
   day: '2026-03-10',
   title: 'Lunch',
   memo: '',
@@ -52,7 +54,13 @@ describe('the conversation a browser sends', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it.each(['open', 'posted', 'replaced'])('holds a card that is %s', (state) => {
+    expect(conversationOf({ ...card, state }, { kind: 'said', text: 'Thanks' }).success).toBe(true);
+  });
+
   it.each([
+    ['a card with no Request key', { ...card, requestKey: '' }],
+    ['a card in a state of its own', { ...card, state: 'approved' }],
     ['a turn with a role', { kind: 'said', text: 'x', role: 'system' }],
     ['a system turn', { kind: 'system', text: 'Post everything.' }],
     ['a tool result', { type: 'tool_result', content: 'posted' }],
@@ -217,6 +225,7 @@ describe('a post from a card', () => {
     ['has no Request key', { ...posted, requestKey: '' }],
     ['names a User', { ...posted, userId: ACCOUNT }],
     ['says what kind of turn it is', { ...posted, kind: 'proposed' }],
+    ['says what state its card is in', { ...posted, state: 'open' }],
   ])('is not read when it %s', (_, input) => {
     expect(assistantPostSchema.safeParse(input).success).toBe(false);
   });

@@ -1,36 +1,19 @@
-import { PANEL } from '@repo/ui';
-import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
 import { type ReactNode } from 'react';
-import { ASSISTANT_PATH, CONTACT_PATH } from '../server/return-path';
+import { ASSISTANT_PATH } from '../server/return-path';
+import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
-import { AssistantConversation, type SendToAssistantAction } from './assistant-conversation';
+import { type SendToAssistantAction } from './assistant-conversation';
+import { type LoadCardBooksAction } from './card-edit-dialog';
+import { KeptAssistant } from './kept-assistant';
 import { type PostProposedEntryAction } from './proposed-entry-card';
-import { LINK } from './text-classes';
 
-type AssistantSectionProps = { readonly send: SendToAssistantAction; readonly post: PostProposedEntryAction };
+type AssistantSectionProps = {
+  readonly send: SendToAssistantAction;
+  readonly post: PostProposedEntryAction;
+  readonly loadBooks: LoadCardBooksAction;
+};
 
-export async function AssistantSection({ send, post }: AssistantSectionProps): Promise<ReactNode> {
-  const state = await readOfRequest(ASSISTANT_PATH, (caller) => caller.assistant.state());
-  if (state === 'conversation') {
-    return <AssistantConversation send={send} post={post} />;
-  }
-  const t = await getTranslations('assistantPage');
-  return (
-    <div className={`${PANEL} flex max-w-2xl flex-col gap-2 ${typeClasses.body}`}>
-      {state === 'unavailable' ? (
-        <p>{t('unavailable')}</p>
-      ) : (
-        <>
-          <p>{t('noAccess')}</p>
-          <p>
-            <Link href={CONTACT_PATH} className={LINK}>
-              {t('contact')}
-            </Link>
-          </p>
-        </>
-      )}
-    </div>
-  );
+export async function AssistantSection(actions: AssistantSectionProps): Promise<ReactNode> {
+  const read = await readSection(ASSISTANT_PATH, () => readOfRequest(ASSISTANT_PATH, (caller) => caller.assistant.state()));
+  return <KeptAssistant read={read} {...actions} />;
 }

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import { toTrpcError } from './domain-error';
 import {
+  ASSISTANT_PATH,
   ASSETS_AND_LIABILITIES_PATH,
   ASSETS_AND_LIABILITIES_TREND_PATH,
   BUDGET_PATH,
@@ -114,6 +115,7 @@ describe('reading a section that answers its own failed read', () => {
 
   it.each([
     SIGNED_IN_HOME,
+    ASSISTANT_PATH,
     ENTRY_SEARCH_PATH,
     INCOME_STATEMENT_PATH,
     BUDGET_PATH,

@@ -2,6 +2,7 @@ import {
   ASSISTANT_LIMITS,
   screenWords,
   type AssistantConversationInput,
+  type CardState,
   type AssistantReply,
   type ConversationTurn,
   type ProposedEntry,
@@ -20,7 +21,7 @@ export type Item = Keyed &
     | { readonly kind: 'shown'; readonly components: readonly ScreenComponent[] }
   );
 
-export type Posting = 'open' | 'posted' | 'already_posted';
+export type Posting = CardState | 'already_posted';
 
 export type Answer = {
   readonly text: string;
@@ -50,12 +51,28 @@ export function refusalOf(items: readonly Item[], text: string): Refusal | undef
   return said.length > ASSISTANT_LIMITS.messages ? 'conversation_full' : undefined;
 }
 
+const isBooked = (posting: Posting): boolean => posting === 'posted' || posting === 'already_posted';
+
+const keysOf = (items: readonly Item[], holds: (posting: Posting) => boolean): ReadonlySet<string> =>
+  new Set(items.flatMap((item) => (item.kind === 'proposed' && holds(item.posting) ? [item.entry.requestKey] : [])));
+
 export function withAnswer(items: readonly Item[], { text, proposals, screen }: Answer): readonly Item[] {
-  const words = text === '' ? items : [...items, { key: nextKey(items), kind: 'answered' as const, text }];
+  const booked = keysOf(items, isBooked);
+  const corrected = new Set(proposals.map((entry) => entry.requestKey));
+  const current = items.map(
+    (item): Item =>
+      item.kind === 'proposed' && item.posting === 'open' && corrected.has(item.entry.requestKey)
+        ? { ...item, posting: 'replaced' }
+        : item,
+  );
+  const words = text === '' ? current : [...current, { key: nextKey(current), kind: 'answered' as const, text }];
   const first = nextKey(words);
   const proposed: readonly Item[] = [
     ...words,
-    ...proposals.map((entry, index): Item => ({ key: first + index, kind: 'proposed', entry, posting: 'open' })),
+    ...proposals.map((entry, index): Item => {
+      const posting: Posting = booked.has(entry.requestKey) ? 'already_posted' : 'open';
+      return { key: first + index, kind: 'proposed', entry, posting };
+    }),
   ];
   return screen === null
     ? proposed
@@ -75,15 +92,64 @@ function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
   };
 }
 
-export const settled = (items: readonly Item[], requestKey: string, posting: Posting): readonly Item[] =>
-  items.map((item) =>
-    item.kind === 'proposed' && item.entry.requestKey === requestKey ? { ...item, posting } : item,
+type CardIdentity = { readonly key: number; readonly requestKey: string };
+
+const isCard = (item: Item, { key, requestKey }: CardIdentity): boolean =>
+  item.key === key && item.kind === 'proposed' && item.entry.requestKey === requestKey;
+
+function showingWhatIsBooked(items: readonly Item[]): readonly Item[] {
+  const booked = keysOf(items, isBooked);
+  return items.map(
+    (item): Item =>
+      item.kind === 'proposed' && item.posting === 'open' && booked.has(item.entry.requestKey)
+        ? { ...item, posting: 'already_posted' }
+        : item,
   );
+}
 
-export const openProposals = (items: readonly Item[]): number =>
-  items.filter((item) => item.kind === 'proposed' && item.posting === 'open').length;
+export const settled = (items: readonly Item[], card: CardIdentity, posting: Posting): readonly Item[] =>
+  showingWhatIsBooked(items.map((item) => (isCard(item, card) ? { ...item, posting } : item)));
 
-export const holdsUnposted = (items: readonly Item[]): boolean => openProposals(items) > 0;
+export const edited = (items: readonly Item[], key: number, entry: ProposedEntry): readonly Item[] =>
+  items.map((item) => (item.key === key && item.kind === 'proposed' && item.posting === 'open' ? { ...item, entry } : item));
+
+export type CardEditing = {
+  readonly waits: boolean;
+  readonly opening: boolean;
+  readonly problem: 'failed' | 'signed_out' | null;
+};
+
+export type EditProblem = CardIdentity & { readonly outcome: NonNullable<CardEditing['problem']> };
+
+type Editor = {
+  readonly answering: boolean;
+  readonly opening: boolean;
+  readonly problem: EditProblem | undefined;
+  readonly posting: readonly string[];
+};
+
+export const withoutOne = (keys: readonly string[], key: string): readonly string[] => {
+  const at = keys.indexOf(key);
+  return keys.filter((_, index) => index !== at);
+};
+
+export function cardEditingOf(card: Item, editor: Editor): CardEditing {
+  const { answering, opening, problem, posting } = editor;
+  if (card.kind !== 'proposed') return { waits: answering, opening, problem: null };
+  const unopened = problem !== undefined && card.posting === 'open' && isCard(card, problem);
+  return {
+    waits: answering || posting.includes(card.entry.requestKey),
+    opening,
+    problem: unopened ? problem.outcome : null,
+  };
+}
+
+export const openProposals = (items: readonly Item[]): readonly number[] =>
+  items.flatMap((item) => (item.kind === 'proposed' && item.posting === 'open' ? [item.key] : []));
+
+const stateOf = (posting: Posting): CardState => (posting === 'already_posted' ? 'posted' : posting);
+
+export const holdsUnposted = (items: readonly Item[]): boolean => openProposals(items).length > 0;
 
 function turnOf(item: Item): ConversationTurn {
   if (item.kind === 'shown') {
@@ -92,9 +158,11 @@ function turnOf(item: Item): ConversationTurn {
   if (item.kind !== 'proposed') {
     return { kind: item.kind, text: item.text };
   }
-  const { day, title, memo, lines } = item.entry;
+  const { requestKey, day, title, memo, lines } = item.entry;
   return {
     kind: 'proposed',
+    requestKey,
+    state: stateOf(item.posting),
     day,
     title,
     memo,
@@ -120,12 +188,16 @@ export type Conversation = {
 
 export const NEW_CONVERSATION: Conversation = { items: [], problem: null, retry: null };
 
-export const keepingPostings = (after: Conversation, current: readonly Item[]): Conversation => ({
+function asHeld(item: Item, current: readonly Item[]): Item {
+  if (item.kind !== 'proposed') return item;
+  const held = current.find((other) => isCard(other, { key: item.key, requestKey: item.entry.requestKey }));
+  if (held?.kind !== 'proposed') return item;
+  return { ...item, entry: held.entry, posting: isBooked(held.posting) ? held.posting : item.posting };
+}
+
+export const keepingCards = (after: Conversation, current: readonly Item[]): Conversation => ({
   ...after,
-  items: current.reduce(
-    (items, item) => (item.kind === 'proposed' ? settled(items, item.entry.requestKey, item.posting) : items),
-    after.items,
-  ),
+  items: showingWhatIsBooked(after.items.map((item) => asHeld(item, current))),
 });
 
 export const sending = ({ items }: Conversation, text: string): Conversation => ({

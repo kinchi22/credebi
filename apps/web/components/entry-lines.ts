@@ -9,6 +9,8 @@ import {
   type Side,
 } from '@repo/contracts';
 
+export type EditableEntry = Pick<PostedEntry, 'entryDate' | 'title' | 'memo' | 'lines' | 'total'>;
+
 export const SIDES: readonly Side[] = sideSchema.options;
 
 type SidedLine = {
