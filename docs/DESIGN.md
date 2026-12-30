@@ -1026,8 +1026,9 @@ message stack inside the card, the button before the message.
 `/assistant`, reached from the Assistant link in the Sidebar, directly below
 `Entries`. The `Assistant` heading is the page heading, and under it is one
 column at most 672px wide, filling the height the heading leaves. A User with
-access sees, from the top: a region that scrolls, the strip when there is one,
-and at the foot of the page the `Message` field with the primary `Send` button
+access sees, from the top: the secondary `New conversation` button at the right,
+once anything is in the conversation, a region that scrolls, the strip when there
+is one, and at the foot of the page the `Message` field with the primary `Send` button
 at its right. There is no second pane at any width. An empty region holds one
 line in `text-muted` saying what to type and three example sentences as
 secondary buttons, one above the other. Pressing an example puts its sentence
@@ -1041,11 +1042,18 @@ added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
 sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
 keeps focus and ignores presses, and the Loading indicator turns under the
 conversation. A message that could not be answered
-leaves a line in `danger` there saying to send it again, one refused because
-the session ended says to sign in again, one too large for the
-Assistant says to ask for less, to record it in Entries or to reload, and one
-refused for
-access leaves what a User without access reads, with the link to Contact.
+stays in the conversation and leaves a line in `danger` there over the secondary
+`Try again`, which sends it again; sending the same words again holds them once.
+One refused because the session ended says to sign in again, one too large for
+the Assistant says to ask for less, to record it in Entries or to start a new
+conversation, and one refused for access leaves what a User without access reads,
+with the link to Contact. A message over 2,000 characters, one past 30 in a
+conversation and one past 50 in 24 hours are refused: each leaves the
+conversation, returns to the field and leaves a line in `danger` naming the
+limit, `New conversation`, or the time of day, on a 24-hour clock, at which the
+next can be sent. While an answer is awaited `New conversation` is
+`aria-disabled`. With a proposal not posted it first asks `Discard unsaved
+changes?`, and so does leaving the page; once cleared, the field takes focus.
 Under the field, always shown, a line in `text-muted` says what is sent to
 Anthropic and links to the Privacy policy; the field names it as its
 description. The field is held until the page is hydrated, under the Loading
@@ -2402,6 +2410,10 @@ frequent entry. If you continue, it will be discarded.` for the new one and `You
 changes to this frequent entry have not been saved. If you continue, they will be
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
+
+The Assistant asks it for a proposal not posted, on following a link, pressing
+`Sign out`, the browser's back and forward buttons, and `New conversation`:
+`Anything proposed and not posted will be discarded if you continue.`
 
 The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
 `Sign out`, and the browser's back and forward buttons or a jump through its

@@ -11,16 +11,39 @@ export type Item = Keyed &
 
 export type Answer = { readonly text: string; readonly proposals: readonly ProposedEntry[] };
 
-export const saidItem = (items: readonly Item[], text: string): readonly Item[] => [
-  ...items,
-  { key: items.length, kind: 'said', text },
-];
+const nextKey = (items: readonly Item[]): number => (items.at(-1)?.key ?? -1) + 1;
+
+const unanswered = (items: readonly Item[], index: number): boolean => {
+  const next = items[index + 1];
+  return next === undefined || next.kind === 'said';
+};
+
+export function saidItem(items: readonly Item[], text: string): readonly Item[] {
+  const kept = items.filter(
+    (item, index) => item.kind !== 'said' || item.text.trim() !== text.trim() || !unanswered(items, index),
+  );
+  return [...kept, { key: nextKey(items), kind: 'said', text }];
+}
+
+export type Refusal = 'message_too_long' | 'conversation_full';
+
+export function refusalOf(items: readonly Item[], text: string): Refusal | undefined {
+  if (text.length > ASSISTANT_LIMITS.message) return 'message_too_long';
+  const said = saidItem(items, text).filter((item) => item.kind === 'said');
+  return said.length > ASSISTANT_LIMITS.messages ? 'conversation_full' : undefined;
+}
+
+export const lastSaid = (items: readonly Item[]): string | undefined =>
+  items.flatMap((item) => (item.kind === 'said' ? [item.text] : [])).at(-1);
+
+export const holdsUnposted = (items: readonly Item[]): boolean => items.some((item) => item.kind === 'proposed');
 
 export function withAnswer(items: readonly Item[], { text, proposals }: Answer): readonly Item[] {
-  const words = text === '' ? items : [...items, { key: items.length, kind: 'answered' as const, text }];
+  const words = text === '' ? items : [...items, { key: nextKey(items), kind: 'answered' as const, text }];
+  const first = nextKey(words);
   return [
     ...words,
-    ...proposals.map((entry, index): Item => ({ key: words.length + index, kind: 'proposed', entry })),
+    ...proposals.map((entry, index): Item => ({ key: first + index, kind: 'proposed', entry })),
   ];
 }
 
@@ -38,9 +61,10 @@ function turnOf(item: Item): ConversationTurn {
   };
 }
 
-const fits = (item: Item): boolean => item.kind !== 'said' || item.text.length <= ASSISTANT_LIMITS.text;
-
 export const conversationOf = (items: readonly Item[], today: string): AssistantConversationInput => ({
   today,
-  turns: items.filter((item, index) => index === items.length - 1 || fits(item)).map(turnOf),
+  turns: items.map(turnOf),
 });
+
+export const fitsTheAction = (conversation: AssistantConversationInput): boolean =>
+  new TextEncoder().encode(JSON.stringify([conversation])).length <= ASSISTANT_LIMITS.body;

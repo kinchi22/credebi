@@ -2,6 +2,7 @@ export { createGetAssistantState } from './application/get-assistant-state';
 export type { GetAssistantState, GetAssistantStateDependencies } from './application/get-assistant-state';
 
 export type { AssistantAccess } from './ports/assistant-access';
+export type { AssistantUsage } from './ports/assistant-usage';
 export { createSendAssistantMessage } from './application/send-assistant-message';
 export type { SendAssistantMessage, SendAssistantMessageDependencies } from './application/send-assistant-message';
 

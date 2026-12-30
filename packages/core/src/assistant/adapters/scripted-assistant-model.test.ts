@@ -22,7 +22,11 @@ const request = (...turns: readonly (string | ModelTurn)[]): ModelRequest => ({
 const REFUSED: RefusedAnswer = { answer: { stop_reason: 'end_turn', content: [] }, reason: 'no' };
 
 const answer = (asked: ModelRequest, attempt = 0) =>
-  createScriptedAssistantModel().answer(asked, Array.from({ length: attempt }, () => REFUSED));
+  createScriptedAssistantModel().answer(
+    asked,
+    Array.from({ length: attempt }, () => REFUSED),
+    new AbortController().signal,
+  );
 
 const read = async (asked: ModelRequest, attempt = 0) => {
   const raw = await answer(asked, attempt);

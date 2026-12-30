@@ -319,12 +319,15 @@ a second consumer, the actions path adds no dependency and no wiring that gates
 cannot see.
 
 The Assistant's `sendToAssistant` is the one that calls a model, and the call
-writes nothing. The browser holds the conversation and sends it, the
-proposed entries included and an earlier message over the bound left out, with
-its calendar day. The action parses it against
+writes nothing to the books, only the time of the message it counts. The browser holds the conversation and sends it, the
+proposed entries included, with its calendar day. A conversation too large for a
+Server Action's 1 MB body is not sent. The action parses it against
 `assistantConversationSchema`, which bounds it, and the use case checks access,
-rebuilds what the model receives, and calls the model port up to 4 times before
-it answers. It answers a reply, never a redirect or a refresh, so the
+refuses a message or a conversation over its limit, rebuilds what the model
+receives, counts the message, and calls the model port up to 4 times, for at
+most 60 seconds, before it answers. The count is one transaction that locks the
+User's `assistant_access` row first, so parallel messages are counted one after
+another: a single conditional insert lets them pass the limit. It answers a reply, never a redirect or a refresh, so the
 conversation stays on the page.
 
 `useFormStatus` and `useActionState` cover pending state and form errors, so a

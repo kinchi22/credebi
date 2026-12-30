@@ -5,5 +5,6 @@ export type AssistantModel = {
   readonly answer: (
     request: ModelRequest,
     refused: readonly RefusedAnswer[],
+    signal: AbortSignal,
   ) => Promise<Result<unknown, DomainError>>;
 };

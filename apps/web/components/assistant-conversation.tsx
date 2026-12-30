@@ -1,16 +1,26 @@
 'use client';
 
-import { type AssistantConversationInput, type AssistantReply } from '@repo/contracts';
+import { ASSISTANT_LIMITS, type AssistantConversationInput, type AssistantReply } from '@repo/contracts';
 import { PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
 import { CONTACT_PATH } from '../server/return-path';
-import { conversationOf, saidItem, withAnswer, type Item } from './assistant-turns';
+import {
+  conversationOf,
+  fitsTheAction,
+  holdsUnposted,
+  lastSaid,
+  refusalOf,
+  saidItem,
+  withAnswer,
+  type Item,
+} from './assistant-turns';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { GuardedLink } from './guarded-link';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { useLeaveGuard, useUnsavedInput, type UnsavedInput } from './leave-guard';
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
 import { ProposedEntryCard } from './proposed-entry-card';
@@ -20,7 +30,11 @@ import { useScrollToEnd } from './use-scroll-to-end';
 
 const EXAMPLES = ['lunch', 'salary', 'card'] as const;
 
-type Problem = Exclude<AssistantReply['outcome'], 'answered'>;
+type Refused = Exclude<AssistantReply, { readonly outcome: 'answered' }>;
+
+const UNPOSTED_PROPOSALS: UnsavedInput = { kind: 'proposal', dirty: () => true, holdsTraversals: true };
+
+const REFUSALS_OF_THE_MESSAGE: readonly Refused['outcome'][] = ['message_too_long', 'conversation_full', 'daily_limit'];
 
 export type SendToAssistantAction = (conversation: AssistantConversationInput) => Promise<AssistantReply>;
 
@@ -56,24 +70,38 @@ function ConversationItem({ item }: { readonly item: Item }): ReactNode {
   return <p className={`${look} whitespace-pre-wrap wrap-anywhere ${typeClasses.body}`}>{item.text}</p>;
 }
 
-const PROBLEM_COPY = { failed: 'failed', unavailable: 'unavailable', signed_out: 'signedOut', too_large: 'tooLarge' } as const;
+const PROBLEM_COPY = {
+  failed: 'failed',
+  unavailable: 'unavailable',
+  signed_out: 'signedOut',
+  too_large: 'tooLarge',
+  conversation_full: 'conversationFull',
+} as const;
 
-function ProblemNotice({ problem }: { readonly problem: Problem }): ReactNode {
+const timeOfDay = (instant: string, locale: string): string =>
+  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(instant));
+
+function ProblemNotice({ problem }: { readonly problem: Refused }): ReactNode {
   const t = useTranslations('assistantPage');
-  if (problem !== 'no_access') {
+  const locale = useLocale();
+  if (problem.outcome === 'no_access') {
     return (
-      <p role="alert" className={DANGER_TEXT}>
-        {t(PROBLEM_COPY[problem])}
-      </p>
+      <div role="alert" className={`flex flex-col items-start gap-1 ${typeClasses['body-sm']}`}>
+        <p>{t('noAccess')}</p>
+        <GuardedLink href={CONTACT_PATH} className={LINK}>
+          {t('contact')}
+        </GuardedLink>
+      </div>
     );
   }
   return (
-    <div role="alert" className={`flex flex-col items-start gap-1 ${typeClasses['body-sm']}`}>
-      <p>{t('noAccess')}</p>
-      <Link href={CONTACT_PATH} className={LINK}>
-        {t('contact')}
-      </Link>
-    </div>
+    <p role="alert" className={DANGER_TEXT}>
+      {problem.outcome === 'daily_limit'
+        ? t('dailyLimit', { limit: ASSISTANT_LIMITS.dailyMessages, time: timeOfDay(problem.resumesAt, locale) })
+        : problem.outcome === 'message_too_long'
+          ? t('messageTooLong', { limit: ASSISTANT_LIMITS.message })
+          : t(PROBLEM_COPY[problem.outcome])}
+    </p>
   );
 }
 
@@ -90,39 +118,75 @@ function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
   );
 }
 
-function useConversation(send: SendToAssistantAction) {
+function useConversation(send: SendToAssistantAction, giveBack: (text: string) => void) {
   const [items, setItems] = useState<readonly Item[]>([]);
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [problem, setProblem] = useState<Refused | null>(null);
   const [pending, setPending] = useState(false);
 
   const say = async (text: string): Promise<void> => {
     const asked = saidItem(items, text);
+    const conversation = conversationOf(asked, localDayOf(new Date()));
+    const refusal = refusalOf(items, text) ?? (fitsTheAction(conversation) ? undefined : 'conversation_full');
+    if (refusal !== undefined) {
+      setProblem({ outcome: refusal });
+      giveBack(text);
+      return;
+    }
     setItems(asked);
     setProblem(null);
     setPending(true);
-    const reply = await send(conversationOf(asked, localDayOf(new Date()))).catch(
-      (): AssistantReply => ({ outcome: 'failed' }),
-    );
+    const reply = await send(conversation).catch((): AssistantReply => ({ outcome: 'failed' }));
     setPending(false);
     if (reply.outcome === 'answered') {
       setItems(withAnswer(asked, reply));
-    } else {
-      setProblem(reply.outcome);
+      return;
+    }
+    setProblem(reply);
+    if (REFUSALS_OF_THE_MESSAGE.includes(reply.outcome) && asked.length > items.length) {
+      setItems(items);
+      giveBack(text);
     }
   };
 
-  return { items, problem, pending, say };
+  const clear = (): void => {
+    setItems([]);
+    setProblem(null);
+  };
+
+  return { items, problem, pending, say, clear };
 }
 
 export function AssistantConversation({ send }: { readonly send: SendToAssistantAction }): ReactNode {
   const t = useTranslations('assistantPage');
-  const { items, problem, pending, say } = useConversation(send);
+  const discardCopy = useTranslations('discardChanges');
   const [message, setMessage] = useState('');
+  const { items, problem, pending, say, clear } = useConversation(send, (text) => {
+    setMessage((typed) => (typed === '' ? text : typed));
+  });
+  const guard = useLeaveGuard();
+  const unposted = holdsUnposted(items);
+  useUnsavedInput(unposted ? UNPOSTED_PROPOSALS : undefined);
   const field = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const disclosureId = useId();
   const onScroll = useScrollToEnd(region, items, problem, pending);
   const offScreen = useOffScreenProposals(region, items.filter((item) => item.kind === 'proposed').length);
+
+  const startOver = (): void => {
+    clear();
+    field.current?.focus();
+  };
+
+  const askToStartOver = (button: HTMLElement): void => {
+    if (pending) return;
+    if (unposted) {
+      guard.ask(() => button, discardCopy('proposal'), startOver);
+      return;
+    }
+    startOver();
+  };
+
+  const retried = problem?.outcome === 'failed' ? lastSaid(items) : undefined;
 
   const submit = (): void => {
     if (pending || message.trim() === '') return;
@@ -138,6 +202,18 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
 
   return (
     <div className="flex w-full max-w-2xl flex-1 flex-col gap-3">
+      {items.length === 0 ? null : (
+        <button
+          type="button"
+          aria-disabled={pending}
+          className={`${BUTTON} shrink-0 self-end aria-disabled:opacity-50`}
+          onClick={(event) => {
+            askToStartOver(event.currentTarget);
+          }}
+        >
+          {t('newConversation')}
+        </button>
+      )}
       <div className="relative min-h-40 flex-1">
         <div ref={region} onScroll={onScroll} className="absolute -inset-1 flex flex-col gap-3 overflow-y-auto p-1">
           {items.length === 0 ? (
@@ -159,6 +235,18 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
             </div>
           ) : null}
           {problem === null ? null : <ProblemNotice problem={problem} />}
+          {retried === undefined ? null : (
+            <button
+              type="button"
+              className={`${BUTTON} shrink-0 self-start`}
+              onClick={() => {
+                field.current?.focus();
+                void say(retried);
+              }}
+            >
+              {t('tryAgain')}
+            </button>
+          )}
         </div>
       </div>
       <OffScreenStrip {...offScreen} />
@@ -195,9 +283,9 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
         <p id={disclosureId} className={MUTED_TEXT}>
           {t.rich('disclosure', {
             privacy: (chunks) => (
-              <Link href="/privacy" className={LINK}>
+              <GuardedLink href="/privacy" className={LINK}>
                 {chunks}
-              </Link>
+              </GuardedLink>
             ),
           })}
         </p>

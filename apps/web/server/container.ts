@@ -127,6 +127,7 @@ import {
   createPostgresAuthorizationCodeRepository,
   createPostgresAccountRepository,
   createPostgresAssistantAccess,
+  createPostgresAssistantUsage,
   createPostgresBudgetRepository,
   createPostgresConnectionRepository,
   createPostgresChartViewRepository,
@@ -286,6 +287,7 @@ export function createContainer({
   const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
   const accountRemoval = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
   const assistantAccess = createPostgresAssistantAccess(databaseUrl, logger);
+  const assistantUsage = createPostgresAssistantUsage(databaseUrl, logger);
 
   return {
     logger,
@@ -373,6 +375,7 @@ export function createContainer({
       accounts,
       entries,
       model: assistantScripted ? createScriptedAssistantModel() : noAssistantModel,
+      usage: assistantUsage,
       newEntryId: () => entryIdSchema.parse(uuidv7()),
       now: () => new Date(),
     }),

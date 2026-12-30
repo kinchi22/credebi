@@ -250,6 +250,7 @@ export {
   type AssistantModel,
   type SendAssistantMessage,
   type AssistantAccess,
+  type AssistantUsage,
   type GetAssistantState,
   type GetAssistantStateDependencies,
 } from './assistant/index';

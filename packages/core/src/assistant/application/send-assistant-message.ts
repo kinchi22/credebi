@@ -22,14 +22,22 @@ import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { modelRequestOf, type AliasedRequest, type RefusedAnswer } from '../domain/model-request';
 import { proposedEntryOf } from '../domain/proposed-entry';
 import { type AssistantModel } from '../ports/assistant-model';
+import { type AssistantUsage } from '../ports/assistant-usage';
 import { createGetAssistantState, type GetAssistantStateDependencies } from './get-assistant-state';
 
 const MODEL_CALL_LIMIT = 4;
+
+const MESSAGE_TIME_LIMIT_MS = 60_000;
+
+const MINUTE_MS = 60_000;
+
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 export type SendAssistantMessageDependencies = GetAssistantStateDependencies & {
   readonly accounts: AccountRepository;
   readonly entries: EntryRepository;
   readonly model: AssistantModel;
+  readonly usage: AssistantUsage;
   readonly newEntryId: () => EntryId;
   readonly now: () => Date;
 };
@@ -77,12 +85,40 @@ function replyOf(text: string, proposals: readonly ProposedEntry[]): AssistantRe
 const givenUp = (refusal: DomainError['code'] | undefined): AssistantReply =>
   refusal === 'LIMIT_REACHED' ? { outcome: 'too_large' } : FAILED;
 
+function overLimit({ turns }: AssistantConversationInput): AssistantReply | undefined {
+  const said = turns.flatMap((turn) => (turn.kind === 'said' ? [turn.text] : []));
+  if (said.some((text) => text.length > ASSISTANT_LIMITS.message)) {
+    return { outcome: 'message_too_long' };
+  }
+  return said.length > ASSISTANT_LIMITS.messages ? { outcome: 'conversation_full' } : undefined;
+}
+
+const nextWholeMinute = (time: number): string =>
+  new Date(Math.ceil(time / MINUTE_MS) * MINUTE_MS).toISOString();
+
+async function withinTimeLimit<T>(work: (signal: AbortSignal) => Promise<T>, late: T): Promise<T> {
+  const deadline = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<T>((resolve) => {
+    timer = setTimeout(() => {
+      deadline.abort();
+      resolve(late);
+    }, MESSAGE_TIME_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([work(deadline.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createSendAssistantMessage({
   access,
   available,
   accounts,
   entries,
   model,
+  usage,
   newEntryId,
   now,
 }: SendAssistantMessageDependencies): SendAssistantMessage {
@@ -131,11 +167,11 @@ export function createSendAssistantMessage({
     return ok(proposals);
   };
 
-  const answered = async (question: Asked): Promise<AssistantReply> => {
+  const answered = async (question: Asked, signal: AbortSignal): Promise<AssistantReply> => {
     const refused: RefusedAnswer[] = [];
     let refusal: DomainError['code'] | undefined;
-    while (refused.length < MODEL_CALL_LIMIT) {
-      const raw = await model.answer(question.request, refused);
+    while (refused.length < MODEL_CALL_LIMIT && !signal.aborted) {
+      const raw = await model.answer(question.request, refused, signal);
       if (!raw.ok) {
         return FAILED;
       }
@@ -153,6 +189,29 @@ export function createSendAssistantMessage({
     return givenUp(refusal);
   };
 
+  const answeredIfCounted = async (userId: UserId, question: Asked): Promise<Result<AssistantReply, DomainError>> => {
+    const sentAt = now();
+    const counted = await usage.countMessage(userId, {
+      sentAt,
+      since: new Date(sentAt.getTime() - DAY_MS),
+      limit: ASSISTANT_LIMITS.dailyMessages,
+    });
+    if (!counted.ok) {
+      return counted;
+    }
+    switch (counted.value.kind) {
+      case 'no_access':
+        return ok({ outcome: 'no_access' });
+      case 'full':
+        return ok({
+          outcome: 'daily_limit',
+          resumesAt: nextWholeMinute(counted.value.blockingSentAt.getTime() + DAY_MS),
+        });
+      case 'counted':
+        return ok(await withinTimeLimit((signal) => answered(question, signal), FAILED));
+    }
+  };
+
   return async (auth, conversation) => {
     const userId = requireUser(auth);
     if (!userId.ok) {
@@ -165,7 +224,11 @@ export function createSendAssistantMessage({
     if (state.value !== 'conversation') {
       return ok({ outcome: state.value });
     }
+    const over = overLimit(conversation);
+    if (over !== undefined) {
+      return ok(over);
+    }
     const question = await asked(userId.value, conversation);
-    return question.ok ? ok(await answered(question.value)) : question;
+    return question.ok ? answeredIfCounted(userId.value, question.value) : question;
   };
 }

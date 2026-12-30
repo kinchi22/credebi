@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ASSISTANT_LIMITS,
   assistantConversationSchema,
@@ -22,6 +22,7 @@ import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { createPostEntry } from '../../entries/application/post-entry';
 import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
 import { type AssistantModel } from '../ports/assistant-model';
+import { type AssistantUsage, type Counted } from '../ports/assistant-usage';
 import { createSendAssistantMessage, type SendAssistantMessageDependencies } from './send-assistant-message';
 
 const ADA_ID = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -92,7 +93,26 @@ function scripted(...answers: readonly unknown[]): { readonly model: AssistantMo
   };
 }
 
-type Books = Partial<Pick<SendAssistantMessageDependencies, 'access' | 'accounts' | 'entries'>> & {
+function inMemoryUsage(sent: readonly Date[] = []): { readonly usage: AssistantUsage; readonly times: Date[] } {
+  const times = [...sent];
+  return {
+    times,
+    usage: {
+      countMessage: (_userId, { sentAt, since, limit }) => {
+        const within = times.filter((time) => time > since).sort((a, b) => b.getTime() - a.getTime());
+        const blockingSentAt = within[limit - 1];
+        if (blockingSentAt !== undefined) {
+          return Promise.resolve(ok<Counted>({ kind: 'full', blockingSentAt }));
+        }
+        times.push(sentAt);
+        return Promise.resolve(ok<Counted>({ kind: 'counted' }));
+      },
+    },
+  };
+}
+
+type Books = Partial<Pick<SendAssistantMessageDependencies, 'access' | 'accounts' | 'entries' | 'usage'>> & {
+  readonly sent?: readonly Date[];
   readonly answers?: readonly unknown[];
   readonly model?: AssistantModel;
   readonly granted?: boolean;
@@ -106,8 +126,10 @@ function assistant({
   granted = true,
   available = true,
   chart = CHART,
+  sent,
   ...broken
 }: Books = {}) {
+  const counting = inMemoryUsage(sent);
   const accounts = inMemoryAccounts();
   accounts.hold(ADA_ID, chart);
   const books = inMemoryEntries();
@@ -121,6 +143,7 @@ function assistant({
     accounts: accounts.accounts,
     entries: books.entries,
     model: model ?? script.model,
+    usage: counting.usage,
     newEntryId,
     now,
     ...broken,
@@ -132,7 +155,7 @@ function assistant({
     newEntryId,
     now,
   });
-  return { send, post, calls: script.calls, books };
+  return { send, post, calls: script.calls, books, times: counting.times };
 }
 
 const conversation = (...turns: readonly (string | ConversationTurn)[]): AssistantConversationInput => ({
@@ -504,5 +527,174 @@ describe('who is answered', () => {
 
     expect(reply.ok ? reply.value : reply.error.code).toBe('UNAUTHENTICATED');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('the limits of a message', () => {
+  const NOON = Date.parse('2026-03-10T12:00:00Z');
+  const HOUR = 3_600_000;
+  const earlier = (count: number, ago = HOUR): readonly Date[] =>
+    Array.from({ length: count }, () => new Date(NOON - ago));
+  const said = (count: number): readonly string[] => Array.from({ length: count }, () => 'Hello');
+
+  it('counts a message before the model is asked', async () => {
+    const counted: number[] = [];
+    const books = inMemoryUsage();
+    const model: AssistantModel = {
+      answer: () => {
+        counted.push(books.times.length);
+        return Promise.resolve(ok(saying('Hello.')));
+      },
+    };
+
+    await replyTo({ model, usage: books.usage }, 'Lunch');
+
+    expect(counted).toEqual([1]);
+    expect(books.times).toEqual([new Date(NOON)]);
+  });
+
+  it('counts once a message the model answers on a later call', async () => {
+    const { send, calls, times } = assistant({ answers: [proposing(unbalanced), proposing(lunch())] });
+
+    await send(ADA, conversation('Lunch'));
+
+    expect(calls).toHaveLength(2);
+    expect(times).toHaveLength(1);
+  });
+
+  it('does not give back the count of a failed answer', async () => {
+    const { send, times } = assistant({ answers: [saying('')] });
+
+    await send(ADA, conversation('Lunch'));
+
+    expect(times).toHaveLength(1);
+  });
+
+  it('answers the 50th message in 24 hours, and not the 51st', async () => {
+    const { send, calls } = assistant({ sent: earlier(ASSISTANT_LIMITS.dailyMessages - 1) });
+
+    expect(await send(ADA, conversation('Lunch'))).toMatchObject(ok({ outcome: 'answered' }));
+    expect(await send(ADA, conversation('Lunch'))).toEqual(
+      ok({ outcome: 'daily_limit', resumesAt: '2026-03-11T11:00:00.000Z' }),
+    );
+    expect(calls).toHaveLength(1);
+  });
+
+  it('names the first whole minute at which another message is counted', async () => {
+    const sent = earlier(ASSISTANT_LIMITS.dailyMessages, HOUR - 1);
+
+    expect(await replyTo({ sent }, 'Lunch')).toEqual({ outcome: 'daily_limit', resumesAt: '2026-03-11T11:01:00.000Z' });
+  });
+
+  it('counts no message older than 24 hours', async () => {
+    const sent = earlier(ASSISTANT_LIMITS.dailyMessages, 24 * HOUR);
+
+    expect(await replyTo({ sent }, 'Lunch')).toMatchObject({ outcome: 'answered' });
+  });
+
+  it('counts a message not yet 24 hours old', async () => {
+    const sent = earlier(ASSISTANT_LIMITS.dailyMessages, 24 * HOUR - 1);
+
+    expect(await replyTo({ sent }, 'Lunch')).toMatchObject({ outcome: 'daily_limit' });
+  });
+
+  it('calls no model for a User whose access went before the message was counted', async () => {
+    const { send, calls } = assistant({
+      usage: { countMessage: () => Promise.resolve(ok<Counted>({ kind: 'no_access' })) },
+    });
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome: 'no_access' }));
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses the message, calling no model, when it cannot be counted', async () => {
+    const failure = err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'));
+    const { send, calls } = assistant({ usage: { countMessage: () => Promise.resolve(failure) } });
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(failure);
+    expect(calls).toEqual([]);
+  });
+
+  it('answers a message of 2,000 characters in a conversation of 30 messages', async () => {
+    const turns = [...said(ASSISTANT_LIMITS.messages - 1), 'x'.repeat(ASSISTANT_LIMITS.message)];
+
+    expect(await replyTo({}, ...turns)).toMatchObject({ outcome: 'answered' });
+  });
+
+  it.each([
+    ['a longer message', ['x'.repeat(ASSISTANT_LIMITS.message + 1)], 'message_too_long'],
+    ['a longer message earlier in the conversation', ['x'.repeat(ASSISTANT_LIMITS.message + 1), 'Lunch'], 'message_too_long'],
+    ['a 31st message', said(ASSISTANT_LIMITS.messages + 1), 'conversation_full'],
+  ] as const)('neither counts %s nor calls the model for it', async (_, turns, outcome) => {
+    const { send, calls, times } = assistant();
+
+    expect(await send(ADA, conversation(...turns))).toEqual(ok({ outcome }));
+    expect(calls).toEqual([]);
+    expect(times).toEqual([]);
+  });
+
+  describe('in time', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const unanswering = () => {
+      const signals: AbortSignal[] = [];
+      const model: AssistantModel = {
+        answer: (_request, _refused, signal) => {
+          signals.push(signal);
+          return new Promise(() => undefined);
+        },
+      };
+      return { model, signals };
+    };
+
+    it('fails a message not answered in 60 seconds, and stops the model call', async () => {
+      vi.useFakeTimers();
+      const { model, signals } = unanswering();
+      let reply: unknown;
+
+      void assistant({ model })
+        .send(ADA, conversation('Lunch'))
+        .then((result) => {
+          reply = result;
+        });
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(reply).toBeUndefined();
+      expect(signals[0]?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(reply).toEqual(ok({ outcome: 'failed' }));
+      expect(signals[0]?.aborted).toBe(true);
+    });
+
+    it('asks the model no more once the 60 seconds are over', async () => {
+      vi.useFakeTimers();
+      let calls = 0;
+      const model: AssistantModel = {
+        answer: () => {
+          calls += 1;
+          return new Promise((resolve) => {
+            setTimeout(() => {
+              resolve(ok(proposing(unbalanced)));
+            }, 40_000);
+          });
+        },
+      };
+
+      const reply = assistant({ model }).send(ADA, conversation('Lunch'));
+      await vi.advanceTimersByTimeAsync(200_000);
+
+      expect(await reply).toEqual(ok({ outcome: 'failed' }));
+      expect(calls).toBe(2);
+    });
+
+    it('leaves no timer behind once a message is answered', async () => {
+      vi.useFakeTimers();
+
+      await assistant().send(ADA, conversation('Lunch'));
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

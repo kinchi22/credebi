@@ -117,8 +117,16 @@ describe('a reply of the Assistant', () => {
     { outcome: 'signed_out' },
     { outcome: 'too_large' },
     { outcome: 'unavailable' },
+    { outcome: 'message_too_long' },
+    { outcome: 'conversation_full' },
+    { outcome: 'daily_limit', resumesAt: '2026-03-11T11:00:00.000Z' },
   ])('can be $outcome', (reply) => {
     expect(assistantReplySchema.parse(reply)).toEqual(reply);
+  });
+
+  it('says when another message is counted, at the daily limit', () => {
+    expect(assistantReplySchema.safeParse({ outcome: 'daily_limit' }).success).toBe(false);
+    expect(assistantReplySchema.safeParse({ outcome: 'daily_limit', resumesAt: 'tomorrow' }).success).toBe(false);
   });
 
   it('holds each proposed entry whole', () => {

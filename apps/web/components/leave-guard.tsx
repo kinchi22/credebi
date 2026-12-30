@@ -17,7 +17,7 @@ import { useHeldTraversals } from './use-held-traversals';
 import { useModalDialog } from './use-modal-dialog';
 
 export type UnsavedInput = {
-  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate' | 'budgetPlan';
+  readonly kind: 'editedEntry' | 'newEntry' | 'template' | 'editedTemplate' | 'budgetPlan' | 'proposal';
   readonly dirty: () => boolean;
   readonly holdsTraversals?: boolean;
   readonly restoreFocus?: () => void;
@@ -99,6 +99,9 @@ export function LeaveGuardProvider({ children }: { readonly children: ReactNode 
 
   const bodyFor = useCallback(
     (kinds: ReadonlySet<UnsavedInput['kind']>): string => {
+      if (kinds.has('proposal')) {
+        return t(kinds.size > 1 ? 'discardChanges.several' : 'discardChanges.proposal');
+      }
       if (kinds.has('budgetPlan')) {
         return t('discardChanges.budgetPlan');
       }
