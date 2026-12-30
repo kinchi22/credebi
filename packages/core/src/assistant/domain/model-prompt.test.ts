@@ -38,6 +38,14 @@ describe('the tools the model is given', () => {
     }
   });
 
+  it('are described as showing something and never as posting', () => {
+    const [propose, show] = MODEL_TOOLS;
+
+    expect(propose?.description).toContain('Posts nothing');
+    expect(propose?.description).toContain('debits equal the credits');
+    expect(show?.description).toContain('the id "root"');
+  });
+
   it('take an entry with its lines, which may name the card it replaces', () => {
     const [propose] = MODEL_TOOLS;
     const entry = (propose?.input_schema as Schema).properties?.['entries']?.items;
