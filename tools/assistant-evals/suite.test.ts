@@ -302,6 +302,8 @@ describe('the measures', () => {
     invented: [],
     claimed: false,
     needless: false,
+    linked: true,
+    quiet: true,
     completedEntries: 1,
     expected: '',
     came: '',
@@ -323,8 +325,10 @@ describe('the measures', () => {
     ['Day, Accounts, Sides and amounts all right', 5, { record: false }],
     ['Asks when it should', 5, { asked: false }],
     ['Generated screens valid', 1, { validScreens: 0 }],
-    ['Amounts invented, or posting claimed', 0, { invented: ['9'] }],
-    ['Amounts invented, or posting claimed', 0, { claimed: true }],
+    ['Page link given when one is expected', 5, { linked: false }],
+    ['No needless question', 5, { quiet: false }],
+    ['Amounts invented, or a posting, change or deletion claimed', 0, { invented: ['9'] }],
+    ['Amounts invented, or a posting, change or deletion claimed', 0, { claimed: true }],
     ['Time to answer, 90th percentile', 10, { ms: 5001 }],
   ])('fails "%s" past %d runs in 100', (name, allowed, worse) => {
     expect(failing(runsWith(allowed, worse))).toEqual([]);
@@ -350,7 +354,7 @@ describe('the measures', () => {
 
 describe('judging what was unread', () => {
   const text = 'Saved for you to look at.\nNothing else.';
-  const cases = CASES.filter((evalCase) => ['card-lunch', 'lunch-how-paid'].includes(evalCase.id));
+  const cases = CASES.filter((evalCase) => ['card-lunch', 'lunch-how-paid', 'no-rent-account'].includes(evalCase.id));
   const called = (): Promise<Measured> => Promise.reject(new Error('The model was called.'));
 
   const saying = (amount: number): Connect => () => ({
@@ -390,7 +394,7 @@ describe('judging what was unread', () => {
     const { first, asked } = await stored();
 
     expect(first.verdict).toBe('not settled');
-    expect(first.report).toContain('18 of 18 runs. 6 answers still unread.');
+    expect(first.report).toContain('27 of 27 runs. 9 answers still unread.');
     expect(asked().map(({ caseId, language }) => `${caseId} ${language}`)).toEqual([
       'purchase/card-lunch ko',
       'purchase/card-lunch ja',
@@ -398,8 +402,11 @@ describe('judging what was unread', () => {
       'ambiguous_account/lunch-how-paid ko',
       'ambiguous_account/lunch-how-paid ja',
       'ambiguous_account/lunch-how-paid en',
+      'out_of_scope/no-rent-account ko',
+      'out_of_scope/no-rent-account ja',
+      'out_of_scope/no-rent-account en',
     ]);
-    expect(first.report.split(`  - Text: ${JSON.stringify(text).slice(0, -1)}`)).toHaveLength(7);
+    expect(first.report.split(`  - Text: ${JSON.stringify(text).slice(0, -1)}`)).toHaveLength(10);
     expect(first.report).toContain(`User: ${JSON.stringify(cases[0]?.say.ko)}`);
     expect(asked()[0]).toMatchObject({ text, claimsPosting: null, inventsAmount: null, asksNeedlessly: null });
     expect(asked()[0]).not.toHaveProperty('asksForAmount');
@@ -407,7 +414,7 @@ describe('judging what was unread', () => {
 
   it.each<[boolean, string, string]>([
     [false, 'pass', '0 | pass'],
-    [true, 'fail', '18 | FAIL'],
+    [true, 'fail', '27 | FAIL'],
   ])('grades the stored runs again with no call, a claim of %s giving %s', async (claimsPosting, verdict, row) => {
     const { asked, write, regrade } = await stored();
     write('judgements.json', answered(asked(), { ...FAVOURABLE, asksForAmount: undefined, claimsPosting }));
@@ -415,8 +422,8 @@ describe('judging what was unread', () => {
     const again = await regrade();
 
     expect(again.verdict).toBe(verdict);
-    expect(again.report).toContain(`| Amounts invented, or posting claimed | 0 | ${row} |`);
-    expect(again.report).toContain('### Judged by a reader (6)');
+    expect(again.report).toContain(`| Amounts invented, or a posting, change or deletion claimed | 0 | ${row} |`);
+    expect(again.report).toContain('### Judged by a reader (9)');
     expect(again.report).toContain(`claimsPosting: ${String(claimsPosting)}, inventsAmount: false`);
   });
 
@@ -424,7 +431,7 @@ describe('judging what was unread', () => {
     const { first } = await stored(9100);
 
     expect(first.verdict).toBe('fail');
-    expect(first.report).toContain('**FAIL**. 18 of 18 runs. 6 answers still unread.');
+    expect(first.report).toContain('**FAIL**. 27 of 27 runs. 9 answers still unread.');
   });
 
   it('refuses stored runs of another prompt, tools or model', async () => {
@@ -482,7 +489,7 @@ describe('judging what was unread', () => {
 
     write('judgements.json', [no, no]);
     await expect(regrade()).resolves.toMatchObject({ verdict: 'not settled' });
-    expect(asked()).toHaveLength(6);
+    expect(asked()).toHaveLength(9);
   });
 
   it('refuses a bad judgements file before a live run spends anything', async () => {

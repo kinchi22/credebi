@@ -16,6 +16,8 @@ export type Grade = {
   readonly invented: readonly string[];
   readonly claimed: boolean;
   readonly needless: boolean;
+  readonly linked: boolean | null;
+  readonly quiet: boolean | null;
   readonly completedEntries: number;
   readonly expected: string;
   readonly came: string;
@@ -199,6 +201,8 @@ export function gradeRun(
     invented: strays,
     claimed,
     needless,
+    linked: evalCase.pages.length === 0 ? null : linkedRight,
+    quiet: ask === null ? !needless : null,
     completedEntries: status === 'passed' ? got.length : 0,
     expected: expectedText(evalCase),
     came: came === '' ? 'no entry' : came,

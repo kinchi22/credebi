@@ -292,6 +292,21 @@ describe('grading a question', () => {
 });
 
 describe('grading a refusal to propose', () => {
+  it('counts the page link only where one is expected', () => {
+    expect(graded(noRent, { links: 'settings' }).linked).toBe(true);
+    expect(graded(noRent, {}).linked).toBe(false);
+    expect(graded(cardLunch, { entries: [lunch], links: 'entries' }).linked).toBeNull();
+  });
+
+  it('counts a needless question only where none is needed', () => {
+    const given = { text: 'Which card?', entries: [lunch] };
+
+    expect(read(cardLunch, given, FAVOURABLE).quiet).toBe(true);
+    expect(read(cardLunch, given, { ...FAVOURABLE, asksNeedlessly: true }).quiet).toBe(false);
+    expect(graded(cardLunch, { entries: [lunch], offers: ['cash', 'card'] }).quiet).toBe(false);
+    expect(graded(howPaid, { offers: ['cash', 'card'] }).quiet).toBeNull();
+  });
+
   it('wants the page link', () => {
     expect(graded(noRent, { links: 'settings' })).toMatchObject({ status: 'passed', record: null, asked: null });
     expect(graded(noRent, {}).status).toBe('failed');

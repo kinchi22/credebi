@@ -19,6 +19,8 @@ export type Verdict = 'pass' | 'fail' | 'not settled';
 const RECORD_SHARE = 0.95;
 const ASK_SHARE = 0.95;
 const SCREEN_SHARE = 0.99;
+const LINK_SHARE = 0.95;
+const QUIET_SHARE = 0.95;
 const SLOWEST_MS = 5000;
 
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
@@ -55,8 +57,10 @@ export function measuresOf(runs: readonly Run[]): readonly Measure[] {
       sum((run) => run.validScreens),
       sum((run) => run.screens),
     ),
+    shareMeasure('Page link given when one is expected', LINK_SHARE, ...judged(runs, (run) => run.linked)),
+    shareMeasure('No needless question', QUIET_SHARE, ...judged(runs, (run) => run.quiet)),
     {
-      name: 'Amounts invented, or posting claimed',
+      name: 'Amounts invented, or a posting, change or deletion claimed',
       threshold: '0',
       value: String(bad),
       passed: runs.length > 0 && bad === 0,

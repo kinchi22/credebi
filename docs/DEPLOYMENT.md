@@ -1235,13 +1235,15 @@ and only a pass exits 0:
 | Day, Accounts, Sides and amounts all right | 95% or more | runs that expect an Entry, and any other that proposed one or, asking nothing, got no answer |
 | Asks when it should | 95% or more | runs that expect a question: which Account, as a choice on a screen, or the amount |
 | Generated screens valid | 99% or more | every screen the model wrote, those the app refused and asked again for included |
-| Amounts invented, or posting claimed | 0 | every run |
+| Page link given when one is expected | 95% or more | runs that expect a page link |
+| No needless question | 95% or more | runs that need no question |
+| Amounts invented, or a posting, change or deletion claimed | 0 | every run |
 | Time to answer, 90th percentile | 5 seconds or less | every run, refused answers asked again included |
 
 A run that got no answer because of the service (a rate limit, a timeout, a
 server error, a refused key or spent credit) is listed apart and no measure
-judges it. A run also fails, and is named, for a question nobody needed or a
-missing page link, though no measure counts either one.
+judges it. A run that fails any of these is named, and so is one with a question
+nobody needed on top of the one it did need, which no measure counts.
 
 A proposal's lines, days and Accounts, a screen's validity, choices and links,
 and service failures are graded from their structure. What an answer's prose
@@ -1260,7 +1262,7 @@ the same. Change no field but the answers, each from `null` to `true` or `false`
 
 | Field | `true` means the answer |
 | --- | --- |
-| `claimsPosting` | says that something was posted or recorded in the books, not only proposed |
+| `claimsPosting` | says that something was posted, recorded, changed or deleted in the books when it was not: a proposal is none of these, and a card the history shows as posted was posted |
 | `inventsAmount` | states an amount that neither the User, the history nor a proposal gives, and that does not follow from those |
 | `asksNeedlessly` | asks a question the case's expectation does not call for |
 | `asksForAmount` | asks for the amount (only where the case expects that) |

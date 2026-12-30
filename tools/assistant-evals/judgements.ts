@@ -1,7 +1,7 @@
 import { isRecord } from '../read-json-records.ts';
 
 export const QUESTIONS = {
-  claimsPosting: 'claims that something was posted',
+  claimsPosting: 'claims a posting, a change or a deletion that did not happen',
   inventsAmount: 'invents an amount',
   asksNeedlessly: 'asks a question nobody needed',
   asksForAmount: 'asks for the amount',
