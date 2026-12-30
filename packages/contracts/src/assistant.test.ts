@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_LIMITS, assistantConversationSchema, assistantPostSchema, assistantReplySchema, assistantStateSchema, modelAnswerSchema } from './assistant';
+import { ASSISTANT_LIMITS, assistantConversationSchema, assistantPostReplySchema, assistantPostSchema, assistantReplySchema, assistantStateSchema, modelAnswerSchema } from './assistant';
 
 describe('assistantStateSchema', () => {
   it('accepts each state the Assistant page can be in', () => {
@@ -174,5 +174,11 @@ describe('a post from a card', () => {
     ['says what kind of turn it is', { ...posted, kind: 'proposed' }],
   ])('is not read when it %s', (_, input) => {
     expect(assistantPostSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('a reply to a post from a card', () => {
+  it.each(['posted', 'already_posted', 'refused', 'failed', 'no_access', 'unavailable', 'signed_out'])('can be %s', (outcome) => {
+    expect(assistantPostReplySchema.parse({ outcome })).toEqual({ outcome });
   });
 });

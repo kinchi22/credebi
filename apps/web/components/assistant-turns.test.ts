@@ -42,6 +42,7 @@ describe('the conversation on the page', () => {
 
     expect(openProposals(items)).toBe(3);
     expect(openProposals(posted)).toBe(1);
+    expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry, posting: 'posted' });
     expect(posted[3]).toEqual(items[3]);
     expect(settled(items, 0, 'posted')).toEqual(items);
   });
