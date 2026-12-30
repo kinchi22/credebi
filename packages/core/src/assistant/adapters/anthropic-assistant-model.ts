@@ -19,6 +19,8 @@ const TIMEOUT_MS = 20_000;
 const RETRIES = 1;
 const UNANSWERED = 'The model could not answer.';
 
+export const ANTHROPIC_ASSISTANT = { model: MODEL, maxTokens: MAX_TOKENS, attempts: RETRIES + 1 } as const;
+
 const SPENT_MESSAGE = /credit balance is too low|reached your specified (?:workspace )?API usage limits/iu;
 
 type Failure = 'key_refused' | 'credit_spent' | 'rate_limited' | 'timeout' | 'provider_error';

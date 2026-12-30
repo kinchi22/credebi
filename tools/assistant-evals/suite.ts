@@ -1,0 +1,307 @@
+import {
+  accountIdSchema,
+  assistantConversationSchema,
+  domainError,
+  entryIdSchema,
+  err,
+  modelAnswerSchema,
+  ok,
+  userIdSchema,
+  type AccountId,
+  type AssistantConversationInput,
+  type ConversationTurn,
+  type Money,
+} from '@repo/contracts';
+import { type Account } from '@repo/core/accounts';
+import {
+  createSendAssistantMessage,
+  generatedScreenOf,
+  MODEL_TOOLS,
+  modelRecords,
+  SYSTEM_PROMPT,
+  type AssistantModel,
+} from '@repo/core/assistant';
+import { type Logger } from '@repo/core/logging';
+import { money } from '@repo/core/money';
+import { CASES, TODAY, type EvalCase, type Turn } from './cases.ts';
+import { CHARTS, LANGUAGES, type Language } from './charts.ts';
+import { cardKey, gradeRun, specLines, type Grade } from './grading.ts';
+import { type Ledger, type Tokens } from './spending.ts';
+
+export type Connect = (logger: Logger, fetching: typeof fetch) => AssistantModel;
+
+export type Run = Grade & {
+  readonly caseId: string;
+  readonly kind: string;
+  readonly language: Language;
+  readonly repeat: number;
+  readonly ms: number;
+  readonly screens: number;
+  readonly validScreens: number;
+};
+
+export type SuiteResult = {
+  readonly planned: number;
+  readonly runs: readonly Run[];
+  readonly tokens: Tokens;
+  readonly spentUsd: number;
+  readonly stopped: string | null;
+};
+
+export type SuiteOptions = {
+  readonly connect: Connect;
+  readonly ledger: Ledger;
+  readonly fetching?: typeof fetch;
+  readonly cases?: readonly EvalCase[];
+  readonly languages?: readonly Language[];
+  readonly repeats?: number;
+  readonly concurrency?: number;
+  readonly clock?: () => number;
+};
+
+const USER = userIdSchema.parse('01920000-0000-7000-8000-00000000aaaa');
+const NOW = new Date(`${TODAY}T12:00:00Z`);
+const OVERHEAD_TOKENS = 2000;
+
+const numbered = (ordinal: number): string => `01920000-0000-7000-8000-${String(ordinal).padStart(12, '0')}`;
+
+const amountOf = (value: number): Money => {
+  const made = money(value);
+  if (!made.ok) throw new Error(made.error.message);
+  return made.value;
+};
+
+export type Books = {
+  readonly chart: readonly Account[];
+  readonly idOf: (key: string) => AccountId;
+  readonly keyOf: (id: AccountId) => string;
+};
+
+export function booksOf({ chart }: EvalCase, language: Language): Books {
+  const held = CHARTS[chart].map((account, index) => ({ ...account, id: accountIdSchema.parse(numbered(index + 1)) }));
+  const ids = new Map(held.map(({ key, id }) => [key, id]));
+  const keys = new Map(held.map(({ key, id }) => [id, key]));
+  return {
+    chart: held.map(({ id, accountType, name, description }, position) => ({
+      id,
+      accountType,
+      groupId: null,
+      name: name[language],
+      description: description?.[language] ?? null,
+      position,
+      activeFrom: '2020-01-01',
+      activeUntil: null,
+      fixed: false,
+    })),
+    idOf: (key) => {
+      const id = ids.get(key);
+      if (id === undefined) throw new Error(`The chart "${chart}" has no Account "${key}".`);
+      return id;
+    },
+    keyOf: (id) => keys.get(id) ?? id,
+  };
+}
+
+const linesOf = (lines: string, { idOf }: Books) =>
+  specLines(lines).map(({ side, account, amount }) => ({ side, account: idOf(account), amount: amountOf(amount) }));
+
+export function conversationOf(evalCase: EvalCase, language: Language, books: Books): AssistantConversationInput {
+  let cards = 0;
+  const turnOf = (turn: Turn): ConversationTurn => {
+    if ('said' in turn) return { kind: 'said', text: turn.said[language] };
+    if ('answered' in turn) return { kind: 'answered', text: turn.answered[language] };
+    if ('asked' in turn) {
+      return { kind: 'shown', text: turn.asked[language], accounts: turn.accounts.map(books.idOf), pages: [] };
+    }
+    cards += 1;
+    return {
+      kind: 'proposed',
+      requestKey: cardKey(cards),
+      state: turn.state,
+      day: turn.card.day,
+      title: turn.title[language],
+      memo: turn.memo?.[language] ?? '',
+      lines: linesOf(turn.card.lines, books),
+    };
+  };
+  return assistantConversationSchema.parse({
+    today: TODAY,
+    turns: [...evalCase.history.map(turnOf), { kind: 'said', text: evalCase.say[language] }],
+  });
+}
+
+const titledOf = ({ titled }: EvalCase, language: Language, books: Books) =>
+  titled.map(({ title, lines }, index) => ({
+    id: entryIdSchema.parse(numbered(index + 1)),
+    title: title[language],
+    createdAt: NOW,
+    lines: linesOf(lines, books),
+  }));
+
+type Halt = { reason: string | null };
+
+type Observed = {
+  tokens: Tokens;
+  screens: number;
+  validScreens: number;
+  refused: boolean;
+  readonly calls: Promise<unknown>[];
+};
+
+const boundOf = (parts: readonly string[]): number =>
+  Buffer.byteLength(parts.join(''), 'utf8') + OVERHEAD_TOKENS;
+
+function countScreens(raw: unknown, accountNames: ReadonlyMap<string, AccountId>, books: Books, observed: Observed): void {
+  const content = (raw as { content?: unknown }).content;
+  const calls = (Array.isArray(content) ? content : []).filter(
+    (block): block is { input?: { components?: unknown } } => (block as { name?: unknown }).name === 'show_screen',
+  );
+  observed.screens += calls.length;
+  if (calls.length !== 1 || !modelAnswerSchema.safeParse(raw).success) return;
+  const components = calls[0]?.input?.components;
+  if (Array.isArray(components) && generatedScreenOf(components, accountNames, books.chart).ok) {
+    observed.validScreens += 1;
+  }
+}
+
+function meteredModel(
+  { connect, ledger, fetching = fetch }: SuiteOptions,
+  books: Books,
+  observed: Observed,
+  halt: Halt,
+): AssistantModel {
+  const byName = new Map(books.chart.map(({ name, id }) => [name, id]));
+  return {
+    answer: (request, refused, signal) => {
+      const reservation =
+        halt.reason === null
+          ? ledger.reserve(
+              boundOf([SYSTEM_PROMPT, JSON.stringify(MODEL_TOOLS), ...modelRecords(request, refused)]),
+            )
+          : null;
+      if (reservation === null) {
+        halt.reason ??= 'The next call could have taken the spending over the cap.';
+        observed.refused = true;
+        return Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', halt.reason)));
+      }
+      let usage: Tokens | null = null;
+      let answered = 0;
+      let unknown = 0;
+      const counting: typeof fetch = async (input, init) => {
+        let response: Response;
+        try {
+          response = await fetching(input, init);
+        } catch (error) {
+          unknown += 1;
+          throw error;
+        }
+        if (response.ok) answered += 1;
+        else if (response.status >= 500) unknown += 1;
+        else if (response.status !== 429) {
+          halt.reason ??= `Anthropic answered ${String(response.status)}: ${(await response.clone().text()).slice(0, 500)}`;
+        }
+        return response;
+      };
+      const note = (fields: Parameters<Logger['info']>[0]): void => {
+        const { inputTokens, outputTokens } = fields;
+        if (typeof inputTokens === 'number' && typeof outputTokens === 'number') {
+          usage = { input: inputTokens, output: outputTokens };
+          observed.tokens = {
+            input: observed.tokens.input + inputTokens,
+            output: observed.tokens.output + outputTokens,
+          };
+        }
+      };
+      const model = connect({ info: note, warn: note, error: note }, counting);
+      const call = model.answer(request, refused, signal).then((raw) => {
+        reservation.settle({ usage, answered, unknown });
+        if (raw.ok) {
+          const aliases = new Map(
+            request.accounts.flatMap(({ alias, name }) => {
+              const id = byName.get(name);
+              return id === undefined ? [] : [[alias, id] as const];
+            }),
+          );
+          countScreens(raw.value, aliases, books, observed);
+        }
+        return raw;
+      });
+      observed.calls.push(call);
+      return call;
+    },
+  };
+}
+
+type Job = { readonly evalCase: EvalCase; readonly language: Language; readonly repeat: number };
+
+async function runJob(
+  { evalCase, language, repeat }: Job,
+  options: SuiteOptions,
+  halt: Halt,
+): Promise<{ readonly run: Run | null; readonly tokens: Tokens }> {
+  const { clock = () => performance.now() } = options;
+  const books = booksOf(evalCase, language);
+  const observed: Observed = {
+    tokens: { input: 0, output: 0 },
+    screens: 0,
+    validScreens: 0,
+    refused: false,
+    calls: [],
+  };
+  let entries = 0;
+  let surfaces = 0;
+  const send = createSendAssistantMessage({
+    access: { isGranted: () => Promise.resolve(ok(true)) },
+    available: true,
+    accounts: { readChart: () => Promise.resolve(ok({ accounts: books.chart, groups: [] })) },
+    entries: { titledEntries: () => Promise.resolve(ok(titledOf(evalCase, language, books))) },
+    model: meteredModel(options, books, observed, halt),
+    usage: { countMessage: () => Promise.resolve(ok({ kind: 'counted' })) },
+    newEntryId: () => entryIdSchema.parse(numbered((entries += 1))),
+    newSurfaceId: () => `surface-${String((surfaces += 1))}`,
+    now: () => NOW,
+  });
+  const conversation = conversationOf(evalCase, language, books);
+  const startedAt = clock();
+  const sent = await send({ userId: USER }, conversation);
+  const ms = Math.round(clock() - startedAt);
+  await Promise.all(observed.calls);
+  if (!sent.ok) throw new Error(sent.error.message);
+  if (observed.refused) return { run: null, tokens: observed.tokens };
+  return {
+    tokens: observed.tokens,
+    run: {
+      ...gradeRun(evalCase, language, sent.value, books.keyOf),
+      caseId: `${evalCase.kind}/${evalCase.id}`,
+      kind: evalCase.kind,
+      language,
+      repeat,
+      ms,
+      screens: observed.screens,
+      validScreens: observed.validScreens,
+    },
+  };
+}
+
+export async function runSuite(options: SuiteOptions): Promise<SuiteResult> {
+  const { cases = CASES, languages = LANGUAGES, repeats = 3, concurrency = 4, ledger } = options;
+  const jobs: Job[] = [];
+  for (let repeat = 1; repeat <= repeats; repeat += 1) {
+    for (const evalCase of cases) {
+      for (const language of languages) jobs.push({ evalCase, language, repeat });
+    }
+  }
+  const planned = jobs.length;
+  const runs: Run[] = [];
+  const halt: Halt = { reason: null };
+  let tokens: Tokens = { input: 0, output: 0 };
+  const work = async (): Promise<void> => {
+    for (let job = jobs.shift(); job !== undefined && halt.reason === null; job = jobs.shift()) {
+      const done = await runJob(job, options, halt);
+      tokens = { input: tokens.input + done.tokens.input, output: tokens.output + done.tokens.output };
+      if (done.run !== null) runs.push(done.run);
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, work));
+  return { planned, runs, tokens, spentUsd: ledger.spentUsd(), stopped: halt.reason };
+}

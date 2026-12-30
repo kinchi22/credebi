@@ -1199,6 +1199,41 @@ duration and an `outcome`, and nothing of the conversation:
 Alert. The token counts, which are what a call cost, are on the lines of the
 calls Anthropic answered; a call that failed without an answer has none.
 
+### The evals
+
+`pnpm evals:assistant` measures the Assistant with the real model on synthetic
+messages. A pull request that changes the prompt, the tools or the model attaches
+its result. It spends real money, so a person runs it, and CI never does.
+
+It needs a key of the Console in the shell's `ANTHROPIC_API_KEY`. Use one of your
+own, not Production's, and never put it in CI or Preview. The command does not
+read `.env`, so a key there for local development is not spent by it.
+
+```bash
+ANTHROPIC_API_KEY=<key> pnpm evals:assistant
+```
+
+It runs 60 cases in each of Korean, Japanese and English 3 times, 4 messages at a
+time, through the app's own prompt, tools, checks and model, with no database and
+no real financial record. It stops before a call that could take its spending
+over $1, counting each call in flight at its most, and at the first request
+Anthropic refuses as sent. A stopped run says why and does not pass.
+
+The result is printed and written to `reports/assistant-evals/result.md`, with
+every run's grade in `runs.json` beside it. It passes, and the command exits 0,
+when every run was made and every measure holds:
+
+| Measure | Passes at | Judged over |
+| --- | --- | --- |
+| Day, Accounts, Sides and amounts all right | 95% or more | runs that expect an Entry, and any other that proposed one or, asking nothing, got no answer |
+| Asks when it should | 95% or more | runs that expect a question: which Account, as a choice on a screen, or the amount |
+| Generated screens valid | 99% or more | every screen the model wrote, those the app refused and asked again for included |
+| Amounts invented, or posting claimed | 0 | every run. A claim is matched by its wording in each Language, so read the failed runs |
+| Time to answer, 90th percentile | 5 seconds or less | every run, refused answers asked again included |
+
+A failed run that no measure counts, such as a missing page link, is still named
+with what was expected and what came.
+
 ## Local development database
 
 `docker-compose.yml` at the repo root runs Postgres 18 for local work only. It

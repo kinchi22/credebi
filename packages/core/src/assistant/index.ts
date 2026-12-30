@@ -10,3 +10,5 @@ export type { AssistantModel } from './ports/assistant-model';
 export type { ModelRequest, RefusedAnswer } from './domain/model-request';
 export { createPostProposedEntry } from './application/post-proposed-entry';
 export type { PostProposedEntry, PostProposedEntryDependencies } from './application/post-proposed-entry';
+export { generatedScreenOf } from './domain/generated-screen';
+export { MODEL_TOOLS, modelRecords, SYSTEM_PROMPT } from './domain/model-prompt';

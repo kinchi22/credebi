@@ -38,8 +38,8 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
 export type SendAssistantMessageDependencies = GetAssistantStateDependencies & {
-  readonly accounts: AccountRepository;
-  readonly entries: EntryRepository;
+  readonly accounts: Pick<AccountRepository, 'readChart'>;
+  readonly entries: Pick<EntryRepository, 'titledEntries'>;
   readonly model: AssistantModel;
   readonly usage: AssistantUsage;
   readonly newEntryId: () => EntryId;
