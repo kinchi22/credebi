@@ -1065,6 +1065,8 @@ so it cannot be taken for a Proposed entry card.
 
 - A stack puts what it holds in one column, at the left, 8px apart.
 - A text is drawn as the Assistant's words are. Markup in it is shown as typed.
+- A screen holds at most one Account choice, so a second thing that is unclear
+  is asked about in the next answer.
 - An Account choice is a group named by its label, in `body-sm`, medium,
   `text-muted`, over one secondary button for each Account, side by side and
   wrapping. A button says the Account's name alone. It is at least as tall as

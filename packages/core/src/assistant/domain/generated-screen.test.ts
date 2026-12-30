@@ -86,6 +86,11 @@ describe('a generated screen', () => {
     ['a component placed twice', [stack('root', 'say', 'say'), say()], 'more than once'],
     ['an unreachable component', [stack('root', 'say'), say(), say('lost')], 'lost'],
     ['a repeated id', [stack('root', 'say'), say(), say()], 'repeated'],
+    [
+      'a second Account choice',
+      [stack('root', 'pick', 'again'), choice(), choice({ id: 'again' })],
+      'one Account choice',
+    ],
     ['too few options', picking({ options: ['a1'] }), 'options'],
     ['too many options', picking({ options: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'] }), 'options'],
     ['the same option twice', picking({ options: ['a1', 'a1'] }), 'twice'],

@@ -167,7 +167,7 @@ describe('the bounds of a conversation', () => {
 
   it.each([
     ['characters shown', (over: number) => conversationOf({ ...shown, text: 'x'.repeat(text + over) }, said(1)).success],
-    ['Accounts shown', (over: number) => conversationOf({ ...shown, accounts: many(120 + over, ACCOUNT) }, said(1)).success],
+    ['Accounts shown', (over: number) => conversationOf({ ...shown, accounts: many(6 + over, ACCOUNT) }, said(1)).success],
     ['pages shown', (over: number) => conversationOf({ ...shown, pages: many(20 + over, 'settings') }, said(1)).success],
     ['turns', (over: number) => conversationOf(...many(turns + over, said(1))).success],
     ['proposed entries', (over: number) => conversationOf(...many(cards + over, card), said(1)).success],

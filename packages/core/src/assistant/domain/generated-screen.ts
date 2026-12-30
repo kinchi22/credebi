@@ -104,6 +104,9 @@ export function generatedScreenOf(
   if (!read.ok) {
     return read;
   }
+  if (read.value.filter((component) => component.component === 'AccountChoice').length > 1) {
+    return refused('it holds more than one Account choice. Ask about the next one in your next answer.');
+  }
   const tree = arranged(read.value);
   if (!tree.ok) {
     return tree;

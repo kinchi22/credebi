@@ -69,7 +69,7 @@ const CHOICE_OPTIONS = { fewest: 2, most: 6 } as const;
 const shownSchema = z.strictObject({
   kind: z.literal('shown'),
   text: wordsSchema,
-  accounts: z.array(accountIdSchema).max(COMPONENTS_IN_A_SCREEN * CHOICE_OPTIONS.most),
+  accounts: z.array(accountIdSchema).max(CHOICE_OPTIONS.most),
   pages: z.array(assistantPageSchema).max(COMPONENTS_IN_A_SCREEN),
 });
 
