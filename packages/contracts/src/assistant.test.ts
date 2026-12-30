@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_LIMITS, assistantConversationSchema, assistantReplySchema, assistantStateSchema, modelAnswerSchema } from './assistant';
+import {
+  ASSISTANT_CATALOG_ID,
+  ASSISTANT_LIMITS,
+  assistantConversationSchema,
+  assistantReplySchema,
+  assistantStateSchema,
+  modelAnswerSchema,
+  modelComponentSchema,
+  screenWords,
+} from './assistant';
 
 describe('assistantStateSchema', () => {
   it('accepts each state the Assistant page can be in', () => {
@@ -90,7 +99,14 @@ describe('an answer of the model', () => {
     expect(modelAnswerSchema.safeParse(answer).success).toBe(true);
   });
 
+  it('may show a screen, whose components are judged apart from the answer', () => {
+    const show = { type: 'tool_use', name: 'show_screen', input: { components: [{ component: 'Banner' }] } };
+
+    expect(modelAnswerSchema.safeParse({ stop_reason: 'tool_use', content: [show] }).success).toBe(true);
+  });
+
   it.each([
+    ['shows a screen with no list of components', { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'show_screen', input: {} }] }],
     ['was cut off', { stop_reason: 'max_tokens', content: [proposing({ entries: [entry] })] }],
     ['was refused', { stop_reason: 'refusal', content: [{ type: 'text', text: 'No.' }] }],
     ['is empty', { stop_reason: 'end_turn', content: [] }],
@@ -111,7 +127,20 @@ describe('a reply of the Assistant', () => {
   const proposal = { day: '2026-03-10', title: 'Lunch', memo: '', lines };
 
   it.each([
-    { outcome: 'answered', text: 'Here.', proposals: [proposal] },
+    { outcome: 'answered', text: 'Here.', proposals: [proposal], screen: null },
+    {
+      outcome: 'answered',
+      text: '',
+      proposals: [],
+      screen: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'surface-1',
+          catalogId: ASSISTANT_CATALOG_ID,
+          components: [{ id: 'root', component: 'PageLink', page: 'settings' }],
+        },
+      },
+    },
     { outcome: 'failed' },
     { outcome: 'no_access' },
     { outcome: 'signed_out' },
@@ -134,7 +163,12 @@ describe('the bounds of a conversation', () => {
   const many = <Item>(count: number, item: Item): readonly Item[] => Array.from({ length: count }, () => item);
   const withCard = (more: object) => conversationOf({ ...card, ...more }, said(1)).success;
 
+  const shown = { kind: 'shown', text: 'Which?', accounts: [ACCOUNT], pages: ['settings'] };
+
   it.each([
+    ['characters shown', (over: number) => conversationOf({ ...shown, text: 'x'.repeat(text + over) }, said(1)).success],
+    ['Accounts shown', (over: number) => conversationOf({ ...shown, accounts: many(6 + over, ACCOUNT) }, said(1)).success],
+    ['pages shown', (over: number) => conversationOf({ ...shown, pages: many(20 + over, 'settings') }, said(1)).success],
     ['turns', (over: number) => conversationOf(...many(turns + over, said(1))).success],
     ['proposed entries', (over: number) => conversationOf(...many(cards + over, card), said(1)).success],
     ['lines of a proposed entry', (over: number) => withCard({ lines: many(lines + over, card.lines[0]) })],
@@ -147,10 +181,134 @@ describe('the bounds of a conversation', () => {
     expect(accepted(1)).toBe(false);
   });
 
-  it('are not reached by 30 messages, each answered in words and with as many entries as an answer holds', () => {
-    const answered = [said(2000), { kind: 'answered', text: 'x' }, ...many(ASSISTANT_LIMITS.entries, card)];
+  it('are not reached by 30 messages, each answered in words, with a screen and with as many entries as an answer holds', () => {
+    const answered = [said(2000), { kind: 'answered', text: 'x' }, ...many(ASSISTANT_LIMITS.entries, card), shown];
     const earlier = many(29, answered).flat();
 
     expect(conversationOf(...earlier, said(2000)).success).toBe(true);
+  });
+});
+
+const binding = { '@path': '/account' };
+
+const choosing = { event: { name: 'choose_account', context: { account: binding } } };
+
+const picking = {
+  id: 'pick',
+  component: 'AccountChoice',
+  label: 'Paid with',
+  options: ['a1', 'a2'],
+  value: binding,
+  onChoose: choosing,
+};
+
+const saying = { id: 'say', component: 'Say', text: 'Which?' };
+
+const stacking = { id: 'root', component: 'Stack', children: ['say'] };
+
+const linking = { id: 'go', component: 'PageLink', page: 'settings' };
+
+describe('a component of the catalog, as the model writes it', () => {
+  it.each(['_say', 'say_2', '\u{C9C8}\u{BB38}'])('may have the id %s', (id) => {
+    expect(modelComponentSchema.safeParse({ ...saying, id }).success).toBe(true);
+  });
+
+  it.each([stacking, saying, picking, linking])('can be $component', (component) => {
+    expect(modelComponentSchema.parse(component)).toEqual(component);
+  });
+
+  it.each([
+    'entries',
+    'entry_search',
+    'income_statement',
+    'budget',
+    'assets_and_liabilities',
+    'assets_and_liabilities_trend',
+    'assistant',
+    'settings',
+    'contact',
+  ])('may link to %s', (page) => {
+    expect(modelComponentSchema.safeParse({ ...linking, page }).success).toBe(true);
+  });
+
+  it.each([
+    ['another component', { ...saying, component: 'Banner' }],
+    ['an id that starts with a digit', { ...saying, id: '1say' }],
+    ['an id with a hyphen', { ...saying, id: 'say-1' }],
+    ['an id that ends in a space', { ...saying, id: 'say ' }],
+    ['an empty id', { ...saying, id: '' }],
+    ['a child that is not an id', { ...stacking, children: ['a b'] }],
+    ['another property of a text', { ...saying, tone: 'loud' }],
+    ['another property of a stack', { ...stacking, gap: 1 }],
+    ['another property of a choice', { ...picking, tone: 'loud' }],
+    ['another property of a link', { ...linking, href: '/settings' }],
+    ['another property of a binding', { ...picking, value: { ...binding, fallback: 'a1' } }],
+    ['another property of an action', { ...picking, onChoose: { ...choosing, functionCall: {} } }],
+    ['another property of an event', { ...picking, onChoose: { event: { ...choosing.event, wantResponse: true } } }],
+    ['another value in the context', { ...picking, onChoose: { event: { name: 'choose_account', context: { account: binding, post: true } } } }],
+    ['another action', { ...picking, onChoose: { event: { name: 'post', context: { account: binding } } } }],
+    ['another page', { ...linking, page: 'privacy' }],
+    ['an empty stack', { ...stacking, children: [] }],
+    ['a blank text', { ...saying, text: ' ' }],
+    ['a blank label', { ...picking, label: ' ' }],
+    ['one Account to choose from', { ...picking, options: ['a1'] }],
+    ['seven Accounts to choose from', { ...picking, options: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'] }],
+  ])('cannot be %s', (_, component) => {
+    expect(modelComponentSchema.safeParse(component).success).toBe(false);
+  });
+});
+
+const offered = [
+  { account: ACCOUNT, accountName: 'Cash' },
+  { account: ACCOUNT, accountName: 'Bank' },
+];
+
+const surfaceOf = (...components: readonly object[]) => ({
+  outcome: 'answered',
+  text: '',
+  proposals: [],
+  screen: { version: '1.0', createSurface: { surfaceId: 'surface-1', catalogId: ASSISTANT_CATALOG_ID, components } },
+});
+
+const created = (more: object) => ({
+  ...surfaceOf(linking),
+  screen: { version: '1.0', createSurface: { ...surfaceOf(linking).screen.createSurface, ...more } },
+});
+
+describe('a screen in a reply', () => {
+  it('is read with its surface and catalog', () => {
+    expect(assistantReplySchema.parse(created({}))).toEqual(created({}));
+  });
+
+  it('holds each component, with the id and name of each Account offered', () => {
+    const reply = surfaceOf(stacking, saying, { ...picking, options: offered }, linking);
+
+    expect(assistantReplySchema.parse(reply)).toEqual(reply);
+  });
+
+  it.each([
+    ['an alias in the place of an Account', surfaceOf(picking)],
+    ['an Account with no name', surfaceOf({ ...picking, options: [{ account: ACCOUNT }, { account: ACCOUNT }] })],
+    ['an unknown component', surfaceOf({ id: 'root', component: 'Banner' })],
+    ['another version', { ...surfaceOf(linking), screen: { ...surfaceOf(linking).screen, version: '0.9' } }],
+    ['no surface', { ...surfaceOf(), screen: { version: '1.0' } }],
+    ['an update of a surface never created', { ...surfaceOf(), screen: { version: '1.0', updateComponents: { surfaceId: 'a', components: [linking] } } }],
+    ['no surface id', created({ surfaceId: '' })],
+    ['another catalog', created({ catalogId: 'https://example.com/catalog' })],
+    ['no components', created({ components: [] })],
+    ['a property the message does not have', created({ theme: 'dark' })],
+  ])('is not read with %s', (_, reply) => {
+    expect(assistantReplySchema.safeParse(reply).success).toBe(false);
+  });
+
+  it('says its texts and labels, one to a line', () => {
+    const words = screenWords([
+      { id: 'root', component: 'Stack', children: ['say', 'pick', 'go'] },
+      { id: 'say', component: 'Say', text: 'Which?' },
+      { ...picking, component: 'AccountChoice', options: [], onChoose: { event: { name: 'choose_account', context: { account: binding } } } },
+      { id: 'go', component: 'PageLink', page: 'settings' },
+    ]);
+
+    expect(words).toBe('Which?\nPaid with');
   });
 });

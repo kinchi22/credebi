@@ -7,9 +7,10 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
 import { CONTACT_PATH } from '../server/return-path';
-import { conversationOf, saidItem, withAnswer, type Item } from './assistant-turns';
+import { conversationOf, isAnswered, saidItem, withAnswer, type Item } from './assistant-turns';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { GeneratedScreen } from './generated-screen';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
@@ -48,7 +49,16 @@ function Examples({ onChoose }: { readonly onChoose: (sentence: string) => void 
   );
 }
 
-function ConversationItem({ item }: { readonly item: Item }): ReactNode {
+type ConversationItemProps = {
+  readonly item: Item;
+  readonly answered: boolean;
+  readonly onChoose: (accountName: string) => void;
+};
+
+function ConversationItem({ item, answered, onChoose }: ConversationItemProps): ReactNode {
+  if (item.kind === 'shown') {
+    return <GeneratedScreen components={item.components} answered={answered} onChoose={onChoose} />;
+  }
   if (item.kind === 'proposed') {
     return <ProposedEntryCard entry={item.entry} />;
   }
@@ -150,7 +160,14 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
           ) : null}
           <div role="log" aria-label={t('conversationLabel')} className="flex flex-col gap-3">
             {items.map((item) => (
-              <ConversationItem key={item.key} item={item} />
+              <ConversationItem
+                key={item.key}
+                item={item}
+                answered={isAnswered(items, item.key)}
+                onChoose={(accountName) => {
+                  void say(accountName);
+                }}
+              />
             ))}
           </div>
           {pending ? (

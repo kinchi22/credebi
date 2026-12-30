@@ -1034,7 +1034,8 @@ secondary buttons, one above the other. Pressing an example puts its sentence
 in the field and focuses it, sending nothing. Once a message is sent they are
 gone, and the region holds the conversation in order: what the User said, on a
 panel card at the right, at most 85% of the width; the Assistant's words, in
-`text` on the `ground`; and a card for each Proposed entry. A new message or
+`text` on the `ground`; a card for each Proposed entry; and the generated screen of
+an answer, after its cards. A new message or
 answer scrolls the region to its end, and a region at its end stays there when
 its height changes. The conversation is a log, so a screen reader hears what is
 added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
@@ -1055,6 +1056,27 @@ and every User while the Assistant is unavailable, sees a panel card in the
 place of all of that: a sentence saying that the Assistant is open to selected
 users for now, over a link to Contact, or one saying that it is not available.
 Neither has a field.
+
+### Generated screen
+
+What the Assistant arranges from four components of the app. It sits in the
+conversation like the Assistant's words, on the `ground` with no edge or fill,
+so it cannot be taken for a Proposed entry card.
+
+- A stack puts what it holds in one column, at the left, 8px apart.
+- A text is drawn as the Assistant's words are. Markup in it is shown as typed.
+- A screen holds at most one Account choice, so a second thing that is unclear
+  is asked about in the next answer.
+- An Account choice is a group named by its label, in `body-sm`, medium,
+  `text-muted`, over one secondary button for each Account, side by side and
+  wrapping. A button says the Account's name alone. It is at least as tall as
+  other buttons, and a name too long for one line wraps inside it, growing it.
+  Pressing one sends that name as a message.
+- A page link is a Link, named as the Sidebar names the page.
+
+A screen is answered once anything is sent after it, by a press or in words.
+The buttons of an answered screen stay, `aria-disabled`, so the one pressed
+keeps focus. A page link stays usable.
 
 ### Proposed entry card
 

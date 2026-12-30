@@ -309,18 +309,25 @@ export {
 } from './budget';
 
 export {
+  ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
   assistantReplySchema,
   assistantStateSchema,
   modelAnswerSchema,
+  modelComponentSchema,
+  screenWords,
 } from './assistant';
 export type {
   AssistantConversationInput,
+  AssistantPage,
   AssistantReply,
   AssistantState,
   ConversationTurn,
   ModelAnswer,
+  ModelComponent,
   ModelEntry,
   ProposedEntry,
+  ScreenComponent,
+  Surface,
 } from './assistant';
