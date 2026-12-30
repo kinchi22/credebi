@@ -16,6 +16,7 @@ const parsed = (databaseUrl: string): unknown => ({
   resend: null,
   assistantAvailable: true,
   assistantScripted: true,
+  assistantKey: null,
   testSignIn: false,
   sectionFaults: false,
   deployment: { id: null, commit: null, url: null },
@@ -55,6 +56,7 @@ describe('parseEnv', () => {
     ).toEqual({
       ...(parsed(VALID) as object),
       assistantScripted: false,
+      assistantKey: 'sk-ant-secret',
       resend: {
         apiKey: 're_secret',
         contactEmail: 'owner@example.com',
@@ -380,6 +382,20 @@ describe('parseOperationalEnv', () => {
 });
 
 describe('parseEnv and the Assistant', () => {
+  it.each([undefined, 'preview', 'production'])('hands on the key when VERCEL_ENV is %o', (vercelEnv) => {
+    const env = parseEnv({
+      DATABASE_URL: VALID,
+      ...GOOGLE,
+      RESEND_API_KEY: 're_secret',
+      CONTACT_EMAIL: 'owner@example.com',
+      CONTACT_FROM_EMAIL: 'noreply@example.com',
+      VERCEL_ENV: vercelEnv,
+      ANTHROPIC_API_KEY: ' sk-ant-secret ',
+    });
+
+    expect(env.assistantKey).toBe('sk-ant-secret');
+  });
+
   const production = {
     DATABASE_URL: VALID,
     ...GOOGLE,

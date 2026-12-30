@@ -48,6 +48,13 @@ export const CATALOG = {
     suppressionMs: HOUR_MS,
     summary: 'A Message to the owner could not be delivered.',
   },
+  'Assistant refused': {
+    severity: 'alert',
+    threshold: 1,
+    windowMs: 5 * MINUTE_MS,
+    suppressionMs: HOUR_MS,
+    summary: 'Anthropic refused the Assistant: it did not accept the key, or the credit or spend limit is spent.',
+  },
   'Authentication refusals': {
     severity: 'warning',
     threshold: 20,

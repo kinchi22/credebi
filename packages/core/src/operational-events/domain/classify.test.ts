@@ -52,6 +52,8 @@ describe('classify', () => {
     ['auth.google_discovery_failed', 'Google sign-in unavailable'],
     ['auth.google_exchange_failed', 'Google sign-in unavailable'],
     ['message_to_the_owner.delivery_failed', 'Message delivery failed'],
+    ['assistant.key_refused', 'Assistant refused'],
+    ['assistant.credit_spent', 'Assistant refused'],
   ])('counts a connection error code on the line %s as %s, not the database', (event, expected) => {
     const error = describeError(Object.assign(new Error('x'), { code: 'ENOTFOUND' }));
 

@@ -20,7 +20,7 @@ function AccountChoice({ choice, answered, onChoose }: Answering & { readonly ch
   const labelId = useId();
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-1">
-      <p id={labelId} className={`font-medium text-text-muted ${typeClasses['body-sm']}`}>
+      <p id={labelId} className={`font-medium wrap-anywhere text-text-muted ${typeClasses['body-sm']}`}>
         {choice.label}
       </p>
       <div className="flex flex-wrap gap-2">

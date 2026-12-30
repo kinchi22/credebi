@@ -92,6 +92,7 @@ export type Env = {
   readonly resend: Resend | null;
   readonly assistantAvailable: boolean;
   readonly assistantScripted: boolean;
+  readonly assistantKey: string | null;
   readonly testSignIn: boolean;
   readonly sectionFaults: boolean;
   readonly deployment: DeploymentIdentity;
@@ -151,6 +152,7 @@ export function parseEnv(record: Record<string, string | undefined>): Env {
     resend,
     assistantAvailable,
     assistantScripted,
+    assistantKey,
     testSignIn,
     sectionFaults,
     deployment,

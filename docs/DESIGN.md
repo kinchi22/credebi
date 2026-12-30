@@ -1084,6 +1084,7 @@ so it cannot be taken for a Proposed entry card.
   `text-muted`, over one secondary button for each Account, side by side and
   wrapping. A button says the Account's name alone. It is at least as tall as
   other buttons, and a name too long for one line wraps inside it, growing it.
+  The group's label wraps too, a long unbroken one included.
   Pressing one sends that name as a message.
 - A page link is a Link, named as the Sidebar names the page.
 - An Account choice pressed where the message would not be sent, in a full

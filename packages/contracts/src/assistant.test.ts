@@ -10,6 +10,7 @@ import {
   modelAnswerSchema,
   modelComponentSchema,
   screenWords,
+  MODEL_TOOL_SCHEMAS,
 } from './assistant';
 
 describe('assistantStateSchema', () => {
@@ -357,5 +358,66 @@ describe('a screen in a reply', () => {
     ]);
 
     expect(words).toBe('Which?\nPaid with');
+  });
+});
+
+describe('the schemas of the model tools', () => {
+  const text = { type: 'string' };
+  const texts = { type: 'array', items: text };
+  const object = (properties: Readonly<Record<string, unknown>>, required = Object.keys(properties)) => ({
+    type: 'object',
+    properties,
+    required,
+    additionalProperties: false,
+  });
+  const listOf = (items: unknown) => ({ type: 'array', items });
+  const only = (value: string) => ({ type: 'string', const: value });
+  const oneOfThese = (...values: readonly string[]) => ({ type: 'string', enum: values });
+
+  it('describe the entries to propose, with the card one may replace', () => {
+    const line = object({ account: text, side: oneOfThese('debit', 'credit'), amount: { type: 'integer' } });
+    const entry = object(
+      {
+        day: { type: 'string', format: 'date' },
+        title: text,
+        memo: text,
+        lines: listOf(line),
+        replaces: text,
+      },
+      ['day', 'title', 'memo', 'lines'],
+    );
+
+    expect(MODEL_TOOL_SCHEMAS.propose_entries).toEqual(object({ entries: listOf(entry) }));
+  });
+
+  it('describe a screen as a list of the components of the catalog', () => {
+    const bound = object({ '@path': text });
+    const component = (name: string, properties: Readonly<Record<string, unknown>>) =>
+      object({ id: text, component: only(name), ...properties });
+    const components = [
+      component('Stack', { children: texts }),
+      component('Say', { text }),
+      component('AccountChoice', {
+        label: text,
+        options: texts,
+        value: bound,
+        onChoose: object({ event: object({ name: only('choose_account'), context: object({ account: bound }) }) }),
+      }),
+      component('PageLink', {
+        page: oneOfThese(
+          'entries',
+          'entry_search',
+          'income_statement',
+          'budget',
+          'assets_and_liabilities',
+          'assets_and_liabilities_trend',
+          'assistant',
+          'settings',
+          'contact',
+        ),
+      }),
+    ];
+
+    expect(MODEL_TOOL_SCHEMAS.show_screen).toEqual(object({ components: listOf({ anyOf: components }) }));
   });
 });
