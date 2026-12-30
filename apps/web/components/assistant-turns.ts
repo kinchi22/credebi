@@ -77,7 +77,7 @@ function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
 
 export function settled(items: readonly Item[], key: number, posting: Posting): readonly Item[] {
   const marked = items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
-  const booked = isBooked(posting) ? keysOf(marked, isBooked) : new Set<string>();
+  const booked = keysOf(marked, isBooked);
   return marked.map(
     (item): Item =>
       item.kind === 'proposed' && item.posting === 'open' && booked.has(item.entry.requestKey)
