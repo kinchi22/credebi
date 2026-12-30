@@ -561,6 +561,14 @@ same way.
   keeps its text, as the Contact page's does, and one whose only typed fields are
   dates or months, as the report forms and the Budget period form are, are not. If the JavaScript never loads, a held form stays
   held.
+- **Drawn for the days it can be.** The server does not know the browser's day,
+  so until the browser has hydrated it, the entry form on Entries offers the
+  Accounts active on at least one day it can then be anywhere on Earth: from the
+  calendar day at UTC-12 to the one at UTC+14, a range of two or three days. The
+  range is read from the server's clock and handed to the form, so the server's
+  render and hydration agree. An Account whose Active period starts or ends in
+  or next to that range can still appear or disappear at hydration, and may then
+  move what is below the form.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
   streaming happens inside the one request the navigation already makes. The

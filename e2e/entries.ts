@@ -141,17 +141,17 @@ export const accountChoices = (form: Page | Locator, side: Side): Locator =>
 export const typeGroupName = (types: AccountType | readonly AccountType[]): RegExp =>
   new RegExp(`^(${[types].flat().join('|')})(, (${BALANCE_DIRECTIONS.join('|')}))?$`);
 
-const chart = (picker: Locator): Locator =>
+export const accountChart = (picker: Locator): Locator =>
   picker.getByRole('group', { name: typeGroupName(ACCOUNT_TYPES) });
 
 export const accountChoice = (form: Locator, side: Side, account: string): Locator =>
-  chart(accountChoices(form, side)).getByRole('radio', { name: account, exact: true });
+  accountChart(accountChoices(form, side)).getByRole('radio', { name: account, exact: true });
 
 export const accountTicks = (form: Page | Locator, side: Side): Locator =>
   form.getByRole('group', { name: `${side} accounts`, exact: true });
 
 export const accountTick = (form: Locator, side: Side, account: LineAccount): Locator =>
-  chart(accountTicks(form, side)).getByRole('checkbox', { name: nameOf(account), exact: true });
+  accountChart(accountTicks(form, side)).getByRole('checkbox', { name: nameOf(account), exact: true });
 
 export const suggested = (picker: Locator): Locator =>
   picker.getByRole('group', { name: 'Suggested', exact: true });
