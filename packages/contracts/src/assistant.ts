@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { accountIdSchema } from './accounts';
 import { calendarDaySchema } from './calendar';
-import { postedLineSchema, sideSchema } from './entries';
+import { postedLineSchema, requestKeySchema, sideSchema } from './entries';
 import { moneySchema } from './money';
 
 export const assistantStateSchema = z.enum(['conversation', 'no_access', 'unavailable']);
@@ -60,11 +60,28 @@ export const assistantConversationSchema = z.strictObject({
 
 export type AssistantConversationInput = z.infer<typeof assistantConversationSchema>;
 
+export const assistantPostSchema = proposedSchema.omit({ kind: true }).extend({ requestKey: requestKeySchema });
+
+export type AssistantPostInput = z.infer<typeof assistantPostSchema>;
+
+export const assistantPostReplySchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('posted') }),
+  z.object({ outcome: z.literal('already_posted') }),
+  z.object({ outcome: z.literal('refused') }),
+  z.object({ outcome: z.literal('failed') }),
+  z.object({ outcome: z.literal('no_access') }),
+  z.object({ outcome: z.literal('unavailable') }),
+  z.object({ outcome: z.literal('signed_out') }),
+]);
+
+export type AssistantPostReply = z.infer<typeof assistantPostReplySchema>;
+
 export const proposedEntrySchema = z.object({
   day: calendarDaySchema,
   title: z.string(),
   memo: z.string(),
   lines: z.array(postedLineSchema),
+  requestKey: requestKeySchema,
 });
 
 export type ProposedEntry = z.infer<typeof proposedEntrySchema>;

@@ -4,6 +4,8 @@
 **Date:** 2026-11-04
 **Amended:** 2026-12-12, PR #1338, a key is never freed while its User exists,
 and User deletion (ADR-0040) frees it with the User
+**Amended:** 2026-12-30, #2094, the app's Assistant sends a Request key too,
+with no Connection
 
 ## Problem
 
@@ -28,6 +30,11 @@ post without one always posts.
 - A key is never freed while its User exists.
 
 The Connection that posted is recorded with the key. Nothing shows it yet.
+
+The app sends a Request key too. A Proposed entry of the Assistant is given one
+when it is proposed, and `Post` on its card sends it through the same Post
+entry, so a double press or a retry after a lost answer posts one Entry. Such a
+post has no Connection, so none is recorded with its key.
 
 ## Consequences
 

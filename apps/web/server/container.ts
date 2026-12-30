@@ -61,6 +61,7 @@ import {
   createDeleteUser,
   createGetAssistantState,
   createSendAssistantMessage,
+  createPostProposedEntry,
   createGetUserEmail,
   createSendMessageToTheOwner,
   createSignOut,
@@ -116,6 +117,7 @@ import {
   type GetAssistantState,
   type AssistantModel,
   type SendAssistantMessage,
+  type PostProposedEntry,
   type GetUserEmail,
   type SendMessageToTheOwner,
   type SignOut,
@@ -210,6 +212,7 @@ export type Container = {
   readonly deleteUser: DeleteUser;
   readonly getAssistantState: GetAssistantState;
   readonly sendAssistantMessage: SendAssistantMessage;
+  readonly postProposedEntry: PostProposedEntry;
   readonly getUserEmail: GetUserEmail;
   readonly sendMessageToTheOwner: SendMessageToTheOwner;
   readonly beginAuthorization: BeginAuthorization;
@@ -286,6 +289,13 @@ export function createContainer({
   const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
   const accountRemoval = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
   const assistantAccess = createPostgresAssistantAccess(databaseUrl, logger);
+  const postEntry = createPostEntry({
+    entries,
+    accounts,
+    unitOfWork,
+    newEntryId: () => entryIdSchema.parse(uuidv7()),
+    now: () => new Date(),
+  });
 
   return {
     logger,
@@ -294,13 +304,7 @@ export function createContainer({
       now: () => new Date(),
       deployment,
     }),
-    postEntry: createPostEntry({
-      entries,
-      accounts,
-      unitOfWork,
-      newEntryId: () => entryIdSchema.parse(uuidv7()),
-      now: () => new Date(),
-    }),
+    postEntry,
     searchEntries: createSearchEntries({ entries, accounts }),
     getEntryLog: createGetEntryLog({ entries }),
     getEntrySearch: createGetEntrySearch({ entries, accounts }),
@@ -376,6 +380,7 @@ export function createContainer({
       newEntryId: () => entryIdSchema.parse(uuidv7()),
       now: () => new Date(),
     }),
+    postProposedEntry: createPostProposedEntry({ access: assistantAccess, available: assistantAvailable, postEntry }),
     getUserEmail: createGetUserEmail({ users }),
     sendMessageToTheOwner: createSendMessageToTheOwner({
       users,

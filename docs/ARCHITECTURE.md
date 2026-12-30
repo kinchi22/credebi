@@ -319,7 +319,9 @@ a second consumer, the actions path adds no dependency and no wiring that gates
 cannot see.
 
 The Assistant's `sendToAssistant` is the one that calls a model, and the call
-writes nothing. The browser holds the conversation and sends it, the
+writes nothing. Its other action, `postProposedEntry`, is what `Post` on a card
+sends: the model takes no part, and the use case checks access before it posts
+through Post entry with the card's Request key. The browser holds the conversation and sends it, the
 proposed entries included and an earlier message over the bound left out, with
 its calendar day. The action parses it against
 `assistantConversationSchema`, which bounds it, and the use case checks access,

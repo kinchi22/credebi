@@ -311,12 +311,16 @@ export {
 export {
   ASSISTANT_LIMITS,
   assistantConversationSchema,
+  assistantPostReplySchema,
+  assistantPostSchema,
   assistantReplySchema,
   assistantStateSchema,
   modelAnswerSchema,
 } from './assistant';
 export type {
   AssistantConversationInput,
+  AssistantPostInput,
+  AssistantPostReply,
   AssistantReply,
   AssistantState,
   ConversationTurn,

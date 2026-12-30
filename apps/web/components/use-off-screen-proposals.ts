@@ -27,7 +27,7 @@ export function useOffScreenProposals(region: RefObject<HTMLElement | null>, pro
   }, [region, proposals]);
 
   return {
-    count: offScreen.length,
+    count: proposals === 0 ? 0 : offScreen.length,
     showFirst: () => {
       const card = offScreen[0]?.closest('article');
       card?.scrollIntoView({ block: 'start' });

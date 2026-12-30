@@ -6,8 +6,10 @@ export type Item = Keyed &
   (
     | { readonly kind: 'said'; readonly text: string }
     | { readonly kind: 'answered'; readonly text: string }
-    | { readonly kind: 'proposed'; readonly entry: ProposedEntry }
+    | { readonly kind: 'proposed'; readonly entry: ProposedEntry; readonly posting: Posting }
   );
+
+export type Posting = 'open' | 'posted' | 'already_posted';
 
 export type Answer = { readonly text: string; readonly proposals: readonly ProposedEntry[] };
 
@@ -20,9 +22,15 @@ export function withAnswer(items: readonly Item[], { text, proposals }: Answer):
   const words = text === '' ? items : [...items, { key: items.length, kind: 'answered' as const, text }];
   return [
     ...words,
-    ...proposals.map((entry, index): Item => ({ key: words.length + index, kind: 'proposed', entry })),
+    ...proposals.map((entry, index): Item => ({ key: words.length + index, kind: 'proposed', entry, posting: 'open' })),
   ];
 }
+
+export const settled = (items: readonly Item[], key: number, posting: Posting): readonly Item[] =>
+  items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
+
+export const openProposals = (items: readonly Item[]): number =>
+  items.filter((item) => item.kind === 'proposed' && item.posting === 'open').length;
 
 function turnOf(item: Item): ConversationTurn {
   if (item.kind !== 'proposed') {

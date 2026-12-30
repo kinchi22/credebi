@@ -345,7 +345,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `surface-selected`   | `mint-wash`  | a selected Entry in the Entry log or Entry search |
 | `surface-selected-hover` | `mint-wash-hover` | a selected Entry under the pointer |
 | `accent`             | `mint`      | the primary button fill, the mark, a selected Entry's edge, the count of due Recurring entries |
-| `accent-text`        | `mint-deep` | links, accent text on a light ground  |
+| `accent-text`        | `mint-deep` | links, accent text on a light ground, a posted card's edge |
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
 | `badge`              | `fog`       | the `Monthly` or `Yearly` badge of a Recurring entry's row |
@@ -1064,9 +1064,23 @@ the books: a `border-control` dashed edge, the panel radius and no fill, so the
 `body-sm`, semibold, `text-muted`; the day, the Title in semibold and the memo;
 between two `border` hairlines, one row for each line with its Side in the
 Side's colour, its Account's name and its amount; and at the foot, at the
-right, the secondary `Edit` and the primary `Post`, both disabled: neither acts
-yet. The card is named by its Title, or by its label when it has none. Its
-focus ring is `text`, 2px wide and 2px outside the edge.
+right, the secondary `Edit`, disabled, since it does not act yet, and the
+primary `Post`. The card is named by its Title, or by its label when it has
+none. Its focus ring is `text`, 2px wide and 2px outside the edge.
+
+`Post` puts what the card shows into the books, and is `aria-disabled` while
+its answer is awaited, so it keeps focus and ignores presses. A posted card
+has a solid `accent-text` edge and the `surface` fill; its label is a check and
+`Posted to your books`, in `accent-text`; and in place of `Edit` and `Post` it
+has a link to Entries, `View in Entries`. Focus stays on the card, and the
+conversation's log announces the change. A card whose Entry turns out to have
+been posted already, with other content, keeps the dashed edge and no fill,
+since what it shows is not what the books hold; its label says the entry was
+already posted, over the same link. A post that does not go through leaves a
+line in `danger` above the foot, with the card's values kept and `Post` still
+there: that it could not be posted just now, that the books refused it, that
+the session ended, or that the Assistant is unavailable. One refused for
+access leaves what a User without access reads, with the link to Contact.
 
 ### Strip of proposals off screen
 
