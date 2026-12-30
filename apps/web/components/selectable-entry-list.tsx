@@ -4,13 +4,16 @@ import { useTranslations } from 'next-intl';
 import { createPortal } from 'react-dom';
 import { accountsIn } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
+import { PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { formatAmount } from './amount';
+import { BulkEditPrototype } from './bulk-edit-prototype-dialog';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
+import { type OpenableDialog } from './use-modal-dialog';
 import { useHydrated } from './use-hydrated';
 import {
   leavesOnEscape,
@@ -85,6 +88,7 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
   const [listed, setListed] = useState(false);
   const hydrated = useHydrated();
   const sheet = useRef<HTMLElement>(null);
+  const bulkEdit = useRef<OpenableDialog>(null);
   const clearance = useSheetClearance(sheet, selecting);
   if (!selecting && listed) setListed(false);
   const summary = useMemo(
@@ -162,6 +166,23 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
             document.body,
           )
         : null}
+      <BulkEditPrototype
+        ref={bulkEdit}
+        entries={entries.filter((entry) => selected.has(entry.id))}
+        chart={props.controls.chart}
+        onSaved={(changed) => {
+          setOutcome(`${String(changed)} ${changed === 1 ? 'entry' : 'entries'} changed.`);
+          setChosen(noSelection);
+          focusPageHeading();
+        }}
+        onGone={(gone) => {
+          const remaining = selectionWithout(current, gone);
+          setChosen(remaining);
+          if (remaining.selected.size > 0) return;
+          setOutcome(`Nothing was changed. These entries are already changed, deleted or gone, and are no longer selected: ${entries.filter((entry) => gone.has(entry.id)).map(nameOf).join(', ')}`);
+          focusPageHeading();
+        }}
+      />
       {selecting ? (
         <>
           <div aria-hidden style={{ height: clearance }} />
@@ -234,6 +255,18 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
                 total={summary.ok ? summary.value.total : undefined}
                 action={deleteEntries}
                 onDeleted={deleted}
+                before={
+                  <button
+                    type="button"
+                    aria-label={`Edit ${String(count)} selected ${count === 1 ? 'entry' : 'entries'}`}
+                    onClick={(event) => {
+                      bulkEdit.current?.open(event.currentTarget);
+                    }}
+                    className={`inline-flex size-9 items-center justify-center rounded-control ${QUIET_ON_DARK} ${ON_DARK_FOCUS}`}
+                  >
+                    <PencilIcon />
+                  </button>
+                }
               />
             </div>
           </section>

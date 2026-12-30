@@ -30,6 +30,7 @@ export type DeleteSelectedEntriesProps = {
   readonly total: Money | undefined;
   readonly action: DeleteEntriesAction;
   readonly onDeleted: (deleted: SelectionDeleted) => void;
+  readonly before?: ReactNode;
 };
 
 const TRIGGER = `inline-flex size-9 items-center justify-center rounded-control bg-danger text-surface ${ON_DARK_FOCUS}`;
@@ -39,6 +40,7 @@ export function DeleteSelectedEntries({
   total,
   action,
   onDeleted,
+  before,
 }: DeleteSelectedEntriesProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
@@ -64,8 +66,9 @@ export function DeleteSelectedEntries({
     <div
       role="group"
       aria-label={t('entryList.selection.actions')}
-      className="flex items-center border-l border-ground-dark-raised pl-2"
+      className="flex items-center gap-1 border-l border-ground-dark-raised pl-2"
     >
+      {before}
       <button
         type="button"
         aria-label={t('entryList.selection.delete', { count })}
