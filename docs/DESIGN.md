@@ -1080,7 +1080,7 @@ corrected, keeps the dashed edge and no fill,
 since what it shows is not what the books hold; its label says the entry was
 already posted, over the same link. A post that does not go through leaves a
 line in `danger` above the foot, with the card's values kept and `Post` still
-there: that no answer came back, so it may or may not be posted and pressing
+there: that something went wrong, so it may or may not be posted and pressing
 `Post` again posts it once; that the books refused it, that
 the session ended, or that the Assistant is unavailable. One refused for
 access leaves what a User without access reads, with the link to Contact.

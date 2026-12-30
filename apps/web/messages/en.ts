@@ -270,7 +270,7 @@ export const en = {
     posted: 'Posted to your books',
     viewEntries: 'View in Entries',
     alreadyPosted: 'This entry was already posted.',
-    postFailed: 'No answer came back, so the entry may or may not be posted. Press Post again: it is posted only once.',
+    postFailed: 'Something went wrong, so the entry may or may not be posted. Press Post again: it is posted only once.',
     postRefused: 'The entry was not posted. Check its date, and that each account is active on that day.',
     postSignedOut: 'You are signed out. Sign in again to post.',
     stripLabel: 'Unposted proposals',
