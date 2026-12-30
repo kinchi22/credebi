@@ -72,20 +72,6 @@ describe('a generated screen', () => {
   });
 
   it.each([
-    'entries',
-    'entry_search',
-    'income_statement',
-    'budget',
-    'assets_and_liabilities',
-    'assets_and_liabilities_trend',
-    'assistant',
-    'settings',
-    'contact',
-  ])('links to %s', (page) => {
-    expect(read(stack('root', 'go'), link(page)).ok).toBe(true);
-  });
-
-  it.each([
     ['an unknown component', [stack('root', 'say'), { ...say(), component: 'Banner' }], 'component'],
     ['an unknown property', [stack('root', 'say'), { ...say(), tone: 'loud' }], 'tone'],
     ['an unknown property of a binding', picking({ value: { '@path': '/account', fallback: 'a1' } }), 'fallback'],
@@ -135,15 +121,15 @@ describe('a generated screen', () => {
   });
 
   it('tells the model how much a screen holds', () => {
-    expect(reasonFor(...many(ASSISTANT_LIMITS.components + 1))).toContain('at most 20 components');
-    expect(reasonFor(stack('root', 'say'), say('say', 'x'.repeat(ASSISTANT_LIMITS.text + 1)))).toContain('5000 characters');
+    expect(reasonFor(...many(ASSISTANT_LIMITS.components + 1))).toContain('more than 20 components');
+    expect(reasonFor(stack('root', 'say'), say('say', 'x'.repeat(ASSISTANT_LIMITS.text + 1)))).toContain('more than 5000 characters');
   });
 
   it.each([
     ['components', many(ASSISTANT_LIMITS.components + 1)],
     ['words', [stack('root', 'say'), say('say', 'x'.repeat(ASSISTANT_LIMITS.text + 1))]],
     ['words between its text and its label', [stack('root', 'say', 'pick'), say('say', 'x'.repeat(ASSISTANT_LIMITS.text)), choice()]],
-  ])('is too large with more %s than one holds', (_, components) => {
-    expect(read(...components)).toMatchObject({ ok: false, error: { code: 'LIMIT_REACHED' } });
+  ])('is refused with more %s than one holds', (_, components) => {
+    expect(read(...components)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
   });
 });

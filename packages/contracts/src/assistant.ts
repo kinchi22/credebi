@@ -102,7 +102,9 @@ export const proposedEntrySchema = z.object({
 
 export type ProposedEntry = z.infer<typeof proposedEntrySchema>;
 
-const componentId = { id: z.string() };
+const componentIdSchema = z.string().regex(/^[\p{XID_Start}_]\p{XID_Continue}*$/u);
+
+const componentId = { id: componentIdSchema };
 
 const screenWordsSchema = z.string().trim().min(1);
 
@@ -118,7 +120,7 @@ const chooseAccountSchema = z.strictObject({
 const stackSchema = z.strictObject({
   ...componentId,
   component: z.literal('Stack'),
-  children: z.array(z.string()).min(1),
+  children: z.array(componentIdSchema).min(1),
 });
 
 const saySchema = z.strictObject({ ...componentId, component: z.literal('Say'), text: screenWordsSchema });
@@ -163,9 +165,15 @@ export const screenWords = (components: readonly ScreenComponent[]): string =>
     })
     .join('\n');
 
-const surfaceSchema = z.object({
+export const ASSISTANT_CATALOG_ID = 'https://credebi.vercel.app/a2ui/catalogs/assistant';
+
+const surfaceSchema = z.strictObject({
   version: z.literal('1.0'),
-  updateComponents: z.object({ surfaceId: z.string(), components: z.array(screenComponentSchema) }),
+  createSurface: z.strictObject({
+    surfaceId: z.string().min(1),
+    catalogId: z.literal(ASSISTANT_CATALOG_ID),
+    components: z.array(screenComponentSchema).min(1),
+  }),
 });
 
 export type Surface = z.infer<typeof surfaceSchema>;

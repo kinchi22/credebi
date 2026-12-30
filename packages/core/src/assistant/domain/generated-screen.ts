@@ -17,7 +17,6 @@ const ROOT = 'root';
 
 const refused = (reason: string) => err(domainError('INVALID_INPUT', `The screen was not shown: ${reason}`));
 
-const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));
 
 function parsed(components: readonly unknown[]): Result<readonly ModelComponent[], DomainError> {
   const read: ModelComponent[] = [];
@@ -99,7 +98,7 @@ export function generatedScreenOf(
   accounts: readonly Account[],
 ): Result<readonly ScreenComponent[], DomainError> {
   if (components.length > ASSISTANT_LIMITS.components) {
-    return tooLarge(`A screen holds at most ${String(ASSISTANT_LIMITS.components)} components.`);
+    return refused(`it holds more than ${String(ASSISTANT_LIMITS.components)} components.`);
   }
   const read = parsed(components);
   if (!read.ok) {
@@ -118,6 +117,6 @@ export function generatedScreenOf(
     screen.push(result.value);
   }
   return screenWords(screen).length > ASSISTANT_LIMITS.text
-    ? tooLarge(`A screen holds at most ${String(ASSISTANT_LIMITS.text)} characters.`)
+    ? refused(`it holds more than ${String(ASSISTANT_LIMITS.text)} characters.`)
     : ok(screen);
 }

@@ -309,6 +309,7 @@ export {
 } from './budget';
 
 export {
+  ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
   assistantReplySchema,

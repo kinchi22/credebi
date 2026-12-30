@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
   assistantReplySchema,
@@ -133,8 +134,9 @@ describe('a reply of the Assistant', () => {
       proposals: [],
       screen: {
         version: '1.0',
-        updateComponents: {
-          surfaceId: 'answer',
+        createSurface: {
+          surfaceId: 'surface-1',
+          catalogId: ASSISTANT_CATALOG_ID,
           components: [{ id: 'root', component: 'PageLink', page: 'settings' }],
         },
       },
@@ -207,6 +209,10 @@ const stacking = { id: 'root', component: 'Stack', children: ['say'] };
 const linking = { id: 'go', component: 'PageLink', page: 'settings' };
 
 describe('a component of the catalog, as the model writes it', () => {
+  it.each(['_say', 'say_2', '\u{C9C8}\u{BB38}'])('may have the id %s', (id) => {
+    expect(modelComponentSchema.safeParse({ ...saying, id }).success).toBe(true);
+  });
+
   it.each([stacking, saying, picking, linking])('can be $component', (component) => {
     expect(modelComponentSchema.parse(component)).toEqual(component);
   });
@@ -227,6 +233,11 @@ describe('a component of the catalog, as the model writes it', () => {
 
   it.each([
     ['another component', { ...saying, component: 'Banner' }],
+    ['an id that starts with a digit', { ...saying, id: '1say' }],
+    ['an id with a hyphen', { ...saying, id: 'say-1' }],
+    ['an id that ends in a space', { ...saying, id: 'say ' }],
+    ['an empty id', { ...saying, id: '' }],
+    ['a child that is not an id', { ...stacking, children: ['a b'] }],
     ['another property of a text', { ...saying, tone: 'loud' }],
     ['another property of a stack', { ...stacking, gap: 1 }],
     ['another property of a choice', { ...picking, tone: 'loud' }],
@@ -256,10 +267,19 @@ const surfaceOf = (...components: readonly object[]) => ({
   outcome: 'answered',
   text: '',
   proposals: [],
-  screen: { version: '1.0', updateComponents: { surfaceId: 'answer', components } },
+  screen: { version: '1.0', createSurface: { surfaceId: 'surface-1', catalogId: ASSISTANT_CATALOG_ID, components } },
+});
+
+const created = (more: object) => ({
+  ...surfaceOf(linking),
+  screen: { version: '1.0', createSurface: { ...surfaceOf(linking).screen.createSurface, ...more } },
 });
 
 describe('a screen in a reply', () => {
+  it('is read with its surface and catalog', () => {
+    expect(assistantReplySchema.parse(created({}))).toEqual(created({}));
+  });
+
   it('holds each component, with the id and name of each Account offered', () => {
     const reply = surfaceOf(stacking, saying, { ...picking, options: offered }, linking);
 
@@ -270,9 +290,13 @@ describe('a screen in a reply', () => {
     ['an alias in the place of an Account', surfaceOf(picking)],
     ['an Account with no name', surfaceOf({ ...picking, options: [{ account: ACCOUNT }, { account: ACCOUNT }] })],
     ['an unknown component', surfaceOf({ id: 'root', component: 'Banner' })],
-    ['another version', { ...surfaceOf(), screen: { version: '0.9', updateComponents: { surfaceId: 'a', components: [] } } }],
+    ['another version', { ...surfaceOf(linking), screen: { ...surfaceOf(linking).screen, version: '0.9' } }],
     ['no surface', { ...surfaceOf(), screen: { version: '1.0' } }],
-    ['no list of components', { ...surfaceOf(), screen: { version: '1.0', updateComponents: { surfaceId: 'a' } } }],
+    ['an update of a surface never created', { ...surfaceOf(), screen: { version: '1.0', updateComponents: { surfaceId: 'a', components: [linking] } } }],
+    ['no surface id', created({ surfaceId: '' })],
+    ['another catalog', created({ catalogId: 'https://example.com/catalog' })],
+    ['no components', created({ components: [] })],
+    ['a property the message does not have', created({ theme: 'dark' })],
   ])('is not read with %s', (_, reply) => {
     expect(assistantReplySchema.safeParse(reply).success).toBe(false);
   });

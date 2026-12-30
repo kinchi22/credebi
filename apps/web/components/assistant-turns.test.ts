@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry, type Surface } from '@repo/contracts';
+import { ASSISTANT_CATALOG_ID, ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry, type Surface } from '@repo/contracts';
 import { conversationOf, isAnswered, saidItem, withAnswer, type Item } from './assistant-turns';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
@@ -13,8 +13,9 @@ const entry: ProposedEntry = {
 
 const surface: Surface = {
   version: '1.0',
-  updateComponents: {
-    surfaceId: 'answer',
+  createSurface: {
+    surfaceId: 'surface-1',
+    catalogId: ASSISTANT_CATALOG_ID,
     components: [
       { id: 'root', component: 'Stack', children: ['say', 'pick', 'go'] },
       { id: 'say', component: 'Say', text: 'How did you pay?' },
@@ -45,6 +46,16 @@ describe('a screen in the conversation', () => {
       accounts: [CASH],
       pages: ['settings'],
     });
+  });
+
+  it('is answered in the same way after a retry, which leaves keys that are not places in the list', () => {
+    const retried: readonly Item[] = [{ key: 1, kind: 'said', text: 'Lunch' }];
+    const after = withAnswer(retried, { text: 'Which?', proposals: [entry], screen: surface });
+
+    expect(after.map((item) => item.key)).toEqual([1, 2, 3, 4]);
+    expect(isAnswered(after, 4)).toBe(false);
+    expect(isAnswered(saidItem(after, 'Cash'), 4)).toBe(true);
+    expect(saidItem(after, 'Cash').at(-1)?.key).toBe(5);
   });
 
   it('is answered once anything is said after it', () => {

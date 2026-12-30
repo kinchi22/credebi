@@ -374,6 +374,7 @@ export function createContainer({
       entries,
       model: assistantScripted ? createScriptedAssistantModel() : noAssistantModel,
       newEntryId: () => entryIdSchema.parse(uuidv7()),
+      newSurfaceId: () => uuidv7(),
       now: () => new Date(),
     }),
     getUserEmail: createGetUserEmail({ users }),

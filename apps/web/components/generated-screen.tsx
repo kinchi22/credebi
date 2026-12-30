@@ -4,7 +4,7 @@ import { type ScreenComponent } from '@repo/contracts';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
-import { BUTTON } from './control-classes';
+import { CHOICE_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { SIGNED_IN_PAGES } from './signed-in-pages';
 import { LINK } from './text-classes';
@@ -29,7 +29,7 @@ function AccountChoice({ choice, answered, onChoose }: Answering & { readonly ch
             key={account}
             type="button"
             aria-disabled={answered}
-            className={`${BUTTON} max-w-full wrap-anywhere`}
+            className={CHOICE_BUTTON}
             onClick={() => {
               if (!answered) onChoose(accountName);
             }}

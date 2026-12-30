@@ -1067,8 +1067,9 @@ so it cannot be taken for a Proposed entry card.
 - A text is drawn as the Assistant's words are. Markup in it is shown as typed.
 - An Account choice is a group named by its label, in `body-sm`, medium,
   `text-muted`, over one secondary button for each Account, side by side and
-  wrapping. A button says the Account's name alone. Pressing one sends that name
-  as a message.
+  wrapping. A button says the Account's name alone. It is at least as tall as
+  other buttons, and a name too long for one line wraps inside it, growing it.
+  Pressing one sends that name as a message.
 - A page link is a Link, named as the Sidebar names the page.
 
 A screen is answered once anything is sent after it, by a press or in words.

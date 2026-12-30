@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
   domainError,
@@ -133,6 +134,7 @@ function assistant({
   const books = inMemoryEntries();
   const script = scripted(...answers);
   let sequence = 0;
+  let surfaces = 0;
   const newEntryId = (): EntryId => `01920000-0000-7000-8000-${String((sequence += 1)).padStart(12, '0')}` as EntryId;
   const now = () => new Date('2026-03-10T12:00:00Z');
   const send = createSendAssistantMessage({
@@ -142,6 +144,7 @@ function assistant({
     entries: books.entries,
     model: model ?? script.model,
     newEntryId,
+    newSurfaceId: () => `surface-${String((surfaces += 1))}`,
     now,
     ...broken,
   });
@@ -511,12 +514,30 @@ describe('a screen in an answer', () => {
       proposals: [{ title: 'Lunch' }],
       screen: {
         version: '1.0',
-        updateComponents: {
-          surfaceId: 'answer',
+        createSurface: {
+          surfaceId: 'surface-1',
+          catalogId: ASSISTANT_CATALOG_ID,
           components: [{ id: 'root' }, { id: 'say' }, { id: 'pick', options: offered }],
         },
       },
     });
+  });
+
+  it('is a surface of its own each time', async () => {
+    const { send } = assistant({ answers: [asking] });
+    const surfaceId = async () => {
+      const reply = await send(ADA, conversation('Lunch'));
+      return reply.ok && reply.value.outcome === 'answered' ? reply.value.screen?.createSurface.surfaceId : undefined;
+    };
+
+    expect([await surfaceId(), await surfaceId()]).toEqual(['surface-1', 'surface-2']);
+  });
+
+  it.each([
+    ['components', showing(...Array.from({ length: ASSISTANT_LIMITS.components + 1 }, () => ({ id: 'root' })))],
+    ['characters', showing({ id: 'root', component: 'Say', text: 'x'.repeat(ASSISTANT_LIMITS.text + 1) })],
+  ])('fails, rather than being too large, when it holds too many %s', async (_, answer) => {
+    expect(await replyTo({ answers: [answer] }, 'Lunch')).toEqual({ outcome: 'failed' });
   });
 
   it('is an answer by itself', async () => {

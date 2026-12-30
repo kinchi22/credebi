@@ -1,4 +1,5 @@
 import {
+  ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   domainError,
   err,
@@ -13,6 +14,7 @@ import {
   type ProposedEntry,
   type Result,
   type ScreenComponent,
+  type Surface,
   type UserId,
 } from '@repo/contracts';
 import { type Account } from '../../accounts/domain/account';
@@ -33,6 +35,7 @@ export type SendAssistantMessageDependencies = GetAssistantStateDependencies & {
   readonly entries: EntryRepository;
   readonly model: AssistantModel;
   readonly newEntryId: () => EntryId;
+  readonly newSurfaceId: () => string;
   readonly now: () => Date;
 };
 
@@ -88,7 +91,15 @@ function checkSize(text: string, entries: readonly ModelEntry[]): Result<void, D
     : ok(undefined);
 }
 
-function replyOf(text: string, { proposals, screen }: Checked): AssistantReply {
+const surfaceOf = (components: Checked['screen'], newSurfaceId: () => string): Surface | null =>
+  components === null
+    ? null
+    : {
+        version: '1.0',
+        createSurface: { surfaceId: newSurfaceId(), catalogId: ASSISTANT_CATALOG_ID, components: [...components] },
+      };
+
+function replyOf(text: string, { proposals, screen }: Checked, newSurfaceId: () => string): AssistantReply {
   if (text === '' && proposals.length === 0 && screen === null) {
     return FAILED;
   }
@@ -96,10 +107,7 @@ function replyOf(text: string, { proposals, screen }: Checked): AssistantReply {
     outcome: 'answered',
     text,
     proposals: [...proposals],
-    screen:
-      screen === null
-        ? null
-        : { version: '1.0', updateComponents: { surfaceId: 'answer', components: [...screen] } },
+    screen: surfaceOf(screen, newSurfaceId),
   };
 }
 
@@ -113,6 +121,7 @@ export function createSendAssistantMessage({
   entries,
   model,
   newEntryId,
+  newSurfaceId,
   now,
 }: SendAssistantMessageDependencies): SendAssistantMessage {
   const getState = createGetAssistantState({ access, available });
@@ -171,12 +180,12 @@ export function createSendAssistantMessage({
       if (!answer.success) {
         return FAILED;
       }
-      const shown = checked(answer.data, question);
-      if (shown.ok) {
-        return replyOf(textOf(answer.data), shown.value);
+      const accepted = checked(answer.data, question);
+      if (accepted.ok) {
+        return replyOf(textOf(answer.data), accepted.value, newSurfaceId);
       }
-      refusal = shown.error.code;
-      refused.push({ answer: answer.data, reason: shown.error.message });
+      refusal = accepted.error.code;
+      refused.push({ answer: answer.data, reason: accepted.error.message });
     }
     return givenUp(refusal);
   };

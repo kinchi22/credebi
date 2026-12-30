@@ -24,23 +24,26 @@ export type Answer = {
   readonly screen: Surface | null;
 };
 
+const nextKey = (items: readonly Item[]): number => (items.at(-1)?.key ?? -1) + 1;
+
 export const saidItem = (items: readonly Item[], text: string): readonly Item[] => [
   ...items,
-  { key: items.length, kind: 'said', text },
+  { key: nextKey(items), kind: 'said', text },
 ];
 
 export function withAnswer(items: readonly Item[], { text, proposals, screen }: Answer): readonly Item[] {
-  const words = text === '' ? items : [...items, { key: items.length, kind: 'answered' as const, text }];
+  const words = text === '' ? items : [...items, { key: nextKey(items), kind: 'answered' as const, text }];
+  const first = nextKey(words);
   const proposed: readonly Item[] = [
     ...words,
-    ...proposals.map((entry, index): Item => ({ key: words.length + index, kind: 'proposed', entry })),
+    ...proposals.map((entry, index): Item => ({ key: first + index, kind: 'proposed', entry })),
   ];
   return screen === null
     ? proposed
-    : [...proposed, { key: proposed.length, kind: 'shown', components: screen.updateComponents.components }];
+    : [...proposed, { key: nextKey(proposed), kind: 'shown', components: screen.createSurface.components }];
 }
 
-export const isAnswered = (items: readonly Item[], key: number): boolean => key < items.length - 1;
+export const isAnswered = (items: readonly Item[], key: number): boolean => items.at(-1)?.key !== key;
 
 function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
   return {
