@@ -1111,11 +1111,13 @@ the entry form mode, and takes the multi-line one for more than one line on a
 Side. Saving changes the card and posts nothing, and the line about a post that
 did not go through goes away. `Edit` reads the chart, the Titles and the entry
 form mode when it is pressed, so the form offers what the books hold then. While
-it does, `Send`, `Try again`, `New conversation` and every `Edit` and `Post` are
-`aria-disabled`. When they cannot
-be read, a line in `danger` on the card says to press `Edit` again, or to sign in
-again. `Edit` is also `aria-disabled` while an answer is awaited, as `Send` is,
-and while its card's post is.
+it does, `Send`, `Try again`, `New conversation`, every Account choice and every
+`Edit` and `Post` are `aria-disabled`. When they cannot be read, a line in
+`danger` on the card says to press `Edit` again, or to sign in again; the line
+goes once the card is posted or replaced. `Edit` is also `aria-disabled` while an
+answer is awaited, as `Send` is, and while a post with its card's Request key is,
+its own or that of a card it replaced, so a form is never open on a card that
+stops being open.
 
 A card a new proposal took the place of shrinks to one line with no edge and no
 fill, in `body-sm`, `text-muted`: its Title and amount struck through, then

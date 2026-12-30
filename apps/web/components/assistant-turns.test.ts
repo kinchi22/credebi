@@ -12,6 +12,8 @@ import {
   afterReply,
   conversationOf,
   edited,
+  cardEditingOf,
+  withoutOne,
   fitsTheAction,
   holdsUnposted,
   isAnswered,
@@ -292,6 +294,15 @@ describe('a card that changes', () => {
     expect(postings(kept)).toEqual(['open', 'posted', 'already_posted']);
   });
 
+  it.each([
+    ['what the User said', 0],
+    ['words of the Assistant', 1],
+  ])('settles nothing where the place of the card now holds %s, as in a new conversation', (_, key) => {
+    const later = withAnswer(saidItem([], 'Taxi'), { text: 'Here.', proposals: [], screen: null });
+
+    expect(settled(later, { key, requestKey: 'card-1' }, 'posted')).toEqual(later);
+  });
+
   it('shows what was saved on it, and keeps the others', () => {
     const saved: ProposedEntry = { ...second, memo: 'edited' };
     const after = edited(items, 2, saved);
@@ -315,6 +326,59 @@ describe('a card that changes', () => {
     const sent = conversationOf(saidItem(settled(items, { key: 1, requestKey: 'card-1' }, posting), 'Thanks'), '2026-03-11').turns[1];
 
     expect(sent).toMatchObject({ kind: 'proposed', requestKey: 'card-1', state });
+  });
+});
+
+describe('what Edit on a card shows', () => {
+  const second: ProposedEntry = { ...entry, requestKey: 'card-2' };
+  const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, second], screen: null });
+  const at = (among: readonly Item[], key: number): Item => among.find((item) => item.key === key) ?? expect.fail('no item');
+  const failed = { key: 1, requestKey: 'card-1', outcome: 'failed' } as const;
+  const idle = { answering: false, opening: false, problem: undefined, posting: [] };
+
+  it('lets a card be edited when nothing is awaited', () => {
+    expect(cardEditingOf(at(items, 1), idle)).toEqual({ waits: false, opening: false, problem: null });
+  });
+
+  it('shows nothing about a card on what is not one', () => {
+    const awaited = { ...idle, answering: true, opening: true, problem: failed, posting: ['card-1'] };
+
+    expect(cardEditingOf(at(items, 0), awaited)).toEqual({ waits: true, opening: true, problem: null });
+  });
+
+  it('waits for an answer, and for the books while any card is opening', () => {
+    expect(cardEditingOf(at(items, 1), { ...idle, answering: true })).toMatchObject({ waits: true, opening: false });
+    expect(cardEditingOf(at(items, 1), { ...idle, opening: true })).toMatchObject({ waits: false, opening: true });
+  });
+
+  it('waits while a post with the Request key of the card is awaited, as the card it replaced may be', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [{ ...entry, memo: 'corrected' }], screen: null });
+    const posting = ['card-1'];
+
+    expect(cardEditingOf(at(corrected, 3), { ...idle, posting }).waits).toBe(true);
+    expect(cardEditingOf(at(corrected, 2), { ...idle, posting }).waits).toBe(false);
+  });
+
+  it('says it could not open on the card it could not open, and on no other', () => {
+    expect(cardEditingOf(at(items, 1), { ...idle, problem: failed }).problem).toBe('failed');
+    expect(cardEditingOf(at(items, 2), { ...idle, problem: failed }).problem).toBeNull();
+  });
+
+  it.each(['posted', 'already_posted', 'replaced'] as const)('drops that line once the card is %s', (posting) => {
+    const after = settled(items, { key: 1, requestKey: 'card-1' }, posting);
+
+    expect(cardEditingOf(at(after, 1), { ...idle, problem: failed }).problem).toBeNull();
+  });
+
+  it('drops that line in a new conversation, where another card has the place', () => {
+    const later = withAnswer(saidItem([], 'Taxi'), { text: '', proposals: [second], screen: null });
+
+    expect(cardEditingOf(at(later, 1), { ...idle, problem: failed }).problem).toBeNull();
+  });
+
+  it('forgets one awaited post at a time', () => {
+    expect(withoutOne(['card-1', 'card-2', 'card-1'], 'card-1')).toEqual(['card-2', 'card-1']);
+    expect(withoutOne(['card-1'], 'card-2')).toEqual(['card-1']);
   });
 });
 

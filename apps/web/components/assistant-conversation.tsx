@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom';
 import {
   NEW_CONVERSATION,
   afterReply,
+  cardEditingOf,
   edited,
   holdsUnposted,
   isAnswered,
@@ -17,6 +18,9 @@ import {
   resumption,
   settled,
   submissionOf,
+  withoutOne,
+  type CardEditing,
+  type EditProblem,
   type Item,
   type Posting,
   type Refused,
@@ -31,7 +35,7 @@ import { useLeaveGuard, useUnsavedInput, type UnsavedInput } from './leave-guard
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
 import { NoAccessNotice } from './no-access-notice';
-import { ProposedEntryCard, type CardEditing, type PostProposedEntryAction } from './proposed-entry-card';
+import { ProposedEntryCard, type PostProposedEntryAction } from './proposed-entry-card';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
 import { useOffScreenProposals, type OffScreenProposals } from './use-off-screen-proposals';
 import { type OpenableDialog } from './use-modal-dialog';
@@ -70,7 +74,7 @@ function Examples({ onChoose }: { readonly onChoose: (sentence: string) => void 
 type ConversationItemProps = {
   readonly item: Item;
   readonly editing: CardEditing;
-  readonly onEdit: (key: number, opener: HTMLElement) => void;
+  readonly onEdit: (card: { readonly key: number; readonly requestKey: string }, opener: HTMLElement) => void;
   readonly post: PostProposedEntryAction;
   readonly onSettled: (card: { readonly key: number; readonly requestKey: string }, posting: Posting) => void;
   readonly answered: boolean;
@@ -88,7 +92,7 @@ function ConversationItem({ item, editing, onEdit, post, onSettled, answered, on
         posting={item.posting}
         editing={editing}
         onEdit={(opener) => {
-          onEdit(item.key, opener);
+          onEdit({ key: item.key, requestKey: item.entry.requestKey }, opener);
         }}
         post={post}
         onSettled={(posting) => {
@@ -139,7 +143,20 @@ function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
   );
 }
 
-type EditProblem = { readonly key: number; readonly outcome: NonNullable<CardEditing['problem']> };
+function useAwaitedPosts(post: PostProposedEntryAction) {
+  const [posting, setPosting] = useState<readonly string[]>([]);
+
+  const awaited: PostProposedEntryAction = async (proposed) => {
+    setPosting((current) => [...current, proposed.requestKey]);
+    try {
+      return await post(proposed);
+    } finally {
+      setPosting((current) => withoutOne(current, proposed.requestKey));
+    }
+  };
+
+  return { posting, post: awaited };
+}
 
 function useCardEditor(loadBooks: LoadCardBooksAction) {
   const [editor, setEditor] = useState<{ readonly key: number; readonly books: CardBooks }>();
@@ -147,13 +164,13 @@ function useCardEditor(loadBooks: LoadCardBooksAction) {
   const [problem, setProblem] = useState<EditProblem>();
   const dialog = useRef<OpenableDialog>(null);
 
-  const open = async (key: number, opener: HTMLElement): Promise<void> => {
+  const open = async ({ key, requestKey }: { readonly key: number; readonly requestKey: string }, opener: HTMLElement): Promise<void> => {
     setOpeningKey(key);
     setProblem(undefined);
     const reply = await loadBooks().catch(() => ({ outcome: 'failed' as const }));
     setOpeningKey(undefined);
     if (reply.outcome !== 'read') {
-      setProblem({ key, outcome: reply.outcome });
+      setProblem({ key, requestKey, outcome: reply.outcome });
       return;
     }
     flushSync(() => {
@@ -162,11 +179,10 @@ function useCardEditor(loadBooks: LoadCardBooksAction) {
     dialog.current?.open(opener);
   };
 
-  const editingOf = (key: number, answering: boolean): CardEditing => ({
-    answering,
-    opening: openingKey !== undefined,
-    problem: problem?.key === key ? problem.outcome : null,
-  });
+  const editingOf = (
+    item: Item,
+    awaited: { readonly answering: boolean; readonly posting: readonly string[] },
+  ): CardEditing => cardEditingOf(item, { ...awaited, opening: openingKey !== undefined, problem });
 
   return { editor, dialog, open, opening: openingKey !== undefined, editingOf };
 }
@@ -236,6 +252,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
   const editing = items.find((item) => item.key === editor?.key);
   const waiting = pending || opening;
   const speak = (text: string): boolean => !opening && say(text);
+  const awaitedPosts = useAwaitedPosts(post);
 
   const startOver = (): void => {
     clear();
@@ -291,13 +308,13 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
               <ConversationItem
                 key={item.key}
                 item={item}
-                editing={editingOf(item.key, pending)}
-                onEdit={(key, opener) => {
-                  void openEditor(key, opener);
+                editing={editingOf(item, { answering: pending, posting: awaitedPosts.posting })}
+                onEdit={(card, opener) => {
+                  void openEditor(card, opener);
                 }}
-                post={post}
+                post={awaitedPosts.post}
                 onSettled={settle}
-                answered={isAnswered(items, item.key)}
+                answered={opening || isAnswered(items, item.key)}
                 onChoose={(accountName) => {
                   speak(accountName);
                 }}

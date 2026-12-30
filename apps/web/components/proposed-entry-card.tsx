@@ -8,7 +8,7 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { leavesAnEntry } from '../server/assistant-reply';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { formatAmount } from './amount';
-import { type Posting } from './assistant-turns';
+import { type CardEditing, type Posting } from './assistant-turns';
 import { totalOf } from './card-edit';
 import { BUTTON, PRIMARY_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
@@ -210,12 +210,6 @@ function CardHead({ entry, titleId }: { readonly entry: ProposedEntry; readonly 
   );
 }
 
-export type CardEditing = {
-  readonly answering: boolean;
-  readonly opening: boolean;
-  readonly problem: 'failed' | 'signed_out' | null;
-};
-
 const EDIT_PROBLEM_COPY = { failed: 'editFailed', signed_out: 'editSignedOut' } as const;
 
 function EditProblem({ problem }: { readonly problem: CardEditing['problem'] }): ReactNode {
@@ -262,7 +256,7 @@ export function ProposedEntryCard({ entry, posting, editing, onEdit, post, onSet
           <Foot
             posting={posting}
             pending={busy}
-            editWaits={busy || editing.answering}
+            editWaits={busy || editing.waits}
             onEdit={onEdit}
             onPost={() => {
               if (!editing.opening) void submit();

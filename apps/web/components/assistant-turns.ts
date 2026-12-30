@@ -113,6 +113,37 @@ export const settled = (items: readonly Item[], card: CardIdentity, posting: Pos
 export const edited = (items: readonly Item[], key: number, entry: ProposedEntry): readonly Item[] =>
   items.map((item) => (item.key === key && item.kind === 'proposed' && item.posting === 'open' ? { ...item, entry } : item));
 
+export type CardEditing = {
+  readonly waits: boolean;
+  readonly opening: boolean;
+  readonly problem: 'failed' | 'signed_out' | null;
+};
+
+export type EditProblem = CardIdentity & { readonly outcome: NonNullable<CardEditing['problem']> };
+
+type Editor = {
+  readonly answering: boolean;
+  readonly opening: boolean;
+  readonly problem: EditProblem | undefined;
+  readonly posting: readonly string[];
+};
+
+export const withoutOne = (keys: readonly string[], key: string): readonly string[] => {
+  const at = keys.indexOf(key);
+  return keys.filter((_, index) => index !== at);
+};
+
+export function cardEditingOf(card: Item, editor: Editor): CardEditing {
+  const { answering, opening, problem, posting } = editor;
+  if (card.kind !== 'proposed') return { waits: answering, opening, problem: null };
+  const unopened = problem !== undefined && card.posting === 'open' && isCard(card, problem);
+  return {
+    waits: answering || posting.includes(card.entry.requestKey),
+    opening,
+    problem: unopened ? problem.outcome : null,
+  };
+}
+
 export const openProposals = (items: readonly Item[]): readonly number[] =>
   items.flatMap((item) => (item.kind === 'proposed' && item.posting === 'open' ? [item.key] : []));
 
