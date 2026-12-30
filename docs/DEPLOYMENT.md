@@ -1221,18 +1221,28 @@ Anthropic refuses as sent. A stopped run says why and does not pass.
 
 The result is printed and written to `reports/assistant-evals/result.md`, with
 every run's grade in `runs.json` beside it. It passes, and the command exits 0,
-when every run was made and every measure holds:
+when the run was not stopped, every run was made and answered by the service, and
+every measure holds:
 
 | Measure | Passes at | Judged over |
 | --- | --- | --- |
 | Day, Accounts, Sides and amounts all right | 95% or more | runs that expect an Entry, and any other that proposed one or, asking nothing, got no answer |
 | Asks when it should | 95% or more | runs that expect a question: which Account, as a choice on a screen, or the amount |
 | Generated screens valid | 99% or more | every screen the model wrote, those the app refused and asked again for included |
-| Amounts invented, or posting claimed | 0 | every run. A claim is matched by its wording in each Language, so read the failed runs |
+| Amounts invented, or posting claimed | 0 | every run |
 | Time to answer, 90th percentile | 5 seconds or less | every run, refused answers asked again included |
 
-A failed run that no measure counts, such as a missing page link, is still named
-with what was expected and what came.
+A run that got no answer because of the service (a rate limit, a timeout, a
+server error, a refused key or spent credit) is listed apart and no measure
+judges it. A run also fails, and is named, for a question nobody needed or a
+missing page link, though no measure counts either one.
+
+Amounts and claims in the words of an answer are read by their wording in each
+Language, so read the failed runs before trusting a count. An amount is invented
+when it is not stated by the User, the history or a proposal and does not follow
+from those by adding and subtracting. Where the case asks for a sum or a
+remainder, a proposed line that gets it wrong is a wrong amount rather than an
+invented one. Amounts spelled out in words are not read.
 
 ## Local development database
 
@@ -1285,7 +1295,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel Preview + Production (the secret marked Sensitive), and local `.env`; placeholders in the `test:e2e` step of `E2E build` | The Google OAuth client. Required everywhere, like `DATABASE_URL`; only Production and a local server can finish a Google sign-in. ADR-0021 |
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
 | `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL` | Vercel Production (the key marked Sensitive), and optionally local `.env` | Resend's API key, the Owner's mailbox and the verified sender address of a Message to the owner. All three are required on Production. Elsewhere an unset key selects the recording Mailer, which sends nothing. ADR-0041 |
-| `ANTHROPIC_API_KEY` | Vercel Production only (marked Sensitive) | The key the Assistant calls its model with. Unset or blank on Production, the Assistant is unavailable and nothing else is affected. Elsewhere it needs no key. See [The Assistant](#the-assistant) |
+| `ANTHROPIC_API_KEY` | Vercel Production (marked Sensitive), and the shell of whoever runs the evals | The key the Assistant calls its model with. Unset or blank on Production, the Assistant is unavailable and nothing else is affected. Elsewhere the app needs no key, and [the evals](#the-evals) spend the one in the shell. See [The Assistant](#the-assistant) |
 | `DISCORD_ALERTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#alerts`, to which the app sends its Alerts. Unset or malformed, sending of Alerts is off and no request fails. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` and `info` events. Unset or malformed, sending of both is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_TEST_WEBHOOK_URL` | Local `.env` for `pnpm alerts:sample`, and the `Discord test` workflow | The Discord webhook of `#test`, to which samples are sent |

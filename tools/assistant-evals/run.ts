@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ANTHROPIC_ASSISTANT, createAnthropicAssistantModel } from '@repo/core/server';
+import { ANTHROPIC_ASSISTANT, anthropicRequestOf, createAnthropicAssistantModel } from '@repo/core/server';
 import { passes, renderReport } from './report.ts';
 import { createLedger, PRICES } from './spending.ts';
 import { runSuite } from './suite.ts';
@@ -23,6 +23,7 @@ const price = PRICES[model] ?? stop(`No price is recorded for ${model}; nothing 
 
 const result = await runSuite({
   connect: (logger, fetching) => createAnthropicAssistantModel({ apiKey, logger, fetch: fetching }),
+  requestOf: anthropicRequestOf,
   ledger: createLedger({ capUsd: CAP_USD, price, maxTokens, attempts }),
 });
 const report = renderReport(model, result);

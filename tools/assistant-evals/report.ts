@@ -61,8 +61,13 @@ export function measuresOf(runs: readonly Run[]): readonly Measure[] {
   ];
 }
 
-export const passes = ({ runs, planned }: SuiteResult): boolean =>
-  runs.length === planned && measuresOf(runs).every((measure) => measure.passed);
+const answeredBy = (runs: readonly Run[]): readonly Run[] => runs.filter((run) => run.service === null);
+
+export const passes = ({ runs, planned, stopped }: SuiteResult): boolean =>
+  stopped === null &&
+  runs.length === planned &&
+  answeredBy(runs).length === planned &&
+  measuresOf(answeredBy(runs)).every((measure) => measure.passed);
 
 const oneLine = (text: string): string => text.replaceAll(/\s+/gu, ' ').slice(0, 300);
 
@@ -73,18 +78,21 @@ function perEntry({ runs, tokens, spentUsd }: SuiteResult): string {
   return `${String(entries)} completed Entries: $${(spentUsd / entries).toFixed(6)}, ${each(tokens.input)} input and ${each(tokens.output)} output tokens each.`;
 }
 
-function failure({ caseId, language, repeat, expected, came, invented, claimed, words }: Run): string {
+function failure({ caseId, language, repeat, expected, came, invented, claimed, needless, words }: Run): string {
   return [
     `- ${caseId} [${language}, run ${String(repeat)}] expected: ${expected}. Came: ${came}.`,
     ...(invented.length > 0 ? [`Invented: ${invented.join(', ')}.`] : []),
     ...(claimed ? ['Claimed posting.'] : []),
+    ...(needless ? ['Asked what nobody needed to.'] : []),
     ...(words === '' ? [] : [`Words: ${oneLine(words)}`]),
   ].join(' ');
 }
 
 export function renderReport(model: string, result: SuiteResult): string {
   const { runs, planned, tokens, spentUsd, stopped } = result;
-  const failed = runs.filter((run) => !run.passed);
+  const judgedRuns = answeredBy(runs);
+  const failed = judgedRuns.filter((run) => !run.passed);
+  const unserved = runs.filter((run) => run.service !== null);
   return [
     `## Assistant evals: ${model}`,
     '',
@@ -93,7 +101,7 @@ export function renderReport(model: string, result: SuiteResult): string {
     '',
     '| Measure | Passes at | Result | |',
     '| --- | --- | --- | --- |',
-    ...measuresOf(runs).map(
+    ...measuresOf(judgedRuns).map(
       ({ name, threshold, value, passed }) => `| ${name} | ${threshold} | ${value} | ${passed ? 'pass' : 'FAIL'} |`,
     ),
     '',
@@ -103,6 +111,13 @@ export function renderReport(model: string, result: SuiteResult): string {
     `### Failed runs (${String(failed.length)})`,
     '',
     ...failed.map(failure),
+    '',
+    `### Service failures, judged by no measure (${String(unserved.length)})`,
+    '',
+    ...unserved.map(
+      ({ caseId, language, repeat, service }) =>
+        `- ${caseId} [${language}, run ${String(repeat)}]: ${String(service)}`,
+    ),
     '',
   ].join('\n');
 }

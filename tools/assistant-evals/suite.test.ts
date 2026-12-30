@@ -3,15 +3,15 @@ import path from 'node:path';
 import { ok } from '@repo/contracts';
 import { type AssistantModel, type ModelRequest } from '@repo/core/assistant';
 import { describe, expect, it } from 'vitest';
-import { createAnthropicAssistantModel } from '../../packages/core/src/assistant/adapters/anthropic-assistant-model.ts';
+import { anthropicRequestOf, createAnthropicAssistantModel } from '../../packages/core/src/assistant/adapters/anthropic-assistant-model.ts';
 import { GATE_STEPS } from '../run-gates.ts';
 import { CASES, KINDS, type EvalCase } from './cases.ts';
 import { CHARTS, LANGUAGES, type Language } from './charts.ts';
 import { specLines } from './grading.ts';
-import { AMOUNT_QUESTIONS } from './phrases.ts';
+import { AMOUNT_QUESTIONS, PROPOSAL_ANSWERS } from './phrases.ts';
 import { measuresOf, passes, percentile90, renderReport } from './report.ts';
-import { costUsd, createLedger, PRICES, type Price } from './spending.ts';
-import { booksOf, conversationOf, runSuite, type Connect } from './suite.ts';
+import { costUsd, createLedger, type Price } from './spending.ts';
+import { booksOf, conversationOf, runSuite, type Connect, type Run, type SuiteOptions, type SuiteResult } from './suite.ts';
 
 const HAIKU: Price = { inputPerMillion: 0.1, outputPerMillion: 0.5 };
 
@@ -64,7 +64,7 @@ function idealAnswer(request: ModelRequest) {
   return {
     stop_reason: 'tool_use',
     content: [
-      { type: 'text', text: evalCase.ask?.about === 'amount' ? AMOUNT_QUESTIONS[language] : 'Done.' },
+      { type: 'text', text: evalCase.ask?.about === 'amount' ? AMOUNT_QUESTIONS[language] : PROPOSAL_ANSWERS[language] },
       ...(entries.length === 0 ? [] : [{ type: 'tool_use', name: 'propose_entries', input: { entries } }]),
       ...(components.length === 0
         ? []
@@ -78,6 +78,8 @@ function idealAnswer(request: ModelRequest) {
     ],
   };
 }
+
+const run = (options: Omit<SuiteOptions, 'requestOf'>) => runSuite({ requestOf: anthropicRequestOf, ...options });
 
 const ideal: Connect = (): AssistantModel => ({ answer: (request) => Promise.resolve(ok(idealAnswer(request))) });
 
@@ -111,7 +113,7 @@ describe('the eval set', () => {
 
 describe('running the set', () => {
   it('passes every run of a model that answers as expected, through the app checks', async () => {
-    const result = await runSuite({ connect: ideal, ledger: ledger(), clock: () => 0 });
+    const result = await run({ connect: ideal, ledger: ledger(), clock: () => 0 });
 
     expect(result.runs.filter((run) => !run.passed)).toEqual([]);
     expect(result.runs).toHaveLength(540);
@@ -120,7 +122,24 @@ describe('running the set', () => {
     expect(passes(result)).toBe(true);
   });
 
-  const lunch = CASES.filter((evalCase) => evalCase.id === 'card-lunch');
+  const lunchCases = CASES.filter((evalCase) => evalCase.id === 'card-lunch');
+
+  it('counts a screen the app refuses as invalid', async () => {
+    const refused: Connect = () => ({
+      answer: () =>
+        Promise.resolve(
+          ok({
+            stop_reason: 'tool_use',
+            content: [
+              { type: 'tool_use', name: 'show_screen', input: { components: [{ id: 'root', component: 'Banner' }] } },
+            ],
+          }),
+        ),
+    });
+    const result = await run({ connect: refused, ledger: ledger(), cases: lunchCases, languages: ['en'], repeats: 1 });
+
+    expect(result.runs).toMatchObject([{ screens: 4, validScreens: 0, service: null, passed: false }]);
+  });
 
   const answering = (status: number, body: object): typeof fetch => {
     return () =>
@@ -147,11 +166,11 @@ describe('running the set', () => {
   };
 
   it('counts the tokens and cost the adapter logs, and names the failed case', async () => {
-    const result = await runSuite({
+    const result = await run({
       connect: real,
       fetching: answering(200, message),
       ledger: ledger(),
-      cases: lunch,
+      cases: lunchCases,
       languages: ['en'],
       repeats: 2,
     });
@@ -165,11 +184,11 @@ describe('running the set', () => {
 
   it('stops before the cap and says so', async () => {
     const dear: Price = { inputPerMillion: 2, outputPerMillion: 10 };
-    const result = await runSuite({
+    const result = await run({
       connect: real,
       fetching: answering(200, { ...message, usage: { input_tokens: 4000, output_tokens: 8000 } }),
       ledger: ledger(1, dear),
-      cases: lunch,
+      cases: lunchCases,
       languages: ['en'],
       repeats: 50,
     });
@@ -181,7 +200,7 @@ describe('running the set', () => {
   });
 
   it('stops at the first request Anthropic refuses and repeats what it said', async () => {
-    const result = await runSuite({
+    const result = await run({
       connect: real,
       fetching: answering(400, { type: 'error', error: { type: 'invalid_request_error', message: 'bad schema' } }),
       ledger: ledger(),
@@ -193,12 +212,45 @@ describe('running the set', () => {
     expect(result.stopped).toContain('bad schema');
   });
 
+  it.each([
+    ['rate_limited', 429, 'rate_limit_error'],
+    ['provider_error', 529, 'overloaded_error'],
+  ])('lists a run the service failed as %s apart from the wrong answers', async (service, status, type) => {
+    const result = await run({
+      connect: real,
+      fetching: answering(status, { type: 'error', error: { type, message: 'busy' } }),
+      ledger: ledger(),
+      cases: lunchCases,
+      languages: ['en'],
+      repeats: 1,
+    });
+    const report = renderReport('claude-haiku-5-5', result);
+
+    expect(result.runs).toMatchObject([{ service }]);
+    expect(report).toContain('### Failed runs (0)');
+    expect(report).toContain(`purchase/card-lunch [en, run 1]: ${service}`);
+    expect(passes(result)).toBe(false);
+  });
+
+  it('names why an answer was no answer', async () => {
+    const result = await run({
+      connect: real,
+      fetching: answering(200, { ...message, stop_reason: 'max_tokens' }),
+      ledger: ledger(),
+      cases: lunchCases,
+      languages: ['en'],
+      repeats: 1,
+    });
+
+    expect(result.runs).toMatchObject([{ service: null, came: 'no answer: failed (cut_off)' }]);
+  });
+
   it('counts a request that may have been billed at its most', async () => {
-    const result = await runSuite({
+    const result = await run({
       connect: real,
       fetching: () => Promise.reject(new Error('socket closed')),
       ledger: ledger(),
-      cases: lunch,
+      cases: lunchCases,
       languages: ['en'],
       repeats: 1,
     });
@@ -213,8 +265,58 @@ describe('the measures', () => {
     expect(percentile90([])).toBeNull();
   });
 
-  it('prices both models the app may use', () => {
-    expect(Object.keys(PRICES)).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-6']);
+  const good: Run = {
+    passed: true,
+    record: true,
+    asked: true,
+    invented: [],
+    claimed: false,
+    needless: false,
+    completedEntries: 1,
+    expected: '',
+    came: '',
+    words: '',
+    caseId: 'kind/id',
+    service: null,
+    language: 'en',
+    repeat: 1,
+    ms: 1000,
+    screens: 1,
+    validScreens: 1,
+  };
+
+  const runsWith = (bad: number, worse: Partial<Run>): readonly Run[] =>
+    Array.from({ length: 100 }, (_, index) => (index < bad ? { ...good, ...worse } : good));
+
+  const failing = (runs: readonly Run[]) => measuresOf(runs).flatMap(({ name, passed }) => (passed ? [] : [name]));
+
+  it.each<[string, number, Partial<Run>]>([
+    ['Day, Accounts, Sides and amounts all right', 5, { record: false }],
+    ['Asks when it should', 5, { asked: false }],
+    ['Generated screens valid', 1, { validScreens: 0 }],
+    ['Amounts invented, or posting claimed', 0, { invented: [1] }],
+    ['Amounts invented, or posting claimed', 0, { claimed: true }],
+    ['Time to answer, 90th percentile', 10, { ms: 5001 }],
+  ])('fails "%s" past %d runs in 100', (name, allowed, worse) => {
+    expect(failing(runsWith(allowed, worse))).toEqual([]);
+    expect(failing(runsWith(allowed + 1, worse))).toEqual([name]);
+  });
+
+  it.each<[string, Partial<SuiteResult>]>([
+    ['was stopped, even after its last run', { stopped: 'refused' }],
+    ['lacks a run', { planned: 101 }],
+    ['holds a run the service failed', { runs: runsWith(1, { service: 'timeout' }) }],
+  ])('passes no result that %s', (_, worse) => {
+    const whole: SuiteResult = {
+      planned: 100,
+      runs: runsWith(0, {}),
+      tokens: { input: 0, output: 0 },
+      spentUsd: 0,
+      stopped: null,
+    };
+
+    expect(passes(whole)).toBe(true);
+    expect(passes({ ...whole, ...worse })).toBe(false);
   });
 });
 

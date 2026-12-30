@@ -15,11 +15,12 @@ import {
 import { type Account } from '@repo/core/accounts';
 import {
   createSendAssistantMessage,
-  generatedScreenOf,
-  MODEL_TOOLS,
-  modelRecords,
-  SYSTEM_PROMPT,
+  modelRequestOf,
+  screenOf,
+  screensOf,
   type AssistantModel,
+  type ModelRequest,
+  type RefusedAnswer,
 } from '@repo/core/assistant';
 import { type Logger } from '@repo/core/logging';
 import { money } from '@repo/core/money';
@@ -30,9 +31,11 @@ import { type Ledger, type Tokens } from './spending.ts';
 
 export type Connect = (logger: Logger, fetching: typeof fetch) => AssistantModel;
 
+export type RequestOf = (request: ModelRequest, refused: readonly RefusedAnswer[]) => object;
+
 export type Run = Grade & {
   readonly caseId: string;
-  readonly kind: string;
+  readonly service: string | null;
   readonly language: Language;
   readonly repeat: number;
   readonly ms: number;
@@ -50,6 +53,7 @@ export type SuiteResult = {
 
 export type SuiteOptions = {
   readonly connect: Connect;
+  readonly requestOf: RequestOf;
   readonly ledger: Ledger;
   readonly fetching?: typeof fetch;
   readonly cases?: readonly EvalCase[];
@@ -65,7 +69,7 @@ const OVERHEAD_TOKENS = 2000;
 
 const numbered = (ordinal: number): string => `01920000-0000-7000-8000-${String(ordinal).padStart(12, '0')}`;
 
-const amountOf = (value: number): Money => {
+export const amountOf = (value: number): Money => {
   const made = money(value);
   if (!made.ok) throw new Error(made.error.message);
   return made.value;
@@ -145,39 +149,47 @@ type Observed = {
   screens: number;
   validScreens: number;
   refused: boolean;
+  service: string | null;
+  noAnswer: string | null;
   readonly calls: Promise<unknown>[];
 };
 
-const boundOf = (parts: readonly string[]): number =>
-  Buffer.byteLength(parts.join(''), 'utf8') + OVERHEAD_TOKENS;
+const SERVICE_FAILURES: ReadonlySet<string> = new Set([
+  'rate_limited',
+  'timeout',
+  'provider_error',
+  'key_refused',
+  'credit_spent',
+]);
 
-function countScreens(raw: unknown, accountNames: ReadonlyMap<string, AccountId>, books: Books, observed: Observed): void {
-  const content = (raw as { content?: unknown }).content;
-  const calls = (Array.isArray(content) ? content : []).filter(
-    (block): block is { input?: { components?: unknown } } => (block as { name?: unknown }).name === 'show_screen',
-  );
-  observed.screens += calls.length;
-  if (calls.length !== 1 || !modelAnswerSchema.safeParse(raw).success) return;
-  const components = calls[0]?.input?.components;
-  if (Array.isArray(components) && generatedScreenOf(components, accountNames, books.chart).ok) {
-    observed.validScreens += 1;
+const boundOf = (sent: object): number => Buffer.byteLength(JSON.stringify(sent), 'utf8') + OVERHEAD_TOKENS;
+
+function countScreens(raw: unknown, accountOf: ReadonlyMap<string, AccountId>, books: Books, observed: Observed): void {
+  const answer = modelAnswerSchema.safeParse(raw);
+  if (answer.success) {
+    const shown = screensOf(answer.data).length;
+    observed.screens += shown;
+    if (shown === 1 && screenOf(answer.data, { accountOf, chart: books.chart }).ok) observed.validScreens += 1;
+    return;
   }
+  const content = (raw as { content?: unknown }).content;
+  observed.screens += (Array.isArray(content) ? content : []).filter(
+    (block) => (block as { name?: unknown }).name === 'show_screen',
+  ).length;
 }
 
 function meteredModel(
-  { connect, ledger, fetching = fetch }: SuiteOptions,
+  { connect, requestOf, ledger, fetching = fetch }: SuiteOptions,
   books: Books,
+  accountOf: ReadonlyMap<string, AccountId>,
   observed: Observed,
   halt: Halt,
 ): AssistantModel {
-  const byName = new Map(books.chart.map(({ name, id }) => [name, id]));
   return {
     answer: (request, refused, signal) => {
       const reservation =
         halt.reason === null
-          ? ledger.reserve(
-              boundOf([SYSTEM_PROMPT, JSON.stringify(MODEL_TOOLS), ...modelRecords(request, refused)]),
-            )
+          ? ledger.reserve(boundOf(requestOf(request, refused)))
           : null;
       if (reservation === null) {
         halt.reason ??= 'The next call could have taken the spending over the cap.';
@@ -203,7 +215,11 @@ function meteredModel(
         return response;
       };
       const note = (fields: Parameters<Logger['info']>[0]): void => {
-        const { inputTokens, outputTokens } = fields;
+        const { inputTokens, outputTokens, outcome } = fields;
+        if (typeof outcome === 'string' && outcome !== 'answered') {
+          observed.noAnswer = outcome;
+          if (SERVICE_FAILURES.has(outcome)) observed.service = outcome;
+        }
         if (typeof inputTokens === 'number' && typeof outputTokens === 'number') {
           usage = { input: inputTokens, output: outputTokens };
           observed.tokens = {
@@ -215,15 +231,7 @@ function meteredModel(
       const model = connect({ info: note, warn: note, error: note }, counting);
       const call = model.answer(request, refused, signal).then((raw) => {
         reservation.settle({ usage, answered, unknown });
-        if (raw.ok) {
-          const aliases = new Map(
-            request.accounts.flatMap(({ alias, name }) => {
-              const id = byName.get(name);
-              return id === undefined ? [] : [[alias, id] as const];
-            }),
-          );
-          countScreens(raw.value, aliases, books, observed);
-        }
+        if (raw.ok) countScreens(raw.value, accountOf, books, observed);
         return raw;
       });
       observed.calls.push(call);
@@ -246,34 +254,40 @@ async function runJob(
     screens: 0,
     validScreens: 0,
     refused: false,
+    service: null,
+    noAnswer: null,
     calls: [],
   };
   let entries = 0;
   let surfaces = 0;
+  const conversation = conversationOf(evalCase, language, books);
+  const { accountOf } = modelRequestOf(conversation, books.chart, []);
   const send = createSendAssistantMessage({
     access: { isGranted: () => Promise.resolve(ok(true)) },
     available: true,
     accounts: { readChart: () => Promise.resolve(ok({ accounts: books.chart, groups: [] })) },
     entries: { titledEntries: () => Promise.resolve(ok(titledOf(evalCase, language, books))) },
-    model: meteredModel(options, books, observed, halt),
+    model: meteredModel(options, books, accountOf, observed, halt),
     usage: { countMessage: () => Promise.resolve(ok({ kind: 'counted' })) },
     newEntryId: () => entryIdSchema.parse(numbered((entries += 1))),
     newSurfaceId: () => `surface-${String((surfaces += 1))}`,
     now: () => NOW,
   });
-  const conversation = conversationOf(evalCase, language, books);
   const startedAt = clock();
   const sent = await send({ userId: USER }, conversation);
   const ms = Math.round(clock() - startedAt);
   await Promise.all(observed.calls);
   if (!sent.ok) throw new Error(sent.error.message);
   if (observed.refused) return { run: null, tokens: observed.tokens };
+  const grade = gradeRun(evalCase, language, sent.value, books.keyOf);
+  const cause = sent.value.outcome === 'answered' || observed.noAnswer === null ? '' : ` (${observed.noAnswer})`;
   return {
     tokens: observed.tokens,
     run: {
-      ...gradeRun(evalCase, language, sent.value, books.keyOf),
+      ...grade,
+      came: `${grade.came}${cause}`,
+      service: sent.value.outcome === 'answered' ? null : observed.service,
       caseId: `${evalCase.kind}/${evalCase.id}`,
-      kind: evalCase.kind,
       language,
       repeat,
       ms,

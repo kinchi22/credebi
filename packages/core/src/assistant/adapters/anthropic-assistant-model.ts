@@ -3,6 +3,7 @@ import { domainError, err, modelAnswerSchema, ok } from '@repo/contracts';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
 import { MODEL_TOOLS, modelRecords, SYSTEM_PROMPT } from '../domain/model-prompt';
+import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
 import { type AssistantModel } from '../ports/assistant-model';
 
 export type AnthropicAssistantModelOptions = {
@@ -54,6 +55,18 @@ function contentOf({ content }: Anthropic.Message): readonly object[] {
     return block.type === 'tool_use' ? [{ type: block.type, name: block.name, input: block.input }] : [];
   });
 }
+
+export const anthropicRequestOf = (
+  request: ModelRequest,
+  refused: readonly RefusedAnswer[],
+): Anthropic.MessageCreateParamsNonStreaming => ({
+  model: MODEL,
+  max_tokens: MAX_TOKENS,
+  output_config: { effort: 'low' },
+  system: SYSTEM_PROMPT,
+  tools: MODEL_TOOLS.map((tool) => ({ ...tool })),
+  messages: [{ role: 'user', content: modelRecords(request, refused).map((text) => ({ type: 'text', text })) }],
+});
 
 export function createAnthropicAssistantModel({
   apiKey,
@@ -111,16 +124,7 @@ export function createAnthropicAssistantModel({
       const elapsed = (): number => Math.round(performance.now() - startedAt);
       try {
         const message = await client.messages.create(
-          {
-            model: MODEL,
-            max_tokens: MAX_TOKENS,
-            output_config: { effort: 'low' },
-            system: SYSTEM_PROMPT,
-            tools: MODEL_TOOLS.map((tool) => ({ ...tool })),
-            messages: [
-              { role: 'user', content: modelRecords(request, refused).map((text) => ({ type: 'text', text })) },
-            ],
-          },
+          anthropicRequestOf(request, refused),
           { signal },
         );
         const answer = { stop_reason: message.stop_reason, content: contentOf(message) };

@@ -65,7 +65,7 @@ const textOf = ({ content }: ModelAnswer): string =>
 const entriesOf = ({ content }: ModelAnswer): readonly ModelEntry[] =>
   content.flatMap((block) => (block.type === 'tool_use' && block.name === 'propose_entries' ? block.input.entries : []));
 
-const screensOf = ({ content }: ModelAnswer): readonly (readonly unknown[])[] =>
+export const screensOf = ({ content }: ModelAnswer): readonly (readonly unknown[])[] =>
   content.flatMap((block) => (block.type === 'tool_use' && block.name === 'show_screen' ? [block.input.components] : []));
 
 type Checked = {
@@ -73,7 +73,10 @@ type Checked = {
   readonly screen: readonly ScreenComponent[] | null;
 };
 
-function screenOf(answer: ModelAnswer, { accountOf, chart }: Asked): Result<Checked['screen'], DomainError> {
+export function screenOf(
+  answer: ModelAnswer,
+  { accountOf, chart }: Pick<Asked, 'accountOf' | 'chart'>,
+): Result<Checked['screen'], DomainError> {
   const [components, ...others] = screensOf(answer);
   if (others.length > 0) {
     return err(domainError('INVALID_INPUT', 'Show one screen at a time.'));
