@@ -1057,8 +1057,9 @@ clock, at which it can be, named as tomorrow's when it is, and once that time
 has passed, that it can be sent now. When the field holds something else by
 then, the message stays in the conversation over `Try again` instead. A message
 the page does not send stays in the field, and leaves the `Try again` of a
-failed one. While an answer is awaited `New conversation` is `aria-disabled`. With a proposal not posted it first asks `Discard unsaved
-changes?`, and so does leaving the page; once cleared, the field takes focus.
+failed one. While an answer is awaited `New conversation` is `aria-disabled`.
+With a proposal not posted it first asks `Discard unsaved changes?`, and so does
+leaving the page; once cleared, the field takes focus.
 Under the field, always shown, a line in `text-muted` says what is sent to
 Anthropic and links to the Privacy policy; the field names it as its
 description. The field is held until the page is hydrated, under the Loading

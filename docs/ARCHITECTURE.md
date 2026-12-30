@@ -319,18 +319,20 @@ a second consumer, the actions path adds no dependency and no wiring that gates
 cannot see.
 
 The Assistant's `sendToAssistant` is the one that calls a model, and the call
-writes nothing to the books, only the time of the message it counts. The browser holds the conversation and sends it, the
-proposed entries and generated screens included, with its calendar day. A conversation too large for a
-Server Action's 1 MB body is not sent. The action parses it against
+writes nothing to the books, only the time of the message it counts. The browser
+holds the conversation and sends it, the proposed entries and generated screens
+included, with its calendar day. A conversation too large for a Server Action's
+1 MB body is not sent. The action parses it against
 `assistantConversationSchema`, which bounds it, and the use case checks access,
 refuses a message or a conversation over its limit, rebuilds what the model
 receives, counts the message, and calls the model port up to 4 times before it
 answers, all within 60 seconds, sending back an answer whose proposal or
-generated screen it refuses. The count is one transaction that locks the
-User's `assistant_access` row, so parallel messages are counted one after
-another: a single conditional insert lets them pass the limit. Before that it
-takes a key share lock on the `users` row, the order User deletion locks them
-in, or counting and deleting at once deadlock. It answers a reply, never a redirect or a refresh, so the
+generated screen it refuses. The count is one transaction that locks the User's
+`assistant_access` row, so parallel messages are counted one after another: a
+single conditional insert lets them pass the limit. Before that it takes a key
+share lock on the `users` row, the order User deletion locks them in, or
+counting and deleting at once deadlock. It answers a reply, never a redirect or
+a refresh, so the
 conversation stays on the page.
 
 The Assistant's other action, `postProposedEntry`, is what `Post` on a card
