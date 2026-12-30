@@ -1073,12 +1073,15 @@ its answer is awaited, so it keeps focus and ignores presses. A posted card
 has a solid `accent-text` edge and the `surface` fill; its label is a check and
 `Posted to your books`, in `accent-text`; and in place of `Edit` and `Post` it
 has a link to Entries, `View in Entries`. Focus stays on the card, and the
-conversation's log announces the change. A card whose Entry turns out to have
-been posted already, with other content, keeps the dashed edge and no fill,
+conversation's log announces the change. Posting does not scroll the
+conversation: only a new message or answer does. A card whose Entry turns out to have
+been posted already, with other content or as an Entry since deleted or
+corrected, keeps the dashed edge and no fill,
 since what it shows is not what the books hold; its label says the entry was
 already posted, over the same link. A post that does not go through leaves a
 line in `danger` above the foot, with the card's values kept and `Post` still
-there: that it could not be posted just now, that the books refused it, that
+there: that no answer came back, so it may or may not be posted and pressing
+`Post` again posts it once; that the books refused it, that
 the session ended, or that the Assistant is unavailable. One refused for
 access leaves what a User without access reads, with the link to Contact.
 

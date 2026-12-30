@@ -135,7 +135,7 @@ export function AssistantConversation({ send, post }: AssistantConversationProps
   const field = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const disclosureId = useId();
-  const onScroll = useScrollToEnd(region, items, problem, pending);
+  const onScroll = useScrollToEnd(region, items.length, problem, pending);
   const offScreen = useOffScreenProposals(region, openProposals(items));
 
   const submit = (): void => {

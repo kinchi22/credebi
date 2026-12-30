@@ -7,7 +7,7 @@ import {
   type AssistantReply,
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
-import { leavesAnEntry, refusedPostReply, refusedReply } from '../../../../server/assistant-reply';
+import { leavesAnEntry, refusedReply } from '../../../../server/assistant-reply';
 import { createContext } from '../../../../server/context';
 import { fromTrpcError } from '../../../../server/domain-error';
 import { ENTRY_SEARCH_PATH, SIGNED_IN_HOME } from '../../../../server/return-path';
@@ -36,7 +36,7 @@ export async function postProposedEntry(proposed: unknown): Promise<AssistantPos
   try {
     reply = await createCaller(await createContext()).assistant.post(input.data);
   } catch (thrown) {
-    return refusedPostReply(fromTrpcError(thrown));
+    return refusedReply(fromTrpcError(thrown));
   }
 
   if (leavesAnEntry(reply)) {

@@ -1,13 +1,11 @@
-import { type AssistantPostReply, type AssistantReply, type DomainError } from '@repo/contracts';
+import { type AssistantPostReply, type DomainError } from '@repo/contracts';
 
-export function refusedReply({ code }: DomainError): AssistantReply {
+export function refusedReply({ code }: DomainError): { readonly outcome: 'signed_out' | 'failed' } {
   return { outcome: code === 'UNAUTHENTICATED' ? 'signed_out' : 'failed' };
 }
 
-export function refusedPostReply({ code }: DomainError): AssistantPostReply {
-  return { outcome: code === 'UNAUTHENTICATED' ? 'signed_out' : 'failed' };
-}
+type LeftAnEntry = Extract<AssistantPostReply, { outcome: 'posted' | 'already_posted' }>;
 
-export function leavesAnEntry({ outcome }: AssistantPostReply): boolean {
-  return outcome === 'posted' || outcome === 'already_posted';
+export function leavesAnEntry(reply: AssistantPostReply): reply is LeftAnEntry {
+  return reply.outcome === 'posted' || reply.outcome === 'already_posted';
 }

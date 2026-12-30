@@ -4,7 +4,7 @@
 **Date:** 2026-11-04
 **Amended:** 2026-12-12, PR #1338, a key is never freed while its User exists,
 and User deletion (ADR-0040) frees it with the User
-**Amended:** 2026-12-30, #2094, the app's Assistant sends a Request key too,
+**Amended:** 2026-12-30, PR #2111, the app's Assistant sends a Request key too,
 with no Connection
 
 ## Problem

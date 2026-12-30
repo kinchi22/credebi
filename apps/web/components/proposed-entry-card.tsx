@@ -6,6 +6,7 @@ import { type AssistantPostInput, type AssistantPostReply, type ProposedEntry } 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { leavesAnEntry } from '../server/assistant-reply';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { formatAmount } from './amount';
 import { type Posting } from './assistant-turns';
@@ -42,7 +43,7 @@ const inputOf = ({ day, title, memo, lines, requestKey }: ProposedEntry): Assist
   requestKey,
 });
 
-type Posted = {
+type CardPosting = {
   readonly card: RefObject<HTMLElement | null>;
   readonly problem: Problem | null;
   readonly pending: boolean;
@@ -53,7 +54,7 @@ function usePost(
   entry: ProposedEntry,
   post: PostProposedEntryAction,
   onSettled: (posting: Posting) => void,
-): Posted {
+): CardPosting {
   const card = useRef<HTMLElement>(null);
   const inFlight = useRef(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -74,7 +75,7 @@ function usePost(
     const reply = await post(inputOf(entry)).catch((): AssistantPostReply => ({ outcome: 'failed' }));
     inFlight.current = false;
     setPending(false);
-    if (reply.outcome === 'posted' || reply.outcome === 'already_posted') {
+    if (leavesAnEntry(reply)) {
       keepFocus();
       onSettled(reply.outcome);
     } else {
