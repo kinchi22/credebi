@@ -42,8 +42,9 @@ included, copies all of it.
   `describeError` makes one. Unbranded, an `Error` would pass for a description,
   since it has a `name` and a `message` too. A caught `unknown` and any other
   object are refused as well.
-- **`describeError`** in `packages/core/src/logging/domain` is the only way an
-  error reaches a log line. It follows `cause`, and the first error of an
+- **`describeError`** in `packages/core/src/logging/domain` is how an error
+  reaches a log line, with one exception: a failed call of the Assistant to its
+  model logs names and codes alone, as below. It follows `cause`, and the first error of an
   `AggregateError`, to the innermost error, and keeps its name, a string `code`
   (a SQLSTATE, or a system code such as `ECONNREFUSED`) and its message. A
   query error with no cause keeps its name only. It is pure, so mutation testing
@@ -66,9 +67,9 @@ included, copies all of it.
   was answered: a usable answer is an `info` (`assistant.model_called`), a
   refused key or spent credit an `error` (`assistant.key_refused`,
   `assistant.credit_spent`), and any other failure a `warn`
-  (`assistant.model_failed`). A failed call is described by its error's name
-  and code, the HTTP status and the provider's error type, never by
-  `describeError` whole, since the message can quote what was sent.
+  (`assistant.model_failed`). A failed call is described by the name of the
+  error caught, the code of its innermost cause, the HTTP status and the
+  provider's error type, never by `describeError` whole, since the message can quote what was sent.
 - **A request that fails on the server is logged too**, through Next's
   `onRequestError` hook in `apps/web/instrumentation.ts`, as `request.failed`:
   the method, `routePath`, `routeType`, `renderSource`, the digest Next prints,

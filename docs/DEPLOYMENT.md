@@ -1173,9 +1173,11 @@ an organization with none, or requests go on at your cost.
 
 1. Claim the credits, if not yet claimed: on claude.ai, open Settings >
    Billing (on a Team plan, Organization settings > Billing), and in "API
-   credits" link the Console organization and accept the terms. You need the
-   Admin or Billing role in that organization. A plan links to one organization,
-   and changing it takes Anthropic's support.
+   credits" link the Console organization and accept the terms. A new
+   subscriber can claim after 7 days on the plan. On a Team plan only its
+   Primary Owner or an Owner can claim. You also need the Admin or Billing role
+   in the Console organization. A plan links to one organization, and changing
+   it takes Anthropic's support.
 2. In the Console, check that the organization holds no purchased credit and
    that auto-reload is off, so that requests stop when the credit is spent.
 3. Create a workspace for Credebi Production and set its monthly spend limit.

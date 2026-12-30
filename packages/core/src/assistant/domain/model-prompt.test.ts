@@ -1,3 +1,4 @@
+import { MODEL_TOOL_SCHEMAS } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { MODEL_TOOLS, modelRecords, SYSTEM_PROMPT } from './model-prompt';
 
@@ -7,6 +8,10 @@ describe('the tools the model is given', () => {
       ['propose_entries', true],
       ['show_screen', true],
     ]);
+  });
+
+  it('each take the schema of their own name', () => {
+    expect(Object.fromEntries(MODEL_TOOLS.map((tool) => [tool.name, tool.input_schema]))).toEqual(MODEL_TOOL_SCHEMAS);
   });
 
   it('are described as showing something and never as posting', () => {
@@ -30,7 +35,7 @@ describe('the instructions', () => {
     'at most 50 lines',
     'at most 5000 characters',
     'an AccountChoice of 2 to 6',
-    'only the name of an Account is a choice the User pressed: it does not change the language',
+    'in the language of their latest message that is not only the name of an Account',
   ])('say %s', (words) => {
     expect(SYSTEM_PROMPT).toContain(words);
   });
