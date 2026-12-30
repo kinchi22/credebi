@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
   domainError,
@@ -75,6 +76,26 @@ const lunch = (more: object = {}) => ({
 
 const unbalanced = lunch({ lines: [line('a4', 'debit', 9000), line('a1', 'credit', 8000)] });
 
+const showing = (...components: readonly object[]) => ({
+  stop_reason: 'tool_use',
+  content: [{ type: 'tool_use', name: 'show_screen', input: { components } }],
+});
+
+const asking = showing(
+  { id: 'root', component: 'Stack', children: ['say', 'pick'] },
+  { id: 'say', component: 'Say', text: 'How did you pay?' },
+  {
+    id: 'pick',
+    component: 'AccountChoice',
+    label: 'Paid with',
+    options: ['a1', 'a2'],
+    value: { '@path': '/account' },
+    onChoose: { event: { name: 'choose_account', context: { account: { '@path': '/account' } } } },
+  },
+);
+
+const unreadable = showing({ id: 'root', component: 'Banner' });
+
 const saying = (text: string) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
 
 type Call = { readonly request: ModelRequest; readonly refused: readonly RefusedAnswer[] };
@@ -113,6 +134,7 @@ function assistant({
   const books = inMemoryEntries();
   const script = scripted(...answers);
   let sequence = 0;
+  let surfaces = 0;
   const newEntryId = (): EntryId => `01920000-0000-7000-8000-${String((sequence += 1)).padStart(12, '0')}` as EntryId;
   const now = () => new Date('2026-03-10T12:00:00Z');
   const send = createSendAssistantMessage({
@@ -122,6 +144,7 @@ function assistant({
     entries: books.entries,
     model: model ?? script.model,
     newEntryId,
+    newSurfaceId: () => `surface-${String((surfaces += 1))}`,
     now,
     ...broken,
   });
@@ -310,6 +333,7 @@ describe('the answer a User gets', () => {
       { account: CASH, accountName: 'Cash', side: 'credit', amount: 9000 },
     ];
     expect(reply).toEqual({
+      screen: null,
       outcome: 'answered',
       text: 'Here they are.',
       proposals: [
@@ -338,6 +362,7 @@ describe('the answer a User gets', () => {
     const answer = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'How much?' }, { type: 'text', text: 'And when?' }] };
 
     expect(await replyTo({ answers: [answer] }, 'Lunch')).toEqual({
+      screen: null,
       outcome: 'answered',
       text: 'How much?\nAnd when?',
       proposals: [],
@@ -476,6 +501,101 @@ describe('the answer a User gets', () => {
     const model: AssistantModel = { answer: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'down'))) };
 
     expect(await replyTo({ model }, 'Lunch')).toEqual({ outcome: 'failed' });
+  });
+});
+
+describe('a screen in an answer', () => {
+  const offered = [
+    { account: CASH, accountName: 'Cash' },
+    { account: BANK, accountName: 'Bank' },
+  ];
+
+  it('is given as a surface, with the Accounts its aliases stand for, beside what is proposed', async () => {
+    const answer = { stop_reason: 'tool_use', content: [...proposing(lunch()).content, ...asking.content] };
+
+    const reply = await replyTo({ answers: [answer] }, 'Lunch');
+
+    expect(reply).toMatchObject({
+      outcome: 'answered',
+      text: '',
+      proposals: [{ title: 'Lunch' }],
+      screen: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'surface-1',
+          catalogId: ASSISTANT_CATALOG_ID,
+          components: [{ id: 'root' }, { id: 'say' }, { id: 'pick', options: offered }],
+        },
+      },
+    });
+  });
+
+  it('is a surface of its own each time', async () => {
+    const { send } = assistant({ answers: [asking] });
+    const surfaceId = async () => {
+      const reply = await send(ADA, conversation('Lunch'));
+      return reply.ok && reply.value.outcome === 'answered' ? reply.value.screen?.createSurface.surfaceId : undefined;
+    };
+
+    expect([await surfaceId(), await surfaceId()]).toEqual(['surface-1', 'surface-2']);
+  });
+
+  it.each([
+    ['components', showing(...Array.from({ length: ASSISTANT_LIMITS.components + 1 }, () => ({ id: 'root' })))],
+    ['characters', showing({ id: 'root', component: 'Say', text: 'x'.repeat(ASSISTANT_LIMITS.text + 1) })],
+  ])('fails, rather than being too large, when it holds too many %s', async (_, answer) => {
+    expect(await replyTo({ answers: [answer] }, 'Lunch')).toEqual({ outcome: 'failed' });
+  });
+
+  it('is an answer by itself', async () => {
+    expect(await replyTo({ answers: [asking] }, 'Lunch')).toMatchObject({ outcome: 'answered', proposals: [] });
+  });
+
+  it('is absent from an answer in words', async () => {
+    expect(await replyTo({ answers: [saying('Hi.')] }, 'Lunch')).toMatchObject({ screen: null });
+  });
+
+  it('goes back to the model with the reason when it is refused', async () => {
+    const { send, calls } = assistant({ answers: [unreadable, asking] });
+
+    const reply = await send(ADA, conversation('Lunch'));
+
+    expect(reply.ok && reply.value.outcome).toBe('answered');
+    expect(calls[1]?.refused.map((refusal) => refusal.answer)).toEqual([unreadable]);
+    expect(calls[1]?.refused[0]?.reason).toContain('component');
+  });
+
+  it('takes the whole answer with it, and fails after 4 calls', async () => {
+    const answer = { stop_reason: 'tool_use', content: [...proposing(lunch()).content, ...unreadable.content] };
+    const { send, calls } = assistant({ answers: [answer] });
+
+    expect(await send(ADA, conversation('Lunch'))).toEqual(ok({ outcome: 'failed' }));
+    expect(calls).toHaveLength(4);
+  });
+
+  it('is refused when a second one comes with it', async () => {
+    const answer = { stop_reason: 'tool_use', content: [...asking.content, ...asking.content] };
+    const { send, calls } = assistant({ answers: [answer, asking] });
+
+    await send(ADA, conversation('Lunch'));
+
+    expect(calls[1]?.refused[0]?.reason).toContain('one screen');
+  });
+
+  it('is part of the conversation the model is sent afterwards, by alias', async () => {
+    const request = await requestFor(
+      {},
+      'Lunch',
+      { kind: 'shown', text: 'How did you pay?', accounts: [CASH, COIN], pages: ['settings'] },
+      'Cash',
+    );
+
+    expect(request.turns[1]).toEqual({
+      from: 'screen',
+      text: 'How did you pay?',
+      accounts: ['a1', null],
+      pages: ['settings'],
+    });
   });
 });
 

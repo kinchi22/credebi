@@ -30,7 +30,7 @@ const read = async (asked: ModelRequest, attempt = 0) => {
 };
 
 const entries = async (asked: ModelRequest, attempt = 0) =>
-  (await read(asked, attempt)).content.flatMap((block) => (block.type === 'tool_use' ? block.input.entries : []));
+  (await read(asked, attempt)).content.flatMap((block) => (block.type === 'tool_use' && block.name === 'propose_entries' ? block.input.entries : []));
 
 const lines = (debit: readonly [string, number][], credit: readonly [string, number][]) => [
   ...debit.map(([account, amount]) => ({ account, side: 'debit', amount })),

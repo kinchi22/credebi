@@ -378,6 +378,7 @@ export function createContainer({
       entries,
       model: assistantScripted ? createScriptedAssistantModel() : noAssistantModel,
       newEntryId: () => entryIdSchema.parse(uuidv7()),
+      newSurfaceId: () => uuidv7(),
       now: () => new Date(),
     }),
     postProposedEntry: createPostProposedEntry({ access: assistantAccess, available: assistantAvailable, postEntry }),

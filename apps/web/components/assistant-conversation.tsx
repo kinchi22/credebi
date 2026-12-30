@@ -6,9 +6,10 @@ import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
-import { conversationOf, openProposals, saidItem, settled, withAnswer, type Item, type Posting } from './assistant-turns';
+import { conversationOf, isAnswered, openProposals, saidItem, settled, withAnswer, type Item, type Posting } from './assistant-turns';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { GeneratedScreen } from './generated-screen';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
@@ -52,9 +53,14 @@ type ConversationItemProps = {
   readonly item: Item;
   readonly post: PostProposedEntryAction;
   readonly onSettled: (key: number, posting: Posting) => void;
+  readonly answered: boolean;
+  readonly onChoose: (accountName: string) => void;
 };
 
-function ConversationItem({ item, post, onSettled }: ConversationItemProps): ReactNode {
+function ConversationItem({ item, post, onSettled, answered, onChoose }: ConversationItemProps): ReactNode {
+  if (item.kind === 'shown') {
+    return <GeneratedScreen components={item.components} answered={answered} onChoose={onChoose} />;
+  }
   if (item.kind === 'proposed') {
     return (
       <ProposedEntryCard
@@ -164,7 +170,16 @@ export function AssistantConversation({ send, post }: AssistantConversationProps
           ) : null}
           <div role="log" aria-label={t('conversationLabel')} className="flex flex-col gap-3">
             {items.map((item) => (
-              <ConversationItem key={item.key} item={item} post={post} onSettled={settle} />
+              <ConversationItem
+                key={item.key}
+                item={item}
+                post={post}
+                onSettled={settle}
+                answered={isAnswered(items, item.key)}
+                onChoose={(accountName) => {
+                  void say(accountName);
+                }}
+              />
             ))}
           </div>
           {pending ? (
