@@ -1937,15 +1937,30 @@ describe('monthlyAccountTotals', () => {
     ]);
   });
 
-  it('reports sums too large for an amount to hold', async () => {
+  it.each([
+    { where: 'in a month of the range', entryDate: '2026-06-15' },
+    { where: 'in the opening amount', entryDate: '2026-05-15' },
+  ])('refuses sums too large for an amount to hold $where', async ({ entryDate }) => {
+    const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
+    await repository.save(ADA, entry({ entryDate, lines: huge }));
+    await repository.save(ADA, entry({ entryDate, lines: huge }));
+
+    const result = await repository.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(logged).toEqual([]);
+  });
+
+  it('reports an invalid side before a sum too large for an amount to hold', async () => {
     const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
     await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: huge }));
     await repository.save(ADA, entry({ entryDate: '2026-06-16', lines: huge }));
+    await database.execute(sql`update entry_lines set side = 'minus'`);
 
     const result = await repository.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged).toEqual([{ event: 'entries.stored_monthly_totals_invalid', accountId: CASH }]);
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.stored_monthly_totals_invalid']);
   });
 
   it('reports a stored line with a side that is not debit or credit when summing by month', async () => {
