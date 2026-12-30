@@ -11,7 +11,6 @@ import {
   type DomainError,
   type Money,
   type OfferedTitle,
-  type PostedEntry,
   type Result,
   type Side,
 } from '@repo/contracts';
@@ -39,7 +38,7 @@ import {
 } from './entry-form';
 import { isLine, linesOnDay, linesWithoutDay, offeredOn } from './lines-on-day';
 import { NotActiveMark, useNotActiveHold } from './not-active-on-day';
-import { accountTypesIn, SIDES } from './entry-lines';
+import { accountTypesIn, SIDES, type EditableEntry } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { DANGER_TEXT, FORM_REFUSAL } from './text-classes';
 import { useFormLocked } from './use-form-lock';
@@ -53,7 +52,7 @@ type ChosenLine = DraftLine & {
   readonly accountName: string;
 };
 
-const linesOf = (entry: PostedEntry | undefined): readonly ChosenLine[] =>
+const linesOf = (entry: EditableEntry | undefined): readonly ChosenLine[] =>
   (entry?.lines ?? []).map((line) => ({
     side: line.side,
     account: line.account,

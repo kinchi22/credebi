@@ -11,10 +11,13 @@ import {
 import {
   afterReply,
   conversationOf,
+  edited,
+  cardEditingOf,
+  withoutOne,
   fitsTheAction,
   holdsUnposted,
   isAnswered,
-  keepingPostings,
+  keepingCards,
   NEW_CONVERSATION,
   openProposals,
   refusalOf,
@@ -123,14 +126,14 @@ describe('the conversation on the page', () => {
 
   it('counts as open only the proposed entries that are neither posted nor known to be posted', () => {
     const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, taxi, rent], screen: null });
-    const posted = settled(settled(items, 'card-1', 'posted'), 'card-2', 'already_posted');
+    const posted = settled(settled(items, { key: 1, requestKey: 'card-1' }, 'posted'), { key: 2, requestKey: 'card-2' }, 'already_posted');
 
-    expect(openProposals(items)).toBe(3);
-    expect(openProposals(posted)).toBe(1);
+    expect(openProposals(items)).toEqual([1, 2, 3]);
+    expect(openProposals(posted)).toEqual([3]);
     expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry, posting: 'posted' });
     expect(posted[2]).toEqual({ key: 2, kind: 'proposed', entry: taxi, posting: 'already_posted' });
     expect(posted[3]).toEqual(items[3]);
-    expect(settled(items, 'card-9', 'posted')).toEqual(items);
+    expect(settled(items, { key: 9, requestKey: 'card-9' }, 'posted')).toEqual(items);
   });
 
   it('holds a message sent again after it failed only once', () => {
@@ -182,16 +185,16 @@ describe('the conversation on the page', () => {
   it.each(['posted', 'already_posted'] as const)('holds nothing unposted once its only proposal is %s', (posting) => {
     const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry], screen: null });
 
-    expect(holdsUnposted(settled(items, 'card-1', posting))).toBe(false);
+    expect(holdsUnposted(settled(items, { key: 1, requestKey: 'card-1' }, posting))).toBe(false);
   });
 
   it('keeps what was posted while an answer was awaited', () => {
     const before = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, taxi], screen: null });
     const answered = withAnswer(saidItem(before, 'Rent'), { text: '', proposals: [rent], screen: null });
-    const current = settled(saidItem(before, 'Rent'), 'card-1', 'posted');
+    const current = settled(saidItem(before, 'Rent'), { key: 1, requestKey: 'card-1' }, 'posted');
 
-    expect(keepingPostings({ items: answered, problem: null, retry: null }, current).items).toEqual(
-      settled(answered, 'card-1', 'posted'),
+    expect(keepingCards({ items: answered, problem: null, retry: null }, current).items).toEqual(
+      settled(answered, { key: 1, requestKey: 'card-1' }, 'posted'),
     );
   });
 
@@ -217,6 +220,8 @@ describe('the conversation on the page', () => {
         { kind: 'answered', text: 'Here.' },
         {
           kind: 'proposed',
+          requestKey: 'card-1',
+          state: 'open',
           day: '2026-03-10',
           title: 'Lunch',
           memo: 'with Kim',
@@ -225,6 +230,155 @@ describe('the conversation on the page', () => {
         { kind: 'said', text: 'Thanks' },
       ],
     });
+  });
+});
+
+describe('a card that changes', () => {
+  const second: ProposedEntry = { ...entry, requestKey: 'card-2' };
+  const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, second], screen: null });
+  const replacement: ProposedEntry = { ...second, memo: 'corrected' };
+  const postings = (list: readonly Item[]) => list.flatMap((item) => (item.kind === 'proposed' ? [item.posting] : []));
+
+  it('is replaced when a new proposal names it, leaving the others as they are', () => {
+    const after = withAnswer(saidItem(items, 'Make it 10,000'), { text: 'Here.', proposals: [replacement], screen: null });
+
+    expect(postings(after)).toEqual(['open', 'replaced', 'open']);
+    expect(openProposals(after)).toEqual([1, 5]);
+    expect(after.map((item) => item.key)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it.each(['posted', 'already_posted'] as const)(
+    'stays %s when its correction arrives after it, and the correction is shown as already posted',
+    (posting) => {
+      const after = withAnswer(settled(items, { key: 2, requestKey: 'card-2' }, posting), { text: '', proposals: [replacement], screen: null });
+
+      expect(postings(after)).toEqual(['open', posting, 'already_posted']);
+      expect(openProposals(after)).toEqual([1]);
+    },
+  );
+
+  it('leaves its correction already posted when it turns out posted after being replaced', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+
+    expect(postings(settled(corrected, { key: 2, requestKey: 'card-2' }, 'posted'))).toEqual(['open', 'posted', 'already_posted']);
+    expect(postings(settled(corrected, { key: 1, requestKey: 'card-1' }, 'posted'))).toEqual(['posted', 'replaced', 'open']);
+  });
+
+  it('settles only the card that was posted, not one with the same key or place in another conversation', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+
+    expect(postings(settled(corrected, { key: 3, requestKey: 'card-2' }, 'posted'))).toEqual(['open', 'replaced', 'posted']);
+    expect(settled(items, { key: 2, requestKey: 'card-of-another-conversation' }, 'posted')).toEqual(items);
+  });
+
+  it('stays replaced, and shows what was saved on it, when an answer is taken in', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+    const saved = edited(items, 1, { ...entry, memo: 'saved since' });
+
+    const kept = keepingCards({ items: corrected, problem: null, retry: null }, saved).items;
+
+    expect(postings(kept)).toEqual(['open', 'replaced', 'open']);
+    expect(kept.flatMap((item) => (item.kind === 'proposed' ? [item.entry.memo] : []))).toEqual([
+      'saved since',
+      entry.memo,
+      'corrected',
+    ]);
+  });
+
+  it('shows its correction as already posted when it was posted while the correction was awaited', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+    const posted = settled(items, { key: 2, requestKey: 'card-2' }, 'posted');
+
+    const kept = keepingCards({ items: corrected, problem: null, retry: null }, posted).items;
+
+    expect(postings(kept)).toEqual(['open', 'posted', 'already_posted']);
+  });
+
+  it.each([
+    ['what the User said', 0],
+    ['words of the Assistant', 1],
+  ])('settles nothing where the place of the card now holds %s, as in a new conversation', (_, key) => {
+    const later = withAnswer(saidItem([], 'Taxi'), { text: 'Here.', proposals: [], screen: null });
+
+    expect(settled(later, { key, requestKey: 'card-1' }, 'posted')).toEqual(later);
+  });
+
+  it('shows what was saved on it, and keeps the others', () => {
+    const saved: ProposedEntry = { ...second, memo: 'edited' };
+    const after = edited(items, 2, saved);
+
+    expect(after.map((item) => (item.kind === 'proposed' ? item.entry : item.kind))).toEqual(['said', entry, saved]);
+    expect(edited(items, 0, saved)).toEqual(items);
+  });
+
+  it('keeps a card that is no longer open as it was', () => {
+    const booked = settled(items, { key: 2, requestKey: 'card-2' }, 'posted');
+
+    expect(edited(booked, 2, { ...second, memo: 'late' })).toEqual(booked);
+  });
+
+  it.each([
+    ['open', 'open'],
+    ['posted', 'posted'],
+    ['already_posted', 'posted'],
+    ['replaced', 'replaced'],
+  ] as const)('is sent as %s in the state %s', (posting, state) => {
+    const sent = conversationOf(saidItem(settled(items, { key: 1, requestKey: 'card-1' }, posting), 'Thanks'), '2026-03-11').turns[1];
+
+    expect(sent).toMatchObject({ kind: 'proposed', requestKey: 'card-1', state });
+  });
+});
+
+describe('what Edit on a card shows', () => {
+  const second: ProposedEntry = { ...entry, requestKey: 'card-2' };
+  const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, second], screen: null });
+  const at = (among: readonly Item[], key: number): Item => among.find((item) => item.key === key) ?? expect.fail('no item');
+  const failed = { key: 1, requestKey: 'card-1', outcome: 'failed' } as const;
+  const idle = { answering: false, opening: false, problem: undefined, posting: [] };
+
+  it('lets a card be edited when nothing is awaited', () => {
+    expect(cardEditingOf(at(items, 1), idle)).toEqual({ waits: false, opening: false, problem: null });
+  });
+
+  it('shows nothing about a card on what is not one', () => {
+    const awaited = { ...idle, opening: true, problem: failed, posting: ['card-1'] };
+
+    expect(cardEditingOf(at(items, 0), awaited)).toEqual({ waits: false, opening: true, problem: null });
+  });
+
+  it('waits for an answer, and for the books while any card is opening', () => {
+    expect(cardEditingOf(at(items, 1), { ...idle, answering: true })).toMatchObject({ waits: true, opening: false });
+    expect(cardEditingOf(at(items, 1), { ...idle, opening: true })).toMatchObject({ waits: false, opening: true });
+  });
+
+  it('waits while a post with the Request key of the card is awaited, as the card it replaced may be', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [{ ...entry, memo: 'corrected' }], screen: null });
+    const posting = ['card-1'];
+
+    expect(cardEditingOf(at(corrected, 3), { ...idle, posting }).waits).toBe(true);
+    expect(cardEditingOf(at(corrected, 2), { ...idle, posting }).waits).toBe(false);
+  });
+
+  it('says it could not open on the card it could not open, and on no other', () => {
+    expect(cardEditingOf(at(items, 1), { ...idle, problem: failed }).problem).toBe('failed');
+    expect(cardEditingOf(at(items, 2), { ...idle, problem: failed }).problem).toBeNull();
+  });
+
+  it.each(['posted', 'already_posted', 'replaced'] as const)('drops that line once the card is %s', (posting) => {
+    const after = settled(items, { key: 1, requestKey: 'card-1' }, posting);
+
+    expect(cardEditingOf(at(after, 1), { ...idle, problem: failed }).problem).toBeNull();
+  });
+
+  it('drops that line in a new conversation, where another card has the place', () => {
+    const later = withAnswer(saidItem([], 'Taxi'), { text: '', proposals: [second], screen: null });
+
+    expect(cardEditingOf(at(later, 1), { ...idle, problem: failed }).problem).toBeNull();
+  });
+
+  it('forgets one awaited post at a time', () => {
+    expect(withoutOne(['card-1', 'card-2', 'card-1'], 'card-1')).toEqual(['card-2', 'card-1']);
+    expect(withoutOne(['card-1'], 'card-2')).toEqual(['card-1']);
   });
 });
 
@@ -332,13 +486,13 @@ describe('what sending does to the conversation', () => {
     problem: null,
     retry: null,
   };
-  const current: Conversation = { ...drawn, items: settled(drawn.items, 'card-1', 'posted') };
+  const current: Conversation = { ...drawn, items: settled(drawn.items, { key: 1, requestKey: 'card-1' }, 'posted') };
 
   it('adds the message to what the conversation holds by then, keeping a post that settled just before', () => {
     const { input, update } = submissionOf(drawn, 'Taxi', '2026-03-11');
 
     expect(update(current)).toEqual(sending(current, 'Taxi'));
-    expect(openProposals(update(current).items)).toBe(0);
+    expect(openProposals(update(current).items)).toEqual([]);
     expect(input).toEqual(conversationOf(sending(drawn, 'Taxi').items, '2026-03-11'));
   });
 
@@ -351,12 +505,12 @@ describe('what sending does to the conversation', () => {
       items: withAnswer(drawn.items, { text: 'x'.repeat(ASSISTANT_LIMITS.body), proposals: [], screen: null }),
     };
     const before = refusal === 'conversation_full' ? long : drawn;
-    const settledSince = { ...before, items: settled(before.items, 'card-1', 'posted') };
+    const settledSince = { ...before, items: settled(before.items, { key: 1, requestKey: 'card-1' }, 'posted') };
     const { input, update } = submissionOf(before, text, '2026-03-11');
 
     expect(input).toBeNull();
     expect(update(settledSince)).toEqual(refusedUnsent(settledSince, refusal));
-    expect(openProposals(update(settledSince).items)).toBe(0);
+    expect(openProposals(update(settledSince).items)).toEqual([]);
   });
 });
 

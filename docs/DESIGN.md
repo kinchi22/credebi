@@ -1058,7 +1058,7 @@ has passed, that it can be sent now. When the field holds something else by
 then, the message stays in the conversation over `Try again` instead. A message
 the page does not send stays in the field, and leaves the `Try again` of a
 failed one. While an answer is awaited `New conversation` is `aria-disabled`.
-With a proposal not posted it first asks `Discard unsaved changes?`, and so does
+With a proposal neither posted nor replaced it first asks `Discard unsaved changes?`, and so does
 leaving the page; once cleared, the field takes focus.
 Under the field, always shown, a line in `text-muted` says what is sent to
 Anthropic and links to the Privacy policy; the field names it as its
@@ -1102,9 +1102,29 @@ the books: a `border-control` dashed edge, the panel radius and no fill, so the
 `body-sm`, semibold, `text-muted`; the day, the Title in semibold and the memo;
 between two `border` hairlines, one row for each line with its Side in the
 Side's colour, its Account's name and its amount; and at the foot, at the
-right, the secondary `Edit`, disabled, since it does not act yet, and the
-primary `Post`. The card is named by its Title, or by its label when it has
+right, the secondary `Edit` and the primary `Post`. The card is named by its Title, or by its label when it has
 none. Its focus ring is `text`, 2px wide and 2px outside the edge.
+
+`Edit` opens the entry form in the dialog of `Edit entry`, titled and saved as
+there and asking the same question before it drops a change. The form follows
+the entry form mode, and takes the multi-line one for more than one line on a
+Side. Saving changes the card and posts nothing, and the line about a post that
+did not go through goes away. `Edit` reads the chart, the Titles and the entry
+form mode when it is pressed, so the form offers what the books hold then. While
+it does, `Send`, `Try again`, `New conversation`, every Account choice and every
+`Edit` and `Post` are `aria-disabled`. When they cannot be read, a line in
+`danger` on the card says to press `Edit` again, or to sign in again; the line
+goes once the card is posted or replaced. `Edit` is also `aria-disabled` while an
+answer is awaited, as `Send` is, and while a post with its card's Request key is,
+its own or that of a card it replaced, so a form is never open on a card that
+stops being open.
+
+A card a new proposal took the place of shrinks to one line with no edge and no
+fill, in `body-sm`, `text-muted`: its Title and amount struck through, then
+`Replaced by a new proposal`. It has no `Edit` and no `Post`, and the strip does
+not count it. A posted card is never replaced: a new proposal for a card posted
+while its answer was awaited arrives as already posted, since it has the Request
+key that card was posted with.
 
 `Post` puts what the card shows into the books, and is `aria-disabled` while
 its answer is awaited, so it keeps focus and ignores presses. A posted card
@@ -2458,9 +2478,12 @@ changes to this frequent entry have not been saved. If you continue, they will b
 lost.` for the edit, and with unsaved input elsewhere on the page too, one message
 names unsaved changes in general.
 
-The Assistant asks it for a proposal not posted, on following a link, pressing
-`Sign out`, the browser's back and forward buttons, and `New conversation`:
-`Anything proposed and not posted will be discarded if you continue.`
+The Assistant asks it for a proposal neither posted nor replaced, on following
+a link, pressing `Sign out`, the browser's back and forward buttons, and `New
+conversation`: `Anything proposed and not posted will be discarded if you
+continue.` With something else unsaved too, leaving the page asks the one that
+names unsaved changes in general. The browser's own warning covers a reload and
+a closed tab.
 
 The Budget plan asks it too, over the page: `Cancel`, following a link, pressing
 `Sign out`, and the browser's back and forward buttons or a jump through its

@@ -4,7 +4,8 @@ const FULLY_VISIBLE = 0.99;
 
 export type OffScreenProposals = { readonly count: number; readonly showFirst: () => void };
 
-export function useOffScreenProposals(region: RefObject<HTMLElement | null>, proposals: number): OffScreenProposals {
+export function useOffScreenProposals(region: RefObject<HTMLElement | null>, proposals: readonly number[]): OffScreenProposals {
+  const watched = proposals.join(' ');
   const [offScreen, setOffScreen] = useState<readonly Element[]>([]);
 
   useEffect(() => {
@@ -24,10 +25,10 @@ export function useOffScreenProposals(region: RefObject<HTMLElement | null>, pro
     return () => {
       observer.disconnect();
     };
-  }, [region, proposals]);
+  }, [region, watched]);
 
   return {
-    count: proposals === 0 ? 0 : offScreen.length,
+    count: proposals.length === 0 ? 0 : offScreen.length,
     showFirst: () => {
       const card = offScreen[0]?.closest('article');
       card?.scrollIntoView({ block: 'start' });

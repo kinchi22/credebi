@@ -24,7 +24,7 @@ import { offeredSince } from '../../entries/domain/offered-titles';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { generatedScreenOf } from '../domain/generated-screen';
 import { modelRequestOf, type AliasedRequest, type RefusedAnswer } from '../domain/model-request';
-import { proposedEntryOf } from '../domain/proposed-entry';
+import { checkReplacements, proposedEntryOf } from '../domain/proposed-entry';
 import { type AssistantModel } from '../ports/assistant-model';
 import { type AssistantUsage } from '../ports/assistant-usage';
 import { createGetAssistantState, type GetAssistantStateDependencies } from './get-assistant-state';
@@ -181,16 +181,20 @@ export function createSendAssistantMessage({
   };
 
   const checked = (answer: ModelAnswer, question: Asked): Result<Checked, DomainError> => {
-    const { accountOf, chart } = question;
+    const { chart } = question;
     const entries = entriesOf(answer);
     const sized = checkSize(textOf(answer), entries);
     if (!sized.ok) {
       return sized;
     }
+    const replacing = checkReplacements(entries);
+    if (!replacing.ok) {
+      return replacing;
+    }
     const proposals: ProposedEntry[] = [];
     for (const entry of entries) {
       const stamped = now();
-      const proposed = proposedEntryOf(entry, accountOf, chart, {
+      const proposed = proposedEntryOf(entry, question, chart, {
         id: newEntryId(),
         createdAt: stamped,
         enteredAt: stamped,
