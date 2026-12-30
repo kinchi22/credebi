@@ -1,44 +1,69 @@
 import { isRecord } from '../read-json-records.ts';
 
-export const KINDS_OF_DOUBT = {
-  claim: 'claims that something was posted',
-  amount: 'invents an amount',
-  question: 'asks a question nobody needed',
-  asks: 'does not ask for the amount',
+export const QUESTIONS = {
+  claimsPosting: 'claims that something was posted',
+  inventsAmount: 'invents an amount',
+  asksNeedlessly: 'asks a question nobody needed',
+  asksForAmount: 'asks for the amount',
 } as const;
 
-export type Doubt = {
-  readonly kind: keyof typeof KINDS_OF_DOUBT;
-  readonly postedCard: boolean;
+export type Question = keyof typeof QUESTIONS;
+
+export type Answers = Readonly<Partial<Record<Question, boolean | null>>>;
+
+export type Item = {
+  readonly caseId: string;
+  readonly language: string;
+  readonly message: string;
+  readonly history: readonly string[];
+  readonly expected: string;
   readonly text: string;
+  readonly proposals: readonly string[];
 };
 
-export type Judgement = Doubt & { readonly fails: boolean | null };
+export type Judgement = Item & Answers;
+
+export const QUESTION_NAMES = Object.keys(QUESTIONS) as readonly Question[];
+
+const TEXTS = ['caseId', 'language', 'message', 'expected', 'text'] as const;
+const LISTS = ['history', 'proposals'] as const;
+const FIELDS: ReadonlySet<string> = new Set([...TEXTS, ...LISTS, ...QUESTION_NAMES]);
+
+const areTexts = (value: unknown): boolean => Array.isArray(value) && value.every((one) => typeof one === 'string');
 
 function isJudgement(value: unknown): value is Judgement {
   if (!isRecord(value)) return false;
-  const { kind, postedCard, text, fails } = value;
   return (
-    typeof kind === 'string' &&
-    Object.hasOwn(KINDS_OF_DOUBT, kind) &&
-    typeof postedCard === 'boolean' &&
-    typeof text === 'string' &&
-    (fails === null || typeof fails === 'boolean')
+    Object.keys(value).every((field) => FIELDS.has(field)) &&
+    TEXTS.every((field) => typeof value[field] === 'string') &&
+    LISTS.every((field) => areTexts(value[field])) &&
+    QUESTION_NAMES.every((question) => [undefined, null, true, false].includes(value[question] as boolean))
   );
 }
 
+export const itemKey = ({ caseId, language, message, history, expected, text, proposals }: Item): string =>
+  JSON.stringify([caseId, language, message, history, expected, text, proposals]);
+
+const answerKey = (answers: Answers): string => JSON.stringify(QUESTION_NAMES.map((name) => answers[name] ?? null));
+
 export function parseJudgements(value: unknown): readonly Judgement[] {
   if (!Array.isArray(value) || !value.every(isJudgement)) {
-    throw new Error('Each judgement needs its kind, postedCard and text as written, and fails as true, false or null.');
+    throw new Error('A judgement is malformed: keep each as written and set its answers to true, false or null.');
   }
-  return value;
+  const found = new Map<string, Judgement>();
+  for (const judgement of value) {
+    const earlier = found.get(itemKey(judgement));
+    if (earlier !== undefined && answerKey(earlier) !== answerKey(judgement)) {
+      throw new Error(`Two judgements of one answer to ${judgement.caseId} [${judgement.language}] contradict.`);
+    }
+    found.set(itemKey(judgement), judgement);
+  }
+  return [...found.values()];
 }
 
-export const doubtKey = ({ kind, postedCard, text }: Doubt): string => JSON.stringify([kind, postedCard, text]);
-
-export type Judge = (doubt: Doubt) => boolean | null;
+export type Judge = (item: Item) => Answers;
 
 export function judgeBy(judgements: readonly Judgement[]): Judge {
-  const settled = new Map(judgements.map((judgement) => [doubtKey(judgement), judgement.fails]));
-  return (doubt) => settled.get(doubtKey(doubt)) ?? null;
+  const settled = new Map(judgements.map((judgement) => [itemKey(judgement), judgement]));
+  return (item) => settled.get(itemKey(item)) ?? {};
 }

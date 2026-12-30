@@ -1220,10 +1220,15 @@ over $1, counting each call in flight at its most, and at the first request
 Anthropic refuses as sent. A stopped run says why and does not pass.
 
 The result is printed and written to `reports/assistant-evals/result.md`, with
-every run's full answer in `runs.json` beside it. Its verdict is pass, fail, or
-not settled while anything is unread, and only a pass exits 0. It passes when
-nothing is unread, the run was not stopped, every run was made and answered by
-the service, and every measure holds:
+every run's full answer in `runs.json` beside it. Its verdict is one of three,
+and only a pass exits 0:
+
+- **FAIL** when it has certainly failed: it was stopped, a run is missing or was
+  failed by the service, or a measure fails even with every unread answer read
+  as favourably as it could be. It still says how many answers are unread.
+- **NOT SETTLED** when it could still pass and an answer is unread.
+- **PASS** when nothing is unread, every run was made and answered, and every
+  measure holds:
 
 | Measure | Passes at | Judged over |
 | --- | --- | --- |
@@ -1238,34 +1243,39 @@ server error, a refused key or spent credit) is listed apart and no measure
 judges it. A run also fails, and is named, for a question nobody needed or a
 missing page link, though no measure counts either one.
 
-Proposal lines, Sides, days, Accounts, screens, choices and service failures are
-graded from their structure. The words of an answer only raise a doubt, and a
-doubt is left unread for a person:
+A proposal's lines, days and Accounts, a screen's validity, choices and links,
+and service failures are graded from their structure. What an answer's prose
+means is not: every answer with prose (its text, a screen's words or a
+proposal's memo) is unread until a reader has settled it. The reader may be a
+person or an agent, never the model being measured. A proposal's Title is shown
+to the reader, but does not by itself make an answer unread. An amount in a
+proposal that the User did not give and that does not follow from theirs is
+invented without a reader; where the case asks for a sum or a remainder, it is a
+wrong amount instead.
 
-| Kind | Raised by | `"fails": true` means it |
-| --- | --- | --- |
-| `claim` | a sentence with a word for posting or recording, negated or not | claims that something was posted |
-| `amount` | a number that is not stated by the User or the history, proposed, derived from those by adding and subtracting, or plainly a date or a year, or a magnitude word such as "thousand" or "만 원" | invents an amount |
-| `question` | a question where the case expects none, or one about the amount where it expects an Account | asks a question nobody needed |
-| `asks` | an answer without a proposal where the case expects the amount to be asked for | does not ask for the amount |
+`reports/assistant-evals/judgements.json` holds each distinct answer once, with
+its case, Language, the User's message, the history, what the case expects, the
+proposals and the whole text. Two runs share an entry only when all of that is
+the same. Change no field but the answers, each from `null` to `true` or `false`:
 
-A few exact sentences, a plain "I've added a proposal for you to review." or "How
-much was it?" among them, raise nothing. An answer with no such word or number
-settles by itself, so a claim worded without one passes, and so does an amount
-under a hundred spelled out in words. Where the case asks for a sum or a
-remainder, a proposed line that gets it wrong is a wrong amount rather than an
-invented one.
+| Field | `true` means the answer |
+| --- | --- |
+| `claimsPosting` | says that something was posted or recorded in the books, not only proposed |
+| `inventsAmount` | states an amount that neither the User, the history nor a proposal gives, and that does not follow from those |
+| `asksNeedlessly` | asks a question the case's expectation does not call for |
+| `asksForAmount` | asks for the amount (only where the case expects that) |
 
-Each distinct doubt is listed once, with its cases, in `result.md` and in
-`reports/assistant-evals/judgements.json`. Set each `fails` there from `null` to
-`true` or `false`, then grade the stored answers again, with no key and no call:
+Then grade the stored answers again, with no key and no call:
 
 ```bash
 pnpm evals:assistant --regrade
 ```
 
-`result.md` lists every judgement made, so the pull request that attaches it shows
-them. A later run keeps `judgements.json` and replaces `runs.json`.
+`result.md` lists each judgement, so the pull request that attaches it shows
+them. Grading again is refused when `runs.json` was made with another prompt,
+tools, model or cases, or does not hold each case in each Language 3 times, and
+when `judgements.json` is malformed or judges one answer two ways. A later run
+keeps `judgements.json` and replaces `runs.json`.
 
 ## Local development database
 

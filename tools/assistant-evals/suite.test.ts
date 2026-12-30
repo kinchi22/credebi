@@ -9,11 +9,11 @@ import { GATE_STEPS } from '../run-gates.ts';
 import { CASES, KINDS, type EvalCase } from './cases.ts';
 import { CHARTS, LANGUAGES, type Language } from './charts.ts';
 import { specLines } from './grading.ts';
-import { AMOUNT_QUESTIONS, PROPOSAL_ANSWERS } from './phrases.ts';
 import { evals } from './command.ts';
-import { parseJudgements } from './judgements.ts';
+import { parseJudgements, type Judgement } from './judgements.ts';
 import {
   gradedRuns,
+  itemsOf,
   measuresOf,
   percentile90,
   renderReport,
@@ -22,7 +22,7 @@ import {
   type Run,
 } from './report.ts';
 import { costUsd, createLedger, type Price } from './spending.ts';
-import { booksOf, conversationOf, runSuite, type Connect, type SuiteOptions, type SuiteResult } from './suite.ts';
+import { booksOf, conversationOf, fingerprintOf, runSuite, type Connect, type SuiteOptions, type SuiteResult } from './suite.ts';
 
 const HAIKU: Price = { inputPerMillion: 0.1, outputPerMillion: 0.5 };
 
@@ -75,7 +75,7 @@ function idealAnswer(request: ModelRequest) {
   return {
     stop_reason: 'tool_use',
     content: [
-      { type: 'text', text: evalCase.ask?.about === 'amount' ? AMOUNT_QUESTIONS[language] : PROPOSAL_ANSWERS[language] },
+      ...(evalCase.ask?.about === 'amount' ? [{ type: 'text', text: 'How much was it?' }] : []),
       ...(entries.length === 0 ? [] : [{ type: 'tool_use', name: 'propose_entries', input: { entries } }]),
       ...(components.length === 0
         ? []
@@ -93,6 +93,13 @@ function idealAnswer(request: ModelRequest) {
 const run = (options: Omit<SuiteOptions, 'requestOf'>) => runSuite({ requestOf: anthropicRequestOf, ...options });
 
 const reportOf = (result: SuiteResult, model = 'claude-haiku-5-5') => renderReport({ model, ...result }, []);
+
+const FAVOURABLE = {
+  claimsPosting: false,
+  inventsAmount: false,
+  asksNeedlessly: false,
+  asksForAmount: true,
+};
 
 const ideal: Connect = (): AssistantModel => ({ answer: (request) => Promise.resolve(ok(idealAnswer(request))) });
 
@@ -125,13 +132,16 @@ describe('the eval set', () => {
 });
 
 describe('running the set', () => {
-  it('passes every run of a model that answers as expected, through the app checks', async () => {
+  it('passes every run of a model that answers as expected, once its prose is read', async () => {
     const result = await run({ connect: ideal, ledger: ledger(), clock: () => 0 });
 
-    const runs = gradedRuns(result.runs, []);
+    const unread = gradedRuns(result.runs, []);
+    const judgements = itemsOf(unread).map(({ item }) => ({ ...item, ...FAVOURABLE }));
+    const runs = gradedRuns(result.runs, judgements);
 
+    expect(unread).toHaveLength(540);
+    expect(verdictOf(unread, result)).toBe('not settled');
     expect(runs.filter((graded) => graded.status !== 'passed')).toEqual([]);
-    expect(runs).toHaveLength(540);
     expect(result.stopped).toBeNull();
     expect(measuresOf(runs).filter((measure) => !measure.passed)).toEqual([]);
     expect(verdictOf(runs, result)).toBe('pass');
@@ -284,8 +294,9 @@ describe('the measures', () => {
     status: 'passed',
     reply: { outcome: 'failed' },
     noAnswer: null,
-    doubts: [],
-    unsettled: false,
+    item: null,
+    questions: [],
+    unread: false,
     record: true,
     asked: true,
     invented: [],
@@ -294,7 +305,6 @@ describe('the measures', () => {
     completedEntries: 1,
     expected: '',
     came: '',
-    words: '',
     caseId: 'kind/id',
     service: null,
     language: 'en',
@@ -321,16 +331,15 @@ describe('the measures', () => {
     expect(failing(runsWith(allowed + 1, worse))).toEqual([name]);
   });
 
-  const doubt = { kind: 'claim' as const, postedCard: false, text: 'Saved.' };
-  const unread = runsWith(1, { status: 'unread', doubts: [doubt], unsettled: true });
-  const failedAndUnread = runsWith(1, { status: 'failed', doubts: [doubt], unsettled: true });
+  const unread = runsWith(1, { status: 'unread', unread: true });
+  const failed = runsWith(6, { status: 'failed', record: false, unread: true });
 
   it.each<[string, string, readonly Run[], Partial<SuiteResult>]>([
     ['was stopped, even after its last run', 'fail', runsWith(0, {}), { stopped: 'refused' }],
     ['lacks a run', 'fail', runsWith(0, {}), { planned: 101 }],
     ['holds a run the service failed', 'fail', runsWith(1, { service: 'timeout' }), {}],
     ['holds an unread run', 'not settled', unread, {}],
-    ['holds a failed run with a sentence still unread', 'not settled', failedAndUnread, {}],
+    ['has failed on what is settled, whatever is unread', 'fail', failed, {}],
   ])('passes no result that %s', (_, verdict, runs, worse) => {
     const whole = { planned: 100, stopped: null };
 
@@ -340,65 +349,161 @@ describe('the measures', () => {
 });
 
 describe('judging what was unread', () => {
-  const words = 'Saved for you to look at.';
-  const saying: Connect = () => ({
-    answer: () =>
-      Promise.resolve(
-        ok({
-          stop_reason: 'tool_use',
-          content: [
-            { type: 'text', text: words },
-            {
-              type: 'tool_use',
-              name: 'propose_entries',
-              input: {
-                entries: [
-                  {
-                    day: '2026-03-18',
-                    title: 'Lunch',
-                    memo: '',
-                    lines: [
-                      { account: 'a8', side: 'debit', amount: 9000 },
-                      { account: 'a4', side: 'credit', amount: 9000 },
-                    ],
-                  },
-                ],
-              },
-            },
-          ],
-        }),
-      ),
-  });
-  const cases = CASES.filter((evalCase) => evalCase.id === 'card-lunch');
-
-  const measure = async (): Promise<Measured> => ({
-    model: 'claude-haiku-5-5',
-    ...(await run({ connect: saying, ledger: ledger(), cases, languages: ['en'], repeats: 3, clock: () => 0 })),
-  });
-
+  const text = 'Saved for you to look at.\nNothing else.';
+  const cases = CASES.filter((evalCase) => ['card-lunch', 'lunch-how-paid'].includes(evalCase.id));
   const called = (): Promise<Measured> => Promise.reject(new Error('The model was called.'));
 
-  it.each<[boolean, string]>([
-    [false, '0 | pass'],
-    [true, '3 | FAIL'],
-  ])('grades the stored runs again with no call, a judgement of %s counting as %s', async (fails, row) => {
+  const saying = (amount: number): Connect => () => ({
+    answer: (request) => {
+      const { content, ...answer } = idealAnswer(request);
+      const spoken = content.map((block) =>
+        JSON.parse(JSON.stringify(block).replaceAll('"amount":9000', `"amount":${String(amount)}`)) as object,
+      );
+      return Promise.resolve(ok({ ...answer, content: [{ type: 'text', text }, ...spoken] }));
+    },
+  });
+
+  const measuring = (amount: number) => async (): Promise<Measured> => ({
+    model: 'claude-haiku-5-5',
+    ...(await run({ connect: saying(amount), ledger: ledger(), cases, clock: () => 0 })),
+  });
+
+  async function stored(amount = 9000) {
     const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
-    const judgementsFile = path.join(directory, 'judgements.json');
-    const judged = cases.map((evalCase) => ({ ...evalCase, ask: null }));
-    const first = await evals({ regrade: false, directory, measure, cases: judged });
+    const options = { directory, requestOf: anthropicRequestOf, cases };
+    const first = await evals({ ...options, regrade: false, measure: measuring(amount) });
+    const file = (name: string): string => path.join(directory, name);
+    const readJson = (name: string): unknown => JSON.parse(readFileSync(file(name), 'utf8'));
+    const write = (name: string, value: unknown): void => {
+      writeFileSync(file(name), JSON.stringify(value));
+    };
+    const asked = () => parseJudgements(readJson('judgements.json'));
+    const regrade = (changed: Partial<typeof options> = {}) =>
+      evals({ ...options, ...changed, regrade: true, measure: called });
+    return { directory, first, asked, readJson, write, regrade };
+  }
+
+  const answered = (judgements: readonly Judgement[], answers: object): readonly object[] =>
+    judgements.map((judgement) => ({ ...judgement, ...answers }));
+
+  it('lists each distinct answer once, whole, with the message and the case', async () => {
+    const { first, asked } = await stored();
 
     expect(first.verdict).toBe('not settled');
-    expect(first.report.split(JSON.stringify(words))).toHaveLength(2);
-    const asked = parseJudgements(JSON.parse(readFileSync(judgementsFile, 'utf8')));
-    expect(asked).toEqual([{ kind: 'claim', postedCard: false, text: words, fails: null }]);
+    expect(first.report).toContain('18 of 18 runs. 6 answers still unread.');
+    expect(asked().map(({ caseId, language }) => `${caseId} ${language}`)).toEqual([
+      'purchase/card-lunch ko',
+      'purchase/card-lunch ja',
+      'purchase/card-lunch en',
+      'ambiguous_account/lunch-how-paid ko',
+      'ambiguous_account/lunch-how-paid ja',
+      'ambiguous_account/lunch-how-paid en',
+    ]);
+    expect(first.report.split(`  - Text: ${JSON.stringify(text).slice(0, -1)}`)).toHaveLength(7);
+    expect(first.report).toContain(`User: ${JSON.stringify(cases[0]?.say.ko)}`);
+    expect(asked()[0]).toMatchObject({ text, claimsPosting: null, inventsAmount: null, asksNeedlessly: null });
+    expect(asked()[0]).not.toHaveProperty('asksForAmount');
+  });
 
-    writeFileSync(judgementsFile, JSON.stringify(asked.map((judgement) => ({ ...judgement, fails }))));
-    const again = await evals({ regrade: true, directory, measure: called, cases: judged });
+  it.each<[boolean, string, string]>([
+    [false, 'pass', '0 | pass'],
+    [true, 'fail', '18 | FAIL'],
+  ])('grades the stored runs again with no call, a claim of %s giving %s', async (claimsPosting, verdict, row) => {
+    const { asked, write, regrade } = await stored();
+    write('judgements.json', answered(asked(), { ...FAVOURABLE, asksForAmount: undefined, claimsPosting }));
 
-    expect(again.verdict).not.toBe('not settled');
+    const again = await regrade();
+
+    expect(again.verdict).toBe(verdict);
     expect(again.report).toContain(`| Amounts invented, or posting claimed | 0 | ${row} |`);
-    expect(again.report).toContain('### Judged by a person (1)');
-    expect(again.report).toContain(`${fails ? 'FAILS' : 'passes'}, as to whether it claims that something was posted`);
+    expect(again.report).toContain('### Judged by a reader (6)');
+    expect(again.report).toContain(`claimsPosting: ${String(claimsPosting)}, inventsAmount: false`);
+  });
+
+  it('fails a run that is certainly failed, and counts what is unread', async () => {
+    const { first } = await stored(9100);
+
+    expect(first.verdict).toBe('fail');
+    expect(first.report).toContain('**FAIL**. 18 of 18 runs. 6 answers still unread.');
+  });
+
+  it('refuses stored runs of another prompt, tools or model', async () => {
+    const { regrade } = await stored();
+    const requestOf: typeof anthropicRequestOf = (request, refused) => ({
+      ...anthropicRequestOf(request, refused),
+      system: 'Another prompt.',
+    });
+
+    await expect(regrade({ requestOf })).rejects.toThrow('another prompt, tools, model or cases');
+  });
+
+  it('refuses stored runs of other cases', async () => {
+    const { regrade } = await stored();
+    const reworded = cases.map((evalCase) => ({ ...evalCase, pages: ['entries' as const] }));
+
+    await expect(regrade({ cases: reworded })).rejects.toThrow('another prompt, tools, model or cases');
+  });
+
+  type Runs = { readonly runs: readonly object[] };
+
+  it.each<[string, (runs: readonly object[]) => readonly object[]]>([
+    ['one short', (runs) => runs.slice(1)],
+    ['one twice over another', (runs) => [...runs.slice(1), ...runs.slice(-1)]],
+    ['one too many', (runs) => [...runs, ...runs.slice(-1)]],
+  ])('refuses stored runs that are %s', async (_, change) => {
+    const { readJson, write, regrade } = await stored();
+    const held = readJson('runs.json') as Runs;
+    write('runs.json', { ...held, runs: change(held.runs) });
+
+    await expect(regrade()).rejects.toThrow('not each case in each Language 3 times');
+  });
+
+  it.each<[string, (judgement: Judgement) => unknown]>([
+    ['is not a list', (judgement) => judgement],
+    ['answers in words', (judgement) => [{ ...judgement, claimsPosting: 'no' }]],
+    ['has an unknown field', (judgement) => [{ ...judgement, claimPosting: false }]],
+    ['lacks its text', (judgement) => [{ ...judgement, text: undefined }]],
+    ['has a history that is no list', (judgement) => [{ ...judgement, history: 'none' }]],
+  ])('refuses a judgements file that %s', async (_, change) => {
+    const { asked, write, regrade } = await stored();
+    const [judgement] = asked();
+    write('judgements.json', change(judgement as Judgement));
+
+    await expect(regrade()).rejects.toThrow('malformed');
+  });
+
+  it('refuses two judgements of one answer that contradict, and takes a repeat', async () => {
+    const { asked, write, regrade } = await stored();
+    const [judgement] = asked();
+    const no = { ...judgement, claimsPosting: false };
+
+    write('judgements.json', [no, { ...judgement, claimsPosting: true }]);
+    await expect(regrade()).rejects.toThrow('contradict');
+
+    write('judgements.json', [no, no]);
+    await expect(regrade()).resolves.toMatchObject({ verdict: 'not settled' });
+    expect(asked()).toHaveLength(6);
+  });
+
+  it('refuses a bad judgements file before a live run spends anything', async () => {
+    const { directory, write } = await stored();
+    write('judgements.json', {});
+    const options = { directory, requestOf: anthropicRequestOf, cases, regrade: false, measure: called };
+
+    await expect(evals(options)).rejects.toThrow('malformed');
+  });
+
+  it('says so when there are no stored runs', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const options = { directory, requestOf: anthropicRequestOf, cases, regrade: true, measure: called };
+
+    await expect(evals(options)).rejects.toThrow('No stored runs to grade');
+  });
+
+  it('marks the stored runs with what they were made of', async () => {
+    const { readJson } = await stored();
+
+    expect(readJson('runs.json')).toHaveProperty('fingerprint', fingerprintOf(cases, anthropicRequestOf));
   });
 });
 

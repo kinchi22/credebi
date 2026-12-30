@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   accountIdSchema,
   assistantConversationSchema,
@@ -65,6 +66,8 @@ export type SuiteOptions = {
   readonly concurrency?: number;
   readonly clock?: () => number;
 };
+
+export const REPEATS = 3;
 
 const USER = userIdSchema.parse('01920000-0000-7000-8000-00000000aaaa');
 const NOW = new Date(`${TODAY}T12:00:00Z`);
@@ -146,6 +149,17 @@ const titledOf = ({ titled }: EvalCase, language: Language, books: Books) =>
     createdAt: NOW,
     lines: linesOf(lines, books),
   }));
+
+export function fingerprintOf(cases: readonly EvalCase[], requestOf: RequestOf): string {
+  const requests = cases.flatMap((evalCase) =>
+    LANGUAGES.map((language) => {
+      const books = booksOf(evalCase, language);
+      const conversation = conversationOf(evalCase, language, books);
+      return requestOf(modelRequestOf(conversation, books.chart, titledOf(evalCase, language, books)).request, []);
+    }),
+  );
+  return createHash('sha256').update(JSON.stringify([cases, requests])).digest('hex');
+}
 
 type Halt = { reason: string | null };
 
@@ -303,7 +317,7 @@ async function runJob(
 }
 
 export async function runSuite(options: SuiteOptions): Promise<SuiteResult> {
-  const { cases = CASES, languages = LANGUAGES, repeats = 3, concurrency = 4, ledger } = options;
+  const { cases = CASES, languages = LANGUAGES, repeats = REPEATS, concurrency = 4, ledger } = options;
   const jobs: Job[] = [];
   for (let repeat = 1; repeat <= repeats; repeat += 1) {
     for (const evalCase of cases) {

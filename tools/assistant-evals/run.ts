@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { ANTHROPIC_ASSISTANT, anthropicRequestOf, createAnthropicAssistantModel } from '@repo/core/server';
 import { evals } from './command.ts';
 import { type Measured } from './report.ts';
@@ -28,16 +27,12 @@ async function measure(): Promise<Measured> {
   return { model, ...result };
 }
 
-const regrade = process.argv.includes('--regrade');
-if (regrade && !existsSync(`${REPORT_DIR}/runs.json`)) {
-  stop(`No stored runs to grade in ${REPORT_DIR}/runs.json.`);
-}
-
 const { report, verdict } = await evals({
-  regrade,
+  regrade: process.argv.includes('--regrade'),
   directory: REPORT_DIR,
   measure,
-});
+  requestOf: anthropicRequestOf,
+}).catch((error: unknown) => stop(error instanceof Error ? error.message : String(error)));
 console.log(report);
 console.log(`Written to ${REPORT_DIR}/result.md`);
 process.exit(verdict === 'pass' ? 0 : 1);

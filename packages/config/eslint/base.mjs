@@ -46,7 +46,6 @@ export function createBaseConfig({ tsconfigRootDir, tokens }) {
         'packages/seeder/src/vocabulary-ja.ts',
         'tools/assistant-evals/cases.ts',
         'tools/assistant-evals/charts.ts',
-        'tools/assistant-evals/phrases.ts',
         'tools/assistant-evals/grading.test.ts',
       ],
       plugins: { repo: repoPlugin },
