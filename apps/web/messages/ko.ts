@@ -294,7 +294,7 @@ export const ko = {
     newConversation: '새 대화',
     messageTooLong: '메시지는 {limit, number}자까지 쓸 수 있습니다. 줄여서 보내 주세요.',
     conversationFull: '이 대화에는 더 보낼 수 없습니다. 새 대화를 눌러 다시 시작하세요.',
-    dailyLimit: '24시간에 보낼 수 있는 메시지 {limit, number}개를 모두 보내서 메시지를 보내지 못했습니다. {day, select, tomorrow {내일 } other {}}{time}부터 다시 보낼 수 있습니다.',
+    dailyLimit: '24시간에 보낼 수 있는 메시지 {limit, number}개를 모두 보내서 메시지를 보내지 못했습니다. {day, select, passed {이제 다시 보낼 수 있습니다.} tomorrow {내일 {time}부터 다시 보낼 수 있습니다.} other {{time}부터 다시 보낼 수 있습니다.}}',
   },
   entriesPage: {
     title: '거래 입력',

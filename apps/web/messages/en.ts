@@ -277,7 +277,7 @@ export const en = {
     newConversation: 'New conversation',
     messageTooLong: 'A message holds at most {limit, number} characters. Shorten it, then send it.',
     conversationFull: 'This conversation is full. Start over with New conversation.',
-    dailyLimit: 'Your message was not sent: you have reached the limit of {limit, number} messages in 24 hours. You can send it {day, select, tomorrow {tomorrow at {time}} other {at {time}}}.',
+    dailyLimit: 'Your message was not sent: you reached the limit of {limit, number} messages in 24 hours. You can send it {day, select, passed {now} tomorrow {tomorrow at {time}} other {at {time}}}.',
   },
   entriesPage: {
     title: 'Entries',

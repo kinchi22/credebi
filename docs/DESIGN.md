@@ -1052,7 +1052,8 @@ conversation and one past 50 in 24 hours are refused, sent again or not: each
 leaves the conversation, returns to the field and leaves a line in `danger`
 naming the limit or `New conversation`. At the daily limit the line says that it
 was reached, that the message was not sent, and the time of day, on a 24-hour
-clock, at which it can be, named as tomorrow's when it is. When the field holds
+clock, at which it can be, named as tomorrow's when it is, and once that time has passed, that it
+can be sent now. When the field holds
 something else by then, the message stays in the conversation over `Try again`
 instead. A message the page does not send stays in the field, and leaves the
 `Try again` of a failed one. While an answer is awaited `New conversation` is

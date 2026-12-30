@@ -124,8 +124,9 @@ export function resumption(
   resumesAt: string,
   now: Date,
   locale: string,
-): { readonly day: 'today' | 'tomorrow'; readonly time: string } {
+): { readonly day: 'passed' | 'today' | 'tomorrow'; readonly time: string } {
   const at = new Date(resumesAt);
   const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  return { day: localDayOf(at) === localDayOf(now) ? 'today' : 'tomorrow', time: clock.format(at) };
+  const ahead = localDayOf(at) === localDayOf(now) ? 'today' : 'tomorrow';
+  return { day: at <= now ? 'passed' : ahead, time: clock.format(at) };
 }

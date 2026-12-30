@@ -295,7 +295,7 @@ export const ja = {
     newConversation: '新しい会話',
     messageTooLong: 'メッセージは{limit, number}文字までです。短くしてから送信してください。',
     conversationFull: 'この会話にはこれ以上送信できません。「新しい会話」で始め直してください。',
-    dailyLimit: '24時間に送信できるメッセージの上限（{limit, number}件）に達したため、送信できませんでした。{day, select, tomorrow {明日の} other {}}{time}以降にもう一度送信できます。',
+    dailyLimit: '24時間に送信できるメッセージの上限（{limit, number}件）に達したため、送信できませんでした。{day, select, passed {今はもう一度送信できます。} tomorrow {明日の{time}以降にもう一度送信できます。} other {{time}以降にもう一度送信できます。}}',
   },
   entriesPage: {
     title: '仕訳',

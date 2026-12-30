@@ -35,7 +35,6 @@ const EXAMPLES = ['lunch', 'salary', 'card'] as const;
 
 const UNPOSTED_PROPOSALS: UnsavedInput = { kind: 'proposal', dirty: () => true, holdsTraversals: true };
 
-
 export type SendToAssistantAction = (conversation: AssistantConversationInput) => Promise<AssistantReply>;
 
 function Examples({ onChoose }: { readonly onChoose: (sentence: string) => void }): ReactNode {

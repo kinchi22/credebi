@@ -236,6 +236,14 @@ describe('when another message can be sent', () => {
     });
   });
 
+  it.each([
+    ['this minute', new Date(2026, 2, 10, 12, 0)],
+    ['earlier today', new Date(2026, 2, 10, 11, 55)],
+    ['on a day gone by', new Date(2026, 2, 9, 23, 55)],
+  ])('says the time has passed when it is %s', (_, at) => {
+    expect(resumption(at.toISOString(), noon, 'en').day).toBe('passed');
+  });
+
   it('names tomorrow when the time is on the next day of the User', () => {
     expect(resumption(new Date(2026, 2, 11, 0, 0).toISOString(), noon, 'en')).toEqual({
       day: 'tomorrow',
