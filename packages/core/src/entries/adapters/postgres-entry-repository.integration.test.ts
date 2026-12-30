@@ -1960,7 +1960,7 @@ describe('monthlyAccountTotals', () => {
     const result = await repository.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(logged.map((fields) => fields.event)).toEqual(['entries.stored_monthly_totals_invalid']);
+    expect(logged).toEqual([{ event: 'entries.stored_monthly_totals_invalid', accountId: CASH }]);
   });
 
   it('reports a stored line with a side that is not debit or credit when summing by month', async () => {
