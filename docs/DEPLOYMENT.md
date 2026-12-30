@@ -556,6 +556,7 @@ sliding window.
 | Server errors              | 3 occurrences in 5 minutes                                                      | `alert`   | `#alerts` |
 | Google sign-in unavailable | 3 occurrences in 5 minutes, or the first time Google refuses the app's credentials | `alert`   | `#alerts` |
 | Message delivery failed    | the first occurrence                                                            | `alert`   | `#alerts` |
+| Assistant refused          | the first occurrence                                                            | `alert`   | `#alerts` |
 | Authentication refusals    | 20 occurrences in 10 minutes                                                    | `warning` | `#events` |
 | User registered            | every occurrence                                                                | `info`    | `#events` |
 
@@ -580,7 +581,9 @@ that applies deciding:
    delivery of a Message to the owner (`message_to_the_owner.delivery_failed`)
    is `Message delivery failed`, whatever error they carry. Google refusing the
    credentials of the app (`auth.google_client_rejected`) is `Google sign-in
-   unavailable` too, and sends on its first occurrence.
+   unavailable` too, and sends on its first occurrence. Anthropic refusing the
+   Assistant's key (`assistant.key_refused`) or its credit
+   (`assistant.credit_spent`) is `Assistant refused`.
 4. A connection error code is `Database unreachable` on an adapter line, and
    counts towards no event on a request-level line (`request.failed`,
    `trpc.procedure_failed`, `context.failed`, `mcp.request_failed`,
@@ -816,6 +819,14 @@ own delivery code, and prints the severity of each.
   a User tried to contact you and you did not receive it. Check Resend's status,
   its API key and the verified sender in Vercel, and read the logs for the
   reason. The Message is not kept.
+- **Assistant refused.** Anthropic refused the Assistant's calls, so no User
+  gets an answer; the rest of the app works. The log event in the message says
+  why. `assistant.key_refused`: the key is revoked, expired, mistyped or not
+  allowed to call the model, so replace it, as "The Anthropic key" says.
+  `assistant.credit_spent`: the credit of the plan or the spend limit of the
+  workspace is used up. Requests stop until it is renewed or you raise the
+  limit; to stop offering the Assistant meanwhile, remove the key. Do not buy
+  credit or turn on auto-reload to clear the Alert unless you mean to spend it.
 
 ## Dependency audit
 
@@ -1133,10 +1144,35 @@ the access already was as asked.
 
 On Production the Assistant also needs `ANTHROPIC_API_KEY`. Without it every
 User reads that the Assistant is unavailable, and the rest of the app works.
-Removing the key and redeploying turns the Assistant off.
 
 Anywhere but Production, with no key, a scripted model answers: it knows a fixed
-set of sample messages, such as `Lunch 9,000 in cash`, and calls nothing.
+set of sample messages, such as `Lunch 9,000 in cash`, and calls nothing. With a
+key, Claude Haiku 5.5 answers there too and every message costs money, so give
+no key to CI or to Preview.
+
+### The Anthropic key
+
+The key belongs to a workspace of its own, so that the Assistant's spending has
+a ceiling and nothing else shares it.
+
+1. In the Claude Console, create a workspace for Credebi Production and set its
+   monthly spend limit.
+2. Fund it from the credits of your Claude plan alone: buy no credit, and leave
+   auto-reload off, so that requests stop when the credit is spent.
+3. Create an API key in that workspace.
+4. Add it as `ANTHROPIC_API_KEY` to Vercel's Production environment alone,
+   marked Sensitive, and redeploy.
+
+To rotate it, create a second key in the same workspace, replace the variable,
+redeploy, send a message in the Assistant, then delete the old key.
+
+To turn the Assistant off, remove the variable and redeploy. Delete the key in
+the Console too when it may have leaked.
+
+What to do when Anthropic refuses the key or the credit is in "The Owner's
+response to an Alert or a warning". Each call logs `assistant.model_called`, or
+`assistant.model_failed` with its `outcome`, with the model, the token counts
+and the duration, and nothing of the conversation.
 
 ## Local development database
 

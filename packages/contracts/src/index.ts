@@ -319,8 +319,10 @@ export {
   modelAnswerSchema,
   modelComponentSchema,
   screenWords,
+  MODEL_TOOL_SCHEMAS,
 } from './assistant';
 export type {
+  ModelToolSchema,
   AssistantConversationInput,
   AssistantPage,
   AssistantPostInput,

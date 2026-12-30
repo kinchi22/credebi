@@ -258,3 +258,39 @@ export const modelAnswerSchema = z.object({
 });
 
 export type ModelAnswer = z.infer<typeof modelAnswerSchema>;
+
+const MODEL_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
+  'type',
+  'items',
+  'enum',
+  'const',
+  'anyOf',
+  'required',
+  'additionalProperties',
+  'format',
+]);
+
+function strictSchemaOf(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strictSchemaOf);
+  if (typeof node !== 'object' || node === null) return node;
+  return Object.fromEntries(
+    Object.entries(node).flatMap(([key, value]): [string, unknown][] => {
+      if (key === 'properties') {
+        const named = Object.entries(value as object).map(([name, schema]) => [name, strictSchemaOf(schema)]);
+        return [[key, Object.fromEntries(named)]];
+      }
+      if (key === 'oneOf') return [['anyOf', strictSchemaOf(value)]];
+      return MODEL_SCHEMA_KEYWORDS.has(key) ? [[key, strictSchemaOf(value)]] : [];
+    }),
+  );
+}
+
+export type ModelToolSchema = { type: 'object'; [keyword: string]: unknown };
+
+const toolSchemaOf = (schema: z.ZodType): ModelToolSchema =>
+  strictSchemaOf(z.toJSONSchema(schema, { io: 'input' })) as ModelToolSchema;
+
+export const MODEL_TOOL_SCHEMAS = {
+  propose_entries: toolSchemaOf(proposeEntriesInputSchema),
+  show_screen: toolSchemaOf(z.strictObject({ components: z.array(modelComponentSchema) })),
+};

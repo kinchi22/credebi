@@ -127,6 +127,7 @@ import {
   createHttpClientDocuments,
   createOpenIdGoogleSignIn,
   createPostgresAuthorizationCodeRepository,
+  createAnthropicAssistantModel,
   createPostgresAccountRepository,
   createPostgresAssistantAccess,
   createPostgresAssistantUsage,
@@ -233,6 +234,13 @@ const noAssistantModel: AssistantModel = {
   answer: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'There is no model to answer.'))),
 };
 
+function assistantModelOf(key: string | null, scripted: boolean, logger: Logger): AssistantModel {
+  if (key !== null) {
+    return createAnthropicAssistantModel({ apiKey: key, logger });
+  }
+  return scripted ? createScriptedAssistantModel() : noAssistantModel;
+}
+
 const sectionLatches = globalThis as typeof globalThis & {
   __credebiSectionLatches?: Map<string, Latch>;
 };
@@ -248,6 +256,7 @@ export function createContainer({
   resend,
   assistantAvailable,
   assistantScripted,
+  assistantKey,
   testSignIn,
   sectionFaults,
   deployment,
@@ -378,7 +387,7 @@ export function createContainer({
       available: assistantAvailable,
       accounts,
       entries,
-      model: assistantScripted ? createScriptedAssistantModel() : noAssistantModel,
+      model: assistantModelOf(assistantKey, assistantScripted, logger),
       usage: assistantUsage,
       newEntryId: () => entryIdSchema.parse(uuidv7()),
       newSurfaceId: () => uuidv7(),
