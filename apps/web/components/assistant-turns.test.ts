@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_LIMITS, type AccountId, type Money, type ProposedEntry } from '@repo/contracts';
+import { ASSISTANT_LIMITS, type AccountId, type AssistantReply, type Money, type ProposedEntry } from '@repo/contracts';
 import {
   conversationOf,
   fitsTheAction,
   holdsUnposted,
-  lastSaid,
+  NEW_CONVERSATION,
+  afterReply,
+  refusedUnsent,
+  resumption,
+  sending,
   refusalOf,
   saidItem,
   withAnswer,
+  type Conversation,
   type Item,
 } from './assistant-turns';
 
@@ -85,11 +90,6 @@ describe('the conversation on the page', () => {
     expect(refusalOf(saidItem(short, 'Last'), 'Last')).toBeUndefined();
   });
 
-  it('tries the last message said again', () => {
-    expect(lastSaid([])).toBeUndefined();
-    expect(lastSaid(withAnswer(saidItem(saidItem(saidItem([], 'Zero'), 'One'), 'Two'), { text: 'Ok.', proposals: [] }))).toBe('Two');
-  });
-
   it('holds an unposted proposal once one was proposed', () => {
     expect(holdsUnposted(saidItem([], 'Lunch'))).toBe(false);
     expect(holdsUnposted(withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry] }))).toBe(true);
@@ -124,6 +124,116 @@ describe('the conversation on the page', () => {
         },
         { kind: 'said', text: 'Thanks' },
       ],
+    });
+  });
+});
+
+describe('what a reply does to the conversation', () => {
+  const answered: AssistantReply = { outcome: 'answered', text: 'Ok.', proposals: [] };
+  const daily = { outcome: 'daily_limit', resumesAt: '2026-03-11T00:00:00.000Z' } as const;
+  const LIMITS = [daily, { outcome: 'conversation_full' }, { outcome: 'message_too_long' }] as const;
+  const EMPTY_FIELD = false;
+  const DRAFTING = true;
+
+  const after = (before: Conversation, text: string, reply: Parameters<typeof afterReply>[2], drafting = EMPTY_FIELD) =>
+    afterReply(before, text, reply, drafting);
+  const words = ({ items }: Conversation) => items.map((item) => (item.kind === 'proposed' ? '' : item.text));
+  const failed = after(NEW_CONVERSATION, 'Lunch', { outcome: 'failed' }).conversation;
+
+  it('holds what was sent while its answer is awaited, offering nothing to try', () => {
+    const waiting = sending(failed, 'Taxi');
+
+    expect(words(waiting)).toEqual(['Lunch', 'Taxi']);
+    expect(waiting.problem).toBeNull();
+    expect(waiting.retry).toBeNull();
+  });
+
+  it('adds an answer, and returns nothing to the field', () => {
+    const { conversation, returned } = after(failed, 'Lunch', answered);
+
+    expect(words(conversation)).toEqual(['Lunch', 'Ok.']);
+    expect(conversation.problem).toBeNull();
+    expect(conversation.retry).toBeNull();
+    expect(returned).toBeNull();
+  });
+
+  it('keeps a message that could not be answered, and offers to try it again', () => {
+    const { conversation, returned } = after(NEW_CONVERSATION, 'Lunch', { outcome: 'failed' });
+
+    expect(words(conversation)).toEqual(['Lunch']);
+    expect(conversation.problem).toEqual({ outcome: 'failed' });
+    expect(conversation.retry).toBe('Lunch');
+    expect(returned).toBeNull();
+  });
+
+  it.each(['no_access', 'unavailable', 'signed_out', 'too_large'] as const)(
+    'keeps the message and offers no other try after %s',
+    (outcome) => {
+      const { conversation, returned } = after(failed, 'Taxi', { outcome });
+
+      expect(words(conversation)).toEqual(['Lunch', 'Taxi']);
+      expect(conversation.problem).toEqual({ outcome });
+      expect(conversation.retry).toBeNull();
+      expect(returned).toBeNull();
+    },
+  );
+
+  it.each(LIMITS)('returns a message refused as $outcome to the field, and out of the conversation', (reply) => {
+    const { conversation, returned } = after(NEW_CONVERSATION, 'Lunch', reply);
+
+    expect(conversation.items).toEqual([]);
+    expect(conversation.problem).toEqual(reply);
+    expect(conversation.retry).toBeNull();
+    expect(returned).toBe('Lunch');
+  });
+
+  it.each(LIMITS)('returns a message sent again and refused as $outcome to the field', (reply) => {
+    const { conversation, returned } = after(failed, ' Lunch ', reply);
+
+    expect(conversation.items).toEqual([]);
+    expect(conversation.retry).toBeNull();
+    expect(returned).toBe(' Lunch ');
+  });
+
+  it('keeps the other try of a failed message when a later one is refused', () => {
+    const { conversation, returned } = after(failed, 'Taxi', daily);
+
+    expect(words(conversation)).toEqual(['Lunch']);
+    expect(conversation.retry).toBe('Lunch');
+    expect(returned).toBe('Taxi');
+  });
+
+  it('keeps a refused message with another try while the field holds something else', () => {
+    const { conversation, returned } = after(failed, 'Lunch', daily, DRAFTING);
+
+    expect(words(conversation)).toEqual(['Lunch']);
+    expect(conversation.problem).toEqual(daily);
+    expect(conversation.retry).toBe('Lunch');
+    expect(returned).toBeNull();
+  });
+
+  it('leaves the conversation and the other try as they are when a message is not sent', () => {
+    expect(refusedUnsent(failed, 'message_too_long')).toEqual({
+      ...failed,
+      problem: { outcome: 'message_too_long' },
+    });
+  });
+});
+
+describe('when another message can be sent', () => {
+  const noon = new Date(2026, 2, 10, 12, 0);
+
+  it.each(['en', 'ko', 'ja'])('gives the time on a 24-hour clock in %s', (locale) => {
+    expect(resumption(new Date(2026, 2, 10, 21, 5).toISOString(), noon, locale)).toEqual({
+      day: 'today',
+      time: '21:05',
+    });
+  });
+
+  it('names tomorrow when the time is on the next day of the User', () => {
+    expect(resumption(new Date(2026, 2, 11, 0, 0).toISOString(), noon, 'en')).toEqual({
+      day: 'tomorrow',
+      time: '00:00',
     });
   });
 });

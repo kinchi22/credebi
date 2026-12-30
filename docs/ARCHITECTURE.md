@@ -324,10 +324,12 @@ proposed entries included, with its calendar day. A conversation too large for a
 Server Action's 1 MB body is not sent. The action parses it against
 `assistantConversationSchema`, which bounds it, and the use case checks access,
 refuses a message or a conversation over its limit, rebuilds what the model
-receives, counts the message, and calls the model port up to 4 times, for at
-most 60 seconds, before it answers. The count is one transaction that locks the
-User's `assistant_access` row first, so parallel messages are counted one after
-another: a single conditional insert lets them pass the limit. It answers a reply, never a redirect or a refresh, so the
+receives, counts the message, and calls the model port up to 4 times before it
+answers, all within 60 seconds. The count is one transaction that locks the
+User's `assistant_access` row, so parallel messages are counted one after
+another: a single conditional insert lets them pass the limit. Before that it
+takes a key share lock on the `users` row, the order User deletion locks them
+in, or counting and deleting at once deadlock. It answers a reply, never a redirect or a refresh, so the
 conversation stays on the page.
 
 `useFormStatus` and `useActionState` cover pending state and form errors, so a

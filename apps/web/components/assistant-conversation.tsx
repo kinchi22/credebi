@@ -7,14 +7,17 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
 import { CONTACT_PATH } from '../server/return-path';
 import {
+  NEW_CONVERSATION,
+  afterReply,
   conversationOf,
   fitsTheAction,
   holdsUnposted,
-  lastSaid,
   refusalOf,
-  saidItem,
-  withAnswer,
+  refusedUnsent,
+  resumption,
+  sending,
   type Item,
+  type Refused,
 } from './assistant-turns';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
@@ -30,11 +33,8 @@ import { useScrollToEnd } from './use-scroll-to-end';
 
 const EXAMPLES = ['lunch', 'salary', 'card'] as const;
 
-type Refused = Exclude<AssistantReply, { readonly outcome: 'answered' }>;
-
 const UNPOSTED_PROPOSALS: UnsavedInput = { kind: 'proposal', dirty: () => true, holdsTraversals: true };
 
-const REFUSALS_OF_THE_MESSAGE: readonly Refused['outcome'][] = ['message_too_long', 'conversation_full', 'daily_limit'];
 
 export type SendToAssistantAction = (conversation: AssistantConversationInput) => Promise<AssistantReply>;
 
@@ -78,9 +78,6 @@ const PROBLEM_COPY = {
   conversation_full: 'conversationFull',
 } as const;
 
-const timeOfDay = (instant: string, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(instant));
-
 function ProblemNotice({ problem }: { readonly problem: Refused }): ReactNode {
   const t = useTranslations('assistantPage');
   const locale = useLocale();
@@ -97,7 +94,7 @@ function ProblemNotice({ problem }: { readonly problem: Refused }): ReactNode {
   return (
     <p role="alert" className={DANGER_TEXT}>
       {problem.outcome === 'daily_limit'
-        ? t('dailyLimit', { limit: ASSISTANT_LIMITS.dailyMessages, time: timeOfDay(problem.resumesAt, locale) })
+        ? t('dailyLimit', { limit: ASSISTANT_LIMITS.dailyMessages, ...resumption(problem.resumesAt, new Date(), locale) })
         : problem.outcome === 'message_too_long'
           ? t('messageTooLong', { limit: ASSISTANT_LIMITS.message })
           : t(PROBLEM_COPY[problem.outcome])}
@@ -118,55 +115,53 @@ function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
   );
 }
 
-function useConversation(send: SendToAssistantAction, giveBack: (text: string) => void) {
-  const [items, setItems] = useState<readonly Item[]>([]);
-  const [problem, setProblem] = useState<Refused | null>(null);
+function useConversation(send: SendToAssistantAction, draft: () => string, giveBack: (text: string) => void) {
+  const [conversation, setConversation] = useState(NEW_CONVERSATION);
   const [pending, setPending] = useState(false);
 
-  const say = async (text: string): Promise<void> => {
-    const asked = saidItem(items, text);
-    const conversation = conversationOf(asked, localDayOf(new Date()));
-    const refusal = refusalOf(items, text) ?? (fitsTheAction(conversation) ? undefined : 'conversation_full');
-    if (refusal !== undefined) {
-      setProblem({ outcome: refusal });
-      giveBack(text);
-      return;
-    }
-    setItems(asked);
-    setProblem(null);
+  const answer = async (text: string, input: AssistantConversationInput): Promise<void> => {
+    setConversation(sending(conversation, text));
     setPending(true);
-    const reply = await send(conversation).catch((): AssistantReply => ({ outcome: 'failed' }));
+    const reply = await send(input).catch((): AssistantReply => ({ outcome: 'failed' }));
     setPending(false);
-    if (reply.outcome === 'answered') {
-      setItems(withAnswer(asked, reply));
-      return;
+    const after = afterReply(conversation, text, reply, draft() !== '');
+    setConversation(after.conversation);
+    if (after.returned !== null) {
+      giveBack(after.returned);
     }
-    setProblem(reply);
-    if (REFUSALS_OF_THE_MESSAGE.includes(reply.outcome) && asked.length > items.length) {
-      setItems(items);
-      giveBack(text);
+  };
+
+  const say = (text: string): boolean => {
+    const input = conversationOf(sending(conversation, text).items, localDayOf(new Date()));
+    const refusal = refusalOf(conversation.items, text) ?? (fitsTheAction(input) ? undefined : 'conversation_full');
+    if (refusal !== undefined) {
+      setConversation(refusedUnsent(conversation, refusal));
+      return false;
     }
+    void answer(text, input);
+    return true;
   };
 
   const clear = (): void => {
-    setItems([]);
-    setProblem(null);
+    setConversation(NEW_CONVERSATION);
   };
 
-  return { items, problem, pending, say, clear };
+  return { ...conversation, pending, say, clear };
 }
 
 export function AssistantConversation({ send }: { readonly send: SendToAssistantAction }): ReactNode {
   const t = useTranslations('assistantPage');
   const discardCopy = useTranslations('discardChanges');
   const [message, setMessage] = useState('');
-  const { items, problem, pending, say, clear } = useConversation(send, (text) => {
-    setMessage((typed) => (typed === '' ? text : typed));
-  });
+  const field = useRef<HTMLTextAreaElement>(null);
+  const { items, problem, retry, pending, say, clear } = useConversation(
+    send,
+    () => field.current?.value ?? '',
+    setMessage,
+  );
   const guard = useLeaveGuard();
   const unposted = holdsUnposted(items);
   useUnsavedInput(unposted ? UNPOSTED_PROPOSALS : undefined);
-  const field = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const disclosureId = useId();
   const onScroll = useScrollToEnd(region, items, problem, pending);
@@ -186,12 +181,9 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
     startOver();
   };
 
-  const retried = problem?.outcome === 'failed' ? lastSaid(items) : undefined;
-
   const submit = (): void => {
     if (pending || message.trim() === '') return;
-    setMessage('');
-    void say(message);
+    if (say(message)) setMessage('');
   };
 
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -206,7 +198,7 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
         <button
           type="button"
           aria-disabled={pending}
-          className={`${BUTTON} shrink-0 self-end aria-disabled:opacity-50`}
+          className={`${BUTTON} shrink-0 self-end`}
           onClick={(event) => {
             askToStartOver(event.currentTarget);
           }}
@@ -235,13 +227,13 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
             </div>
           ) : null}
           {problem === null ? null : <ProblemNotice problem={problem} />}
-          {retried === undefined ? null : (
+          {retry === null ? null : (
             <button
               type="button"
               className={`${BUTTON} shrink-0 self-start`}
               onClick={() => {
                 field.current?.focus();
-                void say(retried);
+                say(retry);
               }}
             >
               {t('tryAgain')}

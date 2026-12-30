@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { isErr, ok, type UserId } from '@repo/contracts';
 import { createDatabase } from '@repo/db';
+import { createPostgresUserRepository } from '../../auth/adapters/postgres-user-repository';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { createPostgresAssistantUsage } from './postgres-assistant-usage';
 
@@ -30,10 +31,12 @@ const logger: Logger = {
 
 const usage = createPostgresAssistantUsage(databaseUrl, logger);
 const dead = createPostgresAssistantUsage(UNREACHABLE_URL, logger);
+const users = createPostgresUserRepository(databaseUrl, logger);
 const { database, close } = createDatabase(databaseUrl);
+const other = createDatabase(databaseUrl);
 
 afterAll(async () => {
-  await Promise.all([usage.close(), dead.close(), close()]);
+  await Promise.all([usage.close(), dead.close(), users.close(), close(), other.close()]);
 });
 
 const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -127,5 +130,107 @@ describe('createPostgresAssistantUsage', () => {
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged).toEqual([expect.objectContaining({ event: 'assistant.message_count_failed' })]);
+  });
+});
+
+const WAITS_AT_MOST = 200;
+
+async function waitingForALock(count: number): Promise<void> {
+  for (let attempt = 0; attempt < WAITS_AT_MOST; attempt += 1) {
+    const { rows } = await database.execute(
+      sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if (Number(rows[0]?.['waiting']) >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Fewer than ${String(count)} statements came to wait for a lock.`);
+}
+
+async function holding(statement: ReturnType<typeof sql>): Promise<() => Promise<void>> {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let locked: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    locked = resolve;
+  });
+  const transaction = other.database.transaction(async (open) => {
+    await open.execute(statement);
+    locked();
+    await released;
+  });
+  await held;
+  return async () => {
+    release();
+    await transaction;
+  };
+}
+
+const OLD = new Date('2026-03-01T00:00:00.000Z');
+
+const holdingARecord = async () => {
+  await sent(ADA, OLD);
+  return holding(sql`select 1 from assistant_messages where user_id = ${ADA} for update`);
+};
+
+const revoke = (userId: UserId) => database.execute(sql`delete from assistant_access where user_id = ${userId}`);
+
+const grantAgain = (userId: UserId) =>
+  database.execute(sql`insert into assistant_access (user_id) values (${userId}) on conflict do nothing`);
+
+describe('counting a message beside other writes', () => {
+  it('lets the User be deleted while their message is being counted', async () => {
+    const release = await holdingARecord();
+    const counted = counting(ADA);
+    await waitingForALock(1);
+    const removed = users.remove(ADA);
+    await waitingForALock(2);
+
+    await release();
+
+    expect(await counted).toEqual(ok({ kind: 'counted' }));
+    expect(await removed).toEqual(ok(undefined));
+    expect(await timesOf(ADA)).toEqual([]);
+  });
+
+  it('counts nothing for a User being deleted', async () => {
+    const release = await holding(sql`select 1 from assistant_access where user_id = ${ADA} for update`);
+    const removed = users.remove(ADA);
+    await waitingForALock(1);
+    const counted = counting(ADA);
+    await waitingForALock(2);
+
+    await release();
+
+    expect(await removed).toEqual(ok(undefined));
+    expect(await counted).toEqual(ok({ kind: 'no_access' }));
+  });
+
+  it('lets access be revoked, granted again and granted to another while a message is being counted', async () => {
+    await revoke(GRACE);
+    const release = await holdingARecord();
+    const counted = counting(ADA);
+    await waitingForALock(1);
+    await grantAgain(GRACE);
+    const revoked = revoke(ADA).then(() => grantAgain(ADA));
+    await waitingForALock(2);
+
+    await release();
+
+    expect(await counted).toEqual(ok({ kind: 'counted' }));
+    await revoked;
+    expect(await counting(ADA)).toEqual(ok({ kind: 'counted' }));
+    expect(await counting(GRACE)).toEqual(ok({ kind: 'counted' }));
+  });
+
+  it('counts nothing for a User whose access is being revoked', async () => {
+    const release = await holding(sql`delete from assistant_access where user_id = ${ADA}`);
+    const counted = counting(ADA);
+    await waitingForALock(1);
+
+    await release();
+
+    expect(await counted).toEqual(ok({ kind: 'no_access' }));
   });
 });

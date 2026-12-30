@@ -1,4 +1,11 @@
-import { ASSISTANT_LIMITS, type AssistantConversationInput, type ConversationTurn, type ProposedEntry } from '@repo/contracts';
+import {
+  ASSISTANT_LIMITS,
+  type AssistantConversationInput,
+  type AssistantReply,
+  type ConversationTurn,
+  type ProposedEntry,
+} from '@repo/contracts';
+import { localDayOf } from './local-day';
 
 type Keyed = { readonly key: number };
 
@@ -33,9 +40,6 @@ export function refusalOf(items: readonly Item[], text: string): Refusal | undef
   return said.length > ASSISTANT_LIMITS.messages ? 'conversation_full' : undefined;
 }
 
-export const lastSaid = (items: readonly Item[]): string | undefined =>
-  items.flatMap((item) => (item.kind === 'said' ? [item.text] : [])).at(-1);
-
 export const holdsUnposted = (items: readonly Item[]): boolean => items.some((item) => item.kind === 'proposed');
 
 export function withAnswer(items: readonly Item[], { text, proposals }: Answer): readonly Item[] {
@@ -68,3 +72,60 @@ export const conversationOf = (items: readonly Item[], today: string): Assistant
 
 export const fitsTheAction = (conversation: AssistantConversationInput): boolean =>
   new TextEncoder().encode(JSON.stringify([conversation])).length <= ASSISTANT_LIMITS.body;
+
+export type Refused = Exclude<AssistantReply, { readonly outcome: 'answered' }>;
+
+export type Conversation = {
+  readonly items: readonly Item[];
+  readonly problem: Refused | null;
+  readonly retry: string | null;
+};
+
+export const NEW_CONVERSATION: Conversation = { items: [], problem: null, retry: null };
+
+export const sending = ({ items }: Conversation, text: string): Conversation => ({
+  items: saidItem(items, text),
+  problem: null,
+  retry: null,
+});
+
+export const refusedUnsent = (before: Conversation, refusal: Refusal): Conversation => ({
+  ...before,
+  problem: { outcome: refusal },
+});
+
+const REACHED_A_LIMIT: readonly Refused['outcome'][] = ['message_too_long', 'conversation_full', 'daily_limit'];
+
+function returnedToTheField(before: Conversation, text: string, problem: Refused): Conversation {
+  const others = saidItem(before.items, text).slice(0, -1);
+  const retry = before.retry?.trim() === text.trim() ? null : before.retry;
+  return { items: others, problem, retry };
+}
+
+export function afterReply(
+  before: Conversation,
+  text: string,
+  reply: AssistantReply,
+  drafting: boolean,
+): { readonly conversation: Conversation; readonly returned: string | null } {
+  const sent = saidItem(before.items, text);
+  if (reply.outcome === 'answered') {
+    return { conversation: { items: withAnswer(sent, reply), problem: null, retry: null }, returned: null };
+  }
+  const limited = REACHED_A_LIMIT.includes(reply.outcome);
+  if (limited && !drafting) {
+    return { conversation: returnedToTheField(before, text, reply), returned: text };
+  }
+  const retry = limited || reply.outcome === 'failed' ? text : null;
+  return { conversation: { items: sent, problem: reply, retry }, returned: null };
+}
+
+export function resumption(
+  resumesAt: string,
+  now: Date,
+  locale: string,
+): { readonly day: 'today' | 'tomorrow'; readonly time: string } {
+  const at = new Date(resumesAt);
+  const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return { day: localDayOf(at) === localDayOf(now) ? 'today' : 'tomorrow', time: clock.format(at) };
+}

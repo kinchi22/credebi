@@ -1048,10 +1048,14 @@ One refused because the session ended says to sign in again, one too large for
 the Assistant says to ask for less, to record it in Entries or to start a new
 conversation, and one refused for access leaves what a User without access reads,
 with the link to Contact. A message over 2,000 characters, one past 30 in a
-conversation and one past 50 in 24 hours are refused: each leaves the
-conversation, returns to the field and leaves a line in `danger` naming the
-limit, `New conversation`, or the time of day, on a 24-hour clock, at which the
-next can be sent. While an answer is awaited `New conversation` is
+conversation and one past 50 in 24 hours are refused, sent again or not: each
+leaves the conversation, returns to the field and leaves a line in `danger`
+naming the limit or `New conversation`. At the daily limit the line says that it
+was reached, that the message was not sent, and the time of day, on a 24-hour
+clock, at which it can be, named as tomorrow's when it is. When the field holds
+something else by then, the message stays in the conversation over `Try again`
+instead. A message the page does not send stays in the field, and leaves the
+`Try again` of a failed one. While an answer is awaited `New conversation` is
 `aria-disabled`. With a proposal not posted it first asks `Discard unsaved
 changes?`, and so does leaving the page; once cleared, the field takes focus.
 Under the field, always shown, a line in `text-muted` says what is sent to
@@ -2458,7 +2462,7 @@ question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or an
-open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input. It is not raised once the input is put back, the Entry is
+open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input, and while the Assistant holds a proposal not posted. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with
 the User still on the page, is guarded again.

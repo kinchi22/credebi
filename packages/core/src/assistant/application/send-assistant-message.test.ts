@@ -693,6 +693,82 @@ describe('the limits of a message', () => {
       expect(calls).toBe(2);
     });
 
+    const held = <T,>(value: T) => {
+      let release: () => void = () => undefined;
+      const released = new Promise<T>((resolve) => {
+        release = () => {
+          resolve(value);
+        };
+      });
+      return { read: () => released, release: () => release() };
+    };
+
+    const chart = () => inMemoryAccounts().accounts;
+    const books = () => inMemoryEntries().entries;
+
+    it.each([
+      ['access', (slow: () => Promise<never>): Books => ({ access: { isGranted: slow } })],
+      ['the Chart of accounts', (slow: () => Promise<never>): Books => ({ accounts: { ...chart(), readChart: slow } })],
+      ['the past Entries', (slow: () => Promise<never>): Books => ({ entries: { ...books(), titledEntries: slow } })],
+      ['the count', (slow: () => Promise<never>): Books => ({ usage: { countMessage: slow } })],
+    ])('fails a message when %s is not read in 60 seconds', async (_, broken) => {
+      vi.useFakeTimers();
+      const { send, calls } = assistant(broken(() => new Promise<never>(() => undefined)));
+
+      const reply = send(ADA, conversation('Lunch'));
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(await reply).toEqual(ok({ outcome: 'failed' }));
+      expect(calls).toEqual([]);
+    });
+
+    it('counts the time the reads take within the 60 seconds of the message', async () => {
+      vi.useFakeTimers();
+      const slow = held(ok(true));
+      const { model } = unanswering();
+      let reply: unknown;
+
+      void assistant({ model, access: { isGranted: slow.read } })
+        .send(ADA, conversation('Lunch'))
+        .then((result) => {
+          reply = result;
+        });
+      await vi.advanceTimersByTimeAsync(40_000);
+      slow.release();
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(reply).toEqual(ok({ outcome: 'failed' }));
+    });
+
+    it('neither counts a message nor calls the model once its reads come too late', async () => {
+      vi.useFakeTimers();
+      const slow = held(ok(true));
+      const { send, calls, times } = assistant({ access: { isGranted: slow.read } });
+
+      const reply = send(ADA, conversation('Lunch'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      slow.release();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(await reply).toEqual(ok({ outcome: 'failed' }));
+      expect(times).toEqual([]);
+      expect(calls).toEqual([]);
+    });
+
+    it('calls no model once the count comes too late', async () => {
+      vi.useFakeTimers();
+      const slow = held(ok<Counted>({ kind: 'counted' }));
+      const { send, calls } = assistant({ usage: { countMessage: slow.read } });
+
+      const reply = send(ADA, conversation('Lunch'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      slow.release();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(await reply).toEqual(ok({ outcome: 'failed' }));
+      expect(calls).toEqual([]);
+    });
+
     it('leaves no timer behind once a message is answered', async () => {
       vi.useFakeTimers();
 

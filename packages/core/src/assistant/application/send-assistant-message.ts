@@ -189,7 +189,14 @@ export function createSendAssistantMessage({
     return givenUp(refusal);
   };
 
-  const answeredIfCounted = async (userId: UserId, question: Asked): Promise<Result<AssistantReply, DomainError>> => {
+  const answeredIfCounted = async (
+    userId: UserId,
+    question: Asked,
+    signal: AbortSignal,
+  ): Promise<Result<AssistantReply, DomainError>> => {
+    if (signal.aborted) {
+      return ok(FAILED);
+    }
     const sentAt = now();
     const counted = await usage.countMessage(userId, {
       sentAt,
@@ -208,15 +215,16 @@ export function createSendAssistantMessage({
           resumesAt: nextWholeMinute(counted.value.blockingSentAt.getTime() + DAY_MS),
         });
       case 'counted':
-        return ok(await withinTimeLimit((signal) => answered(question, signal), FAILED));
+        return ok(await answered(question, signal));
     }
   };
 
-  return async (auth, conversation) => {
-    const userId = requireUser(auth);
-    if (!userId.ok) {
-      return userId;
-    }
+  const replied = async (
+    auth: AuthContext,
+    userId: UserId,
+    conversation: AssistantConversationInput,
+    signal: AbortSignal,
+  ): Promise<Result<AssistantReply, DomainError>> => {
     const state = await getState(auth);
     if (!state.ok) {
       return state;
@@ -228,7 +236,14 @@ export function createSendAssistantMessage({
     if (over !== undefined) {
       return ok(over);
     }
-    const question = await asked(userId.value, conversation);
-    return question.ok ? answeredIfCounted(userId.value, question.value) : question;
+    const question = await asked(userId, conversation);
+    return question.ok ? answeredIfCounted(userId, question.value, signal) : question;
+  };
+
+  return async (auth, conversation) => {
+    const userId = requireUser(auth);
+    return userId.ok
+      ? withinTimeLimit((signal) => replied(auth, userId.value, conversation, signal), ok(FAILED))
+      : userId;
   };
 }

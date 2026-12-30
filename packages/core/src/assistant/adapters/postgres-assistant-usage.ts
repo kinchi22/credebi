@@ -17,11 +17,12 @@ const COUNT_FAILURE: TransactionFailure = {
 
 export function createPostgresAssistantUsage(connectionString: string, logger: Logger): PostgresAssistantUsage {
   const { database, close } = createDatabase(connectionString);
-  const { assistantAccess, assistantMessages } = schema;
+  const { assistantAccess, assistantMessages, users } = schema;
   return {
     close,
     countMessage: (userId: UserId, { sentAt, since, limit }: MessageToCount) =>
       inTransaction<Counted>(database, logger, COUNT_FAILURE, async (transaction) => {
+        await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('key share');
         const granted = await transaction
           .select({ userId: assistantAccess.userId })
           .from(assistantAccess)
