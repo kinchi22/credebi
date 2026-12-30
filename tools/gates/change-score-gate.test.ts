@@ -733,23 +733,21 @@ describe('the output of the local Change score run', () => {
     return dir;
   };
 
-  const withFakeStryker = (dir: string, exitCode: number, report: string): NodeJS.ProcessEnv => {
+  const fakePnpm = (dir: string, script: readonly string[]): NodeJS.ProcessEnv => {
     const bin = path.join(dir, 'fake-bin');
     mkdirSync(bin);
-    writeFileSync(path.join(dir, 'fixture.json'), report);
-    writeFileSync(
-      path.join(bin, 'pnpm'),
-      [
-        '#!/bin/sh',
-        `echo "${NOISE}"`,
-        `echo "${ERROR_NOISE}" >&2`,
-        `cp "${path.join(dir, 'fixture.json')}" reports/mutation-changed/mutation.json`,
-        `exit ${String(exitCode)}`,
-        '',
-      ].join('\n'),
-      { mode: 0o755 },
-    );
+    writeFileSync(path.join(bin, 'pnpm'), ['#!/bin/sh', ...script, ''].join('\n'), { mode: 0o755 });
     return { ...process.env, PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` };
+  };
+
+  const withFakeStryker = (dir: string, exitCode: number, report: string): NodeJS.ProcessEnv => {
+    writeFileSync(path.join(dir, 'fixture.json'), report);
+    return fakePnpm(dir, [
+      `echo "${NOISE}"`,
+      `echo "${ERROR_NOISE}" >&2`,
+      `cp "${path.join(dir, 'fixture.json')}" reports/mutation-changed/mutation.json`,
+      `exit ${String(exitCode)}`,
+    ]);
   };
 
   const runLocal = (
@@ -809,26 +807,30 @@ describe('the output of the local Change score run', () => {
     expect(run.stderr).toContain(ERROR_NOISE);
   });
 
-  const withoutRelatedTest = (dir: string, answer: FakeAnswer): NodeJS.ProcessEnv => {
-    const bin = path.join(dir, 'fake-bin');
-    mkdirSync(bin);
-    writeFileSync(
-      path.join(bin, 'pnpm'),
-      [
-        '#!/bin/sh',
-        'for config; do :; done',
-        'grep -q \'"allowEmpty":true\' "$config" || { echo "No tests were executed"; exit 1; }',
-        '',
-      ].join('\n'),
-      { mode: 0o755 },
-    );
+  const withoutReport = (dir: string, answer: FakeAnswer, testsRun?: readonly object[]): NodeJS.ProcessEnv => {
     fakeStrykerServer(dir, answer);
-    return { ...process.env, PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` };
+    const record =
+      testsRun === undefined
+        ? []
+        : [
+            'events=$(sed -n \'s/.*"eventReporter":{"baseDir":"\\([^"]*\\)".*/\\1/p\' "$config")',
+            'grep -q \'"event-recorder"\' "$config" || exit 0',
+            'mkdir -p "$events"',
+            `echo '${JSON.stringify({ result: { tests: testsRun } })}' > "$events/00000-onDryRunCompleted.json"`,
+          ];
+    return fakePnpm(dir, [
+      'for config; do :; done',
+      'grep -q \'"allowEmpty":true\' "$config" || { echo "No tests were executed"; exit 1; }',
+      ...record,
+    ]);
   };
+
+  const withoutRelatedTest = (dir: string, answer: FakeAnswer): NodeJS.ProcessEnv =>
+    withoutReport(dir, answer, []);
 
   const TWO_LINES = 'export const x = 1 > 0;\nexport const y = 2;\n';
 
-  const discovered = (line: number): FakeAnswer => ({
+  const discovered = (line: number, rest: { readonly status?: string } = {}): FakeAnswer => ({
     result: {
       files: {
         [SOURCE]: {
@@ -838,6 +840,7 @@ describe('the output of the local Change score run', () => {
               mutatorName: 'ConditionalExpression',
               replacement: 'true',
               location: { start: { line, column: 18 }, end: { line, column: 23 } },
+              ...rest,
             },
           ],
         },
@@ -909,23 +912,7 @@ describe('the output of the local Change score run', () => {
   it('keeps a mutant Stryker ignores out of the score', () => {
     const dir = repository();
     createSource(dir);
-    const env = withoutRelatedTest(dir, {
-      result: {
-        files: {
-          [SOURCE]: {
-            mutants: [
-              {
-                id: '0',
-                mutatorName: 'ConditionalExpression',
-                replacement: 'true',
-                status: 'Ignored',
-                location: { start: { line: 1, column: 1 }, end: { line: 1, column: 7 } },
-              },
-            ],
-          },
-        },
-      },
-    });
+    const env = withoutRelatedTest(dir, discovered(1, { status: 'Ignored' }));
 
     const run = runLocal(dir, env);
 
@@ -943,6 +930,37 @@ describe('the output of the local Change score run', () => {
 
     expect(run.status).toBe(1);
     expect(run.stdout).toContain('**Incomplete:** listing the mutants failed: cannot instrument');
+  });
+
+  it.each([
+    ['a test was run', [{ id: '1', name: 'kills it' }]],
+    ['nothing records what was run', undefined],
+  ])('is incomplete, never a score, when the report is missing and %s', (_case, testsRun) => {
+    const dir = repository();
+    writeSource(dir, TWO_LINES);
+    const env = withoutReport(dir, discovered(1), testsRun);
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('**Incomplete:** Stryker wrote no JSON report');
+    expect(run.stdout).not.toContain('NoCoverage');
+  });
+
+  it('fails when the server cannot start', async () => {
+    const dir = repository();
+
+    const found = await discoverUncovered({
+      command: 'a-command-that-does-not-exist-anywhere',
+      args: [],
+      cwd: dir,
+      config: 'stryker.config.json',
+      log: path.join(dir, 'stryker.log'),
+      timeoutMs: 30_000,
+    });
+
+    if (found.ok) throw new Error('expected a failure');
+    expect(found.reason).toContain('the server could not start');
   });
 
   const discover = (answer: FakeAnswer, timeoutMs: number) => {

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isRecord } from './read-json-records.ts';
 
@@ -18,6 +18,7 @@ export type DiscoverRun = {
   readonly timeoutMs: number;
 };
 
+const DRY_RUN_EVENT = '-onDryRunCompleted.json';
 const DISCOVER_ID = 2;
 const HEADER = /Content-Length: (\d+)\r\n\r\n/;
 
@@ -39,6 +40,20 @@ const readMessages = (buffer: Buffer): { readonly messages: readonly unknown[]; 
     rest = rest.subarray(end);
   }
 };
+
+export function recordedNoTest(events: string): boolean {
+  if (!existsSync(events)) return false;
+  const name = readdirSync(events).find((file) => file.endsWith(DRY_RUN_EVENT));
+  if (name === undefined) return false;
+  try {
+    const event: unknown = JSON.parse(readFileSync(path.join(events, name), 'utf8'));
+    if (!isRecord(event) || !isRecord(event['result'])) return false;
+    const { tests } = event['result'];
+    return Array.isArray(tests) && tests.length === 0;
+  } catch {
+    return false;
+  }
+}
 
 const uncoveredReport = (result: unknown, cwd: string): Discovery => {
   if (!isRecord(result) || !isRecord(result['files'])) return { ok: false, reason: 'the answer holds no files' };
