@@ -1135,6 +1135,9 @@ On Production the Assistant also needs `ANTHROPIC_API_KEY`. Without it every
 User reads that the Assistant is unavailable, and the rest of the app works.
 Removing the key and redeploying turns the Assistant off.
 
+Anywhere but Production, with no key, a scripted model answers: it knows a fixed
+set of sample messages, such as `Lunch 9,000 in cash`, and calls nothing.
+
 ## Local development database
 
 `docker-compose.yml` at the repo root runs Postgres 18 for local work only. It

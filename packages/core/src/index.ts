@@ -246,6 +246,9 @@ export {
 
 export {
   createGetAssistantState,
+  createSendAssistantMessage,
+  type AssistantModel,
+  type SendAssistantMessage,
   type AssistantAccess,
   type GetAssistantState,
   type GetAssistantStateDependencies,

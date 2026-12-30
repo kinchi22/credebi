@@ -60,6 +60,7 @@ import {
   createSearchEntries,
   createDeleteUser,
   createGetAssistantState,
+  createSendAssistantMessage,
   createGetUserEmail,
   createSendMessageToTheOwner,
   createSignOut,
@@ -113,6 +114,8 @@ import {
   type SearchEntries,
   type DeleteUser,
   type GetAssistantState,
+  type AssistantModel,
+  type SendAssistantMessage,
   type GetUserEmail,
   type SendMessageToTheOwner,
   type SignOut,
@@ -136,6 +139,7 @@ import {
   createPostgresUnitOfWork,
   createPostgresUserRepository,
   createRecordingMailer,
+  createScriptedAssistantModel,
   createResendMailer,
   hashAccessToken,
   hashAuthorizationCode,
@@ -205,6 +209,7 @@ export type Container = {
   readonly signOut: SignOut;
   readonly deleteUser: DeleteUser;
   readonly getAssistantState: GetAssistantState;
+  readonly sendAssistantMessage: SendAssistantMessage;
   readonly getUserEmail: GetUserEmail;
   readonly sendMessageToTheOwner: SendMessageToTheOwner;
   readonly beginAuthorization: BeginAuthorization;
@@ -220,6 +225,10 @@ export type Container = {
 const noTestSignIn: TestSignIn = () =>
   Promise.resolve(err(domainError('NOT_FOUND', 'There is no test sign-in here.')));
 
+const noAssistantModel: AssistantModel = {
+  answer: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'There is no model to answer.'))),
+};
+
 const sectionLatches = globalThis as typeof globalThis & {
   __credebiSectionLatches?: Map<string, Latch>;
 };
@@ -234,6 +243,7 @@ export function createContainer({
   google,
   resend,
   assistantAvailable,
+  assistantScripted,
   testSignIn,
   sectionFaults,
   deployment,
@@ -275,6 +285,7 @@ export function createContainer({
   const connections = createPostgresConnectionRepository(databaseUrl, logger);
   const unitOfWork = createPostgresUnitOfWork(databaseUrl, logger);
   const accountRemoval = createPostgresAccountRemovalUnitOfWork(databaseUrl, logger);
+  const assistantAccess = createPostgresAssistantAccess(databaseUrl, logger);
 
   return {
     logger,
@@ -353,8 +364,17 @@ export function createContainer({
     signOut: createSignOut({ sessions, hashSessionToken }),
     deleteUser: createDeleteUser({ users }),
     getAssistantState: createGetAssistantState({
-      access: createPostgresAssistantAccess(databaseUrl, logger),
+      access: assistantAccess,
       available: assistantAvailable,
+    }),
+    sendAssistantMessage: createSendAssistantMessage({
+      access: assistantAccess,
+      available: assistantAvailable,
+      accounts,
+      entries,
+      model: assistantScripted ? createScriptedAssistantModel() : noAssistantModel,
+      newEntryId: () => entryIdSchema.parse(uuidv7()),
+      now: () => new Date(),
     }),
     getUserEmail: createGetUserEmail({ users }),
     sendMessageToTheOwner: createSendMessageToTheOwner({
