@@ -337,10 +337,17 @@ describe('the answer a User gets', () => {
       outcome: 'answered',
       text: 'Here they are.',
       proposals: [
-        { day: TODAY, title: 'Lunch', memo: 'with Kim', lines },
-        { day: TODAY, title: 'Dinner', memo: 'with Kim', lines },
+        { day: TODAY, title: 'Lunch', memo: 'with Kim', lines, requestKey: expect.any(String) as string },
+        { day: TODAY, title: 'Dinner', memo: 'with Kim', lines, requestKey: expect.any(String) as string },
       ],
     });
+  });
+
+  it('gives each proposed entry a Request key of its own', async () => {
+    const reply = await replyTo({ answers: [proposing(lunch(), lunch())] }, 'Lunch twice');
+
+    const keys = reply.outcome === 'answered' ? reply.proposals.map((proposal) => proposal.requestKey) : [];
+    expect(new Set(keys).size).toBe(2);
   });
 
   it('keeps the words on either side of a proposal one line apart', async () => {

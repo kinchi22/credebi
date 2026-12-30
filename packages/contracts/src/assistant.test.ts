@@ -3,6 +3,8 @@ import {
   ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
+  assistantPostReplySchema,
+  assistantPostSchema,
   assistantReplySchema,
   assistantStateSchema,
   modelAnswerSchema,
@@ -124,7 +126,7 @@ describe('an answer of the model', () => {
 
 describe('a reply of the Assistant', () => {
   const lines = [{ account: ACCOUNT, accountName: 'Cash', side: 'credit', amount: 9000 }];
-  const proposal = { day: '2026-03-10', title: 'Lunch', memo: '', lines };
+  const proposal = { day: '2026-03-10', title: 'Lunch', memo: '', lines, requestKey: 'card-1' };
 
   it.each([
     { outcome: 'answered', text: 'Here.', proposals: [proposal], screen: null },
@@ -186,6 +188,34 @@ describe('the bounds of a conversation', () => {
     const earlier = many(29, answered).flat();
 
     expect(conversationOf(...earlier, said(2000)).success).toBe(true);
+  });
+});
+
+describe('a post from a card', () => {
+  const posted = {
+    day: '2026-03-10',
+    title: 'Lunch',
+    memo: '',
+    lines: [{ account: ACCOUNT, side: 'credit', amount: 9000 }],
+    requestKey: 'card-1',
+  };
+
+  it('holds what the card shows and its Request key', () => {
+    expect(assistantPostSchema.parse(posted)).toEqual(posted);
+  });
+
+  it.each([
+    ['has no Request key', { ...posted, requestKey: '' }],
+    ['names a User', { ...posted, userId: ACCOUNT }],
+    ['says what kind of turn it is', { ...posted, kind: 'proposed' }],
+  ])('is not read when it %s', (_, input) => {
+    expect(assistantPostSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('a reply to a post from a card', () => {
+  it.each(['posted', 'already_posted', 'refused', 'failed', 'no_access', 'unavailable', 'signed_out'])('can be %s', (outcome) => {
+    expect(assistantPostReplySchema.parse({ outcome })).toEqual({ outcome });
   });
 });
 

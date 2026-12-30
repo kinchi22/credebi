@@ -329,6 +329,11 @@ it answers, sending back an answer whose proposal or generated screen it
 refuses. It answers a reply, never a redirect or a refresh, so the
 conversation stays on the page.
 
+The Assistant's other action, `postProposedEntry`, is what `Post` on a card
+sends. The model takes no part, and the use case checks access before it posts
+through Post entry with the card's Request key. A reply that leaves an Entry in
+the books revalidates Entries and Entry search.
+
 `useFormStatus` and `useActionState` cover pending state and form errors, so a
 client component that needs them needs nothing installed.
 

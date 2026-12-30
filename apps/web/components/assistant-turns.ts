@@ -14,9 +14,11 @@ export type Item = Keyed &
   (
     | { readonly kind: 'said'; readonly text: string }
     | { readonly kind: 'answered'; readonly text: string }
-    | { readonly kind: 'proposed'; readonly entry: ProposedEntry }
+    | { readonly kind: 'proposed'; readonly entry: ProposedEntry; readonly posting: Posting }
     | { readonly kind: 'shown'; readonly components: readonly ScreenComponent[] }
   );
+
+export type Posting = 'open' | 'posted' | 'already_posted';
 
 export type Answer = {
   readonly text: string;
@@ -36,7 +38,7 @@ export function withAnswer(items: readonly Item[], { text, proposals, screen }: 
   const first = nextKey(words);
   const proposed: readonly Item[] = [
     ...words,
-    ...proposals.map((entry, index): Item => ({ key: first + index, kind: 'proposed', entry })),
+    ...proposals.map((entry, index): Item => ({ key: first + index, kind: 'proposed', entry, posting: 'open' })),
   ];
   return screen === null
     ? proposed
@@ -55,6 +57,12 @@ function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
     pages: components.flatMap((component) => (component.component === 'PageLink' ? [component.page] : [])),
   };
 }
+
+export const settled = (items: readonly Item[], key: number, posting: Posting): readonly Item[] =>
+  items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
+
+export const openProposals = (items: readonly Item[]): number =>
+  items.filter((item) => item.kind === 'proposed' && item.posting === 'open').length;
 
 function turnOf(item: Item): ConversationTurn {
   if (item.kind === 'shown') {

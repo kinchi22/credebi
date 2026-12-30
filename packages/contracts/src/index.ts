@@ -312,6 +312,8 @@ export {
   ASSISTANT_CATALOG_ID,
   ASSISTANT_LIMITS,
   assistantConversationSchema,
+  assistantPostReplySchema,
+  assistantPostSchema,
   assistantReplySchema,
   assistantStateSchema,
   modelAnswerSchema,
@@ -321,6 +323,8 @@ export {
 export type {
   AssistantConversationInput,
   AssistantPage,
+  AssistantPostInput,
+  AssistantPostReply,
   AssistantReply,
   AssistantState,
   ConversationTurn,

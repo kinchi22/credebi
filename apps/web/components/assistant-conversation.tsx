@@ -6,15 +6,15 @@ import { typeClasses } from '@repo/ui/type-classes';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
-import { CONTACT_PATH } from '../server/return-path';
-import { conversationOf, isAnswered, saidItem, withAnswer, type Item } from './assistant-turns';
+import { conversationOf, isAnswered, openProposals, saidItem, settled, withAnswer, type Item, type Posting } from './assistant-turns';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
 import { GeneratedScreen } from './generated-screen';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
-import { ProposedEntryCard } from './proposed-entry-card';
+import { NoAccessNotice } from './no-access-notice';
+import { ProposedEntryCard, type PostProposedEntryAction } from './proposed-entry-card';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
 import { useOffScreenProposals, type OffScreenProposals } from './use-off-screen-proposals';
 import { useScrollToEnd } from './use-scroll-to-end';
@@ -51,16 +51,27 @@ function Examples({ onChoose }: { readonly onChoose: (sentence: string) => void 
 
 type ConversationItemProps = {
   readonly item: Item;
+  readonly post: PostProposedEntryAction;
+  readonly onSettled: (key: number, posting: Posting) => void;
   readonly answered: boolean;
   readonly onChoose: (accountName: string) => void;
 };
 
-function ConversationItem({ item, answered, onChoose }: ConversationItemProps): ReactNode {
+function ConversationItem({ item, post, onSettled, answered, onChoose }: ConversationItemProps): ReactNode {
   if (item.kind === 'shown') {
     return <GeneratedScreen components={item.components} answered={answered} onChoose={onChoose} />;
   }
   if (item.kind === 'proposed') {
-    return <ProposedEntryCard entry={item.entry} />;
+    return (
+      <ProposedEntryCard
+        entry={item.entry}
+        posting={item.posting}
+        post={post}
+        onSettled={(posting) => {
+          onSettled(item.key, posting);
+        }}
+      />
+    );
   }
   const look = item.kind === 'said' ? `${PANEL} max-w-[85%] self-end` : '';
   return <p className={`${look} whitespace-pre-wrap wrap-anywhere ${typeClasses.body}`}>{item.text}</p>;
@@ -77,14 +88,7 @@ function ProblemNotice({ problem }: { readonly problem: Problem }): ReactNode {
       </p>
     );
   }
-  return (
-    <div role="alert" className={`flex flex-col items-start gap-1 ${typeClasses['body-sm']}`}>
-      <p>{t('noAccess')}</p>
-      <Link href={CONTACT_PATH} className={LINK}>
-        {t('contact')}
-      </Link>
-    </div>
-  );
+  return <NoAccessNotice />;
 }
 
 function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
@@ -115,24 +119,30 @@ function useConversation(send: SendToAssistantAction) {
     );
     setPending(false);
     if (reply.outcome === 'answered') {
-      setItems(withAnswer(asked, reply));
+      setItems((current) => withAnswer(current, reply));
     } else {
       setProblem(reply.outcome);
     }
   };
 
-  return { items, problem, pending, say };
+  const settle = (key: number, posting: Posting): void => {
+    setItems((current) => settled(current, key, posting));
+  };
+
+  return { items, problem, pending, say, settle };
 }
 
-export function AssistantConversation({ send }: { readonly send: SendToAssistantAction }): ReactNode {
+type AssistantConversationProps = { readonly send: SendToAssistantAction; readonly post: PostProposedEntryAction };
+
+export function AssistantConversation({ send, post }: AssistantConversationProps): ReactNode {
   const t = useTranslations('assistantPage');
-  const { items, problem, pending, say } = useConversation(send);
+  const { items, problem, pending, say, settle } = useConversation(send);
   const [message, setMessage] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const disclosureId = useId();
-  const onScroll = useScrollToEnd(region, items, problem, pending);
-  const offScreen = useOffScreenProposals(region, items.filter((item) => item.kind === 'proposed').length);
+  const onScroll = useScrollToEnd(region, items.length, problem, pending);
+  const offScreen = useOffScreenProposals(region, openProposals(items));
 
   const submit = (): void => {
     if (pending || message.trim() === '') return;
@@ -163,6 +173,8 @@ export function AssistantConversation({ send }: { readonly send: SendToAssistant
               <ConversationItem
                 key={item.key}
                 item={item}
+                post={post}
+                onSettled={settle}
                 answered={isAnswered(items, item.key)}
                 onChoose={(accountName) => {
                   void say(accountName);
