@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { conversationOf, edited, isAnswered, openProposals, saidItem, settled, withAnswer, type Item, type Posting } from './assistant-turns';
-import { CardEditDialog, type CardBooks } from './card-edit-dialog';
+import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
 import { GeneratedScreen } from './generated-screen';
@@ -17,7 +17,7 @@ import { useUnsavedInput, type UnsavedInput } from './leave-guard';
 import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
 import { NoAccessNotice } from './no-access-notice';
-import { ProposedEntryCard, type PostProposedEntryAction } from './proposed-entry-card';
+import { ProposedEntryCard, type CardEditing, type PostProposedEntryAction } from './proposed-entry-card';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
 import { useOffScreenProposals, type OffScreenProposals } from './use-off-screen-proposals';
 import { type OpenableDialog } from './use-modal-dialog';
@@ -57,6 +57,7 @@ function Examples({ onChoose }: { readonly onChoose: (sentence: string) => void 
 
 type ConversationItemProps = {
   readonly item: Item;
+  readonly editing: CardEditing;
   readonly onEdit: (key: number, opener: HTMLElement) => void;
   readonly post: PostProposedEntryAction;
   readonly onSettled: (key: number, posting: Posting) => void;
@@ -64,7 +65,7 @@ type ConversationItemProps = {
   readonly onChoose: (accountName: string) => void;
 };
 
-function ConversationItem({ item, onEdit, post, onSettled, answered, onChoose }: ConversationItemProps): ReactNode {
+function ConversationItem({ item, editing, onEdit, post, onSettled, answered, onChoose }: ConversationItemProps): ReactNode {
   if (item.kind === 'shown') {
     return <GeneratedScreen components={item.components} answered={answered} onChoose={onChoose} />;
   }
@@ -73,6 +74,7 @@ function ConversationItem({ item, onEdit, post, onSettled, answered, onChoose }:
       <ProposedEntryCard
         entry={item.entry}
         posting={item.posting}
+        editing={editing}
         onEdit={(opener) => {
           onEdit(item.key, opener);
         }}
@@ -114,16 +116,36 @@ function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
   );
 }
 
-function useCardEditor() {
-  const [editingKey, setEditingKey] = useState<number>();
-  const editorDialog = useRef<OpenableDialog>(null);
-  const openEditor = (key: number, opener: HTMLElement): void => {
+type EditProblem = { readonly key: number; readonly outcome: NonNullable<CardEditing['problem']> };
+
+function useCardEditor(loadBooks: LoadCardBooksAction) {
+  const [editor, setEditor] = useState<{ readonly key: number; readonly books: CardBooks }>();
+  const [openingKey, setOpeningKey] = useState<number>();
+  const [problem, setProblem] = useState<EditProblem>();
+  const dialog = useRef<OpenableDialog>(null);
+
+  const open = async (key: number, opener: HTMLElement): Promise<void> => {
+    setOpeningKey(key);
+    setProblem(undefined);
+    const reply = await loadBooks().catch(() => ({ outcome: 'failed' as const }));
+    setOpeningKey(undefined);
+    if (reply.outcome !== 'read') {
+      setProblem({ key, outcome: reply.outcome });
+      return;
+    }
     flushSync(() => {
-      setEditingKey(key);
+      setEditor({ key, books: reply.books });
     });
-    editorDialog.current?.open(opener);
+    dialog.current?.open(opener);
   };
-  return { editingKey, editorDialog, openEditor };
+
+  const editingOf = (key: number, answering: boolean): CardEditing => ({
+    answering,
+    opening: openingKey !== undefined,
+    problem: problem?.key === key ? problem.outcome : null,
+  });
+
+  return { editor, dialog, open, opening: openingKey !== undefined, editingOf };
 }
 
 function useConversation(send: SendToAssistantAction) {
@@ -159,12 +181,12 @@ function useConversation(send: SendToAssistantAction) {
 }
 
 type AssistantConversationProps = {
-  readonly books: CardBooks;
+  readonly loadBooks: LoadCardBooksAction;
   readonly send: SendToAssistantAction;
   readonly post: PostProposedEntryAction;
 };
 
-export function AssistantConversation({ books, send, post }: AssistantConversationProps): ReactNode {
+export function AssistantConversation({ loadBooks, send, post }: AssistantConversationProps): ReactNode {
   const t = useTranslations('assistantPage');
   const { items, problem, pending, say, settle, edit } = useConversation(send);
   const [message, setMessage] = useState('');
@@ -174,12 +196,13 @@ export function AssistantConversation({ books, send, post }: AssistantConversati
   const onScroll = useScrollToEnd(region, items.length, problem, pending);
   const unposted = openProposals(items);
   const offScreen = useOffScreenProposals(region, unposted);
-  const { editingKey, editorDialog, openEditor } = useCardEditor();
-  const editing = items.find((item) => item.key === editingKey);
+  const { editor, dialog: editorDialog, open: openEditor, opening, editingOf } = useCardEditor(loadBooks);
+  const editing = items.find((item) => item.key === editor?.key);
+  const waiting = pending || opening;
   useUnsavedInput(unposted.length === 0 ? undefined : UNPOSTED_PROPOSALS);
 
   const submit = (): void => {
-    if (pending || message.trim() === '') return;
+    if (waiting || message.trim() === '') return;
     setMessage('');
     void say(message);
   };
@@ -207,12 +230,15 @@ export function AssistantConversation({ books, send, post }: AssistantConversati
               <ConversationItem
                 key={item.key}
                 item={item}
-                onEdit={openEditor}
+                editing={editingOf(item.key, pending)}
+                onEdit={(key, opener) => {
+                  void openEditor(key, opener);
+                }}
                 post={post}
                 onSettled={settle}
                 answered={isAnswered(items, item.key)}
                 onChoose={(accountName) => {
-                  void say(accountName);
+                  if (!opening) void say(accountName);
                 }}
               />
             ))}
@@ -225,11 +251,11 @@ export function AssistantConversation({ books, send, post }: AssistantConversati
           {problem === null ? null : <ProblemNotice problem={problem} />}
         </div>
       </div>
-      {editing?.kind === 'proposed' ? (
+      {editor !== undefined && editing?.kind === 'proposed' ? (
         <CardEditDialog
           ref={editorDialog}
           card={editing.entry}
-          {...books}
+          {...editor.books}
           onSave={(saved) => {
             edit(editing.key, saved);
           }}
@@ -260,7 +286,7 @@ export function AssistantConversation({ books, send, post }: AssistantConversati
                   className={`${TEXTAREA_CONTROL} resize-none`}
                 />
               </label>
-              <button type="submit" aria-disabled={pending} className={`${PRIMARY_BUTTON} shrink-0 aria-disabled:opacity-50`}>
+              <button type="submit" aria-disabled={waiting} className={`${PRIMARY_BUTTON} shrink-0 aria-disabled:opacity-50`}>
                 {t('send')}
               </button>
             </form>

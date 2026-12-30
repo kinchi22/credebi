@@ -1,16 +1,34 @@
-import { accountsIn, parseEntryForm, type ChartOutput, type EntryId, type ProposedEntry, type SubmittedFields } from '@repo/contracts';
+import {
+  accountsIn,
+  entryIdSchema,
+  parseEntryForm,
+  type ChartOutput,
+  type Money,
+  type ProposedEntry,
+  type SubmittedFields,
+} from '@repo/contracts';
 import { makePostedEntry } from '@repo/core/entries';
 import { sumMoney } from '@repo/core/money';
 import { type EntryFormState } from './entry-form-answer';
-import { type EditableEntry } from './entry-lines';
+import { linesOn, type EditableEntry } from './entry-lines';
 
-export function editableCard({ day, title, memo, lines }: ProposedEntry): EditableEntry {
-  const total = sumMoney(lines.filter((line) => line.side === 'debit').map((line) => line.amount));
+const UNSTORED = entryIdSchema.parse('00000000-0000-7000-8000-000000000000');
+
+export function totalOf(lines: ProposedEntry['lines']): Money {
+  const total = sumMoney(linesOn({ lines }, 'debit').map((line) => line.amount));
   if (!total.ok) {
     throw new Error(total.error.message);
   }
-  return { entryDate: day, title, memo, lines: [...lines], total: total.value };
+  return total.value;
 }
+
+export const editableCard = ({ day, title, memo, lines }: ProposedEntry): EditableEntry => ({
+  entryDate: day,
+  title,
+  memo,
+  lines: [...lines],
+  total: totalOf(lines),
+});
 
 export type CardEdit = {
   readonly answer: EntryFormState;
@@ -24,7 +42,7 @@ export function cardEditOf(card: ProposedEntry, fields: SubmittedFields, chart: 
   }
   const accounts = accountsIn(chart).map((account, position) => ({ ...account, position }));
   const stamp = new Date(0);
-  const made = makePostedEntry(draft.value, { id: card.requestKey as EntryId, createdAt: stamp, enteredAt: stamp }, accounts);
+  const made = makePostedEntry(draft.value, { id: UNSTORED, createdAt: stamp, enteredAt: stamp }, accounts);
   if (!made.ok) {
     return { answer: { outcome: 'rejected', code: made.error.code } };
   }

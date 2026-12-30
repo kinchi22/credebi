@@ -511,11 +511,13 @@ describe('the answer a User gets', () => {
 describe('a proposal that replaces a card', () => {
   const second = { ...card, requestKey: 'card-second' };
 
-  it('names the card the model names by its Request key', async () => {
+  it('takes over the Request key of the card the model names, so that posting it cannot post a second Entry', async () => {
     const reply = await replyTo({ answers: [proposing(lunch({ replaces: 'c2' }), lunch())] }, 'Taxi 100', card, 'And again', second, 'Make it 10,000');
 
-    const replaced = reply.outcome === 'answered' ? reply.proposals.map((proposal) => proposal.replaces) : [];
-    expect(replaced).toEqual(['card-second', undefined]);
+    const [replacement, other] = reply.outcome === 'answered' ? reply.proposals.map((proposal) => proposal.requestKey) : [];
+    expect(replacement).toBe('card-second');
+    expect(other).not.toBe('card-second');
+    expect(other).not.toBe(card.requestKey);
   });
 
   it('is sent the state of each card', async () => {

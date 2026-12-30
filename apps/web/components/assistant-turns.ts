@@ -34,11 +34,17 @@ export const saidItem = (items: readonly Item[], text: string): readonly Item[] 
   { key: nextKey(items), kind: 'said', text },
 ];
 
+const isBooked = (posting: Posting): boolean => posting === 'posted' || posting === 'already_posted';
+
+const keysOf = (items: readonly Item[], holds: (posting: Posting) => boolean): ReadonlySet<string> =>
+  new Set(items.flatMap((item) => (item.kind === 'proposed' && holds(item.posting) ? [item.entry.requestKey] : [])));
+
 export function withAnswer(items: readonly Item[], { text, proposals, screen }: Answer): readonly Item[] {
-  const replaced = new Set(proposals.map((entry) => entry.replaces));
+  const booked = keysOf(items, isBooked);
+  const corrected = new Set(proposals.map((entry) => entry.requestKey));
   const current = items.map(
     (item): Item =>
-      item.kind === 'proposed' && item.posting === 'open' && replaced.has(item.entry.requestKey)
+      item.kind === 'proposed' && item.posting === 'open' && corrected.has(item.entry.requestKey)
         ? { ...item, posting: 'replaced' }
         : item,
   );
@@ -46,7 +52,10 @@ export function withAnswer(items: readonly Item[], { text, proposals, screen }: 
   const first = nextKey(words);
   const proposed: readonly Item[] = [
     ...words,
-    ...proposals.map((entry, index): Item => ({ key: first + index, kind: 'proposed', entry, posting: 'open' })),
+    ...proposals.map((entry, index): Item => {
+      const posting: Posting = booked.has(entry.requestKey) ? 'already_posted' : 'open';
+      return { key: first + index, kind: 'proposed', entry, posting };
+    }),
   ];
   return screen === null
     ? proposed
@@ -66,11 +75,19 @@ function shownTurnOf(components: readonly ScreenComponent[]): ConversationTurn {
   };
 }
 
-export const settled = (items: readonly Item[], key: number, posting: Posting): readonly Item[] =>
-  items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
+export function settled(items: readonly Item[], key: number, posting: Posting): readonly Item[] {
+  const marked = items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, posting } : item));
+  const booked = isBooked(posting) ? keysOf(marked, isBooked) : new Set<string>();
+  return marked.map(
+    (item): Item =>
+      item.kind === 'proposed' && item.posting === 'open' && booked.has(item.entry.requestKey)
+        ? { ...item, posting: 'already_posted' }
+        : item,
+  );
+}
 
 export const edited = (items: readonly Item[], key: number, entry: ProposedEntry): readonly Item[] =>
-  items.map((item) => (item.key === key && item.kind === 'proposed' ? { ...item, entry } : item));
+  items.map((item) => (item.key === key && item.kind === 'proposed' && item.posting === 'open' ? { ...item, entry } : item));
 
 export const openProposals = (items: readonly Item[]): readonly number[] =>
   items.flatMap((item) => (item.kind === 'proposed' && item.posting === 'open' ? [item.key] : []));

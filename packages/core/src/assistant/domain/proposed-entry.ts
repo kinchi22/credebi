@@ -27,12 +27,20 @@ function draftOf(
   return ok({ entryDate: day, title, memo, lines: mapped });
 }
 
-function replacedBy(
+export function checkReplacements(entries: readonly ModelEntry[]): Result<void, DomainError> {
+  const named = entries.flatMap(({ replaces }) => replaces ?? []);
+  return new Set(named).size === named.length
+    ? ok(undefined)
+    : err(domainError('INVALID_INPUT', 'Only one new entry takes the place of a Proposed entry.'));
+}
+
+function requestKeyFor(
   { replaces }: ModelEntry,
   cardOf: AliasedRequest['cardOf'],
-): Result<Pick<ProposedEntry, 'replaces'>, DomainError> {
+  fresh: string,
+): Result<string, DomainError> {
   if (replaces === undefined) {
-    return ok({});
+    return ok(fresh);
   }
   const card = cardOf.get(replaces);
   if (card?.state !== 'open') {
@@ -43,7 +51,7 @@ function replacedBy(
       ),
     );
   }
-  return ok({ replaces: card.requestKey });
+  return ok(card.requestKey);
 }
 
 export function proposedEntryOf(
@@ -52,9 +60,9 @@ export function proposedEntryOf(
   accounts: readonly Account[],
   stamp: EntryStamp,
 ): Result<ProposedEntry, DomainError> {
-  const replaced = replacedBy(entry, cardOf);
-  if (!replaced.ok) {
-    return replaced;
+  const requestKey = requestKeyFor(entry, cardOf, stamp.id);
+  if (!requestKey.ok) {
+    return requestKey;
   }
   const draft = draftOf(entry, accountOf);
   if (!draft.ok) {
@@ -64,6 +72,6 @@ export function proposedEntryOf(
   if (!made.ok) {
     return made;
   }
-  const { id, entryDate, title, memo, lines } = made.value;
-  return ok({ day: entryDate, title, memo, lines: [...lines], requestKey: id, ...replaced.value });
+  const { entryDate, title, memo, lines } = made.value;
+  return ok({ day: entryDate, title, memo, lines: [...lines], requestKey: requestKey.value });
 }

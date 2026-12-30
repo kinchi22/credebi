@@ -24,7 +24,7 @@ import { offeredSince } from '../../entries/domain/offered-titles';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { generatedScreenOf } from '../domain/generated-screen';
 import { modelRequestOf, type AliasedRequest, type RefusedAnswer } from '../domain/model-request';
-import { proposedEntryOf } from '../domain/proposed-entry';
+import { checkReplacements, proposedEntryOf } from '../domain/proposed-entry';
 import { type AssistantModel } from '../ports/assistant-model';
 import { createGetAssistantState, type GetAssistantStateDependencies } from './get-assistant-state';
 
@@ -71,13 +71,6 @@ function screenOf(answer: ModelAnswer, { accountOf, chart }: Asked): Result<Chec
     return err(domainError('INVALID_INPUT', 'Show one screen at a time.'));
   }
   return components === undefined ? ok(null) : generatedScreenOf(components, accountOf, chart);
-}
-
-function checkReplacements(entries: readonly ModelEntry[]): Result<void, DomainError> {
-  const named = entries.flatMap(({ replaces }) => replaces ?? []);
-  return new Set(named).size === named.length
-    ? ok(undefined)
-    : err(domainError('INVALID_INPUT', 'Only one new entry takes the place of a Proposed entry.'));
 }
 
 const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));

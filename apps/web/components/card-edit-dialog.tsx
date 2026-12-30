@@ -12,6 +12,10 @@ export type CardBooks = {
   readonly entryFormMode: EntryFormMode;
 };
 
+export type LoadCardBooksAction = () => Promise<
+  { readonly outcome: 'read'; readonly books: CardBooks } | { readonly outcome: 'failed' | 'signed_out' }
+>;
+
 export type CardEditDialogProps = CardBooks & {
   readonly card: ProposedEntry;
   readonly onSave: (edited: ProposedEntry) => void;

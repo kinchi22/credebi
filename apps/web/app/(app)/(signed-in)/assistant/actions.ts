@@ -7,6 +7,7 @@ import {
   type AssistantReply,
 } from '@repo/contracts';
 import { revalidatePath } from 'next/cache';
+import { type LoadCardBooksAction } from '../../../../components/card-edit-dialog';
 import { leavesAnEntry, refusedReply } from '../../../../server/assistant-reply';
 import { createContext } from '../../../../server/context';
 import { fromTrpcError } from '../../../../server/domain-error';
@@ -21,6 +22,20 @@ export async function sendToAssistant(conversation: unknown): Promise<AssistantR
 
   try {
     return await createCaller(await createContext()).assistant.send(input.data);
+  } catch (thrown) {
+    return refusedReply(fromTrpcError(thrown));
+  }
+}
+
+export async function loadCardBooks(): ReturnType<LoadCardBooksAction> {
+  try {
+    const caller = createCaller(await createContext());
+    const [settings, chart, titles] = await Promise.all([
+      caller.settings.read(),
+      caller.accounts.chart(),
+      caller.entries.titles(),
+    ]);
+    return { outcome: 'read', books: { chart, titles, entryFormMode: settings.entryFormMode } };
   } catch (thrown) {
     return refusedReply(fromTrpcError(thrown));
   }

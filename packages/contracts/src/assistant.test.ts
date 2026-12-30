@@ -160,13 +160,6 @@ describe('a reply of the Assistant', () => {
     expect(assistantReplySchema.parse(reply)).toEqual(reply);
   });
 
-  it('can name the card a proposed entry takes the place of', () => {
-    const proposed = { day: '2026-03-10', title: '', memo: '', lines: [], requestKey: 'card-2', replaces: 'card-1' };
-    const reply = { outcome: 'answered', text: '', proposals: [proposed], screen: null };
-
-    expect(assistantReplySchema.parse(reply)).toEqual(reply);
-  });
-
   it('holds each proposed entry whole', () => {
     const reply = { outcome: 'answered', text: '', proposals: [{ day: '2026-03-10' }] };
 

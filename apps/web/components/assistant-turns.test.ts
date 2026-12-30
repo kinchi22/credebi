@@ -92,12 +92,12 @@ describe('the conversation on the page', () => {
   });
 
   it('counts as open only the proposed entries that are neither posted nor known to be posted', () => {
-    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, entry, entry], screen: null });
+    const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: ['a', 'b', 'c'].map((requestKey) => ({ ...entry, requestKey })), screen: null });
     const posted = settled(settled(items, 1, 'posted'), 2, 'already_posted');
 
     expect(openProposals(items)).toEqual([1, 2, 3]);
     expect(openProposals(posted)).toEqual([3]);
-    expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry, posting: 'posted' });
+    expect(posted[1]).toEqual({ key: 1, kind: 'proposed', entry: { ...entry, requestKey: 'a' }, posting: 'posted' });
     expect(posted[3]).toEqual(items[3]);
     expect(settled(items, 0, 'posted')).toEqual(items);
   });
@@ -140,7 +140,7 @@ describe('the conversation on the page', () => {
 describe('a card that changes', () => {
   const second: ProposedEntry = { ...entry, requestKey: 'card-2' };
   const items = withAnswer(saidItem([], 'Lunch'), { text: '', proposals: [entry, second], screen: null });
-  const replacement: ProposedEntry = { ...entry, requestKey: 'card-3', replaces: 'card-2' };
+  const replacement: ProposedEntry = { ...second, memo: 'corrected' };
   const postings = (list: readonly Item[]) => list.flatMap((item) => (item.kind === 'proposed' ? [item.posting] : []));
 
   it('is replaced when a new proposal names it, leaving the others as they are', () => {
@@ -151,10 +151,21 @@ describe('a card that changes', () => {
     expect(after.map((item) => item.key)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it('stays posted when a later proposal names it', () => {
-    const after = withAnswer(settled(items, 2, 'posted'), { text: '', proposals: [replacement], screen: null });
+  it.each(['posted', 'already_posted'] as const)(
+    'stays %s when its correction arrives after it, and the correction is shown as already posted',
+    (posting) => {
+      const after = withAnswer(settled(items, 2, posting), { text: '', proposals: [replacement], screen: null });
 
-    expect(postings(after)).toEqual(['open', 'posted', 'open']);
+      expect(postings(after)).toEqual(['open', posting, 'already_posted']);
+      expect(openProposals(after)).toEqual([1]);
+    },
+  );
+
+  it('leaves its correction already posted when it turns out posted after being replaced', () => {
+    const corrected = withAnswer(items, { text: '', proposals: [replacement], screen: null });
+
+    expect(postings(settled(corrected, 2, 'posted'))).toEqual(['open', 'posted', 'already_posted']);
+    expect(postings(settled(corrected, 1, 'posted'))).toEqual(['posted', 'replaced', 'open']);
   });
 
   it('shows what was saved on it, and keeps the others', () => {
@@ -163,6 +174,12 @@ describe('a card that changes', () => {
 
     expect(after.map((item) => (item.kind === 'proposed' ? item.entry : item.kind))).toEqual(['said', entry, saved]);
     expect(edited(items, 0, saved)).toEqual(items);
+  });
+
+  it('keeps a card that is no longer open as it was', () => {
+    const booked = settled(items, 2, 'posted');
+
+    expect(edited(booked, 2, { ...second, memo: 'late' })).toEqual(booked);
   });
 
   it.each([

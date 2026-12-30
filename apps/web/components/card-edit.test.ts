@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY_FORM_FIELDS, type AccountId, type ChartOutput, type Money, type ProposedEntry, type SubmittedFields } from '@repo/contracts';
-import { cardEditOf, editableCard } from './card-edit';
+import { cardEditOf, editableCard, totalOf } from './card-edit';
 
 const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
 const FOOD = '01920000-0000-7000-8000-00000000c002' as AccountId;
@@ -26,7 +26,6 @@ const card: ProposedEntry = {
   title: 'Lunch',
   memo: 'with Kim',
   requestKey: 'card-1',
-  replaces: 'card-0',
   lines: [
     { account: FOOD, accountName: 'Food', side: 'debit', amount: 9000 as Money },
     { account: CASH, accountName: 'Cash', side: 'credit', amount: 9000 as Money },
@@ -55,6 +54,12 @@ describe('a card in the entry form', () => {
       lines: card.lines,
       total: 9000,
     });
+  });
+
+  it('totals the debit side alone', () => {
+    const paid = { account: CASH, accountName: 'Cash', side: 'credit' as const, amount: 1 as Money };
+
+    expect(totalOf([...card.lines, paid])).toBe(9000);
   });
 
   it('refuses a card whose total is too large to add up', () => {

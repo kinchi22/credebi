@@ -9,7 +9,7 @@ import { leavesAnEntry } from '../server/assistant-reply';
 import { SIGNED_IN_HOME } from '../server/return-path';
 import { formatAmount } from './amount';
 import { type Posting } from './assistant-turns';
-import { editableCard } from './card-edit';
+import { totalOf } from './card-edit';
 import { BUTTON, PRIMARY_BUTTON } from './control-classes';
 import { GuardedLink } from './guarded-link';
 import { NoAccessNotice } from './no-access-notice';
@@ -22,10 +22,12 @@ type Problem = Exclude<AssistantPostReply['outcome'], 'posted' | 'already_posted
 
 const CARD = 'flex scroll-m-1 rounded-panel focus:outline-2 focus:outline-offset-2 focus:outline-text';
 
+const BOXED = 'flex-col gap-2 border p-3';
+
 const CARD_LOOK: Readonly<Record<Posting, string>> = {
-  open: 'flex-col gap-2 border border-dashed border-border-control p-3',
-  already_posted: 'flex-col gap-2 border border-dashed border-border-control p-3',
-  posted: 'flex-col gap-2 border border-solid border-accent-text bg-surface p-3',
+  open: `${BOXED} border-dashed border-border-control`,
+  already_posted: `${BOXED} border-dashed border-border-control`,
+  posted: `${BOXED} border-solid border-accent-text bg-surface`,
   replaced: 'flex-wrap items-baseline gap-x-3 text-text-muted',
 };
 
@@ -121,11 +123,12 @@ function PostProblem({ problem }: { readonly problem: Problem }): ReactNode {
 type FootProps = {
   readonly posting: Posting;
   readonly pending: boolean;
+  readonly editWaits: boolean;
   readonly onEdit: (opener: HTMLElement) => void;
   readonly onPost: () => void;
 };
 
-function Foot({ posting, pending, onEdit, onPost }: FootProps): ReactNode {
+function Foot({ posting, pending, editWaits, onEdit, onPost }: FootProps): ReactNode {
   const t = useTranslations('assistantPage');
   if (posting !== 'open') {
     return (
@@ -140,9 +143,9 @@ function Foot({ posting, pending, onEdit, onPost }: FootProps): ReactNode {
     <div className="flex justify-end gap-2">
       <button
         type="button"
-        aria-disabled={pending}
+        aria-disabled={editWaits}
         onClick={(event) => {
-          if (!pending) onEdit(event.currentTarget);
+          if (!editWaits) onEdit(event.currentTarget);
         }}
         className={`${BUTTON} aria-disabled:opacity-50`}
       >
@@ -165,7 +168,7 @@ function ReplacedLine({ entry, titleId, labelId }: { readonly entry: ProposedEnt
             {entry.title}
           </span>
         )}{' '}
-        <span className={typeClasses.figure}>{formatAmount(editableCard(entry).total)}</span>
+        <span className={typeClasses.figure}>{formatAmount(totalOf(entry.lines))}</span>
       </s>{' '}
       <p id={labelId} className={typeClasses['body-sm']}>
         {t('replaced')}
@@ -207,7 +210,26 @@ function CardHead({ entry, titleId }: { readonly entry: ProposedEntry; readonly 
   );
 }
 
+export type CardEditing = {
+  readonly answering: boolean;
+  readonly opening: boolean;
+  readonly problem: 'failed' | 'signed_out' | null;
+};
+
+const EDIT_PROBLEM_COPY = { failed: 'editFailed', signed_out: 'editSignedOut' } as const;
+
+function EditProblem({ problem }: { readonly problem: CardEditing['problem'] }): ReactNode {
+  const t = useTranslations('assistantPage');
+  if (problem === null) return null;
+  return (
+    <p role="alert" className={DANGER_TEXT}>
+      {t(EDIT_PROBLEM_COPY[problem])}
+    </p>
+  );
+}
+
 type ProposedEntryCardProps = {
+  readonly editing: CardEditing;
   readonly entry: ProposedEntry;
   readonly posting: Posting;
   readonly onEdit: (opener: HTMLElement) => void;
@@ -215,10 +237,11 @@ type ProposedEntryCardProps = {
   readonly onSettled: (posting: Posting) => void;
 };
 
-export function ProposedEntryCard({ entry, posting, onEdit, post, onSettled }: ProposedEntryCardProps): ReactNode {
+export function ProposedEntryCard({ entry, posting, editing, onEdit, post, onSettled }: ProposedEntryCardProps): ReactNode {
   const labelId = useId();
   const titleId = useId();
   const { card, problem, pending, submit } = usePost(entry, post, onSettled);
+  const busy = pending || editing.opening;
 
   return (
     <article
@@ -235,12 +258,14 @@ export function ProposedEntryCard({ entry, posting, onEdit, post, onSettled }: P
           <CardHead entry={entry} titleId={titleId} />
           <CardBody entry={entry} />
           {problem === null ? null : <PostProblem problem={problem} />}
+          <EditProblem problem={editing.problem} />
           <Foot
             posting={posting}
-            pending={pending}
+            pending={busy}
+            editWaits={busy || editing.answering}
             onEdit={onEdit}
             onPost={() => {
-              void submit();
+              if (!editing.opening) void submit();
             }}
           />
         </>

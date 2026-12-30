@@ -327,9 +327,11 @@ its calendar day. The action parses it against
 rebuilds what the model receives, and calls the model port up to 4 times before
 it answers, sending back an answer whose proposal or generated screen it
 refuses. It answers a reply, never a redirect or a refresh, so the
-conversation stays on the page. Saving a Proposed entry in the entry form sends
-nothing: the browser checks it by the domain's rules, against the chart the page
-was read with, and `Post` checks it again.
+conversation stays on the page. Pressing `Edit` on a card reads the chart, the
+Titles and the entry form mode through `loadCardBooks`, a Server Action, so the
+page itself reads the Assistant's state alone. Saving in the entry form sends
+nothing: the browser checks the Proposed entry by the domain's rules against
+that chart, and `Post` checks it again.
 
 The Assistant's other action, `postProposedEntry`, is what `Post` on a card
 sends. The model takes no part, and the use case checks access before it posts
@@ -480,8 +482,8 @@ same way.
   counts the attempt that keys it, and a read that fails again inserts it anew.
   The other failures mount a new Section error.
 - **What was shown stays.** The entry form, the Entries list, the search form
-  on Entry search with a query, the Entry search results and Entry search with
-  no query do not let a failed read reach the error boundary, which would
+  on Entry search with a query, the Entry search results, Entry search with
+  no query and the Assistant page do not let a failed read reach the error boundary, which would
   unmount what they show and whatever was typed there. `readSection`, in
   `apps/web/server/section-read-request.ts`, throws Next's own redirects on,
   logs any other failure as `request.failed` and answers that the read was

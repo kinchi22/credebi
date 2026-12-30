@@ -121,7 +121,6 @@ export const proposedEntrySchema = z.object({
   memo: z.string(),
   lines: z.array(postedLineSchema),
   requestKey: requestKeySchema,
-  replaces: requestKeySchema.optional(),
 });
 
 export type ProposedEntry = z.infer<typeof proposedEntrySchema>;

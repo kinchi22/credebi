@@ -1093,13 +1093,19 @@ none. Its focus ring is `text`, 2px wide and 2px outside the edge.
 there and asking the same question before it drops a change. The form follows
 the entry form mode, and takes the multi-line one for more than one line on a
 Side. Saving changes the card and posts nothing, and the line about a post that
-did not go through goes away. `Edit` is `aria-disabled` while a post is
-awaited.
+did not go through goes away. `Edit` reads the chart, the Titles and the entry
+form mode when it is pressed, so the form offers what the books hold then. While
+it does, `Send` and every `Edit` and `Post` are `aria-disabled`. When they cannot
+be read, a line in `danger` on the card says to press `Edit` again, or to sign in
+again. `Edit` is also `aria-disabled` while an answer is awaited, as `Send` is,
+and while its card's post is.
 
 A card a new proposal took the place of shrinks to one line with no edge and no
 fill, in `body-sm`, `text-muted`: its Title and amount struck through, then
 `Replaced by a new proposal`. It has no `Edit` and no `Post`, and the strip does
-not count it. A posted card is never replaced.
+not count it. A posted card is never replaced: a new proposal for a card posted
+while its answer was awaited arrives as already posted, since it has the Request
+key that card was posted with.
 
 While a card is neither posted nor replaced, leaving the page asks
 `Discard unsaved changes?`, saying that what was proposed and not posted will be
@@ -2441,6 +2447,12 @@ the input has not been saved and what continuing does to it, in `body-sm`.
 Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
 nothing, and focus returns to the button that opened the edit.
+
+Over the Assistant page it is also the question asked before leaving with a
+Proposed entry neither posted nor replaced: following a link, pressing
+`Sign out`, and going back or forward. Its message is `Anything proposed and not
+posted will be discarded if you continue.`, or the one naming unsaved changes in
+general when something else is unsaved too.
 
 Over the Entries page it is also the question asked before leaving with
 unsaved input in the entry form: following a link or pressing `Sign out`. Its
