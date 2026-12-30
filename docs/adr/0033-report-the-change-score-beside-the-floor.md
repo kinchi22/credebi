@@ -10,6 +10,7 @@
 **Amended:** 2026-12-19, PR #1469, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-28, PR #1999, amended rather than superseded by the owner's choice
 **Amended:** 2026-12-29, PR #2052, amended rather than superseded by the owner's choice
+**Amended:** 2026-12-30, PR #2127, amended rather than superseded by the owner's choice
 
 ## Problem
 
@@ -64,6 +65,13 @@ applicable, never 100. A Stryker JSON report that is missing, unparseable, not
 a report, or holding a mutant that never ran is incomplete, never a score.
 Stryker writes its JSON report only once every mutant has run, so a run cut
 short leaves no report, and a missing report is how a partial run shows.
+
+Amended 2026-12-30: the local run has one exception. When Stryker exits
+successfully with no JSON report and has recorded that its initial test run
+found no test, the run lists the mutants without running any and scores each as
+no coverage, as CI does for a mutant no test reaches. A missing report without
+that record is still incomplete, since Stryker also exits successfully when
+writing the report fails.
 
 The target of 95 is shown beside the Change score and fails nothing itself;
 ADR-0042 adds a verdict on the untriaged Changed mutants, which fails a pull

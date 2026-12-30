@@ -20,6 +20,46 @@ import {
   type BaselineInput,
   selectBaseline,
 } from '../change-score';
+import { discoverUncovered } from '../discover-mutants';
+
+type FakeAnswer =
+  | 'silent'
+  | 'exit'
+  | { readonly result: unknown }
+  | { readonly error: { readonly code: number; readonly message: string } };
+
+const fakeStrykerServer = (dir: string, answer: FakeAnswer): string => {
+  const bin = path.join(dir, 'node_modules', '@stryker-mutator', 'core', 'bin');
+  mkdirSync(bin, { recursive: true });
+  const server = path.join(bin, 'stryker.js');
+  writeFileSync(
+    server,
+    `const answer = ${JSON.stringify(answer)};
+require('node:fs').writeFileSync('server.pid', String(process.pid));
+if (answer === 'exit') process.exit(3);
+setInterval(() => {}, 1000);
+const send = (message) => {
+  const body = JSON.stringify(message);
+  process.stdout.write('Content-Length: ' + Buffer.byteLength(body) + '\\r\\n\\r\\n' + body);
+};
+let buffer = '';
+process.stdin.on('data', (data) => {
+  buffer += data;
+  for (;;) {
+    const header = /^Content-Length: (\\d+)\\r\\n\\r\\n/.exec(buffer);
+    if (header === null || buffer.length < header[0].length + Number(header[1])) return;
+    const end = header[0].length + Number(header[1]);
+    const request = JSON.parse(buffer.slice(header[0].length, end));
+    buffer = buffer.slice(end);
+    if (answer === 'silent') continue;
+    if (request.method === 'configure') send({ jsonrpc: '2.0', id: request.id, result: { version: '0.4.0' } });
+    else send({ jsonrpc: '2.0', id: request.id, ...answer });
+  }
+});
+`,
+  );
+  return server;
+};
 
 type Status =
   | 'Killed'
@@ -693,27 +733,29 @@ describe('the output of the local Change score run', () => {
     return dir;
   };
 
-  const withFakeStryker = (dir: string, exitCode: number, report: string): NodeJS.ProcessEnv => {
+  const fakePnpm = (dir: string, script: readonly string[]): NodeJS.ProcessEnv => {
     const bin = path.join(dir, 'fake-bin');
     mkdirSync(bin);
-    writeFileSync(path.join(dir, 'fixture.json'), report);
-    writeFileSync(
-      path.join(bin, 'pnpm'),
-      [
-        '#!/bin/sh',
-        `echo "${NOISE}"`,
-        `echo "${ERROR_NOISE}" >&2`,
-        `cp "${path.join(dir, 'fixture.json')}" reports/mutation-changed/mutation.json`,
-        `exit ${String(exitCode)}`,
-        '',
-      ].join('\n'),
-      { mode: 0o755 },
-    );
+    writeFileSync(path.join(bin, 'pnpm'), ['#!/bin/sh', ...script, ''].join('\n'), { mode: 0o755 });
     return { ...process.env, PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` };
   };
 
-  const runLocal = (dir: string, env: NodeJS.ProcessEnv = process.env) =>
-    spawnSync(process.execPath, [path.join(REPO_ROOT, 'tools', 'change-score-local.ts'), '--base', 'HEAD'], {
+  const withFakeStryker = (dir: string, exitCode: number, report: string): NodeJS.ProcessEnv => {
+    writeFileSync(path.join(dir, 'fixture.json'), report);
+    return fakePnpm(dir, [
+      `echo "${NOISE}"`,
+      `echo "${ERROR_NOISE}" >&2`,
+      `cp "${path.join(dir, 'fixture.json')}" reports/mutation-changed/mutation.json`,
+      `exit ${String(exitCode)}`,
+    ]);
+  };
+
+  const runLocal = (
+    dir: string,
+    env: NodeJS.ProcessEnv = process.env,
+    args: readonly string[] = ['--base', 'HEAD'],
+  ) =>
+    spawnSync(process.execPath, [path.join(REPO_ROOT, 'tools', 'change-score-local.ts'), ...args], {
       cwd: dir,
       env,
       encoding: 'utf8',
@@ -763,6 +805,215 @@ describe('the output of the local Change score run', () => {
     expect(run.stdout).toContain(`Stryker output: \`${LOCAL_STRYKER_LOG}\``);
     expect(run.stdout).not.toContain(NOISE);
     expect(run.stderr).toContain(ERROR_NOISE);
+  });
+
+  const withoutReport = (dir: string, answer: FakeAnswer, testsRun?: readonly object[]): NodeJS.ProcessEnv => {
+    fakeStrykerServer(dir, answer);
+    const record =
+      testsRun === undefined
+        ? []
+        : [
+            'events=$(sed -n \'s/.*"eventReporter":{"baseDir":"\\([^"]*\\)".*/\\1/p\' "$config")',
+            'grep -q \'"event-recorder"\' "$config" || exit 0',
+            'mkdir -p "$events"',
+            `echo '${JSON.stringify({ result: { tests: testsRun } })}' > "$events/00000-onDryRunCompleted.json"`,
+          ];
+    return fakePnpm(dir, [
+      'for config; do :; done',
+      'grep -q \'"allowEmpty":true\' "$config" || { echo "No tests were executed"; exit 1; }',
+      ...record,
+    ]);
+  };
+
+  const withoutRelatedTest = (dir: string, answer: FakeAnswer): NodeJS.ProcessEnv =>
+    withoutReport(dir, answer, []);
+
+  const TWO_LINES = 'export const x = 1 > 0;\nexport const y = 2;\n';
+
+  const discovered = (line: number, rest: { readonly status?: string } = {}): FakeAnswer => ({
+    result: {
+      files: {
+        [SOURCE]: {
+          mutants: [
+            {
+              id: '0',
+              mutatorName: 'ConditionalExpression',
+              replacement: 'true',
+              location: { start: { line, column: 18 }, end: { line, column: 23 } },
+              ...rest,
+            },
+          ],
+        },
+      },
+    },
+  });
+
+  const writeSource = (dir: string, text: string): void => {
+    mkdirSync(path.join(dir, path.dirname(SOURCE)), { recursive: true });
+    writeFileSync(path.join(dir, SOURCE), text);
+  };
+
+  const commitSource = (dir: string): void => {
+    writeSource(dir, TWO_LINES);
+    for (const args of [['add', SOURCE], ['commit', '-q', '-m', 'source']]) {
+      spawnSync('git', args, { cwd: dir });
+    }
+  };
+
+  it('is not applicable when no test is related to files that hold no mutant', () => {
+    const dir = repository();
+    createSource(dir);
+    const env = withoutRelatedTest(dir, { result: { files: {} } });
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('**Verdict:** not applicable');
+    expect(run.stdout).toContain(`- \`${SOURCE}\`, created: non-mutatable`);
+  });
+
+  it('is not applicable when no test is related and no mutant is on a changed line', () => {
+    const dir = repository();
+    commitSource(dir);
+    writeSource(dir, TWO_LINES.replace('2', '3'));
+    const env = withoutRelatedTest(dir, discovered(1));
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('**Verdict:** not applicable');
+    expect(run.stdout).toContain('no Changed mutant');
+  });
+
+  it('fails and lists each Changed mutant as no coverage when no test is related', () => {
+    const dir = repository();
+    writeSource(dir, TWO_LINES);
+    const env = withoutRelatedTest(dir, discovered(1));
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('**Verdict:** failed. 1 untriaged of 1 scored');
+    expect(run.stdout).toContain(`- \`${SOURCE}:1:18\` ConditionalExpression, NoCoverage`);
+  });
+
+  it('gives a named file with no related test a File score of no coverage, failing nothing', () => {
+    const dir = repository();
+    commitSource(dir);
+    const env = withoutRelatedTest(dir, discovered(1));
+
+    const run = runLocal(dir, env, ['--file', SOURCE]);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('## File score');
+    expect(run.stdout).toContain(`- \`${SOURCE}:1:18\` ConditionalExpression, NoCoverage`);
+  });
+
+  it('keeps a mutant Stryker ignores out of the score', () => {
+    const dir = repository();
+    createSource(dir);
+    const env = withoutRelatedTest(dir, discovered(1, { status: 'Ignored' }));
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('**Verdict:** not applicable');
+    expect(run.stdout).toContain('1 ignored');
+  });
+
+  it('is incomplete and exits non-zero when listing the mutants fails', () => {
+    const dir = repository();
+    createSource(dir);
+    const env = withoutRelatedTest(dir, { error: { code: -32000, message: 'cannot instrument' } });
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('**Incomplete:** listing the mutants failed: cannot instrument');
+  });
+
+  it.each([
+    ['a test was run', [{ id: '1', name: 'kills it' }]],
+    ['nothing records what was run', undefined],
+  ])('is incomplete, never a score, when the report is missing and %s', (_case, testsRun) => {
+    const dir = repository();
+    writeSource(dir, TWO_LINES);
+    const env = withoutReport(dir, discovered(1), testsRun);
+
+    const run = runLocal(dir, env);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('**Incomplete:** Stryker wrote no JSON report');
+    expect(run.stdout).not.toContain('NoCoverage');
+  });
+
+  it('fails when the server cannot start', async () => {
+    const dir = repository();
+
+    const found = await discoverUncovered({
+      command: 'a-command-that-does-not-exist-anywhere',
+      args: [],
+      cwd: dir,
+      config: 'stryker.config.json',
+      log: path.join(dir, 'stryker.log'),
+      timeoutMs: 30_000,
+    });
+
+    if (found.ok) throw new Error('expected a failure');
+    expect(found.reason).toContain('the server could not start');
+  });
+
+  const discover = (answer: FakeAnswer, timeoutMs: number) => {
+    const dir = repository();
+    const server = fakeStrykerServer(dir, answer);
+    return {
+      pid: () => Number(readFileSync(path.join(dir, 'server.pid'), 'utf8')),
+      result: discoverUncovered({
+        command: process.execPath,
+        args: [server],
+        cwd: dir,
+        config: 'stryker.config.json',
+        log: path.join(dir, 'stryker.log'),
+        timeoutMs,
+      }),
+    };
+  };
+
+  const isRunning = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('gives up on a server that never answers, and stops it', async () => {
+    const { result, pid } = discover('silent', 2000);
+
+    expect(await result).toEqual({ ok: false, reason: 'no answer within 2s' });
+    expect(isRunning(pid())).toBe(false);
+  });
+
+  it('stops the server once it has answered', async () => {
+    const { result, pid } = discover({ result: { files: {} } }, 30_000);
+
+    expect(await result).toEqual({ ok: true, report: JSON.stringify({ files: {} }) });
+    expect(isRunning(pid())).toBe(false);
+  });
+
+  it('fails when the server exits without answering', async () => {
+    const { result } = discover('exit', 30_000);
+
+    expect(await result).toEqual({ ok: false, reason: 'the server exited without answering' });
+  });
+
+  it.each([
+    ['holds no files', {}],
+    ['holds a file with no mutant list', { files: { [SOURCE]: {} } }],
+    ['names a file that cannot be read', { files: { 'absent.ts': { mutants: [] } } }],
+  ])('fails when the answer %s', async (_case, result) => {
+    expect((await discover({ result }, 30_000).result).ok).toBe(false);
   });
 });
 
