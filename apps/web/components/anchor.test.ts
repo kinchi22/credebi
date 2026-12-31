@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { anchorNameOf, anchoredAtViewportFoot, anchoredBelow, fitsUnderOrAbove, setAnchor } from './anchor';
+import {
+  anchorNameOf,
+  anchoredAbove,
+  anchoredAtViewportFoot,
+  anchoredBelow,
+  fitsUnderOrAbove,
+  roomBesideAnchor,
+  setAnchor,
+} from './anchor';
 
 describe('anchorNameOf', () => {
   it('makes a dashed identifier from an id, dropping characters a name cannot hold', () => {
@@ -41,6 +49,33 @@ describe('anchoredBelow', () => {
       positionVisibility: 'always',
       positionTryFallbacks: 'flip-inline',
     });
+  });
+});
+
+describe('anchoredAbove', () => {
+  it('sits over the anchor at its width, turns under it, and goes out of sight with it', () => {
+    expect(anchoredAbove('--x')).toEqual({
+      positionAnchor: '--x',
+      bottom: 'anchor(top)',
+      left: 'anchor(left)',
+      width: 'anchor-size(width)',
+      positionVisibility: 'anchors-visible',
+      positionTryFallbacks: 'flip-block',
+    });
+  });
+});
+
+describe('roomBesideAnchor', () => {
+  it('is the room above the anchor when that side has more, less a gap at each end', () => {
+    expect(roomBesideAnchor({ top: 300, bottom: 336 }, 360)).toBe(288);
+  });
+
+  it('is the room below the anchor when that side has more, less a gap at each end', () => {
+    expect(roomBesideAnchor({ top: 40, bottom: 76 }, 360)).toBe(272);
+  });
+
+  it('is never below nothing', () => {
+    expect(roomBesideAnchor({ top: 4, bottom: 40 }, 44)).toBe(0);
   });
 });
 

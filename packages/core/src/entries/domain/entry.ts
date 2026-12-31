@@ -200,7 +200,7 @@ export type Balance = {
   readonly balanced: boolean;
 };
 
-const hasBothSides = (lines: readonly { readonly side: Side }[]): boolean =>
+export const hasBothSides = (lines: readonly { readonly side: Side }[]): boolean =>
   lines.some((line) => line.side === 'debit') && lines.some((line) => line.side === 'credit');
 
 export function balanceOf(

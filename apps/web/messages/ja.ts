@@ -821,7 +821,8 @@ export const ja = {
       gone: '次の仕訳はすでに削除されたか別の場所で変更されたため、選択から外しました。',
       other: '次の仕訳はこの内容では編集できません。',
       inactive: '{account}は次の仕訳の日付では有効ではありません。',
-      inactiveOnNewDay: '{account}は{day}に有効ではないため、次の仕訳を移せません。',
+      inactiveOnNewDay: '{account}は{day}に有効ではないため、次の仕訳はその日付でこの勘定科目を使えません。',
+      bothSides: '次の仕訳は1つの勘定科目が借方と貸方の両方になります。',
     },
     fields: {
       date: {
@@ -854,6 +855,17 @@ export const ja = {
         same: '{entries, plural, other {{value}}}',
         empty: '空欄',
         tooLong: 'メモは200文字以内で入力してください。',
+      },
+      account: {
+        label: '勘定科目',
+        change: '勘定科目を置き換える',
+        leave: '勘定科目を変更しない',
+        named: 'これらの仕訳の勘定科目{count}件',
+        replaced: '置き換える勘定科目',
+        chip: '{name}、仕訳{entries}件',
+        with: '置き換え先',
+        placeholder: '勘定科目を選択',
+        notChosen: '一覧から勘定科目を選ぶか、欄を空にしてください。',
       },
     },
   },

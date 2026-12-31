@@ -10,7 +10,7 @@ import { isInactiveRefusal } from '../../accounts/domain/active-period';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { makeCorrection, type Correction } from '../domain/correction';
-import { editedDraft, type EntriesChange } from '../domain/entries-change';
+import { editedDraft, isBothSidesRefusal, type EntriesChange } from '../domain/entries-change';
 import { checkedMemo, checkedTitle, entryNotFound } from '../domain/entry';
 import { checkReversible } from '../domain/reversal';
 import { type EntryRepository } from '../ports/entry-repository';
@@ -78,7 +78,12 @@ export function createEditEntries({
           refused.push({ id, error: reversible.error });
           continue;
         }
-        const draft = editedDraft(entry, change);
+        const edit = editedDraft(entry, change);
+        if (!edit.ok) {
+          refused.push({ id, error: edit.error, meetsOnBothSides: isBothSidesRefusal(edit.error) });
+          continue;
+        }
+        const draft = edit.value;
         if (draft === undefined) {
           continue;
         }

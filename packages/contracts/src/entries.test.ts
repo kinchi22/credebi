@@ -137,6 +137,19 @@ describe('editEntriesInputSchema', () => {
     },
   );
 
+  it('carries an Account to replace and the one that replaces it', () => {
+    const change = { accountReplacement: { from: ENTRY_ID, to: ENTRY_ID } };
+
+    expect(editEntriesInputSchema.parse({ ids: [ENTRY_ID], change })).toStrictEqual({ ids: [ENTRY_ID], change });
+  });
+
+  it.each([[{ from: ENTRY_ID }], [{ to: ENTRY_ID }], [{ from: ENTRY_ID, to: 'Cafe' }]])(
+    'refuses the Account replacement %o',
+    (accountReplacement) => {
+      expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: { accountReplacement } }).success).toBe(false);
+    },
+  );
+
   it.each(['', '2026-02-30', '20260820'])('refuses %j as the calendar day', (entryDate) => {
     expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: { entryDate } }).success).toBe(false);
   });
@@ -153,6 +166,12 @@ describe('editEntriesInputSchema', () => {
 describe('editedEntriesSchema', () => {
   it('carries the Accounts a refused Entry names that are not active on its day', () => {
     const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', inactive: ['Old wallet', 'Coin jar'] }];
+
+    expect(editedEntriesSchema.parse({ changed: 0, refused })).toStrictEqual({ changed: 0, refused });
+  });
+
+  it('carries that a refused Entry would have one Account on both Sides', () => {
+    const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', meetsOnBothSides: true }];
 
     expect(editedEntriesSchema.parse({ changed: 0, refused })).toStrictEqual({ changed: 0, refused });
   });

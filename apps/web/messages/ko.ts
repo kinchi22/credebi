@@ -819,7 +819,8 @@ export const ko = {
       gone: '다음 거래는 이미 삭제되었거나 다른 곳에서 수정되어 선택에서 제외했습니다.',
       other: '다음 거래는 이렇게 수정할 수 없습니다.',
       inactive: '{account}은(는) 다음 거래의 날짜에 활성화되지 않은 계정입니다.',
-      inactiveOnNewDay: '{account}은(는) {day}에 활성화되지 않은 계정이라 다음 거래를 옮길 수 없습니다.',
+      inactiveOnNewDay: '{account}은(는) {day}에 활성화되지 않은 계정이라 다음 거래는 그 날짜에 이 계정을 쓸 수 없습니다.',
+      bothSides: '다음 거래는 한 계정이 차변과 대변 양쪽에 놓이게 됩니다.',
     },
     fields: {
       date: {
@@ -852,6 +853,17 @@ export const ko = {
         same: '{entries, plural, other {{value}}}',
         empty: '비어 있음',
         tooLong: '메모는 200자까지 입력할 수 있습니다.',
+      },
+      account: {
+        label: '계정',
+        change: '계정 바꾸기',
+        leave: '계정 변경 안 함',
+        named: '이 거래들의 계정 {count}개',
+        replaced: '바꿀 계정',
+        chip: '{name}, 거래 {entries}건',
+        with: '대신할 계정',
+        placeholder: '계정 선택',
+        notChosen: '목록에서 계정을 선택하거나 입력란을 비우세요.',
       },
     },
   },

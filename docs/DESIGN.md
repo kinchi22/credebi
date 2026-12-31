@@ -2439,12 +2439,13 @@ radius, at most as tall as the viewport less 64px. Its bar is the one of the
 `Edit entry dialog`, its rows scroll between that and a foot behind a `border`
 hairline.
 
-Each change is a row, `Date`, `Description` then `Memo`, divided by `border`
+Each change is a row, `Date`, `Description`, `Memo` then `Account`, divided by `border`
 hairlines, and every row starts closed, at least 56px tall: the label, then
 `Unchanged` over a one-line summary of the current values in `text-muted`
 (`5 different descriptions`, the shared value, or that it is empty), and a
-chevron. The closed row is a button named `Change date`, `Change description`
-or `Change memo`. Opened, it is tinted `surface-selected` with a 4px `accent` edge, holds
+chevron. The `Account` row's summary is how many Accounts the selected Entries
+name (`3 accounts in these entries`). The closed row is a button named `Change
+date`, `Change description`, `Change memo` or `Replace an account`. Opened, it is tinted `surface-selected` with a 4px `accent` edge, holds
 its label and a `Leave unchanged` link named for the row, and offers two
 radios, in the `Description` and `Memo` rows: `Set description` beside a text field, chosen at first, and `Clear
 description` below; the memo's the same. Focus moves to the field, typing in
@@ -2457,6 +2458,23 @@ it while the field holds no day. A date typed in part is left out of the count,
 and with another change to save, `Save` shows the field's `Enter a date as YYYYMMDD` and saves nothing.
 Opening a row again after `Leave unchanged` starts it
 empty.
+
+The opened `Account` row, whose link is named `Leave accounts unchanged`, holds
+`Account to replace` over a radio group of chips, one for each Account the
+selected Entries name, in the Chart's order: the Account's type tile, its name
+and its number of Entries, the radio named like `Food, 3 entries`. The
+transparent radio covers its chip and takes the pointer and touch, the chosen
+chip is drawn as a chosen segment, and focus starts on the first chip. Chips
+wrap and scroll within 160px. Below them `With` is Entry search's Account
+combobox over every Account of the Chart, reading `Choose an account` while
+empty. Its list opens above the field, over the dialog rather than inside its
+scrolling rows, and below it when there is no room above. Where neither side
+has room for the whole list it is made shorter and scrolls, and it goes out of
+sight with its field; Escape with its list closed and nothing half typed reaches the dialog.
+While either Account is missing, or both are the same, Accounts are left alone.
+An Entry that had the replaced Account on both Sides names the new one on both.
+Text that names no Account replaces nothing, and `Save` with another change
+shows `Choose an account from the list, or clear the field.` and saves nothing.
 
 The foot holds `<n> of <m> entries will change` or `No entries will change`, in
 a status region, and at its right `Cancel`, from `wide` up only, and the
@@ -2474,8 +2492,11 @@ an earlier delete's message is cleared from the sheet. Entries naming an
 Account not active on their day form one group for each such Account, an
 Entry naming two standing in both:
 `<account> is not active on the day of these entries:`, or, when the edit
-moves them, `<account> is not active on <day>, so these entries cannot move
-there:`. Entries refused for any other reason form the last group: `These
+moves them, `<account> is not active on <day>, so these entries cannot be on
+that day with it:`. Entries where the replacement would put one Account on
+both Sides, and that had neither it nor the replaced Account on both, form the
+next group: `These entries would have one account on both
+the debit and credit sides:`. Entries refused for any other reason form the last group: `These
 entries cannot be edited this way:`. The alert is a Tab stop, so it scrolls
 from the keyboard within its 128px, and stays until the next save. The dialog
 keeps its input, and its counts follow the selection. When no
@@ -2484,7 +2505,7 @@ was changed. These entries are already deleted or changed elsewhere, and are
 no longer selected: <entries>`, the sheet goes and focus moves to the page's
 `h1`. Closing
 with changes, by `Close`, `Cancel`, Escape or the scrim, opens `Discard unsaved
-changes?`; without changes it closes at once. Either way the selection is kept.
+changes?`, one Account of the two chosen being a change; without changes it closes at once. Either way the selection is kept.
 
 ### Account dialog
 

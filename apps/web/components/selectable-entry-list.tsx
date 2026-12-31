@@ -242,6 +242,7 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
               >
                 <EditSelectedEntries
                   entries={chosenEntries}
+                  accounts={accountsIn(props.controls.chart)}
                   action={editEntries}
                   onEdited={edited}
                   onGone={(gone, announcement) => {
