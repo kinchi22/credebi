@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { monthLabel, monthsFrom, MOST_MONTHS } from './assets-and-liabilities-trend';
+import { monthFields, monthLabel, monthsFrom, MOST_MONTHS } from './assets-and-liabilities-trend';
 import { AHEAD_OF_THE_SERVER, choosePreset, fixToday, trigger } from './date-presets';
 import { entryOn, postEntries } from './entries';
 import { earned, spent } from './income-statement';
@@ -15,6 +15,7 @@ import {
   expectUnit,
   incomeTrendPath,
   legendItem,
+  monthPeriods,
   NOTHING,
   period,
   periodCells,
@@ -30,7 +31,6 @@ import {
   unitChoice,
   unitChoices,
   UNITS,
-  type Period,
 } from './income-statement-trend';
 import { chooseLanguageAtSettings, documentLanguage, pageTitle, tabTo } from './language';
 import { nextPeriod, previousPeriod } from './period-step';
@@ -45,7 +45,7 @@ import {
   withQuery,
 } from './routes';
 import { freshIdentifier, signIn, signInForSmoke, submitTestSignIn } from './session';
-import { linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
+import { expectSidebarLinks, linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
 import { HANGUL, JAPANESE } from './typed-text';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
@@ -54,19 +54,6 @@ const PAGE_NAME = 'Income statement trend';
 const TODAY = '2026-09-15';
 
 const IN_JUNE = '2026-06-15';
-
-const SIDEBAR_LINKS = [
-  'Entries',
-  'Assistant',
-  'Entry search',
-  'Income statement',
-  PAGE_NAME,
-  'Budget',
-  'Assets and liabilities',
-  'Assets and liabilities trend',
-  'Settings',
-  'Contact',
-] as const;
 
 type Translation = {
   readonly script: RegExp;
@@ -86,9 +73,6 @@ const TRANSLATIONS = {
     series: ['\u53CE\u76CA\u5408\u8A08', '\u8CBB\u7528\u5408\u8A08', '\u7D14\u5229\u76CA'],
   },
 } as const satisfies Record<string, Translation>;
-
-const monthly = (months: readonly string[], amounts: Readonly<Record<string, string>> = {}): Period[] =>
-  months.map((month) => period(monthLabel(month), revenueOnly(amounts[month] ?? '0')));
 
 const trendLink = (page: Page): Locator => linkTo(sidebar(page), TREND);
 
@@ -118,14 +102,14 @@ test("opens with no range on the twelve months ending with the browser's current
   await expect(trendForm(page)).toBeVisible();
   await expectRange(page, '2025-11', '2026-10');
   await expect(unitChoice(page, 'month')).toBeChecked();
-  await expectPeriods(page, revenueOnly('1,000'), monthly(monthsFrom('2025-11', 12), { '2026-10': '1,000' }));
+  await expectPeriods(page, revenueOnly('1,000'), monthPeriods('2025-11', 12, { '2026-10': revenueOnly('1,000') }));
   await expect(page).toHaveURL(TREND_WITHOUT_QUERY);
 
   await page.clock.setFixedTime(new Date('2026-09-29T12:00:00Z'));
   await page.goto(TREND);
 
   await expectRange(page, '2025-10', '2026-09');
-  await expectPeriods(page, revenueOnly('2,000'), monthly(monthsFrom('2025-10', 12), { '2025-10': '2,000' }));
+  await expectPeriods(page, revenueOnly('2,000'), monthPeriods('2025-10', 12, { '2025-10': revenueOnly('2,000') }));
   await expect(page).toHaveURL(TREND_WITHOUT_QUERY);
 
   await context.close();
@@ -239,6 +223,11 @@ test('refuses an empty, unknown or repeated unit, explains itself, and shows no 
   await page.goto(incomeTrendPath('2026-06', '2026-06', 'month'));
   await expectPeriods(page, revenueOnly('1,000'), [period('Jun 2026', revenueOnly('1,000'))]);
 
+  const alert = page.getByRole('main').getByRole('alert');
+  await page.goto(incomeTrendPath('2026-07', '2026-06'));
+  await expectRefused(page, /month/i);
+  const rangeRefusal = (await alert.textContent()) ?? '';
+
   for (const query of [
     'unit=',
     'unit=week',
@@ -251,6 +240,7 @@ test('refuses an empty, unknown or repeated unit, explains itself, and shows no 
   ]) {
     await page.goto(`${TREND}?${query}`);
     await expectRefused(page, /\S/);
+    await expect(alert).not.toHaveText(rangeRefusal);
   }
 });
 
@@ -258,7 +248,7 @@ test('offers Month, Quarter and Year, shows a unit as soon as it is chosen, and 
   await signInWithSalary(page);
   await page.goto(incomeTrendPath('2026-05', '2026-06'));
   await expect(unitChoices(page)).toHaveCount(UNITS.length);
-  await expectUnit(page, 'month');
+  await expect(unitChoice(page, 'month')).toBeChecked();
   const byMonth = [period('May 2026'), period('Jun 2026', revenueOnly('1,000'))];
   const byQuarter = [period('Q2 2026 (May to Jun)', revenueOnly('1,000'))];
   await expectPeriods(page, revenueOnly('1,000'), byMonth);
@@ -384,7 +374,7 @@ test("shows an error and no report when the browser's read of the default range 
   await showButton(page).click();
 
   await expectShownRange(page, '2025-10', '2026-09');
-  await expectPeriods(page, revenueOnly('1,000'), monthly(monthsFrom('2025-10', 12), { '2026-06': '1,000' }));
+  await expectPeriods(page, revenueOnly('1,000'), monthPeriods('2025-10', 12, { '2026-06': revenueOnly('1,000') }));
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
 
@@ -414,7 +404,7 @@ test('links to the Income statement trend from the Sidebar of every signed-in pa
 
   for (const path of [...SIGNED_IN_PAGES, INCOME_STATEMENT_PATH, ASSETS_AND_LIABILITIES_PATH, TREND]) {
     await page.goto(path);
-    await expect(sidebar(page).getByRole('link')).toHaveText([...SIDEBAR_LINKS]);
+    await expectSidebarLinks(page);
   }
 
   await page.goto('/entries');
@@ -425,11 +415,14 @@ test('links to the Income statement trend from the Sidebar of every signed-in pa
   await expect(linkTo(sidebar(page), INCOME_STATEMENT_PATH)).not.toHaveAttribute('aria-current', 'page');
 });
 
-test('links to the Income statement trend from the drawer behind Menu at 390px', async ({ page }) => {
+test('links to the Income statement trend from the drawer behind Menu at 390px, directly after Income statement', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize(PHONE);
 
   await menu(page).click();
+  await expect(trendLink(page)).toBeVisible();
+  const names = await sidebar(page).getByRole('link').allTextContents();
+  expect(names[names.indexOf('Income statement') + 1]).toBe(PAGE_NAME);
   await trendLink(page).click();
 
   await expect(page).toHaveURL(TREND_WITHOUT_QUERY);
@@ -464,7 +457,7 @@ for (const language of ['ko', 'ja'] as const) {
 
     const form = trendForm(page);
     await expect(form).toHaveAccessibleName(script);
-    const fields = form.getByRole('textbox');
+    const fields = monthFields(page);
     await expect(fields).toHaveCount(2);
     for (const field of [fields.nth(0), fields.nth(1)]) {
       await expect(field).toHaveAccessibleName(script);
@@ -495,6 +488,28 @@ for (const language of ['ko', 'ja'] as const) {
     await expect(refusal).toHaveText(script);
     await expect(refusal).not.toContainText(/month/i);
     await expectNoReport(page, form, series);
+  });
+}
+
+for (const { language, counted, omitted } of [
+  { language: 'ko', counted: /2(?:\uC6D4)?[^\d]*3\uC6D4/, omitted: /(?<!\d)1\uC6D4/ },
+  { language: 'ja', counted: /2(?:\u6708)?[^\d]*3\u6708/, omitted: /(?<!\d)1\u6708/ },
+] as const) {
+  test(`names the months a cut quarter and year counted in ${language}, in the table and the tooltip`, async ({ page }) => {
+    await signInWithSalary(page, '2026-02-15');
+    await chooseLanguageAtSettings(page, language);
+
+    for (const unit of ['quarter', 'year'] as const) {
+      await page.goto(incomeTrendPath('2026-02', '2026-03', unit));
+
+      const names = trendTable(page).getByRole('rowheader');
+      await expect(names).toHaveCount(2);
+      await expect(names.nth(1)).toContainText(counted);
+      await expect(names.nth(1)).not.toContainText(omitted);
+      await tabTo(page, trendChart(page));
+      await expect(trendTooltip(page)).toContainText(counted);
+      await expect(trendTooltip(page)).not.toContainText(omitted);
+    }
   });
 }
 

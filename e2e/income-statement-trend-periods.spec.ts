@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { addAccount, BOOKS_OPEN } from './accounts';
-import { monthLabel, monthsFrom } from './assets-and-liabilities-trend';
 import { colourOf } from './colour';
 import { fixToday } from './date-presets';
+import { LARGEST_AMOUNT } from './difference-fill';
 import { added, deleteListed, entryOn, listedEntry, openEditEntry, postEntries, saveEdit } from './entries';
 import { earned, showStatement, spent } from './income-statement';
 import {
@@ -11,17 +11,18 @@ import {
   expectNothingInRange,
   expectPeriods,
   expectRange,
+  expectRefused,
   expectStatementTotals,
   expectTooltip,
   followPeriod,
   incomeTrendPath,
+  monthPeriods,
   period,
   periodCells,
   revenueOnly,
   trendChart,
   trendTable,
   type Amounts,
-  type Period,
 } from './income-statement-trend';
 import { tabTo } from './language';
 import { INCOME_STATEMENT_PATH, INCOME_STATEMENT_TREND_PATH as TREND, rangePath } from './routes';
@@ -32,9 +33,6 @@ const IN_JUNE = '2026-06-15';
 async function openRange(page: Page, from: string, to: string, unit?: 'quarter' | 'year'): Promise<void> {
   await page.goto(incomeTrendPath(from, to, unit));
 }
-
-const byMonth = (from: string, count: number, values: Readonly<Record<string, Amounts>>): Period[] =>
-  monthsFrom(from, count).map((month) => period(monthLabel(month), values[month]));
 
 async function expectSameTotalsOnStatement(page: Page, from: string, to: string, totals: Amounts): Promise<void> {
   await page.goto(rangePath(INCOME_STATEMENT_PATH, from, to));
@@ -61,7 +59,7 @@ test('gives one total for a range in months, quarters and years, naming the mont
   await expectPeriods(
     page,
     total,
-    byMonth('2025-02', 19, {
+    monthPeriods('2025-02', 19, {
       '2025-02': revenueOnly('1,000'),
       '2025-03': ['0', '300', '-300'],
       '2025-12': revenueOnly('2,000'),
@@ -237,7 +235,7 @@ test('counts the current month whole, with a future-dated Entry, as the Income s
   await expectStatementTotals(page, revenueOnly('1,000'));
 });
 
-test('shows a loss, negative expense and negative revenue with a minus sign in their own colour, below the zero of the chart', async ({ page }) => {
+test('shows a loss, negative expense and negative revenue with a minus sign in their own colour, and a negative tick on the chart axis', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await postEntries(page, [
     earned('2026-06-10', `Pay ${randomUUID()}`, '3000'),
@@ -256,11 +254,12 @@ test('shows a loss, negative expense and negative revenue with a minus sign in t
     period('Aug 2026', ['0', '-500', '500']),
     period('Sep 2026', ['-700', '0', '-700']),
   ]);
-  const gain = await colourOf(periodCells(page, 'Jun 2026').nth(2));
-  const loss = await colourOf(periodCells(page, 'Jul 2026').nth(2));
-  expect(loss).not.toBe(gain);
-  await expect.poll(() => colourOf(periodCells(page, 'Aug 2026').nth(1))).toBe(loss);
-  await expect.poll(() => colourOf(periodCells(page, 'Sep 2026').nth(0))).toBe(loss);
+  const amountColour = (name: string, column: number, amount: string): Promise<string> =>
+    colourOf(periodCells(page, name).nth(column).getByText(amount, { exact: true }));
+  const loss = await amountColour('Jul 2026', 2, '-3,000');
+  expect(loss).not.toBe(await amountColour('Jun 2026', 2, '2,000'));
+  expect(await amountColour('Aug 2026', 1, '-500')).toBe(loss);
+  expect(await amountColour('Sep 2026', 0, '-700')).toBe(loss);
   await expect(trendChart(page).getByText(/^-\d/).first()).toBeVisible();
 });
 
@@ -291,6 +290,24 @@ test('draws the report for revenue lines that sum to 0', async ({ page }) => {
   await openRange(page, '2026-06', '2026-06');
 
   await expectPeriods(page, ['0', '0', '0'], [period('Jun 2026')]);
+});
+
+test('refuses, with no Try again, a range whose sum is past what an amount can hold, within one month or across months', async ({ page }) => {
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await postEntries(page, [
+    earned('2026-05-15', `Largest ${randomUUID()}`, LARGEST_AMOUNT),
+    earned(IN_JUNE, `Largest again ${randomUUID()}`, LARGEST_AMOUNT),
+  ]);
+  const largest = Number(LARGEST_AMOUNT).toLocaleString('en-US');
+  await openRange(page, '2026-06', '2026-06');
+  await expectPeriods(page, revenueOnly(largest), [period('Jun 2026', revenueOnly(largest))]);
+
+  await openRange(page, '2026-05', '2026-06');
+  await expectRefused(page, /\S/);
+
+  await postEntries(page, [earned(IN_JUNE, `One more ${randomUUID()}`, '1')]);
+  await openRange(page, '2026-06', '2026-06');
+  await expectRefused(page, /\S/);
 });
 
 test("counts no other User's Accounts or Entries in a User's trend", async ({ browser }) => {

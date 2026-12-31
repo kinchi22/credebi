@@ -1,16 +1,23 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { shownDay } from './day-input';
-import { escaped } from './entries';
+import { monthLabel, monthsFrom } from './assets-and-liabilities-trend';
 import { statementTable } from './income-statement';
-import { expectRows, reportRow, reportTables } from './report-tables';
+import { expectRows, reportRow } from './report-tables';
 import {
   INCOME_STATEMENT_PATH,
   INCOME_STATEMENT_TREND_PATH,
   queryOf,
   rangePath,
-  submitAndAwaitQuery,
   withQuery,
 } from './routes';
+import {
+  expectNoChartOrTable,
+  expectTooltipShowing,
+  rangeControls,
+  trendChart,
+  trendTable,
+} from './trend';
+
+export { legendItem, trendChart, trendTable, trendTooltip } from './trend';
 
 export const SERIES = ['Total revenue', 'Total expenses', 'Net income'] as const;
 
@@ -31,53 +38,22 @@ export const incomeTrendPath = (from: string, to: string, unit?: TrendUnit): str
 
 export const trendForm = (page: Page): Locator => page.getByRole('main').getByRole('form');
 
-export const fromMonth = (page: Page): Locator => trendForm(page).getByLabel('From month', { exact: true });
-
-export const toMonth = (page: Page): Locator => trendForm(page).getByLabel('To month', { exact: true });
-
-export const showButton = (page: Page): Locator => trendForm(page).getByRole('button', { name: 'Show', exact: true });
+export const { fromMonth, toMonth, showButton, show: showIncomeTrend, expectRange } = rangeControls(trendForm);
 
 export const unitChoices = (page: Page): Locator => trendForm(page).getByRole('radio');
 
 export const unitChoice = (page: Page, unit: TrendUnit): Locator =>
   trendForm(page).getByRole('radio', { name: UNIT_NAMES[unit], exact: true });
 
-export async function showIncomeTrend(page: Page, from: string, to: string): Promise<void> {
-  await expect(trendForm(page)).toBeVisible();
-  await fromMonth(page).fill(from);
-  await toMonth(page).fill(to);
-  await submitAndAwaitQuery(page, trendForm(page), showButton(page));
-}
-
-export async function expectRange(page: Page, from: string, to: string): Promise<void> {
-  await expect(fromMonth(page)).toHaveValue(shownDay(from));
-  await expect(toMonth(page)).toHaveValue(shownDay(to));
-}
-
 export async function expectUnit(page: Page, unit: TrendUnit): Promise<void> {
   await expect(unitChoice(page, unit)).toBeChecked();
-  await expect
-    .poll(() => {
-      const values = queryOf(page).getAll('unit');
-      if (unit === 'month' && values.length === 0) return unit;
-      return values.join();
-    })
-    .toBe(unit);
+  await expect.poll(() => queryOf(page).getAll('unit')).toEqual([unit]);
 }
 
 export async function chooseUnit(page: Page, unit: TrendUnit): Promise<void> {
   await unitChoice(page, unit).check();
   await expect(page).toHaveURL(withQuery(INCOME_STATEMENT_TREND_PATH, { unit }));
 }
-
-export const trendChart = (page: Page): Locator => page.getByRole('main').getByRole('application');
-
-export const trendTable = reportTables;
-
-export const legendItem = (page: Page, series: string): Locator =>
-  page.getByRole('main').getByRole('button', { name: series, exact: true });
-
-export const trendTooltip = (page: Page): Locator => page.getByRole('main').getByRole('tooltip');
 
 export const nothingInRange = (page: Page): Locator => page.getByRole('main').getByText(/no revenue or expense/i);
 
@@ -90,6 +66,9 @@ export const NOTHING: Amounts = ['0', '0', '0'];
 export const period = (name: string, amounts: Amounts = NOTHING): Period => [name, ...amounts];
 
 export const revenueOnly = (amount: string): Amounts => [amount, '0', amount];
+
+export const monthPeriods = (from: string, count: number, amounts: Readonly<Record<string, Amounts>>): Period[] =>
+  monthsFrom(from, count).map((month) => period(monthLabel(month), amounts[month]));
 
 const TOTAL_ROW = /total/i;
 
@@ -112,18 +91,11 @@ export async function expectPeriods(page: Page, total: Amounts, periods: readonl
   }
 }
 
-export async function expectNoReport(
+export const expectNoReport = (
   page: Page,
   form: Locator = trendForm(page),
   series: readonly string[] = SERIES,
-): Promise<void> {
-  await expect(form).toBeVisible();
-  await expect(trendChart(page)).toHaveCount(0);
-  await expect(trendTable(page)).toHaveCount(0);
-  for (const name of series) {
-    await expect(legendItem(page, name)).toHaveCount(0);
-  }
-}
+): Promise<void> => expectNoChartOrTable(page, form, series);
 
 export async function expectNothingInRange(page: Page): Promise<void> {
   await expect(nothingInRange(page)).toBeVisible();
@@ -137,17 +109,12 @@ export async function expectRefused(page: Page, explaining: RegExp): Promise<voi
   await expectNoReport(page);
 }
 
-const shownValue = (series: string, amount: string): RegExp =>
-  new RegExp(`${escaped(series)}\\s*${escaped(amount)}(?![\\d,.])`);
-
-export async function expectTooltip(page: Page, [name, ...amounts]: Period): Promise<void> {
-  const tooltip = trendTooltip(page);
-  await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText(name);
-  for (const [index, series] of SERIES.entries()) {
-    await expect(tooltip).toContainText(shownValue(series, amounts[index] ?? ''));
-  }
-}
+export const expectTooltip = (page: Page, [name, ...amounts]: Period): Promise<void> =>
+  expectTooltipShowing(
+    page,
+    name,
+    SERIES.map((series, index) => [series, amounts[index] ?? ''] as const),
+  );
 
 export async function followPeriod(page: Page, name: string, from: string, to: string): Promise<void> {
   await periodLink(page, name).click();

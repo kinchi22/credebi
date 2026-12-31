@@ -17,11 +17,11 @@ import {
   trendTooltip,
   type Amounts,
   type Period,
-  type Series,
 } from './income-statement-trend';
 import { tabTo } from './language';
 import { abortServerActions, failedServerAction, INCOME_STATEMENT_TREND_PATH as TREND } from './routes';
 import { freshIdentifier, signIn } from './session';
+import { seriesToggles } from './trend';
 import { PHONE } from './viewport';
 
 const IN_JUNE = '2026-06-15';
@@ -43,13 +43,7 @@ async function openJuneAndJuly(page: Page): Promise<void> {
   await expectJuneAndJuly(page);
 }
 
-async function expectShown(page: Page, shown: readonly Series[]): Promise<void> {
-  for (const series of SERIES) {
-    await expect(legendItem(page, series)).toHaveAttribute('aria-pressed', String(shown.includes(series)));
-  }
-}
-
-const allBut = (...hidden: readonly Series[]): readonly Series[] => SERIES.filter((series) => !hidden.includes(series));
+const { expectShown, allBut } = seriesToggles(SERIES);
 
 test('reads every period from the chart by keyboard, its tooltip naming the period and its three amounts', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });

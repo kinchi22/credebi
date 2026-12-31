@@ -58,7 +58,7 @@ import {
   withQuery,
 } from './routes';
 import { freshIdentifier, signIn, signInForSmoke, submitTestSignIn } from './session';
-import { linkTo, SIGNED_IN_PAGES, menu, sidebar } from './sidebar';
+import { expectSidebarLinks, linkTo, SIGNED_IN_PAGES, menu, sidebar } from './sidebar';
 import { HANGUL, JAPANESE } from './typed-text';
 import { expectWithinPhone, PHONE, WIDE, WIDE_BELOW_SPLIT } from './viewport';
 
@@ -515,17 +515,7 @@ test('links to Assets and liabilities from the Sidebar of every signed-in page, 
 
   for (const path of [...SIGNED_IN_PAGES, INCOME_STATEMENT_PATH, REPORT]) {
     await page.goto(path);
-    const names = (): Promise<string[]> => sidebar(page).getByRole('link').allTextContents();
-    await expect.poll(async () => (await names()).slice(0, 7)).toEqual([
-      'Entries',
-      'Assistant',
-      'Entry search',
-      'Income statement',
-      'Income statement trend',
-      'Budget',
-      'Assets and liabilities',
-    ]);
-    await expect.poll(async () => (await names()).slice(-2)).toEqual(['Settings', 'Contact']);
+    await expectSidebarLinks(page);
   }
 
   await page.goto('/entries');
