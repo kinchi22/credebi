@@ -9,7 +9,7 @@ export type MonthWording = {
   readonly more: (shown: string, months: number) => string;
 };
 
-export type ShortenedMonths = {
+export type WrittenMonthRanges = {
   readonly line: string;
   readonly listed: readonly string[];
 };
@@ -41,7 +41,7 @@ function rangeText({ from, to }: MonthRange, yearNamed: number | undefined, word
   return span(first, withinYear ? month(to) : monthOfYear(to));
 }
 
-export function monthRangesText(months: readonly string[], wording: MonthWording): ShortenedMonths {
+export function writtenMonthRanges(months: readonly string[], wording: MonthWording): WrittenMonthRanges {
   const ranges = consecutiveRanges(months);
   const written = ranges.map((range, index) => {
     const previous = ranges[index - 1];

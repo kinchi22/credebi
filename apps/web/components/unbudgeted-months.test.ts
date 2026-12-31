@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthRangesText, type MonthWording, type ShortenedMonths } from './unbudgeted-months';
+import { writtenMonthRanges, type MonthWording, type WrittenMonthRanges } from './unbudgeted-months';
 
 const wording = (yearInEveryRange: boolean): MonthWording => ({
   yearInEveryRange,
@@ -10,12 +10,12 @@ const wording = (yearInEveryRange: boolean): MonthWording => ({
   more: (shown, count) => `${shown} +${String(count)}`,
 });
 
-const written = (months: readonly string[], yearInEveryRange: boolean): ShortenedMonths =>
-  monthRangesText(months, wording(yearInEveryRange));
+const written = (months: readonly string[], yearInEveryRange: boolean): WrittenMonthRanges =>
+  writtenMonthRanges(months, wording(yearInEveryRange));
 const inEveryRange = (months: readonly string[]): string => written(months, true).line;
 const onChange = (months: readonly string[]): string => written(months, false).line;
 
-describe('monthRangesText', () => {
+describe('writtenMonthRanges', () => {
   it('writes nothing for no month', () => {
     expect(inEveryRange([])).toBe('');
   });

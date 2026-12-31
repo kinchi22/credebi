@@ -2182,8 +2182,7 @@ and `warning` with a Help tip saying that these months' actuals are counted whil
 their Budget is 0, with no box, no icon of its own, no live region and no link.
 When the line is shortened, the Help tip lists every range after the
 explanation, one to a row and written as in the line, in a list at most 160px
-tall that scrolls, takes keyboard focus and does not pass its scroll to the
-page.
+tall that scrolls, takes keyboard focus and is named by the line.
 Over a single month it stands at the left of the row holding `Plan budget`,
 above the button where the two do not fit side by side. With no Unbudgeted
 month nothing is drawn and no space is kept. Then come
