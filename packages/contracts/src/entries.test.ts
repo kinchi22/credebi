@@ -3,6 +3,8 @@ import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendSchema,
   deleteEntriesInputSchema,
+  editEntriesInputSchema,
+  editedEntriesSchema,
   deleteEntryInputSchema,
   refusedEntriesSchema,
   editEntryInputSchema,
@@ -124,6 +126,30 @@ describe('deleteEntriesInputSchema', () => {
     expect(deleteEntriesInputSchema.safeParse({ ids: [] }).success).toBe(false);
     expect(deleteEntriesInputSchema.safeParse({ ids: ['not-an-id'] }).success).toBe(false);
     expect(deleteEntriesInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('editEntriesInputSchema', () => {
+  it.each([[{ title: 'Grocer' }], [{ memo: '' }], [{ title: '', memo: 'Paper' }]])(
+    'carries the ids and the change %o',
+    (change) => {
+      expect(editEntriesInputSchema.parse({ ids: [ENTRY_ID], change })).toStrictEqual({ ids: [ENTRY_ID], change });
+    },
+  );
+
+  it('refuses an empty list, an id that is not an Entry id, and a change that leaves everything unchanged', () => {
+    expect(editEntriesInputSchema.safeParse({ ids: [], change: { memo: 'Paper' } }).success).toBe(false);
+    expect(editEntriesInputSchema.safeParse({ ids: ['not-an-id'], change: { memo: 'Paper' } }).success).toBe(false);
+    expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: {} }).success).toBe(false);
+    expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID] }).success).toBe(false);
+  });
+});
+
+describe('editedEntriesSchema', () => {
+  it('carries how many Entries changed, which is never a negative or a part of one', () => {
+    expect(editedEntriesSchema.parse({ changed: 0 })).toEqual({ changed: 0 });
+    expect(editedEntriesSchema.safeParse({ changed: -1 }).success).toBe(false);
+    expect(editedEntriesSchema.safeParse({ changed: 1.5 }).success).toBe(false);
   });
 });
 

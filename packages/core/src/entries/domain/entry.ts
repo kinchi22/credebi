@@ -69,31 +69,43 @@ const invalid = (message: string): Err<DomainError> =>
 export const notInChart = (account: string): Err<DomainError> =>
   invalid(`Account "${account}" is not in the User's chart of accounts.`);
 
+export const entryNotFound = (id: EntryId): Err<DomainError> =>
+  err(domainError('NOT_FOUND', `No entry ${id} is visible to this User.`));
+
+export function checkedTitle(typed: string): Result<string, DomainError> {
+  const title = typed.trim();
+  return textLength(title) > TITLE_MAX_LENGTH
+    ? err(
+        domainError(
+          'TITLE_TOO_LONG',
+          `A Title can be at most ${String(TITLE_MAX_LENGTH)} characters once trimmed.`,
+        ),
+      )
+    : ok(title);
+}
+
+export function checkedMemo(typed: string): Result<string, DomainError> {
+  const memo = typed.trim();
+  return textLength(memo) > MEMO_MAX_LENGTH
+    ? err(
+        domainError(
+          'MEMO_TOO_LONG',
+          `A memo can be at most ${String(MEMO_MAX_LENGTH)} characters once trimmed.`,
+        ),
+      )
+    : ok(memo);
+}
+
 export function checkedTitleAndMemo(draft: {
   readonly title: string;
   readonly memo: string;
 }): Result<{ readonly title: string; readonly memo: string }, DomainError> {
-  const title = draft.title.trim();
-  if (textLength(title) > TITLE_MAX_LENGTH) {
-    return err(
-      domainError(
-        'TITLE_TOO_LONG',
-        `A Title can be at most ${String(TITLE_MAX_LENGTH)} characters once trimmed.`,
-      ),
-    );
+  const title = checkedTitle(draft.title);
+  if (!title.ok) {
+    return title;
   }
-
-  const memo = draft.memo.trim();
-  if (textLength(memo) > MEMO_MAX_LENGTH) {
-    return err(
-      domainError(
-        'MEMO_TOO_LONG',
-        `A memo can be at most ${String(MEMO_MAX_LENGTH)} characters once trimmed.`,
-      ),
-    );
-  }
-
-  return ok({ title, memo });
+  const memo = checkedMemo(draft.memo);
+  return memo.ok ? ok({ title: title.value, memo: memo.value }) : memo;
 }
 
 export function requireBothSides(

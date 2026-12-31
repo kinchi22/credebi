@@ -1,4 +1,5 @@
 import { type DomainError, type EntryId, type Result, type UserId } from '@repo/contracts';
+import { type Correction } from '../domain/correction';
 import { type MonthRange, type TrendSums } from '../domain/assets-and-liabilities-trend';
 import { type Entry, type FoundEntry } from '../domain/entry';
 import { type EntryLogWindow, type SearchWindow } from '../domain/entry-log';
@@ -22,6 +23,14 @@ export type EntryRepository = {
     reversal: Reversal,
   ) => Promise<Result<void, DomainError>>;
   readonly find: (userId: UserId, id: EntryId) => Promise<Result<FoundEntry, DomainError>>;
+  readonly findMany: (
+    userId: UserId,
+    ids: readonly EntryId[],
+  ) => Promise<Result<readonly FoundEntry[], DomainError>>;
+  readonly saveCorrections: (
+    userId: UserId,
+    corrections: readonly Correction[],
+  ) => Promise<Result<void, DomainError>>;
   readonly search: (
     userId: UserId,
     criteria: SearchCriteria,

@@ -73,6 +73,24 @@ export const deleteEntriesInputSchema = z.object({
 
 export type DeleteEntriesInput = z.infer<typeof deleteEntriesInputSchema>;
 
+export const entriesChangeSchema = z
+  .object({
+    title: z.string().optional(),
+    memo: z.string().optional(),
+  })
+  .refine((change) => change.title !== undefined || change.memo !== undefined);
+
+export const editEntriesInputSchema = z.object({
+  ids: z.array(entryIdSchema).min(1),
+  change: entriesChangeSchema,
+});
+
+export type EditEntriesInput = z.infer<typeof editEntriesInputSchema>;
+
+export const editedEntriesSchema = z.object({
+  changed: z.number().int().nonnegative(),
+});
+
 export type RefusedEntry = {
   readonly id: EntryId;
   readonly error: DomainError;

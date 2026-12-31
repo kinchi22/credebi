@@ -61,11 +61,7 @@ export function DeleteSelectedEntries({
   };
 
   return (
-    <div
-      role="group"
-      aria-label={t('entryList.selection.actions')}
-      className="flex items-center border-l border-ground-dark-raised pl-2"
-    >
+    <>
       <button
         type="button"
         aria-label={t('entryList.selection.delete', { count })}
@@ -105,6 +101,6 @@ export function DeleteSelectedEntries({
           </div>
         </div>
       </PendingDialog>
-    </div>
+    </>
   );
 }

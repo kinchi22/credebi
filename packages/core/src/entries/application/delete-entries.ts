@@ -1,5 +1,4 @@
 import {
-  domainError,
   err,
   ok,
   type DomainError,
@@ -10,6 +9,7 @@ import {
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { checkReversible, makeReversal } from '../domain/reversal';
 import { type UnitOfWork } from '../ports/unit-of-work';
+import { entriesRefusal, type EntriesRefusal } from './entries-refusal';
 
 export type DeleteEntriesDependencies = {
   readonly unitOfWork: UnitOfWork;
@@ -17,22 +17,12 @@ export type DeleteEntriesDependencies = {
   readonly now: () => Date;
 };
 
-export type EntriesRefusal = DomainError & { readonly refused: readonly RefusedEntry[] };
-
 export type DeleteEntriesError = DomainError | EntriesRefusal;
 
 export type DeleteEntries = (
   auth: AuthContext,
   ids: readonly EntryId[],
 ) => Promise<Result<void, DeleteEntriesError>>;
-
-const refusalOf = (refused: readonly RefusedEntry[]): EntriesRefusal => ({
-  ...domainError('CONFLICT', `${String(refused.length)} of the entries cannot be deleted.`),
-  refused,
-});
-
-export const isEntriesRefusal = (error: DeleteEntriesError): error is EntriesRefusal =>
-  'refused' in error;
 
 export function createDeleteEntries({
   unitOfWork,
@@ -66,7 +56,7 @@ export function createDeleteEntries({
         }
       }
       if (refused.length > 0) {
-        return err(refusalOf(refused));
+        return err(entriesRefusal(refused, 'deleted'));
       }
 
       const stamped = now();
@@ -77,7 +67,7 @@ export function createDeleteEntries({
         );
         if (!saved.ok) {
           return saved.error.code === 'CONFLICT'
-            ? err(refusalOf([{ id: entry.id, error: saved.error }]))
+            ? err(entriesRefusal([{ id: entry.id, error: saved.error }], 'deleted'))
             : saved;
         }
       }

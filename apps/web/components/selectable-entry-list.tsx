@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { formatAmount } from './amount';
 import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
+import { EditSelectedEntries, type EditEntriesAction } from './edit-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
 import { TypeTile } from './type-band';
 import { useHydrated } from './use-hydrated';
@@ -66,13 +67,14 @@ const focusPageHeading = (): void => {
 
 export type SelectableEntryListProps = Omit<EntryListProps, 'selection' | 'accountHref'> & {
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
   readonly accountHref: EntryListProps['accountHref'];
 };
 
 const nameOf = (entry: EntryListProps['entries'][number]): string =>
   `${entry.entryDate} ${entry.title === '' ? entry.memo : entry.title}`;
 
-export function SelectableEntryList({ deleteEntries, accountHref, ...props }: SelectableEntryListProps): ReactNode {
+export function SelectableEntryList({ deleteEntries, editEntries, accountHref, ...props }: SelectableEntryListProps): ReactNode {
   const t = useTranslations();
   const { entries } = props;
   const [outcome, setOutcome] = useState('');
@@ -80,6 +82,7 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
   const current = useMemo(() => selectionAmong(chosen, entries), [chosen, entries]);
   if (current !== chosen) setChosen(current);
   const { selected } = current;
+  const chosenEntries = useMemo(() => entries.filter((entry) => selected.has(entry.id)), [entries, selected]);
   const count = selected.size;
   const selecting = count > 0;
   const [listed, setListed] = useState(false);
@@ -88,8 +91,8 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
   const clearance = useSheetClearance(sheet, selecting);
   if (!selecting && listed) setListed(false);
   const summary = useMemo(
-    () => selectionSummary(entries.filter((entry) => selected.has(entry.id)), { accounts: accountsIn(props.controls.chart) }),
-    [entries, selected, props.controls.chart],
+    () => selectionSummary(chosenEntries, { accounts: accountsIn(props.controls.chart) }),
+    [chosenEntries, props.controls.chart],
   );
 
   const changeSelection = (next: Selection): void => {
@@ -117,6 +120,12 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
     } else {
       setOutcome(t('entryList.selection.failed'));
     }
+  };
+
+  const edited = (changed: number): void => {
+    setOutcome(t('entryList.selection.edited', { count: changed }));
+    setChosen(noSelection);
+    focusPageHeading();
   };
 
   useEffect(() => {
@@ -229,12 +238,19 @@ export function SelectableEntryList({ deleteEntries, accountHref, ...props }: Se
                   {t('entryList.selection.clear')}
                 </button>
               </div>
-              <DeleteSelectedEntries
-                ids={[...selected]}
-                total={summary.ok ? summary.value.total : undefined}
-                action={deleteEntries}
-                onDeleted={deleted}
-              />
+              <div
+                role="group"
+                aria-label={t('entryList.selection.actions')}
+                className="flex items-center gap-1 border-l border-ground-dark-raised pl-2"
+              >
+                <EditSelectedEntries entries={chosenEntries} action={editEntries} onEdited={edited} />
+                <DeleteSelectedEntries
+                  ids={[...selected]}
+                  total={summary.ok ? summary.value.total : undefined}
+                  action={deleteEntries}
+                  onDeleted={deleted}
+                />
+              </div>
             </div>
           </section>
         </>

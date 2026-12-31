@@ -5,6 +5,8 @@ import {
   assetsAndLiabilitiesTrendSchema,
   deleteEntriesInputSchema,
   deleteEntryInputSchema,
+  editEntriesInputSchema,
+  editedEntriesSchema,
   editEntryInputSchema,
   entryLogInputSchema,
   type EntryId,
@@ -157,6 +159,17 @@ export const entriesRouter = router({
         throw toTrpcError(result.error);
       }
       return toPostedEntry(result.value);
+    }),
+
+  editMany: sessionProcedure
+    .input(editEntriesInputSchema)
+    .output(editedEntriesSchema)
+    .mutation(async ({ ctx, input }) => {
+      const result = await ctx.container.editEntries(ctx.auth, input.ids, input.change);
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
+      return { changed: result.value };
     }),
 
   delete: sessionProcedure.input(deleteEntryInputSchema).mutation(async ({ ctx, input }) => {
