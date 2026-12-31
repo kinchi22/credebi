@@ -567,6 +567,7 @@ export const ja = {
       line: '予算未設定：{months}',
       span: '{first}〜{last}',
       list: '{soFar}、{next}',
+      more: '{months} ほか{count}か月',
       explanation: '予算未設定の月の実績は合計に含まれますが、予算は0として計算されます。',
     },
   },

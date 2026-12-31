@@ -6,7 +6,15 @@ export type MonthWording = {
   readonly monthOfYear: (month: string) => string;
   readonly span: (first: string, last: string) => string;
   readonly list: (soFar: string, next: string) => string;
+  readonly more: (shown: string, months: number) => string;
 };
+
+export type ShortenedMonths = {
+  readonly line: string;
+  readonly listed: readonly string[];
+};
+
+const RANGES_WRITTEN_OUT = 3;
 
 function consecutiveRanges(months: readonly string[]): readonly MonthRange[] {
   const ranges: MonthRange[] = [];
@@ -33,12 +41,17 @@ function rangeText({ from, to }: MonthRange, yearNamed: number | undefined, word
   return span(first, withinYear ? month(to) : monthOfYear(to));
 }
 
-export function monthRangesText(months: readonly string[], wording: MonthWording): string {
+export function monthRangesText(months: readonly string[], wording: MonthWording): ShortenedMonths {
   const ranges = consecutiveRanges(months);
-  return ranges
-    .map((range, index) => {
-      const previous = ranges[index - 1];
-      return rangeText(range, previous === undefined ? undefined : yearOf(previous.to), wording);
-    })
+  const written = ranges.map((range, index) => {
+    const previous = ranges[index - 1];
+    return rangeText(range, previous === undefined ? undefined : yearOf(previous.to), wording);
+  });
+  const shown = written
+    .slice(0, RANGES_WRITTEN_OUT)
     .reduce((text, next) => (text === '' ? next : wording.list(text, next)), '');
+  const next = ranges[RANGES_WRITTEN_OUT];
+  return next === undefined
+    ? { line: shown, listed: [] }
+    : { line: wording.more(shown, months.length - months.indexOf(next.from)), listed: written };
 }

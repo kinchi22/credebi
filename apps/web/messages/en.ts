@@ -549,6 +549,7 @@ export const en = {
       line: 'No budget set: {months}',
       span: '{first}\u2013{last}',
       list: '{soFar}, {next}',
+      more: '{months} and {count, plural, one {# more month} other {# more months}}',
       explanation: 'Actuals from a month with no budget are counted, while its budget is 0.',
     },
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthRangesText, type MonthWording } from './unbudgeted-months';
+import { monthRangesText, type MonthWording, type ShortenedMonths } from './unbudgeted-months';
 
 const wording = (yearInEveryRange: boolean): MonthWording => ({
   yearInEveryRange,
@@ -7,10 +7,13 @@ const wording = (yearInEveryRange: boolean): MonthWording => ({
   monthOfYear: (month) => month.replace('-', '.'),
   span: (first, last) => `${first}~${last}`,
   list: (soFar, next) => `${soFar}, ${next}`,
+  more: (shown, count) => `${shown} +${String(count)}`,
 });
 
-const inEveryRange = (months: readonly string[]): string => monthRangesText(months, wording(true));
-const onChange = (months: readonly string[]): string => monthRangesText(months, wording(false));
+const written = (months: readonly string[], yearInEveryRange: boolean): ShortenedMonths =>
+  monthRangesText(months, wording(yearInEveryRange));
+const inEveryRange = (months: readonly string[]): string => written(months, true).line;
+const onChange = (months: readonly string[]): string => written(months, false).line;
 
 describe('monthRangesText', () => {
   it('writes nothing for no month', () => {
@@ -42,5 +45,29 @@ describe('monthRangesText', () => {
 
   it('leaves out the year a range across years starts in when it was just named', () => {
     expect(onChange(['2025-03', '2025-11', '2025-12', '2026-01'])).toBe('2025.03, 11~2026.01');
+  });
+
+  it('writes out three ranges, however many months they hold, and lists none apart', () => {
+    expect(written(['2026-01', '2026-02', '2026-03', '2026-05', '2026-07', '2026-08'], true).listed).toEqual([]);
+  });
+
+  it('writes the first three of more ranges and counts the months, not the ranges, left out', () => {
+    const months = ['2026-01', '2026-02', '2026-04', '2026-06', '2026-08', '2026-09', '2026-10'];
+
+    expect(inEveryRange(months)).toBe('01~2026.02, 2026.04, 2026.06 +3');
+  });
+
+  it('counts a single month left out', () => {
+    expect(inEveryRange(['2026-01', '2026-03', '2026-05', '2026-07'])).toBe('2026.01, 2026.03, 2026.05 +1');
+  });
+
+  it('lists every range of a shortened line, naming years as the line does', () => {
+    const months = ['2025-11', '2026-01', '2026-03', '2026-05', '2026-06', '2027-01'];
+
+    expect(written(months, false)).toEqual({
+      line: '2025.11, 2026.01, 03 +3',
+      listed: ['2025.11', '2026.01', '03', '05~06', '2027.01'],
+    });
+    expect(written(months, true).listed).toEqual(['2025.11', '2026.01', '2026.03', '05~2026.06', '2027.01']);
   });
 });
