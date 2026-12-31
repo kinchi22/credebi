@@ -23,10 +23,10 @@ export const twoLineNotActiveExplanation = (account: string): string =>
 export const multiLineNotActiveExplanation = (account: string): string =>
   `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
 
-export async function openHelpTip(button: Locator, text: string): Promise<Locator> {
+export async function openHelpTip(button: Locator, explanation: string | Locator): Promise<Locator> {
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
-  const shown = helpTipExplanation(button.page(), text);
+  const shown = typeof explanation === 'string' ? helpTipExplanation(button.page(), explanation) : explanation;
   await expect(shown).toBeVisible();
   return shown;
 }

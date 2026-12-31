@@ -23,6 +23,9 @@ import { earned, spent } from './income-statement';
 import { BUDGET_STEPS, nextPeriod, previousPeriod, step } from './period-step';
 import { ENTRIES_PATH } from './routes';
 import { expectNoWarning, expectWarning, spendIn } from './unbudgeted-months';
+import { waitFrames } from './viewport';
+
+const FRAMES_TO_FOLLOW = 60;
 
 test('names every Unbudgeted month of a period, or only those among planned ones', async ({ page }) => {
   test.slow();
@@ -181,6 +184,7 @@ test('follows the period submitted with Show, not one typed and not yet submitte
 
   await budgetTo(page).fill('2025-05');
   await expect(budgetTo(page)).toHaveValue('202505');
+  await waitFrames(page, FRAMES_TO_FOLLOW);
   await expectNoWarning(page, 'Summary', 'Total expenses', 'Actual', '0');
 
   await showBudgetPeriod(page, '2025-04', '2025-05');
@@ -188,6 +192,7 @@ test('follows the period submitted with Show, not one typed and not yet submitte
 
   await budgetTo(page).fill('2025-04');
   await expect(budgetTo(page)).toHaveValue('202504');
+  await waitFrames(page, FRAMES_TO_FOLLOW);
   await expectWarning(page, 'May 2025');
 
   await showBudgetPeriod(page, '2025-04');
@@ -307,13 +312,13 @@ test("neither raises nor clears a User's warning by another User's budgets and a
   const context = await browser.newContext();
   const other = await context.newPage();
   await signInForBudget(other);
-  await spendIn(other, ['2025-06']);
+  await spendIn(other, ['2025-04', '2025-06']);
   await planBudget(other, '2025-05', { Food: '500' });
-  await other.goto(budgetPath('2025-05', '2025-06'));
-  await expectWarning(other, 'Jun 2025');
+  await other.goto(budgetPath('2025-04', '2025-06'));
+  await expectWarning(other, 'Apr 2025, Jun 2025');
   await context.close();
 
-  await page.goto(budgetPath('2025-05', '2025-06'));
+  await page.goto(budgetPath('2025-04', '2025-06'));
   await expectWarning(page, 'May 2025');
   await page.goto(budgetPath('2025-06'));
   await expectNoWarning(page, 'Expenses', 'Food', 'Budget', '600');
