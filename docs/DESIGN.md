@@ -2144,7 +2144,9 @@ The `Trend range` form also holds the unit control, a Segmented control
 labelled `Unit` with `Month`, `Quarter` and `Year` in equal segments, no drawing
 and no description, after the date fields and before `Show`, on a row of its own
 below `wide`. Choosing a unit submits the form at once, keeping the Applied
-preset. Below the form, one panel spanning the page holds the chart, its
+preset; with both month fields empty it shows the default months in that unit.
+Where choosing a unit shows the form again, the focus stays on the chosen unit.
+Below the form, one panel spanning the page holds the chart, its
 legend and, below them, a visible table. The chart is a Line chart's frame,
 grid, zero line, axes and tooltip with grouped bars: in every period a
 `bar-revenue` bar on the left and a `bar-expense` bar on the right, touching,
@@ -2172,7 +2174,8 @@ the table does not move when it arrives, and three rows.
 A quarter or year the range cuts is named with the months it counted, such as
 `Q1 2026 (Feb to Mar)` or `Q3 2026 (Jul)`, in the table and the tooltip. The axis
 shortens every period to digits, such as `26.Q1 (02–03)` or `2026 (02–03)`.
-A period in progress has no mark.
+When the axis thins its marks it keeps the first and the last period's. A period
+in progress has no mark.
 
 ### Assets and liabilities tables
 

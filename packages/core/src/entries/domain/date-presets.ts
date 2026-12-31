@@ -138,7 +138,7 @@ export function relativeMonthPresets(today: string): readonly RelativePreset[] {
   );
 }
 
-function quarterOf(month: number): Quarter {
+export function quarterOf(month: number): Quarter {
   return Math.ceil(month / MONTHS_IN_A_QUARTER) as Quarter;
 }
 

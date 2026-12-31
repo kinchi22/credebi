@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isOk, type AccountId, type AccountType, type Money, type TrendUnit } from '@repo/contracts';
 import { type Account, type Chart } from '../../accounts/domain/account';
-import { type MonthRange, type MonthSums } from './assets-and-liabilities-trend';
+import { daysOfRange, type MonthRange, type MonthSums } from './assets-and-liabilities-trend';
 import { incomeStatement } from './income-statement';
 import { incomeStatementTrend } from './income-statement-trend';
 
@@ -127,7 +127,7 @@ describe('incomeStatementTrend', () => {
       for (const { from, to, revenue, expense, netIncome } of trend?.periods ?? []) {
         const statement = incomeStatement(
           CHART,
-          { from: `${from}-01`, to: `${to}-28` },
+          daysOfRange({ from, to }),
           [SALES, EXPENSES].map((of) => {
             const counted = SPANNING.filter((named) => named.account === of.id && named.month >= from && named.month <= to);
             const sum = (side: 'debit' | 'credit') => counted.reduce((held, named) => held + named[side], 0) as Money;

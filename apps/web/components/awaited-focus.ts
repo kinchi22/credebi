@@ -1,3 +1,4 @@
+import { type TrendUnit } from '@repo/contracts';
 import { type PeriodDirection } from '@repo/core/entries';
 
 export type StepFocus = {
@@ -11,14 +12,20 @@ export function placeOf(screen: string, query: Iterable<readonly [string, unknow
   return `${screen}?${params.toString()}`;
 }
 
-export type AwaitedStepFocus = {
-  readonly expect: (focus: StepFocus, shown: string) => void;
-  readonly forget: () => void;
-  readonly claim: (place: string) => StepFocus | undefined;
+export type UnitFocus = {
+  readonly place: string;
+  readonly unit: TrendUnit;
+  readonly options: FocusOptions;
 };
 
-export function createStepFocus(): AwaitedStepFocus {
-  let awaited: StepFocus | undefined;
+export type AwaitedFocus<Focus extends { readonly place: string }> = {
+  readonly expect: (focus: Focus, shown: string) => void;
+  readonly forget: () => void;
+  readonly claim: (place: string) => Focus | undefined;
+};
+
+export function createAwaitedFocus<Focus extends { readonly place: string }>(): AwaitedFocus<Focus> {
+  let awaited: Focus | undefined;
   return {
     expect: (focus, shown) => {
       awaited = focus.place === shown ? undefined : focus;
@@ -34,4 +41,6 @@ export function createStepFocus(): AwaitedStepFocus {
   };
 }
 
-export const STEP_FOCUS = createStepFocus();
+export const STEP_FOCUS = createAwaitedFocus<StepFocus>();
+
+export const UNIT_FOCUS = createAwaitedFocus<UnitFocus>();

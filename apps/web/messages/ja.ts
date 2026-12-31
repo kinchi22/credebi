@@ -582,7 +582,7 @@ export const ja = {
       year: '年',
     },
     partialMonth: '{period}（{month}）',
-    partialMonths: '{period}（{first}～{last}）',
+    partialMonths: '{period}（{first}〜{last}）',
     total: '合計',
     nothingInRange: 'この期間には収益も費用もありません。',
     refused:

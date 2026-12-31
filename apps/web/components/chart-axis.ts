@@ -1,4 +1,5 @@
-import { type TrendUnit } from '@repo/contracts';
+import { type IncomeStatementTrendPeriodOutput, type TrendUnit } from '@repo/contracts';
+import { monthOf, quarterOf } from '@repo/core/entries';
 
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -33,17 +34,11 @@ export function monthTick(month: string): string {
   return `${month.slice(2, 4)}.${month.slice(5, 7)}`;
 }
 
-export type TickedPeriod = {
-  readonly from: string;
-  readonly to: string;
-  readonly partial: boolean;
-};
-
-const QUARTER_MONTHS = 3;
+export type TickedPeriod = Pick<IncomeStatementTrendPeriodOutput, 'from' | 'to' | 'partial'>;
 
 const PERIOD_NAMES: Readonly<Record<TrendUnit, (from: string) => string>> = {
   month: monthTick,
-  quarter: (from) => `${from.slice(2, 4)}.Q${String(Math.ceil(Number(from.slice(5, 7)) / QUARTER_MONTHS))}`,
+  quarter: (from) => `${from.slice(2, 4)}.Q${String(quarterOf(monthOf(from)))}`,
   year: (from) => from.slice(0, 4),
 };
 

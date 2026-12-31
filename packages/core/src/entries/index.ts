@@ -52,6 +52,7 @@ export {
   monthPresets,
   presetChoiceOf,
   presetParam,
+  quarterOf,
   quarterPreset,
   quarterPresets,
   relativeMonthPresets,

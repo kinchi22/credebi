@@ -12,7 +12,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { focusAfterClick } from './focus-after-click';
 import { takesFocusAfterRetry } from './focus-after-retry';
-import { placeOf, STEP_FOCUS } from './step-focus';
+import { placeOf, STEP_FOCUS } from './awaited-focus';
 import { STEP_BUTTON } from './year-stepper';
 
 const DIRECTIONS: readonly PeriodDirection[] = ['previous', 'next'];

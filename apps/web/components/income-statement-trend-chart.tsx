@@ -42,6 +42,8 @@ const FULL = '100%';
 
 const PERIOD_KEY = 'from';
 
+const ENDS_KEPT = { interval: 'preserveStartEnd' } as const;
+
 export type IncomeStatementTrendChartProps = {
   readonly unit: IncomeStatementTrendOutput['unit'];
   readonly periods: IncomeStatementTrendOutput['periods'];
@@ -88,7 +90,7 @@ export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTren
             aria-label={t('incomeStatementTrendPage.title')}
           >
             <CartesianGrid {...GRID_LOOK} />
-            <XAxis dataKey={PERIOD_KEY} tickFormatter={tickOf} {...X_AXIS_LOOK} />
+            <XAxis dataKey={PERIOD_KEY} tickFormatter={tickOf} {...X_AXIS_LOOK} {...ENDS_KEPT} />
             <YAxis
               domain={domain}
               ticks={[...ticks]}

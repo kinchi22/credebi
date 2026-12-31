@@ -1,11 +1,13 @@
 'use client';
 
-import { TREND_UNIT_FIELD, trendUnitSchema, type TrendUnit } from '@repo/contracts';
+import { MONTH_RANGE_FIELDS, TREND_UNIT_FIELD, trendUnitSchema, type TrendUnit } from '@repo/contracts';
 import { PRESET_FIELD } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
-import { useId, useState, type ChangeEvent, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { pathWithQuery } from '../server/return-path';
+import { placeOf, UNIT_FOCUS } from './awaited-focus';
 import {
   CHOSEN_SEGMENT,
   FIELD,
@@ -15,6 +17,8 @@ import {
   SEGMENT_RADIO,
   UNCHOSEN_SEGMENT,
 } from './control-classes';
+import { focusAfterClick } from './focus-after-click';
+import { takesFocusAfterRetry } from './focus-after-retry';
 
 export type TrendUnitChoiceProps = {
   readonly unit: TrendUnit | undefined;
@@ -24,6 +28,10 @@ export function TrendUnitChoice({ unit }: TrendUnitChoiceProps): ReactNode {
   const t = useTranslations('incomeStatementTrend');
   const id = useId();
   const params = useSearchParams();
+  const screen = usePathname();
+  const router = useRouter();
+  const place = placeOf(screen, params);
+  const radios = useRef<Partial<Record<TrendUnit, HTMLInputElement | null>>>({});
   const [given, setGiven] = useState(unit);
   const [chosen, setChosen] = useState(unit);
   const [preset, setPreset] = useState<string | null>(null);
@@ -32,13 +40,37 @@ export function TrendUnitChoice({ unit }: TrendUnitChoiceProps): ReactNode {
     setChosen(unit);
   }
 
+  useLayoutEffect(() => {
+    const awaited = UNIT_FOCUS.claim(place);
+    const radio = awaited && radios.current[awaited.unit];
+    if (radio && takesFocusAfterRetry(document.activeElement, radio)) {
+      radio.focus(awaited.options);
+    }
+  }, [place]);
+
   const change = (event: ChangeEvent<HTMLInputElement>): void => {
     const { form, value } = event.currentTarget;
+    const next = trendUnitSchema.parse(value);
+    const { nativeEvent } = event;
+    const { options } = focusAfterClick(nativeEvent instanceof MouseEvent ? nativeEvent.detail : 0);
     flushSync(() => {
-      setChosen(trendUnitSchema.parse(value));
+      setChosen(next);
       setPreset(params.get(PRESET_FIELD));
     });
-    form?.requestSubmit();
+    if (form === null) {
+      return;
+    }
+    const fields = new FormData(form);
+    if (fields.get(MONTH_RANGE_FIELDS.from) === '' && fields.get(MONTH_RANGE_FIELDS.to) === '') {
+      const query = { [TREND_UNIT_FIELD]: next };
+      UNIT_FOCUS.expect({ place: placeOf(screen, Object.entries(query)), unit: next, options }, place);
+      router.push(pathWithQuery(screen, query));
+    } else {
+      if (!form.matches(':invalid')) {
+        UNIT_FOCUS.expect({ place: placeOf(screen, fields), unit: next, options }, place);
+      }
+      form.requestSubmit();
+    }
     setPreset(null);
   };
 
@@ -49,11 +81,17 @@ export function TrendUnitChoice({ unit }: TrendUnitChoiceProps): ReactNode {
         {trendUnitSchema.options.map((option) => (
           <label key={option} className={PLAIN_OPTION}>
             <input
+              ref={(element) => {
+                radios.current[option] = element;
+              }}
               type="radio"
               name={TREND_UNIT_FIELD}
               value={option}
               checked={chosen === option}
               onChange={change}
+              onBlur={(event) => {
+                if (event.relatedTarget !== null) UNIT_FOCUS.forget();
+              }}
               className={SEGMENT_RADIO}
             />
             <span

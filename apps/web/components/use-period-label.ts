@@ -1,23 +1,19 @@
 import { type TrendUnit } from '@repo/contracts';
-import { monthOf, yearOf } from '@repo/core/entries';
+import { monthOf, quarterOf, yearOf } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
 import { type TickedPeriod } from './chart-axis';
 import { yearText } from './month-text';
 import { useMonthLabel } from './use-month-label';
-
-const QUARTER_MONTHS = 3;
+import { useQuarterLabel } from './use-quarter-label';
 
 export function usePeriodLabel(unit: TrendUnit): (period: TickedPeriod) => string {
   const t = useTranslations();
   const monthLabel = useMonthLabel();
+  const quarterLabel = useQuarterLabel();
   const monthName = (month: string): string => t('datePresets.month', { month: monthOf(month) });
   const nameOf: Readonly<Record<TrendUnit, (from: string) => string>> = {
     month: monthLabel,
-    quarter: (from) =>
-      t('datePresets.periodOfYear', {
-        period: t('datePresets.quarter', { quarter: String(Math.ceil(monthOf(from) / QUARTER_MONTHS)) }),
-        year: yearText(yearOf(from)),
-      }),
+    quarter: (from) => quarterLabel(yearOf(from), quarterOf(monthOf(from))),
     year: (from) => yearText(yearOf(from)),
   };
 
