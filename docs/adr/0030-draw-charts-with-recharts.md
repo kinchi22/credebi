@@ -58,8 +58,10 @@ in `apps/web/components/`, beside the first chart.** It moves into `packages/ui`
 when a second chart reuses it, not before.
 
 **A chart keeps Recharts' keyboard navigation and shows its values as text** in
-its tooltip, and its data is also present in the page as text a screen reader
-reads.
+its tooltip, and its data is also readable as text on the same page, by a screen
+reader too: in a table, a list or a summary. A chart of the Entries a page lists,
+as the Account trend is, needs no table of its own: that list, with a summary of
+what it does not state, such as a balance, is enough.
 
 ## Consequences
 
@@ -73,8 +75,10 @@ chart's code is longer than its defaults would need.
 
 Recharts draws SVG, which grows slow with thousands of points. A monthly trend
 over the longest range #551 allows has 600 points per line, within what it
-draws comfortably. A chart of daily values over years would need its data
-reduced first.
+draws comfortably. A chart of daily values, as the Account trend is, draws every
+day of at most ten years, 3,653 points, with no dot on each day, and a longer
+range is refused, not reduced. That count is not measured yet: the Task that
+builds the chart measures it, and stops and asks if it is too slow.
 
 ## Rejected alternatives
 
