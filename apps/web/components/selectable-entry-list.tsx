@@ -11,7 +11,7 @@ import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
 import { EditSelectedEntries, type EditEntriesAction } from './edit-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
-import { nameOf } from './entry-name';
+import { namesOf } from './entry-name';
 import { TypeTile } from './type-band';
 import { useHydrated } from './use-hydrated';
 import {
@@ -98,23 +98,22 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
     setChosen(next);
   };
 
+  const deselectGone = (gone: ReadonlySet<EntryId>, whenSomeRemain: string, whenNoneRemain: string): void => {
+    const remaining = selectionWithout(current, gone);
+    const noneRemain = remaining.selected.size === 0;
+    setOutcome(noneRemain ? whenNoneRemain : whenSomeRemain);
+    setChosen(remaining);
+    if (noneRemain) focusPageHeading();
+  };
+
   const deleted = (result: SelectionDeleted): void => {
     if (result.outcome === 'deleted') {
       setOutcome(t('entryList.selection.deleted', { count }));
       setChosen(noSelection);
       focusPageHeading();
     } else if (result.outcome === 'refused') {
-      setOutcome(
-        t('entryList.selection.refused', {
-          entries: entries
-            .filter((entry) => result.refused.has(entry.id))
-            .map(nameOf)
-            .join(', '),
-        }),
-      );
-      const remaining = selectionWithout(current, result.refused);
-      setChosen(remaining);
-      if (remaining.selected.size === 0) focusPageHeading();
+      const message = t('entryList.selection.refused', { entries: namesOf(entries, result.refused) });
+      deselectGone(result.refused, message, message);
     } else {
       setOutcome(t('entryList.selection.failed'));
     }
@@ -124,15 +123,6 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
     setOutcome(t('entryList.selection.edited', { count: changed }));
     setChosen(noSelection);
     focusPageHeading();
-  };
-
-  const editFoundGone = (gone: ReadonlySet<EntryId>, announcement: string): void => {
-    const remaining = selectionWithout(current, gone);
-    setChosen(remaining);
-    if (remaining.selected.size === 0) {
-      setOutcome(announcement);
-      focusPageHeading();
-    }
   };
 
   useEffect(() => {
@@ -254,7 +244,9 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
                   entries={chosenEntries}
                   action={editEntries}
                   onEdited={edited}
-                  onGone={editFoundGone}
+                  onGone={(gone, announcement) => {
+                    deselectGone(gone, '', announcement);
+                  }}
                 />
                 <DeleteSelectedEntries
                   ids={[...selected]}

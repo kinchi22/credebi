@@ -2460,7 +2460,8 @@ reads `Saving...`, the rows and buttons are disabled and the dialog does not
 close. A failed save shows `The edit failed. Nothing was changed, and your
 input and selection are kept.` in `danger` above the foot, in an alert. A save
 that finds selected Entries already deleted or changed elsewhere posts nothing,
-takes them out of the selection and names each by its date and its Title, or its
+takes them out of the selection, clears an earlier delete's message from the
+sheet, and names each by its date and its Title, or its
 memo when it has none, in that alert: `Nothing was changed. These entries are
 already deleted or changed elsewhere, and are no longer selected: <entries>`.
 The alert scrolls within 128px, the dialog keeps its input, and its counts

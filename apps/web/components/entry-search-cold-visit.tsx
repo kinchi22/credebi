@@ -30,12 +30,12 @@ export type EntrySearchColdVisitProps = {
 
 function searchingAgainAfter<Args extends readonly unknown[], Result extends { readonly outcome: string }>(
   action: (...args: Args) => Promise<Result>,
-  changing: readonly Result['outcome'][],
+  succeeded: Result['outcome'],
   searchAgain: () => void,
 ): (...args: Args) => Promise<Result> {
   return async (...args) => {
     const result = await action(...args);
-    if (changing.includes(result.outcome)) {
+    if (result.outcome === succeeded) {
       searchAgain();
     }
     return result;
@@ -70,19 +70,19 @@ function ColdVisitAttempt({
     setRevision((current) => current + 1);
   }, []);
   const deleteAndSearchAgain = useMemo<DeleteEntryAction>(
-    () => searchingAgainAfter(deleteEntry, ['deleted'], searchAgain),
+    () => searchingAgainAfter(deleteEntry, 'deleted', searchAgain),
     [deleteEntry, searchAgain],
   );
   const deleteManyAndSearchAgain = useMemo<DeleteEntriesAction>(
-    () => searchingAgainAfter(deleteEntries, ['deleted'], searchAgain),
+    () => searchingAgainAfter(deleteEntries, 'deleted', searchAgain),
     [deleteEntries, searchAgain],
   );
   const editManyAndSearchAgain = useMemo<EditEntriesAction>(
-    () => searchingAgainAfter(editEntries, ['edited', 'refused'], searchAgain),
+    () => searchingAgainAfter(editEntries, 'edited', searchAgain),
     [editEntries, searchAgain],
   );
   const editAndSearchAgain = useMemo<EditEntryAction>(
-    () => searchingAgainAfter(editEntry, ['saved'], searchAgain),
+    () => searchingAgainAfter(editEntry, 'saved', searchAgain),
     [editEntry, searchAgain],
   );
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type DomainErrorCode, type EntryId, type Money } from '@repo/contracts';
+import { type DomainErrorCode, type EntryId, type Money, type RefusedEntries } from '@repo/contracts';
 import { TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useTransition, type ReactNode } from 'react';
@@ -14,7 +14,7 @@ export type EntriesDeletion =
   | { readonly outcome: 'deleted' }
   | {
       readonly outcome: 'refused';
-      readonly refused: readonly { readonly id: EntryId; readonly code: DomainErrorCode }[];
+      readonly refused: RefusedEntries['refused'];
     }
   | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
 

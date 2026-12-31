@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry } from '@repo/contracts';
+import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
 import { editedDraft, isGone } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -9,7 +9,7 @@ import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { CloseButton } from './close-button';
 import { BUTTON, CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
 import { DiscardChanges } from './discard-changes';
-import { nameOf } from './entry-name';
+import { namesOf } from './entry-name';
 import { changeOf, PARTS, tooLong, type ChangeInput, type Part, type TextInput } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
 import { SheetBar } from './sheet';
@@ -21,7 +21,7 @@ export type EntriesEdit =
   | { readonly outcome: 'edited'; readonly changed: number }
   | {
       readonly outcome: 'refused';
-      readonly refused: readonly { readonly id: EntryId; readonly code: DomainErrorCode }[];
+      readonly refused: RefusedEntries['refused'];
     }
   | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
 
@@ -199,12 +199,7 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
       const announcement =
         gone.size === 0
           ? t('editEntries.failed')
-          : t('editEntries.gone', {
-              entries: entries
-                .filter((entry) => gone.has(entry.id))
-                .map(nameOf)
-                .join(', '),
-            });
+          : t('editEntries.gone', { entries: namesOf(entries, gone) });
       if (gone.size === entries.length) {
         dialog.close();
       } else {
