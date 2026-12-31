@@ -5,7 +5,7 @@ import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedE
 import { checkedMemo, checkedTitle, editedDraft, type EntriesChange } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useCallback, useId, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { CloseButton } from './close-button';
 import { BUTTON, CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
 import { DiscardChanges } from './discard-changes';
@@ -187,14 +187,11 @@ export function EditSelectedEntries({ entries, action, onEdited }: EditSelectedE
   const savable = changing > 0 && !PARTS.some((part) => tooLong(part, change)) && !pending;
   const count = entries.length;
 
-  const open = useCallback(
-    (opener: HTMLElement) => {
-      setInput({});
-      setFailed(false);
-      dialog.show(opener);
-    },
-    [dialog],
-  );
+  const open = (opener: HTMLElement): void => {
+    setInput({});
+    setFailed(false);
+    dialog.show(opener);
+  };
 
   const save = (): void => {
     if (!savable) return;
