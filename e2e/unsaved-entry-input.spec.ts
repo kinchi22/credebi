@@ -1088,10 +1088,17 @@ const typing = (field: Locator): Probe => ({
   state: () => field.inputValue(),
 });
 
+type Caret = {
+  readonly value: string;
+  readonly setSelectionRange: (start: number, end: number) => void;
+};
+
 const erasing = (field: Locator): Probe => ({
   attempt: async () => {
     await field.click({ force: true });
-    await field.page().keyboard.press('End');
+    await field.evaluate((input: Caret) => {
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
     await field.page().keyboard.press('Backspace');
   },
   state: () => field.inputValue(),
