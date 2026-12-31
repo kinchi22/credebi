@@ -257,7 +257,8 @@ only colour utilities that exist, and the lint rule `repo/no-raw-color` rejects
 a colour literal, or a class naming a colour that is not a semantic token,
 anywhere in `apps/web` or `packages/ui` outside the tokens module and the tests
 of the tokens and contrast modules. The rule reads the token names from the
-tokens module.
+tokens module. The colours inside an Illustration's file are its own and are not
+tokens; a component that shows one still names only tokens.
 
 Only the light theme exists. A dark theme is deferred to a Feature of its own,
 and until then no token has a dark mapping.
@@ -2905,6 +2906,10 @@ height. Keep at least x clear on every side of the Mark or a Lockup.
 **Don'ts.** Never stretch the logo, recolour it outside its tones, close the gap
 or the offset between the halves, or rotate it.
 
+**In an Illustration.** The Mark drawn inside an Illustration, as on Credi's face
+and laptop, is part of the picture and not a use of the logo, so the tones, the
+clear space, the minimum sizes and the don'ts above do not govern it.
+
 **Wordmark.** The Wordmark stays outlined Sora SemiBold, fixed apart from the
 face the UI is set in: it is glyph data in `packages/ui/src/wordmark.ts`, a
 drawing rather than text, so it looks the same wherever the logo shows -- the
@@ -2997,6 +3002,8 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Mark           | The Credebi symbol alone, the offset split coin, without any lettering. |
 | Wordmark       | The name "Credebi" drawn as outlined glyphs, as the Wordmark paragraph under `Logo` states, with C and d in the accent colour of its tone. |
 | Lockup         | A fixed arrangement of the Mark and the Wordmark: horizontal or stacked. The Mark alone is also a variant of the logo. |
+| Illustration   | A decorative raster picture served as a file, such as Credi at work. Not an icon, the logo or a chart: it carries no information that is not also in words, and it is hidden from assistive technology. |
+| Credi          | The robot the Assistant is drawn as, in an Illustration. A picture only: copy says Assistant and never names Credi. |
 | Semantic token | A colour named by its role, such as `text-muted` or `danger`, mapped onto a brand palette colour. Components use only these. |
 | Band           | A strip filled with its Account type's tint, such as `type-asset-tint`, with the `control` radius behind the type's name, set in `body-sm`, semibold, in `text`, and led by the type's icon drawn in the type's colour, such as `type-asset`, so the Account types read apart from each other and from the groups and Accounts under them. It is drawn in the Accounts section, the Account picker, the Account sheet, and atop each type's table in the Income statement and Assets and liabilities. In the Account picker and the Account sheet it carries at its right edge the type's Balance direction for the Side: a 14px arrow, up for `Increase` and down for `Decrease`, then the word, in `body-sm` and `text-muted`, with no Side colour and no red or green, since neither direction is good or bad. The arrow is hidden from assistive technology, and the type's group is named by one message joining the type's name and the word, as `Assets, Increase`. The Suggested Band is one more, tinted `band-suggested` and led by a sparkle, over the Suggested accounts in the Account picker and the Account sheet. |
 | Tile           | A 20px square with the `control` radius, filled with its Account type's tint, such as `type-asset-tint`, holding the type's icon at 14px in the type's colour, such as `type-asset`. It leads an Account's name where no Band stands above it, as on each line of the Entries list, on each chosen Account in the entry form and in the Account combobox, and is hidden from assistive technology, so the name it leads carries the type in words. |
