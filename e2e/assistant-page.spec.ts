@@ -15,6 +15,7 @@ import {
   rowsOfUser,
   send,
   userIdOf,
+  NO_ACCESS,
 } from './assistant';
 import { legalHeading } from './legal-pages';
 import { pageTitle } from './language';
@@ -34,7 +35,7 @@ test('explains to a User without access who it is open to, with a way to Contact
 
   await expect(heading(page)).toBeVisible();
   await expect(page).toHaveTitle(pageTitle(ASSISTANT.en.name));
-  await expect(main(page)).toContainText(/selected users/i);
+  await expect(main(page)).toContainText(NO_ACCESS);
   await expect(linkTo(main(page), CONTACT_PATH)).toBeVisible();
   await expect(main(page).getByRole('textbox')).toHaveCount(0);
 });

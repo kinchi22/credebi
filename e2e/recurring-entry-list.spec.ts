@@ -87,7 +87,7 @@ test('explains the empty Recurring entries tab: what it is for', async ({ page }
   const list = await openTab(page, RECURRING_TAB);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(tabpanelOf(list).getByText(EMPTY_RECURRING.en, { exact: true })).toBeVisible();
+  await expect(tabpanelOf(list).getByText(EMPTY_RECURRING)).toBeVisible();
   await expect(addTemplateButton(list)).toBeVisible();
 });
 

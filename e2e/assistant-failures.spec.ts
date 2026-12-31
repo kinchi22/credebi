@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSISTANT,
   ASSISTANT_PATH,
   cardOf,
   cards,
@@ -17,6 +16,8 @@ import {
   send,
   sendButton,
   withRef,
+  NOT_IN_BOOKS,
+  UNPOSTED,
 } from './assistant';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
 import { abortServerActions, CONTACT_PATH } from './routes';
@@ -96,10 +97,10 @@ test('asks before New conversation drops a card that is not posted', async ({ pa
   const card = await propose(page, MESSAGES.lunch, ref);
 
   await newConversation(page).click();
-  await expect(discardDialog(page)).toContainText(ASSISTANT.en.unposted);
+  await expect(discardDialog(page)).toContainText(UNPOSTED);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
-  await expect(card).toContainText(ASSISTANT.en.proposed);
+  await expect(card).toContainText(NOT_IN_BOOKS);
 
   await newConversation(page).click();
   await discardButton(page).click();

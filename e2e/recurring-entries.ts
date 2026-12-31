@@ -34,6 +34,12 @@ export type TabName = (typeof TABS)[number];
 
 export const WARNING = 'rgb(161, 92, 0)';
 
+export const REPEAT_NOTE = /same description/i;
+
+export const COUNTS_BY_MONTH = /\bmonth\b/i;
+
+export const COUNTS_BY_YEAR = /\byear\b/i;
+
 export type Repeat = 'Does not repeat' | 'Every month' | 'Every year';
 
 export type Weekend = 'Keep the day' | 'Weekday before' | 'Weekday after';

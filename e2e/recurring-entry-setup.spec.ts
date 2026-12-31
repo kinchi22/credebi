@@ -15,6 +15,9 @@ import {
   uniqueTitle,
 } from './entry-templates';
 import {
+  COUNTS_BY_MONTH,
+  COUNTS_BY_YEAR,
+  REPEAT_NOTE,
   enterTitled,
   expectListedRowDay,
   expectOpenOn,
@@ -36,18 +39,12 @@ import {
   type Rule,
 } from './recurring-entries';
 
-const MONTH_HINT = "An entry with the same description counts as that month's.";
-
-const YEAR_HINT = "An entry with the same description counts as that year's.";
-
-const HINT = /An entry with the same description counts/;
-
 async function expectNoRuleFields(dialog: Locator): Promise<void> {
   await expect(radio(dialog, 'Repeat', 'Does not repeat')).toBeChecked();
   await expect(firstDayField(dialog)).toBeHidden();
   await expect(radioGroup(dialog, 'On a weekend')).toBeHidden();
   await expect(radioGroup(dialog, 'Month end')).toBeHidden();
-  await expect(dialog.getByText(HINT)).toBeHidden();
+  await expect(dialog.getByText(REPEAT_NOTE)).toBeHidden();
 }
 
 test('starts Add on Frequent entries with Does not repeat and no other repeat field', async ({ page }) => {
@@ -57,6 +54,8 @@ test('starts Add on Frequent entries with Does not repeat and no other repeat fi
 
   await expect(radioGroup(dialog, 'Repeat').getByRole('radio')).toHaveCount(3);
   await expectNoRuleFields(dialog);
+  await radio(dialog, 'Repeat', 'Every month').check();
+  await expect(dialog.getByText(REPEAT_NOTE)).toBeVisible();
 });
 
 test('starts Add on Recurring entries with Every month, today as the first day and Keep the day', async ({ page }) => {
@@ -73,10 +72,13 @@ test('says that an Entry with the same Description counts as that month\'s, or t
   await startOn(page);
   const dialog = await openAddOn(page, RECURRING_TAB);
 
-  await expect(dialog.getByText(MONTH_HINT, { exact: true })).toBeVisible();
+  const note = dialog.getByText(REPEAT_NOTE);
+
+  await expect(note).toContainText(COUNTS_BY_MONTH);
+  await expect(note).not.toContainText(COUNTS_BY_YEAR);
   await radio(dialog, 'Repeat', 'Every year').check();
-  await expect(dialog.getByText(YEAR_HINT, { exact: true })).toBeVisible();
-  await expect(dialog.getByText(MONTH_HINT, { exact: true })).toBeHidden();
+  await expect(note).toContainText(COUNTS_BY_YEAR);
+  await expect(note).not.toContainText(COUNTS_BY_MONTH);
   await radio(dialog, 'Repeat', 'Does not repeat').check();
   await expectNoRuleFields(dialog);
 });

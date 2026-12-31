@@ -15,6 +15,8 @@ import {
   strip,
   TALL,
   withRef,
+  POSTED,
+  REPLACED,
 } from './assistant';
 
 type Observable = {
@@ -92,7 +94,7 @@ test('drops the strip once every card is posted', async ({ page }) => {
 
   for (const card of await cards(page).all()) await post(card);
 
-  await expect(cards(page).first()).toContainText(ASSISTANT.en.posted);
+  await expect(cards(page).first()).toContainText(POSTED);
   await expect(strip(page)).toHaveCount(0);
 });
 
@@ -103,7 +105,7 @@ test('leaves a replaced card out of the count', async ({ page }) => {
   const ref = freshRef();
   await propose(page, MESSAGES.lunch, ref);
   await send(page, withRef(MESSAGES.correct, ref));
-  await expect(cards(page).first()).toContainText(ASSISTANT.en.replaced);
+  await expect(cards(page).first()).toContainText(REPLACED);
   for (let proposal = 0; proposal < PROPOSALS_TALLER_THAN_SHORT - 1; proposal += 1) await propose(page, MESSAGES.lunch, freshRef());
 
   await page.setViewportSize(SHORT);

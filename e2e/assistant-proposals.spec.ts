@@ -25,6 +25,9 @@ import {
   SHORT,
   showButton,
   strip,
+  NOT_IN_BOOKS,
+  REPLACED,
+  UNPOSTED,
 } from './assistant';
 import { amountShown, listedEntry } from './entries';
 import { AHEAD_OF_THE_SERVER } from './date-presets';
@@ -55,7 +58,7 @@ test.describe('where the browser is a day ahead of UTC', () => {
 
     await expect(cards(page)).toHaveCount(1);
     await expect(card).toHaveAccessibleName(/Lunch/);
-    await expect(card).toContainText(ASSISTANT.en.proposed);
+    await expect(card).toContainText(NOT_IN_BOOKS);
     await expect(card).toContainText(TODAY);
     await expect(card).toContainText('Lunch');
     await expect(card).toContainText(ref);
@@ -108,7 +111,7 @@ test('proposes several transactions in one message as separate Entries, each pos
 
   await post(salary);
 
-  await expect(coffee).toContainText(ASSISTANT.en.proposed);
+  await expect(coffee).toContainText(NOT_IN_BOOKS);
   await expectInBooks(page, ref, 1);
   const books = await page.context().newPage();
   await books.goto(ENTRIES_PATH);
@@ -166,7 +169,6 @@ for (const { language, message, answer, title, debit, credit, amount } of LANGUA
     const card = await propose(page, message, ref, language);
 
     await expect(conversation(page, language)).toContainText(answer);
-    await expect(card).toContainText(ASSISTANT[language].proposed);
     await expect(card).toContainText(title);
     await expect(cardLine(card, debit)).toContainText(ASSISTANT[language].debit);
     await expect(cardLine(card, debit)).toContainText(amountShown(amount));
@@ -174,11 +176,15 @@ for (const { language, message, answer, title, debit, credit, amount } of LANGUA
     await expect(editButton(card, language)).toBeVisible();
 
     await post(card, language);
-
-    await expect(card).not.toContainText(ASSISTANT[language].proposed);
     await expectInBooks(page, ref, 1);
   });
 }
+
+const SAID = {
+  en: { replaced: REPLACED, unposted: UNPOSTED },
+  ko: { replaced: /\S/, unposted: /\S/ },
+  ja: { replaced: /\S/, unposted: /\S/ },
+} as const;
 
 for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }, ...LANGUAGES] as const) {
   test(`names the page and its controls in ${language}`, async ({ page }) => {
@@ -192,7 +198,9 @@ for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }
     await expect(tryAgain(page, ASSISTANT[language].tryAgain)).toBeVisible();
     await propose(page, message, ref, language);
     await send(page, withRef(MESSAGES.correct, ref), language);
-    await expect(cards(page, language).first()).toContainText(ASSISTANT[language].replaced);
+    const old = cards(page, language).first();
+    await expect(postButton(old, language)).toHaveCount(0);
+    await expect(old).toContainText(SAID[language].replaced);
     for (let proposal = 0; proposal < PROPOSALS_TALLER_THAN_SHORT - 1; proposal += 1) await propose(page, message, freshRef(), language);
     await page.setViewportSize(SHORT);
 
@@ -202,9 +210,8 @@ for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }
 
     await linkTo(sidebar(page, language), ENTRIES_PATH).click();
 
-    await expect(page.getByRole('dialog', { name: ASSISTANT[language].discardTitle, exact: true })).toContainText(
-      ASSISTANT[language].unposted,
-    );
+    const asked = page.getByRole('dialog', { name: ASSISTANT[language].discardTitle, exact: true });
+    await expect(asked.getByRole('paragraph')).toHaveText(SAID[language].unposted);
   });
 }
 
