@@ -1,5 +1,5 @@
 import { type Language } from '@repo/contracts';
-import { createTranslator } from 'next-intl';
+import { createTranslator, IntlErrorCode } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUES } from './catalogues';
 
@@ -65,7 +65,7 @@ function parses(language: Language, message: string): boolean {
     locale: language,
     messages: { message },
     onError: (error) => {
-      valid &&= `${error.code}` !== 'INVALID_MESSAGE';
+      valid &&= error.code !== IntlErrorCode.INVALID_MESSAGE;
     },
   });
   translate('message');
