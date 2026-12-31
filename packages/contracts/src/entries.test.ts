@@ -171,7 +171,7 @@ describe('editedEntriesSchema', () => {
   });
 
   it('carries that a refused Entry would have one Account on both Sides', () => {
-    const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', bothSides: true }];
+    const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', meetsOnBothSides: true }];
 
     expect(editedEntriesSchema.parse({ changed: 0, refused })).toStrictEqual({ changed: 0, refused });
   });

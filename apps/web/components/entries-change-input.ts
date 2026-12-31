@@ -1,4 +1,4 @@
-import { type AccountId, type PostedEntry } from '@repo/contracts';
+import { type AccountOutput, type PostedEntry, type AccountId } from '@repo/contracts';
 import { checkedMemo, checkedTitle, type EntriesChange } from '@repo/core/entries';
 
 export const PARTS = ['title', 'memo'] as const;
@@ -14,12 +14,12 @@ export type ChangeInput = Readonly<Partial<Record<Part, TextInput>>> & {
   readonly accountReplacement?: ReplacementInput | undefined;
 };
 
-export type NamedAccount<Account> = { readonly account: Account; readonly entries: number };
+export type NamedAccount = { readonly account: AccountOutput; readonly entries: number };
 
-export function namedAccounts<Account extends { readonly id: AccountId }>(
+export function namedAccounts(
   entries: readonly PostedEntry[],
-  accounts: readonly Account[],
-): readonly NamedAccount<Account>[] {
+  accounts: readonly AccountOutput[],
+): readonly NamedAccount[] {
   return accounts
     .map((account) => ({
       account,
@@ -52,3 +52,10 @@ export const tooLong = (part: Part, change: EntriesChange): boolean => {
   const text = change[part];
   return text !== undefined && !CHECKS[part](text).ok;
 };
+
+export const inputHeld = (input: ChangeInput, partDay: boolean): readonly unknown[] => [
+  changeOf(input, partDay),
+  partDay,
+  input.accountReplacement?.from,
+  input.accountReplacement?.to,
+];

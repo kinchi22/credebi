@@ -861,7 +861,7 @@ export const ko = {
         named: '이 거래들의 계정 {count}개',
         replaced: '바꿀 계정',
         chip: '{name}, 거래 {entries}건',
-        with: '새 계정',
+        with: '대신할 계정',
         placeholder: '계정 선택',
         notChosen: '목록에서 계정을 선택하거나 입력란을 비우세요.',
       },

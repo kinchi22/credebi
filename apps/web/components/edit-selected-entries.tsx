@@ -33,6 +33,7 @@ import { DiscardChanges } from './discard-changes';
 import { namesOf } from './entry-name';
 import {
   changeOf,
+  inputHeld,
   namedAccounts,
   PARTS,
   tooLong,
@@ -340,7 +341,7 @@ function AccountRow({ entries, accounts, input, onInput }: AccountRowProps): Rea
               className={SEGMENT_RADIO}
             />
             <span
-              className={`flex min-w-0 items-center gap-2 ${SEGMENT} ${input.from === account.id ? CHOSEN_SEGMENT : UNCHOSEN_SEGMENT}`}
+              className={`flex min-w-0 items-center gap-2 ${SEGMENT} ${input.from === account.id ? `font-semibold ${CHOSEN_SEGMENT}` : UNCHOSEN_SEGMENT}`}
             >
               <TypeTile accountType={account.accountType} />
               <span className="min-w-0 wrap-anywhere text-text">{account.name}</span>
@@ -357,6 +358,7 @@ function AccountRow({ entries, accounts, input, onInput }: AccountRowProps): Rea
         placeholder={t('fields.account.placeholder')}
         notChosen={t('fields.account.notChosen')}
         escapeLeaves
+        listAbove
         onSettle={(account) => {
           onInput((current) => (current === undefined ? current : { ...current, to: account?.id }));
         }}
@@ -480,7 +482,7 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
         {dialog.open ? (
           <form
             noValidate
-            data-change={JSON.stringify([change, unusableDay])}
+            data-change={JSON.stringify(inputHeld(input, unusableDay))}
             onSubmit={(event) => {
               event.preventDefault();
               save(event.currentTarget);

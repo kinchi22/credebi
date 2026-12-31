@@ -2467,7 +2467,8 @@ transparent radio covers its chip and takes the pointer and touch, the chosen
 chip is drawn as a chosen segment, and focus starts on the first chip. Chips
 wrap and scroll within 160px. Below them `With` is Entry search's Account
 combobox over every Account of the Chart, reading `Choose an account` while
-empty; Escape with its list closed and nothing half typed reaches the dialog.
+empty. Its list opens above the field, over the dialog rather than inside its
+scrolling rows, and below it when there is no room above; Escape with its list closed and nothing half typed reaches the dialog.
 While either Account is missing, or both are the same, Accounts are left alone.
 An Entry that had the replaced Account on both Sides names the new one on both.
 Text that names no Account replaces nothing, and `Save` with another change
@@ -2502,7 +2503,7 @@ was changed. These entries are already deleted or changed elsewhere, and are
 no longer selected: <entries>`, the sheet goes and focus moves to the page's
 `h1`. Closing
 with changes, by `Close`, `Cancel`, Escape or the scrim, opens `Discard unsaved
-changes?`; without changes it closes at once. Either way the selection is kept.
+changes?`, one Account of the two chosen being a change; without changes it closes at once. Either way the selection is kept.
 
 ### Account dialog
 

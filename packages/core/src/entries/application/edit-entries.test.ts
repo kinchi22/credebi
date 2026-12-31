@@ -150,7 +150,7 @@ function bothSidesOf(result: Parameters<typeof refusalOf>[0]) {
   if (!isErr(result) || !isEntriesRefusal(result.error)) {
     return [];
   }
-  return result.error.refused.map(({ bothSides }) => bothSides);
+  return result.error.refused.map(({ meetsOnBothSides }) => meetsOnBothSides);
 }
 
 describe('createEditEntries', () => {
@@ -299,6 +299,33 @@ describe('createEditEntries', () => {
 
     expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
     expect(bothSidesOf(edited)).toEqual([true]);
+    expect(rows()).toBe(before);
+  });
+
+  it('refuses a new Account not active on the new day the same edit moves the Entry to', async () => {
+    const { post, edit, rows, hold } = books();
+    const entry = await post(ADA);
+    hold(ADA_ID, [...CHART, { ...account(CAFE, 'expense', 'Cafe'), activeFrom: '2026-09-01' }]);
+    const before = rows();
+
+    const edited = await edit(ADA, [entry.id], {
+      entryDate: '2026-08-20',
+      accountReplacement: { from: EXPENSES, to: CAFE },
+    });
+
+    expect(inactiveOf(edited)).toEqual([['Cafe']]);
+    expect(rows()).toBe(before);
+  });
+
+  it('refuses a replacement by an Account that is not in the User\'s Chart, another User\'s included', async () => {
+    const { post, edit, rows, hold } = books();
+    const entry = await post(ADA);
+    hold(GRACE_ID, [...CHART, account(CAFE, 'expense', 'Cafe')]);
+    const before = rows();
+
+    const edited = await edit(ADA, [entry.id], { accountReplacement: { from: EXPENSES, to: CAFE } });
+
+    expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
     expect(rows()).toBe(before);
   });
 

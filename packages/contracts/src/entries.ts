@@ -93,7 +93,7 @@ export type RefusedEntry = {
   readonly id: EntryId;
   readonly error: DomainError;
   readonly inactive?: readonly string[] | undefined;
-  readonly bothSides?: boolean | undefined;
+  readonly meetsOnBothSides?: boolean | undefined;
 };
 
 export const refusedEntriesSchema = z.object({
@@ -102,7 +102,7 @@ export const refusedEntriesSchema = z.object({
       id: entryIdSchema,
       code: z.enum(DOMAIN_ERROR_CODES),
       inactive: z.array(z.string()).readonly().optional(),
-      bothSides: z.boolean().optional(),
+      meetsOnBothSides: z.boolean().optional(),
     }),
   ),
 });

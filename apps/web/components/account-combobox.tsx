@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { type AccountOutput } from '@repo/contracts';
 import { CloseIcon } from '@repo/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { anchorNameOf, setAnchor } from './anchor';
 import { nameContains } from './chart-tree';
 import { Combobox } from './combobox';
 import { BARE_ICON_BUTTON, CONTROL, FIELD } from './control-classes';
@@ -19,6 +20,7 @@ export type AccountComboboxProps = {
   readonly placeholder: string;
   readonly notChosen: string;
   readonly escapeLeaves?: boolean;
+  readonly listAbove?: boolean;
   readonly onSettle?: (account: AccountOutput | undefined) => void;
 };
 
@@ -33,6 +35,7 @@ export function AccountCombobox({
   placeholder,
   notChosen,
   escapeLeaves = false,
+  listAbove = false,
   onSettle,
 }: AccountComboboxProps): ReactNode {
   const t = useTranslations('entrySearch');
@@ -41,6 +44,13 @@ export function AccountCombobox({
   const [text, setText] = useState(chosen?.name ?? '');
   const input = useRef<HTMLInputElement>(null);
   const labelId = `${id}-label`;
+  const anchorName = listAbove ? anchorNameOf(id) : undefined;
+  const anchor = useCallback(
+    (element: HTMLDivElement | null): void => {
+      if (anchorName !== undefined) setAnchor(element, anchorName);
+    },
+    [anchorName],
+  );
   const showsChosen = chosen !== undefined && text === chosen.name;
   const settled = settleAccount(text, accounts);
   const refusal = settled.outcome === 'refused' ? notChosen : '';
@@ -85,7 +95,7 @@ export function AccountCombobox({
       <label id={labelId} htmlFor={id}>
         {label}
       </label>
-      <div className="relative">
+      <div ref={anchor} className="relative">
         {showsChosen ? (
           <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center">
             <TypeTile accountType={chosen.accountType} />
@@ -94,6 +104,7 @@ export function AccountCombobox({
         <Combobox
           id={id}
           labelId={labelId}
+          {...(anchorName === undefined ? {} : { listAbove: anchorName })}
           value={text}
           offered={accounts.filter(nameContains(text))}
           keyOf={keyOf}

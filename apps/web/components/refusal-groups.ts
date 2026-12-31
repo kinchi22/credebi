@@ -21,9 +21,11 @@ export function refusalGroups(
   const namesIn = (held: Refused): readonly string[] => listedNames(entries, idsOf(held));
   const accounts = new Set(refused.flatMap(({ inactive }) => inactive ?? []));
   const gone = namesIn(refused.filter(({ code }) => isGone(code)));
-  const bothSides = namesIn(refused.filter((one) => one.bothSides));
+  const bothSides = namesIn(refused.filter(({ meetsOnBothSides }) => meetsOnBothSides));
   const other = namesIn(
-    refused.filter(({ code, inactive, bothSides }) => !isGone(code) && inactive === undefined && !bothSides),
+    refused.filter(
+      ({ code, inactive, meetsOnBothSides }) => !isGone(code) && inactive === undefined && !meetsOnBothSides,
+    ),
   );
   const groups: readonly RefusalGroup[] = [
     { kind: 'gone', names: gone },

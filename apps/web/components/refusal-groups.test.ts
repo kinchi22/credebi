@@ -67,7 +67,7 @@ describe('refusalGroups', () => {
   it('gives the Entries that would have one Account on both Sides a reason of their own', () => {
     const groups = refusalGroups(
       LISTED,
-      [{ ...refused('a', 'INVALID_INPUT'), bothSides: true }, refused('b', 'INVALID_INPUT', 'Old wallet')],
+      [{ ...refused('a', 'INVALID_INPUT'), meetsOnBothSides: true }, refused('b', 'INVALID_INPUT', 'Old wallet')],
       undefined,
     );
 

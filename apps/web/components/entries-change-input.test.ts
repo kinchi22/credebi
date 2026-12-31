@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type AccountId, type PostedEntry } from '@repo/contracts';
-import { changeOf, namedAccounts, tooLong } from './entries-change-input';
+import { type AccountId, type AccountOutput, type PostedEntry } from '@repo/contracts';
+import { changeOf, inputHeld, namedAccounts, tooLong } from './entries-change-input';
 
 const set = (text: string) => ({ clears: false, text });
 
@@ -60,12 +60,33 @@ describe('changeOf an Account replacement', () => {
   });
 });
 
+describe('inputHeld', () => {
+  const held = (input: Parameters<typeof inputHeld>[0], partDay = false): string =>
+    JSON.stringify(inputHeld(input, partDay));
+
+  it.each([
+    ['only the Account to replace', { from: FOOD }],
+    ['only the new Account', { to: CAFE }],
+  ])('differs from the dialog as opened once %s is chosen', (_case, accountReplacement) => {
+    expect(held({ accountReplacement })).not.toBe(held({}));
+  });
+
+  it('is as opened while a row is open with nothing chosen', () => {
+    expect(held({ accountReplacement: {}, title: set(''), entryDate: '' })).toBe(held({}));
+  });
+
+  it('differs for a day typed in part, and for a text set', () => {
+    expect(held({}, true)).not.toBe(held({}));
+    expect(held({ memo: set('Paper') })).not.toBe(held({}));
+  });
+});
+
 describe('namedAccounts', () => {
   const entry = (...accounts: AccountId[]): PostedEntry =>
     ({ lines: accounts.map((account) => ({ account })) }) as PostedEntry;
 
   it('gives the Accounts the Entries name, in the chart\'s order, each with its number of Entries', () => {
-    const chart = [{ id: CASH }, { id: CAFE }, { id: FOOD }];
+    const chart = [{ id: CASH }, { id: CAFE }, { id: FOOD }] as AccountOutput[];
 
     expect(namedAccounts([entry(FOOD, CASH), entry(FOOD, FOOD), entry(CASH, FOOD)], chart)).toStrictEqual([
       { account: { id: CASH }, entries: 2 },

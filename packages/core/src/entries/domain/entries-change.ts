@@ -8,7 +8,7 @@ import {
   type Result,
 } from '@repo/contracts';
 import { changesEntry } from './correction';
-import { type EntryDraft } from './entry';
+import { hasBothSides, type EntryDraft } from './entry';
 
 export type EntriesChange = {
   readonly entryDate?: string | undefined;
@@ -17,10 +17,14 @@ export type EntriesChange = {
   readonly accountReplacement?: { readonly from: AccountId; readonly to: AccountId } | undefined;
 };
 
-const onBothSides = (lines: EntryDraft['lines'], account: string): boolean =>
-  new Set(lines.filter((line) => line.account === account).map((line) => line.side)).size > 1;
+export type BothSidesRefusal = DomainError & { readonly meetsOnBothSides: true };
 
-export function editedDraft(entry: EntryDraft, change: EntriesChange): Result<EntryDraft | undefined, DomainError> {
+export const isBothSidesRefusal = (error: DomainError): error is BothSidesRefusal => 'meetsOnBothSides' in error;
+
+const onBothSides = (lines: EntryDraft['lines'], account: string): boolean =>
+  hasBothSides(lines.filter((line) => line.account === account));
+
+export function editedDraft(entry: EntryDraft, change: EntriesChange): Result<EntryDraft | undefined, BothSidesRefusal> {
   const replaced = change.accountReplacement;
   const lines = entry.lines.map(({ account, side, amount }) => ({
     account: replaced !== undefined && account === replaced.from ? replaced.to : account,
@@ -33,7 +37,10 @@ export function editedDraft(entry: EntryDraft, change: EntriesChange): Result<En
     !onBothSides(entry.lines, replaced.to) &&
     !onBothSides(entry.lines, replaced.from)
   ) {
-    return err(domainError('INVALID_INPUT', `Account "${replaced.to}" would stand on both Sides of the Entry.`));
+    return err({
+      ...domainError('INVALID_INPUT', `Account "${replaced.to}" would stand on both Sides of the Entry.`),
+      meetsOnBothSides: true,
+    });
   }
   const draft = {
     entryDate: change.entryDate ?? entry.entryDate,
