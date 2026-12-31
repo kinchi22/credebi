@@ -362,10 +362,10 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
 | `bar-asset`          | `brown`     | an asset bar on Assets and liabilities |
 | `bar-liability`      | `violet`    | a liability bar on Assets and liabilities |
-| `bar-expense`        | `magenta`   | an expense bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense`        | `magenta`   | an expense bar on the Budget page, the Income statement and the Income statement trend's chart, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-expense-track`  | `magenta-pale` | an expense bar's track |
 | `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
-| `bar-revenue`        | `lime-deep` | a revenue bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue`        | `lime-deep` | a revenue bar, on the Income statement trend's chart too, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
 | `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
 | `bar-net`            | `mint-deep` | a Net income bar and a Net worth bar, and past its Budget a Net income row's difference and the fill behind its percentage |
@@ -612,13 +612,13 @@ two shadows tinted from `ink`, `shadows` in the tokens module and
 
 | Shadow      | Layers                                                  | On |
 | ----------- | ------------------------------------------------------- | -- |
-| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, each Entry's card in the Entries list, the Account picker, the Segmented control's strip, a Help tip's panel, a Line chart's tooltip card and the Selection sheet |
+| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, each Entry's card in the Entries list, the Account picker, the Segmented control's strip, a Help tip's panel, a trend chart's tooltip card and the Selection sheet |
 | `lift-card` | `0 1px 2px` at 5% and `0 12px 32px` at 8%               | the Sign in card |
 
 Nothing else casts a shadow: not a dialog, a menu, a chip or any other control.
 The Selection sheet floats at `z-10`, the popovers' layer, so the Top bar at
 `z-20` passes over it. A Help tip's panel lifts off the form it opens over, as the Account picker
-lifts off the page, and a Line chart's tooltip card lifts off the chart. The stylesheet resets `--shadow-*` to `initial`, so these two are the only shadow
+lifts off the page, and a trend chart's tooltip card lifts off the chart. The stylesheet resets `--shadow-*` to `initial`, so these two are the only shadow
 utilities, `shadow-lift` and `shadow-lift-card`. The lint rule
 `repo/no-raw-shape` rejects a bare `shadow`, Tailwind's own shadows and an
 arbitrary one, and `repo/no-raw-color`, which reads the shadow names from the
@@ -641,7 +641,7 @@ used:
 | --------- | ---- | ----------------- | -- |
 | `control` | 6px  | `rounded-control` | inputs, buttons, chips, segments, menus, Sidebar links, Bands, the drag copy and drop marks, and a tree connector's corner |
 | `panel`   | 8px  | `rounded-panel`   | panels, each Entry's card in the Entries list, the Account picker, dialogs and the Segmented control's strip |
-| `card`    | 12px | `rounded-card`    | the Sign in card and a Line chart's tooltip card |
+| `card`    | 12px | `rounded-card`    | the Sign in card and a trend chart's tooltip card |
 
 A surface fixed to a screen edge rounds only its free corners: the Account sheet
 its top ones with `rounded-t-panel`, the Sidebar drawer its right ones with
@@ -2136,9 +2136,18 @@ right while it is collapsed, with no motion. Pressing it hides or shows the
 group's Accounts; the group's row and subtotal stay. An Account outside any
 group has no button.
 
-### Income statement trend table
+### Income statement trend chart and table
 
-Below the `Trend range` form, one visible table in a panel spanning the page,
+Below the `Trend range` form, one panel spanning the page holds the chart, its
+legend and, below them, a visible table. The chart is a Line chart's frame,
+grid, zero line, axes and tooltip with grouped bars: in every month a
+`bar-revenue` bar on the left and a `bar-expense` bar on the right, touching,
+with no rounding, and over them Net income as an `accent-text` 3px line with a
+dot on every month. Negative revenue, expense or Net income goes below the zero
+line, which is always drawn; a month with nothing recorded keeps its place with
+no bars and Net income at 0. The legend names `Total revenue`, `Total expenses`
+and `Net income`, each beside its swatch, a 10px square for a bar and a stroke
+for the line, as each row of the tooltip does; it holds no buttons. The table is the chart's text alternative,
 named by the page's title to assistive technology. Its columns are `Month`,
 `Total revenue`, `Total expenses` and `Net income`: the column names in
 semibold `body-sm`, the amounts' names and the amounts right-aligned. The first
@@ -2149,7 +2158,9 @@ amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
 when the screen is too narrow for it, so the table stays within 390px. A
 negative amount keeps its minus sign and is `danger`. A range with no revenue
 or expense shows a `text-muted` message in place of the panel. The Skeleton is
-the panel with three rows.
+the panel with a block of the chart's height, then the legend and the table's
+header, each taking its height from its own text with blocks drawn over it, so
+the table does not move when it arrives, and three rows.
 
 ### Assets and liabilities tables
 

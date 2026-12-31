@@ -2,6 +2,18 @@
 
 import { useTranslations } from 'next-intl';
 import { type TrendLine, type TrendMonthOutput } from '@repo/contracts';
+import {
+  CHART_LOOK,
+  ChartLegend,
+  ChartTooltipCard,
+  GRID_LOOK,
+  lineLook,
+  TOOLTIP_LOOK,
+  X_AXIS_LOOK,
+  Y_AXIS_LOOK,
+  ZERO_LINE_LOOK,
+  type ChartSeriesLook,
+} from '@repo/ui/chart-look';
 import { type ReactNode, useState } from 'react';
 import {
   CartesianGrid,
@@ -15,21 +27,8 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, fittedTicks, monthTick } from './chart-axis';
+import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
 import { toggledSeries } from './chart-series';
-import {
-  activeDotLook,
-  AXIS_LOOK,
-  ChartLegend,
-  ChartTooltipCard,
-  CURSOR_LOOK,
-  dotLook,
-  GRID_LOOK,
-  strokeWidthOf,
-  SOLID,
-  ZERO_LINE_LOOK,
-  type ChartSeriesLook,
-} from './chart-look';
 import { TREND_CHART_FRAME } from './text-classes';
 import { useFollowedValue } from './use-followed-value';
 import { useMonthLabel } from './use-month-label';
@@ -74,7 +73,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   const [kept, setKept] = useState<readonly number[]>(UNIT_TICKS);
   const ticks =
     shown.length === 0 ? kept : fittedTicks(months.flatMap((month) => shown.map((key) => month[key])));
-  const domain = [ticks[0] ?? 0, ticks[ticks.length - 1] ?? 0];
+  const domain = domainOf(ticks);
   const show = (next: readonly TrendSeries[]): void => {
     if (next.length === 0) {
       setKept(ticks);
@@ -116,35 +115,28 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
         <ResponsiveContainer width={FULL} height={FULL}>
           <LineChart
             data={[...months]}
-            margin={{ top: 12, right: 16, bottom: 0, left: 0 }}
+            {...CHART_LOOK}
             aria-label={t('assetsAndLiabilitiesTrendPage.title')}
           >
             <CartesianGrid {...GRID_LOOK} />
-            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} minTickGap={24} {...AXIS_LOOK} />
+            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} {...X_AXIS_LOOK} />
             <YAxis
               domain={domain}
               ticks={[...ticks]}
               includeHidden
               allowDataOverflow
               tickFormatter={compactAmount}
-              width={56}
-              {...AXIS_LOOK}
+              {...Y_AXIS_LOOK}
             />
             <ReferenceLine {...ZERO_LINE_LOOK} />
-            <Tooltip content={tooltip} cursor={CURSOR_LOOK} isAnimationActive={false} />
+            <Tooltip content={tooltip} {...TOOLTIP_LOOK} />
             {SERIES.map(({ key, look }) => (
               <Line
                 key={key}
                 dataKey={key}
                 hide={!shown.includes(key)}
                 name={labelOf(key)}
-                type="monotone"
-                stroke={look.color}
-                strokeWidth={strokeWidthOf(look)}
-                strokeDasharray={look.dash ?? SOLID}
-                dot={dotLook(look)}
-                activeDot={activeDotLook(look)}
-                isAnimationActive={false}
+                {...lineLook(look)}
               />
             ))}
           </LineChart>
