@@ -564,6 +564,13 @@ export const ja = {
     tooLarge: '収益合計または費用合計が、扱える金額の上限を超えています。保存するには金額を減らしてください。',
     refused: '予算を表示できませんでした。月を確認してください。月は1つだけ指定できます。',
     periodRefused: '予算を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
+    unbudgeted: {
+      line: '予算未設定の月：{months}',
+      span: '{first}〜{last}',
+      list: '{soFar}、{next}',
+      more: '{months} ほか{count}か月',
+      explanation: '予算を設定していない月は、予算を0として集計し、実績は合計に含めます。',
+    },
   },
   incomeStatementPage: {
     title: '損益計算書',

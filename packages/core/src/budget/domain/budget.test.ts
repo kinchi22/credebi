@@ -22,6 +22,8 @@ import {
   plannedTotals,
   amountTextsOf,
   hasBudgets,
+  monthsWithoutBudget,
+  unbudgetedMonths,
 } from './budget';
 
 const id = (n: number): AccountId => `01920000-0000-7000-8000-00000000c0${String(n).padStart(2, '0')}` as AccountId;
@@ -545,5 +547,56 @@ describe('hasBudgets', () => {
     ['equity', false],
   ] as const)('says whether a %s Account has budgets', (accountType, expected) => {
     expect(hasBudgets(accountType)).toBe(expected);
+  });
+});
+
+describe('monthsWithoutBudget', () => {
+  const MAY_TO_JULY = { from: '2026-05', to: '2026-07' };
+  const held = (month: string, named: Account, amount: number) => ({ month, ...budget(named, amount) });
+
+  it('lists in calendar order the months in which no Account has a Budget above 0', () => {
+    expect(monthsWithoutBudget(CHART, MAY_TO_JULY, [held('2026-06', FOOD, 1)])).toEqual(['2026-05', '2026-07']);
+    expect(monthsWithoutBudget(CHART, MAY_TO_JULY, [])).toEqual(['2026-05', '2026-06', '2026-07']);
+  });
+
+  it('takes one Budget, for revenue or for expense, as enough', () => {
+    const budgets = [held('2026-05', SALARY, 1), held('2026-06', FOOD, 1), held('2026-07', BUS, 1)];
+
+    expect(monthsWithoutBudget(CHART, MAY_TO_JULY, budgets)).toEqual([]);
+  });
+
+  it('counts for nothing a Budget of 0 or one for an Account not active in the month', () => {
+    const budgets = [held('2026-05', FOOD, 0), held('2026-05', LATER, 9), held('2026-06', ENDED, 9), held('2026-07', LATER, 9)];
+
+    expect(monthsWithoutBudget(CHART, MAY_TO_JULY, budgets)).toEqual(['2026-05', '2026-06']);
+  });
+});
+
+describe('unbudgetedMonths', () => {
+  const moved = (month: string, named: Account, debit: number, credit: number) => ({
+    month,
+    account: named.id,
+    debit: money(debit),
+    credit: money(credit),
+  });
+
+  it('keeps the months in which a revenue or expense Account has an actual, in the order given', () => {
+    const actuals = [moved('2026-07', SALARY, 0, 5), moved('2026-05', FOOD, 5, 0)];
+
+    expect(unbudgetedMonths(CHART, ['2026-05', '2026-06', '2026-07'], actuals)).toEqual(['2026-05', '2026-07']);
+  });
+
+  it('leaves out a month whose debits and credits of every such Account are equal', () => {
+    expect(unbudgetedMonths(CHART, ['2026-05'], [moved('2026-05', FOOD, 5, 5)])).toEqual([]);
+  });
+
+  it('keeps a month whose revenue equals its expense', () => {
+    const actuals = [moved('2026-05', FOOD, 5, 0), moved('2026-05', SALARY, 0, 5)];
+
+    expect(unbudgetedMonths(CHART, ['2026-05'], actuals)).toEqual(['2026-05']);
+  });
+
+  it('leaves out a month that moved assets alone', () => {
+    expect(unbudgetedMonths(CHART, ['2026-05'], [moved('2026-05', CASH, 5, 0)])).toEqual([]);
   });
 });

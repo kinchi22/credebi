@@ -18,6 +18,7 @@ import { FixedIconAfterName } from './fixed-mark';
 import { type KeepCollapsed } from './statement-group';
 import { DANGER_TEXT } from './text-classes';
 import { Band } from './type-band';
+import { UnbudgetedWarning } from './unbudgeted-warning';
 
 const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:grid-cols-[minmax(0,min(150px,30%))_auto_1fr_auto] ${typeClasses['body-sm']}`;
 const CAPTION = 'col-span-full mb-2 text-left';
@@ -179,16 +180,23 @@ export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
   const { range, shown: report } = answer;
   const period = daysOfRange(range);
   const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
+  const oneMonth = range.from === range.to;
+  const warned = report.unbudgetedMonths.length > 0;
 
   return (
     <div className="flex flex-col gap-4" style={columnStyleOf(report)}>
-      {range.from === range.to ? (
-        <Link
-          href={pathWithQuery(BUDGET_PLAN_PATH, { month: range.from })}
-          className={`inline-flex items-center self-end ${PRIMARY_BUTTON}`}
-        >
-          {t('plan')}
-        </Link>
+      {oneMonth || warned ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {warned ? <UnbudgetedWarning months={report.unbudgetedMonths} /> : null}
+          {oneMonth ? (
+            <Link
+              href={pathWithQuery(BUDGET_PLAN_PATH, { month: range.from })}
+              className={`ml-auto inline-flex items-center ${PRIMARY_BUTTON}`}
+            >
+              {t('plan')}
+            </Link>
+          ) : null}
+        </div>
       ) : null}
       <SummaryTable report={report} />
       <SectionTable accountType={EXPENSE} section={report.expense} hrefOf={hrefOf} keep={keep} />

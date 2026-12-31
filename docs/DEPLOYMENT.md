@@ -1409,12 +1409,15 @@ pnpm db:seed all                                     # every Scenario but Large,
   and a credit blank; `ended-account-template`, which names an Account whose
   Active period ended on 2025-12-31 and that holds an Entry;
   `removed-account-template`, whose debit line has no Account because it was
-  removed; and `several-lines-template`, of two debit and two credit lines. Five
+  removed; and `several-lines-template`, of two debit and two credit lines. Six
   Cases of Budgets are in the shared Seed User too: `budget-passed`;
   `zero-budget-with-spending`; `negative-actual`, a refund larger than the
   month's spending; `account-ended-while-budgeted`, which keeps a Budget stored
-  for a month after its Account ended, so that the month leaves it out; and
-  `month-planned-at-a-loss`. Twelve
+  for a month after its Account ended, so that the month leaves it out;
+  `month-planned-at-a-loss`; and `unbudgeted-months`, whose April has spending
+  and no Budget and whose June has spending with a Budget only for an ended
+  Account, so that the Budget page names those two and not May, which has
+  neither. Twelve
   Cases cannot share it. Six have a Seed User of their own each,
   `seed-edge-<case-id>-<language>`: `future-and-backdated`, whose days are
   counted from the reference date and so move with it; `large-amounts`, whose
