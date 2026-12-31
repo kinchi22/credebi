@@ -6,6 +6,7 @@ import {
   BUDGET_PLAN_PATH,
   CONTACT_PATH,
   ENTRY_SEARCH_PATH,
+  INCOME_STATEMENT_TREND_PATH,
   REQUESTED_PATH_HEADER,
   accountSearchPath,
   pathWithQuery,
@@ -52,6 +53,12 @@ describe('ASSISTANT_PATH', () => {
   it('is an address a signed-out visitor to the Assistant comes back to', () => {
     expect(ASSISTANT_PATH).toBe('/assistant');
     expect(returnPath(ASSISTANT_PATH)).toBe('/assistant');
+  });
+});
+
+describe('INCOME_STATEMENT_TREND_PATH', () => {
+  it('is the address a signed-out visitor to the trend is sent back to', () => {
+    expect(returnPath('/income-statement/trend')).toBe(INCOME_STATEMENT_TREND_PATH);
   });
 });
 
