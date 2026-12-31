@@ -244,14 +244,22 @@ describe('createEditEntries', () => {
     const edited = await edit(ADA, [entry.id], { memo: 'Paper' });
 
     expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
-    expect(inactiveOf(edited)).toEqual(['Expenses']);
+    expect(inactiveOf(edited)).toEqual([['Expenses']]);
     expect(rows()).toBe(before);
   });
 
-  it('names no Account for an Entry refused for another reason than an Active period', async () => {
+  it('names every Account of an Entry that is not active on its day', async () => {
     const { post, edit, hold } = books();
     const entry = await post(ADA);
-    hold(ADA_ID, [CHART[0] as Account]);
+    hold(ADA_ID, CHART.map((held) => ({ ...held, activeUntil: '2026-09-01' })));
+
+    expect(inactiveOf(await edit(ADA, [entry.id], { memo: 'Paper' }))).toEqual([['Cash', 'Expenses']]);
+  });
+
+  it('blames no Account for an Entry refused for another reason, though it names one not active on its day', async () => {
+    const { post, edit, hold } = books();
+    const entry = await post(ADA);
+    hold(ADA_ID, [{ ...(CHART[0] as Account), activeUntil: '2026-09-01' }]);
 
     const edited = await edit(ADA, [entry.id], { memo: 'Paper' });
 
@@ -284,7 +292,7 @@ describe('createEditEntries', () => {
       { id: paid.id, code: 'INVALID_INPUT' },
       { id: UNKNOWN_ID, code: 'NOT_FOUND' },
     ]);
-    expect(inactiveOf(edited)).toEqual(['Cash', undefined]);
+    expect(inactiveOf(edited)).toEqual([['Cash'], undefined]);
     expect(rows()).toBe(before);
   });
 

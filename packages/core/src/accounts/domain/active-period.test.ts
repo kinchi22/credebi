@@ -91,21 +91,29 @@ describe('checkActiveOn', () => {
 
   it('refuses with INVALID_INPUT, naming the Account, when one Account is not active on the day', () => {
     expect(checkActiveOn(chart, '2026-09-15', [CASH.id, SAVINGS.id])).toEqual(
-      err(
-        domainError(
+      err({
+        ...domainError(
           'INVALID_INPUT',
           'Account "Savings" is not active on 2026-09-15, outside its Active period.',
         ),
-      ),
+        inactive: ['Savings'],
+      }),
     );
     expect(checkActiveOn(chart, '2026-09-01', [OLD_WALLET.id, CASH.id])).toEqual(
-      err(
-        domainError(
+      err({
+        ...domainError(
           'INVALID_INPUT',
           'Account "Old wallet" is not active on 2026-09-01, outside its Active period.',
         ),
-      ),
+        inactive: ['Old wallet'],
+      }),
     );
+  });
+
+  it('carries every Account the lines name that is not active on the day, in Chart order', () => {
+    expect(checkActiveOn(chart, '2026-09-01', [SAVINGS.id, OLD_WALLET.id, CASH.id])).toMatchObject({
+      error: { inactive: ['Old wallet', 'Savings'] },
+    });
   });
 
   it('judges only the Accounts the lines name', () => {

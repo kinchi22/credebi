@@ -14,8 +14,8 @@ const textOf = (input: TextInput | undefined): string | undefined => {
   return input.text.trim() === '' ? undefined : input.text;
 };
 
-export const changeOf = (input: ChangeInput): EntriesChange => ({
-  entryDate: input.entryDate === '' ? undefined : input.entryDate,
+export const changeOf = (input: ChangeInput, partDay = false): EntriesChange => ({
+  entryDate: partDay || input.entryDate === '' ? undefined : input.entryDate,
   title: textOf(input.title),
   memo: textOf(input.memo),
 });

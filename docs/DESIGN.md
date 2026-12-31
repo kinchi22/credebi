@@ -2471,11 +2471,14 @@ Title it had, or its memo when it has none. The Entries already deleted or
 changed elsewhere form the first group: `These entries are already deleted or
 changed elsewhere, and are no longer selected:`. They leave the selection, and
 an earlier delete's message is cleared from the sheet. Entries naming an
-Account not active on their day form one group for each such Account:
+Account not active on their day form one group for each such Account, an
+Entry naming two standing in both:
 `<account> is not active on the day of these entries:`, or, when the edit
 moves them, `<account> is not active on <day>, so these entries cannot move
-there:`. The alert is a Tab stop, so it scrolls from the keyboard within its
-128px, and stays until the next save. The dialog keeps its input, and its counts follow the selection. When no
+there:`. Entries refused for any other reason form the last group: `These
+entries cannot be edited this way:`. The alert is a Tab stop, so it scrolls
+from the keyboard within its 128px, and stays until the next save. The dialog
+keeps its input, and its counts follow the selection. When no
 selected Entry is left, the dialog closes, a status region announces `Nothing
 was changed. These entries are already deleted or changed elsewhere, and are
 no longer selected: <entries>`, the sheet goes and focus moves to the page's

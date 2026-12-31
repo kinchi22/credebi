@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { ENTRY_FORM_FIELDS, type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
-import { editedDraft, isGone } from '@repo/core/entries';
+import { editedDraft } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ import { DiscardChanges } from './discard-changes';
 import { namesOf } from './entry-name';
 import { changeOf, PARTS, tooLong, type ChangeInput, type Part, type TextInput } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
-import { refusalGroups, type RefusalGroup } from './refusal-groups';
+import { goneIds, refusalGroups, type RefusalGroup } from './refusal-groups';
 import { SheetBar } from './sheet';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
 import { useChangeGuard } from './use-change-guard';
@@ -247,10 +247,9 @@ function TextRow({ part, entries, input, refused, onInput }: TextRowProps): Reac
 
 type RefusalProps = {
   readonly notice: Notice;
-  readonly day: string | undefined;
 };
 
-function Refusal({ notice, day }: RefusalProps): ReactNode {
+function Refusal({ notice }: RefusalProps): ReactNode {
   const t = useTranslations('editEntries');
   const id = useId();
   return (
@@ -261,17 +260,17 @@ function Refusal({ notice, day }: RefusalProps): ReactNode {
       className={`flex max-h-32 shrink-0 flex-col gap-2 overflow-y-auto border-t border-danger px-4 py-3 wide:px-6 ${DANGER_TEXT}`}
     >
       <p id={id}>{t(notice.length === 0 ? 'failed' : 'nothingChanged')}</p>
-      {notice.map(({ inactive, names }) => (
-        <div key={inactive ?? ''}>
+      {notice.map((group) => (
+        <div key={group.kind === 'inactive' ? `inactive ${group.account}` : group.kind}>
           <p>
-            {inactive === undefined
-              ? t('refusals.gone')
-              : day === undefined
-                ? t('refusals.inactive', { account: inactive })
-                : t('refusals.inactiveOnNewDay', { account: inactive, day })}
+            {group.kind !== 'inactive'
+              ? t(`refusals.${group.kind}`)
+              : group.day === undefined
+                ? t('refusals.inactive', { account: group.account })
+                : t('refusals.inactiveOnNewDay', { account: group.account, day: group.day })}
           </p>
           <ul className="list-disc pl-5">
-            {names.map((name, index) => (
+            {group.names.map((name, index) => (
               <li key={`${String(index)} ${name}`}>{name}</li>
             ))}
           </ul>
@@ -286,7 +285,7 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
   const titleId = useId();
   const [input, setInput] = useState<ChangeInput>({});
   const [unusableDay, setUnusableDay] = useState(false);
-  const [refusal, setRefusal] = useState<{ readonly notice: Notice; readonly day: string | undefined }>();
+  const [notice, setNotice] = useState<Notice>();
   const [pending, startTransition] = useTransition();
   const dialog = useModalDialog({ closesWhenWide: false });
   const guard = useChangeGuard(dialog, pending, readChange);
@@ -297,7 +296,7 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
   );
   useUnsavedInput(unsaved);
 
-  const change = changeOf(unusableDay ? { ...input, entryDate: '' } : input);
+  const change = changeOf(input, unusableDay);
   const changing = entries.filter((entry) => editedDraft(entry, change) !== undefined).length;
   const savable = changing > 0 && !PARTS.some((part) => tooLong(part, change)) && !pending;
   const count = entries.length;
@@ -305,13 +304,13 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
   const open = (opener: HTMLElement): void => {
     setInput({});
     setUnusableDay(false);
-    setRefusal(undefined);
+    setNotice(undefined);
     dialog.show(opener);
   };
 
   const save = (form: HTMLFormElement): void => {
     if (!savable || !form.reportValidity()) return;
-    setRefusal(undefined);
+    setNotice(undefined);
     startTransition(async () => {
       const result = await action(
         entries.map((entry) => entry.id),
@@ -323,14 +322,14 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
         return;
       }
       const refused = result.outcome === 'refused' ? result.refused : [];
-      const gone = new Set(refused.filter(({ code }) => isGone(code)).map(({ id }) => id));
+      const gone = goneIds(refused);
       const announcement = t('editEntries.gone', { entries: namesOf(entries, gone) });
       if (gone.size === entries.length) {
         dialog.close();
       } else {
-        const notice = refusalGroups(entries, refused);
+        const groups = refusalGroups(entries, refused, change.entryDate);
         startTransition(() => {
-          setRefusal({ notice, day: change.entryDate });
+          setNotice(groups);
         });
       }
       if (gone.size > 0) onGone(gone, announcement);
@@ -392,7 +391,7 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
                 ))}
               </ul>
             </fieldset>
-            {refusal === undefined ? null : <Refusal notice={refusal.notice} day={refusal.day} />}
+            {notice === undefined ? null : <Refusal notice={notice} />}
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 wide:px-6">
               <p role="status" className={typeClasses['body-sm']}>
                 {t('editEntries.count', { changing, selected: count })}

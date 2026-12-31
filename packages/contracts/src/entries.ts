@@ -91,12 +91,12 @@ export type EditEntriesInput = z.infer<typeof editEntriesInputSchema>;
 export type RefusedEntry = {
   readonly id: EntryId;
   readonly error: DomainError;
-  readonly inactive?: string | undefined;
+  readonly inactive?: readonly string[] | undefined;
 };
 
 export const refusedEntriesSchema = z.object({
   refused: z.array(
-    z.object({ id: entryIdSchema, code: z.enum(DOMAIN_ERROR_CODES), inactive: z.string().optional() }),
+    z.object({ id: entryIdSchema, code: z.enum(DOMAIN_ERROR_CODES), inactive: z.array(z.string()).readonly().optional() }),
   ),
 });
 

@@ -819,8 +819,9 @@ export const ja = {
     nothingChanged: '何も変更していません。',
     refusals: {
       gone: '次の仕訳はすでに削除されたか別の場所で変更されたため、選択から外しました。',
-      inactive: '次の仕訳の日付では、勘定科目「{account}」を使えません。',
-      inactiveOnNewDay: '{day}には勘定科目「{account}」を使えないため、次の仕訳を移せません。',
+      other: '次の仕訳はこの内容では編集できません。',
+      inactive: '{account}は次の仕訳の日付では有効ではありません。',
+      inactiveOnNewDay: '{account}は{day}に有効ではないため、次の仕訳を移せません。',
     },
     fields: {
       date: {

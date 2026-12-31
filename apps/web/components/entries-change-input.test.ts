@@ -13,6 +13,12 @@ describe('changeOf', () => {
     expect(changeOf({ entryDate: '' }).entryDate).toBeUndefined();
   });
 
+  it('leaves the day unchanged while its field holds only part of one, keeping the other changes', () => {
+    const change = changeOf({ entryDate: '2026-08-20', title: set('Grocer') }, true);
+
+    expect(change).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: undefined });
+  });
+
   it('sets the text typed for the Title and for the memo', () => {
     expect(changeOf({ title: set('Grocer'), memo: set('Paper') })).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: 'Paper' });
   });

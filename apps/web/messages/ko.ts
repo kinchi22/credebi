@@ -817,8 +817,9 @@ export const ko = {
     nothingChanged: '아무것도 바꾸지 않았습니다.',
     refusals: {
       gone: '다음 거래는 이미 삭제되었거나 다른 곳에서 수정되어 선택에서 제외했습니다.',
-      inactive: '다음 거래의 날짜에는 {account} 계정을 사용할 수 없습니다.',
-      inactiveOnNewDay: '{day}에는 {account} 계정을 사용할 수 없어 다음 거래를 옮길 수 없습니다.',
+      other: '다음 거래는 이렇게 수정할 수 없습니다.',
+      inactive: '{account}은(는) 다음 거래의 날짜에 활성화되지 않은 계정입니다.',
+      inactiveOnNewDay: '{account}은(는) {day}에 활성화되지 않은 계정이라 다음 거래를 옮길 수 없습니다.',
     },
     fields: {
       date: {

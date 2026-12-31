@@ -151,8 +151,8 @@ describe('editEntriesInputSchema', () => {
 });
 
 describe('editedEntriesSchema', () => {
-  it('carries the Account a refused Entry names that is not active on its day', () => {
-    const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', inactive: 'Old wallet' }];
+  it('carries the Accounts a refused Entry names that are not active on its day', () => {
+    const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', inactive: ['Old wallet', 'Coin jar'] }];
 
     expect(editedEntriesSchema.parse({ changed: 0, refused })).toStrictEqual({ changed: 0, refused });
   });

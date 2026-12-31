@@ -802,6 +802,7 @@ export const en = {
     nothingChanged: 'Nothing was changed.',
     refusals: {
       gone: 'These entries are already deleted or changed elsewhere, and are no longer selected:',
+      other: 'These entries cannot be edited this way:',
       inactive: '{account} is not active on the day of these entries:',
       inactiveOnNewDay: '{account} is not active on {day}, so these entries cannot move there:',
     },

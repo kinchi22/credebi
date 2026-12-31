@@ -1,26 +1,36 @@
-import { type PostedEntry, type RefusedEntries } from '@repo/contracts';
+import { type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
 import { isGone } from '@repo/core/entries';
 import { listedNames } from './entry-name';
 
-export type RefusalGroup = {
-  readonly inactive: string | undefined;
-  readonly names: readonly string[];
-};
+export type RefusalGroup = { readonly names: readonly string[] } & (
+  | { readonly kind: 'gone' | 'other' }
+  | { readonly kind: 'inactive'; readonly account: string; readonly day: string | undefined }
+);
+
+type Refused = RefusedEntries['refused'];
+
+const idsOf = (refused: Refused): ReadonlySet<EntryId> => new Set(refused.map(({ id }) => id));
+
+export const goneIds = (refused: Refused): ReadonlySet<EntryId> => idsOf(refused.filter(({ code }) => isGone(code)));
 
 export function refusalGroups(
   entries: readonly PostedEntry[],
-  refused: RefusedEntries['refused'],
+  refused: Refused,
+  newDay: string | undefined,
 ): readonly RefusalGroup[] {
-  const gone = refused.filter(({ code }) => isGone(code));
-  const accounts = new Set(refused.flatMap(({ inactive }) => (inactive === undefined ? [] : [inactive])));
-  const group = (inactive: string | undefined, held: RefusedEntries['refused']): RefusalGroup => ({
-    inactive,
-    names: listedNames(entries, new Set(held.map(({ id }) => id))),
-  });
-  return [
-    ...(gone.length === 0 ? [] : [group(undefined, gone)]),
-    ...[...accounts].map((account) =>
-      group(account, refused.filter(({ inactive }) => inactive === account)),
-    ),
+  const namesIn = (held: Refused): readonly string[] => listedNames(entries, idsOf(held));
+  const accounts = new Set(refused.flatMap(({ inactive }) => inactive ?? []));
+  const gone = namesIn(refused.filter(({ code }) => isGone(code)));
+  const other = namesIn(refused.filter(({ code, inactive }) => !isGone(code) && inactive === undefined));
+  const groups: readonly RefusalGroup[] = [
+    { kind: 'gone', names: gone },
+    ...[...accounts].map((account) => ({
+      kind: 'inactive' as const,
+      account,
+      day: newDay,
+      names: namesIn(refused.filter(({ inactive }) => inactive?.includes(account))),
+    })),
+    { kind: 'other', names: other },
   ];
+  return groups.filter(({ names }) => names.length > 0);
 }
