@@ -20,13 +20,17 @@ export const NEEDS_MULTI_LINE_NEXT_STEPS = [/debit[\s\S]*credit/i, /Entry form m
 
 export const ACTIVE_PERIOD_EXPLANATION = 'active period';
 
+export const DAY_NEXT_STEP = /\bday\b/i;
+
 export const TWO_LINE_NEXT_STEP = /another account/i;
 
 export const MULTI_LINE_NEXT_STEP = /remove the line/i;
 
-export const twoLineNotActiveExplanation: (account: string) => string = () => ACTIVE_PERIOD_EXPLANATION;
+export const twoLineNotActiveExplanation = (account: string): string =>
+  `${account} can be used only within its active period. Change the day, choose another account, or change the period in Settings.`;
 
-export const multiLineNotActiveExplanation: (account: string) => string = () => ACTIVE_PERIOD_EXPLANATION;
+export const multiLineNotActiveExplanation = (account: string): string =>
+  `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
 
 export const FIXED_EXPLANATION = 'in advance';
 

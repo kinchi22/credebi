@@ -134,6 +134,8 @@ export async function expectPlainSection(viewport: ViewportSize, section: PlainS
   for (const [label] of rows) await expectWholeBar(table, label, colour);
 }
 
+export const NOT_TO_SCALE = /not to scale/i;
+
 const notesIn = (page: Page): Locator => page.getByRole('main').locator('table ~ p').filter({ visible: true });
 
 export type NotedSection = { readonly table: Locator; readonly total: string; readonly beside: string };

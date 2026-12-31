@@ -4,13 +4,14 @@ import { budgetPath, budgetTable, JUNE, planAddress, saveButton } from './budget
 import { expectVisuallyHidden } from './amount-expressions';
 import { entrySearchForm, type Heading, openEntryForm, submitTwoLineEntry, twoLine } from './entries';
 import { COLD_VISIT_TODAY, ENTRY_LOG } from './entry-surfaces';
-import { type Language } from './language';
+import { documentLanguage, type Language } from './language';
 import { ENTRY_SEARCH_PAGE, PAGES, type Seeded } from './progressive-pages';
 import { type FaultSection, type Faults, injectFaults } from './section-faults';
 import { busySections, SECTION_NOT_LOADED, sectionError, statusSaying, tryAgain } from './section-states';
 import { stallNavigations, waitUntilHydrated, type StalledNavigations } from './search-pending';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
+import { HANGUL, JAPANESE } from './typed-text';
 
 export type FailureRoute = 'output' | 'boundary';
 
@@ -29,7 +30,7 @@ export const LABELS: Readonly<Record<Language, string>> = {
   ja: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
 };
 
-const SCRIPTS = { ko: /[\uAC00-\uD7A3]/, ja: /[\u3041-\u30FF\u4E00-\u9FFF]/ } as const;
+const SCRIPTS = { ko: HANGUL, ja: JAPANESE } as const;
 
 export const loadingName = (language: Language, name: string): RegExp =>
   language === 'en' ? new RegExp(`^(?=.*\\bloading\\b)(?=.*${name})`, 'i') : new RegExp(name);
@@ -199,7 +200,7 @@ export async function expectPendingRetry(page: Page, section: RetrySection, lang
   await expect(status).toHaveText(message);
   await expectVisuallyHidden(status);
   await expect(alert).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('lang', language);
+  await expect(documentLanguage(page)).toHaveAttribute('lang', language);
   if (language === 'en') await expect(alert).toContainText(SECTION_NOT_LOADED);
   else await expect(alert.getByRole('paragraph')).toHaveText(SCRIPTS[language]);
   await expect(alert.getByRole('status')).toHaveCount(0);

@@ -4,7 +4,7 @@ import { addAccount, addGroup, BOOKS_OPEN } from './accounts';
 import { dated, reportTable } from './assets-and-liabilities';
 import { added, entryOn, type LineAccount, memoOf, postEntries, type TwoLineEntry } from './entries';
 import { earned, spent, statementTable } from './income-statement';
-import { CATALOGUE, expectSettingsPageIn, type Language, languageChoice } from './language';
+import { CATALOGUE, expectSettingsPageIn, type Language, languageChoice, documentLanguage } from './language';
 import {
   type BarRow,
   barOf,
@@ -25,12 +25,14 @@ import {
   expectNotes,
   expectPlainSection,
   expectWholeBar,
+  NOT_TO_SCALE,
   type NotedSection,
   type PlainSection,
 } from './scale-breaks';
 import { signIn } from './session';
 import { LONG_ACCOUNT_NAME } from './shares';
 import { atBothWidths, expectNoSidewaysScroll, PHONE, viewportOf, WIDE } from './viewport';
+import { HANGUL, JAPANESE } from './typed-text';
 
 const IN_JUNE = '2026-06-15';
 
@@ -39,9 +41,9 @@ const JUNE_LAST = dated('2026-06-30');
 const OPENING = 'Opening balance equity';
 
 const NOTE: Readonly<Record<Language, RegExp>> = {
-  en: /not to scale/i,
-  ko: /[\uAC00-\uD7A3]/,
-  ja: /[\u3041-\u30FF\u4E00-\u9FFF]/,
+  en: NOT_TO_SCALE,
+  ko: HANGUL,
+  ja: JAPANESE,
 };
 
 const TOTAL_ASSETS: Readonly<Record<Language, string>> = {
@@ -465,7 +467,7 @@ test('says in each Language what the wave means under a table with a break alone
     await atBothWidths(page, JUNE_LAST, async () => {
       const { types } = CATALOGUE[language].accounts;
       const assets = namedTable(page, types.Assets);
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(documentLanguage(page)).toHaveAttribute('lang', language);
       await expect(barOf(reportRow(assets, 'Gold'))).toHaveCount(1);
       await expectNotes(page, NOTE[language], {
         tables: [assets, namedTable(page, types.Liabilities), namedTable(page, TOTALS_NAMES[language])],

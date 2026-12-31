@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pageBox } from './account-row-actions';
-import { chooseLanguageAtSettings, type Language } from './language';
+import { chooseLanguageAtSettings, type Language, documentLanguage } from './language';
 import { expectPendingLook, shownOn, turns } from './search-pending';
 import { injectFaults } from './section-faults';
 import { busySections, loadingMessages, statusSaying, tryAgain } from './section-states';
@@ -109,7 +109,7 @@ for (const section of [SECTIONS.entryList, SECTIONS.language, SECTIONS.incomeSta
     await page.goto(await section.address(page), { waitUntil: 'commit' });
 
     const held = loadingMessages(busySections(page)).filter({ hasText: section.names.ko });
-    await expect(held).toHaveText(loadingName('ko', section.names.ko));
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(held).toHaveText(new RegExp(`${section.names.ko}(?!\\p{Script=Hangul})`, 'u'));
+    await expect(documentLanguage(page)).toHaveAttribute('lang', 'ko');
   });
 }

@@ -64,6 +64,7 @@ import {
   NEEDS_MULTI_LINE_NEXT_STEPS,
   NEEDS_MULTI_LINE_MODE,
   ACTIVE_PERIOD_EXPLANATION,
+  DAY_NEXT_STEP,
   expectExplains,
   NOT_ACTIVE_ON_THIS_DAY,
   openHelpTip,
@@ -567,7 +568,7 @@ test('keeps a Two-line mode Account not active on a newly chosen day in its slot
   await form.getByLabel('Date').fill(WALLET_ENDED);
   const slot = await expectWalletSlotMarked(form);
   const shown = await openHelpTip(helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY), ACTIVE_PERIOD_EXPLANATION);
-  await expectExplains(shown, WALLET, TWO_LINE_NEXT_STEP);
+  await expectExplains(shown, WALLET, DAY_NEXT_STEP, TWO_LINE_NEXT_STEP);
   await expect(settingsLink(shown)).toBeVisible();
 
   await submit(form);
@@ -625,7 +626,7 @@ test('marks a Two-line mode Account not active on the day in its slot in Edit en
   await expectWalletSlotMarked(dialog);
 
   const shown = await openHelpTip(helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY), ACTIVE_PERIOD_EXPLANATION);
-  await expectExplains(shown, WALLET, TWO_LINE_NEXT_STEP);
+  await expectExplains(shown, WALLET, DAY_NEXT_STEP, TWO_LINE_NEXT_STEP);
   await expect(settingsLink(shown)).toBeVisible();
 
   await expectWalletChosenAgain(dialog, WALLET_STILL_IN_USE);
@@ -647,6 +648,7 @@ test('gives the Multi-line mode mark of an Account not active on the day the sam
     helpTipButton(line, NOT_ACTIVE_ON_THIS_DAY),
     ACTIVE_PERIOD_EXPLANATION,
     WALLET,
+    DAY_NEXT_STEP,
     MULTI_LINE_NEXT_STEP,
   );
 });

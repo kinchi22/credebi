@@ -15,7 +15,7 @@ import {
 import { added, entryOn, memoOf, postEntries } from './entries';
 import { expectTogglesByKeys, openHelpTip } from './help-tip';
 import { foodIn, INITIAL_CHART } from './initial-chart';
-import { signUpAfterChoosing, type Language } from './language';
+import { signUpAfterChoosing, type Language, documentLanguage } from './language';
 import { touchScroll } from './scroll-input';
 import {
   ACTUALS_COUNTED,
@@ -258,7 +258,7 @@ for (const language of ['ko', 'ja'] as const) {
     test.slow();
     const { about, across, after, example, years, single, shortened, listed } = WORDINGS[language];
     await signUpAfterChoosing(page, language, BOOKS_OPEN);
-    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     const [cash] = INITIAL_CHART[language].Assets;
     if (cash?.kind !== 'group') throw new Error('the initial assets open with a group');
     const food = added(foodIn(language));
