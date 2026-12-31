@@ -30,7 +30,7 @@ import {
   keepEditingButton,
   NEW_ACCOUNT_MESSAGE,
 } from './dialog';
-import { openHelpTip } from './help-tip';
+import { FIXED_EXPLANATION, openHelpTip } from './help-tip';
 import { chooseLanguageAtSettings } from './language';
 import { signIn } from './session';
 import { addFixed, anyFixedCheckbox, expectIcon, fixedCheckbox, fixedMark, type MarkedType } from './variability';
@@ -80,7 +80,7 @@ test('explains in a Help tip beside the checkbox when to choose fixed and that p
     const checkbox = await boxOf(fixedCheckbox(dialog, type), 'the checkbox');
     const button = await boxOf(tip, 'the Help tip');
     expect(Math.abs(button.y + button.height / 2 - (checkbox.y + checkbox.height / 2))).toBeLessThanOrEqual(6);
-    await openHelpTip(tip, 'known in advance');
+    await openHelpTip(tip, FIXED_EXPLANATION);
     await expect(dialog.getByText(/past/i)).toBeVisible();
     await tip.click();
     await close(dialog);
