@@ -145,6 +145,7 @@ describe('editEntriesInputSchema', () => {
     expect(editEntriesInputSchema.safeParse({ ids: [], change: { memo: 'Paper' } }).success).toBe(false);
     expect(editEntriesInputSchema.safeParse({ ids: ['not-an-id'], change: { memo: 'Paper' } }).success).toBe(false);
     expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: {} }).success).toBe(false);
+    expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: { memo: undefined } }).success).toBe(false);
     expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID] }).success).toBe(false);
   });
 });

@@ -248,6 +248,17 @@ describe('createEditEntries', () => {
     expect(rows()).toBe(before);
   });
 
+  it('names no Account for an Entry refused for another reason than an Active period', async () => {
+    const { post, edit, hold } = books();
+    const entry = await post(ADA);
+    hold(ADA_ID, [CHART[0] as Account]);
+
+    const edited = await edit(ADA, [entry.id], { memo: 'Paper' });
+
+    expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
+    expect(inactiveOf(edited)).toEqual([undefined]);
+  });
+
   it('moves every Entry to the new calendar day, keeping its Entered at', async () => {
     const { post, edit, shown } = books();
     const entry = await post(ADA);
