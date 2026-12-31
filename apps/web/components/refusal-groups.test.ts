@@ -50,6 +50,20 @@ describe('refusalGroups', () => {
     ]);
   });
 
+  it('keeps the three reasons apart when one attempt meets them all', () => {
+    const groups = refusalGroups(
+      LISTED,
+      [refused('a', 'INVALID_INPUT', 'Old wallet'), refused('b', 'NOT_FOUND'), refused('c', 'INVALID_INPUT')],
+      undefined,
+    );
+
+    expect(groups.map(({ kind, names }) => [kind, names])).toStrictEqual([
+      ['gone', ['2026-09-15 Bus fare']],
+      ['inactive', ['2026-09-15 Stationers']],
+      ['other', ['2026-09-15 Grocer, the second']],
+    ]);
+  });
+
   it('gives no group where nothing is refused', () => {
     expect(refusalGroups(LISTED, [], undefined)).toStrictEqual([]);
   });
