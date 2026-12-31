@@ -799,7 +799,20 @@ export const en = {
     count: '{changing, plural, =0 {No entries will change} other {# of {selected, plural, one {# entry} other {# entries}} will change}}',
     failed: 'The edit failed. Nothing was changed, and your input and selection are kept.',
     gone: 'Nothing was changed. These entries are already deleted or changed elsewhere, and are no longer selected: {entries}',
+    nothingChanged: 'Nothing was changed.',
+    refusals: {
+      gone: 'These entries are already deleted or changed elsewhere, and are no longer selected:',
+      inactive: '{account} is not active on the day of these entries:',
+      inactiveOnNewDay: '{account} is not active on {day}, so these entries cannot move there:',
+    },
     fields: {
+      date: {
+        label: 'Date',
+        change: 'Change date',
+        leave: 'Leave date unchanged',
+        different: '{count, number} different dates',
+        same: '{entries, plural, one {{value}} other {{value} on all}}',
+      },
       title: {
         label: 'Description',
         change: 'Change description',

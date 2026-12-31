@@ -65,7 +65,7 @@ function toSearchWindow(window: SearchWindowInput | undefined) {
 }
 
 function refusedOf({ refused }: EntriesRefusal) {
-  return refused.map(({ id, error }) => ({ id, code: error.code }));
+  return refused.map(({ id, error, inactive }) => ({ id, code: error.code, inactive }));
 }
 
 export const entriesRouter = router({

@@ -43,14 +43,20 @@ export function endedLast<Period extends ActivePeriod>(
   ];
 }
 
+export function firstInactiveOn(
+  accounts: readonly Account[],
+  day: string,
+  named: readonly string[],
+): Account | undefined {
+  return accounts.find((account) => named.includes(account.id) && !isActiveOn(account, day));
+}
+
 export function checkActiveOn(
   accounts: readonly Account[],
   day: string,
   named: readonly AccountId[],
 ): Result<void, DomainError> {
-  const inactive = accounts.find(
-    (account) => named.includes(account.id) && !isActiveOn(account, day),
-  );
+  const inactive = firstInactiveOn(accounts, day, named);
   return inactive === undefined
     ? ok(undefined)
     : err(

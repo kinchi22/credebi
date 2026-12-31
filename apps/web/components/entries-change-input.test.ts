@@ -5,19 +5,25 @@ const set = (text: string) => ({ clears: false, text });
 
 describe('changeOf', () => {
   it('leaves both unchanged while nothing is opened', () => {
-    expect(changeOf({})).toStrictEqual({ title: undefined, memo: undefined });
+    expect(changeOf({})).toStrictEqual({ entryDate: undefined, title: undefined, memo: undefined });
+  });
+
+  it('moves to the day entered, and leaves the day unchanged while its field has no value', () => {
+    expect(changeOf({ entryDate: '2026-08-20' }).entryDate).toBe('2026-08-20');
+    expect(changeOf({ entryDate: '' }).entryDate).toBeUndefined();
   });
 
   it('sets the text typed for the Title and for the memo', () => {
-    expect(changeOf({ title: set('Grocer'), memo: set('Paper') })).toStrictEqual({ title: 'Grocer', memo: 'Paper' });
+    expect(changeOf({ title: set('Grocer'), memo: set('Paper') })).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: 'Paper' });
   });
 
   it.each(['', '   '])('leaves a change unchanged while its field holds %j', (text) => {
-    expect(changeOf({ title: set(text), memo: set(text) })).toStrictEqual({ title: undefined, memo: undefined });
+    expect(changeOf({ title: set(text), memo: set(text) })).toStrictEqual({ entryDate: undefined, title: undefined, memo: undefined });
   });
 
   it('clears by the explicit choice, whatever the field still holds', () => {
     expect(changeOf({ title: { clears: true, text: 'Grocer' }, memo: { clears: true, text: '' } })).toStrictEqual({
+      entryDate: undefined,
       title: '',
       memo: '',
     });

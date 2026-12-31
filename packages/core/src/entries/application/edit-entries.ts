@@ -6,6 +6,7 @@ import {
   type RefusedEntry,
   type Result,
 } from '@repo/contracts';
+import { firstInactiveOn } from '../../accounts/domain/active-period';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { makeCorrection, type Correction } from '../domain/correction';
@@ -91,7 +92,9 @@ export function createEditEntries({
         if (correction.ok) {
           corrections.push(correction.value);
         } else {
-          refused.push({ id, error: correction.error });
+          const named = draft.lines.map((line) => line.account);
+          const inactive = firstInactiveOn(chart.value.accounts, draft.entryDate, named)?.name;
+          refused.push({ id, error: correction.error, inactive });
         }
       }
       if (refused.length > 0) {
