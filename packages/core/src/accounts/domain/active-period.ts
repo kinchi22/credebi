@@ -43,22 +43,28 @@ export function endedLast<Period extends ActivePeriod>(
   ];
 }
 
+export type InactiveRefusal = DomainError & { readonly inactive: readonly string[] };
+
+export const isInactiveRefusal = (error: DomainError): error is InactiveRefusal => 'inactive' in error;
+
 export function checkActiveOn(
   accounts: readonly Account[],
   day: string,
   named: readonly AccountId[],
-): Result<void, DomainError> {
-  const inactive = accounts.find(
-    (account) => named.includes(account.id) && !isActiveOn(account, day),
-  );
-  return inactive === undefined
+): Result<void, InactiveRefusal> {
+  const inactive = accounts
+    .filter((account) => named.includes(account.id) && !isActiveOn(account, day))
+    .map((account) => account.name);
+  const [first] = inactive;
+  return first === undefined
     ? ok(undefined)
-    : err(
-        domainError(
+    : err({
+        ...domainError(
           'INVALID_INPUT',
-          `Account "${inactive.name}" is not active on ${day}, outside its Active period.`,
+          `Account "${first}" is not active on ${day}, outside its Active period.`,
         ),
-      );
+        inactive,
+      });
 }
 
 export function changesActivePeriod({ accounts }: Chart, edited: Account): boolean {

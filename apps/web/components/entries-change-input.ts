@@ -6,7 +6,7 @@ export type Part = (typeof PARTS)[number];
 
 export type TextInput = { readonly clears: boolean; readonly text: string };
 
-export type ChangeInput = Readonly<Partial<Record<Part, TextInput>>>;
+export type ChangeInput = Readonly<Partial<Record<Part, TextInput>>> & { readonly entryDate?: string | undefined };
 
 const textOf = (input: TextInput | undefined): string | undefined => {
   if (input === undefined) return undefined;
@@ -14,7 +14,8 @@ const textOf = (input: TextInput | undefined): string | undefined => {
   return input.text.trim() === '' ? undefined : input.text;
 };
 
-export const changeOf = (input: ChangeInput): EntriesChange => ({
+export const changeOf = (input: ChangeInput, partDay = false): EntriesChange => ({
+  entryDate: partDay || input.entryDate === '' ? undefined : input.entryDate,
   title: textOf(input.title),
   memo: textOf(input.memo),
 });

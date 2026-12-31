@@ -190,12 +190,13 @@ describe('createPostEntry', () => {
 
     const posted = await postEntry(ADA, { ...draft(12500, 12500), entryDate: '2025-12-31' });
 
-    expect(isErr(posted) && posted.error).toEqual(
-      domainError(
+    expect(isErr(posted) && posted.error).toEqual({
+      ...domainError(
         'INVALID_INPUT',
         'Account "Cash" is not active on 2025-12-31, outside its Active period.',
       ),
-    );
+      inactive: ['Cash', 'Expenses'],
+    });
     expect(await searchEntries(ADA, NO_CRITERIA)).toEqual(ok([]));
   });
 

@@ -137,6 +137,13 @@ function refusalOf(result: Awaited<ReturnType<ReturnType<typeof createEditEntrie
   return result.error.refused.map(({ id, error }) => ({ id, code: error.code }));
 }
 
+function inactiveOf(result: Parameters<typeof refusalOf>[0]) {
+  if (!isErr(result) || !isEntriesRefusal(result.error)) {
+    return [];
+  }
+  return result.error.refused.map(({ inactive }) => inactive);
+}
+
 describe('createEditEntries', () => {
   it('replaces every named Entry with the change, keeping its Entered at, and leaves the others', async () => {
     const { post, edit, shown } = books();
@@ -237,6 +244,55 @@ describe('createEditEntries', () => {
     const edited = await edit(ADA, [entry.id], { memo: 'Paper' });
 
     expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
+    expect(inactiveOf(edited)).toEqual([['Expenses']]);
+    expect(rows()).toBe(before);
+  });
+
+  it('names every Account of an Entry that is not active on its day', async () => {
+    const { post, edit, hold } = books();
+    const entry = await post(ADA);
+    hold(ADA_ID, CHART.map((held) => ({ ...held, activeUntil: '2026-09-01' })));
+
+    expect(inactiveOf(await edit(ADA, [entry.id], { memo: 'Paper' }))).toEqual([['Cash', 'Expenses']]);
+  });
+
+  it('blames no Account for an Entry refused for another reason, though it names one not active on its day', async () => {
+    const { post, edit, hold } = books();
+    const entry = await post(ADA);
+    hold(ADA_ID, [{ ...(CHART[0] as Account), activeUntil: '2026-09-01' }]);
+
+    const edited = await edit(ADA, [entry.id], { memo: 'Paper' });
+
+    expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
+    expect(inactiveOf(edited)).toEqual([undefined]);
+  });
+
+  it('moves every Entry to the new calendar day, keeping its Entered at', async () => {
+    const { post, edit, shown } = books();
+    const entry = await post(ADA);
+
+    expect(await edit(ADA, [entry.id], { entryDate: '2026-08-20' })).toEqual(ok(1));
+
+    expect((await shown(ADA)).map((after) => [after.entryDate, after.enteredAt])).toEqual([['2026-08-20', POSTED]]);
+  });
+
+  it('names the Account not active on the new day for each Entry that names it, and the gone ones beside them', async () => {
+    const { post, edit, hold, rows } = books();
+    const fine = await post(ADA, { memo: 'Fine', lines: [
+      { account: EXPENSES, side: 'debit', amount: 100 as Money },
+      { account: EXPENSES, side: 'credit', amount: 100 as Money },
+    ] });
+    const paid = await post(ADA, { memo: 'Paid' });
+    hold(ADA_ID, [{ ...(CHART[0] as Account), activeFrom: '2026-09-01' }, CHART[1] as Account]);
+    const before = rows();
+
+    const edited = await edit(ADA, [fine.id, paid.id, UNKNOWN_ID], { entryDate: '2026-08-20' });
+
+    expect(refusalOf(edited)).toEqual([
+      { id: paid.id, code: 'INVALID_INPUT' },
+      { id: UNKNOWN_ID, code: 'NOT_FOUND' },
+    ]);
+    expect(inactiveOf(edited)).toEqual([['Cash'], undefined]);
     expect(rows()).toBe(before);
   });
 

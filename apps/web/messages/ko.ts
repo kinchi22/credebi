@@ -814,7 +814,21 @@ export const ko = {
     count: '{changing, plural, =0 {바뀌는 거래가 없습니다} other {{selected}건 중 #건이 바뀝니다}}',
     failed: '수정하지 못했습니다. 아무것도 바뀌지 않았고, 입력한 내용과 선택은 그대로입니다.',
     gone: '아무것도 바꾸지 않았습니다. 다음 거래는 이미 삭제되었거나 다른 곳에서 수정되어 선택에서 제외했습니다: {entries}',
+    nothingChanged: '아무것도 바꾸지 않았습니다.',
+    refusals: {
+      gone: '다음 거래는 이미 삭제되었거나 다른 곳에서 수정되어 선택에서 제외했습니다.',
+      other: '다음 거래는 이렇게 수정할 수 없습니다.',
+      inactive: '{account}은(는) 다음 거래의 날짜에 활성화되지 않은 계정입니다.',
+      inactiveOnNewDay: '{account}은(는) {day}에 활성화되지 않은 계정이라 다음 거래를 옮길 수 없습니다.',
+    },
     fields: {
+      date: {
+        label: '날짜',
+        change: '날짜 변경',
+        leave: '날짜 변경 안 함',
+        different: '서로 다른 날짜 {count, number}개',
+        same: '{entries, plural, other {{value}}}',
+      },
       title: {
         label: '내용',
         change: '내용 변경',
