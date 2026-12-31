@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactAmount, fittedTicks, monthTick } from './chart-axis';
+import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
 
 describe('fittedTicks', () => {
   it('runs from zero to the largest value in even steps, each the smallest of 1, 2, 2.5 or 5 times a power of ten that covers a quarter of the span', () => {
@@ -56,5 +56,15 @@ describe('compactAmount', () => {
 
   it('keeps the minus sign of a negative amount', () => {
     expect(compactAmount(-90_000_000)).toBe('-90M');
+  });
+});
+
+describe('domainOf', () => {
+  it('runs from the first tick to the last', () => {
+    expect(domainOf([-500, 0, 500, 1000])).toEqual([-500, 1000]);
+  });
+
+  it('is empty at zero with no tick', () => {
+    expect(domainOf([])).toEqual([0, 0]);
   });
 });

@@ -14,7 +14,8 @@ import { type Shown } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { IncomeStatementTrendChart } from './income-statement-trend-chart';
-import { SkeletonBlock, SkeletonSection } from './skeleton';
+import { IncomeStatementTrendKey } from './income-statement-trend-series';
+import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
 
@@ -24,7 +25,6 @@ const NAME = 'py-2 text-left';
 const AMOUNT = `py-2 pl-1 text-right wrap-anywhere wide:pl-2 ${typeClasses['figure-sm']} wide:text-figure`;
 const MONTH_ROW = 'border-b border-border last:border-b-0';
 const TOTAL_ROW = 'border-b-2 border-border font-semibold';
-const AMOUNT_COLUMNS = ['revenue', 'expense', 'netIncome'];
 const HEADER_ROW = 'border-b border-border';
 const SKELETON_ROWS = [TOTAL_ROW, MONTH_ROW, MONTH_ROW];
 
@@ -51,9 +51,15 @@ function statementPath(month: string): string {
   });
 }
 
+function useAmountHeadings(): readonly string[] {
+  const t = useTranslations('incomeStatement');
+  return [t('totalRevenue'), t('totalExpense'), t('netIncome')];
+}
+
 function TrendTable({ total, months }: Pick<IncomeStatementTrendOutput, 'total' | 'months'>): ReactNode {
   const t = useTranslations();
   const monthLabel = useMonthLabel();
+  const amountHeadings = useAmountHeadings();
 
   return (
     <table className={TABLE}>
@@ -63,15 +69,11 @@ function TrendTable({ total, months }: Pick<IncomeStatementTrendOutput, 'total' 
           <th scope="col" className={COLUMN_HEADING}>
             {t('incomeStatementTrend.month')}
           </th>
-          <th scope="col" className={COLUMN_HEADING}>
-            {t('incomeStatement.totalRevenue')}
-          </th>
-          <th scope="col" className={COLUMN_HEADING}>
-            {t('incomeStatement.totalExpense')}
-          </th>
-          <th scope="col" className={COLUMN_HEADING}>
-            {t('incomeStatement.netIncome')}
-          </th>
+          {amountHeadings.map((heading) => (
+            <th key={heading} scope="col" className={COLUMN_HEADING}>
+              {heading}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -121,13 +123,14 @@ export function IncomeStatementTrendOutcome({ answer }: IncomeStatementTrendOutc
 }
 
 function SkeletonCells(): ReactNode {
+  const amountHeadings = useAmountHeadings();
   return (
     <>
       <td className={NAME}>
         <SkeletonBlock className="h-5 w-3/4" />
       </td>
-      {AMOUNT_COLUMNS.map((column) => (
-        <td key={column} className={AMOUNT}>
+      {amountHeadings.map((heading) => (
+        <td key={heading} className={AMOUNT}>
           <SkeletonBlock className="ml-auto h-5 w-3/4" />
         </td>
       ))}
@@ -135,18 +138,26 @@ function SkeletonCells(): ReactNode {
   );
 }
 
+function SkeletonHeading({ name, amount }: { readonly name: string; readonly amount: boolean }): ReactNode {
+  return (
+    <th className={COLUMN_HEADING}>
+      <SkeletonOverContent block={<SkeletonBlock className={`absolute bottom-0 h-5 w-3/4 ${amount ? 'right-0' : 'left-0'}`} />}>
+        <span>{name}</span>
+      </SkeletonOverContent>
+    </th>
+  );
+}
+
 function SkeletonTable(): ReactNode {
+  const t = useTranslations('incomeStatementTrend');
+  const amountHeadings = useAmountHeadings();
   return (
     <table aria-hidden="true" className={TABLE}>
       <thead>
         <tr className={HEADER_ROW}>
-          <th className={COLUMN_HEADING}>
-            <SkeletonBlock className="h-5 w-1/2" />
-          </th>
-          {AMOUNT_COLUMNS.map((column) => (
-            <th key={column} className={COLUMN_HEADING}>
-              <SkeletonBlock className="ml-auto h-5 w-3/4" />
-            </th>
+          <SkeletonHeading name={t('month')} amount={false} />
+          {amountHeadings.map((heading) => (
+            <SkeletonHeading key={heading} name={heading} amount />
           ))}
         </tr>
       </thead>
@@ -169,7 +180,9 @@ export function IncomeStatementTrendSkeleton(): ReactNode {
       className={TREND_PANEL}
     >
       <SkeletonBlock className={TREND_CHART_FRAME} />
-      <SkeletonBlock className="mx-auto mt-2 h-7 w-2/3" />
+      <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
+        <IncomeStatementTrendKey />
+      </SkeletonOverContent>
       <SkeletonTable />
     </SkeletonSection>
   );

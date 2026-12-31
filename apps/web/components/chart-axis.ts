@@ -23,6 +23,10 @@ export function fittedTicks(values: readonly number[]): readonly number[] {
   return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
 }
 
+export function domainOf(ticks: readonly number[]): [number, number] {
+  return [ticks[0] ?? 0, ticks[ticks.length - 1] ?? 0];
+}
+
 export function monthTick(month: string): string {
   return `${month.slice(2, 4)}.${month.slice(5, 7)}`;
 }

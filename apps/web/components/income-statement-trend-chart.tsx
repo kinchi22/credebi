@@ -2,16 +2,14 @@
 
 import { type IncomeStatementTrendOutput } from '@repo/contracts';
 import {
-  activeDotLook,
-  AXIS_LOOK,
-  ChartKey,
+  CHART_LOOK,
   ChartTooltipCard,
-  CURSOR_LOOK,
-  dotLook,
   GRID_LOOK,
-  strokeWidthOf,
+  lineLook,
+  TOOLTIP_LOOK,
+  X_AXIS_LOOK,
+  Y_AXIS_LOOK,
   ZERO_LINE_LOOK,
-  type ChartSeriesLook,
 } from '@repo/ui/chart-look';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
@@ -28,39 +26,21 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, fittedTicks, monthTick } from './chart-axis';
+import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
+import {
+  EXPENSE,
+  IncomeStatementTrendKey,
+  NET_INCOME,
+  REVENUE,
+  SERIES,
+  type TrendSeries,
+} from './income-statement-trend-series';
 import { TREND_CHART_FRAME } from './text-classes';
 import { useMonthLabel } from './use-month-label';
 
 const FULL = '100%';
 
 const MONTH_KEY = 'month';
-
-type TrendSeries = {
-  readonly key: 'revenue' | 'expense' | 'netIncome';
-  readonly label: 'totalRevenue' | 'totalExpense' | 'netIncome';
-  readonly look: ChartSeriesLook;
-};
-
-const REVENUE: TrendSeries = {
-  key: 'revenue',
-  label: 'totalRevenue',
-  look: { color: 'var(--color-bar-revenue)', bar: true },
-};
-
-const EXPENSE: TrendSeries = {
-  key: 'expense',
-  label: 'totalExpense',
-  look: { color: 'var(--color-bar-expense)', bar: true },
-};
-
-const NET_INCOME: TrendSeries = {
-  key: 'netIncome',
-  label: 'netIncome',
-  look: { color: 'var(--color-accent-text)', emphasised: true },
-};
-
-const SERIES: readonly TrendSeries[] = [REVENUE, EXPENSE, NET_INCOME];
 
 export type IncomeStatementTrendChartProps = {
   readonly months: IncomeStatementTrendOutput['months'];
@@ -71,7 +51,7 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
   const monthLabel = useMonthLabel();
   const labelOf = ({ label }: TrendSeries): string => t(`incomeStatement.${label}`);
   const ticks = fittedTicks(months.flatMap((month) => SERIES.map(({ key }) => month[key])));
-  const domain = [ticks[0] ?? 0, ticks[ticks.length - 1] ?? 0];
+  const domain = domainOf(ticks);
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);
@@ -98,20 +78,19 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
         <ResponsiveContainer width={FULL} height={FULL}>
           <ComposedChart
             data={[...months]}
-            margin={{ top: 12, right: 16, bottom: 0, left: 0 }}
+            {...CHART_LOOK}
             barGap={0}
             aria-label={t('incomeStatementTrendPage.title')}
           >
             <CartesianGrid {...GRID_LOOK} />
-            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} minTickGap={24} {...AXIS_LOOK} />
+            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} {...X_AXIS_LOOK} />
             <YAxis
               domain={domain}
               ticks={[...ticks]}
               tickFormatter={compactAmount}
-              width={56}
-              {...AXIS_LOOK}
+              {...Y_AXIS_LOOK}
             />
-            <Tooltip content={tooltip} cursor={CURSOR_LOOK} isAnimationActive={false} />
+            <Tooltip content={tooltip} {...TOOLTIP_LOOK} />
             {[REVENUE, EXPENSE].map((series) => (
               <Bar
                 key={series.key}
@@ -125,17 +104,12 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
             <Line
               dataKey={NET_INCOME.key}
               name={labelOf(NET_INCOME)}
-              type="monotone"
-              stroke={NET_INCOME.look.color}
-              strokeWidth={strokeWidthOf(NET_INCOME.look)}
-              dot={dotLook(NET_INCOME.look)}
-              activeDot={activeDotLook(NET_INCOME.look)}
-              isAnimationActive={false}
+              {...lineLook(NET_INCOME.look)}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <ChartKey items={SERIES.map((series) => ({ key: series.key, label: labelOf(series), look: series.look }))} />
+      <IncomeStatementTrendKey />
     </>
   );
 }

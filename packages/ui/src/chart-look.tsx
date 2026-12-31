@@ -12,23 +12,29 @@ const DOT_OUTLINE = 'var(--color-surface)';
 
 const HIDDEN_SWATCH = 'var(--color-border-control)';
 
-export const SOLID = '0';
+const SOLID = '0';
 
-export const AXIS_LOOK = {
+export const CHART_LOOK = { margin: { top: 12, right: 16, bottom: 0, left: 0 } } as const;
+
+const AXIS_LOOK = {
   tick: { fill: 'var(--color-text-muted)', className: 'text-label font-sans' },
   tickLine: false,
   axisLine: false,
 } as const;
 
+export const X_AXIS_LOOK = { ...AXIS_LOOK, minTickGap: 24 } as const;
+
+export const Y_AXIS_LOOK = { ...AXIS_LOOK, width: 56 } as const;
+
 export const GRID_LOOK = { vertical: false, stroke: 'var(--color-border)' } as const;
 
 export const ZERO_LINE_LOOK = { y: 0, stroke: 'var(--color-text-muted)', strokeDasharray: '2 3' } as const;
 
-export const CURSOR_LOOK = { stroke: 'var(--color-border-control)' } as const;
+export const TOOLTIP_LOOK = { cursor: { stroke: 'var(--color-border-control)' }, isAnimationActive: false } as const;
 
-export const strokeWidthOf = ({ emphasised = false }: ChartSeriesLook): number => (emphasised ? 3 : 2);
+const strokeWidthOf = ({ emphasised = false }: ChartSeriesLook): number => (emphasised ? 3 : 2);
 
-export const dotLook = ({ color }: ChartSeriesLook) =>
+const dotLook = ({ color }: ChartSeriesLook) =>
   ({ r: 3, fill: color, stroke: color, strokeWidth: 0, strokeDasharray: SOLID }) as const;
 
 type DotPosition = {
@@ -37,7 +43,7 @@ type DotPosition = {
   readonly index?: number | undefined;
 };
 
-export const activeDotLook =
+const activeDotLook =
   ({ color }: ChartSeriesLook) =>
   ({ cx, cy, index }: DotPosition): ReactNode =>
     cx === undefined || cy === undefined ? null : (
@@ -52,6 +58,17 @@ export const activeDotLook =
         strokeWidth={3}
       />
     );
+
+export const lineLook = (look: ChartSeriesLook) =>
+  ({
+    type: 'monotone',
+    stroke: look.color,
+    strokeWidth: strokeWidthOf(look),
+    strokeDasharray: look.dash ?? SOLID,
+    dot: dotLook(look),
+    activeDot: activeDotLook(look),
+    isAnimationActive: false,
+  }) as const;
 
 function SeriesSwatch({ color, dash, bar = false }: ChartSeriesLook): ReactNode {
   if (bar) {
