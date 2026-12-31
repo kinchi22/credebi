@@ -275,6 +275,7 @@ describe('createDeleteEntries', () => {
     const deleted = await deleteEntries(ADA, [first.id, second.id]);
 
     expect(refusalOf(deleted)).toEqual([{ id: second.id, code: 'CONFLICT' }]);
+    expect(isErr(deleted) && deleted.error.message).toBe('1 of the entries cannot be deleted.');
     expect(await memos(ADA)).toEqual(['Second', 'First']);
   });
 
