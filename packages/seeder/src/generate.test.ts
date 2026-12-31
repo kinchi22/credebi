@@ -683,10 +683,10 @@ describe('the digest of a Scenario', () => {
       },
     },
     edge: {
-      9: {
-        en: '9f7d971685a9cbb835301aeff58f7a4dece21efa903742896e37addec52f325c',
-        ko: '7f770488a48935856ff02a3e610145be6db3e18a55d6294a0741dc26559f3a43',
-        ja: '69da91d33db40c3da08f39c846b9725d72a2ba13587a0fe3af8346ee36535a29',
+      10: {
+        en: '7a65e4bb69268671b1f01a615f17b22054cf642947a3257c53f8c0ab61dd5c07',
+        ko: '62a544f4221afd140848cf49d9218e81ef6a58ed79f50f65ae329b0b45a07742',
+        ja: 'd1db08e81167ad50d5d2c90569dea1eca560e007a00e53897cc588aa6993b977',
       },
     },
   };

@@ -339,6 +339,10 @@ export const english: Vocabulary = {
     breakInstalments: 'Car installments',
     breakFriendLoan: 'Loan from a friend',
     breakOpening: 'Balance brought into the books',
+    trendPayAccount: 'Trend pay',
+    trendPay: 'Pay of the trend',
+    trendCostAccount: 'Trend costs',
+    trendBill: 'Bill of the trend',
   },  dense: {
     groups: {
       savings: 'Savings',

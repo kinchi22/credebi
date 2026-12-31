@@ -339,6 +339,10 @@ export const korean: Vocabulary = {
     breakInstalments: '자동차 할부금',
     breakFriendLoan: '친구에게 빌린 돈',
     breakOpening: '장부에 옮긴 잔액',
+    trendPayAccount: '추이 급여',
+    trendPay: '추이 월급',
+    trendCostAccount: '추이 지출',
+    trendBill: '추이 청구서',
   },  dense: {
     groups: {
       savings: '저축',

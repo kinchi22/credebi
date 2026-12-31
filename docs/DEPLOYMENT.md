@@ -1414,26 +1414,30 @@ pnpm db:seed all                                     # every Scenario but Large,
   `zero-budget-with-spending`; `negative-actual`, a refund larger than the
   month's spending; `account-ended-while-budgeted`, which keeps a Budget stored
   for a month after its Account ended, so that the month leaves it out; and
-  `month-planned-at-a-loss`. Eleven
-  Cases cannot share it. Five have a Seed User of their own each, `seed-edge-<case-id>-<language>`:
-  `future-and-backdated`, whose days are counted from the reference date and so
-  move with it; `large-amounts`, whose balance of 8 quadrillion minor units stays
-  in every total after its day; `sparse-time-series`, whose trend sums every
-  Account; and `entry-template-limit`, which holds the 50 Entry templates the
-  list allows and no Entry, so that adding another is refused, and `scale-break`,
-  whose one dominant asset, alone in an Account group, and two dominant
-  liabilities give each section of Assets and liabilities a Scale break, whose
-  place or scale another balance could change. Six Cases of
-  Recurring entries share `seed-edge-recurring-entries-<language>`, so that they
-  are seen in one `Recurring entries` list: `recurring-month-end`, the last day
-  of the month beside day 30 and day 31; `recurring-leap-yearly`, February 29
-  every year; `recurring-weekend-held-in-month`; `recurring-missed-month`;
+  `month-planned-at-a-loss`. Twelve
+  Cases cannot share it. Six have a Seed User of their own each,
+  `seed-edge-<case-id>-<language>`: `future-and-backdated`, whose days are
+  counted from the reference date and so move with it; `large-amounts`, whose
+  balance of 8 quadrillion minor units stays in every total after its day;
+  `sparse-time-series`, whose trend sums every Account; `entry-template-limit`,
+  which holds the 50 Entry templates the list allows and no Entry, so that
+  adding another is refused; `scale-break`, whose one dominant asset, alone in
+  an Account group, and two dominant liabilities give each section of Assets and
+  liabilities a Scale break, whose place or scale another balance could change;
+  and `income-statement-trend`, whose range cuts its first and last quarter
+  around a month of negative expense, an empty month and a quarter of negative
+  Net income, and whose trend sums every revenue and expense Account. Six Cases
+  of Recurring entries share `seed-edge-recurring-entries-<language>`, so that
+  they are seen in one `Recurring entries` list: `recurring-month-end`, the last
+  day of the month beside day 30 and day 31; `recurring-leap-yearly`, February
+  29 every year; `recurring-weekend-held-in-month`; `recurring-missed-month`;
   `recurring-entered-by-hand`, under the same Title; and
   `recurring-entered-ahead`, by an Entry dated after the reference date. The
   days of the last three are counted from the reference date. Each states the
   day every row shows and whether it is due as of the reference date. The command
-  seeds the shared Seed User and those six, so one `edge` run touches seven Seed
-  Users, and `--reset` resets all seven. The Case catalog is
+  seeds the shared Seed User, the six of a Case each and the one of the Recurring
+  entries, so one `edge` run touches eight Seed Users, and `--reset` resets all
+  eight. The Case catalog is
   the list in `packages/seeder/src/edge-cases-*.ts`, built with the books, so it
   cannot drift from them. `pnpm db:seed list` prints it with every Scenario's
   version: each Case's id, purpose, Seed User, Accounts, Entries, days and
@@ -1441,7 +1445,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   is given, with the Entry templates and Budgets a Case holds. The seed does not change a Case's Accounts or days, only the time of
   day of an Entry whose Entered at the Case leaves open. Each expected result is
   a read through the Income statement, the Budget page, Assets and liabilities,
-  its trend, Entry search or the list of Entry templates, which for a Recurring
+  its trend, the Income statement trend, Entry search or the list of Entry
+  templates, which for a Recurring
   entry is read with the rule of its Occurrences, and the integration tests assert every one of them, in `en`, `ko`
   and `ja`. No use case returns a Share, because the app derives it from a
   section's totals with `shareOfTotal`; the tests read the totals through the use

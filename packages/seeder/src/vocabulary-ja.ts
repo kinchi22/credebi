@@ -339,6 +339,10 @@ export const japanese: Vocabulary = {
     breakInstalments: '車の分割払い',
     breakFriendLoan: '友人からの借入',
     breakOpening: '帳簿に移した残高',
+    trendPayAccount: '推移の給与',
+    trendPay: '推移の月給',
+    trendCostAccount: '推移の支出',
+    trendBill: '推移の請求',
   },  dense: {
     groups: {
       savings: '貯蓄',
