@@ -12,8 +12,9 @@ import { makeCorrection, type Correction } from '../domain/correction';
 import { editedDraft, type EntriesChange } from '../domain/entries-change';
 import { checkedMemo, checkedTitle, entryNotFound } from '../domain/entry';
 import { checkReversible } from '../domain/reversal';
+import { type EntryRepository } from '../ports/entry-repository';
 import { type UnitOfWork } from '../ports/unit-of-work';
-import { entriesRefusal, type EntriesRefusal } from './entries-refusal';
+import { entriesRefusal, isEntriesRefusal, type EntriesRefusal } from './entries-refusal';
 
 export type EditEntriesDependencies = {
   readonly accounts: AccountRepository;
@@ -55,7 +56,7 @@ export function createEditEntries({
     }
     const distinct = [...new Set(ids)].toSorted();
 
-    return unitOfWork.run(async (transactional): Promise<Result<number, DomainError>> => {
+    const planned = async (transactional: EntryRepository): Promise<Result<readonly Correction[], DomainError>> => {
       const corrections: Correction[] = [];
       const refused: RefusedEntry[] = [];
       const stamped = now();
@@ -96,9 +97,21 @@ export function createEditEntries({
       if (refused.length > 0) {
         return err(entriesRefusal(refused, 'edited'));
       }
+      return ok(corrections);
+    };
 
-      const saved = await transactional.saveCorrections(userId.value, corrections);
-      return saved.ok ? ok(corrections.length) : saved;
+    const edited = await unitOfWork.run(async (transactional): Promise<Result<number, DomainError>> => {
+      const corrections = await planned(transactional);
+      if (!corrections.ok) {
+        return corrections;
+      }
+      const saved = await transactional.saveCorrections(userId.value, corrections.value);
+      return saved.ok ? ok(corrections.value.length) : saved;
     });
+    if (edited.ok || edited.error.code !== 'CONFLICT' || isEntriesRefusal(edited.error)) {
+      return edited;
+    }
+    const reread = await unitOfWork.run(planned);
+    return reread.ok ? edited : reread;
   };
 }

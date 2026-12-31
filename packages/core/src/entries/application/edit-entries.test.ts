@@ -111,6 +111,23 @@ function books(wrap: (entries: EntryRepository) => EntryRepository = (entries) =
   };
 }
 
+function racedBooks(failure: DomainError) {
+  let meanwhile = (): Promise<unknown> => Promise.resolve();
+  const held = books((entries) => ({
+    ...entries,
+    saveCorrections: async () => {
+      await meanwhile();
+      return err(failure);
+    },
+  }));
+  return {
+    ...held,
+    deleteWhileWriting: (id: EntryId) => {
+      meanwhile = () => held.deleteEntry(ADA, id);
+    },
+  };
+}
+
 const byMemo = (entries: readonly Entry[]) => entries.toSorted((a, b) => a.memo.localeCompare(b.memo));
 
 function refusalOf(result: Awaited<ReturnType<ReturnType<typeof createEditEntries>>>) {
@@ -277,5 +294,59 @@ describe('createEditEntries', () => {
 
     expect(await edit(ADA, [first.id, second.id], { title: 'Grocer' })).toEqual(err(down));
     expect((await shown(ADA)).map((entry) => entry.title)).toEqual(['Stationers', 'Stationers']);
+  });
+
+  it('names the Entry reversed while the Corrections were being written, and posts nothing', async () => {
+    const { post, edit, shown, rows, deleteWhileWriting } = racedBooks(
+      domainError('CONFLICT', 'One of the entries is reversed already.'),
+    );
+    const first = await post(ADA, { memo: 'First' });
+    const second = await post(ADA, { memo: 'Second' });
+    deleteWhileWriting(second.id);
+    const before = rows();
+
+    const edited = await edit(ADA, [first.id, second.id], { title: 'Grocer' });
+
+    expect(refusalOf(edited)).toEqual([{ id: second.id, code: 'CONFLICT' }]);
+    expect(rows()).toBe(before + 1);
+    expect((await shown(ADA)).map((entry) => [entry.memo, entry.title])).toEqual([['First', 'Stationers']]);
+  });
+
+  it('answers the conflict itself when no Entry can be named for it', async () => {
+    const conflict = domainError('CONFLICT', 'One of the entries is reversed already.');
+    const { post, edit, rows } = books((entries) => ({
+      ...entries,
+      saveCorrections: () => Promise.resolve(err(conflict)),
+    }));
+    const entry = await post(ADA);
+    const before = rows();
+
+    expect(await edit(ADA, [entry.id], { memo: 'Paper' })).toEqual(err(conflict));
+    expect(rows()).toBe(before);
+  });
+
+  it('answers that the Entries cannot be read when they cannot be read again after a conflict', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    let reads = 0;
+    const { post, edit } = books((entries) => ({
+      ...entries,
+      findMany: (userId, ids) => {
+        reads += 1;
+        return reads === 1 ? entries.findMany(userId, ids) : Promise.resolve(err(down));
+      },
+      saveCorrections: () => Promise.resolve(err(domainError('CONFLICT', 'Reversed already.'))),
+    }));
+    const entry = await post(ADA);
+
+    expect(await edit(ADA, [entry.id], { memo: 'Paper' })).toEqual(err(down));
+  });
+
+  it('answers any other failed write as it is, even when an Entry was reversed meanwhile', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const { post, edit, deleteWhileWriting } = racedBooks(down);
+    const entry = await post(ADA);
+    deleteWhileWriting(entry.id);
+
+    expect(await edit(ADA, [entry.id], { memo: 'Paper' })).toEqual(err(down));
   });
 });

@@ -813,6 +813,7 @@ export const ko = {
     leaveUnchanged: '변경 안 함',
     count: '{changing, plural, =0 {바뀌는 거래가 없습니다} other {{selected}건 중 #건이 바뀝니다}}',
     failed: '수정하지 못했습니다. 아무것도 바뀌지 않았고, 입력한 내용과 선택은 그대로입니다.',
+    gone: '아무것도 바꾸지 않았습니다. 다음 거래는 이미 삭제되었거나 다른 곳에서 수정되어 선택에서 제외했습니다: {entries}',
     fields: {
       title: {
         label: '내용',

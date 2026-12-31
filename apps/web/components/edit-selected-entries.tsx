@@ -1,14 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry } from '@repo/contracts';
-import { editedDraft } from '@repo/core/entries';
+import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
+import { editedDraft, isGone } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { CloseButton } from './close-button';
 import { BUTTON, CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
 import { DiscardChanges } from './discard-changes';
+import { namesOf } from './entry-name';
 import { changeOf, PARTS, tooLong, type ChangeInput, type Part, type TextInput } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
 import { SheetBar } from './sheet';
@@ -18,6 +19,10 @@ import { useModalDialog } from './use-modal-dialog';
 
 export type EntriesEdit =
   | { readonly outcome: 'edited'; readonly changed: number }
+  | {
+      readonly outcome: 'refused';
+      readonly refused: RefusedEntries['refused'];
+    }
   | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
 
 export type EditEntriesAction = (ids: readonly EntryId[], change: EditEntriesInput['change']) => Promise<EntriesEdit>;
@@ -26,6 +31,7 @@ export type EditSelectedEntriesProps = {
   readonly entries: readonly PostedEntry[];
   readonly action: EditEntriesAction;
   readonly onEdited: (changed: number) => void;
+  readonly onGone: (gone: ReadonlySet<EntryId>, announcement: string) => void;
 };
 
 const OPENED: TextInput = { clears: false, text: '' };
@@ -148,11 +154,11 @@ function TextRow({ part, entries, input, refused, onInput }: TextRowProps): Reac
   );
 }
 
-export function EditSelectedEntries({ entries, action, onEdited }: EditSelectedEntriesProps): ReactNode {
+export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditSelectedEntriesProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const [input, setInput] = useState<ChangeInput>({});
-  const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState('');
   const [pending, startTransition] = useTransition();
   const dialog = useModalDialog({ closesWhenWide: false });
   const guard = useChangeGuard(dialog, pending, readChange);
@@ -170,13 +176,13 @@ export function EditSelectedEntries({ entries, action, onEdited }: EditSelectedE
 
   const open = (opener: HTMLElement): void => {
     setInput({});
-    setFailed(false);
+    setNotice('');
     dialog.show(opener);
   };
 
   const save = (): void => {
     if (!savable) return;
-    setFailed(false);
+    setNotice('');
     startTransition(async () => {
       const result = await action(
         entries.map((entry) => entry.id),
@@ -185,11 +191,23 @@ export function EditSelectedEntries({ entries, action, onEdited }: EditSelectedE
       if (result.outcome === 'edited') {
         dialog.close();
         onEdited(result.changed);
+        return;
+      }
+      const gone = new Set(
+        result.outcome === 'refused' ? result.refused.filter(({ code }) => isGone(code)).map(({ id }) => id) : [],
+      );
+      const announcement =
+        gone.size === 0
+          ? t('editEntries.failed')
+          : t('editEntries.gone', { entries: namesOf(entries, gone) });
+      if (gone.size === entries.length) {
+        dialog.close();
       } else {
         startTransition(() => {
-          setFailed(true);
+          setNotice(announcement);
         });
       }
+      if (gone.size > 0) onGone(gone, announcement);
     });
   };
 
@@ -240,11 +258,14 @@ export function EditSelectedEntries({ entries, action, onEdited }: EditSelectedE
                 ))}
               </ul>
             </fieldset>
-            {failed ? (
-              <p role="alert" className={`shrink-0 border-t border-danger px-4 py-3 wide:px-6 ${DANGER_TEXT}`}>
-                {t('editEntries.failed')}
+            {notice === '' ? null : (
+              <p
+                role="alert"
+                className={`max-h-32 shrink-0 overflow-y-auto border-t border-danger px-4 py-3 wide:px-6 ${DANGER_TEXT}`}
+              >
+                {notice}
               </p>
-            ) : null}
+            )}
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 wide:px-6">
               <p role="status" className={typeClasses['body-sm']}>
                 {t('editEntries.count', { changing, selected: count })}

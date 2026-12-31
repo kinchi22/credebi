@@ -74,7 +74,7 @@ export type {
   YearPreset,
 } from './domain/date-presets';
 
-export { editedDraft } from './domain/entries-change';
+export { editedDraft, isGone } from './domain/entries-change';
 export type { EntriesChange } from './domain/entries-change';
 export { changesEntry, makeCorrection } from './domain/correction';
 export type { Correction, CorrectionIds } from './domain/correction';

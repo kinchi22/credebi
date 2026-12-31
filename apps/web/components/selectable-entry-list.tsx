@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { createPortal } from 'react-dom';
-import { accountsIn } from '@repo/contracts';
+import { accountsIn, type EntryId } from '@repo/contracts';
 import { selectionSummary } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -11,6 +11,7 @@ import { ON_DARK_FOCUS, QUIET_ON_DARK } from './control-classes';
 import { DeleteSelectedEntries, type DeleteEntriesAction, type SelectionDeleted } from './delete-selected-entries';
 import { EditSelectedEntries, type EditEntriesAction } from './edit-selected-entries';
 import { EntryList, type EntryListProps } from './entry-list';
+import { namesOf } from './entry-name';
 import { TypeTile } from './type-band';
 import { useHydrated } from './use-hydrated';
 import {
@@ -71,9 +72,6 @@ export type SelectableEntryListProps = Omit<EntryListProps, 'selection' | 'accou
   readonly accountHref: EntryListProps['accountHref'];
 };
 
-const nameOf = (entry: EntryListProps['entries'][number]): string =>
-  `${entry.entryDate} ${entry.title === '' ? entry.memo : entry.title}`;
-
 export function SelectableEntryList({ deleteEntries, editEntries, accountHref, ...props }: SelectableEntryListProps): ReactNode {
   const t = useTranslations();
   const { entries } = props;
@@ -100,23 +98,22 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
     setChosen(next);
   };
 
+  const deselectGone = (gone: ReadonlySet<EntryId>, whenSomeRemain: string, whenNoneRemain: string): void => {
+    const remaining = selectionWithout(current, gone);
+    const noneRemain = remaining.selected.size === 0;
+    setOutcome(noneRemain ? whenNoneRemain : whenSomeRemain);
+    setChosen(remaining);
+    if (noneRemain) focusPageHeading();
+  };
+
   const deleted = (result: SelectionDeleted): void => {
     if (result.outcome === 'deleted') {
       setOutcome(t('entryList.selection.deleted', { count }));
       setChosen(noSelection);
       focusPageHeading();
     } else if (result.outcome === 'refused') {
-      setOutcome(
-        t('entryList.selection.refused', {
-          entries: entries
-            .filter((entry) => result.refused.has(entry.id))
-            .map(nameOf)
-            .join(', '),
-        }),
-      );
-      const remaining = selectionWithout(current, result.refused);
-      setChosen(remaining);
-      if (remaining.selected.size === 0) focusPageHeading();
+      const message = t('entryList.selection.refused', { entries: namesOf(entries, result.refused) });
+      deselectGone(result.refused, message, message);
     } else {
       setOutcome(t('entryList.selection.failed'));
     }
@@ -243,7 +240,14 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
                 aria-label={t('entryList.selection.actions')}
                 className="flex items-center gap-1 border-l border-ground-dark-raised pl-2"
               >
-                <EditSelectedEntries entries={chosenEntries} action={editEntries} onEdited={edited} />
+                <EditSelectedEntries
+                  entries={chosenEntries}
+                  action={editEntries}
+                  onEdited={edited}
+                  onGone={(gone, announcement) => {
+                    deselectGone(gone, '', announcement);
+                  }}
+                />
                 <DeleteSelectedEntries
                   ids={[...selected]}
                   total={summary.ok ? summary.value.total : undefined}

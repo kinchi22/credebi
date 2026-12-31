@@ -815,6 +815,7 @@ export const ja = {
     leaveUnchanged: '変更しない',
     count: '{changing, plural, =0 {変更される仕訳はありません} other {{selected}件中#件が変更されます}}',
     failed: '編集に失敗しました。何も変更されておらず、入力内容と選択はそのままです。',
+    gone: '何も変更していません。次の仕訳はすでに削除されたか別の場所で変更されたため、選択から外しました: {entries}',
     fields: {
       title: {
         label: '摘要',
