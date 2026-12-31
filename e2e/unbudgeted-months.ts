@@ -4,33 +4,35 @@ import { memoOf, postEntries } from './entries';
 import { helpTipButton, openHelpTip } from './help-tip';
 import { spent } from './income-statement';
 
-const EXPLANATION = /^(?=[\s\S]*actual)(?=[\s\S]*budget)(?=[\s\S]*(?:\b0\b|zero))/i;
+const EXPLANATION =
+  /For months without a budget, actuals are included in the totals and the budget is treated as zero\./;
 
-const OPENING = /^No budget set/;
+const OPENING = /^Months without a budget: /;
 
 type ShownFigure = readonly [table: BudgetTableName, row: string, column: BudgetColumn, figure: string];
 
 export const warningLine = (page: Page): Locator => main(page).getByText(OPENING);
 
 export const warningTip = (page: Page, months: string): Locator =>
-  helpTipButton(main(page), `No budget set: ${months}`);
+  helpTipButton(main(page), `Months without a budget: ${months}`);
 
 export const tipStatus = (page: Page, explanation: RegExp | string = EXPLANATION): Locator =>
   main(page).getByRole('status').filter({ hasText: explanation });
 
-export const tipPanel = (page: Page): Locator => tipStatus(page).locator(':scope > *');
+export const tipPanel = (page: Page, explanation: RegExp | string = EXPLANATION): Locator =>
+  tipStatus(page, explanation).locator(':scope > *');
 
 export const tipExplanation = (page: Page, explanation: RegExp | string = EXPLANATION): Locator =>
   main(page).getByRole('status').getByText(explanation);
 
 export async function expectWarning(page: Page, months: string): Promise<void> {
-  await expect(warningLine(page)).toHaveText(`No budget set: ${months}`);
+  await expect(warningLine(page)).toHaveText(`Months without a budget: ${months}`);
 }
 
 export async function expectNoWarning(page: Page, ...[table, row, column, figure]: ShownFigure): Promise<void> {
   await expectFigure(budgetTable(page, table), row, column, figure);
   await expect(warningLine(page)).toHaveCount(0);
-  await expect(main(page).getByRole('button', { name: /^About No budget set/ })).toHaveCount(0);
+  await expect(main(page).getByRole('button', { name: /^About Months without a budget/ })).toHaveCount(0);
 }
 
 export async function openWarningTip(page: Page, months: string): Promise<Locator> {

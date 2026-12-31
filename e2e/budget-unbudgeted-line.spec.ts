@@ -182,7 +182,7 @@ test('stands the line before the Summary, keeping no space for it when no month 
   expect(line.y).toBeGreaterThanOrEqual(bottom(await boxOf(periodForm(page), 'the period form')));
   expect(bottom(line)).toBeLessThanOrEqual((await boxOf(budgetTable(page, 'Summary'), 'the Summary')).y);
   const read = await main(page).ariaSnapshot();
-  expect(read.indexOf('No budget set')).toBeLessThan(read.indexOf('table "Summary"'));
+  expect(read.indexOf('Months without a budget: ')).toBeLessThan(read.indexOf('table "Summary"'));
   expect(await gapAboveSummary(page)).toBeGreaterThan(without);
 
   await planBudget(page, '2025-05', { Food: '100' });
@@ -223,6 +223,7 @@ type Wording = {
   readonly after: string;
   readonly example: string;
   readonly years: string;
+  readonly single: string;
   readonly shortened: string;
   readonly listed: readonly string[];
 };
@@ -230,30 +231,32 @@ type Wording = {
 const WORDINGS: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   ko: {
     about: (line) => `${line} \uC124\uBA85`,
-    explanation: /\uC774 \uB2EC\uC758 \uC2E4\uC801\uC740 \uD569\uACC4\uC5D0 \uD3EC\uD568\uB418\uC9C0\uB9CC \uC608\uC0B0\uC740 0\uC73C\uB85C \uACC4\uC0B0\uB429\uB2C8\uB2E4\./,
-    across: '\uC608\uC0B0 \uBBF8\uC124\uC815: 2025\uB144 11\uC6D4~2026\uB144 2\uC6D4',
-    after: '\uC608\uC0B0 \uBBF8\uC124\uC815: 2025\uB144 11\uC6D4~2026\uB144 2\uC6D4, 5\uC6D4',
-    example: '\uC608\uC0B0 \uBBF8\uC124\uC815: 2027\uB144 1\uC6D4~3\uC6D4, 5\uC6D4',
-    years: '\uC608\uC0B0 \uBBF8\uC124\uC815: 2029\uB144 12\uC6D4, 2030\uB144 2\uC6D4',
-    shortened: '\uC608\uC0B0 \uBBF8\uC124\uC815: 2028\uB144 1\uC6D4~2\uC6D4, 4\uC6D4, 6\uC6D4 \uC678 3\uAC1C\uC6D4',
+    explanation: /\uC608\uC0B0\uC744 \uC124\uC815\uD558\uC9C0 \uC54A\uC740 \uB2EC\uC740 \uC608\uC0B0\uC744 0\uC73C\uB85C \uC9D1\uACC4\uD558\uBA70, \uC2E4\uC801\uC740 \uD569\uACC4\uC5D0 \uD3EC\uD568\uD569\uB2C8\uB2E4\./,
+    across: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2025\uB144 11\uC6D4~2026\uB144 2\uC6D4',
+    after: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2025\uB144 11\uC6D4~2026\uB144 2\uC6D4, 5\uC6D4',
+    example: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2027\uB144 1\uC6D4~3\uC6D4, 5\uC6D4',
+    years: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2029\uB144 12\uC6D4, 2030\uB144 2\uC6D4',
+    single: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2029\uB144 12\uC6D4',
+    shortened: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2028\uB144 1\uC6D4~2\uC6D4, 4\uC6D4, 6\uC6D4 \uC678 3\uAC1C\uC6D4',
     listed: ['1\uC6D4~2\uC6D4', '4\uC6D4', '6\uC6D4', '8\uC6D4~10\uC6D4'],
   },
   ja: {
     about: (line) => `${line}\u306B\u3064\u3044\u3066`,
-    explanation: /^(?=[\s\S]*\u5B9F\u7E3E)(?=[\s\S]*\u4E88\u7B97)(?=[\s\S]*(?<![0-9])[0\uFF10](?![0-9]))/,
-    across: '\u4E88\u7B97\u672A\u8A2D\u5B9A\uFF1A2025\u5E7411\u6708\u301C2026\u5E742\u6708',
-    after: '\u4E88\u7B97\u672A\u8A2D\u5B9A\uFF1A2025\u5E7411\u6708\u301C2026\u5E742\u6708\u30015\u6708',
-    example: '\u4E88\u7B97\u672A\u8A2D\u5B9A\uFF1A2027\u5E741\u6708\u301C3\u6708\u30015\u6708',
-    years: '\u4E88\u7B97\u672A\u8A2D\u5B9A\uFF1A2029\u5E7412\u6708\u30012030\u5E742\u6708',
-    shortened: '\u4E88\u7B97\u672A\u8A2D\u5B9A\uFF1A2028\u5E741\u6708\u301C2\u6708\u30014\u6708\u30016\u6708 \u307B\u304B3\u304B\u6708',
+    explanation: /\u4E88\u7B97\u3092\u8A2D\u5B9A\u3057\u3066\u3044\u306A\u3044\u6708\u306F\u3001\u4E88\u7B97\u30920\u3068\u3057\u3066\u96C6\u8A08\u3057\u3001\u5B9F\u7E3E\u306F\u5408\u8A08\u306B\u542B\u3081\u307E\u3059\u3002/,
+    across: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2025\u5E7411\u6708\u301C2026\u5E742\u6708',
+    after: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2025\u5E7411\u6708\u301C2026\u5E742\u6708\u30015\u6708',
+    example: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2027\u5E741\u6708\u301C3\u6708\u30015\u6708',
+    years: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2029\u5E7412\u6708\u30012030\u5E742\u6708',
+    single: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2029\u5E7412\u6708',
+    shortened: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2028\u5E741\u6708\u301C2\u6708\u30014\u6708\u30016\u6708 \u307B\u304B3\u304B\u6708',
     listed: ['1\u6708\u301C2\u6708', '4\u6708', '6\u6708', '8\u6708\u301C10\u6708'],
   },
 };
 
 for (const language of ['ko', 'ja'] as const) {
-  test(`words the warning and its Help tip in ${language}`, async ({ page }) => {
+  test(`words the warning and its Help tip in ${language}, within the screen at 390px`, async ({ page }) => {
     test.slow();
-    const { about, explanation, across, after, example, years, shortened, listed } = WORDINGS[language];
+    const { about, explanation, across, after, example, years, single, shortened, listed } = WORDINGS[language];
     await signUpAfterChoosing(page, language, BOOKS_OPEN);
     const [cash] = INITIAL_CHART[language].Assets;
     if (cash?.kind !== 'group') throw new Error('the initial assets open with a group');
@@ -278,10 +281,18 @@ for (const language of ['ko', 'ja'] as const) {
       await expect(main(page).getByText(line, { exact: true })).toBeVisible();
     }
 
+    await page.setViewportSize(PHONE);
+    await expectWithinPhone(page, main(page).getByText(shortened, { exact: true }));
     const button = main(page).getByRole('button', { name: about(shortened), exact: true });
     await openHelpTip(button, tipExplanation(page, explanation));
     for (const range of listed) {
       await expect(tipStatus(page, explanation)).toContainText(range);
     }
+    await expectWithinPhone(page, tipPanel(page, explanation));
+
+    await page.goto(budgetPath('2029-12'));
+    const alone = main(page).getByText(single, { exact: true });
+    await expect(alone).toBeVisible();
+    await expectWithinPhone(page, alone);
   });
 }
