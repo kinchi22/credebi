@@ -53,12 +53,15 @@ import {
   accountChoice,
   AMOUNT,
   type Account,
-  entryForm, listedEntry, postEntries } from './entries';
+  entryForm, listedEntry, postEntries,
+  dateField,
+} from './entries';
 import { accountField, offeredAccount, offeredAccountName, offeredAccounts } from './entry-search';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { initialNames } from './initial-chart';
 import { signIn } from './session';
 import { expectWithinPhone, PHONE } from './viewport';
+import { CANCEL_NAME } from './user-deletion';
 
 const ASSETS = initialNames('Assets');
 
@@ -112,7 +115,7 @@ test('shows the start day of an Account that starts in the future, and the entry
 
   await page.goto('/entries');
   const form = entryForm(page);
-  await expect(form.getByLabel('Date')).toHaveValue(shownDay(await dayInBrowser(page)));
+  await expect(dateField(form)).toHaveValue(shownDay(await dayInBrowser(page)));
   await expect(accountChoice(form, 'Debit', 'Cash')).toHaveCount(1);
   await expect(accountChoice(form, 'Debit', 'Savings')).toHaveCount(0);
   await expect(accountChoice(form, 'Credit', 'Savings')).toHaveCount(0);
@@ -282,13 +285,13 @@ test('offers in the entry form only the Accounts active on the Entry\'s day, fol
   await expect(accountChoice(form, 'Debit', 'Old wallet')).toHaveCount(0);
   await expect(accountChoice(form, 'Debit', 'Savings')).toHaveCount(0);
 
-  await form.getByLabel('Date').fill(past);
+  await dateField(form).fill(past);
   await expect(accountChoice(form, 'Debit', 'Old wallet')).toHaveCount(1);
   await expect(accountChoice(form, 'Credit', 'Old wallet')).toHaveCount(1);
   await expect(accountChoice(form, 'Debit', 'Cash')).toHaveCount(0);
   await expect(accountChoice(form, 'Debit', 'Savings')).toHaveCount(0);
 
-  await form.getByLabel('Date').fill(future);
+  await dateField(form).fill(future);
   await expect(accountChoice(form, 'Debit', 'Savings')).toHaveCount(1);
   await expect(accountChoice(form, 'Debit', 'Cash')).toHaveCount(1);
   await expect(accountChoice(form, 'Debit', 'Old wallet')).toHaveCount(0);
@@ -426,7 +429,7 @@ test('closes Add account, Edit account, Add group and Edit group at once by Clos
 
   for (const { title, open } of ACCOUNT_DIALOGS) {
     const byClose = await open(page);
-    await expect(byClose.getByRole('button', { name: 'Cancel', exact: true }), title).toHaveCount(0);
+    await expect(byClose.getByRole('button', { name: CANCEL_NAME, exact: true }), title).toHaveCount(0);
     await closeDialog(byClose);
     await expect(byClose).toBeHidden();
 

@@ -6,6 +6,12 @@ import { busySections } from './section-states';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
+import { NOT_ACTIVE_ON_THIS_DAY } from './help-tip';
+
+export const ENTRY_MENU_NAMES = { actions: 'Entry actions', edit: 'Edit', editTitle: 'Edit entry' } as const;
+export const TITLE_NAME = 'Description';
+export const AMOUNT_NAME = 'Amount';
+export const ADD_ENTRY_NAME = 'Add entry';
 
 export const ENTRY_FORM_NAMES = {
   en: { form: 'New entry', memo: 'Memo', date: 'Date' },
@@ -194,7 +200,7 @@ export const lineGroup = (form: Locator, side: Side, account: LineAccount): Loca
   form.getByRole('group', { name: new RegExp(`^${escaped(lineName(side, account))}${LINE_CUE}$`) });
 
 export const lineAmount = (form: Locator, side: Side, account: LineAccount): Locator =>
-  lineGroup(form, side, account).getByLabel('Amount');
+  lineGroup(form, side, account).getByLabel(AMOUNT_NAME);
 
 export const escaped = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -205,10 +211,8 @@ export const lineGroups = (form: Locator, ...added: readonly AddedAccount[]): Lo
     ),
   });
 
-const NOT_ACTIVE_ON_DAY = 'Not active on this day';
-
 export const notActiveMark = (line: Locator): Locator =>
-  line.getByText(NOT_ACTIVE_ON_DAY, { exact: true });
+  line.getByText(NOT_ACTIVE_ON_THIS_DAY, { exact: true });
 
 const notActiveRefusal = (side: Side, account: LineAccount): string =>
   `${lineName(side, account)} is not active on this day. Remove that line, or choose a day on which its account is active.`;
@@ -273,9 +277,9 @@ export async function expectPickerOnSide(
 }
 
 export const editDialog = (page: Page): Locator =>
-  page.getByRole('dialog', { name: 'Edit entry', exact: true });
+  page.getByRole('dialog', { name: ENTRY_MENU_NAMES.editTitle, exact: true });
 
-export const entryMenuButton = (entry: Locator, actions = 'Entry actions'): Locator =>
+export const entryMenuButton = (entry: Locator, actions: string = ENTRY_MENU_NAMES.actions): Locator =>
   entry.getByRole('button', { name: actions, exact: true });
 
 export const entryMenu = (page: Page): Locator => page.getByRole('menu');
@@ -283,7 +287,7 @@ export const entryMenu = (page: Page): Locator => page.getByRole('menu');
 export const entryMenuItem = (page: Page, name: string): Locator =>
   entryMenu(page).getByRole('menuitem', { name, exact: true });
 
-export async function openEntryMenu(entry: Locator, actions = 'Entry actions'): Promise<Locator> {
+export async function openEntryMenu(entry: Locator, actions: string = ENTRY_MENU_NAMES.actions): Promise<Locator> {
   await expect(busySections(entry.page())).toHaveCount(0);
   await entryMenuButton(entry, actions).click();
   const menu = entryMenu(entry.page());
@@ -291,7 +295,7 @@ export async function openEntryMenu(entry: Locator, actions = 'Entry actions'): 
   return menu;
 }
 
-export async function pressEntryMenuItem(entry: Locator, name: string, actions = 'Entry actions'): Promise<void> {
+export async function pressEntryMenuItem(entry: Locator, name: string, actions: string = ENTRY_MENU_NAMES.actions): Promise<void> {
   await openEntryMenu(entry, actions);
   await entryMenuItem(entry.page(), name).click();
 }
@@ -300,7 +304,7 @@ export type EntryMenuNames = { readonly actions: string; readonly edit: string; 
 
 export async function openEditEntry(
   entry: Locator,
-  names: EntryMenuNames = { actions: 'Entry actions', edit: 'Edit', editTitle: 'Edit entry' },
+  names: EntryMenuNames = ENTRY_MENU_NAMES,
 ): Promise<Locator> {
   await pressEntryMenuItem(entry, names.edit, names.actions);
   const dialog = entry.page().getByRole('dialog', { name: names.editTitle, exact: true });
@@ -352,12 +356,12 @@ export const listedEntry = (page: Page, text: string): Locator =>
 export const listedHeading = (page: Page, heading: Heading): Locator =>
   listedEntry(page, heading.memo === '' ? (heading.title ?? '') : heading.memo);
 
-export const titleField = (form: Locator, label = 'Description'): Locator =>
+export const titleField = (form: Locator, label: string = TITLE_NAME): Locator =>
   form.getByRole('combobox', { name: label, exact: true });
 
 export async function expectTitleBeforeMemo(
   form: Locator,
-  labels: { readonly title: string; readonly memo: string } = { title: 'Description', memo: ENTRY_FORM_NAMES.en.memo },
+  labels: { readonly title: string; readonly memo: string } = { title: TITLE_NAME, memo: ENTRY_FORM_NAMES.en.memo },
 ): Promise<void> {
   const inDocumentOrder = titleField(form, labels.title).or(form.getByLabel(labels.memo, { exact: true }));
   await expect(inDocumentOrder).toHaveCount(2);
@@ -424,7 +428,7 @@ export async function fillHeading(form: Locator, heading: Heading): Promise<void
   await form.getByLabel(ENTRY_FORM_NAMES.en.memo).fill(heading.memo);
 }
 
-export async function submit(form: Locator, name: 'Add entry' | 'Save' = 'Add entry'): Promise<void> {
+export async function submit(form: Locator, name: typeof ADD_ENTRY_NAME | 'Save' = ADD_ENTRY_NAME): Promise<void> {
   await form.getByRole('button', { name, exact: true }).click();
 }
 
@@ -432,7 +436,7 @@ export async function fillTwoLineEntry(form: Locator, entry: TwoLineEntry): Prom
   await fillHeading(form, entry);
   await accountChoice(form, 'Debit', nameOf(entry.debitAccount)).check();
   await accountChoice(form, 'Credit', nameOf(entry.creditAccount)).check();
-  await form.getByLabel('Amount').fill(entry.amount);
+  await form.getByLabel(AMOUNT_NAME).fill(entry.amount);
 }
 
 export async function submitTwoLineEntry(form: Locator, entry: TwoLineEntry): Promise<void> {
@@ -450,7 +454,7 @@ export async function submitTwoLineEntryOnPhone(
   await expectSheetOnSide(sheet, 'Credit');
   await accountChoice(sheet, 'Credit', nameOf(entry.creditAccount)).check();
   await expect(sheet).toBeHidden();
-  await form.getByLabel('Amount').fill(entry.amount);
+  await form.getByLabel(AMOUNT_NAME).fill(entry.amount);
   await submit(form);
 }
 

@@ -25,6 +25,9 @@ import {
   NEW_ENTRY_PHRASE,
   NEW_TEMPLATE_PHRASE,
   SEVERAL_PHRASE,
+  DISCARD_NAME,
+  DISCARD_TITLE,
+  KEEP_EDITING_NAME,
 } from './dialog';
 import {
   accountChoice,
@@ -54,10 +57,15 @@ import {
   twoLine,
   type TwoLineEntry,
   UNBALANCED_PHRASE,
+  ADD_ENTRY_NAME,
+  AMOUNT_NAME,
+  ENTRY_MENU_NAMES,
+  TITLE_NAME,
 } from './entries';
 import {
   addDialog,
   addTemplateButton,
+  EDIT_DIALOG_NAME,
   editTemplateDialog,
   memoField,
   reopenList,
@@ -67,6 +75,9 @@ import {
   saveTemplates,
   twoLineTemplate,
   uniqueTitle,
+  ADD_DIALOG_NAME,
+  ADD_TEMPLATE_NAME,
+  LIST_NAME,
 } from './entry-templates';
 import { shownDay } from './day-input';
 import {
@@ -221,7 +232,7 @@ type Closer = {
 };
 
 const KEEP_EDITING: Closer = {
-  name: 'Keep editing',
+  name: KEEP_EDITING_NAME,
   close: async (page) => {
     await keepEditingButton(page).click();
   },
@@ -483,7 +494,7 @@ const UNSAVED_INPUTS: readonly Input[] = [
     name: 'an amount',
     mode: 'Two-line mode',
     type: async (_page, form) => {
-      await form.getByLabel('Amount').fill('500');
+      await form.getByLabel(AMOUNT_NAME).fill('500');
     },
   },
   {
@@ -690,16 +701,16 @@ type Wording = {
 const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
     ...ENTRY_FORM_NAMES.en,
-    dialog: 'Discard unsaved changes?',
-    keep: 'Keep editing',
-    discard: 'Discard',
-    entryActions: 'Entry actions',
-    edit: 'Edit',
-    editTitle: 'Edit entry',
+    dialog: DISCARD_TITLE,
+    keep: KEEP_EDITING_NAME,
+    discard: DISCARD_NAME,
+    entryActions: ENTRY_MENU_NAMES.actions,
+    edit: ENTRY_MENU_NAMES.edit,
+    editTitle: ENTRY_MENU_NAMES.editTitle,
     tip: `About ${NOT_ACTIVE_ON_THIS_DAY}`,
-    frequentEntries: 'Frequent & recurring',
-    add: 'Add',
-    addTitle: 'Add frequent entry',
+    frequentEntries: LIST_NAME,
+    add: ADD_TEMPLATE_NAME,
+    addTitle: ADD_DIALOG_NAME,
     noActiveAccountLink: NO_ACTIVE_ACCOUNT_LINK,
   },
   ko: {
@@ -918,7 +929,7 @@ type TemplateDialog = {
 };
 
 const ADD_TEMPLATE: TemplateDialog = {
-  name: 'Add frequent entry',
+  name: ADD_DIALOG_NAME,
   open: async (page) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await openEntryForm(page, 'Two-line mode');
@@ -928,7 +939,7 @@ const ADD_TEMPLATE: TemplateDialog = {
 };
 
 const EDIT_TEMPLATE: TemplateDialog = {
-  name: 'Edit frequent entry',
+  name: EDIT_DIALOG_NAME,
   open: async (page) => {
     await signIn(page, { accountsStartOn: BOOKS_OPEN });
     await openEntryForm(page, 'Two-line mode');
@@ -1041,7 +1052,7 @@ async function fillBalancedEntry(form: Locator, memo: string, credit: string): P
 
 async function expectTitleRefusal(alert: Locator, outcome: string): Promise<void> {
   await expect(alert).toContainText(outcome);
-  await expect(alert).toContainText('Description');
+  await expect(alert).toContainText(TITLE_NAME);
   await expect(alert).toContainText(String(TITLE_MAX));
 }
 
@@ -1127,7 +1138,7 @@ async function addWhileHeld(
     await fillHeading(form, { day: DAY, memo });
     await accountChoice(form, 'Debit', 'Food').check();
     await accountChoice(form, 'Credit', 'Cash').check();
-    await form.getByLabel('Amount').fill('12500');
+    await form.getByLabel(AMOUNT_NAME).fill('12500');
   }
   await titleField(form).fill(tooLong ? 'T'.repeat(TITLE_MAX + 1) : DESCRIPTION);
   const common = [typing(titleField(form)), typing(memoField(form)), erasing(dateField(form))];
@@ -1141,7 +1152,7 @@ async function addWhileHeld(
         ]
       : [
           ...common,
-          typing(form.getByLabel('Amount')),
+          typing(form.getByLabel(AMOUNT_NAME)),
           choosing(accountChoice(form, 'Debit', 'Transportation')),
         ];
   const chosen =
@@ -1177,7 +1188,7 @@ async function saveEditWhileHeld(page: Page, tooLong = false): Promise<SavingEnt
     typing(titleField(dialog)),
     typing(memoField(dialog)),
     erasing(dateField(dialog)),
-    typing(dialog.getByLabel('Amount')),
+    typing(dialog.getByLabel(AMOUNT_NAME)),
     choosing(accountChoice(dialog, 'Debit', 'Transportation')),
   ];
   const chosen = [
@@ -1211,7 +1222,7 @@ for (const mode of ENTRY_FORM_MODES) {
       saving.release();
 
       await expect(listedEntry(page, memo)).toHaveCount(1);
-      await expect(form.getByRole('button', { name: 'Add entry', exact: true })).toBeVisible();
+      await expect(form.getByRole('button', { name: ADD_ENTRY_NAME, exact: true })).toBeVisible();
       await expect(titleField(form)).toHaveValue('');
       await expect(memoField(form)).toHaveValue('');
       await titleField(form).fill(DESCRIPTION);
@@ -1226,7 +1237,7 @@ for (const mode of ENTRY_FORM_MODES) {
       saving.release();
 
       await expectTitleRefusal(form.locator('[role="alert"]'), ENTRY_NOT_ADDED_PHRASE);
-      await expect(form.getByRole('button', { name: 'Add entry', exact: true })).toBeVisible();
+      await expect(form.getByRole('button', { name: ADD_ENTRY_NAME, exact: true })).toBeVisible();
       await expect(memoField(form)).toHaveValue(memo);
       expect(await shown()).toEqual(entered);
       await expectChangeable(probes);

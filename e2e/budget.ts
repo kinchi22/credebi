@@ -6,6 +6,7 @@ import { BUDGET_PATH, INCOME_STATEMENT_PATH, rangePath, submitAndAwaitQuery, wit
 import { signIn } from './session';
 import { colourOf } from './colour';
 import { sidebar } from './sidebar';
+import { CANCEL_NAME } from './user-deletion';
 
 export const MAY = '2026-05';
 
@@ -216,8 +217,8 @@ export const saveButton = (page: Page): Locator =>
 
 export const cancelButton = (page: Page): Locator =>
   main(page)
-    .getByRole('button', { name: 'Cancel', exact: true })
-    .or(main(page).getByRole('link', { name: 'Cancel', exact: true }));
+    .getByRole('button', { name: CANCEL_NAME, exact: true })
+    .or(main(page).getByRole('link', { name: CANCEL_NAME, exact: true }));
 
 export const fillButton = (page: Page): Locator =>
   main(page).getByRole('button', { name: 'Fill from last month', exact: true });
@@ -288,7 +289,7 @@ type Leaver = {
 const atView = (page: Page): Promise<void> => expectView(page, JUNE);
 
 export const LEAVERS: readonly Leaver[] = [
-  { name: 'Cancel', leave: (page) => cancelButton(page).click(), arrive: atView },
+  { name: CANCEL_NAME, leave: (page) => cancelButton(page).click(), arrive: atView },
   {
     name: 'a Sidebar link',
     leave: (page) => sidebar(page).getByRole('link', { name: 'Income statement', exact: true }).click(),

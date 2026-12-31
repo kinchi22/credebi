@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { discardDialog } from './dialog';
+import { discardDialog, DISCARD_NAME } from './dialog';
 import { SETTINGS_URL } from './routes';
 
 export const helpTipButton = (scope: Locator, message: string): Locator =>
@@ -53,7 +53,7 @@ export async function arriveAtSettings(page: Page): Promise<void> {
   const asked = discardDialog(page);
   await expect(asked.or(page.getByRole('heading', { level: 1, name: 'Settings', exact: true }))).toBeVisible();
   if (await asked.isVisible()) {
-    await asked.getByRole('button', { name: 'Discard', exact: true }).click();
+    await asked.getByRole('button', { name: DISCARD_NAME, exact: true }).click();
   }
   await expect(page).toHaveURL(SETTINGS_URL);
 }

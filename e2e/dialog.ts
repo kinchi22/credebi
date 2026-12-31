@@ -2,15 +2,19 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const SCRIM = { x: 4, y: 4 } as const;
 
+export const DISCARD_TITLE = 'Discard unsaved changes?';
+export const KEEP_EDITING_NAME = 'Keep editing';
+export const DISCARD_NAME = 'Discard';
+
 const button = (scope: Locator, name: string): Locator =>
   scope.getByRole('button', { name, exact: true });
 
 export const discardDialog = (page: Page): Locator =>
-  page.getByRole('dialog', { name: 'Discard unsaved changes?', exact: true });
+  page.getByRole('dialog', { name: DISCARD_TITLE, exact: true });
 
-export const keepEditingButton = (page: Page): Locator => button(discardDialog(page), 'Keep editing');
+export const keepEditingButton = (page: Page): Locator => button(discardDialog(page), KEEP_EDITING_NAME);
 
-export const discardButton = (page: Page): Locator => button(discardDialog(page), 'Discard');
+export const discardButton = (page: Page): Locator => button(discardDialog(page), DISCARD_NAME);
 
 export const NEW_ENTRY_PHRASE = 'unsaved entry';
 export const CHANGED_ENTRY_PHRASE = 'changes to this entry';
@@ -52,7 +56,7 @@ export async function clickScrim(page: Page): Promise<void> {
 export async function keepEditing(dialog: Locator, field: Locator, draft: string): Promise<void> {
   const discard = discardDialog(dialog.page());
   await expect(discard).toBeVisible();
-  await button(discard, 'Keep editing').click();
+  await button(discard, KEEP_EDITING_NAME).click();
   await expect(discard).toBeHidden();
   await expect(dialog).toBeVisible();
   await expect(field).toHaveValue(draft);
@@ -61,7 +65,7 @@ export async function keepEditing(dialog: Locator, field: Locator, draft: string
 export async function discardChanges(dialog: Locator): Promise<void> {
   const discard = discardDialog(dialog.page());
   await expect(discard).toBeVisible();
-  await button(discard, 'Discard').click();
+  await button(discard, DISCARD_NAME).click();
   await expect(discard).toBeHidden();
   await expect(dialog).toBeHidden();
 }

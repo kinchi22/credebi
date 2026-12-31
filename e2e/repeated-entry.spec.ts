@@ -27,6 +27,9 @@ import {
   UNBALANCED_PHRASE,
   type MultiLineEntry,
   type TwoLineEntry,
+  ADD_ENTRY_NAME,
+  AMOUNT_NAME,
+  TITLE_NAME,
 } from './entries';
 import {
   addEntryButton,
@@ -42,12 +45,12 @@ import { chooseLanguageAtSettings, documentLanguage, type Language } from './lan
 import { expectFormTakesInput } from './loading-indicator';
 import { connectBooks, postEntry } from './mcp';
 import { test as mcpTest } from './oauth';
-import { addAgainButton, REPEATS_LATEST_PHRASE, repeatedEntryDialog, repeatedEntryMessage } from './repeated-entry';
+import { addAgainButton, REPEATS_LATEST_PHRASE, repeatedEntryDialog, repeatedEntryMessage, ADD_AGAIN_NAME, REPEAT_QUESTION } from './repeated-entry';
 import { abortServerActions, holdServerActions, loseServerActionReplies, SETTINGS_URL } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { sidebar } from './sidebar';
-import { cancelButton } from './user-deletion';
+import { cancelButton, CANCEL_NAME } from './user-deletion';
 import { expectWithinPhone, PHONE } from './viewport';
 
 const ENTRIES_PATH = '/entries';
@@ -105,7 +108,7 @@ async function submitBySubmitKeyInMemo(page: Page, form: Locator, entry: TwoLine
   await fillHeading(form, entry);
   await accountChoice(form, 'Debit', nameOf(entry.debitAccount)).check();
   await accountChoice(form, 'Credit', nameOf(entry.creditAccount)).check();
-  await form.getByLabel('Amount').fill(entry.amount);
+  await form.getByLabel(AMOUNT_NAME).fill(entry.amount);
   await memoField(form).press('Enter');
   return expectQuestion(page);
 }
@@ -361,7 +364,7 @@ type Closer = {
 };
 
 const CLOSERS: readonly Closer[] = [
-  { name: 'Cancel', close: (_page, dialog) => cancelButton(dialog).click() },
+  { name: CANCEL_NAME, close: (_page, dialog) => cancelButton(dialog).click() },
   { name: 'Escape', close: (page) => page.keyboard.press('Escape') },
   { name: 'a click on the scrim', close: (page) => clickScrim(page) },
 ];
@@ -497,14 +500,14 @@ type Wording = {
 const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
     ...ENTRY_FORM_NAMES.en,
-    entryTitle: 'Description',
+    entryTitle: TITLE_NAME,
     debitAccount: 'Debit account',
     creditAccount: 'Credit account',
-    amount: 'Amount',
-    submit: 'Add entry',
-    question: 'Add the same entry again?',
-    cancel: 'Cancel',
-    addAgain: 'Add again',
+    amount: AMOUNT_NAME,
+    submit: ADD_ENTRY_NAME,
+    question: REPEAT_QUESTION,
+    cancel: CANCEL_NAME,
+    addAgain: ADD_AGAIN_NAME,
   },
   ko: {
     ...ENTRY_FORM_NAMES.ko,
