@@ -35,6 +35,7 @@ const report = (parts: Partial<BudgetReportOutput>): BudgetReportOutput => ({
   revenue: section([]),
   expense: section([]),
   netIncome: figures(0, 0),
+  unbudgetedMonths: [],
   ...parts,
 });
 

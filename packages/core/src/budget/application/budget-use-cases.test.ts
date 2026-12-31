@@ -369,7 +369,9 @@ describe('the Budget use cases', () => {
 
     expect(few).toHaveLength(7);
     expect(await callsFor(40, '2026-01')).toEqual(few);
-    expect(await callsFor(1, '2026-12')).toEqual(few);
+    const several = await callsFor(1, '2026-12');
+    expect(several).toHaveLength(8);
+    expect(await callsFor(40, '2026-12')).toEqual(several);
   });
 
   it.each(['0001-01', '9999-12'])('saves and reads %s, at an end of the calendar', async (month) => {
@@ -393,5 +395,52 @@ describe('the Budget use cases', () => {
     ]) {
       expect(answer).toMatchObject({ ok: false, error: { code: 'UNAUTHENTICATED' } });
     }
+  });
+});
+
+describe('the Unbudgeted months of a budget report', () => {
+  const down = domainError('DEPENDENCY_UNAVAILABLE', 'The books are unreachable.');
+  const unreadableByMonth = (entries: EntryRepository): EntryRepository => ({
+    ...entries,
+    monthlyAccountTotalsWithin: () => Promise.resolve(err(down)),
+  });
+
+  it('names those of a range that have actuals and no Budget, in calendar order', async () => {
+    const { dependencies, report, save } = await books();
+    await postOn(dependencies.entries, '2026-08-31', FOOD, CASH, 2);
+    await postOn(dependencies.entries, '2026-04-01', FOOD, CASH, 3);
+    await postOn(dependencies.entries, '2026-07-01', FOOD, CASH, 4);
+    await postOn(dependencies.entries, '2026-03-31', FOOD, CASH, 5);
+    await postOn(dependencies.entries, '2026-09-01', FOOD, CASH, 6);
+    await save(ada, { month: '2026-07', amounts: foodBudget(100) });
+
+    expect(await report(ada, { from: '2026-04', to: '2026-08' })).toMatchObject({
+      value: { unbudgetedMonths: ['2026-04', '2026-06', '2026-08'] },
+    });
+  });
+
+  it('names a single month with actuals and no Budget, reading no monthly totals', async () => {
+    const { dependencies } = await books();
+    const report = createGetBudgetReport({ ...dependencies, entries: unreadableByMonth(dependencies.entries) });
+
+    expect(await report(ada, oneMonth('2026-06'))).toMatchObject({ value: { unbudgetedMonths: ['2026-06'] } });
+    expect(await report(ada, oneMonth('2026-07'))).toMatchObject({ value: { unbudgetedMonths: [] } });
+  });
+
+  it('reads no monthly totals for a range whose every month has a Budget', async () => {
+    const { dependencies, save } = await books();
+    for (const month of ['2026-06', '2026-07']) {
+      await save(ada, { month, amounts: foodBudget(100) });
+    }
+    const report = createGetBudgetReport({ ...dependencies, entries: unreadableByMonth(dependencies.entries) });
+
+    expect(await report(ada, { from: '2026-06', to: '2026-07' })).toMatchObject({ value: { unbudgetedMonths: [] } });
+  });
+
+  it('fails when the monthly totals it needs cannot be read', async () => {
+    const { dependencies } = await books();
+    const report = createGetBudgetReport({ ...dependencies, entries: unreadableByMonth(dependencies.entries) });
+
+    expect(await report(ada, { from: '2026-06', to: '2026-07' })).toEqual(err(down));
   });
 });

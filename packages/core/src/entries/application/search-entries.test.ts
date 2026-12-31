@@ -89,6 +89,7 @@ const holding = (
   entryLog: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   accountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   monthlyAccountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+  monthlyAccountTotalsWithin: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   titledEntries: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
 });
 

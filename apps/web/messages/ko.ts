@@ -561,6 +561,12 @@ export const ko = {
     tooLarge: '수익 합계나 비용 합계가 입력할 수 있는 금액의 한도를 넘었습니다. 금액을 줄여야 저장할 수 있습니다.',
     refused: '예산을 표시하지 못했습니다. 월을 확인해 주세요. 하나의 연월이어야 합니다.',
     periodRefused: '예산을 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
+    unbudgeted: {
+      line: '예산 미설정: {months}',
+      span: '{first}~{last}',
+      list: '{first}, {rest}',
+      explanation: '이 달의 실적은 합계에 포함되지만 예산은 0으로 계산됩니다.',
+    },
   },
   incomeStatementPage: {
     title: '손익계산서',
