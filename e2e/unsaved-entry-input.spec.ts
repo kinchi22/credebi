@@ -72,12 +72,12 @@ import { shownDay } from './day-input';
 import {
   helpTipButton,
   expectNotActiveInEnglish,
+  MULTI_LINE_NEXT_STEP,
   NOT_ACTIVE_ON_THIS_DAY,
   notActiveExplanationIn,
   openHelpTip,
-  OTHER_ACCOUNT_PHRASE,
-  REMOVE_LINE_PHRASE,
   settingsLink,
+  TWO_LINE_NEXT_STEP,
 } from './help-tip';
 import { expectFormTakesInput } from './loading-indicator';
 import { CATALOGUE, chooseLanguageAtSettings, documentLanguage, sidebarSettingsLink, type Language } from './language';
@@ -169,7 +169,7 @@ async function expectWalletLineKept(form: Locator): Promise<void> {
   await expect(lineAmount(form, 'Debit', OLD_WALLET)).toHaveValue(WALLET_LINE_AMOUNT);
 }
 
-async function settingsLinkBehindNotActiveTip(scope: Locator, nextStep: string): Promise<Locator> {
+async function settingsLinkBehindNotActiveTip(scope: Locator, nextStep: RegExp): Promise<Locator> {
   const tip = helpTipButton(scope, NOT_ACTIVE_ON_THIS_DAY);
   const explanation = await openHelpTip(tip, notActiveExplanationIn(scope, WALLET));
   await expectNotActiveInEnglish(explanation, nextStep);
@@ -177,7 +177,7 @@ async function settingsLinkBehindNotActiveTip(scope: Locator, nextStep: string):
 }
 
 const settingsLinkInForm = (form: Locator): Promise<Locator> =>
-  settingsLinkBehindNotActiveTip(lineGroup(form, 'Debit', OLD_WALLET), REMOVE_LINE_PHRASE);
+  settingsLinkBehindNotActiveTip(lineGroup(form, 'Debit', OLD_WALLET), MULTI_LINE_NEXT_STEP);
 
 const SIDEBAR_LINK: Leaver = {
   name: 'a Sidebar link',
@@ -618,7 +618,7 @@ async function changeWalletEdit(page: Page, memo: string): Promise<Locator> {
   return dialog;
 }
 
-const settingsLinkInEdit = (dialog: Locator): Promise<Locator> => settingsLinkBehindNotActiveTip(dialog, OTHER_ACCOUNT_PHRASE);
+const settingsLinkInEdit = (dialog: Locator): Promise<Locator> => settingsLinkBehindNotActiveTip(dialog, TWO_LINE_NEXT_STEP);
 
 test.describe('the Settings link inside Edit entry', () => {
   test('asks on the same rule with the existing entry message alone and does not leave', async ({ page }) => {
@@ -778,7 +778,7 @@ for (const language of LANGUAGES) {
       await edit.getByLabel(wording.date, { exact: true }).fill(WALLET_ENDED);
       const tip = edit.getByRole('button', { name: wording.tip, exact: true });
       const shown = await openHelpTip(tip, notActiveExplanationIn(edit, WALLET));
-      if (language === 'en') await expectNotActiveInEnglish(shown, OTHER_ACCOUNT_PHRASE);
+      if (language === 'en') await expectNotActiveInEnglish(shown, TWO_LINE_NEXT_STEP);
       await shown.getByRole('link', { name: CATALOGUE[language].settings, exact: true }).click();
 
       await expect(dialog(page)).toBeVisible();

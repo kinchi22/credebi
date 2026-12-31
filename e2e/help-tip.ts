@@ -17,23 +17,26 @@ export const NOT_ACTIVE_ON_THIS_DAY = 'Not active on this day';
 export const needsMultiLineExplanation = (title: string): string =>
   `The last entry with the description ${title} has more than one line on a side, so nothing was filled in. Choose a debit and a credit account to write this entry yourself, or change the Entry form mode in Settings to fill every line.`;
 
+export const ACTIVE_PERIOD_EXPLANATION = 'active period';
+
+export const TWO_LINE_NEXT_STEP = /another account/i;
+
+export const MULTI_LINE_NEXT_STEP = /remove the line/i;
+
 export const twoLineNotActiveExplanation = (account: string): string =>
   `${account} can be used only within its active period. Change the day, choose another account, or change the period in Settings.`;
 
 export const multiLineNotActiveExplanation = (account: string): string =>
   `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
 
-const NOT_ACTIVE_PHRASE = 'active period';
 const CHANGE_DAY_PHRASE = 'the day';
 const CHANGE_PERIOD_PHRASE = 'the period';
-export const REMOVE_LINE_PHRASE = 'remove the line';
-export const OTHER_ACCOUNT_PHRASE = 'another account';
 
 export const notActiveExplanationIn = (scope: Locator, account: string): Locator =>
   scope.getByRole('status').getByText(account);
 
-export async function expectNotActiveInEnglish(explanation: Locator, ownNextStep: string): Promise<void> {
-  for (const phrase of [NOT_ACTIVE_PHRASE, CHANGE_DAY_PHRASE, ownNextStep, CHANGE_PERIOD_PHRASE]) {
+export async function expectNotActiveInEnglish(explanation: Locator, ownNextStep: RegExp): Promise<void> {
+  for (const phrase of [ACTIVE_PERIOD_EXPLANATION, CHANGE_DAY_PHRASE, ownNextStep, CHANGE_PERIOD_PHRASE]) {
     await expect(explanation).toContainText(phrase);
   }
 }
