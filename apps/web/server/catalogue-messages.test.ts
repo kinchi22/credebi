@@ -56,7 +56,8 @@ function variablesOf(message: string) {
     if (token === '}') open.pop();
     else if (token === '{' && top?.argument === undefined) open.push({ argument: '' });
     else if (token === '{') {
-      const branch = `${top?.argument}:${tokens[index - 1]?.trim().split(/\s+/).at(-1)}`;
+      const selector = tokens[index - 1]?.trim().split(/\s+/).at(-1);
+      const branch = [top?.argument, selector].join(':');
       branches.set(branch, branches.get(branch) ?? new Set());
       open.push({ branch });
     } else if (top?.argument === undefined) {
