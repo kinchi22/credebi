@@ -9,6 +9,7 @@ import {
   openRange,
   previousPeriod,
   step,
+  INCOME_TREND_STEPS,
   TREND_STEPS,
   type Range,
   type StepScreen,
@@ -133,6 +134,7 @@ for (const screen of DAY_STEP_SCREENS) {
 
 const MONTH_SCREENS: readonly (readonly [StepScreen, Range, Range])[] = [
   [TREND_STEPS, ['2026-10', '2026-11'], ['2026-12', '2027-01']],
+  [INCOME_TREND_STEPS, ['2026-10', '2026-11'], ['2026-12', '2027-01']],
   [BUDGET_STEPS, ['2026-10', '2026-10'], ['2026-11', '2026-11']],
 ];
 

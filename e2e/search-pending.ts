@@ -6,6 +6,7 @@ import { presetChoice, openPicker, reveal } from './date-presets';
 import { fromField, toField } from './entry-search';
 import { entrySearchForm } from './entries';
 import { periodFrom, periodTo } from './income-statement';
+import { fromMonth as incomeFromMonth, incomeTrendPath, toMonth as incomeToMonth } from './income-statement-trend';
 import { type Language } from './language';
 import { REPORT_PAGES, type ReportPageView } from './progressive-pages';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath } from './routes';
@@ -71,6 +72,18 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
     refusedText: '',
     fields: { from: periodFrom, to: periodTo },
     refused: { submitted: rangePath(INCOME_STATEMENT_PATH, '2026-06-30', '2026-06-01') },
+    hasPresets: true,
+  },
+  {
+    view: viewNamed('Income statement trend'),
+    labels: SHOW,
+    pendingNames: LOADING,
+    enterField: incomeToMonth,
+    refusingField: incomeFromMonth,
+    invalid: INVALID_MONTH,
+    refusedText: '',
+    fields: { from: incomeFromMonth, to: incomeToMonth },
+    refused: { submitted: incomeTrendPath('2026-06', '2026-04') },
     hasPresets: true,
   },
   {

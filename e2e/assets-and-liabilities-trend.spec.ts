@@ -49,6 +49,7 @@ const SIDEBAR_LINKS = [
   'Assistant',
   'Entry search',
   'Income statement',
+  'Income statement trend',
   'Budget',
   'Assets and liabilities',
   'Assets and liabilities trend',

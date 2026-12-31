@@ -108,6 +108,11 @@ export const SECTIONS = {
     failure: 'output',
     names: { en: 'Income statement', ko: '\uC190\uC775\uACC4\uC0B0\uC11C', ja: '\u640D\u76CA\u8A08\u7B97\u66F8' },
   },
+  incomeStatementTrend: {
+    ...listed('income-statement-trend.report'),
+    failure: 'output',
+    names: { en: 'Income statement trend', ko: '\uC190\uC775 \uCD94\uC774', ja: '\u640D\u76CA\u306E\u63A8\u79FB' },
+  },
   assetsAndLiabilities: {
     ...listed('assets-and-liabilities.report'),
     failure: 'output',

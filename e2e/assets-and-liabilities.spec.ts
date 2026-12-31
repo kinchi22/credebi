@@ -516,11 +516,12 @@ test('links to Assets and liabilities from the Sidebar of every signed-in page, 
   for (const path of [...SIGNED_IN_PAGES, INCOME_STATEMENT_PATH, REPORT]) {
     await page.goto(path);
     const names = (): Promise<string[]> => sidebar(page).getByRole('link').allTextContents();
-    await expect.poll(async () => (await names()).slice(0, 6)).toEqual([
+    await expect.poll(async () => (await names()).slice(0, 7)).toEqual([
       'Entries',
       'Assistant',
       'Entry search',
       'Income statement',
+      'Income statement trend',
       'Budget',
       'Assets and liabilities',
     ]);
