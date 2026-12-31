@@ -2460,52 +2460,54 @@ Opening a row again after `Leave unchanged` starts it
 empty.
 
 The opened `Account` row, whose link is named `Leave accounts unchanged`, holds
-`Account to replace` over a radio group of chips, one for each Account the
+`Current account` over a radio group of chips, one for each Account the
 selected Entries name, in the Chart's order: the Account's type tile, its name
 and its number of Entries, the radio named like `Food, 3 entries`. The
 transparent radio covers its chip and takes the pointer and touch, the chosen
 chip is drawn as a chosen segment, and focus starts on the first chip. Chips
-wrap and scroll within 160px. Below them `With` is Entry search's Account
-combobox over every Account of the Chart, reading `Choose an account` while
-empty. Its list opens above the field, over the dialog rather than inside its
-scrolling rows, and below it when there is no room above. Where neither side
-has room for the whole list it is made shorter and scrolls, and it goes out of
-sight with its field; Escape with its list closed and nothing half typed reaches the dialog.
-While either Account is missing, or both are the same, Accounts are left alone.
-An Entry that had the replaced Account on both Sides names the new one on both.
-Text that names no Account replaces nothing, and `Save` with another change
-shows `Choose an account from the list, or clear the field.` and saves nothing.
+wrap and scroll within 160px. Below them `Replacement account` is Entry
+search's Account combobox over every Account of the Chart, reading `Choose an
+account` while empty. Its list opens above the field, over the dialog rather
+than inside its scrolling rows, and below it when there is no room above. Where
+neither side has room for the whole list it is made shorter and scrolls, and it
+goes out of sight with its field; Escape with its list closed and nothing half
+typed reaches the dialog. While either Account is missing, or both are the
+same, Accounts are left alone. An Entry that had the replaced Account on both
+Sides names the new one on both. Text that names no Account replaces nothing,
+and `Save` with another change shows `Choose an account from the list, or clear
+the field.` and saves nothing.
 
 The foot holds `<n> of <m> entries will change` or `No entries will change`, in
 a status region, and at its right `Cancel`, from `wide` up only, and the
 primary `Save`, disabled while nothing would change. While it saves, `Save`
 reads `Saving...`, the rows and buttons are disabled and the dialog does not
-close. A failed save shows `The edit failed. Nothing was changed, and your
-input and selection are kept.` in `danger` above the foot, in an alert. A save
-refused for particular Entries posts nothing and shows one alert above the
-foot: `Nothing was changed.`, then a group for each reason, the reason on its
-own line followed by a bulleted list of its Entries, each by the date and the
-Title it had, or its memo when it has none. The Entries already deleted or
-changed elsewhere form the first group: `These entries are already deleted or
-changed elsewhere, and are no longer selected:`. They leave the selection, and
-an earlier delete's message is cleared from the sheet. Entries naming an
-Account not active on their day form one group for each such Account, an
-Entry naming two standing in both:
-`<account> is not active on the day of these entries:`, or, when the edit
-moves them, `<account> is not active on <day>, so these entries cannot be on
-that day with it:`. Entries where the replacement would put one Account on
+close. A failed save shows `Couldn't save your changes. Your input and
+selection have been preserved. Please try again.` in `danger` above the foot,
+in an alert. A save refused for particular Entries posts nothing and shows one
+alert above the foot: `No entries were changed.`, then a group for each reason,
+the reason on its own line followed by a bulleted list of its Entries, each by
+the date and the Title it had, or its memo when it has none. The Entries
+already deleted or changed elsewhere form the first group: `The following
+entries have been removed from your selection because they were deleted or
+modified:`. They leave the selection, and an earlier delete's message is
+cleared from the sheet. Entries naming an Account not active on their day form
+one group for each such Account, an Entry naming two standing in both:
+`<account> is not active on the dates of the following entries:`, or, when the
+edit changes the day, `<account> is not active on <day>. The following entries
+cannot be updated:`. Entries where the replacement would put one Account on
 both Sides, and that had neither it nor the replaced Account on both, form the
-next group: `These entries would have one account on both
-the debit and credit sides:`. Entries refused for any other reason form the last group: `These
-entries cannot be edited this way:`. The alert is a Tab stop, so it scrolls
-from the keyboard within its 128px, and stays until the next save. The dialog
-keeps its input, and its counts follow the selection. When no
-selected Entry is left, the dialog closes, a status region announces `Nothing
-was changed. These entries are already deleted or changed elsewhere, and are
-no longer selected: <entries>`, the sheet goes and focus moves to the page's
-`h1`. Closing
-with changes, by `Close`, `Cancel`, Escape or the scrim, opens `Discard unsaved
-changes?`, one Account of the two chosen being a change; without changes it closes at once. Either way the selection is kept.
+next group: `The account replacement would put the same account on both sides
+of the following entries:`. Entries refused for any other reason form the last
+group: `The following entries cannot be updated:`. The alert is a Tab stop, so
+it scrolls from the keyboard within its 128px, and stays until the next save.
+The dialog keeps its input, and its counts follow the selection. When no
+selected Entry is left, the dialog closes, a status region announces `No
+entries were changed. The following entries have been removed from your
+selection because they were deleted or modified: <entries>`, the sheet goes and
+focus moves to the page's `h1`. Closing with changes, by `Close`, `Cancel`,
+Escape or the scrim, opens `Discard unsaved changes?`, one Account of the two
+chosen being a change; without changes it closes at once. Either way the
+selection is kept.
 
 ### Account dialog
 
