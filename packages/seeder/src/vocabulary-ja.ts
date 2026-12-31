@@ -315,6 +315,11 @@ export const japanese: Vocabulary = {
     endedBudgetAccount: '終了した予算項目',
     endedBudgetBill: '10月の請求',
     endedBudgetLastBill: '最後の請求',
+    unbudgetedSpendingAccount: '一度だけ予算を立てた支出',
+    unbudgetedMarchBill: '予算のある月の請求',
+    unbudgetedAprilBill: '予算のない月の請求',
+    unbudgetedEndedAccount: '5月に終了した予算項目',
+    unbudgetedJuneBill: '項目終了後の請求',
     lossPayAccount: '赤字予定の給与',
     lossPay: '厳しい月の給与',
     lossRentAccount: '赤字予定の家賃',
@@ -339,6 +344,10 @@ export const japanese: Vocabulary = {
     breakInstalments: '車の分割払い',
     breakFriendLoan: '友人からの借入',
     breakOpening: '帳簿に移した残高',
+    trendPayAccount: '推移の給与',
+    trendPay: '推移の月給',
+    trendCostAccount: '推移の支出',
+    trendBill: '推移の請求',
   },  dense: {
     groups: {
       savings: '貯蓄',

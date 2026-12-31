@@ -8,7 +8,6 @@ import {
   legendItem,
   topTick,
   TREND_LINES,
-  type TrendLine,
   type TrendMonth,
   trendChart,
   trendTooltip,
@@ -17,6 +16,7 @@ import { entryOn, intoCash, postEntries } from './entries';
 import { tabTo } from './language';
 import { abortServerActions, failedServerAction, TREND_PATH as TREND } from './routes';
 import { freshIdentifier, signIn } from './session';
+import { seriesToggles } from './trend';
 
 const IN_JUNE = '2026-06-15';
 
@@ -34,13 +34,7 @@ async function openJuneAndJuly(page: Page): Promise<void> {
   await expectMonths(page, juneAndJuly);
 }
 
-async function expectShown(page: Page, shown: readonly TrendLine[]): Promise<void> {
-  for (const line of TREND_LINES) {
-    await expect(legendItem(page, line)).toHaveAttribute('aria-pressed', String(shown.includes(line)));
-  }
-}
-
-const allBut = (hidden: TrendLine): readonly TrendLine[] => TREND_LINES.filter((line) => line !== hidden);
+const { expectShown, allBut } = seriesToggles(TREND_LINES);
 
 test('reads every month of the trend by keyboard from the chart, its tooltip naming the month and its three values', async ({ page }) => {
   const run = randomUUID();

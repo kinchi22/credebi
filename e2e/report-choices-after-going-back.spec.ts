@@ -12,9 +12,8 @@ import {
   JUNE_STATEMENT,
   LIVING_EXPENSES,
   MAY_PERIOD,
-  openTrendWithNetWorthShown,
   statementExpenses,
-  TREND_OF_JUNE_AND_JULY,
+  TREND_CHOICES,
 } from './display-choices';
 import { expectPeriod, showStatement, statementTable } from './income-statement';
 import { collapseGroup, groupControl } from './report-tables';
@@ -43,16 +42,18 @@ for (const [report, path, table, group] of COLLAPSIBLE_REPORTS) {
   });
 }
 
-test('shows a line of the Assets and liabilities trend hidden before leaving by a link as hidden after going back', async ({ page }) => {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const netWorth = await openTrendWithNetWorthShown(page);
+for (const [trend, path, openWithSeriesShown] of TREND_CHOICES) {
+  test(`shows a series of ${trend} hidden before leaving by a link as hidden after going back`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    const series = await openWithSeriesShown(page);
 
-  await awaitingSave(page, () => hideLine(netWorth));
-  await followSidebarLink(page, ENTRIES_PATH);
+    await awaitingSave(page, () => hideLine(series));
+    await followSidebarLink(page, ENTRIES_PATH);
 
-  await goBackTo(page, TREND_OF_JUNE_AND_JULY);
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'false');
-});
+    await goBackTo(page, path);
+    await expect(series).toHaveAttribute('aria-pressed', 'false');
+  });
+}
 
 test('shows an Account group collapsed on a second period of the Income statement as collapsed on the first after going back, and on the second after going forward', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });

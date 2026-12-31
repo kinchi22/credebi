@@ -37,6 +37,10 @@ import {
   sideSchema,
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
+  toIncomeStatementTrend,
+  parseTrendUnitQuery,
+  incomeStatementTrendQuerySchema,
+  incomeStatementTrendSchema,
   toIncomeStatement,
   toLoggedEntry,
   toPostedEntry,
@@ -1008,6 +1012,88 @@ describe('parseMonthRangeQuery', () => {
       code: 'INVALID_INPUT',
       message: 'The range of months is malformed.',
     });
+  });
+});
+
+describe('incomeStatementTrendSchema', () => {
+  const amounts = { revenue: 3000, expense: 1000, netIncome: 2000 };
+  const june = { from: '2026-06', to: '2026-06', partial: false, ...amounts };
+  const trend = { unit: 'month', total: amounts, periods: [june], recorded: true };
+
+  it("keeps the unit, the range's total and each period with its months and three values", () => {
+    expect(incomeStatementTrendSchema.parse(trend)).toStrictEqual(trend);
+  });
+
+  it.each([
+    ['an unknown unit', { ...trend, unit: 'week' }],
+    ['a total without its Net income', { ...trend, total: { revenue: 3000, expense: 1000 } }],
+    ['a period that does not start on a calendar month', { ...trend, periods: [{ ...june, from: '2026-6' }] }],
+    ['a period that does not say whether it is partial', { ...trend, periods: [{ ...june, partial: undefined }] }],
+    ['no word on whether anything is recorded', { unit: 'month', total: amounts, periods: [] }],
+  ])('rejects %s', (_case, value) => {
+    expect(incomeStatementTrendSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('toIncomeStatementTrend', () => {
+  it("carries the unit, the range's total, each period in order with its months and three values, and whether anything is recorded, and nothing else", () => {
+    const amounts = (revenue: number, expense: number) => ({
+      revenue: revenue as Money,
+      expense: expense as Money,
+      netIncome: (revenue - expense) as Money,
+    });
+    const cut = { from: '2026-02', to: '2026-03', partial: true, ...amounts(3000, 1000) };
+    const whole = { from: '2026-04', to: '2026-06', partial: false, ...amounts(0, 500) };
+    const trend = {
+      unit: 'quarter' as const,
+      total: { ...amounts(3000, 1500), extra: 'dropped' },
+      periods: [{ ...cut, extra: 'dropped' }, whole],
+      recorded: true,
+      extra: 'dropped',
+    };
+
+    expect(toIncomeStatementTrend(trend)).toStrictEqual({
+      unit: 'quarter',
+      total: amounts(3000, 1500),
+      periods: [cut, whole],
+      recorded: true,
+    });
+  });
+});
+
+describe('parseTrendUnitQuery', () => {
+  it('reads an absent unit as month', () => {
+    expect(parseTrendUnitQuery({})).toEqual({ ok: true, value: 'month' });
+  });
+
+  it.each(['month', 'quarter', 'year'])('reads %s', (unit) => {
+    expect(parseTrendUnitQuery({ unit })).toEqual({ ok: true, value: unit });
+  });
+
+  it.each([
+    ['empty', ''],
+    ['unknown', 'week'],
+    ['capitalised', 'Month'],
+    ['repeated', ['month', 'month']],
+  ])('refuses a unit that is %s as invalid input', (_case, unit) => {
+    const parsed = parseTrendUnitQuery({ unit });
+
+    expect(isErr(parsed) && parsed.error).toEqual({
+      code: 'INVALID_INPUT',
+      message: 'The unit of the trend is unknown.',
+    });
+  });
+});
+
+describe('incomeStatementTrendQuerySchema', () => {
+  const asked = { from: '2026-06', to: '2026-07', unit: 'quarter' };
+
+  it('keeps the range and the unit', () => {
+    expect(incomeStatementTrendQuerySchema.parse(asked)).toStrictEqual(asked);
+  });
+
+  it('refuses a range with no unit', () => {
+    expect(incomeStatementTrendQuerySchema.safeParse({ from: '2026-06', to: '2026-07' }).success).toBe(false);
   });
 });
 

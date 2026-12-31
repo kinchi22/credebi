@@ -6,8 +6,3 @@ export type ShowAssetsAndLiabilitiesTrend = (
 ) => Promise<AssetsAndLiabilitiesTrendOutput>;
 
 export type AssetsAndLiabilitiesTrendAnswer = MonthRangeAnswer<AssetsAndLiabilitiesTrendOutput>;
-
-export type DefaultTrend = {
-  readonly answer: AssetsAndLiabilitiesTrendAnswer;
-  readonly shownSeriesIds: readonly string[];
-};

@@ -258,6 +258,7 @@ export const ko = {
     assistant: '어시스턴트',
     entrySearch: '거래 검색',
     incomeStatement: '손익계산서',
+    incomeStatementTrend: '손익 추이',
     budget: '예산',
     assetsAndLiabilities: '자산·부채',
     assetsAndLiabilitiesTrend: '자산·부채 추이',
@@ -561,9 +562,38 @@ export const ko = {
     tooLarge: '수익 합계나 비용 합계가 입력할 수 있는 금액의 한도를 넘었습니다. 금액을 줄여야 저장할 수 있습니다.',
     refused: '예산을 표시하지 못했습니다. 월을 확인해 주세요. 하나의 연월이어야 합니다.',
     periodRefused: '예산을 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
+    unbudgeted: {
+      line: '예산이 없는 달: {months}',
+      span: '{first}~{last}',
+      list: '{soFar}, {next}',
+      more: '{months} 외 {count}개월',
+      explanation: '예산을 설정하지 않은 달은 예산을 0으로 집계하며, 실적은 합계에 포함합니다.',
+    },
   },
   incomeStatementPage: {
     title: '손익계산서',
+  },
+  incomeStatementTrendPage: {
+    title: '손익 추이',
+  },
+  incomeStatementTrend: {
+    range: '추이 기간',
+    show: '조회',
+    showPending: '조회 중...',
+    series: '계열',
+    unit: '단위',
+    units: {
+      month: '월',
+      quarter: '분기',
+      year: '연도',
+    },
+    partialMonth: '{period}({month})',
+    partialMonths: '{period}({first}~{last})',
+    total: '합계',
+    nothingInRange: '이 기간에는 수익이나 비용이 없습니다.',
+    refused:
+      '손익 추이를 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
+    refusedUnit: '손익 추이를 표시하지 않았습니다. 단위는 월, 분기, 연도 중 하나여야 합니다. 하나를 선택하세요.',
   },
   assetsAndLiabilitiesPage: {
     title: '자산·부채',

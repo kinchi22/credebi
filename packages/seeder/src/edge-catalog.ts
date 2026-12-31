@@ -1,4 +1,4 @@
-import { type AccountGroupId, type AccountId, type RepeatRule, type Side } from '@repo/contracts';
+import { type AccountGroupId, type AccountId, type RepeatRule, type Side, type TrendUnit } from '@repo/contracts';
 
 export const EDGE_PARTS = [
   'future-and-backdated',
@@ -6,6 +6,7 @@ export const EDGE_PARTS = [
   'sparse-time-series',
   'entry-template-limit',
   'scale-break',
+  'income-statement-trend',
   'recurring-entries',
 ] as const;
 
@@ -64,6 +65,27 @@ export type TrendExpectation = {
   readonly to: string;
   readonly count: number;
   readonly months: Readonly<Record<string, TrendMonthExpectation>>;
+};
+
+export type IncomeTrendAmounts = {
+  readonly revenue: number;
+  readonly expense: number;
+  readonly netIncome: number;
+};
+
+export type IncomeTrendPeriodExpectation = IncomeTrendAmounts & {
+  readonly from: string;
+  readonly to: string;
+  readonly partial: boolean;
+};
+
+export type IncomeTrendExpectation = {
+  readonly kind: 'income-trend';
+  readonly from: string;
+  readonly to: string;
+  readonly unit: TrendUnit;
+  readonly total: IncomeTrendAmounts;
+  readonly periods: readonly IncomeTrendPeriodExpectation[];
 };
 
 export type FoundEntry = {
@@ -138,12 +160,14 @@ export type BudgetExpectation = {
   readonly netIncome?: Figures;
   readonly plannedExpense?: number;
   readonly absent?: readonly Ref[];
+  readonly unbudgetedMonths?: readonly string[];
 };
 
 export type Expectation =
   | IncomeExpectation
   | BalancesExpectation
   | TrendExpectation
+  | IncomeTrendExpectation
   | SearchExpectation
   | TemplatesExpectation
   | RecurringExpectation
@@ -210,7 +234,7 @@ export const describeTemplate = ({ title, memo, repeat = null, lines }: Expected
 const describeFigures = ({ budget, actual, percentage }: Figures): string =>
   `budget ${String(budget)} actual ${String(actual)} ${percentage === null ? 'no percentage' : `${String(percentage)}%`}`;
 
-function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpense, absent }: BudgetExpectation): readonly string[] {
+function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpense, absent, unbudgetedMonths }: BudgetExpectation): readonly string[] {
   const totals = [
     revenue === undefined ? undefined : `total revenue ${describeFigures(revenue)}`,
     expense === undefined ? undefined : `total expense ${describeFigures(expense)}`,
@@ -223,8 +247,17 @@ function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpen
       : [`Accounts: ${accounts.map((each) => `${each.of.name} ${describeFigures(each)}`).join(', ')}`]),
     ...totals,
     ...(absent === undefined ? [] : [`Not shown: ${names(absent)}`]),
+    ...(unbudgetedMonths === undefined ? [] : [`Unbudgeted months: ${unbudgetedMonths.join(', ')}`]),
   ];
 }
+
+const describeTrendAmounts = ({ revenue, expense, netIncome }: IncomeTrendAmounts): string =>
+  `revenue ${String(revenue)}, expense ${String(expense)}, Net income ${String(netIncome)}`;
+
+const describePeriod = (period: IncomeTrendPeriodExpectation): string => {
+  const { from, to, partial } = period;
+  return `${from}${to === from ? '' : ` to ${to}`}${partial ? ' (partial)' : ''}: ${describeTrendAmounts(period)}`;
+};
 
 export function describeExpectation(expectation: Expectation): readonly string[] {
   switch (expectation.kind) {
@@ -247,6 +280,12 @@ export function describeExpectation(expectation: Expectation): readonly string[]
           ([month, { assets, liabilities, netWorth }]) =>
             `  ${month}: assets ${String(assets)}, liabilities ${String(liabilities)}, Net worth ${String(netWorth)}`,
         ),
+      ];
+    case 'income-trend':
+      return [
+        `Income statement trend ${expectation.from} to ${expectation.to} by ${expectation.unit}`,
+        `  total: ${describeTrendAmounts(expectation.total)}`,
+        ...expectation.periods.map((period) => `  ${describePeriod(period)}`),
       ];
     case 'templates':
       return [

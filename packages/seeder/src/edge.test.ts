@@ -79,6 +79,7 @@ const CASE_IDS = [
   'negative-actual',
   'account-ended-while-budgeted',
   'month-planned-at-a-loss',
+  'unbudgeted-months',
   'recurring-month-end',
   'recurring-leap-yearly',
   'recurring-weekend-held-in-month',
@@ -87,6 +88,7 @@ const CASE_IDS = [
   'recurring-entered-ahead',
   'fixed-and-variable',
   'scale-break',
+  'income-statement-trend',
 ];
 
 describe('the Edge Cases books', () => {
@@ -190,6 +192,36 @@ describe('the Edge Cases books', () => {
       expect(text).toContain('total expense budget 150 actual 90 60%');
     });
 
+    it('hold the Budget of June for an Account ended on 31 May', () => {
+      const books = must(
+        parts.find((each) => each.part === undefined),
+        'the shared books',
+      ).books;
+      const ended = must(
+        accountsOf(books).find((account) => account.name === VOCABULARY.en.edge.unbudgetedEndedAccount),
+        'the ended Account',
+      );
+
+      expect(ended.activeUntil).toBe('2026-05-31');
+      expect(
+        books.budgets
+          .filter(({ amounts }) => amounts.some((budget) => budget.account === ended.id && budget.amount > 0))
+          .map(({ month }) => month),
+      ).toEqual(['2026-06']);
+    });
+
+    it('print the Unbudgeted months expected of the Budget page', () => {
+      const unbudgeted = must(
+        cases.find((each) => each.id === 'unbudgeted-months'),
+        'the Unbudgeted months Case',
+      );
+
+      const text = formatCatalog([['edge', 4]], [unbudgeted], 'Header');
+
+      expect(text).toContain('Budget page 2026-03 to 2026-06');
+      expect(text).toContain('Unbudgeted months: 2026-04, 2026-06');
+    });
+
     it('hold the Budget of December for an Account ended on 15 November', () => {
       const books = must(
         parts.find((each) => each.part === undefined),
@@ -249,6 +281,20 @@ describe('the Edge Cases books', () => {
       expect(formatCatalog([['edge', 8]], [caseOf('fixed-and-variable')], 'Header')).toContain(
         'total expense 60, fixed expense -30, variable expense 90',
       );
+    });
+
+    it('cut a quarter at both ends of the trend range, with a month of negative expense, an empty month and a quarter of negative Net income', () => {
+      const text = formatCatalog([['edge', 10]], [caseOf('income-statement-trend')], 'Header');
+
+      expect(text).toContain('Income statement trend 2025-02 to 2025-11 by quarter\n');
+      expect(text).toContain('2025-02 to 2025-03 (partial): revenue 600, expense 250, Net income 350');
+      expect(text).toContain('2025-04 to 2025-06: revenue 300, expense 750, Net income -450');
+      expect(text).toContain('2025-10 to 2025-11 (partial): revenue 300, expense 40, Net income 260');
+      expect(text).toContain('total: revenue 1800, expense 1260, Net income 540');
+      expect(text).toContain('Income statement trend 2025-02 to 2025-11 by month\n');
+      expect(text).toContain('2025-05: revenue 0, expense 0, Net income 0');
+      expect(text).toContain('2025-08: revenue 0, expense -60, Net income 60');
+      expect(caseOf('income-statement-trend').days).toEqual(expect.arrayContaining(['2025-01-31', '2025-12-01']));
     });
 
     it('link each Reversal to the Entry it reverses, with the sides swapped, on the same day', () => {

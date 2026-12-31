@@ -64,6 +64,7 @@ const assistantPageSchema = z.enum([
   'entries',
   'entry_search',
   'income_statement',
+  'income_statement_trend',
   'budget',
   'assets_and_liabilities',
   'assets_and_liabilities_trend',

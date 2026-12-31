@@ -16,7 +16,7 @@ import {
 } from './budget';
 import { memoOf, postEntries } from './entries';
 import { spent } from './income-statement';
-import { INITIAL_CHART } from './initial-chart';
+import { foodIn } from './initial-chart';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { BUDGET_PATH, PRIVACY_PATH } from './routes';
 import { sidebar } from './sidebar';
@@ -58,12 +58,6 @@ async function addressOfAPlan(browser: Browser): Promise<string> {
   await context.close();
   return `${pathname}${search}`;
 }
-
-const foodIn = (language: Language): string => {
-  const [living] = INITIAL_CHART[language].Expenses;
-  if (living?.kind !== 'group') throw new Error('the initial expenses open with a group');
-  return living.members[0]?.name ?? '';
-};
 
 async function expectNoEnglish(page: Page): Promise<void> {
   expect(await main(page).ariaSnapshot()).not.toMatch(ENGLISH);

@@ -184,6 +184,7 @@ const BUDGET_REPORT: BudgetReport = {
     ],
   },
   netIncome: { budget: -30000 as Money, actual: -12500 as Money },
+  unbudgetedMonths: ['2026-06'],
 };
 
 const INCOME_STATEMENT: Result<IncomeStatement, DomainError> = ok({

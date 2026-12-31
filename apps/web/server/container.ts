@@ -41,6 +41,7 @@ import {
   createGetHealth,
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
+  createGetIncomeStatementTrend,
   createGetIncomeStatement,
   createGetBudgetPlan,
   createGetBudgetReport,
@@ -96,6 +97,7 @@ import {
   type GetHealth,
   type GetAssetsAndLiabilities,
   type GetAssetsAndLiabilitiesTrend,
+  type GetIncomeStatementTrend,
   type GetIncomeStatement,
   type GetBudgetPlan,
   type GetBudgetReport,
@@ -183,6 +185,7 @@ export type Container = {
   readonly setBudgets: SetBudgets;
   readonly getAssetsAndLiabilities: GetAssetsAndLiabilities;
   readonly getAssetsAndLiabilitiesTrend: GetAssetsAndLiabilitiesTrend;
+  readonly getIncomeStatementTrend: GetIncomeStatementTrend;
   readonly getTitles: GetTitles;
   readonly getEntryTemplates: GetEntryTemplates;
   readonly addEntryTemplate: AddEntryTemplate;
@@ -329,6 +332,7 @@ export function createContainer({
     setBudgets: createSetBudgets({ accounts, budgets }),
     getAssetsAndLiabilities: createGetAssetsAndLiabilities({ entries, accounts }),
     getAssetsAndLiabilitiesTrend: createGetAssetsAndLiabilitiesTrend({ entries, accounts }),
+    getIncomeStatementTrend: createGetIncomeStatementTrend({ entries, accounts }),
     getTitles: createGetTitles({ entries, now: () => new Date() }),
     getEntryTemplates: createGetEntryTemplates({ templates: entryTemplates }),
     addEntryTemplate: createAddEntryTemplate({

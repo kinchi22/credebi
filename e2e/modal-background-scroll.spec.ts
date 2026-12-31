@@ -14,9 +14,10 @@ import { trigger, picker } from './date-presets';
 import { closeDialog, discardChanges, discardDialog, keepEditing } from './dialog';
 import { accountChoices, listedEntry, openEditEntry, postEntries, twoLine } from './entries';
 import { ENTRY_SEARCH_PATH } from './routes';
+import { touchScroll, wheel, type ScrollBy } from './scroll-input';
 import { signIn } from './session';
 import { menu, sidebar } from './sidebar';
-import { PHONE, scrollEnd, scrollY, viewportOf, waitFrames, WIDE } from './viewport';
+import { PHONE, scrollEnd, scrollY, viewportOf, WIDE } from './viewport';
 
 const SHORT_PHONE = { width: PHONE.width, height: 400 } as const;
 
@@ -32,38 +33,7 @@ const SCRIM_GAP = 8;
 
 const EDGE_INSET = 8;
 
-const FRAMES_AFTER_INPUT = 10;
-
-const SWIPE_STEPS = 10;
-
-type ScrollBy = (page: Page, at: Point, distance: number) => Promise<void>;
-
-async function wheel(page: Page, at: Point, distance: number): Promise<void> {
-  await page.mouse.move(at.x, at.y);
-  await page.mouse.wheel(0, distance);
-  await waitFrames(page, FRAMES_AFTER_INPUT);
-}
-
-async function swipe(page: Page, at: Point, distance: number): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const { height } = viewportOf(page);
-  const touchAt = (y: number): Point[] => [{ x: at.x, y: Math.min(Math.max(y, 1), height - 1) }];
-  try {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touchAt(at.y) });
-    for (let step = 1; step <= SWIPE_STEPS; step += 1) {
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: touchAt(at.y - (distance * step) / SWIPE_STEPS),
-      });
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  } finally {
-    await cdp.detach();
-  }
-  await waitFrames(page, FRAMES_AFTER_INPUT);
-}
-
-const SWIPE_AND_WHEEL: readonly ScrollBy[] = [swipe, wheel];
+const SWIPE_AND_WHEEL: readonly ScrollBy[] = [touchScroll, wheel];
 
 async function scrimBeside(page: Page, modal: Locator): Promise<Point> {
   const box = await boxOf(modal, 'the modal');
@@ -136,7 +106,7 @@ test.describe('on a touch phone', () => {
     await discardChanges(dialog);
     expect(await scrollY(page)).toBe(PAGE_SCROLLED_TO);
 
-    await swipe(page, scrim, DISTANCE);
+    await touchScroll(page, scrim, DISTANCE);
     await expect.poll(() => scrollY(page)).toBeGreaterThan(PAGE_SCROLLED_TO);
   });
 
@@ -190,7 +160,7 @@ async function formEdge(body: Locator): Promise<Point> {
 }
 
 const DEVICES = [
-  { name: 'a touch device', viewport: SHORTER_PHONE, hasTouch: true, input: swipe },
+  { name: 'a touch device', viewport: SHORTER_PHONE, hasTouch: true, input: touchScroll },
   { name: 'a fine pointer', viewport: SHORT_WIDE, hasTouch: false, input: wheel },
 ] as const;
 

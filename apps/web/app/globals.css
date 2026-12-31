@@ -45,9 +45,11 @@
   --color-bar-asset: #8A5A44;
   --color-bar-liability: #6A4FC2;
   --color-bar-expense: #B03C78;
+  --color-bar-expense-soft: #E0A9C5;
   --color-bar-expense-track: #F2E0E9;
   --color-bar-expense-over: #6E1746;
   --color-bar-revenue: #557D10;
+  --color-bar-revenue-soft: #B9CF8F;
   --color-bar-revenue-track: #E5ECD9;
   --color-bar-revenue-over: #36520A;
   --color-bar-net: #0B7A5E;

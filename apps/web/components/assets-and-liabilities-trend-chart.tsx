@@ -2,7 +2,19 @@
 
 import { useTranslations } from 'next-intl';
 import { type TrendLine, type TrendMonthOutput } from '@repo/contracts';
-import { type ReactNode, useState } from 'react';
+import {
+  CHART_LOOK,
+  ChartLegend,
+  ChartTooltipCard,
+  GRID_LOOK,
+  lineLook,
+  TOOLTIP_LOOK,
+  X_AXIS_LOOK,
+  Y_AXIS_LOOK,
+  ZERO_LINE_LOOK,
+  type ChartSeriesLook,
+} from '@repo/ui/chart-look';
+import { type ReactNode } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -15,24 +27,10 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, fittedTicks, monthTick } from './chart-axis';
-import { toggledSeries } from './chart-series';
-import {
-  activeDotLook,
-  AXIS_LOOK,
-  ChartLegend,
-  ChartTooltipCard,
-  CURSOR_LOOK,
-  dotLook,
-  GRID_LOOK,
-  strokeWidthOf,
-  SOLID,
-  ZERO_LINE_LOOK,
-  type ChartSeriesLook,
-} from './chart-look';
+import { compactAmount, monthTick } from './chart-axis';
 import { TREND_CHART_FRAME } from './text-classes';
-import { useFollowedValue } from './use-followed-value';
 import { useMonthLabel } from './use-month-label';
+import { useShownSeries, type ShownSeries } from './use-shown-series';
 
 const FULL = '100%';
 
@@ -46,50 +44,16 @@ const SERIES: readonly { readonly key: TrendSeries; readonly id: TrendLine; read
   { key: 'totalLiabilities', id: 'total-liabilities', look: { color: 'var(--color-type-liability)', dash: '6 4' } },
 ];
 
-const ALL_SERIES: readonly TrendSeries[] = SERIES.map(({ key }) => key);
-
-const idsOf = (keys: readonly TrendSeries[]): readonly TrendLine[] =>
-  SERIES.filter(({ key }) => keys.includes(key)).map(({ id }) => id);
-
-const UNIT_TICKS: readonly number[] = [0, 1];
-
-export type KeepShownLines = (shownSeriesIds: readonly string[]) => Promise<void>;
-
-export type ShownLines = {
-  readonly shown: readonly string[];
-  readonly keep: KeepShownLines;
-};
-
 export type AssetsAndLiabilitiesTrendChartProps = {
   readonly months: readonly TrendMonthOutput[];
-  readonly lines: ShownLines;
+  readonly lines: ShownSeries;
 };
 
 export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabilitiesTrendChartProps): ReactNode {
   const t = useTranslations();
   const monthLabel = useMonthLabel();
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
-  const givenLines = SERIES.filter(({ id }) => lines.shown.includes(id)).map(({ key }) => key);
-  const [shown, setShown] = useState<readonly TrendSeries[]>(givenLines);
-  const [kept, setKept] = useState<readonly number[]>(UNIT_TICKS);
-  const ticks =
-    shown.length === 0 ? kept : fittedTicks(months.flatMap((month) => shown.map((key) => month[key])));
-  const domain = [ticks[0] ?? 0, ticks[ticks.length - 1] ?? 0];
-  const show = (next: readonly TrendSeries[]): void => {
-    if (next.length === 0) {
-      setKept(ticks);
-    }
-    setShown(next);
-  };
-  const awaitSave = useFollowedValue(givenLines.join(), () => {
-    show(givenLines);
-  });
-
-  const toggle = (key: TrendSeries): void => {
-    const next = toggledSeries(ALL_SERIES, shown, key);
-    show(next);
-    awaitSave(lines.keep(idsOf(next)));
-  };
+  const { shown, ticks, domain, toggle } = useShownSeries(SERIES, lines, months);
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);
@@ -116,35 +80,28 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
         <ResponsiveContainer width={FULL} height={FULL}>
           <LineChart
             data={[...months]}
-            margin={{ top: 12, right: 16, bottom: 0, left: 0 }}
+            {...CHART_LOOK}
             aria-label={t('assetsAndLiabilitiesTrendPage.title')}
           >
             <CartesianGrid {...GRID_LOOK} />
-            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} minTickGap={24} {...AXIS_LOOK} />
+            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} {...X_AXIS_LOOK} />
             <YAxis
               domain={domain}
               ticks={[...ticks]}
               includeHidden
               allowDataOverflow
               tickFormatter={compactAmount}
-              width={56}
-              {...AXIS_LOOK}
+              {...Y_AXIS_LOOK}
             />
             <ReferenceLine {...ZERO_LINE_LOOK} />
-            <Tooltip content={tooltip} cursor={CURSOR_LOOK} isAnimationActive={false} />
+            <Tooltip content={tooltip} {...TOOLTIP_LOOK} />
             {SERIES.map(({ key, look }) => (
               <Line
                 key={key}
                 dataKey={key}
                 hide={!shown.includes(key)}
                 name={labelOf(key)}
-                type="monotone"
-                stroke={look.color}
-                strokeWidth={strokeWidthOf(look)}
-                strokeDasharray={look.dash ?? SOLID}
-                dot={dotLook(look)}
-                activeDot={activeDotLook(look)}
-                isAnimationActive={false}
+                {...lineLook(look)}
               />
             ))}
           </LineChart>

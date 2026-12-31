@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseMonth, trendRangePath } from './assets-and-liabilities-trend';
 import { trigger } from './date-presets';
 import { chooseDate } from './day-input';
+import { incomeTrendPath } from './income-statement-trend';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH } from './routes';
 import { signIn } from './session';
 import { PHONE } from './viewport';
@@ -11,6 +12,11 @@ const PAGES: readonly {
   readonly path: string;
   readonly calendar: (page: Page) => Locator;
 }[] = [
+  {
+    name: 'the Income statement trend',
+    path: incomeTrendPath('2026-02', '2026-05'),
+    calendar: (page) => page.getByRole('main').getByRole('button', { name: 'Choose month', exact: true }).first(),
+  },
   {
     name: 'the Assets and liabilities trend',
     path: trendRangePath('2026-02', '2026-05'),

@@ -13,7 +13,7 @@ import {
 } from '@repo/contracts';
 import { createDatabase } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
-import { type MonthRange, type TrendSums } from '../domain/assets-and-liabilities-trend';
+import { type MonthRange, type MonthSums, type TrendSums } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, type Entry, type EntryDraft } from '../domain/entry';
 import { makeReversal, type Reversal } from '../domain/reversal';
 import { NO_CRITERIA, type SearchCriteria } from '../domain/search-criteria';
@@ -2011,6 +2011,97 @@ describe('monthlyAccountTotals', () => {
 
   it('reports an unreachable database as a result, never by throwing', async () => {
     const result = await dead.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.monthly_account_totals_failed']);
+  });
+});
+
+describe('monthlyAccountTotalsWithin', () => {
+  const JUNE_TO_AUGUST: MonthRange = { from: '2026-06', to: '2026-08' };
+
+  const lines = (debit: AccountId, credit: AccountId, amount: number): EntryDraft['lines'] => [
+    { account: debit, side: 'debit', amount: amount as Money },
+    { account: credit, side: 'credit', amount: amount as Money },
+  ];
+
+  async function within(userId: UserId = ADA, range: MonthRange = JUNE_TO_AUGUST): Promise<readonly MonthSums[]> {
+    const result = await repository.monthlyAccountTotalsWithin(userId, range);
+    expect(isOk(result)).toBe(true);
+    return isOk(result)
+      ? [...result.value].sort(
+          (first, second) =>
+            first.month.localeCompare(second.month) || first.account.localeCompare(second.account),
+        )
+      : [];
+  }
+
+  it("sums each Account's debits and credits per calendar month, from the range's first day through its last and nothing outside", async () => {
+    await repository.save(ADA, entry({ entryDate: '2026-05-31', lines: lines(EXPENSES, CASH, 1) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-01', lines: lines(CASH, SALES, 300) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-30', lines: lines(EXPENSES, CASH, 40) }));
+    await repository.save(ADA, entry({ entryDate: '2026-08-31', lines: lines(EXPENSES, CASH, 20) }));
+    await repository.save(ADA, entry({ entryDate: '2026-09-01', lines: lines(EXPENSES, CASH, 5000) }));
+
+    expect(await within()).toEqual([
+      { month: '2026-06', account: CASH, debit: 300, credit: 40 },
+      { month: '2026-06', account: SALES, debit: 0, credit: 300 },
+      { month: '2026-06', account: EXPENSES, debit: 40, credit: 0 },
+      { month: '2026-08', account: CASH, debit: 0, credit: 20 },
+      { month: '2026-08', account: EXPENSES, debit: 20, credit: 0 },
+    ]);
+  });
+
+  it('leaves out a deleted Entry and the Entry a Correction replaced, while counting the replacement', async () => {
+    const deleted = entry({ entryDate: '2026-07-01', lines: lines(EXPENSES, CASH, 2000) });
+    const corrected = entry({ entryDate: '2026-07-02', lines: lines(EXPENSES, CASH, 4000) });
+    await repository.save(ADA, deleted);
+    await repository.save(ADA, corrected);
+    await repository.saveReversal(ADA, reversalOf(deleted));
+    await repository.saveReversal(ADA, reversalOf(corrected));
+    await repository.save(ADA, entry({ entryDate: '2026-07-02', lines: lines(EXPENSES, CASH, 3000) }));
+
+    expect(await within()).toEqual([
+      { month: '2026-07', account: CASH, debit: 0, credit: 3000 },
+      { month: '2026-07', account: EXPENSES, debit: 3000, credit: 0 },
+    ]);
+  });
+
+  it("sums one User's Entries for nobody else (ADR-0021)", async () => {
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 70) }));
+    await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-07-15', lines: lines(EXPENSES, CASH, 90) }));
+
+    expect(await within(GRACE)).toEqual([
+      { month: '2026-07', account: graceAccount(CASH), debit: 0, credit: 90 },
+      { month: '2026-07', account: graceAccount(EXPENSES), debit: 90, credit: 0 },
+    ]);
+  });
+
+  it('refuses sums too large for an amount to hold', async () => {
+    const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: huge }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: huge }));
+
+    const result = await repository.monthlyAccountTotalsWithin(ADA, JUNE_TO_AUGUST);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('reports a stored line with a side that is not debit or credit', async () => {
+    const saved = entry({ entryDate: '2026-06-15' });
+    await repository.save(ADA, saved);
+    await database.execute(
+      sql`update entry_lines set side = 'minus' where entry_id = ${saved.id} and line_number = 1`,
+    );
+
+    const result = await repository.monthlyAccountTotalsWithin(ADA, JUNE_TO_AUGUST);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.stored_monthly_totals_invalid']);
+  });
+
+  it('reports an unreachable database as a result, never by throwing', async () => {
+    const result = await dead.monthlyAccountTotalsWithin(ADA, JUNE_TO_AUGUST);
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged.map((fields) => fields.event)).toEqual(['entries.monthly_account_totals_failed']);
