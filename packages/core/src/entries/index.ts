@@ -147,7 +147,7 @@ export type {
 export type {
   IncomeStatementAmounts,
   IncomeStatementTrend,
-  IncomeStatementTrendMonth,
+  IncomeStatementTrendPeriod,
 } from './domain/income-statement-trend';
 
 export { createGetTitles } from './application/get-titles';

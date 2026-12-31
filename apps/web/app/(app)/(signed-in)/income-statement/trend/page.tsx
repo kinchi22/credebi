@@ -1,4 +1,4 @@
-import { MONTH_RANGE_FIELDS, type SearchQuery } from '@repo/contracts';
+import { MONTH_RANGE_FIELDS, parseTrendUnitQuery, type SearchQuery } from '@repo/contracts';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
@@ -36,11 +36,17 @@ export default async function IncomeStatementTrendPage({
   if (!(await caller.auth.signedIn())) {
     redirect(signInPath(pathWithQuery(INCOME_STATEMENT_TREND_PATH, query)));
   }
-  if (query[MONTH_RANGE_FIELDS.from] === undefined && query[MONTH_RANGE_FIELDS.to] === undefined) {
+  const parsed = parseTrendUnitQuery(query);
+  const unit = parsed.ok ? parsed.value : undefined;
+  if (
+    unit !== undefined &&
+    query[MONTH_RANGE_FIELDS.from] === undefined &&
+    query[MONTH_RANGE_FIELDS.to] === undefined
+  ) {
     return (
       <>
         {heading}
-        <IncomeStatementTrendColdVisit show={showDefaultIncomeStatementTrendRange} />
+        <IncomeStatementTrendColdVisit unit={unit} show={showDefaultIncomeStatementTrendRange} />
       </>
     );
   }
@@ -50,11 +56,11 @@ export default async function IncomeStatementTrendPage({
   return (
     <>
       {heading}
-      <IncomeStatementTrendForm key={`${range.from ?? ''} ${range.to ?? ''}`} range={range} />
+      <IncomeStatementTrendForm key={`${range.from ?? ''} ${range.to ?? ''}`} range={range} unit={unit} />
       <LoadingSection
         key={JSON.stringify(query)}
         name={t('incomeStatementTrendPage.title')}
-        skeleton={<IncomeStatementTrendSkeleton />}
+        skeleton={<IncomeStatementTrendSkeleton unit={unit} />}
       >
         <IncomeStatementTrendSection query={query} />
       </LoadingSection>

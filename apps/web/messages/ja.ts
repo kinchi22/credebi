@@ -575,11 +575,19 @@ export const ja = {
     range: '推移の期間',
     show: '表示',
     showPending: '読み込み中...',
-    month: '月',
+    unit: '単位',
+    units: {
+      month: '月',
+      quarter: '四半期',
+      year: '年',
+    },
+    partialMonth: '{period}（{month}）',
+    partialMonths: '{period}（{first}～{last}）',
     total: '合計',
     nothingInRange: 'この期間には収益も費用もありません。',
     refused:
       '損益の推移を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
+    refusedUnit: '損益の推移を表示しませんでした。単位は月、四半期、年のいずれかです。どれかを選んでください。',
   },
   assetsAndLiabilitiesPage: {
     title: '資産・負債',

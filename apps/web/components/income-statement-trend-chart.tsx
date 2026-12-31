@@ -26,7 +26,7 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
+import { compactAmount, domainOf, fittedTicks, periodTick } from './chart-axis';
 import {
   EXPENSE,
   IncomeStatementTrendKey,
@@ -36,37 +36,42 @@ import {
   type TrendSeries,
 } from './income-statement-trend-series';
 import { TREND_CHART_FRAME } from './text-classes';
-import { useMonthLabel } from './use-month-label';
+import { usePeriodLabel } from './use-period-label';
 
 const FULL = '100%';
 
-const MONTH_KEY = 'month';
+const PERIOD_KEY = 'from';
 
 export type IncomeStatementTrendChartProps = {
-  readonly months: IncomeStatementTrendOutput['months'];
+  readonly unit: IncomeStatementTrendOutput['unit'];
+  readonly periods: IncomeStatementTrendOutput['periods'];
 };
 
-export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartProps): ReactNode {
+export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTrendChartProps): ReactNode {
   const t = useTranslations();
-  const monthLabel = useMonthLabel();
+  const periodLabel = usePeriodLabel(unit);
+  const tickOf = (from: string): string => {
+    const period = periods.find((candidate) => candidate.from === from);
+    return period === undefined ? '' : periodTick(unit, period);
+  };
   const labelOf = ({ label }: TrendSeries): string => t(`incomeStatement.${label}`);
-  const ticks = fittedTicks(months.flatMap((month) => SERIES.map(({ key }) => month[key])));
+  const ticks = fittedTicks(periods.flatMap((period) => SERIES.map(({ key }) => period[key])));
   const domain = domainOf(ticks);
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
-    const month = months.find((candidate) => candidate.month === label);
-    if (!active || month === undefined) {
+    const period = periods.find((candidate) => candidate.from === label);
+    if (!active || period === undefined) {
       return null;
     }
     return (
       <ChartTooltipCard
-        title={monthLabel(month.month)}
+        title={periodLabel(period)}
         rows={SERIES.map((series) => ({
           key: series.key,
           label: labelOf(series),
           look: series.look,
-          value: formatAmount(month[series.key]),
-          negative: month[series.key] < 0,
+          value: formatAmount(period[series.key]),
+          negative: period[series.key] < 0,
         }))}
       />
     );
@@ -77,13 +82,13 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
       <div className={TREND_CHART_FRAME}>
         <ResponsiveContainer width={FULL} height={FULL}>
           <ComposedChart
-            data={[...months]}
+            data={[...periods]}
             {...CHART_LOOK}
             barGap={0}
             aria-label={t('incomeStatementTrendPage.title')}
           >
             <CartesianGrid {...GRID_LOOK} />
-            <XAxis dataKey={MONTH_KEY} tickFormatter={monthTick} {...X_AXIS_LOOK} />
+            <XAxis dataKey={PERIOD_KEY} tickFormatter={tickOf} {...X_AXIS_LOOK} />
             <YAxis
               domain={domain}
               ticks={[...ticks]}

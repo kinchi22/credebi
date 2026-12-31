@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
+import { compactAmount, domainOf, fittedTicks, monthTick, periodTick } from './chart-axis';
 
 describe('fittedTicks', () => {
   it('runs from zero to the largest value in even steps, each the smallest of 1, 2, 2.5 or 5 times a power of ten that covers a quarter of the span', () => {
@@ -39,6 +39,24 @@ describe('monthTick', () => {
     expect(monthTick('2026-06')).toBe('26.06');
     expect(monthTick('1999-12')).toBe('99.12');
     expect(monthTick('0007-01')).toBe('07.01');
+  });
+});
+
+describe('periodTick', () => {
+  const whole = (from: string, to: string) => ({ from, to, partial: false });
+  const cut = (from: string, to: string) => ({ from, to, partial: true });
+
+  it('names a month, a quarter and a year in digits', () => {
+    expect(periodTick('month', whole('2026-06', '2026-06'))).toBe('26.06');
+    expect(periodTick('quarter', whole('2026-01', '2026-03'))).toBe('26.Q1');
+    expect(periodTick('quarter', whole('2026-10', '2026-12'))).toBe('26.Q4');
+    expect(periodTick('year', whole('2026-01', '2026-12'))).toBe('2026');
+  });
+
+  it('adds the months a cut period counted', () => {
+    expect(periodTick('quarter', cut('2026-02', '2026-03'))).toBe('26.Q1 (02\u201303)');
+    expect(periodTick('year', cut('2026-01', '2026-08'))).toBe('2026 (01\u201308)');
+    expect(periodTick('quarter', cut('2026-07', '2026-07'))).toBe('26.Q3 (07)');
   });
 });
 

@@ -1,6 +1,6 @@
 'use server';
 
-import { type IncomeStatementTrendOutput } from '@repo/contracts';
+import { trendUnitSchema, type IncomeStatementTrendOutput } from '@repo/contracts';
 import { createContext } from '../../../../../server/context';
 import { answerDefaultMonthRange, type MonthRangeAnswer } from '../../../../../server/month-range';
 import { INCOME_STATEMENT_TREND_PATH } from '../../../../../server/return-path';
@@ -10,11 +10,17 @@ import { orSignIn } from '../../../../../server/sign-in-redirect';
 
 export async function showDefaultIncomeStatementTrendRange(
   range: unknown,
+  unit: unknown,
 ): Promise<MonthRangeAnswer<IncomeStatementTrendOutput>> {
+  const asked = trendUnitSchema.safeParse(unit);
+  if (!asked.success) {
+    return { outcome: 'refused', range: {} };
+  }
   const caller = createCaller(await createContext());
   return withSectionFault('income-statement-trend.report', () =>
     answerDefaultMonthRange(
-      (asked) => orSignIn(caller.entries.incomeStatementTrend(asked), INCOME_STATEMENT_TREND_PATH),
+      (months) =>
+        orSignIn(caller.entries.incomeStatementTrend({ ...months, unit: asked.data }), INCOME_STATEMENT_TREND_PATH),
       range,
     ),
   );
