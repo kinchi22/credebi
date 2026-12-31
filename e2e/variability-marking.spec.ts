@@ -29,6 +29,7 @@ import {
   discardDialog,
   keepEditingButton,
   NEW_ACCOUNT_PHRASE,
+  ADD_ANOTHER_NAME,
 } from './dialog';
 import { openHelpTip } from './help-tip';
 import { chooseLanguageAtSettings } from './language';
@@ -165,7 +166,7 @@ for (const [type, name] of MARKED) {
 test('keeps the checkbox as it was while Add another adds a run of fixed Accounts', async ({ page }) => {
   await openSettings(page);
   const dialog = await openAdd(page, 'Expenses', 'account');
-  await dialog.getByRole('checkbox', { name: 'Add another', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: ADD_ANOTHER_NAME, exact: true }).check();
   await fixedCheckbox(dialog, 'Expenses').check();
 
   for (const name of ['Rent', 'Insurance']) {

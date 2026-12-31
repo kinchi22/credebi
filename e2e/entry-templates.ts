@@ -19,6 +19,7 @@ import {
   type LineAccount,
   ADD_ENTRY_NAME,
   AMOUNT_NAME,
+  SAVE_NAME,
 } from './entries';
 import { liveRegions, type EntryFormMode } from './settings';
 import { selectTab } from './tabs';
@@ -111,6 +112,7 @@ export async function expectRowLacksAmount(list: Locator, title: string, amount:
 export const ADD_TEMPLATE_NAME = 'Add';
 export const ADD_DIALOG_NAME = 'Add frequent entry';
 export const EDIT_DIALOG_NAME = 'Edit frequent entry';
+export const EDIT_ROW_NAME = 'Edit';
 
 export const addTemplateButton = (list: Locator): Locator =>
   list.getByRole('button', { name: ADD_TEMPLATE_NAME, exact: true });
@@ -120,7 +122,7 @@ export const templateTitle = (list: Locator, title: string): Locator =>
 
 export const rowMenuButton = (list: Locator, title: string): Locator => entryMenuButton(templateRow(list, title));
 
-export const pressRowMenu = (list: Locator, title: string, name: 'Edit' | 'Delete'): Promise<void> =>
+export const pressRowMenu = (list: Locator, title: string, name: typeof EDIT_ROW_NAME | 'Delete'): Promise<void> =>
   pressEntryMenuItem(templateRow(list, title), name);
 
 export const addDialog = (page: Page): Locator =>
@@ -190,7 +192,7 @@ export async function saveTemplate(page: Page, template: Template, mode: EntryFo
   const dialog = addDialog(page);
   await expect(dialog).toBeVisible();
   await fillTemplate(dialog, template, mode);
-  await submit(dialog, 'Save');
+  await submit(dialog, SAVE_NAME);
   await expect(dialog).toBeHidden();
 }
 

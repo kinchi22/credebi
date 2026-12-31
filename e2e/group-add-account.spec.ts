@@ -30,6 +30,8 @@ import {
   discardDialog,
   keepEditing,
   NEW_ACCOUNT_PHRASE,
+  ADD_ACCOUNT_NAME,
+  ADD_ANOTHER_NAME,
 } from './dialog';
 import { initialNames } from './initial-chart';
 import { chooseLanguageAtSettings, type Language } from './language';
@@ -42,7 +44,7 @@ const ASSETS = initialNames('Assets');
 const CARD = 'Credit card payable';
 
 const addAnother = (dialog: Locator): Locator =>
-  dialog.getByRole('checkbox', { name: 'Add another', exact: true });
+  dialog.getByRole('checkbox', { name: ADD_ANOTHER_NAME, exact: true });
 
 test('opens Add account for the Account type of the group, with the group chosen and focus on Name, and lists the saved Account in that group after a reload', async ({ page }) => {
   await signIn(page);
@@ -207,7 +209,7 @@ for (const key of ['Enter', 'Space'] as const) {
     await expect(button).toBeFocused();
     await page.keyboard.press(key);
 
-    const dialog = page.getByRole('dialog', { name: 'Add account', exact: true });
+    const dialog = page.getByRole('dialog', { name: ADD_ACCOUNT_NAME, exact: true });
     await expect(dialog).toBeVisible();
     await expect(chosenGroup(dialog)).toHaveText('Bank');
     await expect(nameField(dialog)).toBeFocused();

@@ -61,6 +61,7 @@ import {
   AMOUNT_NAME,
   ENTRY_MENU_NAMES,
   TITLE_NAME,
+  SAVE_NAME,
 } from './entries';
 import {
   addDialog,
@@ -78,6 +79,7 @@ import {
   ADD_DIALOG_NAME,
   ADD_TEMPLATE_NAME,
   LIST_NAME,
+  EDIT_ROW_NAME,
 } from './entry-templates';
 import { shownDay } from './day-input';
 import {
@@ -945,7 +947,7 @@ const EDIT_TEMPLATE: TemplateDialog = {
     await openEntryForm(page, 'Two-line mode');
     const title = uniqueTitle('Lunch');
     await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-    await pressRowMenu(await reopenList(page), title, 'Edit');
+    await pressRowMenu(await reopenList(page), title, EDIT_ROW_NAME);
     return editTemplateDialog(page);
   },
 };
@@ -1200,7 +1202,7 @@ async function saveEditWhileHeld(page: Page, tooLong = false): Promise<SavingEnt
     ...(await Promise.all(chosen.map((read) => read()))),
   ];
   const entered = await shown();
-  await submit(dialog, 'Save');
+  await submit(dialog, SAVE_NAME);
   await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
   return { form: dialog, memo: edited, saving, probes, entered, shown };
 }
@@ -1267,7 +1269,7 @@ test.describe('Edit entry', () => {
     saving.release();
 
     await expectTitleRefusal(form.locator('[role="alert"]'), ENTRY_NOT_SAVED_PHRASE);
-    await expect(form.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    await expect(form.getByRole('button', { name: SAVE_NAME, exact: true })).toBeVisible();
     await expect(memoField(form)).toHaveValue(memo);
     await expect(dateField(form)).toHaveValue(shownDay(WALLET_STILL_IN_USE));
     expect(await shown()).toEqual(entered);
@@ -1354,7 +1356,7 @@ test.describe('leaving while a save is in flight', () => {
     await remove.first().click();
     await expect(remove).toHaveCount(0);
     const saving = await holdServerActions(page, ENTRIES_PATH);
-    await submit(dialog, 'Save');
+    await submit(dialog, SAVE_NAME);
     await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
     await dialog.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true }).click();
     await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_PHRASE);

@@ -12,6 +12,7 @@ export const ENTRY_MENU_NAMES = { actions: 'Entry actions', edit: 'Edit', editTi
 export const TITLE_NAME = 'Description';
 export const AMOUNT_NAME = 'Amount';
 export const ADD_ENTRY_NAME = 'Add entry';
+export const SAVE_NAME = 'Save';
 
 export const ENTRY_FORM_NAMES = {
   en: { form: 'New entry', memo: 'Memo', date: 'Date' },
@@ -313,7 +314,7 @@ export async function openEditEntry(
 }
 
 export async function saveEdit(dialog: Locator): Promise<void> {
-  await submit(dialog, 'Save');
+  await submit(dialog, SAVE_NAME);
   await expect(dialog).toBeHidden();
 }
 
@@ -428,7 +429,7 @@ export async function fillHeading(form: Locator, heading: Heading): Promise<void
   await form.getByLabel(ENTRY_FORM_NAMES.en.memo).fill(heading.memo);
 }
 
-export async function submit(form: Locator, name: typeof ADD_ENTRY_NAME | 'Save' = ADD_ENTRY_NAME): Promise<void> {
+export async function submit(form: Locator, name: typeof ADD_ENTRY_NAME | typeof SAVE_NAME = ADD_ENTRY_NAME): Promise<void> {
   await form.getByRole('button', { name, exact: true }).click();
 }
 

@@ -5,6 +5,9 @@ export const SCRIM = { x: 4, y: 4 } as const;
 export const DISCARD_TITLE = 'Discard unsaved changes?';
 export const KEEP_EDITING_NAME = 'Keep editing';
 export const DISCARD_NAME = 'Discard';
+export const CANCEL_NAME = 'Cancel';
+export const ADD_ACCOUNT_NAME = 'Add account';
+export const ADD_ANOTHER_NAME = 'Add another';
 
 const button = (scope: Locator, name: string): Locator =>
   scope.getByRole('button', { name, exact: true });

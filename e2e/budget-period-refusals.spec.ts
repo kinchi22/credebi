@@ -17,6 +17,9 @@ import {
   showBudgetPeriod,
   signInForBudget,
   TO_MONTH,
+  BUDGET_COLUMN,
+  EXPENSES_TABLE,
+  SUMMARY_TABLE,
 } from './budget';
 import { LARGEST_AMOUNT } from './difference-fill';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
@@ -68,14 +71,14 @@ test('shows a period of 600 months', async ({ page }) => {
   await page.goto(budgetPath('2000-01', '2049-12'));
 
   await expectBudgetPeriod(page, '2000-01', '2049-12');
-  await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', '3');
+  await expectFigure(budgetTable(page, EXPENSES_TABLE), 'Food', BUDGET_COLUMN, '3');
 });
 
 test('refuses a From month later than its To month chosen with Show', async ({ page }) => {
   await signInForBudget(page);
   await page.goto(budgetPath('2026-06', '2026-07'));
   await expect(periodForm(page)).toBeVisible();
-  await expect(budgetTable(page, 'Summary')).toBeVisible();
+  await expect(budgetTable(page, SUMMARY_TABLE)).toBeVisible();
 
   await showBudgetPeriod(page, '2026-07', '2026-06');
 
@@ -92,7 +95,7 @@ test('refuses a period whose sums are larger than an amount can hold, though eac
     ['2026-06', '1'],
   ] as const) {
     await page.goto(budgetPath(month));
-    await expectFigure(budgetTable(page, 'Expenses'), 'Food', 'Budget', food);
+    await expectFigure(budgetTable(page, EXPENSES_TABLE), 'Food', BUDGET_COLUMN, food);
   }
 
   await page.goto(budgetPath('2026-05', '2026-06'));

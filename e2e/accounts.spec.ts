@@ -48,6 +48,8 @@ import {
   NEW_ACCOUNT_PHRASE,
   NEW_GROUP_PHRASE,
   selectByDraggingOntoScrim,
+  CANCEL_NAME,
+  ADD_ACCOUNT_NAME,
 } from './dialog';
 import {
   accountChoice,
@@ -61,7 +63,6 @@ import { ENTRY_SEARCH_PATH } from './routes';
 import { initialNames } from './initial-chart';
 import { signIn } from './session';
 import { expectWithinPhone, PHONE } from './viewport';
-import { CANCEL_NAME } from './user-deletion';
 
 const ASSETS = initialNames('Assets');
 
@@ -416,7 +417,7 @@ type AccountDialog = {
 };
 
 const ACCOUNT_DIALOGS: readonly AccountDialog[] = [
-  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', phrase: NEW_ACCOUNT_PHRASE },
+  { title: ADD_ACCOUNT_NAME, open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', phrase: NEW_ACCOUNT_PHRASE },
   { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', phrase: CHANGED_ACCOUNT_PHRASE },
   { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', phrase: NEW_GROUP_PHRASE },
   { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', phrase: CHANGED_GROUP_PHRASE },

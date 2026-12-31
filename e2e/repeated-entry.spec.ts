@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { shownDay } from './day-input';
-import { clickScrim, discardDialog } from './dialog';
+import { clickScrim, discardDialog, CANCEL_NAME } from './dialog';
 import {
   accountChoice,
   AMOUNT,
@@ -50,7 +50,7 @@ import { abortServerActions, holdServerActions, loseServerActionReplies, SETTING
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { sidebar } from './sidebar';
-import { cancelButton, CANCEL_NAME } from './user-deletion';
+import { cancelButton } from './user-deletion';
 import { expectWithinPhone, PHONE } from './viewport';
 
 const ENTRIES_PATH = '/entries';

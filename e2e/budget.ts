@@ -6,7 +6,7 @@ import { BUDGET_PATH, INCOME_STATEMENT_PATH, rangePath, submitAndAwaitQuery, wit
 import { signIn } from './session';
 import { colourOf } from './colour';
 import { sidebar } from './sidebar';
-import { CANCEL_NAME } from './user-deletion';
+import { CANCEL_NAME } from './dialog';
 
 export const MAY = '2026-05';
 
@@ -33,9 +33,13 @@ export async function expectBudgetPeriod(page: Page, from: string, to: string = 
   await expect(budgetTo(page)).toHaveValue(shownDay(to));
 }
 
-export type BudgetTableName = 'Summary' | 'Expenses' | 'Revenue';
+export const SUMMARY_TABLE = 'Summary';
+export const EXPENSES_TABLE = 'Expenses';
+export const BUDGET_COLUMN = 'Budget';
 
-export type BudgetColumn = 'Budget' | 'Actual' | 'Difference' | 'Percentage' | 'Last month';
+export type BudgetTableName = typeof SUMMARY_TABLE | typeof EXPENSES_TABLE | 'Revenue';
+
+export type BudgetColumn = typeof BUDGET_COLUMN | 'Actual' | 'Difference' | 'Percentage' | 'Last month';
 
 export type BudgetRow = readonly [
   name: string,
@@ -120,7 +124,7 @@ export async function expectFigure(table: Locator, row: string, column: BudgetCo
 
 export async function expectFigures(table: Locator, rows: readonly BudgetRow[]): Promise<void> {
   for (const [name, budget, actual, difference, percentage] of rows) {
-    await expectFigure(table, name, 'Budget', budget);
+    await expectFigure(table, name, BUDGET_COLUMN, budget);
     await expectFigure(table, name, 'Actual', actual);
     await expectFigure(table, name, 'Difference', difference);
     await expectFigure(table, name, 'Percentage', percentage);
