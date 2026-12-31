@@ -117,6 +117,11 @@ For a Feature whose every criterion the app already meets, the section reads
 `None: the app already meets every criterion.` instead. For a Feature with no
 specs it reads `None: no criterion a spec can state.`
 
+A copy table in an issue is the copy to build, not a criterion, unless it is
+marked as one: review and UAT judge whether the built copy matches it. Wording
+that was not agreed in refinement never becomes a criterion. When a spec may pin
+wording is `docs/ARCHITECTURE.md`, "Writing a spec".
+
 **Publishing tickets** opens each Task, sets its Issue Type to Task, adds it as a
 sub-issue of the Feature, records every blocking edge as a native dependency,
 and sets its Status to Ready, unless it already has a Status past Backlog. The
@@ -179,8 +184,10 @@ Every Feature gets these Tasks beside its vertical slices:
   `packages/db/src/hand-written-constraints.sql`, or `pnpm db:constraints`
   fails.
 
-Every other Task stays out of `e2e/` and `packages/db/drizzle/`, except the
-regeneration Task in `docs/agents/migration-regeneration.md`, which rewrites the Migration Task's SQL.
+Every other Task stays out of `e2e/` and `packages/db/drizzle/`, with two
+exceptions. The regeneration Task in `docs/agents/migration-regeneration.md`
+rewrites the Migration Task's SQL. A Task that corrects the specs of behaviour
+the app already has touches `e2e/`, in a pull request of its own into `main`.
 
 **Regenerating a migration.** When a milestone carrying a migration reaches
 `main` while another open milestone also carries one, read
@@ -216,6 +223,7 @@ only, goes to `main`, is approved by the owner like every pull request into `mai
 | Specs of any other Feature | `milestone/<name>`, which this Task creates from `main` when it does not exist |
 | Migration             | `milestone/<name>` |
 | Regenerate a migration | `milestone/<name>` |
+| A Task correcting the specs of behaviour the app already has | `main` |
 | Any other Feature Task | `milestone/<name>` |
 | A Task of a Feature with no specs | `main` |
 | Bug                   | `main` |

@@ -188,6 +188,10 @@ commits go with it, without asking, as an Agent worktree is defined in
    Read the pull request's required checks
    (`gh pr checks <pr> --required`) every time a review of it finishes.
 
+   A specs pull request that pins a sentence outside the cases
+   `docs/ARCHITECTURE.md`, "Writing a spec", allows is a finding sent back in
+   step 5.
+
    The pull request body must record the Change score or File score and each
    survived or no-coverage mutant left with its reason. A missing record, or a
    survivor without a reason, is a finding sent back in step 5. A register

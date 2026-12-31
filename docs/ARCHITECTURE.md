@@ -981,7 +981,33 @@ above.
 
 An absence is asserted only after a presence: after the list it would be
 missing from has visibly rendered, or after the same question has been shown to
-have an answer. An absence alone is satisfied by an empty or failed page.
+have an answer. An absence alone is satisfied by an empty or failed page. It is
+asserted by role or structure; where only wording can do it, it reuses the
+locator that proved a presence in the same test.
+
+A spec pins exact wording only where the wording itself is the requirement, in
+these three cases, for every Language alike:
+
+1. a canonical term of `docs/LOCALIZATION.md`, or the product name;
+2. a representative localization check: a few short labels per Language that
+   prove the page is in it;
+3. wording that an acceptance criterion of the Feature explicitly names as the
+   requirement.
+
+Any other message is asserted by its place and role, such as an alert or a
+dialog, and by the facts the User must receive: a limit, an Account's name, a
+day, the next step. Where no such fact tells one message from another, a short
+key phrase does, defined once in a test helper, and changing that phrase remains
+a Spec correction. Which kind of message is shown is told apart in English.
+Korean and Japanese assert the document language, one representative label and
+the language-neutral facts, and a difference in meaning that matters in those
+Languages is named as a criterion. Specs do not import the message catalogues,
+and production markup gains no message key.
+
+A spec still finds a control by its role and accessible name, which a test ID
+does not replace, and renaming that name stays a spec change (ADR-0002). A name
+several spec files use lives in one helper. These rules on wording and names
+bind a new spec and a spec being corrected; there is no sweep of the others.
 
 A spec that writes three or more Entries through the form carries
 `test.slow()`, because it spends most of its budget before it reaches what it
