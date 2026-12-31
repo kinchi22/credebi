@@ -35,6 +35,7 @@ import {
   sideSchema,
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
+  toIncomeStatementTrend,
   toIncomeStatement,
   toLoggedEntry,
   toPostedEntry,
@@ -944,6 +945,30 @@ describe('parseMonthRangeQuery', () => {
     expect(isErr(range) && range.error).toEqual({
       code: 'INVALID_INPUT',
       message: 'The range of months is malformed.',
+    });
+  });
+});
+
+describe('toIncomeStatementTrend', () => {
+  it("carries the range's total, each month in order with its three values, and whether anything is recorded, and nothing else", () => {
+    const amounts = (revenue: number, expense: number) => ({
+      revenue: revenue as Money,
+      expense: expense as Money,
+      netIncome: (revenue - expense) as Money,
+    });
+    const june = { month: '2026-06', ...amounts(3000, 1000) };
+    const july = { month: '2026-07', ...amounts(0, 500) };
+    const trend = {
+      total: { ...amounts(3000, 1500), extra: 'dropped' },
+      months: [{ ...june, extra: 'dropped' }, july],
+      recorded: true,
+      extra: 'dropped',
+    };
+
+    expect(toIncomeStatementTrend(trend)).toStrictEqual({
+      total: amounts(3000, 1500),
+      months: [june, july],
+      recorded: true,
     });
   });
 });

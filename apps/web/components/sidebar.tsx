@@ -51,6 +51,7 @@ const LINKS = [
   { ...SIGNED_IN_PAGES.assistant, icon: <ChatIcon /> },
   { ...SIGNED_IN_PAGES.entry_search, icon: <SearchIcon size={18} /> },
   { ...SIGNED_IN_PAGES.income_statement, icon: <StatementIcon /> },
+  { ...SIGNED_IN_PAGES.income_statement_trend, icon: <RisingLineIcon size={16} /> },
   { ...SIGNED_IN_PAGES.budget, icon: <BudgetIcon /> },
   { ...SIGNED_IN_PAGES.assets_and_liabilities, icon: <WalletIcon size={18} /> },
   { ...SIGNED_IN_PAGES.assets_and_liabilities_trend, icon: <RisingLineIcon size={16} /> },

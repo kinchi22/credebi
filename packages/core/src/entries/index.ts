@@ -139,6 +139,17 @@ export type {
   GetAssetsAndLiabilitiesTrendDependencies,
 } from './application/get-assets-and-liabilities-trend';
 
+export { createGetIncomeStatementTrend } from './application/get-income-statement-trend';
+export type {
+  GetIncomeStatementTrend,
+  GetIncomeStatementTrendDependencies,
+} from './application/get-income-statement-trend';
+export type {
+  IncomeStatementAmounts,
+  IncomeStatementTrend,
+  IncomeStatementTrendMonth,
+} from './domain/income-statement-trend';
+
 export { createGetTitles } from './application/get-titles';
 export type { GetTitles, GetTitlesDependencies } from './application/get-titles';
 
