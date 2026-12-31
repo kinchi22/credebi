@@ -492,38 +492,40 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
             <SheetBar titleId={titleId} title={t('editEntries.title', { count })}>
               <CloseButton label={t('editEntries.close')} onClose={guard.requestClose} disabled={pending} />
             </SheetBar>
-            <fieldset disabled={pending} className="m-0 min-h-0 min-w-0 grow overflow-y-auto border-0 p-0">
-              <ul>
-                <DayRow
-                  entries={entries}
-                  day={input.entryDate}
-                  onDay={(entryDate) => {
-                    setInput((current) => ({ ...current, entryDate }));
-                  }}
-                  onUnusable={setUnusableDay}
-                />
-                {PARTS.map((part) => (
-                  <TextRow
-                    key={part}
-                    part={part}
+            <div className="min-h-0 grow overflow-y-auto">
+              <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+                <ul>
+                  <DayRow
                     entries={entries}
-                    input={input[part]}
-                    refused={tooLong(part, change)}
+                    day={input.entryDate}
+                    onDay={(entryDate) => {
+                      setInput((current) => ({ ...current, entryDate }));
+                    }}
+                    onUnusable={setUnusableDay}
+                  />
+                  {PARTS.map((part) => (
+                    <TextRow
+                      key={part}
+                      part={part}
+                      entries={entries}
+                      input={input[part]}
+                      refused={tooLong(part, change)}
+                      onInput={(next) => {
+                        setInput((current) => ({ ...current, [part]: next }));
+                      }}
+                    />
+                  ))}
+                  <AccountRow
+                    entries={entries}
+                    accounts={accounts}
+                    input={input.accountReplacement}
                     onInput={(next) => {
-                      setInput((current) => ({ ...current, [part]: next }));
+                      setInput((current) => ({ ...current, accountReplacement: next(current.accountReplacement) }));
                     }}
                   />
-                ))}
-                <AccountRow
-                  entries={entries}
-                  accounts={accounts}
-                  input={input.accountReplacement}
-                  onInput={(next) => {
-                    setInput((current) => ({ ...current, accountReplacement: next(current.accountReplacement) }));
-                  }}
-                />
-              </ul>
-            </fieldset>
+                </ul>
+              </fieldset>
+            </div>
             {notice === undefined ? null : <Refusal notice={notice} />}
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 wide:px-6">
               <p role="status" className={typeClasses['body-sm']}>
