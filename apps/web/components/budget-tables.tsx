@@ -180,13 +180,15 @@ export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
   const { range, shown: report } = answer;
   const period = daysOfRange(range);
   const hrefOf = (account: AccountId): string => accountSearchPath(account, period);
+  const oneMonth = range.from === range.to;
+  const warned = report.unbudgetedMonths.length > 0;
 
   return (
     <div className="flex flex-col gap-4" style={columnStyleOf(report)}>
-      {range.from === range.to || report.unbudgetedMonths.length > 0 ? (
+      {oneMonth || warned ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {report.unbudgetedMonths.length > 0 ? <UnbudgetedWarning months={report.unbudgetedMonths} /> : null}
-          {range.from === range.to ? (
+          {warned ? <UnbudgetedWarning months={report.unbudgetedMonths} /> : null}
+          {oneMonth ? (
             <Link
               href={pathWithQuery(BUDGET_PLAN_PATH, { month: range.from })}
               className={`ml-auto inline-flex items-center ${PRIMARY_BUTTON}`}

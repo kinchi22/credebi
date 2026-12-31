@@ -6,7 +6,7 @@ const wording = (yearInEveryRange: boolean): MonthWording => ({
   month: (month) => month.slice(5),
   monthOfYear: (month) => month.replace('-', '.'),
   span: (first, last) => `${first}~${last}`,
-  list: (first, rest) => `${first}, ${rest}`,
+  list: (soFar, next) => `${soFar}, ${next}`,
 });
 
 const inEveryRange = (months: readonly string[]): string => monthRangesText(months, wording(true));

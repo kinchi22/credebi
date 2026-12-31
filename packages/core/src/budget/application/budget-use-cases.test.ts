@@ -353,7 +353,7 @@ describe('the Budget use cases', () => {
     expect(await plan(ada, '2026-06')).toMatchObject({ value: { expense: [] } });
   });
 
-  it('reads with as many repository calls for many Accounts and months as for one', async () => {
+  it('reads with as many repository calls for many Accounts as for one, and one more for several months', async () => {
     const callsFor = async (accounts: number, to: string): Promise<readonly string[]> => {
       const { dependencies } = await books();
       for (let n = 0; n < accounts; n += 1) {

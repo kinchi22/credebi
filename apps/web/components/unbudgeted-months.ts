@@ -5,7 +5,7 @@ export type MonthWording = {
   readonly month: (month: string) => string;
   readonly monthOfYear: (month: string) => string;
   readonly span: (first: string, last: string) => string;
-  readonly list: (first: string, rest: string) => string;
+  readonly list: (soFar: string, next: string) => string;
 };
 
 function consecutiveRanges(months: readonly string[]): readonly MonthRange[] {

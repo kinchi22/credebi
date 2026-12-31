@@ -2171,7 +2171,7 @@ after its title. The period is one of whole calendar months, at most 600, and a
 visit that names none shows the month of the browser's day. The Budget plan has
 neither the form nor the buttons. Under the panel, while the period shown is a
 single month and only then, `Plan budget`, a primary button at the right, opens
-that month's plan; over several months nothing stands in its place. When the
+that month's plan; over several months there is no such button. When the
 period shown includes an Unbudgeted month, one line under the panel names those
 months, consecutive ones joined into a range: `No budget set: Jan–Mar 2026,
 May 2026`. English names the year in every range; Korean and Japanese name a

@@ -15,7 +15,7 @@ export function UnbudgetedWarning({ months }: { readonly months: readonly string
     month: (month) => presets('month', { month: monthOf(month) }),
     monthOfYear,
     span: (first, last) => t('span', { first, last }),
-    list: (first, rest) => t('list', { first, rest }),
+    list: (soFar, next) => t('list', { soFar, next }),
   });
   return <WarningWithHelpTip message={t('line', { months: named })}>{t('explanation')}</WarningWithHelpTip>;
 }
