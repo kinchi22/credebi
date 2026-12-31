@@ -33,9 +33,9 @@ const SHORTENED_MONTHS = ['2025-01', '2025-02', '2025-04', '2025-06', '2025-08',
 
 const SHORTENED_LINE = 'Jan\u2013Feb 2025, Apr 2025, Jun 2025 and 3 more months';
 
-const everyOtherMonth = monthsFrom('1980-01', MOST_MONTHS).filter((_, index) => index % 2 === 0);
+const everyOtherMonth = monthsFrom(BOOKS_OPEN.slice(0, 7), MOST_MONTHS).filter((_, index) => index % 2 === 0);
 
-const EVERY_OTHER_LINE = 'Jan 1980, Mar 1980, May 1980 and 297 more months';
+const EVERY_OTHER_LINE = 'Jan 2000, Mar 2000, May 2000 and 297 more months';
 
 const WITHIN_PANEL_PADDING = 24;
 
@@ -107,13 +107,13 @@ test.describe('on a touch phone', () => {
     test.slow();
     await signInForBudget(page);
     await spendIn(page, everyOtherMonth);
-    await page.goto(budgetPath('1980-01', '2029-12'));
+    await page.goto(budgetPath('2000-01', '2049-12'));
     await expectWarning(page, EVERY_OTHER_LINE);
     await expectWithinPhone(page, warningLine(page));
     const tip = warningTip(page, EVERY_OTHER_LINE);
 
     const shown = await openWarningTip(page, EVERY_OTHER_LINE);
-    await expect(shown).toContainText('Nov 2029');
+    await expect(shown).toContainText('Nov 2049');
     const panel = tipPanel(page);
     await expectWithinPhone(page, panel);
     expect((await boxOf(panel, 'the Help tip panel')).height).toBeLessThan(PHONE.height);
