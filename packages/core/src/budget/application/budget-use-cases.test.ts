@@ -172,6 +172,18 @@ describe('the Budget use cases', () => {
     });
   });
 
+  it('refuses a range whose actuals add up past what an amount can hold', async () => {
+    const { dependencies, report } = await books();
+    const rent = account(5, 'expense', 'Rent');
+    await dependencies.accounts.addAccount(ADA, rent);
+    await postOn(dependencies.entries, '2026-07-01', rent, CASH, Number.MAX_SAFE_INTEGER);
+
+    expect(await report(ada, { from: '2026-06', to: '2026-07' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    });
+  });
+
   it('sums a range for revenue and an Account group, with actuals from its first day to its last', async () => {
     const { dependencies, report, save } = await books();
     await dependencies.accounts.addGroup(ADA, {
