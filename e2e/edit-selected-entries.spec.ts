@@ -195,7 +195,7 @@ function testRefusals(surface: Surface): void {
     test.slow();
     const run = randomUUID();
     const titled = headingOf(run, 'Titled');
-    const untitled: Heading = { day: DAY, memo: `Untitled memo ${run}` };
+    const untitled: Heading = { day: DAY, memo: `Plain memo ${run}` };
     const unaffected = headingOf(run, 'Unaffected');
     await openWith(page, ENTRY_LOG, [foodForCash(unaffected)]);
     await addOldWallet(page);
