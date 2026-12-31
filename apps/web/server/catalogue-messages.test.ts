@@ -65,7 +65,7 @@ function parses(language: Language, message: string): boolean {
     locale: language,
     messages: { message },
     onError: (error) => {
-      valid &&= String(error.code) !== 'INVALID_MESSAGE';
+      valid &&= `${error.code}` !== 'INVALID_MESSAGE';
     },
   });
   translate('message');
