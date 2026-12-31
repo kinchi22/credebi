@@ -9,6 +9,7 @@ import {
   rangePath,
   withQuery,
 } from './routes';
+import { tryAgain } from './section-states';
 import {
   expectNoChartOrTable,
   expectTooltipShowing,
@@ -105,7 +106,7 @@ export async function expectNothingInRange(page: Page): Promise<void> {
 export async function expectRefused(page: Page, explaining: RegExp): Promise<void> {
   const alert = page.getByRole('main').getByRole('alert');
   await expect(alert).toContainText(explaining);
-  await expect(alert.getByRole('button')).toHaveCount(0);
+  await expect(tryAgain(page)).toHaveCount(0);
   await expectNoReport(page);
 }
 

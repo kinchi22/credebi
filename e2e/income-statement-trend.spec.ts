@@ -44,8 +44,10 @@ import {
   SIGN_IN_URL,
   withQuery,
 } from './routes';
+import { tryAgain } from './section-states';
 import { freshIdentifier, signIn, signInForSmoke, submitTestSignIn } from './session';
 import { expectSidebarLinks, linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
+import { LABELS } from './try-again';
 import { HANGUL, JAPANESE } from './typed-text';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
@@ -252,6 +254,7 @@ test('offers Month, Quarter and Year, shows a unit as soon as it is chosen, and 
   const byMonth = [period('May 2026'), period('Jun 2026', revenueOnly('1,000'))];
   const byQuarter = [period('Q2 2026 (May to Jun)', revenueOnly('1,000'))];
   await expectPeriods(page, revenueOnly('1,000'), byMonth);
+  await expect(page).toHaveURL(incomeTrendPath('2026-05', '2026-06'));
 
   await chooseUnit(page, 'quarter');
   await expectShownRange(page, '2026-05', '2026-06');
@@ -487,13 +490,14 @@ for (const language of ['ko', 'ja'] as const) {
     const refusal = page.getByRole('main').getByRole('alert');
     await expect(refusal).toHaveText(script);
     await expect(refusal).not.toContainText(/month/i);
+    await expect(tryAgain(page, LABELS[language])).toHaveCount(0);
     await expectNoReport(page, form, series);
   });
 }
 
 for (const { language, counted, omitted } of [
-  { language: 'ko', counted: /2(?:\uC6D4)?[^\d]*3\uC6D4/, omitted: /(?<!\d)1\uC6D4/ },
-  { language: 'ja', counted: /2(?:\u6708)?[^\d]*3\u6708/, omitted: /(?<!\d)1\u6708/ },
+  { language: 'ko', counted: /2(?:\uC6D4)?(?:\d{4}|\D)*?3\uC6D4/, omitted: /(?<!\d)1\uC6D4/ },
+  { language: 'ja', counted: /2(?:\u6708)?(?:\d{4}|\D)*?3\u6708/, omitted: /(?<!\d)1\u6708/ },
 ] as const) {
   test(`names the months a cut quarter and year counted in ${language}, in the table and the tooltip`, async ({ page }) => {
     await signInWithSalary(page, '2026-02-15');
