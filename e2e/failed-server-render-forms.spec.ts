@@ -59,13 +59,13 @@ import {
 } from './entry-templates';
 import { chooseLanguageAtSettings, documentLanguage, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
-import { WORDING as SHARED_WORDING } from './recurring-wording';
+import { WORDING as LIST_WORDING } from './recurring-wording';
 import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
 import { ENTRIES_PATH, ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { type Faults, injectFaults } from './section-faults';
 import { countAnnouncements, sectionError, tryAgain } from './section-states';
 import { MODES } from './sheet-tab-places';
-import { LABELS as TRY_AGAIN } from './try-again';
+import { LABELS as TRY_AGAIN, SECTIONS } from './try-again';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
@@ -107,7 +107,7 @@ async function expectCleared(form: Locator, mode: EntryFormMode, day: string): P
 const notice = (page: Page): Locator => frequentList(page).getByRole('alert').filter({ hasText: OUT_OF_DATE });
 
 const listTryAgain = (page: Page): Locator =>
-  frequentList(page).getByRole('button', { name: 'Try again', exact: true });
+  frequentList(page).getByRole('button', { name: TRY_AGAIN.en, exact: true });
 
 async function expectNotice(page: Page): Promise<void> {
   await expect(notice(page)).toBeVisible();
@@ -451,27 +451,24 @@ test('says the list may be out of date, not that it is empty, after adding the f
 });
 
 type Wording = {
-  readonly form: string;
   readonly delete: string;
   readonly dialog: string;
 };
 
-const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
+const DELETE_WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   ko: {
-    form: '\uC0C8 \uAC70\uB798',
     delete: '\uC0AD\uC81C',
     dialog: '\uAC70\uB798 \uC0AD\uC81C',
   },
   ja: {
-    form: '\u4ED5\u8A33\u5165\u529B',
     delete: '\u524A\u9664',
     dialog: '\u4ED5\u8A33\u3092\u524A\u9664',
   },
 };
 
 for (const language of ['ko', 'ja'] as const) {
-  const wording = WORDING[language];
-  const shared = SHARED_WORDING[language];
+  const wording = DELETE_WORDING[language];
+  const names = LIST_WORDING[language];
 
   test(`gives the notice of an out-of-date list and its button in ${language}`, async ({ page }) => {
     const memo = memoOf('Listed');
@@ -480,17 +477,17 @@ for (const language of ['ko', 'ja'] as const) {
     await chooseLanguageAtSettings(page, language);
     await page.goto(ENTRIES_PATH);
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
-    await expectFormTakesInput(page.getByRole('form', { name: wording.form, exact: true }));
+    await expectFormTakesInput(page.getByRole('form', { name: SECTIONS.entryForm.names[language], exact: true }));
     await injectFaults(page, { 'entries.form': 'fail' });
 
-    await pressEntryMenuItem(listedEntry(page, memo), wording.delete, shared.actions);
+    await pressEntryMenuItem(listedEntry(page, memo), wording.delete, names.actions);
     const dialog = page.getByRole('dialog', { name: wording.dialog, exact: true });
     await dialog.getByRole('button', { name: wording.delete, exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(listedEntry(page, memo)).toHaveCount(0);
-    await page.getByRole('button', { name: shared.button, exact: true }).click();
+    await page.getByRole('button', { name: names.button, exact: true }).click();
 
-    const list = page.getByRole('dialog', { name: shared.button, exact: true });
+    const list = page.getByRole('dialog', { name: names.button, exact: true });
     await expect(list.getByRole('alert')).toHaveText(/\S/);
     await expect(list.getByRole('button', { name: TRY_AGAIN[language], exact: true })).toBeVisible();
   });

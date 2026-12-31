@@ -17,6 +17,7 @@ import {
   radio,
   recurring,
   RECURRING_TAB,
+  repeatNote,
   saveRecurring,
   shownIn,
   startOn,
@@ -81,10 +82,13 @@ for (const language of ['ko', 'ja'] as const) {
 
     await choices(wording.repeat, wording.repeats);
     await choices(wording.weekendGroup, wording.weekends);
+    const note = repeatNote(dialog, wording.weekendGroup);
+    await expect(note).toHaveText(/\S/);
     await dialog.getByLabel(wording.firstDay, { exact: true }).fill('2027-02-28');
     await dialog.getByLabel(wording.firstDay, { exact: true }).press('Tab');
     await choices(wording.monthEndGroup, wording.monthEnds);
     await radio(dialog, wording.repeat, wording.repeats[2]).check();
+    await expect(note).toHaveText(/\S/);
   });
 
   test(`explains the empty Recurring entries tab in ${language}`, async ({ page }) => {
@@ -95,6 +99,7 @@ for (const language of ['ko', 'ja'] as const) {
 
     await tabOf(list, wording.recurringTab).click();
 
+    await expectTabSelected(list, [wording.frequentTab, wording.recurringTab], wording.recurringTab);
     await expect(tabpanelOf(list).getByRole('paragraph')).toHaveText(/\S/);
   });
 
@@ -105,6 +110,7 @@ for (const language of ['ko', 'ja'] as const) {
     const list = page.getByRole('dialog', { name: wording.button, exact: true });
 
     await expect(list.getByRole('tab')).toHaveCount(2);
+    await expectTabSelected(list, [wording.frequentTab, wording.recurringTab], wording.frequentTab);
     await expect(tabpanelOf(list).getByRole('paragraph')).toHaveText(/\S/);
     await expect(list.getByRole('button', { name: wording.add, exact: true })).toBeVisible();
     await expect(list.getByRole('button', { name: wording.manage, exact: true })).toHaveCount(0);

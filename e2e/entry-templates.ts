@@ -35,7 +35,7 @@ export const RELOAD_THE_PAGE = /reload/i;
 
 export const TITLE_TAKEN = /\balready\b/i;
 
-export const CHOOSE_ANOTHER = /\b(choose|pick)\b/i;
+export const CHOOSE_ANOTHER = /\b(different|another one|a new one)\b/i;
 
 const BUTTON_NAME = /^Frequent & recurring(, \d+ due)?$/;
 

@@ -22,6 +22,7 @@ import {
   POSTED,
   REPLACED,
   UNPOSTED,
+  DISCARDED,
 } from './assistant';
 import { amountShown, saveEdit } from './entries';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
@@ -110,7 +111,8 @@ test('asks before leaving with a card that is not posted', async ({ page }) => {
   const leave = linkTo(sidebar(page), ENTRIES_PATH);
 
   await leave.click();
-  await expect(discardDialog(page)).toContainText(UNPOSTED);
+  await expect(discardDialog(page).getByRole('paragraph')).toContainText(UNPOSTED);
+  await expect(discardDialog(page).getByRole('paragraph')).toContainText(DISCARDED);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
   await expect(card).toContainText(NOT_IN_BOOKS);

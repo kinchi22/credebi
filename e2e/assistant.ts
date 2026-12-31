@@ -29,11 +29,13 @@ export const ALREADY_POSTED = /already posted/i;
 
 export const NOT_IN_BOOKS = /not (yet )?in (your|the) books/i;
 
-export const POSTED = /posted to/i;
+export const POSTED = /(?<!not )posted to/i;
 
 export const REPLACED = /replaced/i;
 
 export const UNPOSTED = /not posted/i;
+
+export const DISCARDED = /discarded|lost/i;
 
 export const NO_ACCESS = /selected users/i;
 
@@ -84,7 +86,6 @@ export type AssistantText = {
   readonly conversation: string;
   readonly examples: string;
   readonly newConversation: string;
-  readonly tryAgain: string;
   readonly post: string;
   readonly edit: string;
   readonly debit: string;
@@ -102,7 +103,6 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: 'Conversation',
     examples: 'Examples',
     newConversation: 'New conversation',
-    tryAgain: 'Try again',
     post: 'Post',
     edit: 'Edit',
     debit: 'Debit',
@@ -118,7 +118,6 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: '\uB300\uD654',
     examples: '\uC608\uC2DC',
     newConversation: '\uC0C8 \uB300\uD654',
-    tryAgain: '\uB2E4\uC2DC \uC2DC\uB3C4',
     post: '\uB4F1\uB85D',
     edit: '\uC218\uC815',
     debit: '\uCC28\uBCC0',
@@ -134,7 +133,6 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: '\u4F1A\u8A71',
     examples: '\u5165\u529B\u4F8B',
     newConversation: '\u65B0\u3057\u3044\u4F1A\u8A71',
-    tryAgain: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
     post: '\u767B\u9332',
     edit: '\u7DE8\u96C6',
     debit: '\u501F\u65B9',
@@ -279,6 +277,8 @@ export const strip = (page: Page, shown: Language = 'en'): Locator =>
 export const showButton = (page: Page, shown: Language = 'en'): Locator =>
   strip(page, shown).getByRole('button', { name: ASSISTANT[shown].show, exact: true });
 
+export const cardStatus = (card: Locator): Locator => card.getByRole('paragraph').first();
+
 export async function openCardEdit(card: Locator): Promise<Locator> {
   await editButton(card).click();
   const dialog = editDialog(card.page());
@@ -303,6 +303,7 @@ export async function post(card: Locator, shown: Language = 'en'): Promise<void>
   await postButton(card, shown).click();
   await expect(postButton(card, shown)).toHaveCount(0);
   await expect(linkTo(card, ENTRIES_PATH)).toBeVisible();
+  await expect(cardStatus(card)).toHaveText(/\S/);
   if (shown === 'en') await expect(card).toContainText(POSTED);
 }
 

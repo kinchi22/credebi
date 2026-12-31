@@ -18,6 +18,7 @@ import {
   withRef,
   NOT_IN_BOOKS,
   UNPOSTED,
+  DISCARDED,
 } from './assistant';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
 import { abortServerActions, CONTACT_PATH } from './routes';
@@ -97,7 +98,8 @@ test('asks before New conversation drops a card that is not posted', async ({ pa
   const card = await propose(page, MESSAGES.lunch, ref);
 
   await newConversation(page).click();
-  await expect(discardDialog(page)).toContainText(UNPOSTED);
+  await expect(discardDialog(page).getByRole('paragraph')).toContainText(UNPOSTED);
+  await expect(discardDialog(page).getByRole('paragraph')).toContainText(DISCARDED);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
   await expect(card).toContainText(NOT_IN_BOOKS);

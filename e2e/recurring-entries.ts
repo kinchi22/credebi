@@ -66,6 +66,9 @@ export const radioGroup = (dialog: Locator, name: string): Locator =>
 export const radio = (dialog: Locator, group: string, choice: string): Locator =>
   radioGroup(dialog, group).getByRole('radio', { name: choice, exact: true });
 
+export const repeatNote = (dialog: Locator, weekendGroup = 'On a weekend'): Locator =>
+  radioGroup(dialog, weekendGroup).locator('xpath=following-sibling::p[1]');
+
 export const firstDayField = (dialog: Locator): Locator => dialog.getByLabel('First day', { exact: true });
 
 export async function fillRule(dialog: Locator, rule: Rule): Promise<void> {

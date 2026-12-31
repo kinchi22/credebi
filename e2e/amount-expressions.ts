@@ -19,6 +19,15 @@ import { type EntryFormMode } from './settings';
 
 export const REFUSED_AMOUNT = 'Enter a whole number above 0.';
 
+export const REFUSED_TEMPLATE_AMOUNT: readonly (string | RegExp)[] = [
+  /not saved/i,
+  /whole number (above|greater than|over) (zero|0)/i,
+  '1000',
+  /decimal/i,
+  /comma/i,
+  /blank|empty/i,
+];
+
 export const AT_THE_LIMIT = `${'1+'.repeat(49)}10`;
 
 export const PAST_THE_LIMIT = `${'1+'.repeat(50)}1`;
