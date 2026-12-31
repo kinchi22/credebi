@@ -84,7 +84,7 @@ describe('createGetIncomeStatementTrend', () => {
     ]);
     const getStatement = createGetIncomeStatement(books);
 
-    const trend = await createGetIncomeStatementTrend(books)({ userId: ADA }, JUNE_TO_JULY);
+    const trend = await createGetIncomeStatementTrend(books)({ userId: ADA }, JUNE_TO_JULY, 'month');
 
     const statementOver = async (from: string, to: string) => {
       const statement = await getStatement({ userId: ADA }, { from, to });
@@ -98,13 +98,24 @@ describe('createGetIncomeStatementTrend', () => {
     };
     expect(trend.ok && trend.value).toEqual({
       total: await statementOver('2026-06-01', '2026-07-31'),
-      months: [
-        { month: '2026-06', ...(await statementOver('2026-06-01', '2026-06-30')) },
-        { month: '2026-07', ...(await statementOver('2026-07-01', '2026-07-31')) },
+      unit: 'month',
+      periods: [
+        { from: '2026-06', to: '2026-06', partial: false, ...(await statementOver('2026-06-01', '2026-06-30')) },
+        { from: '2026-07', to: '2026-07', partial: false, ...(await statementOver('2026-07-01', '2026-07-31')) },
       ],
       recorded: true,
     });
     expect(trend.ok && trend.value.total).toEqual({ revenue: 1200, expense: 30, netIncome: 1170 });
+  });
+
+  it('totals by the unit asked for', async () => {
+    const books = await booksOf(ADA, [entry('2026-06-15', CASH, SALES, 500), entry('2026-07-15', CASH, SALES, 70)]);
+
+    const trend = await createGetIncomeStatementTrend(books)({ userId: ADA }, JUNE_TO_JULY, 'year');
+
+    expect(trend.ok && trend.value.periods).toEqual([
+      { from: '2026-06', to: '2026-07', partial: true, revenue: 570, expense: 0, netIncome: 570 },
+    ]);
   });
 
   it('answers when only the Entries before the range sum past what an amount can hold', async () => {
@@ -114,7 +125,7 @@ describe('createGetIncomeStatementTrend', () => {
       entry('2026-06-15', CASH, SALES, 500),
     ]);
 
-    const trend = await createGetIncomeStatementTrend(books)({ userId: ADA }, JUNE_TO_JULY);
+    const trend = await createGetIncomeStatementTrend(books)({ userId: ADA }, JUNE_TO_JULY, 'month');
 
     expect(trend.ok && trend.value.total.revenue).toBe(500);
   });
@@ -122,14 +133,14 @@ describe('createGetIncomeStatementTrend', () => {
   it("counts no other User's Entries", async () => {
     const books = await booksOf(ADA, [entry('2026-06-15', CASH, SALES, 500)]);
 
-    const graces = await createGetIncomeStatementTrend(books)({ userId: GRACE }, JUNE_TO_JULY);
+    const graces = await createGetIncomeStatementTrend(books)({ userId: GRACE }, JUNE_TO_JULY, 'month');
 
     expect(graces.ok && graces.value.recorded).toBe(false);
     expect(graces.ok && graces.value.total.revenue).toBe(0);
   });
 
   it('refuses to answer for nobody, as unauthenticated', async () => {
-    const trend = await createGetIncomeStatementTrend(await booksOf(ADA, []))(SIGNED_OUT, JUNE_TO_JULY);
+    const trend = await createGetIncomeStatementTrend(await booksOf(ADA, []))(SIGNED_OUT, JUNE_TO_JULY, 'month');
 
     expect(!trend.ok && trend.error.code).toBe('UNAUTHENTICATED');
   });
@@ -139,7 +150,7 @@ describe('createGetIncomeStatementTrend', () => {
     ['longer than 600 months', { from: '1980-01', to: '2030-01' }],
     ['made of something other than calendar months', { from: '2026-06-01', to: '2026-08' }],
   ])('refuses a range %s as invalid input', async (_case, range) => {
-    const trend = await createGetIncomeStatementTrend(await booksOf(ADA, []))({ userId: ADA }, range);
+    const trend = await createGetIncomeStatementTrend(await booksOf(ADA, []))({ userId: ADA }, range, 'month');
 
     expect(!trend.ok && trend.error.code).toBe('INVALID_INPUT');
   });
@@ -152,7 +163,7 @@ describe('createGetIncomeStatementTrend', () => {
       accounts: { ...books.accounts, readChart: () => Promise.resolve(err(down)) },
     });
 
-    expect(await getTrend({ userId: ADA }, JUNE_TO_JULY)).toEqual(err(down));
+    expect(await getTrend({ userId: ADA }, JUNE_TO_JULY, 'month')).toEqual(err(down));
   });
 
   it('passes a failure to read the monthly Account totals through as the result', async () => {
@@ -163,6 +174,6 @@ describe('createGetIncomeStatementTrend', () => {
       entries: { ...books.entries, monthlyAccountTotalsWithin: () => Promise.resolve(err(down)) },
     });
 
-    expect(await getTrend({ userId: ADA }, JUNE_TO_JULY)).toEqual(err(down));
+    expect(await getTrend({ userId: ADA }, JUNE_TO_JULY, 'month')).toEqual(err(down));
   });
 });

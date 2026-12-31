@@ -6,8 +6,8 @@ import {
   CONNECTIONS_SECTION,
   DANGER_OUTLINE_BUTTON,
   FIRST_SETTINGS_ROW,
-  LANGUAGE_OPTION,
-  LANGUAGE_SEGMENT,
+  PLAIN_OPTION,
+  PLAIN_SEGMENT,
   LEGEND,
   MODE_GROUP,
   MODE_OPTION,
@@ -78,8 +78,8 @@ export function LanguageSkeleton(): ReactNode {
       >
         <div className={SEGMENT_GROUP}>
           {languageSchema.options.map((language) => (
-            <div key={language} lang={language} className={LANGUAGE_OPTION}>
-              <span className={LANGUAGE_SEGMENT}>{t(`language.names.${language}`)}</span>
+            <div key={language} lang={language} className={PLAIN_OPTION}>
+              <span className={PLAIN_SEGMENT}>{t(`language.names.${language}`)}</span>
             </div>
           ))}
         </div>

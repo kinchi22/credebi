@@ -416,7 +416,9 @@ search searches the last month, one to the Income statement shows the calendar
 month holding the browser's day, one to Assets and liabilities shows the
 browser's day itself, and one to either trend, of the Income statement or of
 Assets and liabilities, shows the months up to the browser's; each leaves its
-URL as it is. The page checks the
+URL as it is. The trend of the Income statement does the same for a query that
+holds a valid `unit` and neither `from` nor `to`, showing the browser's months
+in that unit. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
@@ -432,8 +434,8 @@ with `charts.view`, or `budget.report`. The six pages share
 `useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an
-absent query is defaulted: one that is present but empty, malformed or
-repeated is refused on the render path. An empty From or To in Entry search's
+absent query, or that `unit` alone, is defaulted: one that is present but empty,
+malformed or repeated is refused on the render path. An empty From or To in Entry search's
 query is not such a case: it is no bound on that end. Pressing Search or Show
 puts the range or day into the query, and from there the page reads it on the
 render path as above.

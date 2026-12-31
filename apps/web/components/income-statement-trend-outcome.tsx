@@ -4,6 +4,7 @@ import {
   type IncomeStatementAmountsOutput,
   type IncomeStatementTrendOutput,
   type Money,
+  type TrendUnit,
 } from '@repo/contracts';
 import { daysOfRange, MOST_RANGE_MONTHS } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -17,17 +18,17 @@ import { IncomeStatementTrendChart } from './income-statement-trend-chart';
 import { IncomeStatementTrendSkeletonLegend } from './income-statement-trend-skeleton-legend';
 import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
-import { useMonthLabel } from './use-month-label';
+import { usePeriodLabel } from './use-period-label';
 import { type ShownSeries } from './use-shown-series';
 
 const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
 const COLUMN_HEADING = 'py-2 pl-1 text-right align-bottom font-semibold first:w-[19%] first:pl-0 first:text-left wide:pl-2';
 const NAME = 'py-2 text-left';
 const AMOUNT = `py-2 pl-1 text-right wrap-anywhere wide:pl-2 ${typeClasses['figure-sm']} wide:text-figure`;
-const MONTH_ROW = 'border-b border-border last:border-b-0';
+const PERIOD_ROW = 'border-b border-border last:border-b-0';
 const TOTAL_ROW = 'border-b-2 border-border font-semibold';
 const HEADER_ROW = 'border-b border-border';
-const SKELETON_ROWS = [TOTAL_ROW, MONTH_ROW, MONTH_ROW];
+const SKELETON_ROWS = [TOTAL_ROW, PERIOD_ROW, PERIOD_ROW];
 
 function AmountCells({ revenue, expense, netIncome }: IncomeStatementAmountsOutput): ReactNode {
   const cell = (amount: Money): ReactNode => (
@@ -44,8 +45,8 @@ function AmountCells({ revenue, expense, netIncome }: IncomeStatementAmountsOutp
   );
 }
 
-function statementPath(month: string): string {
-  const { from, to } = daysOfRange({ from: month, to: month });
+function statementPath(months: { readonly from: string; readonly to: string }): string {
+  const { from, to } = daysOfRange(months);
   return pathWithQuery(INCOME_STATEMENT_PATH, {
     [INCOME_STATEMENT_FIELDS.from]: from,
     [INCOME_STATEMENT_FIELDS.to]: to,
@@ -57,9 +58,9 @@ function useAmountHeadings(): readonly string[] {
   return [t('totalRevenue'), t('totalExpense'), t('netIncome')];
 }
 
-function TrendTable({ total, months }: Pick<IncomeStatementTrendOutput, 'total' | 'months'>): ReactNode {
+function TrendTable({ unit, total, periods }: Omit<IncomeStatementTrendOutput, 'recorded'>): ReactNode {
   const t = useTranslations();
-  const monthLabel = useMonthLabel();
+  const periodLabel = usePeriodLabel(unit);
   const amountHeadings = useAmountHeadings();
 
   return (
@@ -68,7 +69,7 @@ function TrendTable({ total, months }: Pick<IncomeStatementTrendOutput, 'total' 
       <thead>
         <tr className={HEADER_ROW}>
           <th scope="col" className={COLUMN_HEADING}>
-            {t('incomeStatementTrend.month')}
+            {t(`incomeStatementTrend.units.${unit}`)}
           </th>
           {amountHeadings.map((heading) => (
             <th key={heading} scope="col" className={COLUMN_HEADING}>
@@ -84,14 +85,14 @@ function TrendTable({ total, months }: Pick<IncomeStatementTrendOutput, 'total' 
           </th>
           <AmountCells {...total} />
         </tr>
-        {months.map(({ month, ...amounts }) => (
-          <tr key={month} className={MONTH_ROW}>
+        {periods.map((period) => (
+          <tr key={period.from} className={PERIOD_ROW}>
             <th scope="row" className={`${NAME} font-normal`}>
-              <Link href={statementPath(month)} className={LINK}>
-                {monthLabel(month)}
+              <Link href={statementPath(period)} className={LINK}>
+                {periodLabel(period)}
               </Link>
             </th>
-            <AmountCells {...amounts} />
+            <AmountCells {...period} />
           </tr>
         ))}
       </tbody>
@@ -118,9 +119,18 @@ export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementT
   }
   return (
     <section className={TREND_PANEL}>
-      <IncomeStatementTrendChart months={answer.shown.months} series={series} />
-      <TrendTable total={answer.shown.total} months={answer.shown.months} />
+      <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
+      <TrendTable unit={answer.shown.unit} total={answer.shown.total} periods={answer.shown.periods} />
     </section>
+  );
+}
+
+export function IncomeStatementTrendUnitRefusal(): ReactNode {
+  const t = useTranslations('incomeStatementTrend');
+  return (
+    <p role="alert" className={DANGER_TEXT}>
+      {t('refusedUnit')}
+    </p>
   );
 }
 
@@ -150,14 +160,14 @@ function SkeletonHeading({ name, amount }: { readonly name: string; readonly amo
   );
 }
 
-function SkeletonTable(): ReactNode {
+function SkeletonTable({ unit }: { readonly unit: TrendUnit }): ReactNode {
   const t = useTranslations('incomeStatementTrend');
   const amountHeadings = useAmountHeadings();
   return (
     <table aria-hidden="true" className={TABLE}>
       <thead>
         <tr className={HEADER_ROW}>
-          <SkeletonHeading name={t('month')} amount={false} />
+          <SkeletonHeading name={t(`units.${unit}`)} amount={false} />
           {amountHeadings.map((heading) => (
             <SkeletonHeading key={heading} name={heading} amount />
           ))}
@@ -174,7 +184,7 @@ function SkeletonTable(): ReactNode {
   );
 }
 
-export function IncomeStatementTrendSkeleton(): ReactNode {
+export function IncomeStatementTrendSkeleton({ unit = 'month' }: { readonly unit?: TrendUnit | undefined }): ReactNode {
   const t = useTranslations();
   return (
     <SkeletonSection
@@ -185,7 +195,7 @@ export function IncomeStatementTrendSkeleton(): ReactNode {
       <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
         <IncomeStatementTrendSkeletonLegend />
       </SkeletonOverContent>
-      <SkeletonTable />
+      <SkeletonTable unit={unit} />
     </SkeletonSection>
   );
 }

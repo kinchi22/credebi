@@ -855,6 +855,8 @@ and their descriptions side by side below them. The drawing is
 4px bars with round ends, 72px wide at most: Two-line is two equal bars, one `debit`
 over one `credit`; Multi-line is four of varying length, two `debit` then two
 `credit`.
+It is also the unit control of the Income statement trend (see `Income statement
+trend chart and table`).
 It is also the Language in Settings, in the row below the Entry form mode:
 three equal segments, each the Language's name in itself -- English, 한국어,
 日本語 -- centred, in that order whatever the page's Language, with no
@@ -2138,13 +2140,20 @@ group has no button.
 
 ### Income statement trend chart and table
 
-Below the `Trend range` form, one panel spanning the page holds the chart, its
+The `Trend range` form also holds the unit control, a Segmented control
+labelled `Unit` with `Month`, `Quarter` and `Year` in equal segments, no drawing
+and no description, after the date fields and before `Show`, on a row of its own
+below `wide`. Choosing a unit submits the form at once, keeping the Applied
+preset; with nothing typed in either month field it shows the default months in
+that unit, and a month typed in part is refused as on `Show`.
+Where choosing a unit shows the form again, the focus stays on the chosen unit.
+Below the form, one panel spanning the page holds the chart, its
 legend and, below them, a visible table. The chart is a Line chart's frame,
-grid, zero line, axes and tooltip with grouped bars: in every month a
+grid, zero line, axes and tooltip with grouped bars: in every period a
 `bar-revenue` bar on the left and a `bar-expense` bar on the right, touching,
 with no rounding, and over them Net income as an `accent-text` 3px line with a
-dot on every month. Negative revenue, expense or Net income goes below the
-zero line, which is always drawn; a month with nothing recorded keeps its
+dot on every period. Negative revenue, expense or Net income goes below the
+zero line, which is always drawn; a period with nothing recorded keeps its
 place with no bars and Net income at 0. The legend names `Total revenue`,
 `Total expenses` and `Net income`, each beside its swatch, a 10px square for a
 bar and a stroke for the line, as each row of the tooltip does. Its buttons
@@ -2152,12 +2161,13 @@ are the Line chart's legend: each toggles its series, which the y axis then
 refits to, and with none shown the axis keeps the last fit. The choice is kept
 in the chart's own Chart view, all three shown by default, and the table keeps
 every amount whatever is hidden. The table is the chart's text alternative,
-named by the page's title to assistive technology. Its columns are `Month`,
+named by the page's title to assistive technology. Its first column is named by the unit, then
 `Total revenue`, `Total expenses` and `Net income`: the column names in
 semibold `body-sm`, the amounts' names and the amounts right-aligned. The
 first row is the range's `Total`, semibold above a 2px `border` rule and with
-no link, then one row per month, oldest first, parted by `border` hairlines. A
-month's name is a Link to the Income statement over that month's days. An
+no link, then one row per period, oldest first, parted by `border` hairlines. A
+period's name is a Link to the Income statement from the first day of its first
+counted month to the last day of its last. An
 amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
 when the screen is too narrow for it, so the table stays within 390px. A
 negative amount keeps its minus sign and is `danger`. A range with no revenue
@@ -2165,6 +2175,12 @@ or expense shows a `text-muted` message in place of the panel. The Skeleton is
 the panel with a block of the chart's height, then the legend and the table's
 header, each taking its height from its own text with blocks drawn over it, so
 the table does not move when it arrives, and three rows.
+
+A quarter or year the range cuts is named with the months it counted, such as
+`Q1 2026 (Feb to Mar)` or `Q3 2026 (Jul)`, in the table and the tooltip. The axis
+shortens every period to digits, such as `26.Q1 (02–03)` or `2026 (02–03)`.
+When the axis thins its marks it keeps the first and the last period's. A period
+in progress has no mark.
 
 ### Assets and liabilities tables
 

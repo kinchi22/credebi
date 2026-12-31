@@ -1,4 +1,4 @@
-import { type DomainError, type Result } from '@repo/contracts';
+import { type DomainError, type Result, type TrendUnit } from '@repo/contracts';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { makeMonthRange, type MonthRange } from '../domain/assets-and-liabilities-trend';
@@ -13,13 +13,14 @@ export type GetIncomeStatementTrendDependencies = {
 export type GetIncomeStatementTrend = (
   auth: AuthContext,
   range: MonthRange,
+  unit: TrendUnit,
 ) => Promise<Result<IncomeStatementTrend, DomainError>>;
 
 export function createGetIncomeStatementTrend({
   entries,
   accounts,
 }: GetIncomeStatementTrendDependencies): GetIncomeStatementTrend {
-  return async (auth, draft) => {
+  return async (auth, draft, unit) => {
     const userId = requireUser(auth);
     if (!userId.ok) {
       return userId;
@@ -40,6 +41,6 @@ export function createGetIncomeStatementTrend({
       return sums;
     }
 
-    return incomeStatementTrend(chart.value, range.value, sums.value);
+    return incomeStatementTrend(chart.value, range.value, unit, sums.value);
   };
 }

@@ -52,6 +52,7 @@ export {
   monthPresets,
   presetChoiceOf,
   presetParam,
+  quarterOf,
   quarterPreset,
   quarterPresets,
   relativeMonthPresets,
@@ -147,7 +148,7 @@ export type {
 export type {
   IncomeStatementAmounts,
   IncomeStatementTrend,
-  IncomeStatementTrendMonth,
+  IncomeStatementTrendPeriod,
 } from './domain/income-statement-trend';
 
 export { createGetTitles } from './application/get-titles';

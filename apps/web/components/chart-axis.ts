@@ -1,3 +1,6 @@
+import { type IncomeStatementTrendPeriodOutput, type TrendUnit } from '@repo/contracts';
+import { monthOf, quarterOf } from '@repo/core/entries';
+
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
 const STEP_MULTIPLES = [1, 2, 2.5, 5] as const;
@@ -29,6 +32,23 @@ export function domainOf(ticks: readonly number[]): [number, number] {
 
 export function monthTick(month: string): string {
   return `${month.slice(2, 4)}.${month.slice(5, 7)}`;
+}
+
+export type TickedPeriod = Pick<IncomeStatementTrendPeriodOutput, 'from' | 'to' | 'partial'>;
+
+const PERIOD_NAMES: Readonly<Record<TrendUnit, (from: string) => string>> = {
+  month: monthTick,
+  quarter: (from) => `${from.slice(2, 4)}.Q${String(quarterOf(monthOf(from)))}`,
+  year: (from) => from.slice(0, 4),
+};
+
+export function periodTick(unit: TrendUnit, { from, to, partial }: TickedPeriod): string {
+  const name = PERIOD_NAMES[unit](from);
+  if (!partial) {
+    return name;
+  }
+  const counted = from === to ? from.slice(5, 7) : `${from.slice(5, 7)}\u2013${to.slice(5, 7)}`;
+  return `${name} (${counted})`;
 }
 
 export function compactAmount(amount: number): string {

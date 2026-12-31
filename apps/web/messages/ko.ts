@@ -574,11 +574,19 @@ export const ko = {
     show: '조회',
     showPending: '조회 중...',
     series: '계열',
-    month: '월',
+    unit: '단위',
+    units: {
+      month: '월',
+      quarter: '분기',
+      year: '연도',
+    },
+    partialMonth: '{period}({month})',
+    partialMonths: '{period}({first}~{last})',
     total: '합계',
     nothingInRange: '이 기간에는 수익이나 비용이 없습니다.',
     refused:
       '손익 추이를 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
+    refusedUnit: '손익 추이를 표시하지 않았습니다. 단위는 월, 분기, 연도 중 하나여야 합니다. 하나를 선택하세요.',
   },
   assetsAndLiabilitiesPage: {
     title: '자산·부채',

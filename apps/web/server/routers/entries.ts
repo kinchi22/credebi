@@ -3,6 +3,7 @@ import {
   assetsAndLiabilitiesSchema,
   monthRangeQuerySchema,
   assetsAndLiabilitiesTrendSchema,
+  incomeStatementTrendQuerySchema,
   incomeStatementTrendSchema,
   deleteEntriesInputSchema,
   deleteEntryInputSchema,
@@ -128,10 +129,10 @@ export const entriesRouter = router({
     }),
 
   incomeStatementTrend: sessionProcedure
-    .input(monthRangeQuerySchema)
+    .input(incomeStatementTrendQuerySchema)
     .output(incomeStatementTrendSchema)
     .query(async ({ ctx, input }) => {
-      const result = await ctx.container.getIncomeStatementTrend(ctx.auth, input);
+      const result = await ctx.container.getIncomeStatementTrend(ctx.auth, input, input.unit);
       if (!result.ok) {
         throw toTrpcError(result.error);
       }

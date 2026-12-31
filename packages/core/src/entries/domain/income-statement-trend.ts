@@ -1,9 +1,9 @@
-import { andThen, ok, type DomainError, type Money, type Result } from '@repo/contracts';
+import { andThen, ok, type DomainError, type Money, type Result, type TrendUnit } from '@repo/contracts';
 import { type Chart } from '../../accounts/domain/account';
 import { addMoney, negateMoney, sumMoney } from '../../money/domain/money';
 import { byMonth, monthsOf, type MonthRange, type MonthSums } from './assets-and-liabilities-trend';
 import { incomeStatement } from './income-statement';
-import { calendarMonth } from './search-range';
+import { calendarMonth, monthIndexOf } from './search-range';
 
 export type IncomeStatementAmounts = {
   readonly revenue: Money;
@@ -11,13 +11,20 @@ export type IncomeStatementAmounts = {
   readonly netIncome: Money;
 };
 
-export type IncomeStatementTrendMonth = IncomeStatementAmounts & {
+type MonthAmounts = IncomeStatementAmounts & {
   readonly month: string;
 };
 
+export type IncomeStatementTrendPeriod = IncomeStatementAmounts & {
+  readonly from: string;
+  readonly to: string;
+  readonly partial: boolean;
+};
+
 export type IncomeStatementTrend = {
+  readonly unit: TrendUnit;
   readonly total: IncomeStatementAmounts;
-  readonly months: readonly IncomeStatementTrendMonth[];
+  readonly periods: readonly IncomeStatementTrendPeriod[];
   readonly recorded: boolean;
 };
 
@@ -29,13 +36,38 @@ function totalOf(months: readonly IncomeStatementAmounts[]): Result<IncomeStatem
   );
 }
 
+const MONTHS_IN: Readonly<Record<TrendUnit, number>> = { month: 1, quarter: 3, year: 12 };
+
+function periodsOf(
+  months: readonly MonthAmounts[],
+  unit: TrendUnit,
+): Result<readonly IncomeStatementTrendPeriod[], DomainError> {
+  const size = MONTHS_IN[unit];
+  const grouped = new Map<number, { from: string; to: string; months: MonthAmounts[] }>();
+  for (const amounts of months) {
+    const key = Math.floor(monthIndexOf(amounts.month) / size);
+    const held = grouped.get(key) ?? { from: amounts.month, to: amounts.month, months: [] };
+    grouped.set(key, { from: held.from, to: amounts.month, months: [...held.months, amounts] });
+  }
+  const periods: IncomeStatementTrendPeriod[] = [];
+  for (const { from, to, months: counted } of grouped.values()) {
+    const summed = totalOf(counted);
+    if (!summed.ok) {
+      return summed;
+    }
+    periods.push({ from, to, partial: counted.length < size, ...summed.value });
+  }
+  return ok(periods);
+}
+
 export function incomeStatementTrend(
   chart: Chart,
   range: MonthRange,
+  unit: TrendUnit,
   sums: readonly MonthSums[],
 ): Result<IncomeStatementTrend, DomainError> {
   const movements = byMonth(sums);
-  const months: IncomeStatementTrendMonth[] = [];
+  const months: MonthAmounts[] = [];
   for (const month of monthsOf(range)) {
     const statement = incomeStatement(chart, calendarMonth(month), movements.get(month) ?? []);
     if (!statement.ok) {
@@ -49,7 +81,8 @@ export function incomeStatementTrend(
       .filter(({ accountType }) => accountType === 'revenue' || accountType === 'expense')
       .map(({ id }) => id),
   );
+  const recorded = sums.some(({ account }) => reported.has(account));
   return andThen(totalOf(months), (total) =>
-    ok({ total, months, recorded: sums.some(({ account }) => reported.has(account)) }),
+    andThen(periodsOf(months, unit), (periods) => ok({ unit, total, periods, recorded })),
   );
 }
