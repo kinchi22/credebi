@@ -371,6 +371,43 @@ export function toAssetsAndLiabilitiesTrend(trend: {
   };
 }
 
+const incomeStatementAmountsSchema = z.object({
+  revenue: moneySchema,
+  expense: moneySchema,
+  netIncome: moneySchema,
+});
+
+export type IncomeStatementAmountsOutput = z.infer<typeof incomeStatementAmountsSchema>;
+
+const incomeStatementTrendMonthSchema = incomeStatementAmountsSchema.extend({
+  month: calendarMonthSchema,
+});
+
+export const incomeStatementTrendSchema = z.object({
+  total: incomeStatementAmountsSchema,
+  months: z.array(incomeStatementTrendMonthSchema),
+  recorded: z.boolean(),
+});
+
+export type IncomeStatementTrendOutput = z.infer<typeof incomeStatementTrendSchema>;
+
+export function toIncomeStatementTrend(trend: {
+  readonly total: IncomeStatementAmountsOutput;
+  readonly months: readonly (IncomeStatementAmountsOutput & { readonly month: string })[];
+  readonly recorded: boolean;
+}): IncomeStatementTrendOutput {
+  const amounts = ({ revenue, expense, netIncome }: IncomeStatementAmountsOutput): IncomeStatementAmountsOutput => ({
+    revenue,
+    expense,
+    netIncome,
+  });
+  return {
+    total: amounts(trend.total),
+    months: trend.months.map((month) => ({ month: month.month, ...amounts(month) })),
+    recorded: trend.recorded,
+  };
+}
+
 export const statementAccountSchema = z.object({
   kind: z.literal('account'),
   account: accountIdSchema,

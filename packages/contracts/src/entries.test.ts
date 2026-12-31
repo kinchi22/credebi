@@ -35,6 +35,8 @@ import {
   sideSchema,
   toAssetsAndLiabilities,
   toAssetsAndLiabilitiesTrend,
+  toIncomeStatementTrend,
+  incomeStatementTrendSchema,
   toIncomeStatement,
   toLoggedEntry,
   toPostedEntry,
@@ -944,6 +946,47 @@ describe('parseMonthRangeQuery', () => {
     expect(isErr(range) && range.error).toEqual({
       code: 'INVALID_INPUT',
       message: 'The range of months is malformed.',
+    });
+  });
+});
+
+describe('incomeStatementTrendSchema', () => {
+  const amounts = { revenue: 3000, expense: 1000, netIncome: 2000 };
+  const trend = { total: amounts, months: [{ month: '2026-06', ...amounts }], recorded: true };
+
+  it("keeps the range's total and each month with its three values", () => {
+    expect(incomeStatementTrendSchema.parse(trend)).toStrictEqual(trend);
+  });
+
+  it.each([
+    ['a total without its Net income', { ...trend, total: { revenue: 3000, expense: 1000 } }],
+    ['a month that is not a calendar month', { ...trend, months: [{ month: '2026-6', ...amounts }] }],
+    ['no word on whether anything is recorded', { total: amounts, months: [] }],
+  ])('rejects %s', (_case, value) => {
+    expect(incomeStatementTrendSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('toIncomeStatementTrend', () => {
+  it("carries the range's total, each month in order with its three values, and whether anything is recorded, and nothing else", () => {
+    const amounts = (revenue: number, expense: number) => ({
+      revenue: revenue as Money,
+      expense: expense as Money,
+      netIncome: (revenue - expense) as Money,
+    });
+    const june = { month: '2026-06', ...amounts(3000, 1000) };
+    const july = { month: '2026-07', ...amounts(0, 500) };
+    const trend = {
+      total: { ...amounts(3000, 1500), extra: 'dropped' },
+      months: [{ ...june, extra: 'dropped' }, july],
+      recorded: true,
+      extra: 'dropped',
+    };
+
+    expect(toIncomeStatementTrend(trend)).toStrictEqual({
+      total: amounts(3000, 1500),
+      months: [june, july],
+      recorded: true,
     });
   });
 });

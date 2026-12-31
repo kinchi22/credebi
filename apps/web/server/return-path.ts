@@ -10,6 +10,8 @@ export const ENTRY_SEARCH_PATH = '/entries/search';
 
 export const INCOME_STATEMENT_PATH = '/income-statement';
 
+export const INCOME_STATEMENT_TREND_PATH = '/income-statement/trend';
+
 export const BUDGET_PATH = '/budget';
 
 export const BUDGET_PLAN_PATH = '/budget/plan';

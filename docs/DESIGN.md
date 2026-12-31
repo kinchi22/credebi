@@ -671,8 +671,8 @@ numerals.
 `accent` fill with `text`. White on mint reads 2.0:1 and is never used. It is
 kept for the main action of a page, section, dialog or sheet: the entry form's
 submit, its `Save` in a dialog included, Entry search's submit, `Show` on the
-Income statement, Assets and liabilities, the Assets and liabilities trend and
-the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
+Income statement, the Income statement trend, Assets and liabilities, the
+Assets and liabilities trend and the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
 `Send`, the Account dialog's `Save`, `Add again` in the
 repeated Entry's dialog, `Done` in the Account sheet of a multiple choice, the
 button that starts a first Connection, `Approve` on the consent page and the
@@ -1226,8 +1226,8 @@ Section error show none. It reads `1,234 entries` and `1 entry` in English,
 One secondary button, holding a bolt icon, not a calendar,
 so that the only calendar on a range form is each field's own, and the name
 of the Applied preset, or the text `Choose a period` when none applies, sits beside From and To on every width, on Entry
-search, the Income statement's `Statement period` form, the Assets and
-liabilities trend's `Trend range` form and the Budget page's `Budget period`
+search, the Income statement's `Statement period` form, the `Trend range` form
+of the Income statement trend and of the Assets and liabilities trend and the Budget page's `Budget period`
 form. A long name is truncated on the
 button, and its whole name is the button's accessible name. Below `wide` the
 button is narrow, 40px wide, and shows the bolt icon alone, its visible label
@@ -1278,8 +1278,8 @@ month and To month with the calendar months it covers, and Relative has rows of
 ### Period step buttons
 
 `Previous period` and `Next period` stand directly after the title of the
-range form on Entry search, the Income statement, the Assets and
-liabilities trend and the Budget page, on every width: a chevron to the left and one to the
+range form on Entry search, the Income statement, the Income statement trend,
+the Assets and liabilities trend and the Budget page, on every width: a chevron to the left and one to the
 right, each a bare icon button, 32px square to press, `text-muted` and `text`
 under the pointer, with no border or fill, 8px after the title and without
 making its row taller. A button with
@@ -2136,6 +2136,21 @@ right while it is collapsed, with no motion. Pressing it hides or shows the
 group's Accounts; the group's row and subtotal stay. An Account outside any
 group has no button.
 
+### Income statement trend table
+
+Below the `Trend range` form, one visible table in a panel spanning the page,
+named by the page's title to assistive technology. Its columns are `Month`,
+`Total revenue`, `Total expenses` and `Net income`: the column names in
+semibold `body-sm`, the amounts' names and the amounts right-aligned. The first
+row is the range's `Total`, semibold above a 2px `border` rule and with no
+link, then one row per month, oldest first, parted by `border` hairlines. A
+month's name is a Link to the Income statement over that month's days. An
+amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
+when the screen is too narrow for it, so the table stays within 390px. A
+negative amount keeps its minus sign and is `danger`. A range with no revenue
+or expense shows a `text-muted` message in place of the panel. The Skeleton is
+the panel with three rows.
+
 ### Assets and liabilities tables
 
 Use the Income statement tables' styling,
@@ -2560,7 +2575,7 @@ logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
 radius: `Entries` a list, `Assistant` a speech bubble, `Entry search` a magnifier, `Income statement` a
-sheet, `Budget` a target, `Settings` sliders. An
+sheet, each of the two trends a rising line, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
@@ -2631,9 +2646,11 @@ falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
 Sidebar link and Sign out leads with an 18px icon -- a list, a speech bubble, a magnifier, a
-sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
-magnifier is the Account picker's search icon and the wallet, for Assets and
-liabilities, the Assets Band's icon, each at 18px rather than 16px.
+sheet, a rising line, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
+rising line leads both trends, `Income statement trend` and `Assets and
+liabilities trend`. The magnifier is the Account picker's search icon, the
+rising line the Revenue Band's and the wallet, for Assets and liabilities, the
+Assets Band's, each at 18px rather than 16px.
 
 ### Skeleton
 
@@ -2843,5 +2860,5 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |
 | Applied preset | The Date preset the shown range is worked out to be, from the range the page shows, today and the optional `preset` search parameter that names the choice the User made. That choice wins while its range for today equals the shown range; otherwise a year, quarter or month wins over a Relative choice with the same range; otherwise there is none. A malformed `preset`, or one whose range no longer matches, is ignored, and the shown range never moves. |
 | Current period | The year, quarter and month that hold today, each marked in the picker by a small dot and a hidden label rather than by the Applied preset's `surface-chosen`. |
-| Month input    | The From month and To month of the Assets and liabilities trend and of the Budget page, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
+| Month input    | The From month and To month of the two trends and of the Budget page, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
 | Period step    | Moving the shown range to the one directly before or after it, in one press of `Previous period` or `Next period`. A range from day 1 to 28 of a month to the day before that same day some whole months later moves by those months; any other moves by the number of days it holds, and keeps doing so until a range is typed or a Date preset is chosen. A range of months moves by its months. |

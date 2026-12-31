@@ -258,6 +258,7 @@ export const ko = {
     assistant: '어시스턴트',
     entrySearch: '거래 검색',
     incomeStatement: '손익계산서',
+    incomeStatementTrend: '손익 추이',
     budget: '예산',
     assetsAndLiabilities: '자산·부채',
     assetsAndLiabilitiesTrend: '자산·부채 추이',
@@ -564,6 +565,19 @@ export const ko = {
   },
   incomeStatementPage: {
     title: '손익계산서',
+  },
+  incomeStatementTrendPage: {
+    title: '손익 추이',
+  },
+  incomeStatementTrend: {
+    range: '추이 기간',
+    show: '조회',
+    showPending: '조회 중...',
+    month: '월',
+    total: '합계',
+    nothingInRange: '이 기간에는 수익이나 비용이 없습니다.',
+    refused:
+      '손익 추이를 표시하지 않았습니다. 기간을 확인하세요. 각 값은 달력상의 월이어야 하고, 시작 월은 종료 월보다 늦을 수 없으며, 기간은 최대 {most}개월입니다.',
   },
   assetsAndLiabilitiesPage: {
     title: '자산·부채',
