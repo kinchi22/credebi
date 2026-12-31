@@ -1270,7 +1270,7 @@ and Shift+Tab stay within it, while the page behind the sheet stays tappable
 to dismiss it. Choosing a choice fills From and To, submits the form and closes
 the picker; moving between tabs, years and pages changes nothing. Escape, a
 click or tap outside, or the close icon closes it without choosing, and focus
-returns to the button. On the trend and the Budget page a choice fills From
+returns to the button. On both trends and the Budget page a choice fills From
 month and To month with the calendar months it covers, and Relative has rows of
 3, 6, 12, 24 and 36 months, each counting the current month. Entry search and the Income statement have rows of
 1, 3, 6, 12, 24 and 36 months.

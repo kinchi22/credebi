@@ -408,23 +408,26 @@ that range and sums each Account's Budgets month by month. Its plan is a page of
 its own at `/budget/plan`, carrying one `month`, and saving it is a write,
 through the Server Action `saveBudget`.
 
-Five reads are the exception, because only the browser knows today: the server
+Six reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to the Budget
 page shows the browser's month, one to Entry
 search searches the last month, one to the Income statement shows the calendar
 month holding the browser's day, one to Assets and liabilities shows the
-browser's day itself, and one to the Assets and liabilities trend shows the
-months up to the browser's; each leaves its URL as it is. The page checks the
+browser's day itself, and one to either trend, of the Income statement or of
+Assets and liabilities, shows the months up to the browser's; each leaves its
+URL as it is. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
-`defaultTrendRange` for the Assets and liabilities trend, the day's month as both ends of a range for
+`defaultTrendRange` for both trends, the day's month as both ends of a range for
 the Budget page -- and fetches the answer through a Server
 Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
-`showDefaultTrendRange` or `showDefaultPeriod`. The action parses its argument as any action does and
+`showDefaultTrendRange`, `showDefaultIncomeStatementTrendRange` or
+`showDefaultPeriod`. The action parses its argument as any action does and
 calls the same procedures as the render path: `entries.search`,
 `entries.incomeStatement`, `entries.assetsAndLiabilities`,
-`entries.assetsAndLiabilitiesTrend` with `charts.view`, or `budget.report`. The five pages share
+`entries.assetsAndLiabilitiesTrend` with `charts.view`,
+`entries.incomeStatementTrend`, or `budget.report`. The six pages share
 `useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an
