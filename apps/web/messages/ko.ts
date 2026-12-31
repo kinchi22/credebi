@@ -813,10 +813,10 @@ export const ko = {
     leaveUnchanged: '변경하지 않음',
     count: '{changing, plural, =0 {수정할 거래가 없습니다} other {선택한 거래 {selected}건 중 #건이 수정됩니다}}',
     failed: '거래를 수정하지 못했습니다. 입력한 내용과 선택한 거래는 유지됩니다. 다시 시도해 주세요.',
-    gone: '수정된 거래가 없습니다. 이미 삭제되었거나 수정된 다음 거래를 선택 목록에서 제외했습니다: {entries}',
+    gone: '수정된 거래가 없습니다. 다음 거래는 이미 삭제되었거나 수정되어 선택 목록에서 제외했습니다: {entries}',
     nothingChanged: '수정된 거래가 없습니다.',
     refusals: {
-      gone: '이미 삭제되었거나 수정된 다음 거래를 선택 목록에서 제외했습니다.',
+      gone: '다음 거래는 이미 삭제되었거나 수정되어 선택 목록에서 제외했습니다.',
       other: '다음 거래는 수정할 수 없습니다.',
       inactive: '다음 거래는 {account} 계정의 사용 기간을 벗어납니다.',
       inactiveOnNewDay: '{day}에는 {account} 계정을 사용할 수 없어 다음 거래를 수정할 수 없습니다.',
