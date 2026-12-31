@@ -827,7 +827,10 @@ as a Sidebar link is, and as wide as the Sidebar's links.
 No fill and no border: a 40px square holding a
 stroke icon in `text-on-dark`, with the `focus-on-dark` ring and an accessible
 name in place of text. It is `Menu`, a hamburger icon, in the Top bar, where it
-opens the Sidebar drawer.
+opens the Sidebar drawer. `Edit <n> selected entries`, a pencil in the Selection
+sheet's Actions group, is the smaller one, to stand beside the Danger icon button
+on dark: a 36px square with the `control` radius, drawn in the colours of a Quiet
+button on dark.
 
 ### Danger icon button on dark
 
@@ -2566,7 +2569,8 @@ does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
 question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
-covers them, with its own words, while the entry form, an open `Edit entry` or an
+covers them, with its own words, while the entry form, an open `Edit entry` or
+`Edit <n> entries`, or an
 open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input, and while the Assistant holds a proposal not posted. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with

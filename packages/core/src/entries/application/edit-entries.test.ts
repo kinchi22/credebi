@@ -17,9 +17,9 @@ import { SIGNED_OUT, type AuthContext } from '../../auth/domain/auth-context';
 import { type Entry, type EntryDraft } from '../domain/entry';
 import { NO_CRITERIA } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
-import { isEntriesRefusal } from './delete-entries';
 import { createDeleteEntry } from './delete-entry';
 import { createEditEntries } from './edit-entries';
+import { isEntriesRefusal } from './entries-refusal';
 import { inMemoryEntries } from './in-memory-entries';
 import { createPostEntry } from './post-entry';
 import { createSearchEntries } from './search-entries';
@@ -169,6 +169,17 @@ describe('createEditEntries', () => {
     await edit(ADA, [entry.id], { memo: '' });
 
     expect((await shown(ADA)).map((after) => after.memo)).toEqual(['']);
+  });
+
+  it('keeps the order of Entries entered at the same moment, in whatever order they are named', async () => {
+    const { post, edit, shown } = books();
+    const first = await post(ADA, { memo: 'First' });
+    const second = await post(ADA, { memo: 'Second' });
+    const third = await post(ADA, { memo: 'Third' });
+
+    await edit(ADA, [third.id, first.id, second.id], { title: 'Grocer' });
+
+    expect((await shown(ADA)).map((entry) => entry.memo)).toEqual(['Third', 'Second', 'First']);
   });
 
   it('counts a repeated id once', async () => {

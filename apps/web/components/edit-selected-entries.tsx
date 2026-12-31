@@ -2,13 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry } from '@repo/contracts';
-import { checkedMemo, checkedTitle, editedDraft, type EntriesChange } from '@repo/core/entries';
+import { editedDraft } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { CloseButton } from './close-button';
 import { BUTTON, CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
 import { DiscardChanges } from './discard-changes';
+import { changeOf, PARTS, tooLong, type ChangeInput, type Part, type TextInput } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
 import { SheetBar } from './sheet';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
@@ -27,27 +28,7 @@ export type EditSelectedEntriesProps = {
   readonly onEdited: (changed: number) => void;
 };
 
-const PARTS = ['title', 'memo'] as const;
-
-type Part = (typeof PARTS)[number];
-
-type TextInput = { readonly clears: boolean; readonly text: string };
-
-type Input = Readonly<Partial<Record<Part, TextInput>>>;
-
 const OPENED: TextInput = { clears: false, text: '' };
-
-const textOf = (input: TextInput | undefined): string | undefined => {
-  if (input === undefined) return undefined;
-  if (input.clears) return '';
-  return input.text.trim() === '' ? undefined : input.text;
-};
-
-const changeOf = (input: Input): EntriesChange => ({ title: textOf(input.title), memo: textOf(input.memo) });
-
-const CHECKS = { title: checkedTitle, memo: checkedMemo } as const;
-
-const tooLong = (part: Part, change: EntriesChange): boolean => !CHECKS[part](change[part] ?? '').ok;
 
 const TRIGGER = `inline-flex size-9 items-center justify-center rounded-control ${QUIET_ON_DARK} ${ON_DARK_FOCUS}`;
 
@@ -170,7 +151,7 @@ function TextRow({ part, entries, input, refused, onInput }: TextRowProps): Reac
 export function EditSelectedEntries({ entries, action, onEdited }: EditSelectedEntriesProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
-  const [input, setInput] = useState<Input>({});
+  const [input, setInput] = useState<ChangeInput>({});
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
   const dialog = useModalDialog({ closesWhenWide: false });

@@ -1,5 +1,4 @@
 import {
-  domainError,
   err,
   ok,
   type DomainError,
@@ -11,10 +10,10 @@ import { type AccountRepository } from '../../accounts/ports/account-repository'
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { makeCorrection, type Correction } from '../domain/correction';
 import { editedDraft, type EntriesChange } from '../domain/entries-change';
-import { checkedMemo, checkedTitle } from '../domain/entry';
+import { checkedMemo, checkedTitle, entryNotFound } from '../domain/entry';
 import { checkReversible } from '../domain/reversal';
 import { type UnitOfWork } from '../ports/unit-of-work';
-import { type EntriesRefusal } from './delete-entries';
+import { entriesRefusal, type EntriesRefusal } from './entries-refusal';
 
 export type EditEntriesDependencies = {
   readonly accounts: AccountRepository;
@@ -30,11 +29,6 @@ export type EditEntries = (
   ids: readonly EntryId[],
   change: EntriesChange,
 ) => Promise<Result<number, EditEntriesError>>;
-
-const refusalOf = (refused: readonly RefusedEntry[]): EntriesRefusal => ({
-  ...domainError('CONFLICT', `${String(refused.length)} of the entries cannot be edited.`),
-  refused,
-});
 
 export function createEditEntries({
   accounts,
@@ -59,7 +53,7 @@ export function createEditEntries({
     if (!chart.ok) {
       return chart;
     }
-    const distinct = [...new Set(ids)];
+    const distinct = [...new Set(ids)].toSorted();
 
     return unitOfWork.run(async (transactional): Promise<Result<number, DomainError>> => {
       const corrections: Correction[] = [];
@@ -73,7 +67,7 @@ export function createEditEntries({
       for (const id of distinct) {
         const found = held.get(id);
         if (found === undefined) {
-          refused.push({ id, error: domainError('NOT_FOUND', `No entry ${id} is visible to this User.`) });
+          refused.push({ id, error: entryNotFound(id).error });
           continue;
         }
         const { entry, reversed } = found;
@@ -100,7 +94,7 @@ export function createEditEntries({
         }
       }
       if (refused.length > 0) {
-        return err(refusalOf(refused));
+        return err(entriesRefusal(refused, 'edited'));
       }
 
       const saved = await transactional.saveCorrections(userId.value, corrections);

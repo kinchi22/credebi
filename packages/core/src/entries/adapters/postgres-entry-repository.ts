@@ -41,7 +41,7 @@ import {
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
 import { type Correction } from '../domain/correction';
-import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
+import { entryNotFound, makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
 import {
   LOG_LATEST_FIRST,
   SEARCH_LATEST_FIRST,
@@ -387,9 +387,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return found;
       }
       const [first] = found.value;
-      return first === undefined
-        ? err(domainError('NOT_FOUND', `No entry ${id} is visible to this User.`))
-        : ok(first);
+      return first === undefined ? entryNotFound(id) : ok(first);
     },
 
     findMany: (userId: UserId, ids: readonly EntryId[]): Promise<Result<readonly FoundEntry[], DomainError>> =>
@@ -399,33 +397,33 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       userId: UserId,
       corrections: readonly Correction[],
     ): Promise<Result<void, DomainError>> => {
-      const rows = corrections.flatMap(({ reversal, replacement }) => [
+      const ordered = corrections.toSorted((first, second) =>
+        first.reversal.reverses.localeCompare(second.reversal.reverses),
+      );
+      const rows = ordered.flatMap(({ reversal, replacement }) => [
         entryRow(userId, reversal, reversal.reverses),
         entryRow(userId, replacement, null),
       ]);
-      const lineRows = corrections.flatMap(({ reversal, replacement }) => [
+      const lineRows = ordered.flatMap(({ reversal, replacement }) => [
         ...entryLineRows(userId, reversal),
         ...entryLineRows(userId, replacement),
       ]);
       try {
-        const unheld = await database.transaction(async (transaction) => {
-          const account = await unheldAccount(
-            transaction,
-            userId,
-            corrections.flatMap(({ replacement }) => replacement.lines.map((line) => line.account)),
-          );
-          if (account !== undefined) {
-            return account;
-          }
-          for (const batch of inBatches(rows)) {
-            await transaction.insert(schema.entries).values(batch);
-          }
-          for (const batch of inBatches(lineRows)) {
-            await transaction.insert(schema.entryLines).values(batch);
-          }
-          return undefined;
-        });
-        return unheld === undefined ? ok(undefined) : notInChart(unheld);
+        const unheld = await unheldAccount(
+          database,
+          userId,
+          ordered.flatMap(({ replacement }) => replacement.lines.map((line) => line.account)),
+        );
+        if (unheld !== undefined) {
+          return notInChart(unheld);
+        }
+        for (const batch of inBatches(rows)) {
+          await database.insert(schema.entries).values(batch);
+        }
+        for (const batch of inBatches(lineRows)) {
+          await database.insert(schema.entryLines).values(batch);
+        }
+        return ok(undefined);
       } catch (error) {
         if (violates(error, REVERSED_ONCE)) {
           return err(domainError('CONFLICT', 'One of the entries is reversed already.'));

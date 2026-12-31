@@ -69,6 +69,9 @@ const invalid = (message: string): Err<DomainError> =>
 export const notInChart = (account: string): Err<DomainError> =>
   invalid(`Account "${account}" is not in the User's chart of accounts.`);
 
+export const entryNotFound = (id: EntryId): Err<DomainError> =>
+  err(domainError('NOT_FOUND', `No entry ${id} is visible to this User.`));
+
 export function checkedTitle(typed: string): Result<string, DomainError> {
   const title = typed.trim();
   return textLength(title) > TITLE_MAX_LENGTH

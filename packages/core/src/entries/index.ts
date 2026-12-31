@@ -87,12 +87,13 @@ export type { PostEntry, PostEntryDependencies, PostAnswer, PostOptions } from '
 export { createDeleteEntry } from './application/delete-entry';
 export type { DeleteEntry, DeleteEntryDependencies } from './application/delete-entry';
 
-export { createDeleteEntries, isEntriesRefusal } from './application/delete-entries';
+export { createDeleteEntries } from './application/delete-entries';
+export { isEntriesRefusal } from './application/entries-refusal';
+export type { EntriesRefusal } from './application/entries-refusal';
 export type {
   DeleteEntries,
   DeleteEntriesDependencies,
   DeleteEntriesError,
-  EntriesRefusal,
 } from './application/delete-entries';
 
 export { createEditEntries } from './application/edit-entries';
