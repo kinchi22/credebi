@@ -564,11 +564,11 @@ export const ja = {
     refused: '予算を表示できませんでした。月を確認してください。月は1つだけ指定できます。',
     periodRefused: '予算を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
     unbudgeted: {
-      line: '予算未設定：{months}',
+      line: '予算未設定の月：{months}',
       span: '{first}〜{last}',
       list: '{soFar}、{next}',
       more: '{months} ほか{count}か月',
-      explanation: '予算未設定の月の実績は合計に含まれますが、予算は0として計算されます。',
+      explanation: '予算を設定していない月は、予算を0として集計し、実績は合計に含めます。',
     },
   },
   incomeStatementPage: {
