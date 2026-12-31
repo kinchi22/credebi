@@ -248,6 +248,7 @@ export type {
   ChartId,
   ChartViewInput,
   ChartViewOutput,
+  IncomeTrendSeries,
   TrendLine,
 } from './charts';
 export {
@@ -256,6 +257,8 @@ export {
   chartIdSchema,
   chartViewInputSchema,
   chartViewSchema,
+  INCOME_STATEMENT_TREND_CHART,
+  incomeTrendSeriesSchema,
   toChartView,
   trendLineSchema,
 } from './charts';

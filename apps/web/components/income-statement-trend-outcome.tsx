@@ -14,10 +14,11 @@ import { type Shown } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { IncomeStatementTrendChart } from './income-statement-trend-chart';
-import { IncomeStatementTrendKey } from './income-statement-trend-series';
+import { IncomeStatementTrendLegend, SERIES } from './income-statement-trend-series';
 import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
+import { type ShownSeries } from './use-shown-series';
 
 const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
 const COLUMN_HEADING = 'py-2 pl-1 text-right align-bottom font-semibold first:w-[19%] first:pl-0 first:text-left wide:pl-2';
@@ -100,9 +101,10 @@ function TrendTable({ total, months }: Pick<IncomeStatementTrendOutput, 'total' 
 
 export type IncomeStatementTrendOutcomeProps = {
   readonly answer: Shown<MonthRangeAnswer<IncomeStatementTrendOutput>>;
+  readonly series: ShownSeries;
 };
 
-export function IncomeStatementTrendOutcome({ answer }: IncomeStatementTrendOutcomeProps): ReactNode {
+export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementTrendOutcomeProps): ReactNode {
   const t = useTranslations('incomeStatementTrend');
   if (answer.outcome !== 'answered') {
     return (
@@ -116,7 +118,7 @@ export function IncomeStatementTrendOutcome({ answer }: IncomeStatementTrendOutc
   }
   return (
     <section className={TREND_PANEL}>
-      <IncomeStatementTrendChart months={answer.shown.months} />
+      <IncomeStatementTrendChart months={answer.shown.months} series={series} />
       <TrendTable total={answer.shown.total} months={answer.shown.months} />
     </section>
   );
@@ -172,6 +174,8 @@ function SkeletonTable(): ReactNode {
   );
 }
 
+const ignore = (): void => undefined;
+
 export function IncomeStatementTrendSkeleton(): ReactNode {
   const t = useTranslations();
   return (
@@ -181,7 +185,7 @@ export function IncomeStatementTrendSkeleton(): ReactNode {
     >
       <SkeletonBlock className={TREND_CHART_FRAME} />
       <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
-        <IncomeStatementTrendKey />
+        <IncomeStatementTrendLegend shown={SERIES.map(({ key }) => key)} onToggle={ignore} />
       </SkeletonOverContent>
       <SkeletonTable />
     </SkeletonSection>

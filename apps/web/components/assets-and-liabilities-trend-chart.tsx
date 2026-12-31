@@ -14,7 +14,7 @@ import {
   ZERO_LINE_LOOK,
   type ChartSeriesLook,
 } from '@repo/ui/chart-look';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -27,11 +27,10 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
-import { toggledSeries } from './chart-series';
+import { compactAmount, monthTick } from './chart-axis';
 import { TREND_CHART_FRAME } from './text-classes';
-import { useFollowedValue } from './use-followed-value';
 import { useMonthLabel } from './use-month-label';
+import { useShownSeries, type ShownSeries } from './use-shown-series';
 
 const FULL = '100%';
 
@@ -45,50 +44,16 @@ const SERIES: readonly { readonly key: TrendSeries; readonly id: TrendLine; read
   { key: 'totalLiabilities', id: 'total-liabilities', look: { color: 'var(--color-type-liability)', dash: '6 4' } },
 ];
 
-const ALL_SERIES: readonly TrendSeries[] = SERIES.map(({ key }) => key);
-
-const idsOf = (keys: readonly TrendSeries[]): readonly TrendLine[] =>
-  SERIES.filter(({ key }) => keys.includes(key)).map(({ id }) => id);
-
-const UNIT_TICKS: readonly number[] = [0, 1];
-
-export type KeepShownLines = (shownSeriesIds: readonly string[]) => Promise<void>;
-
-export type ShownLines = {
-  readonly shown: readonly string[];
-  readonly keep: KeepShownLines;
-};
-
 export type AssetsAndLiabilitiesTrendChartProps = {
   readonly months: readonly TrendMonthOutput[];
-  readonly lines: ShownLines;
+  readonly lines: ShownSeries;
 };
 
 export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabilitiesTrendChartProps): ReactNode {
   const t = useTranslations();
   const monthLabel = useMonthLabel();
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
-  const givenLines = SERIES.filter(({ id }) => lines.shown.includes(id)).map(({ key }) => key);
-  const [shown, setShown] = useState<readonly TrendSeries[]>(givenLines);
-  const [kept, setKept] = useState<readonly number[]>(UNIT_TICKS);
-  const ticks =
-    shown.length === 0 ? kept : fittedTicks(months.flatMap((month) => shown.map((key) => month[key])));
-  const domain = domainOf(ticks);
-  const show = (next: readonly TrendSeries[]): void => {
-    if (next.length === 0) {
-      setKept(ticks);
-    }
-    setShown(next);
-  };
-  const awaitSave = useFollowedValue(givenLines.join(), () => {
-    show(givenLines);
-  });
-
-  const toggle = (key: TrendSeries): void => {
-    const next = toggledSeries(ALL_SERIES, shown, key);
-    show(next);
-    awaitSave(lines.keep(idsOf(next)));
-  };
+  const { shown, ticks, domain, toggle } = useShownSeries(SERIES, lines, months);
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);

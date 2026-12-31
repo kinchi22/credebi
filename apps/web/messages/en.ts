@@ -557,6 +557,7 @@ export const en = {
     range: 'Trend range',
     show: 'Show',
     showPending: 'Loading...',
+    series: 'Series',
     month: 'Month',
     total: 'Total',
     nothingInRange: 'There is no revenue or expense in this range.',

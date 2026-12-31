@@ -575,6 +575,7 @@ export const ja = {
     range: '推移の期間',
     show: '表示',
     showPending: '読み込み中...',
+    series: '系列',
     month: '月',
     total: '合計',
     nothingInRange: 'この期間には収益も費用もありません。',

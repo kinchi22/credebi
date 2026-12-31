@@ -4,7 +4,7 @@ import { defaultTrendRange, type MonthRange } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
 import { type DefaultTrend } from '../server/assets-and-liabilities-trend';
-import { type KeepShownLines } from './assets-and-liabilities-trend-chart';
+import { type KeepShownSeries } from './use-shown-series';
 import { AssetsAndLiabilitiesTrendForm } from './assets-and-liabilities-trend-form';
 import {
   AssetsAndLiabilitiesTrendOutcome,
@@ -18,7 +18,7 @@ export type ShowDefaultTrendRange = (range: MonthRange) => Promise<DefaultTrend>
 
 export type AssetsAndLiabilitiesTrendColdVisitProps = {
   readonly show: ShowDefaultTrendRange;
-  readonly keep: KeepShownLines;
+  readonly keep: KeepShownSeries;
 };
 
 type AttemptProps = AssetsAndLiabilitiesTrendColdVisitProps & { readonly retry: () => void };
