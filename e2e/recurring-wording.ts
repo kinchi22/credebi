@@ -19,8 +19,6 @@ type Wording = {
   readonly weekends: readonly [string, string, string];
   readonly monthEndGroup: string;
   readonly monthEnds: readonly [string, string];
-  readonly monthHint: string;
-  readonly yearHint: string;
   readonly actions: string;
   readonly manage: string;
 };
@@ -45,8 +43,6 @@ export const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     weekends: ['\uADF8\uB300\uB85C', '\uC804 \uD3C9\uC77C', '\uB2E4\uC74C \uD3C9\uC77C'],
     monthEndGroup: '\uC6D4\uB9D0',
     monthEnds: ['\uAC19\uC740 \uB0A0\uC9DC', '\uADF8\uB2EC \uB9D0\uC77C'],
-    monthHint: '\uB0B4\uC6A9\uC774 \uAC19\uC740 \uAC70\uB798\uAC00 \uC788\uC73C\uBA74 \uADF8 \uB2EC \uAC70\uB798\uB85C \uBD05\uB2C8\uB2E4.',
-    yearHint: '\uB0B4\uC6A9\uC774 \uAC19\uC740 \uAC70\uB798\uAC00 \uC788\uC73C\uBA74 \uADF8 \uD574 \uAC70\uB798\uB85C \uBD05\uB2C8\uB2E4.',
     actions: '\uAC70\uB798 \uC791\uC5C5',
     manage: '\uAD00\uB9AC',
   },
@@ -69,8 +65,6 @@ export const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
     weekends: ['\u305D\u306E\u307E\u307E', '\u524D\u306E\u5E73\u65E5', '\u6B21\u306E\u5E73\u65E5'],
     monthEndGroup: '\u6708\u672B',
     monthEnds: ['\u540C\u3058\u65E5', '\u6708\u306E\u672B\u65E5'],
-    monthHint: '\u540C\u3058\u6458\u8981\u306E\u4ED5\u8A33\u304C\u3042\u308C\u3070\u3001\u305D\u306E\u6708\u306E\u5206\u3068\u307F\u306A\u3057\u307E\u3059\u3002',
-    yearHint: '\u540C\u3058\u6458\u8981\u306E\u4ED5\u8A33\u304C\u3042\u308C\u3070\u3001\u305D\u306E\u5E74\u306E\u5206\u3068\u307F\u306A\u3057\u307E\u3059\u3002',
     actions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     manage: '\u7BA1\u7406',
   },

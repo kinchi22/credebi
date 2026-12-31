@@ -2,10 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDiscarding } from './dialog';
 import { submit } from './entries';
 import {
+  CHOOSE_ANOTHER,
   expectRefusedTemplate,
   fillTemplate,
   saveTemplates,
   TEMPLATE_LIMIT,
+  TITLE_TAKEN,
   titlesShown,
   uniqueTitle,
 } from './entry-templates';
@@ -21,8 +23,6 @@ import {
   startOn,
   type TabName,
 } from './recurring-entries';
-
-const TITLE_TAKEN = 'Another frequent entry already has this Description. Choose a different one.';
 
 async function expectRefusedOn(page: Page, tab: TabName, title: string): Promise<Locator> {
   const dialog = await openAddOn(page, tab);
@@ -46,6 +46,8 @@ test('refuses a Title that either kind already uses, ignoring case and surroundi
   ] as const) {
     const dialog = await expectRefusedOn(page, tab, title);
     await expect(dialog.getByRole('alert')).toContainText(TITLE_TAKEN);
+    await expect(dialog.getByRole('alert')).toContainText('Description');
+    await expect(dialog.getByRole('alert')).toContainText(CHOOSE_ANOTHER);
     await closeDiscarding(dialog);
   }
 

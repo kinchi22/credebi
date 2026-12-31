@@ -34,6 +34,12 @@ export type TabName = (typeof TABS)[number];
 
 export const WARNING = 'rgb(161, 92, 0)';
 
+export const REPEAT_NOTE = /same description/i;
+
+export const COUNTS_BY_MONTH = /\bmonth\b/i;
+
+export const COUNTS_BY_YEAR = /\byear\b/i;
+
 export type Repeat = 'Does not repeat' | 'Every month' | 'Every year';
 
 export type Weekend = 'Keep the day' | 'Weekday before' | 'Weekday after';
@@ -59,6 +65,9 @@ export const radioGroup = (dialog: Locator, name: string): Locator =>
 
 export const radio = (dialog: Locator, group: string, choice: string): Locator =>
   radioGroup(dialog, group).getByRole('radio', { name: choice, exact: true });
+
+export const repeatNote = (dialog: Locator, weekendGroup = 'On a weekend'): Locator =>
+  radioGroup(dialog, weekendGroup).locator('xpath=following-sibling::p[1]');
 
 export const firstDayField = (dialog: Locator): Locator => dialog.getByLabel('First day', { exact: true });
 

@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
   ANSWERS,
-  ASSISTANT,
   cardLine,
   cardOf,
   cards,
@@ -19,6 +18,11 @@ import {
   propose,
   send,
   withRef,
+  NOT_IN_BOOKS,
+  POSTED,
+  REPLACED,
+  UNPOSTED,
+  DISCARDED,
 } from './assistant';
 import { amountShown, saveEdit } from './entries';
 import { discardButton, discardDialog, keepEditingButton } from './dialog';
@@ -38,7 +42,7 @@ test('changes the card, and posts nothing, when the entry form is saved', async 
   await saveEdit(dialog);
 
   await expect(cardLine(card, 'Food')).toContainText(amountShown('9,500'));
-  await expect(card).toContainText(ASSISTANT.en.proposed);
+  await expect(card).toContainText(NOT_IN_BOOKS);
   await post(await propose(page, MESSAGES.lunch, other));
   await expectInBooks(page, ref, 0, other);
   await post(card);
@@ -56,6 +60,7 @@ test('replaces the card on a correction in words, keeping what was edited, and l
   const dialog = await openCardEdit(first);
   await dialog.getByLabel('Memo').fill(`edited ${ref}`);
   await saveEdit(dialog);
+  await expect(first).toContainText(NOT_IN_BOOKS);
 
   await send(page, withRef(MESSAGES.correct, ref));
 
@@ -63,11 +68,11 @@ test('replaces the card on a correction in words, keeping what was edited, and l
   const [old, replacement] = [cards(page).nth(0), cards(page).nth(1)];
   await expect(replacement).toContainText(`edited ${ref}`);
   await expect(cardLine(replacement, 'Food')).toContainText(amountShown('10,000'));
-  await expect(replacement).toContainText(ASSISTANT.en.proposed);
-  await expect(old).toContainText(ASSISTANT.en.replaced);
+  await expect(replacement).toContainText(NOT_IN_BOOKS);
+  await expect(old).toContainText(REPLACED);
   await expect(old).toContainText('Lunch');
   await expect(old).toContainText(amountShown('9,000'));
-  await expect(old).not.toContainText(ASSISTANT.en.proposed);
+  await expect(old).not.toContainText(NOT_IN_BOOKS);
   await expect(postButton(old)).toHaveCount(0);
   await expect(editButton(old)).toHaveCount(0);
   await post(replacement);
@@ -89,9 +94,9 @@ test('never replaces a posted card, and points to Entries', async ({ page }) => 
   await expect(conversation(page)).toContainText(ANSWERS.postedChange);
   await expect(pageLink(page, ENTRIES_PATH)).toHaveAccessibleName('Entries');
   await expect(cards(page)).toHaveCount(1);
-  await expect(card).toContainText(ASSISTANT.en.posted);
+  await expect(card).toContainText(POSTED);
   await expect(card).toContainText(amountShown('9,000'));
-  await expect(card).not.toContainText(ASSISTANT.en.replaced);
+  await expect(linkTo(card, ENTRIES_PATH)).toBeVisible();
   await expect(postButton(card)).toHaveCount(0);
   await expectBookLines(ref, [
     ['credit', 'Cash', 9000],
@@ -106,10 +111,11 @@ test('asks before leaving with a card that is not posted', async ({ page }) => {
   const leave = linkTo(sidebar(page), ENTRIES_PATH);
 
   await leave.click();
-  await expect(discardDialog(page)).toContainText(ASSISTANT.en.unposted);
+  await expect(discardDialog(page).getByRole('paragraph')).toContainText(UNPOSTED);
+  await expect(discardDialog(page).getByRole('paragraph')).toContainText(DISCARDED);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
-  await expect(card).toContainText(ASSISTANT.en.proposed);
+  await expect(card).toContainText(NOT_IN_BOOKS);
 
   await leave.click();
   await discardButton(page).click();
@@ -130,7 +136,7 @@ test('lets the User leave once every card is posted or replaced', async ({ page 
   await send(page, withRef(MESSAGES.correct, ref));
   await expect(cards(page)).toHaveCount(2);
   await post(cardOf(page, ref).last());
-  await expect(conversation(page)).toContainText(ASSISTANT.en.replaced);
+  await expect(conversation(page)).toContainText(REPLACED);
 
   await linkTo(sidebar(page), ENTRIES_PATH).click();
 
