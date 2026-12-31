@@ -176,7 +176,8 @@ describe('the Budget use cases', () => {
     const { dependencies, report } = await books();
     const rent = account(5, 'expense', 'Rent');
     await dependencies.accounts.addAccount(ADA, rent);
-    await postOn(dependencies.entries, '2026-07-01', rent, CASH, Number.MAX_SAFE_INTEGER);
+    await dependencies.accounts.addAccount(ADA, SALARY);
+    await postOn(dependencies.entries, '2026-07-01', rent, SALARY, Number.MAX_SAFE_INTEGER);
 
     expect(await report(ada, { from: '2026-06', to: '2026-07' })).toMatchObject({
       ok: false,
