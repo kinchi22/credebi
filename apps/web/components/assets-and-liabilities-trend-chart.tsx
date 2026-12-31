@@ -2,6 +2,19 @@
 
 import { useTranslations } from 'next-intl';
 import { type TrendLine, type TrendMonthOutput } from '@repo/contracts';
+import {
+  activeDotLook,
+  AXIS_LOOK,
+  ChartLegend,
+  ChartTooltipCard,
+  CURSOR_LOOK,
+  dotLook,
+  GRID_LOOK,
+  strokeWidthOf,
+  SOLID,
+  ZERO_LINE_LOOK,
+  type ChartSeriesLook,
+} from '@repo/ui/chart-look';
 import { type ReactNode, useState } from 'react';
 import {
   CartesianGrid,
@@ -17,19 +30,6 @@ import {
 import { formatAmount } from './amount';
 import { compactAmount, fittedTicks, monthTick } from './chart-axis';
 import { toggledSeries } from './chart-series';
-import {
-  activeDotLook,
-  AXIS_LOOK,
-  ChartLegend,
-  ChartTooltipCard,
-  CURSOR_LOOK,
-  dotLook,
-  GRID_LOOK,
-  strokeWidthOf,
-  SOLID,
-  ZERO_LINE_LOOK,
-  type ChartSeriesLook,
-} from './chart-look';
 import { TREND_CHART_FRAME } from './text-classes';
 import { useFollowedValue } from './use-followed-value';
 import { useMonthLabel } from './use-month-label';

@@ -2138,7 +2138,16 @@ group has no button.
 
 ### Income statement trend table
 
-Below the `Trend range` form, one visible table in a panel spanning the page,
+Below the `Trend range` form, one panel spanning the page holds the chart, its
+legend and, below them, a visible table. The chart is a Line chart's frame,
+grid, zero line, axes and tooltip with grouped bars: in every month a
+`bar-revenue` bar on the left and a `bar-expense` bar on the right, touching,
+with no rounding, and over them Net income as an `accent-text` 3px line with a
+dot on every month. Negative revenue, expense or Net income goes below the zero
+line, which is always drawn; a month with nothing recorded keeps its place with
+no bars and Net income at 0. The legend names `Total revenue`, `Total expenses`
+and `Net income`, each beside its swatch, a 10px square for a bar and a stroke
+for the line; it holds no buttons. The table is the chart's text alternative,
 named by the page's title to assistive technology. Its columns are `Month`,
 `Total revenue`, `Total expenses` and `Net income`: the column names in
 semibold `body-sm`, the amounts' names and the amounts right-aligned. The first
@@ -2149,7 +2158,8 @@ amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
 when the screen is too narrow for it, so the table stays within 390px. A
 negative amount keeps its minus sign and is `danger`. A range with no revenue
 or expense shows a `text-muted` message in place of the panel. The Skeleton is
-the panel with three rows.
+the panel with a block of the chart's height, one for the legend, and the table
+with its header and three rows.
 
 ### Assets and liabilities tables
 
