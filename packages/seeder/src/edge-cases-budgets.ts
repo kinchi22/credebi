@@ -84,13 +84,13 @@ export const UNBUDGETED_MONTHS: SharedCase = {
   purpose:
     'March to June 2026: March has a Budget, April has spending and no Budget, May has neither, and June has spending while its only Budget is for an Account that ended in May, so April and June are the Unbudgeted months.',
   build: ({ book, text, common: { wallet } }) => {
-    const planned = book.account('expense', text('unbudgetedPlannedAccount'));
+    const planned = book.account('expense', text('unbudgetedSpendingAccount'));
     const ended = book.account('expense', text('unbudgetedEndedAccount'));
     book.budget('2026-03', [{ account: planned, amount: 100 }]);
     book.budget('2026-06', [{ account: ended, amount: 100 }]);
-    book.move('2026-03-05', text('unbudgetedPlannedBill'), planned, wallet, 70);
-    book.move('2026-04-05', text('unbudgetedAloneBill'), planned, wallet, 30);
-    book.move('2026-06-05', text('unbudgetedAfterBill'), planned, wallet, 20);
+    book.move('2026-03-05', text('unbudgetedMarchBill'), planned, wallet, 70);
+    book.move('2026-04-05', text('unbudgetedAprilBill'), planned, wallet, 30);
+    book.move('2026-06-05', text('unbudgetedJuneBill'), planned, wallet, 20);
     book.end(ended, '2026-05-31');
     return [
       {
