@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { SETTINGS_PATH } from './routes';
+import { CANCEL_NAME } from './dialog';
 
 export const TEST_EMAIL_DOMAIN = 'test.invalid';
 
@@ -15,7 +16,7 @@ export const deletionDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Delete all your data', exact: true });
 
 export const cancelButton = (dialog: Locator): Locator =>
-  dialog.getByRole('button', { name: 'Cancel', exact: true });
+  dialog.getByRole('button', { name: CANCEL_NAME, exact: true });
 
 export const deleteEverythingButton = (dialog: Locator): Locator =>
   dialog.getByRole('button', { name: 'Delete everything', exact: true });

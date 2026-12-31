@@ -1,9 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { discardDialog } from './dialog';
+import { discardDialog, DISCARD_NAME } from './dialog';
 import { SETTINGS_URL } from './routes';
 
+export const helpTipName = (message: string): string => `About ${message}`;
+
 export const helpTipButton = (scope: Locator, message: string): Locator =>
-  scope.getByRole('button', { name: `About ${message}`, exact: true });
+  scope.getByRole('button', { name: helpTipName(message), exact: true });
 
 export const helpTipExplanation = (page: Page, text: string): Locator => page.getByText(text);
 
@@ -20,17 +22,16 @@ export const NEEDS_MULTI_LINE_NEXT_STEPS = [/debit[\s\S]*credit/i, /Entry form m
 
 export const ACTIVE_PERIOD_EXPLANATION = 'active period';
 
-export const DAY_NEXT_STEP = /\bday\b/i;
+export const DAY_NEXT_STEP = /the day/;
+
+export const PERIOD_NEXT_STEP = /the period/;
 
 export const TWO_LINE_NEXT_STEP = /another account/i;
 
 export const MULTI_LINE_NEXT_STEP = /remove the line/i;
 
-export const twoLineNotActiveExplanation = (account: string): string =>
-  `${account} can be used only within its active period. Change the day, choose another account, or change the period in Settings.`;
-
-export const multiLineNotActiveExplanation = (account: string): string =>
-  `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
+export const notActiveExplanationIn = (scope: Locator, account: string): Locator =>
+  scope.getByRole('status').getByText(account);
 
 export const FIXED_EXPLANATION = 'in advance';
 
@@ -50,7 +51,7 @@ export async function arriveAtSettings(page: Page): Promise<void> {
   const asked = discardDialog(page);
   await expect(asked.or(page.getByRole('heading', { level: 1, name: 'Settings', exact: true }))).toBeVisible();
   if (await asked.isVisible()) {
-    await asked.getByRole('button', { name: 'Discard', exact: true }).click();
+    await asked.getByRole('button', { name: DISCARD_NAME, exact: true }).click();
   }
   await expect(page).toHaveURL(SETTINGS_URL);
 }

@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import {
   accountType,
   addAccount,
+  addDialog,
   addGroup,
   addToGroupButton,
   boxOf,
@@ -29,7 +30,8 @@ import {
   closeDiscarding,
   discardDialog,
   keepEditing,
-  NEW_ACCOUNT_MESSAGE,
+  NEW_ACCOUNT_PHRASE,
+  ADD_ANOTHER_NAME,
 } from './dialog';
 import { initialNames } from './initial-chart';
 import { chooseLanguageAtSettings, type Language } from './language';
@@ -42,7 +44,7 @@ const ASSETS = initialNames('Assets');
 const CARD = 'Credit card payable';
 
 const addAnother = (dialog: Locator): Locator =>
-  dialog.getByRole('checkbox', { name: 'Add another', exact: true });
+  dialog.getByRole('checkbox', { name: ADD_ANOTHER_NAME, exact: true });
 
 test('opens Add account for the Account type of the group, with the group chosen and focus on Name, and lists the saved Account in that group after a reload', async ({ page }) => {
   await signIn(page);
@@ -160,7 +162,7 @@ test('asks Discard unsaved changes? when the dialog is closed after a change, a 
   await groupField(byGroup).selectOption({ label: 'Savings' });
   await closeDialog(byGroup);
   await expect(discardDialog(page)).toBeVisible();
-  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_MESSAGE);
+  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_PHRASE);
   await keepEditing(byGroup, groupField(byGroup), await groupField(byGroup).inputValue());
   await expect(chosenGroup(byGroup)).toHaveText('Savings');
   await closeDiscarding(byGroup);
@@ -207,7 +209,7 @@ for (const key of ['Enter', 'Space'] as const) {
     await expect(button).toBeFocused();
     await page.keyboard.press(key);
 
-    const dialog = page.getByRole('dialog', { name: 'Add account', exact: true });
+    const dialog = addDialog(page, 'account');
     await expect(dialog).toBeVisible();
     await expect(chosenGroup(dialog)).toHaveText('Bank');
     await expect(nameField(dialog)).toBeFocused();

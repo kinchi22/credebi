@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { createDatabase } from '@repo/db';
+import { DISCARD_TITLES } from './dialog';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { editDialog, listedEntry } from './entries';
 import { ENTRIES_PATH } from './routes';
@@ -109,7 +110,7 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     credit: 'Credit',
     strip: 'Unposted proposals',
     show: 'Show',
-    discardTitle: 'Discard unsaved changes?',
+    discardTitle: DISCARD_TITLES.en,
   },
   ko: {
     name: '\uC5B4\uC2DC\uC2A4\uD134\uD2B8',
@@ -124,7 +125,7 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     credit: '\uB300\uBCC0',
     strip: '\uB4F1\uB85D\uD558\uC9C0 \uC54A\uC740 \uC81C\uC548',
     show: '\uBCF4\uAE30',
-    discardTitle: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
+    discardTitle: DISCARD_TITLES.ko,
   },
   ja: {
     name: '\u30A2\u30B7\u30B9\u30BF\u30F3\u30C8',
@@ -139,7 +140,7 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     credit: '\u8CB8\u65B9',
     strip: '\u672A\u767B\u9332\u306E\u63D0\u6848',
     show: '\u8868\u793A',
-    discardTitle: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
+    discardTitle: DISCARD_TITLES.ja,
   },
 };
 

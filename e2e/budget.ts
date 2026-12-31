@@ -6,6 +6,7 @@ import { BUDGET_PATH, INCOME_STATEMENT_PATH, rangePath, submitAndAwaitQuery, wit
 import { signIn } from './session';
 import { colourOf } from './colour';
 import { sidebar } from './sidebar';
+import { CANCEL_NAME } from './dialog';
 
 export const MAY = '2026-05';
 
@@ -32,9 +33,13 @@ export async function expectBudgetPeriod(page: Page, from: string, to: string = 
   await expect(budgetTo(page)).toHaveValue(shownDay(to));
 }
 
-export type BudgetTableName = 'Summary' | 'Expenses' | 'Revenue';
+export const SUMMARY_TABLE = 'Summary';
+export const EXPENSES_TABLE = 'Expenses';
+export const BUDGET_COLUMN = 'Budget';
 
-export type BudgetColumn = 'Budget' | 'Actual' | 'Difference' | 'Percentage' | 'Last month';
+export type BudgetTableName = typeof SUMMARY_TABLE | typeof EXPENSES_TABLE | 'Revenue';
+
+export type BudgetColumn = typeof BUDGET_COLUMN | 'Actual' | 'Difference' | 'Percentage' | 'Last month';
 
 export type BudgetRow = readonly [
   name: string,
@@ -46,14 +51,25 @@ export type BudgetRow = readonly [
 
 export const main = (page: Page): Locator => page.getByRole('main');
 
+export const BUDGET_PERIOD_FORM_NAMES = {
+  en: 'Budget period',
+  ko: '\uC608\uC0B0 \uAE30\uAC04',
+  ja: '\u4E88\u7B97\u306E\u671F\u9593',
+} as const;
+
+export const FROM_MONTH = 'From month';
+export const TO_MONTH = 'To month';
+
+export const BUDGET_NOT_SHOWN_PHRASE = 'budget was not shown';
+
 export const periodForm = (page: Page): Locator =>
-  page.getByRole('form', { name: 'Budget period', exact: true });
+  page.getByRole('form', { name: BUDGET_PERIOD_FORM_NAMES.en, exact: true });
 
 export const budgetFrom = (page: Page): Locator =>
-  periodForm(page).getByLabel('From month', { exact: true });
+  periodForm(page).getByLabel(FROM_MONTH, { exact: true });
 
 export const budgetTo = (page: Page): Locator =>
-  periodForm(page).getByLabel('To month', { exact: true });
+  periodForm(page).getByLabel(TO_MONTH, { exact: true });
 
 export const showButton = (page: Page): Locator =>
   periodForm(page).getByRole('button', { name: 'Show', exact: true });
@@ -108,7 +124,7 @@ export async function expectFigure(table: Locator, row: string, column: BudgetCo
 
 export async function expectFigures(table: Locator, rows: readonly BudgetRow[]): Promise<void> {
   for (const [name, budget, actual, difference, percentage] of rows) {
-    await expectFigure(table, name, 'Budget', budget);
+    await expectFigure(table, name, BUDGET_COLUMN, budget);
     await expectFigure(table, name, 'Actual', actual);
     await expectFigure(table, name, 'Difference', difference);
     await expectFigure(table, name, 'Percentage', percentage);
@@ -205,8 +221,8 @@ export const saveButton = (page: Page): Locator =>
 
 export const cancelButton = (page: Page): Locator =>
   main(page)
-    .getByRole('button', { name: 'Cancel', exact: true })
-    .or(main(page).getByRole('link', { name: 'Cancel', exact: true }));
+    .getByRole('button', { name: CANCEL_NAME, exact: true })
+    .or(main(page).getByRole('link', { name: CANCEL_NAME, exact: true }));
 
 export const fillButton = (page: Page): Locator =>
   main(page).getByRole('button', { name: 'Fill from last month', exact: true });
@@ -277,7 +293,7 @@ type Leaver = {
 const atView = (page: Page): Promise<void> => expectView(page, JUNE);
 
 export const LEAVERS: readonly Leaver[] = [
-  { name: 'Cancel', leave: (page) => cancelButton(page).click(), arrive: atView },
+  { name: CANCEL_NAME, leave: (page) => cancelButton(page).click(), arrive: atView },
   {
     name: 'a Sidebar link',
     leave: (page) => sidebar(page).getByRole('link', { name: 'Income statement', exact: true }).click(),

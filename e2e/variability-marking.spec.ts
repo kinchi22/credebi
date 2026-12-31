@@ -13,6 +13,7 @@ import {
   descriptionField,
   groupField,
   nameField,
+  NO_GROUP,
   openAdd,
   openEdit,
   openEditIn,
@@ -23,12 +24,13 @@ import {
   showSettings,
 } from './accounts';
 import {
-  CHANGED_ACCOUNT_MESSAGE,
+  CHANGED_ACCOUNT_PHRASE,
   closeDialog,
   discardChanges,
   discardDialog,
   keepEditingButton,
-  NEW_ACCOUNT_MESSAGE,
+  NEW_ACCOUNT_PHRASE,
+  ADD_ANOTHER_NAME,
 } from './dialog';
 import { FIXED_EXPLANATION, openHelpTip } from './help-tip';
 import { chooseLanguageAtSettings } from './language';
@@ -165,7 +167,7 @@ for (const [type, name] of MARKED) {
 test('keeps the checkbox as it was while Add another adds a run of fixed Accounts', async ({ page }) => {
   await openSettings(page);
   const dialog = await openAdd(page, 'Expenses', 'account');
-  await dialog.getByRole('checkbox', { name: 'Add another', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: ADD_ANOTHER_NAME, exact: true }).check();
   await fixedCheckbox(dialog, 'Expenses').check();
 
   for (const name of ['Rent', 'Insurance']) {
@@ -194,7 +196,7 @@ test('asks Discard unsaved changes? when the checkbox alone was changed on add',
   await fixedCheckbox(dialog, 'Expenses').check();
   await closeDialog(dialog);
 
-  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_MESSAGE);
+  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_PHRASE);
   await keepEditingButton(page).click();
   await expect(fixedCheckbox(dialog, 'Expenses')).toBeChecked();
   await closeDialog(dialog);
@@ -207,7 +209,7 @@ test('asks Discard unsaved changes? when the checkbox alone was changed on edit,
   await fixedCheckbox(dialog, 'Revenue').check();
   await closeDialog(dialog);
 
-  await expect(discardDialog(page)).toContainText(CHANGED_ACCOUNT_MESSAGE);
+  await expect(discardDialog(page)).toContainText(CHANGED_ACCOUNT_PHRASE);
   await discardChanges(dialog);
 
   const again = await openEdit(page, 'Revenue', 'Salary');
@@ -230,7 +232,7 @@ test('keeps an Account fixed through a change of name, of Account group and of A
       await groupField(dialog).selectOption({ label: 'Housing' });
     }],
     ['Flat', async (dialog) => {
-      await groupField(dialog).selectOption({ label: 'No group' });
+      await groupField(dialog).selectOption({ label: NO_GROUP });
     }],
     ['Flat', (dialog) => activeUntil(dialog).fill('2099-12-31')],
     ['Flat', (dialog) => activeFrom(dialog).fill('2001-01-01')],
@@ -245,7 +247,7 @@ test('keeps an Account fixed through a change of name, of Account group and of A
   }
 
   const moved = await openEdit(page, 'Expenses', 'Flat');
-  await expect(chosenGroup(moved)).toHaveText('No group');
+  await expect(chosenGroup(moved)).toHaveText(NO_GROUP);
   await close(moved);
   await expect(accountsSection(page)).toBeVisible();
   await expect(fixedMark(row(accountType(page, 'Expenses'), 'Snacks'))).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
+  ENTRY_FORM_NAMES,
   accountChoice,
   accountChoices,
   accountTicks,
@@ -16,6 +17,9 @@ import {
   submit,
   titleField,
   type LineAccount,
+  ADD_ENTRY_NAME,
+  AMOUNT_NAME,
+  SAVE_NAME,
 } from './entries';
 import { liveRegions, type EntryFormMode } from './settings';
 import { selectTab } from './tabs';
@@ -49,7 +53,7 @@ export const SALARY_LINES: readonly Line[] = [
   { side: 'Credit', account: 'Salary', amount: '12500' },
 ];
 
-export const memoField = (scope: Locator): Locator => scope.getByLabel('Memo', { exact: true });
+export const memoField = (scope: Locator): Locator => scope.getByLabel(ENTRY_FORM_NAMES.en.memo, { exact: true });
 
 export type Template = {
   readonly title: string;
@@ -105,22 +109,27 @@ export async function expectRowLacksAmount(list: Locator, title: string, amount:
   await expect.poll(() => amountTextOf(list, title)).not.toMatch(amount);
 }
 
+export const ADD_TEMPLATE_NAME = 'Add';
+export const ADD_DIALOG_NAME = 'Add frequent entry';
+export const EDIT_DIALOG_NAME = 'Edit frequent entry';
+export const EDIT_ROW_NAME = 'Edit';
+
 export const addTemplateButton = (list: Locator): Locator =>
-  list.getByRole('button', { name: 'Add', exact: true });
+  list.getByRole('button', { name: ADD_TEMPLATE_NAME, exact: true });
 
 export const templateTitle = (list: Locator, title: string): Locator =>
   list.getByText(title, { exact: true });
 
 export const rowMenuButton = (list: Locator, title: string): Locator => entryMenuButton(templateRow(list, title));
 
-export const pressRowMenu = (list: Locator, title: string, name: 'Edit' | 'Delete'): Promise<void> =>
+export const pressRowMenu = (list: Locator, title: string, name: typeof EDIT_ROW_NAME | 'Delete'): Promise<void> =>
   pressEntryMenuItem(templateRow(list, title), name);
 
 export const addDialog = (page: Page): Locator =>
-  page.getByRole('dialog', { name: 'Add frequent entry', exact: true });
+  page.getByRole('dialog', { name: ADD_DIALOG_NAME, exact: true });
 
 export const editTemplateDialog = (page: Page): Locator =>
-  page.getByRole('dialog', { name: 'Edit frequent entry', exact: true });
+  page.getByRole('dialog', { name: EDIT_DIALOG_NAME, exact: true });
 
 export const saveAsDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: SAVE_AS_FREQUENT_ENTRY, exact: true });
@@ -168,7 +177,7 @@ export async function fillTemplate(dialog: Locator, template: Template, mode: En
   const [debit, credit] = [template.lines.find(({ side }) => side === 'Debit'), template.lines.find(({ side }) => side === 'Credit')];
   if (debit !== undefined) await accountChoice(dialog, 'Debit', nameOf(debit.account)).check();
   if (credit !== undefined) await accountChoice(dialog, 'Credit', nameOf(credit.account)).check();
-  await dialog.getByLabel('Amount').fill(debit?.amount ?? credit?.amount ?? '');
+  await dialog.getByLabel(AMOUNT_NAME).fill(debit?.amount ?? credit?.amount ?? '');
 }
 
 export async function expectRefusedTemplate(dialog: Locator): Promise<void> {
@@ -183,7 +192,7 @@ export async function saveTemplate(page: Page, template: Template, mode: EntryFo
   const dialog = addDialog(page);
   await expect(dialog).toBeVisible();
   await fillTemplate(dialog, template, mode);
-  await submit(dialog, 'Save');
+  await submit(dialog, SAVE_NAME);
   await expect(dialog).toBeHidden();
 }
 
@@ -228,7 +237,7 @@ export async function expectTwoLineFilled(
       await expect(accountChoice(form, side, nameOf(account))).toBeChecked();
     }
   }
-  await expect(form.getByLabel('Amount')).toHaveValue(expected.amount);
+  await expect(form.getByLabel(AMOUNT_NAME)).toHaveValue(expected.amount);
 }
 
 export async function expectLinesFilled(
@@ -246,8 +255,8 @@ export async function expectLinesFilled(
 
 export async function expectFormEmpty(form: Locator): Promise<void> {
   await expect(titleField(form)).toHaveValue('');
-  await expect(form.getByLabel('Memo', { exact: true })).toHaveValue('');
+  await expect(form.getByLabel(ENTRY_FORM_NAMES.en.memo, { exact: true })).toHaveValue('');
 }
 
 export const addEntryButton = (form: Locator): Locator =>
-  form.getByRole('button', { name: 'Add entry', exact: true });
+  form.getByRole('button', { name: ADD_ENTRY_NAME, exact: true });

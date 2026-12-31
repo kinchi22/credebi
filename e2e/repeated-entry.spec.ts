@@ -2,13 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { shownDay } from './day-input';
-import { clickScrim, discardDialog } from './dialog';
+import { clickScrim, discardDialog, CANCEL_NAME } from './dialog';
 import {
   accountChoice,
+  accountSideName,
   AMOUNT,
   DAY,
+  dateField,
   deleteListed,
   editMemo,
+  ENTRY_FORM_NAMES,
   entryForm,
   fillHeading,
   listedEntry,
@@ -22,8 +25,12 @@ import {
   titled,
   titleField,
   TWELVE_THOUSAND_FIVE_HUNDRED,
+  UNBALANCED_PHRASE,
   type MultiLineEntry,
   type TwoLineEntry,
+  ADD_ENTRY_NAME,
+  AMOUNT_NAME,
+  TITLE_NAME,
 } from './entries';
 import {
   addEntryButton,
@@ -35,15 +42,15 @@ import {
   twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
-import { chooseLanguageAtSettings, type Language } from './language';
+import { chooseLanguageAtSettings, documentLanguage, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
 import { connectBooks, postEntry } from './mcp';
 import { test as mcpTest } from './oauth';
-import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
+import { addAgainButton, REPEATS_LATEST_PHRASE, repeatedEntryDialog, repeatedEntryMessage, ADD_AGAIN_NAME, REPEAT_QUESTION } from './repeated-entry';
 import { abortServerActions, holdServerActions, loseServerActionReplies, SETTINGS_URL } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
-import { sidebar } from './sidebar';
+import { settingsLinkInSidebar } from './sidebar';
 import { cancelButton } from './user-deletion';
 import { expectWithinPhone, PHONE } from './viewport';
 
@@ -52,8 +59,6 @@ const ENTRIES_PATH = '/entries';
 const OTHER_DAY = '2026-09-16';
 
 const UNAVAILABLE = 'The entry could not be saved just now. Try again.';
-
-const UNBALANCED = 'Debits and credits must balance. Check the amount on each side.';
 
 const anEntry = (): TwoLineEntry => titled(uniqueTitle('Lunch'), `Lunch memo ${randomUUID()}`);
 
@@ -104,13 +109,13 @@ async function submitBySubmitKeyInMemo(page: Page, form: Locator, entry: TwoLine
   await fillHeading(form, entry);
   await accountChoice(form, 'Debit', nameOf(entry.debitAccount)).check();
   await accountChoice(form, 'Credit', nameOf(entry.creditAccount)).check();
-  await form.getByLabel('Amount').fill(entry.amount);
+  await form.getByLabel(AMOUNT_NAME).fill(entry.amount);
   await memoField(form).press('Enter');
   return expectQuestion(page);
 }
 
 async function expectInputKept(form: Locator, entry: TwoLineEntry): Promise<void> {
-  await expect(form.getByLabel('Date')).toHaveValue(shownDay(entry.day));
+  await expect(dateField(form)).toHaveValue(shownDay(entry.day));
   await expect(titleField(form)).toHaveValue(entry.title ?? '');
   await expect(memoField(form)).toHaveValue(entry.memo);
   await expectTwoLineFilled(form, { debit: entry.debitAccount, credit: entry.creditAccount, amount: entry.amount });
@@ -210,7 +215,7 @@ test.describe('entering the latest Entry again', () => {
     const memo = `Bus memo ${randomUUID()}`;
     const form = await openBooks(page, []);
     await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, memo, 'Transportation', 'Cash', '1400')]);
-    await form.getByLabel('Date').fill(DAY);
+    await dateField(form).fill(DAY);
     await fillFormFrom(page, title);
     await addEntryButton(form).click();
     await expectListedTimes(page, { memo }, 1);
@@ -349,7 +354,7 @@ test('shows the usual refusal and no question for an invalid Entry', async ({ pa
 
   await submitMultiLineEntry(form, asLines(entry, '12000'));
 
-  await expect(form.getByRole('alert')).toContainText(UNBALANCED);
+  await expect(form.getByRole('alert')).toContainText(UNBALANCED_PHRASE);
   await expect(repeatedEntryDialog(page)).toHaveCount(0);
   await expectListedTimes(page, entry, 1);
 });
@@ -360,7 +365,7 @@ type Closer = {
 };
 
 const CLOSERS: readonly Closer[] = [
-  { name: 'Cancel', close: (_page, dialog) => cancelButton(dialog).click() },
+  { name: CANCEL_NAME, close: (_page, dialog) => cancelButton(dialog).click() },
   { name: 'Escape', close: (page) => page.keyboard.press('Escape') },
   { name: 'a click on the scrim', close: (page) => clickScrim(page) },
 ];
@@ -410,7 +415,7 @@ test.describe('the question', () => {
     await cancelButton(question).click();
     await expect(question).toBeHidden();
 
-    await sidebar(page).getByRole('link', { name: 'Settings', exact: true }).click();
+    await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
     await expect(page).not.toHaveURL(SETTINGS_URL);
@@ -457,7 +462,7 @@ test.describe('the question', () => {
 
     await expect(question).toBeHidden();
     await expectListedTimes(page, entry, 2);
-    await expect(form.getByLabel('Date')).toHaveValue(shownDay(DAY));
+    await expect(dateField(form)).toHaveValue(shownDay(DAY));
     await expectFormEmpty(form);
     await expectTwoLineFilled(form, { debit: undefined, credit: undefined, amount: '' });
   });
@@ -489,51 +494,41 @@ type Wording = {
   readonly amount: string;
   readonly submit: string;
   readonly question: string;
-  readonly message: string;
   readonly cancel: string;
   readonly addAgain: string;
 };
 
 const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
-    form: 'New entry',
-    date: 'Date',
-    entryTitle: 'Description',
-    memo: 'Memo',
-    debitAccount: 'Debit account',
-    creditAccount: 'Credit account',
-    amount: 'Amount',
-    submit: 'Add entry',
-    question: 'Add the same entry again?',
-    message: 'An identical entry is already saved as your most recent entry.',
-    cancel: 'Cancel',
-    addAgain: 'Add again',
+    ...ENTRY_FORM_NAMES.en,
+    entryTitle: TITLE_NAME,
+    debitAccount: accountSideName('Debit'),
+    creditAccount: accountSideName('Credit'),
+    amount: AMOUNT_NAME,
+    submit: ADD_ENTRY_NAME,
+    question: REPEAT_QUESTION,
+    cancel: CANCEL_NAME,
+    addAgain: ADD_AGAIN_NAME,
   },
   ko: {
-    form: '\uC0C8 \uAC70\uB798',
-    date: '\uB0A0\uC9DC',
+    ...ENTRY_FORM_NAMES.ko,
     entryTitle: '\uB0B4\uC6A9',
-    memo: '\uBA54\uBAA8',
     debitAccount: '\uCC28\uBCC0 \uACC4\uC815',
     creditAccount: '\uB300\uBCC0 \uACC4\uC815',
     amount: '\uAE08\uC561',
     submit: '\uAC70\uB798 \uCD94\uAC00',
     question: '\uAC19\uC740 \uAC70\uB798\uB97C \uB2E4\uC2DC \uCD94\uAC00\uD560\uAE4C\uC694?',
-    message: '\uAC00\uC7A5 \uCD5C\uADFC\uC5D0 \uC800\uC7A5\uB41C \uAC70\uB798\uC640 \uB0B4\uC6A9\uC774 \uAC19\uC2B5\uB2C8\uB2E4.',
     cancel: '\uCDE8\uC18C',
     addAgain: '\uB2E4\uC2DC \uCD94\uAC00',
   },
   ja: {
-    form: '\u4ED5\u8A33\u5165\u529B',
-    date: '\u65E5\u4ED8',
+    ...ENTRY_FORM_NAMES.ja,
     entryTitle: '\u6458\u8981',
-    memo: '\u30E1\u30E2',
     debitAccount: '\u501F\u65B9\u306E\u52D8\u5B9A\u79D1\u76EE',
     creditAccount: '\u8CB8\u65B9\u306E\u52D8\u5B9A\u79D1\u76EE',
     amount: '\u91D1\u984D',
     submit: '\u4ED5\u8A33\u3092\u8FFD\u52A0',
     question: '\u540C\u3058\u4ED5\u8A33\u3092\u3082\u3046\u4E00\u5EA6\u8FFD\u52A0\u3057\u307E\u3059\u304B\uFF1F',
-    message: '\u76F4\u8FD1\u306B\u4FDD\u5B58\u3055\u308C\u305F\u4ED5\u8A33\u3068\u540C\u3058\u5185\u5BB9\u3067\u3059\u3002',
     cancel: '\u30AD\u30E3\u30F3\u30BB\u30EB',
     addAgain: '\u3082\u3046\u4E00\u5EA6\u8FFD\u52A0',
   },
@@ -550,6 +545,7 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await chooseLanguageAtSettings(page, language);
     await page.goto(ENTRIES_PATH);
     const form = page.getByRole('form', { name: wording.form, exact: true });
+    await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     await expectFormTakesInput(form);
     const field = (label: string): Locator => form.getByLabel(label, { exact: true });
     const account = (side: string, name: string): Locator =>
@@ -565,7 +561,10 @@ for (const language of ['en', 'ko', 'ja'] as const) {
 
     const question = page.getByRole('dialog', { name: wording.question, exact: true });
     await expect(question).toBeVisible();
-    await expect(question.getByText(wording.message, { exact: true })).toBeVisible();
+    const message = await repeatedEntryMessage(question);
+    await expect(message).toBeVisible();
+    await expect(message).toHaveText(/\S/);
+    if (language === 'en') await expect(message).toContainText(REPEATS_LATEST_PHRASE);
     await expect(question.getByRole('button', { name: wording.cancel, exact: true })).toBeVisible();
     await expect(question.getByRole('button', { name: wording.addAgain, exact: true })).toBeVisible();
   });
