@@ -1,9 +1,9 @@
-import { type Language } from '@repo/contracts';
+import { languageSchema, type Language } from '@repo/contracts';
 import { createTranslator, IntlErrorCode } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUES } from './catalogues';
 
-const TRANSLATIONS = ['ko', 'ja'] as const;
+const TRANSLATIONS = languageSchema.exclude(['en']).options;
 
 const NAMES_AND_FORMATS = [
   'app.name',
@@ -18,7 +18,7 @@ const NAMES_AND_FORMATS = [
   'datePresets.yearsRange',
 ];
 
-const INTENDED_ENGLISH: Readonly<Record<(typeof TRANSLATIONS)[number], readonly string[]>> = {
+const INTENDED_ENGLISH: Readonly<Record<Exclude<Language, 'en'>, readonly string[]>> = {
   ko: [
     ...NAMES_AND_FORMATS,
     'entrySearch.accountOption',
@@ -30,8 +30,7 @@ const INTENDED_ENGLISH: Readonly<Record<(typeof TRANSLATIONS)[number], readonly 
   ja: NAMES_AND_FORMATS,
 };
 
-const WORD_ONLY_PLURAL =
-  /\{\s*\w+,\s*plural,(?:\s*(?:zero|one|two|few|many|other)\s*\{[^{}#]*\})+\s*\}/g;
+const PLURAL_NOT_NEEDED = ['editEntries.fields.title.empty', 'editEntries.fields.memo.empty'];
 
 function messagesOf(node: object, path: string[] = []): [string, string][] {
   return Object.entries(node).flatMap(([name, value]: [string, string | object]) =>
@@ -41,22 +40,52 @@ function messagesOf(node: object, path: string[] = []): [string, string][] {
   );
 }
 
-function variablesOf(message: string): string[] {
+type Frame = { argument?: string; plural?: string | undefined; branch?: string };
+
+function variablesOf(message: string) {
   const tokens = message.replace(/''|'[{}<>#|][^']*'/g, '').split(/([{}])/);
-  const open: ('text' | 'argument')[] = ['text'];
-  const names = tokens.flatMap((token, index) => {
-    if (token === '{') open.push(open.at(-1) === 'text' ? 'argument' : 'text');
-    else if (token === '}') open.pop();
-    else if (open.at(-1) === 'text') return token.match(/<\w+>/g) ?? [];
-    else if (tokens[index - 1] === '{') return [token.split(',', 1).join('').trim()];
-    return [];
+  const open: Frame[] = [{}];
+  const all = new Set<string>();
+  const branches = new Map<string, Set<string>>();
+  const use = (name: string) => {
+    all.add(name);
+    for (const { branch } of open) if (branch !== undefined) branches.get(branch)?.add(name);
+  };
+  tokens.forEach((token, index) => {
+    const top = open.at(-1);
+    if (token === '}') open.pop();
+    else if (token === '{' && top?.argument === undefined) open.push({ argument: '' });
+    else if (token === '{') {
+      const branch = `${top?.argument}:${tokens[index - 1]?.trim().split(/\s+/).at(-1)}`;
+      branches.set(branch, branches.get(branch) ?? new Set());
+      open.push({ branch });
+    } else if (top?.argument === undefined) {
+      for (const tag of token.match(/<\w+>/g) ?? []) use(tag);
+      const plural = open.findLast((frame) => frame.plural !== undefined)?.plural;
+      if (plural !== undefined && token.includes('#')) use(plural);
+    } else if (tokens[index - 1] === '{') {
+      const [name = '', type] = token.split(',').map((part) => part.trim());
+      use(name);
+      Object.assign(top, { argument: name, plural: type === 'plural' ? name : undefined });
+    }
   });
-  return [...new Set(names)].sort();
+  return { all, branches };
 }
 
-function missingFrom(message: string, other: string): string[] {
-  const used = variablesOf(other);
-  return variablesOf(message.replace(WORD_ONLY_PLURAL, '')).filter((name) => !used.includes(name));
+const listed = (names: Iterable<string>) => `[${[...names].sort().join(' ')}]`;
+
+function differences(source: string, message: string) {
+  const english = variablesOf(source);
+  const translated = variablesOf(message);
+  const dropped = [...english.all].filter((name) => !translated.all.has(name));
+  const added = [...translated.all].filter((name) => !english.all.has(name));
+  const inBranches = [...english.branches].flatMap(([branch, names]) => {
+    const actual = translated.branches.get(branch);
+    return actual === undefined || listed(actual) === listed(names)
+      ? []
+      : [`has ${listed(actual)} in ${branch}, not ${listed(names)}`];
+  });
+  return { dropped, added, inBranches };
 }
 
 function parses(language: Language, message: string): boolean {
@@ -75,6 +104,20 @@ function parses(language: Language, message: string): boolean {
 const english = new Map(messagesOf(CATALOGUES.en));
 
 describe('the catalogues', () => {
+  it('read variables, tags and # from each branch of a nested message', () => {
+    const { all, branches } = variablesOf(
+      "<b>{a}</b> '{quoted}' {n, plural, =0 {none} other {# of {m, select, x {{c}} other {#}}}}",
+    );
+
+    expect(listed(all)).toBe('[<b> a c m n]');
+    expect(Object.fromEntries([...branches].map(([name, used]) => [name, listed(used)]))).toEqual({
+      'n:=0': '[]',
+      'n:other': '[c m n]',
+      'm:x': '[c]',
+      'm:other': '[n]',
+    });
+  });
+
   it.each(['en', ...TRANSLATIONS] as const)('write every message in %s as valid ICU', (language) => {
     const invalid = messagesOf(CATALOGUES[language])
       .filter(([, message]) => !parses(language, message))
@@ -84,14 +127,22 @@ describe('the catalogues', () => {
   });
 
   it.each(TRANSLATIONS)('use the variables of English in every message in %s', (language) => {
-    const differing = messagesOf(CATALOGUES[language]).flatMap(([key, message]) => {
-      const source = english.get(key) ?? '';
-      const dropped = missingFrom(source, message).map((name) => `${language}: ${key} drops ${name}`);
-      const added = missingFrom(message, source).map((name) => `${language}: ${key} adds ${name}`);
-      return [...dropped, ...added];
+    const translated = messagesOf(CATALOGUES[language]);
+    const differing = translated.flatMap(([key, message]) => {
+      const { dropped, added, inBranches } = differences(english.get(key) ?? '', message);
+      const needed = PLURAL_NOT_NEEDED.includes(key) ? [] : dropped;
+      return [
+        ...needed.map((name) => `drops ${name}`),
+        ...added.map((name) => `adds ${name}`),
+        ...inBranches,
+      ].map((difference) => `${language}: ${key} ${difference}`);
     });
+    const messages = new Map(translated);
+    const stale = PLURAL_NOT_NEEDED.filter(
+      (key) => differences(english.get(key) ?? '', messages.get(key) ?? '').dropped.length === 0,
+    ).map((key) => `${language}: ${key} is listed but drops nothing`);
 
-    expect(differing).toEqual([]);
+    expect([...differing, ...stale]).toEqual([]);
   });
 
   it.each(TRANSLATIONS)('leave only the intended messages in English in %s', (language) => {
