@@ -295,7 +295,7 @@ function testRefusals(surface: Surface): void {
 
     await saveButton(dialog).click();
 
-    await expectRefusalSaying(dialog, /edit failed/i);
+    await expectRefusalSaying(dialog, /couldn[\u2019']t save your changes/i);
     await expect(textBox(dialog, 'memo')).toHaveValue(memo);
     await expect(willChange(dialog, 2, 2)).toBeVisible();
     await inSecondPage(page, async (other) => {
@@ -639,7 +639,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await setText(dialog, 'memo', memo);
     await saveButton(dialog).click();
 
-    await expectRefusalSaying(dialog, /both/i, entryName(spending));
+    await expectRefusalSaying(dialog, /both sides/i, entryName(spending));
     await expectRefusalOmitting(dialog, entryName(transfer), entryName(already));
     await expect(textBox(dialog, 'memo')).toHaveValue(memo);
     await expect(replacementBox(dialog)).toHaveValue('Cash');
@@ -649,7 +649,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await replaceable(dialog, 'Bank deposits', 1).check();
     await chooseReplacement(dialog, 'Cash');
     await saveButton(dialog).click();
-    await expectRefusalSaying(dialog, /both/i, entryName(transfer));
+    await expectRefusalSaying(dialog, /both sides/i, entryName(transfer));
     await expectRefusalOmitting(dialog, entryName(spending));
     await closeDiscarding(dialog);
     await expectSelection(page, [transfer, spending, already], []);
@@ -676,7 +676,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     await saveButton(dialog).click();
 
     const remaining = anyBulkEditDialog(page);
-    await expectRefusalSaying(remaining, entryName(gone), entryName(transfer), /both/i);
+    await expectRefusalSaying(remaining, entryName(gone), entryName(transfer), /both sides/i);
     await expectRefusalOmitting(remaining, entryName(fine));
     await expect(bulkEditDialog(page, 2)).toBeVisible();
     await expect(replacementBox(remaining)).toHaveValue('Cash');
