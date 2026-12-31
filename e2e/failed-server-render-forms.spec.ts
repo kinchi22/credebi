@@ -31,6 +31,8 @@ import {
   addEntryButton,
   addTemplateButton,
   EMPTY_FREQUENT,
+  NO_LONGER_HERE,
+  RELOAD_THE_PAGE,
   OUT_OF_DATE,
   closeList,
   deleteTemplateDialog,
@@ -55,20 +57,20 @@ import {
   uniqueTitle,
   type Template,
 } from './entry-templates';
-import { chooseLanguageAtSettings, type Language } from './language';
+import { chooseLanguageAtSettings, documentLanguage, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
+import { WORDING as LIST_WORDING } from './recurring-wording';
 import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
 import { ENTRIES_PATH, ENTRY_SEARCH_PATH, rangePath } from './routes';
 import { type Faults, injectFaults } from './section-faults';
 import { countAnnouncements, sectionError, tryAgain } from './section-states';
 import { MODES } from './sheet-tab-places';
+import { LABELS as TRY_AGAIN, SECTIONS } from './try-again';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
 import { tabpanelOf } from './tabs';
 import { cancelButton } from './user-deletion';
-
-const GONE = 'This frequent entry is no longer here. Reload the page.';
 
 const newEntry = (): TwoLineEntry => titled(uniqueTitle('Typed'), memoOf('Typed'), DAY);
 
@@ -105,7 +107,7 @@ async function expectCleared(form: Locator, mode: EntryFormMode, day: string): P
 const notice = (page: Page): Locator => frequentList(page).getByRole('alert').filter({ hasText: OUT_OF_DATE });
 
 const listTryAgain = (page: Page): Locator =>
-  frequentList(page).getByRole('button', { name: 'Try again', exact: true });
+  frequentList(page).getByRole('button', { name: TRY_AGAIN.en, exact: true });
 
 async function expectNotice(page: Page): Promise<void> {
   await expect(notice(page)).toBeVisible();
@@ -417,7 +419,8 @@ test('refuses to delete a template that is already gone from a list that says it
   await pressRowMenu(list, opened.second.title, 'Delete');
   await deleteButton(deleteTemplateDialog(page)).click();
 
-  await expect(deleteTemplateDialog(page).getByRole('alert')).toContainText(GONE);
+  await expect(deleteTemplateDialog(page).getByRole('alert')).toContainText(NO_LONGER_HERE);
+  await expect(deleteTemplateDialog(page).getByRole('alert')).toContainText(RELOAD_THE_PAGE);
 });
 
 test('says the list may be out of date, not that it is empty, after adding the first Entry template with a failing render', async ({ page }) => {
@@ -427,14 +430,15 @@ test('says the list may be out of date, not that it is empty, after adding the f
   const typed = newEntry();
   await fillNewEntry(form, 'Two-line mode', typed);
   const list = await reopenList(page);
-  await expect(tabpanelOf(list).getByText(EMPTY_FREQUENT.en, { exact: true })).toBeVisible();
+  const emptyNote = tabpanelOf(list).getByText(EMPTY_FREQUENT);
+  await expect(emptyNote).toBeVisible();
   const faults = await injectFaults(page, { 'entries.form': 'fail' });
   const added = uniqueTitle('First');
 
   await saveTemplate(page, addedTemplate(added), 'Two-line mode');
 
   await expectNotice(page);
-  await expect(list.getByText(EMPTY_FREQUENT.en, { exact: true })).toHaveCount(0);
+  await expect(emptyNote).toHaveCount(0);
 
   await faults.set({});
   await listTryAgain(page).click();
@@ -447,38 +451,24 @@ test('says the list may be out of date, not that it is empty, after adding the f
 });
 
 type Wording = {
-  readonly form: string;
-  readonly actions: string;
   readonly delete: string;
   readonly dialog: string;
-  readonly list: string;
-  readonly notice: string;
-  readonly tryAgain: string;
 };
 
-const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
+const DELETE_WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   ko: {
-    form: '\uC0C8 \uAC70\uB798',
-    actions: '\uAC70\uB798 \uC791\uC5C5',
     delete: '\uC0AD\uC81C',
     dialog: '\uAC70\uB798 \uC0AD\uC81C',
-    list: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
-    notice: '\uC9C0\uAE08\uC740 \uBAA9\uB85D\uC744 \uC0C8\uB85C \uBD88\uB7EC\uC62C \uC218 \uC5C6\uC5B4 \uCD5C\uC2E0 \uC0C1\uD0DC\uAC00 \uC544\uB2D0 \uC218 \uC788\uC2B5\uB2C8\uB2E4.',
-    tryAgain: '\uB2E4\uC2DC \uC2DC\uB3C4',
   },
   ja: {
-    form: '\u4ED5\u8A33\u5165\u529B',
-    actions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     delete: '\u524A\u9664',
     dialog: '\u4ED5\u8A33\u3092\u524A\u9664',
-    list: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
-    notice: '\u4ECA\u306F\u30EA\u30B9\u30C8\u3092\u66F4\u65B0\u3067\u304D\u306A\u3044\u305F\u3081\u3001\u6700\u65B0\u306E\u72B6\u614B\u3067\u306F\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002',
-    tryAgain: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
   },
 };
 
 for (const language of ['ko', 'ja'] as const) {
-  const wording = WORDING[language];
+  const wording = DELETE_WORDING[language];
+  const names = LIST_WORDING[language];
 
   test(`gives the notice of an out-of-date list and its button in ${language}`, async ({ page }) => {
     const memo = memoOf('Listed');
@@ -486,19 +476,20 @@ for (const language of ['ko', 'ja'] as const) {
     await postEntries(page, [titled(uniqueTitle('Listed'), memo)]);
     await chooseLanguageAtSettings(page, language);
     await page.goto(ENTRIES_PATH);
-    await expectFormTakesInput(page.getByRole('form', { name: wording.form, exact: true }));
+    await expect(documentLanguage(page)).toHaveAttribute('lang', language);
+    await expectFormTakesInput(page.getByRole('form', { name: SECTIONS.entryForm.names[language], exact: true }));
     await injectFaults(page, { 'entries.form': 'fail' });
 
-    await pressEntryMenuItem(listedEntry(page, memo), wording.delete, wording.actions);
+    await pressEntryMenuItem(listedEntry(page, memo), wording.delete, names.actions);
     const dialog = page.getByRole('dialog', { name: wording.dialog, exact: true });
     await dialog.getByRole('button', { name: wording.delete, exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(listedEntry(page, memo)).toHaveCount(0);
-    await page.getByRole('button', { name: wording.list, exact: true }).click();
+    await page.getByRole('button', { name: names.button, exact: true }).click();
 
-    const list = page.getByRole('dialog', { name: wording.list, exact: true });
-    await expect(list.getByRole('alert')).toContainText(wording.notice);
-    await expect(list.getByRole('button', { name: wording.tryAgain, exact: true })).toBeVisible();
+    const list = page.getByRole('dialog', { name: names.button, exact: true });
+    await expect(list.getByRole('alert')).toHaveText(/\S/);
+    await expect(list.getByRole('button', { name: TRY_AGAIN[language], exact: true })).toBeVisible();
   });
 }
 

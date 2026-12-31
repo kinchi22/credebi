@@ -26,7 +26,7 @@ import {
   NEW_TEMPLATE_PHRASE,
   SEVERAL_PHRASE,
   DISCARD_NAME,
-  DISCARD_TITLE,
+  DISCARD_TITLES,
   KEEP_EDITING_NAME,
 } from './dialog';
 import {
@@ -84,15 +84,21 @@ import {
 import { shownDay } from './day-input';
 import {
   helpTipButton,
-  expectNotActiveInEnglish,
+  helpTipName,
+  ACTIVE_PERIOD_EXPLANATION,
+  DAY_NEXT_STEP,
+  expectExplains,
   MULTI_LINE_NEXT_STEP,
   NOT_ACTIVE_ON_THIS_DAY,
   notActiveExplanationIn,
   openHelpTip,
+  PERIOD_NEXT_STEP,
   settingsLink,
   TWO_LINE_NEXT_STEP,
 } from './help-tip';
+import { removeButton } from './amount-clear';
 import { expectFormTakesInput } from './loading-indicator';
+import { WORDING as RECURRING_WORDING } from './recurring-wording';
 import { CATALOGUE, chooseLanguageAtSettings, documentLanguage, sidebarSettingsLink, type Language } from './language';
 import {
   ENTRIES_PATH,
@@ -134,7 +140,7 @@ const entriesLinkInSidebar = (page: Page): Promise<Locator> =>
   sidebarItem(page, (navigation) => navigation.getByRole('link', { name: 'Entries', exact: true }));
 
 const signOutInSidebar = (page: Page): Promise<Locator> =>
-  sidebarItem(page, (navigation) => navigation.getByRole('button', { name: 'Sign out', exact: true }));
+  sidebarItem(page, (navigation) => navigation.getByRole('button', { name: CATALOGUE.en.signOut, exact: true }));
 
 const accountLink = (page: Page, seed: string): Locator =>
   accountLineLink(listedEntry(page, seed), 'Food', 'Debit');
@@ -182,10 +188,17 @@ async function expectWalletLineKept(form: Locator): Promise<void> {
   await expect(lineAmount(form, 'Debit', OLD_WALLET)).toHaveValue(WALLET_LINE_AMOUNT);
 }
 
+const notActiveFacts = (ownNextStep: RegExp): readonly (string | RegExp)[] => [
+  ACTIVE_PERIOD_EXPLANATION,
+  DAY_NEXT_STEP,
+  ownNextStep,
+  PERIOD_NEXT_STEP,
+];
+
 async function settingsLinkBehindNotActiveTip(scope: Locator, nextStep: RegExp): Promise<Locator> {
   const tip = helpTipButton(scope, NOT_ACTIVE_ON_THIS_DAY);
   const explanation = await openHelpTip(tip, notActiveExplanationIn(scope, WALLET));
-  await expectNotActiveInEnglish(explanation, nextStep);
+  await expectExplains(explanation, ...notActiveFacts(nextStep));
   return settingsLink(explanation);
 }
 
@@ -703,13 +716,13 @@ type Wording = {
 const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
     ...ENTRY_FORM_NAMES.en,
-    dialog: DISCARD_TITLE,
+    dialog: DISCARD_TITLES.en,
     keep: KEEP_EDITING_NAME,
     discard: DISCARD_NAME,
     entryActions: ENTRY_MENU_NAMES.actions,
     edit: ENTRY_MENU_NAMES.edit,
     editTitle: ENTRY_MENU_NAMES.editTitle,
-    tip: `About ${NOT_ACTIVE_ON_THIS_DAY}`,
+    tip: helpTipName(NOT_ACTIVE_ON_THIS_DAY),
     frequentEntries: LIST_NAME,
     add: ADD_TEMPLATE_NAME,
     addTitle: ADD_DIALOG_NAME,
@@ -717,30 +730,30 @@ const WORDING: Readonly<Record<Language, Wording>> = {
   },
   ko: {
     ...ENTRY_FORM_NAMES.ko,
-    dialog: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
+    dialog: DISCARD_TITLES.ko,
     keep: '\uACC4\uC18D \uC791\uC131',
     discard: '\uBC84\uB9AC\uAE30',
-    entryActions: '\uAC70\uB798 \uC791\uC5C5',
+    entryActions: RECURRING_WORDING.ko.actions,
     edit: '\uC218\uC815',
     editTitle: '\uAC70\uB798 \uC218\uC815',
     tip: '\uC774 \uB0A0\uC9DC\uC5D0 \uD65C\uC131\uD654\uB418\uC9C0 \uC54A\uC740 \uACC4\uC815 \uC124\uBA85',
-    frequentEntries: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
-    add: '\uCD94\uAC00',
-    addTitle: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798 \uCD94\uAC00',
+    frequentEntries: RECURRING_WORDING.ko.button,
+    add: RECURRING_WORDING.ko.add,
+    addTitle: RECURRING_WORDING.ko.addTitle,
     noActiveAccountLink: '\uC124\uC815\uC5D0\uC11C \uACC4\uC815\uC758 \uC0AC\uC6A9 \uAE30\uAC04 \uBC14\uAFB8\uAE30',
   },
   ja: {
     ...ENTRY_FORM_NAMES.ja,
-    dialog: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
+    dialog: DISCARD_TITLES.ja,
     keep: '\u5165\u529B\u3092\u7D9A\u3051\u308B',
     discard: '\u7834\u68C4',
-    entryActions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
+    entryActions: RECURRING_WORDING.ja.actions,
     edit: '\u7DE8\u96C6',
     editTitle: '\u4ED5\u8A33\u3092\u7DE8\u96C6',
     tip: '\u3053\u306E\u65E5\u306B\u6709\u52B9\u3067\u306F\u306A\u3044\u52D8\u5B9A\u79D1\u76EE\u306B\u3064\u3044\u3066',
-    frequentEntries: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
-    add: '\u8FFD\u52A0',
-    addTitle: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3092\u8FFD\u52A0',
+    frequentEntries: RECURRING_WORDING.ja.button,
+    add: RECURRING_WORDING.ja.add,
+    addTitle: RECURRING_WORDING.ja.addTitle,
     noActiveAccountLink: '\u8A2D\u5B9A\u3067\u52D8\u5B9A\u79D1\u76EE\u306E\u4F7F\u7528\u671F\u9593\u3092\u5909\u66F4',
   },
 };
@@ -791,7 +804,7 @@ for (const language of LANGUAGES) {
       await edit.getByLabel(wording.date, { exact: true }).fill(WALLET_ENDED);
       const tip = edit.getByRole('button', { name: wording.tip, exact: true });
       const shown = await openHelpTip(tip, notActiveExplanationIn(edit, WALLET));
-      if (language === 'en') await expectNotActiveInEnglish(shown, TWO_LINE_NEXT_STEP);
+      if (language === 'en') await expectExplains(shown, ...notActiveFacts(TWO_LINE_NEXT_STEP));
       await shown.getByRole('link', { name: CATALOGUE[language].settings, exact: true }).click();
 
       await expect(dialog(page)).toBeVisible();
@@ -1122,7 +1135,7 @@ const countOf = (lines: Locator) => async (): Promise<string> => String(await li
 const checkedOf = (choice: Locator) => async (): Promise<string> => String(await choice.isChecked());
 
 const removing = (line: Locator): Probe => ({
-  attempt: () => line.getByRole('button', { name: 'Remove', exact: true }).click({ force: true }),
+  attempt: () => removeButton(line).click({ force: true }),
   state: countOf(line),
 });
 
@@ -1351,7 +1364,7 @@ test.describe('leaving while a save is in flight', () => {
     const tooLong = 'T'.repeat(TITLE_MAX + 1);
     await titleField(dialog).fill(tooLong);
     await dateField(dialog).fill(BEFORE_BOOKS_OPEN);
-    const remove = dialog.getByRole('button', { name: 'Remove', exact: true });
+    const remove = removeButton(dialog);
     await remove.first().click();
     await remove.first().click();
     await expect(remove).toHaveCount(0);

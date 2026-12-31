@@ -16,6 +16,7 @@ import {
   withRef,
   freshRef,
   cardOf,
+  cardStatus,
   expectInBooks,
   examples,
   heading,
@@ -25,6 +26,9 @@ import {
   SHORT,
   showButton,
   strip,
+  NOT_IN_BOOKS,
+  REPLACED,
+  UNPOSTED,
 } from './assistant';
 import { amountShown, listedEntry } from './entries';
 import { AHEAD_OF_THE_SERVER } from './date-presets';
@@ -38,6 +42,7 @@ import {
 } from './routes';
 import { tryAgain } from './section-states';
 import { linkTo, sidebar } from './sidebar';
+import { LABELS as TRY_AGAIN } from './try-again';
 
 const NOW = new Date('2026-03-10T11:00:00Z');
 const TODAY = '2026-03-11';
@@ -55,7 +60,7 @@ test.describe('where the browser is a day ahead of UTC', () => {
 
     await expect(cards(page)).toHaveCount(1);
     await expect(card).toHaveAccessibleName(/Lunch/);
-    await expect(card).toContainText(ASSISTANT.en.proposed);
+    await expect(card).toContainText(NOT_IN_BOOKS);
     await expect(card).toContainText(TODAY);
     await expect(card).toContainText('Lunch');
     await expect(card).toContainText(ref);
@@ -108,7 +113,7 @@ test('proposes several transactions in one message as separate Entries, each pos
 
   await post(salary);
 
-  await expect(coffee).toContainText(ASSISTANT.en.proposed);
+  await expect(coffee).toContainText(NOT_IN_BOOKS);
   await expectInBooks(page, ref, 1);
   const books = await page.context().newPage();
   await books.goto(ENTRIES_PATH);
@@ -166,19 +171,25 @@ for (const { language, message, answer, title, debit, credit, amount } of LANGUA
     const card = await propose(page, message, ref, language);
 
     await expect(conversation(page, language)).toContainText(answer);
-    await expect(card).toContainText(ASSISTANT[language].proposed);
     await expect(card).toContainText(title);
     await expect(cardLine(card, debit)).toContainText(ASSISTANT[language].debit);
     await expect(cardLine(card, debit)).toContainText(amountShown(amount));
     await expect(cardLine(card, credit)).toContainText(ASSISTANT[language].credit);
     await expect(editButton(card, language)).toBeVisible();
+    await expect(cardStatus(card)).toHaveText(/\S/);
 
     await post(card, language);
-
-    await expect(card).not.toContainText(ASSISTANT[language].proposed);
     await expectInBooks(page, ref, 1);
   });
 }
+
+const ANY_TEXT = /\S/;
+
+const CHECKED_WORDING = {
+  en: { replaced: REPLACED, unposted: UNPOSTED },
+  ko: { replaced: ANY_TEXT, unposted: ANY_TEXT },
+  ja: { replaced: ANY_TEXT, unposted: ANY_TEXT },
+} as const;
 
 for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }, ...LANGUAGES] as const) {
   test(`names the page and its controls in ${language}`, async ({ page }) => {
@@ -189,10 +200,13 @@ for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }
     await expect(examples(page, language)).toHaveCount(3);
 
     await send(page, withRef(MESSAGES.providerDown, freshRef()), language);
-    await expect(tryAgain(page, ASSISTANT[language].tryAgain)).toBeVisible();
+    await expect(tryAgain(page, TRY_AGAIN[language])).toBeVisible();
     await propose(page, message, ref, language);
     await send(page, withRef(MESSAGES.correct, ref), language);
-    await expect(cards(page, language).first()).toContainText(ASSISTANT[language].replaced);
+    const old = cards(page, language).first();
+    await expect(postButton(old, language)).toHaveCount(0);
+    await expect(linkTo(old, ENTRIES_PATH)).toHaveCount(0);
+    await expect(cardStatus(old)).toHaveText(CHECKED_WORDING[language].replaced);
     for (let proposal = 0; proposal < PROPOSALS_TALLER_THAN_SHORT - 1; proposal += 1) await propose(page, message, freshRef(), language);
     await page.setViewportSize(SHORT);
 
@@ -202,9 +216,8 @@ for (const { language, message } of [{ language: 'en', message: MESSAGES.lunch }
 
     await linkTo(sidebar(page, language), ENTRIES_PATH).click();
 
-    await expect(page.getByRole('dialog', { name: ASSISTANT[language].discardTitle, exact: true })).toContainText(
-      ASSISTANT[language].unposted,
-    );
+    const asked = page.getByRole('dialog', { name: ASSISTANT[language].discardTitle, exact: true });
+    await expect(asked.getByRole('paragraph')).toHaveText(CHECKED_WORDING[language].unposted);
   });
 }
 

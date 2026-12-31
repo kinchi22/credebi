@@ -152,8 +152,10 @@ export async function expectAccountLinksAndNoLoadingIndicator(page: Page): Promi
 export const entrySearchForm = (page: Page): Locator =>
   page.getByRole('form', { name: 'Search entries' });
 
+export const accountSideName = (side: Side): string => `${side} account`;
+
 export const accountChoices = (form: Page | Locator, side: Side): Locator =>
-  form.getByRole('radiogroup', { name: `${side} account`, exact: true });
+  form.getByRole('radiogroup', { name: accountSideName(side), exact: true });
 
 export const typeGroupName = (types: AccountType | readonly AccountType[]): RegExp =>
   new RegExp(`^(${[types].flat().join('|')})(, (${BALANCE_DIRECTIONS.join('|')}))?$`);

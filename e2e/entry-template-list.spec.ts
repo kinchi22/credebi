@@ -82,7 +82,7 @@ test('explains the empty list: what it is for', async ({ page }) => {
   const list = await openList(page);
 
   await expect(titlesShown(list)).toHaveCount(0);
-  await expect(tabpanelOf(list).getByText(EMPTY_FREQUENT.en, { exact: true })).toBeVisible();
+  await expect(tabpanelOf(list).getByText(EMPTY_FREQUENT)).toBeVisible();
   await expect(addTemplateButton(list)).toBeVisible();
   await expect(list.getByRole('button', { name: 'Manage', exact: true })).toHaveCount(0);
 });

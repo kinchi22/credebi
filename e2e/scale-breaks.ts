@@ -134,8 +134,9 @@ export async function expectPlainSection(viewport: ViewportSize, section: PlainS
   for (const [label] of rows) await expectWholeBar(table, label, colour);
 }
 
-const noteOf = (page: Page, copy: string): Locator =>
-  page.getByRole('main').getByText(copy, { exact: true }).filter({ visible: true });
+export const NOT_TO_SCALE = /not to scale/i;
+
+const notesIn = (page: Page): Locator => page.getByRole('main').locator('table ~ p').filter({ visible: true });
 
 export type NotedSection = { readonly table: Locator; readonly total: string; readonly beside: string };
 
@@ -144,8 +145,8 @@ export type NoteExpected = {
   readonly under: readonly NotedSection[];
 };
 
-export async function expectNotes(page: Page, copy: string, { tables, under }: NoteExpected): Promise<void> {
-  const notes = noteOf(page, copy);
+export async function expectNotes(page: Page, says: RegExp, { tables, under }: NoteExpected): Promise<void> {
+  const notes = notesIn(page);
   await expect(notes, 'one line under each table with a break').toHaveCount(under.length);
   const all = await notes.all();
   for (const { table, total, beside } of under) {
@@ -168,6 +169,7 @@ export async function expectNotes(page: Page, copy: string, { tables, under }: N
     }
     expect(found, `one line under the total of ${total}`).toHaveLength(1);
     for (const note of found) {
+      await expect(note).toHaveText(says);
       await expect(note, 'the line is in the muted text colour').toHaveCSS('color', muted);
       expect(
         await note.evaluate(

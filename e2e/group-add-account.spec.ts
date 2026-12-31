@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import {
   accountType,
   addAccount,
+  addDialog,
   addGroup,
   addToGroupButton,
   boxOf,
@@ -30,7 +31,6 @@ import {
   discardDialog,
   keepEditing,
   NEW_ACCOUNT_PHRASE,
-  ADD_ACCOUNT_NAME,
   ADD_ANOTHER_NAME,
 } from './dialog';
 import { initialNames } from './initial-chart';
@@ -209,7 +209,7 @@ for (const key of ['Enter', 'Space'] as const) {
     await expect(button).toBeFocused();
     await page.keyboard.press(key);
 
-    const dialog = page.getByRole('dialog', { name: ADD_ACCOUNT_NAME, exact: true });
+    const dialog = addDialog(page, 'account');
     await expect(dialog).toBeVisible();
     await expect(chosenGroup(dialog)).toHaveText('Bank');
     await expect(nameField(dialog)).toBeFocused();

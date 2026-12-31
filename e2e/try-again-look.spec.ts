@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pageBox } from './account-row-actions';
-import { chooseLanguageAtSettings, type Language } from './language';
+import { chooseLanguageAtSettings, type Language, documentLanguage } from './language';
 import { expectPendingLook, shownOn, turns } from './search-pending';
 import { injectFaults } from './section-faults';
 import { busySections, loadingMessages, statusSaying, tryAgain } from './section-states';
@@ -9,7 +9,7 @@ import {
   expectPendingRetry,
   holdRefresh,
   LABELS,
-  loadingText,
+  loadingName,
   openFailed,
   pendingButton,
   SECTIONS,
@@ -72,13 +72,13 @@ for (const section of OF_EACH_ROUTE) {
       await signInWith(page, language);
       const faults = await openFailed(page, [section], language);
       await faults.set({});
-      await expect(statusSaying(page, loadingText(language, section.names[language]))).toHaveCount(0);
+      await expect(statusSaying(page, loadingName(language, section.names[language]))).toHaveCount(0);
       await holdRefresh(page);
 
       await tryAgain(page, LABELS[language]).click();
 
       await expect(pendingButton(page, section, language)).toHaveAccessibleName(
-        loadingText(language, section.names[language]),
+        loadingName(language, section.names[language]),
       );
       await expectPendingRetry(page, section, language);
     });
@@ -109,6 +109,7 @@ for (const section of [SECTIONS.entryList, SECTIONS.language, SECTIONS.incomeSta
     await page.goto(await section.address(page), { waitUntil: 'commit' });
 
     const held = loadingMessages(busySections(page)).filter({ hasText: section.names.ko });
-    await expect(held).toHaveText(loadingText('ko', section.names.ko));
+    await expect(held).toHaveText(new RegExp(`${section.names.ko}(?!\\p{Script=Hangul})`, 'u'));
+    await expect(documentLanguage(page)).toHaveAttribute('lang', 'ko');
   });
 }

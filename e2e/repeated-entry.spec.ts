@@ -5,6 +5,7 @@ import { shownDay } from './day-input';
 import { clickScrim, discardDialog, CANCEL_NAME } from './dialog';
 import {
   accountChoice,
+  accountSideName,
   AMOUNT,
   DAY,
   dateField,
@@ -49,7 +50,7 @@ import { addAgainButton, REPEATS_LATEST_PHRASE, repeatedEntryDialog, repeatedEnt
 import { abortServerActions, holdServerActions, loseServerActionReplies, SETTINGS_URL } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
-import { sidebar } from './sidebar';
+import { settingsLinkInSidebar } from './sidebar';
 import { cancelButton } from './user-deletion';
 import { expectWithinPhone, PHONE } from './viewport';
 
@@ -414,7 +415,7 @@ test.describe('the question', () => {
     await cancelButton(question).click();
     await expect(question).toBeHidden();
 
-    await sidebar(page).getByRole('link', { name: 'Settings', exact: true }).click();
+    await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
     await expect(page).not.toHaveURL(SETTINGS_URL);
@@ -501,8 +502,8 @@ const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
     ...ENTRY_FORM_NAMES.en,
     entryTitle: TITLE_NAME,
-    debitAccount: 'Debit account',
-    creditAccount: 'Credit account',
+    debitAccount: accountSideName('Debit'),
+    creditAccount: accountSideName('Credit'),
     amount: AMOUNT_NAME,
     submit: ADD_ENTRY_NAME,
     question: REPEAT_QUESTION,

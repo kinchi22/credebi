@@ -13,6 +13,7 @@ import {
   descriptionField,
   groupField,
   nameField,
+  NO_GROUP,
   openAdd,
   openEdit,
   openEditIn,
@@ -31,7 +32,7 @@ import {
   NEW_ACCOUNT_PHRASE,
   ADD_ANOTHER_NAME,
 } from './dialog';
-import { openHelpTip } from './help-tip';
+import { FIXED_EXPLANATION, openHelpTip } from './help-tip';
 import { chooseLanguageAtSettings } from './language';
 import { signIn } from './session';
 import { addFixed, anyFixedCheckbox, expectIcon, fixedCheckbox, fixedMark, type MarkedType } from './variability';
@@ -81,7 +82,7 @@ test('explains in a Help tip beside the checkbox when to choose fixed and that p
     const checkbox = await boxOf(fixedCheckbox(dialog, type), 'the checkbox');
     const button = await boxOf(tip, 'the Help tip');
     expect(Math.abs(button.y + button.height / 2 - (checkbox.y + checkbox.height / 2))).toBeLessThanOrEqual(6);
-    await openHelpTip(tip, 'known in advance');
+    await openHelpTip(tip, FIXED_EXPLANATION);
     await expect(dialog.getByText(/past/i)).toBeVisible();
     await tip.click();
     await close(dialog);
@@ -231,7 +232,7 @@ test('keeps an Account fixed through a change of name, of Account group and of A
       await groupField(dialog).selectOption({ label: 'Housing' });
     }],
     ['Flat', async (dialog) => {
-      await groupField(dialog).selectOption({ label: 'No group' });
+      await groupField(dialog).selectOption({ label: NO_GROUP });
     }],
     ['Flat', (dialog) => activeUntil(dialog).fill('2099-12-31')],
     ['Flat', (dialog) => activeFrom(dialog).fill('2001-01-01')],
@@ -246,7 +247,7 @@ test('keeps an Account fixed through a change of name, of Account group and of A
   }
 
   const moved = await openEdit(page, 'Expenses', 'Flat');
-  await expect(chosenGroup(moved)).toHaveText('No group');
+  await expect(chosenGroup(moved)).toHaveText(NO_GROUP);
   await close(moved);
   await expect(accountsSection(page)).toBeVisible();
   await expect(fixedMark(row(accountType(page, 'Expenses'), 'Snacks'))).toHaveCount(0);

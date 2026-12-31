@@ -11,6 +11,7 @@ import {
   addGroupThroughForm,
   confirmDelete,
   dayInBrowser,
+  descriptionField,
   drag,
   dragTo,
   editAccount,
@@ -49,7 +50,6 @@ import {
   NEW_GROUP_PHRASE,
   selectByDraggingOntoScrim,
   CANCEL_NAME,
-  ADD_ACCOUNT_NAME,
 } from './dialog';
 import {
   accountChoice,
@@ -100,7 +100,7 @@ test('adds an Account and an Account group at the end of their Account type, and
   await expectInGroup(page, 'Assets', 'ABC Bank', 'Bank');
 
   const wallet = await openEdit(page, 'Assets', 'Wallet');
-  await expect(wallet.getByLabel('Description', { exact: true })).toHaveValue('Cash I carry');
+  await expect(descriptionField(wallet)).toHaveValue('Cash I carry');
   await expect(activeFrom(wallet)).toHaveValue(shownDay(await dayInBrowser(page)));
 });
 
@@ -176,14 +176,14 @@ test('refuses a duplicate Account name, and a duplicate Account group name withi
   await addGroupThroughForm(page, 'Assets', { name: 'Bank' });
 
   const account = await openAdd(page, 'Expenses', 'account');
-  await account.getByLabel('Name', { exact: true }).fill('CASH');
+  await nameField(account).fill('CASH');
   await pressSave(account);
   await expectRefused(account);
-  await expect(account.getByLabel('Name', { exact: true })).toHaveValue('CASH');
+  await expect(nameField(account)).toHaveValue('CASH');
   await closeDiscarding(account);
 
   const group = await openAdd(page, 'Assets', 'group');
-  await group.getByLabel('Name', { exact: true }).fill('bank');
+  await nameField(group).fill('bank');
   await pressSave(group);
   await expectRefused(group);
   await closeDiscarding(group);
@@ -191,7 +191,7 @@ test('refuses a duplicate Account name, and a duplicate Account group name withi
   await addGroupThroughForm(page, 'Liabilities', { name: 'bank' });
 
   const renamed = await openEdit(page, 'Revenue', 'Salary');
-  await renamed.getByLabel('Name', { exact: true }).fill('food');
+  await nameField(renamed).fill('food');
   await pressSave(renamed);
   await expectRefused(renamed);
 
@@ -372,14 +372,14 @@ test('adds, edits and deletes an Account and an Account group in the Accounts se
 
   const added = await openAdd(page, 'Assets', 'account');
   await expectWithinPhone(page, added);
-  await added.getByLabel('Name', { exact: true }).fill('Wallet');
+  await nameField(added).fill('Wallet');
   await save(added);
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Wallet']);
   await expectWithinPhone(page, accountsSection(page));
 
   const edited = await openEdit(page, 'Assets', 'Wallet');
   await expectWithinPhone(page, edited);
-  await edited.getByLabel('Name', { exact: true }).fill('Purse');
+  await nameField(edited).fill('Purse');
   await save(edited);
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Purse']);
 
@@ -390,13 +390,13 @@ test('adds, edits and deletes an Account and an Account group in the Accounts se
 
   const addedGroup = await openAdd(page, 'Assets', 'group');
   await expectWithinPhone(page, addedGroup);
-  await addedGroup.getByLabel('Name', { exact: true }).fill('Bank');
+  await nameField(addedGroup).fill('Bank');
   await save(addedGroup);
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Bank']);
 
   const editedGroup = await openEdit(page, 'Assets', 'Bank', 'group');
   await expectWithinPhone(page, editedGroup);
-  await editedGroup.getByLabel('Name', { exact: true }).fill('Banks');
+  await nameField(editedGroup).fill('Banks');
   await save(editedGroup);
   await expectOrder(accountType(page, 'Assets'), [...ASSETS, 'Banks']);
 
@@ -417,7 +417,7 @@ type AccountDialog = {
 };
 
 const ACCOUNT_DIALOGS: readonly AccountDialog[] = [
-  { title: ADD_ACCOUNT_NAME, open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', phrase: NEW_ACCOUNT_PHRASE },
+  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', phrase: NEW_ACCOUNT_PHRASE },
   { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', phrase: CHANGED_ACCOUNT_PHRASE },
   { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', phrase: NEW_GROUP_PHRASE },
   { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', phrase: CHANGED_GROUP_PHRASE },

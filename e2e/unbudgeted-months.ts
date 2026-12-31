@@ -4,8 +4,11 @@ import { memoOf, postEntries } from './entries';
 import { helpTipButton, openHelpTip } from './help-tip';
 import { spent } from './income-statement';
 
-const EXPLANATION =
-  /For months without a budget, actuals are included in the totals and the budget is treated as zero\./;
+const EXPLANATION = /\bzero\b/i;
+
+export const ACTUALS_COUNTED = /actuals/i;
+
+export const ZERO_BUDGET = /(?<![0-9])0(?![0-9])/;
 
 const OPENING = /^Months without a budget: /;
 

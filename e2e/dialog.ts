@@ -2,18 +2,21 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const SCRIM = { x: 4, y: 4 } as const;
 
-export const DISCARD_TITLE = 'Discard unsaved changes?';
+export const DISCARD_TITLES = {
+  en: 'Discard unsaved changes?',
+  ko: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
+  ja: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
+} as const;
 export const KEEP_EDITING_NAME = 'Keep editing';
 export const DISCARD_NAME = 'Discard';
 export const CANCEL_NAME = 'Cancel';
-export const ADD_ACCOUNT_NAME = 'Add account';
 export const ADD_ANOTHER_NAME = 'Add another';
 
 const button = (scope: Locator, name: string): Locator =>
   scope.getByRole('button', { name, exact: true });
 
 export const discardDialog = (page: Page): Locator =>
-  page.getByRole('dialog', { name: DISCARD_TITLE, exact: true });
+  page.getByRole('dialog', { name: DISCARD_TITLES.en, exact: true });
 
 export const keepEditingButton = (page: Page): Locator => button(discardDialog(page), KEEP_EDITING_NAME);
 

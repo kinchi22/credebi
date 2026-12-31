@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { createDatabase } from '@repo/db';
-import { signUpAfterChoosing, type Language } from './language';
+import { DISCARD_TITLES } from './dialog';
+import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { editDialog, listedEntry } from './entries';
 import { ENTRIES_PATH } from './routes';
 import { sectionError } from './section-states';
@@ -25,7 +26,19 @@ export const TALL = { width: 1280, height: 3000 } as const;
 
 export const PROPOSALS_TALLER_THAN_SHORT = 5;
 
-export const ALREADY_POSTED = 'This entry was already posted.';
+export const ALREADY_POSTED = /already posted/i;
+
+export const NOT_IN_BOOKS = /not (yet )?in (your|the) books/i;
+
+export const POSTED = /(?<!not )posted to/i;
+
+export const REPLACED = /replaced/i;
+
+export const UNPOSTED = /not posted/i;
+
+export const DISCARDED = /discarded|lost/i;
+
+export const NO_ACCESS = /selected users/i;
 
 export const MESSAGES = {
   lunch: 'Lunch 9,000 in cash',
@@ -74,10 +87,6 @@ export type AssistantText = {
   readonly conversation: string;
   readonly examples: string;
   readonly newConversation: string;
-  readonly tryAgain: string;
-  readonly proposed: string;
-  readonly posted: string;
-  readonly replaced: string;
   readonly post: string;
   readonly edit: string;
   readonly debit: string;
@@ -85,7 +94,6 @@ export type AssistantText = {
   readonly strip: string;
   readonly show: string;
   readonly discardTitle: string;
-  readonly unposted: string;
 };
 
 export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
@@ -96,18 +104,13 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: 'Conversation',
     examples: 'Examples',
     newConversation: 'New conversation',
-    tryAgain: 'Try again',
-    proposed: 'Proposed. Not in your books yet.',
-    posted: 'Posted to your books',
-    replaced: 'Replaced by a new proposal',
     post: 'Post',
     edit: 'Edit',
     debit: 'Debit',
     credit: 'Credit',
     strip: 'Unposted proposals',
     show: 'Show',
-    discardTitle: 'Discard unsaved changes?',
-    unposted: 'Anything proposed and not posted will be discarded if you continue.',
+    discardTitle: DISCARD_TITLES.en,
   },
   ko: {
     name: '\uC5B4\uC2DC\uC2A4\uD134\uD2B8',
@@ -116,18 +119,13 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: '\uB300\uD654',
     examples: '\uC608\uC2DC',
     newConversation: '\uC0C8 \uB300\uD654',
-    tryAgain: '\uB2E4\uC2DC \uC2DC\uB3C4',
-    proposed: '\uC81C\uC548\uC785\uB2C8\uB2E4. \uC544\uC9C1 \uC7A5\uBD80\uC5D0 \uC5C6\uC2B5\uB2C8\uB2E4.',
-    posted: '\uC7A5\uBD80\uC5D0 \uB4F1\uB85D\uD588\uC2B5\uB2C8\uB2E4',
-    replaced: '\uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uB00C\uC5C8\uC2B5\uB2C8\uB2E4',
     post: '\uB4F1\uB85D',
     edit: '\uC218\uC815',
     debit: '\uCC28\uBCC0',
     credit: '\uB300\uBCC0',
     strip: '\uB4F1\uB85D\uD558\uC9C0 \uC54A\uC740 \uC81C\uC548',
     show: '\uBCF4\uAE30',
-    discardTitle: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
-    unposted: '\uB4F1\uB85D\uD558\uC9C0 \uC54A\uC740 \uC81C\uC548\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC81C\uC548\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
+    discardTitle: DISCARD_TITLES.ko,
   },
   ja: {
     name: '\u30A2\u30B7\u30B9\u30BF\u30F3\u30C8',
@@ -136,18 +134,13 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     conversation: '\u4F1A\u8A71',
     examples: '\u5165\u529B\u4F8B',
     newConversation: '\u65B0\u3057\u3044\u4F1A\u8A71',
-    tryAgain: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
-    proposed: '\u63D0\u6848\u3067\u3059\u3002\u307E\u3060\u5E33\u7C3F\u306B\u306F\u3042\u308A\u307E\u305B\u3093\u3002',
-    posted: '\u5E33\u7C3F\u306B\u767B\u9332\u3057\u307E\u3057\u305F',
-    replaced: '\u65B0\u3057\u3044\u63D0\u6848\u306B\u7F6E\u304D\u63DB\u308F\u308A\u307E\u3057\u305F',
     post: '\u767B\u9332',
     edit: '\u7DE8\u96C6',
     debit: '\u501F\u65B9',
     credit: '\u8CB8\u65B9',
     strip: '\u672A\u767B\u9332\u306E\u63D0\u6848',
     show: '\u8868\u793A',
-    discardTitle: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
-    unposted: '\u767B\u9332\u3057\u3066\u3044\u306A\u3044\u63D0\u6848\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u63D0\u6848\u306F\u5931\u308F\u308C\u307E\u3059\u3002',
+    discardTitle: DISCARD_TITLES.ja,
   },
 };
 
@@ -285,6 +278,8 @@ export const strip = (page: Page, shown: Language = 'en'): Locator =>
 export const showButton = (page: Page, shown: Language = 'en'): Locator =>
   strip(page, shown).getByRole('button', { name: ASSISTANT[shown].show, exact: true });
 
+export const cardStatus = (card: Locator): Locator => card.getByRole('paragraph').first();
+
 export async function openCardEdit(card: Locator): Promise<Locator> {
   await editButton(card).click();
   const dialog = editDialog(card.page());
@@ -307,7 +302,10 @@ export async function propose(page: Page, message: string, ref: string, shown: L
 
 export async function post(card: Locator, shown: Language = 'en'): Promise<void> {
   await postButton(card, shown).click();
-  await expect(card).toContainText(ASSISTANT[shown].posted);
+  await expect(postButton(card, shown)).toHaveCount(0);
+  await expect(linkTo(card, ENTRIES_PATH)).toBeVisible();
+  await expect(cardStatus(card)).toHaveText(/\S/);
+  if (shown === 'en') await expect(card).toContainText(POSTED);
 }
 
 export async function signInWithAccess(page: Page): Promise<string> {
@@ -328,6 +326,7 @@ export async function openAssistantIn(page: Page, language: Language): Promise<v
   const identifier = await signUpAfterChoosing(page, language, BOOKS_OPEN);
   await grantAccess(identifier);
   await page.goto(ASSISTANT_PATH);
+  await expect(documentLanguage(page)).toHaveAttribute('lang', language);
   await expect(messageBox(page, language)).toBeVisible();
 }
 

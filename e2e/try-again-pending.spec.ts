@@ -3,7 +3,7 @@ import { ENTRY_LOG } from './entry-surfaces';
 import { signInWithSeededEntries } from './progressive-pages';
 import { ENTRIES_PATH, SETTINGS_PATH } from './routes';
 import { isNavigation, LATE_FRAMES, pressAgain } from './search-pending';
-import { busySections, countAnnouncements, sectionError, tryAgain } from './section-states';
+import { busySections, countAnnouncements, SECTION_NOT_LOADED, sectionError, tryAgain } from './section-states';
 import { linkTo, sidebar } from './sidebar';
 import {
   ACTIVATIONS,
@@ -17,7 +17,6 @@ import {
   pendingButton,
   type RetrySection,
   SECTIONS,
-  UNAVAILABLE,
 } from './try-again';
 import { waitFrames } from './viewport';
 
@@ -31,7 +30,7 @@ for (const section of EVERY_SECTION) {
       const faults = await openFailed(page, [section]);
       await faults.set({});
       const held = await holdRefresh(page);
-      const announced = await countAnnouncements(page, UNAVAILABLE.en);
+      const announced = await countAnnouncements(page, SECTION_NOT_LOADED);
 
       await activate(tryAgain(page), activation);
 
@@ -63,7 +62,7 @@ test('Entries: with entries.list missed while empty, Try again is pending while 
   const { faults, posted } = await openMissedWhileEmpty(page);
   await faults.set({});
   const held = await holdRefresh(page);
-  const announced = await countAnnouncements(page, UNAVAILABLE.en);
+  const announced = await countAnnouncements(page, SECTION_NOT_LOADED);
 
   await tryAgain(page).click();
 

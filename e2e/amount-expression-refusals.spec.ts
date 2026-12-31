@@ -12,6 +12,7 @@ import {
   PLAIN_DECIMAL,
   PLAIN_PAST_THE_LARGEST,
   REFUSED_AMOUNT,
+  REFUSED_TEMPLATE_AMOUNT,
   RESULT_TOO_LARGE,
   SPACED_EXPRESSIONS,
   startTwoLineEntry,
@@ -41,9 +42,6 @@ import { signIn } from './session';
 import { waitFrames } from './viewport';
 
 const INVALID_PLAN_AMOUNT = 'Enter a whole number of 0 or more.';
-
-const REFUSED_FREQUENT_AMOUNT =
-  'The frequent entry was not saved. An amount must be a whole number above zero, such as 1000, with no decimal point or comma, or be left blank.';
 
 const PATTERN_REFUSAL = 'Please match the requested format.';
 
@@ -192,7 +190,7 @@ async function expectRefusedFrequentAmount(dialog: Locator, typed: string): Prom
   await onlyAmount(dialog).fill(typed);
   await submit(dialog, 'Save');
 
-  await expect(dialog.getByRole('alert')).toHaveText(REFUSED_FREQUENT_AMOUNT);
+  for (const fact of REFUSED_TEMPLATE_AMOUNT) await expect(dialog.getByRole('alert')).toContainText(fact);
   await expect(dialog).toBeVisible();
   await expect(onlyAmount(dialog)).toHaveValue(typed);
 }

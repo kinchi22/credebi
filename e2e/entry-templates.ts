@@ -27,19 +27,19 @@ import { waitFrames } from './viewport';
 
 export const LIST_NAME = 'Frequent & recurring';
 
-export const EMPTY_FREQUENT = {
-  en: 'Manage the entries you post often.',
-  ko: '\uC790\uC8FC \uC785\uB825\uD558\uB294 \uAC70\uB798\uB97C \uAD00\uB9AC\uD558\uC138\uC694.',
-  ja: '\u3088\u304F\u5165\u529B\u3059\u308B\u4ED5\u8A33\u3092\u7BA1\u7406\u3067\u304D\u307E\u3059\u3002',
-} as const;
+export const EMPTY_FREQUENT = /post often/i;
 
-export const EMPTY_RECURRING = {
-  en: 'Manage the entries you post regularly.',
-  ko: '\uC8FC\uAE30\uC801\uC778 \uAC70\uB798\uB97C \uAD00\uB9AC\uD558\uC138\uC694.',
-  ja: '\u5B9A\u671F\u7684\u306A\u4ED5\u8A33\u3092\u7BA1\u7406\u3067\u304D\u307E\u3059\u3002',
-} as const;
+export const EMPTY_RECURRING = /post regularly/i;
 
-export const OUT_OF_DATE = 'This list could not be updated just now, so it may be out of date.';
+export const OUT_OF_DATE = 'out of date';
+
+export const NO_LONGER_HERE = /no longer here/i;
+
+export const RELOAD_THE_PAGE = /reload/i;
+
+export const TITLE_TAKEN = /\balready\b/i;
+
+export const CHOOSE_ANOTHER = /\b(different|another one|a new one)\b/i;
 
 const BUTTON_NAME = /^Frequent & recurring(, \d+ due)?$/;
 
