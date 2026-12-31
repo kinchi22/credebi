@@ -64,6 +64,19 @@ describe('refusalGroups', () => {
     ]);
   });
 
+  it('gives the Entries that would have one Account on both Sides a reason of their own', () => {
+    const groups = refusalGroups(
+      LISTED,
+      [{ ...refused('a', 'INVALID_INPUT'), bothSides: true }, refused('b', 'INVALID_INPUT', 'Old wallet')],
+      undefined,
+    );
+
+    expect(groups.map(({ kind, names }) => [kind, names])).toStrictEqual([
+      ['inactive', ['2026-09-15 Bus fare']],
+      ['bothSides', ['2026-09-15 Stationers']],
+    ]);
+  });
+
   it('gives no group where nothing is refused', () => {
     expect(refusalGroups(LISTED, [], undefined)).toStrictEqual([]);
   });

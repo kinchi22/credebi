@@ -78,6 +78,7 @@ export const entriesChangeSchema = z
     entryDate: entryDateSchema.optional(),
     title: z.string().optional(),
     memo: z.string().optional(),
+    accountReplacement: z.object({ from: accountIdSchema, to: accountIdSchema }).optional(),
   })
   .refine((change) => Object.values(change).some((value) => value !== undefined));
 
@@ -92,11 +93,17 @@ export type RefusedEntry = {
   readonly id: EntryId;
   readonly error: DomainError;
   readonly inactive?: readonly string[] | undefined;
+  readonly bothSides?: boolean | undefined;
 };
 
 export const refusedEntriesSchema = z.object({
   refused: z.array(
-    z.object({ id: entryIdSchema, code: z.enum(DOMAIN_ERROR_CODES), inactive: z.array(z.string()).readonly().optional() }),
+    z.object({
+      id: entryIdSchema,
+      code: z.enum(DOMAIN_ERROR_CODES),
+      inactive: z.array(z.string()).readonly().optional(),
+      bothSides: z.boolean().optional(),
+    }),
   ),
 });
 

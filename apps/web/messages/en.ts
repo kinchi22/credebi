@@ -804,7 +804,8 @@ export const en = {
       gone: 'These entries are already deleted or changed elsewhere, and are no longer selected:',
       other: 'These entries cannot be edited this way:',
       inactive: '{account} is not active on the day of these entries:',
-      inactiveOnNewDay: '{account} is not active on {day}, so these entries cannot move there:',
+      inactiveOnNewDay: '{account} is not active on {day}, so these entries cannot be on that day with it:',
+      bothSides: 'These entries would have one account on both the debit and credit sides:',
     },
     fields: {
       date: {
@@ -837,6 +838,17 @@ export const en = {
         same: '{entries, plural, one {{value}} other {{value} on all}}',
         empty: '{entries, plural, one {Empty} other {Empty on all}}',
         tooLong: 'The Memo can be at most 200 characters.',
+      },
+      account: {
+        label: 'Account',
+        change: 'Replace an account',
+        leave: 'Leave accounts unchanged',
+        named: '{count, plural, one {# account} other {# accounts}} in these entries',
+        replaced: 'Account to replace',
+        chip: '{name}, {entries, plural, one {# entry} other {# entries}}',
+        with: 'With',
+        placeholder: 'Choose an account',
+        notChosen: 'Choose an account from the list, or clear the field.',
       },
     },
   },

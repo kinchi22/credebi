@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { changeOf, tooLong } from './entries-change-input';
+import { type AccountId, type PostedEntry } from '@repo/contracts';
+import { changeOf, namedAccounts, tooLong } from './entries-change-input';
 
 const set = (text: string) => ({ clears: false, text });
 
 describe('changeOf', () => {
   it('leaves both unchanged while nothing is opened', () => {
-    expect(changeOf({})).toStrictEqual({ entryDate: undefined, title: undefined, memo: undefined });
+    expect(changeOf({})).toStrictEqual({ entryDate: undefined, title: undefined, memo: undefined, accountReplacement: undefined });
   });
 
   it('moves to the day entered, and leaves the day unchanged while its field has no value', () => {
@@ -16,15 +17,15 @@ describe('changeOf', () => {
   it('leaves the day unchanged while its field holds only part of one, keeping the other changes', () => {
     const change = changeOf({ entryDate: '2026-08-20', title: set('Grocer') }, true);
 
-    expect(change).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: undefined });
+    expect(change).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: undefined, accountReplacement: undefined });
   });
 
   it('sets the text typed for the Title and for the memo', () => {
-    expect(changeOf({ title: set('Grocer'), memo: set('Paper') })).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: 'Paper' });
+    expect(changeOf({ title: set('Grocer'), memo: set('Paper') })).toStrictEqual({ entryDate: undefined, title: 'Grocer', memo: 'Paper', accountReplacement: undefined });
   });
 
   it.each(['', '   '])('leaves a change unchanged while its field holds %j', (text) => {
-    expect(changeOf({ title: set(text), memo: set(text) })).toStrictEqual({ entryDate: undefined, title: undefined, memo: undefined });
+    expect(changeOf({ title: set(text), memo: set(text) })).toStrictEqual({ entryDate: undefined, title: undefined, memo: undefined, accountReplacement: undefined });
   });
 
   it('clears by the explicit choice, whatever the field still holds', () => {
@@ -32,7 +33,44 @@ describe('changeOf', () => {
       entryDate: undefined,
       title: '',
       memo: '',
+      accountReplacement: undefined,
     });
+  });
+});
+
+const FOOD = 'food' as AccountId;
+const CASH = 'cash' as AccountId;
+const CAFE = 'cafe' as AccountId;
+
+describe('changeOf an Account replacement', () => {
+  it('replaces once both Accounts are chosen', () => {
+    expect(changeOf({ accountReplacement: { from: FOOD, to: CAFE } }).accountReplacement).toStrictEqual({
+      from: FOOD,
+      to: CAFE,
+    });
+  });
+
+  it.each([
+    ['nothing is chosen', {}],
+    ['only the Account to replace is chosen', { from: FOOD }],
+    ['only the new Account is chosen', { to: CAFE }],
+    ['both are the same', { from: FOOD, to: FOOD }],
+  ])('leaves Accounts alone while %s', (_case, accountReplacement) => {
+    expect(changeOf({ accountReplacement }).accountReplacement).toBeUndefined();
+  });
+});
+
+describe('namedAccounts', () => {
+  const entry = (...accounts: AccountId[]): PostedEntry =>
+    ({ lines: accounts.map((account) => ({ account })) }) as PostedEntry;
+
+  it('gives the Accounts the Entries name, in the chart\'s order, each with its number of Entries', () => {
+    const chart = [{ id: CASH }, { id: CAFE }, { id: FOOD }];
+
+    expect(namedAccounts([entry(FOOD, CASH), entry(FOOD, FOOD), entry(CASH, FOOD)], chart)).toStrictEqual([
+      { account: { id: CASH }, entries: 2 },
+      { account: { id: FOOD }, entries: 3 },
+    ]);
   });
 });
 

@@ -78,7 +78,12 @@ export function createEditEntries({
           refused.push({ id, error: reversible.error });
           continue;
         }
-        const draft = editedDraft(entry, change);
+        const edit = editedDraft(entry, change);
+        if (!edit.ok) {
+          refused.push({ id, error: edit.error, bothSides: true });
+          continue;
+        }
+        const draft = edit.value;
         if (draft === undefined) {
           continue;
         }

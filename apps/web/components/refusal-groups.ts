@@ -3,7 +3,7 @@ import { isGone } from '@repo/core/entries';
 import { listedNames } from './entry-name';
 
 export type RefusalGroup = { readonly names: readonly string[] } & (
-  | { readonly kind: 'gone' | 'other' }
+  | { readonly kind: 'gone' | 'bothSides' | 'other' }
   | { readonly kind: 'inactive'; readonly account: string; readonly day: string | undefined }
 );
 
@@ -21,7 +21,10 @@ export function refusalGroups(
   const namesIn = (held: Refused): readonly string[] => listedNames(entries, idsOf(held));
   const accounts = new Set(refused.flatMap(({ inactive }) => inactive ?? []));
   const gone = namesIn(refused.filter(({ code }) => isGone(code)));
-  const other = namesIn(refused.filter(({ code, inactive }) => !isGone(code) && inactive === undefined));
+  const bothSides = namesIn(refused.filter((one) => one.bothSides));
+  const other = namesIn(
+    refused.filter(({ code, inactive, bothSides }) => !isGone(code) && inactive === undefined && !bothSides),
+  );
   const groups: readonly RefusalGroup[] = [
     { kind: 'gone', names: gone },
     ...[...accounts].map((account) => ({
@@ -30,6 +33,7 @@ export function refusalGroups(
       day: newDay,
       names: namesIn(refused.filter(({ inactive }) => inactive?.includes(account))),
     })),
+    { kind: 'bothSides', names: bothSides },
     { kind: 'other', names: other },
   ];
   return groups.filter(({ names }) => names.length > 0);

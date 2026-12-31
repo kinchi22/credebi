@@ -55,6 +55,8 @@ export function EntrySearchForm({ criteria, chart, titles }: EntrySearchFormProp
           emptyEndsAllowed
         >
           <AccountCombobox
+            placeholder={t('entrySearch.anyAccount')}
+            notChosen={t('entrySearch.accountNotChosen')}
             id={`${id}-account`}
             name={SEARCH_CRITERIA_FIELDS.account}
             label={t('entrySearch.account')}

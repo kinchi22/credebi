@@ -1,21 +1,51 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ENTRY_FORM_FIELDS, type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
+import {
+  ENTRY_FORM_FIELDS,
+  type AccountOutput,
+  type DomainErrorCode,
+  type EditEntriesInput,
+  type EntryId,
+  type PostedEntry,
+  type RefusedEntries,
+} from '@repo/contracts';
 import { editedDraft } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { AccountCombobox } from './account-combobox';
 import { CloseButton } from './close-button';
-import { BUTTON, CONTROL, DATE_CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
+import {
+  BUTTON,
+  CHOSEN_SEGMENT,
+  CONTROL,
+  DATE_CONTROL,
+  ON_DARK_FOCUS,
+  PRIMARY_BUTTON,
+  QUIET_ON_DARK,
+  SEGMENT,
+  SEGMENT_RADIO,
+  UNCHOSEN_SEGMENT,
+} from './control-classes';
 import { DayInput } from './day-input';
 import { DiscardChanges } from './discard-changes';
 import { namesOf } from './entry-name';
-import { changeOf, PARTS, tooLong, type ChangeInput, type Part, type TextInput } from './entries-change-input';
+import {
+  changeOf,
+  namedAccounts,
+  PARTS,
+  tooLong,
+  type ChangeInput,
+  type Part,
+  type ReplacementInput,
+  type TextInput,
+} from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
 import { goneIds, refusalGroups, type RefusalGroup } from './refusal-groups';
 import { SheetBar } from './sheet';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
+import { TypeTile } from './type-band';
 import { useChangeGuard } from './use-change-guard';
 import { useModalDialog } from './use-modal-dialog';
 
@@ -31,6 +61,7 @@ export type EditEntriesAction = (ids: readonly EntryId[], change: EditEntriesInp
 
 export type EditSelectedEntriesProps = {
   readonly entries: readonly PostedEntry[];
+  readonly accounts: readonly AccountOutput[];
   readonly action: EditEntriesAction;
   readonly onEdited: (changed: number) => void;
   readonly onGone: (gone: ReadonlySet<EntryId>, announcement: string) => void;
@@ -38,7 +69,9 @@ export type EditSelectedEntriesProps = {
 
 const DAY_FIELD = 'date';
 
-type Field = Part | typeof DAY_FIELD;
+const ACCOUNT_FIELD = 'account';
+
+type Field = Part | typeof DAY_FIELD | typeof ACCOUNT_FIELD;
 
 type Notice = readonly RefusalGroup[];
 
@@ -56,22 +89,24 @@ type RowProps = {
 
 type ClosedRowProps = {
   readonly field: Field;
-  readonly values: readonly string[];
+  readonly now: string;
   readonly returned: boolean;
   readonly onOpen: () => void;
 };
 
-function ClosedRow({ field, values, returned, onOpen }: ClosedRowProps): ReactNode {
+function useValuesNow(field: Part | typeof DAY_FIELD, values: readonly string[]): string {
   const t = useTranslations('editEntries');
-  const id = useId();
   const distinct = new Set(values);
   const [only = ''] = distinct;
-  const now =
-    distinct.size > 1
-      ? t(`fields.${field}.different`, { count: distinct.size })
-      : only === '' && field !== DAY_FIELD
-        ? t(`fields.${field}.empty`, { entries: values.length })
-        : t(`fields.${field}.same`, { entries: values.length, value: only });
+  if (distinct.size > 1) return t(`fields.${field}.different`, { count: distinct.size });
+  return only === '' && field !== DAY_FIELD
+    ? t(`fields.${field}.empty`, { entries: values.length })
+    : t(`fields.${field}.same`, { entries: values.length, value: only });
+}
+
+function ClosedRow({ field, now, returned, onOpen }: ClosedRowProps): ReactNode {
+  const t = useTranslations('editEntries');
+  const id = useId();
   return (
     <li className="border-b border-border last:border-b-0">
       <button
@@ -134,12 +169,16 @@ type DayRowProps = RowProps & {
 function DayRow({ entries, day, onDay, onUnusable }: DayRowProps): ReactNode {
   const id = useId();
   const [returned, setReturned] = useState(false);
+  const now = useValuesNow(
+    DAY_FIELD,
+    entries.map((entry) => entry.entryDate),
+  );
 
   if (day === undefined) {
     return (
       <ClosedRow
         field={DAY_FIELD}
-        values={entries.map((entry) => entry.entryDate)}
+        now={now}
         returned={returned}
         onOpen={() => {
           setReturned(true);
@@ -176,12 +215,16 @@ function TextRow({ part, entries, input, refused, onInput }: TextRowProps): Reac
   const t = useTranslations('editEntries');
   const id = useId();
   const [returned, setReturned] = useState(false);
+  const now = useValuesNow(
+    part,
+    entries.map((entry) => entry[part]),
+  );
 
   if (input === undefined) {
     return (
       <ClosedRow
         field={part}
-        values={entries.map((entry) => entry[part])}
+        now={now}
         returned={returned}
         onOpen={() => {
           setReturned(true);
@@ -245,6 +288,83 @@ function TextRow({ part, entries, input, refused, onInput }: TextRowProps): Reac
   );
 }
 
+const CHIP =
+  'relative flex min-h-9 max-w-full rounded-control border border-border bg-surface has-checked:border-transparent';
+
+type AccountRowProps = RowProps & {
+  readonly accounts: readonly AccountOutput[];
+  readonly input: ReplacementInput | undefined;
+  readonly onInput: (change: (current: ReplacementInput | undefined) => ReplacementInput | undefined) => void;
+};
+
+function AccountRow({ entries, accounts, input, onInput }: AccountRowProps): ReactNode {
+  const t = useTranslations('editEntries');
+  const id = useId();
+  const [returned, setReturned] = useState(false);
+  const named = namedAccounts(entries, accounts);
+
+  if (input === undefined) {
+    return (
+      <ClosedRow
+        field={ACCOUNT_FIELD}
+        now={t('fields.account.named', { count: named.length })}
+        returned={returned}
+        onOpen={() => {
+          setReturned(true);
+          onInput(() => ({}));
+        }}
+      />
+    );
+  }
+
+  return (
+    <OpenRow
+      field={ACCOUNT_FIELD}
+      onLeave={() => {
+        onInput(() => undefined);
+      }}
+    >
+      <p id={`${id}-replaced`}>{t('fields.account.replaced')}</p>
+      <div role="radiogroup" aria-labelledby={`${id}-replaced`} className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto p-1">
+        {named.map(({ account, entries: naming }, index) => (
+          <label key={account.id} className={CHIP}>
+            <input
+              type="radio"
+              name={id}
+              autoFocus={index === 0}
+              aria-label={t('fields.account.chip', { name: account.name, entries: naming })}
+              checked={input.from === account.id}
+              onChange={() => {
+                onInput((current) => ({ ...current, from: account.id }));
+              }}
+              className={SEGMENT_RADIO}
+            />
+            <span
+              className={`flex min-w-0 items-center gap-2 ${SEGMENT} ${input.from === account.id ? CHOSEN_SEGMENT : UNCHOSEN_SEGMENT}`}
+            >
+              <TypeTile accountType={account.accountType} />
+              <span className="min-w-0 wrap-anywhere text-text">{account.name}</span>
+              <span>{naming}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <AccountCombobox
+        id={`${id}-to`}
+        label={t('fields.account.with')}
+        accounts={accounts}
+        defaultValue={input.to}
+        placeholder={t('fields.account.placeholder')}
+        notChosen={t('fields.account.notChosen')}
+        escapeLeaves
+        onSettle={(account) => {
+          onInput((current) => (current === undefined ? current : { ...current, to: account?.id }));
+        }}
+      />
+    </OpenRow>
+  );
+}
+
 type RefusalProps = {
   readonly notice: Notice;
 };
@@ -280,7 +400,7 @@ function Refusal({ notice }: RefusalProps): ReactNode {
   );
 }
 
-export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditSelectedEntriesProps): ReactNode {
+export function EditSelectedEntries({ entries, accounts, action, onEdited, onGone }: EditSelectedEntriesProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const [input, setInput] = useState<ChangeInput>({});
@@ -297,7 +417,10 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
   useUnsavedInput(unsaved);
 
   const change = changeOf(input, unusableDay);
-  const changing = entries.filter((entry) => editedDraft(entry, change) !== undefined).length;
+  const changing = entries.filter((entry) => {
+    const edit = editedDraft(entry, change);
+    return !edit.ok || edit.value !== undefined;
+  }).length;
   const savable = changing > 0 && !PARTS.some((part) => tooLong(part, change)) && !pending;
   const count = entries.length;
 
@@ -389,6 +512,14 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
                     }}
                   />
                 ))}
+                <AccountRow
+                  entries={entries}
+                  accounts={accounts}
+                  input={input.accountReplacement}
+                  onInput={(next) => {
+                    setInput((current) => ({ ...current, accountReplacement: next(current.accountReplacement) }));
+                  }}
+                />
               </ul>
             </fieldset>
             {notice === undefined ? null : <Refusal notice={notice} />}

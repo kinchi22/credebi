@@ -59,6 +59,8 @@ const DRAFT: EntryDraft = {
   ],
 };
 
+const CAFE = '01920000-0000-7000-8000-00000000c006' as AccountId;
+
 const UNKNOWN_ID = '01920000-0000-7000-8000-0000000000ff' as EntryId;
 
 function books(wrap: (entries: EntryRepository) => EntryRepository = (entries) => entries) {
@@ -142,6 +144,13 @@ function inactiveOf(result: Parameters<typeof refusalOf>[0]) {
     return [];
   }
   return result.error.refused.map(({ inactive }) => inactive);
+}
+
+function bothSidesOf(result: Parameters<typeof refusalOf>[0]) {
+  if (!isErr(result) || !isEntriesRefusal(result.error)) {
+    return [];
+  }
+  return result.error.refused.map(({ bothSides }) => bothSides);
 }
 
 describe('createEditEntries', () => {
@@ -265,6 +274,32 @@ describe('createEditEntries', () => {
 
     expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
     expect(inactiveOf(edited)).toEqual([undefined]);
+  });
+
+  it('replaces an Account across the Entries that name it, keeping Sides and amounts', async () => {
+    const { post, edit, shown, hold } = books();
+    const entry = await post(ADA);
+    hold(ADA_ID, [...CHART, account(CAFE, 'expense', 'Cafe')]);
+
+    expect(await edit(ADA, [entry.id], { accountReplacement: { from: EXPENSES, to: CAFE } })).toEqual(ok(1));
+
+    const [after] = await shown(ADA);
+    expect(after?.lines.map(({ accountName, side, amount }) => [accountName, side, amount])).toEqual([
+      ['Cafe', 'debit', 12500],
+      ['Cash', 'credit', 12500],
+    ]);
+  });
+
+  it('refuses a replacement that would put one Account on both Sides, writing nothing', async () => {
+    const { post, edit, rows } = books();
+    const entry = await post(ADA);
+    const before = rows();
+
+    const edited = await edit(ADA, [entry.id], { accountReplacement: { from: EXPENSES, to: CASH } });
+
+    expect(refusalOf(edited)).toEqual([{ id: entry.id, code: 'INVALID_INPUT' }]);
+    expect(bothSidesOf(edited)).toEqual([true]);
+    expect(rows()).toBe(before);
   });
 
   it('moves every Entry to the new calendar day, keeping its Entered at', async () => {

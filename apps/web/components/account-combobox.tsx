@@ -12,15 +12,29 @@ import { TypeTile } from './type-band';
 
 export type AccountComboboxProps = {
   readonly id: string;
-  readonly name: string;
+  readonly name?: string;
   readonly label: string;
   readonly accounts: readonly AccountOutput[];
   readonly defaultValue: string | undefined;
+  readonly placeholder: string;
+  readonly notChosen: string;
+  readonly escapeLeaves?: boolean;
+  readonly onSettle?: (account: AccountOutput | undefined) => void;
 };
 
 const keyOf = (account: AccountOutput): string => account.id;
 
-export function AccountCombobox({ id, name, label, accounts, defaultValue }: AccountComboboxProps): ReactNode {
+export function AccountCombobox({
+  id,
+  name,
+  label,
+  accounts,
+  defaultValue,
+  placeholder,
+  notChosen,
+  escapeLeaves = false,
+  onSettle,
+}: AccountComboboxProps): ReactNode {
   const t = useTranslations('entrySearch');
   const tTypes = useTranslations('accountTypes');
   const [chosen, setChosen] = useState(() => accounts.find((account) => account.id === defaultValue));
@@ -29,11 +43,23 @@ export function AccountCombobox({ id, name, label, accounts, defaultValue }: Acc
   const labelId = `${id}-label`;
   const showsChosen = chosen !== undefined && text === chosen.name;
   const settled = settleAccount(text, accounts);
-  const refusal = settled.outcome === 'refused' ? t('accountNotChosen') : '';
+  const refusal = settled.outcome === 'refused' ? notChosen : '';
+  const restored = text === (chosen?.name ?? '');
+
+  const report = (typed: string): void => {
+    const reported = settleAccount(typed, accounts);
+    onSettle?.(reported.outcome === 'account' ? reported.account : undefined);
+  };
+
+  const type = (typed: string): void => {
+    setText(typed);
+    report(typed);
+  };
 
   const choose = (account: AccountOutput | undefined): void => {
     setChosen(account);
     setText(account?.name ?? '');
+    onSettle?.(account);
   };
 
   const settle = (): void => {
@@ -82,10 +108,10 @@ export function AccountCombobox({ id, name, label, accounts, defaultValue }: Acc
               <span className="min-w-0">{account.name}</span>
             </span>
           )}
-          placeholder={t('anyAccount')}
+          placeholder={placeholder}
           emptyMessage={t('noAccountMatches')}
           className={`w-0 min-w-full ${showsChosen ? 'pl-8' : ''} ${chosen === undefined ? '' : 'pr-9'}`}
-          onType={setText}
+          onType={type}
           onChoose={choose}
           inputRef={input}
           onOpen={(field) => {
@@ -93,9 +119,13 @@ export function AccountCombobox({ id, name, label, accounts, defaultValue }: Acc
               field.select();
             }
           }}
-          onEscapeClosed={() => {
-            choose(chosen);
-          }}
+          {...(escapeLeaves && restored
+            ? {}
+            : {
+                onEscapeClosed: () => {
+                  choose(chosen);
+                },
+              })}
           onLeave={settle}
         />
         {chosen === undefined ? null : (
@@ -111,9 +141,11 @@ export function AccountCombobox({ id, name, label, accounts, defaultValue }: Acc
             <CloseIcon />
           </button>
         )}
-        <ClosedSelectWidth choices={[t('anyAccount'), ...accounts.map((account) => account.name)]} />
+        <ClosedSelectWidth choices={[placeholder, ...accounts.map((account) => account.name)]} />
       </div>
-      <input type="hidden" name={name} value={settled.outcome === 'account' ? settled.account.id : ''} />
+      {name === undefined ? null : (
+        <input type="hidden" name={name} value={settled.outcome === 'account' ? settled.account.id : ''} />
+      )}
     </div>
   );
 }
