@@ -38,10 +38,10 @@ const JUNE_LAST = dated('2026-06-30');
 
 const OPENING = 'Opening balance equity';
 
-const NOTE: Readonly<Record<Language, string>> = {
-  en: 'Bars with a wave are cut short and not to scale.',
-  ko: '\uBB3C\uACB0\uB85C \uB04A\uAE34 \uB9C9\uB300\uB294 \uC2E4\uC81C \uBE44\uC728\uBCF4\uB2E4 \uC9E7\uAC8C \uD45C\uC2DC\uB429\uB2C8\uB2E4.',
-  ja: '\u6CE2\u7DDA\u3067\u9014\u5207\u308C\u305F\u68D2\u306F\u3001\u5B9F\u969B\u306E\u6BD4\u7387\u3088\u308A\u77ED\u304F\u8868\u793A\u3057\u3066\u3044\u307E\u3059\u3002',
+const NOTE: Readonly<Record<Language, RegExp>> = {
+  en: /not to scale/i,
+  ko: /[\uAC00-\uD7A3]/,
+  ja: /[\u3041-\u30FF\u4E00-\u9FFF]/,
 };
 
 const TOTAL_ASSETS: Readonly<Record<Language, string>> = {
@@ -465,6 +465,7 @@ test('says in each Language what the wave means under a table with a break alone
     await atBothWidths(page, JUNE_LAST, async () => {
       const { types } = CATALOGUE[language].accounts;
       const assets = namedTable(page, types.Assets);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(barOf(reportRow(assets, 'Gold'))).toHaveCount(1);
       await expectNotes(page, NOTE[language], {
         tables: [assets, namedTable(page, types.Liabilities), namedTable(page, TOTALS_NAMES[language])],

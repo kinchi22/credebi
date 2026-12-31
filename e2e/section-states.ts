@@ -17,6 +17,8 @@ export const loadingMessages = (scope: Page | Locator): Locator => scope.getByRo
 export const statusSaying = (page: Page, text: string | RegExp): Locator =>
   page.getByRole('status').filter({ hasText: text });
 
+export const SECTION_NOT_LOADED = 'section could not be loaded';
+
 export const entriesNotLoaded = (page: Page): Locator => statusSaying(page, /could not be loaded/i);
 
 export const skeletonBlocks = (section: Locator): Locator => section.locator('[aria-hidden="true"]');

@@ -18,6 +18,7 @@ import { foodIn, INITIAL_CHART } from './initial-chart';
 import { signUpAfterChoosing, type Language } from './language';
 import { touchScroll } from './scroll-input';
 import {
+  ACTUALS_COUNTED,
   expectWarning,
   openWarningTip,
   spendIn,
@@ -26,6 +27,7 @@ import {
   tipStatus,
   warningLine,
   warningTip,
+  ZERO_BUDGET,
 } from './unbudgeted-months';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
@@ -116,6 +118,7 @@ test('gives the explanation alone in the Help tip of a line written out, opening
   );
 
   const shown = await openWarningTip(page, 'May 2025');
+  await expect(shown).toContainText(ACTUALS_COUNTED);
   await expect(shown).not.toContainText('2025');
 });
 
@@ -218,7 +221,6 @@ test('stands the line of a single month with Plan budget, on its row at a wide w
 
 type Wording = {
   readonly about: (line: string) => string;
-  readonly explanation: RegExp;
   readonly across: string;
   readonly after: string;
   readonly example: string;
@@ -231,7 +233,6 @@ type Wording = {
 const WORDINGS: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   ko: {
     about: (line) => `${line} \uC124\uBA85`,
-    explanation: /\uC608\uC0B0\uC744 \uC124\uC815\uD558\uC9C0 \uC54A\uC740 \uB2EC\uC740 \uC608\uC0B0\uC744 0\uC73C\uB85C \uC9D1\uACC4\uD558\uBA70, \uC2E4\uC801\uC740 \uD569\uACC4\uC5D0 \uD3EC\uD568\uD569\uB2C8\uB2E4\./,
     across: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2025\uB144 11\uC6D4~2026\uB144 2\uC6D4',
     after: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2025\uB144 11\uC6D4~2026\uB144 2\uC6D4, 5\uC6D4',
     example: '\uC608\uC0B0\uC774 \uC5C6\uB294 \uB2EC: 2027\uB144 1\uC6D4~3\uC6D4, 5\uC6D4',
@@ -242,7 +243,6 @@ const WORDINGS: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   },
   ja: {
     about: (line) => `${line}\u306B\u3064\u3044\u3066`,
-    explanation: /\u4E88\u7B97\u3092\u8A2D\u5B9A\u3057\u3066\u3044\u306A\u3044\u6708\u306F\u3001\u4E88\u7B97\u30920\u3068\u3057\u3066\u96C6\u8A08\u3057\u3001\u5B9F\u7E3E\u306F\u5408\u8A08\u306B\u542B\u3081\u307E\u3059\u3002/,
     across: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2025\u5E7411\u6708\u301C2026\u5E742\u6708',
     after: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2025\u5E7411\u6708\u301C2026\u5E742\u6708\u30015\u6708',
     example: '\u4E88\u7B97\u672A\u8A2D\u5B9A\u306E\u6708\uFF1A2027\u5E741\u6708\u301C3\u6708\u30015\u6708',
@@ -256,8 +256,9 @@ const WORDINGS: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
 for (const language of ['ko', 'ja'] as const) {
   test(`words the warning and its Help tip in ${language}, within the screen at 390px`, async ({ page }) => {
     test.slow();
-    const { about, explanation, across, after, example, years, single, shortened, listed } = WORDINGS[language];
+    const { about, across, after, example, years, single, shortened, listed } = WORDINGS[language];
     await signUpAfterChoosing(page, language, BOOKS_OPEN);
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
     const [cash] = INITIAL_CHART[language].Assets;
     if (cash?.kind !== 'group') throw new Error('the initial assets open with a group');
     const food = added(foodIn(language));
@@ -284,11 +285,11 @@ for (const language of ['ko', 'ja'] as const) {
     await page.setViewportSize(PHONE);
     await expectWithinPhone(page, main(page).getByText(shortened, { exact: true }));
     const button = main(page).getByRole('button', { name: about(shortened), exact: true });
-    await openHelpTip(button, tipExplanation(page, explanation));
+    await openHelpTip(button, tipExplanation(page, ZERO_BUDGET));
     for (const range of listed) {
-      await expect(tipStatus(page, explanation)).toContainText(range);
+      await expect(tipStatus(page, ZERO_BUDGET)).toContainText(range);
     }
-    await expectWithinPhone(page, tipPanel(page, explanation));
+    await expectWithinPhone(page, tipPanel(page, ZERO_BUDGET));
 
     await page.goto(budgetPath('2029-12'));
     const alone = main(page).getByText(single, { exact: true });

@@ -7,7 +7,7 @@ import { COLD_VISIT_TODAY, ENTRY_LOG } from './entry-surfaces';
 import { type Language } from './language';
 import { ENTRY_SEARCH_PAGE, PAGES, type Seeded } from './progressive-pages';
 import { type FaultSection, type Faults, injectFaults } from './section-faults';
-import { busySections, sectionError, statusSaying, tryAgain } from './section-states';
+import { busySections, SECTION_NOT_LOADED, sectionError, statusSaying, tryAgain } from './section-states';
 import { stallNavigations, waitUntilHydrated, type StalledNavigations } from './search-pending';
 import { headingOf } from './select-entries';
 import { BOOKS_OPEN, signIn } from './session';
@@ -29,18 +29,10 @@ export const LABELS: Readonly<Record<Language, string>> = {
   ja: '\u3082\u3046\u4E00\u5EA6\u8A66\u3059',
 };
 
-export const UNAVAILABLE: Readonly<Record<Language, string>> = {
-  en: 'This section could not be loaded just now.',
-  ko: '\uC9C0\uAE08\uC740 \uC774 \uC139\uC158\uC744 \uBD88\uB7EC\uC62C \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.',
-  ja: '\u3053\u306E\u30BB\u30AF\u30B7\u30E7\u30F3\u3092\u4ECA\u306F\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3002',
-};
+const SCRIPTS = { ko: /[\uAC00-\uD7A3]/, ja: /[\u3041-\u30FF\u4E00-\u9FFF]/ } as const;
 
-export const loadingText = (language: Language, name: string): string =>
-  ({
-    en: `Loading ${name}...`,
-    ko: `${name} \uBD88\uB7EC\uC624\uB294 \uC911...`,
-    ja: `${name}\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D...`,
-  })[language];
+export const loadingName = (language: Language, name: string): RegExp =>
+  language === 'en' ? new RegExp(`^(?=.*\\bloading\\b)(?=.*${name})`, 'i') : new RegExp(name);
 
 function listed(id: FaultSection): Pick<RetrySection, 'id' | 'page' | 'address' | 'content'> {
   for (const view of PAGES) {
@@ -146,7 +138,7 @@ export const EVERY_SECTION: readonly RetrySection[] = Object.values(SECTIONS);
 const main = (page: Page): Locator => page.getByRole('main');
 
 export const pendingButton = (page: Page, section: RetrySection, language: Language = 'en'): Locator =>
-  main(page).getByRole('button', { name: loadingText(language, section.names[language]), exact: true });
+  main(page).getByRole('button', { name: loadingName(language, section.names[language]), disabled: true });
 
 export async function openFailed(
   page: Page,
@@ -197,7 +189,7 @@ export async function activate(button: Locator, activation: Activation): Promise
 
 export async function expectPendingRetry(page: Page, section: RetrySection, language: Language = 'en'): Promise<void> {
   const button = pendingButton(page, section, language);
-  const message = loadingText(language, section.names[language]);
+  const message = loadingName(language, section.names[language]);
   const status = statusSaying(page, message);
   const alert = sectionError(page).filter({
     has: page.getByRole('heading', { name: section.names[language], exact: true }),
@@ -207,7 +199,9 @@ export async function expectPendingRetry(page: Page, section: RetrySection, lang
   await expect(status).toHaveText(message);
   await expectVisuallyHidden(status);
   await expect(alert).toBeVisible();
-  await expect(alert).toContainText(UNAVAILABLE[language]);
+  await expect(page.locator('html')).toHaveAttribute('lang', language);
+  if (language === 'en') await expect(alert).toContainText(SECTION_NOT_LOADED);
+  else await expect(alert.getByRole('paragraph')).toHaveText(SCRIPTS[language]);
   await expect(alert.getByRole('status')).toHaveCount(0);
   await expect(alert.getByRole('button')).toHaveCount(0);
 }

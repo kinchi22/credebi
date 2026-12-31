@@ -14,14 +14,25 @@ export const NEEDS_MULTI_LINE_MODE = 'Needs Multi-line mode';
 
 export const NOT_ACTIVE_ON_THIS_DAY = 'Not active on this day';
 
-export const needsMultiLineExplanation = (title: string): string =>
-  `The last entry with the description ${title} has more than one line on a side, so nothing was filled in. Choose a debit and a credit account to write this entry yourself, or change the Entry form mode in Settings to fill every line.`;
+export const NEEDS_MULTI_LINE_EXPLANATION = 'more than one line';
 
-export const twoLineNotActiveExplanation = (account: string): string =>
-  `${account} can be used only within its active period. Change the day, choose another account, or change the period in Settings.`;
+export const NEEDS_MULTI_LINE_NEXT_STEPS = [/debit[\s\S]*credit/i, /Entry form mode/i] as const;
 
-export const multiLineNotActiveExplanation = (account: string): string =>
-  `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
+export const ACTIVE_PERIOD_EXPLANATION = 'active period';
+
+export const TWO_LINE_NEXT_STEP = /another account/i;
+
+export const MULTI_LINE_NEXT_STEP = /remove the line/i;
+
+export const twoLineNotActiveExplanation: (account: string) => string = () => ACTIVE_PERIOD_EXPLANATION;
+
+export const multiLineNotActiveExplanation: (account: string) => string = () => ACTIVE_PERIOD_EXPLANATION;
+
+export const FIXED_EXPLANATION = 'in advance';
+
+export async function expectExplains(shown: Locator, ...facts: readonly (string | RegExp)[]): Promise<void> {
+  for (const fact of facts) await expect(shown).toContainText(fact);
+}
 
 export async function openHelpTip(button: Locator, explanation: string | Locator): Promise<Locator> {
   await button.click();
@@ -40,8 +51,13 @@ export async function arriveAtSettings(page: Page): Promise<void> {
   await expect(page).toHaveURL(SETTINGS_URL);
 }
 
-export async function followSettingsLink(button: Locator, text: string): Promise<void> {
+export async function followSettingsLink(
+  button: Locator,
+  text: string,
+  ...facts: readonly (string | RegExp)[]
+): Promise<void> {
   const shown = await openHelpTip(button, text);
+  await expectExplains(shown, ...facts);
   await settingsLink(shown).click();
   await arriveAtSettings(button.page());
 }

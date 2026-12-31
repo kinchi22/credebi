@@ -9,7 +9,7 @@ import {
   expectPendingRetry,
   holdRefresh,
   LABELS,
-  loadingText,
+  loadingName,
   openFailed,
   pendingButton,
   SECTIONS,
@@ -72,13 +72,13 @@ for (const section of OF_EACH_ROUTE) {
       await signInWith(page, language);
       const faults = await openFailed(page, [section], language);
       await faults.set({});
-      await expect(statusSaying(page, loadingText(language, section.names[language]))).toHaveCount(0);
+      await expect(statusSaying(page, loadingName(language, section.names[language]))).toHaveCount(0);
       await holdRefresh(page);
 
       await tryAgain(page, LABELS[language]).click();
 
       await expect(pendingButton(page, section, language)).toHaveAccessibleName(
-        loadingText(language, section.names[language]),
+        loadingName(language, section.names[language]),
       );
       await expectPendingRetry(page, section, language);
     });
@@ -109,6 +109,7 @@ for (const section of [SECTIONS.entryList, SECTIONS.language, SECTIONS.incomeSta
     await page.goto(await section.address(page), { waitUntil: 'commit' });
 
     const held = loadingMessages(busySections(page)).filter({ hasText: section.names.ko });
-    await expect(held).toHaveText(loadingText('ko', section.names.ko));
+    await expect(held).toHaveText(loadingName('ko', section.names.ko));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   });
 }

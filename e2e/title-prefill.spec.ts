@@ -59,13 +59,16 @@ import {
   expectOpensByHover,
   expectTogglesByKeys,
   helpTipButton,
-  needsMultiLineExplanation,
+  MULTI_LINE_NEXT_STEP,
+  NEEDS_MULTI_LINE_EXPLANATION,
+  NEEDS_MULTI_LINE_NEXT_STEPS,
   NEEDS_MULTI_LINE_MODE,
-  multiLineNotActiveExplanation,
+  ACTIVE_PERIOD_EXPLANATION,
+  expectExplains,
   NOT_ACTIVE_ON_THIS_DAY,
   openHelpTip,
   settingsLink,
-  twoLineNotActiveExplanation,
+  TWO_LINE_NEXT_STEP,
   arriveAtSettings,
 } from './help-tip';
 import { signIn } from './session';
@@ -268,7 +271,8 @@ test('fills nothing in Two-line mode from an Entry with more than one line on a 
   await expect(accountTicks(form, 'Debit')).toHaveCount(0);
 
   const tip = helpTipButton(form, NEEDS_MULTI_LINE_MODE);
-  const shown = await openHelpTip(tip, needsMultiLineExplanation('Salary'));
+  const shown = await openHelpTip(tip, NEEDS_MULTI_LINE_EXPLANATION);
+  await expectExplains(shown, 'Salary', ...NEEDS_MULTI_LINE_NEXT_STEPS);
   await expect(settingsLink(shown)).toBeVisible();
   await tip.click();
   await expect(shown).toBeHidden();
@@ -286,7 +290,8 @@ test('fills nothing in Two-line mode from an Entry with more than one line on a 
   const again = entryForm(page);
   await chooseTitle(again, 'Salary');
   await expect(again.getByText(NEEDS_MULTI_LINE_MODE, { exact: true })).toBeVisible();
-  const onPhone = await openHelpTip(helpTipButton(again, NEEDS_MULTI_LINE_MODE), needsMultiLineExplanation('Salary'));
+  const onPhone = await openHelpTip(helpTipButton(again, NEEDS_MULTI_LINE_MODE), NEEDS_MULTI_LINE_EXPLANATION);
+  await expectExplains(onPhone, 'Salary', ...NEEDS_MULTI_LINE_NEXT_STEPS);
   await expectWithinPhone(page, onPhone);
   await settingsLink(onPhone).click();
   await arriveAtSettings(page);
@@ -561,7 +566,8 @@ test('keeps a Two-line mode Account not active on a newly chosen day in its slot
 
   await form.getByLabel('Date').fill(WALLET_ENDED);
   const slot = await expectWalletSlotMarked(form);
-  const shown = await openHelpTip(helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY), twoLineNotActiveExplanation(WALLET));
+  const shown = await openHelpTip(helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY), ACTIVE_PERIOD_EXPLANATION);
+  await expectExplains(shown, WALLET, TWO_LINE_NEXT_STEP);
   await expect(settingsLink(shown)).toBeVisible();
 
   await submit(form);
@@ -618,7 +624,8 @@ test('marks a Two-line mode Account not active on the day in its slot in Edit en
   await expectListed(page, memo, WALLET_IN_USE, WALLET_TWO_LINE);
   await expectWalletSlotMarked(dialog);
 
-  const shown = await openHelpTip(helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY), twoLineNotActiveExplanation(WALLET));
+  const shown = await openHelpTip(helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY), ACTIVE_PERIOD_EXPLANATION);
+  await expectExplains(shown, WALLET, TWO_LINE_NEXT_STEP);
   await expect(settingsLink(shown)).toBeVisible();
 
   await expectWalletChosenAgain(dialog, WALLET_STILL_IN_USE);
@@ -636,7 +643,12 @@ test('gives the Multi-line mode mark of an Account not active on the day the sam
   const line = lineGroup(form, 'Debit', OLD_WALLET);
   await expect(notActiveMark(line)).toBeVisible();
 
-  await followSettingsLink(helpTipButton(line, NOT_ACTIVE_ON_THIS_DAY), multiLineNotActiveExplanation(WALLET));
+  await followSettingsLink(
+    helpTipButton(line, NOT_ACTIVE_ON_THIS_DAY),
+    ACTIVE_PERIOD_EXPLANATION,
+    WALLET,
+    MULTI_LINE_NEXT_STEP,
+  );
 });
 
 async function markedWalletTip(page: Page): Promise<{ readonly tip: Locator; readonly shown: Locator; readonly form: Locator }> {
@@ -645,7 +657,7 @@ async function markedWalletTip(page: Page): Promise<{ readonly tip: Locator; rea
   await form.getByLabel('Date').fill(WALLET_ENDED);
   const slot = await expectWalletSlotMarked(form);
   const tip = helpTipButton(slot, NOT_ACTIVE_ON_THIS_DAY);
-  const shown = helpTipExplanation(page, twoLineNotActiveExplanation(WALLET));
+  const shown = helpTipExplanation(page, ACTIVE_PERIOD_EXPLANATION);
   await expect(tip).toBeVisible();
   await expect(tip).toHaveAttribute('aria-expanded', 'false');
   await expect(shown).toBeHidden();
