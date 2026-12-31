@@ -2468,7 +2468,9 @@ chip is drawn as a chosen segment, and focus starts on the first chip. Chips
 wrap and scroll within 160px. Below them `With` is Entry search's Account
 combobox over every Account of the Chart, reading `Choose an account` while
 empty. Its list opens above the field, over the dialog rather than inside its
-scrolling rows, and below it when there is no room above; Escape with its list closed and nothing half typed reaches the dialog.
+scrolling rows, and below it when there is no room above. Where neither side
+has room for the whole list it is made shorter and scrolls, and it goes out of
+sight with its field; Escape with its list closed and nothing half typed reaches the dialog.
 While either Account is missing, or both are the same, Accounts are left alone.
 An Entry that had the replaced Account on both Sides names the new one on both.
 Text that names no Account replaces nothing, and `Save` with another change

@@ -16,15 +16,30 @@ export function setAnchor(element: { readonly style: Pick<CSSStyleDeclaration, '
   element?.style.setProperty('anchor-name', name);
 }
 
+const anchoredAt = (name: string, edge: AnchorEdge, fallbacks: string): CSSProperties => ({
+  positionAnchor: name,
+  ...(edge === 'left' ? { left: 'anchor(left)' } : { right: 'anchor(right)' }),
+  positionVisibility: 'always',
+  positionTryFallbacks: fallbacks,
+});
+
 export function anchoredBelow(name: string, edge: AnchorEdge, fallbacks: string): CSSProperties {
+  return { ...anchoredAt(name, edge, fallbacks), top: 'anchor(bottom)' };
+}
+
+export function anchoredAbove(name: string): CSSProperties {
   return {
-    positionAnchor: name,
-    top: 'anchor(bottom)',
-    ...(edge === 'left' ? { left: 'anchor(left)' } : { right: 'anchor(right)' }),
-    positionVisibility: 'always',
-    positionTryFallbacks: fallbacks,
+    ...anchoredAt(name, 'left', 'flip-block'),
+    bottom: 'anchor(top)',
+    width: 'anchor-size(width)',
+    positionVisibility: 'anchors-visible',
   };
 }
+
+export const roomBesideAnchor = (
+  anchor: { readonly top: number; readonly bottom: number },
+  viewportHeight: number,
+): number => Math.max(0, Math.max(anchor.top, viewportHeight - anchor.bottom) - 2 * GAP_TO_ANCHOR);
 
 export function anchoredAtViewportFoot(name: string, edge: AnchorEdge, fallbacks: string): CSSProperties {
   return { ...anchoredBelow(name, edge, fallbacks), top: 'auto', bottom: 0, marginBlock: 0 };

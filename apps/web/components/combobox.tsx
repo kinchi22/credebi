@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { anchoredAbove, roomBesideAnchor } from './anchor';
 import { duringComposition } from './composition';
 import { CONTROL } from './control-classes';
 import { useFormLocked } from './use-form-lock';
@@ -27,20 +28,12 @@ export type ComboboxProps<Option> = {
 };
 
 const LIST = 'z-10 max-h-60 overflow-y-auto rounded-control border border-border bg-surface py-1';
+const TALLEST_LIST = '15rem';
 const LIST_BELOW = `absolute inset-x-0 top-full mt-1 ${LIST}`;
 const LIST_ABOVE = `fixed my-1 ${LIST}`;
 const EMPTY = 'px-2 py-1.5 text-text-muted';
 const OPTION =
   'px-2 py-1.5 wrap-anywhere text-text hover:bg-surface-hover aria-selected:bg-surface-hover';
-
-const aboveAnchor = (name: string): CSSProperties => ({
-  positionAnchor: name,
-  bottom: 'anchor(top)',
-  left: 'anchor(left)',
-  width: 'anchor-size(width)',
-  positionVisibility: 'always',
-  positionTryFallbacks: 'flip-block',
-});
 
 const step = (count: number, at: number, by: 1 | -1): number => {
   if (count === 0) {
@@ -84,6 +77,23 @@ export function Combobox<Option>({
   const activeAt = shown && active !== undefined ? offered.findIndex((option) => keyOf(option) === active) : -1;
   const activeOption = activeAt === -1 ? undefined : offered[activeAt];
   const optionId = (index: number): string => `${listId}-${String(index)}`;
+
+  useLayoutEffect(() => {
+    const element = list.current;
+    const field = element?.previousElementSibling;
+    if (listAbove === undefined || !shown || !element || !field) return undefined;
+    const fit = (): void => {
+      const room = roomBesideAnchor(field.getBoundingClientRect(), window.innerHeight);
+      element.style.maxHeight = `min(${TALLEST_LIST}, ${String(room)}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    document.addEventListener('scroll', fit, true);
+    return () => {
+      window.removeEventListener('resize', fit);
+      document.removeEventListener('scroll', fit, true);
+    };
+  }, [listAbove, shown]);
 
   const close = (): void => {
     setOpen(false);
@@ -202,7 +212,7 @@ export function Combobox<Option>({
           event.preventDefault();
         }}
         className={listAbove === undefined ? LIST_BELOW : LIST_ABOVE}
-        style={listAbove === undefined ? undefined : aboveAnchor(listAbove)}
+        style={listAbove === undefined ? undefined : anchoredAbove(listAbove)}
       >
         {offered.map((option, index) => (
           <li
