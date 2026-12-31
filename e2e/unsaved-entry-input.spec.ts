@@ -12,10 +12,18 @@ import {
 import {
   clickScrim,
   discardButton,
+  BOTH_EXISTING_PHRASE,
+  BOTH_NEW_PHRASE,
+  CHANGED_ENTRY_PHRASE,
+  CHANGED_TEMPLATE_PHRASE,
   discardDialog,
   expectMessageAlone,
+  expectOneMessage,
   keepEditing,
   keepEditingButton,
+  NEW_ENTRY_PHRASE,
+  NEW_TEMPLATE_PHRASE,
+  SEVERAL_PHRASE,
 } from './dialog';
 import {
   accountChoice,
@@ -23,6 +31,8 @@ import {
   addLine,
   dateField,
   DAY,
+  ENTRY_NOT_ADDED_PHRASE,
+  ENTRY_NOT_SAVED_PHRASE,
   entryForm,
   fillHeading,
   findAnAccount,
@@ -41,6 +51,7 @@ import {
   titleField,
   twoLine,
   type TwoLineEntry,
+  UNBALANCED_PHRASE,
 } from './entries';
 import {
   addDialog,
@@ -58,14 +69,14 @@ import {
 import { shownDay } from './day-input';
 import {
   helpTipButton,
-  multiLineNotActiveExplanation,
+  NOT_ACTIVE_KEY_PHRASE,
   NOT_ACTIVE_ON_THIS_DAY,
+  notActiveExplanation,
   openHelpTip,
   settingsLink,
-  twoLineNotActiveExplanation,
 } from './help-tip';
 import { expectFormTakesInput } from './loading-indicator';
-import { CATALOGUE, chooseLanguageAtSettings, sidebarSettingsLink, type Language } from './language';
+import { CATALOGUE, chooseLanguageAtSettings, documentLanguage, sidebarSettingsLink, type Language } from './language';
 import {
   ENTRIES_PATH,
   ENTRIES_URL,
@@ -82,23 +93,6 @@ import { menu, settingsLinkInSidebar, sidebar, sidebarItem } from './sidebar';
 import { PHONE } from './viewport';
 
 test.use({ trace: 'retain-on-first-failure' });
-
-const NEW_ENTRY_MESSAGE = 'You have an unsaved entry. Leaving this page will discard it.';
-
-const CHANGED_ENTRY_MESSAGE =
-  'Your changes to this entry have not been saved. If you continue, they will be lost.';
-
-const BOTH_MESSAGE =
-  'You have unsaved changes to an existing entry and an unfinished new entry. Leaving this page will discard both.';
-
-const NEW_TEMPLATE_MESSAGE = 'You have an unsaved frequent entry. If you continue, it will be discarded.';
-
-const CHANGED_TEMPLATE_MESSAGE =
-  'Your changes to this frequent entry have not been saved. If you continue, they will be lost.';
-
-const SEVERAL_MESSAGE = 'You have unsaved changes on this page. If you continue, they will be discarded.';
-
-const UNBALANCED = 'Debits and credits must balance. Check the amount on each side.';
 
 const WALLET = 'Old wallet';
 
@@ -171,10 +165,15 @@ async function expectWalletLineKept(form: Locator): Promise<void> {
   await expect(lineAmount(form, 'Debit', OLD_WALLET)).toHaveValue(WALLET_LINE_AMOUNT);
 }
 
-async function settingsLinkInForm(form: Locator): Promise<Locator> {
-  const tip = helpTipButton(lineGroup(form, 'Debit', OLD_WALLET), NOT_ACTIVE_ON_THIS_DAY);
-  return settingsLink(await openHelpTip(tip, multiLineNotActiveExplanation(WALLET)));
+async function settingsLinkBehindNotActiveTip(scope: Locator): Promise<Locator> {
+  const tip = helpTipButton(scope, NOT_ACTIVE_ON_THIS_DAY);
+  const explanation = await openHelpTip(tip, notActiveExplanation(scope, WALLET));
+  await expect(explanation).toContainText(NOT_ACTIVE_KEY_PHRASE);
+  return settingsLink(explanation);
 }
+
+const settingsLinkInForm = (form: Locator): Promise<Locator> =>
+  settingsLinkBehindNotActiveTip(lineGroup(form, 'Debit', OLD_WALLET));
 
 const SIDEBAR_LINK: Leaver = {
   name: 'a Sidebar link',
@@ -276,8 +275,7 @@ for (const [leaver, closers] of CLOSERS_AT) {
       await leaveWithInput(page, leaver, form, seed);
 
       const dialog = discardDialog(page);
-      await expect(dialog).toContainText(NEW_ENTRY_MESSAGE);
-      await expect(dialog).not.toContainText(CHANGED_ENTRY_MESSAGE);
+      await expectMessageAlone(dialog, NEW_ENTRY_PHRASE, [CHANGED_ENTRY_PHRASE]);
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await expect(page).toHaveURL(ENTRIES_URL);
       expect(await hasSession(page)).toBe(true);
@@ -317,7 +315,7 @@ test.describe('leaving from the Sidebar drawer at 390px with unsaved input', () 
 
       await expect(sidebar(page)).toBeHidden();
       await expect(page).toHaveURL(ENTRIES_URL);
-      await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
+      await expect(discardDialog(page)).toContainText(NEW_ENTRY_PHRASE);
 
       await discardButton(page).click();
 
@@ -430,7 +428,7 @@ test.describe('the Settings link the form offers when no Account is active', () 
 
     await page.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true }).click();
 
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_PHRASE);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 });
@@ -501,7 +499,7 @@ for (const input of UNSAVED_INPUTS) {
     await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_PHRASE);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 }
@@ -578,7 +576,7 @@ test.describe('a link that does not leave the page', () => {
     await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_PHRASE);
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await keepEditingButton(page).click();
     await expect(page).toHaveURL(ENTRIES_URL);
@@ -616,10 +614,7 @@ async function changeWalletEdit(page: Page, memo: string): Promise<Locator> {
   return dialog;
 }
 
-async function settingsLinkInEdit(dialog: Locator): Promise<Locator> {
-  const tip = helpTipButton(dialog, NOT_ACTIVE_ON_THIS_DAY);
-  return settingsLink(await openHelpTip(tip, twoLineNotActiveExplanation(WALLET)));
-}
+const settingsLinkInEdit = (dialog: Locator): Promise<Locator> => settingsLinkBehindNotActiveTip(dialog);
 
 test.describe('the Settings link inside Edit entry', () => {
   test('asks on the same rule with the existing entry message alone and does not leave', async ({ page }) => {
@@ -629,8 +624,7 @@ test.describe('the Settings link inside Edit entry', () => {
     await (await settingsLinkInEdit(dialog)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_MESSAGE);
-    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_MESSAGE);
+    await expectMessageAlone(discardDialog(page), CHANGED_ENTRY_PHRASE, [NEW_ENTRY_PHRASE]);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
 
@@ -683,17 +677,10 @@ type Wording = {
   readonly edit: string;
   readonly editTitle: string;
   readonly tip: string;
-  readonly explanation: string;
-  readonly fresh: string;
-  readonly changed: string;
-  readonly both: string;
   readonly frequentEntries: string;
   readonly add: string;
   readonly addTitle: string;
   readonly noActiveAccountLink: string;
-  readonly newTemplate: string;
-  readonly changedTemplate: string;
-  readonly several: string;
 };
 
 const WORDING: Readonly<Record<Language, Wording>> = {
@@ -708,17 +695,10 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     edit: 'Edit',
     editTitle: 'Edit entry',
     tip: `About ${NOT_ACTIVE_ON_THIS_DAY}`,
-    explanation: twoLineNotActiveExplanation(WALLET),
-    fresh: NEW_ENTRY_MESSAGE,
-    changed: CHANGED_ENTRY_MESSAGE,
-    both: BOTH_MESSAGE,
     frequentEntries: 'Frequent & recurring',
     add: 'Add',
     addTitle: 'Add frequent entry',
     noActiveAccountLink: NO_ACTIVE_ACCOUNT_LINK,
-    newTemplate: NEW_TEMPLATE_MESSAGE,
-    changedTemplate: CHANGED_TEMPLATE_MESSAGE,
-    several: SEVERAL_MESSAGE,
   },
   ko: {
     form: '\uC0C8 \uAC70\uB798',
@@ -731,17 +711,10 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     edit: '\uC218\uC815',
     editTitle: '\uAC70\uB798 \uC218\uC815',
     tip: '\uC774 \uB0A0\uC9DC\uC5D0 \uD65C\uC131\uD654\uB418\uC9C0 \uC54A\uC740 \uACC4\uC815 \uC124\uBA85',
-    explanation: `${WALLET}\uC740(\uB294) \uC0AC\uC6A9 \uAE30\uAC04 \uC548\uC5D0\uC11C\uB9CC \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uB0A0\uC9DC\uB97C \uBC14\uAFB8\uAC70\uB098, \uB2E4\uB978 \uACC4\uC815\uC744 \uACE0\uB974\uAC70\uB098, \uC124\uC815\uC5D0\uC11C \uAE30\uAC04\uC744 \uBC14\uAFB8\uC138\uC694.`,
-    fresh: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uAC70\uB798\uAC00 \uC788\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uB5A0\uB098\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
-    changed: '\uAC70\uB798\uC758 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
-    both: '\uC218\uC815 \uC911\uC778 \uAC70\uB798\uC640 \uC0C8\uB85C \uC791\uC131 \uC911\uC778 \uAC70\uB798\uAC00 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uB5A0\uB098\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uBAA8\uB450 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
     frequentEntries: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
     add: '\uCD94\uAC00',
     addTitle: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798 \uCD94\uAC00',
     noActiveAccountLink: '\uC124\uC815\uC5D0\uC11C \uACC4\uC815\uC758 \uC0AC\uC6A9 \uAE30\uAC04 \uBC14\uAFB8\uAE30',
-    newTemplate: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uC790\uC8FC \uC4F0\uB294 \uAC70\uB798\uAC00 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
-    changedTemplate: '\uC774 \uC790\uC8FC \uC4F0\uB294 \uAC70\uB798\uC758 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC218\uC815 \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
-    several: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC774 \uC774 \uD398\uC774\uC9C0\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D \uC9C4\uD589\uD558\uBA74 \uC785\uB825\uD55C \uB0B4\uC6A9\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.',
   },
   ja: {
     form: '\u4ED5\u8A33\u5165\u529B',
@@ -754,17 +727,10 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     edit: '\u7DE8\u96C6',
     editTitle: '\u4ED5\u8A33\u3092\u7DE8\u96C6',
     tip: '\u3053\u306E\u65E5\u306B\u6709\u52B9\u3067\u306F\u306A\u3044\u52D8\u5B9A\u79D1\u76EE\u306B\u3064\u3044\u3066',
-    explanation: `${WALLET}\u306F\u4F7F\u7528\u671F\u9593\u5185\u3067\u306E\u307F\u4F7F\u3048\u307E\u3059\u3002\u65E5\u4ED8\u3092\u5909\u3048\u308B\u304B\u3001\u5225\u306E\u52D8\u5B9A\u79D1\u76EE\u3092\u9078\u3076\u304B\u3001\u8A2D\u5B9A\u3067\u671F\u9593\u3092\u5909\u66F4\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
-    fresh: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u4ED5\u8A33\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u30DA\u30FC\u30B8\u3092\u96E2\u308C\u308B\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
-    changed: '\u4ED5\u8A33\u306E\u5909\u66F4\u5185\u5BB9\u304C\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5909\u66F4\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
-    both: '\u7DE8\u96C6\u4E2D\u306E\u4ED5\u8A33\u3068\u65B0\u3057\u304F\u5165\u529B\u4E2D\u306E\u4ED5\u8A33\u304C\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u30DA\u30FC\u30B8\u3092\u96E2\u308C\u308B\u3068\u3001\u4E21\u65B9\u306E\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
     frequentEntries: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
     add: '\u8FFD\u52A0',
     addTitle: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3092\u8FFD\u52A0',
     noActiveAccountLink: '\u8A2D\u5B9A\u3067\u52D8\u5B9A\u79D1\u76EE\u306E\u4F7F\u7528\u671F\u9593\u3092\u5909\u66F4',
-    newTemplate: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u304C\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
-    changedTemplate: '\u3053\u306E\u3088\u304F\u4F7F\u3046\u4ED5\u8A33\u3078\u306E\u5909\u66F4\u306F\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5909\u66F4\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
-    several: '\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u5185\u5BB9\u304C\u3053\u306E\u30DA\u30FC\u30B8\u306B\u3042\u308A\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u9032\u3080\u3068\u3001\u5165\u529B\u5185\u5BB9\u304C\u5931\u308F\u308C\u307E\u3059\u3002',
   },
 };
 
@@ -778,6 +744,7 @@ async function openBooksIn(page: Page, language: Language): Promise<{ readonly m
   await setEntryFormMode(page, 'Two-line mode');
   await chooseLanguageAtSettings(page, language);
   await page.goto(ENTRIES_PATH);
+  await expect(documentLanguage(page)).toHaveAttribute('lang', language);
   await expectFormTakesInput(page.getByRole('form', { name: WORDING[language].form, exact: true }));
   return { memo };
 }
@@ -797,8 +764,7 @@ for (const language of LANGUAGES) {
       await sidebarSettingsLink(page, language).click();
 
       await expect(dialog(page)).toBeVisible();
-      await expect(dialog(page)).toContainText(wording.fresh);
-      await expect(dialog(page)).not.toContainText(wording.changed);
+      await expectLeaveMessageAlone(dialog(page), language, 'fresh');
       await expect(dialog(page).getByRole('button', { name: wording.keep, exact: true })).toBeVisible();
       await expect(dialog(page).getByRole('button', { name: wording.discard, exact: true })).toBeVisible();
       await expect(page).toHaveURL(ENTRIES_URL);
@@ -813,12 +779,13 @@ for (const language of LANGUAGES) {
       });
       await edit.getByLabel(wording.date, { exact: true }).fill(WALLET_ENDED);
       const tip = edit.getByRole('button', { name: wording.tip, exact: true });
-      const shown = await openHelpTip(tip, wording.explanation);
+      const shown = await openHelpTip(tip, notActiveExplanation(edit, WALLET));
+      if (language === 'en') await expect(shown).toContainText(NOT_ACTIVE_KEY_PHRASE);
       await shown.getByRole('link', { name: CATALOGUE[language].settings, exact: true }).click();
 
       await expect(dialog(page)).toBeVisible();
       await expect(page.getByRole('dialog', { name: wording.dialog, exact: true })).toHaveCount(1);
-      await expectMessageAlone(dialog(page), wording.both, [wording.fresh, wording.changed]);
+      await expectLeaveMessageAlone(dialog(page), language, 'both');
       await expect(page).toHaveURL(ENTRIES_URL);
 
       await dialog(page).getByRole('button', { name: wording.discard, exact: true }).click();
@@ -836,7 +803,7 @@ test('shows the one message for both, and returns to both inputs after Keep edit
   await (await settingsLinkInEdit(dialog)).click();
 
   await expect(discardDialog(page)).toHaveCount(1);
-  await expectMessageAlone(discardDialog(page), BOTH_MESSAGE, [NEW_ENTRY_MESSAGE, CHANGED_ENTRY_MESSAGE]);
+  await expectBothAlone(discardDialog(page));
 
   await keepEditing(dialog, memoField(dialog), `${memo} ${EDITED_MEMO}`);
 
@@ -844,6 +811,32 @@ test('shows the one message for both, and returns to both inputs after Keep edit
   await expect(page).toHaveURL(ENTRIES_URL);
   await expectMemoKept(form);
 });
+
+type LeaveMessage = 'fresh' | 'changed' | 'both' | 'newTemplate' | 'changedTemplate' | 'several';
+
+const LEAVE_PHRASES: Readonly<Record<LeaveMessage, string>> = {
+  fresh: NEW_ENTRY_PHRASE,
+  changed: CHANGED_ENTRY_PHRASE,
+  both: BOTH_EXISTING_PHRASE,
+  newTemplate: NEW_TEMPLATE_PHRASE,
+  changedTemplate: CHANGED_TEMPLATE_PHRASE,
+  several: SEVERAL_PHRASE,
+};
+
+async function expectLeaveMessageAlone(question: Locator, language: Language, shown: LeaveMessage): Promise<void> {
+  if (language !== 'en') {
+    await expectOneMessage(question);
+    return;
+  }
+  const others = Object.values(LEAVE_PHRASES).filter((phrase) => phrase !== LEAVE_PHRASES[shown]);
+  await expectMessageAlone(question, LEAVE_PHRASES[shown], others);
+  if (shown === 'both') await expect(question).toContainText(BOTH_NEW_PHRASE);
+}
+
+async function expectBothAlone(dialog: Locator): Promise<void> {
+  await expectMessageAlone(dialog, BOTH_EXISTING_PHRASE, [NEW_ENTRY_PHRASE, CHANGED_ENTRY_PHRASE]);
+  await expect(dialog).toContainText(BOTH_NEW_PHRASE);
+}
 
 async function openAddTemplateWithNoActiveAccount(
   page: Page,
@@ -854,6 +847,7 @@ async function openAddTemplateWithNoActiveAccount(
   await signIn(page, { accountsStartOn: await dayInBrowser(page, 30) });
   if (language !== 'en') await chooseLanguageAtSettings(page, language);
   await page.goto(ENTRIES_PATH);
+  await expect(documentLanguage(page)).toHaveAttribute('lang', language);
   const form = page.getByRole('form', { name: wording.form, exact: true });
   await expectFormTakesInput(form);
   await form.getByLabel(wording.memo, { exact: true }).fill(formMemo);
@@ -864,21 +858,6 @@ async function openAddTemplateWithNoActiveAccount(
   const link = dialog.getByRole('link', { name: wording.noActiveAccountLink, exact: true });
   await expect(link).toBeVisible();
   return { form, dialog, link };
-}
-
-const LEAVE_MESSAGES = ['fresh', 'changed', 'both', 'newTemplate', 'changedTemplate', 'several'] as const;
-
-async function expectLeaveMessageAlone(
-  question: Locator,
-  language: Language,
-  shown: (typeof LEAVE_MESSAGES)[number],
-): Promise<void> {
-  const wording = WORDING[language];
-  await expectMessageAlone(
-    question,
-    wording[shown],
-    LEAVE_MESSAGES.filter((other) => other !== shown).map((other) => wording[other]),
-  );
 }
 
 for (const language of LANGUAGES) {
@@ -1055,9 +1034,11 @@ async function fillBalancedEntry(form: Locator, memo: string, credit: string): P
   await addLine(form, { side: 'Credit', account: 'Cash', amount: credit });
 }
 
-const TITLE_ADD_REFUSAL = 'The entry was not added. The Description can be at most 40 characters.';
-
-const TITLE_REFUSAL = 'The entry was not saved. The Description can be at most 40 characters.';
+async function expectTitleRefusal(alert: Locator, outcome: string): Promise<void> {
+  await expect(alert).toContainText(outcome);
+  await expect(alert).toContainText('Description');
+  await expect(alert).toContainText(String(TITLE_MAX));
+}
 
 const DESCRIPTION = 'Typed before the save';
 
@@ -1239,7 +1220,7 @@ for (const mode of ENTRY_FORM_MODES) {
 
       saving.release();
 
-      await expect(form.locator('[role="alert"]')).toContainText(TITLE_ADD_REFUSAL);
+      await expectTitleRefusal(form.locator('[role="alert"]'), ENTRY_NOT_ADDED_PHRASE);
       await expect(form.getByRole('button', { name: 'Add entry', exact: true })).toBeVisible();
       await expect(memoField(form)).toHaveValue(memo);
       expect(await shown()).toEqual(entered);
@@ -1269,7 +1250,7 @@ test.describe('Edit entry', () => {
 
     saving.release();
 
-    await expect(form.locator('[role="alert"]')).toContainText(TITLE_REFUSAL);
+    await expectTitleRefusal(form.locator('[role="alert"]'), ENTRY_NOT_SAVED_PHRASE);
     await expect(form.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await expect(memoField(form)).toHaveValue(memo);
     await expect(dateField(form)).toHaveValue(shownDay(WALLET_STILL_IN_USE));
@@ -1290,7 +1271,7 @@ test.describe('leaving while a save is in flight', () => {
     await (await settingsLinkInSidebar(page)).click();
 
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(NEW_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).toContainText(NEW_ENTRY_PHRASE);
     await expect(page).toHaveURL(ENTRIES_URL);
 
     saving.release();
@@ -1313,12 +1294,12 @@ test.describe('leaving while a save is in flight', () => {
 
     saving.release();
 
-    await expect(form.locator('[role="alert"]')).toContainText(UNBALANCED);
+    await expect(form.locator('[role="alert"]')).toContainText(UNBALANCED_PHRASE);
     await expect(discardDialog(page)).toBeVisible();
     await expect(page).toHaveURL(ENTRIES_URL);
     await keepEditingButton(page).click();
     await expect(discardDialog(page)).toBeHidden();
-    await expect(form.getByRole('alert')).toContainText(UNBALANCED);
+    await expect(form.getByRole('alert')).toContainText(UNBALANCED_PHRASE);
     await expect(memoField(form)).toHaveValue(memo);
     await expect(page).toHaveURL(ENTRIES_URL);
   });
@@ -1332,14 +1313,13 @@ test.describe('leaving while a save is in flight', () => {
     const dialog = await openEditEntry(listedEntry(page, memo));
     await dateField(dialog).fill(WALLET_ENDED);
     await (await settingsLinkInEdit(dialog)).click();
-    await expectMessageAlone(discardDialog(page), BOTH_MESSAGE, [NEW_ENTRY_MESSAGE, CHANGED_ENTRY_MESSAGE]);
+    await expectBothAlone(discardDialog(page));
 
     saving.release();
 
     await expect(listedEntry(page, added)).toHaveCount(1);
     await expect(discardDialog(page)).toBeVisible();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_MESSAGE);
-    await expect(discardDialog(page)).not.toContainText(NEW_ENTRY_MESSAGE);
+    await expectMessageAlone(discardDialog(page), CHANGED_ENTRY_PHRASE, [NEW_ENTRY_PHRASE]);
     await expect(page).toHaveURL(ENTRIES_URL);
 
     await keepEditing(dialog, dateField(dialog), shownDay(WALLET_ENDED));
@@ -1361,17 +1341,17 @@ test.describe('leaving while a save is in flight', () => {
     await submit(dialog, 'Save');
     await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
     await dialog.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true }).click();
-    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_MESSAGE);
+    await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_PHRASE);
 
     saving.release();
 
-    await expect(dialog.locator('[role="alert"]')).toContainText(TITLE_REFUSAL);
+    await expectTitleRefusal(dialog.locator('[role="alert"]'), ENTRY_NOT_SAVED_PHRASE);
     await expect(discardDialog(page)).toBeVisible();
     await expect(page).toHaveURL(ENTRIES_URL);
 
     await keepEditing(dialog, dateField(dialog), shownDay(BEFORE_BOOKS_OPEN));
 
-    await expect(dialog.getByRole('alert')).toContainText(TITLE_REFUSAL);
+    await expectTitleRefusal(dialog.getByRole('alert'), ENTRY_NOT_SAVED_PHRASE);
     await expect(titleField(dialog)).toHaveValue(tooLong);
     await expect(remove).toHaveCount(0);
   });

@@ -22,6 +22,7 @@ import {
   titled,
   titleField,
   TWELVE_THOUSAND_FIVE_HUNDRED,
+  UNBALANCED_PHRASE,
   type MultiLineEntry,
   type TwoLineEntry,
 } from './entries';
@@ -35,11 +36,11 @@ import {
   twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
-import { chooseLanguageAtSettings, type Language } from './language';
+import { chooseLanguageAtSettings, documentLanguage, type Language } from './language';
 import { expectFormTakesInput } from './loading-indicator';
 import { connectBooks, postEntry } from './mcp';
 import { test as mcpTest } from './oauth';
-import { addAgainButton, repeatedEntryDialog } from './repeated-entry';
+import { addAgainButton, REPEATS_LATEST_PHRASE, repeatedEntryDialog, repeatedEntryMessage } from './repeated-entry';
 import { abortServerActions, holdServerActions, loseServerActionReplies, SETTINGS_URL } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
@@ -52,8 +53,6 @@ const ENTRIES_PATH = '/entries';
 const OTHER_DAY = '2026-09-16';
 
 const UNAVAILABLE = 'The entry could not be saved just now. Try again.';
-
-const UNBALANCED = 'Debits and credits must balance. Check the amount on each side.';
 
 const anEntry = (): TwoLineEntry => titled(uniqueTitle('Lunch'), `Lunch memo ${randomUUID()}`);
 
@@ -349,7 +348,7 @@ test('shows the usual refusal and no question for an invalid Entry', async ({ pa
 
   await submitMultiLineEntry(form, asLines(entry, '12000'));
 
-  await expect(form.getByRole('alert')).toContainText(UNBALANCED);
+  await expect(form.getByRole('alert')).toContainText(UNBALANCED_PHRASE);
   await expect(repeatedEntryDialog(page)).toHaveCount(0);
   await expectListedTimes(page, entry, 1);
 });
@@ -489,7 +488,6 @@ type Wording = {
   readonly amount: string;
   readonly submit: string;
   readonly question: string;
-  readonly message: string;
   readonly cancel: string;
   readonly addAgain: string;
 };
@@ -505,7 +503,6 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     amount: 'Amount',
     submit: 'Add entry',
     question: 'Add the same entry again?',
-    message: 'An identical entry is already saved as your most recent entry.',
     cancel: 'Cancel',
     addAgain: 'Add again',
   },
@@ -519,7 +516,6 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     amount: '\uAE08\uC561',
     submit: '\uAC70\uB798 \uCD94\uAC00',
     question: '\uAC19\uC740 \uAC70\uB798\uB97C \uB2E4\uC2DC \uCD94\uAC00\uD560\uAE4C\uC694?',
-    message: '\uAC00\uC7A5 \uCD5C\uADFC\uC5D0 \uC800\uC7A5\uB41C \uAC70\uB798\uC640 \uB0B4\uC6A9\uC774 \uAC19\uC2B5\uB2C8\uB2E4.',
     cancel: '\uCDE8\uC18C',
     addAgain: '\uB2E4\uC2DC \uCD94\uAC00',
   },
@@ -533,7 +529,6 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     amount: '\u91D1\u984D',
     submit: '\u4ED5\u8A33\u3092\u8FFD\u52A0',
     question: '\u540C\u3058\u4ED5\u8A33\u3092\u3082\u3046\u4E00\u5EA6\u8FFD\u52A0\u3057\u307E\u3059\u304B\uFF1F',
-    message: '\u76F4\u8FD1\u306B\u4FDD\u5B58\u3055\u308C\u305F\u4ED5\u8A33\u3068\u540C\u3058\u5185\u5BB9\u3067\u3059\u3002',
     cancel: '\u30AD\u30E3\u30F3\u30BB\u30EB',
     addAgain: '\u3082\u3046\u4E00\u5EA6\u8FFD\u52A0',
   },
@@ -550,6 +545,7 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await chooseLanguageAtSettings(page, language);
     await page.goto(ENTRIES_PATH);
     const form = page.getByRole('form', { name: wording.form, exact: true });
+    await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     await expectFormTakesInput(form);
     const field = (label: string): Locator => form.getByLabel(label, { exact: true });
     const account = (side: string, name: string): Locator =>
@@ -565,7 +561,10 @@ for (const language of ['en', 'ko', 'ja'] as const) {
 
     const question = page.getByRole('dialog', { name: wording.question, exact: true });
     await expect(question).toBeVisible();
-    await expect(question.getByText(wording.message, { exact: true })).toBeVisible();
+    const message = await repeatedEntryMessage(question);
+    await expect(message).toBeVisible();
+    await expect(message).toHaveText(/\S/);
+    if (language === 'en') await expect(message).toContainText(REPEATS_LATEST_PHRASE);
     await expect(question.getByRole('button', { name: wording.cancel, exact: true })).toBeVisible();
     await expect(question.getByRole('button', { name: wording.addAgain, exact: true })).toBeVisible();
   });

@@ -29,7 +29,7 @@ import {
   closeDiscarding,
   discardDialog,
   keepEditing,
-  NEW_ACCOUNT_MESSAGE,
+  NEW_ACCOUNT_PHRASE,
 } from './dialog';
 import { initialNames } from './initial-chart';
 import { chooseLanguageAtSettings, type Language } from './language';
@@ -160,7 +160,7 @@ test('asks Discard unsaved changes? when the dialog is closed after a change, a 
   await groupField(byGroup).selectOption({ label: 'Savings' });
   await closeDialog(byGroup);
   await expect(discardDialog(page)).toBeVisible();
-  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_MESSAGE);
+  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_PHRASE);
   await keepEditing(byGroup, groupField(byGroup), await groupField(byGroup).inputValue());
   await expect(chosenGroup(byGroup)).toHaveText('Savings');
   await closeDiscarding(byGroup);

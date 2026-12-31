@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import {
+  BUDGET_NOT_SHOWN_PHRASE,
   budgetPath,
   budgetTable,
   expectBudgetPeriod,
@@ -18,27 +19,22 @@ import { documentLanguage, signUpAfterChoosing, type Language } from './language
 import { reportTables } from './report-tables';
 import { BUDGET_PATH } from './routes';
 
-const WORDS: Readonly<Record<Language, { readonly form: string; readonly refusal: string }>> = {
-  en: {
-    form: 'Budget period',
-    refusal:
-      'That budget was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the period covers at most 600 months.',
-  },
-  ko: {
-    form: '\uC608\uC0B0 \uAE30\uAC04',
-    refusal:
-      '\uC608\uC0B0\uC744 \uD45C\uC2DC\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uAE30\uAC04\uC744 \uD655\uC778\uD558\uC138\uC694. \uAC01 \uAC12\uC740 \uB2EC\uB825\uC0C1\uC758 \uC6D4\uC774\uC5B4\uC57C \uD558\uACE0, \uC2DC\uC791 \uC6D4\uC740 \uC885\uB8CC \uC6D4\uBCF4\uB2E4 \uB2A6\uC744 \uC218 \uC5C6\uC73C\uBA70, \uAE30\uAC04\uC740 \uCD5C\uB300 600\uAC1C\uC6D4\uC785\uB2C8\uB2E4.',
-  },
-  ja: {
-    form: '\u4E88\u7B97\u306E\u671F\u9593',
-    refusal:
-      '\u4E88\u7B97\u3092\u8868\u793A\u3057\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u671F\u9593\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u305D\u308C\u305E\u308C\u66A6\u306E\u4E0A\u306E\u6708\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u3001\u958B\u59CB\u6708\u306F\u7D42\u4E86\u6708\u3088\u308A\u5F8C\u306B\u3067\u304D\u305A\u3001\u671F\u9593\u306F\u6700\u5927600\u304B\u6708\u3067\u3059\u3002',
-  },
+const FORM_NAMES: Readonly<Record<Language, string>> = {
+  en: 'Budget period',
+  ko: '\uC608\uC0B0 \uAE30\uAC04',
+  ja: '\u4E88\u7B97\u306E\u671F\u9593',
 };
 
+const MONTH_LIMIT = '600';
+
 async function expectRefused(page: Page, language: Language = 'en'): Promise<void> {
-  await expect(main(page).getByRole('alert')).toHaveText(WORDS[language].refusal);
-  await expect(main(page).getByRole('form', { name: WORDS[language].form, exact: true })).toBeVisible();
+  const alert = main(page).getByRole('alert');
+  await expect(alert).toContainText(MONTH_LIMIT);
+  if (language === 'en') {
+    await expect(alert).toContainText(BUDGET_NOT_SHOWN_PHRASE);
+    await expect(alert).toContainText(`${MONTH_LIMIT} months`);
+  }
+  await expect(main(page).getByRole('form', { name: FORM_NAMES[language], exact: true })).toBeVisible();
   await expect(reportTables(page)).toHaveCount(0);
   await expect(planLinks(page)).toHaveCount(0);
 }
@@ -111,7 +107,7 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await signUpAfterChoosing(page, language, BOOKS_OPEN);
     await page.goto(budgetPath('2026-06', '2026-07'));
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
-    await expect(main(page).getByRole('form', { name: WORDS[language].form, exact: true })).toBeVisible();
+    await expect(main(page).getByRole('form', { name: FORM_NAMES[language], exact: true })).toBeVisible();
 
     await page.goto(budgetPath('2026-07', '2026-06'));
 

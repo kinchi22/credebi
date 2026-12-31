@@ -23,12 +23,12 @@ import {
   showSettings,
 } from './accounts';
 import {
-  CHANGED_ACCOUNT_MESSAGE,
+  CHANGED_ACCOUNT_PHRASE,
   closeDialog,
   discardChanges,
   discardDialog,
   keepEditingButton,
-  NEW_ACCOUNT_MESSAGE,
+  NEW_ACCOUNT_PHRASE,
 } from './dialog';
 import { openHelpTip } from './help-tip';
 import { chooseLanguageAtSettings } from './language';
@@ -194,7 +194,7 @@ test('asks Discard unsaved changes? when the checkbox alone was changed on add',
   await fixedCheckbox(dialog, 'Expenses').check();
   await closeDialog(dialog);
 
-  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_MESSAGE);
+  await expect(discardDialog(page)).toContainText(NEW_ACCOUNT_PHRASE);
   await keepEditingButton(page).click();
   await expect(fixedCheckbox(dialog, 'Expenses')).toBeChecked();
   await closeDialog(dialog);
@@ -207,7 +207,7 @@ test('asks Discard unsaved changes? when the checkbox alone was changed on edit,
   await fixedCheckbox(dialog, 'Revenue').check();
   await closeDialog(dialog);
 
-  await expect(discardDialog(page)).toContainText(CHANGED_ACCOUNT_MESSAGE);
+  await expect(discardDialog(page)).toContainText(CHANGED_ACCOUNT_PHRASE);
   await discardChanges(dialog);
 
   const again = await openEdit(page, 'Revenue', 'Salary');

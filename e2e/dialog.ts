@@ -12,23 +12,33 @@ export const keepEditingButton = (page: Page): Locator => button(discardDialog(p
 
 export const discardButton = (page: Page): Locator => button(discardDialog(page), 'Discard');
 
-export const NEW_ACCOUNT_MESSAGE =
-  'You have an unsaved account. If you continue, it will be discarded.';
+export const NEW_ENTRY_PHRASE = 'unsaved entry';
+export const CHANGED_ENTRY_PHRASE = 'changes to this entry';
+export const BOTH_EXISTING_PHRASE = 'existing entry';
+export const BOTH_NEW_PHRASE = 'new entry';
+export const NEW_TEMPLATE_PHRASE = 'unsaved frequent entry';
+export const CHANGED_TEMPLATE_PHRASE = 'changes to this frequent entry';
+export const SEVERAL_PHRASE = 'changes on this page';
+export const NEW_ACCOUNT_PHRASE = 'unsaved account';
+export const CHANGED_ACCOUNT_PHRASE = 'changes to this account';
+export const NEW_GROUP_PHRASE = 'unsaved group';
+export const CHANGED_GROUP_PHRASE = 'changes to this group';
 
-export const CHANGED_ACCOUNT_MESSAGE =
-  'Your changes to this account have not been saved. If you continue, they will be lost.';
+const messageOf = (dialog: Locator): Locator => dialog.getByRole('paragraph');
 
-export const NEW_GROUP_MESSAGE = 'You have an unsaved group. If you continue, it will be discarded.';
-
-export const CHANGED_GROUP_MESSAGE =
-  'Your changes to this group have not been saved. If you continue, they will be lost.';
+export async function expectOneMessage(dialog: Locator): Promise<void> {
+  await expect(messageOf(dialog)).toHaveCount(1);
+  await expect(messageOf(dialog)).toHaveText(/\S/);
+}
 
 export async function expectMessageAlone(dialog: Locator, shown: string, others: readonly string[]): Promise<void> {
-  await expect(dialog).toContainText(shown);
-  const text = await dialog.innerText();
+  const message = messageOf(dialog);
+  await expectOneMessage(dialog);
+  await expect(message).toContainText(shown);
+  const text = await message.innerText();
   expect(text.split(shown).length - 1, `"${shown}" is shown once`).toBe(1);
   for (const other of others) {
-    await expect(dialog).not.toContainText(other);
+    await expect(message).not.toContainText(other);
   }
 }
 

@@ -46,6 +46,8 @@ export type BudgetRow = readonly [
 
 export const main = (page: Page): Locator => page.getByRole('main');
 
+export const BUDGET_NOT_SHOWN_PHRASE = 'budget was not shown';
+
 export const periodForm = (page: Page): Locator =>
   page.getByRole('form', { name: 'Budget period', exact: true });
 

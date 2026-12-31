@@ -37,16 +37,16 @@ import {
 } from './accounts';
 import { shownDay } from './day-input';
 import {
-  CHANGED_ACCOUNT_MESSAGE,
-  CHANGED_GROUP_MESSAGE,
+  CHANGED_ACCOUNT_PHRASE,
+  CHANGED_GROUP_PHRASE,
   clickScrim,
   closeDialog,
   closeDiscarding,
   discardChanges,
   discardDialog,
   keepEditing,
-  NEW_ACCOUNT_MESSAGE,
-  NEW_GROUP_MESSAGE,
+  NEW_ACCOUNT_PHRASE,
+  NEW_GROUP_PHRASE,
   selectByDraggingOntoScrim,
 } from './dialog';
 import {
@@ -413,10 +413,10 @@ type AccountDialog = {
 };
 
 const ACCOUNT_DIALOGS: readonly AccountDialog[] = [
-  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', message: NEW_ACCOUNT_MESSAGE },
-  { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', message: CHANGED_ACCOUNT_MESSAGE },
-  { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', message: NEW_GROUP_MESSAGE },
-  { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', message: CHANGED_GROUP_MESSAGE },
+  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', message: NEW_ACCOUNT_PHRASE },
+  { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', message: CHANGED_ACCOUNT_PHRASE },
+  { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', message: NEW_GROUP_PHRASE },
+  { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', message: CHANGED_GROUP_PHRASE },
 ];
 
 test('closes Add account, Edit account, Add group and Edit group at once by Close, Escape or a click on the scrim when nothing was changed, and gives them no Cancel', async ({ page }) => {

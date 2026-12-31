@@ -23,6 +23,11 @@ export const twoLineNotActiveExplanation = (account: string): string =>
 export const multiLineNotActiveExplanation = (account: string): string =>
   `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
 
+export const NOT_ACTIVE_KEY_PHRASE = 'active period';
+
+export const notActiveExplanation = (scope: Locator, account: string): Locator =>
+  scope.getByRole('status').getByText(account);
+
 export async function openHelpTip(button: Locator, explanation: string | Locator): Promise<Locator> {
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');

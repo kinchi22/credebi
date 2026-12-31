@@ -107,6 +107,10 @@ export const outOfCash = (day: string, memo: string, amount: string): TwoLineEnt
 
 export const TITLE_MAX = 40;
 
+export const ENTRY_NOT_ADDED_PHRASE = 'not added';
+export const ENTRY_NOT_SAVED_PHRASE = 'not saved';
+export const UNBALANCED_PHRASE = 'must balance';
+
 export const MEMO_MAX = 200;
 
 export const twoLine = (heading: Heading, creditAccount: Account = 'Cash'): TwoLineEntry => ({
