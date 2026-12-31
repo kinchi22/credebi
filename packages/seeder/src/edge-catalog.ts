@@ -138,6 +138,7 @@ export type BudgetExpectation = {
   readonly netIncome?: Figures;
   readonly plannedExpense?: number;
   readonly absent?: readonly Ref[];
+  readonly unbudgetedMonths?: readonly string[];
 };
 
 export type Expectation =
@@ -210,7 +211,7 @@ export const describeTemplate = ({ title, memo, repeat = null, lines }: Expected
 const describeFigures = ({ budget, actual, percentage }: Figures): string =>
   `budget ${String(budget)} actual ${String(actual)} ${percentage === null ? 'no percentage' : `${String(percentage)}%`}`;
 
-function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpense, absent }: BudgetExpectation): readonly string[] {
+function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpense, absent, unbudgetedMonths }: BudgetExpectation): readonly string[] {
   const totals = [
     revenue === undefined ? undefined : `total revenue ${describeFigures(revenue)}`,
     expense === undefined ? undefined : `total expense ${describeFigures(expense)}`,
@@ -223,6 +224,7 @@ function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpen
       : [`Accounts: ${accounts.map((each) => `${each.of.name} ${describeFigures(each)}`).join(', ')}`]),
     ...totals,
     ...(absent === undefined ? [] : [`Not shown: ${names(absent)}`]),
+    ...(unbudgetedMonths === undefined ? [] : [`Unbudgeted months: ${unbudgetedMonths.join(', ')}`]),
   ];
 }
 

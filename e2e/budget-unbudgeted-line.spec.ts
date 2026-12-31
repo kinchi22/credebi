@@ -43,6 +43,25 @@ const gapAboveSummary = async (page: Page): Promise<number> =>
   (await boxOf(budgetTable(page, 'Summary'), 'the Summary')).y -
   bottom(await boxOf(periodForm(page), 'the period form'));
 
+type Box = {
+  readonly scrollTop: number;
+  readonly scrollHeight: number;
+  readonly clientHeight: number;
+  readonly querySelectorAll: (selector: string) => Iterable<Box>;
+};
+
+type ScrollOffsets = { readonly top: number; readonly left: number };
+
+const scrollOffsets = (panel: Box): ScrollOffsets | null => {
+  const { getComputedStyle } = globalThis as unknown as {
+    readonly getComputedStyle: (element: Box) => { readonly overflowY: string };
+  };
+  const list = [panel, ...panel.querySelectorAll('*')].find(
+    (each) => ['auto', 'scroll'].includes(getComputedStyle(each).overflowY) && each.scrollHeight > each.clientHeight,
+  );
+  return list === undefined ? null : { top: list.scrollTop, left: list.scrollHeight - list.clientHeight - list.scrollTop };
+};
+
 test('writes out three ranges in full, consecutive months joined', async ({ page }) => {
   await signInForBudget(page);
   await spendIn(page, ['2025-01', '2025-02', '2025-03', '2025-05', '2025-07', '2025-08']);
@@ -118,12 +137,7 @@ test.describe('on a touch phone', () => {
     await expectWithinPhone(page, panel);
     expect((await boxOf(panel, 'the Help tip panel')).height).toBeLessThan(PHONE.height);
 
-    const scrolled = (): Promise<{ readonly top: number; readonly left: number } | null> =>
-      panel.evaluate(`(panel) => {
-        const list = [panel, ...panel.querySelectorAll('*')].find((each) =>
-          ['auto', 'scroll'].includes(getComputedStyle(each).overflowY) && each.scrollHeight > each.clientHeight);
-        return list === undefined ? null : { top: list.scrollTop, left: list.scrollHeight - list.clientHeight - list.scrollTop };
-      }`);
+    const scrolled = (): Promise<ScrollOffsets | null> => panel.evaluate(scrollOffsets);
     const reopenByKeyboard = async (): Promise<void> => {
       await page.keyboard.press('Escape');
       await expect(tipExplanation(page)).toBeHidden();
