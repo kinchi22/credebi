@@ -21,6 +21,7 @@ import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from '.
 import { usePeriodLabel } from './use-period-label';
 import { type ShownSeries } from './use-shown-series';
 
+const PANELS = 'flex min-w-0 flex-col gap-4';
 const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
 const COLUMN_HEADING = 'py-2 pl-1 text-right align-bottom font-semibold first:w-[19%] first:pl-0 first:text-left wide:pl-2';
 const NAME = 'py-2 text-left';
@@ -118,10 +119,14 @@ export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementT
     return <p className={MUTED_TEXT}>{t('nothingInRange')}</p>;
   }
   return (
-    <section className={TREND_PANEL}>
-      <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
-      <TrendTable unit={answer.shown.unit} total={answer.shown.total} periods={answer.shown.periods} />
-    </section>
+    <div className={PANELS}>
+      <section className={TREND_PANEL}>
+        <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
+      </section>
+      <section className={TREND_PANEL}>
+        <TrendTable unit={answer.shown.unit} total={answer.shown.total} periods={answer.shown.periods} />
+      </section>
+    </div>
   );
 }
 
@@ -189,13 +194,17 @@ export function IncomeStatementTrendSkeleton({ unit = 'month' }: { readonly unit
   return (
     <SkeletonSection
       message={t('sectionState.loading', { section: t('incomeStatementTrendPage.title') })}
-      className={TREND_PANEL}
+      className={PANELS}
     >
-      <SkeletonBlock className={TREND_CHART_FRAME} />
-      <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
-        <IncomeStatementTrendSkeletonLegend />
-      </SkeletonOverContent>
-      <SkeletonTable unit={unit} />
+      <div className={TREND_PANEL}>
+        <SkeletonBlock className={TREND_CHART_FRAME} />
+        <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
+          <IncomeStatementTrendSkeletonLegend />
+        </SkeletonOverContent>
+      </div>
+      <div className={TREND_PANEL}>
+        <SkeletonTable unit={unit} />
+      </div>
     </SkeletonSection>
   );
 }

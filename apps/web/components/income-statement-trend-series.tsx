@@ -14,14 +14,14 @@ export const REVENUE: TrendSeries = {
   key: 'revenue',
   id: 'revenue',
   label: 'totalRevenue',
-  look: { color: 'var(--color-bar-revenue)', bar: true },
+  look: { color: 'var(--color-bar-revenue-soft)', bar: true },
 };
 
 export const EXPENSE: TrendSeries = {
   key: 'expense',
   id: 'expense',
   label: 'totalExpense',
-  look: { color: 'var(--color-bar-expense)', bar: true },
+  look: { color: 'var(--color-bar-expense-soft)', bar: true },
 };
 
 export const NET_INCOME: TrendSeries = {
