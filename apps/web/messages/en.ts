@@ -546,11 +546,11 @@ export const en = {
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',
     periodRefused: 'That budget was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the period covers at most {most} months.',
     unbudgeted: {
-      line: 'No budget set: {months}',
+      line: 'Months without a budget: {months}',
       span: '{first}\u2013{last}',
       list: '{soFar}, {next}',
       more: '{months} and {count, plural, one {# more month} other {# more months}}',
-      explanation: 'Actuals from a month with no budget are counted, while its budget is 0.',
+      explanation: 'For months without a budget, actuals are included in the totals and the budget is treated as zero.',
     },
   },
   incomeStatementPage: {
