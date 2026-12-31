@@ -1,6 +1,6 @@
 'use client';
 
-import { MONTH_RANGE_FIELDS, TREND_UNIT_FIELD, trendUnitSchema, type TrendUnit } from '@repo/contracts';
+import { TREND_UNIT_FIELD, trendUnitSchema, type TrendUnit } from '@repo/contracts';
 import { PRESET_FIELD } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -17,8 +17,10 @@ import {
   SEGMENT_RADIO,
   UNCHOSEN_SEGMENT,
 } from './control-classes';
+import { TYPED_DIGITS_ATTRIBUTE } from './digit-field';
 import { focusAfterClick } from './focus-after-click';
 import { takesFocusAfterRetry } from './focus-after-retry';
+import { nothingTyped } from './typed-fields';
 
 export type TrendUnitChoiceProps = {
   readonly unit: TrendUnit | undefined;
@@ -60,14 +62,14 @@ export function TrendUnitChoice({ unit }: TrendUnitChoiceProps): ReactNode {
     if (form === null) {
       return;
     }
-    const fields = new FormData(form);
-    if (fields.get(MONTH_RANGE_FIELDS.from) === '' && fields.get(MONTH_RANGE_FIELDS.to) === '') {
+    const typed = [...form.querySelectorAll<HTMLInputElement>(`[${TYPED_DIGITS_ATTRIBUTE}]`)];
+    if (nothingTyped(typed.map((field) => field.value))) {
       const query = { [TREND_UNIT_FIELD]: next };
       UNIT_FOCUS.expect({ place: placeOf(screen, Object.entries(query)), unit: next, options }, place);
       router.push(pathWithQuery(screen, query));
     } else {
       if (!form.matches(':invalid')) {
-        UNIT_FOCUS.expect({ place: placeOf(screen, fields), unit: next, options }, place);
+        UNIT_FOCUS.expect({ place: placeOf(screen, new FormData(form)), unit: next, options }, place);
       }
       form.requestSubmit();
     }

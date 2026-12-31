@@ -2144,7 +2144,8 @@ The `Trend range` form also holds the unit control, a Segmented control
 labelled `Unit` with `Month`, `Quarter` and `Year` in equal segments, no drawing
 and no description, after the date fields and before `Show`, on a row of its own
 below `wide`. Choosing a unit submits the form at once, keeping the Applied
-preset; with both month fields empty it shows the default months in that unit.
+preset; with nothing typed in either month field it shows the default months in
+that unit, and a month typed in part is refused as on `Show`.
 Where choosing a unit shows the form again, the focus stays on the chosen unit.
 Below the form, one panel spanning the page holds the chart, its
 legend and, below them, a visible table. The chart is a Line chart's frame,
