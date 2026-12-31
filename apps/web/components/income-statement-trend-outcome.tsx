@@ -15,10 +15,11 @@ import { type Shown } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { IncomeStatementTrendChart } from './income-statement-trend-chart';
-import { IncomeStatementTrendKey } from './income-statement-trend-series';
+import { IncomeStatementTrendSkeletonLegend } from './income-statement-trend-skeleton-legend';
 import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { usePeriodLabel } from './use-period-label';
+import { type ShownSeries } from './use-shown-series';
 
 const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
 const COLUMN_HEADING = 'py-2 pl-1 text-right align-bottom font-semibold first:w-[19%] first:pl-0 first:text-left wide:pl-2';
@@ -101,9 +102,10 @@ function TrendTable({ unit, total, periods }: Omit<IncomeStatementTrendOutput, '
 
 export type IncomeStatementTrendOutcomeProps = {
   readonly answer: Shown<MonthRangeAnswer<IncomeStatementTrendOutput>>;
+  readonly series: ShownSeries;
 };
 
-export function IncomeStatementTrendOutcome({ answer }: IncomeStatementTrendOutcomeProps): ReactNode {
+export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementTrendOutcomeProps): ReactNode {
   const t = useTranslations('incomeStatementTrend');
   if (answer.outcome !== 'answered') {
     return (
@@ -117,7 +119,7 @@ export function IncomeStatementTrendOutcome({ answer }: IncomeStatementTrendOutc
   }
   return (
     <section className={TREND_PANEL}>
-      <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} />
+      <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
       <TrendTable unit={answer.shown.unit} total={answer.shown.total} periods={answer.shown.periods} />
     </section>
   );
@@ -191,7 +193,7 @@ export function IncomeStatementTrendSkeleton({ unit = 'month' }: { readonly unit
     >
       <SkeletonBlock className={TREND_CHART_FRAME} />
       <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
-        <IncomeStatementTrendKey />
+        <IncomeStatementTrendSkeletonLegend />
       </SkeletonOverContent>
       <SkeletonTable unit={unit} />
     </SkeletonSection>

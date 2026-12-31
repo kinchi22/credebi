@@ -26,10 +26,10 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, domainOf, fittedTicks, periodTick } from './chart-axis';
+import { compactAmount, periodTick } from './chart-axis';
 import {
   EXPENSE,
-  IncomeStatementTrendKey,
+  IncomeStatementTrendLegend,
   NET_INCOME,
   REVENUE,
   SERIES,
@@ -37,6 +37,7 @@ import {
 } from './income-statement-trend-series';
 import { TREND_CHART_FRAME } from './text-classes';
 import { usePeriodLabel } from './use-period-label';
+import { useShownSeries, type ShownSeries } from './use-shown-series';
 
 const FULL = '100%';
 
@@ -47,9 +48,10 @@ const ENDS_KEPT = { interval: 'preserveStartEnd' } as const;
 export type IncomeStatementTrendChartProps = {
   readonly unit: IncomeStatementTrendOutput['unit'];
   readonly periods: IncomeStatementTrendOutput['periods'];
+  readonly series: ShownSeries;
 };
 
-export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTrendChartProps): ReactNode {
+export function IncomeStatementTrendChart({ unit, periods, series: given }: IncomeStatementTrendChartProps): ReactNode {
   const t = useTranslations();
   const periodLabel = usePeriodLabel(unit);
   const tickOf = (from: string): string => {
@@ -57,8 +59,7 @@ export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTren
     return period === undefined ? '' : periodTick(unit, period);
   };
   const labelOf = ({ label }: TrendSeries): string => t(`incomeStatement.${label}`);
-  const ticks = fittedTicks(periods.flatMap((period) => SERIES.map(({ key }) => period[key])));
-  const domain = domainOf(ticks);
+  const { shown, ticks, domain, toggle } = useShownSeries(SERIES, given, periods);
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const period = periods.find((candidate) => candidate.from === label);
@@ -94,6 +95,8 @@ export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTren
             <YAxis
               domain={domain}
               ticks={[...ticks]}
+              includeHidden
+              allowDataOverflow
               tickFormatter={compactAmount}
               {...Y_AXIS_LOOK}
             />
@@ -102,6 +105,7 @@ export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTren
               <Bar
                 key={series.key}
                 dataKey={series.key}
+                hide={!shown.includes(series.key)}
                 name={labelOf(series)}
                 fill={series.look.color}
                 isAnimationActive={false}
@@ -110,13 +114,14 @@ export function IncomeStatementTrendChart({ unit, periods }: IncomeStatementTren
             <ReferenceLine {...ZERO_LINE_LOOK} />
             <Line
               dataKey={NET_INCOME.key}
+              hide={!shown.includes(NET_INCOME.key)}
               name={labelOf(NET_INCOME)}
               {...lineLook(NET_INCOME.look)}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <IncomeStatementTrendKey />
+      <IncomeStatementTrendLegend shown={shown} onToggle={toggle} />
     </>
   );
 }

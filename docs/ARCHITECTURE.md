@@ -371,13 +371,14 @@ client component that needs them needs nothing installed.
 
 The actions that keep a Collapsed group, `keepCollapsed` for the Income
 statement, Assets and liabilities and the Budget page, or a Chart view,
-`keepShownTrendLines` for the Assets and liabilities trend, call `refresh`
+`keepShownTrendLines` for the Assets and liabilities trend and
+`keepShownIncomeTrendSeries` for the Income statement trend, call `refresh`
 from `next/cache` when the choice was kept. On back and forward the router
 restores a page from its own cache, so without the refresh a visit with a query
-shows its groups or trend lines as first rendered, not as last chosen; a visit
+shows its groups or trend series as first rendered, not as last chosen; a visit
 with no query asks again. When nothing was kept there is no newer choice to
 read, and a refresh could replace the page as the User left it with a missed
-section or a redirect to sign-in. The refresh does not remount a group or the
+section or a redirect to sign-in. The refresh does not remount a group or a
 trend chart, so each, while mounted, follows the value it is given: when that
 differs from the one it was last given, it takes the new one, and a choice made
 on another device is taken up the same way. While a save it sent is unanswered,
@@ -428,8 +429,8 @@ Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
 `showDefaultPeriod`. The action parses its argument as any action does and
 calls the same procedures as the render path: `entries.search`,
 `entries.incomeStatement`, `entries.assetsAndLiabilities`,
-`entries.assetsAndLiabilitiesTrend` with `charts.view`,
-`entries.incomeStatementTrend`, or `budget.report`. The six pages share
+`entries.assetsAndLiabilitiesTrend` or `entries.incomeStatementTrend`, either
+with `charts.view`, or `budget.report`. The six pages share
 `useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an

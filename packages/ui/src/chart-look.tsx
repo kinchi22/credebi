@@ -125,23 +125,6 @@ const LEGEND = 'mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1';
 
 const LEGEND_ITEM = `flex items-center gap-2 py-1 ${typeClasses['body-dense']}`;
 
-export type ChartKeyProps = {
-  readonly items: readonly { readonly key: string; readonly label: string; readonly look: ChartSeriesLook }[];
-};
-
-export function ChartKey({ items }: ChartKeyProps): ReactNode {
-  return (
-    <ul className={LEGEND}>
-      {items.map(({ key, label, look }) => (
-        <li key={key} className={`${LEGEND_ITEM} text-text`}>
-          <SeriesSwatch {...look} />
-          {label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export type ChartLegendItem<Key extends string> = {
   readonly key: Key;
   readonly label: string;

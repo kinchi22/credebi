@@ -573,6 +573,7 @@ export const ko = {
     range: '추이 기간',
     show: '조회',
     showPending: '조회 중...',
+    series: '계열',
     unit: '단위',
     units: {
       month: '월',

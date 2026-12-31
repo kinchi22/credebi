@@ -575,6 +575,7 @@ export const ja = {
     range: '推移の期間',
     show: '表示',
     showPending: '読み込み中...',
+    series: '系列',
     unit: '単位',
     units: {
       month: '月',

@@ -239,7 +239,7 @@ module, the stylesheet and here, in one pull request.
 
 Motion is not among those values, and the tokens module holds none of it. Each
 motion's timing lives in the code that runs it: the Top bar's, which the Budget
-plan's summary shares, in Tailwind's duration and easing utilities, the Line chart's dot pop's in the stylesheet's
+plan's summary shares, in Tailwind's duration and easing utilities, the trend charts' dot pop's in the stylesheet's
 rule for it, the Loading indicator's delay in the stylesheet, its turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
@@ -2151,16 +2151,20 @@ legend and, below them, a visible table. The chart is a Line chart's frame,
 grid, zero line, axes and tooltip with grouped bars: in every period a
 `bar-revenue` bar on the left and a `bar-expense` bar on the right, touching,
 with no rounding, and over them Net income as an `accent-text` 3px line with a
-dot on every period. Negative revenue, expense or Net income goes below the zero
-line, which is always drawn; a period with nothing recorded keeps its place with
-no bars and Net income at 0. The legend names `Total revenue`, `Total expenses`
-and `Net income`, each beside its swatch, a 10px square for a bar and a stroke
-for the line, as each row of the tooltip does; it holds no buttons. The table is the chart's text alternative,
+dot on every period. Negative revenue, expense or Net income goes below the
+zero line, which is always drawn; a period with nothing recorded keeps its
+place with no bars and Net income at 0. The legend names `Total revenue`,
+`Total expenses` and `Net income`, each beside its swatch, a 10px square for a
+bar and a stroke for the line, as each row of the tooltip does. Its buttons
+are the Line chart's legend: each toggles its series, which the y axis then
+refits to, and with none shown the axis keeps the last fit. The choice is kept
+in the chart's own Chart view, all three shown by default, and the table keeps
+every amount whatever is hidden. The table is the chart's text alternative,
 named by the page's title to assistive technology. Its first column is named by the unit, then
 `Total revenue`, `Total expenses` and `Net income`: the column names in
-semibold `body-sm`, the amounts' names and the amounts right-aligned. The first
-row is the range's `Total`, semibold above a 2px `border` rule and with no
-link, then one row per period, oldest first, parted by `border` hairlines. A
+semibold `body-sm`, the amounts' names and the amounts right-aligned. The
+first row is the range's `Total`, semibold above a 2px `border` rule and with
+no link, then one row per period, oldest first, parted by `border` hairlines. A
 period's name is a Link to the Income statement from the first day of its first
 counted month to the last day of its last. An
 amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
@@ -2625,7 +2629,7 @@ vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
 summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the frequent entries list's below `wide` included, the Entry expansion in the Entries list, the Landing page's opening
-Entry, the Line chart's dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
+Entry, the trend charts' dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing, and the
 plan's summary shares the Top bar's; the Top
 bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
@@ -2684,7 +2688,8 @@ The stand-in a section shows until its data arrives. Its blocks
 are `skeleton` (`fog`) with the `control` radius, laid out in the section's
 own frame: the panel, the table header, the row height and the field layout
 it will have, so the content takes its place without the page moving. On
-Settings, Entry form mode, Language and Delete your data take their height from
+Settings, Entry form mode, Language and Delete your data, and on the Income
+statement trend the legend and the table's header, take their height from
 the section's own text, laid out but neither visible nor exposed to assistive
 technology, with the blocks drawn over it, since the text wraps differently by
 Language and width.

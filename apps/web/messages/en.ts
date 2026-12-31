@@ -557,6 +557,7 @@ export const en = {
     range: 'Trend range',
     show: 'Show',
     showPending: 'Loading...',
+    series: 'Series',
     unit: 'Unit',
     units: {
       month: 'Month',
