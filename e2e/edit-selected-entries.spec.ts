@@ -195,7 +195,7 @@ function testRefusals(surface: Surface): void {
     test.slow();
     const run = randomUUID();
     const titled = headingOf(run, 'Titled');
-    const untitled: Heading = { day: DAY, memo: `Untitled memo ${run}` };
+    const untitled: Heading = { day: DAY, memo: `Plain memo ${run}` };
     const unaffected = headingOf(run, 'Unaffected');
     await openWith(page, ENTRY_LOG, [foodForCash(unaffected)]);
     await addOldWallet(page);
@@ -597,7 +597,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
     const before: Heading = { ...headingOf(run, 'Before'), day: BEFORE_WALLET };
     await openWith(page, ENTRY_LOG, [foodForCash(inUse), foodForCash(before)]);
     await addOldWallet(page);
-    await page.reload();
+    await ENTRY_LOG.open(page);
 
     const dialog = await selectAndEdit(page, ENTRY_LOG, [inUse, before]);
     await replaceAccount(dialog, 'Cash', 2, OLD_WALLET.added);
@@ -631,7 +631,7 @@ test.describe('the changes of an edit of the selected Entries', () => {
       foodForCash(spending),
     ]);
     await postEntries(page, [onBothSidesAlready(already)]);
-    await page.reload();
+    await ENTRY_LOG.open(page);
 
     const dialog = await selectAndEdit(page, ENTRY_LOG, [transfer, spending, already]);
     await replaceAccount(dialog, 'Food', 2, 'Cash');
@@ -761,7 +761,7 @@ test.describe('editing the selected Entries on a phone', () => {
       await setRadio(dialog, 'memo').check();
       await textBox(dialog, 'memo').fill(memo);
       await rowButton(dialog, 'Replace an account').tap();
-      await replacedAccounts(dialog).getByText('Food').first().tap();
+      await replaceable(dialog, 'Food', 2).tap();
       await expect(replaceable(dialog, 'Food', 2)).toBeChecked();
       await replacementBox(dialog).tap();
       await replacementBox(dialog).fill('Transportation');
