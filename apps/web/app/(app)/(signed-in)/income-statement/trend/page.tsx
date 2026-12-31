@@ -1,8 +1,9 @@
-import { type SearchQuery } from '@repo/contracts';
+import { MONTH_RANGE_FIELDS, type SearchQuery } from '@repo/contracts';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { type ReactNode } from 'react';
+import { IncomeStatementTrendColdVisit } from '../../../../../components/income-statement-trend-cold-visit';
 import { IncomeStatementTrendForm } from '../../../../../components/income-statement-trend-form';
 import { IncomeStatementTrendSkeleton } from '../../../../../components/income-statement-trend-outcome';
 import { IncomeStatementTrendSection } from '../../../../../components/income-statement-trend-section';
@@ -12,6 +13,7 @@ import { createContext } from '../../../../../server/context';
 import { rangeOfQuery } from '../../../../../server/month-range';
 import { INCOME_STATEMENT_TREND_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
+import { showDefaultIncomeStatementTrendRange } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,15 +31,25 @@ export default async function IncomeStatementTrendPage({
 }: IncomeStatementTrendPageProps): Promise<ReactNode> {
   const query = await searchParams;
   const t = await getTranslations();
+  const heading = <h1 className={PAGE_HEADING}>{t('incomeStatementTrendPage.title')}</h1>;
   const caller = createCaller(await createContext());
   if (!(await caller.auth.signedIn())) {
     redirect(signInPath(pathWithQuery(INCOME_STATEMENT_TREND_PATH, query)));
   }
+  if (query[MONTH_RANGE_FIELDS.from] === undefined && query[MONTH_RANGE_FIELDS.to] === undefined) {
+    return (
+      <>
+        {heading}
+        <IncomeStatementTrendColdVisit show={showDefaultIncomeStatementTrendRange} />
+      </>
+    );
+  }
+
   const range = rangeOfQuery(query);
 
   return (
     <>
-      <h1 className={PAGE_HEADING}>{t('incomeStatementTrendPage.title')}</h1>
+      {heading}
       <IncomeStatementTrendForm key={`${range.from ?? ''} ${range.to ?? ''}`} range={range} />
       <LoadingSection
         key={JSON.stringify(query)}
