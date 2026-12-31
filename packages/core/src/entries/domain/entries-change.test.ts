@@ -137,7 +137,10 @@ describe('editedDraft replacing an Account', () => {
   });
 
   it('refuses when two different Accounts would meet as one on both Sides', () => {
-    expect(linesAfter(ENTRY.lines, 'expenses', 'cash')).toBe('INVALID_INPUT');
+    expect(editedDraft(ENTRY, replacing('expenses', 'cash'))).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT', meetsOnBothSides: true },
+    });
   });
 
   it('does not refuse an Entry that already had the new Account on both Sides', () => {
