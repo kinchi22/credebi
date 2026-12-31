@@ -8,9 +8,8 @@ import {
   JUNE_STATEMENT,
   LIVING_EXPENSES,
   MAY_PERIOD,
-  openTrendWithNetWorthShown,
   statementExpenses,
-  TREND_OF_JUNE_AND_JULY,
+  TREND_CHOICES,
 } from './display-choices';
 import { expectPeriod, showStatement } from './income-statement';
 import { collapseGroup, groupControl } from './report-tables';
@@ -37,18 +36,20 @@ test('collapses an Account group on the first period of the Income statement, wi
   await expect(control).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('hides a line of the Assets and liabilities trend, without another navigation, once a hide made before leaving by a link is answered after going back', async ({ page }) => {
-  await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  const netWorth = await openTrendWithNetWorthShown(page);
-  const saving = await holdServerActions(page, new URL(page.url()).pathname);
+for (const [trend, path, openWithSeriesShown] of TREND_CHOICES) {
+  test(`hides a series of ${trend}, without another navigation, once a hide made before leaving by a link is answered after going back`, async ({ page }) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    const series = await openWithSeriesShown(page);
+    const saving = await holdServerActions(page, new URL(page.url()).pathname);
 
-  await hideLine(netWorth);
-  await followSidebarLink(page, ENTRIES_PATH);
-  await goBackTo(page, TREND_OF_JUNE_AND_JULY);
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'true');
-  const answered = answeredServerAction(page);
-  saving.release();
-  await answered;
+    await hideLine(series);
+    await followSidebarLink(page, ENTRIES_PATH);
+    await goBackTo(page, path);
+    await expect(series).toHaveAttribute('aria-pressed', 'true');
+    const answered = answeredServerAction(page);
+    saving.release();
+    await answered;
 
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'false');
-});
+    await expect(series).toHaveAttribute('aria-pressed', 'false');
+  });
+}

@@ -5,7 +5,21 @@ import { shownDay } from './day-input';
 import { expectSearchRange, fromField, toField } from './entry-search';
 import { type Language } from './language';
 import { expectPeriod, periodFrom, periodTo } from './income-statement';
-import { BUDGET_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath, TREND_PATH, withQuery } from './routes';
+import {
+  expectRange as expectIncomeTrendRange,
+  fromMonth as incomeFromMonth,
+  incomeTrendPath,
+  toMonth as incomeToMonth,
+} from './income-statement-trend';
+import {
+  BUDGET_PATH,
+  ENTRY_SEARCH_PATH,
+  INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_TREND_PATH,
+  rangePath,
+  TREND_PATH,
+  withQuery,
+} from './routes';
 import { openHydrated, searchForm, stallNavigations, type NavigatingScreen } from './search-pending';
 
 export type Range = readonly [from: string, to: string];
@@ -60,6 +74,18 @@ export const TREND_STEPS: StepScreen = {
   expectRange: (page, [from, to]) => expectTrendRange(page, from, to),
 };
 
+export const INCOME_TREND_STEPS: StepScreen = {
+  name: 'the Income statement trend',
+  unit: 'month',
+  view: { pathWithoutQuery: INCOME_STATEMENT_TREND_PATH },
+  shown: ['2026-05', '2026-06'],
+  next: ['2026-07', '2026-08'],
+  path: ([from, to]) => incomeTrendPath(from, to),
+  query: fromAndTo,
+  fields: [incomeFromMonth, incomeToMonth],
+  expectRange: (page, [from, to]) => expectIncomeTrendRange(page, from, to),
+};
+
 export const BUDGET_STEPS: StepScreen = {
   name: 'the Budget page',
   unit: 'month',
@@ -74,7 +100,7 @@ export const BUDGET_STEPS: StepScreen = {
 
 export const DAY_STEP_SCREENS: readonly StepScreen[] = [ENTRY_SEARCH_STEPS, INCOME_STATEMENT_STEPS];
 
-export const RANGE_STEP_SCREENS: readonly StepScreen[] = [...DAY_STEP_SCREENS, TREND_STEPS];
+export const RANGE_STEP_SCREENS: readonly StepScreen[] = [...DAY_STEP_SCREENS, INCOME_TREND_STEPS, TREND_STEPS];
 
 export const STEP_SCREENS: readonly StepScreen[] = [...RANGE_STEP_SCREENS, BUDGET_STEPS];
 

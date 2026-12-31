@@ -11,6 +11,8 @@ import {
   ENTRY_SEARCH_PATH,
   ENTRY_SEARCH_WITHOUT_QUERY,
   INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_TREND_PATH,
+  INCOME_STATEMENT_TREND_WITHOUT_QUERY,
   INCOME_STATEMENT_WITHOUT_QUERY,
   SETTINGS_PATH,
   SETTINGS_URL,
@@ -26,6 +28,12 @@ const LINKS = [
   { name: 'Entries', from: SETTINGS_PATH, path: ENTRIES_PATH, url: ENTRIES_URL },
   { name: 'Entry search', from: ENTRIES_PATH, path: ENTRY_SEARCH_PATH, url: ENTRY_SEARCH_WITHOUT_QUERY },
   { name: 'Income statement', from: ENTRIES_PATH, path: INCOME_STATEMENT_PATH, url: INCOME_STATEMENT_WITHOUT_QUERY },
+  {
+    name: 'Income statement trend',
+    from: ENTRIES_PATH,
+    path: INCOME_STATEMENT_TREND_PATH,
+    url: INCOME_STATEMENT_TREND_WITHOUT_QUERY,
+  },
   {
     name: 'Assets and liabilities',
     from: ENTRIES_PATH,

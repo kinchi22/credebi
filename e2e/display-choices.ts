@@ -4,7 +4,8 @@ import { reportTable } from './assets-and-liabilities';
 import { legendItem, trendRangePath } from './assets-and-liabilities-trend';
 import { budgetPath, budgetTable, IN_JUNE, JULY, JUNE } from './budget';
 import { intoCash, postEntries } from './entries';
-import { statementTable } from './income-statement';
+import { earned as intoRevenue, statementTable } from './income-statement';
+import { incomeTrendPath, legendItem as incomeLegendItem } from './income-statement-trend';
 import {
   answeredServerAction,
   ASSETS_AND_LIABILITIES_PATH,
@@ -48,6 +49,21 @@ export async function openTrendWithNetWorthShown(page: Page): Promise<Locator> {
   await expect(netWorth).toHaveAttribute('aria-pressed', 'true');
   return netWorth;
 }
+
+export const INCOME_TREND_OF_JUNE_AND_JULY = incomeTrendPath(JUNE, JULY);
+
+export async function openIncomeTrendWithRevenueShown(page: Page): Promise<Locator> {
+  await postEntries(page, [intoRevenue(IN_JUNE, `Paid ${randomUUID()}`, '1000')]);
+  await page.goto(INCOME_TREND_OF_JUNE_AND_JULY);
+  const revenue = incomeLegendItem(page, 'Total revenue');
+  await expect(revenue).toHaveAttribute('aria-pressed', 'true');
+  return revenue;
+}
+
+export const TREND_CHOICES = [
+  ['the Assets and liabilities trend', TREND_OF_JUNE_AND_JULY, openTrendWithNetWorthShown],
+  ['the Income statement trend', INCOME_TREND_OF_JUNE_AND_JULY, openIncomeTrendWithRevenueShown],
+] as const;
 
 export async function hideLine(line: Locator): Promise<void> {
   await line.click();
