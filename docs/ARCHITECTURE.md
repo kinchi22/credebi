@@ -371,13 +371,14 @@ client component that needs them needs nothing installed.
 
 The actions that keep a Collapsed group, `keepCollapsed` for the Income
 statement, Assets and liabilities and the Budget page, or a Chart view,
-`keepShownTrendLines` for the Assets and liabilities trend, call `refresh`
+`keepShownTrendLines` for the Assets and liabilities trend and
+`keepShownIncomeTrendSeries` for the Income statement trend, call `refresh`
 from `next/cache` when the choice was kept. On back and forward the router
 restores a page from its own cache, so without the refresh a visit with a query
-shows its groups or trend lines as first rendered, not as last chosen; a visit
+shows its groups or trend series as first rendered, not as last chosen; a visit
 with no query asks again. When nothing was kept there is no newer choice to
 read, and a refresh could replace the page as the User left it with a missed
-section or a redirect to sign-in. The refresh does not remount a group or the
+section or a redirect to sign-in. The refresh does not remount a group or a
 trend chart, so each, while mounted, follows the value it is given: when that
 differs from the one it was last given, it takes the new one, and a choice made
 on another device is taken up the same way. While a save it sent is unanswered,
@@ -391,9 +392,9 @@ only the second save is refused or fails, the page falls back to the choice last
 kept. A User who leaves and returns before the save has finished sees the earlier
 state until the save and that read have finished.
 
-A read is not a write. Entry search and the three reports -- the Income
-statement, Assets and liabilities and its trend -- each have a `GET` form, so
-what it asks for travels in the URL's query and the page reads it on the render
+A read is not a write. Entry search and the four reports -- the Income
+statement and its trend, Assets and liabilities and its trend -- each have a
+`GET` form, so what it asks for travels in the URL's query and the page reads it on the render
 path: a search or report is reloadable, bookmarkable and walkable with the back
 button, and no Server Action is involved. Each is Next's `Form`, so a submit is
 a client navigation to that URL, without prefetch, and the submit button's
@@ -403,33 +404,38 @@ hydration, while the Entry search form is held until then ("Held until
 hydrated").
 
 The Budget page's `Budget period` form is a `GET` of the same kind, carrying a
-range of months as `from` and `to`, as the trend's does; `budget.report` takes
+range of months as `from` and `to`, as the two trends' do; `budget.report` takes
 that range and sums each Account's Budgets month by month. Its plan is a page of
 its own at `/budget/plan`, carrying one `month`, and saving it is a write,
 through the Server Action `saveBudget`.
 
-Five reads are the exception, because only the browser knows today: the server
+Six reads are the exception, because only the browser knows today: the server
 has no clock that is the User's calendar day. A visit with no query to the Budget
 page shows the browser's month, one to Entry
 search searches the last month, one to the Income statement shows the calendar
 month holding the browser's day, one to Assets and liabilities shows the
-browser's day itself, and one to the Assets and liabilities trend shows the
-months up to the browser's; each leaves its URL as it is. The page checks the
+browser's day itself, and one to either trend, of the Income statement or of
+Assets and liabilities, shows the months up to the browser's; each leaves its
+URL as it is. The trend of the Income statement does the same for a query that
+holds a valid `unit` and neither `from` nor `to`, showing the browser's months
+in that unit. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
-`defaultTrendRange` for the trend, the day's month as both ends of a range for
+`defaultTrendRange` for both trends, the day's month as both ends of a range for
 the Budget page -- and fetches the answer through a Server
 Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
-`showDefaultTrendRange` or `showDefaultPeriod`. The action parses its argument as any action does and
+`showDefaultTrendRange`, `showDefaultIncomeStatementTrendRange` or
+`showDefaultPeriod`. The action parses its argument as any action does and
 calls the same procedures as the render path: `entries.search`,
 `entries.incomeStatement`, `entries.assetsAndLiabilities`,
-`entries.assetsAndLiabilitiesTrend` with `charts.view`, or `budget.report`. The five pages share
+`entries.assetsAndLiabilitiesTrend` or `entries.incomeStatementTrend`, either
+with `charts.view`, or `budget.report`. The six pages share
 `useDefaultAnswer` for this. When Entry search repeats that search for the
 same range after a change and it fails, the Entries already shown stay and the
 list rereads them; the Section error is for a range never answered. Only an
-absent query is defaulted: one that is present but empty, malformed or
-repeated is refused on the render path. An empty From or To in Entry search's
+absent query, or that `unit` alone, is defaulted: one that is present but empty,
+malformed or repeated is refused on the render path. An empty From or To in Entry search's
 query is not such a case: it is no bound on that end. Pressing Search or Show
 puts the range or day into the query, and from there the page reads it on the
 render path as above.
@@ -536,7 +542,7 @@ same way.
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and
   is keyed by what it shows -- the day of Assets and liabilities, the period of
-  the Income statement, the range of the trend, the period of the Budget page --
+  the Income statement, the range of either trend, the period of the Budget page --
   so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data: with a

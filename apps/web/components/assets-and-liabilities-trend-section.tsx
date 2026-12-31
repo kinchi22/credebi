@@ -7,13 +7,13 @@ import { ASSETS_AND_LIABILITIES_TREND_PATH, pathWithQuery } from '../server/retu
 import { withSectionFault } from '../server/section-fault-request';
 import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
-import { type KeepShownLines } from './assets-and-liabilities-trend-chart';
+import { type KeepShownSeries } from './use-shown-series';
 import { AssetsAndLiabilitiesTrendOutcome } from './assets-and-liabilities-trend-outcome';
 import { MissedSection } from './kept-read';
 
 export type AssetsAndLiabilitiesTrendSectionProps = {
   readonly query: SearchQuery;
-  readonly keep: KeepShownLines;
+  readonly keep: KeepShownSeries;
 };
 
 export async function AssetsAndLiabilitiesTrendSection({

@@ -113,7 +113,7 @@ function addAllInto(balances: Balances, sums: readonly AccountSums[]): Result<vo
   return ok(undefined);
 }
 
-function byMonth(sums: readonly MonthSums[]): ReadonlyMap<string, readonly MonthSums[]> {
+export function byMonth(sums: readonly MonthSums[]): ReadonlyMap<string, readonly MonthSums[]> {
   const grouped = new Map<string, MonthSums[]>();
   for (const named of sums) {
     grouped.set(named.month, [...(grouped.get(named.month) ?? []), named]);

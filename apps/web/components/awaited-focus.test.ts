@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { createStepFocus, placeOf, type StepFocus } from './step-focus';
+import { createAwaitedFocus, placeOf, type StepFocus } from './awaited-focus';
 
 const SHOWN = '/income-statement 2026-04-01 2026-04-30';
 
 const PRESSED: StepFocus = { place: '/income-statement 2026-05-01 2026-05-31', direction: 'next', options: { focusVisible: false } };
 
-describe('createStepFocus', () => {
+describe('createAwaitedFocus', () => {
   it('gives the press to the range it was made for', () => {
-    const focus = createStepFocus();
+    const focus = createAwaitedFocus<StepFocus>();
     focus.expect(PRESSED, SHOWN);
 
     expect(focus.claim(PRESSED.place)).toEqual(PRESSED);
   });
 
   it('gives a press out once', () => {
-    const focus = createStepFocus();
+    const focus = createAwaitedFocus<StepFocus>();
     focus.expect(PRESSED, SHOWN);
     focus.claim(PRESSED.place);
 
@@ -22,7 +22,7 @@ describe('createStepFocus', () => {
   });
 
   it('drops a press once another range is shown instead', () => {
-    const focus = createStepFocus();
+    const focus = createAwaitedFocus<StepFocus>();
     focus.expect(PRESSED, SHOWN);
 
     expect(focus.claim('/income-statement 2026-01-01 2026-01-31')).toBeUndefined();
@@ -30,14 +30,14 @@ describe('createStepFocus', () => {
   });
 
   it('waits for no new form after a press back to the range already shown', () => {
-    const focus = createStepFocus();
+    const focus = createAwaitedFocus<StepFocus>();
     focus.expect({ ...PRESSED, place: SHOWN }, SHOWN);
 
     expect(focus.claim(SHOWN)).toBeUndefined();
   });
 
   it('drops the press before one that goes back to the range already shown', () => {
-    const focus = createStepFocus();
+    const focus = createAwaitedFocus<StepFocus>();
     focus.expect(PRESSED, SHOWN);
     focus.expect({ ...PRESSED, place: SHOWN, direction: 'previous' }, SHOWN);
 
@@ -45,7 +45,7 @@ describe('createStepFocus', () => {
   });
 
   it('forgets a press the User has moved on from', () => {
-    const focus = createStepFocus();
+    const focus = createAwaitedFocus<StepFocus>();
     focus.expect(PRESSED, SHOWN);
     focus.forget();
 
@@ -53,7 +53,7 @@ describe('createStepFocus', () => {
   });
 
   it('has nothing to give before a press', () => {
-    expect(createStepFocus().claim(PRESSED.place)).toBeUndefined();
+    expect(createAwaitedFocus<StepFocus>().claim(PRESSED.place)).toBeUndefined();
   });
 });
 

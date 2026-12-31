@@ -28,6 +28,7 @@ import { CATEGORIES, rememberTab, rememberedTab, type Category } from './remembe
 import { PickerPanel, usePickerSurface } from './picker-surface';
 import { firstYearOfPage, gridMove, matrixMove, pageAfter, pageBefore, yearsOfPage } from './preset-grid';
 import { SheetPanels, SheetTabs, useSheetTabs } from './sheet';
+import { useQuarterLabel } from './use-quarter-label';
 import { YearStepper } from './year-stepper';
 
 const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
@@ -81,15 +82,13 @@ const isApplied = (applied: Applied, choice: PresetChoice): boolean =>
 
 function usePresetName(): (choice: PresetChoice) => string {
   const t = useTranslations('datePresets');
+  const quarterLabel = useQuarterLabel();
   return (choice) => {
     switch (choice.kind) {
       case 'year':
         return yearText(choice.year);
       case 'quarter':
-        return t('periodOfYear', {
-          period: t('quarter', { quarter: String(choice.quarter) }),
-          year: yearText(choice.year),
-        });
+        return quarterLabel(choice.year, choice.quarter);
       case 'month':
         return t('periodOfYear', { period: t('month', { month: choice.month }), year: yearText(choice.year) });
       case 'relative':

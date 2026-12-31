@@ -18,7 +18,7 @@ import { fixToday } from './date-presets';
 import { accountChoice, entrySearchForm, intoCash, openEntryForm, postEntries } from './entries';
 import { fromField, toField } from './entry-search';
 import { periodForm, periodFrom, periodTo } from './income-statement';
-import { BUDGET_STEPS, TREND_STEPS } from './period-step';
+import { BUDGET_STEPS, INCOME_TREND_STEPS, TREND_STEPS } from './period-step';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH, withQuery } from './routes';
 import { searchForm } from './search-pending';
 import { signIn } from './session';
@@ -118,7 +118,7 @@ test("keeps the last complete date of the Income statement's From and To while t
   await expect(hiddenValue(form, 'to')).toHaveValue('2026-07-31');
 });
 
-for (const screen of [TREND_STEPS, BUDGET_STEPS]) {
+for (const screen of [TREND_STEPS, INCOME_TREND_STEPS, BUDGET_STEPS]) {
   test(`keeps the last complete month of ${screen.name}'s From month and To month while they are retyped`, async ({ page }) => {
     await page.goto(screen.view.pathWithoutQuery);
     const form = searchForm(page);

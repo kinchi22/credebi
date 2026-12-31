@@ -5,8 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useId, type ChangeEvent, type ReactNode } from 'react';
 import {
   CHOSEN_SEGMENT,
-  LANGUAGE_OPTION,
-  LANGUAGE_SEGMENT,
+  PLAIN_OPTION,
+  PLAIN_SEGMENT,
   LEGEND,
   SEGMENT_GROUP,
   SEGMENT_RADIO,
@@ -37,7 +37,7 @@ export function LanguageChoice({ chosen, action }: LanguageChoiceProps): ReactNo
         <legend className={`float-left p-0 ${LEGEND}`}>{t('language.label')}</legend>
         <div className={`${SEGMENT_GROUP} ${SETTINGS_CHOICE_WIDTH}`}>
           {languageSchema.options.map((language) => (
-            <label key={language} lang={language} className={LANGUAGE_OPTION}>
+            <label key={language} lang={language} className={PLAIN_OPTION}>
               <input
                 type="radio"
                 name={id}
@@ -48,7 +48,7 @@ export function LanguageChoice({ chosen, action }: LanguageChoiceProps): ReactNo
                 className={SEGMENT_RADIO}
               />
               <span
-                className={`${LANGUAGE_SEGMENT} ${selected === language ? `font-semibold ${CHOSEN_SEGMENT}` : UNCHOSEN_SEGMENT}`}
+                className={`${PLAIN_SEGMENT} ${selected === language ? `font-semibold ${CHOSEN_SEGMENT}` : UNCHOSEN_SEGMENT}`}
               >
                 {t(`language.names.${language}`)}
               </span>

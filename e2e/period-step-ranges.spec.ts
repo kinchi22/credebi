@@ -10,6 +10,7 @@ import {
   expectShown,
   fillRange,
   INCOME_STATEMENT_STEPS,
+  INCOME_TREND_STEPS,
   nextPeriod,
   openRange,
   previousPeriod,
@@ -42,13 +43,15 @@ const DAY_RANGES: readonly (readonly [shown: Range, previous: Range, next: Range
 const MONTH_RANGES: readonly (readonly [screen: StepScreen, shown: Range, previous: Range, next: Range])[] = [
   [TREND_STEPS, ['2026-10', '2026-12'], ['2026-07', '2026-09'], ['2027-01', '2027-03']],
   [TREND_STEPS, ['2026-12', '2027-01'], ['2026-10', '2026-11'], ['2027-02', '2027-03']],
+  [INCOME_TREND_STEPS, ['2026-10', '2026-12'], ['2026-07', '2026-09'], ['2027-01', '2027-03']],
+  [INCOME_TREND_STEPS, ['2026-12', '2027-01'], ['2026-10', '2026-11'], ['2027-02', '2027-03']],
   [BUDGET_STEPS, ['2026-12', '2026-12'], ['2026-11', '2026-11'], ['2027-01', '2027-01']],
   [BUDGET_STEPS, ['2027-01', '2027-01'], ['2026-12', '2026-12'], ['2027-02', '2027-02']],
 ];
 
 const starting = (screen: StepScreen): readonly [shown: Range, next: Range, after: Range] => {
   if (screen === BUDGET_STEPS) return [['2026-03', '2026-03'], ['2026-04', '2026-04'], ['2026-05', '2026-05']];
-  if (screen === TREND_STEPS) return [['2026-03', '2026-04'], ['2026-05', '2026-06'], ['2026-07', '2026-08']];
+  if (screen.unit === 'month') return [['2026-03', '2026-04'], ['2026-05', '2026-06'], ['2026-07', '2026-08']];
   return [['2026-03-01', '2026-03-31'], ['2026-04-01', '2026-04-30'], ['2026-05-01', '2026-05-31']];
 };
 

@@ -2,7 +2,19 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { escaped } from './entries';
 import { expectSearchRange, search } from './entry-search';
 import { expectPeriod, showStatement } from './income-statement';
-import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, queryOf, rangePath, TREND_PATH } from './routes';
+import {
+  ENTRY_SEARCH_PATH,
+  INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_TREND_PATH,
+  queryOf,
+  rangePath,
+  TREND_PATH,
+} from './routes';
+import {
+  expectRange as expectIncomeTrendRange,
+  incomeTrendPath,
+  showIncomeTrend,
+} from './income-statement-trend';
 import { expectRange as expectTrendRange, showTrend, trendRangePath } from './assets-and-liabilities-trend';
 import { selectTab } from './tabs';
 
@@ -138,7 +150,23 @@ export const TREND_SCREEN: Screen = {
   expectRange: expectTrendRange,
 };
 
-export const SCREENS: readonly Screen[] = [ENTRY_SEARCH_SCREEN, INCOME_STATEMENT_SCREEN, TREND_SCREEN];
+export const INCOME_TREND_SCREEN: Screen = {
+  name: 'the Income statement trend',
+  path: INCOME_STATEMENT_TREND_PATH,
+  unit: 'month',
+  custom: ['2026-02', '2026-05'],
+  lengths: [3, 6, 12, 24, 36],
+  rangePath: (from, to) => incomeTrendPath(from, to),
+  show: showIncomeTrend,
+  expectRange: expectIncomeTrendRange,
+};
+
+export const SCREENS: readonly Screen[] = [
+  ENTRY_SEARCH_SCREEN,
+  INCOME_STATEMENT_SCREEN,
+  INCOME_TREND_SCREEN,
+  TREND_SCREEN,
+];
 
 export function screenAfter(screen: Screen): Screen {
   const next = SCREENS[(SCREENS.indexOf(screen) + 1) % SCREENS.length];

@@ -245,6 +245,10 @@ export const EDGE_TEXT_KEYS = [
   'breakInstalments',
   'breakFriendLoan',
   'breakOpening',
+  'trendPayAccount',
+  'trendPay',
+  'trendCostAccount',
+  'trendBill',
 ] as const;
 
 export type EdgeTextKey = (typeof EDGE_TEXT_KEYS)[number];

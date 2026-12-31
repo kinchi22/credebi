@@ -241,6 +241,7 @@ export const en = {
     assistant: 'Assistant',
     entrySearch: 'Entry search',
     incomeStatement: 'Income statement',
+    incomeStatementTrend: 'Income statement trend',
     budget: 'Budget',
     assetsAndLiabilities: 'Assets and liabilities',
     assetsAndLiabilitiesTrend: 'Assets and liabilities trend',
@@ -555,6 +556,28 @@ export const en = {
   },
   incomeStatementPage: {
     title: 'Income statement',
+  },
+  incomeStatementTrendPage: {
+    title: 'Income statement trend',
+  },
+  incomeStatementTrend: {
+    range: 'Trend range',
+    show: 'Show',
+    showPending: 'Loading...',
+    series: 'Series',
+    unit: 'Unit',
+    units: {
+      month: 'Month',
+      quarter: 'Quarter',
+      year: 'Year',
+    },
+    partialMonth: '{period} ({month})',
+    partialMonths: '{period} ({first} to {last})',
+    total: 'Total',
+    nothingInRange: 'There is no revenue or expense in this range.',
+    refused:
+      'That trend was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the range covers at most {most} months.',
+    refusedUnit: 'That trend was not shown. The unit can only be month, quarter or year. Choose one of them.',
   },
   assetsAndLiabilitiesPage: {
     title: 'Assets and liabilities',
