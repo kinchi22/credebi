@@ -13,7 +13,7 @@ import { createContext } from '../../../../../server/context';
 import { rangeOfQuery } from '../../../../../server/month-range';
 import { INCOME_STATEMENT_TREND_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
-import { showDefaultIncomeStatementTrendRange } from './actions';
+import { keepShownIncomeTrendSeries, showDefaultIncomeStatementTrendRange } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +40,10 @@ export default async function IncomeStatementTrendPage({
     return (
       <>
         {heading}
-        <IncomeStatementTrendColdVisit show={showDefaultIncomeStatementTrendRange} />
+        <IncomeStatementTrendColdVisit
+          show={showDefaultIncomeStatementTrendRange}
+          keep={keepShownIncomeTrendSeries}
+        />
       </>
     );
   }
@@ -56,7 +59,7 @@ export default async function IncomeStatementTrendPage({
         name={t('incomeStatementTrendPage.title')}
         skeleton={<IncomeStatementTrendSkeleton />}
       >
-        <IncomeStatementTrendSection query={query} />
+        <IncomeStatementTrendSection query={query} keep={keepShownIncomeTrendSeries} />
       </LoadingSection>
     </>
   );

@@ -5,24 +5,33 @@ import {
   chartIdSchema,
   chartViewInputSchema,
   chartViewSchema,
+  INCOME_STATEMENT_TREND_CHART,
+  incomeTrendSeriesSchema,
   toChartView,
   trendLineSchema,
 } from './charts';
 
 describe('chartIdSchema', () => {
-  it('names the Assets and liabilities trend', () => {
-    expect(chartIdSchema.options).toEqual(['assets-and-liabilities-trend']);
+  it('names the two trends', () => {
+    expect(chartIdSchema.options).toEqual(['assets-and-liabilities-trend', 'income-statement-trend']);
     expect(ASSETS_AND_LIABILITIES_TREND_CHART).toBe('assets-and-liabilities-trend');
+    expect(INCOME_STATEMENT_TREND_CHART).toBe('income-statement-trend');
   });
 
   it('rejects a chart the app does not draw', () => {
-    expect(chartIdSchema.safeParse('income-statement-trend').success).toBe(false);
+    expect(chartIdSchema.safeParse('pie').success).toBe(false);
   });
 });
 
 describe('trendLineSchema', () => {
   it("holds the trend's three lines, Net worth first", () => {
     expect(trendLineSchema.options).toEqual(['net-worth', 'total-assets', 'total-liabilities']);
+  });
+});
+
+describe('incomeTrendSeriesSchema', () => {
+  it("holds the Income statement trend's three series, revenue first", () => {
+    expect(incomeTrendSeriesSchema.options).toEqual(['revenue', 'expense', 'net-income']);
   });
 });
 

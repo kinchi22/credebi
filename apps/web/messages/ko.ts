@@ -573,6 +573,7 @@ export const ko = {
     range: '추이 기간',
     show: '조회',
     showPending: '조회 중...',
+    series: '계열',
     month: '월',
     total: '합계',
     nothingInRange: '이 기간에는 수익이나 비용이 없습니다.',

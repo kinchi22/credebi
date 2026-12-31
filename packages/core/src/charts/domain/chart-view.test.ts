@@ -4,11 +4,31 @@ import { defaultChartView, makeChartView } from './chart-view';
 
 const TREND = 'assets-and-liabilities-trend';
 
+const INCOME_TREND = 'income-statement-trend';
+
 describe('defaultChartView', () => {
   it("shows every line of the trend to a User who never chose, Net worth first", () => {
     expect(defaultChartView(TREND)).toEqual({
       shownSeriesIds: ['net-worth', 'total-assets', 'total-liabilities'],
     });
+  });
+});
+
+describe('the Chart view of the Income statement trend', () => {
+  it('shows all three series to a User who never chose', () => {
+    expect(defaultChartView(INCOME_TREND)).toEqual({ shownSeriesIds: ['revenue', 'expense', 'net-income'] });
+  });
+
+  it('keeps the chosen series in the order the chart draws them', () => {
+    expect(makeChartView(INCOME_TREND, ['net-income', 'revenue'])).toEqual(
+      ok({ shownSeriesIds: ['revenue', 'net-income'] }),
+    );
+  });
+
+  it('refuses a series of the Assets and liabilities trend', () => {
+    const made = makeChartView(INCOME_TREND, ['revenue', 'net-worth']);
+
+    expect(isErr(made) && made.error.code).toBe('INVALID_INPUT');
   });
 });
 

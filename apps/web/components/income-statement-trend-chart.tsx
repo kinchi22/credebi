@@ -26,10 +26,10 @@ import {
   type TooltipContentProps,
 } from 'recharts';
 import { formatAmount } from './amount';
-import { compactAmount, domainOf, fittedTicks, monthTick } from './chart-axis';
+import { compactAmount, monthTick } from './chart-axis';
 import {
   EXPENSE,
-  IncomeStatementTrendKey,
+  IncomeStatementTrendLegend,
   NET_INCOME,
   REVENUE,
   SERIES,
@@ -37,6 +37,7 @@ import {
 } from './income-statement-trend-series';
 import { TREND_CHART_FRAME } from './text-classes';
 import { useMonthLabel } from './use-month-label';
+import { useShownSeries, type ShownSeries } from './use-shown-series';
 
 const FULL = '100%';
 
@@ -44,14 +45,14 @@ const MONTH_KEY = 'month';
 
 export type IncomeStatementTrendChartProps = {
   readonly months: IncomeStatementTrendOutput['months'];
+  readonly series: ShownSeries;
 };
 
-export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartProps): ReactNode {
+export function IncomeStatementTrendChart({ months, series: given }: IncomeStatementTrendChartProps): ReactNode {
   const t = useTranslations();
   const monthLabel = useMonthLabel();
   const labelOf = ({ label }: TrendSeries): string => t(`incomeStatement.${label}`);
-  const ticks = fittedTicks(months.flatMap((month) => SERIES.map(({ key }) => month[key])));
-  const domain = domainOf(ticks);
+  const { shown, ticks, domain, toggle } = useShownSeries(SERIES, given, months);
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);
@@ -87,6 +88,8 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
             <YAxis
               domain={domain}
               ticks={[...ticks]}
+              includeHidden
+              allowDataOverflow
               tickFormatter={compactAmount}
               {...Y_AXIS_LOOK}
             />
@@ -95,6 +98,7 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
               <Bar
                 key={series.key}
                 dataKey={series.key}
+                hide={!shown.includes(series.key)}
                 name={labelOf(series)}
                 fill={series.look.color}
                 isAnimationActive={false}
@@ -103,13 +107,14 @@ export function IncomeStatementTrendChart({ months }: IncomeStatementTrendChartP
             <ReferenceLine {...ZERO_LINE_LOOK} />
             <Line
               dataKey={NET_INCOME.key}
+              hide={!shown.includes(NET_INCOME.key)}
               name={labelOf(NET_INCOME)}
               {...lineLook(NET_INCOME.look)}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <IncomeStatementTrendKey />
+      <IncomeStatementTrendLegend shown={shown} onToggle={toggle} />
     </>
   );
 }
