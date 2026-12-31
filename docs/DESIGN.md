@@ -2469,6 +2469,7 @@ wrap and scroll within 160px. Below them `With` is Entry search's Account
 combobox over every Account of the Chart, reading `Choose an account` while
 empty; Escape with its list closed and nothing half typed reaches the dialog.
 While either Account is missing, or both are the same, Accounts are left alone.
+An Entry that had the replaced Account on both Sides names the new one on both.
 Text that names no Account replaces nothing, and `Save` with another change
 shows `Choose an account from the list, or clear the field.` and saves nothing.
 
@@ -2489,8 +2490,9 @@ Account not active on their day form one group for each such Account, an
 Entry naming two standing in both:
 `<account> is not active on the day of these entries:`, or, when the edit
 moves them, `<account> is not active on <day>, so these entries cannot be on
-that day with it:`. Entries the replacement would newly give one Account on
-both Sides form the next group: `These entries would have one account on both
+that day with it:`. Entries where the replacement would put one Account on
+both Sides, and that had neither it nor the replaced Account on both, form the
+next group: `These entries would have one account on both
 the debit and credit sides:`. Entries refused for any other reason form the last group: `These
 entries cannot be edited this way:`. The alert is a Tab stop, so it scrolls
 from the keyboard within its 128px, and stays until the next save. The dialog

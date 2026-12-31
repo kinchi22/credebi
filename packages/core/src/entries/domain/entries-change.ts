@@ -27,7 +27,12 @@ export function editedDraft(entry: EntryDraft, change: EntriesChange): Result<En
     side,
     amount,
   }));
-  if (replaced !== undefined && onBothSides(lines, replaced.to) && !onBothSides(entry.lines, replaced.to)) {
+  if (
+    replaced !== undefined &&
+    onBothSides(lines, replaced.to) &&
+    !onBothSides(entry.lines, replaced.to) &&
+    !onBothSides(entry.lines, replaced.from)
+  ) {
     return err(domainError('INVALID_INPUT', `Account "${replaced.to}" would stand on both Sides of the Entry.`));
   }
   const draft = {

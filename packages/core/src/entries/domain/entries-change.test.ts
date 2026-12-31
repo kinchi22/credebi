@@ -103,6 +103,26 @@ describe('editedDraft replacing an Account', () => {
     ]);
   });
 
+  it('replaces the Account on both Sides of an Entry that had it on both', () => {
+    const lines = [line('food', 'debit', 300), line('food', 'credit', 100), line('cash', 'credit', 200)];
+
+    expect(linesAfter(lines, 'food', 'cafe')).toStrictEqual([
+      line('cafe', 'debit', 300),
+      line('cafe', 'credit', 100),
+      line('cash', 'credit', 200),
+    ]);
+  });
+
+  it('does not refuse when the replaced Account stood on both Sides and the new one on one of them', () => {
+    const lines = [line('food', 'debit', 300), line('food', 'credit', 100), line('cafe', 'credit', 200)];
+
+    expect(linesAfter(lines, 'food', 'cafe')).toStrictEqual([
+      line('cafe', 'debit', 300),
+      line('cafe', 'credit', 100),
+      line('cafe', 'credit', 200),
+    ]);
+  });
+
   it('changes the other parts of an Entry that does not name the Account', () => {
     expect(editedDraft(ENTRY, { ...replacing('transport', 'cafe'), memo: 'Paper' })).toStrictEqual(
       ok({ ...ENTRY, memo: 'Paper' }),
@@ -116,16 +136,8 @@ describe('editedDraft replacing an Account', () => {
     expect(editedDraft(ENTRY, change)).toStrictEqual(ok(undefined));
   });
 
-  it.each([
-    ['the new Account stands on the other Side', 'expenses', 'cash'],
-    ['the new Account takes both Sides the old one stood on', 'food', 'cafe'],
-  ])('refuses when %s and it did not stand on both before', (_case, from, to) => {
-    const lines =
-      from === 'food'
-        ? [line('food', 'debit', 100), line('food', 'credit', 100)]
-        : ENTRY.lines;
-
-    expect(linesAfter(lines, from, to)).toBe('INVALID_INPUT');
+  it('refuses when two different Accounts would meet as one on both Sides', () => {
+    expect(linesAfter(ENTRY.lines, 'expenses', 'cash')).toBe('INVALID_INPUT');
   });
 
   it('does not refuse an Entry that already had the new Account on both Sides', () => {
