@@ -413,7 +413,8 @@ difference is written in its bar's colour, `magenta`, `lime-deep` or
 the colour still says which bar the figure belongs to. A Budget bar takes a
 fill too: an expense bar `magenta`, a revenue bar `lime-deep`, since white
 figures on `lime` reach only 4.1:1. A report's bar takes a fill as well:
-`brown`, `violet`, and the Budget page's expense and revenue fills. No type
+`brown`, `violet`, the Budget page's expense and revenue fills, and the Income
+statement trend's `lime-soft` and `magenta-soft`. No type
 colour is green or red, so no type reads as gain or loss. Each stays at least
 ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
 `rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
@@ -2165,8 +2166,9 @@ dot on every period. Negative revenue, expense or Net income goes below the
 zero line, which is always drawn; a period with nothing recorded keeps its
 place with no bars and Net income at 0. The bars are soft so that the line stands out: it
 reads 3.13:1 on a revenue bar and 2.69:1 on an expense bar. The bars themselves
-read 1.70:1 and 1.97:1 on `white`. Bars below 3:1 are accepted here, and here
-alone: the owner chose them for the line's sake, and the table holds every
+read 1.70:1 and 1.97:1 on `white`. Bars below 3:1 on `white`,
+and the line at 2.69:1 on an expense bar, are accepted here, and here alone:
+the owner chose these bars for the line's sake, and the table holds every
 value. The legend names `Total revenue`,
 `Total expenses` and `Net income`, each beside its swatch, a 10px square for a
 bar and a stroke for the line, as each row of the tooltip does. Its buttons
@@ -2187,7 +2189,7 @@ negative amount keeps its minus sign and is `danger`. A range with no revenue
 or expense shows a `text-muted` message in place of the panels. The Skeleton is
 the same two panels: a block of the chart's height and the legend in the first,
 and in the second the table's header and three rows. The legend and the header
-each taking its height from its own text with blocks drawn over it, so
+each take their height from their own text with blocks drawn over them, so
 nothing moves when the report arrives.
 
 A quarter or year the range cuts is named with the months it counted, such as

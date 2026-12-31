@@ -17,10 +17,11 @@ import { formatAmount } from './amount';
 import { IncomeStatementTrendChart } from './income-statement-trend-chart';
 import { IncomeStatementTrendSkeletonLegend } from './income-statement-trend-skeleton-legend';
 import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL, TREND_PANELS } from './text-classes';
+import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { usePeriodLabel } from './use-period-label';
 import { type ShownSeries } from './use-shown-series';
 
+const PANELS = 'flex min-w-0 flex-col gap-4';
 const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
 const COLUMN_HEADING = 'py-2 pl-1 text-right align-bottom font-semibold first:w-[19%] first:pl-0 first:text-left wide:pl-2';
 const NAME = 'py-2 text-left';
@@ -118,7 +119,7 @@ export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementT
     return <p className={MUTED_TEXT}>{t('nothingInRange')}</p>;
   }
   return (
-    <div className={TREND_PANELS}>
+    <div className={PANELS}>
       <section className={TREND_PANEL}>
         <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
       </section>
@@ -193,7 +194,7 @@ export function IncomeStatementTrendSkeleton({ unit = 'month' }: { readonly unit
   return (
     <SkeletonSection
       message={t('sectionState.loading', { section: t('incomeStatementTrendPage.title') })}
-      className={TREND_PANELS}
+      className={PANELS}
     >
       <div className={TREND_PANEL}>
         <SkeletonBlock className={TREND_CHART_FRAME} />
